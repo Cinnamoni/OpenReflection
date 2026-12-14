@@ -1,0 +1,44 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:versionCode="15" android:versionName="1.0.0-alpha.15">
+<uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/>
+<uses-permission android:name="android.permission.NFC"/>
+<uses-permission android:name="android.permission.VIBRATE"/>
+<uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
+<uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+<uses-feature android:name="android.hardware.nfc" android:required="true"/>
+<uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
+<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:label="OpenReflection Flutter" android:theme="@style/StudioTheme">
+<provider android:name="org.openreflection.handoff.Capture" android:authorities="org.openreflection.hybrid.capture" android:exported="false" android:grantUriPermissions="true"/>
+<meta-data android:name="flutterEmbedding" android:value="2"/>
+<activity android:name="org.openreflection.handoff.FrameReview" android:exported="false" android:screenOrientation="portrait"/>
+<activity android:name="org.openreflection.handoff.FlutterHome" android:exported="true" android:screenOrientation="portrait" android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode">
+<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+<meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+</activity>
+<activity android:name="org.openreflection.handoff.Main" android:exported="true" android:screenOrientation="portrait">
+<intent-filter>
+ <action android:name="android.intent.action.SEND"/>
+ <action android:name="android.intent.action.SEND_MULTIPLE"/>
+ <category android:name="android.intent.category.DEFAULT"/>
+ <data android:mimeType="image/*"/>
+</intent-filter>
+<intent-filter>
+ <action android:name="android.intent.action.VIEW"/>
+ <category android:name="android.intent.category.DEFAULT"/>
+ <data android:scheme="content"/>
+ <data android:mimeType="application/pdf"/>
+ <data android:mimeType="application/epub+zip"/>
+ <data android:mimeType="application/x-cbz"/>
+ <data android:mimeType="application/vnd.comicbook+zip"/>
+ <data android:mimeType="application/cbz"/>
+</intent-filter>
+<intent-filter>
+ <action android:name="android.intent.action.VIEW"/>
+ <category android:name="android.intent.category.DEFAULT"/>
+ <data android:scheme="content" android:host="*" android:pathPattern=".*\\.cbz"/>
+ <data android:pathPattern=".*\\.CBZ"/>
+ <data android:pathPattern=".*\\.epub"/>
+ <data android:pathPattern=".*\\.pdf"/>
+ <data android:mimeType="application/zip"/>
+ <data android:mimeType="application/octet-stream"/>
+</intent-filter>
+</activity></application></manifest>

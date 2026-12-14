@@ -1,0 +1,290 @@
+import 'dart:typed_data';
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+void main(){
+  test('Fill respects rotation, borders and zoom',(){
+    for(final rotation in [0,90,180,270]){
+      for(final zoom in [.3,1.0,1.75,6.0]){
+        for(final sign in [-1,1]){
+          final result=app.fillBounds([7,800,1000],{'rotation':rotation,'Border':50,
+            'zoom':zoom,'x':sign*9999,'y':-sign*9999});
+          final z=zoom<1?1:zoom;
+          expect(result.zoom,z);
+          final portrait=rotation%180==0;
+          expect(result.position.dx,closeTo(sign*((portrait?1120:1750)*z-1000)/2,.001));
+          expect(result.position.dy,closeTo(-sign*(1400*z-1400)/2,.001));
+        }
+      }
+    }
+    expect(app.fillBounds([7,800,1000],{'rotation':0,'Border':0,'zoom':2,'x':60,'y':-98}).position,const Offset(60,-98));
+  });
+  testWidgets('Preview before transfer', (tester) async {
+    tester.view.physicalSize=const Size(360,740);
+    tester.view.devicePixelRatio=1;
+    var sent=false;
+    final scored=<Map>[];
+    var savedLooks='{}';
+    Map last={};
+    int finals=0;
+    final thumbs=<Map>[];
+    final drafts=<int>[];
+    Map texture(int width)=>{'texture':width,'width':width,'resize':'cached','prepared':true,'processing':10,'display':1};
+    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    Map book(int n)=>{'page':n,'count':2,'preview':png,'type':'EPUB','size':46,'margin':56,'mono':true,'manga':false};
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(app.bridge,(call)async{
+        switch(call.method){
+          case 'catalog':return {'Profile':['Default','Anime','Manga','Standard',for(int i=0;i<21;i++)'Other $i'],'defaultColor':0,
+            'Color':['Off','Spectra 6'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','Perceptual'],
+            'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
+          case 'book':return book(0);
+          case 'page':return book(call.arguments['page']);
+          case 'settings':return {'presets':savedLooks};
+          case 'presets':savedLooks=call.arguments;return true;
+          case 'list':return [];
+          case 'sheet':return png;
+          case 'pick':return true;
+          case 'source':return [77,800,1000];
+          case 'optionPreview':thumbs.add(call.arguments);return png;
+          case 'draft':
+            drafts.add(call.arguments['previewWidth']);
+            return texture(drafts.last);
+          case 'sampleHue':return 7;
+          case 'snapshot':return png;
+          case 'scorePreview':
+            final m=call.arguments as Map;scored.add(m);
+            if(m['Profile']==1&&m['Dither']==4&&m['Brightness']==8)return 93.7;
+            if(m['Profile']==3&&m['Dither']==0&&m['Brightness']==4)return 88.2;
+            return 65.0;
+          case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Spectra 6','Brightness':title=='Contours'?8:4}];
+          case 'render':last=call.arguments;finals++;return texture(1200);
+          case 'send':sent=true;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
+        }
+        return null;
+      });
+    app.main();
+    await tester.pumpAndSettle();
+    Future<void> tap(String text)async{
+      if(find.text(text).hitTestable().evaluate().isEmpty){await tester.ensureVisible(find.text(text).last);await tester.pumpAndSettle();}
+      await tester.tap(find.text(text).last);
+      await tester.pumpAndSettle();
+    }
+    for(final text in ['Choose photo','Fill','Profile','Default']){await tap(text);}
+    final beforeBrowse=finals;
+    expect(thumbs.isNotEmpty,true);
+    expect(thumbs.length,lessThan(25));
+    expect(thumbs.every((m)=>m['fill']==1&&m['previewWidth']==120),true);
+    await tester.enterText(find.byType(TextField),'anime');
+    await tester.pumpAndSettle();
+    expect(find.text('Manga'),findsNothing);
+    await tester.longPress(find.text('Anime'));await tester.pumpAndSettle();
+    expect(thumbs.last['previewWidth'],600);expect(thumbs.last['Profile'],1);
+    await tap('Back');
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    expect(finals,beforeBrowse);expect(last['Profile'],0);
+    final old=Map.of(last);
+    await tap('Looks');
+    expect(find.textContaining('Save your first'),findsOneWidget);
+    await tap('Save current look');
+    await tester.enterText(find.byType(TextField),'My look');
+    await tap('Save');
+    await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
+    final bank=jsonDecode(savedLooks);
+    expect(bank['My look'].containsKey('fill'),false);
+    bank['Legacy']={...bank['My look'],'Profile':1,'Brightness':13,'fill':0,'Border':50};
+    savedLooks=jsonEncode(bank);
+    await tap('Looks');
+    expect(thumbs.last['previewWidth'],120);
+    await tester.longPress(find.text('Legacy'));await tester.pumpAndSettle();
+    expect(thumbs.last['previewWidth'],600);
+    expect(thumbs.last['Brightness'],13);
+    expect(thumbs.last['fill'],1);
+    expect(thumbs.last['Border'],0);
+    expect(last,old);
+    await tap('Apply');
+    expect(last['Brightness'],13);
+    expect(last['fill'],1);
+    await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
+    expect(last,old);
+    await tap('Looks');await tap('Legacy');
+    expect(last['Profile'],1);
+    await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
+    expect(last,old);
+    debugPrint('Looks save, thumbnail, inspection, apply, crop, undo passed');
+    await tap('Auto');
+    expect(last['Profile'],1);
+    expect(last['fill'],1);
+    expect(last['Color'],0);
+    expect(last['Brightness'],8);
+    await tap('Compare');
+    expect(find.text('Auto suggestions'),findsOneWidget);
+    expect(scored.length,greaterThanOrEqualTo(10));
+    expect(scored.every((m)=>m['Color']==0&&m['fill']==1),true);
+    expect(last['Dither'],4);
+    expect(find.text('93.7/100'),findsOneWidget);
+    await tap('88.2/100');
+    expect(last['Profile'],3);
+    expect(last['Dither'],0);
+    expect(last['Brightness'],4);
+    await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
+    expect(last,old);
+    expect(sent,false);
+    debugPrint('Auto, alternatives and undo passed');
+    for(final text in ['Default','Anime','Color','Off','Spectra 6','Dither','Profile default','Atkinson','Done']){
+      await tap(text);
+    }
+    expect(sent,false);
+    await tap('Continue to send');
+    expect(sent,false);
+    await tap('Send to frame');
+    expect(sent,true);
+    await tap('Done');
+    await tap('Open Studio');
+    Future<void> back()async{
+      await tester.pageBack();await tester.pumpAndSettle();
+    }
+    await tap('Create a layout');expect(find.text('Collage'),findsOneWidget);await back();
+    await tap('Favourites');expect(find.text('No saved photos yet'),findsOneWidget);await back();
+    await tap('Open book');await tap('Review page');await back();
+    expect(find.text('1 of 2'),findsOneWidget);
+    await tap('Review page');await tap('Send to frame');await tap('Done');
+    expect(find.text('2 of 2'),findsOneWidget);await back();
+    await tester.ensureVisible(find.text('Six-way test sheet'));
+    await tap('Six-way test sheet');await tap('Build sheet');
+    expect(find.text('Send to frame'),findsOneWidget);
+    await back();await back();await back();
+    await tap('Edit');await tap('Pin A');await tap('Clear A');
+    await tap('Atkinson');await tap('Adaptive regional');
+    expect(last['Dither'],2);
+    await tap('Adaptive regional');await tap('Adaptive ordered');
+    expect(last['Dither'],3);expect(last['PC-98'],0);
+    await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
+    expect(last['Dither'],2);
+    await tap('Pin A');
+    final pinned=Map.of(last);
+    await tester.drag(find.byType(ListView).last,const Offset(-580,0));await tester.pumpAndSettle();
+    await tap('Mixer');
+    await tester.tap(find.byType(Image).last);await tester.pumpAndSettle();
+    expect(find.text('Magenta'),findsOneWidget);
+    await tester.drag(find.byType(Slider).first,const Offset(48,0));await tester.pumpAndSettle();
+    await tester.tap(find.byType(Switch).last);await tester.pumpAndSettle();
+    expect(thumbs.last['gamutWarning'],true);
+    await tap('Apply');
+    expect(last['mix21'],greaterThan(0));
+    expect(last.containsKey('gamutWarning'),false);
+    await tap('A/B');
+    await tester.drag(find.byIcon(Icons.swap_horiz).first,const Offset(60,0));await tester.pumpAndSettle();
+    final one=await tester.startGesture(const Offset(75,310),pointer:8);
+    final two=await tester.startGesture(const Offset(210,310),pointer:9);
+    await one.moveBy(const Offset(-36,0));await two.moveBy(const Offset(40,0));
+    await tester.pump();await one.up();await two.up();await tester.pumpAndSettle();
+    await tap('Swap and edit A');
+    expect(last,pinned);
+    await tap('A/B');await tap('Use A');
+    expect(last['mix21'],greaterThan(0));
+    await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
+    expect(last,pinned);
+    await tester.drag(find.byType(ListView).last,const Offset(1000,0));await tester.pumpAndSettle();
+    debugPrint('Mixer, warning, swap, A/B and undo passed');
+    expect(drafts.contains(600),isTrue);
+    final before=finals;
+    final drag=await tester.startGesture(tester.getCenter(find.byType(Texture).first));
+    await drag.moveBy(const Offset(40,10));await tester.pump();
+    await drag.moveBy(const Offset(15,10));await tester.pump(const Duration(milliseconds:200));
+    expect(finals,before);
+    expect(tester.widget<Texture>(find.byType(Texture).first).textureId,77);
+    await drag.up();await tester.pumpAndSettle();
+    expect(finals,before+1);
+    expect(last['fill'],1);
+    expect(last['x'],closeTo(40,0.01));
+    expect(last['y'],closeTo(0,0.01));
+    await tester.ensureVisible(find.text('Frame'));await tap('Frame');
+    await tap('Fit');
+    await tester.drag(find.byType(Texture).first,const Offset(70,50));
+    await tester.pumpAndSettle();
+    expect(last['x'],greaterThan(40));expect(last['y'],greaterThan(0));
+    await tap('Fill');
+    await tester.drag(find.text("Frame"),const Offset(-285,0));await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Adjust'));
+    await tap('Adjust');
+    final slider=await tester.startGesture(tester.getCenter(find.byType(Slider)));
+    await slider.moveBy(const Offset(35,0));await tester.pump();
+    await slider.moveBy(const Offset(12,0));await tester.pump();
+    await slider.up();await tester.pumpAndSettle();
+    expect(drafts.contains(300),isTrue);
+    expect(tester.widget<Texture>(find.byType(Texture).first).textureId,1200);
+    await tester.longPress(find.text('Auto'));await tester.pumpAndSettle();
+    expect(find.text('Preview timing'),findsOneWidget);
+    debugPrint('Studio and preview smoke passed');
+  });
+  test('Layout bounds and repeatable boards',(){
+    for(int n=2;n<=12;n++){
+      for(int style=0;style<11;style++){
+        for(final m in [0.0,42.0,100.0]){
+          for(final gap in [0.0,20.0,58.0]){
+            for(int seed=0;seed<4;seed++){
+              final frames=app.collagePlan(n,style,m,gap,seed);
+              expect(frames.length,n);
+              final again=app.collagePlan(n,style,m,gap,seed);
+              for(int i=0;i<n;i++){
+                final tile=frames[i];
+                expect(tile.frame,again[i].frame);
+                expect(tile.angle,again[i].angle);
+                expect(tile.photo.shortestSide,greaterThan(35),reason:'layout $style, count $n');
+                for(final vertex in [tile.frame.topLeft,tile.frame.topRight,tile.frame.bottomLeft,tile.frame.bottomRight]){
+                  final point=tile.local(vertex);
+                  expect(point.dx,inInclusiveRange(-.01,1200.01));
+                  expect(point.dy,inInclusiveRange(-.01,1600.01));
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  });
+  testWidgets('Collage crops individual photos and exports a native resolution page',(tester)async{
+    tester.view.physicalSize=const Size(360,740);
+    tester.view.devicePixelRatio=1;
+    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final crops=<Map>[];
+    var width=0,height=0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'photos':return [for(int i=0;i<2;i++){'id':i,'w':2200,'h':800,'png':png}];
+        case 'collageCrop':crops.add(call.arguments);return png;
+        case 'design':
+          final view=ByteData.sublistView(call.arguments as Uint8List);
+          width=view.getUint32(16);height=view.getUint32(20);
+      }
+      return null;
+    });
+    await tester.pumpWidget(MaterialApp(theme:ThemeData(splashFactory:InkRipple.splashFactory),home:const app.LayoutEditor()));
+    Future<void> waitFor(bool Function() done)async{
+      for(int i=0;i<150&&!done();i++){
+        await tester.runAsync(()async{await Future<void>.delayed(const Duration(milliseconds:15));});
+        await tester.pump(const Duration(milliseconds:16));
+      }
+      expect(done(),true);
+    }
+    await tester.runAsync(()async{await tester.tap(find.text('Choose 2–12 photos'));});
+    await waitFor(()=>find.text('Open in editor').evaluate().isNotEmpty);
+    final board=find.byKey(const Key('collage-board'));
+    final start=tester.getCenter(board)-Offset(0,tester.getSize(board).height*.25);
+    await tester.dragFrom(start,const Offset(65,0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spacing'));await tester.pumpAndSettle();
+    await tester.drag(find.byType(Slider),const Offset(40,0));await tester.pumpAndSettle();
+    await tester.tap(find.text('Paper'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Sand'));await tester.pumpAndSettle();
+    await tester.runAsync(()async{await tester.tap(find.text('Open in editor'));});
+    await waitFor(()=>width>0);
+    expect(width,1200);expect(height,1600);expect(crops.length,2);
+    expect(crops.first['left']+crops.first['right'],lessThan(1.0));
+    expect(crops.last['left']+crops.last['right'],closeTo(1,.00001));
+    await tester.pumpAndSettle();
+  });
+}

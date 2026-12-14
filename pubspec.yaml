@@ -1,0 +1,14 @@
+name: openreflection_flutter
+description: Spectra 6 photo editor for Android
+publish_to: none
+version: 1.0.0-alpha.15+15
+environment:
+  sdk: '>=3.5.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+flutter:
+  uses-material-design: true
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

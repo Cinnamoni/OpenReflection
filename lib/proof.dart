@@ -1,0 +1,143 @@
+part of 'main.dart';
+
+class _ProofPair extends StatefulWidget{
+  final Uint8List a,b;
+  final String first,second;
+  const _ProofPair(this.a,this.b,this.first,this.second);
+  @override State<_ProofPair> createState()=>_ProofPairState();
+}
+
+class _ProofPairState extends State<_ProofPair>{
+  double split=.5,zoom=1,start=1;
+  Offset pan=Offset.zero,anchor=Offset.zero;
+  Widget view(Uint8List bytes)=>Transform.translate(offset:pan,child:Transform.scale(
+    scale:zoom,child:Image.memory(bytes,fit:BoxFit.fill,filterQuality:FilterQuality.none)));
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Compare'),actions:[
+      IconButton(tooltip:'Reset zoom',onPressed:()=>setState((){pan=Offset.zero;zoom=1;split=.5;}),
+        icon:const Icon(Icons.zoom_out_map))]),
+    body:SafeArea(child:Column(children:[
+      Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
+        final centre=Offset(box.maxWidth/2,box.maxHeight/2);
+        return ClipRect(child:Stack(fit:StackFit.expand,children:[
+          GestureDetector(behavior:HitTestBehavior.opaque,
+            onScaleStart:(s){start=zoom;anchor=(s.localFocalPoint-centre-pan)/zoom;},
+            onScaleUpdate:(s)=>setState((){
+              zoom=(start*s.scale).clamp(1,10).toDouble();
+              final p=s.localFocalPoint-centre-anchor*zoom;
+              final limit=centre*(zoom-1);
+              pan=Offset(p.dx.clamp(-limit.dx,limit.dx),p.dy.clamp(-limit.dy,limit.dy));
+            }),
+            child:Stack(fit:StackFit.expand,children:[
+              view(widget.b),ClipPath(clipper:_Split(split),child:view(widget.a)),
+            ])),
+          Positioned(left:split*box.maxWidth-24,top:0,bottom:0,width:48,
+            child:GestureDetector(behavior:HitTestBehavior.opaque,
+              onHorizontalDragUpdate:(s)=>setState((){
+                split=(split+s.delta.dx/box.maxWidth).clamp(.02,.98);}),
+              child:Stack(alignment:Alignment.center,children:[
+                Container(width:2,color:Colors.white),
+                const CircleAvatar(radius:17,backgroundColor:accent,child:Icon(Icons.swap_horiz,color:Colors.black)),
+              ]))),
+        ]));
+      })))),
+      const Padding(padding:EdgeInsets.symmetric(vertical:8),
+        child:Text('Drag the divider · Pinch to zoom',style:TextStyle(color:Colors.white70))),
+      Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Row(children:[
+        for(int i=0;i<2;i++)Expanded(child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
+          Text(i==0?widget.first:widget.second,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center),
+          const SizedBox(height:6),
+          SizedBox(width:double.infinity,child:FilledButton.tonal(
+            onPressed:()=>Navigator.pop(context,i),child:Text(i==0?'Use A':'Use B'))),
+        ]))),
+      ])),
+      TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const Icon(Icons.swap_horiz),
+        label:const Text('Swap and edit A')),
+    ])));
+}
+
+class _Mixer extends StatefulWidget{
+  final Map<String,num> initial;
+  const _Mixer(this.initial);
+  @override State<_Mixer> createState()=>_MixerState();
+}
+
+class _MixerState extends State<_Mixer>{
+  static const labels=['Red','Orange','Yellow','Green','Cyan','Blue','Purple','Magenta','Skin'];
+  static const colors=[0xffff5559,0xffff963c,0xffffdd55,0xff62cc74,0xff54ddd9,0xff507bff,0xffa374ff,0xfff454ad,0xffe8aa83];
+  late final Map<String,num> edit={...widget.initial};
+  final scroll=ScrollController();
+  int band=0,revision=0;
+  bool warn=false,failed=false,loading=true;
+  Timer? timer;
+  Uint8List? image;
+  @override void initState(){super.initState();refresh();}
+  @override void dispose(){
+    scroll.dispose();timer?.cancel();bridge.invokeMethod<void>('closeOptions');super.dispose();
+  }
+  void refresh(){
+    timer?.cancel();
+    final id=++revision;
+    loading=true;failed=false;
+    timer=Timer(const Duration(milliseconds:95),()async{
+      Uint8List? next;
+      try{
+        next=await bridge.invokeMethod<Uint8List>('optionPreview',
+          {...edit,'previewWidth':600,'gamutWarning':warn});
+      }on PlatformException{next=null;}
+      if(!mounted||revision!=id)return;
+      setState((){loading=false;failed=next==null;image=next;});
+    });
+  }
+  Future<void> sample(Offset pos,Size size)async{
+    try{
+      final result=await bridge.invokeMethod<int>('sampleHue',{
+        'x':(1200*pos.dx/size.width).floor(),'y':(1600*pos.dy/size.height).floor()});
+      if(!mounted)return;
+      if(result==null||result<0){notice(context,'Tap an area with more colour');return;}
+      setState(()=>band=result);
+      scroll.animateTo((result*56.0-90).clamp(0,scroll.position.maxScrollExtent).toDouble(),
+        duration:const Duration(milliseconds:200),curve:Curves.easeOut);
+    }catch(e){if(mounted)notice(context,e);}
+  }
+  Widget slider(int axis){
+    final name=['Hue','Saturation','Luminance'][axis];
+    final key='mix${band*3+axis}';
+    final value=(edit[key]??0).toDouble(),limit=axis==0?60.0:100.0;
+    return SizedBox(height:44,child:Row(children:[
+      SizedBox(width:94,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(name))),
+      Expanded(child:Slider(value:value,min:-limit,max:limit,label:value.round().toString(),
+        onChanged:(v)=>setState((){edit[key]=v.round();refresh();}))),
+      SizedBox(width:40,child:Text("${value.round()}${axis==0?'°':''}",textAlign:TextAlign.end)),
+    ]));
+  }
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Mixer'),actions:[
+      TextButton(onPressed:()=>Navigator.pop(context,edit),child:const Text('Apply'))]),
+    body:SafeArea(child:Column(children:[
+      Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box)=>
+        GestureDetector(onTapUp:(s)=>sample(s.localPosition,box.biggest),
+          child:failed?TextButton(onPressed:()=>setState(refresh),child:const Text('Retry preview')):
+            image==null?const Center(child:CircularProgressIndicator()):
+              Image.memory(image!,fit:BoxFit.fill,gaplessPlayback:true)))))),
+      SizedBox(height:3,child:loading?const LinearProgressIndicator():null),
+      ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.49),
+        child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(14,4,14,8),child:Column(children:[
+          Text(warn?'Pink stripes show estimated out-of-gamut colours':'Tap the photo to select a colour',
+            textAlign:TextAlign.center,style:const TextStyle(fontSize:13,color:Colors.white70)),
+          SizedBox(height:54,child:ListView.builder(controller:scroll,scrollDirection:Axis.horizontal,
+            itemExtent:56,itemCount:labels.length,itemBuilder:(_,i)=>Semantics(selected:i==band,
+              child:IconButton(tooltip:labels[i],onPressed:()=>setState(()=>band=i),
+                icon:CircleAvatar(radius:17,backgroundColor:Color(colors[i]),
+                  child:i==band?const Icon(Icons.check,color:Colors.black):null))))),
+          Row(children:[
+            Expanded(child:Text(labels[band],style:const TextStyle(fontWeight:FontWeight.bold))),
+            IconButton(tooltip:'Reset colour',icon:const Icon(Icons.restart_alt),onPressed:()=>setState((){
+              for(int k=0;k<3;k++)edit['mix${3*band+k}']=0;refresh();
+            })),
+            const Text('Gamut'),Switch(value:warn,onChanged:(v)=>setState((){warn=v;refresh();})),
+          ]),
+          for(int k=0;k<3;k++)slider(k),
+        ]))),
+    ])));
+}

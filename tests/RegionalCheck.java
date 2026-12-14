@@ -1,0 +1,48 @@
+package org.openreflection.handoff;
+import java.util.*;
+public class RegionalCheck {
+ public static void main(String[] args){
+  int[] mix=new int[27];
+  mix[0]=60;
+  assert HueMixer.apply(0xffff0000,mix)==0xffffff00;
+  assert HueMixer.apply(0xff777777,mix)==0xff777777;
+  assert HueMixer.apply(0xff00ff00,mix)==0xff00ff00;
+  assert HueMixer.band(0xff777777)==-1;
+  assert HueMixer.band(0xffdb9872)==8;
+  assert HueMixer.band(0xffff00bb)==7;
+  mix[0]=0;mix[1]=-100;
+  assert HueMixer.apply(0xffff0000,mix)==0xff808080;
+  mix[1]=0;mix[2]=100;
+  assert HueMixer.apply(0xffff0000,mix)==-1;
+  Panel[] tables=OpenInk.tables(null);
+  Look v=new Look();v.auto=false;v.mode=Look.REGIONAL;v.strength=100;
+  int[] pixels=new int[19200];
+  Random ran=new Random(123);
+  for(int i=0;i<pixels.length;i++)pixels[i]=ran.nextInt()|0xff000000;
+  for(int slot=0;slot<tables.length;slot++){
+    v.selectTable(slot);
+    int[] src=pixels.clone();
+    byte[] once=v.renderColor(src,tables,Studio.PAPER);
+    int[] mapped=pixels.clone();
+    Look.applyTable(mapped,tables[slot]);v.selectTable(-1);
+    assert Arrays.equals(once,v.renderColor(mapped,tables,Studio.PAPER));
+  }
+  v.profile=Profile.MANGA;
+  for(byte q:v.renderColor(pixels,tables,Studio.PAPER))assert (q&0xee)==0;
+  int[] page=new int[1920000];
+  for(int i=0;i<page.length;i++){
+   int x=i%1200;
+   page[i]=x<600?0xff000000|((x*255/599)*0x010101):ran.nextInt()|0xff000000;
+   if(x==300)page[i]=0xff000000;
+  }
+  byte[] packed=Regional.raster(page,100,85,false);
+  for(int i=0;i<page.length;i++){
+   int code=(packed[i/2]>>((i&1)==0?4:0))&15;
+   assert code<=6&&code!=4;
+   if(i%1200<600)assert code<=1;
+   if(i%1200==300)assert code==0;
+   assert page[i]==Photo.palette[code==6?5:code==5?4:code];
+  }
+  System.out.println("HSL, skin selection, adaptive routing, neutral ramp, monochrome, contour and full wire raster passed");
+ }
+}

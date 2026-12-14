@@ -1,0 +1,107 @@
+package org.openreflection.handoff;
+
+/** Shared local structure analysis for diffusion and fixed-grid screening. */
+final class Regional {
+    static byte[] raster(int[] p,int strength,int edge,boolean mono){
+        return render(p,strength,edge,mono,false);
+    }
+
+    static byte[] ordered(int[] p,int strength,int edge,boolean mono){
+        return render(p,strength,edge,mono,true);
+    }
+
+    // Separate the mapped target into black, blue, red or green, yellow and white.
+    // Coverage sums to 255. A common neutral component avoids extra colour in greys.
+    static int screen(int target,int x,int y,int strength,boolean fine){
+        int r=target>>16&255,g=target>>8&255,b=target&255;
+        int floor=Math.min(r,g),white=Math.min(floor,b);
+        int primary=Math.abs(r-g),blue=b-white,yellow=floor-white;
+        int black=255-primary-blue-floor;
+        int ink=r>=g?3:5;
+        int rank=fine?4*Render.bayer[(y&7)*8+(x&7)]+2:ScreenTone.rank(x,y);
+        // Reduce pattern strength by transferring coverage to the largest share.
+        int largest=black,base=0;
+        if(blue>largest){largest=blue;base=4;}
+        if(primary>largest){largest=primary;base=ink;}
+        if(yellow>largest){largest=yellow;base=2;}
+        if(white>largest)base=1;
+        int spare=255*(100-strength);
+        int threshold=(rank*2+1)*25500/512;
+        int sum=black*strength+(base==0?spare:0);
+        if(threshold<sum)return 0;
+        sum+=blue*strength+(base==4?spare:0);
+        if(threshold<sum)return 4;
+        sum+=primary*strength+(base==ink?spare:0);
+        if(threshold<sum)return ink;
+        sum+=yellow*strength+(base==2?spare:0);
+        return threshold<sum?2:1;
+    }
+
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered){
+        int w=FrameTools.width(p),h=p.length/w;
+        int[] src=p.clone();
+        byte[] raw=new byte[p.length/2];
+        float[] row=new float[(w+2)*3],next=row.clone();
+        int[] rgb=new int[3];
+        for(int y=0;y<h;y++){
+            FrameTools.checkpoint(y);
+            int dir=(y&1)==0?1:-1;
+            for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
+                int i=y*w+x,q=(x+1)*3,c=src[i],l=Quality.luma(c);
+                int a=Quality.luma(src[x==0?i:i-1]),b=Quality.luma(src[x==w-1?i:i+1]);
+                int u=Quality.luma(src[y==0?i:i-w]),d=Quality.luma(src[y==h-1?i:i+w]);
+                int range=Math.max(l,Math.max(Math.max(a,b),Math.max(u,d)))-Math.min(l,Math.min(Math.min(a,b),Math.min(u,d)));
+                int r=c>>16&255,g=c>>8&255,bl=c&255;
+                boolean warm=r>g+8&&r-g<80&&g>bl&&g-bl<60&&bl>42;
+                boolean neutral=mono||Cartoon.spread(r,g,bl)<(l<45||l>208?19:10);
+                boolean stroke=range>55&&(l<44||l>220);
+                float detail=(l-(a+b+u+d)*.25f)*(range<7?0:warm?.08f:range>64?.16f:.38f);
+                detail=Math.max(-16,Math.min(16,detail));
+                int target=neutral?0xff000000|l*0x010101:SpectraRange.map(c);
+                if(ordered){
+                    // No carry between pixels. Use the finer tonal steps of the 16x16
+                    // grid on gradients and a compact 8x8 grid on textured regions.
+                    int lift=Math.round(detail*edge/100f);
+                    if(lift!=0){
+                        int adjusted=Ultra.rgb((target>>16&255)+lift,(target>>8&255)+lift,(target&255)+lift);
+                        target=SpectraRange.map(adjusted);
+                    }
+                    int local=stroke?strength*(100-edge)/100:strength;
+                    int pick=screen(target,x,y,local,range>36&&!warm);
+                    p[i]=Photo.palette[pick];
+                    raw[i/2]|=(byte)(Photo.codes[pick]<<((i&1)==0?4:0));
+                    continue;
+                }
+                float incoming=stroke?.18f:1f;
+                float mean=(row[q]+row[q+1]+row[q+2])/3;
+                for(int k=0;k<3;k++){
+                    float error=neutral?mean:warm?.7f*row[q+k]+.3f*mean:row[q+k];
+                    rgb[k]=Render.clip(Math.round((target>>(16-8*k)&255)+detail+incoming*error));
+                }
+                int win=0,best=Integer.MAX_VALUE;
+                for(int j=0;j<(neutral?2:6);j++){
+                    int ink=Photo.palette[j],dr=rgb[0]-(ink>>16&255),dg=rgb[1]-(ink>>8&255),db=rgb[2]-(ink&255);
+                    int score=3*dr*dr+4*dg*dg+2*db*db;
+                    if(warm&&(j==4||j==5))score+=14000;
+                    if(score<best){best=score;win=j;}
+                }
+                if(!neutral)win=SpectraRange.constrain(target,rgb,win);
+                int color=p[i]=Photo.palette[win];
+                raw[i/2]|=(byte)(Photo.codes[win]<<((i&1)==0?4:0));
+                int[] kernel=Render.kernels[0];
+                for(int j=0;j<kernel.length;j+=3){
+                    int dx=dir*kernel[j],dy=kernel[j+1];
+                    if(x+dx<0||x+dx>=w||y+dy>=h)continue;
+                    int other=src[i+dy*w+dx];
+                    int jump=Math.max(Math.abs(r-(other>>16&255)),Math.max(Math.abs(g-(other>>8&255)),Math.abs(bl-(other&255))));
+                    float gate=1-Math.min(1,Math.max(0,jump-12)/68f)*(.55f+.0045f*edge);
+                    float weight=kernel[j+2]*strength*gate*(stroke?.3f:1f)/1600f;
+                    float[] dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=weight*(rgb[k]-(color>>(16-8*k)&255));
+                }
+            }
+            float[] tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
+        }
+        return raw;
+    }
+}

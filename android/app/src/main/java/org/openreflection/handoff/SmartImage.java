@@ -1,0 +1,102 @@
+package org.openreflection.handoff;
+
+import java.util.*;
+
+/** Bounded CPU analysis of the framed source before adjustments and quantisation. */
+final class SmartImage {
+    private static int limit(double value,int lo,int hi){
+        return Math.max(lo,Math.min(hi,(int)Math.round(value)));
+    }
+    private static int percentile(int[] bins,int count,double p){
+        int total=0;
+        for(int i=0;i<256;i++)if((total+=bins[i])>=count*p)return i;
+        return 255;
+    }
+    static List<Map<String,Object>> suggest(int[] pixels,int left,int top,int right,int bottom,boolean advanced){
+        left=Math.max(0,left);right=Math.min(1200,right);
+        top=Math.max(0,top);bottom=Math.min(1600,bottom);
+        if(right<=left||bottom<=top)throw new IllegalArgumentException("Move the photo inside the frame first.");
+        int[] histogram=new int[256];
+        int count=0;
+        double gray=0,purple=0,skin=0,green=0,blue=0,warm=0,flat=0,edges=0,gradient=0;
+        double dark=0,white=0,gamut=0,chroma=0;
+        int step=Math.max(1,(int)Math.sqrt((right-left)*(bottom-top)/60000.));
+        // Sample within each cell to avoid locking to repeating text or screentones.
+        Random jitter=new Random(621);
+        for(int row=top;row<bottom;row+=step)for(int col=left;col<right;col+=step){
+            int y=row+jitter.nextInt(Math.min(step,bottom-row));
+            int x=col+jitter.nextInt(Math.min(step,right-col));
+            int i=y*1200+x,c=pixels[i],r=c>>16&255,g=c>>8&255,b=c&255;
+            int l=Quality.luma(c),spread=Cartoon.spread(r,g,b);
+            histogram[l]++;count++;chroma+=spread;
+            if(l<55)dark++;
+            if(l>225)white++;
+            if(spread<16)gray++;
+            else {
+                if(Math.abs(r-g)+b>255)gamut++;
+                if(r>g+15&&b>g+18&&r*2>b)purple++;
+                if(r>95&&r>g+9&&g>b+3&&g-b<55&&r-g<76&&b>45)skin++;
+                if(g>r+12&&g>b+6)green++;
+                if(b>r+20&&b>g-6)blue++;
+                if(r>b+95&&r>g+20)warm++;
+            }
+            int dx=Math.abs(l-Quality.luma(pixels[x+2<right?i+2:i]));
+            int dy=Math.abs(l-Quality.luma(pixels[y+2<bottom?i+2400:i]));
+            int delta=Math.max(dx,dy);
+            if(delta<=2)flat++;
+            else if(delta<=12)gradient++;
+            else if(delta>47)edges++;
+        }
+        double n=count;
+        gray/=n;purple/=n;skin/=n;green/=n;blue/=n;warm/=n;flat/=n;
+        edges/=n;gradient/=n;dark/=n;white/=n;gamut/=n;chroma/=n;
+        int lo=percentile(histogram,count,.05),mid=percentile(histogram,count,.5),hi=percentile(histogram,count,.95);
+        boolean mono=gray>.992,lines=flat>.48&&edges>.035;
+        Profile profile=Profile.STANDARD;
+        String color="Spectra 6",reason="Balanced tones";
+        if(white>.59&&edges>.018&&gray>.78){
+            profile=Profile.DOCUMENT;reason="High contrast on light paper";
+        }else if(mono&&lines){
+            profile=Profile.MANGA;reason="Monochrome line work";
+        }else if(purple>.085){
+            profile=Profile.ORCHID;color="Amethyst 6";reason="Violet and magenta";
+        }else if(lines&&chroma>23){
+            profile=Profile.ANIME;color="Soft Anime";reason="Flat fills and strong contours";
+        }else if(skin>.18&&warm<.55){
+            profile=Profile.PEOPLE;color="Porcelain 6";reason="Warm skin-like tones";
+        }else if(dark>.45&&chroma>38){
+            profile=Profile.NEON;color="Shadow 6";reason="Colour in deep shadows";
+        }else if(warm>.30){
+            profile=Profile.SUNSET;color="Ember 6";reason="Warm reds and golds";
+        }else if(green>.12||blue>.25){
+            profile=green>.12?Profile.NATURE:Profile.SEA;color="Lagoon 6";reason="Greens and blues";
+        }else if(dark>.38){
+            color="Shadow 6";reason="Deep shadows";
+        }else if(white>.32&&chroma>14){
+            profile=Profile.WASH;color="Silk 6";reason="Light pastel tones";
+        }else if(chroma>30&&gamut<.08)color="Chroma 6";
+        boolean text=profile==Profile.DOCUMENT||profile==Profile.MANGA;
+        boolean soft=profile==Profile.PEOPLE||profile==Profile.WASH;
+        List<Map<String,Object>> results=new ArrayList<>();
+        for(int k=0;k<3;k++){
+            Map<String,Object> m=new LinkedHashMap<>();
+            m.put("title",k==0?reason:k==1?"Softer tones":"Crisper detail");
+            m.put("profile",profile.title);
+            m.put("color",k==0?color:k==1?"Silk 6":mono?"Spectra 6":"Chrome 6");
+            m.put("gradient",profile!=Profile.MANGA&&(k==2||k==0&&profile==Profile.STANDARD&&gradient>.24));
+            m.put("Brightness",text?0:limit((124-mid)*.105+(k==1?4:0),-7,14));
+            m.put("Contrast",limit(100+(195-hi+lo)*.075+(k==2?7:k==1?-5:0),94,119));
+            m.put("Saturation",mono?100:limit(108-.11*chroma-18*gamut+(k==1?-5:k==2?4:0),90,114));
+            m.put("Sharpness",limit((soft?15:32)-edges*55+(k==2?18:k==1?-10:0),5,54));
+            m.put("Clarity",limit((soft?5:13)+10*gradient+(k==2?10:k==1?-6:0),0,32));
+            m.put("Edges",limit(profile.edges+(k==2?8:0),35,100));
+            m.put("Strength",text||lines?100:k==1?92:100);
+            m.put("Shadows",text?0:limit(dark*18,0,11));
+            m.put("Highlights",text?0:limit(white*14,0,9));
+            m.put("Purple",purple>.085?limit(8-12*gamut,0,8):0);
+            if(advanced)m.put("Text protection",text?1:0);
+            results.add(m);
+        }
+        return results;
+    }
+}

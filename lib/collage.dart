@@ -1,0 +1,477 @@
+part of 'main.dart';
+
+const _styles=['Grid','Columns','Cover','Offset','Mosaic','Cascade','Triptych','Film','Pinned','Hanging','Scatter'];
+const _papers=['Porcelain','Ink','Sand','Lilac','Sage','Cork'];
+const _colors=[0xfffaf9f5,0xff20212a,0xffe6dbc7,0xffdfd4ee,0xffc5d4ca,0xffb88961];
+const _page=Size(1200,1600);
+const _zero=Offset.zero;
+Offset _turn(Offset p,double a)=>Offset(p.dx*math.cos(a)-p.dy*math.sin(a),p.dx*math.sin(a)+p.dy*math.cos(a));
+
+class CollagePrint {
+  final Rect frame;
+  final double angle;
+  final int style;
+  CollagePrint(this.frame,this.style,[this.angle=0]);
+  double get edge=>style>=7?frame.shortestSide*.062:0;
+  Rect get photo=>Rect.fromLTRB(frame.left+edge,frame.top+edge,
+    frame.right-edge,frame.bottom-edge*(style>=8?2.75:1));
+  Offset local(Offset point)=>frame.center+_turn(point-frame.center,-angle);
+}
+
+// All layouts use 1200 × 1600 coordinates. The seed changes only the board
+// arrangement. Dragging or changing paper cannot shuffle a user's pictures.
+List<CollagePrint> collagePlan(int count,int style,double margin,double gap,int seed){
+  final cells=<Rect>[];
+  final page=(Offset.zero&_page).deflate(margin);
+  void strips(Rect area,int n,{bool vertical=false,bool varied=false}){
+    final units=[for(int i=0;i<n;i++)varied?(i.isEven?1.22:.88):1.0];
+    final total=units.fold<double>(0,(a,b)=>a+b);
+    final length=((vertical?area.height:area.width)-gap*(n-1))/total;
+    double start=vertical?area.top:area.left;
+    for(final unit in units){
+      final span=unit*length;
+      cells.add(vertical?Rect.fromLTWH(area.left,start,area.width,span):
+        Rect.fromLTWH(start,area.top,span,area.height));
+      start+=span+gap;
+    }
+  }
+  void grid(Rect area,int n,{bool columns=false,bool stagger=false,int? rows}){
+    final length=columns?area.width:area.height;
+    final cross=columns?area.height:area.width;
+    final lines=(rows??math.sqrt(n*length/cross).round()).clamp(1,n).toInt();
+    final span=(length-gap*(lines-1))/lines;
+    for(int i=0;i<lines;i++){
+      final k=n~/lines+(i<n%lines?1:0);
+      final pos=i*(span+gap);
+      final lane=columns?Rect.fromLTWH(area.left+pos,area.top,span,area.height):
+        Rect.fromLTWH(area.left,area.top+pos,area.width,span);
+      final begin=cells.length;
+      strips(lane,k,vertical:columns,varied:stagger);
+      if(stagger&&i.isOdd){
+        for(int j=begin;j<cells.length;j++){
+          final r=cells[j];
+          cells[j]=columns?r.shift(Offset(0,2*(area.center.dy-r.center.dy))):
+            r.shift(Offset(2*(area.center.dx-r.center.dx),0));
+        }
+      }
+    }
+  }
+  switch(style){
+    case 0:grid(page,count);break;
+    case 1:grid(page,count,columns:true,rows:count<=5?2:3);break;
+    case 2:
+      final top=(page.height-gap)*(count==2? 0.61:count<6? 0.53:.39);
+      cells.add(Rect.fromLTWH(page.left,page.top,page.width,top));
+      grid(Rect.fromLTRB(page.left,page.top+top+gap,page.right,page.bottom),count-1);
+      break;
+    case 3:
+      final left=(page.width-gap)*(count>6? 0.45:.60);
+      final first=count<5?1:count<9?2:3;
+      strips(Rect.fromLTWH(page.left,page.top,left,page.height),first,vertical:true);
+      grid(Rect.fromLTRB(page.left+left+gap,page.top,page.right,page.bottom),count-first);
+      break;
+    case 4:
+      void split(Rect r,int n,int depth){
+        if(n==1){cells.add(r);return;}
+        final lead=n==3?1:(n/2).floor();
+        final ratio=n==3? 0.54:depth.isEven? 0.56:.43;
+        if(r.width>r.height){
+          final d=r.left+(r.width-gap)*ratio;
+          split(Rect.fromLTRB(r.left,r.top,d,r.bottom),lead,depth+1);
+          split(Rect.fromLTRB(d+gap,r.top,r.right,r.bottom),n-lead,depth+1);
+        }else{
+          final d=r.top+(r.height-gap)*ratio;
+          split(Rect.fromLTRB(r.left,r.top,r.right,d),lead,depth+1);
+          split(Rect.fromLTRB(r.left,d+gap,r.right,r.bottom),n-lead,depth+1);
+        }
+      }
+      split(page,count,0);break;
+    case 5:grid(page,count,columns:true,stagger:true,rows:count==2?1:count<8?2:3);break;
+    case 6:
+      if(count<3){strips(page,count,vertical:true);break;}
+      final top=(page.height-2*gap)*.29;
+      final n=count~/3;
+      strips(Rect.fromLTWH(page.left,page.top,page.width,top),n);
+      grid(Rect.fromLTRB(page.left,page.top+top+gap,page.right,page.bottom-top-gap),count-2*n,rows:count<8?1:2);
+      strips(Rect.fromLTWH(page.left,page.bottom-top,page.width,top),n);
+      break;
+    case 7:grid(page,count,rows:count<=3?count:count<7?3:4);break;
+    default:grid(page,count);break;
+  }
+  final rng=math.Random(719+seed*391+style);
+  double random()=>rng.nextDouble()*2-1;
+  return [for(final r in cells)() {
+    if(style<8)return CollagePrint(r,style);
+    final scatter=style==10,hanging=style==9;
+    final angle=random()*(scatter? 0.21:hanging? 0.065:.105);
+    final padding=hanging?34.0:12.0;
+    final span=math.min(r.width,(r.height-padding)*.90);
+    final width=span*(scatter?1.05+random()*.075:.90);
+    final center=r.center+Offset(random()*(scatter? 0.14:.035)*span,
+      hanging?14:random()*(scatter? 0.105:.045)*span);
+    final allowed=math.min(1176/(math.cos(angle)+math.sin(angle).abs()/.9),
+      1576/(math.cos(angle)/.9+math.sin(angle).abs()));
+    final w=math.min(width,allowed),h=w/.90;
+    final x=(math.cos(angle)*w+math.sin(angle).abs()*h)/2+10;
+    final y=(math.cos(angle)*h+math.sin(angle).abs()*w)/2+10;
+    return CollagePrint(Rect.fromCenter(center:Offset(center.dx.clamp(x,1200-x).toDouble(),
+      center.dy.clamp(y,1600-y).toDouble()),width:w,height:h),style,angle);
+  }()];
+}
+
+class _Photo {
+  final int id;
+  final Size size;
+  final ui.Image thumb;
+  double zoom=1;
+  Offset focus=const Offset(.5,.5);
+  _Photo(this.id,this.size,this.thumb);
+  double scale(Rect rect)=>math.max(rect.width/size.width,rect.height/size.height)*zoom;
+  // Normalized crop centre follows the photo across template and order changes.
+  Rect crop(Rect rect){
+    final s=scale(rect);
+    final w=math.min(1.0,rect.width/(size.width*s));
+    final h=math.min(1.0,rect.height/(size.height*s));
+    return Rect.fromLTWH((focus.dx-w/2).clamp(0.0,1-w).toDouble(),
+      (focus.dy-h/2).clamp(0.0,1-h).toDouble(),w,h);
+  }
+  void reset(){zoom=1;focus=const Offset(.5,.5);}
+}
+
+class _Collage {
+  final photos=<_Photo>[];
+  int style=0,paper=0,seed=0;
+  double margin=42,gap=20,radius=12;
+  int get count=>photos.isEmpty?5:photos.length;
+  List<CollagePrint> get frames=>collagePlan(count,style,margin,gap,seed);
+}
+
+class _BoardPainter extends CustomPainter{
+  final _Collage model;
+  final int selected;
+  final int? sample;
+  final List<ui.Image>? full;
+  _BoardPainter(this.model,{this.selected=-1,this.sample,this.full});
+  @override bool shouldRepaint(_BoardPainter old)=>true;
+  @override void paint(Canvas c,Size size){
+    final style=sample??model.style;
+    final frames=collagePlan(model.count,style,model.margin,model.gap,model.seed);
+    final miniature=sample!=null;
+    final pen=Paint()..isAntiAlias=true;
+    void fill(Rect r,Color color)=>c.drawRect(r,pen..color=color);
+    c.save();
+    c.scale(size.width/1200,size.height/1600);
+    c.clipRect(_zero&_page);
+    fill(_zero&_page,Color(_colors[model.paper]));
+    if(model.paper==5&&!miniature){
+      final rng=math.Random(437);
+      for(int i=0;i<6200;i++){
+        c.drawCircle(Offset(rng.nextDouble()*1200,rng.nextDouble()*1600),1+rng.nextDouble()*2,
+          pen..color=i.isEven?const Color(0x30fff3d0):const Color(0x30563221));
+      }
+    }
+    if(style==9){
+      for(final top in collagePlan(model.count,0,model.margin,model.gap,0).map((r)=>r.frame.top).toSet()){
+        final y=top+8;
+        c.drawPath(Path()..moveTo(0,y)..quadraticBezierTo(600,y+36,1200,y),
+          Paint()..color=const Color(0xff705139)..style=PaintingStyle.stroke..strokeWidth=6);
+      }
+    }
+    for(int i=0;i<frames.length;i++){
+      final tile=frames[i],r=tile.frame,inner=tile.photo;
+      c.save();c.translate(r.center.dx,r.center.dy);c.rotate(tile.angle);c.translate(-r.center.dx,-r.center.dy);
+      final corner=Radius.circular(math.min(model.radius,style>=7?tile.edge*.38:inner.shortestSide*.30));
+      if(style>=7){
+        final card=RRect.fromRectAndRadius(r,corner);
+        if(!miniature)c.drawRRect(card.shift(const Offset(3,8)),Paint()
+          ..color=const Color(0x58000000)..maskFilter=const MaskFilter.blur(BlurStyle.normal,7));
+        c.drawRRect(card,pen..color=style==7?const Color(0xff17171b):const Color(0xfffffdf6));
+        if(style==7){
+          final d=tile.edge*.54;
+          for(double x=r.left+tile.edge;x<r.right-tile.edge;x+=d*2.3){
+            for(final y in [r.top+tile.edge*.5,r.bottom-tile.edge*.5]){
+              fill(Rect.fromCenter(center:Offset(x,y),width:d,height:d*.78),const Color(0xffece7df));
+            }
+          }
+        }
+      }
+      final clip=RRect.fromRectAndRadius(inner,corner);
+      c.save();c.clipRRect(clip);
+      if(model.photos.isEmpty){
+        final shades=[0xff645189,0xffe3b693,0xffc9b2ea,0xff344961,0xff87b4b2];
+        fill(inner,Color(shades[i%5]));
+        c.drawCircle(inner.topLeft+Offset(inner.width*.68,inner.height*.32),inner.shortestSide*.135,
+          pen..color=const Color(0xaafff8dd));
+        c.drawPath(Path()..moveTo(inner.left,inner.bottom)..lineTo(inner.left+inner.width*.30,inner.top+inner.height*.46)
+          ..lineTo(inner.right,inner.bottom)..close(),pen..color=const Color(0x5530294f));
+      }else{
+        final photo=model.photos[i],image=full?[i]??photo.thumb;
+        final crop=full==null?photo.crop(inner):const Rect.fromLTWH(0,0,1,1);
+        final src=Rect.fromLTRB(crop.left*image.width,crop.top*image.height,crop.right*image.width,crop.bottom*image.height);
+        c.drawImageRect(image,src,inner,Paint()..filterQuality=miniature?FilterQuality.low:FilterQuality.medium);
+      }
+      c.restore();
+      if(style==8){
+        final pos=Offset(r.center.dx,r.top+tile.edge*.55);
+        c.drawCircle(pos+const Offset(2,3),tile.edge*.45,pen..color=Colors.black38);
+        c.drawCircle(pos,tile.edge*.43,pen..color=const Color(0xffbc453c));
+        c.drawCircle(pos-Offset(tile.edge*.13,tile.edge*.13),tile.edge*.12,pen..color=Colors.white70);
+      }else if(style==9){
+        final lane=collagePlan(model.count,0,model.margin,model.gap,0)[i].frame;
+        final x=r.center.dx/1200;
+        final cord=lane.top+8+72*x*(1-x);
+        final start=tile.local(Offset(r.center.dx,cord-9));
+        final peg=Rect.fromLTRB(start.dx-10,start.dy,start.dx+10,r.top+tile.edge*1.25);
+        fill(peg,const Color(0xffad7748));
+        fill(Rect.fromLTWH(start.dx-9,start.dy,7,peg.height),const Color(0xffe6b779));
+        fill(Rect.fromLTWH(start.dx-10,peg.center.dy,20,5),const Color(0xff534b49));
+      }else if(style==10){
+        c.save();c.translate(r.center.dx,r.top);c.rotate(i.isOdd? 0.06:-.05);
+        fill(Rect.fromCenter(center:_zero,width:r.width*.32,height:tile.edge*1.22),const Color(0xbce9dabc));
+        c.restore();
+      }
+      if(i==selected&&!miniature&&full==null){
+        for(final dark in [true,false])c.drawRRect(clip,Paint()..style=PaintingStyle.stroke
+          ..color=dark?Colors.black54:accent..strokeWidth=dark?11:6);
+      }
+      c.restore();
+    }
+    c.restore();
+  }
+}
+
+class LayoutEditor extends StatefulWidget{
+  const LayoutEditor({super.key});
+  @override State<LayoutEditor> createState()=>_LayoutEditorState();
+}
+
+// A session draft keeps the user's individual crops when returning from Edit.
+final _draftCollage=_Collage();
+
+Future<ui.Image> _decodePrint(Uint8List data)async{
+  final codec=await ui.instantiateImageCodec(data);
+  try{return (await codec.getNextFrame()).image;}finally{codec.dispose();}
+}
+
+class _LayoutEditorState extends State<LayoutEditor>{
+  final model=_draftCollage;
+  int selected=0,tab=0,tool=0;
+  bool busy=false;
+  String status='';
+  _Photo? get current=>model.photos.isEmpty?null:model.photos[selected];
+  Offset startFocus=_zero,startPoint=_zero;
+  double startZoom=1;
+  int touched=-1;
+  void update(VoidCallback fn){if(mounted)setState(fn);}
+  Future<void> prune()=>bridge.invokeMethod<void>('collageKeep',[for(final photo in model.photos)photo.id]);
+  Future<void> pick(String mode)async{
+    if(busy)return;
+    update((){busy=true;status='Opening photos…';});
+    final fresh=<_Photo>[];
+    try{
+      final items=await bridge.invokeMethod<List>('photos',mode!='Replace');
+      if(items==null||items.isEmpty||!mounted)return;
+      final n=items.length+(mode=='Add'?model.photos.length:0);
+      if(mode=='Replace'?n!=1:n<2||n>12)throw Exception(mode=='Replace'?'Choose one photo':'Use 2–12 photos in total');
+      for(final item in items){
+        final thumb=await _decodePrint(item['png']);
+        fresh.add(_Photo(item['id'],Size(item['w'].toDouble(),item['h'].toDouble()),thumb));
+      }
+      if(!mounted)return;
+      final old=<_Photo>[];
+      update((){
+        if(mode=='Replace'){
+          old.add(model.photos[selected]);model.photos[selected]=fresh.first;
+        }else{
+          if(mode!='Add'){old.addAll(model.photos);model.photos.clear();}
+          selected=model.photos.length;model.photos.addAll(fresh);
+        }
+        fresh.clear();
+      });
+      WidgetsBinding.instance.addPostFrameCallback((_){for(final p in old)p.thumb.dispose();});
+    }catch(e){if(mounted)notice(context,e);}
+    finally{
+      for(final p in fresh)p.thumb.dispose();
+      await prune();update(()=>busy=false);
+    }
+  }
+  void remove(){
+    final old=model.photos.removeAt(selected);
+    update(()=>selected=math.min(selected,model.photos.length-1));
+    WidgetsBinding.instance.addPostFrameCallback((_){old.thumb.dispose();});
+    prune();
+  }
+  void reorder(int direction){
+    update((){
+      final next=(selected+direction)%model.count;
+      final p=model.photos.removeAt(selected);model.photos.insert(next,p);selected=next;
+    });
+  }
+  Future<void> finish()async{
+    if(busy||current==null)return;
+    update((){busy=true;status='Preparing collage…';});
+    final full=<ui.Image>[];
+    try{
+      final frames=model.frames;
+      for(int i=0;i<frames.length;i++){
+        final p=model.photos[i],rect=frames[i].photo,src=p.crop(rect);
+        update(()=>status='Preparing photo ${i+1} of ${frames.length}');
+        final bytes=await bridge.invokeMethod<Uint8List>('collageCrop',{
+          'id':p.id,'scale':p.scale(rect),'left':src.left,'right':src.right,'top':src.top,'bottom':src.bottom,
+        });
+        full.add(await _decodePrint(bytes!));
+      }
+      final recorder=ui.PictureRecorder();
+      _BoardPainter(model,full:full).paint(Canvas(recorder),_page);
+      final picture=recorder.endRecording();
+      try{
+        final image=await picture.toImage(1200,1600);
+        try{
+          final bytes=await image.toByteData(format:ui.ImageByteFormat.png);
+          await bridge.invokeMethod('design',bytes!.buffer.asUint8List());
+        }finally{image.dispose();}
+      }finally{picture.dispose();}
+      if(mounted)Navigator.pop(context,true);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{for(final p in full)p.dispose();update(()=>busy=false);}
+  }
+  int hit(Offset p){
+    final frames=model.frames;
+    for(int i=frames.length-1;i>=0;i--){
+      if(frames[i].frame.contains(frames[i].local(p)))return i;
+    }
+    return -1;
+  }
+  Widget board()=>Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
+    final scale=1200/box.maxWidth;
+    return GestureDetector(key:const Key('collage-board'),behavior:HitTestBehavior.opaque,
+      onTapUp:(d){
+        if(current==null){pick('New');return;}
+        final index=hit(d.localPosition*scale);
+        if(index>=0)update((){selected=index;tab=1;});
+      },
+      onScaleStart:(d){
+        if(current==null)return;
+        touched=hit(d.localFocalPoint*scale);
+        if(touched<0)return;
+        update(()=>selected=touched);
+        final frame=model.frames[touched];
+        startZoom=current!.zoom;startFocus=current!.crop(frame.photo).center;
+        startPoint=frame.local(d.localFocalPoint*scale)-frame.photo.center;
+      },
+      onScaleUpdate:(d){
+        if(touched<0||current==null)return;
+        final frame=model.frames[touched],p=current!;
+        final point=frame.local(d.localFocalPoint*scale)-frame.photo.center;
+        update((){
+          p.zoom=(startZoom*d.scale).clamp(1.0,5.0).toDouble();
+          final delta=(startPoint*(p.zoom/startZoom)-point)/p.scale(frame.photo);
+          p.focus=startFocus+Offset(delta.dx/p.size.width,delta.dy/p.size.height);
+          p.focus=p.crop(frame.photo).center;
+        });
+      },
+      onScaleEnd:(_)=>touched=-1,
+      child:ClipRect(child:CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:selected))),
+    );
+  })));
+  Widget stylePicker()=>ListView.separated(scrollDirection:Axis.horizontal,
+    padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
+    separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_styles.length,
+    itemBuilder:(_,i)=>Semantics(selected:model.style==i,button:true,child:InkWell(
+      borderRadius:BorderRadius.circular(14),onTap:()=>update(()=>model.style=i),
+      child:Container(width:84,decoration:BoxDecoration(
+        borderRadius:BorderRadius.circular(14),color:i==model.style?accent.withOpacity(.15):null,
+        border:Border.all(color:i==model.style?accent:Colors.transparent)),
+        child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+          ClipRRect(borderRadius:BorderRadius.circular(4),child:CustomPaint(
+            size:const Size(45,60),painter:_BoardPainter(model,sample:i))),
+          const SizedBox(height:5),
+          FittedBox(fit:BoxFit.scaleDown,child:Text(_styles[i],style:TextStyle(color:i==model.style?accent:Colors.white70,fontSize:13))),
+        ])),
+    )));
+  Widget spacing(){
+    final val=[model.margin,model.gap,model.radius][tool];
+    return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+      Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+        for(int i=0;i<3;i++)TextButton(onPressed:()=>update(()=>tool=i),
+          child:Text(['Margin','Gap','Corners'][i],style:TextStyle(color:tool==i?accent:Colors.white60))),
+      ]),
+      Row(children:[
+        Expanded(child:Slider(value:val,max:[100.0,58.0,80.0][tool],onChanged:(x)=>update((){
+          if(tool==0)model.margin=x;else if(tool==1)model.gap=x;else model.radius=x;
+        }))),
+        SizedBox(width:56,child:Text('${val.round()} px')),
+      ]),
+    ]);
+  }
+  Widget papers()=>ListView(scrollDirection:Axis.horizontal,children:[
+    for(int i=0;i<_papers.length;i++)InkWell(onTap:()=>update(()=>model.paper=i),
+      child:SizedBox(width:82,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+        Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:Color(_colors[i]),
+          border:Border.all(color:i==model.paper?accent:Colors.white24,width:3)),child:i==model.paper?
+            Icon(Icons.check,color:i==1?Colors.white:Colors.black):null),
+        const SizedBox(height:7),Text(_papers[i],style:const TextStyle(fontSize:13)),
+      ]))),
+  ]);
+  Widget cropTools(){
+    final p=current;
+    if(p==null)return Center(child:TextButton(onPressed:()=>pick('New'),child:const Text('Choose 2–12 photos')));
+    return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+      Row(children:[
+        IconButton(tooltip:'Previous position',onPressed:()=>reorder(-1),icon:const Icon(Icons.arrow_back)),
+        Text('${selected+1} / ${model.count}'),
+        IconButton(tooltip:'Next position',onPressed:()=>reorder(1),icon:const Icon(Icons.arrow_forward)),
+        const Spacer(),
+        IconButton(tooltip:'Replace photo',onPressed:()=>pick('Replace'),icon:const Icon(Icons.swap_horiz)),
+        IconButton(tooltip:'Remove photo',onPressed:model.count>2?remove:null,icon:const Icon(Icons.remove_circle_outline)),
+      ]),
+      Row(children:[
+        const SizedBox(width:12),const Icon(Icons.zoom_in,size:21),
+        Expanded(child:Slider(value:p.zoom,min:1,max:5,onChanged:(v)=>update((){
+          p.zoom=v;p.focus=p.crop(model.frames[selected].photo).center;
+        }))),
+        TextButton(onPressed:()=>update(p.reset),child:const Text('Reset')),
+      ]),
+    ]);
+  }
+  @override Widget build(BuildContext context){
+    final empty=current==null;
+    return PopScope(canPop:!busy,child:Scaffold(
+      appBar:AppBar(title:const Text('Collage'),actions:[
+        if(!empty)PopupMenuButton<String>(enabled:!busy,icon:const Icon(Icons.add_photo_alternate_outlined),
+          onSelected:pick,itemBuilder:(_)=>[
+            if(model.count<12)const PopupMenuItem(value:'Add',child:Text('Add photos')),
+            const PopupMenuItem(value:'New',child:Text('Replace all photos')),
+          ]),
+      ]),
+      body:SafeArea(child:AbsorbPointer(absorbing:busy,child:Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Expanded(child:board()),
+          SizedBox(height:46,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+            Flexible(child:Text(busy?status:empty?'Sample layout · Choose photos to begin':
+              'Drag to frame · Pinch to zoom',textAlign:TextAlign.center,
+              style:const TextStyle(fontSize:13,color:Colors.white70))),
+            if(model.style>=8)TextButton.icon(icon:const Icon(Icons.shuffle,size:18),
+              onPressed:()=>update(()=>model.seed++),label:const Text('Shuffle')),
+          ])),
+          Material(color:surface,borderRadius:BorderRadius.circular(24),clipBehavior:Clip.antiAlias,
+            child:Column(children:[
+              SizedBox(height:112,child:[stylePicker,cropTools,spacing,papers][tab]()),
+              const Divider(height:1,color:Colors.white12),
+              Row(children:[
+                for(int i=0;i<4;i++)Expanded(child:InkWell(onTap:()=>update(()=>tab=i),
+                  child:SizedBox(height:62,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+                    Icon([Icons.dashboard_outlined,Icons.crop,Icons.space_bar,Icons.palette_outlined][i],
+                      color:i==tab?accent:Colors.white60,size:21),
+                    const SizedBox(height:3),Text(['Layout','Photo','Spacing','Paper'][i],
+                      style:TextStyle(color:i==tab?accent:Colors.white70,fontSize:13)),
+                  ])))),
+              ]),
+            ])),
+          const SizedBox(height:10),
+          FilledButton.icon(icon:Icon(empty?Icons.collections_outlined:Icons.arrow_forward),
+            onPressed:busy?null:empty?()=>pick('New'):finish,
+            label:Text(empty?'Choose 2–12 photos':'Open in editor')),
+        ]))))));
+  }
+}

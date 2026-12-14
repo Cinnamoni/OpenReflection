@@ -1,0 +1,408 @@
+part of 'main.dart';
+
+void notice(BuildContext context,Object text){
+  if(context.mounted)ScaffoldMessenger.of(context)
+    ..clearSnackBars()..showSnackBar(SnackBar(content:Text(text.toString())));
+}
+
+Future<T?> openPage<T>(BuildContext context,Widget child)=>
+  Navigator.push<T>(context,MaterialPageRoute(builder:(_)=>child));
+
+Widget rowTile(IconData icon,String label,VoidCallback? action,{String? detail})=>
+  ListTile(leading:Icon(icon,color:accent),title:Text(label),
+    subtitle:detail==null?null:Text(detail),trailing:const Icon(Icons.chevron_right),
+    onTap:action);
+
+Widget group(List<Widget> items)=>Padding(padding:const EdgeInsets.only(bottom:18),
+  child:Material(color:surface,borderRadius:BorderRadius.circular(20),
+    clipBehavior:Clip.antiAlias,child:Column(children:items)));
+
+class Review extends StatefulWidget {
+  final Uint8List image;
+  final String title;
+  final bool extra;
+  const Review(this.image,this.title,{this.extra=true,super.key});
+  @override State<Review> createState()=>_ReviewState();
+}
+
+class _ReviewState extends State<Review>{
+  bool locked=false,preparing=false,done=false;
+  String label='Start sending, then tap the frame.',log='';
+  int percent=-1;
+  Timer? timer;
+  int epoch=0;
+  @override void dispose(){timer?.cancel();super.dispose();}
+  Future<void> run(String action)async{
+    timer?.cancel();
+    final id=++epoch;
+    if(action!='progress')setState((){locked=true;preparing=true;});
+    try{
+      final state=(await bridge.invokeMethod<Map>(action,widget.extra))!;
+      if(!mounted||id!=epoch)return;
+      setState((){
+        locked=state['busy'];preparing=false;done=state['accepted'];
+        label=state['text'];percent=state['percent'];log=state['log'];
+      });
+      if(locked)timer=Timer(const Duration(milliseconds:180),()=>run('progress'));
+    }catch(e){
+      if(mounted&&id==epoch)setState((){locked=false;preparing=false;label=e.toString();});
+    }
+  }
+  Future<void> save(String action)async{
+    try{
+      if(await bridge.invokeMethod(action,widget.extra)==true&&mounted){
+        notice(context,action=='star'?'Saved to Favourites':'PNG exported');
+      }
+    }catch(e){if(mounted)notice(context,e);}
+  }
+  @override Widget build(BuildContext context)=>PopScope(
+    canPop:!locked,child:Scaffold(
+      appBar:AppBar(title:Text(widget.title),actions:[
+        if(!locked)PopupMenuButton<String>(
+          onSelected:(s){
+            if(s!='log'){save(s);return;}
+            showModalBottomSheet(context:context,showDragHandle:true,builder:(_)=>
+              SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:SelectableText(log))));
+          },itemBuilder:(_)=>[
+            const PopupMenuItem(value:'star',child:Text('Save to Favourites')),
+            const PopupMenuItem(value:'export',child:Text('Export PNG')),
+            if(log.isNotEmpty)const PopupMenuItem(value:'log',child:Text('Transfer diagnostics')),
+          ]),
+      ]),
+      body:SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:Column(
+        crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Expanded(child:InteractiveViewer(maxScale:10,child:Image.memory(widget.image,filterQuality:FilterQuality.none))),
+          const SizedBox(height:18),
+          Text(preparing?'Preparing…':label,textAlign:TextAlign.center,style:const TextStyle(fontSize:17)),
+          if(done&&widget.title=='Calibration chart')const Text('Wait for the refresh, then return to Calibration to photograph the chart.',textAlign:TextAlign.center),
+          const SizedBox(height:14),
+          if(locked||done)Row(children:[
+            Expanded(child:LinearProgressIndicator(value:percent<0?null:percent/100)),
+            if(percent>=0)Text('  $percent%')]),
+          const SizedBox(height:14),
+          FilledButton.icon(icon:Icon(done?Icons.check:locked?Icons.stop:Icons.nfc),
+            onPressed:preparing?null:done?()=>Navigator.pop(context,true):()=>run(locked?'stop':'send'),
+            label:Text(done?'Done':locked?'Stop':'Send to frame')),
+        ])))));
+}
+
+class Workspace extends StatefulWidget{
+  final Map<String,num>? edit;
+  final Uint8List? proof;
+  const Workspace(this.edit,this.proof,{super.key});
+  @override State<Workspace> createState()=>_WorkspaceState();
+}
+class _WorkspaceState extends State<Workspace>{
+  Map settings={},presets={};
+  bool loading=false;
+  @override void initState(){super.initState();load();}
+  Future<void> load()async{
+    try{
+      final opts=(await bridge.invokeMethod<Map>('settings'))!;
+      if(mounted)setState((){settings=opts;presets=jsonDecode(opts['presets']);});
+    }catch(e){if(mounted)notice(context,e);}
+  }
+  Future<void> task(Future<void> Function() work)async{
+    if(loading)return;
+    setState(()=>loading=true);
+    try{await work();}catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  void reader(String cmd)=>task(()async{
+    final data=await bridge.invokeMethod<Map>(cmd);
+    if(!mounted||data==null)return;
+    try{await openPage(context,Reader(data));}
+    finally{await bridge.invokeMethod('closeBook');await load();}
+  });
+  void sample(String cmd)=>task(()async{
+    final scan=await bridge.invokeMethod<Map>(cmd);
+    if(!mounted||scan==null)return;
+    try{
+      if(await openPage<bool>(context,ChartReview(scan))==true){
+        await bridge.invokeMethod('apply',true);await load();
+      }
+    }finally{await bridge.invokeMethod('releaseScan');}
+  });
+  Widget toggle(String key,String title)=>SwitchListTile(title:Text(title),value:settings[key]==true,
+    onChanged:(v)=>task(()async{
+      await bridge.invokeMethod('setting',{'key':key,'value':v});
+            await load();
+    }));
+  void storePreset()=>task(()async{
+    if(await saveLook(context,presets,widget.edit!) && mounted)await load();
+  });
+  @override Widget build(BuildContext context)=>PopScope(
+    canPop:!loading,child:Scaffold(appBar:AppBar(title:const Text('Studio')),
+    body:SafeArea(child:AbsorbPointer(absorbing:loading,child:Column(children:[
+      if(loading)const LinearProgressIndicator(),
+      Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
+        group([
+          rowTile(Icons.dashboard_outlined,'Create a layout',()async{
+            final made=await openPage<bool>(context,const LayoutEditor());
+            if(made==true&&mounted)Navigator.pop(context,'layout');
+          },detail:'Collage · 2–12 photos'),
+          rowTile(Icons.menu_book,'Open book',()=>reader('book'),detail:'EPUB, CBZ or PDF'),
+          if(settings['recent']==true)rowTile(Icons.bookmark_border,'Continue reading',()=>reader('resume')),
+        ]),
+        group([
+          for(final star in [true,false])rowTile(star?Icons.favorite_border:Icons.history,
+            star?'Favourites':'Sent photos',()=>openPage(context,LibraryGrid(star))),
+          toggle('keep','Keep sent photos'),
+        ]),
+        if(widget.edit!=null)group([
+          rowTile(Icons.add_circle_outline,'Save current look',storePreset),
+          rowTile(Icons.grid_view,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!))),
+          for(final name in presets.keys)ListTile(title:Text(name),onTap:()=>Navigator.pop(context,presets[name]),
+            trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>task(()async{
+              presets.remove(name);await bridge.invokeMethod('presets',jsonEncode(presets));await load();
+            }))),
+        ]),
+        group([
+          ListTile(title:const Text('Camera calibration'),subtitle:Text(settings['measured']==true?
+            settings['mix51']==true?'51 measured colours':'6 measured inks':'Using standard colours')),
+          rowTile(Icons.grid_on,'Review calibration chart',()=>task(()async{
+            final bytes=await bridge.invokeMethod<Uint8List>('chart');
+            if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Calibration chart'));
+          })),
+          const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text(
+            'Send the chart first. After the frame refreshes, photograph all four rings in even light without flash.')),
+          rowTile(Icons.photo_camera_outlined,'Photograph chart',()=>sample('camera')),
+          rowTile(Icons.photo_library_outlined,'Choose chart photo',()=>sample('sample')),
+          if(settings['measured']==true)rowTile(Icons.restart_alt,'Reset camera calibration',()=>task(()async{
+            final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+              title:const Text('Remove measured colours?'),actions:[
+                TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+                TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Reset'))]));
+            if(ok==true){await bridge.invokeMethod('apply',false);await load();}
+          })),
+        ]),
+        group([
+          toggle('fast','Fast Bluetooth transfer'),
+          toggle('advanced','Advanced adjustments'),
+          toggle('officialOff','Start with calibration Off'),
+          rowTile(Icons.more_horiz,'Classic Studio',()=>bridge.invokeMethod('studio'),
+            detail:'Legacy presets and specialist tools'),
+        ]),
+      ])),
+    ])))));
+}
+
+class LibraryGrid extends StatefulWidget{
+  final bool stars;
+  const LibraryGrid(this.stars,{super.key});
+  @override State<LibraryGrid> createState()=>_LibraryGridState();
+}
+class _LibraryGridState extends State<LibraryGrid>{
+  List? files;
+  bool loading=false;
+  final previews=<String,Future<Uint8List?>>{};
+  @override void initState(){super.initState();load();}
+  Future<void> load()async{
+    try{final result=await bridge.invokeMethod<List>('list',widget.stars);
+      if(mounted)setState(()=>files=result);}
+    catch(e){if(mounted)notice(context,e);}
+  }
+  Future<void> view(Map args)async{
+    if(loading)return;
+    setState(()=>loading=true);
+    try{
+      final bytes=await bridge.invokeMethod<Uint8List>('saved',args);
+      if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo'));
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:Text(widget.stars?'Favourites':'Sent photos')),
+    body:files==null?const Center(child:CircularProgressIndicator()):files!.isEmpty?
+      const Center(child:Text('No saved photos yet')):GridView.builder(
+      padding:const EdgeInsets.all(14),itemCount:files!.length,
+      gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:170,
+        crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:.75),
+      itemBuilder:(_,i){
+        final name=files![i] as String;
+        final args={'name':name,'stars':widget.stars};
+        return GestureDetector(onTap:()=>view(args),onLongPress:()async{
+          final remove=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+            title:const Text('Delete this saved photo?'),actions:[
+              TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+              TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
+          if(remove==true){await bridge.invokeMethod('remove',args);await load();}
+        },child:ClipRRect(borderRadius:BorderRadius.circular(12),
+          child:FutureBuilder<Uint8List?>(future:previews.putIfAbsent(name,()=>bridge.invokeMethod<Uint8List>('thumb',args)),
+            builder:(_,s)=>s.hasData?Image.memory(s.data!,fit:BoxFit.cover):ColoredBox(color:surface,
+              child:Icon(s.hasError?Icons.broken_image:Icons.image_outlined)))));
+      }));
+}
+
+class Reader extends StatefulWidget{
+  final Map data;
+  const Reader(this.data,{super.key});
+  @override State<Reader> createState()=>_ReaderState();
+}
+class _ReaderState extends State<Reader>{
+  late Map data=widget.data;
+  bool loading=false;
+  Future<void> page(int index,[Map changes=const {}])async{
+    if(loading||index<0||index>=data['count'])return;
+    setState(()=>loading=true);
+    try{
+      final next=await bridge.invokeMethod<Map>('page',{
+        for(final k in ['mono','manga','size','margin'])k:data[k],'page':index,...changes});
+      if(mounted&&next!=null)setState(()=>data=next);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  Future<void> jump()async{
+    int? at;
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text('Page 1–${data['count']}'),
+      content:TextField(keyboardType:TextInputType.number,autofocus:true,onChanged:(s)=>at=int.tryParse(s)),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Go'))]));
+    if(ok==true&&at!=null)await page(at!-1);
+  }
+  @override Widget build(BuildContext context){
+    final int n=data['page'];
+    return PopScope(canPop:!loading,child:Scaffold(
+      appBar:AppBar(title:Text(data['type']),actions:[
+        PopupMenuButton<String>(enabled:!loading,onSelected:(k){
+          if(k=='mono'||k=='manga'){page(n,{k:!data[k]});return;}
+          final size=k.startsWith('size');
+          final field=size?'size':'margin';
+          page(n,{field:(data[field]+(k.endsWith('+')?1:-1)*(size?4:12)).clamp(size?24:0,size?90:132)});
+        },itemBuilder:(_)=>[
+          for(final k in ['mono','manga'])CheckedPopupMenuItem(value:k,checked:data[k],
+            child:Text(k=='mono'?'Monochrome':'Manga')),
+          if(data['type']=='EPUB')...[
+            const PopupMenuItem(value:'size+',child:Text('Larger text')),
+            const PopupMenuItem(value:'size-',child:Text('Smaller text'))],
+          const PopupMenuItem(value:'margin+',child:Text('Wider margins')),
+          const PopupMenuItem(value:'margin-',child:Text('Narrower margins')),
+        ])]),
+      body:SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(
+        crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Expanded(child:InteractiveViewer(key:ValueKey(n),maxScale:8,child:Image.memory(data['preview']))),
+          if(loading)const LinearProgressIndicator(),
+          Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+            IconButton(onPressed:loading||n==0?null:()=>page(n-1),icon:const Icon(Icons.chevron_left)),
+            TextButton(onPressed:loading?null:jump,child:Text('${n+1} of ${data['count']}')),
+            IconButton(onPressed:loading||n+1>=data['count']?null:()=>page(n+1),icon:const Icon(Icons.chevron_right)),
+          ]),
+          FilledButton(onPressed:loading?null:()async{
+            final sent=await openPage<bool>(context,Review(data['preview'],'Page ${n+1}'));
+            if(sent==true&&mounted)await page(n+1);
+          },child:const Text('Review page')),
+        ])))));
+  }
+}
+
+class _Split extends CustomClipper<Path>{
+  final double fraction;
+  _Split(this.fraction);
+  @override Path getClip(Size size)=>Path()..addRect(Rect.fromLTWH(0,0,size.width*fraction,size.height));
+  @override bool shouldReclip(_Split old)=>fraction!=old.fraction;
+}
+
+class ChartReview extends StatefulWidget{
+  final Map data;
+  const ChartReview(this.data,{super.key});
+  @override State<ChartReview> createState()=>_ChartReviewState();
+}
+class _ChartReviewState extends State<ChartReview>{
+  late Int32List? colors=widget.data['colors'];
+  final taps=<Offset>[];
+  bool direct=false,working=false;
+  List<String> get names=>direct?['black','white','yellow','red','blue','green']:
+    ['top left','top right','bottom right','bottom left'];
+  void reset(bool six)=>setState((){taps.clear();colors=null;direct=six;});
+  Future<void> sample(Offset p)async{
+    if(working||taps.length>=names.length)return;
+    setState((){colors=null;taps.add(p);});
+    if(taps.length!=names.length)return;
+    setState(()=>working=true);
+    try{
+      final result=await bridge.invokeMethod<Int32List>('manual',[for(final t in taps)...[t.dx,t.dy]]);
+      if(mounted)setState(()=>colors=result);
+    }catch(e){if(mounted){taps.removeLast();notice(context,e);}}
+    finally{if(mounted)setState(()=>working=false);}
+  }
+  @override Widget build(BuildContext context){
+    final valid=(colors?.length??0)>=6;
+    return Scaffold(appBar:AppBar(title:const Text('Check colours')),body:SafeArea(
+      child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
+        Expanded(child:Center(child:AspectRatio(aspectRatio:widget.data['ratio'],
+          child:LayoutBuilder(builder:(_,box)=>GestureDetector(onTapUp:(d)=>sample(
+            Offset(d.localPosition.dx/box.maxWidth,d.localPosition.dy/box.maxHeight)),
+            child:Stack(fit:StackFit.expand,children:[
+              Image.memory(widget.data['photo'],fit:BoxFit.fill),
+              for(final p in taps)Positioned(left:p.dx*box.maxWidth-8,top:p.dy*box.maxHeight-8,
+                child:const Icon(Icons.adjust,size:16,color:Colors.cyan)),
+            ])))))),
+        const SizedBox(height:12),
+        Text(working?'Checking…':valid?'${colors!.length} colours detected. Verify the six inks before applying.':
+          direct?'Tap the ${names[taps.length]} square in the first row':
+          'Tap the centre of the ${names[taps.length]} ring',textAlign:TextAlign.center),
+        if(valid)Row(children:[for(final c in colors!.take(6))Expanded(child:Container(height:36,color:Color(c)))]),
+        Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          TextButton(onPressed:working?null:()=>reset(false),child:const Text('4 rings')),
+          TextButton(onPressed:working?null:()=>reset(true),child:const Text('6 inks')),
+          IconButton(onPressed:working||taps.isEmpty?null:()=>setState((){taps.removeLast();colors=null;}),
+            icon:const Icon(Icons.undo)),
+        ]),
+        FilledButton(onPressed:valid&&!working?()=>Navigator.pop(context,true):null,child:const Text('Apply calibration')),
+      ]))));
+  }
+}
+
+class CropSheet extends StatefulWidget{
+  final Uint8List image;
+  const CropSheet(this.image,{super.key});
+  @override State<CropSheet> createState()=>_CropSheetState();
+}
+class _CropSheetState extends State<CropSheet>{
+  double x=304,y=560;
+  bool busy=false;
+  Future<void> buildSheet()async{
+    setState(()=>busy=true);
+    try{
+      final b=await bridge.invokeMethod<Uint8List>('sheet',{'x':x.round(),'y':y.round()});
+      if(mounted&&b!=null)await openPage(context,Review(b,'Test sheet'));
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(
+    appBar:AppBar(title:const Text('Test sheet')),body:SafeArea(child:Padding(
+      padding:const EdgeInsets.all(16),child:Column(children:[
+        const Text('Drag to compare the same crop across six rendering settings.'),
+        Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
+          final scale=box.maxWidth/1200;
+          void move(Offset p)=>setState((){
+            x=(p.dx/scale-296).clamp(0.0,608.0);y=(p.dy/scale-240).clamp(0.0,1120.0);
+          });
+          return GestureDetector(onPanUpdate:(d)=>move(d.localPosition),onTapUp:(d)=>move(d.localPosition),
+            child:Stack(fit:StackFit.expand,children:[
+              Image.memory(widget.image),
+              Positioned(left:x*scale,top:y*scale,width:592*scale,height:480*scale,
+                child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:accent,width:3),
+                  boxShadow:const [BoxShadow(color:Colors.black54,spreadRadius:500,blurStyle:BlurStyle.outer)]))),
+            ]));
+        })))),
+        FilledButton(onPressed:busy?null:buildSheet,child:Text(busy?'Rendering six tiles…':'Build sheet')),
+      ])))));
+}
+
+
+const _framing={'x','y','zoom','flip','rotation','fill','paper','Border'};
+
+Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit)async{
+    String name='';
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Save current look'),content:TextField(autofocus:true,maxLength:40,
+        onChanged:(v)=>name=v.trim(),decoration:const InputDecoration(hintText:'Preset name')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
+        TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))]));
+    if(ok!=true||name.isEmpty)return false;
+    if(presets.containsKey(name))throw Exception('Choose a different name');
+    final look={...edit}..removeWhere((key,_)=>_framing.contains(key));
+    await bridge.invokeMethod('presets',jsonEncode({...presets,name:look}));
+    return true;
+}

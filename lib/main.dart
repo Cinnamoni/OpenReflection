@@ -1,0 +1,605 @@
+import 'dart:typed_data';
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+part 'studio.dart';
+part 'collage.dart';
+part 'options.dart';
+part 'proof.dart';
+
+const accent = Color(0xffd2afff);
+const surface = Color(0xff1e1d24);
+const bridge = MethodChannel('org.openreflection/studio');
+const adjustments = {
+  'Brightness': [-60,60,0], 'Contrast': [40,160,100],
+  'Saturation': [0,200,100], 'Sharpness': [0,100,0],
+  'Clarity': [0,100,0], 'Strength': [0,100,100],
+};
+const details={
+  'Edges':[-1,100,-1],'Texture mix':[0,100,55],'Pattern size':[4,32,16],
+  'Border':[0,120,0],'Lanczos3':[0,1,1],'PC-98':[0,1,0],'Pixel size':[2,10,4],
+  'Red':[-100,100,0],'Yellow':[-100,100,0],'Green':[-100,100,0],'Cyan':[-100,100,0],'Blue':[-100,100,0],'Purple':[-100,100,0],'Shadows':[-100,100,0],'Highlights':[-100,100,0]
+};
+const pro={'Exposure':[-20,20,0],'S-curve':[0,100,0],'Lab range':[0,100,0],'Text protection':[0,1,0]};
+const categories = {
+  'Frame': Icons.crop_rotate, 'Profile': Icons.auto_awesome_outlined,
+  'Looks': Icons.collections_bookmark_outlined, 'Color': Icons.palette_outlined, 'Dither': Icons.grain,
+  'Adjust': Icons.tune, 'Filter': Icons.filter_vintage_outlined,
+  'Mixer': Icons.color_lens_outlined, 'Texture': Icons.layers_outlined,
+};
+void main() => runApp(MaterialApp(
+  debugShowCheckedModeBanner:false,
+  theme:ThemeData(
+    colorScheme:ColorScheme.fromSeed(seedColor:accent,brightness:Brightness.dark)
+      .copyWith(primary:accent,surface:surface),
+    scaffoldBackgroundColor:const Color(0xff0c0b10),
+    splashFactory:InkRipple.splashFactory,
+    appBarTheme:const AppBarTheme(backgroundColor:Colors.transparent,centerTitle:true),
+    filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(
+      minimumSize:const Size(0,52), textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))),
+  ),
+  home:const Studio(),
+));
+
+class Studio extends StatefulWidget {
+  const Studio({super.key});
+  @override State<Studio> createState()=>_StudioState();
+}
+
+// All geometry is expressed in the same frame pixels as the native renderer.
+({Offset position,double zoom}) fillBounds(List source,Map<String,num> settings){
+  final rotated=(settings['rotation']!.toInt()~/90).isOdd;
+  final w=source[rotated?2:1] as int,h=source[rotated?1:2] as int;
+  final innerW=1200-4*settings['Border']!,innerH=1600-4*settings['Border']!;
+  final zoom=settings['zoom']!.clamp(1.0,6.0).toDouble();
+  final sx=innerW/w,sy=innerH/h;
+  final scale=(sx>sy?sx:sy)*zoom;
+  double limit(String axis,double overflow){
+    final extent=overflow>0?overflow/2:0.0;
+    return settings[axis]!.clamp(-extent,extent).toDouble();
+  }
+  return (position:Offset(limit('x',w*scale-innerW),limit('y',h*scale-innerH)),zoom:zoom);
+}
+
+class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
+  late final snap=AnimationController(vsync:this,duration:const Duration(milliseconds:190));
+  bool get hasTexture=>original!=null&&original![0]>=0;
+  void constrainFill(){
+    if(values['fill']!=1||original==null)return;
+    final target=fillBounds(original!,values);
+    values.addAll({'x':target.position.dx,'y':target.position.dy,'zoom':target.zoom});
+  }
+  Future<void> releaseFrame()async{
+    if(values['fill']!=1||!hasTexture){render();return;}
+    final target=fillBounds(original!,values);
+    final from=Offset(values['x']!.toDouble(),values['y']!.toDouble());
+    final previous=values['zoom']!.toDouble();
+    if((from-target.position).distance<.01&&previous==target.zoom){render();return;}
+    void move(){
+      final t=Curves.easeOutCubic.transform(snap.value);
+      final pos=Offset.lerp(from,target.position,t)!;
+      setState(()=>values.addAll({'x':pos.dx,'y':pos.dy,'zoom':previous+(target.zoom-previous)*t}));
+    }
+    snap.addListener(move);
+    try{
+      await snap.forward(from:0).orCancel;
+      if(mounted)render();
+    }on TickerCanceled{
+      // A new gesture or edit owns the preview now.
+    }finally{snap.removeListener(move);}
+  }
+
+  Uint8List? reference;
+  Map<String,num>? referenceSettings;
+  double split=.5;
+  Map catalog={};
+  bool advanced=false;
+  Map<String,List<int>> get sliders=>{...adjustments,...details,if(advanced)...pro};
+  Future<void> studio()async{
+    final snap=await snapshot();
+    if(!mounted)return;
+    final output=await openPage(context,Workspace(snap!=null?values:null,snap));
+    if(!mounted)return;
+    await load();
+    if(!mounted)return;
+    if(output=='layout'){
+      await newPhoto();
+    }else if(output is Map){
+      final preset=Map<String,num>.from(output)..removeWhere((key,_)=>_framing.contains(key));
+      if(catalog['Color'][preset['Color']]=='')preset['Color']=0;
+      editing=true;change({for(int i=0;i<27;i++)'mix$i':0,...preset});
+    }else if(values.isNotEmpty){render();}
+  }
+  Map<String,num> values={};
+  final history=<Map<String,num>>[];
+  String tab='Frame',adjust='Brightness';
+  bool editing=false,busy=false,picking=false,failed=false;
+  Uint8List? proof;
+  Timer? timer;
+  int generation=0;
+  double startZoom=1;
+  Offset origin=Offset.zero, anchor=Offset.zero;
+  bool get ready=>!busy&&!failed&&!picking&&(proof!=null||texture!=null);
+  bool analysing=false;
+  double progress=0;
+  Future<void> smartAuto()async{
+    if(!ready||analysing)return;
+    final ticket=generation;
+    setState((){analysing=true;progress=0;});
+    try{
+      final rows=await bridge.invokeListMethod<dynamic>('smartImage');
+      if(!mounted||!editing||ticket!=generation||rows==null||rows.isEmpty)return;
+      Map<String,num> settings(Map row){
+        final result={...defaults,
+          for(final k in ['rotation','flip','fill','zoom','x','y','Border','paper']) k:values[k]!,
+          for(final k in sliders.keys)if(row[k] is num) k:row[k] as num};
+        int index(String key,String name){
+          final id=(catalog[key] as List).indexOf(name);
+          if(id<0)throw StateError('Missing $name');
+          return id;
+        }
+        result['Profile']=index('Profile',row['profile']);
+        result['Color']=values['Color']==0?0:index('Color',row['color']);
+        result['Dither']=0;
+        return result;
+      }
+      // Evaluate actual settings maps. The same maps drive the proof tiles and final render.
+      final candidates=<Map<String,num>>[];
+      final seen=<String>{};
+      for(final row in rows){
+        final base=settings(row as Map);
+        final profile=row['profile'];
+        final modes=catalog[profile=='Manga'?'Mono':'Dither'] as List;
+        final alternate=(catalog['Profile'] as List).indexOf(
+          profile=='Standard'?'Nature':profile=='Manga'?'Document':'Standard');
+        void add(Map<String,num> c){
+          if(seen.add(jsonEncode(c)))candidates.add(c);
+        }
+        add(base);
+        for(final mode in ['Perceptual','Adaptive regional','Adaptive ordered',if(row['gradient']==true)'Gradient']){
+          final d=modes.indexOf(mode);
+          if(d>=0)add({...base,'Dither':d});
+        }
+        if(alternate>0&&profile!='Manga'){
+          final perceptual=modes.indexOf('Perceptual');
+          add({...base,'Profile':alternate,'Dither':0});
+          if(perceptual>=0)add({...base,'Profile':alternate,'Dither':perceptual});
+        }
+      }
+      final ranked=<({int id,double score})>[];
+      for(int i=0;i<candidates.length;i++){
+        if(!mounted||!editing||ticket!=generation)return;
+        final score=await bridge.invokeMethod<num>('scorePreview',candidates[i]);
+        if(!mounted||!editing||ticket!=generation)return;
+        if(score!=null&&score.isFinite)ranked.add((id:i,score:score.toDouble()));
+        setState(()=>progress=(i+1)/candidates.length);
+      }
+      if(ranked.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
+      ranked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
+      final best=ranked.take(3).toList();
+      final choices=[for(final rank in best)candidates[rank.id]];
+      String scoreLabel(int i)=>'${best[i].score.toStringAsFixed(1)}/100';
+      change(choices.first);
+      final id=generation;
+      ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(
+        duration:const Duration(seconds:12),
+        content:Text("Auto · ${catalog['Profile'][choices.first['Profile']]}\nEstimated ${scoreLabel(0)}"),
+        action:SnackBarAction(label:'Compare',onPressed:()async{
+          if(!mounted||id!=generation||!editing)return;
+          final previews=[for(final c in choices)bridge.invokeMethod<Uint8List>(
+            'optionPreview',{...c,'previewWidth':600})];
+          final choice=await showModalBottomSheet<int>(context:context,useSafeArea:true,
+            isScrollControlled:true,backgroundColor:surface,showDragHandle:true,
+            builder:(_)=>SafeArea(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+              const Text('Auto suggestions',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
+              Padding(padding:const EdgeInsets.symmetric(horizontal:22,vertical:8),
+                child:Text('Estimated from ${ranked.length} drafts using colour, structure and grain',
+                  textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:13))),
+              for(int i=0;i<choices.length;i++)Padding(
+                padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),
+                child:Material(color:i==0?const Color(0xff3a3049):const Color(0xff292831),
+                  clipBehavior:Clip.antiAlias,borderRadius:BorderRadius.circular(18),
+                  child:InkWell(onTap:()=>Navigator.pop(_,i),child:Padding(
+                    padding:const EdgeInsets.all(10),child:Row(children:[
+                      ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(
+                        width:84,height:112,child:FutureBuilder<Uint8List?>(
+                          future:previews[i],builder:(_,s)=>s.hasData?Image.memory(s.data!,fit:BoxFit.cover):
+                            s.connectionState==ConnectionState.done?const Icon(Icons.broken_image_outlined):
+                            const Center(child:CircularProgressIndicator(strokeWidth:2))))),
+                      const SizedBox(width:12),
+                      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                        Text(scoreLabel(i),style:const TextStyle(color:accent,fontSize:17,fontWeight:FontWeight.w600)),
+                        const SizedBox(height:5),
+                        Text(describe(choices[i])),
+                        const SizedBox(height:5),
+                        Text("Contrast ${choices[i]['Contrast']} · Sharpness ${choices[i]['Sharpness']}",
+                          style:const TextStyle(fontSize:12,color:Colors.white70)),
+                      ])),
+                      if(i==0)const Icon(Icons.check_circle,color:accent,size:19),
+                    ]))))),
+            ]))));
+          await bridge.invokeMethod<void>('closeOptions');
+          if(mounted&&id==generation&&choice!=null&&choice!=0){
+            values=choices[choice];render();
+          }
+        })));
+    }catch(e){error(e);}finally{if(mounted)setState(()=>analysing=false);}
+  }
+  Map<String,num> get defaults=>{
+    for(int i=0;i<27;i++)'mix$i':0,
+    'Profile':0,'Color':catalog['defaultColor'],'Dither':0,'Texture':0,
+    'Filter':0,'rotation':0,'flip':0,'fill':0,'zoom':1,'x':0,'y':0,'paper':0,
+    for(final e in {...adjustments,...details,...pro}.entries)e.key:e.value.last,
+  };
+  @override void initState(){super.initState();load();}
+  @override void dispose(){timer?.cancel();snap.dispose();super.dispose();}
+  void error(Object e){
+    if(!mounted)return;
+    ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(content:Text(e.toString())));
+  }
+  Future<void> load()async{
+    try{
+      final data=await bridge.invokeMethod<Map>('catalog');
+      if(mounted)setState((){
+        catalog=data!;advanced=catalog['advanced']==true;
+        if(!sliders.containsKey(adjust))adjust='Brightness';
+      });
+    } catch(e){error(e);}
+  }
+  Future<void> pick()async{
+    setState(()=>picking=true);
+    try{
+      if(await bridge.invokeMethod<bool>('pick')==true&&mounted){
+        await newPhoto();
+      }
+    }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
+  }
+  void remember(){
+    if(history.length>=30)history.removeAt(0);
+    history.add({...values});
+  }
+  void change(Map<String,num> delta){
+    remember();values.addAll(delta);render(immediate:tab=='Frame');
+  }
+  int? texture;
+  List? original;
+  bool gpu=false,dragging=false,drafting=false;
+  int? pendingWidth;
+  String draftTime='',finalTime='';
+  Uint8List? savedSnapshot;
+  Future<void> newPhoto()async{
+    final input=await bridge.invokeMethod<List>('source');
+    if(!mounted)return;
+    original=input;reference=null;referenceSettings=null;values=defaults;history.clear();
+    texture=null;proof=null;editing=true;tab='Frame';render(immediate:true);
+  }
+  Future<Uint8List?> snapshot()async{
+    if(!ready)return null;
+    if(proof!=null)return proof;
+    if(savedSnapshot!=null)return savedSnapshot;
+    final id=generation;
+    try{
+      final bytes=await bridge.invokeMethod<Uint8List>('snapshot');
+      if(mounted&&id==generation&&ready)return savedSnapshot=bytes;
+    }catch(e){error(e);}
+    return null;
+  }
+  Future<void> review()async{
+    final bytes=await snapshot();
+    if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Review photo',extra:false));
+  }
+  Future<void> pin()async{
+    final bytes=reference==null?await snapshot():null;
+    if(mounted)setState((){
+      reference=bytes;referenceSettings=bytes==null?null:{...values};split=.5;
+    });
+  }
+  String describe(Map<String,num> v){
+    final name=catalog['Profile'][v['Profile']];
+    final dither=catalog[name=='Manga'?'Mono':'Dither'][v['Dither']];
+    return "$name · ${catalog['Color'][v['Color']]} · $dither";
+  }
+  Future<void> compare()async{
+    final a=reference,settings=referenceSettings,b=await snapshot();
+    if(!mounted||a==null||settings==null||b==null)return;
+    final choice=await openPage<int>(context,_ProofPair(a,b,describe(settings),describe(values)));
+    if(!mounted||choice==null)return;
+    setState((){
+      reference=choice==2?b:null;
+      referenceSettings=choice==2?{...values}:null;
+      split=.5;
+    });
+    if(choice!=1)change(settings);
+  }
+  Future<void> mixer()async{
+    final result=await openPage<Map<String,num>>(context,_Mixer({...values}));
+    if(!mounted||result==null)return;
+    if(result.entries.any((e)=>values[e.key]!=e.value))change(result);
+  }
+  void timing(){
+    showDialog(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Preview timing'),
+      content:Text('Last completed requests, including queue time. Screen refresh is excluded.\n\nDraft\n${draftTime.isEmpty?"—":draftTime}\n\nFinal\n${finalTime.isEmpty?"—":finalTime}'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))]));
+  }
+  String metrics(Map m,Stopwatch sw)=>'${m["width"]} px wide · ${sw.elapsedMilliseconds} ms\nResize ${m["resize"]} · ${m["prepared"]==true?"reused adjustments":"new adjustments"}\nProcessing ${m["processing"]} ms · Output ${m["display"]} ms';
+  void displayResult(dynamic result){
+    texture=result is Map?result['texture']:null;
+    proof=result is Map?result['bytes']:result;
+    if(texture==null&&proof==null)throw StateError('Missing preview');
+    gpu=false;
+  }
+  // Keep only the latest pending draft. Continuous sliders may display the
+  // preceding low-resolution sample while the next one is being computed.
+  Future<void> draft(int width)async{
+    pendingWidth=width;
+    if(drafting)return;
+    drafting=true;
+    try{
+      while(mounted&&pendingWidth!=null&&busy){
+        final n=pendingWidth!,ticket=generation;
+        pendingWidth=null;
+        final clock=Stopwatch()..start();
+        final data=await bridge.invokeMethod<Map>('draft',{...values,'previewWidth':n});
+        if(!mounted||data==null||ticket!=generation||!busy)continue;
+        draftTime=metrics(data,clock);
+        if(!dragging||!gpu)setState(()=>displayResult(data));
+      }
+    }catch(_){/* The full proof still runs if a draft is unavailable. */}
+    finally{drafting=false;}
+  }
+  void invalidate(){
+    snap.stop();
+    generation++;timer?.cancel();pendingWidth=null;
+    busy=true;failed=false;savedSnapshot=null;
+    bridge.invokeMethod<void>('invalidate');
+  }
+  void beginDrag(bool showSource){
+    remember();invalidate();
+    setState((){dragging=true;gpu=showSource&&hasTexture;});
+  }
+  void render({bool immediate=false}){
+    invalidate();
+    constrainFill();
+    final ticket=generation;
+    setState((){
+      dragging=false;
+      if(immediate&&hasTexture)gpu=true;
+    });
+    draft(600);
+    // Only the expensive final pass waits for the control to settle.
+    timer=Timer(const Duration(milliseconds:55),()async{
+      final clock=Stopwatch()..start();
+      try{
+        final result=await bridge.invokeMethod('render',{...values});
+        if(!mounted||ticket!=generation)return;
+        if(result==null)throw StateError('Preview interrupted');
+        if(result is Map)finalTime=metrics(result,clock);
+        setState((){displayResult(result);busy=false;});
+      }catch(e){
+        if(!mounted||ticket!=generation)return;
+        setState((){failed=true;busy=false;gpu=false;});error(e);
+      }
+    });
+  }
+
+  Widget fastView(BoxConstraints box){
+    final source=original!;
+    final turns=values['rotation']!.toInt()~/90;
+    final w=(source[turns.isOdd?2:1] as int).toDouble();
+    final h=(source[turns.isOdd?1:2] as int).toDouble();
+    final margin=values['Border']!*2*box.maxWidth/1200;
+    final sx=(box.maxWidth-2*margin)/w,sy=(box.maxHeight-2*margin)/h;
+    final scale=(values['fill']==1?(sx>sy?sx:sy):(sx<sy?sx:sy))*values['zoom']!;
+    final sat=values['Saturation']!/100,contrast=values['Contrast']!/100;
+    final shift=128*(1-contrast)+values['Brightness']!;
+    const luma=[54/256,183/256,19/256];
+    final matrix=<double>[
+      for(int i=0;i<3;i++)...[
+        for(int j=0;j<3;j++)contrast*((i==j?sat:0)+(1-sat)*luma[j]),
+        0,shift,
+      ],0,0,0,1,0,
+    ];
+    return ColoredBox(color:Colors.white,child:Padding(padding:EdgeInsets.all(margin),
+      child:ClipRect(child:OverflowBox(minWidth:0,minHeight:0,maxWidth:double.infinity,maxHeight:double.infinity,
+        child:Transform.translate(offset:Offset(values['x']!*box.maxWidth/1200,values['y']!*box.maxHeight/1600),
+          child:Transform.flip(flipX:values['flip']==1,child:SizedBox(width:w*scale,height:h*scale,
+            child:ColorFiltered(colorFilter:ColorFilter.matrix(matrix),child:RotatedBox(quarterTurns:turns,
+              child:Texture(textureId:source[0],filterQuality:FilterQuality.low))))))))));
+  }
+  List options(String key)=>catalog[key=='Dither'&&
+    catalog['Profile'][values['Profile']]=='Manga'?'Mono':key];
+  bool openingLooks=false;
+  Future<void> looks()async{
+    if(openingLooks)return;
+    openingLooks=true;
+    final ticket=generation;
+    try{
+      final data=await bridge.invokeMapMethod<String,dynamic>('settings');
+      if(!mounted||!editing||ticket!=generation)return;
+      final saved=jsonDecode(data?['presets']??'{}') as Map;
+      final names=saved.keys.cast<String>().toList().reversed.toList();
+      final base={...values};
+      Map<String,num> candidate(int id){
+        final look=Map<String,num>.from(saved[names[id]]);
+        return {...base,for(int i=0;i<27;i++)'mix$i':0,for(final e in look.entries)
+          if(base.containsKey(e.key)&&!_framing.contains(e.key))e.key:e.value};
+      }
+      final selected=List.generate(names.length,(i)=>i).indexWhere((i)=>
+        candidate(i).entries.every((e)=>base[e.key]==e.value));
+      final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
+        useSafeArea:true,showDragHandle:true,backgroundColor:surface,
+        builder:(_)=>_OptionBrowser('Looks',names,selected,candidate));
+      if(!mounted||choice==null||ticket!=generation)return;
+      if(choice<0){
+        if(await saveLook(context,saved,base)&&mounted){
+          ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(
+            const SnackBar(content:Text('Look saved')));
+        }
+      }else if(choice!=selected){
+        change(candidate(choice));
+      }
+    }catch(e){error(e);}finally{openingLooks=false;}
+  }
+
+  Future<void> browse()async{
+    final key=tab;
+    final list=options(key);
+    final baseline={...values};
+    // Rendering and committing use identical settings, including profile resets.
+    Map<String,num> candidate(int id){
+      if(key=='Profile'&&id==0){
+        return {...defaults,for(final field in ['rotation','flip','fill','zoom','x','y','paper'])
+          field:baseline[field]!,if(baseline['Color']==0)'Color':0};
+      }
+      return {...baseline,key:id,
+        if(key=='Dither'&&const ['Adaptive regional','Adaptive ordered','Perceptual'].contains(list[id]))'PC-98':0,
+        if(key=='Profile')...{
+        'Dither':0,
+        if(catalog['full']?.contains(id)==true)'Strength':85,
+        if(list[id]=='Kuwahara'||list[id]=='Orchid')'Strength':100,
+      }};
+    }
+    final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
+      useSafeArea:true,showDragHandle:true,backgroundColor:surface,
+      builder:(_)=>_OptionBrowser(key,list,baseline[key]!.toInt(),candidate));
+    if(choice!=null&&mounted)change(candidate(choice));
+  }
+  Widget preview(){
+    if(proof==null&&texture==null&&!gpu)return const Center(child:CircularProgressIndicator());
+    return Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
+      final factor=1200/box.maxWidth;
+      return GestureDetector(
+        onScaleStart:editing?(s){
+          beginDrag(true);startZoom=values['zoom']!.toDouble();
+          origin=Offset(values['x']!.toDouble(),values['y']!.toDouble());
+          anchor=s.localFocalPoint*factor-const Offset(600,800);
+        }:null,
+        onScaleUpdate:editing?(s){
+          final zoom=(startZoom*s.scale).clamp(.3,6.0);
+          final offset=s.localFocalPoint*factor-const Offset(600,800)-(anchor-origin)*(zoom/startZoom);
+          values.addAll({'zoom':zoom,'x':offset.dx.clamp(-1200,1200),'y':offset.dy.clamp(-1600,1600)});
+          setState((){});
+        }:null,
+        onScaleEnd:editing?(_)=>releaseFrame():null,
+        child:Stack(fit:StackFit.expand,children:[
+          if(gpu)fastView(box)
+          else if(texture!=null)Texture(textureId:texture!,filterQuality:FilterQuality.medium)
+          else Image.memory(proof!,fit:BoxFit.fill,gaplessPlayback:true,filterQuality:FilterQuality.medium),
+          if(editing&&reference!=null)...[
+            ClipRect(child:Align(alignment:Alignment.centerLeft,child:SizedBox(
+              width:box.maxWidth,height:box.maxHeight,child:ClipPath(clipper:_Split(split),
+                child:Image.memory(reference!,fit:BoxFit.fill))))),
+            Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:GestureDetector(
+              behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d)=>setState((){
+                split=(split+d.delta.dx/box.maxWidth).clamp(.04,.96);
+              }),child:Stack(alignment:Alignment.center,children:[
+                Container(width:2,color:Colors.white),
+                const CircleAvatar(radius:16,backgroundColor:accent,child:Icon(Icons.swap_horiz,color:Colors.black)),
+              ]))),
+            Positioned(top:6,right:6,child:FilledButton.tonalIcon(
+              onPressed:ready?compare:null,icon:const Icon(Icons.fullscreen),label:const Text('A/B'))),
+          ]
+        ]));
+    })));
+  }
+  Widget tools(){
+    const reset={'x':0,'y':0,'zoom':1};
+    if(tab=='Frame')return Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+      for(final f in ['Fit','Fill'])ChoiceChip(label:Text(f),showCheckmark:false,
+        selected:values['fill']==(f=='Fit'?0:1),
+        onSelected:(_)=>change({...reset,'fill':f=='Fit'?0:1})),
+      IconButton(tooltip:'Rotate',icon:const Icon(Icons.rotate_right),
+        onPressed:()=>change({...reset,'rotation':(values['rotation']!+90)%360})),
+      IconButton(tooltip:'Mirror',isSelected:values['flip']==1,icon:const Icon(Icons.flip),
+        onPressed:()=>change({'flip':1-values['flip']!})),
+    ]);
+    if(tab=='Adjust'){
+      final range=sliders[adjust]!;
+      return Row(children:[
+        PopupMenuButton<String>(initialValue:adjust,onSelected:(s)=>setState(()=>adjust=s),
+          itemBuilder:(_)=>[for(final key in sliders.keys)PopupMenuItem(value:key,child:Text(key))],
+          child:Row(children:[Text(adjust),const Icon(Icons.expand_more)])),
+        Expanded(child:Slider(min:range.first.toDouble(),max:range[1].toDouble(),
+          value:values[adjust]!.toDouble(),onChangeStart:(_)=>beginDrag(['Brightness','Contrast','Saturation'].contains(adjust)),
+          onChangeEnd:(_)=>render(),
+          onChanged:(v){
+            if(values[adjust]==v.round())return;
+            setState(()=>values[adjust]=v.round());
+            draft(300);
+          })),
+        Text(values[adjust]==-1?'Auto':range[1]==1?(values[adjust]==1?'On':'Off'):'${values[adjust]}'),
+      ]);
+    }
+    return ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17)),
+      tileColor:const Color(0xff34313d),onTap:browse,leading:Icon(categories[tab],color:accent),
+      title:Text(options(tab)[values[tab]!.toInt()],maxLines:1,overflow:TextOverflow.ellipsis),
+      trailing:const Icon(Icons.unfold_more));
+  }
+  Widget tray()=>Material(color:surface,borderRadius:BorderRadius.circular(26),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+      SizedBox(height:78,child:Padding(padding:const EdgeInsets.symmetric(horizontal:14),
+        child:Center(child:tools()))),
+      const Divider(height:1,color:Colors.white12),
+      SizedBox(height:78,child:ListView(scrollDirection:Axis.horizontal,children:[
+        for(final e in categories.entries)TextButton(
+          style:TextButton.styleFrom(foregroundColor:e.key==tab?accent:Colors.white70),
+          onPressed:e.key=='Looks'?looks:e.key=='Mixer'?(ready?mixer:null):()=>setState(()=>tab=e.key),
+          child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+            Icon(e.value),const SizedBox(height:4),Text(e.key)])),
+      ])),
+    ]));
+  Widget intro()=>Center(child:SingleChildScrollView(child:Column(children:[
+    Container(width:156,height:208,decoration:BoxDecoration(
+      border:Border.all(color:accent,width:2),borderRadius:BorderRadius.circular(22),
+      gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+        colors:[Color(0xff49335f),Color(0xff18141e)])),
+      child:const Icon(Icons.landscape_outlined,size:84,color:accent)),
+    const SizedBox(height:30),
+    const Text('A photo for your frame',textAlign:TextAlign.center,
+      style:TextStyle(fontSize:25,fontWeight:FontWeight.w600,letterSpacing:-.7)),
+    const SizedBox(height:9),
+    const Text('13.3″   ·   Spectra 6   ·   1200 × 1600',style:TextStyle(color:Colors.white60)),
+  ])));
+  @override Widget build(BuildContext context)=>PopScope(
+    canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop)setState(()=>editing=false);},
+    child:Scaffold(
+      appBar:AppBar(
+        leading:editing?IconButton(tooltip:'Undo',icon:const Icon(Icons.undo),
+          onPressed:history.isEmpty?null:(){values=history.removeLast();render();}):
+          IconButton(tooltip:'Studio',
+            icon:const Icon(Icons.apps),onPressed:busy||picking||catalog.isEmpty?null:studio),
+        title:editing?TextButton.icon(onLongPress:timing,onPressed:ready&&!analysing?smartAuto:null,icon:const Icon(Icons.auto_awesome),label:Text(analysing?'…':'Auto')):GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
+        actions:editing?[
+          IconButton(tooltip:'Reset',onPressed:()=>change(defaults),icon:const Icon(Icons.restart_alt)),
+          TextButton(onPressed:ready&&!analysing?()=>setState(()=>editing=false):null,child:const Text('Done')),
+        ]:null),
+      body:SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(16,6,16,16),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Expanded(child:values.isEmpty?intro():preview()),
+          SizedBox(height:6,child:analysing?LinearProgressIndicator(value:progress):busy||picking?const LinearProgressIndicator():null),
+          if(failed)TextButton(onPressed:render,child:const Text('Retry preview')),
+          if(editing)...[
+            Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+              TextButton.icon(onPressed:ready?pin:null,icon:const Icon(Icons.compare),label:Text(reference==null?'Pin A':'Clear A')),
+              const SizedBox(width:8),const Flexible(child:Text('E Ink preview',maxLines:2,overflow:TextOverflow.ellipsis)),Switch(value:values['paper']==1,
+                onChanged:(on)=>change({'paper':on?1:0})),
+            ]),
+            tray(),
+          ]else...[
+            if(values.isNotEmpty)Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+              TextButton.icon(onPressed:ready?pick:null,icon:const Icon(Icons.image_outlined),label:const Text('Replace')),
+              TextButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.tune),label:const Text('Edit')),
+            ]),
+            FilledButton.icon(onPressed:values.isEmpty?(picking?null:catalog.isEmpty?load:pick):
+              ready?review:null,
+              icon:Icon(values.isEmpty?Icons.add_photo_alternate_outlined:Icons.nfc),
+              label:Text(values.isEmpty?'Choose photo':'Continue to send')),
+            TextButton(onPressed:busy||picking||catalog.isEmpty?null:studio,child:const Text('Open Studio')),
+          ],
+        ])))));
+}

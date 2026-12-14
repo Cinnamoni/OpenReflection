@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+ <shortcut android:shortcutId="quick" android:shortcutShortLabel="@string/quick" android:icon="@mipmap/ic_launcher">
+  <intent android:action="org.openreflection.handoff.QUICK" android:targetPackage="org.openreflection.hybrid" android:targetClass="org.openreflection.handoff.Main"/>
+ </shortcut>
+ <shortcut android:shortcutId="reading" android:shortcutShortLabel="@string/continue_book" android:icon="@mipmap/ic_launcher">
+  <intent android:action="org.openreflection.handoff.READ" android:targetPackage="org.openreflection.hybrid" android:targetClass="org.openreflection.handoff.Main"/>
+ </shortcut>
+</shortcuts>

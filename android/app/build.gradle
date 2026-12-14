@@ -1,0 +1,21 @@
+plugins {
+    id 'com.android.application'
+    id 'dev.flutter.flutter-gradle-plugin'
+}
+android {
+    namespace 'org.openreflection.handoff'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'org.openreflection.hybrid'
+        minSdk 31
+        targetSdk 34
+        versionCode 15
+        versionName '1.0.0-alpha.15'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    buildTypes { release { signingConfig signingConfigs.debug; minifyEnabled false } }
+}
+flutter { source '../..' }
