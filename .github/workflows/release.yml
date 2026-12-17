@@ -24,11 +24,11 @@ jobs:
           flutter-version: '3.24.5'
       - run: flutter pub get
       - run: flutter test
-      - run: flutter build apk --release --target-platform android-arm64
+      - run: flutter build apk --release --no-shrink --target-platform android-arm64
       - name: Verify APK and generate checksum
         run: |
           cp build/app/outputs/flutter-apk/app-release.apk OpenReflection-arm64.apk
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose OpenReflection-arm64.apk
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner" verify --verbose OpenReflection-arm64.apk
           sha256sum OpenReflection-arm64.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
