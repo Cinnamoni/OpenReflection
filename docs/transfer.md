@@ -1,6 +1,6 @@
 # Sending one image to a Reflection Frame
 
-OpenReflection uses Android's NFC reader and Bluetooth Low Energy APIs. The new transport is licensed under [0BSD](../LICENSE). It has no vendor SDK dependency. The project learned protocol details through earlier interoperability work involving the official application and experiments with a 13.3-inch frame. This rewrite retains the project's existing protocol codecs and is not a clean-room implementation.
+OpenReflection uses Android's NFC reader and Bluetooth Low Energy APIs. The new transport is licensed under [GPL-3.0-only](../LICENSE). It has no vendor SDK dependency. The project learned protocol details through earlier interoperability work involving the official application and experiments with a 13.3-inch frame. This rewrite retains the project's existing protocol codecs and is not a clean-room implementation.
 
 ## From tap to refresh
 

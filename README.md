@@ -86,4 +86,4 @@ For details on the rendering algorithms and earlier versions, see the [original 
 
 ## Licence and affiliation
 
-OpenReflection is an independent project unaffiliated with the frame manufacturer. The project uses the [Zero-Clause BSD licence](LICENSE). See the [third-party licences and notices](THIRD_PARTY.txt) and [Gradle Wrapper notice](docs/Gradle-NOTICE.txt).
+OpenReflection is an independent project unaffiliated with the frame manufacturer. OpenReflection is licensed under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). Third-party components retain their own licences. See the [third-party licences and notices](THIRD_PARTY.txt) and [Gradle Wrapper notice](docs/Gradle-NOTICE.txt).
