@@ -10,7 +10,7 @@ The frame’s Spectra 6 display uses six pigments — black, white, red, yellow,
 
 - A 13.3-inch Reflection Frame with a 1200 × 1600 Spectra 6 display. Compatibility with other models is unconfirmed.
 - An Android phone running Android 12 or later with NFC and Bluetooth Low Energy. The build instructions below target ARM64 phones.
-- OpenReflection installed on your phone. This repository contains the **Alpha 15 source code**. If you don’t have an APK, [build the app from source](#build-the-app-from-source).
+- OpenReflection installed on your phone. This repository contains the **Alpha 15 source code with a revised NFC and Bluetooth transport**. If you don’t have an APK, [build the app from source](#build-the-app-from-source).
 
 Image processing happens on your phone. You can edit and send pictures without an internet connection or the official Frame app. There is currently no iOS version.
 
@@ -69,6 +69,10 @@ The expected APK path is `build/app/outputs/flutter-apk/app-release.apk`. If Gra
 
 **Build status.** The Alpha 15 APK was assembled with the Flutter compiler and Android packaging tools outside Gradle. The Gradle build above still needs end-to-end verification. Its release configuration uses a local debug key. Configure your own release signing before distributing builds and keep private keys out of Git.
 
+### How transfers work
+
+Both editors use the same Android NFC and Bluetooth implementation. Each tap selects a frame for one image. The app checks that the frame permits open access before sending any image data. See the [transfer design and verification notes](docs/transfer.md) for the protocol background and testing checklist.
+
 ### Where the code lives
 
 | Directory | Contents |
@@ -82,4 +86,4 @@ For details on the rendering algorithms and earlier versions, see the [original 
 
 ## Licence and affiliation
 
-OpenReflection is an independent project unaffiliated with the frame manufacturer. The project uses the [Zero-Clause BSD licence](LICENSE). Third-party components retain their own [licences and notices](THIRD_PARTY.txt).
+OpenReflection is an independent project unaffiliated with the frame manufacturer. The project uses the [Zero-Clause BSD licence](LICENSE). See the [third-party licences and notices](THIRD_PARTY.txt) and [Gradle Wrapper notice](docs/Gradle-NOTICE.txt).
