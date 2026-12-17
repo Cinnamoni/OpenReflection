@@ -1,0 +1,61 @@
+name: Android alpha release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/workflows/release.yml]
+permissions:
+  contents: read
+concurrency: android-alpha-release
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build apk --release --target-platform android-arm64
+      - name: Verify APK and generate checksum
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk OpenReflection-arm64.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose OpenReflection-arm64.apk
+          sha256sum OpenReflection-arm64.apk > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: |
+            OpenReflection-arm64.apk
+            SHA256SUMS
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.repository == 'Cinnamoni/OpenReflection'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android
+      - name: Publish first prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create v1.0.0-alpha.15 OpenReflection-arm64.apk SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "OpenReflection 1.0.0 Alpha 15" \
+            --notes "First public Android test build for the 13.3-inch Reflection Frame. Includes the Flutter editor, Spectra 6 rendering, collage layouts, book pages and shared NFC/Bluetooth transfers.
+
+          Requires Android 12 or later on ARM64 with NFC and Bluetooth LE. The revised transfer code needs physical frame testing.
+
+          This APK uses a temporary development signing key. Android may require uninstalling an existing build before installation or a future update. Uninstalling deletes local app data. Save important images and settings first."
