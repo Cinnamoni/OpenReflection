@@ -50,10 +50,7 @@ public final class FlutterHome extends TransferHost {
     private Panel official;
     private Panel[] calibratedBank(int[] samples){
         Panel[] local=OpenInk.tables(samples,official);
-        if(official==null)return local;
-        Panel[] all=Arrays.copyOf(local,local.length+1);
-        all[local.length]=official;
-        return all;
+        return Prism.append(local,official);
     }
     private synchronized Panel[] bank(){
         if(tables[0]==null)tables=calibratedBank(prefs().getBoolean("measured",false)?paper():null);
@@ -74,6 +71,7 @@ public final class FlutterHome extends TransferHost {
         colors.add("Off");
         Collections.addAll(colors,SpectraLooks.labels());
         colors.add(official==null?"":"Official");
+        colors.add(Prism.NAME);
         out.put("frameLauncher",InstalledFrame.launcher(this)!=null);
         out.put("Profile",profiles);
         out.put("Color",colors);
@@ -87,7 +85,7 @@ public final class FlutterHome extends TransferHost {
         out.put("showTour",!prefs().getBoolean("tourSeen",false));
         out.put("projectTags",prefs().getString("projectTags","{}"));
         boolean startOfficial=official!=null&&prefs().getBoolean("startOfficial",false);
-        out.put("defaultColor",prefs().getBoolean("calibrationOff",false)?0:startOfficial?colors.size()-1:1);
+        out.put("defaultColor",prefs().getBoolean("calibrationOff",false)?0:startOfficial?colors.indexOf("Official"):1);
         return out;
     }
     private SharedPreferences prefs(){return CalibrationPreferences.read(this);}
@@ -120,7 +118,7 @@ public final class FlutterHome extends TransferHost {
             byte[] sample=Main.process(v,source,resized.clone(),canvas,new Canvas(canvas),-1,()->0,
                 prefs().getBoolean("measured",false),paper,tables);
             LabSheet.place(raw,sample,i,x,y);
-            Main.stamp(raw,i,(index<0?"Off":index==Main.labels.length?"Official":SpectraLooks.label(index,tables))+" / "+(v.auto?"Profile":Main.modeName(v.mode)));
+            Main.stamp(raw,i,(index<0?"Off":index==Main.labels.length?"Official":index==Main.labels.length+1?Prism.NAME:SpectraLooks.label(index,tables))+" / "+(v.auto?"Profile":Main.modeName(v.mode)));
         }
         return show(raw);
     }
@@ -621,7 +619,7 @@ public final class FlutterHome extends TransferHost {
         // Display-only choices never alter the six-pigment raster.
         settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
-        if(v.calibration>=0&&v.calibration<Main.labels.length&&bank.length>Main.labels.length)
+        if(v.calibration>=0&&v.calibration<Main.labels.length&&bank[Main.labels.length]!=null)
             settings.put("officialSaturation",1);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;

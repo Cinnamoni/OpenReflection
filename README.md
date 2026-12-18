@@ -42,6 +42,12 @@ You can replay the introduction from **Settings → Getting started**. Tap **Nor
 
 **Each new picture needs a fresh tap.** NFC identifies the frame. Bluetooth transfers the image. The display may take a little longer to refresh after the phone says **Photo sent**.
 
+## Richer reds without the official app
+
+Choose **Colours → Prism 6** in Quick Edit or **Color → Prism 6** in Pro Edit. Try it with the **Default** profile first. It gives midtones more colour and deepens reds, with a gentler adjustment for skin tones and bright highlights. Hold the thumbnail to inspect the result.
+
+Prism 6 is an independent calibration inspired by the look of Reflection Frame. It works on a fresh install, uses no manufacturer data and stays the same whether or not the official app is installed. It is an approximation, not a measured match.
+
 ## Use Official settings
 
 Already have [Reflection Frame](https://play.google.com/store/apps/details?id=com.feibi.frame) installed? Restart OpenReflection. If it recognises the official app’s Spectra 6 Default v2 colour table, you’ll see **Official** in the editor.
@@ -57,9 +63,9 @@ Already have [Reflection Frame](https://play.google.com/store/apps/details?id=co
 
 OpenReflection reads the verified table from the installed app and keeps it in memory. It uses its own resizing and dithering, so the result can differ from the manufacturer’s app. The shortcut opens that app without sharing your picture or edits.
 
-When **Official** is available, all 15 built-in colour calibrations automatically move closer to its saturation. Each keeps its own hue and brightness treatment. **Official** itself stays unchanged, and **Off** still bypasses calibration. The match is calculated on your phone when the tables are built, so each photo goes through a single colour table.
+When **Official** is available, the original 15 built-in colour calibrations automatically move closer to its saturation. Each keeps its own hue and brightness treatment. **Official** itself stays unchanged, and **Off** still bypasses calibration. The match is calculated on your phone when the tables are built, so each photo goes through a single colour table.
 
-**Can’t find Official?** The preset is hidden if the app is missing or its table differs from the supported version. Without a verified reference, every built-in calibration keeps its original saturation. Try **Natural** in Quick Edit.
+**Can’t find Official?** The preset is hidden if the app is missing or its table differs from the supported version. Without a verified reference, every built-in calibration keeps its original saturation. Try **Prism 6** for stronger reds or **Natural** for a softer look.
 
 ## Get more out of the editor
 

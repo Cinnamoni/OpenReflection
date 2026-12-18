@@ -106,6 +106,16 @@ final class Panel {
  // black and white endpoints so all renderers receive document-space RGB.
  private static class Dawn {static final Panel TABLE=buildDawn();}
  static Panel dawn(){return Dawn.TABLE;}
+ static Panel prism(){
+  // Reuse only the six local ink anchors and quantizer. Replace every RGB target.
+  byte[] out=dawn().data.clone();
+  for(int i=0;i<262144;i++){
+   int c=Prism.target((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63);
+   int pos=MAP+i*3;
+   out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
+  }
+  return new Panel(out,true);
+ }
  private static Panel buildDawn(){
   byte[] out=new byte[INDEX+262144];
   int[][] targets=new int[6][3];

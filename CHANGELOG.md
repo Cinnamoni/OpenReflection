@@ -2,6 +2,8 @@
 
 ## 2.00 · Build 200
 
+- Added Prism 6, a standalone calibration with richer midtones and stronger red ink coverage. Existing calibration selections and defaults are unchanged.
+
 - Brought all 15 built-in calibrations closer to the verified Official table’s saturation in both editors. Official, Off and devices without the reference keep their previous behaviour.
 
 - Added an optional Official look, a separate colour-only selector and a startup preference when an installed Reflection Frame app supplies the verified Default v2 data. Tools can open Reflection Frame for its own image processing.

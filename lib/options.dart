@@ -116,6 +116,10 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
           Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
+          if(widget.category=='Color'&&widget.names[id]=='Prism 6')
+            Padding(padding:const EdgeInsets.only(top:8),child:Text(
+              tr('Richer colours and stronger reds. Works without Reflection Frame.'),
+              textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70))),
           if(widget.category=='Dither')Padding(padding:const EdgeInsets.only(top:8),
             child:Text(_guide(widget.names[id]),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70))),
           const SizedBox(height:12),
@@ -182,7 +186,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       if(group=='Recent')return recent.indexOf(name);
       if(starred(id))return -10000+stars.indexOf(name);
       if(widget.category=='Dither')return finishRank(name,id);
-      if(widget.category=='Color'&&name=='Official')return -1;
+      if(widget.category=='Color'&&name=='Official')return -2;
+      if(widget.category=='Color'&&name=='Prism 6')return -1;
       if(widget.pro&&widget.category=='Color'&&name=='OpenInk 3')return 1;
       return id*2;
     }
