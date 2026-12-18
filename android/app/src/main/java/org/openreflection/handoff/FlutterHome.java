@@ -16,6 +16,7 @@ public final class FlutterHome extends TransferHost {
     private Bitmap source;
     private byte[] approved;
     private boolean paperProof;
+    private int proofLight,proofDistance;
     private MethodChannel.Result picker;
     private volatile int revision;
     private int ready = -1;
@@ -67,6 +68,7 @@ public final class FlutterHome extends TransferHost {
         out.put("Filter",Arrays.asList(Pixel.filters));
         out.put("advanced",prefs().getBoolean("advanced",false));
         out.put("optionShelf",prefs().getString("optionShelf","{}"));
+        out.put("norwegian",prefs().getBoolean("norwegian",false));
         out.put("defaultColor",tables[0]!=null&&!prefs().getBoolean("calibrationOff",false)?1:0);
         return out;
     }
@@ -205,6 +207,18 @@ public final class FlutterHome extends TransferHost {
     }
     private Object action(MethodCall m)throws Exception{
         switch(m.method){
+        case "projects":return new Projects(getFilesDir()).list();
+        case "saveProject":{
+            if(val(m,"epoch")!=sourceEpoch)return false;
+            new Projects(getFilesDir()).save(m.argument("id"),source,m.argument("state"),m.argument("thumb"));return true;
+        }
+        case "copyProject":new Projects(getFilesDir()).copy(m.argument("id"),m.argument("next"));return true;
+        case "removeProject":new Projects(getFilesDir()).delete((String)m.arguments);return true;
+        case "openProject":{
+            Projects projects=new Projects(getFilesDir());
+            String id=(String)m.arguments;String data=projects.read(id);
+            replaceSource(projects.open(id));return data;
+        }
         case "manual":return manual(m);
         case "releaseScan":scanPixels=null;sampled=null;return true;
         case "sheet":return sheet(m);
@@ -216,7 +230,7 @@ public final class FlutterHome extends TransferHost {
             opts.put("presets",prefs().getString("flutterPresets","{}"));return opts;
         case "setting":
             String key=m.argument("key");
-            if(!Arrays.asList("fast","keep","advanced","calibrationOff").contains(key))throw new IllegalArgumentException();
+            if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian").contains(key))throw new IllegalArgumentException();
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(LabSheet.chart());
@@ -325,12 +339,14 @@ public final class FlutterHome extends TransferHost {
                 break;
             case "source":
                 if(source==null){result.success(null);break;}
-                result.success(Arrays.asList(hasSourceTexture?surfaces[0].id():-1L,source.getWidth(),source.getHeight()));break;
+                result.success(Arrays.asList(hasSourceTexture?surfaces[0].id():-1L,source.getWidth(),source.getHeight(),sourceEpoch));break;
             case "snapshot":
                 submit(result,()->{
                     byte[] bytes=target(false);
                     if(!paperProof)return png(bytes,false);
-                    Bitmap b=Bitmap.createBitmap(Studio.preview(bytes,paper()),1200,1600,Bitmap.Config.ARGB_8888);
+                    int[] simulated=Studio.preview(bytes,paper());
+                    LocalEdits.simulate(simulated,1200,proofLight,proofDistance);
+                    Bitmap b=Bitmap.createBitmap(simulated,1200,1600,Bitmap.Config.ARGB_8888);
                     ByteArrayOutputStream buf=new ByteArrayOutputStream();
                     b.compress(Bitmap.CompressFormat.PNG,100,buf);b.recycle();return buf.toByteArray();
                 });break;
@@ -448,6 +464,7 @@ public final class FlutterHome extends TransferHost {
         if(ticket!=revision)return null;
         Main.State v=new Main.State();
         Look.frameDefault(v,tables[0]!=null);
+        if(m.hasArgument("@count"))v.local=new LocalEdits((Map<?,?>)m.arguments);
         int selected=val(m,"Profile");
         v.profile=Profile.values()[Math.max(0,selected-1)];
         int[] choices=v.profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
@@ -483,7 +500,7 @@ public final class FlutterHome extends TransferHost {
         int[] inks=paper();
         boolean full=width==1200;
         if(option&&full&&!m.method.equals("inkProof"))throw new IllegalArgumentException();
-        PreviewCache cache=option?(full?new PreviewCache():optionCache):
+        PreviewCache cache=option?(full?new PreviewCache():width==120?tileCache:optionCache):
             full?finalCache:width==600?quickCache:width==300?mediumCache:smallCache;
         int height=width*4/3;
         int slot=full?3:width==600?2:1;
@@ -514,12 +531,15 @@ public final class FlutterHome extends TransferHost {
         long scaled=System.nanoTime();
         cache.hit=false;
         Panel[] bank=tables;
-        Map<?,?> settings=(Map<?,?>)m.arguments;
-        byte[] raw=option?null:cache.memo.find(settings,bank);
+        Map<Object,Object> settings=new HashMap<>((Map<?,?>)m.arguments);
+        // Display-only choices never alter the six-pigment raster.
+        settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
+        settings.remove("gamutWarning");
+        byte[] raw=cache.memo.find(settings,bank);
         boolean cached=raw!=null;
         if(!cached){
             raw=Main.process(v,input,cache.pixels,null,null,ticket,()->revision,measured,inks,bank,cache);
-            if(!option&&raw!=null&&ticket==revision)cache.memo.save(settings,raw);
+            if(raw!=null&&ticket==revision)cache.memo.save(settings,raw);
         }
         if(raw==null||ticket!=revision)return null;
         if(option&&m.method.equals("scorePreview")){
@@ -531,6 +551,9 @@ public final class FlutterHome extends TransferHost {
         boolean simulate=val(m,"paper")==1;
         long processed=System.nanoTime();
         int[] display=Studio.unpack(raw,simulate?inks:Photo.palette);
+        int lamp=m.hasArgument("light")?val(m,"light"):0;
+        int distanceSim=m.hasArgument("distanceSim")?val(m,"distanceSim"):0;
+        if(simulate)LocalEdits.simulate(display,width,lamp,distanceSim);
         if(option&&Boolean.TRUE.equals(m.argument("gamutWarning"))){
             // Overlay the nominal six-ink hull on the proof only, before calibration.
             for(int i=0;i<display.length;i++){
@@ -564,7 +587,7 @@ public final class FlutterHome extends TransferHost {
         if(full){
             if(raw.length!=Studio.SIZE)throw new IllegalStateException("Invalid final size");
             lastLook=v;resized=cache.pixels;
-            paperProof=simulate;approved=raw;ready=ticket;
+            paperProof=simulate;proofLight=lamp;proofDistance=distanceSim;approved=raw;ready=ticket;
         }
         output.put("width",width);
         output.put("resize",reused?"cached":((scaled-start)/1000000)+" ms");
@@ -576,7 +599,7 @@ public final class FlutterHome extends TransferHost {
     }
     private volatile int optionEpoch;
     private final ExecutorService optionWorker=Executors.newSingleThreadExecutor();
-    private final PreviewCache optionCache=new PreviewCache();
+    private final PreviewCache optionCache=new PreviewCache(),tileCache=new PreviewCache();
     private final ExecutorService drafts=Executors.newSingleThreadExecutor();
     private final PreviewSurface[] surfaces=new PreviewSurface[4];
     private final PreviewCache finalCache=new PreviewCache(),quickCache=new PreviewCache();

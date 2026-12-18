@@ -10,6 +10,9 @@ part 'studio.dart';
 part 'collage.dart';
 part 'options.dart';
 part 'proof.dart';
+part 'workbench.dart';
+part 'local.dart';
+part 'polish.dart';
 
 const accent = Color(0xffd2afff);
 const surface = Color(0xff1e1d24);
@@ -29,7 +32,7 @@ const categories = {
   'Frame': Icons.crop_rotate, 'Profile': Icons.auto_awesome_outlined,
   'Looks': Icons.collections_bookmark_outlined, 'Color': Icons.palette_outlined, 'Dither': Icons.grain,
   'Adjust': Icons.tune, 'Filter': Icons.filter_vintage_outlined,
-  'Mixer': Icons.color_lens_outlined, 'Texture': Icons.layers_outlined,
+  'Mixer': Icons.color_lens_outlined, 'Ideas':Icons.auto_awesome, 'Texture': Icons.layers_outlined, 'Selective':Icons.brush_outlined, 'Simulation':Icons.light_mode_outlined, 'History':Icons.history,
 };
 void main() => runApp(MaterialApp(
   debugShowCheckedModeBanner:false,
@@ -115,8 +118,15 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     }else if(values.isNotEmpty){render();}
   }
   Map<String,num> values={};
+  final future=<_Edit>[];
+  List<_Edit> ideas=[];
+  final miniatures=<String,Uint8List>{};
+  String project='';
+  List projects=[];
+  Map looksBank={};
   final history=<Map<String,num>>[];
   final shelf=_Shelf();
+  bool showOriginal=false;
   bool folded=false;
   String tab='Frame',adjust='Brightness';
   bool editing=false,busy=false,picking=false,failed=false;
@@ -137,7 +147,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       if(!mounted||!editing||ticket!=generation||rows==null||rows.isEmpty)return;
       Map<String,num> settings(Map row){
         final result={...defaults,
-          for(final k in ['rotation','flip','fill','zoom','x','y','Border','paper']) k:values[k]!,
+          for(final k in values.keys)if(_framing.contains(k)||k.startsWith('@')) k:values[k]!,
           for(final k in sliders.keys)if(row[k] is num) k:row[k] as num};
         int index(String key,String name){
           final id=(catalog[key] as List).indexOf(name);
@@ -234,10 +244,10 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Map<String,num> get defaults=>{
     for(int i=0;i<27;i++)'mix$i':0,
     'Profile':0,'Color':catalog['defaultColor'],'Dither':0,'Texture':0,
-    'Filter':0,'rotation':0,'flip':0,'fill':0,'zoom':1,'x':0,'y':0,'paper':0,
+    'light':0,'distanceSim':0,'Filter':0,'rotation':0,'flip':0,'fill':0,'zoom':1,'x':0,'y':0,'paper':0,
     for(final e in {...adjustments,...details,...pro}.entries)e.key:e.value.last,
   };
-  @override void initState(){super.initState();load();}
+  @override void initState(){super.initState();load();refreshProjects();}
   @override void dispose(){timer?.cancel();snap.dispose();super.dispose();}
   void error(Object e){
     if(!mounted)return;
@@ -246,26 +256,34 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Future<void> load()async{
     try{
       final data=await bridge.invokeMethod<Map>('catalog');
+      final prefs=await bridge.invokeMethod<Map>('settings');
       if(mounted)setState((){
-        catalog=data!;shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
+        looksBank=jsonDecode(prefs?['presets']??'{}');
+        catalog=data!;norwegian=catalog["norwegian"]==true;shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
         if(!sliders.containsKey(adjust))adjust='Brightness';
       });
     } catch(e){error(e);}
   }
-  Future<void> pick()async{
+  Future<void> pick({_Edit? look})async{
     setState(()=>picking=true);
     try{
       if(await bridge.invokeMethod<bool>('pick')==true&&mounted){
-        await newPhoto();
+        await newPhoto(look:look);
       }
     }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
   }
   void remember(){
+    future.clear();
     if(history.length>=30)history.removeAt(0);
     history.add({...values});
   }
   void change(Map<String,num> delta){
-    remember();values.addAll(delta);render(immediate:tab=='Frame');
+    if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
+    remember();
+    if(delta.containsKey('mix26')&&!delta.containsKey('@count')&&delta.length>=defaults.length){
+      values.removeWhere((k,_)=>k.startsWith('@'));
+    }
+    values.addAll(delta);render(immediate:tab=='Frame');
   }
   int? texture;
   List? original;
@@ -276,11 +294,13 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   int get settledWidth=>draftCost>95?300:600;
   String draftTime='',finalTime='';
   Uint8List? savedSnapshot;
-  Future<void> newPhoto()async{
+  Future<void> newPhoto({_Edit? look})async{
     final input=await bridge.invokeMethod<List>('source');
     if(!mounted)return;
-    original=input;reference=null;referenceSettings=null;values=defaults;history.clear();
-    texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
+    project=DateTime.now().microsecondsSinceEpoch.toString();
+    ideas=[];miniatures.clear();future.clear();
+    original=input;reference=null;referenceSettings=null;values={...defaults,...?look};history.clear();
+    texture=null;proof=null;editing=true;folded=false;tab='Ideas';render(immediate:true);
   }
   Future<Uint8List?> snapshot()async{
     if(!ready)return null;
@@ -302,6 +322,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     if(mounted)setState((){
       reference=bytes;referenceSettings=bytes==null?null:{...values};split=.5;
     });
+    saveProject();
   }
   String describe(Map<String,num> v){
     final name=catalog['Profile'][v['Profile']];
@@ -318,7 +339,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       referenceSettings=choice==2?{...values}:null;
       split=.5;
     });
-    if(choice!=1)change(settings);
+    if(choice!=1){change(settings);}else{saveProject();}
   }
   bool comparingInk=false;
   Future<void> compareInk()async{
@@ -404,9 +425,11 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       dragging=false;
       if(immediate&&hasTexture)gpu=true;
     });
-    draft(settledWidth);
+    saveProject();
+    final cached=miniatures[jsonEncode(values)];
+    if(cached!=null){proof=cached;gpu=false;texture=null;}else{draft(settledWidth);}
     // Only the expensive final pass waits for the control to settle.
-    timer=Timer(Duration(milliseconds:draftCost>95?120:65),()async{
+    timer=Timer(Duration(milliseconds:cached!=null?0:draftCost>95?120:65),()async{
       final clock=Stopwatch()..start();
       try{
         final result=await bridge.invokeMethod('render',{...values});
@@ -414,6 +437,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         if(result==null)throw StateError('Preview interrupted');
         if(result is Map)finalTime=metrics(result,clock);
         setState((){displayResult(result);busy=false;});
+        if(ideas.isEmpty)prepareIdeas(ticket);
+        saveProject(image:true);
       }catch(e){
         if(!mounted||ticket!=generation)return;
         setState((){failed=true;busy=false;gpu=false;});error(e);
@@ -421,7 +446,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     });
   }
 
-  Widget fastView(BoxConstraints box){
+  Widget fastView(BoxConstraints box,{bool clean=false}){
     final source=original!;
     final turns=values['rotation']!.toInt()~/90;
     final w=(source[turns.isOdd?2:1] as int).toDouble();
@@ -429,8 +454,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     final margin=values['Border']!*2*box.maxWidth/1200;
     final sx=(box.maxWidth-2*margin)/w,sy=(box.maxHeight-2*margin)/h;
     final scale=(values['fill']==1?(sx>sy?sx:sy):(sx<sy?sx:sy))*values['zoom']!;
-    final sat=values['Saturation']!/100,contrast=values['Contrast']!/100;
-    final shift=128*(1-contrast)+values['Brightness']!;
+    final sat=clean?1.0:values['Saturation']!/100,contrast=clean?1.0:values['Contrast']!/100;
+    final shift=clean?0.0:128*(1-contrast)+values['Brightness']!;
     const luma=[54/256,183/256,19/256];
     final matrix=<double>[
       for(int i=0;i<3;i++)...[
@@ -587,14 +612,23 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             Positioned(top:6,right:6,child:FilledButton.tonalIcon(
               onPressed:ready?compare:null,icon:const Icon(Icons.fullscreen),label:const Text('A/B'))),
           ],
+          if(showOriginal&&hasTexture)fastView(box,clean:true),
+          if(editing&&hasTexture)Positioned(top:5,left:5,child:Tooltip(message:tr('Hold for original'),
+            triggerMode:TooltipTriggerMode.manual,child:Listener(
+              onPointerDown:(_)=>setState(()=>showOriginal=true),
+              onPointerUp:(_)=>setState(()=>showOriginal=false),
+              onPointerCancel:(_)=>setState(()=>showOriginal=false),
+              child:const CircleAvatar(radius:22,backgroundColor:Colors.black54,
+                child:Icon(Icons.visibility_outlined,color:Colors.white,size:21))))),
           if(editing&&lensPoint!=null)loupe(box.biggest),
         ]));
     })));
   }
   Widget tools(){
+    if(tab=='Ideas')return recommendations();
     const reset={'x':0,'y':0,'zoom':1};
     if(tab=='Frame')return Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-      for(final f in ['Fit','Fill'])ChoiceChip(label:Text(f),showCheckmark:false,
+      for(final f in ['Fit','Fill'])ChoiceChip(label:Text(tr(f)),showCheckmark:false,
         selected:values['fill']==(f=='Fit'?0:1),
         onSelected:(_)=>change({...reset,'fill':f=='Fit'?0:1})),
       IconButton(tooltip:'Rotate',icon:const Icon(Icons.rotate_right),
@@ -606,8 +640,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       final range=sliders[adjust]!;
       return Row(children:[
         PopupMenuButton<String>(initialValue:adjust,onSelected:(s)=>setState(()=>adjust=s),
-          itemBuilder:(_)=>[for(final key in sliders.keys)PopupMenuItem(value:key,child:Text(key))],
-          child:Row(children:[Text(adjust),const Icon(Icons.expand_more)])),
+          itemBuilder:(_)=>[for(final key in sliders.keys)PopupMenuItem(value:key,child:Text(tr(key)))],
+          child:Row(children:[Text(tr(adjust)),const Icon(Icons.expand_more)])),
         Expanded(child:Slider(divisions:adjust=='Viewing distance'?3:null,min:range.first.toDouble(),max:range[1].toDouble(),
           value:values[adjust]!.toDouble(),onChangeStart:(_)=>beginDrag(['Brightness','Contrast','Saturation'].contains(adjust)),
           onChangeEnd:(_)=>render(),
@@ -669,48 +703,43 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                   shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18)),
                   backgroundColor:e.key==tab?accent:Colors.transparent,
                   foregroundColor:e.key==tab?Colors.black:Colors.white70),
-                onPressed:e.key=='Looks'?looks:e.key=='Mixer'?(ready?mixer:null):()=>setState(()=>tab=e.key),
+                onPressed:e.key=='Selective'?(ready?local:null):e.key=='Simulation'?simulation:
+                  e.key=='History'?(ready?timeline:null):e.key=='Looks'?looks:e.key=='Mixer'?(ready?mixer:null):()=>setState(()=>tab=e.key),
                 child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
                   Icon(e.value,size:22),const SizedBox(height:3),
-                  Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(e.key,
+                  Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(e.key),
                     style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))))])),
             ]))),
           ]))))));
-  Widget intro()=>Center(child:SingleChildScrollView(child:Column(children:[
-    Container(width:156,height:208,decoration:BoxDecoration(
-      border:Border.all(color:accent,width:2),borderRadius:BorderRadius.circular(22),
-      gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
-        colors:[Color(0xff49335f),Color(0xff18141e)])),
-      child:const Icon(Icons.landscape_outlined,size:84,color:accent)),
-    const SizedBox(height:30),
-    const Text('A photo for your frame',textAlign:TextAlign.center,
-      style:TextStyle(fontSize:25,fontWeight:FontWeight.w600,letterSpacing:-.7)),
-    const SizedBox(height:9),
-    const Text('13.3″   ·   Spectra 6   ·   1200 × 1600',style:TextStyle(color:Colors.white60)),
-  ])));
   @override Widget build(BuildContext context)=>PopScope(
     canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop)setState(()=>editing=false);},
     child:Scaffold(
       appBar:AppBar(
-        leading:editing?IconButton(tooltip:'Undo',icon:const Icon(Icons.undo),
-          onPressed:history.isEmpty?null:(){values=history.removeLast();render();}):
+        leading:editing?IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo),
+          onPressed:history.isEmpty?null:()=>step(false)):
+          values.isNotEmpty?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),onPressed:ready?home:null):
           IconButton(tooltip:'Studio',
             icon:const Icon(Icons.apps),onPressed:busy||picking||catalog.isEmpty?null:studio),
         title:editing?TextButton.icon(onLongPress:timing,onPressed:ready&&!analysing?smartAuto:null,icon:const Icon(Icons.auto_awesome),label:Text(analysing?'…':'Auto')):GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
         actions:editing?[
-          IconButton(tooltip:'Reset',onPressed:()=>change(defaults),icon:const Icon(Icons.restart_alt)),
-          TextButton(onPressed:ready&&!analysing?()=>setState(()=>editing=false):null,child:const Text('Done')),
-        ]:null),
+          if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),onPressed:()=>step(true),icon:const Icon(Icons.redo)),
+          IconButton(tooltip:tr('Reset'),onPressed:()=>change(defaults),icon:const Icon(Icons.restart_alt)),
+          TextButton(onPressed:ready&&!analysing?()=>setState(()=>editing=false):null,child:Text(tr('Done'))),
+        ]:values.isEmpty?[TextButton(onPressed:()async{
+          final next=!norwegian;
+          await bridge.invokeMethod('setting',{'key':'norwegian','value':next});
+          if(mounted)setState(()=>norwegian=next);
+        },child:Text(norwegian?'English':'Norsk'))]:null),
       body:SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(16,6,16,16),
         child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Expanded(child:values.isEmpty?intro():preview()),
+          Expanded(child:values.isEmpty?dashboard():preview()),
           SizedBox(height:6,child:analysing?LinearProgressIndicator(value:progress):busy||picking?const LinearProgressIndicator():null),
           if(failed)TextButton(onPressed:render,child:const Text('Retry preview')),
           if(editing)...[
             if(!folded)summary(),
             Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-              TextButton.icon(onPressed:ready?pin:null,icon:const Icon(Icons.compare),label:Text(reference==null?'Pin A':'Clear A')),
-              const SizedBox(width:8),const Flexible(child:Text('E Ink preview',maxLines:2,overflow:TextOverflow.ellipsis)),Switch(value:values['paper']==1,
+              TextButton.icon(onPressed:ready?pin:null,icon:const Icon(Icons.compare),label:Text(tr(reference==null?'Pin A':'Clear A'))),
+              const SizedBox(width:8),Flexible(child:Text(tr('E Ink preview'),maxLines:2,overflow:TextOverflow.ellipsis)),Switch(value:values['paper']==1,
                 onChanged:(on)=>change({'paper':on?1:0})),
               PopupMenuButton<int>(tooltip:'Loupe magnification',icon:const Icon(Icons.zoom_in),
                 initialValue:magnification,onSelected:(value)=>setState(()=>magnification=value),
@@ -725,14 +754,14 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             if(!folded)tray(),
           ]else...[
             if(values.isNotEmpty)Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-              TextButton.icon(onPressed:ready?pick:null,icon:const Icon(Icons.image_outlined),label:const Text('Replace')),
-              TextButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.tune),label:const Text('Edit')),
+              TextButton.icon(onPressed:ready?pick:null,icon:const Icon(Icons.image_outlined),label:Text(tr('Replace'))),
+              TextButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.tune),label:Text(tr('Edit'))),
             ]),
             FilledButton.icon(onPressed:values.isEmpty?(picking?null:catalog.isEmpty?load:pick):
               ready?review:null,
               icon:Icon(values.isEmpty?Icons.add_photo_alternate_outlined:Icons.nfc),
-              label:Text(values.isEmpty?'Choose photo':'Continue to send')),
-            TextButton(onPressed:busy||picking||catalog.isEmpty?null:studio,child:const Text('Open Studio')),
+              label:Text(tr(values.isEmpty?'Choose photo':'Continue to send'))),
+            TextButton(onPressed:busy||picking||catalog.isEmpty?null:studio,child:Text(tr('Open Studio'))),
           ],
         ])))));
 }

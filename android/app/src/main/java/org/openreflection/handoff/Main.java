@@ -74,6 +74,7 @@ public class Main extends Activity {
   }
  }
  static class State extends Look{
+  LocalEdits local;
   float x=600,y=800,scale=1;
   int rot,mat,backdrop;boolean flip,grid=true,snap=true;Bitmap wall;
   ArrayList<Mark> marks=new ArrayList<>();
@@ -1155,6 +1156,7 @@ public class Main extends Activity {
     Texture.apply(p,v,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)));
     if(cache!=null){cache.prepared=p.clone();cache.preparedKey=key;}
     }
+    if(v.local!=null)v.local.apply(p,width);
     if(v.pc)v.preparePC(p,profiles);
     if(!v.marks.isEmpty()){
      canvas.setPixels(p,0,width,0,0,width,height);

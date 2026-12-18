@@ -66,6 +66,8 @@ final class SmartImage {
             profile=Profile.PEOPLE;color="Porcelain 6";reason="Warm skin-like tones";
         }else if(dark>.45&&chroma>38){
             profile=Profile.NEON;color="Shadow 6";reason="Colour in deep shadows";
+        }else if(!lines&&gradient>.18&&chroma>35&&flat<.32&&edges>.045){
+            profile=Profile.PAINTING;color="Silk 6";reason="Textured colour transitions";
         }else if(warm>.30){
             profile=Profile.SUNSET;color="Ember 6";reason="Warm reds and golds";
         }else if(green>.12||blue>.25){

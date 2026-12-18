@@ -44,6 +44,7 @@ class _OptionBrowser extends StatefulWidget {
 
 class _OptionBrowserState extends State<_OptionBrowser>{
   String query='';
+  bool compactTiles=false;
   final cache=<int,Uint8List>{};
   final visible=<int,int>{};
   final queue=<int>[];
@@ -102,6 +103,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
           Text(widget.names[id],textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
+          if(widget.category=='Dither')Padding(padding:const EdgeInsets.only(top:8),
+            child:Text(_guide(widget.names[id]),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70))),
           const SizedBox(height:12),
           Flexible(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<Uint8List?>(
             future:image,builder:(_,snapshot){
@@ -177,12 +180,17 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     final compact=MediaQuery.sizeOf(context).height-keyboard<480;
     return Padding(padding:EdgeInsets.only(bottom:keyboard),
       child:FractionallySizedBox(heightFactor:compact?1:.92,child:Column(children:[
-        if(!compact)Text(title,style:Theme.of(context).textTheme.titleLarge),
+        if(!compact)Row(children:[
+          const SizedBox(width:48),
+          Expanded(child:Text(tr(title),textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge)),
+          IconButton(tooltip:tr('Thumbnail size'),icon:Icon(compactTiles?Icons.grid_view:Icons.apps),
+            onPressed:()=>setState(()=>compactTiles=!compactTiles)),
+        ]),
         if(looks)TextButton.icon(onPressed:()=>Navigator.pop(context,-1),
           icon:const Icon(Icons.add_circle_outline),label:const Text('Save current look')),
-        if(!compact&&list.isNotEmpty)const Text('Tap to apply · Hold to enlarge',style:TextStyle(color:Colors.white70,fontSize:13)),
+        if(!compact&&list.isNotEmpty)Text(tr('Tap to apply · Hold to enlarge'),style:const TextStyle(color:Colors.white70,fontSize:13)),
         if(list.length>9||personal)Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(
-          decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Search options',
+          decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search options'),
             filled:true,fillColor:Colors.white10,isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
           onChanged:(s){
@@ -192,7 +200,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         if(personal&&!compact)SizedBox(height:48,child:ListView(
           padding:const EdgeInsets.symmetric(horizontal:12),scrollDirection:Axis.horizontal,
           children:[for(final g in groups)Padding(padding:const EdgeInsets.symmetric(horizontal:3),
-            child:ChoiceChip(label:Text(g),showCheckmark:false,selected:group==g,
+            child:ChoiceChip(label:Text(tr(g)),showCheckmark:false,selected:group==g,
               selectedColor:accent,labelStyle:TextStyle(color:group==g?Colors.black:Colors.white),
               onSelected:(_)=>filter(g)))])),
         Expanded(child:ids.isEmpty?Center(child:Padding(padding:const EdgeInsets.all(16),
@@ -201,7 +209,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             textAlign:TextAlign.center))):
           LayoutBuilder(builder:(_,box){
             final scale=MediaQuery.textScalerOf(context).scale(13)/13;
-            final n=((box.maxWidth-20)/(145*scale.clamp(1,1.6))).floor().clamp(2,5).toInt();
+            final n=((box.maxWidth-20)/((compactTiles?96:145)*scale.clamp(1,1.6))).floor().clamp(2,5).toInt();
             final w=(box.maxWidth-32-(n-1)*10)/n;
             return GridView.builder(controller:scroll,
               keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
@@ -239,9 +247,8 @@ class _OptionTileState extends State<_OptionTile>{
             AspectRatio(aspectRatio:.75,child:Stack(fit:StackFit.expand,children:[
               if(bytes!=null)Image.memory(bytes,fit:BoxFit.fill,filterQuality:FilterQuality.low,
                 excludeFromSemantics:true)
-              else ColoredBox(color:const Color(0xff272631),child:Center(child:
-                Icon(sheet.failed.contains(id)?Icons.broken_image_outlined:Icons.image_outlined,
-                  color:Colors.white38))),
+              else if(sheet.failed.contains(id))const Center(child:Icon(Icons.broken_image_outlined))
+              else const _LoadingTile(),
               if(sheet.personal)Positioned(left:4,top:4,child:IconButton(
                 tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
                 style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:sheet.starred(id)?accent:Colors.white),

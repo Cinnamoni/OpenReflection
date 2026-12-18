@@ -14,10 +14,20 @@ The frame’s Spectra 6 display uses six pigments — black, white, red, yellow,
 
 Image processing happens on your phone. You can edit and send pictures without an internet connection or the official Frame app. There is currently no iOS version.
 
+## Projects and editing
+
+The dashboard lists local projects. **Continue editing** opens the latest one. Use the menu on its thumbnail to duplicate or delete it. Each project stores a lossless copy of the imported working image (up to 3200 pixels on the long side), settings, the pinned comparison and up to 30 undo steps. Collages reopen as a single composite image. Gallery originals stay unchanged. Clearing app storage or uninstalling removes projects.
+
+- **Ideas** previews Faithful, Vivid and Smooth. **Auto** still ranks alternatives separately.
+- **Selective** applies a soft brush, linear gradient or radial mask in frame coordinates. Changing tools replaces the current mask. History retains earlier versions.
+- **Simulation** changes the preview lighting and distance without changing the image sent to the frame. The Perceptual viewing distance in Advanced adjustments still affects rendering.
+- **History** lets you compare, restore or branch into a separate project. Hold the eye button for the source image with the current framing.
+- **Norsk** switches the main controls to Norwegian. Some technical labels and specialist screens remain in English.
+
 ## Send your first photo
 
 1. Turn on NFC and Bluetooth. Open OpenReflection and tap **Choose photo**.
-2. Choose **Fit** to keep the entire picture visible or **Fill** to cover the frame. Pinch to zoom and drag to reposition the picture.
+2. Open **Frame**. Choose **Fit** to keep the entire picture visible or **Fill** to cover the frame. Pinch to zoom and drag to reposition the picture.
 3. Tap **Auto** and wait for the preview. Tap **Compare** in the message that appears if you want to see the other suggestions.
 4. Tap **Done**, then **Continue to send**. Review the image and tap **Send to frame**. Allow **Nearby devices** access if Android asks.
 5. When prompted, hold the back of your phone against the frame’s NFC corner. Once the app confirms the tap, move the phone away and keep it nearby while Bluetooth transfers the picture.

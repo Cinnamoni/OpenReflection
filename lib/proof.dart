@@ -14,7 +14,7 @@ class _ProofPairState extends State<_ProofPair>{
   Widget view(Uint8List bytes)=>Transform.translate(offset:pan,child:Transform.scale(
     scale:zoom,child:Image.memory(bytes,fit:BoxFit.fill,filterQuality:FilterQuality.none)));
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('Compare'),actions:[
+    appBar:AppBar(title:Text(tr('Compare')),actions:[
       IconButton(tooltip:'Reset zoom',onPressed:()=>setState((){pan=Offset.zero;zoom=1;split=.5;}),
         icon:const Icon(Icons.zoom_out_map))]),
     body:SafeArea(child:Column(children:[
@@ -62,11 +62,11 @@ class _ProofPairState extends State<_ProofPair>{
           Text(i==0?widget.first:widget.second,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center),
           const SizedBox(height:6),
           SizedBox(width:double.infinity,child:FilledButton.tonal(
-            onPressed:()=>Navigator.pop(context,i),child:Text(i==0?'Use A':'Use B'))),
+            onPressed:()=>Navigator.pop(context,i),child:Text(tr(i==0?'Use A':'Use B')))),
         ]))),
       ])),
       if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const Icon(Icons.swap_horiz),
-        label:const Text('Swap and edit A')),
+        label:Text(tr('Swap and edit A'))),
     ])));
 }
 

@@ -39,6 +39,40 @@ void main(){
     await tester.pump(const Duration(milliseconds:190));await tester.pumpAndSettle();
     expect(find.text('Done'),findsOneWidget);
   });
+  testWidgets('Projects restore edits and redo after leaving the editor',(tester)async{
+    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    Map? saved;
+    Map last={};
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off'],'defaultColor':0,
+          'Dither':['Profile default','Perceptual','Adaptive regional'],'Texture':['Off'],'Filter':['Natural']};
+        case 'settings':return {'presets':'{}'};
+        case 'pick':return true;
+        case 'source':return [11,900,1200,1];
+        case 'draft':return {'texture':22};
+        case 'render':last=call.arguments;return {'texture':33};
+        case 'smartImage':return List.generate(3,(i)=>{'profile':'Anime','color':'Off'});
+        case 'optionPreview':return png;
+        case 'saveProject':saved=call.arguments;return true;
+        case 'projects':return [if(saved!=null)[saved!['id'],1000000000000,png]];
+        case 'openProject':return saved!['state'];
+      }
+      return null;
+    });
+    app.main();await tester.pumpAndSettle();
+    Future<void> press(Finder item)async{await tester.tap(item);await tester.pumpAndSettle();}
+    await press(find.text('Choose photo'));
+    await press(find.text('Smooth'));
+    expect(last['Dither'],1);
+    await press(find.byTooltip('Undo'));expect(last['Dither'],0);
+    await press(find.text('Done'));
+    await press(find.byTooltip('Home'));
+    await press(find.text('Continue editing'));
+    expect(last['Dither'],0);
+    await press(find.byTooltip('Redo'));
+    expect(last['Dither'],1);
+  });
   testWidgets('Preview before transfer', (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
@@ -92,7 +126,8 @@ void main(){
       await tester.tap(find.text(text).last);
       await tester.pumpAndSettle();
     }
-    for(final text in ['Choose photo','Fill','Profile','Default']){await tap(text);}
+    await tap('Choose photo');expect(find.text('Faithful'),findsOneWidget);
+    await tap('Frame');await tap('Fill');thumbs.clear();await tap('Profile');await tap('Default');
     final beforeBrowse=finals;
     expect(thumbs.isNotEmpty,true);
     expect(thumbs.length,lessThan(25));
@@ -144,6 +179,9 @@ void main(){
     expect(last['fill'],1);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last,old);
+    await tester.tap(find.byTooltip('Redo'));await tester.pumpAndSettle();
+    expect(last['Brightness'],13);
+    await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     await tap('Looks');await tap('Legacy');
     expect(last['Profile'],1);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
@@ -223,7 +261,7 @@ void main(){
     expect(last['Dither'],2);
     await tap('Pin A');
     final pinned=Map.of(last);
-    await tester.drag(find.byType(ListView).last,const Offset(-580,0));await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last,const Offset(-380,0));await tester.pumpAndSettle();
     await tap('Mixer');
     await tester.tap(find.byType(Image).last);await tester.pumpAndSettle();
     expect(find.text('Magenta'),findsOneWidget);

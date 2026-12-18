@@ -1,0 +1,95 @@
+part of 'main.dart';
+
+class _Selective extends StatefulWidget{
+  final _Edit settings;
+  final Uint8List initial;
+  const _Selective(this.settings,this.initial);
+  @override State<_Selective> createState()=>_SelectiveState();
+}
+
+class _SelectiveState extends State<_Selective>{
+  late final _Edit edit={'@count':0,'@tool':0,'@brightness':12,'@contrast':0,
+    '@saturation':0,'@radius':100,'@feather':70,...widget.settings};
+  late Uint8List photo=widget.initial;
+  String property='brightness';
+  Timer? timer;
+  int ticket=0;
+  bool drawing=false;
+  int get count=>edit['@count']!.toInt();
+  int get tool=>edit['@tool']!.toInt();
+  @override void dispose(){timer?.cancel();bridge.invokeMethod<void>('closeOptions');super.dispose();}
+  void refresh(){
+    final id=++ticket;timer?.cancel();
+    timer=Timer(const Duration(milliseconds:110),()async{
+      try{
+        final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',{...edit,'previewWidth':600});
+        if(mounted&&ticket==id&&bytes!=null)setState(()=>photo=bytes);
+      }on PlatformException catch(e){if(mounted)notice(context,e);}
+    });
+  }
+  void clear(){
+    edit.removeWhere((k,v)=>RegExp(r'^@(x|y|break)\d+$').hasMatch(k));
+    edit['@count']=0;
+  }
+  void point(Offset p,double scale,bool start){
+    if(start&&tool!=0)clear();
+    final k=tool==0?count:start?0:1;
+    if(k>=1024)return;
+    final x=(p.dx/scale).round().clamp(0,1200),y=(p.dy/scale).round().clamp(0,1600);
+    if(!start&&tool==0&&k>0&&(x-edit['@x${k-1}']!).abs()+(y-edit['@y${k-1}']!).abs()<8)return;
+    setState((){
+      edit['@x$k']=x;edit['@y$k']=y;edit['@break$k']=start?1:0;edit['@count']=k+1;drawing=true;
+    });
+  }
+  @override Widget build(BuildContext context){
+    final key='@$property';
+    final low=property=='radius'?10.0:property=='feather'?1.0:-60.0;
+    final high=property=='radius'?320.0:property=='feather'?100.0:60.0;
+    return Scaffold(appBar:AppBar(title:Text(tr('Selective')),actions:[
+      IconButton(tooltip:tr('Clear mask'),icon:const Icon(Icons.layers_clear),onPressed:(){setState(clear);refresh();}),
+      TextButton(onPressed:()=>Navigator.pop(context,edit),child:Text(tr('Apply')))]),
+      body:SafeArea(child:Column(children:[
+        Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
+          final scale=box.maxWidth/1200;
+          return GestureDetector(onPanDown:(e)=>point(e.localPosition,scale,true),
+            onPanUpdate:(e)=>point(e.localPosition,scale,false),
+            onPanEnd:(_){setState(()=>drawing=false);refresh();},
+            onPanCancel:(){setState(()=>drawing=false);refresh();},
+            child:ClipRect(child:CustomPaint(foregroundPainter:drawing?_MaskOverlay(edit):null,
+              child:Image.memory(photo,fit:BoxFit.fill,gaplessPlayback:true))));
+        })))),
+        Text(tr(tool==0?'Paint on the photo · Soft brush':'Drag from full effect toward zero'),textAlign:TextAlign.center),
+        Wrap(spacing:6,children:[for(int i=0;i<3;i++)ChoiceChip(
+          showCheckmark:false,label:Text(tr(['Brush','Linear','Radial'][i])),selected:tool==i,
+          onSelected:(_){if(tool!=i){setState((){clear();edit['@tool']=i;property='brightness';});refresh();}})]),
+        Row(children:[
+          PopupMenuButton<String>(initialValue:property,onSelected:(s)=>setState(()=>property=s),
+            itemBuilder:(_)=>[for(final k in ['brightness','contrast','saturation','feather',if(tool==0)'radius'])
+              PopupMenuItem(value:k,child:Text(tr(k)))],
+            child:Padding(padding:const EdgeInsets.all(12),child:Text('${tr(property)} ▾'))),
+          Expanded(child:Slider(value:edit[key]!.toDouble(),min:low,max:high,
+            onChanged:(v){setState(()=>edit[key]=v.round());refresh();})),
+          SizedBox(width:44,child:Text('${edit[key]}')),
+        ])
+      ])));
+  }
+}
+
+class _MaskOverlay extends CustomPainter{
+  final _Edit edit;
+  _MaskOverlay(this.edit);
+  @override void paint(Canvas canvas,Size size){
+    final s=size.width/1200;
+    final paint=Paint()..color=accent.withOpacity(.45)..strokeCap=StrokeCap.round
+      ..strokeWidth=(edit['@tool']==0?edit['@radius']!*s*2:3.0)..style=PaintingStyle.stroke;
+    Offset? prev;
+    for(int k=0;k<edit['@count']!;k++){
+      final p=Offset(edit['@x$k']!*s,edit['@y$k']!*s);
+      if(edit['@break$k']==1)prev=p;
+      canvas.drawLine(prev??p,p,paint);
+      if(edit['@tool']==2&&prev!=null)canvas.drawCircle(prev,(p-prev).distance,paint);
+      prev=p;
+    }
+  }
+  @override bool shouldRepaint(_MaskOverlay old)=>true;
+}

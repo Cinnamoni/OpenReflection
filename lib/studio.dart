@@ -9,7 +9,7 @@ Future<T?> openPage<T>(BuildContext context,Widget child)=>
   Navigator.push<T>(context,MaterialPageRoute(builder:(_)=>child));
 
 Widget rowTile(IconData icon,String label,VoidCallback? action,{String? detail})=>
-  ListTile(leading:Icon(icon,color:accent),title:Text(label),
+  ListTile(leading:Icon(icon,color:accent),title:Text(tr(label)),
     subtitle:detail==null?null:Text(detail),trailing:const Icon(Icons.chevron_right),
     onTap:action);
 
@@ -94,12 +94,12 @@ class _ReviewState extends State<Review>{
             const Icon(Icons.nfc_rounded,size:40,color:accent))),
         const SizedBox(width:14),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(preparing?'Preparing…':label,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
+          Text(tr(preparing?'Preparing…':label),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
           if(tap||eta!=null||done)Padding(padding:const EdgeInsets.only(top:5),
-            child:Text(done?(widget.title=='Calibration chart'?
+            child:Text(tr(done?(widget.title=='Calibration chart'?
               'Wait for the refresh, then return to Calibration to photograph the chart.':
               'Allow the frame to finish refreshing.'):tap?
-              'Hold the back of your phone against the NFC mark until it vibrates.':eta!,
+              'Hold the back of your phone against the NFC mark until it vibrates.':eta!),
               style:const TextStyle(color:Colors.white70,fontSize:14))),
         ])),
       ]));
@@ -137,7 +137,7 @@ class _ReviewState extends State<Review>{
   }
   @override Widget build(BuildContext context)=>PopScope(
     canPop:!locked,child:Scaffold(
-      appBar:AppBar(title:Text(widget.title),actions:[
+      appBar:AppBar(title:Text(tr(widget.title)),actions:[
         if(!locked)PopupMenuButton<String>(
           onSelected:(s){
             if(s!='log'){save(s);return;}
@@ -158,7 +158,7 @@ class _ReviewState extends State<Review>{
           const SizedBox(height:14),
           FilledButton.icon(icon:Icon(done?Icons.check:locked?Icons.stop:Icons.nfc),
             onPressed:preparing?null:done?()=>Navigator.pop(context,true):()=>run(locked?'stop':'send'),
-            label:Text(done?'Done':locked?'Stop':'Send to frame')),
+            label:Text(tr(done?'Done':locked?'Stop':'Send to frame'))),
         ])))));
 }
 
@@ -199,7 +199,7 @@ class _WorkspaceState extends State<Workspace>{
       }
     }finally{await bridge.invokeMethod('releaseScan');}
   });
-  Widget toggle(String key,String title)=>SwitchListTile(title:Text(title),value:settings[key]==true,
+  Widget toggle(String key,String title)=>SwitchListTile(title:Text(tr(title)),value:settings[key]==true,
     onChanged:(v)=>task(()async{
       await bridge.invokeMethod('setting',{'key':key,'value':v});
             await load();
@@ -467,7 +467,7 @@ class _CropSheetState extends State<CropSheet>{
 }
 
 
-const _framing={'x','y','zoom','flip','rotation','fill','paper','Border'};
+const _framing={'x','y','zoom','flip','rotation','fill','paper','light','distanceSim','Border'};
 
 Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit)async{
     String name='';
@@ -478,7 +478,7 @@ Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit)asyn
         TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))]));
     if(ok!=true||name.isEmpty)return false;
     if(presets.containsKey(name))throw Exception('Choose a different name');
-    final look={...edit}..removeWhere((key,_)=>_framing.contains(key));
+    final look={...edit}..removeWhere((key,_)=>_framing.contains(key)||key.startsWith('@'));
     await bridge.invokeMethod('presets',jsonEncode({...presets,name:look}));
     return true;
 }
