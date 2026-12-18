@@ -66,6 +66,7 @@ public final class FlutterHome extends TransferHost {
         out.put("Texture",Arrays.asList(Texture.names));
         out.put("Filter",Arrays.asList(Pixel.filters));
         out.put("advanced",prefs().getBoolean("advanced",false));
+        out.put("optionShelf",prefs().getString("optionShelf","{}"));
         out.put("defaultColor",tables[0]!=null&&!prefs().getBoolean("calibrationOff",false)?1:0);
         return out;
     }
@@ -310,6 +311,9 @@ public final class FlutterHome extends TransferHost {
                 return SmartImage.suggest(resized,Math.max(v.mat,Math.round(v.x-w)),Math.max(v.mat,Math.round(v.y-h)),
                     Math.min(1200-v.mat,Math.round(v.x+w)),Math.min(1600-v.mat,Math.round(v.y+h)),prefs().getBoolean("advanced",false));
             });break;
+            case "optionShelf":
+                prefs().edit().putString("optionShelf",(String)call.arguments).apply();
+                result.success(null);break;
             case "catalog": submit(result,this::catalog); break;
             case "pick":
                 if(picker!=null){result.error("busy","Picker already open",null);return;}

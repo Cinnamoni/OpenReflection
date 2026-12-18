@@ -1,11 +1,44 @@
 part of 'main.dart';
 
+// Store names per category so sorting and filtered lists never change renderer IDs.
+class _Shelf {
+  final entries=<String,List<String>>{};
+  void restore(String? data){
+    if(data==null)return;
+    try{
+      final saved=jsonDecode(data);
+      if(saved is Map){
+        for(final e in saved.entries){
+          if(e.value is List)entries[e.key as String]=(e.value as List).whereType<String>().toList();
+        }
+      }
+    }on FormatException{entries.clear();}
+  }
+  List<String> read(String key)=>entries.putIfAbsent(key,()=>[]);
+  Future<void> save() => bridge.invokeMethod<void>('optionShelf',jsonEncode(entries));
+  Future<void> used(String category,String name){
+    final names=read('recent/$category')..remove(name)..insert(0,name);
+    if(names.length>8)names.removeRange(8,names.length);
+    return save();
+  }
+}
+
+String _family(String name){
+  final n=name.toLowerCase();
+  if(['perceptual','adaptive regional','adaptive ordered','profile default','default'].contains(n))return 'Recommended';
+  if(RegExp('bayer|ordered|checker|triple|matrix|coarse|cluster').hasMatch(n))return 'Ordered';
+  if(RegExp('sierra|stucki|floyd|atkinson|gradient|diffusion|serpentine|jarvis|burkes').hasMatch(n))return 'Error diffusion';
+  if(RegExp('honeycomb|sakura|star|stippl|tone|pocket|dot').hasMatch(n))return 'Artistic';
+  return 'Other';
+}
+
 class _OptionBrowser extends StatefulWidget {
   final String category;
   final List names;
   final int selected;
   final Map<String,num> Function(int) settings;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings);
+  final _Shelf? shelf;
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf});
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
@@ -94,32 +127,61 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     if(apply==true){Navigator.pop(context,id);}else{pump();}
   }
 
+  String group='All';
+  bool get personal=>widget.shelf!=null;
+  List<String> get stars=>widget.shelf?.read('stars/${widget.category}')??const [];
+  List<String> get recent=>widget.shelf?.read('recent/${widget.category}')??const [];
+  bool starred(int id)=>stars.contains(widget.names[id]);
+  Future<void> toggle(int id)async{
+    final name=widget.names[id] as String;
+    setState((){if(!stars.remove(name))stars.insert(0,name);});
+    try{
+      await widget.shelf!.save();
+    }on PlatformException{
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Could not save favourites')));
+    }
+  }
+  void filter(String value){
+    if(scroll.hasClients)scroll.jumpTo(0);
+    setState(()=>group=value);
+  }
   @override Widget build(BuildContext context){
     final list=widget.names;
-    final ids=[for(int i=0;i<list.length;i++)
-      if(list[i]!=''&&list[i].toString().toLowerCase().contains(query))i];
-    // Keep persisted indices stable while making the adaptive mode easy to find.
-    if(widget.category=='Dither'&&query.isEmpty){
-      for(final name in ['Adaptive ordered','Adaptive regional','Perceptual']){
-        final id=list.indexOf(name);
-        if(id>0&&ids.remove(id))ids.insert(1,id);
+    final dither=widget.category=='Dither';
+    final groups=['All','Favourites','Recent',if(dither)
+      for(final g in ['Recommended','Error diffusion','Ordered','Artistic','Other'])
+        if(list.any((name)=>name!=''&&_family(name)==g))g];
+    bool include(int i){
+      final name=list[i] as String;
+      if(name.isEmpty||!name.toLowerCase().contains(query))return false;
+      if(group=='Favourites')return starred(i);
+      if(group=='Recent')return recent.contains(name);
+      return group=='All'||_family(name)==group;
+    }
+    final ids=[for(int i=0;i<list.length;i++)if(include(i))i];
+    int rank(int id){
+      final name=list[id] as String;
+      if(group=='Recent')return recent.indexOf(name);
+      if(starred(id))return -10000+stars.indexOf(name);
+      if(dither){
+        final n=['Profile default','Perceptual','Adaptive regional','Adaptive ordered'].indexOf(name);
+        if(n>=0)return n-100;
       }
+      if(widget.category=='Color'&&name=='OpenInk 3')return 1;
+      return id*2;
     }
-    if(widget.category=='Color'&&query.isEmpty){
-      final ink=list.indexOf('OpenInk 3');
-      if(ink>1&&ids.remove(ink))ids.insert(2,ink);
-    }
+    ids.sort((a,b)=>rank(a).compareTo(rank(b)));
     final looks=widget.category=='Looks';
-    final color=widget.category=='Color';
-    final title=color?'Color calibration':widget.category;
-    return Padding(padding:EdgeInsets.only(bottom:MediaQuery.viewInsetsOf(context).bottom),
-      child:FractionallySizedBox(heightFactor:.88,child:Column(children:[
-        Text(title,style:Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height:4),
+    final title=widget.category=='Color'?'Color calibration':widget.category;
+    final keyboard=MediaQuery.viewInsetsOf(context).bottom;
+    final compact=MediaQuery.sizeOf(context).height-keyboard<480;
+    return Padding(padding:EdgeInsets.only(bottom:keyboard),
+      child:FractionallySizedBox(heightFactor:compact?1:.92,child:Column(children:[
+        if(!compact)Text(title,style:Theme.of(context).textTheme.titleLarge),
         if(looks)TextButton.icon(onPressed:()=>Navigator.pop(context,-1),
           icon:const Icon(Icons.add_circle_outline),label:const Text('Save current look')),
-        if(list.isNotEmpty)const Text('Tap to apply · Hold to enlarge',style:TextStyle(color:Colors.white70,fontSize:13)),
-        if(list.length>9)Padding(padding:const EdgeInsets.fromLTRB(16,12,16,0),child:TextField(
+        if(!compact&&list.isNotEmpty)const Text('Tap to apply · Hold to enlarge',style:TextStyle(color:Colors.white70,fontSize:13)),
+        if(list.length>9||personal)Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:'Search options',
             filled:true,fillColor:Colors.white10,isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
@@ -127,18 +189,25 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             if(scroll.hasClients)scroll.jumpTo(0);
             setState(()=>query=s.toLowerCase().trim());
           })),
-        Expanded(child:ids.isEmpty?Center(child:Padding(padding:const EdgeInsets.all(24),
-          child:Text(looks&&list.isEmpty?'Save your first look to preview it on any photo.':'No matching options',
+        if(personal&&!compact)SizedBox(height:48,child:ListView(
+          padding:const EdgeInsets.symmetric(horizontal:12),scrollDirection:Axis.horizontal,
+          children:[for(final g in groups)Padding(padding:const EdgeInsets.symmetric(horizontal:3),
+            child:ChoiceChip(label:Text(g),showCheckmark:false,selected:group==g,
+              selectedColor:accent,labelStyle:TextStyle(color:group==g?Colors.black:Colors.white),
+              onSelected:(_)=>filter(g)))])),
+        Expanded(child:ids.isEmpty?Center(child:Padding(padding:const EdgeInsets.all(16),
+          child:Text(looks&&list.isEmpty?'Save your first look to preview it on any photo.':
+            query.isNotEmpty?'No matching options':group=='Favourites'?'Tap the heart on an option to save it here.':'No recent choices yet.',
             textAlign:TextAlign.center))):
           LayoutBuilder(builder:(_,box){
             final scale=MediaQuery.textScalerOf(context).scale(13)/13;
-            final n=((box.maxWidth-20)/(108*scale.clamp(1,1.6))).floor().clamp(2,5).toInt();
+            final n=((box.maxWidth-20)/(145*scale.clamp(1,1.6))).floor().clamp(2,5).toInt();
             final w=(box.maxWidth-32-(n-1)*10)/n;
             return GridView.builder(controller:scroll,
               keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
-              cacheExtent:35,padding:const EdgeInsets.fromLTRB(16,14,16,26),
+              cacheExtent:145,padding:const EdgeInsets.fromLTRB(16,10,16,26),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:n,
-                crossAxisSpacing:10,mainAxisSpacing:12,mainAxisExtent:w*4/3+46*scale),
+                crossAxisSpacing:10,mainAxisSpacing:12,mainAxisExtent:w*4/3+50*scale),
               itemCount:ids.length,itemBuilder:(_,i){
                 final id=ids[i];
                 return _OptionTile(key:ValueKey(id),owner:this,id:id);
@@ -147,7 +216,6 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       ])));
   }
 }
-
 class _OptionTile extends StatefulWidget{
   final _OptionBrowserState owner;
   final int id;
@@ -174,6 +242,10 @@ class _OptionTileState extends State<_OptionTile>{
               else ColoredBox(color:const Color(0xff272631),child:Center(child:
                 Icon(sheet.failed.contains(id)?Icons.broken_image_outlined:Icons.image_outlined,
                   color:Colors.white38))),
+              if(sheet.personal)Positioned(left:4,top:4,child:IconButton(
+                tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
+                style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:sheet.starred(id)?accent:Colors.white),
+                onPressed:()=>sheet.toggle(id),icon:Icon(sheet.starred(id)?Icons.favorite:Icons.favorite_border))),
               if(selected)const Positioned(right:7,top:7,child:CircleAvatar(radius:12,
                 backgroundColor:accent,child:Icon(Icons.check,size:17,color:Colors.black))),
             ])),

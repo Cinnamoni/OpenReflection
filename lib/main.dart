@@ -116,6 +116,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   }
   Map<String,num> values={};
   final history=<Map<String,num>>[];
+  final shelf=_Shelf();
+  bool folded=false;
   String tab='Frame',adjust='Brightness';
   bool editing=false,busy=false,picking=false,failed=false;
   Uint8List? proof;
@@ -245,7 +247,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     try{
       final data=await bridge.invokeMethod<Map>('catalog');
       if(mounted)setState((){
-        catalog=data!;advanced=catalog['advanced']==true;
+        catalog=data!;shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
         if(!sliders.containsKey(adjust))adjust='Brightness';
       });
     } catch(e){error(e);}
@@ -278,7 +280,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     final input=await bridge.invokeMethod<List>('source');
     if(!mounted)return;
     original=input;reference=null;referenceSettings=null;values=defaults;history.clear();
-    texture=null;proof=null;editing=true;tab='Frame';render(immediate:true);
+    texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
   }
   Future<Uint8List?> snapshot()async{
     if(!ready)return null;
@@ -497,8 +499,12 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     }
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
       useSafeArea:true,showDragHandle:true,backgroundColor:surface,
-      builder:(_)=>_OptionBrowser(key,list,baseline[key]!.toInt(),candidate));
-    if(choice!=null&&mounted)change(candidate(choice));
+      builder:(_)=>_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,shelf:shelf));
+    if(choice==null||!mounted)return;
+    change(candidate(choice));
+    try{
+      await shelf.used(key,list[choice]);
+    }on PlatformException catch(e){error(e);}
   }
   Widget preview(){
     if(proof==null&&texture==null&&!gpu)return const Center(child:CircularProgressIndicator());
@@ -574,19 +580,55 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.compare))
         :const Icon(Icons.unfold_more));
   }
-  Widget tray()=>Material(color:surface,borderRadius:BorderRadius.circular(26),
-    child:Column(mainAxisSize:MainAxisSize.min,children:[
-      SizedBox(height:78,child:Padding(padding:const EdgeInsets.symmetric(horizontal:14),
-        child:Center(child:tools()))),
-      const Divider(height:1,color:Colors.white12),
-      SizedBox(height:78,child:ListView(scrollDirection:Axis.horizontal,children:[
-        for(final e in categories.entries)TextButton(
-          style:TextButton.styleFrom(foregroundColor:e.key==tab?accent:Colors.white70),
-          onPressed:e.key=='Looks'?looks:e.key=='Mixer'?(ready?mixer:null):()=>setState(()=>tab=e.key),
-          child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-            Icon(e.value),const SizedBox(height:4),Text(e.key)])),
-      ])),
-    ]));
+  Widget summary()=>SizedBox(height:46,child:Row(children:[
+    for(final key in ['Profile','Color','Dither'])
+      Expanded(flex:key=='Dither'?5:4,child:Padding(
+        padding:const EdgeInsets.symmetric(horizontal:2),
+        child:Builder(builder:(context){
+          final name=options(key)[values[key]!.toInt()] as String;
+          return Tooltip(message:'$key · $name',child:Material(
+            color:tab==key?const Color(0xff433352):const Color(0xff292630),
+            borderRadius:BorderRadius.circular(14),child:InkWell(
+              borderRadius:BorderRadius.circular(14),
+              onTap:(){setState(()=>tab=key);browse();},
+              child:Padding(padding:const EdgeInsets.symmetric(horizontal:5),
+                child:Center(child:RichText(textAlign:TextAlign.center,maxLines:2,
+                  overflow:TextOverflow.ellipsis,textScaler:MediaQuery.textScalerOf(context),
+                  text:TextSpan(text:name,style:const TextStyle(color:accent,
+                    fontSize:12,height:1.1,fontWeight:FontWeight.w600))))))));
+        }))),
+  ]));
+
+  Widget tray()=>DecoratedBox(decoration:BoxDecoration(
+    borderRadius:BorderRadius.circular(26),
+    boxShadow:const [BoxShadow(color:Colors.black45,blurRadius:18,offset:Offset(0,6))]),
+    child:ClipRRect(borderRadius:BorderRadius.circular(26),
+      child:BackdropFilter(filter:ui.ImageFilter.blur(sigmaX:12,sigmaY:12),
+        child:DecoratedBox(decoration:BoxDecoration(
+          borderRadius:BorderRadius.circular(26),border:Border.all(color:Colors.white12),
+          gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+            colors:[Color(0xe3383343),Color(0xe51c1a23)])),
+          child:Material(type:MaterialType.transparency,child:Column(mainAxisSize:MainAxisSize.min,children:[
+            SizedBox(height:72,child:Padding(padding:const EdgeInsets.symmetric(horizontal:10),
+              child:Center(child:AnimatedSwitcher(duration:const Duration(milliseconds:160),
+                child:KeyedSubtree(key:ValueKey(tab),child:tools()))))),
+            const Divider(height:1,color:Colors.white12),
+            ColoredBox(color:Colors.black26,child:SizedBox(height:72,child:ListView(
+              padding:const EdgeInsets.symmetric(horizontal:6,vertical:5),
+              scrollDirection:Axis.horizontal,children:[
+              for(final e in categories.entries)TextButton(
+                style:TextButton.styleFrom(
+                  minimumSize:const Size(68,58),padding:const EdgeInsets.symmetric(horizontal:9),
+                  shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18)),
+                  backgroundColor:e.key==tab?accent:Colors.transparent,
+                  foregroundColor:e.key==tab?Colors.black:Colors.white70),
+                onPressed:e.key=='Looks'?looks:e.key=='Mixer'?(ready?mixer:null):()=>setState(()=>tab=e.key),
+                child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+                  Icon(e.value,size:22),const SizedBox(height:3),
+                  Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(e.key,
+                    style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))))])),
+            ]))),
+          ]))))));
   Widget intro()=>Center(child:SingleChildScrollView(child:Column(children:[
     Container(width:156,height:208,decoration:BoxDecoration(
       border:Border.all(color:accent,width:2),borderRadius:BorderRadius.circular(22),
@@ -618,12 +660,16 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           SizedBox(height:6,child:analysing?LinearProgressIndicator(value:progress):busy||picking?const LinearProgressIndicator():null),
           if(failed)TextButton(onPressed:render,child:const Text('Retry preview')),
           if(editing)...[
+            if(!folded)summary(),
             Row(mainAxisAlignment:MainAxisAlignment.center,children:[
               TextButton.icon(onPressed:ready?pin:null,icon:const Icon(Icons.compare),label:Text(reference==null?'Pin A':'Clear A')),
               const SizedBox(width:8),const Flexible(child:Text('E Ink preview',maxLines:2,overflow:TextOverflow.ellipsis)),Switch(value:values['paper']==1,
                 onChanged:(on)=>change({'paper':on?1:0})),
+              IconButton(tooltip:folded?'Show controls':'Hide controls',
+                onPressed:()=>setState(()=>folded=!folded),
+                icon:Icon(folded?Icons.keyboard_arrow_up:Icons.keyboard_arrow_down)),
             ]),
-            tray(),
+            if(!folded)tray(),
           ]else...[
             if(values.isNotEmpty)Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
               TextButton.icon(onPressed:ready?pick:null,icon:const Icon(Icons.image_outlined),label:const Text('Replace')),

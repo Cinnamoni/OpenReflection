@@ -34,6 +34,8 @@ Swipe across the editor’s bottom toolbar to find more controls. Tap an option 
 | Keep a portrait natural | Start with **Profile → People**. Use **Mixer → Skin** for small changes to warm tones. |
 | Bring out purples and pinks | Try **Profile → Orchid** and **Color → Amethyst 6**. |
 | Keep line art sharp | Start with **Anime** for colour illustrations or **Manga** for monochrome artwork. |
+| Find a favourite | Tap a profile, calibration or dithering name below the preview. Tap the heart on a thumbnail to pin it to the top. **Recent** shows the last eight choices in that category. |
+| See more of the image | Tap the down arrow next to **E Ink preview** to collapse the dock. Tap the up arrow to bring it back. |
 | Compare dot patterns | In **Dither**, try **Adaptive regional** for smooth transitions, **Adaptive ordered** for a regular pattern or **Perceptual** to refine how neighbouring dots blend. |
 | Tune Perceptual for viewing distance | Enable **Advanced adjustments**, then open **Adjust → Viewing distance**. Choose 30 cm, 60 cm (default), 1 m or 2 m. Only Perceptual uses this setting. |
 | Compare two edits up close | Tap **Pin A**, change the settings, then tap **A/B**. Drag the divider, pinch to zoom and choose **Use A** or **Use B**. |

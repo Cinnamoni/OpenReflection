@@ -26,7 +26,7 @@ void main(){
     tester.view.devicePixelRatio=1;
     var sent=false;
     final scored=<Map>[];
-    var savedLooks='{}';
+    var savedLooks='{}',shelf='{}';
     Map last={};
     int finals=0;
     final thumbs=<Map>[];
@@ -37,7 +37,8 @@ void main(){
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
-          case 'catalog':return {'Profile':['Default','Anime','Manga','Standard',for(int i=0;i<21;i++)'Other $i'],'defaultColor':0,
+          case 'optionShelf':shelf=call.arguments as String;return null;
+          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard',for(int i=0;i<21;i++)'Other $i'],'defaultColor':0,
             'Color':['Off','Spectra 6','OpenInk 3'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','Perceptual'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'book':return book(0);
@@ -87,6 +88,21 @@ void main(){
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(finals,beforeBrowse);expect(last['Profile'],0);
     final old=Map.of(last);
+    await tester.tap(find.byTooltip('Hide controls'));await tester.pumpAndSettle();
+    expect(find.byTooltip('Profile · Default'),findsNothing);
+    await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Profile · Default'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Favourite Anime'));await tester.pumpAndSettle();
+    expect(jsonDecode(shelf)['stars/Profile'],['Anime']);
+    await tap('Favourites');
+    expect(find.text('Manga'),findsNothing);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    expect(last,old);
+    await tap('Default');
+    expect(find.byTooltip('Remove Anime from favourites'),findsOneWidget);
+    await tester.tap(find.byTooltip('Remove Anime from favourites'));await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    expect(jsonDecode(shelf)['stars/Profile'],isEmpty);
     await tap('Looks');
     expect(find.textContaining('Save your first'),findsOneWidget);
     await tap('Save current look');
@@ -149,6 +165,7 @@ void main(){
       await tap(text);
     }
     expect(sent,false);
+    expect(jsonDecode(shelf)['recent/Dither'],['Atkinson']);
     await tap('Continue to send');
     expect(sent,false);
     await tap('Send to frame');
