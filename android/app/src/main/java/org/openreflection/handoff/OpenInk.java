@@ -7,12 +7,17 @@ final class OpenInk {
     private static int[] last;
     private static Panel[] bank;
 
-    static synchronized Panel[] tables(int[] samples) {
+    private static boolean matched;
+
+    static Panel[] tables(int[] samples) { return tables(samples,null); }
+
+    static synchronized Panel[] tables(int[] samples,Panel official) {
         if (samples == null || (samples.length != 6 && samples.length != 51))
             samples = Studio.PAPER;
         for (int s=0;s<=16;s+=8)
             if (ch(samples[1],s)-ch(samples[0],s)<40) samples=Studio.PAPER;
-        if (Arrays.equals(last,samples)) return bank.clone();
+        // InstalledFrame accepts exactly one SHA-256, so presence identifies the reference.
+        if (matched==(official!=null) && Arrays.equals(last,samples)) return bank.clone();
         OpenInk model=new OpenInk(samples);
         Panel[] slots=new Panel[SpectraLooks.labels().length];
         slots[3]=Panel.dawn();
@@ -22,7 +27,12 @@ final class OpenInk {
         for(int i=0;i<SpectraLooks.names.length;i++)
             slots[i+SpectraLooks.FIRST]=slots[0].derive(i,slots[1],slots[2]);
         slots[slots.length-1]=slots[3].perceptual(new InkThree(samples));
+        // Derive all styles from their unmodified parents first. Never apply
+        // the reference to a pixel or feed matched values into another table.
+        if(official!=null)for(int i=0;i<slots.length;i++)
+            slots[i]=slots[i].matchSaturation(official);
         last=samples.clone();
+        matched=official!=null;
         bank=slots;
         return slots.clone();
     }

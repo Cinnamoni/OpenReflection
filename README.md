@@ -57,7 +57,9 @@ Already have [Reflection Frame](https://play.google.com/store/apps/details?id=co
 
 OpenReflection reads the verified table from the installed app and keeps it in memory. It uses its own resizing and dithering, so the result can differ from the manufacturer’s app. The shortcut opens that app without sharing your picture or edits.
 
-**Can’t find Official?** The preset is hidden if the app is missing or its table differs from the supported version. You can still use every built-in calibration. Try **Natural** in Quick Edit.
+When **Official** is available, all 15 built-in colour calibrations automatically move closer to its saturation. Each keeps its own hue and brightness treatment. **Official** itself stays unchanged, and **Off** still bypasses calibration. The match is calculated on your phone when the tables are built, so each photo goes through a single colour table.
+
+**Can’t find Official?** The preset is hidden if the app is missing or its table differs from the supported version. Without a verified reference, every built-in calibration keeps its original saturation. Try **Natural** in Quick Edit.
 
 ## Get more out of the editor
 

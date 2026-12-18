@@ -49,7 +49,7 @@ public final class FlutterHome extends TransferHost {
     }
     private Panel official;
     private Panel[] calibratedBank(int[] samples){
-        Panel[] local=OpenInk.tables(samples);
+        Panel[] local=OpenInk.tables(samples,official);
         if(official==null)return local;
         Panel[] all=Arrays.copyOf(local,local.length+1);
         all[local.length]=official;
@@ -621,6 +621,8 @@ public final class FlutterHome extends TransferHost {
         // Display-only choices never alter the six-pigment raster.
         settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
+        if(v.calibration>=0&&v.calibration<Main.labels.length&&bank.length>Main.labels.length)
+            settings.put("officialSaturation",1);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
         byte[] raw=cache.memo.find(settings,bank);

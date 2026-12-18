@@ -2,6 +2,8 @@
 
 ## 2.00 · Build 200
 
+- Brought all 15 built-in calibrations closer to the verified Official table’s saturation in both editors. Official, Off and devices without the reference keep their previous behaviour.
+
 - Added an optional Official look, a separate colour-only selector and a startup preference when an installed Reflection Frame app supplies the verified Default v2 data. Tools can open Reflection Frame for its own image processing.
 
 - Adaptive regional reduces isolated white dots in smooth coloured areas while preserving neutral ramps and highlights.
