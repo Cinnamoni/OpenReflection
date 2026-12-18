@@ -21,6 +21,7 @@ part 'organise.dart';
 
 part 'design.dart';
 part 'collections.dart';
+const bridge = MethodChannel('org.openreflection/studio');
 const adjustments = {
   'Brightness': [-60,60,0], 'Contrast': [40,160,100],
   'Saturation': [0,200,100], 'Sharpness': [0,100,0],
