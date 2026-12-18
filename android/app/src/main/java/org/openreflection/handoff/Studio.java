@@ -4,7 +4,8 @@ import java.util.*;
 import java.util.zip.CRC32;
 
 final class Studio {
- static final int[] PAPER={0xff302e2e,0xffdfded1,0xffdfbf42,0xffad4135,0xff395477,0xff436744};
+ // OpenInk 2 synthetic RGB anchors in wire palette order. These are estimates.
+ static final int[] PAPER={0xff303030,0xffe0e0e0,0xffe0c040,0xffb04040,0xff405880,0xff407048};
  static final int SIZE=1200*1600/2;
  static byte[] chart(){
   byte[] raw=new byte[SIZE];

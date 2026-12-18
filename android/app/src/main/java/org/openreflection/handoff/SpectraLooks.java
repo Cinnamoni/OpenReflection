@@ -23,7 +23,7 @@ final class SpectraLooks {
   System.arraycopy(names,0,all,FIRST,names.length);return all;
  }
  static String label(int i,Panel[] slots){
-  String name=Main.labels[i];
+  String name=labels()[i];
   return i>=FIRST&&slots[0]==null?name+" · Dawn":name;
  }
  static double ramp(double x){return x<=0?0:x>=1?1:x*x*(3-2*x);}

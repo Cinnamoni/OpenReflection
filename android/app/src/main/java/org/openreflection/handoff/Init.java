@@ -1,47 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package org.openreflection.handoff;
+
+import java.nio.ByteBuffer;
+import java.time.LocalDateTime;
+
 final class Init {
- private boolean sent;
- private int expected, fragments, bytes;
- private boolean complete;
- private static byte[] field(int tag,byte[] body){
-  if(body.length>=128)throw new IllegalArgumentException();
-  byte[] result=new byte[body.length+2];
-  result[0]=(byte)tag;result[1]=(byte)body.length;
-  System.arraycopy(body,0,result,2,body.length);return result;
- }
- private static byte[] join(byte[] a,byte[] b){
-  byte[] c=java.util.Arrays.copyOf(a,a.length+b.length);
-  System.arraycopy(b,0,c,a.length,b.length);return c;
- }
- byte[] begin(byte[] id,java.time.LocalDateTime time){
-  if(sent||id==null||id.length!=6)throw new IllegalStateException();
-  sent=true;
-  byte[] data=id;
-  if(time!=null){
-   int year=time.getYear();
-   if(year<128||year>=16384)throw new IllegalArgumentException();
-   byte[] date={8,(byte)time.getHour(),16,(byte)time.getMinute(),24,(byte)time.getSecond(),
-    32,(byte)time.getDayOfMonth(),40,(byte)(time.getDayOfWeek().getValue()%7),
-    48,(byte)time.getMonthValue(),56,(byte)(128|(year&127)),(byte)(year>>>7)};
-   data=join(id,join(field(10,field(10,date)),new byte[]{16,1}));
-  }
-  byte[] command=join(field(1,new byte[]{0,1}),field(2,data));
-  return join(new byte[]{0},field(5,command));
- }
- byte[] openRequest(){
-  if(sent)throw new IllegalStateException();
-  sent=true;
-  return join(new byte[]{0},field(5,join(field(1,new byte[]{0,2}),field(2,new byte[]{2}))));
- }
- void expectReply(){sent=true;}
- String accept(byte header,int length){
-  if(!sent||complete||length<2)return "Unexpected or empty fragment.";
-  int h=header&255;
-  if((h&7)!=expected)return "Unexpected fragment sequence at fragment "+(fragments+1)+".";
-  expected=(expected+1)&7;
-  fragments++;bytes+=length-1;
-  if((h&32)!=0)return null;
-  complete=true;
-  return "Final fragment received. "+fragments+" fragment(s), "+bytes+" payload bytes. Header class "+(h>>>6)+".";
- }
+    private boolean started, ended;
+    private int received, payloadSize;
+
+    private ByteBuffer request(int operation, int size) {
+        if (started) throw new IllegalStateException();
+        started = true;
+        ByteBuffer packet = ByteBuffer.allocate(size + 9);
+        packet.put((byte)0).put((byte)5).put((byte)(size + 6));
+        packet.putShort((short)0x0102).putShort((short)operation);
+        return packet.put((byte)2).put((byte)size);
+    }
+
+    byte[] begin(byte[] identity, LocalDateTime clock) {
+        if (identity == null || identity.length != 6) throw new IllegalStateException();
+        ByteBuffer packet = request(1, clock == null ? 6 : 27).put(identity);
+        if (clock != null) {
+            int year = clock.getYear();
+            if (year < 128 || year > 16383) throw new IllegalArgumentException();
+            packet.putShort((short)0x0a11).putShort((short)0x0a0f);
+            int[] components = {clock.getHour(), clock.getMinute(), clock.getSecond(),
+                clock.getDayOfMonth(), clock.getDayOfWeek().getValue() % 7, clock.getMonthValue(), year};
+            for (int i = 0; i < components.length; ++i) {
+                packet.put((byte)((i + 1) << 3));
+                int v = components[i];
+                while (v > 127) {
+                    packet.put((byte)(128 | v));
+                    v >>>= 7;
+                }
+                packet.put((byte)v);
+            }
+            packet.putShort((short)0x1001);
+        }
+        return packet.array();
+    }
+
+    byte[] openRequest() { return request(2, 1).put((byte)2).array(); }
+    void expectReply() { started = true; }
+
+    boolean record(byte header, int size) {
+        if (!started || ended || size < 2) throw new IllegalStateException("empty or unexpected reply");
+        if (((header ^ received) & 7) != 0) throw new IllegalStateException("invalid sequence");
+        received++;
+        payloadSize += size - 1;
+        ended = (header & 32) == 0;
+        return ended;
+    }
+
+    String accept(byte header, int size) {
+        try { return record(header, size) ? "Final reply, " + payloadSize + " payload bytes" : null; }
+        catch (IllegalStateException invalid) { return invalid.getMessage(); }
+    }
 }

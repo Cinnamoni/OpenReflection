@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package org.openreflection.handoff;
 import java.util.Arrays;
 final class Photo {
@@ -29,52 +30,111 @@ final class Photo {
   }
   return raw;
  }
- private byte[] out;
- private int bits;
- private void emit(int v,int n){
-  for(int b=n-1;b>=0;b--){out[bits/8]|=(byte)(((v>>>b)&1)<<(7-(bits&7)));bits++;}
- }
- private static int key(byte[] a,int i){return ((a[i]&255)<<8)|(a[i+1]&255);}
- static int crc(byte[] raw){
-  int c=0;for(byte b:raw){c^=b&255;for(int j=0;j<8;j++)c=(c>>>1)^((c&1)==1?0x8408:0);}
-  return c;
- }
- // Heatshrink with a 2048-byte history and up to 16 bytes per match.
- byte[] encode(byte[] raw){
-  int end=2048+raw.length;
-  byte[] data=new byte[end+1];System.arraycopy(raw,0,data,2048,raw.length);
-  int[] head=new int[65536],prev=new int[end];Arrays.fill(head,-1);
-  for(int i=0;i<2048;i++){int k=key(data,i);prev[i]=head[k];head[k]=i;}
-  bits=0;out=new byte[(raw.length*9+7)/8+2];
-  for(int i=2048;i<end;){
-   int max=Math.min(16,end-i),best=1,distance=0;
-   if(max>=3)for(int j=head[key(data,i)];j>=i-2048;j=prev[j]){
-    int n=2;while(n<max&&data[j+n]==data[i+n])n++;
-    if(n>best&&n>=3){best=n;distance=i-j;}
-    if(n==max)break;
+ // Reflected CRC-16/KERMIT with initial remainder zero.
+ static int crc(byte[] raw) {
+  int value = 0;
+  for (byte symbol : raw) {
+   for (int shift = 0; shift < 8; ++shift) {
+    int feedback = (value ^ (symbol >>> shift)) & 1;
+    value = (value >>> 1) ^ (feedback * 0x8408);
    }
-   if(best==1)emit(256|(data[i]&255),9);
-   else emit(((distance-1)<<4)|(best-1),16);
-   while(best-->0){int k=key(data,i);prev[i]=head[k];head[k]=i++;}
   }
-  int c=crc(raw),size=(bits+7)/8;out[size]=(byte)(c>>8);out[size+1]=(byte)c;
-  return Arrays.copyOf(out,size+2);
+  return value;
  }
- static int count(byte[] data){return (data.length+PART-1)/PART;}
- static byte[] message(byte[] data,int part){
-  if(part<0||part>count(data))throw new IllegalArgumentException();
-  if(part==count(data))return new byte[]{5,4,1,2,0,10};
-  int start=part*PART,n=Math.min(PART,data.length-start);
-  int h=n<128?8:n<256?9:10;
-  byte[] msg=Arrays.copyOf(new byte[]{5,4,1,2,0,6,6},h+n);
-  if(n<128)msg[7]=(byte)n;
-  else{msg[7]=(byte)(n<256?129:130);if(n>=256)msg[8]=(byte)(n>>8);msg[h-1]=(byte)n;}
-  System.arraycopy(data,start,msg,h,n);return msg;
+
+ private static final class Writer extends java.io.ByteArrayOutputStream {
+  int pending, width;
+  void append(int value, int count) {
+   pending = (pending << count) | value;
+   width += count;
+   while (width >= 8) {
+    width -= 8;
+    write(pending >>> width);
+   }
+  }
+  byte[] finish(int checksum) {
+   if (width > 0) append(0, 8 - width);
+   write(checksum >>> 8);
+   write(checksum);
+   return toByteArray();
+  }
  }
- static byte[] fragment(byte[] msg,int index,int limit){
-  int size=limit-1,off=index*size,n=Math.min(size,msg.length-off);
-  if(n<=0||off<0)throw new IllegalArgumentException();
-  byte[] p=new byte[n+1];p[0]=(byte)((index&7)|(off+n<msg.length?32:0));
-  System.arraycopy(msg,off,p,1,n);return p;
+
+ // Use a 3-byte hash and a bounded ring of previous candidates.
+ private static int bucket(byte[] input, int at) {
+  return ((input[at] * 251 + input[at+1]) * 251 + input[at+2]) & 65535;
+ }
+
+ byte[] encode(byte[] raw) {
+  Writer bits = new Writer();
+  int[] latest = new int[65536], older = new int[2048];
+  Arrays.fill(latest, -1);
+  int cursor = 0;
+  while (cursor < raw.length) {
+   int available = Math.min(16, raw.length - cursor);
+   int length = 1, distance = 0;
+   if (available >= 3) {
+    int candidate = latest[bucket(raw, cursor)];
+    for (int tries = 0; tries < 48 && candidate >= 0 && cursor - candidate <= 2048; tries++) {
+     int match = 0;
+     while (match < available && raw[candidate + match] == raw[cursor + match]) match++;
+     if (match >= 3 && match > length) {
+      length = match;
+      distance = cursor - candidate;
+      if (length == available) break;
+     }
+     candidate = older[candidate & 2047];
+    }
+   }
+   if (distance == 0) {
+    bits.append(1, 1);
+    bits.append(raw[cursor] & 255, 8);
+   } else {
+    bits.append(0, 1);
+    bits.append(distance - 1, 11);
+    bits.append(length - 1, 4);
+   }
+   int stop = cursor + length;
+   while (cursor < stop) {
+    if (cursor + 2 < raw.length) {
+     int slot = bucket(raw, cursor);
+     older[cursor & 2047] = latest[slot];
+     latest[slot] = cursor;
+    }
+    cursor++;
+   }
+  }
+  return bits.finish(crc(raw));
+ }
+
+ static int count(byte[] data) { return data.length == 0 ? 0 : 1 + (data.length - 1) / PART; }
+
+ static byte[] message(byte[] data, int part) {
+  int total = count(data);
+  if (part < 0 || part > total) throw new IllegalArgumentException();
+  boolean finish = part == total;
+  int offset = finish ? 0 : PART * part;
+  int length = finish ? 0 : Math.min(PART, data.length - offset);
+  int prefix = finish ? 6 : length < 128 ? 8 : length < 256 ? 9 : 10;
+  java.nio.ByteBuffer out = java.nio.ByteBuffer.allocate(prefix + length);
+  out.putInt(0x05040102).putShort((short)(finish ? 10 : 6));
+  if (!finish) {
+   out.put((byte)6);
+   if (prefix > 8) out.put((byte)(128 + prefix - 8));
+   if (prefix == 10) out.put((byte)(length >>> 8));
+   out.put((byte)length).put(data, offset, length);
+  }
+  return out.array();
+ }
+
+ static byte[] fragment(byte[] msg, int index, int limit) {
+  if (limit < 2 || index < 0 || (long)index * (limit - 1) >= msg.length)
+   throw new IllegalArgumentException();
+  int start = index * (limit - 1);
+  int length = Math.min(limit - 1, msg.length - start);
+  byte[] packet = new byte[length + 1];
+  packet[0] = (byte)(index % 8 + (start + length == msg.length ? 0 : 32));
+  System.arraycopy(msg, start, packet, 1, length);
+  return packet;
  }
 }

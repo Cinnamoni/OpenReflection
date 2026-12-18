@@ -4,11 +4,11 @@ class CalibrationCheck {
  // Constant synthetic lookup tables make it easy to check routing independently
  // of vendor files. Only tests instantiate Panel directly.
  static Panel fixture(int ink)throws Exception{
-  byte[] data=new byte[50+4*262144];
+  byte[] data=new byte[18+4*262144];
   int color=Photo.palette[ink];
   for(int i=0;i<262144;i++){
-   for(int k=0;k<3;k++)data[50+i*3+k]=(byte)(color>>(16-8*k));
-   data[50+3*262144+i]=(byte)ink;
+   for(int k=0;k<3;k++)data[18+i*3+k]=(byte)(color>>(16-8*k));
+   data[18+3*262144+i]=(byte)ink;
   }
   var ctor=Panel.class.getDeclaredConstructor(byte[].class);
   ctor.setAccessible(true);return ctor.newInstance((Object)data);

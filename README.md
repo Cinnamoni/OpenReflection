@@ -10,7 +10,7 @@ The frame’s Spectra 6 display uses six pigments — black, white, red, yellow,
 
 - A 13.3-inch Reflection Frame with a 1200 × 1600 Spectra 6 display. Compatibility with other models is unconfirmed.
 - An Android phone running Android 12 or later with NFC and Bluetooth Low Energy. The build instructions below target ARM64 phones.
-- OpenReflection installed on your phone. This repository contains the **Alpha 15 source code with a revised NFC and Bluetooth transport**. If you don’t have an APK, [build the app from source](#build-the-app-from-source).
+- OpenReflection installed on your phone. [Download version 1.00 and its checksums](https://github.com/Cinnamoni/OpenReflection/releases/tag/v1.00). If you don’t have an APK, [build the app from source](#build-the-app-from-source).
 
 Image processing happens on your phone. You can edit and send pictures without an internet connection or the official Frame app. There is currently no iOS version.
 
@@ -67,7 +67,9 @@ flutter build apk --release --target-platform android-arm64
 
 The expected APK path is `build/app/outputs/flutter-apk/app-release.apk`. If Gradle can’t locate your SDKs, set `flutter.sdk` and `sdk.dir` in `android/local.properties`.
 
-**Build status.** The Alpha 15 APK was assembled with the Flutter compiler and Android packaging tools outside Gradle. The Gradle build above still needs end-to-end verification. Its release configuration uses a local debug key. Configure your own release signing before distributing builds and keep private keys out of Git.
+**Signing and upgrades.** Local builds use your debug key unless you set OR_STORE to a keystore path and OR_PASSWORD to its password with alias openreflection. The public 1.00 build uses a one-time signing key. Android may reject installation over another build. Back up local photos, presets and calibration data before uninstalling. Uninstalling deletes app data.
+
+**Testing status.** Version 1.00 changes the packet encoder and calibration model. The Java tests use synthetic images and replies. Physical transfers and colour accuracy on the revised build are unverified. Use a frame you own or have permission to update.
 
 ### How transfers work
 
@@ -87,3 +89,7 @@ For details on the rendering algorithms and earlier versions, see the [original 
 ## Licence and affiliation
 
 OpenReflection is an independent project unaffiliated with the frame manufacturer. OpenReflection is licensed under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). Third-party components retain their own licences. See the [third-party licences and notices](THIRD_PARTY.txt) and [Gradle Wrapper notice](docs/Gradle-NOTICE.txt).
+
+## Project records
+
+See [provenance](PROVENANCE.md), [interoperability](INTEROPERABILITY.md), [licence notices](NOTICE.md) and [contributor guidance](CONTRIBUTING.md).

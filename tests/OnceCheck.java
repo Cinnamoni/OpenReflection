@@ -4,10 +4,10 @@ class OnceCheck {
  // A neutral grey maps to black once and white twice. Make the ink selector
  // independent of the target transform so it cannot conceal a second pass.
  static Panel sentinel()throws Exception{
-  byte[] data=new byte[50+4*262144];
+  byte[] data=new byte[18+4*262144];
   for(int i=0;i<262144;i++){
-   if(i==0)Arrays.fill(data,50+i*3,53+i*3,(byte)255);
-   data[50+3*262144+i]=(byte)((i&~4161)==0?0:1);
+   if(i==0)Arrays.fill(data,18+i*3,21+i*3,(byte)255);
+   data[18+3*262144+i]=(byte)((i&~4161)==0?0:1);
   }
   var ctor=Panel.class.getDeclaredConstructor(byte[].class);
   ctor.setAccessible(true);return ctor.newInstance((Object)data);

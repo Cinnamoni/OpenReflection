@@ -1,9 +1,7 @@
 package org.openreflection.handoff;
 final class Panel {
  private final byte[] data;
- private static final int MAP=50, INDEX=MAP+3*262144;
- // EI41 uses green before blue. Photo uses blue before green.
- private static final int[] ink={0,1,2,3,5,4};
+ private static final int MAP=18, INDEX=MAP+3*262144;
  private Panel(byte[] data){this.data=data;}
  // Mix the three RGB targets at one source coordinate, retaining the E13 ink
  // selector. No second lookup or post-dither correction is needed.
@@ -63,7 +61,7 @@ final class Panel {
   for(int i=0;i<6;i++)for(int k=0;k<3;k++){
    int shift=16-8*k,lo=Studio.PAPER[0]>>shift&255,hi=Studio.PAPER[1]>>shift&255;
    int value=Render.clip(((Studio.PAPER[i]>>shift&255)-lo)*255/(hi-lo));
-   targets[i][k]=value;out[32+ink[i]*3+k]=(byte)value;
+   targets[i][k]=value;out[i*3+k]=(byte)value;
   }
   for(int i=0;i<262144;i++){
    int r=(i>>12)*255/63,g=(i>>6&63)*255/63,b=(i&63)*255/63;
@@ -83,7 +81,7 @@ final class Panel {
     int score=3*dr*dr+5*dg*dg+2*db*db;
     if(score<best){best=score;pick=j;}
    }
-   out[INDEX+i]=(byte)ink[pick];
+   out[INDEX+i]=(byte)pick;
   }
   return new Panel(out);
  }
@@ -102,8 +100,8 @@ final class Panel {
   return 0xff000000|(data[pos]&255)<<16|(data[pos+1]&255)<<8|(data[pos+2]&255);
  }
  int target(int c,int k){return data[MAP+3*index(c)+k]&255;}
- int choose(int key){return ink[data[INDEX+key]];}
- int component(int n,int k){return data[32+3*ink[n]+k]&255;}
+ int choose(int key){return data[INDEX+key];}
+ int component(int n,int k){return data[3*n+k]&255;}
  // Diffuse in calibrated colour space. Keep the preview and E13 wire codes in Photo order.
  byte[] raster(int[] pixels,int strength,int edge){
   int w=FrameTools.width(pixels),h=pixels.length/w;
@@ -119,7 +117,7 @@ final class Panel {
      rgb[k]=Math.max(0,Math.min(255,value));
      key=(key<<6)|((int)rgb[k]>>2);
     }
-    int pick=data[INDEX+key],n=ink[pick];
+    int pick=data[INDEX+key],n=pick;
     pixels[i]=Photo.palette[n];raw[i/2]|=(byte)(Photo.codes[n]<<((i&1)==0?4:0));
     for(int j=0;j<12;j+=3){
      int dx=dir*Render.kernels[0][j],dy=Render.kernels[0][j+1];
@@ -127,7 +125,7 @@ final class Panel {
      int gate=edge==0?100:Quality.gate(c,pixels[i+w*dy+dx],edge);
      float scale=Render.kernels[0][j+2]*strength*gate/160000f;
      float[] dest=dy==0?row:next;
-     for(int k=0;k<3;k++)dest[p+3*dx+k]+=(rgb[k]-(data[32+pick*3+k]&255))*scale;
+     for(int k=0;k<3;k++)dest[p+3*dx+k]+=(rgb[k]-(data[pick*3+k]&255))*scale;
     }
    }
    float[] tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);

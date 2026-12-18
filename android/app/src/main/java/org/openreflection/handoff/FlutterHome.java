@@ -66,10 +66,10 @@ public final class FlutterHome extends TransferHost {
         out.put("Texture",Arrays.asList(Texture.names));
         out.put("Filter",Arrays.asList(Pixel.filters));
         out.put("advanced",prefs().getBoolean("advanced",false));
-        out.put("defaultColor",tables[0]!=null&&!prefs().getBoolean("officialOff",false)?1:0);
+        out.put("defaultColor",tables[0]!=null&&!prefs().getBoolean("calibrationOff",false)?1:0);
         return out;
     }
-    private SharedPreferences prefs(){return getSharedPreferences("Main",MODE_PRIVATE);}
+    private SharedPreferences prefs(){return CalibrationPreferences.read(this);}
     private byte[] auxiliary,transmitting;
     private Book book;
     private Book.Style style;
@@ -156,7 +156,7 @@ public final class FlutterHome extends TransferHost {
         return out;
     }
     private Object readPage(int index,Book.Style s)throws Exception{
-        byte[] raw=book.render(index,s,prefs().getBoolean("officialOff",false)?null:tables[0]);
+        byte[] raw=book.render(index,s,prefs().getBoolean("calibrationOff",false)?null:tables[0]);
         Map<String,Object> out=new HashMap<>();
         out.put("preview",show(raw));out.put("page",index);out.put("count",book.count());
         out.put("type",book.type());out.put("mono",s.mono);out.put("manga",s.manga);
@@ -209,13 +209,13 @@ public final class FlutterHome extends TransferHost {
         case "sheet":return sheet(m);
         case "settings":
             Map<String,Object> opts=new HashMap<>();
-            for(String k:new String[]{"fast","keep","measured","mix51","advanced","officialOff"})
+            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
             opts.put("recent",prefs().contains("recentBook"));
             opts.put("presets",prefs().getString("flutterPresets","{}"));return opts;
         case "setting":
             String key=m.argument("key");
-            if(!Arrays.asList("fast","keep","advanced","officialOff").contains(key))throw new IllegalArgumentException();
+            if(!Arrays.asList("fast","keep","advanced","calibrationOff").contains(key))throw new IllegalArgumentException();
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(LabSheet.chart());

@@ -1,21 +1,31 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package org.openreflection.handoff;
+
 import java.nio.charset.StandardCharsets;
+
 final class Identity {
- static byte[] read(byte[] p){
-  if(p==null||p.length==0||p.length>256)return null;
-  int lang=p[0]&63;
-  boolean text=lang>=1&&lang<=8&&(p[0]&64)==0&&lang+1<p.length;
-  for(int i=1;text&&i<=lang;i++)text=(p[i]>='a'&&p[i]<='z')||(p[i]>='A'&&p[i]<='Z')||p[i]=='-';
-  int start=text?lang+1:0;
-  String s=new String(p,start,p.length-start,text&&(p[0]&128)!=0?StandardCharsets.UTF_16:StandardCharsets.UTF_8).replace("\0","").trim();
-  if(!s.matches("[0-9A-Fa-f]{12}"))return null;
-  byte[] id=new byte[6];
-  for(int i=0;i<6;i++)id[i]=(byte)Integer.parseInt(s.substring(i*2,i*2+2),16);
-  return id;
- }
- static boolean matches(byte[] id,byte[] ad){
-  if(id==null||id.length!=6||ad==null||ad.length<6)return false;
-  for(int i=0;i<6;i++)if(id[i]!=ad[i])return false;
-  return true;
- }
+    static byte[] read(byte[] payload) {
+        if (payload == null || payload.length == 0 || payload.length > 256) return null;
+        int status = payload[0] & 255;
+        int offset = 0;
+        var charset = StandardCharsets.UTF_8;
+        if ((status & 64) == 0 && (status & 63) > 0 && (status & 63) <= 8) {
+            offset = 1 + (status & 63);
+            if (offset >= payload.length) return null;
+            if (!new String(payload, 1, offset - 1, StandardCharsets.US_ASCII).matches("[a-zA-Z-]+"))
+                return null;
+            if ((status & 128) != 0) charset = StandardCharsets.UTF_16;
+        }
+        String text = new String(payload, offset, payload.length - offset, charset).trim();
+        if (!text.matches("[0-9A-Fa-f]{12}")) return null;
+        long number = Long.parseLong(text, 16);
+        byte[] address = new byte[6];
+        for (int n = address.length; n > 0; number >>>= 8) address[--n] = (byte)number;
+        return address;
+    }
+
+    static boolean matches(byte[] address, byte[] advertisement) {
+        return address != null && address.length == 6 && advertisement != null &&
+            advertisement.length >= 6 && java.util.Arrays.equals(address, java.util.Arrays.copyOf(advertisement, 6));
+    }
 }

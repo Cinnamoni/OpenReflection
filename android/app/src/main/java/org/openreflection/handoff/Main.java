@@ -27,7 +27,7 @@ public class Main extends Activity {
   getWindow().setNavigationBarColor(BG);
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
   root.setBackgroundColor(BG);root.setPadding(dp(10),dp(4),dp(10),dp(8));
-  this.state.tablesOff=prefs().getBoolean("officialOff",false);
+  this.state.tablesOff=prefs().getBoolean("calibrationOff",false);
   readPaper();editor(root);editorStatus=progress;sendScreen();showSend();if(state==null)screen.post(()->route(getIntent()));
  }
  private static final int BG=0xff0b0b0e,SURFACE=0xff1c1c21,INK=0xfff7f7fa,ACC=0xffceacff,MUTED=0xffc4c4cd;
@@ -894,7 +894,7 @@ public class Main extends Activity {
   if(saved==null||(apply&&image==null))return;
   revision++;edit.removeCallbacksAndMessages(null);
   if(!apply)saved.restore();
-  else {appliedSummary=summary(state);prefs().edit().putBoolean("officialOff",state.tablesOff).apply();}
+  else {appliedSummary=summary(state);prefs().edit().putBoolean("calibrationOff",state.tablesOff).apply();}
   if(apply&&prefs().getBoolean("reuseLook37",false))prefs().edit().putString("last",encodeLook(state)).apply();
   Arrays.fill(slot,null);Arrays.fill(version,null);
   generation++;instant=null;thumbnails.evictAll();options.removeAllViews();saved=null;dirty=original=pixelView=false;back.clear();forward.clear();
@@ -1172,7 +1172,7 @@ public class Main extends Activity {
  }
  private final Handler screen=new Handler(Looper.getMainLooper());
  private final java.util.concurrent.ExecutorService files=java.util.concurrent.Executors.newSingleThreadExecutor();
- private SharedPreferences prefs(){return getSharedPreferences("Main",MODE_PRIVATE);}
+ private SharedPreferences prefs(){return CalibrationPreferences.read(this);}
  private java.io.File archive(){return new java.io.File(getFilesDir(),"sent");}
  private byte[] raster;
  private String frozen;
@@ -1671,7 +1671,7 @@ public class Main extends Activity {
    try{
     if(reflow)at=doc.paginate(layout,target);
     int index=at;
-    byte[] raw=doc.render(index,layout,prefs().getBoolean("officialOff",false)?null:panel);Bitmap b=display(raw);byte[] encoded=new Photo().encode(raw);
+    byte[] raw=doc.render(index,layout,prefs().getBoolean("calibrationOff",false)?null:panel);Bitmap b=display(raw);byte[] encoded=new Photo().encode(raw);
     screen.post(()->{
      if(isDestroyed()||doc!=book)return;
      pageIndex=index;pageReady=true;frozen=doc.type()+" · Page "+(index+1)+(layout.manga?" · Manga":"");

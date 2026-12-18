@@ -9,13 +9,23 @@ android {
         applicationId 'org.openreflection.hybrid'
         minSdk 31
         targetSdk 34
-        versionCode 15
-        versionName '1.0.0-alpha.15'
+        versionCode 16
+        versionName '1.00'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    buildTypes { release { signingConfig signingConfigs.debug; minifyEnabled false; shrinkResources false } }
+    signingConfigs {
+        distribution {
+            if (System.getenv('OR_STORE')) {
+                storeFile file(System.getenv('OR_STORE'))
+                storePassword System.getenv('OR_PASSWORD')
+                keyAlias 'openreflection'
+                keyPassword System.getenv('OR_PASSWORD')
+            }
+        }
+    }
+    buildTypes { release { signingConfig = System.getenv('OR_STORE') ? signingConfigs.distribution : signingConfigs.debug; minifyEnabled false; shrinkResources false } }
 }
 flutter { source '../..' }

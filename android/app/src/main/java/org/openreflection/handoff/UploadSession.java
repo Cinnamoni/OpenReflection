@@ -61,8 +61,7 @@ final class UploadSession implements AutoCloseable {
 
     void receive(byte[] packet) {
         if (!last || answered || packet == null || packet.length < 2) throw new IllegalStateException();
-        String result = command.accept(packet[0], packet.length);
-        if (result != null && !result.startsWith("Final")) throw new IllegalStateException();
+        command.record(packet[0], packet.length);
         if (reply.add(packet) == null) return;
         if (!reply.success || (stage == Stage.START && !reply.eligible)) throw new IllegalStateException();
         answered = true;

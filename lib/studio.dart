@@ -179,7 +179,7 @@ class _WorkspaceState extends State<Workspace>{
         group([
           toggle('fast','Fast Bluetooth transfer'),
           toggle('advanced','Advanced adjustments'),
-          toggle('officialOff','Start with calibration Off'),
+          toggle('calibrationOff','Start with calibration Off'),
           rowTile(Icons.more_horiz,'Classic Studio',()=>bridge.invokeMethod('studio'),
             detail:'Legacy presets and specialist tools'),
         ]),

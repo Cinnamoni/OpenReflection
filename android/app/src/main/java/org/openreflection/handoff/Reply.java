@@ -1,54 +1,82 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package org.openreflection.handoff;
+
+import java.nio.ByteBuffer;
 import java.util.Arrays;
+
 final class Reply {
- private static final String[] STATUS={"SUCCESS","ERROR","NOT_SUPPORT","DATA_ERROR","SESSION_ERROR","PERMISSION_ERROR","NOT_FOUND","BUFFER_OVER_RUN","SESSION_ID_NOT_VALID","ERROR_BUSY"};
- private final byte[] data=new byte[8192];
- private int used;
- private boolean done;
- private final boolean auth;
- boolean eligible,success;
- Reply(){this(false);}
- Reply(boolean auth){this.auth=auth;}
- private int family=-1;
- void clear(){Arrays.fill(data,(byte)0);done=true;}
- String add(byte[] p){
-  if(done||p.length<2||p.length-1>data.length-used)return "Invalid reply length.";
-  if(family<0)family=(p[0]&255)>>>6;
-  if(family!=((p[0]&255)>>>6))return "Inconsistent reply headers.";
-  System.arraycopy(p,1,data,used,p.length-1);used+=p.length-1;
-  if((p[0]&32)!=0)return null;
-  try{return decode(data,0,used,0);}
-  catch(IllegalArgumentException e){return "Unrecognized reply structure. Status unknown.";}
-  finally{clear();}
- }
- private String decode(byte[] b,int i,int end,int depth){
-  int status=-1,size=-1,start=-1;
-  StringBuilder fields=new StringBuilder();
-  while(i<end){
-   if(end-i<2)throw new IllegalArgumentException();
-   int tag=b[i++]&255,len=b[i++]&255;
-   if(len>=128){
-    int n=len&127;if(n<1||n>2||end-i<n)throw new IllegalArgumentException();
-    len=0;while(n-->0)len=(len<<8)|(b[i++]&255);
-    if(len<128)throw new IllegalArgumentException();
-   }
-   if(len>end-i)throw new IllegalArgumentException();
-   if(tag==5&&depth==0&&i+len==end&&fields.length()==0)return decode(b,i,end,1);
-   if(fields.length()<70)fields.append(" ").append(tag).append("/").append(len);
-   if(tag==3){
-    if(len!=2||status!=-1)throw new IllegalArgumentException();
-    status=((b[i]&255)<<8)|(b[i+1]&255);
-   }
-   if(tag==4){if(size!=-1)throw new IllegalArgumentException();size=len;start=i;}
-   i+=len;
-  }
-  String shape="\nFields (type/length)"+fields;
-  if(status<0)return "No status field."+shape;
-  String name=status<STATUS.length?STATUS[status]:"UNKNOWN";
-  success=status==0&&family==0;
-  if(auth)return "Open authentication: "+name+" ("+status+")."+shape;
-  if(status==0&&size>0&&family==0)eligible=Info.eligible(b,start,size);
-  return "Session start: "+name+" ("+status+")."+shape+
-   (status==0&&size>0?"\n"+Info.describe(b,start,size):"");
- }
+    private final ByteBuffer buffer = ByteBuffer.allocate(8192);
+    private final boolean acknowledgement;
+    private boolean closed;
+    boolean eligible, success;
+
+    Reply() { this(false); }
+    Reply(boolean acknowledgement) { this.acknowledgement = acknowledgement; }
+
+    void clear() {
+        closed = true;
+        Arrays.fill(buffer.array(), (byte)0);
+    }
+
+    String add(byte[] packet) {
+        if (closed || packet == null || packet.length < 2 ||
+            packet.length - 1 > buffer.remaining() || (packet[0] & 192) != 0) {
+            clear();
+            return "Invalid fragment";
+        }
+        buffer.put(packet, 1, packet.length - 1);
+        if ((packet[0] & 32) != 0) return null;
+        try {
+            buffer.flip();
+            return decode();
+        } catch (RuntimeException invalid) {
+            success = eligible = false;
+            return "Malformed reply";
+        } finally { clear(); }
+    }
+
+    private int length() {
+        int n = buffer.get() & 255;
+        if (n < 128) return n;
+        if (n == 129) n = buffer.get() & 255;
+        else if (n == 130) n = buffer.getShort() & 65535;
+        else throw new IllegalArgumentException();
+        if (n < 128) throw new IllegalArgumentException();
+        return n;
+    }
+
+    private String decode() {
+        if (buffer.get(0) == 5) {
+            buffer.get();
+            if (length() != buffer.remaining()) throw new IllegalArgumentException();
+        }
+        int code = -1, offset = -1, size = 0;
+        StringBuilder shape = new StringBuilder();
+        while (buffer.hasRemaining()) {
+            int field = buffer.get() & 255;
+            int n = length();
+            if (n > buffer.remaining()) throw new IllegalArgumentException();
+            if (shape.length() < 64) shape.append(' ').append(field).append('/').append(n);
+            if (field == 3) {
+                if (n != 2 || code >= 0) throw new IllegalArgumentException();
+                code = buffer.getShort() & 65535;
+                continue;
+            }
+            if (field == 4) {
+                if (offset >= 0) throw new IllegalArgumentException();
+                offset = buffer.position();
+                size = n;
+            }
+            buffer.position(buffer.position() + n);
+        }
+        if (code < 0) return "No status";
+        success = code == 0;
+        String status = success ? "SUCCESS" : code == 5 ? "PERMISSION_ERROR" : code == 9 ? "ERROR_BUSY" : "ERROR";
+        String text = (acknowledgement ? "Open authentication: " : "Session start: ") + status + " (" + code + ")" + shape;
+        if (!acknowledgement && success && size > 0) {
+            eligible = Info.eligible(buffer.array(), offset, size);
+            text += "\n" + Info.describe(buffer.array(), offset, size);
+        }
+        return text;
+    }
 }
