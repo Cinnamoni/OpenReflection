@@ -37,6 +37,21 @@ final class Regional {
         return threshold<sum?2:1;
     }
 
+    // Valid proportions for the minimum-colour decomposition of a mapped RGB.
+    // Exclude stray opposing pigments, especially black in light pastels.
+    static int share(int target,int ink){
+        int r=target>>16&255,g=target>>8&255,b=target&255;
+        int low=Math.min(r,g),white=Math.min(low,b);
+        switch(ink){
+            case 0:return 255-Math.max(r,g)-b+white;
+            case 1:return white;
+            case 2:return low-white;
+            case 3:return Math.max(0,r-g);
+            case 4:return b-white;
+            default:return Math.max(0,g-r);
+        }
+    }
+
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered){
         int w=FrameTools.width(p),h=p.length/w;
         int[] src=p.clone();
@@ -72,17 +87,27 @@ final class Regional {
                     raw[i/2]|=(byte)(Photo.codes[pick]<<((i&1)==0?4:0));
                     continue;
                 }
-                float incoming=stroke?.18f:1f;
+                // Back off near white/black without applying a second calibration.
+                int endpoint=neutral?Math.min(l,255-l):255-Math.max(share(target,1),share(target,0));
+                float smooth=Math.max(0,1-range/42f);
+                float incoming=stroke?.18f:1f-.15f*smooth*Math.max(0,1-endpoint/29f);
+                boolean coherent=(!warm||r-bl>=36)&&!neutral&&range<24&&strength>=70;
+                if(warm&&r-bl<36)incoming*=1-.025f*smooth*Math.min(1,endpoint/36f);
                 float mean=(row[q]+row[q+1]+row[q+2])/3;
                 for(int k=0;k<3;k++){
-                    float error=neutral?mean:warm?.7f*row[q+k]+.3f*mean:row[q+k];
-                    rgb[k]=Render.clip(Math.round((target>>(16-8*k)&255)+detail+incoming*error));
+                    float error=neutral?mean:warm&&!coherent?.7f*row[q+k]+.3f*mean:row[q+k];
+                    int adjusted=Math.round((target>>(16-8*k)&255)+detail+incoming*error);
+                    rgb[k]=coherent?Math.max(-128,Math.min(383,adjusted)):Render.clip(adjusted);
                 }
+                // Spread close choices evenly in flat areas. Fade the bias at edges.
+                float bias=smooth*(Render.bayer[(y&7)*8+(x&7)]-32)*12*strength/100;
                 int win=0,best=Integer.MAX_VALUE;
                 for(int j=0;j<(neutral?2:6);j++){
+                    if(coherent&&share(target,j)<=(endpoint<90?8:2))continue;
                     int ink=Photo.palette[j],dr=rgb[0]-(ink>>16&255),dg=rgb[1]-(ink>>8&255),db=rgb[2]-(ink&255);
                     int score=3*dr*dr+4*dg*dg+2*db*db;
                     if(warm&&(j==4||j==5))score+=14000;
+                    score+=(int)(bias*Quality.luma(ink));
                     if(score<best){best=score;win=j;}
                 }
                 if(!neutral)win=SpectraRange.constrain(target,rgb,win);

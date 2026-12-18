@@ -54,8 +54,12 @@ final class Perceptual {
                     contrast=Math.max(contrast,Math.max(Math.abs(r-(t>>16&255)),
                         Math.max(Math.abs(g-(t>>8&255)),Math.abs(b-(t&255)))));
                 }
-                if(contrast>78-edge/2)continue;
+                // Keep the seed in uniform fills. Re-optimising identical overlapping
+                // windows creates isolated substitutions with no detail to recover.
+                boolean softWarm=contrast<14&&r>g&&g>b&&r-b<36;
+                if(contrast==0||softWarm||contrast>78-edge/2)continue;
                 boolean neutral=mono||Cartoon.spread(r,g,b)<(l<45||l>208?19:10);
+                int mapped=neutral?0xff000000|l*0x010101:SpectraRange.map(c);
                 int old=(raw[i/2]>>((i&1)==0?4:0))&15;
                 old=old==6?5:old==5?4:old;
                 int k=y/2*stride+x/2;
@@ -67,7 +71,12 @@ final class Perceptual {
                     double loss=0;
                     for(int block:blocks)loss+=distance(aims[block],mixtures[sums[block]+delta]);
                     if(!mono)loss+=colourCost(j,r,g,b)*1.1e-8;
-                    if(j!=old)loss+=.0006+(100-strength)*.00012;
+                    if(j!=old){
+                        int share=Regional.share(mapped,j);
+                        if(contrast<24&&share==0)continue;
+                        loss+=.0006+(100-strength)*.00012+
+                            Math.max(0,1-contrast/24.)*(.0015+.007*Math.max(0,1-share/32.));
+                    }
                     if(loss<best){best=loss;pick=j;}
                 }
                 if(pick!=old)for(int block:blocks)sums[block]+=increments[pick]-increments[old];
