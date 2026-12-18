@@ -1,164 +1,123 @@
 # OpenReflection
 
-[![Android build](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml/badge.svg)](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml) · [Download](https://github.com/Cinnamoni/OpenReflection/releases/latest) · [Changes](CHANGELOG.md) · [Contribute](CONTRIBUTING.md)
+**Turn photos, illustrations and book pages into pictures for your 13.3-inch Reflection Frame.** OpenReflection is a free, open-source Android app. Choose a picture, preview how it will look on six-colour E Ink, then tap your phone against the frame to send it.
 
-**2.00 development build** · Android · Spectra 6 · GPL-3.0-only
+[**Download the Android app**](https://github.com/Cinnamoni/OpenReflection/releases/latest) · [Send your first photo](#send-your-first-photo) · [Use Official settings](#use-official-settings) · [What’s new](CHANGELOG.md)
 
+[![Android build](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml/badge.svg)](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml)
 
-OpenReflection is an independent Android app for putting photos, illustrations and book pages on the **13.3-inch Reflection Frame**. Choose an image on your phone, preview how it will look on the colour E Ink display, then tap the frame to send it.
+Your images are processed on your phone. You can edit and send local photos offline. **The official Reflection Frame app is optional.** If a compatible version is installed, you can also use its default colour table in OpenReflection.
 
-The frame’s Spectra 6 display uses six pigments — black, white, red, yellow, blue and green. To show a colour like purple, OpenReflection places tiny red and blue dots next to each other. From a normal viewing distance, your eyes blend them together. This technique is called **dithering**. The app lets you compare different patterns before you update the frame.
+> This guide covers the 2.00 code on GitHub. The latest published APK may have fewer features. Check the version on the [Releases page](https://github.com/Cinnamoni/OpenReflection/releases).
 
-**New here?** Start with **Auto**. It tries several ways to render your image and applies its highest-rated result. You can send that version or compare it with two alternatives.
+## What you can do
 
-## Compatibility
+- **Get a quick recommendation.** Compare Natural, Vibrant and Smooth previews of your photo, or let **Auto** pick settings for you.
+- **Make the picture fit.** Keep the entire image, fill the frame, or pinch and drag to choose the crop.
+- **Choose a look for the subject.** Try People for portraits, Nature for landscapes, Anime for illustrations or Manga for black-and-white artwork.
+- **See the difference.** Compare edits side by side, magnify fine details and switch on an optional E Ink preview.
+- **Create a collage.** Arrange 2–12 photos in a grid, an asymmetric layout or a collection of instant prints. Drag each photo inside its space to reframe it.
+- **Display a book page.** Open an EPUB, CBZ or PDF and send a page to the frame.
+- **Keep your favourite edits.** Resume a project, undo changes or save a look to reuse on another picture. Your original gallery photo stays unchanged.
 
-| Component | Supported target | Other configurations |
-| --- | --- | --- |
-| Frame | 13.3-inch Reflection Frame, 1200 × 1600 | Other panels unverified |
-| Phone | Android 12 or later, ARM64 | No iOS build |
-| Transfer | NFC and Bluetooth LE | One fresh tap per photo |
+## Install on Android
 
-## What you need
+You’ll need a **13.3-inch Reflection Frame** with a 1200 × 1600 Spectra 6 display and an **ARM64 Android phone running Android 12 or later** with NFC and Bluetooth Low Energy. Other frame models are unverified. There is no iPhone version.
 
-- A 13.3-inch Reflection Frame with a 1200 × 1600 Spectra 6 display. Compatibility with other models is unconfirmed.
-- An Android phone running Android 12 or later with NFC and Bluetooth Low Energy. The build instructions below target ARM64 phones.
-- OpenReflection installed on your phone. [Download the latest APK and checksums](https://github.com/Cinnamoni/OpenReflection/releases/latest). If you don’t have an APK, [build the app from source](#build-the-app-from-source).
+1. On your phone, open the [latest release](https://github.com/Cinnamoni/OpenReflection/releases/latest).
+2. Under **Assets**, download the file ending in **.apk**. The ZIP files contain source code.
+3. Open the APK and follow Android’s installation prompts.
+4. Turn on **NFC** and **Bluetooth**, then open OpenReflection.
 
-Image processing happens on your phone. You can edit and send pictures without an internet connection or the official Frame app. There is currently no iOS version.
-
-## Projects and editing
-
-Skip the five-step tour at any time or replay it from **Settings → Getting started**. Tap **Choose photo** or **Create collage** on the home screen. The dashboard lists local projects. **Continue editing** opens the latest one. Use the menu on its thumbnail to duplicate or delete it. Each project stores a lossless copy of the imported working image (up to 3200 pixels on the long side), settings, the pinned comparison and up to 30 undo steps. Collages reopen as a single composite image. Gallery originals stay unchanged. Clearing app storage or uninstalling removes projects.
-
-- **Ideas** previews Natural, Vibrant and Smooth in Quick Edit. A star highlights the highest scoring preview for your image. Tap one to apply it. **Auto** still ranks alternatives separately.
-- **Selective** applies a soft brush, linear gradient or radial mask in frame coordinates. Changing tools replaces the current mask. History retains earlier versions.
-- **Simulation** changes the preview lighting and distance without changing the image sent to the frame.
-- **History** lets you compare, restore or branch into a separate project. Hold the eye button for the source image with the current framing.
-- **Norsk** switches the main controls to Norwegian. Some technical labels and specialist screens remain in English.
-
-## Compare and organise
-
-- Under **Manage**, search projects, set album names, favourite projects and sort by name, date or storage size. Long-press to select several for deletion.
-- In **Lab**, select A, B, C or D and choose its profile, calibration and dithering method independently. Pinch or pan any panel to inspect all four. Double-tap for pixel scale. **Test sheet** combines the same 600 × 800 region from each panel in reading order. Pan to choose the centre. Use the review menu to export a PNG, or send the sheet to the frame.
-- In **Studio**, export a saved look or import an `.orlook` file. The file includes a name and rendering parameters, excluding the image, crop, brush mask and camera measurements. Use matching app versions because option indices can change.
-- Save a named calibration profile after applying a chart photo. The new chart adds 30 narrow eighth-step samples to refine the existing 51-colour model. Samples inconsistent with their neighbours are ignored. Repeated white patches estimate vertical lighting drift. The consistency score estimates capture quality, not physical colour accuracy.
-
-## Rendering controls
-
-Switch to **Pro Edit**. Try **Color → OLED lift** on luminous artwork and **Dither → Smart strength** with Adaptive regional or Adaptive ordered. Both default to off. Auto can test these options alongside conventional dithers and rank the three highest-scoring previews. Scores use local colour, grain, contrast, edge and gradient estimates.
-
-The **Report** tool shows a source-crop warning map, nominal pigment counts, neighbouring dot changes, estimated colour error and stage timings. The map does not change the transmitted image. Disk caching is limited to thumbnail rasters. Each full transfer still requires a full render in the current session.
-
-The Java checks run seven synthetic scenes on every build. Their minimum scores guard against regressions in the test renderer. They do not predict a particular panel's colour accuracy.
+You can replay the introduction from **Settings → Getting started**. Tap **Norsk** on the home screen for Norwegian controls.
 
 ## Send your first photo
 
-1. Turn on NFC and Bluetooth. Open OpenReflection and tap **Choose photo**.
-2. Open **Frame**. Choose **Fit** to keep the entire picture visible or **Fill** to cover the frame. Pinch to zoom and drag to reposition the picture.
-3. Tap **Auto** and wait for the preview. Tap **Compare** in the message that appears if you want to see the other suggestions.
-4. Tap **Done**, then **Continue to send**. Review the image and tap **Send to frame**. Allow **Nearby devices** access if Android asks.
-5. When prompted, hold the back of your phone against the frame’s NFC corner. Once the app confirms the tap, move the phone away and keep it nearby while Bluetooth transfers the picture.
-6. Wait for the transfer to finish and the frame to refresh.
+1. Tap **Choose photo** and select a picture.
+2. Open **Frame**. Choose **Fit** to show the whole picture or **Fill** to cover the screen. Pinch to zoom and drag to reposition.
+3. Tap **Auto** to apply a recommendation. If you prefer to choose, open **Looks** and tap a preview. The star marks a suggestion.
+4. Turn on **E Ink preview** to estimate the result. This switch only changes the preview.
+5. Tap **Send**. Allow **Nearby devices** access if Android asks. If you see a review screen, tap **Send to frame**.
+6. Hold the back of your phone against the frame’s NFC corner until the app detects it. Move the phone away from the corner and keep it nearby until the transfer finishes.
 
-**Each new picture needs a fresh NFC tap.** NFC identifies the frame. Bluetooth carries the image. Editing a picture or opening the review screen leaves the current picture on the frame untouched.
+**Each new picture needs a fresh tap.** NFC identifies the frame. Bluetooth transfers the image. The display may take a little longer to refresh after the phone says **Photo sent**.
 
-## Use the Reflection Frame defaults
+## Use Official settings
 
-For the manufacturer’s own processing, use **Tools → Open Reflection Frame**, then select the original there. This shortcut opens the other app without sending it your image or edits.
+Already have [Reflection Frame](https://play.google.com/store/apps/details?id=com.feibi.frame) installed? Restart OpenReflection. If it recognises the official app’s Spectra 6 Default v2 colour table, you’ll see **Official** in the editor.
 
-OpenReflection also supports a local compatibility preset. Install [Reflection Frame](https://play.google.com/store/apps/details?id=com.feibi.frame) and restart OpenReflection. Only a matching six-colour Default v2 table enables these options.
+| What you want | Where to tap |
+| --- | --- |
+| Start over with the full Official preset | **Looks → sliders icon → Official** |
+| Keep your crop and edits and change only the colour table | **Colours → Official** in Quick Edit, or **Color → Official** in Pro Edit |
+| Start new photos with Official | Turn off **Settings → Start with calibration Off**, then enable **Start with Official** |
+| Use the manufacturer’s own image processing | **Tools → Open Reflection Frame**, then choose the original photo there |
 
-- **Looks → sliders → Official** resets the whole editor in one undoable step, including crop, rotation, masks, mixer and effects. It uses centred Fit, 1× zoom, Lanczos3, neutral brightness, 100% contrast and saturation, no sharpening or clarity boost, and full-strength serpentine Floyd–Steinberg with no edge damping.
-- **Colours → Official** changes just the calibration. Other settings remain active.
-- **Settings → Start with Official** uses the preset for new photos. Disable **Start with calibration Off** first. Existing projects keep their saved edits.
+**The full preset resets your crop and edits.** It centres the whole image, resets rotation and zoom, clears filters and local edits, and restores neutral brightness, contrast and saturation. Tap **Undo** to return to your previous edit.
 
-The verified asset supplies the 64³ RGB transform, ink selector and six diffusion references. It stays in memory. OpenReflection implements the other processing steps independently. The settings above are compatibility choices and have not been verified as the manufacturer's internal defaults. Different cropping, decoding, resizing or diffusion may change the pixels. If the file is absent or differs from the known fingerprint, the preset is hidden. Local projects with a missing calibration reopen with calibration Off.
+OpenReflection reads the verified table from the installed app and keeps it in memory. It uses its own resizing and dithering, so the result can differ from the manufacturer’s app. The shortcut opens that app without sharing your picture or edits.
 
-## Fine-tune the result
+**Can’t find Official?** The preset is hidden if the app is missing or its table differs from the supported version. You can still use every built-in calibration. Try **Natural** in Quick Edit.
 
-Quick Edit groups controls under **Frame**, **Looks**, **Colours**, **Image finish** and **Adjust**. Detailed and Clean correspond to Adaptive regional and Adaptive ordered in Pro Edit. The Smooth suggestion uses Adaptive ordered. Older projects and looks using the retired Perceptual finish open with Profile default. Search accepts either name. Favourites stay first. Tap the sliders icon beside the current control to see the section’s options. Unavailable controls explain which settings they need.
+## Get more out of the editor
 
-Use **Tools** (the three dots) to switch between **Quick Edit** and **Pro Edit**. The choice persists and switching keeps all edits. Pro adds the mixer, selective editing, filters, textures and advanced sliders. Both modes include **Tools → History**. Select a step to compare, restore or create a separate version. Pro adds Lab and Simulation. Report requires Advanced adjustments in Studio.
-
-Tap **Send** in the editor to start waiting for the NFC tap. Enable **Settings → Confirm editor sends** to review first. You can also use **Done → Continue to send** at any time.
-
-Tap an option to apply it or hold its thumbnail to inspect a larger preview. The star marks a suggestion. Use the heart to pin a favourite.
-
-Double-tap a slider to restore its default. Choose **Reset section** in a section menu to reset its controls together. Undo restores the previous settings. Hold the eye button to compare the original while editing.
+The frame has six inks — black, white, red, yellow, blue and green. It creates the appearance of other colours by placing tiny dots next to each other. This is called **dithering**. In Quick Edit, **Image finish** controls the dot pattern and **Colours** controls how the photo’s colours are mapped to the frame.
 
 | If you want to… | Try this |
 | --- | --- |
-| Keep a portrait natural | Start with **Profile → People**. Use **Mixer → Skin** for small changes to warm tones. |
-| Bring out purples and pinks | Try **Profile → Orchid** and **Color → Amethyst 6**. |
-| Keep line art sharp | Start with **Anime** for colour illustrations or **Manga** for monochrome artwork. |
-| Find a favourite | Tap a profile, calibration or dithering name below the preview. Tap the heart on a thumbnail to pin it to the top. **Recent** shows the last eight choices in that category. |
-| See more of the image | Tap the down arrow next to **E Ink preview** to collapse the dock. Tap the up arrow to bring it back. |
-| Compare dot patterns | In **Dither**, try **Adaptive regional** for smooth transitions or **Adaptive ordered** for a regular pattern. |
-| Inspect individual dots | Hold and drag on the preview. Use the magnifier menu for 2×, 4× or 8×. Turn on **E Ink preview** to see simulated pigments. |
-| Compare two edits up close | Tap **Pin A**, change the settings, then tap **A/B**. Drag the divider, pinch to zoom, double-tap for 1:1 pixels and choose **Use A** or **Use B**. |
-| Reuse your settings | Open **Looks → sliders → Saved looks → Save current look**. On another photo, open **Looks** and tap the saved thumbnail. Your new crop stays in place. |
+| Smooth out gradients | Start with **Image finish → Clean**. In Pro Edit this is **Adaptive ordered**. |
+| Keep outlines crisp | Try **Detailed**, called **Adaptive regional** in Pro Edit. |
+| Bring out pinks and purples | Pair the **Orchid** image type with **Purple & Pink** colours. |
+| Compare two versions | Tap **Pin A**, make a change, then tap **A/B** and drag the divider. |
+| Check the original | Hold the eye button. Release it to see your edits again. |
+| Save or reuse a look | Open **Looks → sliders icon → Saved looks**. Save the current look or tap a saved thumbnail to apply it. |
+| Recover an earlier edit | Open **Tools → History** to compare, restore or continue in a new project. |
 
-**How accurate is the preview?** The optional **E Ink preview** simulates the appearance of the pigments on paper. It affects only the phone preview. Room lighting and individual panels can change how the physical picture looks. Auto’s scores estimate colour accuracy, detail and grain from smaller drafts. The final image is rendered at 1200 × 1600.
+For more control, open **Tools** (three dots) and select **Switch to Pro Edit**. Switching modes keeps your edits. Pro Edit adds a colour mixer, selective adjustments, textures and **Lab**, where you can compare four versions of the same picture.
 
-## More things to try in Studio
+### Beyond a single photo
 
-Tap the **Settings** gear on the home screen or **Open Studio** after editing. If you’re editing, tap **Done** first.
+- **Create collage** is on the home screen. Once opened in the editor, the collage is saved as one combined picture.
+- **Settings → Open book** lets you choose a page to review and send. Each page needs its own NFC tap.
+- **Settings → Review calibration chart** starts camera calibration. Send the chart, wait for the display to refresh, then photograph it in even light with all four corner markers visible.
+- **Manage** lets you search and organise projects. Uninstalling the app or clearing its storage removes local projects. Export any looks you want to keep before reinstalling.
 
-- **Create a layout** combines 2–12 photos into a collage. Reposition each photo within its own space.
-- **Open book** lets you send a page from an EPUB, CBZ or PDF. Each page needs its own send and tap.
-- **Camera calibration** lets you adjust colour rendering for your panel. Send the test chart, wait for the display to refresh, then photograph it in even light with all four corner rings visible. Check the detected colours before applying them.
-- **Favourites** and **Sent photos** let you revisit earlier images. Turn off **Keep sent photos** if you don’t want a local history.
+## Troubleshooting
 
-## If a transfer stalls
+| Problem | What to try |
+| --- | --- |
+| The phone doesn’t detect the frame | Wait for the tap prompt. Check NFC is on and slowly move the back of the phone over the NFC corner. |
+| The tap works but sending stalls | Check Bluetooth and the **Nearby devices** permission. Start a new send and tap again. |
+| The previous picture is still visible | Wait for the transfer and the frame’s refresh to finish before sending another picture. |
+| Android won’t install an update | Check the [signing and upgrade notes](docs/signing.md). Version 1.00 used a different signing key. Back up your work before uninstalling. |
 
-- **The tap isn’t detected.** Wait for the NFC prompt, then slowly move the back of your phone over the frame’s NFC corner. If prompted, lift the phone before tapping again.
-- **The tap works but the transfer doesn’t start.** Check that Bluetooth is on and OpenReflection has the Android **Nearby devices** permission. Keep the phone close and start a new send.
-- **The previous picture is still visible.** Let the transfer finish and give the display time to refresh before sending another image.
+Still stuck? [Report a problem](https://github.com/Cinnamoni/OpenReflection/issues/new/choose) with your phone model, Android version, app version and the last message you saw. Leave out personal photos and device identifiers.
 
-## Changes on main since version 1.00
+## For developers
 
-In **Color**, choose **OpenInk 3** for OKLab colour correction. It uses the existing six reference inks and any saved camera calibration, including the 45 mixture patches when available. To compare it with the original Spectra 6 setting, tap the split icon beside the colour name. Drag the divider, pinch to zoom, double-tap for 1:1 pixels and choose A or B. Other edits stay the same. The default colour setting is unchanged.
+<details>
+<summary>Build, test and explore the source</summary>
 
-During edits, draft size adapts to recent render times. Repeated settings can reuse cached image data. The final transfer always requires the 1200 × 1600 render. Long-press Auto to inspect draft and final timings on your phone.
-
-See [release signing and upgrades](docs/signing.md) for the one-time setup and release workflow.
-
-## Build the app from source
-
-The project uses Flutter 3.24.5, JDK 17 and Android SDK 34. With the Flutter and Android tools configured, run these commands from the repository root.
+Use Flutter 3.24.5, JDK 17 and Android SDK 34. Run these commands from the repository root.
 
 ```sh
+python3 scripts/audit.py
+bash scripts/test-java.sh
 flutter pub get
 flutter test
-flutter build apk --release --target-platform android-arm64
+flutter build apk --release --no-shrink --target-platform android-arm64
 ```
 
-The expected APK path is `build/app/outputs/flutter-apk/app-release.apk`. If Gradle can’t locate your SDKs, set `flutter.sdk` and `sdk.dir` in `android/local.properties`.
+The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. Local builds use a debug key unless release signing is configured. See [signing and upgrades](docs/signing.md).
 
-**Signing and upgrades.** Local builds use your debug key unless you set OR_STORE to a keystore path and OR_PASSWORD to its password with alias openreflection. The public 1.00 build uses a one-time signing key. Android may reject installation over another build. Back up local photos, presets and calibration data before uninstalling. Uninstalling deletes app data.
+The [Flutter editor](lib/) calls the [Android implementation](android/app/src/main/java/org/openreflection/handoff/) for rendering and transfers. The [Flutter tests](test/) simulate the Android connection. The [Java tests](tests/) use synthetic images and protocol fixtures. Physical frame comparisons are still needed to judge colour accuracy.
 
-**Testing status.** Version 1.00 changes the packet encoder and calibration model. The Java tests use synthetic images and replies. Physical transfers and colour accuracy on the revised build are unverified. Use a frame you own or have permission to update.
+The Official preset uses Lanczos3 resizing, the verified 64³ RGB transform, six ink references and the ink selection table. OpenReflection uses serpentine Floyd–Steinberg at full strength with edge damping, sharpening and clarity boosts disabled. These are compatibility choices. The manufacturer’s exact processing settings are unverified.
 
-### How transfers work
+[Transfer design](docs/transfer.md) · [Interoperability](INTEROPERABILITY.md) · [Provenance](PROVENANCE.md) · [Contributing](CONTRIBUTING.md)
 
-Both editors use the same Android NFC and Bluetooth implementation. Each tap selects a frame for one image. The app checks that the frame permits open access before sending any image data. See the [transfer design and verification notes](docs/transfer.md) for the protocol background and testing checklist.
+</details>
 
-### Where the code lives
+## Licence
 
-| Directory | Contents |
-| --- | --- |
-| [lib](lib/) | Flutter editor, previews, collage layouts and Studio screens |
-| [Android implementation](android/app/src/main/java/org/openreflection/handoff/) | Java image processing, calibration, NFC and Bluetooth transfers |
-| [test](test/) | Flutter tests with a simulated Android connection |
-| [tests](tests/) | Java checks for image rendering, colour handling and transfer data |
-
-For details on the rendering algorithms and earlier versions, see the [original Alpha 15 technical notes](https://github.com/Cinnamoni/OpenReflection/blob/24918c6d9700a169bacbae77912d2dc0b01a00a0/README.md).
-
-## Licence and affiliation
-
-OpenReflection is an independent project unaffiliated with the frame manufacturer. OpenReflection is licensed under the [GNU General Public License, version 3 only](LICENSE) (GPL-3.0-only). Third-party components retain their own licences. See the [third-party licences and notices](THIRD_PARTY.txt) and [Gradle Wrapper notice](docs/Gradle-NOTICE.txt).
-
-## Project records
-
-See [provenance](PROVENANCE.md), [interoperability](INTEROPERABILITY.md), [licence notices](NOTICE.md) and [contributor guidance](CONTRIBUTING.md).
+OpenReflection is an independent project unaffiliated with the frame manufacturer. It is licensed under [GPL-3.0-only](LICENSE). See the [third-party licences](THIRD_PARTY.txt), [Gradle Wrapper notice](docs/Gradle-NOTICE.txt) and [project notices](NOTICE.md).
