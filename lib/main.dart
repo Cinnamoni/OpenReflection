@@ -21,6 +21,7 @@ part 'organise.dart';
 
 part 'design.dart';
 part 'collections.dart';
+part 'project_state.dart';
 const bridge = MethodChannel('org.openreflection/studio');
 const adjustments = {
   'Brightness': [-60,60,0], 'Contrast': [40,160,100],
@@ -652,9 +653,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       for(final f in ['Fit','Fill'])Flexible(child:ChoiceChip(padding:EdgeInsets.zero,labelPadding:const EdgeInsets.symmetric(horizontal:6),label:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(f))),showCheckmark:false,
         selected:values['fill']==(f=='Fit'?0:1),
         onSelected:(_)=>change({...reset,'fill':f=='Fit'?0:1}))),
-      IconButton(tooltip:'Rotate',icon:const Icon(Icons.rotate_right),
+      IconButton(tooltip:tr('Rotate'),icon:const Icon(Icons.rotate_right),
         onPressed:()=>change({...reset,'rotation':(values['rotation']!+90)%360})),
-      IconButton(tooltip:'Mirror',isSelected:values['flip']==1,icon:const Icon(Icons.flip),
+      IconButton(tooltip:tr('Mirror'),isSelected:values['flip']==1,icon:const Icon(Icons.flip),
         onPressed:()=>change({'flip':1-values['flip']!})),
     ]);
     if(tab=='Adjust'){
@@ -751,7 +752,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:values.isEmpty?dashboard(context):preview()),
           SizedBox(height:6,child:analysing?LinearProgressIndicator(value:progress):busy||picking?const LinearProgressIndicator():null),
-          if(failed)TextButton(onPressed:render,child:const Text('Retry preview')),
+          if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
           if(editing)...[
             if(!folded)summary(),
             Row(mainAxisAlignment:MainAxisAlignment.center,children:[
@@ -764,7 +765,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                   const PopupMenuItem<int>(enabled:false,child:Text('Hold the image to inspect')),
                   for(final n in [2,4,8])PopupMenuItem<int>(value:n,child:Text('$n×')),
                 ]),
-              IconButton(tooltip:folded?'Show controls':'Hide controls',
+              IconButton(tooltip:tr(folded?'Show controls':'Hide controls'),
                 onPressed:()=>setState(()=>folded=!folded),
                 icon:Icon(folded?Icons.keyboard_arrow_up:Icons.keyboard_arrow_down)),
             ]),

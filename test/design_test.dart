@@ -1,14 +1,49 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Retired choices and damaged slider values recover independently',(){
+    final base={'Profile':0,'Color':1,'Dither':0,'Filter':0,'Texture':0,'Brightness':0};
+    final restored=app.restoreEdit({'Profile':1,'Dither':1,'Color':3,'Brightness':900,'@x0':43},base,
+      {'Profile':['Default','Manga'],'Dither':['Default','Colour only'],'Mono':['Default'],
+       'Color':['Off','Natural'],'Texture':['Off'],'Filter':['Natural']});
+    expect(restored['Profile'],1);
+    expect(restored['Dither'],0);
+    expect(restored['Color'],0);
+    expect(restored['Brightness'],60);
+    expect(restored['@x0'],43);
+  });
   test('Collections classify canonical renderer names',(){
     expect(app.collectionFor('Color','Amethyst 6'),'Illustration');
     expect(app.collectionFor('Profile','Nature'),'Photography');
     expect(app.collectionFor('Dither','Perceptual'),'Everyday');
     expect(app.collectionFor('Dither','Honeycomb'),'Artistic');
     expect(app.collectionFor('Dither','Lab full'),'Technical');
+  });
+  testWidgets('Returning to the first guide page restores its pixels',(tester)async{
+    final key=GlobalKey();
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+      home:RepaintBoundary(key:key,child:const app.WelcomeTour())));
+    await tester.pumpAndSettle();
+    final boundary=key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+    final before=await tester.runAsync(()=>boundary.toImage());
+    expect(before,isNotNull);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Frame your photo'),findsOneWidget);
+    await tester.fling(find.byType(PageView),const Offset(640,0),1200);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds:1));
+    final after=await tester.runAsync(()=>boundary.toImage());
+    expect(after,isNotNull);
+    await tester.runAsync(()async{
+      final first=await before!.toByteData(),last=await after!.toByteData();
+      expect(listEquals(first!.buffer.asUint8List(),last!.buffer.asUint8List()),isTrue);
+      before.dispose();after.dispose();
+    });
   });
   for(final width in [320.0,412.0,768.0]){
     testWidgets('Tour layout at $width logical pixels',(tester)async{

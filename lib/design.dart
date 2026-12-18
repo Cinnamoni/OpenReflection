@@ -33,6 +33,6 @@ class _TransferRing extends StatelessWidget{
       SizedBox.square(dimension:60,child:CircularProgressIndicator(value:value,
         backgroundColor:Colors.white12,strokeCap:StrokeCap.round,strokeWidth:5,
         semanticsLabel:tr('Transfer progress'))),
-      Text('${(value*100).round()}%',style:const TextStyle(fontWeight:FontWeight.bold)),
+      Text('$percent%',style:const TextStyle(fontWeight:FontWeight.bold)),
     ]));
 }

@@ -110,19 +110,20 @@ extension _Workbench on _StudioState {
       final state=jsonDecode((await bridge.invokeMethod<String>('openProject',id))!) as Map;
       final input=await bridge.invokeMethod<List>('source');
       if(!mounted)return;
-      _Edit read(dynamic data){
-        final edit={...defaults,...Map<String,num>.from(data as Map)};
-        if(catalog['Color'][edit['Color']]=='')edit['Color']=0;
-        return edit;
-      }
-      optionCache.clear();original=input;project=id;values=read(state['edit']);
-      history..clear()..addAll((state['past'] as List? ?? const []).map(read));
-      future..clear()..addAll((state['future'] as List? ?? const []).map(read));
+      _Edit read(Map data)=>restoreEdit(data,defaults,catalog);
+      List<_Edit> snapshots(dynamic rows)=>rows is List?
+        rows.whereType<Map>().take(30).map(read).toList():<_Edit>[];
+      final edit=read(state['edit'] as Map);
+      final past=snapshots(state['past']),redo=snapshots(state['future']);
+      optionCache.clear();original=input;project=id;values=edit;
+      history..clear()..addAll(past);
+      future..clear()..addAll(redo);
       reference=null;referenceSettings=null;ideas=[];miniatures.clear();
-      split=(state['split'] as num?)?.toDouble()??.5;
-      if(state['pin']!=null){
+      split=state['split'] is num?(state['split'] as num).clamp(0,1).toDouble():.5;
+      if(state['pin'] is Map){
         final pin=read(state['pin']);
-        reference=await bridge.invokeMethod<Uint8List>('inkProof',pin);
+        try{reference=await bridge.invokeMethod<Uint8List>('inkProof',pin);}
+        on PlatformException{reference=null;}
         if(reference!=null)referenceSettings=pin;
       }
       if(!mounted)return;

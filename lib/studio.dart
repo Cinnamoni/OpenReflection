@@ -149,9 +149,9 @@ class _ReviewState extends State<Review>{
             showModalBottomSheet(context:context,showDragHandle:true,builder:(_)=>
               SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:SelectableText(log))));
           },itemBuilder:(_)=>[
-            const PopupMenuItem(value:'star',child:Text('Save to Favourites')),
-            const PopupMenuItem(value:'export',child:Text('Export PNG')),
-            if(log.isNotEmpty)const PopupMenuItem(value:'log',child:Text('Transfer diagnostics')),
+            PopupMenuItem(value:'star',child:Text(tr('Save to Favourites'))),
+            PopupMenuItem(value:'export',child:Text(tr('Export PNG'))),
+            if(log.isNotEmpty)PopupMenuItem(value:'log',child:Text(tr('Transfer diagnostics'))),
           ]),
       ]),
       body:SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:Column(
