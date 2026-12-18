@@ -96,8 +96,9 @@ jobs:
           "$tools/apksigner" sign --ks "$store" --ks-key-alias openreflection --ks-pass env:PASS --key-pass env:PASS --out "$apk" candidate.apk
           unset PASS
           "$tools/apksigner" verify --verbose --print-certs "$apk" > signature.txt
-          grep -Fx "Signer #1 certificate SHA-256 digest: $fingerprint" signature.txt
-          test "$(grep -c 'certificate SHA-256 digest:' signature.txt)" = 1
+          grep -Fx "Number of signers: 1" signature.txt
+          actual=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' signature.txt | sort -u)
+          test "$actual" = "$fingerprint"
           mv source.zip "OpenReflection-$VERSION-source.zip"
           sha256sum "$apk" "OpenReflection-$VERSION-source.zip" LICENSE NOTICE.md THIRD_PARTY.txt signature.txt > SHA256SUMS
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
