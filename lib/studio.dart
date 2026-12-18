@@ -17,6 +17,33 @@ Widget group(List<Widget> items)=>Padding(padding:const EdgeInsets.only(bottom:1
   child:Material(color:surface,borderRadius:BorderRadius.circular(20),
     clipBehavior:Clip.antiAlias,child:Column(children:items)));
 
+class _TapGuide extends StatefulWidget{
+  const _TapGuide();
+  @override State<_TapGuide> createState()=>_TapGuideState();
+}
+
+class _TapGuideState extends State<_TapGuide> with SingleTickerProviderStateMixin{
+  late final AnimationController motion=AnimationController(vsync:this,duration:const Duration(milliseconds:1100));
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    if(MediaQuery.disableAnimationsOf(context)){motion.stop();motion.value=1;}
+    else if(!motion.isAnimating){motion.repeat(reverse:true);}
+  }
+  @override void dispose(){motion.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:motion,builder:(_,child){
+    final v=Curves.easeInOut.transform(motion.value);
+    return Stack(children:[
+      Positioned(left:3,top:4,child:Container(width:42,height:55,
+        decoration:BoxDecoration(border:Border.all(color:Colors.white54,width:2),borderRadius:BorderRadius.circular(5)),
+        alignment:Alignment.topRight,child:const Icon(Icons.nfc,size:19,color:accent))),
+      Positioned(left:41-16*v,top:25-15*v,child:Container(width:25,height:42,
+        decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(6),
+          border:Border.all(color:accent,width:2)),
+        child:const Icon(Icons.contactless_outlined,size:16,color:accent))),
+    ]);
+  });
+}
+
 class Review extends StatefulWidget {
   final Uint8List image;
   final String title;
@@ -31,10 +58,61 @@ class _ReviewState extends State<Review>{
   int percent=-1;
   Timer? timer;
   int epoch=0;
+  final clock=Stopwatch();
+  int firstPercent=0;
+  String? eta;
+  void updateEstimate(){
+    if(!locked||percent<0||percent>=100||label!='Sending photo'){
+      clock.stop();eta=null;return;
+    }
+    if(!clock.isRunning){
+      firstPercent=percent;clock..reset()..start();
+    }
+    final delta=percent-firstPercent;
+    if(delta<4||clock.elapsedMilliseconds<800)return;
+    final remaining=(clock.elapsedMilliseconds*(100-percent)/(1000*delta)).ceil();
+    eta=remaining<60?'About $remaining s left':'About ${(remaining/60).ceil()} min left';
+  }
+  Widget status(){
+    final tap=locked&&!preparing&&(label.startsWith('Tap')||label.startsWith('Lift'));
+    final sending=locked&&!preparing&&percent>=0;
+    return Container(padding:const EdgeInsets.all(14),
+      decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(24),
+        border:Border.all(color:Colors.white12)),
+      child:Row(children:[
+        SizedBox.square(dimension:68,child:AnimatedSwitcher(duration:const Duration(milliseconds:240),
+          child:done?TweenAnimationBuilder<double>(duration:const Duration(milliseconds:320),
+            tween:Tween(begin:.55,end:1.0),builder:(_,v,child)=>Transform.scale(scale:v,child:child),
+            child:const CircleAvatar(radius:31,backgroundColor:accent,child:Icon(Icons.check_rounded,size:38,color:Colors.black))):
+          tap?const _TapGuide():
+          sending?Stack(alignment:Alignment.center,children:[
+            SizedBox.square(dimension:60,child:CircularProgressIndicator(
+              backgroundColor:Colors.white12,strokeCap:StrokeCap.round,strokeWidth:5,
+              value:(percent/100).clamp(0.0,1.0),semanticsLabel:'Transfer progress')),
+            Text('$percent%',style:const TextStyle(fontWeight:FontWeight.bold)),
+          ]):locked?const Center(child:CircularProgressIndicator()):
+            const Icon(Icons.nfc_rounded,size:40,color:accent))),
+        const SizedBox(width:14),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(preparing?'Preparing…':label,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
+          if(tap||eta!=null||done)Padding(padding:const EdgeInsets.only(top:5),
+            child:Text(done?(widget.title=='Calibration chart'?
+              'Wait for the refresh, then return to Calibration to photograph the chart.':
+              'Allow the frame to finish refreshing.'):tap?
+              'Hold the back of your phone against the NFC mark until it vibrates.':eta!,
+              style:const TextStyle(color:Colors.white70,fontSize:14))),
+        ])),
+      ]));
+  }
+
   @override void dispose(){timer?.cancel();super.dispose();}
   Future<void> run(String action)async{
     timer?.cancel();
     final id=++epoch;
+    if(action!='progress'){
+      clock.stop();eta=null;
+      if(action=='send'){percent=-1;HapticFeedback.selectionClick();}
+    }
     if(action!='progress')setState((){locked=true;preparing=true;});
     try{
       final state=(await bridge.invokeMethod<Map>(action,widget.extra))!;
@@ -42,10 +120,12 @@ class _ReviewState extends State<Review>{
       setState((){
         locked=state['busy'];preparing=false;done=state['accepted'];
         label=state['text'];percent=state['percent'];log=state['log'];
+        updateEstimate();
       });
+      if(done)HapticFeedback.lightImpact();
       if(locked)timer=Timer(const Duration(milliseconds:180),()=>run('progress'));
     }catch(e){
-      if(mounted&&id==epoch)setState((){locked=false;preparing=false;label=e.toString();});
+      if(mounted&&id==epoch)setState((){locked=false;preparing=false;eta=null;label=e.toString();});
     }
   }
   Future<void> save(String action)async{
@@ -73,12 +153,8 @@ class _ReviewState extends State<Review>{
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:InteractiveViewer(maxScale:10,child:Image.memory(widget.image,filterQuality:FilterQuality.none))),
           const SizedBox(height:18),
-          Text(preparing?'Preparing…':label,textAlign:TextAlign.center,style:const TextStyle(fontSize:17)),
-          if(done&&widget.title=='Calibration chart')const Text('Wait for the refresh, then return to Calibration to photograph the chart.',textAlign:TextAlign.center),
-          const SizedBox(height:14),
-          if(locked||done)Row(children:[
-            Expanded(child:LinearProgressIndicator(value:percent<0?null:percent/100)),
-            if(percent>=0)Text('  $percent%')]),
+          ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.35),
+            child:SingleChildScrollView(child:status())),
           const SizedBox(height:14),
           FilledButton.icon(icon:Icon(done?Icons.check:locked?Icons.stop:Icons.nfc),
             onPressed:preparing?null:done?()=>Navigator.pop(context,true):()=>run(locked?'stop':'send'),

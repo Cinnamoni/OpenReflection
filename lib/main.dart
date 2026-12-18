@@ -386,6 +386,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     finally{drafting=false;}
   }
   void invalidate(){
+    lensPoint=null;lensTicket++;
     snap.stop();
     generation++;timer?.cancel();pendingWidth=null;
     busy=true;failed=false;savedSnapshot=null;
@@ -506,11 +507,56 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       await shelf.used(key,list[choice]);
     }on PlatformException catch(e){error(e);}
   }
+  Offset? lensPoint;
+  Uint8List? lensImage;
+  int magnification=4,lensTicket=0;
+  Future<void> inspectPixel(Offset point,double width)async{
+    final ticket=++lensTicket;
+    setState((){lensPoint=point;lensImage=null;});
+    final bytes=await snapshot();
+    if(mounted&&ticket==lensTicket&&lensPoint!=null)setState(()=>lensImage=reference!=null&&lensPoint!.dx<width*split?reference:bytes);
+  }
+  void hideLens(){
+    lensTicket++;
+    if(mounted&&lensPoint!=null)setState((){lensPoint=null;lensImage=null;});
+  }
+  Widget loupe(Size size){
+    final point=lensPoint!;
+    final diameter=math.min(148.0,size.shortestSide*.52);
+    final radius=diameter/2;
+    final scale=magnification/MediaQuery.devicePixelRatioOf(context);
+    final x=(point.dx*1200/size.width).floor().clamp(0,1199);
+    final y=(point.dy*1600/size.height).floor().clamp(0,1599);
+    return IgnorePointer(child:Stack(children:[
+      Positioned(left:point.dx-9,top:point.dy-9,child:Container(width:18,height:18,
+        decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:Colors.white,width:2),
+          boxShadow:const [BoxShadow(color:Colors.black54,blurRadius:3)]))),
+      Positioned(left:point.dx<size.width/2?size.width-diameter:0,
+        top:point.dy<size.height/2?size.height-diameter:0,
+        child:Container(width:diameter,height:diameter,
+          foregroundDecoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:accent,width:3)),
+          child:ClipOval(child:ColoredBox(color:surface,child:Stack(children:[
+            if(lensImage!=null)Positioned(
+              left:radius-(x+.5)*scale,top:radius-(y+.5)*scale,
+              width:1200*scale,height:1600*scale,
+              child:Image.memory(lensImage!,fit:BoxFit.fill,filterQuality:FilterQuality.none))
+            else const Center(child:Icon(Icons.zoom_in,color:accent)),
+            Align(alignment:const Alignment(0,.82),child:Chip(
+              visualDensity:VisualDensity.compact,label:Text('$magnification×'))),
+          ]))))),
+    ]));
+  }
   Widget preview(){
     if(proof==null&&texture==null&&!gpu)return const Center(child:CircularProgressIndicator());
     return Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
       final factor=1200/box.maxWidth;
       return GestureDetector(
+        onLongPressStart:editing&&ready?(d)=>inspectPixel(d.localPosition,box.maxWidth):null,
+        onLongPressMoveUpdate:editing&&ready?(d)=>setState((){
+          lensPoint=d.localPosition;
+          if(reference!=null)lensImage=d.localPosition.dx<box.maxWidth*split?reference:savedSnapshot??proof;
+        }):null,
+        onLongPressEnd:(_)=>hideLens(),onLongPressCancel:hideLens,
         onScaleStart:editing?(s){
           beginDrag(true);startZoom=values['zoom']!.toDouble();
           origin=Offset(values['x']!.toDouble(),values['y']!.toDouble());
@@ -540,7 +586,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
               ]))),
             Positioned(top:6,right:6,child:FilledButton.tonalIcon(
               onPressed:ready?compare:null,icon:const Icon(Icons.fullscreen),label:const Text('A/B'))),
-          ]
+          ],
+          if(editing&&lensPoint!=null)loupe(box.biggest),
         ]));
     })));
   }
@@ -665,6 +712,12 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
               TextButton.icon(onPressed:ready?pin:null,icon:const Icon(Icons.compare),label:Text(reference==null?'Pin A':'Clear A')),
               const SizedBox(width:8),const Flexible(child:Text('E Ink preview',maxLines:2,overflow:TextOverflow.ellipsis)),Switch(value:values['paper']==1,
                 onChanged:(on)=>change({'paper':on?1:0})),
+              PopupMenuButton<int>(tooltip:'Loupe magnification',icon:const Icon(Icons.zoom_in),
+                initialValue:magnification,onSelected:(value)=>setState(()=>magnification=value),
+                itemBuilder:(_)=>[
+                  const PopupMenuItem<int>(enabled:false,child:Text('Hold the image to inspect')),
+                  for(final n in [2,4,8])PopupMenuItem<int>(value:n,child:Text('$n×')),
+                ]),
               IconButton(tooltip:folded?'Show controls':'Hide controls',
                 onPressed:()=>setState(()=>folded=!folded),
                 icon:Icon(folded?Icons.keyboard_arrow_up:Icons.keyboard_arrow_down)),

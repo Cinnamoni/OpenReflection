@@ -38,7 +38,8 @@ Swipe across the editor’s bottom toolbar to find more controls. Tap an option 
 | See more of the image | Tap the down arrow next to **E Ink preview** to collapse the dock. Tap the up arrow to bring it back. |
 | Compare dot patterns | In **Dither**, try **Adaptive regional** for smooth transitions, **Adaptive ordered** for a regular pattern or **Perceptual** to refine how neighbouring dots blend. |
 | Tune Perceptual for viewing distance | Enable **Advanced adjustments**, then open **Adjust → Viewing distance**. Choose 30 cm, 60 cm (default), 1 m or 2 m. Only Perceptual uses this setting. |
-| Compare two edits up close | Tap **Pin A**, change the settings, then tap **A/B**. Drag the divider, pinch to zoom and choose **Use A** or **Use B**. |
+| Inspect individual dots | Hold and drag on the preview. Use the magnifier menu for 2×, 4× or 8×. Turn on **E Ink preview** to see simulated pigments. |
+| Compare two edits up close | Tap **Pin A**, change the settings, then tap **A/B**. Drag the divider, pinch to zoom, double-tap for 1:1 pixels and choose **Use A** or **Use B**. |
 | Reuse your settings | Open **Looks → Save current look**. On another photo, open **Looks** and tap the saved thumbnail. Your new crop stays in place. |
 
 **How accurate is the preview?** The optional **E Ink preview** simulates the appearance of the pigments on paper. It affects only the phone preview. Room lighting and individual panels can change how the physical picture looks. Auto’s scores estimate colour accuracy, detail and grain from smaller drafts. The final image is rendered at 1200 × 1600.
@@ -60,7 +61,7 @@ Tap **Open Studio** on the main screen. If you’re editing, tap **Done** first.
 
 ## Changes on main since version 1.00
 
-In **Color**, choose **OpenInk 3** for OKLab colour correction. It uses the existing six reference inks and any saved camera calibration, including the 45 mixture patches when available. To compare it with the original Spectra 6 setting, tap the split icon beside the colour name. Drag the divider, pinch to zoom and choose A or B. Other edits stay the same. The default colour setting is unchanged.
+In **Color**, choose **OpenInk 3** for OKLab colour correction. It uses the existing six reference inks and any saved camera calibration, including the 45 mixture patches when available. To compare it with the original Spectra 6 setting, tap the split icon beside the colour name. Drag the divider, pinch to zoom, double-tap for 1:1 pixels and choose A or B. Other edits stay the same. The default colour setting is unchanged.
 
 During edits, draft size adapts to recent render times. Repeated settings can reuse cached image data. The final transfer always requires the 1200 × 1600 render. Long-press Auto to inspect draft and final timings on your phone.
 

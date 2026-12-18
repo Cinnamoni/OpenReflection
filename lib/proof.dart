@@ -10,7 +10,7 @@ class _ProofPair extends StatefulWidget{
 
 class _ProofPairState extends State<_ProofPair>{
   double split=.5,zoom=1,start=1;
-  Offset pan=Offset.zero,anchor=Offset.zero;
+  Offset pan=Offset.zero,anchor=Offset.zero,tap=Offset.zero;
   Widget view(Uint8List bytes)=>Transform.translate(offset:pan,child:Transform.scale(
     scale:zoom,child:Image.memory(bytes,fit:BoxFit.fill,filterQuality:FilterQuality.none)));
   @override Widget build(BuildContext context)=>Scaffold(
@@ -20,8 +20,18 @@ class _ProofPairState extends State<_ProofPair>{
     body:SafeArea(child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
         final centre=Offset(box.maxWidth/2,box.maxHeight/2);
+        final native=1200/(box.maxWidth*MediaQuery.devicePixelRatioOf(context));
+        void pixelZoom()=>setState((){
+          final next=(zoom-native).abs()<.01?1.0:native;
+          final offset=tap-centre;
+          final p=offset-(offset-pan)*(next/zoom);
+          final limit=centre*math.max(0.0,next-1);
+          pan=Offset(p.dx.clamp(-limit.dx,limit.dx),p.dy.clamp(-limit.dy,limit.dy));
+          zoom=next;
+        });
         return ClipRect(child:Stack(fit:StackFit.expand,children:[
           GestureDetector(behavior:HitTestBehavior.opaque,
+            onDoubleTapDown:(d)=>tap=d.localPosition,onDoubleTap:pixelZoom,
             onScaleStart:(s){start=zoom;anchor=(s.localFocalPoint-centre-pan)/zoom;},
             onScaleUpdate:(s)=>setState((){
               zoom=(start*s.scale).clamp(1,10).toDouble();
@@ -32,6 +42,9 @@ class _ProofPairState extends State<_ProofPair>{
             child:Stack(fit:StackFit.expand,children:[
               view(widget.b),ClipPath(clipper:_Split(split),child:view(widget.a)),
             ])),
+          for(final side in ['A','B'])Positioned(top:8,left:side=='A'?8:null,right:side=='B'?8:null,
+            child:IgnorePointer(child:CircleAvatar(radius:15,backgroundColor:Colors.black87,
+              child:Text(side,style:const TextStyle(color:accent,fontWeight:FontWeight.bold))))),
           Positioned(left:split*box.maxWidth-24,top:0,bottom:0,width:48,
             child:GestureDetector(behavior:HitTestBehavior.opaque,
               onHorizontalDragUpdate:(s)=>setState((){
@@ -43,7 +56,7 @@ class _ProofPairState extends State<_ProofPair>{
         ]));
       })))),
       const Padding(padding:EdgeInsets.symmetric(vertical:8),
-        child:Text('Drag the divider · Pinch to zoom',style:TextStyle(color:Colors.white70))),
+        child:Text('Drag to compare · Pinch to zoom · Double-tap for 1:1',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70))),
       Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Row(children:[
         for(int i=0;i<2;i++)Expanded(child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
           Text(i==0?widget.first:widget.second,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center),

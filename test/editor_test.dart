@@ -21,6 +21,24 @@ void main(){
     }
     expect(app.fillBounds([7,800,1000],{'rotation':0,'Border':0,'zoom':2,'x':60,'y':-98}).position,const Offset(60,-98));
   });
+  testWidgets('Tap guide, upload and frame acceptance', (tester)async{
+    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    int stage=0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+      .setMockMethodCallHandler(app.bridge,(call)async{
+        if(call.method=='progress')stage++;
+        return {'busy':stage<2,'accepted':stage==2,'log':'',
+          'text':['Tap the NFC corner of your frame','Sending photo','Accepted'][stage],
+          'percent':[-1,35,100][stage]};
+      });
+    await tester.pumpWidget(MaterialApp(home:app.Review(png,'Review photo')));
+    await tester.tap(find.text('Send to frame'));await tester.pump();
+    expect(find.textContaining('Hold the back'),findsOneWidget);
+    await tester.pump(const Duration(milliseconds:190));await tester.pump();
+    expect(find.text('35%'),findsOneWidget);
+    await tester.pump(const Duration(milliseconds:190));await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+  });
   testWidgets('Preview before transfer', (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
@@ -161,9 +179,11 @@ void main(){
     expect(last['Color'],2);
     await tap('OpenInk 3');
     await tap('Spectra 6');
-    for(final text in ['Dither','Profile default','Atkinson','Done']){
-      await tap(text);
-    }
+    await tester.tap(find.byTooltip('Dither · Profile default'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),'atkinson');
+    await tester.pumpAndSettle();
+    await tap('Atkinson');await tap('Done');
     expect(sent,false);
     expect(jsonDecode(shelf)['recent/Dither'],['Atkinson']);
     await tap('Continue to send');
@@ -185,7 +205,16 @@ void main(){
     await tap('Six-way test sheet');await tap('Build sheet');
     expect(find.text('Send to frame'),findsOneWidget);
     await back();await back();await back();
-    await tap('Edit');await tap('Pin A');await tap('Clear A');
+    await tap('Edit');
+    await tester.tap(find.byTooltip('Loupe magnification'));await tester.pumpAndSettle();
+    await tap('8×');
+    final hold=await tester.startGesture(tester.getCenter(find.byType(Texture).first));
+    await tester.pump(const Duration(milliseconds:650));await tester.pump();
+    expect(find.text('8×'),findsOneWidget);
+    await hold.moveBy(const Offset(8,10));await tester.pump();
+    await hold.up();await tester.pumpAndSettle();
+    expect(find.text('8×'),findsNothing);
+    await tap('Pin A');await tap('Clear A');
     await tap('Atkinson');await tap('Adaptive regional');
     expect(last['Dither'],2);
     await tap('Adaptive regional');await tap('Adaptive ordered');
@@ -205,6 +234,11 @@ void main(){
     expect(last['mix21'],greaterThan(0));
     expect(last.containsKey('gamutWarning'),false);
     await tap('A/B');
+    expect(find.text('A'),findsOneWidget);expect(find.text('B'),findsOneWidget);
+    await tester.tapAt(const Offset(75,210));
+    await tester.pump(const Duration(milliseconds:90));
+    await tester.tapAt(const Offset(75,210));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Reset zoom'));await tester.pumpAndSettle();
     await tester.drag(find.byIcon(Icons.swap_horiz).first,const Offset(60,0));await tester.pumpAndSettle();
     final one=await tester.startGesture(const Offset(75,310),pointer:8);
     final two=await tester.startGesture(const Offset(210,310),pointer:9);
