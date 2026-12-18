@@ -22,12 +22,18 @@ final class Studio {
  static int[] unpack(byte[] raw,int[] palette){
   int[] colors=new int[16],out=new int[2*raw.length];
   for(int i=0;i<6;i++)colors[Photo.codes[i]]=palette[i];
-  for(int i=0;i<raw.length;i++){
+  if(raw.length>=SIZE&&Runtime.getRuntime().availableProcessors()>=4){
+   java.util.stream.IntStream.range(0,4).parallel().forEach(k->
+     decode(raw,colors,out,k*raw.length/4,(k+1)*raw.length/4));
+  }else decode(raw,colors,out,0,raw.length);
+  return out;
+ }
+ private static void decode(byte[] raw,int[] colors,int[] out,int from,int to){
+  for(int i=from;i<to;i++){
    int a=colors[(raw[i]&255)>>4],b=colors[raw[i]&15];
    if(a==0||b==0)throw new IllegalArgumentException();
    out[2*i]=a;out[2*i+1]=b;
   }
-  return out;
  }
  static int clamp(int a,int max){return Math.max(-max,Math.min(max,a));}
  static class Plan {

@@ -24,6 +24,21 @@ The dashboard lists local projects. **Continue editing** opens the latest one. U
 - **History** lets you compare, restore or branch into a separate project. Hold the eye button for the source image with the current framing.
 - **Norsk** switches the main controls to Norwegian. Some technical labels and specialist screens remain in English.
 
+## Compare and organise
+
+- Under **Manage**, search projects, set album names, favourite projects and sort by name, date or storage size. Long-press to select several for deletion.
+- In **Lab**, select A, B, C or D and choose its profile, calibration and dithering method independently. Pinch or pan any panel to inspect all four. Double-tap for pixel scale. **Test sheet** combines the same 600 × 800 region from each panel in reading order. Pan to choose the centre. Use the review menu to export a PNG, or send the sheet to the frame.
+- In **Studio**, export a saved look or import an `.orlook` file. The file includes a name and rendering parameters, excluding the image, crop, brush mask and camera measurements. Use matching app versions because option indices can change.
+- Save a named calibration profile after applying a chart photo. The new chart adds 30 narrow eighth-step samples to refine the existing 51-colour model. Samples inconsistent with their neighbours are ignored. Repeated white patches estimate vertical lighting drift. The consistency score estimates capture quality, not physical colour accuracy.
+
+## Rendering controls
+
+Enable **Advanced adjustments** in Studio. In **Adjust**, try **OLED lift** on luminous artwork and **Smart strength** with Adaptive regional or Adaptive ordered. Both default to off. Auto can test these options alongside conventional dithers and rank the three highest-scoring previews. Scores use local colour, grain, contrast, edge and gradient estimates.
+
+The **Report** tool shows a source-crop warning map, nominal pigment counts, neighbouring dot changes, estimated colour error and stage timings. The map does not change the transmitted image. Disk caching is limited to thumbnail rasters. Each full transfer still requires a full render in the current session.
+
+The Java checks run seven synthetic scenes on every build. Their minimum scores guard against regressions in the test renderer. They do not predict a particular panel's colour accuracy.
+
 ## Send your first photo
 
 1. Turn on NFC and Bluetooth. Open OpenReflection and tap **Choose photo**.

@@ -5,6 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Portable looks exclude framing and masks and reject unsupported settings',(){
+    final catalog={'Profile':['Default'],'Color':['Off'],'Dither':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
+    final data={'Profile':0,'Color':0,'Dither':0,'Texture':0,'Filter':0,'OLED lift':50,'@x0':43,'Border':1};
+    final exported=app.portableLook(data,catalog);
+    expect(exported['OLED lift'],50);expect(exported.containsKey('@x0'),false);
+    expect(exported.containsKey('Border'),false);
+    expect(()=>app.portableLook({...data,'Dither':-1},catalog),throwsFormatException);
+    expect(()=>app.portableLook({...data,'OLED lift':101},catalog),throwsFormatException);
+  });
   test('Fill respects rotation, borders and zoom',(){
     for(final rotation in [0,90,180,270]){
       for(final zoom in [.3,1.0,1.75,6.0]){

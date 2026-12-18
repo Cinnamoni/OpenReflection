@@ -47,8 +47,12 @@ public final class FlutterHome extends TransferHost {
         names.add("Perceptual");
         return names;
     }
-    private Object catalog() {
-        tables=OpenInk.tables(prefs().getBoolean("measured",false)?paper():null);
+    private synchronized Panel[] bank(){
+        if(tables[0]==null)tables=OpenInk.tables(prefs().getBoolean("measured",false)?paper():null);
+        return tables;
+    }
+    private synchronized Object catalog() {
+        tables=new Panel[Main.labels.length];
         Map<String,Object> out = new HashMap<>();
         List<String> profiles = new ArrayList<>(), colors = new ArrayList<>();
         profiles.add("Default");
@@ -59,7 +63,7 @@ public final class FlutterHome extends TransferHost {
         }
         out.put("full",full);
         colors.add("Off");
-        for(int i=0;i<tables.length;i++) colors.add(tables[i]==null?"":SpectraLooks.label(i,tables));
+        Collections.addAll(colors,SpectraLooks.labels());
         out.put("Profile",profiles);
         out.put("Color",colors);
         out.put("Dither",modes(ExtraDither.colour));
@@ -69,10 +73,12 @@ public final class FlutterHome extends TransferHost {
         out.put("advanced",prefs().getBoolean("advanced",false));
         out.put("optionShelf",prefs().getString("optionShelf","{}"));
         out.put("norwegian",prefs().getBoolean("norwegian",false));
-        out.put("defaultColor",tables[0]!=null&&!prefs().getBoolean("calibrationOff",false)?1:0);
+        out.put("projectTags",prefs().getString("projectTags","{}"));
+        out.put("defaultColor",!prefs().getBoolean("calibrationOff",false)?1:0);
         return out;
     }
     private SharedPreferences prefs(){return CalibrationPreferences.read(this);}
+    private final java.util.concurrent.atomic.AtomicReferenceArray<byte[]> lab=new java.util.concurrent.atomic.AtomicReferenceArray<>(4);
     private byte[] auxiliary,transmitting;
     private Book book;
     private Book.Style style;
@@ -84,6 +90,7 @@ public final class FlutterHome extends TransferHost {
     private Main.State lastLook;
     private int[] resized;
     private Object sheet(MethodCall m){
+        bank();
         Main.State v=lastLook.copy();
         if(v.pc||v.profile==Profile.MANGA)throw new IllegalArgumentException("Use a colour profile");
         int x=val(m,"x")&~1,y=val(m,"y");
@@ -159,7 +166,7 @@ public final class FlutterHome extends TransferHost {
         return out;
     }
     private Object readPage(int index,Book.Style s)throws Exception{
-        byte[] raw=book.render(index,s,prefs().getBoolean("calibrationOff",false)?null:tables[0]);
+        byte[] raw=book.render(index,s,prefs().getBoolean("calibrationOff",false)?null:bank()[0]);
         Map<String,Object> out=new HashMap<>();
         out.put("preview",show(raw));out.put("page",index);out.put("count",book.count());
         out.put("type",book.type());out.put("mono",s.mono);out.put("manga",s.manga);
@@ -186,7 +193,7 @@ public final class FlutterHome extends TransferHost {
         out.put("photo",jpg.toByteArray());out.put("ratio",(double)w/h);
         Finder.Result found=Finder.find(pixels,w,h);
         if(found!=null){
-            sampled=found.colors;out.put("colors",sampled);
+            sampled=CalibrationFit.fit(found,scanPixels,scanWidth,scanHeight);out.put("colors",sampled);
             out.put("message",found.message);
         }
         return out;
@@ -203,17 +210,47 @@ public final class FlutterHome extends TransferHost {
             found=new Finder.Result(new float[8],taps,picked);
         }
         if(found==null||found.colors.length<6)throw new IllegalArgumentException(found==null?"Check ring order and try again":found.message);
-        sampled=found.colors;return sampled;
+        sampled=CalibrationFit.fit(found,scanPixels,scanWidth,scanHeight);return sampled;
+    }
+    private void installCalibration(int[] colors){
+        SharedPreferences.Editor e=prefs().edit();
+        for(int i=0;i<51;i++){
+            if(colors!=null&&i<colors.length)e.putInt("ink"+i,colors[i]);else e.remove("ink"+i);
+        }
+        e.putBoolean("measured",colors!=null).putBoolean("mix51",colors!=null&&colors.length==51).apply();
+        tables=OpenInk.tables(colors);revision++;optionEpoch++;approved=null;
     }
     private Object action(MethodCall m)throws Exception{
         switch(m.method){
+        case "clearLab":for(int k=0;k<4;k++)lab.set(k,null);return true;
+        case "labSheet":{
+            byte[] sheet=new byte[Studio.SIZE];
+            int x=(val(m,"x")-300)&~1,y=val(m,"y")-400;
+            for(int k=0;k<4;k++){
+                byte[] raw=lab.get(k);if(raw==null)throw new IllegalStateException("Wait for previews");
+                for(int j=0;j<800;j++)System.arraycopy(raw,(y+j)*600+x/2,sheet,(k/2*800+j)*600+k%2*300,300);
+            }
+            return show(sheet);
+        }
+        case "projectTags":prefs().edit().putString("projectTags",(String)m.arguments).apply();return true;
+        case "renderReport":{
+            RenderReport report=new RenderReport(resized,target(false));
+            Bitmap heat=Bitmap.createBitmap(report.heat,300,400,Bitmap.Config.ARGB_8888);
+            ByteArrayOutputStream png=new ByteArrayOutputStream();
+            heat.compress(Bitmap.CompressFormat.PNG,100,png);heat.recycle();
+            Map<String,Object> data=new HashMap<>();
+            data.put("image",png.toByteArray());data.put("counts",report.counts);
+            data.put("outside",report.outside);data.put("black",report.clippedBlack);
+            data.put("white",report.clippedWhite);data.put("changes",report.changes);
+            data.put("error",report.mean);return data;
+        }
         case "projects":return new Projects(getFilesDir()).list();
         case "saveProject":{
             if(val(m,"epoch")!=sourceEpoch)return false;
             new Projects(getFilesDir()).save(m.argument("id"),source,m.argument("state"),m.argument("thumb"));return true;
         }
         case "copyProject":new Projects(getFilesDir()).copy(m.argument("id"),m.argument("next"));return true;
-        case "removeProject":new Projects(getFilesDir()).delete((String)m.arguments);return true;
+        case "removeProject":new Projects(getFilesDir()).delete((String)m.arguments);FileMemo.remove(getCacheDir(),(String)m.arguments);return true;
         case "openProject":{
             Projects projects=new Projects(getFilesDir());
             String id=(String)m.arguments;String data=projects.read(id);
@@ -226,6 +263,9 @@ public final class FlutterHome extends TransferHost {
             Map<String,Object> opts=new HashMap<>();
             for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
+            List<String> banks=new ArrayList<>();
+            for(String name:prefs().getAll().keySet())if(name.startsWith("panel."))banks.add(name.substring(6));
+            Collections.sort(banks);opts.put("banks",banks);
             opts.put("recent",prefs().contains("recentBook"));
             opts.put("presets",prefs().getString("flutterPresets","{}"));return opts;
         case "setting":
@@ -235,19 +275,19 @@ public final class FlutterHome extends TransferHost {
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(LabSheet.chart());
         case "apply":
-            SharedPreferences.Editor e=prefs().edit();
-            if((boolean)m.arguments){
-                if(sampled==null)throw new IllegalStateException();
-                for(int i=0;i<51;i++)if(i<sampled.length)e.putInt("ink"+i,sampled[i]);else e.remove("ink"+i);
-                e.putBoolean("measured",true).putBoolean("mix51",sampled.length==51);
-            }else{
-                for(int i=0;i<51;i++)e.remove("ink"+i);
-                e.remove("measured").remove("mix51");
-            }
-            e.apply();
-            tables=OpenInk.tables(prefs().getBoolean("measured",false)?paper():null);
-            revision++;optionEpoch++;approved=null;
-            return true;
+            if((boolean)m.arguments&&sampled==null)throw new IllegalStateException();
+            installCalibration((boolean)m.arguments?sampled:null);return true;
+        case "panelSave":
+            if(!prefs().getBoolean("measured",false))throw new IllegalStateException();
+            prefs().edit().putString("panel."+m.arguments,new org.json.JSONArray(paper()).toString()).apply();return true;
+        case "panelRemove":prefs().edit().remove("panel."+m.arguments).apply();return true;
+        case "panelLoad":{
+            org.json.JSONArray values=new org.json.JSONArray(prefs().getString("panel."+m.arguments,"[]"));
+            if(values.length()!=6&&values.length()!=51)throw new IllegalArgumentException();
+            int[] colors=new int[values.length()];
+            for(int i=0;i<colors.length;i++)colors[i]=values.getInt(i);
+            installCalibration(colors);return true;
+        }
         case "list":
             List<String> names=new ArrayList<>();
             for(java.io.File f:Studio.list(dir((boolean)m.arguments)))names.add(f.getName());
@@ -286,6 +326,7 @@ public final class FlutterHome extends TransferHost {
         default:throw new IllegalArgumentException(m.method);
         }
     }
+    private String outgoingLook;
     private boolean extraExport;
     private void launch(MethodCall m,MethodChannel.Result result){
         if(picker!=null){result.error("busy","Picker already open",null);return;}
@@ -302,6 +343,11 @@ public final class FlutterHome extends TransferHost {
             code=725;extraExport=(boolean)m.arguments;
             i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/png")
               .putExtra(Intent.EXTRA_TITLE,"OpenReflection.png");break;
+        case "importLook":code=727;break;
+        case "exportLook":
+            code=728;outgoingLook=(String)m.arguments;
+            i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+              .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"OpenReflection.orlook");break;
         case "photos":code=726;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,(boolean)m.arguments);break;
         }
         try{startActivityForResult(i,code);}catch(Exception err){picker=null;result.error("picker",err.toString(),null);}
@@ -405,17 +451,34 @@ public final class FlutterHome extends TransferHost {
                 });break;
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
-            case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
+            case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
             default:submit(result,()->action(call));
         }
     }
     @Override protected void onActivityResult(int request,int code,Intent intent) {
         super.onActivityResult(request,code,intent);
-        if(request<721||request>726||picker==null)return;
+        if(request<721||request>728||picker==null)return;
         MethodChannel.Result result=picker;picker=null;
         if(code!=RESULT_OK){result.success(null);return;}
         Uri uri=request==723?Capture.uri(this):intent==null?null:intent.getData();
         submit(result,()->{
+            if(request==727||request==728){
+                if(uri==null)return null;
+                if(request==728){
+                    try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                        out.write(outgoingLook.getBytes("UTF-8"));return true;
+                    }
+                }
+                try(java.io.InputStream in=getContentResolver().openInputStream(uri)){
+                    ByteArrayOutputStream data=new ByteArrayOutputStream();
+                    byte[] buf=new byte[2048];int n;
+                    while((n=in.read(buf))!=-1){
+                        if(data.size()+n>32768)throw new IllegalArgumentException("Look is too large");
+                        data.write(buf,0,n);
+                    }
+                    return data.toString("UTF-8");
+                }
+            }
             if(request==726){
                 ArrayList<Uri> picked=new ArrayList<>();
                 if(intent!=null&&intent.getClipData()!=null){
@@ -463,8 +526,11 @@ public final class FlutterHome extends TransferHost {
         long start=System.nanoTime();
         if(ticket!=revision)return null;
         Main.State v=new Main.State();
-        Look.frameDefault(v,tables[0]!=null);
+        Panel[] bank=bank();
+        Look.frameDefault(v,bank[0]!=null);
         if(m.hasArgument("@count"))v.local=new LocalEdits((Map<?,?>)m.arguments);
+        v.oled=m.hasArgument("OLED lift")?val(m,"OLED lift"):0;
+        v.smartStrength=m.hasArgument("Smart strength")&&val(m,"Smart strength")==1;
         int selected=val(m,"Profile");
         v.profile=Profile.values()[Math.max(0,selected-1)];
         int[] choices=v.profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
@@ -500,7 +566,7 @@ public final class FlutterHome extends TransferHost {
         int[] inks=paper();
         boolean full=width==1200;
         if(option&&full&&!m.method.equals("inkProof"))throw new IllegalArgumentException();
-        PreviewCache cache=option?(full?new PreviewCache():width==120?tileCache:optionCache):
+        PreviewCache cache=option?(full?labCache:width==120?tileCache:optionCache):
             full?finalCache:width==600?quickCache:width==300?mediumCache:smallCache;
         int height=width*4/3;
         int slot=full?3:width==600?2:1;
@@ -530,18 +596,25 @@ public final class FlutterHome extends TransferHost {
         if(ticket!=revision)return null;
         long scaled=System.nanoTime();
         cache.hit=false;
-        Panel[] bank=tables;
+
         Map<Object,Object> settings=new HashMap<>((Map<?,?>)m.arguments);
         // Display-only choices never alter the six-pigment raster.
         settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
-        settings.remove("gamutWarning");
+        settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
+        FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
+            new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
         byte[] raw=cache.memo.find(settings,bank);
+        if(raw==null&&disk!=null)raw=disk.load();
         boolean cached=raw!=null;
         if(!cached){
             raw=Main.process(v,input,cache.pixels,null,null,ticket,()->revision,measured,inks,bank,cache);
-            if(raw!=null&&ticket==revision)cache.memo.save(settings,raw);
+            if(raw!=null&&ticket==revision){
+                cache.memo.save(settings,raw);
+                if(disk!=null)disk.write(raw);
+            }
         }
         if(raw==null||ticket!=revision)return null;
+        if(full&&option&&m.hasArgument("labIndex"))lab.set(val(m,"labIndex"),raw);
         if(option&&m.method.equals("scorePreview")){
             float halfW=v.width(input)*v.scale/2,halfH=v.height(input)*v.scale/2;
             return ProofScore.score(cache.pixels,Studio.unpack(raw,Photo.palette),width,
@@ -599,6 +672,7 @@ public final class FlutterHome extends TransferHost {
     }
     private volatile int optionEpoch;
     private final ExecutorService optionWorker=Executors.newSingleThreadExecutor();
+    private final PreviewCache labCache=new PreviewCache();
     private final PreviewCache optionCache=new PreviewCache(),tileCache=new PreviewCache();
     private final ExecutorService drafts=Executors.newSingleThreadExecutor();
     private final PreviewSurface[] surfaces=new PreviewSurface[4];

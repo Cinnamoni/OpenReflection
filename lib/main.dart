@@ -13,6 +13,9 @@ part 'proof.dart';
 part 'workbench.dart';
 part 'local.dart';
 part 'polish.dart';
+part 'lab.dart';
+part 'sharing.dart';
+part 'organise.dart';
 
 const accent = Color(0xffd2afff);
 const surface = Color(0xff1e1d24);
@@ -27,12 +30,12 @@ const details={
   'Border':[0,120,0],'Lanczos3':[0,1,1],'PC-98':[0,1,0],'Pixel size':[2,10,4],
   'Red':[-100,100,0],'Yellow':[-100,100,0],'Green':[-100,100,0],'Cyan':[-100,100,0],'Blue':[-100,100,0],'Purple':[-100,100,0],'Shadows':[-100,100,0],'Highlights':[-100,100,0]
 };
-const pro={'Viewing distance':[0,3,1],'Exposure':[-20,20,0],'S-curve':[0,100,0],'Lab range':[0,100,0],'Text protection':[0,1,0]};
+const pro={'OLED lift':[0,100,0],'Smart strength':[0,1,0],'Viewing distance':[0,3,1],'Exposure':[-20,20,0],'S-curve':[0,100,0],'Lab range':[0,100,0],'Text protection':[0,1,0]};
 const categories = {
   'Frame': Icons.crop_rotate, 'Profile': Icons.auto_awesome_outlined,
   'Looks': Icons.collections_bookmark_outlined, 'Color': Icons.palette_outlined, 'Dither': Icons.grain,
   'Adjust': Icons.tune, 'Filter': Icons.filter_vintage_outlined,
-  'Mixer': Icons.color_lens_outlined, 'Ideas':Icons.auto_awesome, 'Texture': Icons.layers_outlined, 'Selective':Icons.brush_outlined, 'Simulation':Icons.light_mode_outlined, 'History':Icons.history,
+  'Mixer': Icons.color_lens_outlined, 'Ideas':Icons.auto_awesome, 'Texture': Icons.layers_outlined, 'Selective':Icons.brush_outlined, 'Simulation':Icons.light_mode_outlined, 'History':Icons.history, 'Lab':Icons.grid_view, 'Report':Icons.analytics_outlined,
 };
 void main() => runApp(MaterialApp(
   debugShowCheckedModeBanner:false,
@@ -105,7 +108,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Future<void> studio()async{
     final snap=await snapshot();
     if(!mounted)return;
-    final output=await openPage(context,Workspace(snap!=null?values:null,snap));
+    final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog));
     if(!mounted)return;
     await load();
     if(!mounted)return;
@@ -124,6 +127,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   String project='';
   List projects=[];
   Map looksBank={};
+  Map tags={};
   final history=<Map<String,num>>[];
   final shelf=_Shelf();
   bool showOriginal=false;
@@ -172,9 +176,11 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           if(seen.add(jsonEncode(c)))candidates.add(c);
         }
         add(base);
-        for(final mode in ['Perceptual','Adaptive regional','Adaptive ordered',if(row['gradient']==true)'Gradient']){
+        for(final mode in ['Perceptual','Adaptive regional','Adaptive ordered','Floyd–Steinberg','Atkinson','Bayer 8 × 8',if(row['gradient']==true)'Gradient']){
           final d=modes.indexOf(mode);
-          if(d>=0)add({...base,'Dither':d});
+          if(d>=0){add({...base,'Dither':d});
+            if(mode.startsWith('Adaptive'))add({...base,'Dither':d,'Smart strength':1,'OLED lift':profile=='Manga'?0:55});
+          }
         }
         if(alternate>0&&profile!='Manga'){
           final perceptual=modes.indexOf('Perceptual');
@@ -259,6 +265,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       final prefs=await bridge.invokeMethod<Map>('settings');
       if(mounted)setState((){
         looksBank=jsonDecode(prefs?['presets']??'{}');
+        tags=jsonDecode(data?['projectTags']??'{}');
         catalog=data!;norwegian=catalog["norwegian"]==true;shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
         if(!sliders.containsKey(adjust))adjust='Brightness';
       });
@@ -697,13 +704,13 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             ColoredBox(color:Colors.black26,child:SizedBox(height:72,child:ListView(
               padding:const EdgeInsets.symmetric(horizontal:6,vertical:5),
               scrollDirection:Axis.horizontal,children:[
-              for(final e in categories.entries)TextButton(
+              for(final e in categories.entries)if(advanced||e.key!='Report')TextButton(
                 style:TextButton.styleFrom(
                   minimumSize:const Size(68,58),padding:const EdgeInsets.symmetric(horizontal:9),
                   shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18)),
                   backgroundColor:e.key==tab?accent:Colors.transparent,
                   foregroundColor:e.key==tab?Colors.black:Colors.white70),
-                onPressed:e.key=='Selective'?(ready?local:null):e.key=='Simulation'?simulation:
+                onPressed:e.key=='Lab'?(ready?laboratory:null):e.key=='Report'?(ready?report:null):e.key=='Selective'?(ready?local:null):e.key=='Simulation'?simulation:
                   e.key=='History'?(ready?timeline:null):e.key=='Looks'?looks:e.key=='Mixer'?(ready?mixer:null):()=>setState(()=>tab=e.key),
                 child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
                   Icon(e.value,size:22),const SizedBox(height:3),

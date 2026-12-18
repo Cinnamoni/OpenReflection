@@ -1,0 +1,124 @@
+part of 'main.dart';
+
+class _Lab extends StatefulWidget{
+  final _Edit base;
+  final Map catalog;
+  const _Lab(this.base,this.catalog);
+  @override State<_Lab> createState()=>_LabState();
+}
+class _LabState extends State<_Lab>{
+  final images=List<Uint8List?>.filled(4,null);
+  final configs=<_Edit>[];
+  final tickets=List<int>.filled(4,0);
+  int active=0;
+  double zoom=1,start=1;
+  Offset pan=Offset.zero,anchor=Offset.zero;
+  List options(String key,_Edit config)=>widget.catalog[key=='Dither'&&widget.catalog['Profile'][config['Profile']]=='Manga'?'Mono':key];
+  @override void initState(){
+    super.initState();
+    for(final method in ['','Adaptive regional','Perceptual','Adaptive ordered']){
+      final v={...widget.base,'paper':0};
+      final id=options('Dither',v).indexOf(method);
+      if(id>=0&&method.isNotEmpty){v['Dither']=id;v['PC-98']=0;}
+      configs.add(v);refresh(configs.length-1);
+    }
+  }
+  @override void dispose(){
+    bridge.invokeMethod('closeOptions');bridge.invokeMethod('clearLab');super.dispose();
+  }
+  Future<void> refresh(int i)async{
+    final id=++tickets[i];
+    try{
+      final b=await bridge.invokeMethod<Uint8List>('inkProof',{...configs[i],'labIndex':i});
+      if(mounted&&id==tickets[i]){
+        setState(()=>images[i]=b);
+        if(b==null)notice(context,'Preview unavailable. Tap the panel to retry.');
+      }
+    }catch(e){if(mounted)notice(context,e);}
+  }
+  Future<void> sheet()async{
+    try{
+      final x=(600-pan.dx*1200/zoom).round().clamp(300,900);
+      final y=(800-pan.dy*1600/zoom).round().clamp(400,1200);
+      final bytes=await bridge.invokeMethod<Uint8List>('labSheet',{'x':x,'y':y});
+      if(mounted&&bytes!=null)await openPage(context,Review(bytes,'A · B / C · D'));
+    }catch(e){if(mounted)notice(context,e);}
+  }
+  @override Widget build(BuildContext context){
+    final config=configs[active];
+    return Scaffold(appBar:AppBar(title:const Text('Lab'),actions:[
+      IconButton(tooltip:'Reset zoom',onPressed:()=>setState((){zoom=1;pan=Offset.zero;}),icon:const Icon(Icons.zoom_out_map)),
+      TextButton(onPressed:images.contains(null)?null:sheet,child:const Text('Test sheet')),
+      TextButton(onPressed:images[active]==null?null:()=>Navigator.pop(context,config),child:Text('Use ${"ABCD"[active]}')),
+    ]),body:SafeArea(child:Column(children:[
+      Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
+        final w=box.maxWidth/2,h=box.maxHeight/2;
+        Offset norm(Offset p)=>Offset(p.dx/w-.5,p.dy/h-.5);
+        return GridView.count(crossAxisCount:2,childAspectRatio:.75,physics:const NeverScrollableScrollPhysics(),
+          padding:EdgeInsets.zero,children:[for(int i=0;i<4;i++)GestureDetector(
+            onTap:(){setState(()=>active=i);if(images[i]==null)refresh(i);},
+            onDoubleTap:()=>setState((){zoom=zoom==1?1200/(w*MediaQuery.devicePixelRatioOf(context)):1;pan=Offset.zero;}),
+            onScaleStart:(s){start=zoom;anchor=(norm(s.localFocalPoint)-pan)/zoom;},
+            onScaleUpdate:(s)=>setState((){
+              zoom=(start*s.scale).clamp(1,20).toDouble();
+              final p=norm(s.localFocalPoint)-anchor*zoom,limit=(zoom-1)/2;
+              pan=Offset(p.dx.clamp(-limit,limit),p.dy.clamp(-limit,limit));
+            }),
+            child:ClipRect(child:Stack(fit:StackFit.expand,children:[
+              if(images[i]==null)const _LoadingTile()else Transform.translate(offset:Offset(pan.dx*w,pan.dy*h),
+                child:Transform.scale(scale:zoom,child:Image.memory(images[i]!,fit:BoxFit.fill,filterQuality:FilterQuality.none))),
+              DecoratedBox(decoration:BoxDecoration(border:Border.all(color:active==i?accent:Colors.white24,width:active==i?3:1))),
+              Align(alignment:Alignment.topLeft,child:CircleAvatar(radius:14,backgroundColor:active==i?accent:Colors.black87,
+                child:Text('ABCD'[i],style:TextStyle(color:active==i?Colors.black:Colors.white)))),
+            ])))
+          ]);
+      })))),
+      const Text('Tap a panel to edit · Pinch or double-tap to inspect',textAlign:TextAlign.center),
+      for(final key in ['Profile','Color','Dither'])Padding(padding:const EdgeInsets.symmetric(horizontal:14),
+        child:DropdownButton<int>(isExpanded:true,value:config[key]!.toInt(),
+          items:[for(final item in options(key,config).asMap().entries)if(item.value!='')
+            DropdownMenuItem<int>(value:item.key,child:Text('${tr(key)} · ${item.value}',overflow:TextOverflow.ellipsis))],
+          onChanged:(index){
+            if(index==null)return;
+            setState((){
+              config[key]=index;config['PC-98']=0;
+              if(key=='Profile')config['Dither']=0;
+              images[active]=null;
+            });
+            refresh(active);
+          })),
+    ])));
+  }
+}
+
+extension _Inspection on _StudioState{
+  Future<void> laboratory()async{
+    final result=await openPage<_Edit>(context,_Lab({...values},catalog));
+    if(mounted&&result!=null)change({...result,'paper':values['paper']!});
+  }
+  Future<void> report()async{
+    final ticket=generation;
+    try{
+      final data=await bridge.invokeMethod<Map>('renderReport');
+      if(!mounted||ticket!=generation||data==null)return;
+      String percent(num n)=>'${(n/19200).toStringAsFixed(1)}%';
+      const names=['Black','White','Yellow','Red','Blue','Green'];
+      await showModalBottomSheet<void>(context:context,showDragHandle:true,useSafeArea:true,isScrollControlled:true,
+        builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(
+          crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text('Rendering diagnostics',style:Theme.of(context).textTheme.titleLarge),
+            Center(child:Image.memory(data['image'],height:250,filterQuality:FilterQuality.none)),
+            Text('Source crop · Pink outside gamut ${percent(data["outside"])}'),
+            Text('Blue near black ${percent(data["black"])} · Yellow near white ${percent(data["white"])}'),
+            const Divider(),
+            Text('Neighbouring dots that differ · ${(100*data["changes"]/3837200).toStringAsFixed(1)}%'),
+            Text('Mean weighted OKLab error · ${data["error"].toStringAsFixed(3)} (4×4 patches)'),
+            const SizedBox(height:8),
+            for(int i=0;i<6;i++)Row(children:[SizedBox(width:65,child:Text(names[i])),
+              Expanded(child:LinearProgressIndicator(value:data['counts'][i]/1920000)),
+              SizedBox(width:64,child:Text(percent(data['counts'][i]),textAlign:TextAlign.end))]),
+            const Divider(),Text(finalTime),
+          ]))));
+    }catch(e){error(e);}
+  }
+}

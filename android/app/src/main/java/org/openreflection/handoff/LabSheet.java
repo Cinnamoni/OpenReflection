@@ -19,7 +19,12 @@ final class LabSheet {
     int n=v/160*6+u/180;
     int margin=Math.min(Math.min(u%180,179-u%180),Math.min(v%160,159-v%160));
     if(margin<5)id=0;
-    else if(margin>=12)id=Noise.TILE[(y&63)*64+(x&63)]<amount[n]*1024?right[n]:left[n];
+    else if(margin>=12){
+     int threshold=amount[n]*1024;
+     if(amount[n]==2&&v%160<30)threshold=512;
+     if(amount[n]==2&&v%160>=130)threshold=3584;
+     id=Noise.TILE[(y&63)*64+(x&63)]<threshold?right[n]:left[n];
+    }
    }
    int mx=Math.min(x,1199-x),my=Math.min(y,1599-y);
    if(mx<84&&my<92){

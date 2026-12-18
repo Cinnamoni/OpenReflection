@@ -1,0 +1,44 @@
+part of 'main.dart';
+
+// Only recognised rendering fields can cross the document boundary.
+Map<String,int> portableLook(Map input,Map catalog){
+  final limits={...adjustments,...details,...pro,
+    for(int i=0;i<27;i++)'mix$i':[i%3==0?-60:-100,i%3==0?60:100]};
+  final result=<String,int>{};
+  for(final key in ['Profile','Color','Dither','Texture','Filter']){
+    final names=catalog[key=='Dither'&&catalog['Profile'][result['Profile']]=='Manga'?'Mono':key] as List;
+    final n=input[key];
+    if(n is! int||n<0||n>=names.length||names[n]=='')throw const FormatException('Unsupported look');
+    result[key]=n;
+  }
+  for(final e in limits.entries){
+    if(_framing.contains(e.key)||!input.containsKey(e.key))continue;
+    final n=input[e.key];
+    if(n is! int||n<e.value[0]||n>e.value[1])throw FormatException('Invalid ${e.key}');
+    result[e.key]=n;
+  }
+  return result;
+}
+
+extension _Sharing on _WorkspaceState{
+  Future<void> importLook()async{
+    final bytes=await bridge.invokeMethod<String>('importLook');
+    if(bytes==null||!mounted)return;
+    final data=jsonDecode(bytes);
+    if(data is! Map||data['format']!='orlook-1'||data['settings'] is! Map)throw const FormatException('Invalid .orlook file');
+    final look=portableLook(data['settings'],widget.catalog);
+    final name=await _nameDialog(context,'Save imported look',initial:data['name'] is String&&data['name'].length<=40?data['name']:'Imported');
+    if(name==null||name.isEmpty)return;
+    if(presets.containsKey(name))throw StateError('Choose a different name');
+    await bridge.invokeMethod('presets',jsonEncode({...presets,name:look}));
+    await load();
+  }
+  Future<void> exportLook()async{
+    final name=await showModalBottomSheet<String>(context:context,showDragHandle:true,builder:(ctx)=>
+      SafeArea(child:ListView(shrinkWrap:true,children:[for(final key in presets.keys)
+        ListTile(title:Text(key),onTap:()=>Navigator.pop(ctx,key))])));
+    if(name==null)return;
+    final settings=portableLook(presets[name],widget.catalog);
+    await bridge.invokeMethod('exportLook',jsonEncode({'format':'orlook-1','name':name,'settings':settings}));
+  }
+}

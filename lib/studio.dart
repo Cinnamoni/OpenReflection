@@ -165,7 +165,8 @@ class _ReviewState extends State<Review>{
 class Workspace extends StatefulWidget{
   final Map<String,num>? edit;
   final Uint8List? proof;
-  const Workspace(this.edit,this.proof,{super.key});
+  final Map catalog;
+  const Workspace(this.edit,this.proof,{super.key,this.catalog=const {}});
   @override State<Workspace> createState()=>_WorkspaceState();
 }
 class _WorkspaceState extends State<Workspace>{
@@ -244,6 +245,17 @@ class _WorkspaceState extends State<Workspace>{
             'Send the chart first. After the frame refreshes, photograph all four rings in even light without flash.')),
           rowTile(Icons.photo_camera_outlined,'Photograph chart',()=>sample('camera')),
           rowTile(Icons.photo_library_outlined,'Choose chart photo',()=>sample('sample')),
+          if(settings['measured']==true)rowTile(Icons.bookmark_add_outlined,'Save calibration profile',()=>task(()async{
+            final name=await _nameDialog(context,'Calibration name');
+            if(name==null||name.isEmpty)return;
+            if((settings['banks']??[]).contains(name))throw StateError('Choose a unique name');
+            await bridge.invokeMethod('panelSave',name);await load();
+          })),
+          for(final bank in settings['banks']??[])ListTile(title:Text(bank),subtitle:const Text('Tap to apply calibration'),
+            onTap:()=>task(()async{await bridge.invokeMethod('panelLoad',bank);await load();}),
+            trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>task(()async{
+              await bridge.invokeMethod('panelRemove',bank);await load();
+            }))),
           if(settings['measured']==true)rowTile(Icons.restart_alt,'Reset camera calibration',()=>task(()async{
             final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
               title:const Text('Remove measured colours?'),actions:[
@@ -253,6 +265,8 @@ class _WorkspaceState extends State<Workspace>{
           })),
         ]),
         group([
+          rowTile(Icons.file_open_outlined,'Import .orlook',()=>task(importLook)),
+          if(presets.isNotEmpty)rowTile(Icons.ios_share,'Export .orlook',()=>task(exportLook)),
           toggle('fast','Fast Bluetooth transfer'),
           toggle('advanced','Advanced adjustments'),
           toggle('calibrationOff','Start with calibration Off'),
@@ -418,6 +432,7 @@ class _ChartReviewState extends State<ChartReview>{
           direct?'Tap the ${names[taps.length]} square in the first row':
           'Tap the centre of the ${names[taps.length]} ring',textAlign:TextAlign.center),
         if(valid)Row(children:[for(final c in colors!.take(6))Expanded(child:Container(height:36,color:Color(c)))]),
+        if(valid)_PanelReport(colors!),
         Row(mainAxisAlignment:MainAxisAlignment.center,children:[
           TextButton(onPressed:working?null:()=>reset(false),child:const Text('4 rings')),
           TextButton(onPressed:working?null:()=>reset(true),child:const Text('6 inks')),
@@ -481,4 +496,38 @@ Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit)asyn
     final look={...edit}..removeWhere((key,_)=>_framing.contains(key)||key.startsWith('@'));
     await bridge.invokeMethod('presets',jsonEncode({...presets,name:look}));
     return true;
+}
+
+Future<String?> _nameDialog(BuildContext context,String title,{String initial=''})async{
+  var name=initial;
+  return showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+    title:Text(title),content:TextFormField(initialValue:initial,autofocus:true,maxLength:48,
+      onChanged:(v)=>name=v,onFieldSubmitted:(v)=>Navigator.pop(ctx,v.trim())),
+    actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+      FilledButton(onPressed:()=>Navigator.pop(ctx,name.trim()),child:const Text('Save'))]));
+}
+
+class _PanelReport extends StatelessWidget{
+  final Int32List samples;
+  const _PanelReport(this.samples);
+  @override Widget build(BuildContext context){
+    const reference=[0xff303030,0xffe0e0e0,0xffe0c040,0xffb04040,0xff405880,0xff407048];
+    int channel(int c,int s)=>(c>>s)&255;
+    double residual=0;
+    int n=6;
+    if(samples.length==51){
+      for(int a=0;a<6;a++)for(int b=a+1;b<6;b++)for(int k=1;k<4;k++){
+        for(final s in [0,8,16]){
+          residual+=(channel(samples[n],s)-(channel(samples[a],s)*(4-k)+channel(samples[b],s)*k)/4).abs();
+        }
+        n++;
+      }
+    }
+    final span=channel(samples[1],8)-channel(samples[0],8);
+    final score=(100-(samples.length==6?25:residual/135)-math.max(0,135-span)*.4).round().clamp(0,100);
+    return Column(children:[
+      Text('Estimated consistency $score/100 · Measured above reference',textAlign:TextAlign.center),
+      Row(children:[for(final c in reference)Expanded(child:Container(height:15,color:Color(c)))])
+    ]);
+  }
 }

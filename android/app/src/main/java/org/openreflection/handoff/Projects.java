@@ -59,7 +59,8 @@ final class Projects {
         for(File f:files){
             String id=f.getName().split("\\.")[0];
             File thumb=file(id,".thumb");
-            rows.add(Arrays.asList(id,f.lastModified(),thumb.exists()?Files.readAllBytes(thumb.toPath()):null));
+            rows.add(Arrays.asList(id,f.lastModified(),thumb.exists()?Files.readAllBytes(thumb.toPath()):null,
+                f.length()+thumb.length()+file(id,".png").length()));
         }
         return rows;
     }

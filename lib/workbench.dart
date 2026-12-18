@@ -42,7 +42,7 @@ extension _Workbench on _StudioState {
     final key=jsonEncode(edit);
     if(miniatures.containsKey(key))return miniatures[key];
     final epoch=project;
-    final result=await bridge.invokeMethod<Uint8List>('optionPreview',{...edit,'previewWidth':120});
+    final result=await bridge.invokeMethod<Uint8List>('optionPreview',{...edit,'previewWidth':120,'projectId':epoch});
     if(result!=null&&mounted&&project==epoch){
       if(miniatures.length>=48)miniatures.remove(miniatures.keys.first);
       miniatures[key]=result;
@@ -114,7 +114,7 @@ extension _Workbench on _StudioState {
       if(ok!=true)return;
     }
     try{
-      if(action=='delete'){await bridge.invokeMethod('removeProject',id);}
+      if(action=='delete'){await bridge.invokeMethod('removeProject',id);tags.remove(id);await bridge.invokeMethod('projectTags',jsonEncode(tags));}
       else{await bridge.invokeMethod('copyProject',{'id':id,'next':DateTime.now().microsecondsSinceEpoch.toString()});}
       await refreshProjects();
     }catch(e){error(e);}
@@ -131,7 +131,9 @@ extension _Workbench on _StudioState {
     const SizedBox(height:12),
     if(projects.isNotEmpty)...[
       group([rowTile(Icons.play_circle_outline,tr('Continue editing'),()=>resumeProject(projects.first[0]))]),
-      Text(tr('Recent projects'),style:Theme.of(context).textTheme.titleMedium),
+      Row(children:[Expanded(child:Text(tr('Recent projects'),style:Theme.of(context).textTheme.titleMedium)),
+        TextButton(onPressed:()async{final id=await openPage<String>(context,_ProjectsPage(projects,tags));
+          if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);},child:const Text('Manage'))]),
       const SizedBox(height:10),
       SizedBox(height:190,child:ListView.separated(scrollDirection:Axis.horizontal,
         itemCount:projects.length,separatorBuilder:(_,i)=>const SizedBox(width:12),
@@ -147,7 +149,7 @@ extension _Workbench on _StudioState {
                     PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
                     PopupMenuItem(value:'delete',child:Text(tr('Delete')))]))),
               ])),
-              Padding(padding:const EdgeInsets.all(8),child:Text(MaterialLocalizations.of(context).formatShortDate(date),
+              Padding(padding:const EdgeInsets.all(8),child:Text(tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date),
                 maxLines:1,overflow:TextOverflow.ellipsis)),
             ]))));
         })),

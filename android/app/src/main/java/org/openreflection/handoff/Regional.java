@@ -7,15 +7,19 @@ final class Regional {
     }
 
     static byte[] raster(int[] p,int strength,int edge,boolean mono,boolean anime){
-        return render(p,strength,edge,mono,false,strength>0,anime);
+        return render(p,strength,edge,mono,false,strength>0,anime,false);
+    }
+
+    static byte[] smart(int[] p,int strength,int edge,boolean mono,boolean anime,boolean ordered){
+        return render(p,strength,edge,mono,ordered,!ordered&&strength>0,anime,true);
     }
 
     static byte[] seed(int[] p,int strength,int edge,boolean mono){
-        return render(p,strength,edge,mono,false,false,false);
+        return render(p,strength,edge,mono,false,false,false,false);
     }
 
     static byte[] ordered(int[] p,int strength,int edge,boolean mono){
-        return render(p,strength,edge,mono,true,false,false);
+        return render(p,strength,edge,mono,true,false,false,false);
     }
 
     // Separate the mapped target into black, blue, red or green, yellow and white.
@@ -60,7 +64,7 @@ final class Regional {
         }
     }
 
-    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime){
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart){
         int w=FrameTools.width(p),h=p.length/w;
         int[] src=p.clone();
         if(adaptive){
@@ -94,6 +98,7 @@ final class Regional {
                 }
                 detail=Math.max(-16,Math.min(16,detail));
                 int target=neutral?0xff000000|l*0x010101:SpectraRange.map(c);
+                int power=smart?Reflective.strength(strength,l,range,warm,stroke,anime):strength;
                 if(ordered){
                     // No carry between pixels. Use the finer tonal steps of the 16x16
                     // grid on gradients and a compact 8x8 grid on textured regions.
@@ -102,7 +107,7 @@ final class Regional {
                         int adjusted=Ultra.rgb((target>>16&255)+lift,(target>>8&255)+lift,(target&255)+lift);
                         target=SpectraRange.map(adjusted);
                     }
-                    int local=stroke?strength*(100-edge)/100:strength;
+                    int local=stroke?power*(100-edge)/100:power;
                     int pick=screen(target,x,y,local,range>36&&!warm);
                     p[i]=Photo.palette[pick];
                     raw[i/2]|=(byte)(Photo.codes[pick]<<((i&1)==0?4:0));
@@ -121,7 +126,7 @@ final class Regional {
                     rgb[k]=coherent?Math.max(-128,Math.min(383,adjusted)):Render.clip(adjusted);
                 }
                 // Spread close choices evenly in flat areas. Fade the bias at edges.
-                float bias=smooth*(Render.bayer[(y&7)*8+(x&7)]-32)*12*strength/100;
+                float bias=smooth*(Render.bayer[(y&7)*8+(x&7)]-32)*12*power/100;
                 int win=0,best=Integer.MAX_VALUE;
                 for(int j=0;j<(neutral?2:6);j++){
                     if(coherent&&share(target,j)<=(endpoint<90?8:2))continue;
@@ -164,7 +169,7 @@ final class Regional {
                 for(int j=0;j<kernel.length;j+=3){
                     if(weights[j/3]==0)continue;
                     int dx=dir*kernel[j],dy=kernel[j+1];
-                    float weight=kernel[j+2]*strength*weights[j/3]*redirect*(stroke?.3f:1f)/1600f;
+                    float weight=kernel[j+2]*power*weights[j/3]*redirect*(stroke?.3f:1f)/1600f;
                     float[] dest=dy==0?row:next;
                     for(int k=0;k<3;k++)dest[q+dx*3+k]+=weight*(rgb[k]-(color>>(16-8*k)&255));
                 }

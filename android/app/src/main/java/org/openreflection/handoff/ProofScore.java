@@ -4,7 +4,7 @@ package org.openreflection.handoff;
 final class ProofScore {
     static double score(int[] source,int[] proof,int width,int left,int top,int right,int bottom){
         int cells=0,windows=0;
-        double error=0,structure=0,grain=0;
+        double error=0,structure=0,grain=0,detail=0,smoothness=0;
         int height=source.length/width;
         left=Math.max(0,left);top=Math.max(0,top);
         right=Math.min(width,right);bottom=Math.min(height,bottom);
@@ -13,6 +13,7 @@ final class ProofScore {
             FrameTools.checkpoint(y-top);
             for(int x=left;x<right;x+=16){
                 int n=0;
+                double prev=0,prevProof=0;
                 double ma=0,mb=0,aa=0,bb=0,ab=0;
                 for(int j=y;j<Math.min(y+16,bottom);j+=4)
                 for(int i=x;i<Math.min(x+16,right);i+=4){
@@ -31,6 +32,12 @@ final class ProofScore {
                     double dr=(ar-br)/(double)count,dg=(ag-bg)/(double)count,dz=(az-bz)/(double)count;
                     grain+=Math.sqrt(Math.max(0,noise/count-dr*dr-dg*dg-dz*dz)/3)/255;
                     double l=Quality.luma(a),m=Quality.luma(b);
+                    if(i>x){
+                        double slope=l-prev,change=m-prevProof;
+                        if(Math.abs(slope)>20)detail+=Math.min(1,Math.abs(slope-change)/100);
+                        else smoothness+=Math.min(1,Math.abs(slope-change)/36);
+                    }
+                    prev=l;prevProof=m;
                     ma+=l;mb+=m;aa+=l*l;bb+=m*m;ab+=l*m;n++;
                 }
                 ma/=n;mb/=n;
@@ -39,6 +46,6 @@ final class ProofScore {
                 structure+=Math.max(0,Math.min(1,similarity));windows++;cells+=n;
             }
         }
-        return 100*(.55*Math.exp(-4*error/cells)+.32*structure/windows+.13*(1-grain/cells));
+        return 100*(.55*Math.exp(-4*error/cells)+.24*structure/windows+.13*(1-grain/cells)+.08*(1-(detail+smoothness)/cells));
     }
 }
