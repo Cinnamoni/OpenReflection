@@ -2,6 +2,7 @@
 
 ## 2.00 · Build 200
 
+- Tuned Prism 6 against a paired preview comparison to deepen shadows, warm pink midtones and reduce excess red in dark fabric.
 - Added Prism 6, a standalone calibration with richer midtones and stronger red ink coverage. Existing calibration selections and defaults are unchanged.
 
 - Brought all 15 built-in calibrations closer to the verified Official table’s saturation in both editors. Official, Off and devices without the reference keep their previous behaviour.

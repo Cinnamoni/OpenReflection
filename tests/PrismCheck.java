@@ -35,6 +35,19 @@ class PrismCheck {
             int a=local[0].mapped(c),b=prism.mapped(c);
             System.out.printf("%08x Natural %08x Prism %08x%n",c,a,b);
         }
+        // Deepen midtones while preserving the steps in a neutral ramp.
+        int prior=-1;
+        for(int i=0;i<256;i+=4){
+            int value=prism.mapped(Ultra.rgb(i,i,i))&255;
+            assert value>prior:"neutral clipping at "+i;
+            prior=value;
+        }
+        int hair=prism.mapped(Ultra.rgb(82,65,60));
+        assert (hair>>8&255)<54;
+        int pink=prism.mapped(Ultra.rgb(223,191,181));
+        assert (pink>>16&255)-(pink>>8&255)>45;
+        double darkRed=red(prism,Ultra.rgb(106,42,44),Look.BASE);
+        assert darkRed>20&&darkRed<50:"dark red coverage "+darkRed;
         int last=-1;
         for(int i=128;i<256;i+=4){
             int r=prism.mapped(Ultra.rgb(i,48,48))>>16&255;

@@ -44,7 +44,7 @@ You can replay the introduction from **Settings → Getting started**. Tap **Nor
 
 ## Richer reds without the official app
 
-Choose **Colours → Prism 6** in Quick Edit or **Color → Prism 6** in Pro Edit. Try it with the **Default** profile first. It gives midtones more colour and deepens reds, with a gentler adjustment for skin tones and bright highlights. Hold the thumbnail to inspect the result.
+Choose **Colours → Prism 6** in Quick Edit or **Color → Prism 6** in Pro Edit. Try it with the **Default** profile first. It deepens shadows, brings out rosy midtones and keeps dark reds subdued while preserving bright highlights. Hold the thumbnail to inspect the result.
 
 Prism 6 is an independent calibration inspired by the look of Reflection Frame. It works on a fresh install, uses no manufacturer data and stays the same whether or not the official app is installed. It is an approximation, not a measured match.
 
