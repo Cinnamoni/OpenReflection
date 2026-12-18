@@ -269,6 +269,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   List? original;
   bool gpu=false,dragging=false,drafting=false;
   int? pendingWidth;
+  double draftCost=60;
+  int get interactiveWidth=>draftCost>95?120:300;
+  int get settledWidth=>draftCost>95?300:600;
   String draftTime='',finalTime='';
   Uint8List? savedSnapshot;
   Future<void> newPhoto()async{
@@ -315,6 +318,30 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     });
     if(choice!=1)change(settings);
   }
+  bool comparingInk=false;
+  Future<void> compareInk()async{
+    if(!ready||comparingInk)return;
+    final names=catalog['Color'] as List;
+    final older=names.indexOf('Spectra 6'),newer=names.indexOf('OpenInk 3');
+    if(older<0||newer<0)return;
+    final ticket=generation;
+    final settings={...values};
+    setState(()=>comparingInk=true);
+    try{
+      Future<Uint8List?> sample(int id)async{
+        if(settings['Color']==id)return snapshot();
+        return bridge.invokeMethod<Uint8List>('inkProof',{...settings,'Color':id});
+      }
+      final a=await sample(older);
+      if(!mounted||ticket!=generation||!editing)return;
+      final b=await sample(newer);
+      if(!mounted||ticket!=generation||!editing)return;
+      if(a==null||b==null)throw StateError('Could not prepare both colour previews.');
+      final choice=await openPage<int>(context,_ProofPair(a,b,'OpenInk 2 · Spectra 6','OpenInk 3',allowSwap:false));
+      if(mounted&&ticket==generation&&choice!=null)change({'Color':choice==0?older:newer});
+    }catch(e){if(mounted)error(e);}
+    finally{if(mounted)setState(()=>comparingInk=false);}
+  }
   Future<void> mixer()async{
     final result=await openPage<Map<String,num>>(context,_Mixer({...values}));
     if(!mounted||result==null)return;
@@ -326,7 +353,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       content:Text('Last completed requests, including queue time. Screen refresh is excluded.\n\nDraft\n${draftTime.isEmpty?"—":draftTime}\n\nFinal\n${finalTime.isEmpty?"—":finalTime}'),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))]));
   }
-  String metrics(Map m,Stopwatch sw)=>'${m["width"]} px wide · ${sw.elapsedMilliseconds} ms\nResize ${m["resize"]} · ${m["prepared"]==true?"reused adjustments":"new adjustments"}\nProcessing ${m["processing"]} ms · Output ${m["display"]} ms';
+  String metrics(Map m,Stopwatch sw)=>'${m["width"]} px wide · ${sw.elapsedMilliseconds} ms\nResize ${m["resize"]} · ${m["cached"]==true?"cached raster":m["prepared"]==true?"reused adjustments":"new adjustments"}\nProcessing ${m["processing"]} ms · Output ${m["display"]} ms';
   void displayResult(dynamic result){
     texture=result is Map?result['texture']:null;
     proof=result is Map?result['bytes']:result;
@@ -347,6 +374,10 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         final data=await bridge.invokeMethod<Map>('draft',{...values,'previewWidth':n});
         if(!mounted||data==null||ticket!=generation||!busy)continue;
         draftTime=metrics(data,clock);
+        if(data['cached']!=true){
+          final estimate=clock.elapsedMilliseconds*90000/(n*n);
+          draftCost=.65*draftCost+.35*estimate.clamp(5,400).toDouble();
+        }
         if(!dragging||!gpu)setState(()=>displayResult(data));
       }
     }catch(_){/* The full proof still runs if a draft is unavailable. */}
@@ -370,9 +401,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       dragging=false;
       if(immediate&&hasTexture)gpu=true;
     });
-    draft(600);
+    draft(settledWidth);
     // Only the expensive final pass waits for the control to settle.
-    timer=Timer(const Duration(milliseconds:55),()async{
+    timer=Timer(Duration(milliseconds:draftCost>95?120:65),()async{
       final clock=Stopwatch()..start();
       try{
         final result=await bridge.invokeMethod('render',{...values});
@@ -530,7 +561,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           onChanged:(v){
             if(values[adjust]==v.round())return;
             setState(()=>values[adjust]=v.round());
-            draft(300);
+            draft(interactiveWidth);
           })),
         Text(values[adjust]==-1?'Auto':range[1]==1?(values[adjust]==1?'On':'Off'):'${values[adjust]}'),
       ]);
@@ -538,7 +569,10 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     return ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17)),
       tileColor:const Color(0xff34313d),onTap:browse,leading:Icon(categories[tab],color:accent),
       title:Text(options(tab)[values[tab]!.toInt()],maxLines:1,overflow:TextOverflow.ellipsis),
-      trailing:const Icon(Icons.unfold_more));
+      trailing:tab=='Color'&&(catalog['Color'] as List).contains('OpenInk 3')
+        ?IconButton(tooltip:'Compare OpenInk 2 and 3',onPressed:ready&&!comparingInk?compareInk:null,
+            icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.compare))
+        :const Icon(Icons.unfold_more));
   }
   Widget tray()=>Material(color:surface,borderRadius:BorderRadius.circular(26),
     child:Column(mainAxisSize:MainAxisSize.min,children:[

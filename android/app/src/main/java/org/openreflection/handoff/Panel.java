@@ -85,6 +85,15 @@ final class Panel {
   }
   return new Panel(out);
  }
+ Panel perceptual(InkThree model){
+  byte[] output=data.clone();
+  for(int i=0;i<262144;i++){
+   int c=model.target((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63);
+   int pos=MAP+i*3;
+   output[pos]=(byte)(c>>16);output[pos+1]=(byte)(c>>8);output[pos+2]=(byte)c;
+  }
+  return new Panel(output);
+ }
  Panel calibrate(OpenInk model,int style){
   byte[] output=data.clone();
   for(int i=0;i<262144;i++){

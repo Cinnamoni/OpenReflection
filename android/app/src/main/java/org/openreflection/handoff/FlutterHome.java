@@ -332,11 +332,12 @@ public final class FlutterHome extends TransferHost {
                 });break;
             case "invalidate":revision++;result.success(null);break;
             case "closeOptions":optionEpoch++;result.success(null);break;
+            case "inkProof":
             case "scorePreview":
             case "optionPreview":{
                 int ticket=revision,epoch=optionEpoch;
                 Bitmap input=source;
-                int width=call.method.equals("scorePreview")?300:val(call,"previewWidth")==600?600:120;
+                int width=call.method.equals("inkProof")?1200:call.method.equals("scorePreview")?300:val(call,"previewWidth")==600?600:120;
                 optionWorker.execute(()->{
                     if(epoch!=optionEpoch||ticket!=revision||input==null){
                         runOnUiThread(()->result.success(null));return;
@@ -352,7 +353,8 @@ public final class FlutterHome extends TransferHost {
             }
             case "draft":{
                 int ticket=revision;
-                int width=val(call,"previewWidth")==300?300:600;
+                int requested=val(call,"previewWidth");
+                int width=requested==120?120:requested==300?300:600;
                 Bitmap input=source;
                 drafts.execute(()->{
                     try{
@@ -474,11 +476,12 @@ public final class FlutterHome extends TransferHost {
         boolean measured=prefs().getBoolean("measured",false);
         int[] inks=paper();
         boolean full=width==1200;
-        if(option&&full)throw new IllegalArgumentException();
-        PreviewCache cache=option?optionCache:full?finalCache:quickCache;
+        if(option&&full&&!m.method.equals("inkProof"))throw new IllegalArgumentException();
+        PreviewCache cache=option?(full?new PreviewCache():optionCache):
+            full?finalCache:width==600?quickCache:width==300?mediumCache:smallCache;
         int height=width*4/3;
         int slot=full?3:width==600?2:1;
-        String key=Arrays.asList(input.getGenerationId(),width,v.rot,v.flip,v.scale,v.x,v.y,v.mat,v.lanczos).toString();
+        String key=Arrays.asList(sourceEpoch,input.getGenerationId(),width,v.rot,v.flip,v.scale,v.x,v.y,v.mat,v.lanczos).toString();
         boolean reused=key.equals(cache.geometry);
         if(!reused){
             Bitmap canvas=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
@@ -504,7 +507,14 @@ public final class FlutterHome extends TransferHost {
         if(ticket!=revision)return null;
         long scaled=System.nanoTime();
         cache.hit=false;
-        byte[] raw=Main.process(v,input,cache.pixels,null,null,ticket,()->revision,measured,inks,tables,cache);
+        Panel[] bank=tables;
+        Map<?,?> settings=(Map<?,?>)m.arguments;
+        byte[] raw=option?null:cache.memo.find(settings,bank);
+        boolean cached=raw!=null;
+        if(!cached){
+            raw=Main.process(v,input,cache.pixels,null,null,ticket,()->revision,measured,inks,bank,cache);
+            if(!option&&raw!=null&&ticket==revision)cache.memo.save(settings,raw);
+        }
         if(raw==null||ticket!=revision)return null;
         if(option&&m.method.equals("scorePreview")){
             float halfW=v.width(input)*v.scale/2,halfH=v.height(input)*v.scale/2;
@@ -553,6 +563,7 @@ public final class FlutterHome extends TransferHost {
         output.put("width",width);
         output.put("resize",reused?"cached":((scaled-start)/1000000)+" ms");
         output.put("prepared",cache.hit);
+        output.put("cached",cached);
         output.put("processing",(processed-scaled)/1000000);
         output.put("display",(System.nanoTime()-processed)/1000000);
         return output;
@@ -564,7 +575,10 @@ public final class FlutterHome extends TransferHost {
     private final PreviewSurface[] surfaces=new PreviewSurface[4];
     private final PreviewCache finalCache=new PreviewCache(),quickCache=new PreviewCache();
     private volatile boolean hasSourceTexture;
+    private volatile int sourceEpoch;
+    private final PreviewCache mediumCache=new PreviewCache(),smallCache=new PreviewCache();
     private void replaceSource(Bitmap next){
+        sourceEpoch++;
         source=next;approved=null;ready=-1;hasSourceTexture=false;
         finalCache.update(null,null);lastLook=null;resized=null;
         if(surfaces[0]!=null)try{

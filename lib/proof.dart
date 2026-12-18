@@ -3,7 +3,8 @@ part of 'main.dart';
 class _ProofPair extends StatefulWidget{
   final Uint8List a,b;
   final String first,second;
-  const _ProofPair(this.a,this.b,this.first,this.second);
+  final bool allowSwap;
+  const _ProofPair(this.a,this.b,this.first,this.second,{this.allowSwap=true});
   @override State<_ProofPair> createState()=>_ProofPairState();
 }
 
@@ -51,7 +52,7 @@ class _ProofPairState extends State<_ProofPair>{
             onPressed:()=>Navigator.pop(context,i),child:Text(i==0?'Use A':'Use B'))),
         ]))),
       ])),
-      TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const Icon(Icons.swap_horiz),
+      if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const Icon(Icons.swap_horiz),
         label:const Text('Swap and edit A')),
     ])));
 }

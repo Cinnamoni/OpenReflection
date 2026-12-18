@@ -105,6 +105,10 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         if(id>0&&ids.remove(id))ids.insert(1,id);
       }
     }
+    if(widget.category=='Color'&&query.isEmpty){
+      final ink=list.indexOf('OpenInk 3');
+      if(ink>1&&ids.remove(ink))ids.insert(2,ink);
+    }
     final looks=widget.category=='Looks';
     final color=widget.category=='Color';
     final title=color?'Color calibration':widget.category;

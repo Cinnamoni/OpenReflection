@@ -18,7 +18,8 @@ final class SpectraLooks {
  static final int[][] weights={{50,30,20},{68,20,12},{65,10,25},{35,15,50},
                                {25,15,60},{30,20,50},{25,55,20},{45,40,15}};
  static String[] labels(){
-  String[] all=new String[FIRST+names.length];
+  String[] all=new String[FIRST+names.length+1];
+  all[all.length-1]="OpenInk 3";
   System.arraycopy(new String[]{"Spectra 6","Chroma 6","Silk 6","Dawn 6","Soft Anime","Vivid 6"},0,all,0,FIRST);
   System.arraycopy(names,0,all,FIRST,names.length);return all;
  }

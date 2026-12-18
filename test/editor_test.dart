@@ -38,7 +38,7 @@ void main(){
       .setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
           case 'catalog':return {'Profile':['Default','Anime','Manga','Standard',for(int i=0;i<21;i++)'Other $i'],'defaultColor':0,
-            'Color':['Off','Spectra 6'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','Perceptual'],
+            'Color':['Off','Spectra 6','OpenInk 3'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','Perceptual'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'book':return book(0);
           case 'page':return book(call.arguments['page']);
@@ -49,6 +49,7 @@ void main(){
           case 'pick':return true;
           case 'source':return [77,800,1000];
           case 'optionPreview':thumbs.add(call.arguments);return png;
+          case 'inkProof':return png;
           case 'draft':
             drafts.add(call.arguments['previewWidth']);
             return texture(drafts.last);
@@ -133,7 +134,18 @@ void main(){
     expect(last,old);
     expect(sent,false);
     debugPrint('Auto, alternatives and undo passed');
-    for(final text in ['Default','Anime','Color','Off','Spectra 6','Dither','Profile default','Atkinson','Done']){
+    for(final text in ['Default','Anime','Color','Off','Spectra 6']){
+      await tap(text);
+    }
+    await tester.tap(find.byTooltip('Compare OpenInk 2 and 3'));
+    await tester.pumpAndSettle();
+    expect(find.text('OpenInk 2 · Spectra 6'),findsOneWidget);
+    expect(find.text('Swap and edit A'),findsNothing);
+    await tap('Use B');
+    expect(last['Color'],2);
+    await tap('OpenInk 3');
+    await tap('Spectra 6');
+    for(final text in ['Dither','Profile default','Atkinson','Done']){
       await tap(text);
     }
     expect(sent,false);

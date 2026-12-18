@@ -1,6 +1,7 @@
 package org.openreflection.handoff;
 final class OptionGuide {
  static String description(int tab,String name){
+  if(tab==5&&name.equals("OpenInk 3"))return "Perceptual colour with measured mixtures, soft neutrals and violet detail.";
   if(tab==5)for(int i=0;i<SpectraLooks.names.length;i++)
    if(name.startsWith(SpectraLooks.names[i]))return SpectraLooks.hints[i];
   if(tab==EditorTabs.TEXTURE)for(int i=0;i<Texture.names.length;i++)if(name.equals(Texture.names[i]))return Texture.info[i];

@@ -1142,11 +1142,12 @@ public class Main extends Activity {
       cache.hit=true;p=cache.prepared.clone();
     }else{
     if(cache!=null)p=p.clone();
-    for(int y=Math.max(0,Math.round(v.y-h));y<Math.min(height,Math.round(v.y+h));y++)
+    for(int y=Math.max(0,Math.round(v.y-h));y<Math.min(height,Math.round(v.y+h));y++){
+     FrameTools.checkpoint(y);
      for(int x=Math.max(0,Math.round(v.x-w));x<Math.min(width,Math.round(v.x+w));x++){
       int i=y*width+x;p[i]=Colour.tune(Render.adjust(Pixel.filter(Studio.correct(p[i],v.wr,v.wg,v.wb,v.lightCurve),v.filter),v.sat,v.contrast,v.bright),v.bands);
       if(v.mixer!=null)p[i]=HueMixer.apply(p[i],v.mixer);
-     }
+     }}
     if(ticket>=0&&ticket!=current.getAsInt())return null;
     Paper.tone(p,v,Studio.PAPER);
     selected.prepare(p,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)),v.sharp,v.clarity);

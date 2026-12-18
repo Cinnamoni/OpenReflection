@@ -4,6 +4,7 @@ import java.util.Arrays;
 
 // Each render lane owns one cache. Invalidate downstream entries on a new crop.
 final class PreviewCache {
+    final RasterMemo memo=new RasterMemo(2880000);
     String geometry,preparedKey;
     int[] pixels,prepared;
     boolean hit;
@@ -13,6 +14,6 @@ final class PreviewCache {
             v.ev,v.curve,v.range,v.wr,v.wg,v.wb,v.lightCurve,correct,Arrays.toString(paper)).toString();
     }
     void update(String key,int[] next){
-        geometry=key;pixels=next;prepared=null;preparedKey=null;
+        memo.clear();geometry=key;pixels=next;prepared=null;preparedKey=null;
     }
 }

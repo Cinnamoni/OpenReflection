@@ -32,8 +32,8 @@ class SpectraLooksCheck {
    }
   }
   Panel base=slots[3];slots[0]=base;slots[1]=CalibrationCheck.fixture(3);slots[2]=CalibrationCheck.fixture(4);
-  for(int i=6;i<slots.length;i++)slots[i]=base.derive(i-6,slots[1],slots[2]);
-  for(int i=6;i<slots.length;i++){
+  for(int i=6;i<6+SpectraLooks.names.length;i++)slots[i]=base.derive(i-6,slots[1],slots[2]);
+  for(int i=6;i<6+SpectraLooks.names.length;i++){
    assert slots[i].mapped(0xff9944dd)!=base.derive(i-6,null,null).mapped(0xff9944dd);
    Look v=new Look();Look.frameDefault(v,true);
    assert v.selectedTable(slots)==base;

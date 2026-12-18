@@ -14,13 +14,14 @@ final class OpenInk {
             if (ch(samples[1],s)-ch(samples[0],s)<40) samples=Studio.PAPER;
         if (Arrays.equals(last,samples)) return bank.clone();
         OpenInk model=new OpenInk(samples);
-        Panel[] slots=new Panel[SpectraLooks.FIRST+SpectraLooks.names.length];
+        Panel[] slots=new Panel[SpectraLooks.labels().length];
         slots[3]=Panel.dawn();
         for(int i=0;i<3;i++) slots[i]=slots[3].calibrate(model,i);
         slots[4]=slots[2].softAnime();
         slots[Vivid.SLOT]=slots[2].vivid();
         for(int i=0;i<SpectraLooks.names.length;i++)
             slots[i+SpectraLooks.FIRST]=slots[0].derive(i,slots[1],slots[2]);
+        slots[slots.length-1]=slots[3].perceptual(new InkThree(samples));
         last=samples.clone();
         bank=slots;
         return slots.clone();
