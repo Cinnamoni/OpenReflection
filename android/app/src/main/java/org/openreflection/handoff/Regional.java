@@ -108,19 +108,27 @@ final class Regional {
                 }
                 // Spread close choices evenly in flat areas. Fade the bias at edges.
                 float bias=smooth*(Render.bayer[(y&7)*8+(x&7)]-32)*12*power/100;
+                // Use the same lower-contrast ink support as ordered screening,
+                // but still distribute residuals through the diffusion kernel.
+                // Keep subtle warm gradients and neutral ramps on their own paths.
+                boolean protect=adaptive&&!neutral&&strength>=70&&(!warm||r-bl>=36);
+                boolean soften=protect&&range<36&&Cartoon.spread(r,g,bl)>12;
+                if(soften)InkScreen.separate(target,coverage);
                 int win=0,best=Integer.MAX_VALUE;
                 for(int j=0;j<(neutral?2:6);j++){
-                    if(coherent&&share(target,j)<=(endpoint<90?8:2))continue;
+                    int area=soften?coverage[j]:share(target,j);
+                    if((soften&&area==0)||(coherent&&area<=(endpoint<90?8:2)))continue;
                     int ink=Photo.palette[j],dr=rgb[0]-(ink>>16&255),dg=rgb[1]-(ink>>8&255),db=rgb[2]-(ink&255);
                     int score=3*dr*dr+4*dg*dg+2*db*db;
                     if(warm&&(j==4||j==5))score+=14000;
                     score+=(int)(bias*Quality.luma(ink));
-                    if(adaptive&&!neutral&&strength>=70&&(!warm||r-bl>=36)){
+                    if(protect){
                         // Penalise rare, high-contrast inks in smooth mixtures.
                         int contrast=Quality.luma(ink)-l;
-                        float rarity=Math.max(0,1-share(target,j)/48f);
+                        float rarity=Math.max(0,1-area/48f);
                         score+=(int)(smooth*rarity*contrast*contrast*(anime?.55f:.25f));
-                        if(anime&&range<36&&share(target,j)==0)continue;
+                        if(anime&&range<36&&area==0)continue;
+                        if(soften)score+=(int)(smooth*contrast*contrast*(warm?.15f:.9f));
                     }
                     if(score<best){best=score;win=j;}
                 }

@@ -2,6 +2,7 @@
 
 ## 2.00 · Build 200
 
+- Adaptive regional reduces isolated white dots in smooth coloured areas while preserving neutral ramps and highlights.
 - Adaptive ordered uses a continuous 16 × 16 screen and reduces high-contrast white dots in coloured shadows. Dot, halftone, stippling, decorative and Bayer 4 × 4 and 16 × 16 screens can mix more than two inks per shade. Monochrome and fixed-ratio patterns keep their intended limits.
 
 - The home screen follows the device theme. The editing canvas stays dark for consistent colour comparison.
