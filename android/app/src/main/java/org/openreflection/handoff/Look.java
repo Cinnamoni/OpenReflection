@@ -57,7 +57,7 @@ class Look {
     applyTable(pixels,map);
     if(mode==PERCEPTUAL)return Perceptual.raster(pixels,strength,edges(),profile==Profile.MANGA);
     if(mode==ORDERED)return Regional.ordered(pixels,strength,edges(),profile==Profile.MANGA);
-    return Regional.raster(pixels,strength,edges(),profile==Profile.MANGA);
+    return Regional.raster(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME);
    }
    // Automatic colour profiles transform internally. Manga needs calibrated
    // luminance before its monochrome screen, with no second lookup.

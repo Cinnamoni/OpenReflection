@@ -19,7 +19,7 @@ final class Perceptual {
     }
     static byte[] raster(int[] p,int strength,int edge,boolean mono){
         int[] target=p.clone();
-        byte[] raw=Regional.raster(p,strength,edge,mono);
+        byte[] raw=Regional.seed(p,strength,edge,mono);
         if(strength==0)return raw;
         int w=FrameTools.width(p),h=p.length/w;
         // Windows overlap by half their width. Each dot affects four windows.

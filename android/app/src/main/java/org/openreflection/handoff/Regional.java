@@ -3,11 +3,19 @@ package org.openreflection.handoff;
 /** Shared local structure analysis for diffusion and fixed-grid screening. */
 final class Regional {
     static byte[] raster(int[] p,int strength,int edge,boolean mono){
-        return render(p,strength,edge,mono,false);
+        return raster(p,strength,edge,mono,false);
+    }
+
+    static byte[] raster(int[] p,int strength,int edge,boolean mono,boolean anime){
+        return render(p,strength,edge,mono,false,strength>0,anime);
+    }
+
+    static byte[] seed(int[] p,int strength,int edge,boolean mono){
+        return render(p,strength,edge,mono,false,false,false);
     }
 
     static byte[] ordered(int[] p,int strength,int edge,boolean mono){
-        return render(p,strength,edge,mono,true);
+        return render(p,strength,edge,mono,true,false,false);
     }
 
     // Separate the mapped target into black, blue, red or green, yellow and white.
@@ -52,9 +60,14 @@ final class Regional {
         }
     }
 
-    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered){
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime){
         int w=FrameTools.width(p),h=p.length/w;
         int[] src=p.clone();
+        if(adaptive){
+            RegionalDetail.prepare(p,src,w,anime);
+            if(anime&&w>=600)RegionalDetail.cells(src,w);
+        }
+        float[] weights=new float[Render.kernels[0].length/3];
         byte[] raw=new byte[p.length/2];
         float[] row=new float[(w+2)*3],next=row.clone();
         int[] rgb=new int[3];
@@ -71,6 +84,14 @@ final class Regional {
                 boolean neutral=mono||Cartoon.spread(r,g,bl)<(l<45||l>208?19:10);
                 boolean stroke=range>55&&(l<44||l>220);
                 float detail=(l-(a+b+u+d)*.25f)*(range<7?0:warm?.08f:range>64?.16f:.38f);
+                if(adaptive){
+                    // Give detail more contrast only on real, non-skin edges.
+                    float gain=warm?.08f:range<16?0:Math.min(1,(range-16)/44f)*(anime?.55f:.38f);
+                    detail=(l-(a+b+u+d)*.25f)*gain*edge/100f;
+                    if(anime&&range>55&&(l<50||l>235)&&Cartoon.spread(r,g,bl)<25){
+                        neutral=true;stroke=true;l=l<50?0:255;detail=0;
+                    }
+                }
                 detail=Math.max(-16,Math.min(16,detail));
                 int target=neutral?0xff000000|l*0x010101:SpectraRange.map(c);
                 if(ordered){
@@ -92,7 +113,7 @@ final class Regional {
                 float smooth=Math.max(0,1-range/42f);
                 float incoming=stroke?.18f:1f-.15f*smooth*Math.max(0,1-endpoint/29f);
                 boolean coherent=(!warm||r-bl>=36)&&!neutral&&range<24&&strength>=70;
-                if(warm&&r-bl<36)incoming*=1-.025f*smooth*Math.min(1,endpoint/36f);
+                if(warm&&r-bl<36)incoming*=1-(adaptive?.05f:.025f)*smooth*Math.min(1,endpoint/36f);
                 float mean=(row[q]+row[q+1]+row[q+2])/3;
                 for(int k=0;k<3;k++){
                     float error=neutral?mean:warm&&!coherent?.7f*row[q+k]+.3f*mean:row[q+k];
@@ -108,25 +129,50 @@ final class Regional {
                     int score=3*dr*dr+4*dg*dg+2*db*db;
                     if(warm&&(j==4||j==5))score+=14000;
                     score+=(int)(bias*Quality.luma(ink));
+                    if(adaptive&&!neutral&&strength>=70&&(!warm||r-bl>=36)){
+                        // Penalise rare, high-contrast inks in smooth mixtures.
+                        int contrast=Quality.luma(ink)-l;
+                        float rarity=Math.max(0,1-share(target,j)/48f);
+                        score+=(int)(smooth*rarity*contrast*contrast*(anime?.55f:.25f));
+                        if(anime&&range<36&&share(target,j)==0)continue;
+                    }
                     if(score<best){best=score;win=j;}
                 }
                 if(!neutral)win=SpectraRange.constrain(target,rgb,win);
                 int color=p[i]=Photo.palette[win];
                 raw[i/2]|=(byte)(Photo.codes[win]<<((i&1)==0?4:0));
                 int[] kernel=Render.kernels[0];
+                float total=0,original=0;
                 for(int j=0;j<kernel.length;j+=3){
+                    weights[j/3]=0;
                     int dx=dir*kernel[j],dy=kernel[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
                     int other=src[i+dy*w+dx];
                     int jump=Math.max(Math.abs(r-(other>>16&255)),Math.max(Math.abs(g-(other>>8&255)),Math.abs(bl-(other&255))));
                     float gate=1-Math.min(1,Math.max(0,jump-12)/68f)*(.55f+.0045f*edge);
-                    float weight=kernel[j+2]*strength*gate*(stroke?.3f:1f)/1600f;
+                    original+=kernel[j+2]*gate;
+                    // Redirect the residual along similar colours, including
+                    // isoluminant contours. Never amplify across a hard seam.
+                    if(adaptive){
+                        float similarity=1-Math.min(1,Math.max(0,jump-6)/(anime?34f:60f));
+                        gate*=similarity;
+                    }
+                    total+=kernel[j+2]*gate;
+                    weights[j/3]=gate;
+                }
+                float redirect=adaptive&&total>0?Math.min(1.6f,original/total):1;
+                for(int j=0;j<kernel.length;j+=3){
+                    if(weights[j/3]==0)continue;
+                    int dx=dir*kernel[j],dy=kernel[j+1];
+                    float weight=kernel[j+2]*strength*weights[j/3]*redirect*(stroke?.3f:1f)/1600f;
                     float[] dest=dy==0?row:next;
                     for(int k=0;k<3;k++)dest[q+dx*3+k]+=weight*(rgb[k]-(color>>(16-8*k)&255));
                 }
             }
             float[] tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
         }
+        if(adaptive&&strength>=70&&w>=600)
+            RegionalDetail.balance(p,src,raw,w,w==600?8:16);
         return raw;
     }
 }
