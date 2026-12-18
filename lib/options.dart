@@ -39,7 +39,9 @@ class _OptionBrowser extends StatefulWidget {
   final Map<String,num> Function(int) settings;
   final _Shelf? shelf;
   final bool pro;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf,this.pro=true});
+  final Map<String,Uint8List>? shared;
+  final int? recommendation;
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf,this.pro=true,this.shared,this.recommendation});
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
@@ -76,8 +78,17 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   }
   Future<Uint8List?> request(int id,int width)async{
     try{
-      return await bridge.invokeMethod<Uint8List>('optionPreview',
-        {...widget.settings(id),'previewWidth':width});
+      final args={...widget.settings(id),'previewWidth':width};
+      final pool=width==120?widget.shared:null;
+      final key=pool==null?'':jsonEncode(args);
+      final hit=pool?[key];
+      if(hit!=null)return hit;
+      final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',args);
+      if(mounted&&pool!=null&&bytes!=null){
+        if(pool.length>=64)pool.remove(pool.keys.first);
+        pool[key]=bytes;
+      }
+      return bytes;
     }on PlatformException{return null;}
   }
   Future<void> pump()async{
@@ -152,24 +163,25 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   }
   @override Widget build(BuildContext context){
     final list=widget.names;
-    final dither=widget.category=='Dither';
-    final groups=['All','Favourites','Recent',if(dither)
-      for(final g in ['Recommended','Error diffusion','Ordered','Other','Artistic'])
-        if(list.any((name)=>name!=''&&_family(name)==g))g];
+    final curated=['Profile','Color','Dither'].contains(widget.category);
+    final groups=['All','Favourites','Recent',if(widget.recommendation!=null)'Recommended',
+      if(curated)for(final g in ['Everyday','Photography','Illustration','Error diffusion','Ordered','Artistic','Technical','Other'])
+        if(list.any((name)=>name!=''&&collectionFor(widget.category,name)==g))g];
     bool include(int i){
       final name=list[i] as String;
       if(name.isEmpty)return false;
       if(![name,label(i),optionName(widget.category,name,false)].any((s)=>s.toLowerCase().contains(query)))return false;
       if(group=='Favourites')return starred(i);
       if(group=='Recent')return recent.contains(name);
-      return group=='All'||_family(name)==group;
+      if(group=='Recommended')return widget.recommendation==i;
+      return group=='All'||collectionFor(widget.category,name)==group;
     }
     final ids=[for(int i=0;i<list.length;i++)if(include(i))i];
     int rank(int id){
       final name=list[id] as String;
       if(group=='Recent')return recent.indexOf(name);
       if(starred(id))return -10000+stars.indexOf(name);
-      if(dither)return finishRank(name,id);
+      if(widget.category=='Dither')return finishRank(name,id);
       if(widget.pro&&widget.category=='Color'&&name=='OpenInk 3')return 1;
       return id*2;
     }
@@ -254,6 +266,9 @@ class _OptionTileState extends State<_OptionTile>{
                 tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
                 style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:sheet.starred(id)?accent:Colors.white),
                 onPressed:()=>sheet.toggle(id),icon:Icon(sheet.starred(id)?Icons.favorite:Icons.favorite_border))),
+              if(sheet.widget.recommendation==id)Positioned(bottom:6,left:6,
+                child:Tooltip(message:tr('Recommended'),child:const CircleAvatar(radius:12,
+                  backgroundColor:Colors.black87,child:Icon(Icons.star_rounded,color:accent,size:19)))),
               if(selected)const Positioned(right:7,top:7,child:CircleAvatar(radius:12,
                 backgroundColor:accent,child:Icon(Icons.check,size:17,color:Colors.black))),
             ])),

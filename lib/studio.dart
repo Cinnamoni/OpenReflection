@@ -9,12 +9,12 @@ Future<T?> openPage<T>(BuildContext context,Widget child)=>
   Navigator.push<T>(context,MaterialPageRoute(builder:(_)=>child));
 
 Widget rowTile(IconData icon,String label,VoidCallback? action,{String? detail})=>
-  ListTile(leading:Icon(icon,color:accent),title:Text(tr(label)),
+  ListTile(leading:Icon(icon),title:Text(tr(label)),
     subtitle:detail==null?null:Text(detail),trailing:const Icon(Icons.chevron_right),
     onTap:action);
 
 Widget group(List<Widget> items)=>Padding(padding:const EdgeInsets.only(bottom:18),
-  child:Material(color:surface,borderRadius:BorderRadius.circular(20),
+  child:Material(borderRadius:_panelRadius,
     clipBehavior:Clip.antiAlias,child:Column(children:items)));
 
 class _TapGuide extends StatefulWidget{
@@ -92,16 +92,14 @@ class _ReviewState extends State<Review>{
             tween:Tween(begin:.55,end:1.0),builder:(_,v,child)=>Transform.scale(scale:v,child:child),
             child:const CircleAvatar(radius:31,backgroundColor:accent,child:Icon(Icons.check_rounded,size:38,color:Colors.black))):
           tap?const _TapGuide():
-          sending?Stack(alignment:Alignment.center,children:[
-            SizedBox.square(dimension:60,child:CircularProgressIndicator(
-              backgroundColor:Colors.white12,strokeCap:StrokeCap.round,strokeWidth:5,
-              value:(percent/100).clamp(0.0,1.0),semanticsLabel:'Transfer progress')),
-            Text('$percent%',style:const TextStyle(fontWeight:FontWeight.bold)),
-          ]):locked?const Center(child:CircularProgressIndicator()):
+          sending?_TransferRing(percent):locked?const Center(child:CircularProgressIndicator()):
             const Icon(Icons.nfc_rounded,size:40,color:accent))),
         const SizedBox(width:14),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(tr(preparing?'Preparing…':label),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
+          Semantics(liveRegion:true,child:Text(tr(preparing?'Preparing…':done?'Photo sent':
+              tap?'Hold your phone against the frame':label.startsWith('Move your phone')?'Frame detected':label),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600))),
+          if(locked&&!preparing&&label.startsWith('Move your phone'))Text(tr('Move your phone away from the NFC corner')),
+          if(!locked&&!done&&epoch>0)Text(tr('Check Bluetooth and NFC, then send again with a fresh tap.')),
           if(tap||eta!=null||done)Padding(padding:const EdgeInsets.only(top:5),
             child:Text(tr(done?(widget.title=='Calibration chart'?
               'Wait for the refresh, then return to Calibration to photograph the chart.':
@@ -129,7 +127,7 @@ class _ReviewState extends State<Review>{
         label=state['text'];percent=state['percent'];log=state['log'];
         updateEstimate();
       });
-      if(done)HapticFeedback.lightImpact();
+      if(done)HapticFeedback.mediumImpact();
       if(locked)timer=Timer(const Duration(milliseconds:180),()=>run('progress'));
     }catch(e){
       if(mounted&&id==epoch)setState((){locked=false;preparing=false;eta=null;label=e.toString();});

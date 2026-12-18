@@ -9,7 +9,7 @@ const _colourNames={
 };
 const _finishNames={'Profile default':'Automatic','Perceptual':'Smooth',
   'Adaptive regional':'Detailed','Adaptive ordered':'Clean','No Dithering':'Solid colours'};
-const _simpleTitles={'Profile':'Image type','Color':'Colours','Dither':'Image finish','OLED lift':'Brighten dark artwork'};
+const _simpleTitles={'Profile':'Image type','Color':'Colours','Dither':'Image finish','OLED lift':'Brighten dark artwork','Strength':'Pattern intensity','Clarity':'Detail contrast'};
 const _firstFinishes=['Profile default','Perceptual','Adaptive regional','Adaptive ordered',
   'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16'];
 

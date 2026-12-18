@@ -1,10 +1,23 @@
 # OpenReflection
 
+[![Android build](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml/badge.svg)](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml) · [Download](https://github.com/Cinnamoni/OpenReflection/releases/latest) · [Changes](CHANGELOG.md) · [Contribute](CONTRIBUTING.md)
+
+**2.00 development build** · Android · Spectra 6 · GPL-3.0-only
+
+
 OpenReflection is an independent Android app for putting photos, illustrations and book pages on the **13.3-inch Reflection Frame**. Choose an image on your phone, preview how it will look on the colour E Ink display, then tap the frame to send it.
 
 The frame’s Spectra 6 display uses six pigments — black, white, red, yellow, blue and green. To show a colour like purple, OpenReflection places tiny red and blue dots next to each other. From a normal viewing distance, your eyes blend them together. This technique is called **dithering**. The app lets you compare different patterns before you update the frame.
 
 **New here?** Start with **Auto**. It tries several ways to render your image and applies its highest-rated result. You can send that version or compare it with two alternatives.
+
+## Compatibility
+
+| Component | Supported target | Other configurations |
+| --- | --- | --- |
+| Frame | 13.3-inch Reflection Frame, 1200 × 1600 | Other panels unverified |
+| Phone | Android 12 or later, ARM64 | No iOS build |
+| Transfer | NFC and Bluetooth LE | One fresh tap per photo |
 
 ## What you need
 
@@ -16,7 +29,7 @@ Image processing happens on your phone. You can edit and send pictures without a
 
 ## Projects and editing
 
-Skip the five-step tour at any time or replay it from **Settings → Getting started**. Choose **Choose photo** or **Create collage** on the home screen. The dashboard lists local projects. **Continue editing** opens the latest one. Use the menu on its thumbnail to duplicate or delete it. Each project stores a lossless copy of the imported working image (up to 3200 pixels on the long side), settings, the pinned comparison and up to 30 undo steps. Collages reopen as a single composite image. Gallery originals stay unchanged. Clearing app storage or uninstalling removes projects.
+Skip the five-step tour at any time or replay it from **Settings → Getting started**. Tap **Choose photo** or **Create collage** on the home screen. The dashboard lists local projects. **Continue editing** opens the latest one. Use the menu on its thumbnail to duplicate or delete it. Each project stores a lossless copy of the imported working image (up to 3200 pixels on the long side), settings, the pinned comparison and up to 30 undo steps. Collages reopen as a single composite image. Gallery originals stay unchanged. Clearing app storage or uninstalling removes projects.
 
 - **Ideas** previews Natural, Vibrant and Smooth in Quick Edit. A star highlights the highest scoring preview for your image. Tap one to apply it. **Auto** still ranks alternatives separately.
 - **Selective** applies a soft brush, linear gradient or radial mask in frame coordinates. Changing tools replaces the current mask. History retains earlier versions.
@@ -54,11 +67,13 @@ The Java checks run seven synthetic scenes on every build. Their minimum scores 
 
 Quick Edit groups controls under **Frame**, **Looks**, **Colours**, **Image finish** and **Adjust**. Smooth, Detailed and Clean correspond to Perceptual, Adaptive regional and Adaptive ordered in Pro Edit. Search accepts either name. Favourites stay first. Tap the sliders icon beside the current control to see the section’s options. Unavailable controls explain which settings they need.
 
-Use **Tools** (the three dots) to switch between **Quick Edit** and **Pro Edit**. The choice persists and switching keeps all edits. Pro adds the mixer, selective editing, filters, textures and advanced sliders. Its Tools menu also contains Lab, History and Simulation. Report requires Advanced adjustments in Studio.
+Use **Tools** (the three dots) to switch between **Quick Edit** and **Pro Edit**. The choice persists and switching keeps all edits. Pro adds the mixer, selective editing, filters, textures and advanced sliders. Both modes include **Tools → History**. Select a step to compare, restore or create a separate version. Pro adds Lab and Simulation. Report requires Advanced adjustments in Studio.
 
 Tap **Send** in the editor to start waiting for the NFC tap. Enable **Settings → Confirm editor sends** to review first. You can also use **Done → Continue to send** at any time.
 
-Tap an option to apply it or hold its thumbnail to inspect a larger preview.
+Tap an option to apply it or hold its thumbnail to inspect a larger preview. The star marks a suggestion. Use the heart to pin a favourite.
+
+Double-tap a slider to restore its default. Choose **Reset section** in a section menu to reset its controls together. Undo restores the previous settings. Hold the eye button to compare the original while editing.
 
 | If you want to… | Try this |
 | --- | --- |

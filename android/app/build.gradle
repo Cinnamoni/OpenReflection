@@ -9,8 +9,8 @@ android {
         applicationId 'org.openreflection.hybrid'
         minSdk 31
         targetSdk 34
-        versionCode = (System.getenv('OR_VERSION_CODE') ?: '101').toInteger()
-        versionName = (System.getenv('OR_VERSION_NAME') ?: '1.01')
+        versionCode = (System.getenv('OR_VERSION_CODE') ?: '200').toInteger()
+        versionName = (System.getenv('OR_VERSION_NAME') ?: '2.00')
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

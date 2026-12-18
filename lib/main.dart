@@ -19,9 +19,8 @@ part 'beginner.dart';
 part 'sharing.dart';
 part 'organise.dart';
 
-const accent = Color(0xffd2afff);
-const surface = Color(0xff1e1d24);
-const bridge = MethodChannel('org.openreflection/studio');
+part 'design.dart';
+part 'collections.dart';
 const adjustments = {
   'Brightness': [-60,60,0], 'Contrast': [40,160,100],
   'Saturation': [0,200,100], 'Sharpness': [0,100,0],
@@ -41,15 +40,7 @@ const categories = {
 };
 void main() => runApp(MaterialApp(
   debugShowCheckedModeBanner:false,
-  theme:ThemeData(
-    colorScheme:ColorScheme.fromSeed(seedColor:accent,brightness:Brightness.dark)
-      .copyWith(primary:accent,surface:surface),
-    scaffoldBackgroundColor:const Color(0xff0c0b10),
-    splashFactory:InkRipple.splashFactory,
-    appBarTheme:const AppBarTheme(backgroundColor:Colors.transparent,centerTitle:true),
-    filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(
-      minimumSize:const Size(0,52), textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))),
-  ),
+  theme:studioTheme(Brightness.dark),
   home:const Studio(),
 ));
 
@@ -113,6 +104,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     if(!mounted)return;
     final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog));
     if(!mounted)return;
+    optionCache.clear();miniatures.clear();ideas=[];suggested=-1;
     await load();
     if(!mounted)return;
     if(output=='layout'){
@@ -130,6 +122,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   String ideasFor='';
   List<_Edit> ideas=[];
   final miniatures=<String,Uint8List>{};
+  final optionCache=<String,Uint8List>{};
   String project='';
   List projects=[];
   Map looksBank={};
@@ -314,7 +307,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     final input=await bridge.invokeMethod<List>('source');
     if(!mounted)return;
     project=DateTime.now().microsecondsSinceEpoch.toString();
-    ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
+    optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
     original=input;reference=null;referenceSettings=null;values={...defaults,...?look};history.clear();
     texture=null;proof=null;editing=true;folded=false;tab='Ideas';render(immediate:true);
   }
@@ -552,7 +545,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     }
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
       useSafeArea:true,showDragHandle:true,backgroundColor:surface,
-      builder:(_)=>_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,shelf:shelf,pro:proEdit));
+      builder:(_)=>_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key)));
     if(choice==null||!mounted)return;
     change(candidate(choice));
     try{
@@ -655,9 +648,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     if(tab=='Ideas')return recommendations();
     const reset={'x':0,'y':0,'zoom':1};
     if(tab=='Frame')return Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-      for(final f in ['Fit','Fill'])ChoiceChip(label:Text(tr(f)),showCheckmark:false,
+      for(final f in ['Fit','Fill'])Flexible(child:ChoiceChip(padding:EdgeInsets.zero,labelPadding:const EdgeInsets.symmetric(horizontal:6),label:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(f))),showCheckmark:false,
         selected:values['fill']==(f=='Fit'?0:1),
-        onSelected:(_)=>change({...reset,'fill':f=='Fit'?0:1})),
+        onSelected:(_)=>change({...reset,'fill':f=='Fit'?0:1}))),
       IconButton(tooltip:'Rotate',icon:const Icon(Icons.rotate_right),
         onPressed:()=>change({...reset,'rotation':(values['rotation']!+90)%360})),
       IconButton(tooltip:'Mirror',isSelected:values['flip']==1,icon:const Icon(Icons.flip),
@@ -669,14 +662,17 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         SizedBox(width:88,child:TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero),
           onPressed:()=>editorMenu(sliderSection),child:Text(sectionName(adjust),maxLines:2,
             textAlign:TextAlign.center,overflow:TextOverflow.ellipsis))),
-        Expanded(child:Slider(divisions:adjust=='Viewing distance'?3:null,min:range.first.toDouble(),max:range[1].toDouble(),
+        Expanded(child:GestureDetector(onDoubleTap:(){
+            if(values[adjust]!=range.last){HapticFeedback.selectionClick();change({adjust:range.last});}
+          },child:Slider(divisions:adjust=='Viewing distance'?3:null,min:range.first.toDouble(),max:range[1].toDouble(),
           value:values[adjust]!.toDouble(),onChangeStart:(_)=>beginDrag(['Brightness','Contrast','Saturation'].contains(adjust)),
           onChangeEnd:(_)=>render(),
           onChanged:(v){
             if(values[adjust]==v.round())return;
+            if(v.round()==range.last)HapticFeedback.selectionClick();
             setState(()=>values[adjust]=v.round());
             draft(interactiveWidth);
-          })),
+          }))),
         Text(adjust=='Viewing distance'?const ['30 cm','60 cm','1 m','2 m'][(values[adjust]??1).toInt().clamp(0,3).toInt()]:values[adjust]==-1?'Auto':range[1]==1?(values[adjust]==1?'On':'Off'):'${values[adjust]}'),
       ]);
     }
@@ -723,7 +719,10 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             const Divider(height:1,color:Colors.white12),
             sectionBar(),
           ]))))));
-  @override Widget build(BuildContext context)=>PopScope(
+  @override Widget build(BuildContext context)=>Theme(
+    data:studioTheme(values.isEmpty?MediaQuery.platformBrightnessOf(context):Brightness.dark),
+    child:Builder(builder:studioBody));
+  Widget studioBody(BuildContext context)=>PopScope(
     canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop)setState(()=>editing=false);},
     child:Scaffold(
       appBar:AppBar(
@@ -747,9 +746,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           await bridge.invokeMethod('setting',{'key':'norwegian','value':next});
           if(mounted)setState(()=>norwegian=next);
         },child:Text(norwegian?'English':'Norsk'))]:null),
-      body:SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(16,6,16,16),
+      body:SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(editing?6:16,6,editing?6:16,16),
         child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Expanded(child:values.isEmpty?dashboard():preview()),
+          Expanded(child:values.isEmpty?dashboard(context):preview()),
           SizedBox(height:6,child:analysing?LinearProgressIndicator(value:progress):busy||picking?const LinearProgressIndicator():null),
           if(failed)TextButton(onPressed:render,child:const Text('Retry preview')),
           if(editing)...[

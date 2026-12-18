@@ -115,9 +115,9 @@ extension _Workbench on _StudioState {
         if(catalog['Color'][edit['Color']]=='')edit['Color']=0;
         return edit;
       }
-      original=input;project=id;values=read(state['edit']);
-      history..clear()..addAll((state['past'] as List).map(read));
-      future..clear()..addAll((state['future'] as List).map(read));
+      optionCache.clear();original=input;project=id;values=read(state['edit']);
+      history..clear()..addAll((state['past'] as List? ?? const []).map(read));
+      future..clear()..addAll((state['future'] as List? ?? const []).map(read));
       reference=null;referenceSettings=null;ideas=[];miniatures.clear();
       split=(state['split'] as num?)?.toDouble()??.5;
       if(state['pin']!=null){
@@ -150,10 +150,15 @@ extension _Workbench on _StudioState {
       original=null;texture=null;proof=null;ideas=[];miniatures.clear();editing=false;});
     await refreshProjects();await load();
   }
-  Widget dashboard()=>ListView(padding:const EdgeInsets.symmetric(vertical:12),children:[
-    Text(tr('Your studio'),style:const TextStyle(fontWeight:FontWeight.w700,fontSize:30,letterSpacing:-1)),
+  Widget dashboard(BuildContext context)=>ListView(padding:const EdgeInsets.symmetric(vertical:12),children:[
+    if(projects.isEmpty)Container(height:158,alignment:Alignment.center,
+      decoration:BoxDecoration(borderRadius:_panelRadius,gradient:LinearGradient(
+        colors:[Theme.of(context).colorScheme.primaryContainer,Theme.of(context).colorScheme.secondaryContainer])),
+      child:Icon(Icons.photo_library_outlined,size:72,color:Theme.of(context).colorScheme.onPrimaryContainer)),
+    if(projects.isEmpty)Padding(padding:const EdgeInsets.only(top:18),child:Text(tr('Choose a photo to preview it on E Ink.'),
+      textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleMedium)),
     const SizedBox(height:12),
-    FilledButton.icon(onPressed:picking?null:catalog.isEmpty?load:pick,
+    FilledButton.icon(style:FilledButton.styleFrom(minimumSize:const Size(0,62)),onPressed:picking?null:catalog.isEmpty?load:pick,
       icon:const Icon(Icons.add_photo_alternate_outlined),label:Text(tr('Choose photo'))),
     const SizedBox(height:14),
     group([
@@ -165,14 +170,14 @@ extension _Workbench on _StudioState {
     if(projects.isNotEmpty)...[
       Row(children:[Expanded(child:Text(tr('Recent projects'),style:Theme.of(context).textTheme.titleMedium)),
         TextButton(onPressed:()async{final id=await openPage<String>(context,_ProjectsPage(projects,tags));
-          if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);},child:const Text('Manage'))]),
+          if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);},child:Text(tr('Manage')))]),
       const SizedBox(height:10),
-      SizedBox(height:190,child:ListView.separated(scrollDirection:Axis.horizontal,
+      SizedBox(height:226,child:ListView.separated(scrollDirection:Axis.horizontal,
         itemCount:projects.length,separatorBuilder:(_,i)=>const SizedBox(width:12),
         itemBuilder:(ctx,i){
           final row=projects[i] as List;
           final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
-          return SizedBox(width:122,child:Material(color:surface,borderRadius:BorderRadius.circular(18),
+          return SizedBox(width:154,child:Material(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),
             clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>resumeProject(row[0]),child:Column(children:[
               Expanded(child:Stack(fit:StackFit.expand,children:[
                 if(row[2]!=null)Image.memory(row[2],fit:BoxFit.cover)else const Icon(Icons.photo_outlined),
@@ -192,7 +197,7 @@ extension _Workbench on _StudioState {
       Wrap(spacing:8,children:[for(final name in looksBank.keys)ActionChip(label:Text(name),
         onPressed:()=>pick(look:Map<String,num>.from(looksBank[name])))])
     ],
-    Text(tr('Projects are saved on this device.'),style:const TextStyle(color:Colors.white60)),
+    Text(tr('Projects are saved on this device.'),style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)),
   ]);
 }
 
@@ -227,7 +232,7 @@ extension _EditingTools on _StudioState {
     for(final key in ['Profile','Color','Dither','Texture','Filter']){
       if(a[key]!=b[key]){
         final names=catalog[key=='Dither'&&catalog['Profile'][b['Profile']]=='Manga'?'Mono':key] as List;
-        return names[b[key]!.toInt()] as String;
+        return '${sectionName(key)} · ${optionName(key,names[b[key]!.toInt()],proEdit)}';
       }
     }
     for(final k in {...a.keys,...b.keys}){
@@ -235,7 +240,7 @@ extension _EditingTools on _StudioState {
       if(k.startsWith('@'))return tr('Selective');
       if(k.startsWith('mix'))return tr('Mixer');
       if(_framing.contains(k))return tr(['light','paper','distanceSim'].contains(k)?'Frame simulation':'Frame');
-      return tr(k);
+      return '${sectionName(k)} · ${a[k]??"–"} → ${b[k]??"–"}';
     }
     return tr('Edit');
   }

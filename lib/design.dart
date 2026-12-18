@@ -1,0 +1,38 @@
+part of 'main.dart';
+
+const accent=Color(0xffd2afff);
+const surface=Color(0xff1e1d24);
+const _panelRadius=BorderRadius.all(Radius.circular(20));
+
+ThemeData studioTheme(Brightness brightness){
+  final dark=brightness==Brightness.dark;
+  final colors=ColorScheme.fromSeed(seedColor:accent,brightness:brightness).copyWith(
+    primary:dark?accent:const Color(0xff6436a1),
+    surface:dark?surface:Colors.white);
+  return ThemeData(useMaterial3:true,colorScheme:colors,
+    scaffoldBackgroundColor:dark?const Color(0xff0c0b10):const Color(0xfff5f3fa),
+    appBarTheme:const AppBarTheme(backgroundColor:Colors.transparent,surfaceTintColor:Colors.transparent,
+      centerTitle:true,elevation:0),
+    listTileTheme:ListTileThemeData(iconColor:colors.primary,shape:const RoundedRectangleBorder(borderRadius:_panelRadius)),
+    bottomSheetTheme:const BottomSheetThemeData(shape:RoundedRectangleBorder(
+      borderRadius:BorderRadius.vertical(top:Radius.circular(26)))),
+    snackBarTheme:const SnackBarThemeData(behavior:SnackBarBehavior.floating,
+      shape:RoundedRectangleBorder(borderRadius:_panelRadius)),
+    filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(
+      minimumSize:const Size(0,52),shape:const RoundedRectangleBorder(borderRadius:_panelRadius),
+      textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))));
+}
+
+class _TransferRing extends StatelessWidget{
+  final int percent;
+  const _TransferRing(this.percent);
+  @override Widget build(BuildContext context)=>TweenAnimationBuilder<double>(
+    tween:Tween<double>(begin:0,end:(percent/100).clamp(0.0,1.0).toDouble()),
+    duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:170),
+    builder:(_,value,__)=>Stack(alignment:Alignment.center,children:[
+      SizedBox.square(dimension:60,child:CircularProgressIndicator(value:value,
+        backgroundColor:Colors.white12,strokeCap:StrokeCap.round,strokeWidth:5,
+        semanticsLabel:tr('Transfer progress'))),
+      Text('${(value*100).round()}%',style:const TextStyle(fontWeight:FontWeight.bold)),
+    ]));
+}

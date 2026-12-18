@@ -42,6 +42,7 @@ extension _Navigation on _StudioState {
   };
 
   void selectSection(String name){
+    if(section!=name)HapticFeedback.selectionClick();
     setState((){
       if(name=='Adjust'){adjust='Brightness';sliderSection='Adjust';}
       tab=name=='Looks'?'Ideas':name;
@@ -50,11 +51,11 @@ extension _Navigation on _StudioState {
 
   Future<void> editorMenu(String group)async{
     final general=group=='Tools';
-    final items=general?['Edit mode',if(proEdit)...['Lab','History','Simulation',if(advanced)'Report'],'Reset']:commands(group);
+    final items=general?['Edit mode','History',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),'Reset section'];
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
       useSafeArea:true,backgroundColor:surface,builder:(ctx)=>SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
-          Center(child:Text(tr(group),style:Theme.of(ctx).textTheme.titleLarge)),
+          Center(child:Text(sectionName(group),style:Theme.of(ctx).textTheme.titleLarge)),
           for(final key in items)Builder(builder:(_){
             final help=reason(key);
             final disabled=help!=null||(!ready&&const ['Lab','History','Mixer','Selective','Report'].contains(key));
@@ -93,6 +94,7 @@ extension _Navigation on _StudioState {
       case 'Saved looks':await looks();return;
       case 'Mixer':await mixer();return;
       case 'Selective':await local();return;
+      case 'Reset section':resetSection(group);return;
       case 'Reset':change(defaults);return;
       case 'Ideas':setState(()=>tab='Ideas');return;
       case 'Profile':case 'Filter':case 'Texture':case 'Color':case 'Dither':

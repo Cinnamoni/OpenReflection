@@ -5,7 +5,7 @@ import re
 import subprocess
 
 def next_version(tags):
-    codes = [100]
+    codes = [199]  # Start the 2.x line at 2.00 until v2.00 is tagged.
     for tag in tags:
         match = re.fullmatch(r'v([1-9][0-9]*)\.([0-9]{2})',tag)
         if match:
