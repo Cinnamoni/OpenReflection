@@ -8,6 +8,9 @@ Map<String,int> portableLook(Map input,Map catalog){
   for(final key in ['Profile','Color','Dither','Texture','Filter']){
     final names=catalog[key=='Dither'&&catalog['Profile'][result['Profile']]=='Manga'?'Mono':key] as List;
     final n=input[key];
+    if(key=='Dither'&&n is int&&n>=0&&n<names.length&&names[n]==''){
+      result[key]=0;continue;
+    }
     if(n is! int||n<0||n>=names.length||names[n]=='')throw const FormatException('Unsupported look');
     result[key]=n;
   }

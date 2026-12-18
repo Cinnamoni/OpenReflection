@@ -44,7 +44,7 @@ public final class FlutterHome extends TransferHost {
         for(int id:ids) names.add(id<0?"Profile default":Main.modeName(id));
         names.add("Adaptive regional");
         names.add("Adaptive ordered");
-        names.add("Perceptual");
+        names.add(""); // Reserved legacy slot. Never reuse this index.
         return names;
     }
     private synchronized Panel[] bank(){
@@ -537,7 +537,7 @@ public final class FlutterHome extends TransferHost {
         v.profile=Profile.values()[Math.max(0,selected-1)];
         int[] choices=v.profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
         int index=val(m,"Dither");
-        int id=index==choices.length?Look.REGIONAL:index==choices.length+1?Look.ORDERED:index==choices.length+2?Look.PERCEPTUAL:choices[index];
+        int id=index==choices.length?Look.REGIONAL:index==choices.length+1?Look.ORDERED:index>=0&&index<choices.length?choices[index]:-1;
         for(int k=0;k<27;k++){
             Number amount=m.argument("mix"+k);
             if(amount!=null&&amount.intValue()!=0){
@@ -552,8 +552,6 @@ public final class FlutterHome extends TransferHost {
         v.sat=val(m,"Saturation");v.bright=val(m,"Brightness");
         v.contrast=val(m,"Contrast");v.sharp=val(m,"Sharpness");
         v.clarity=val(m,"Clarity");v.strength=val(m,"Strength");
-        Number distance=m.argument("Viewing distance");
-        if(distance!=null)v.viewDistance=Math.max(0,Math.min(3,distance.intValue()));
         v.mat=val(m,"Border")*2;v.textureAmount=val(m,"Texture mix");
         v.patternSize=val(m,"Pattern size");v.lanczos=val(m,"Lanczos3")==1;
         if(val(m,"Edges")>=0)v.setEdges(val(m,"Edges"));

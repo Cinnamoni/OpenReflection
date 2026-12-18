@@ -32,9 +32,9 @@ class Look {
    return tablesOff||calibration<0||calibration>=panels.length?null:panels[calibration];
   }
   int[] mixer;
-  static final int REGIONAL=101,ORDERED=102,PERCEPTUAL=103;
+  static final int REGIONAL=101,ORDERED=102;
   int calibration=-1;
-  int viewDistance=1,oled;boolean smartStrength;
+  int oled;boolean smartStrength;
   void resetDither(){
    auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
   }
@@ -54,9 +54,8 @@ class Look {
     preparePC(pixels,panels);
     return Render.raster(pixels,5,strength,edge);
    }
-   if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==PERCEPTUAL)){
+   if(!auto&&(mode==REGIONAL||mode==ORDERED)){
     applyTable(pixels,map);
-    if(mode==PERCEPTUAL)return Perceptual.raster(pixels,strength,edges(),profile==Profile.MANGA,viewDistance,map==null?Studio.PAPER:paper);
     if(smartStrength)return Regional.smart(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME,mode==ORDERED);
     if(mode==ORDERED)return Regional.ordered(pixels,strength,edges(),profile==Profile.MANGA);
     return Regional.raster(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME);

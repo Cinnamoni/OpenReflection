@@ -33,7 +33,7 @@ Skip the five-step tour at any time or replay it from **Settings → Getting sta
 
 - **Ideas** previews Natural, Vibrant and Smooth in Quick Edit. A star highlights the highest scoring preview for your image. Tap one to apply it. **Auto** still ranks alternatives separately.
 - **Selective** applies a soft brush, linear gradient or radial mask in frame coordinates. Changing tools replaces the current mask. History retains earlier versions.
-- **Simulation** changes the preview lighting and distance without changing the image sent to the frame. The Perceptual viewing distance in Advanced adjustments still affects rendering.
+- **Simulation** changes the preview lighting and distance without changing the image sent to the frame.
 - **History** lets you compare, restore or branch into a separate project. Hold the eye button for the source image with the current framing.
 - **Norsk** switches the main controls to Norwegian. Some technical labels and specialist screens remain in English.
 
@@ -65,7 +65,7 @@ The Java checks run seven synthetic scenes on every build. Their minimum scores 
 
 ## Fine-tune the result
 
-Quick Edit groups controls under **Frame**, **Looks**, **Colours**, **Image finish** and **Adjust**. Smooth, Detailed and Clean correspond to Perceptual, Adaptive regional and Adaptive ordered in Pro Edit. Search accepts either name. Favourites stay first. Tap the sliders icon beside the current control to see the section’s options. Unavailable controls explain which settings they need.
+Quick Edit groups controls under **Frame**, **Looks**, **Colours**, **Image finish** and **Adjust**. Detailed and Clean correspond to Adaptive regional and Adaptive ordered in Pro Edit. The Smooth suggestion uses Adaptive ordered. Older projects and looks using the retired Perceptual finish open with Profile default. Search accepts either name. Favourites stay first. Tap the sliders icon beside the current control to see the section’s options. Unavailable controls explain which settings they need.
 
 Use **Tools** (the three dots) to switch between **Quick Edit** and **Pro Edit**. The choice persists and switching keeps all edits. Pro adds the mixer, selective editing, filters, textures and advanced sliders. Both modes include **Tools → History**. Select a step to compare, restore or create a separate version. Pro adds Lab and Simulation. Report requires Advanced adjustments in Studio.
 
@@ -82,8 +82,7 @@ Double-tap a slider to restore its default. Choose **Reset section** in a sectio
 | Keep line art sharp | Start with **Anime** for colour illustrations or **Manga** for monochrome artwork. |
 | Find a favourite | Tap a profile, calibration or dithering name below the preview. Tap the heart on a thumbnail to pin it to the top. **Recent** shows the last eight choices in that category. |
 | See more of the image | Tap the down arrow next to **E Ink preview** to collapse the dock. Tap the up arrow to bring it back. |
-| Compare dot patterns | In **Dither**, try **Adaptive regional** for smooth transitions, **Adaptive ordered** for a regular pattern or **Perceptual** to refine how neighbouring dots blend. |
-| Tune Perceptual for viewing distance | Select Perceptual in **Pro Edit**, then open **Dither → Viewing distance**. Choose 30 cm, 60 cm (default), 1 m or 2 m. Only Perceptual uses this setting. |
+| Compare dot patterns | In **Dither**, try **Adaptive regional** for smooth transitions or **Adaptive ordered** for a regular pattern. |
 | Inspect individual dots | Hold and drag on the preview. Use the magnifier menu for 2×, 4× or 8×. Turn on **E Ink preview** to see simulated pigments. |
 | Compare two edits up close | Tap **Pin A**, change the settings, then tap **A/B**. Drag the divider, pinch to zoom, double-tap for 1:1 pixels and choose **Use A** or **Use B**. |
 | Reuse your settings | Open **Looks → sliders → Saved looks → Save current look**. On another photo, open **Looks** and tap the saved thumbnail. Your new crop stays in place. |

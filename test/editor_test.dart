@@ -9,7 +9,7 @@ void main(){
     expect(app.optionName('Color','Spectra 6',false),'Natural');
     expect(app.optionName('Color','Spectra 6',true),'Spectra 6');
     expect(app.optionName('Dither','Adaptive ordered',false),'Clean');
-    const order=['Profile default','Perceptual','Adaptive regional','Adaptive ordered',
+    const order=['Profile default','Adaptive regional','Adaptive ordered',
       'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16'];
     for(int i=0;i<order.length;i++)expect(app.finishRank(order[i],30-i),i);
     expect(app.finishRank('Sakura',0),greaterThan(order.length));
@@ -28,8 +28,6 @@ void main(){
   });
   test('Controls follow the selected renderer',(){
     expect(app.unavailableControl('Strength','No Dithering'),isNotNull);
-    expect(app.unavailableControl('Viewing distance','Perceptual'),isNull);
-    expect(app.unavailableControl('Viewing distance','Perceptual',pc:true),isNotNull);
     expect(app.unavailableControl('Pattern size','Bayer 8 × 8'),isNotNull);
     expect(app.unavailableControl('Pattern size','Honeycomb'),isNull);
     expect(app.unavailableControl('Smart strength','Adaptive ordered'),isNull);
@@ -43,6 +41,20 @@ void main(){
     expect(exported.containsKey('Border'),false);
     expect(()=>app.portableLook({...data,'Dither':-1},catalog),throwsFormatException);
     expect(()=>app.portableLook({...data,'OLED lift':101},catalog),throwsFormatException);
+  });
+  test('Retired finish falls back without shifting colour or Manga choices',(){
+    final catalog={'Profile':['Default','Manga'],'Color':['Off','Spectra 6'],
+      'Dither':['Profile default','Atkinson','Adaptive ordered',''],
+      'Mono':['Profile default','Adaptive ordered',''],'Texture':['Off'],'Filter':['Natural']};
+    for(final profile in [0,1]){
+      final retired=profile==0?3:2;
+      final edit={'Profile':profile,'Color':1,'Dither':retired,'Texture':0,'Filter':0,'Viewing distance':2};
+      final base={...edit,'Dither':0}..remove('Viewing distance');
+      expect(app.portableLook(edit,catalog),base);
+      expect(app.migrateLook(edit,catalog),base);
+      expect(app.restoreEdit(edit,base,catalog),base);
+      expect(app.migrateLook({...edit,'Dither':retired-1},catalog)['Dither'],retired-1);
+    }
   });
   test('Fill respects rotation, borders and zoom',(){
     for(final rotation in [0,90,180,270]){
@@ -86,7 +98,7 @@ void main(){
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off'],'defaultColor':0,
-          'Dither':['Profile default','Perceptual','Adaptive regional'],'Texture':['Off'],'Filter':['Natural']};
+          'Dither':['Profile default','Adaptive ordered','Adaptive regional',''],'Texture':['Off'],'Filter':['Natural']};
         case 'settings':return {'presets':'{}','proEdit':pro};
         case 'setting':pro=call.arguments['value'];return true;
         case 'snapshot':return png;
@@ -114,8 +126,8 @@ void main(){
     await press(find.text('Switch to Pro Edit'));
     expect(pro,isTrue);expect(last,beforeMode);
     await press(find.text('Dither'));await press(find.byTooltip('Dither options'));
-    expect(find.text('Viewing distance'),findsOneWidget);
-    expect(find.text('Choose Adaptive regional or Adaptive ordered'),findsOneWidget);
+    expect(find.text('Viewing distance'),findsNothing);
+    expect(find.text('Smart strength'),findsOneWidget);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await press(find.byTooltip('Undo'));expect(last['Dither'],0);
     await press(find.text('Done'));
@@ -147,7 +159,7 @@ void main(){
         switch(call.method){
           case 'optionShelf':shelf=call.arguments as String;return null;
           case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard',for(int i=0;i<21;i++)'Other $i'],'defaultColor':0,
-            'Color':['Off','Spectra 6','OpenInk 3'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','Perceptual'],
+            'Color':['Off','Spectra 6','OpenInk 3'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered',''],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'book':return book(0);
           case 'page':return book(call.arguments['page']);
@@ -166,7 +178,7 @@ void main(){
           case 'snapshot':return png;
           case 'scorePreview':
             final m=call.arguments as Map;scored.add(m);
-            if(m['Profile']==1&&m['Dither']==4&&m['Brightness']==8)return 93.7;
+            if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8)return 93.7;
             if(m['Profile']==3&&m['Dither']==0&&m['Brightness']==4)return 88.2;
             return 65.0;
           case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Spectra 6','Brightness':title=='Contours'?8:4}];
@@ -257,8 +269,9 @@ void main(){
     await tap('Compare');
     expect(find.text('Auto suggestions'),findsOneWidget);
     expect(scored.length,greaterThanOrEqualTo(10));
+    expect(scored.any((m)=>m['Dither']==4),isFalse);
     expect(scored.every((m)=>m['Color']==0&&m['fill']==1),true);
-    expect(last['Dither'],4);
+    expect(last['Dither'],3);
     expect(find.text('93.7/100'),findsOneWidget);
     await tap('88.2/100');
     expect(last['Profile'],3);

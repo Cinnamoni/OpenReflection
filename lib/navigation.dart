@@ -8,12 +8,11 @@ String? unavailableControl(String key,String method,{bool pc=false,bool texture=
     case 'Pixel size':return pc?null:'Enable PC-98 first';
     case 'Smart strength':return !pc&&const ['Adaptive regional','Adaptive ordered'].contains(method)
         ?null:'Choose Adaptive regional or Adaptive ordered';
-    case 'Viewing distance':return !pc&&method=='Perceptual'?null:'Choose Perceptual';
     case 'Pattern size':return !pc&&const ['Honeycomb','Sakura','Star Tone'].contains(method)
         ?null:'Choose Honeycomb, Star Tone or Sakura';
     case 'Edges':
       if(pc)return 'Turn off PC-98 first';
-      if(!RegExp(r'^(Adaptive|Perceptual|Floyd|Serpentine|Atkinson|Stucki|Sierra|Gradient|OKLab|Profile)').hasMatch(method)){
+      if(!RegExp(r'^(Adaptive|Floyd|Serpentine|Atkinson|Stucki|Sierra|Gradient|OKLab|Profile)').hasMatch(method)){
         return 'Choose a method with edge protection';
       }
       return null;
@@ -35,7 +34,7 @@ extension _Navigation on _StudioState {
     'Frame'=>['Border','Lanczos3'],
     'Looks'=>['Profile','Ideas','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
     'Color'=>['Color','Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
-    'Dither'=>['Dither','Strength',if(proEdit)...['Edges','Smart strength','Viewing distance','Pattern size','PC-98','Pixel size']],
+    'Dither'=>['Dither','Strength',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
     'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Clarity',
       if(proEdit)...['Selective','Exposure','S-curve','Lab range','Text protection']],
     _=>[],

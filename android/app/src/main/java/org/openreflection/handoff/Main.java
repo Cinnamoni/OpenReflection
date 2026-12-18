@@ -79,7 +79,7 @@ public class Main extends Activity {
   int rot,mat,backdrop;boolean flip,grid=true,snap=true;Bitmap wall;
   ArrayList<Mark> marks=new ArrayList<>();
   State copy(){
-   State t=new State();t.local=local;t.oled=oled;t.smartStrength=smartStrength;t.viewDistance=viewDistance;t.mixer=mixer==null?null:mixer.clone();t.patternSize=patternSize;t.texture=texture;t.textureAmount=textureAmount;t.tablesOff=tablesOff;t.ev=ev;t.curve=curve;t.range=range;t.protect=protect;t.calibration=calibration;t.bands=bands.clone();t.mat=mat;t.backdrop=backdrop;t.wall=wall;t.grid=grid;t.snap=snap;t.lightCurve=lightCurve;t.wr=wr;t.wg=wg;t.wb=wb;t.profile=profile;t.auto=auto;t.portraitEdge=portraitEdge;t.landscapeEdge=landscapeEdge;t.cartoonEdge=cartoonEdge;t.sharp=sharp;t.clarity=clarity;t.edge=edge;t.lanczos=lanczos;t.x=x;t.y=y;t.scale=scale;t.rot=rot;t.filter=filter;t.mode=mode;t.sat=sat;t.contrast=contrast;t.bright=bright;t.strength=strength;t.block=block;t.flip=flip;t.pc=pc;
+   State t=new State();t.local=local;t.oled=oled;t.smartStrength=smartStrength;t.mixer=mixer==null?null:mixer.clone();t.patternSize=patternSize;t.texture=texture;t.textureAmount=textureAmount;t.tablesOff=tablesOff;t.ev=ev;t.curve=curve;t.range=range;t.protect=protect;t.calibration=calibration;t.bands=bands.clone();t.mat=mat;t.backdrop=backdrop;t.wall=wall;t.grid=grid;t.snap=snap;t.lightCurve=lightCurve;t.wr=wr;t.wg=wg;t.wb=wb;t.profile=profile;t.auto=auto;t.portraitEdge=portraitEdge;t.landscapeEdge=landscapeEdge;t.cartoonEdge=cartoonEdge;t.sharp=sharp;t.clarity=clarity;t.edge=edge;t.lanczos=lanczos;t.x=x;t.y=y;t.scale=scale;t.rot=rot;t.filter=filter;t.mode=mode;t.sat=sat;t.contrast=contrast;t.bright=bright;t.strength=strength;t.block=block;t.flip=flip;t.pc=pc;
    for(Mark m:marks)t.marks.add(m.copy());return t;
   }
   float width(Bitmap b){return rot%180==0?b.getWidth():b.getHeight();}
@@ -1167,7 +1167,7 @@ public class Main extends Activity {
     matWhite(p,v.mat,width);
     if(canvas!=null)canvas.recycle();
     if(ticket>=0&&ticket!=current.getAsInt())return null;
-    byte[] packed=v.pc?Render.raster(p,5,v.strength,v.edge):v.renderColor(p,profiles,calibrated&&v.mode==Look.PERCEPTUAL&&!v.auto?paper:Studio.PAPER);
+    byte[] packed=v.pc?Render.raster(p,5,v.strength,v.edge):v.renderColor(p,profiles,Studio.PAPER);
     if(v.mat>0)for(int y=0;y<height;y++){
      if(y<v.mat||y>=height-v.mat)Arrays.fill(packed,y*stride,(y+1)*stride,(byte)17);
      else{Arrays.fill(packed,y*stride,y*stride+v.mat/2,(byte)17);Arrays.fill(packed,(y+1)*stride-v.mat/2,(y+1)*stride,(byte)17);}

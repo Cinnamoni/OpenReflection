@@ -7,10 +7,10 @@ const _colourNames={
   'Shadow 6':'Deep Shadows','Porcelain 6':'Soft Portrait','Sakura 6':'Rose',
   'Amethyst 6':'Purple & Pink','Lagoon 6':'Ocean','Ember 6':'Warm','OpenInk 3':'Perceptual Colour',
 };
-const _finishNames={'Profile default':'Automatic','Perceptual':'Smooth',
+const _finishNames={'Profile default':'Automatic',
   'Adaptive regional':'Detailed','Adaptive ordered':'Clean','No Dithering':'Solid colours'};
 const _simpleTitles={'Profile':'Image type','Color':'Colours','Dither':'Image finish','OLED lift':'Brighten dark artwork','Strength':'Pattern intensity','Clarity':'Detail contrast'};
-const _firstFinishes=['Profile default','Perceptual','Adaptive regional','Adaptive ordered',
+const _firstFinishes=['Profile default','Adaptive regional','Adaptive ordered',
   'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16'];
 
 String optionName(String category,String name,bool pro){

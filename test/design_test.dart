@@ -19,7 +19,7 @@ void main(){
   test('Collections classify canonical renderer names',(){
     expect(app.collectionFor('Color','Amethyst 6'),'Illustration');
     expect(app.collectionFor('Profile','Nature'),'Photography');
-    expect(app.collectionFor('Dither','Perceptual'),'Everyday');
+    expect(app.collectionFor('Dither','Adaptive regional'),'Everyday');
     expect(app.collectionFor('Dither','Honeycomb'),'Artistic');
     expect(app.collectionFor('Dither','Lab full'),'Technical');
   });

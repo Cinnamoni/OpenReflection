@@ -33,7 +33,7 @@ const details={
   'Border':[0,120,0],'Lanczos3':[0,1,1],'PC-98':[0,1,0],'Pixel size':[2,10,4],
   'Red':[-100,100,0],'Yellow':[-100,100,0],'Green':[-100,100,0],'Cyan':[-100,100,0],'Blue':[-100,100,0],'Purple':[-100,100,0],'Shadows':[-100,100,0],'Highlights':[-100,100,0]
 };
-const pro={'OLED lift':[0,100,0],'Smart strength':[0,1,0],'Viewing distance':[0,3,1],'Exposure':[-20,20,0],'S-curve':[0,100,0],'Lab range':[0,100,0],'Text protection':[0,1,0]};
+const pro={'OLED lift':[0,100,0],'Smart strength':[0,1,0],'Exposure':[-20,20,0],'S-curve':[0,100,0],'Lab range':[0,100,0],'Text protection':[0,1,0]};
 const categories = {
   'Frame': Icons.crop_rotate, 'Profile': Icons.auto_awesome_outlined,
   'Looks': Icons.collections_bookmark_outlined, 'Color': Icons.palette_outlined, 'Dither': Icons.grain,
@@ -112,7 +112,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     if(output=='layout'){
       await newPhoto();
     }else if(output is Map){
-      final preset=Map<String,num>.from(output)..removeWhere((key,_)=>_framing.contains(key));
+      final preset=migrateLook(output,catalog)..removeWhere((key,_)=>_framing.contains(key));
       if(catalog['Color'][preset['Color']]=='')preset['Color']=0;
       editing=true;change({for(int i=0;i<27;i++)'mix$i':0,...preset});
     }else if(values.isNotEmpty){render();}
@@ -177,16 +177,16 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           if(seen.add(jsonEncode(c)))candidates.add(c);
         }
         add(base);
-        for(final mode in ['Perceptual','Adaptive regional','Adaptive ordered','Floyd–Steinberg','Atkinson','Bayer 8 × 8',if(row['gradient']==true)'Gradient']){
+        for(final mode in ['Adaptive regional','Adaptive ordered','Floyd–Steinberg','Atkinson','Bayer 8 × 8',if(row['gradient']==true)'Gradient']){
           final d=modes.indexOf(mode);
           if(d>=0){add({...base,'Dither':d});
             if(mode.startsWith('Adaptive'))add({...base,'Dither':d,'Smart strength':1,'OLED lift':profile=='Manga'?0:55});
           }
         }
         if(alternate>0&&profile!='Manga'){
-          final perceptual=modes.indexOf('Perceptual');
+          final ordered=modes.indexOf('Adaptive ordered');
           add({...base,'Profile':alternate,'Dither':0});
-          if(perceptual>=0)add({...base,'Profile':alternate,'Dither':perceptual});
+          if(ordered>=0)add({...base,'Profile':alternate,'Dither':ordered});
         }
       }
       final ranked=<({int id,double score})>[];
@@ -310,7 +310,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     if(!mounted)return;
     project=DateTime.now().microsecondsSinceEpoch.toString();
     optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
-    original=input;reference=null;referenceSettings=null;values={...defaults,...?look};history.clear();
+    original=input;reference=null;referenceSettings=null;values={...defaults,if(look!=null)...migrateLook(look,catalog)};history.clear();
     texture=null;proof=null;editing=true;folded=false;tab='Ideas';render(immediate:true);
   }
   Future<Uint8List?> snapshot()async{
@@ -506,7 +506,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       final names=saved.keys.cast<String>().toList().reversed.toList();
       final base={...values};
       Map<String,num> candidate(int id){
-        final look=Map<String,num>.from(saved[names[id]]);
+        final look=migrateLook(saved[names[id]],catalog);
         return {...base,for(int i=0;i<27;i++)'mix$i':0,for(final e in look.entries)
           if(base.containsKey(e.key)&&!_framing.contains(e.key))e.key:e.value};
       }
@@ -538,7 +538,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           field:baseline[field]!,if(baseline['Color']==0)'Color':0};
       }
       return {...baseline,key:id,
-        if(key=='Dither'&&const ['Adaptive regional','Adaptive ordered','Perceptual'].contains(list[id]))'PC-98':0,
+        if(key=='Dither'&&const ['Adaptive regional','Adaptive ordered'].contains(list[id]))'PC-98':0,
         if(key=='Profile')...{
         'Dither':0,
         if(catalog['full']?.contains(id)==true)'Strength':85,
@@ -666,7 +666,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             textAlign:TextAlign.center,overflow:TextOverflow.ellipsis))),
         Expanded(child:GestureDetector(onDoubleTap:(){
             if(values[adjust]!=range.last){HapticFeedback.selectionClick();change({adjust:range.last});}
-          },child:Slider(divisions:adjust=='Viewing distance'?3:null,min:range.first.toDouble(),max:range[1].toDouble(),
+          },child:Slider(min:range.first.toDouble(),max:range[1].toDouble(),
           value:values[adjust]!.toDouble(),onChangeStart:(_)=>beginDrag(['Brightness','Contrast','Saturation'].contains(adjust)),
           onChangeEnd:(_)=>render(),
           onChanged:(v){
@@ -675,7 +675,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             setState(()=>values[adjust]=v.round());
             draft(interactiveWidth);
           }))),
-        Text(adjust=='Viewing distance'?const ['30 cm','60 cm','1 m','2 m'][(values[adjust]??1).toInt().clamp(0,3).toInt()]:values[adjust]==-1?'Auto':range[1]==1?(values[adjust]==1?'On':'Off'):'${values[adjust]}'),
+        Text(values[adjust]==-1?'Auto':range[1]==1?(values[adjust]==1?'On':'Off'):'${values[adjust]}'),
       ]);
     }
     return ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17)),

@@ -138,8 +138,6 @@ class _LoadingTile extends StatelessWidget{
 }
 
 String _guide(String name){
-  if(name=='Perceptual')return norwegian?'Balanserer farger og synlige prikker ved valgt seeravstand.':
-    'Balances colour and visible grain at the selected viewing distance.';
   if(name=='Adaptive regional')return norwegian?'Beskytter konturer og jevner ut fargeflater.':
     'Protects outlines and smooths flat fills. Try this for illustrations.';
   if(name=='No Dithering')return norwegian?'Bruker én av seks farger per piksel uten blanding.':

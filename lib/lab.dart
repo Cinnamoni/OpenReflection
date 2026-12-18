@@ -16,7 +16,7 @@ class _LabState extends State<_Lab>{
   List options(String key,_Edit config)=>widget.catalog[key=='Dither'&&widget.catalog['Profile'][config['Profile']]=='Manga'?'Mono':key];
   @override void initState(){
     super.initState();
-    for(final method in ['','Adaptive regional','Perceptual','Adaptive ordered']){
+    for(final method in ['','Adaptive regional','No Dithering','Adaptive ordered']){
       final v={...widget.base,'paper':0};
       final id=options('Dither',v).indexOf(method);
       if(id>=0&&method.isNotEmpty){v['Dither']=id;v['PC-98']=0;}
