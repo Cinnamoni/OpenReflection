@@ -5,6 +5,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Official requires a verified slot and restores the entire editor',(){
+    final catalog={'Profile':['Default'],'Color':['Off','Spectra 6','Official'],
+      'Dither':['Profile default'],'Filter':['Natural'],'Texture':['Off']};
+    final settings=app.officialDefaults(catalog)!;
+    expect(settings['Color'],2);
+    for(final k in ['Profile','Dither','Filter','Texture','fill','rotation','flip','x','y',
+      'Border','Sharpness','Brightness','Clarity','Smart strength','PC-98','OLED lift','paper',
+      'Exposure','S-curve','Lab range','Text protection',for(int i=0;i<27;i++)'mix$i']){
+      expect(settings[k],0,reason:k);
+    }
+    for(final k in ['Saturation','Contrast','Strength'])expect(settings[k],100);
+    expect(settings['zoom'],1);expect(settings['Lanczos3'],1);
+    expect(settings.keys.any((k)=>k.startsWith('@')),isFalse);
+    final exported=app.portableLook(settings,catalog);
+    expect(exported['Color'],2);
+    catalog['Color']=['Off','Spectra 6',''];
+    expect(app.officialDefaults(catalog),isNull);
+    expect(app.migrateLook(exported,catalog)['Color'],0);
+    expect(app.restoreEdit(settings,app.editorDefaults(1),catalog)['Color'],0);
+    expect(()=>app.portableLook(exported,catalog),throwsFormatException);
+  });
   test('Retired choices and damaged slider values recover independently',(){
     final base={'Profile':0,'Color':1,'Dither':0,'Filter':0,'Texture':0,'Brightness':0};
     final restored=app.restoreEdit({'Profile':1,'Dither':1,'Color':3,'Brightness':900,'@x0':43},base,

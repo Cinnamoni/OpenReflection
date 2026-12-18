@@ -9,7 +9,7 @@ String collectionFor(String category,String name){
   }
   if(RegExp('Anime|Manga|Orchid|Paint|Sakura|Amethyst|Illustr|Cartoon|Ink drawing|Sketch|Comic',caseSensitive:false).hasMatch(name))return 'Illustration';
   if(RegExp('Lab|RGB|OpenInk|Kuwahara|PC-98',caseSensitive:false).hasMatch(name))return 'Technical';
-  if(['Default','Off','Spectra 6','Chroma 6','Silk 6','Vivid 6','Dawn 6'].contains(name))return 'Everyday';
+  if(['Default','Off','Official','Spectra 6','Chroma 6','Silk 6','Vivid 6','Dawn 6'].contains(name))return 'Everyday';
   return 'Photography';
 }
 

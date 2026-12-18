@@ -47,11 +47,20 @@ public final class FlutterHome extends TransferHost {
         names.add(""); // Reserved legacy slot. Never reuse this index.
         return names;
     }
+    private Panel official;
+    private Panel[] calibratedBank(int[] samples){
+        Panel[] local=OpenInk.tables(samples);
+        if(official==null)return local;
+        Panel[] all=Arrays.copyOf(local,local.length+1);
+        all[local.length]=official;
+        return all;
+    }
     private synchronized Panel[] bank(){
-        if(tables[0]==null)tables=OpenInk.tables(prefs().getBoolean("measured",false)?paper():null);
+        if(tables[0]==null)tables=calibratedBank(prefs().getBoolean("measured",false)?paper():null);
         return tables;
     }
     private synchronized Object catalog() {
+        official=InstalledFrame.load(this);
         tables=new Panel[Main.labels.length];
         Map<String,Object> out = new HashMap<>();
         List<String> profiles = new ArrayList<>(), colors = new ArrayList<>();
@@ -64,6 +73,8 @@ public final class FlutterHome extends TransferHost {
         out.put("full",full);
         colors.add("Off");
         Collections.addAll(colors,SpectraLooks.labels());
+        colors.add(official==null?"":"Official");
+        out.put("frameLauncher",InstalledFrame.launcher(this)!=null);
         out.put("Profile",profiles);
         out.put("Color",colors);
         out.put("Dither",modes(ExtraDither.colour));
@@ -75,7 +86,8 @@ public final class FlutterHome extends TransferHost {
         out.put("norwegian",prefs().getBoolean("norwegian",false));
         out.put("showTour",!prefs().getBoolean("tourSeen",false));
         out.put("projectTags",prefs().getString("projectTags","{}"));
-        out.put("defaultColor",!prefs().getBoolean("calibrationOff",false)?1:0);
+        boolean startOfficial=official!=null&&prefs().getBoolean("startOfficial",false);
+        out.put("defaultColor",prefs().getBoolean("calibrationOff",false)?0:startOfficial?colors.size()-1:1);
         return out;
     }
     private SharedPreferences prefs(){return CalibrationPreferences.read(this);}
@@ -108,7 +120,7 @@ public final class FlutterHome extends TransferHost {
             byte[] sample=Main.process(v,source,resized.clone(),canvas,new Canvas(canvas),-1,()->0,
                 prefs().getBoolean("measured",false),paper,tables);
             LabSheet.place(raw,sample,i,x,y);
-            Main.stamp(raw,i,(index<0?"Off":SpectraLooks.label(index,tables))+" / "+(v.auto?"Profile":Main.modeName(v.mode)));
+            Main.stamp(raw,i,(index<0?"Off":index==Main.labels.length?"Official":SpectraLooks.label(index,tables))+" / "+(v.auto?"Profile":Main.modeName(v.mode)));
         }
         return show(raw);
     }
@@ -213,13 +225,13 @@ public final class FlutterHome extends TransferHost {
         if(found==null||found.colors.length<6)throw new IllegalArgumentException(found==null?"Check ring order and try again":found.message);
         sampled=CalibrationFit.fit(found,scanPixels,scanWidth,scanHeight);return sampled;
     }
-    private void installCalibration(int[] colors){
+    private synchronized void installCalibration(int[] colors){
         SharedPreferences.Editor e=prefs().edit();
         for(int i=0;i<51;i++){
             if(colors!=null&&i<colors.length)e.putInt("ink"+i,colors[i]);else e.remove("ink"+i);
         }
         e.putBoolean("measured",colors!=null).putBoolean("mix51",colors!=null&&colors.length==51).apply();
-        tables=OpenInk.tables(colors);revision++;optionEpoch++;approved=null;
+        tables=calibratedBank(colors);revision++;optionEpoch++;approved=null;
     }
     private Object action(MethodCall m)throws Exception{
         switch(m.method){
@@ -262,7 +274,7 @@ public final class FlutterHome extends TransferHost {
         case "sheet":return sheet(m);
         case "settings":
             Map<String,Object> opts=new HashMap<>();
-            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","confirmSend"})
+            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","startOfficial","confirmSend"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
             List<String> banks=new ArrayList<>();
             for(String name:prefs().getAll().keySet())if(name.startsWith("panel."))banks.add(name.substring(6));
@@ -272,7 +284,7 @@ public final class FlutterHome extends TransferHost {
             opts.put("presets",prefs().getString("flutterPresets","{}"));return opts;
         case "setting":
             String key=m.argument("key");
-            if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
+            if(!Arrays.asList("fast","keep","advanced","calibrationOff","startOfficial","norwegian","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(LabSheet.chart());
@@ -376,6 +388,14 @@ public final class FlutterHome extends TransferHost {
             case "optionShelf":
                 prefs().edit().putString("optionShelf",(String)call.arguments).apply();
                 result.success(null);break;
+            case "openFrame":
+                try{
+                    Intent launch=InstalledFrame.launcher(this);
+                    if(launch==null)throw new IllegalStateException();
+                    startActivity(launch);
+                    result.success(true);
+                }catch(RuntimeException unavailable){result.success(false);}
+                break;
             case "catalog": submit(result,this::catalog); break;
             case "pick":
                 if(picker!=null){result.error("busy","Picker already open",null);return;}

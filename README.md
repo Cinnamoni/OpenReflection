@@ -63,6 +63,18 @@ The Java checks run seven synthetic scenes on every build. Their minimum scores 
 
 **Each new picture needs a fresh NFC tap.** NFC identifies the frame. Bluetooth carries the image. Editing a picture or opening the review screen leaves the current picture on the frame untouched.
 
+## Use the Reflection Frame defaults
+
+For the manufacturer’s own processing, use **Tools → Open Reflection Frame**, then select the original there. This shortcut opens the other app without sending it your image or edits.
+
+OpenReflection also supports a local compatibility preset. Install [Reflection Frame](https://play.google.com/store/apps/details?id=com.feibi.frame) and restart OpenReflection. Only a matching six-colour Default v2 table enables these options.
+
+- **Looks → sliders → Official** resets the whole editor in one undoable step, including crop, rotation, masks, mixer and effects. It uses centred Fit, 1× zoom, Lanczos3, neutral brightness, 100% contrast and saturation, no sharpening or clarity boost, and full-strength serpentine Floyd–Steinberg with no edge damping.
+- **Colours → Official** changes just the calibration. Other settings remain active.
+- **Settings → Start with Official** uses the preset for new photos. Disable **Start with calibration Off** first. Existing projects keep their saved edits.
+
+The verified asset supplies the 64³ RGB transform, ink selector and six diffusion references. It stays in memory. OpenReflection implements the other processing steps independently. The settings above are compatibility choices and have not been verified as the manufacturer's internal defaults. Different cropping, decoding, resizing or diffusion may change the pixels. If the file is absent or differs from the known fingerprint, the preset is hidden. Local projects with a missing calibration reopen with calibration Off.
+
 ## Fine-tune the result
 
 Quick Edit groups controls under **Frame**, **Looks**, **Colours**, **Image finish** and **Adjust**. Detailed and Clean correspond to Adaptive regional and Adaptive ordered in Pro Edit. The Smooth suggestion uses Adaptive ordered. Older projects and looks using the retired Perceptual finish open with Profile default. Search accepts either name. Favourites stay first. Tap the sliders icon beside the current control to see the section’s options. Unavailable controls explain which settings they need.

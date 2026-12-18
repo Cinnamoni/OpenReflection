@@ -248,12 +248,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         })));
     }catch(e){error(e);}finally{if(mounted)setState(()=>analysing=false);}
   }
-  Map<String,num> get defaults=>{
-    for(int i=0;i<27;i++)'mix$i':0,
-    'Profile':0,'Color':catalog['defaultColor'],'Dither':0,'Texture':0,
-    'light':0,'distanceSim':0,'Filter':0,'rotation':0,'flip':0,'fill':0,'zoom':1,'x':0,'y':0,'paper':0,
-    for(final e in {...adjustments,...details,...pro}.entries)e.key:e.value.last,
-  };
+  Map<String,num> get defaults=>editorDefaults(catalog['defaultColor']);
   @override void initState(){super.initState();load();refreshProjects();}
   @override void dispose(){timer?.cancel();snap.dispose();super.dispose();}
   void error(Object e){
@@ -268,6 +263,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         looksBank=jsonDecode(prefs?['presets']??'{}');
         tags=jsonDecode(data?['projectTags']??'{}');
         catalog=data!;norwegian=catalog["norwegian"]==true;shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
+        for(final edit in [values,...history,...future,if(referenceSettings!=null)referenceSettings!]){
+          if(edit['Color']!=null&&catalog['Color'][edit['Color']]=='')edit['Color']=0;
+        }
         proEdit=prefs?['proEdit']??advanced;
         confirmSend=prefs?['confirmSend']==true;
         if(!sliders.containsKey(adjust))adjust='Brightness';

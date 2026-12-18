@@ -32,7 +32,7 @@ extension _Navigation on _StudioState {
 
   List<String> commands(String group)=>switch(group){
     'Frame'=>['Border','Lanczos3'],
-    'Looks'=>['Profile','Ideas','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
+    'Looks'=>['Profile',if(officialDefaults(catalog)!=null)'Official','Ideas','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
     'Color'=>['Color','Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
     'Dither'=>['Dither','Strength',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
     'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Clarity',
@@ -50,21 +50,24 @@ extension _Navigation on _StudioState {
 
   Future<void> editorMenu(String group)async{
     final general=group=='Tools';
-    final items=general?['Edit mode','History',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),'Reset section'];
+    final items=general?['Edit mode','History',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),'Reset section'];
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
       useSafeArea:true,backgroundColor:surface,builder:(ctx)=>SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
           Center(child:Text(sectionName(group),style:Theme.of(ctx).textTheme.titleLarge)),
           for(final key in items)Builder(builder:(_){
             final help=reason(key);
-            final disabled=help!=null||(!ready&&const ['Lab','History','Mixer','Selective','Report'].contains(key));
+            final disabled=help!=null||(!ready&&const ['Official','Open Reflection Frame','Lab','History','Mixer','Selective','Report'].contains(key));
             final detail=help??(key=='Edit mode'?(proEdit?'Switch to Quick Edit':'Switch to Pro Edit'):
+                key=='Official'?'Reset all edits and framing. Uses the verified table with OpenReflection rendering.':
+                key=='Open Reflection Frame'?'Choose the original photo there to use the manufacturer’s renderer.':
                 key=='Report'?'Rendering diagnostics':null);
             final label=key=='Edit mode'?(proEdit?'Pro Edit':'Quick Edit'):key=='Color'?'Color calibration':
               key=='Dither'?'Dithering method':key;
             return ListTile(enabled:!disabled,
               leading:Icon(categories[key]??(switch(key){
                 'Edit mode'=>Icons.tune,'Saved looks'=>Icons.bookmarks_outlined,
+                'Official'=>Icons.photo_filter_outlined,'Open Reflection Frame'=>Icons.open_in_new,
                 'Reset'=>Icons.restart_alt,_=>Icons.linear_scale,
               }),color:disabled?Colors.white30:accent),
               title:Text(!proEdit&&_simpleTitles.containsKey(key)?sectionName(key):tr(label)),subtitle:detail==null?null:Text(tr(detail)),
@@ -84,6 +87,20 @@ extension _Navigation on _StudioState {
               tab='Adjust';sliderSection='Adjust';adjust='Brightness';
             }
           });
+        }catch(e){error(e);}
+        return;
+      case 'Official':
+        final preset=officialDefaults(catalog);
+        if(preset!=null){
+          remember();
+          values=preset;
+          tab='Color';
+          render(immediate:true);
+        }
+        return;
+      case 'Open Reflection Frame':
+        try{
+          if(await bridge.invokeMethod<bool>('openFrame')!=true&&mounted)notice(context,tr('Reflection Frame is unavailable.'));
         }catch(e){error(e);}
         return;
       case 'Lab':await laboratory();return;

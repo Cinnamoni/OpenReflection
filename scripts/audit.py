@@ -44,7 +44,10 @@ for name in tracked:
     require(not re.search(r'-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[A-Z0-9]{16}',source),
             'Possible credential in ' + name)
     if p.suffix in {'.java','.dart'}:
-        require(not re.search(r'getResourcesForApplication|com\.feibi\.|getPackageArchiveInfo|createPackageContext',source),
+        # One reviewed, hash-pinned adapter reads only the installed default table.
+        adapter = 'android/app/src/main/java/org/openreflection/handoff/InstalledFrame.java'
+        require((name == adapter and name in reviewed) or
+                not re.search(r'getResourcesForApplication|com\.feibi\.|getPackageArchiveInfo|createPackageContext',source),
                 'Review external application access in ' + name)
         require(not re.search(r'(?i)(?:password|api[_-]?key|token)\s*=\s*["\x27][^"\x27]{8,}',source),
                 'Review literal credential in ' + name)

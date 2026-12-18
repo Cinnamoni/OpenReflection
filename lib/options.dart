@@ -182,6 +182,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       if(group=='Recent')return recent.indexOf(name);
       if(starred(id))return -10000+stars.indexOf(name);
       if(widget.category=='Dither')return finishRank(name,id);
+      if(widget.category=='Color'&&name=='Official')return -1;
       if(widget.pro&&widget.category=='Color'&&name=='OpenInk 3')return 1;
       return id*2;
     }

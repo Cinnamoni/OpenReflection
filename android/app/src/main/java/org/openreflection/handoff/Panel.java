@@ -3,6 +3,20 @@ final class Panel {
  private final byte[] data;
  private static final int MAP=18, INDEX=MAP+3*262144;
  private final boolean neutralGuard;
+ // Convert EI41 palette and selector ordering together. The RGB grid is untouched.
+ static Panel fromEI41(byte[] input){
+  if(input.length!=50+4*262144)throw new IllegalArgumentException("Invalid EI41 length");
+  int[] order={0,1,2,3,5,4};
+  byte[] table=new byte[INDEX+262144];
+  for(int i=0;i<6;i++)System.arraycopy(input,32+3*i,table,3*order[i],3);
+  System.arraycopy(input,50,table,MAP,3*262144);
+  for(int i=0;i<262144;i++){
+   int n=input[50+3*262144+i]&255;
+   if(n>=6)throw new IllegalArgumentException("Invalid EI41 ink");
+   table[INDEX+i]=(byte)order[n];
+  }
+  return new Panel(table);
+ }
  private Panel(byte[] data){this(data,false);}
  private Panel(byte[] data,boolean guard){this.data=data;neutralGuard=guard;}
  // Mix the three RGB targets at one source coordinate, retaining the E13 ink

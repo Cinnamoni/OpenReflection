@@ -25,9 +25,24 @@ Map<String,num> restoreEdit(Map source,Map<String,num> base,Map catalog){
 // Empty catalogue slots represent retired algorithms in saved presets.
 Map<String,num> migrateLook(Map input,Map catalog){
   final result=Map<String,num>.from(input)..remove('Viewing distance');
+  final colour=result['Color']?.toInt();
+  final colours=catalog['Color'] as List;
+  if(colour!=null&&(colour<0||colour>=colours.length||colours[colour]==''))result['Color']=0;
   final id=result['Dither']?.toInt();
   final profile=result['Profile']?.toInt()??0;
   final names=catalog[catalog['Profile'][profile]=='Manga'?'Mono':'Dither'] as List;
   if(id!=null&&(id<0||id>=names.length||names[id]==''))result['Dither']=0;
   return result;
+}
+
+Map<String,num> editorDefaults(int colour)=>{
+    for(int i=0;i<27;i++)'mix$i':0,
+    'Profile':0,'Color':colour,'Dither':0,'Texture':0,
+    'light':0,'distanceSim':0,'Filter':0,'rotation':0,'flip':0,'fill':0,'zoom':1,'x':0,'y':0,'paper':0,
+    for(final e in {...adjustments,...details,...pro}.entries)e.key:e.value.last,
+  };
+
+Map<String,num>? officialDefaults(Map catalog){
+  final index=(catalog['Color'] as List).indexOf('Official');
+  return index>0?editorDefaults(index):null;
 }

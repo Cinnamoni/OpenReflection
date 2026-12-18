@@ -3,6 +3,11 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Start with Official':'Start med Official',
+  'Reset all edits and framing. Uses the verified table with OpenReflection rendering.':'Nullstill alle endringer og utsnitt. Bruker den verifiserte tabellen med OpenReflections bildebehandling.',
+  'Open Reflection Frame':'Åpne Reflection Frame',
+  'Choose the original photo there to use the manufacturer’s renderer.':'Velg originalbildet der for å bruke produsentens bildebehandling.',
+  'Reflection Frame is unavailable.':'Reflection Frame er ikke tilgjengelig.',
   'Transfer diagnostics':'Overføringsdiagnostikk',
   'Export PNG':'Eksporter PNG',
   'Save to Favourites':'Lagre som favoritt',
