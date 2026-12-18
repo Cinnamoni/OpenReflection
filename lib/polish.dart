@@ -138,6 +138,8 @@ class _LoadingTile extends StatelessWidget{
 }
 
 String _guide(String name){
+  if(name=='Adaptive ordered')return norwegian?'Jevne overganger med færre hvite prikker i fargede skygger.':
+    'Smooth gradients with fewer white dots in coloured shadows.';
   if(name=='Adaptive regional')return norwegian?'Beskytter konturer og jevner ut fargeflater.':
     'Protects outlines and smooths flat fills. Try this for illustrations.';
   if(name=='No Dithering')return norwegian?'Bruker én av seks farger per piksel uten blanding.':

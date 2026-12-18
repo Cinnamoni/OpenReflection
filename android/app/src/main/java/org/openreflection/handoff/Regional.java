@@ -22,31 +22,9 @@ final class Regional {
         return render(p,strength,edge,mono,true,false,false,false);
     }
 
-    // Separate the mapped target into black, blue, red or green, yellow and white.
-    // Coverage sums to 255. A common neutral component avoids extra colour in greys.
     static int screen(int target,int x,int y,int strength,boolean fine){
-        int r=target>>16&255,g=target>>8&255,b=target&255;
-        int floor=Math.min(r,g),white=Math.min(floor,b);
-        int primary=Math.abs(r-g),blue=b-white,yellow=floor-white;
-        int black=255-primary-blue-floor;
-        int ink=r>=g?3:5;
         int rank=fine?4*Render.bayer[(y&7)*8+(x&7)]+2:ScreenTone.rank(x,y);
-        // Reduce pattern strength by transferring coverage to the largest share.
-        int largest=black,base=0;
-        if(blue>largest){largest=blue;base=4;}
-        if(primary>largest){largest=primary;base=ink;}
-        if(yellow>largest){largest=yellow;base=2;}
-        if(white>largest)base=1;
-        int spare=255*(100-strength);
-        int threshold=(rank*2+1)*25500/512;
-        int sum=black*strength+(base==0?spare:0);
-        if(threshold<sum)return 0;
-        sum+=blue*strength+(base==4?spare:0);
-        if(threshold<sum)return 4;
-        sum+=primary*strength+(base==ink?spare:0);
-        if(threshold<sum)return ink;
-        sum+=yellow*strength+(base==2?spare:0);
-        return threshold<sum?2:1;
+        return InkScreen.pick(target,rank,strength,new int[6]);
     }
 
     // Valid proportions for the minimum-colour decomposition of a mapped RGB.
@@ -67,14 +45,14 @@ final class Regional {
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart){
         int w=FrameTools.width(p),h=p.length/w;
         int[] src=p.clone();
-        if(adaptive){
+        if(adaptive||ordered&&!mono&&strength>0){
             RegionalDetail.prepare(p,src,w,anime);
-            if(anime&&w>=600)RegionalDetail.cells(src,w);
+            if(adaptive&&anime&&w>=600)RegionalDetail.cells(src,w);
         }
         float[] weights=new float[Render.kernels[0].length/3];
         byte[] raw=new byte[p.length/2];
         float[] row=new float[(w+2)*3],next=row.clone();
-        int[] rgb=new int[3];
+        int[] rgb=new int[3],coverage=new int[6];
         for(int y=0;y<h;y++){
             FrameTools.checkpoint(y);
             int dir=(y&1)==0?1:-1;
@@ -100,15 +78,18 @@ final class Regional {
                 int target=neutral?0xff000000|l*0x010101:SpectraRange.map(c);
                 int power=smart?Reflective.strength(strength,l,range,warm,stroke,anime):strength;
                 if(ordered){
-                    // No carry between pixels. Use the finer tonal steps of the 16x16
-                    // grid on gradients and a compact 8x8 grid on textured regions.
-                    int lift=Math.round(detail*edge/100f);
+                    // A single phase across the whole frame prevents visible
+                    // seams when a gradient crosses a texture threshold.
+                    float gain=Math.max(0,Math.min(1,(range-12)/32f));
+                    int lift=Math.round(detail*gain*edge/100f);
                     if(lift!=0){
                         int adjusted=Ultra.rgb((target>>16&255)+lift,(target>>8&255)+lift,(target&255)+lift);
                         target=SpectraRange.map(adjusted);
                     }
-                    int local=stroke?power*(100-edge)/100:power;
-                    int pick=screen(target,x,y,local,range>36&&!warm);
+                    // Smart strength must not jump at a skin or luminance
+                    // threshold within a smooth ramp.
+                    int local=stroke?power*(100-edge)/100:strength+Math.round((power-strength)*gain);
+                    int pick=InkScreen.pick(target,ScreenTone.rank(x,y),local,coverage);
                     p[i]=Photo.palette[pick];
                     raw[i/2]|=(byte)(Photo.codes[pick]<<((i&1)==0?4:0));
                     continue;

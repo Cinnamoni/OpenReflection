@@ -2,6 +2,8 @@
 
 ## 2.00 · Build 200
 
+- Adaptive ordered uses a continuous 16 × 16 screen and reduces high-contrast white dots in coloured shadows. Dot, halftone, stippling, decorative and Bayer 4 × 4 and 16 × 16 screens can mix more than two inks per shade. Monochrome and fixed-ratio patterns keep their intended limits.
+
 - The home screen follows the device theme. The editing canvas stays dark for consistent colour comparison.
 - Browse looks by subject, find the suggested setting by its star and reopen recently previewed options faster.
 - Double-tap a slider to reset it. Reset a whole section from its menu or restore an earlier edit from Tools → History.
