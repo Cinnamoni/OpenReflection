@@ -6,6 +6,8 @@ final class Prism {
     static final String NAME="Prism 6";
     private static class Holder { static final Panel TABLE=Panel.prism(); }
 
+    static Panel base(){return Holder.TABLE;}
+
     static Panel[] append(Panel[] local,Panel official){
         // Keep the optional Official slot reserved, even on a fresh install.
         Panel[] all=java.util.Arrays.copyOf(local,local.length+2);

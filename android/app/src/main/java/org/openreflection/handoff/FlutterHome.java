@@ -49,7 +49,7 @@ public final class FlutterHome extends TransferHost {
     }
     private Panel official;
     private Panel[] calibratedBank(int[] samples){
-        Panel[] local=OpenInk.tables(samples,official);
+        Panel[] local=OpenInk.tables(samples);
         return Prism.append(local,official);
     }
     private synchronized Panel[] bank(){
@@ -57,7 +57,8 @@ public final class FlutterHome extends TransferHost {
         return tables;
     }
     private synchronized Object catalog() {
-        official=InstalledFrame.load(this);
+        boolean enabled=prefs().getBoolean("officialSupport",false);
+        official=enabled?InstalledFrame.load(this):null;
         tables=new Panel[Main.labels.length];
         Map<String,Object> out = new HashMap<>();
         List<String> profiles = new ArrayList<>(), colors = new ArrayList<>();
@@ -72,7 +73,7 @@ public final class FlutterHome extends TransferHost {
         Collections.addAll(colors,SpectraLooks.labels());
         colors.add(official==null?"":"Official");
         colors.add(Prism.NAME);
-        out.put("frameLauncher",InstalledFrame.launcher(this)!=null);
+        out.put("frameLauncher",enabled&&InstalledFrame.launcher(this)!=null);
         out.put("Profile",profiles);
         out.put("Color",colors);
         out.put("Dither",modes(ExtraDither.colour));
@@ -272,8 +273,9 @@ public final class FlutterHome extends TransferHost {
         case "sheet":return sheet(m);
         case "settings":
             Map<String,Object> opts=new HashMap<>();
-            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","startOfficial","confirmSend"})
+            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","officialSupport","startOfficial","confirmSend"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
+            opts.put("officialAvailable",official!=null);
             List<String> banks=new ArrayList<>();
             for(String name:prefs().getAll().keySet())if(name.startsWith("panel."))banks.add(name.substring(6));
             Collections.sort(banks);opts.put("banks",banks);
@@ -282,7 +284,13 @@ public final class FlutterHome extends TransferHost {
             opts.put("presets",prefs().getString("flutterPresets","{}"));return opts;
         case "setting":
             String key=m.argument("key");
-            if(!Arrays.asList("fast","keep","advanced","calibrationOff","startOfficial","norwegian","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
+            if(!Arrays.asList("fast","keep","advanced","calibrationOff","officialSupport","startOfficial","norwegian","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
+            if(key.equals("officialSupport")){
+                boolean on=Boolean.TRUE.equals(m.argument("value"));
+                prefs().edit().putBoolean(key,on).putBoolean("startOfficial",false).apply();
+                catalog();
+                return true;
+            }
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(LabSheet.chart());
@@ -388,6 +396,7 @@ public final class FlutterHome extends TransferHost {
                 result.success(null);break;
             case "openFrame":
                 try{
+                    if(!prefs().getBoolean("officialSupport",false))throw new IllegalStateException();
                     Intent launch=InstalledFrame.launcher(this);
                     if(launch==null)throw new IllegalStateException();
                     startActivity(launch);
@@ -566,6 +575,7 @@ public final class FlutterHome extends TransferHost {
         v.auto=id<0;
         v.mode=v.auto?(selected==0?Look.BASE:0):id;
         v.selectTable(val(m,"Color")-1);
+        if(v.calibration==Main.labels.length&&bank[v.calibration]==null)v.selectTable(-1);
         v.filter=val(m,"Filter");v.texture=val(m,"Texture");
         v.sat=val(m,"Saturation");v.bright=val(m,"Brightness");
         v.contrast=val(m,"Contrast");v.sharp=val(m,"Sharpness");
@@ -619,8 +629,7 @@ public final class FlutterHome extends TransferHost {
         // Display-only choices never alter the six-pigment raster.
         settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
-        if(v.calibration>=0&&v.calibration<Main.labels.length&&bank[Main.labels.length]!=null)
-            settings.put("officialSaturation",1);
+        settings.put("prismRevision",2);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
         byte[] raw=cache.memo.find(settings,bank);

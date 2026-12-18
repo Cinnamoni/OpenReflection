@@ -4,6 +4,8 @@ bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
   'Richer colours and stronger reds. Works without Reflection Frame.':'Fyldigere farger og sterkere rødfarger. Krever ikke Reflection Frame-appen.',
+  'Official support':'Støtte for Official',
+  'Install a compatible Reflection Frame app to use Official.':'Installer en kompatibel versjon av Reflection Frame for å bruke Official.',
   'Start with Official':'Start med Official',
   'Reset all edits and framing. Uses the verified table with OpenReflection rendering.':'Nullstill alle endringer og utsnitt. Bruker den verifiserte tabellen med OpenReflections bildebehandling.',
   'Open Reflection Frame':'Åpne Reflection Frame',

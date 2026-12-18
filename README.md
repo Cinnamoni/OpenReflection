@@ -6,7 +6,7 @@
 
 [![Android build](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml/badge.svg)](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml)
 
-Your images are processed on your phone. You can edit and send local photos offline. **The official Reflection Frame app is optional.** If a compatible version is installed, you can also use its default colour table in OpenReflection.
+Your images are processed on your phone. You can edit and send local photos offline. **The official Reflection Frame app is optional.** To use its default colour table, install a compatible version and turn on **Settings → Official support**.
 
 > This guide covers the 2.00 code on GitHub. The latest published APK may have fewer features. Check the version on the [Releases page](https://github.com/Cinnamoni/OpenReflection/releases).
 
@@ -50,7 +50,7 @@ Prism 6 is an independent calibration inspired by the look of Reflection Frame. 
 
 ## Use Official settings
 
-Already have [Reflection Frame](https://play.google.com/store/apps/details?id=com.feibi.frame) installed? Restart OpenReflection. If it recognises the official app’s Spectra 6 Default v2 colour table, you’ll see **Official** in the editor.
+Already have [Reflection Frame](https://play.google.com/store/apps/details?id=com.feibi.frame) installed? Turn on **Settings → Official support** and return to the editor. This switch is off by default. If it recognises the official app’s Spectra 6 Default v2 colour table, you’ll see **Official** in the editor.
 
 | What you want | Where to tap |
 | --- | --- |
@@ -63,9 +63,9 @@ Already have [Reflection Frame](https://play.google.com/store/apps/details?id=co
 
 OpenReflection reads the verified table from the installed app and keeps it in memory. It uses its own resizing and dithering, so the result can differ from the manufacturer’s app. The shortcut opens that app without sharing your picture or edits.
 
-When **Official** is available, the original 15 built-in colour calibrations automatically move closer to its saturation. Each keeps its own hue and brightness treatment. **Official** itself stays unchanged, and **Off** still bypasses calibration. The match is calculated on your phone when the tables are built, so each photo goes through a single colour table.
+The other 15 built-in colour tables blend 65% Prism 6 with 35% of their original style at each colour. OpenReflection builds each table once and applies one lookup per pixel. Turning Official support on or off leaves these colours unchanged. **Off** bypasses colour calibration.
 
-**Can’t find Official?** The preset is hidden if the app is missing or its table differs from the supported version. Without a verified reference, every built-in calibration keeps its original saturation. Try **Prism 6** for stronger reds or **Natural** for a softer look.
+**Can’t find Official?** Check that support is on and the installed app has the supported table. Switching support off hides Official and the app shortcut, clears **Start with Official** and switches active Official edits to **Off**. Saved looks retain their settings for later use.
 
 ## Get more out of the editor
 

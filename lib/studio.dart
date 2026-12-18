@@ -275,7 +275,10 @@ class _WorkspaceState extends State<Workspace>{
           toggle('confirmSend','Confirm editor sends'),
           toggle('fast','Fast Bluetooth transfer'),
           toggle('advanced','Advanced adjustments'),
-          if(widget.catalog['Color'] is List&&officialDefaults(widget.catalog)!=null&&settings['calibrationOff']!=true)
+          toggle('officialSupport','Official support'),
+          if(settings['officialSupport']==true&&settings['officialAvailable']!=true)
+            ListTile(title:Text(tr('Install a compatible Reflection Frame app to use Official.'))),
+          if(settings['officialSupport']==true&&settings['officialAvailable']==true&&settings['calibrationOff']!=true)
             toggle('startOfficial','Start with Official'),
           toggle('calibrationOff','Start with calibration Off'),
           rowTile(Icons.school_outlined,tr('Getting started'),()=>playTour(context)),

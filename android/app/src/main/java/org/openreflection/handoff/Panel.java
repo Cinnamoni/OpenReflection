@@ -38,39 +38,12 @@ final class Panel {
   }
   return new Panel(result);
  }
- // Keep this table's hue, luma, palette and selector. Only the saturation
- // statistic from the corresponding source cell of the reference is used.
- Panel matchSaturation(Panel reference){
-  byte[] out=data.clone(),ref=reference.data;
-  for(int i=0;i<262144;i++){
-   int sr=i>>12,sg=(i>>6)&63,sb=i&63;
-   if(Cartoon.spread(sr,sg,sb)<=2)continue;
-   int j=MAP+3*i;
-   int r=data[j]&255,g=data[j+1]&255,b=data[j+2]&255;
-   int hi=Math.max(r,Math.max(g,b)),lo=Math.min(r,Math.min(g,b));
-   int span=hi-lo;
-   if(span<4||hi<=12)continue;
-   int x=ref[j]&255,y=ref[j+1]&255,z=ref[j+2]&255;
-   int peak=Math.max(x,Math.max(y,z));
-   if(peak<=12)continue;
-   double sat=(double)span/hi,goal=(double)(peak-Math.min(x,Math.min(y,z)))/peak;
-   // Fade near greys and deep shadows where a tiny RGB change can dominate HSV.
-   double weight=.65*SpectraLooks.ramp((span-4)/28.)*SpectraLooks.ramp((Math.min(hi,peak)-12)/40.);
-   double target=sat+weight*(goal-sat);
-   double luma=(54*r+183*g+19*b)/256.;
-   // Solve target = gain*span / (luma + gain*(hi-luma)).
-   double gain=target*luma/(span-target*(hi-luma));
-   double headroom=Math.min(luma/(luma-lo),(255-luma)/(hi-luma));
-   gain=Math.max(.60,Math.min(gain,Math.min(1.55,headroom)));
-   int a=(int)Math.round(luma+(r-luma)*gain);
-   int d=(int)Math.round(luma+(g-luma)*gain);
-   int e=(int)Math.round(luma+(b-luma)*gain);
-   int max=Math.max(a,Math.max(d,e));
-   double next=(double)(max-Math.min(a,Math.min(d,e)))/max;
-   // Do not let byte rounding move a cell farther from its reference.
-   if(Math.abs(next-goal)>=Math.abs(sat-goal))continue;
-   out[j]=(byte)a;out[j+1]=(byte)d;out[j+2]=(byte)e;
-  }
+ // Blend targets at the same source coordinate. Preserve the style's
+ // selector and ink references, with one lookup per pixel at render time.
+ Panel prismStyle(){
+  byte[] out=data.clone(),base=Prism.base().data;
+  for(int i=MAP;i<INDEX;i++)
+   out[i]=(byte)((65*(base[i]&255)+35*(data[i]&255)+50)/100);
   return new Panel(out,neutralGuard);
  }
  Panel vivid(){
