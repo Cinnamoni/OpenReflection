@@ -47,13 +47,20 @@ class _TapGuideState extends State<_TapGuide> with SingleTickerProviderStateMixi
 class Review extends StatefulWidget {
   final Uint8List image;
   final String title;
-  final bool extra;
-  const Review(this.image,this.title,{this.extra=true,super.key});
+  final bool extra,autoStart;
+  const Review(this.image,this.title,{this.extra=true,this.autoStart=false,super.key});
   @override State<Review> createState()=>_ReviewState();
 }
 
 class _ReviewState extends State<Review>{
   bool locked=false,preparing=false,done=false;
+  @override void initState(){
+    super.initState();
+    if(widget.autoStart){
+      locked=true;preparing=true;
+      WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)run('send');});
+    }
+  }
   String label='Start sending, then tap the frame.',log='';
   int percent=-1;
   Timer? timer;
@@ -267,6 +274,7 @@ class _WorkspaceState extends State<Workspace>{
         group([
           rowTile(Icons.file_open_outlined,'Import .orlook',()=>task(importLook)),
           if(presets.isNotEmpty)rowTile(Icons.ios_share,'Export .orlook',()=>task(exportLook)),
+          toggle('confirmSend','Confirm editor sends'),
           toggle('fast','Fast Bluetooth transfer'),
           toggle('advanced','Advanced adjustments'),
           toggle('calibrationOff','Start with calibration Off'),

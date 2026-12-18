@@ -1,0 +1,131 @@
+part of 'main.dart';
+
+const _sections=['Frame','Looks','Color','Dither','Adjust'];
+
+String? unavailableControl(String key,String method,{bool pc=false,bool texture=false}){
+  switch(key){
+    case 'Texture mix':return texture?null:'Select a texture first';
+    case 'Pixel size':return pc?null:'Enable PC-98 first';
+    case 'Smart strength':return !pc&&const ['Adaptive regional','Adaptive ordered'].contains(method)
+        ?null:'Choose Adaptive regional or Adaptive ordered';
+    case 'Viewing distance':return !pc&&method=='Perceptual'?null:'Choose Perceptual';
+    case 'Pattern size':return !pc&&const ['Honeycomb','Sakura','Star Tone'].contains(method)
+        ?null:'Choose Honeycomb, Star Tone or Sakura';
+    case 'Edges':
+      if(pc)return 'Turn off PC-98 first';
+      if(!RegExp(r'^(Adaptive|Perceptual|Floyd|Serpentine|Atkinson|Stucki|Sierra|Gradient|OKLab|Profile)').hasMatch(method)){
+        return 'Choose a method with edge protection';
+      }
+      return null;
+    case 'Strength':return !pc&&method=='No Dithering'?'Dithering is off':null;
+  }
+  return null;
+}
+
+extension _Navigation on _StudioState {
+  String get section=>switch(tab){
+    'Ideas'||'Profile'||'Filter'||'Texture'=>'Looks',
+    'Adjust'=>sliderSection,
+    _=>tab,
+  };
+  String get method=>options('Dither')[values['Dither']!.toInt()] as String;
+  String? reason(String key)=>unavailableControl(key,method,pc:values['PC-98']==1,texture:values['Texture']!=0);
+
+  List<String> commands(String group)=>switch(group){
+    'Frame'=>['Border','Lanczos3'],
+    'Looks'=>['Profile','Ideas','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
+    'Color'=>['Color','Saturation',if(proEdit)...['Mixer','OLED lift',...details.keys.skip(7)]],
+    'Dither'=>['Dither','Strength',if(proEdit)...['Edges','Smart strength','Viewing distance','Pattern size','PC-98','Pixel size']],
+    'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Clarity',
+      if(proEdit)...['Selective','Exposure','S-curve','Lab range','Text protection']],
+    _=>[],
+  };
+
+  void selectSection(String name){
+    setState((){
+      if(name=='Adjust'){adjust='Brightness';sliderSection='Adjust';}
+      tab=name=='Looks'?'Ideas':name;
+    });
+  }
+
+  Future<void> editorMenu(String group)async{
+    final general=group=='Tools';
+    final items=general?['Edit mode',if(proEdit)...['Lab','History','Simulation',if(advanced)'Report'],'Reset']:commands(group);
+    final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+      useSafeArea:true,backgroundColor:surface,builder:(ctx)=>SafeArea(child:ListView(
+        shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
+          Center(child:Text(tr(group),style:Theme.of(ctx).textTheme.titleLarge)),
+          for(final key in items)Builder(builder:(_){
+            final help=reason(key);
+            final disabled=help!=null||(!ready&&const ['Lab','History','Mixer','Selective','Report'].contains(key));
+            final detail=help??(key=='Edit mode'?(proEdit?'Switch to Quick Edit':'Switch to Pro Edit'):
+                key=='Report'?'Rendering diagnostics':null);
+            final label=key=='Edit mode'?(proEdit?'Pro Edit':'Quick Edit'):key=='Color'?'Color calibration':
+              key=='Dither'?'Dithering method':key;
+            return ListTile(enabled:!disabled,
+              leading:Icon(categories[key]??(switch(key){
+                'Edit mode'=>Icons.tune,'Saved looks'=>Icons.bookmarks_outlined,
+                'Reset'=>Icons.restart_alt,_=>Icons.linear_scale,
+              }),color:disabled?Colors.white30:accent),
+              title:Text(tr(label)),subtitle:detail==null?null:Text(tr(detail)),
+              trailing:disabled?const Icon(Icons.info_outline):const Icon(Icons.chevron_right),
+              onTap:disabled?null:()=>Navigator.pop(ctx,key));
+          }),
+        ])));
+    if(!mounted||selection==null)return;
+    switch(selection){
+      case 'Edit mode':
+        final next=!proEdit;
+        try{
+          await bridge.invokeMethod('setting',{'key':'proEdit','value':next});
+          if(mounted)setState((){
+            proEdit=next;
+            if(!next&&(tab=='Texture'||tab=='Filter'||tab=='Adjust')){
+              tab='Adjust';sliderSection='Adjust';adjust='Brightness';
+            }
+          });
+        }catch(e){error(e);}
+        return;
+      case 'Lab':await laboratory();return;
+      case 'History':await timeline();return;
+      case 'Simulation':await simulation();return;
+      case 'Report':await report();return;
+      case 'Saved looks':await looks();return;
+      case 'Mixer':await mixer();return;
+      case 'Selective':await local();return;
+      case 'Reset':change(defaults);return;
+      case 'Ideas':setState(()=>tab='Ideas');return;
+      case 'Profile':case 'Filter':case 'Texture':case 'Color':case 'Dither':
+        setState(()=>tab=selection);
+        await browse();return;
+      default:
+        setState((){sliderSection=group;adjust=selection;tab='Adjust';});
+    }
+  }
+
+  Widget optionsBar(){
+    final group=section;
+    final stale=tab=='Adjust'&&(reason(adjust)!=null||!commands(group).contains(adjust));
+    return Row(children:[
+      Expanded(child:stale?TextButton(onPressed:()=>editorMenu(group),
+        child:Text(tr(reason(adjust)??'Choose a setting'))):tools()),
+      IconButton(tooltip:'$group options',onPressed:()=>editorMenu(group),
+        icon:const Icon(Icons.tune,color:accent)),
+    ]);
+  }
+
+  Widget sectionBar()=>ColoredBox(color:Colors.black26,child:SizedBox(height:72,child:Padding(
+    padding:const EdgeInsets.symmetric(horizontal:4,vertical:5),child:Row(children:[
+      for(final key in _sections)Expanded(child:Semantics(selected:key==section,child:TextButton(
+        style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),
+          minimumSize:const Size(0,58),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17)),
+          backgroundColor:key==section?accent:Colors.transparent,
+          foregroundColor:key==section?Colors.black:Colors.white70),
+        onPressed:()=>selectSection(key),
+        child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+          Icon(categories[key],size:22),const SizedBox(height:3),
+          Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(key),
+            style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))))
+        ])))),
+    ]))));
+}

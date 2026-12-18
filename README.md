@@ -33,7 +33,7 @@ The dashboard lists local projects. **Continue editing** opens the latest one. U
 
 ## Rendering controls
 
-Enable **Advanced adjustments** in Studio. In **Adjust**, try **OLED lift** on luminous artwork and **Smart strength** with Adaptive regional or Adaptive ordered. Both default to off. Auto can test these options alongside conventional dithers and rank the three highest-scoring previews. Scores use local colour, grain, contrast, edge and gradient estimates.
+Switch to **Pro Edit**. Try **Color → OLED lift** on luminous artwork and **Dither → Smart strength** with Adaptive regional or Adaptive ordered. Both default to off. Auto can test these options alongside conventional dithers and rank the three highest-scoring previews. Scores use local colour, grain, contrast, edge and gradient estimates.
 
 The **Report** tool shows a source-crop warning map, nominal pigment counts, neighbouring dot changes, estimated colour error and stage timings. The map does not change the transmitted image. Disk caching is limited to thumbnail rasters. Each full transfer still requires a full render in the current session.
 
@@ -52,7 +52,13 @@ The Java checks run seven synthetic scenes on every build. Their minimum scores 
 
 ## Fine-tune the result
 
-Swipe across the editor’s bottom toolbar to find more controls. Tap an option to apply it or hold its thumbnail to inspect a larger preview.
+The fixed toolbar contains **Frame**, **Looks**, **Color**, **Dither** and **Adjust**. Tap the sliders icon beside the current control to see the section’s options. Unavailable controls explain which settings they need.
+
+Use **Tools** (the three dots) to switch between **Quick Edit** and **Pro Edit**. The choice persists and switching keeps all edits. Pro adds the mixer, selective editing, filters, textures and advanced sliders. Its Tools menu also contains Lab, History and Simulation. Report requires Advanced adjustments in Studio.
+
+Tap **Send** in the editor to start waiting for the NFC tap. Enable **Studio → Confirm editor sends** to review first. You can also use **Done → Continue to send** at any time.
+
+Tap an option to apply it or hold its thumbnail to inspect a larger preview.
 
 | If you want to… | Try this |
 | --- | --- |
@@ -62,10 +68,10 @@ Swipe across the editor’s bottom toolbar to find more controls. Tap an option 
 | Find a favourite | Tap a profile, calibration or dithering name below the preview. Tap the heart on a thumbnail to pin it to the top. **Recent** shows the last eight choices in that category. |
 | See more of the image | Tap the down arrow next to **E Ink preview** to collapse the dock. Tap the up arrow to bring it back. |
 | Compare dot patterns | In **Dither**, try **Adaptive regional** for smooth transitions, **Adaptive ordered** for a regular pattern or **Perceptual** to refine how neighbouring dots blend. |
-| Tune Perceptual for viewing distance | Enable **Advanced adjustments**, then open **Adjust → Viewing distance**. Choose 30 cm, 60 cm (default), 1 m or 2 m. Only Perceptual uses this setting. |
+| Tune Perceptual for viewing distance | Select Perceptual in **Pro Edit**, then open **Dither → Viewing distance**. Choose 30 cm, 60 cm (default), 1 m or 2 m. Only Perceptual uses this setting. |
 | Inspect individual dots | Hold and drag on the preview. Use the magnifier menu for 2×, 4× or 8×. Turn on **E Ink preview** to see simulated pigments. |
 | Compare two edits up close | Tap **Pin A**, change the settings, then tap **A/B**. Drag the divider, pinch to zoom, double-tap for 1:1 pixels and choose **Use A** or **Use B**. |
-| Reuse your settings | Open **Looks → Save current look**. On another photo, open **Looks** and tap the saved thumbnail. Your new crop stays in place. |
+| Reuse your settings | Open **Looks → sliders → Saved looks → Save current look**. On another photo, open **Looks** and tap the saved thumbnail. Your new crop stays in place. |
 
 **How accurate is the preview?** The optional **E Ink preview** simulates the appearance of the pigments on paper. It affects only the phone preview. Room lighting and individual panels can change how the physical picture looks. Auto’s scores estimate colour accuracy, detail and grain from smaller drafts. The final image is rendered at 1200 × 1600.
 

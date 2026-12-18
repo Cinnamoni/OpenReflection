@@ -14,6 +14,7 @@ part 'workbench.dart';
 part 'local.dart';
 part 'polish.dart';
 part 'lab.dart';
+part 'navigation.dart';
 part 'sharing.dart';
 part 'organise.dart';
 
@@ -103,8 +104,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Map<String,num>? referenceSettings;
   double split=.5;
   Map catalog={};
-  bool advanced=false;
-  Map<String,List<int>> get sliders=>{...adjustments,...details,if(advanced)...pro};
+  bool advanced=false,proEdit=false,confirmSend=false,openingTransfer=false;
+  String sliderSection='Adjust';
+  Map<String,List<int>> get sliders=>{...adjustments,...details,if(proEdit||advanced)...pro};
   Future<void> studio()async{
     final snap=await snapshot();
     if(!mounted)return;
@@ -267,6 +269,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         looksBank=jsonDecode(prefs?['presets']??'{}');
         tags=jsonDecode(data?['projectTags']??'{}');
         catalog=data!;norwegian=catalog["norwegian"]==true;shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
+        proEdit=prefs?['proEdit']??advanced;
+        confirmSend=prefs?['confirmSend']==true;
         if(!sliders.containsKey(adjust))adjust='Brightness';
       });
     } catch(e){error(e);}
@@ -319,6 +323,16 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       if(mounted&&id==generation&&ready)return savedSnapshot=bytes;
     }catch(e){error(e);}
     return null;
+  }
+  Future<void> sendDirect()async{
+    if(!ready||analysing||openingTransfer)return;
+    final ticket=generation;
+    setState(()=>openingTransfer=true);
+    try{
+      final image=await snapshot();
+      if(!mounted||image==null||!ready||!editing||ticket!=generation)return;
+      await openPage<bool>(context,Review(image,'Review photo',extra:false,autoStart:!confirmSend));
+    }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
   Future<void> review()async{
     final bytes=await snapshot();
@@ -646,9 +660,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     if(tab=='Adjust'){
       final range=sliders[adjust]!;
       return Row(children:[
-        PopupMenuButton<String>(initialValue:adjust,onSelected:(s)=>setState(()=>adjust=s),
-          itemBuilder:(_)=>[for(final key in sliders.keys)PopupMenuItem(value:key,child:Text(tr(key)))],
-          child:Row(children:[Text(tr(adjust)),const Icon(Icons.expand_more)])),
+        SizedBox(width:88,child:TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero),
+          onPressed:()=>editorMenu(sliderSection),child:Text(tr(adjust),maxLines:2,
+            textAlign:TextAlign.center,overflow:TextOverflow.ellipsis))),
         Expanded(child:Slider(divisions:adjust=='Viewing distance'?3:null,min:range.first.toDouble(),max:range[1].toDouble(),
           value:values[adjust]!.toDouble(),onChangeStart:(_)=>beginDrag(['Brightness','Contrast','Saturation'].contains(adjust)),
           onChangeEnd:(_)=>render(),
@@ -699,24 +713,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           child:Material(type:MaterialType.transparency,child:Column(mainAxisSize:MainAxisSize.min,children:[
             SizedBox(height:72,child:Padding(padding:const EdgeInsets.symmetric(horizontal:10),
               child:Center(child:AnimatedSwitcher(duration:const Duration(milliseconds:160),
-                child:KeyedSubtree(key:ValueKey(tab),child:tools()))))),
+                child:KeyedSubtree(key:ValueKey(tab),child:optionsBar()))))),
             const Divider(height:1,color:Colors.white12),
-            ColoredBox(color:Colors.black26,child:SizedBox(height:72,child:ListView(
-              padding:const EdgeInsets.symmetric(horizontal:6,vertical:5),
-              scrollDirection:Axis.horizontal,children:[
-              for(final e in categories.entries)if(advanced||e.key!='Report')TextButton(
-                style:TextButton.styleFrom(
-                  minimumSize:const Size(68,58),padding:const EdgeInsets.symmetric(horizontal:9),
-                  shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18)),
-                  backgroundColor:e.key==tab?accent:Colors.transparent,
-                  foregroundColor:e.key==tab?Colors.black:Colors.white70),
-                onPressed:e.key=='Lab'?(ready?laboratory:null):e.key=='Report'?(ready?report:null):e.key=='Selective'?(ready?local:null):e.key=='Simulation'?simulation:
-                  e.key=='History'?(ready?timeline:null):e.key=='Looks'?looks:e.key=='Mixer'?(ready?mixer:null):()=>setState(()=>tab=e.key),
-                child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-                  Icon(e.value,size:22),const SizedBox(height:3),
-                  Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(e.key),
-                    style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))))])),
-            ]))),
+            sectionBar(),
           ]))))));
   @override Widget build(BuildContext context)=>PopScope(
     canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop)setState(()=>editing=false);},
@@ -727,10 +726,15 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           values.isNotEmpty?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),onPressed:ready?home:null):
           IconButton(tooltip:'Studio',
             icon:const Icon(Icons.apps),onPressed:busy||picking||catalog.isEmpty?null:studio),
-        title:editing?TextButton.icon(onLongPress:timing,onPressed:ready&&!analysing?smartAuto:null,icon:const Icon(Icons.auto_awesome),label:Text(analysing?'…':'Auto')):GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
+        titleSpacing:0,
+        title:editing?TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero,minimumSize:const Size(42,48)),
+          onLongPress:timing,onPressed:ready&&!analysing?smartAuto:null,child:Text(analysing?'…':'Auto')):GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
         actions:editing?[
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),onPressed:()=>step(true),icon:const Icon(Icons.redo)),
-          IconButton(tooltip:tr('Reset'),onPressed:()=>change(defaults),icon:const Icon(Icons.restart_alt)),
+          IconButton(tooltip:tr('Tools'),onPressed:()=>editorMenu('Tools'),icon:const Icon(Icons.more_horiz)),
+          Padding(padding:const EdgeInsets.symmetric(vertical:8),child:FilledButton(
+            style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:12)),
+            onPressed:ready&&!analysing&&!openingTransfer?sendDirect:null,child:Text(tr('Send')))),
           TextButton(onPressed:ready&&!analysing?()=>setState(()=>editing=false):null,child:Text(tr('Done'))),
         ]:values.isEmpty?[TextButton(onPressed:()async{
           final next=!norwegian;

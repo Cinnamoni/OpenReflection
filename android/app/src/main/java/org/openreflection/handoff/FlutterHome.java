@@ -261,16 +261,17 @@ public final class FlutterHome extends TransferHost {
         case "sheet":return sheet(m);
         case "settings":
             Map<String,Object> opts=new HashMap<>();
-            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff"})
+            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","confirmSend"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
             List<String> banks=new ArrayList<>();
             for(String name:prefs().getAll().keySet())if(name.startsWith("panel."))banks.add(name.substring(6));
             Collections.sort(banks);opts.put("banks",banks);
+            opts.put("proEdit",prefs().getBoolean("proEdit",prefs().getBoolean("advanced",false)));
             opts.put("recent",prefs().contains("recentBook"));
             opts.put("presets",prefs().getString("flutterPresets","{}"));return opts;
         case "setting":
             String key=m.argument("key");
-            if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian").contains(key))throw new IllegalArgumentException();
+            if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","confirmSend","proEdit").contains(key))throw new IllegalArgumentException();
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(LabSheet.chart());
