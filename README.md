@@ -35,6 +35,7 @@ Swipe across the editor’s bottom toolbar to find more controls. Tap an option 
 | Bring out purples and pinks | Try **Profile → Orchid** and **Color → Amethyst 6**. |
 | Keep line art sharp | Start with **Anime** for colour illustrations or **Manga** for monochrome artwork. |
 | Compare dot patterns | In **Dither**, try **Adaptive regional** for smooth transitions, **Adaptive ordered** for a regular pattern or **Perceptual** to refine how neighbouring dots blend. |
+| Tune Perceptual for viewing distance | Enable **Advanced adjustments**, then open **Adjust → Viewing distance**. Choose 30 cm, 60 cm (default), 1 m or 2 m. Only Perceptual uses this setting. |
 | Compare two edits up close | Tap **Pin A**, change the settings, then tap **A/B**. Drag the divider, pinch to zoom and choose **Use A** or **Use B**. |
 | Reuse your settings | Open **Looks → Save current look**. On another photo, open **Looks** and tap the saved thumbnail. Your new crop stays in place. |
 

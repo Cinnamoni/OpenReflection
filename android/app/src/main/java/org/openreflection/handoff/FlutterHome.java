@@ -463,6 +463,8 @@ public final class FlutterHome extends TransferHost {
         v.sat=val(m,"Saturation");v.bright=val(m,"Brightness");
         v.contrast=val(m,"Contrast");v.sharp=val(m,"Sharpness");
         v.clarity=val(m,"Clarity");v.strength=val(m,"Strength");
+        Number distance=m.argument("Viewing distance");
+        if(distance!=null)v.viewDistance=Math.max(0,Math.min(3,distance.intValue()));
         v.mat=val(m,"Border")*2;v.textureAmount=val(m,"Texture mix");
         v.patternSize=val(m,"Pattern size");v.lanczos=val(m,"Lanczos3")==1;
         if(val(m,"Edges")>=0)v.setEdges(val(m,"Edges"));

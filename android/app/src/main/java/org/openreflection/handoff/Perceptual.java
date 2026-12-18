@@ -11,17 +11,23 @@ final class Perceptual {
     }
     static double distance(double[] a,double[] b){
         double l=a[0]-b[0],u=a[1]-b[1],v=a[2]-b[2];
-        return l*l+1.35*(u*u+v*v);
+        // Cross product emphasises hue errors in saturated mixtures.
+        double hue=a[1]*b[2]-a[2]*b[1];
+        return l*l+1.35*(u*u+v*v)+6*hue*hue;
     }
     static int colourCost(int ink,int r,int g,int b){
         int c=Photo.palette[ink],x=r-(c>>16&255),y=g-(c>>8&255),z=b-(c&255);
         return x*x+y*y+z*z;
     }
     static byte[] raster(int[] p,int strength,int edge,boolean mono){
+        return raster(p,strength,edge,mono,1,Studio.PAPER);
+    }
+    static byte[] raster(int[] p,int strength,int edge,boolean mono,int distance,int[] paper){
         int[] target=p.clone();
         byte[] raw=Regional.seed(p,strength,edge,mono);
         if(strength==0)return raw;
         int w=FrameTools.width(p),h=p.length/w;
+        Vision model=new Vision(distance,paper,w);
         // Windows overlap by half their width. Each dot affects four windows.
         int stride=w/2;
         int[] sums=new int[stride*(h/2)];
@@ -71,6 +77,11 @@ final class Perceptual {
                     double loss=0;
                     for(int block:blocks)loss+=distance(aims[block],mixtures[sums[block]+delta]);
                     if(!mono)loss+=colourCost(j,r,g,b)*1.1e-8;
+                    if(!mono){
+                        double grain=0;
+                        for(int d:model.steps)grain+=model.grain[j][Vision.ink(raw,i+d)];
+                        loss+=model.near*.0015*grain;
+                    }
                     if(j!=old){
                         int share=Regional.share(mapped,j);
                         if(contrast<24&&share==0)continue;
@@ -86,6 +97,7 @@ final class Perceptual {
                 p[i]=Photo.palette[pick];
             }
         }
+        if(w>=600&&strength>=70)model.refine(p,target,raw,w,edge,mono);
         return raw;
     }
 }

@@ -24,7 +24,7 @@ const details={
   'Border':[0,120,0],'Lanczos3':[0,1,1],'PC-98':[0,1,0],'Pixel size':[2,10,4],
   'Red':[-100,100,0],'Yellow':[-100,100,0],'Green':[-100,100,0],'Cyan':[-100,100,0],'Blue':[-100,100,0],'Purple':[-100,100,0],'Shadows':[-100,100,0],'Highlights':[-100,100,0]
 };
-const pro={'Exposure':[-20,20,0],'S-curve':[0,100,0],'Lab range':[0,100,0],'Text protection':[0,1,0]};
+const pro={'Viewing distance':[0,3,1],'Exposure':[-20,20,0],'S-curve':[0,100,0],'Lab range':[0,100,0],'Text protection':[0,1,0]};
 const categories = {
   'Frame': Icons.crop_rotate, 'Profile': Icons.auto_awesome_outlined,
   'Looks': Icons.collections_bookmark_outlined, 'Color': Icons.palette_outlined, 'Dither': Icons.grain,
@@ -555,7 +555,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         PopupMenuButton<String>(initialValue:adjust,onSelected:(s)=>setState(()=>adjust=s),
           itemBuilder:(_)=>[for(final key in sliders.keys)PopupMenuItem(value:key,child:Text(key))],
           child:Row(children:[Text(adjust),const Icon(Icons.expand_more)])),
-        Expanded(child:Slider(min:range.first.toDouble(),max:range[1].toDouble(),
+        Expanded(child:Slider(divisions:adjust=='Viewing distance'?3:null,min:range.first.toDouble(),max:range[1].toDouble(),
           value:values[adjust]!.toDouble(),onChangeStart:(_)=>beginDrag(['Brightness','Contrast','Saturation'].contains(adjust)),
           onChangeEnd:(_)=>render(),
           onChanged:(v){
@@ -563,7 +563,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             setState(()=>values[adjust]=v.round());
             draft(interactiveWidth);
           })),
-        Text(values[adjust]==-1?'Auto':range[1]==1?(values[adjust]==1?'On':'Off'):'${values[adjust]}'),
+        Text(adjust=='Viewing distance'?const ['30 cm','60 cm','1 m','2 m'][(values[adjust]??1).toInt().clamp(0,3).toInt()]:values[adjust]==-1?'Auto':range[1]==1?(values[adjust]==1?'On':'Off'):'${values[adjust]}'),
       ]);
     }
     return ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17)),

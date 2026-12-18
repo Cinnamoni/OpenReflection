@@ -34,6 +34,7 @@ class Look {
   int[] mixer;
   static final int REGIONAL=101,ORDERED=102,PERCEPTUAL=103;
   int calibration=-1;
+  int viewDistance=1;
   void resetDither(){
    auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
   }
@@ -55,7 +56,7 @@ class Look {
    }
    if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==PERCEPTUAL)){
     applyTable(pixels,map);
-    if(mode==PERCEPTUAL)return Perceptual.raster(pixels,strength,edges(),profile==Profile.MANGA);
+    if(mode==PERCEPTUAL)return Perceptual.raster(pixels,strength,edges(),profile==Profile.MANGA,viewDistance,map==null?Studio.PAPER:paper);
     if(mode==ORDERED)return Regional.ordered(pixels,strength,edges(),profile==Profile.MANGA);
     return Regional.raster(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME);
    }
