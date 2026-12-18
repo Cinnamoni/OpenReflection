@@ -38,7 +38,10 @@ class Look {
    auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
   }
   static void applyTable(int[] pixels,Panel map){
-   if(map!=null)for(int i=0;i<pixels.length;i++)pixels[i]=map.mapped(pixels[i]);
+   if(map!=null)for(int i=0;i<pixels.length;i++){
+    if((i&4095)==0)FrameTools.checkpoint(0);
+    pixels[i]=map.mapped(pixels[i]);
+   }
   }
   void preparePC(int[] pixels,Panel[] panels){
    applyTable(pixels,selectedTable(panels));

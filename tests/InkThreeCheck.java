@@ -14,6 +14,11 @@ class InkThreeCheck {
             int grey=p.mapped(i*65793);
             assert (grey&255)==(grey>>8&255)&&(grey&255)==(grey>>16&255);
         }
+        int[] strip=new int[120*160];
+        for(int i=0;i<strip.length;i++)strip[i]=i%120<20?0xffaa00dd:0xff88898a;
+        p.raster(strip,100,0);
+        for(int i=0;i<strip.length;i++)if(i%120>=20)
+            assert strip[i]==Photo.palette[0]||strip[i]==Photo.palette[1];
         int violet=p.mapped(0xff9940ca);
         assert (violet&255)>(violet>>16&255)&&(violet>>16&255)>(violet>>8&255);
         assert violet!=tables[0].mapped(0xff9940ca);

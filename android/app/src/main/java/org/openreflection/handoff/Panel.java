@@ -2,7 +2,9 @@ package org.openreflection.handoff;
 final class Panel {
  private final byte[] data;
  private static final int MAP=18, INDEX=MAP+3*262144;
- private Panel(byte[] data){this.data=data;}
+ private final boolean neutralGuard;
+ private Panel(byte[] data){this(data,false);}
+ private Panel(byte[] data,boolean guard){this.data=data;neutralGuard=guard;}
  // Mix the three RGB targets at one source coordinate, retaining the E13 ink
  // selector. No second lookup or post-dither correction is needed.
  Panel derive(int style,Panel nine,Panel el){
@@ -92,7 +94,7 @@ final class Panel {
    int pos=MAP+i*3;
    output[pos]=(byte)(c>>16);output[pos+1]=(byte)(c>>8);output[pos+2]=(byte)c;
   }
-  return new Panel(output);
+  return new Panel(output,true);
  }
  Panel calibrate(OpenInk model,int style){
   byte[] output=data.clone();
@@ -126,7 +128,15 @@ final class Panel {
      rgb[k]=Math.max(0,Math.min(255,value));
      key=(key<<6)|((int)rgb[k]>>2);
     }
-    int pick=data[INDEX+key],n=pick;
+    int pick=data[INDEX+key];
+    if(neutralGuard&&SpectraRange.neutral(c)){
+     float luma=(54*rgb[0]+183*rgb[1]+19*rgb[2])/256f;
+     if((c&0xffffff)==0)luma=0;
+     if((c&0xffffff)==0xffffff)luma=255;
+     rgb[0]=rgb[1]=rgb[2]=luma;
+     pick=luma>=127.5f?1:0;
+    }
+    int n=pick;
     pixels[i]=Photo.palette[n];raw[i/2]|=(byte)(Photo.codes[n]<<((i&1)==0?4:0));
     for(int j=0;j<12;j+=3){
      int dx=dir*Render.kernels[0][j],dy=Render.kernels[0][j+1];

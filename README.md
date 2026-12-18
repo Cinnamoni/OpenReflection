@@ -10,7 +10,7 @@ The frame’s Spectra 6 display uses six pigments — black, white, red, yellow,
 
 - A 13.3-inch Reflection Frame with a 1200 × 1600 Spectra 6 display. Compatibility with other models is unconfirmed.
 - An Android phone running Android 12 or later with NFC and Bluetooth Low Energy. The build instructions below target ARM64 phones.
-- OpenReflection installed on your phone. [Download version 1.00 and its checksums](https://github.com/Cinnamoni/OpenReflection/releases/tag/v1.00). If you don’t have an APK, [build the app from source](#build-the-app-from-source).
+- OpenReflection installed on your phone. [Download the latest APK and checksums](https://github.com/Cinnamoni/OpenReflection/releases/latest). If you don’t have an APK, [build the app from source](#build-the-app-from-source).
 
 Image processing happens on your phone. You can edit and send pictures without an internet connection or the official Frame app. There is currently no iOS version.
 
@@ -54,6 +54,14 @@ Tap **Open Studio** on the main screen. If you’re editing, tap **Done** first.
 - **The tap isn’t detected.** Wait for the NFC prompt, then slowly move the back of your phone over the frame’s NFC corner. If prompted, lift the phone before tapping again.
 - **The tap works but the transfer doesn’t start.** Check that Bluetooth is on and OpenReflection has the Android **Nearby devices** permission. Keep the phone close and start a new send.
 - **The previous picture is still visible.** Let the transfer finish and give the display time to refresh before sending another image.
+
+## Changes on main since version 1.00
+
+In **Color**, choose **OpenInk 3** for OKLab colour correction. It uses the existing six reference inks and any saved camera calibration, including the 45 mixture patches when available. To compare it with the original Spectra 6 setting, tap the split icon beside the colour name. Drag the divider, pinch to zoom and choose A or B. Other edits stay the same. The default colour setting is unchanged.
+
+During edits, draft size adapts to recent render times. Repeated settings can reuse cached image data. The final transfer always requires the 1200 × 1600 render. Long-press Auto to inspect draft and final timings on your phone.
+
+See [release signing and upgrades](docs/signing.md) for the one-time setup and release workflow.
 
 ## Build the app from source
 
