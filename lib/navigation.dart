@@ -34,7 +34,7 @@ extension _Navigation on _StudioState {
   List<String> commands(String group)=>switch(group){
     'Frame'=>['Border','Lanczos3'],
     'Looks'=>['Profile','Ideas','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
-    'Color'=>['Color','Saturation',if(proEdit)...['Mixer','OLED lift',...details.keys.skip(7)]],
+    'Color'=>['Color','Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
     'Dither'=>['Dither','Strength',if(proEdit)...['Edges','Smart strength','Viewing distance','Pattern size','PC-98','Pixel size']],
     'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Clarity',
       if(proEdit)...['Selective','Exposure','S-curve','Lab range','Text protection']],
@@ -67,7 +67,7 @@ extension _Navigation on _StudioState {
                 'Edit mode'=>Icons.tune,'Saved looks'=>Icons.bookmarks_outlined,
                 'Reset'=>Icons.restart_alt,_=>Icons.linear_scale,
               }),color:disabled?Colors.white30:accent),
-              title:Text(tr(label)),subtitle:detail==null?null:Text(tr(detail)),
+              title:Text(!proEdit&&_simpleTitles.containsKey(key)?sectionName(key):tr(label)),subtitle:detail==null?null:Text(tr(detail)),
               trailing:disabled?const Icon(Icons.info_outline):const Icon(Icons.chevron_right),
               onTap:disabled?null:()=>Navigator.pop(ctx,key));
           }),
@@ -109,7 +109,7 @@ extension _Navigation on _StudioState {
     return Row(children:[
       Expanded(child:stale?TextButton(onPressed:()=>editorMenu(group),
         child:Text(tr(reason(adjust)??'Choose a setting'))):tools()),
-      IconButton(tooltip:'$group options',onPressed:()=>editorMenu(group),
+      IconButton(tooltip:'${sectionName(group)} options',onPressed:()=>editorMenu(group),
         icon:const Icon(Icons.tune,color:accent)),
     ]);
   }
@@ -124,7 +124,7 @@ extension _Navigation on _StudioState {
         onPressed:()=>selectSection(key),
         child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
           Icon(categories[key],size:22),const SizedBox(height:3),
-          Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(key),
+          Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(sectionName(key),
             style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))))
         ])))),
     ]))));

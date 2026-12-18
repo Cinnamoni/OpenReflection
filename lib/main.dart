@@ -15,6 +15,7 @@ part 'local.dart';
 part 'polish.dart';
 part 'lab.dart';
 part 'navigation.dart';
+part 'beginner.dart';
 part 'sharing.dart';
 part 'organise.dart';
 
@@ -106,7 +107,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Map catalog={};
   bool advanced=false,proEdit=false,confirmSend=false,openingTransfer=false;
   String sliderSection='Adjust';
-  Map<String,List<int>> get sliders=>{...adjustments,...details,if(proEdit||advanced)...pro};
+  Map<String,List<int>> get sliders=>{...adjustments,...details,'OLED lift':pro['OLED lift']!,if(proEdit||advanced)...pro};
   Future<void> studio()async{
     final snap=await snapshot();
     if(!mounted)return;
@@ -124,6 +125,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   }
   Map<String,num> values={};
   final future=<_Edit>[];
+  int suggested=-1;
+  bool didTour=false;
+  String ideasFor='';
   List<_Edit> ideas=[];
   final miniatures=<String,Uint8List>{};
   String project='';
@@ -273,6 +277,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         confirmSend=prefs?['confirmSend']==true;
         if(!sliders.containsKey(adjust))adjust='Brightness';
       });
+      if(mounted&&catalog['showTour']==true&&values.isEmpty&&!didTour){didTour=true;await playTour(context);}
     } catch(e){error(e);}
   }
   Future<void> pick({_Edit? look})async{
@@ -309,7 +314,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     final input=await bridge.invokeMethod<List>('source');
     if(!mounted)return;
     project=DateTime.now().microsecondsSinceEpoch.toString();
-    ideas=[];miniatures.clear();future.clear();
+    ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
     original=input;reference=null;referenceSettings=null;values={...defaults,...?look};history.clear();
     texture=null;proof=null;editing=true;folded=false;tab='Ideas';render(immediate:true);
   }
@@ -348,7 +353,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   String describe(Map<String,num> v){
     final name=catalog['Profile'][v['Profile']];
     final dither=catalog[name=='Manga'?'Mono':'Dither'][v['Dither']];
-    return "$name · ${catalog['Color'][v['Color']]} · $dither";
+    return [name,optionName('Color',catalog['Color'][v['Color']],proEdit),
+      optionName('Dither',dither,proEdit)].join(' · ');
   }
   Future<void> compare()async{
     final a=reference,settings=referenceSettings,b=await snapshot();
@@ -381,7 +387,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       final b=await sample(newer);
       if(!mounted||ticket!=generation||!editing)return;
       if(a==null||b==null)throw StateError('Could not prepare both colour previews.');
-      final choice=await openPage<int>(context,_ProofPair(a,b,'OpenInk 2 · Spectra 6','OpenInk 3',allowSwap:false));
+      final choice=await openPage<int>(context,_ProofPair(a,b,proEdit?'OpenInk 2 · Spectra 6':tr('Natural'),proEdit?'OpenInk 3':tr('Perceptual Colour'),allowSwap:false));
       if(mounted&&ticket==generation&&choice!=null)change({'Color':choice==0?older:newer});
     }catch(e){if(mounted)error(e);}
     finally{if(mounted)setState(()=>comparingInk=false);}
@@ -458,7 +464,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         if(result==null)throw StateError('Preview interrupted');
         if(result is Map)finalTime=metrics(result,clock);
         setState((){displayResult(result);busy=false;});
-        if(ideas.isEmpty)prepareIdeas(ticket);
+        if(ideas.isEmpty||ideaKey!=ideasFor)prepareIdeas(ticket);
         saveProject(image:true);
       }catch(e){
         if(!mounted||ticket!=generation)return;
@@ -546,7 +552,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     }
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
       useSafeArea:true,showDragHandle:true,backgroundColor:surface,
-      builder:(_)=>_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,shelf:shelf));
+      builder:(_)=>_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,shelf:shelf,pro:proEdit));
     if(choice==null||!mounted)return;
     change(candidate(choice));
     try{
@@ -661,7 +667,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       final range=sliders[adjust]!;
       return Row(children:[
         SizedBox(width:88,child:TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero),
-          onPressed:()=>editorMenu(sliderSection),child:Text(tr(adjust),maxLines:2,
+          onPressed:()=>editorMenu(sliderSection),child:Text(sectionName(adjust),maxLines:2,
             textAlign:TextAlign.center,overflow:TextOverflow.ellipsis))),
         Expanded(child:Slider(divisions:adjust=='Viewing distance'?3:null,min:range.first.toDouble(),max:range[1].toDouble(),
           value:values[adjust]!.toDouble(),onChangeStart:(_)=>beginDrag(['Brightness','Contrast','Saturation'].contains(adjust)),
@@ -676,9 +682,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     }
     return ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17)),
       tileColor:const Color(0xff34313d),onTap:browse,leading:Icon(categories[tab],color:accent),
-      title:Text(options(tab)[values[tab]!.toInt()],maxLines:1,overflow:TextOverflow.ellipsis),
+      title:Text(currentName(tab),maxLines:1,overflow:TextOverflow.ellipsis),
       trailing:tab=='Color'&&(catalog['Color'] as List).contains('OpenInk 3')
-        ?IconButton(tooltip:'Compare OpenInk 2 and 3',onPressed:ready&&!comparingInk?compareInk:null,
+        ?IconButton(tooltip:proEdit?'Compare OpenInk 2 and 3':tr('Compare colours'),onPressed:ready&&!comparingInk?compareInk:null,
             icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.compare))
         :const Icon(Icons.unfold_more));
   }
@@ -687,8 +693,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       Expanded(flex:key=='Dither'?5:4,child:Padding(
         padding:const EdgeInsets.symmetric(horizontal:2),
         child:Builder(builder:(context){
-          final name=options(key)[values[key]!.toInt()] as String;
-          return Tooltip(message:'$key · $name',child:Material(
+          final name=currentName(key);
+          return Tooltip(message:'${sectionName(key)} · $name',child:Material(
             color:tab==key?const Color(0xff433352):const Color(0xff292630),
             borderRadius:BorderRadius.circular(14),child:InkWell(
               borderRadius:BorderRadius.circular(14),
@@ -724,8 +730,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         leading:editing?IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo),
           onPressed:history.isEmpty?null:()=>step(false)):
           values.isNotEmpty?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),onPressed:ready?home:null):
-          IconButton(tooltip:'Studio',
-            icon:const Icon(Icons.apps),onPressed:busy||picking||catalog.isEmpty?null:studio),
+          IconButton(tooltip:tr('Settings'),
+            icon:const Icon(Icons.settings_outlined),onPressed:busy||picking||catalog.isEmpty?null:studio),
         titleSpacing:0,
         title:editing?TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero,minimumSize:const Size(42,48)),
           onLongPress:timing,onPressed:ready&&!analysing?smartAuto:null,child:Text(analysing?'…':'Auto')):GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
@@ -763,15 +769,14 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                 icon:Icon(folded?Icons.keyboard_arrow_up:Icons.keyboard_arrow_down)),
             ]),
             if(!folded)tray(),
-          ]else...[
-            if(values.isNotEmpty)Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+          ]else if(values.isNotEmpty)...[
+            Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
               TextButton.icon(onPressed:ready?pick:null,icon:const Icon(Icons.image_outlined),label:Text(tr('Replace'))),
               TextButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.tune),label:Text(tr('Edit'))),
             ]),
-            FilledButton.icon(onPressed:values.isEmpty?(picking?null:catalog.isEmpty?load:pick):
-              ready?review:null,
-              icon:Icon(values.isEmpty?Icons.add_photo_alternate_outlined:Icons.nfc),
-              label:Text(tr(values.isEmpty?'Choose photo':'Continue to send'))),
+            FilledButton.icon(onPressed:ready?review:null,
+              icon:const Icon(Icons.nfc),
+              label:Text(tr('Continue to send'))),
             TextButton(onPressed:busy||picking||catalog.isEmpty?null:studio,child:Text(tr('Open Studio'))),
           ],
         ])))));

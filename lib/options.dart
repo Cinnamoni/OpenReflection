@@ -28,7 +28,7 @@ String _family(String name){
   if(['perceptual','adaptive regional','adaptive ordered','profile default','default'].contains(n))return 'Recommended';
   if(RegExp('bayer|ordered|checker|triple|matrix|coarse|cluster').hasMatch(n))return 'Ordered';
   if(RegExp('sierra|stucki|floyd|atkinson|gradient|diffusion|serpentine|jarvis|burkes').hasMatch(n))return 'Error diffusion';
-  if(RegExp('honeycomb|sakura|star|stippl|tone|pocket|dot').hasMatch(n))return 'Artistic';
+  if(RegExp('honeycomb|sakura|star|stippl|tone|pocket|dot|rosette|truchet|diagonal').hasMatch(n))return 'Artistic';
   return 'Other';
 }
 
@@ -38,11 +38,13 @@ class _OptionBrowser extends StatefulWidget {
   final int selected;
   final Map<String,num> Function(int) settings;
   final _Shelf? shelf;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf});
+  final bool pro;
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf,this.pro=true});
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
 class _OptionBrowserState extends State<_OptionBrowser>{
+  String label(int id)=>optionName(widget.category,widget.names[id],widget.pro);
   String query='';
   bool compactTiles=false;
   final cache=<int,Uint8List>{};
@@ -102,7 +104,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       insetPadding:const EdgeInsets.symmetric(horizontal:14,vertical:30),
       backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
-          Text(widget.names[id],textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
+          Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
           if(widget.category=='Dither')Padding(padding:const EdgeInsets.only(top:8),
             child:Text(_guide(widget.names[id]),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70))),
           const SizedBox(height:12),
@@ -152,11 +154,12 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     final list=widget.names;
     final dither=widget.category=='Dither';
     final groups=['All','Favourites','Recent',if(dither)
-      for(final g in ['Recommended','Error diffusion','Ordered','Artistic','Other'])
+      for(final g in ['Recommended','Error diffusion','Ordered','Other','Artistic'])
         if(list.any((name)=>name!=''&&_family(name)==g))g];
     bool include(int i){
       final name=list[i] as String;
-      if(name.isEmpty||!name.toLowerCase().contains(query))return false;
+      if(name.isEmpty)return false;
+      if(![name,label(i),optionName(widget.category,name,false)].any((s)=>s.toLowerCase().contains(query)))return false;
       if(group=='Favourites')return starred(i);
       if(group=='Recent')return recent.contains(name);
       return group=='All'||_family(name)==group;
@@ -166,16 +169,14 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       final name=list[id] as String;
       if(group=='Recent')return recent.indexOf(name);
       if(starred(id))return -10000+stars.indexOf(name);
-      if(dither){
-        final n=['Profile default','Perceptual','Adaptive regional','Adaptive ordered'].indexOf(name);
-        if(n>=0)return n-100;
-      }
-      if(widget.category=='Color'&&name=='OpenInk 3')return 1;
+      if(dither)return finishRank(name,id);
+      if(widget.pro&&widget.category=='Color'&&name=='OpenInk 3')return 1;
       return id*2;
     }
     ids.sort((a,b)=>rank(a).compareTo(rank(b)));
     final looks=widget.category=='Looks';
-    final title=widget.category=='Color'?'Color calibration':widget.category;
+    final title=widget.pro?(widget.category=='Color'?'Color calibration':widget.category):
+      (_simpleTitles[widget.category]??widget.category);
     final keyboard=MediaQuery.viewInsetsOf(context).bottom;
     final compact=MediaQuery.sizeOf(context).height-keyboard<480;
     return Padding(padding:EdgeInsets.only(bottom:keyboard),
@@ -237,7 +238,7 @@ class _OptionTileState extends State<_OptionTile>{
     final sheet=widget.owner,id=widget.id;
     final selected=sheet.widget.selected==id;
     final bytes=sheet.cache[id];
-    final String name=sheet.widget.names[id];
+    final name=sheet.label(id);
     return Semantics(selected:selected,button:true,
       child:Material(clipBehavior:Clip.antiAlias,color:selected?accent:const Color(0xff302f38),
         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),

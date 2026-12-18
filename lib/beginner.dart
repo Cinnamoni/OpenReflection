@@ -1,0 +1,87 @@
+part of 'main.dart';
+
+// Catalogue labels and indices stay stable for projects, presets and favourites.
+const _colourNames={
+  'Spectra 6':'Natural','Chroma 6':'Rich Colour','Silk 6':'Soft','Dawn 6':'Bright',
+  'Soft Anime':'Pastel','Vivid 6':'Vivid','Chrome 6':'High Contrast','Velvet 6':'Velvet',
+  'Shadow 6':'Deep Shadows','Porcelain 6':'Soft Portrait','Sakura 6':'Rose',
+  'Amethyst 6':'Purple & Pink','Lagoon 6':'Ocean','Ember 6':'Warm','OpenInk 3':'Perceptual Colour',
+};
+const _finishNames={'Profile default':'Automatic','Perceptual':'Smooth',
+  'Adaptive regional':'Detailed','Adaptive ordered':'Clean','No Dithering':'Solid colours'};
+const _simpleTitles={'Profile':'Image type','Color':'Colours','Dither':'Image finish','OLED lift':'Brighten dark artwork'};
+const _firstFinishes=['Profile default','Perceptual','Adaptive regional','Adaptive ordered',
+  'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16'];
+
+String optionName(String category,String name,bool pro){
+  if(pro)return name;
+  final names=category=='Color'?_colourNames:category=='Dither'?_finishNames:null;
+  final alias=names?[name];return alias==null?name:tr(alias);
+}
+int finishRank(String name,int index){
+  final n=_firstFinishes.indexOf(name);
+  if(n>=0)return n;
+  final group=const ['Error diffusion','Ordered','Other','Artistic'].indexOf(_family(name));
+  return 100+math.max(0,group)*1000+index;
+}
+
+extension _Labels on _StudioState {
+  String sectionName(String key)=>tr(proEdit?key:(_simpleTitles[key]??key));
+  String currentName(String key)=>optionName(key,options(key)[values[key]!.toInt()],proEdit);
+}
+
+Future<void> playTour(BuildContext context)async{
+  await openPage<void>(context,const WelcomeTour());
+  await bridge.invokeMethod('setting',{'key':'tourSeen','value':true});
+}
+
+class WelcomeTour extends StatefulWidget {
+  const WelcomeTour({super.key});
+  @override State<WelcomeTour> createState()=>_TourState();
+}
+
+class _TourState extends State<WelcomeTour>{
+  final pages=PageController();
+  int page=0;
+  @override void dispose(){pages.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final steps=[
+      (Icons.add_photo_alternate_outlined,'Choose photo','Choose one picture from your phone. You can try edits without changing the original.',
+        'Velg et bilde fra mobilen. Du kan prøve ulike endringer uten å endre originalen.'),
+      (Icons.crop,'Frame your photo','Fit shows the whole picture. Fill covers the frame. Pinch to zoom and drag to reposition.',
+        'Tilpass viser hele bildet. Fyll dekker rammen. Knip for å zoome og dra for å flytte bildet.'),
+      (Icons.auto_awesome,'Try a look','The star marks a suggestion for your photo. Tap a preview to apply it. Undo takes you back.',
+        'Stjernen viser et forslag for bildet ditt. Trykk på en stil for å bruke den. Angre tar deg tilbake.'),
+      (Icons.visibility_outlined,'Check the preview','Try the realistic preview to estimate how colours will look on E Ink. Lighting can change the result.',
+        'Prøv realistisk forhåndsvisning for å se hvordan fargene kan se ut på E Ink. Lyset påvirker resultatet.'),
+      (Icons.nfc,'Send to frame','Turn on Bluetooth and NFC. Tap Send and hold the back of your phone against the NFC corner until it vibrates.',
+        'Slå på Bluetooth og NFC. Trykk på Send og hold baksiden av mobilen mot NFC-hjørnet til den vibrerer.'),
+    ];
+    final last=page==steps.length-1;
+    void close()=>Navigator.pop(context);
+    return Scaffold(appBar:AppBar(title:Text(tr('Getting started')),automaticallyImplyLeading:false,
+      actions:[TextButton(onPressed:close,child:Text(tr('Skip')))]),
+      body:SafeArea(child:Column(children:[
+        Expanded(child:PageView.builder(controller:pages,itemCount:steps.length,
+          onPageChanged:(i)=>setState(()=>page=i),itemBuilder:(_,i){
+            final step=steps[i];
+            return Center(child:SingleChildScrollView(padding:const EdgeInsets.all(28),child:Column(children:[
+              Container(width:156,height:190,decoration:BoxDecoration(color:surface,
+                border:Border.all(color:accent,width:4),borderRadius:BorderRadius.circular(20)),
+                child:Icon(step.$1,size:80,color:accent)),
+              const SizedBox(height:32),
+              Text(tr(step.$2),textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height:14),
+              Text(norwegian?step.$4:step.$3,textAlign:TextAlign.center,style:const TextStyle(fontSize:17,height:1.45))
+            ])));
+          })),
+        Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          for(int i=0;i<steps.length;i++)Container(width:i==page?22:8,height:8,margin:const EdgeInsets.all(4),
+            decoration:BoxDecoration(color:i==page?accent:Colors.white30,borderRadius:BorderRadius.circular(6)))
+        ]),
+        Padding(padding:const EdgeInsets.all(20),child:SizedBox(width:double.infinity,
+          child:FilledButton(onPressed:last?close:(){pages.nextPage(duration:const Duration(milliseconds:250),curve:Curves.easeOut);},
+            child:Text(tr(last?'Get started':'Next')))))
+      ])));
+  }
+}

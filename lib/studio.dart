@@ -216,7 +216,7 @@ class _WorkspaceState extends State<Workspace>{
     if(await saveLook(context,presets,widget.edit!) && mounted)await load();
   });
   @override Widget build(BuildContext context)=>PopScope(
-    canPop:!loading,child:Scaffold(appBar:AppBar(title:const Text('Studio')),
+    canPop:!loading,child:Scaffold(appBar:AppBar(title:Text(tr('Settings'))),
     body:SafeArea(child:AbsorbPointer(absorbing:loading,child:Column(children:[
       if(loading)const LinearProgressIndicator(),
       Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
@@ -278,6 +278,7 @@ class _WorkspaceState extends State<Workspace>{
           toggle('fast','Fast Bluetooth transfer'),
           toggle('advanced','Advanced adjustments'),
           toggle('calibrationOff','Start with calibration Off'),
+          rowTile(Icons.school_outlined,tr('Getting started'),()=>playTour(context)),
           rowTile(Icons.more_horiz,'Classic Studio',()=>bridge.invokeMethod('studio'),
             detail:'Legacy presets and specialist tools'),
         ]),

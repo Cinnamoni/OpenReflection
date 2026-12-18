@@ -73,6 +73,7 @@ public final class FlutterHome extends TransferHost {
         out.put("advanced",prefs().getBoolean("advanced",false));
         out.put("optionShelf",prefs().getString("optionShelf","{}"));
         out.put("norwegian",prefs().getBoolean("norwegian",false));
+        out.put("showTour",!prefs().getBoolean("tourSeen",false));
         out.put("projectTags",prefs().getString("projectTags","{}"));
         out.put("defaultColor",!prefs().getBoolean("calibrationOff",false)?1:0);
         return out;
@@ -271,7 +272,7 @@ public final class FlutterHome extends TransferHost {
             opts.put("presets",prefs().getString("flutterPresets","{}"));return opts;
         case "setting":
             String key=m.argument("key");
-            if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","confirmSend","proEdit").contains(key))throw new IllegalArgumentException();
+            if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(LabSheet.chart());

@@ -16,9 +16,9 @@ Image processing happens on your phone. You can edit and send pictures without a
 
 ## Projects and editing
 
-The dashboard lists local projects. **Continue editing** opens the latest one. Use the menu on its thumbnail to duplicate or delete it. Each project stores a lossless copy of the imported working image (up to 3200 pixels on the long side), settings, the pinned comparison and up to 30 undo steps. Collages reopen as a single composite image. Gallery originals stay unchanged. Clearing app storage or uninstalling removes projects.
+Skip the five-step tour at any time or replay it from **Settings → Getting started**. Choose **Choose photo** or **Create collage** on the home screen. The dashboard lists local projects. **Continue editing** opens the latest one. Use the menu on its thumbnail to duplicate or delete it. Each project stores a lossless copy of the imported working image (up to 3200 pixels on the long side), settings, the pinned comparison and up to 30 undo steps. Collages reopen as a single composite image. Gallery originals stay unchanged. Clearing app storage or uninstalling removes projects.
 
-- **Ideas** previews Faithful, Vivid and Smooth. **Auto** still ranks alternatives separately.
+- **Ideas** previews Natural, Vibrant and Smooth in Quick Edit. A star highlights the highest scoring preview for your image. Tap one to apply it. **Auto** still ranks alternatives separately.
 - **Selective** applies a soft brush, linear gradient or radial mask in frame coordinates. Changing tools replaces the current mask. History retains earlier versions.
 - **Simulation** changes the preview lighting and distance without changing the image sent to the frame. The Perceptual viewing distance in Advanced adjustments still affects rendering.
 - **History** lets you compare, restore or branch into a separate project. Hold the eye button for the source image with the current framing.
@@ -52,11 +52,11 @@ The Java checks run seven synthetic scenes on every build. Their minimum scores 
 
 ## Fine-tune the result
 
-The fixed toolbar contains **Frame**, **Looks**, **Color**, **Dither** and **Adjust**. Tap the sliders icon beside the current control to see the section’s options. Unavailable controls explain which settings they need.
+Quick Edit groups controls under **Frame**, **Looks**, **Colours**, **Image finish** and **Adjust**. Smooth, Detailed and Clean correspond to Perceptual, Adaptive regional and Adaptive ordered in Pro Edit. Search accepts either name. Favourites stay first. Tap the sliders icon beside the current control to see the section’s options. Unavailable controls explain which settings they need.
 
 Use **Tools** (the three dots) to switch between **Quick Edit** and **Pro Edit**. The choice persists and switching keeps all edits. Pro adds the mixer, selective editing, filters, textures and advanced sliders. Its Tools menu also contains Lab, History and Simulation. Report requires Advanced adjustments in Studio.
 
-Tap **Send** in the editor to start waiting for the NFC tap. Enable **Studio → Confirm editor sends** to review first. You can also use **Done → Continue to send** at any time.
+Tap **Send** in the editor to start waiting for the NFC tap. Enable **Settings → Confirm editor sends** to review first. You can also use **Done → Continue to send** at any time.
 
 Tap an option to apply it or hold its thumbnail to inspect a larger preview.
 
@@ -77,7 +77,7 @@ Tap an option to apply it or hold its thumbnail to inspect a larger preview.
 
 ## More things to try in Studio
 
-Tap **Open Studio** on the main screen. If you’re editing, tap **Done** first.
+Tap the **Settings** gear on the home screen or **Open Studio** after editing. If you’re editing, tap **Done** first.
 
 - **Create a layout** combines 2–12 photos into a collage. Reposition each photo within its own space.
 - **Open book** lets you send a page from an EPUB, CBZ or PDF. Each page needs its own send and tap.

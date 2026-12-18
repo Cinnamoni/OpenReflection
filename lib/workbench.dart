@@ -10,7 +10,11 @@ extension _Workbench on _StudioState {
     render();
   }
 
+  String get ideaKey=>jsonEncode([project,values['Color']==0,
+    for(final e in values.entries)if(_framing.contains(e.key)||e.key.startsWith('@'))e.value]);
+
   Future<void> prepareIdeas(int ticket)async{
+    final key=ideaKey;
     try{
       final rows=await bridge.invokeListMethod<dynamic>('smartImage');
       if(!mounted||ticket!=generation||rows==null||rows.length<3)return;
@@ -29,13 +33,21 @@ extension _Workbench on _StudioState {
           if(index==1)...{'Clarity':4,'Sharpness':10,'Strength':100}
         });
       }
-      setState((){ideas=presets;});
+      setState((){ideas=presets;suggested=-1;});
       for(final edit in presets){
         if(!mounted||generation!=ticket)return;
         final bytes=await thumbnail(edit);
         if(!mounted||generation!=ticket)return;
         if(bytes!=null)setState(()=>miniatures[jsonEncode(edit)]=bytes);
       }
+      double high=double.negativeInfinity;
+      int winner=-1;
+      for(int i=0;i<presets.length;i++){
+        if(!mounted||generation!=ticket)return;
+        final score=await bridge.invokeMethod<num>('scorePreview',presets[i]);
+        if(score!=null&&score.isFinite&&score>high){winner=i;high=score.toDouble();}
+      }
+      if(mounted&&generation==ticket)setState((){suggested=winner;ideasFor=key;});
     }on PlatformException{/* Auto is still available for a manual retry. */}
   }
   Future<Uint8List?> thumbnail(_Edit edit)async{
@@ -51,18 +63,30 @@ extension _Workbench on _StudioState {
   }
   Widget recommendations()=>Row(children:[
     for(int i=0;i<3;i++)Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),
-      child:TextButton(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),
-        backgroundColor:Colors.white10,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13))),
-        onPressed:ideas.length==3?()=>change({...ideas[i],for(final k in _framing)if(values.containsKey(k))k:values[k]!}):null,
-        child:Row(children:[
-          ClipRRect(borderRadius:BorderRadius.circular(7),child:SizedBox(width:30,height:40,
-            child:ideas.length==3&&miniatures[jsonEncode(ideas[i])]!=null?
-              Image.memory(miniatures[jsonEncode(ideas[i])]!,fit:BoxFit.cover):const _LoadingTile())),
-          const SizedBox(width:4),
-          Expanded(child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(['Faithful','Vivid','Smooth'][i])))),
-        ])))),
+      child:Builder(builder:(_){
+        final bytes=ideas.length==3?miniatures[jsonEncode(ideas[i])]:null;
+        final name=tr((proEdit?['Faithful','Vivid','Smooth']:['Natural','Vibrant','Smooth'])[i]);
+        final best=i==suggested&&ideasFor==ideaKey;
+        return Semantics(button:true,hint:best?tr('Recommended'):null,
+          child:Material(color:surface,clipBehavior:Clip.antiAlias,
+            shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
+              side:BorderSide(color:best?accent:Colors.white24,width:best?2:1)),
+            child:InkWell(onTap:ideas.length!=3?null:()=>change({...ideas[i],
+              for(final k in _framing)if(values.containsKey(k))k:values[k]!}),
+              child:Stack(fit:StackFit.expand,children:[
+                if(bytes!=null)Image.memory(bytes,fit:BoxFit.cover,excludeFromSemantics:true)
+                else const _LoadingTile(),
+                const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
+                  begin:Alignment.topCenter,end:Alignment.bottomCenter,
+                  colors:[Colors.transparent,Colors.black87],stops:[.35,1]))),
+                if(best)Positioned(right:4,top:4,child:Tooltip(message:tr('Recommended'),
+                  child:const CircleAvatar(radius:10,backgroundColor:accent,child:Icon(Icons.star,size:15,color:Colors.black)))),
+                Align(alignment:Alignment.bottomCenter,child:Padding(padding:const EdgeInsets.all(5),
+                  child:FittedBox(fit:BoxFit.scaleDown,child:Text(name,style:const TextStyle(
+                    fontSize:14,fontWeight:FontWeight.w600,color:Colors.white))))),
+              ]))));
+      }))),
   ]);
-
   Future<void> refreshProjects()async{
     try{
       final rows=await bridge.invokeListMethod<dynamic>('projects');
@@ -129,8 +153,16 @@ extension _Workbench on _StudioState {
   Widget dashboard()=>ListView(padding:const EdgeInsets.symmetric(vertical:12),children:[
     Text(tr('Your studio'),style:const TextStyle(fontWeight:FontWeight.w700,fontSize:30,letterSpacing:-1)),
     const SizedBox(height:12),
+    FilledButton.icon(onPressed:picking?null:catalog.isEmpty?load:pick,
+      icon:const Icon(Icons.add_photo_alternate_outlined),label:Text(tr('Choose photo'))),
+    const SizedBox(height:14),
+    group([
+      if(projects.isNotEmpty)rowTile(Icons.play_circle_outline,tr('Continue editing'),picking?null:()=>resumeProject(projects.first[0])),
+      rowTile(Icons.dashboard_outlined,tr('Create collage'),picking||catalog.isEmpty?null:()async{
+        if(await openPage<bool>(context,const LayoutEditor())==true&&mounted)await newPhoto();
+      }),
+    ]),
     if(projects.isNotEmpty)...[
-      group([rowTile(Icons.play_circle_outline,tr('Continue editing'),()=>resumeProject(projects.first[0]))]),
       Row(children:[Expanded(child:Text(tr('Recent projects'),style:Theme.of(context).textTheme.titleMedium)),
         TextButton(onPressed:()async{final id=await openPage<String>(context,_ProjectsPage(projects,tags));
           if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);},child:const Text('Manage'))]),
@@ -155,13 +187,7 @@ extension _Workbench on _StudioState {
         })),
       const SizedBox(height:18),
     ],
-    group([
-      rowTile(Icons.dashboard_outlined,tr('Create collage'),()async{
-        if(await openPage<bool>(context,const LayoutEditor())==true&&mounted)await newPhoto();
-      }),
-      rowTile(Icons.settings_input_antenna,tr('Frame tools'),studio,detail:tr('Calibration and diagnostics')),
-    ]),
-    if(looksBank.isNotEmpty)...[
+    if(proEdit&&looksBank.isNotEmpty)...[
       Text(tr('Favourite looks'),style:Theme.of(context).textTheme.titleMedium),
       Wrap(spacing:8,children:[for(final name in looksBank.keys)ActionChip(label:Text(name),
         onPressed:()=>pick(look:Map<String,num>.from(looksBank[name])))])

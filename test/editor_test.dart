@@ -5,6 +5,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Quick labels preserve Pro names and finish priority',(){
+    expect(app.optionName('Color','Spectra 6',false),'Natural');
+    expect(app.optionName('Color','Spectra 6',true),'Spectra 6');
+    expect(app.optionName('Dither','Adaptive ordered',false),'Clean');
+    const order=['Profile default','Perceptual','Adaptive regional','Adaptive ordered',
+      'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16'];
+    for(int i=0;i<order.length;i++)expect(app.finishRank(order[i],30-i),i);
+    expect(app.finishRank('Sakura',0),greaterThan(order.length));
+  });
+  testWidgets('The guide can be skipped or completed',(tester)async{
+    await tester.pumpWidget(MaterialApp(home:Builder(builder:(context)=>TextButton(
+      onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const app.WelcomeTour())),
+      child:const Text('Replay')))));
+    Future<void> press(String label)async{
+      await tester.tap(find.text(label));await tester.pumpAndSettle();
+    }
+    await press('Replay');await press('Skip');await press('Replay');
+    for(int i=0;i<4;i++)await press('Next');
+    expect(find.text('Send to frame'),findsOneWidget);
+    await press('Get started');expect(find.text('Replay'),findsOneWidget);
+  });
   test('Controls follow the selected renderer',(){
     expect(app.unavailableControl('Strength','No Dithering'),isNotNull);
     expect(app.unavailableControl('Viewing distance','Perceptual'),isNull);
@@ -164,8 +185,10 @@ void main(){
     Future<void> options(String name)async{
       await tester.tap(find.byTooltip('$name options'));await tester.pumpAndSettle();
     }
-    await tap('Choose photo');expect(find.text('Faithful'),findsOneWidget);
-    await tap('Frame');await tap('Fill');thumbs.clear();await tap('Looks');await options('Looks');await tap('Profile');
+    await tap('Choose photo');expect(find.text('Natural'),findsOneWidget);
+    expect(find.byTooltip('Recommended'),findsOneWidget);
+    expect(last['Profile'],0);
+    await tap('Frame');await tap('Fill');thumbs.clear();await tap('Looks');await options('Looks');await tap('Image type');
     final beforeBrowse=finals;
     expect(thumbs.isNotEmpty,true);
     expect(thumbs.length,lessThan(25));
@@ -180,9 +203,9 @@ void main(){
     expect(finals,beforeBrowse);expect(last['Profile'],0);
     final old=Map.of(last);
     await tester.tap(find.byTooltip('Hide controls'));await tester.pumpAndSettle();
-    expect(find.byTooltip('Profile · Default'),findsNothing);
+    expect(find.byTooltip('Image type · Default'),findsNothing);
     await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Profile · Default'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Image type · Default'));await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Favourite Anime'));await tester.pumpAndSettle();
     expect(jsonDecode(shelf)['stars/Profile'],['Anime']);
     await tap('Favourites');
@@ -225,6 +248,7 @@ void main(){
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last,old);
     debugPrint('Looks save, thumbnail, inspection, apply, crop, undo passed');
+    scored.clear();
     await tap('Auto');
     expect(last['Profile'],1);
     expect(last['fill'],1);
@@ -244,18 +268,18 @@ void main(){
     expect(last,old);
     expect(sent,false);
     debugPrint('Auto, alternatives and undo passed');
-    for(final text in ['Default','Anime','Color','Off','Spectra 6']){
+    for(final text in ['Default','Anime','Colours','Off','Natural']){
       await tap(text);
     }
-    await tester.tap(find.byTooltip('Compare OpenInk 2 and 3'));
+    await tester.tap(find.byTooltip('Compare colours'));
     await tester.pumpAndSettle();
-    expect(find.text('OpenInk 2 · Spectra 6'),findsOneWidget);
+    expect(find.text('Natural'),findsOneWidget);
     expect(find.text('Swap and edit A'),findsNothing);
     await tap('Use B');
     expect(last['Color'],2);
-    await tap('OpenInk 3');
-    await tap('Spectra 6');
-    await tester.tap(find.byTooltip('Dither · Profile default'));
+    await tap('Perceptual Colour');
+    await tap('Natural');
+    await tester.tap(find.byTooltip('Image finish · Automatic'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField),'atkinson');
     await tester.pumpAndSettle();
@@ -291,9 +315,9 @@ void main(){
     await hold.up();await tester.pumpAndSettle();
     expect(find.text('8×'),findsNothing);
     await tap('Pin A');await tap('Clear A');
-    await tap('Atkinson');await tap('Adaptive regional');
+    await tap('Atkinson');await tap('Detailed');
     expect(last['Dither'],2);
-    await tap('Adaptive regional');await tap('Adaptive ordered');
+    await tap('Detailed');await tap('Clean');
     expect(last['Dither'],3);expect(last['PC-98'],0);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last['Dither'],2);
