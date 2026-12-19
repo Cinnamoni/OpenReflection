@@ -34,6 +34,7 @@ final class ProofScore {
         int pixels=(right-left)*(bottom-top),pairs=0,features=0,flats=0;
         double error=0,structure=0,grain=0,slopes=0,damage=0,spots=0,coarse=0;
         int cols=(right-left+3)/4;
+        PanelFidelity panel=display==null?null:new PanelFidelity(cols,(bottom-top+3)/4);
         double[] above=new double[cols],rendered=new double[cols];
         // Row-major 4 px cells allow slope comparisons across 16 px boundaries.
         for(int y=top;y<bottom;y+=16){
@@ -60,6 +61,10 @@ final class ProofScore {
                         }
                         noise+=(r-R)*(r-R)+(g-G)*(g-G)+(z-Z)*(z-Z);
                         int l=Quality.luma(a);
+                        if(panel!=null){
+                            if(u>left)panel.edgeAt(l,source,display,k,k-1);
+                            if(v>top)panel.edgeAt(l,source,display,k,k-width);
+                        }
                         low=Math.min(low,l);high=Math.max(high,l);
                         if(R==255&&G==255&&Z==255)white++;
                         if(Cartoon.spread(R,G,Z)>120)colour++;
@@ -85,7 +90,9 @@ final class ProofScore {
                         // Average over the same 4x4 cells so a pigment dot is
                         // compared as part of its visible colour mixture.
                         int print=Ultra.rgb(pr/count,pg/count,pb/count);
-                        panelError+=count*Math.sqrt(Perceptual.distance(original,Colour.lab(print)));
+                        double distance=Math.sqrt(Perceptual.distance(original,Colour.lab(print)));
+                        panelError+=count*distance;
+                        panel.cell((i-left)/4,(j-top)/4,a,print,count,distance);
                     }
                     double dr=(ar-br)/(double)count,dg=(ag-bg)/(double)count,dz=(az-bz)/(double)count;
                     red+=ar-br;green+=ag-bg;blue+=az-bz;
@@ -120,8 +127,9 @@ final class ProofScore {
         // Cap rare-feature influence so one bright pixel cannot decide a photo.
         double penalty=.14*damage/Math.max(features,pixels*.003)+.16*spots/Math.max(flats,pixels*.1);
         double score=100*Math.min(1,Math.max(0,fidelity-penalty-.18*missing/pixels));
-        if(display!=null)score=.60*score+.40*100*Math.exp(-4*panelError/pixels);
+        if(panel!=null)score=.60*score+panel.points(Math.exp(-4*panelError/pixels));
         double smooth=1-.65*grain/pixels-.25*slopes/Math.max(1,pairs)-.10*spots/Math.max(flats,pixels*.1);
+        if(panel!=null)smooth=.75*smooth+.25*panel.gradientScore(smooth);
         return new double[]{score,smooth,chroma/pixels};
     }
 }

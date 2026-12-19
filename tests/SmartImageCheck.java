@@ -43,6 +43,54 @@ class SmartImageCheck {
         assert ProofScore.score(original,damaged,w,0,0,w,w)>ProofScore.score(original,rotated,w,0,0,w,w);
         System.out.println("Draft scoring: orientation, highlight retention, crop and neutral grain passed");
     }
+    static PanelFidelity compareCells(int[] source,int[] display,int w){
+        PanelFidelity panel=new PanelFidelity(w,source.length/w);
+        for(int i=0;i<source.length;i++){
+            double error=Math.sqrt(Perceptual.distance(Colour.lab(source[i]),Colour.lab(display[i])));
+            panel.cell(i%w,i/w,source[i],display[i],16,error);
+        }
+        return panel;
+    }
+    static void fidelityChecks(){
+        int[] src=new int[64*64],stepped=src.clone(),bars=src.clone();
+        for(int i=0;i<src.length;i++){
+            int x=i%64;
+            src[i]=Ultra.rgb(40,80+2*x,235);
+            stepped[i]=Ultra.rgb(40,80+16*(x/8),235);
+            bars[i]=Ultra.rgb(40,80+2*x+(x%2==0?8:-8),235);
+        }
+        assert compareCells(src,src,64).gradientScore(0)==1;
+        assert compareCells(src,stepped,64).gradientScore(0)<.85;
+        assert compareCells(src,bars,64).gradientScore(0)<.85;
+        assert compareCells(src,stepped,1).gradientScore(0)<.85;
+        for(int colour:new int[]{0xffdb9872,0xff5178ef,0xff40bc57,0xffe03444,0xff9933bd}){
+            Arrays.fill(src,0xffaaaaaa);
+            Arrays.fill(src,0,128,colour);
+            Arrays.fill(stepped,0xffaaaaaa);
+            assert compareCells(src,src,64).regional()==1;
+            assert compareCells(src,stepped,64).regional()<.90;
+            src[0]=colour;Arrays.fill(src,1,128,0xffaaaaaa);
+            assert compareCells(src,stepped,64).regional()>.98;
+        }
+        PanelFidelity crisp=new PanelFidelity(1,1),blur=new PanelFidelity(1,1),inverted=new PanelFidelity(1,1);
+        for(int i=0;i<100;i++){
+            crisp.edge(96,96);blur.edge(96,18);inverted.edge(96,-96);
+        }
+        assert crisp.detailScore(0)>blur.detailScore(0)&&blur.detailScore(0)>inverted.detailScore(0);
+        // End to end: a single-pixel dark line on simulated paper.
+        int w=300;
+        int[] source=new int[w*400];
+        Arrays.fill(source,Studio.PAPER[1]);
+        byte[] line=new byte[source.length/2];
+        Arrays.fill(line,(byte)0x11);
+        byte[] blank=line.clone();
+        for(int y=0;y<400;y++){
+            source[y*w+120]=Studio.PAPER[0];
+            line[(y*w+120)/2]=0x01;
+        }
+        assert ProofScore.autoMetrics(source,line,Studio.PAPER,w,0,0,w,400,0,0,false)[0]>
+            ProofScore.autoMetrics(source,blank,Studio.PAPER,w,0,0,w,400,0,0,false)[0]+4;
+    }
     static void panelScores(){
         for(int w:new int[]{300,600}){
             int h=w*4/3;
@@ -58,7 +106,9 @@ class SmartImageCheck {
             double[] base=ProofScore.metrics(source,Studio.unpack(raw,Photo.palette),w,l,t,r,b);
             double[] match=ProofScore.autoMetrics(source,raw,inks,w,l,t,r,b,1,3,true);
             assert Math.abs(match[0]-(.60*base[0]+40))<1e-8;
-            assert match[1]==base[1]&&match[2]==base[2];
+            // A perfect ramp can improve the Smoothest ranking by up to 25%.
+            assert match[1]>=base[1]-1e-10&&match[1]<=.75*base[1]+.25+1e-10;
+            assert match[2]==base[2];
             assert match[0]>ProofScore.autoMetrics(source,raw,inks,w,l,t,r,b,3,3,true)[0];
             assert match[0]>ProofScore.autoMetrics(source,raw,Studio.PAPER,w,l,t,r,b,1,3,true)[0];
             assert match[0]>ProofScore.autoMetrics(source,raw,inks,w,l,t,r,b,1,0,true)[0];
@@ -68,6 +118,7 @@ class SmartImageCheck {
         }
     }
     public static void main(String[] args){
+        fidelityChecks();
         panelScores();
         scores();
         assert Profile.PICKER.length==12&&new HashSet<>(Arrays.asList(Profile.PICKER)).size()==12;
