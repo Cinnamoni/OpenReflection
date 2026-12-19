@@ -53,7 +53,7 @@ extension _Navigation on _StudioState {
 
   Future<void> editorMenu(String group)async{
     final general=group=='Tools';
-    final items=general?['Edit mode','History',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),'Reset section'];
+    final items=general?['Edit mode','Send','History',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),'Reset section'];
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
       useSafeArea:true,backgroundColor:highContrast?Colors.black:surface,builder:(ctx)=>SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
@@ -61,7 +61,7 @@ extension _Navigation on _StudioState {
             child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
           for(final key in items)Builder(builder:(_){
             final help=reason(key);
-            final disabled=help!=null||(!ready&&const ['Official','Open Reflection Frame','Lab','History','Mixer','Selective','Report'].contains(key));
+            final disabled=(key=='Send'&&(!ready||analysing||openingTransfer))||help!=null||(!ready&&const ['Official','Open Reflection Frame','Lab','History','Mixer','Selective','Report'].contains(key));
             final detail=help??(key=='Edit mode'?(proEdit?'Switch to Quick Edit':'Switch to Pro Edit'):
                 key=='Official'?'Reset all edits and framing. Uses the verified table with OpenReflection rendering.':
                 key=='Open Reflection Frame'?'Choose the original photo there to use the manufacturer’s renderer.':
@@ -75,7 +75,7 @@ extension _Navigation on _StudioState {
               selected:active&&!disabled,selectedTileColor:_lilacWash,selectedColor:accent,
               tileColor:disabled?Colors.white10:_interactive,enabled:!disabled,
               leading:Icon(categories[key]??(switch(key){
-                'Edit mode'=>Icons.tune_outlined,'Saved looks'=>Icons.bookmarks_outlined,
+                'Send'=>Icons.nfc_outlined,'Edit mode'=>Icons.tune_outlined,'Saved looks'=>Icons.bookmarks_outlined,
                 'Official'=>Icons.photo_filter_outlined,'Open Reflection Frame'=>Icons.open_in_new_outlined,
                 'Reset'=>Icons.restart_alt_outlined,_=>Icons.linear_scale_outlined,
               }),color:disabled?Colors.white54:accent),
@@ -89,6 +89,7 @@ extension _Navigation on _StudioState {
         ])));
     if(!mounted||selection==null)return;
     switch(selection){
+      case 'Send':await sendDirect();return;
       case 'Edit mode':
         final next=!proEdit;
         try{

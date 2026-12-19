@@ -7,9 +7,9 @@ void notice(BuildContext context,Object text){
 
 Future<T?> openPage<T>(BuildContext context,Widget child)=>
   Navigator.push<T>(context,PageRouteBuilder<T>(
-    transitionDuration:_motion(context,200),reverseTransitionDuration:_motion(context,160),
+    transitionDuration:_motion(context,260),reverseTransitionDuration:_motion(context,200),
     pageBuilder:(_,a,b)=>child,transitionsBuilder:(_,a,b,page)=>FadeTransition(
-      opacity:a,child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,.025),end:Offset.zero)
+      opacity:a.drive(CurveTween(curve:Curves.easeOut)),child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,.025),end:Offset.zero)
         .animate(a.drive(CurveTween(curve:Curves.easeOutCubic))),child:page))));
 
 Widget rowTile(IconData icon,String label,VoidCallback? action,{String? detail})=>

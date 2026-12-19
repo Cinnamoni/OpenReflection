@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 part 'studio.dart';
+part 'launch.dart';
 part 'collage.dart';
 part 'options.dart';
 part 'proof.dart';
@@ -73,7 +74,7 @@ class Studio extends StatefulWidget {
   return (position:Offset(limit('x',w*scale-innerW),limit('y',h*scale-innerH)),zoom:zoom);
 }
 
-class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
+class _StudioState extends State<Studio> with TickerProviderStateMixin {
   late final AnimationController snap;
   bool get hasTexture=>original!=null&&original![0]>=0;
   void constrainFill(){
@@ -127,7 +128,20 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Map<String,num> values={};
   final future=<_Edit>[];
   int suggested=-1;
-  bool didTour=false;
+  bool didTour=false,launching=true;
+  late final AnimationController flight;
+  void finishLaunch(){
+    if(!mounted||!launching)return;
+    flight.stop();
+    setState(()=>launching=false);
+    maybeTour();
+  }
+  Future<void> maybeTour()async{
+    if(mounted&&!launching&&hardware!=null&&hardware!=''&&catalog['showTour']==true&&values.isEmpty&&!didTour){
+      didTour=true;
+      await playTour(context);
+    }
+  }
   String? hardware;
   bool startupFailed=false;
   String ideasFor='';
@@ -313,11 +327,17 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Map<String,num> get defaults=>editorDefaults(catalog['defaultColor']);
   @override void initState(){
     super.initState();
+    flight=AnimationController(vsync:this,duration:const Duration(milliseconds:1850));
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||!launching)return;
+      if(MediaQuery.disableAnimationsOf(context)){finishLaunch();return;}
+      flight.forward().whenComplete(finishLaunch);
+    });
     snap=AnimationController(vsync:this,duration:const Duration(milliseconds:190));
     load();
     refreshProjects();
   }
-  @override void dispose(){timer?.cancel();snap.dispose();super.dispose();}
+  @override void dispose(){timer?.cancel();flight.dispose();snap.dispose();super.dispose();}
   void error(Object e){
     if(!mounted)return;
     ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(content:Text(e.toString())));
@@ -348,7 +368,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         confirmSend=prefs?['confirmSend']==true;
         if(!sliders.containsKey(adjust))adjust='Brightness';
       });
-      if(mounted&&catalog['showTour']==true&&values.isEmpty&&!didTour){didTour=true;await playTour(context);}
+      await maybeTour();
     } catch(e){
       if(mounted&&(hardware==null||hardware==''))setState((){startupFailed=true;});
       error(e);
@@ -803,7 +823,19 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           ]));
   @override Widget build(BuildContext context)=>Theme(
     data:studioTheme(values.isEmpty?MediaQuery.platformBrightnessOf(context):Brightness.dark),
-    child:Builder(builder:studioBody));
+    child:Builder(builder:(ctx){
+      final page=studioBody(ctx);
+      if(!launching||MediaQuery.disableAnimationsOf(ctx))return page;
+      return Stack(fit:StackFit.expand,children:[
+        ExcludeSemantics(child:page),
+        Semantics(label:tr('Skip'),button:true,child:GestureDetector(
+          behavior:HitTestBehavior.opaque,onTap:finishLaunch,
+          child:FadeTransition(opacity:flight.drive(CurveTween(curve:
+            const Interval(.88,1,curve:Curves.easeOut))).drive(Tween<double>(begin:1,end:0)),
+            child:ColoredBox(color:const Color(0xff0b0b0e),
+              child:CustomPaint(painter:_CrystalFlight(flight)))))),
+      ]);
+    }));
   Widget studioBody(BuildContext context){
     if(startupFailed)return Scaffold(body:Center(child:FilledButton(
       onPressed:(){setState(()=>startupFailed=false);load();},child:Text(tr('Retry')))));
@@ -824,10 +856,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         title:editing?autoButton():GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
         actions:editing?[
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),onPressed:()=>step(true),icon:const Icon(Icons.redo_outlined)),
-          IconButton(tooltip:tr('Tools'),onPressed:()=>editorMenu('Tools'),icon:const Icon(Icons.more_horiz_outlined)),
-          Padding(padding:const EdgeInsets.symmetric(vertical:8),child:FilledButton(
-            style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:12)),
-            onPressed:ready&&!analysing&&!openingTransfer?sendDirect:null,child:Text(tr('Send')))),
+          IconButton(tooltip:tr('Tools'),onPressed:()=>editorMenu('Tools'),icon:const Icon(Icons.tune_rounded)),
           TextButton(onPressed:ready&&!analysing?()=>setState(()=>editing=false):null,child:Text(tr('Done'))),
         ]:values.isEmpty?[TextButton(onPressed:()async{
           final next=!norwegian;

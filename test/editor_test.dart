@@ -134,7 +134,10 @@ void main(){
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     Future<void> tap(Finder item)async{await tester.tap(item);await tester.pumpAndSettle();}
-    app.main();await tester.pumpAndSettle();
+    app.main();await tester.pump();
+    await tester.pump(const Duration(milliseconds:350));
+    await tester.tapAt(tester.getCenter(find.byType(Scaffold).first));
+    await tester.pumpAndSettle();
     expect(find.text('Choose your frame'),findsOneWidget);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Continue')).onPressed,isNull);
     await tap(find.text('Ringlet · 10″'));
@@ -199,6 +202,8 @@ void main(){
     expect(last['fill'],0);
     await press(find.byTooltip('Redo'));
     expect(last['fill'],1);
+    expect(find.text('Send'),findsNothing);
+    await press(find.byTooltip('Tools'));
     await press(find.text('Send'));
     expect(directSends,1);
     await press(find.text('Done').last);
