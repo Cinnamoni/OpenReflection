@@ -53,7 +53,7 @@ final class Prism {
         double mauve=SpectraLooks.ramp((Math.min(r,b)-g-5)/32.)
             *(1-SpectraLooks.ramp((Math.abs(r-b)-12)/42.))
             *SpectraLooks.ramp((y-65)/55.)*(1-SpectraLooks.ramp((span-85)/80.));
-        double gold=SpectraLooks.ramp((g-b-30)/60.)*SpectraLooks.ramp((r-g+4)/25.)
+        double gold=SpectraLooks.ramp((g-b-30)/60.)*SpectraLooks.ramp((r-g)/21.)
             *(1-SpectraLooks.ramp((r-g-42)/38.))*SpectraLooks.ramp((y-130)/55.);
         return Ultra.rgb(channel(r,weight*((r-y)*gain-shade+lift)-.24*r*sky-7*mauve-5*gold),
             channel(g,weight*((g-y)*gain-shade-28*rose)-.48*g*sky+17*mauve-10*gold),
