@@ -69,18 +69,20 @@ final class CelShade {
 
  static void separate(int c,int[] weights){
   int r=c>>16&255,g=c>>8&255,b=c&255;
+  InkModel.separate(c,weights);
   if(r>g+6&&r>b&&g>=b&&r>145){
    // Warm light fills. Shift a small fraction of yellow and black to
    // white, fading the adjustment near the boundary of the warm range.
    int soft=Math.min(64,Math.min(r-145,r-g-6));
-   Tetrahedral.separate(c,weights);
+   weights[1]+=weights[4];weights[4]=0;
+   weights[2]+=weights[5];weights[5]=0;
    int lift=Math.min(weights[0],soft/5);
    int yellow=Math.min(weights[2]/4,soft/6);
    weights[0]-=lift;weights[2]-=yellow;weights[1]+=lift+yellow;
   }else if(Math.min(r,b)>g+6){
    // Pink and violet need only red, blue, white and black.
-   Tetrahedral.separate(c,weights);
-  }else InkScreen.separate(c,weights);
+   weights[1]+=weights[2]+weights[5];weights[2]=weights[5]=0;
+  }
  }
 
  static byte[] raster(int[] p,Panel table,int strength){
@@ -91,7 +93,7 @@ final class CelShade {
   for(int i=0;i<p.length;i++){
    int x=i%w,y=i/w;
    if(x==0)FrameTools.checkpoint(y);
-   separate(SpectraRange.map(p[i]),weights);
+   separate(p[i],weights);
    // Fixed phase keeps flat fills even and never transports error across a line.
    int ink=Tetrahedral.ink(weights,ScreenTone.rank(x,y),strength);
    p[i]=Photo.palette[ink];

@@ -64,11 +64,11 @@ class Look {
    Quality.adaptive(pixels,adaptiveSharp);
    if(strength==0){
     applyTable(pixels,map);
-    return profile==Profile.MANGA?ScreenTone.raster(pixels,5,0,true):Render.raster(pixels,5,0,0);
+    return profile==Profile.MANGA?ScreenTone.raster(pixels,5,0,true):Render.raster(pixels,5,0,0,true);
    }
    if(auto&&map!=null&&map.styles!=null){
     applyTable(pixels,map);
-    map=null;
+    map=Panel.mappedTargets();
    }
    if(!auto&&Serpentine.valid(mode)){
     applyTable(pixels,map);
@@ -76,7 +76,7 @@ class Look {
    }
    if(!auto&&(mode==REGIONAL||mode==ORDERED)){
     applyTable(pixels,map);
-    if(mode==REGIONAL&&profile==Profile.STANDARD)return Regional.standard(pixels,strength,edges(),smartStrength);
+    if(profile!=Profile.MANGA)return Regional.calibrated(pixels,strength,edges(),smartStrength,profile==Profile.ANIME,mode==ORDERED);
     if(smartStrength)return Regional.smart(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME,mode==ORDERED);
     if(mode==ORDERED)return Regional.ordered(pixels,strength,edges(),profile==Profile.MANGA);
     return Regional.raster(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME);
@@ -87,12 +87,12 @@ class Look {
     applyTable(pixels,map);
     return Colour.raster(pixels,mode,strength,edges(),true);
    }
+   if(auto&&map==null)map=Panel.mappedTargets();
    if(auto)
     return profile.raster(pixels,new Panel[]{map,null,null},map==null?0:6,true,strength,edges());
    applyTable(pixels,map);
-   if(profile!=Profile.MANGA&&SpectraRange.applies(mode)){
-    for(int i=0;i<pixels.length;i++)pixels[i]=SpectraRange.map(pixels[i]);
-    if(mode<=3)return Render.raster(pixels,mode,strength,edges(),true);
+   if(profile!=Profile.MANGA){
+    if((mode>=0&&mode<=3)||mode==5)return Render.raster(pixels,mode,strength,edges(),true);
     if(mode==4)return Tetrahedral.raster(pixels,strength,true);
    }
    if(mode==Tetrahedral.MODE)return profile==Profile.MANGA?ScreenTone.raster(pixels,ScreenTone.BAYER,strength,true):Tetrahedral.raster(pixels,strength);
@@ -103,7 +103,7 @@ class Look {
    if(mode>=ExtraDither.LINES&&mode<=ExtraDither.TRUCHET)return ScreenTone.raster(pixels,mode,strength,profile==Profile.MANGA);
    if(pure())return new Pure(paper,strength,profile==Profile.MANGA).raster(pixels);
    if(mode==ScreenTone.DOT||mode==ScreenTone.BAYER||mode==5&&profile==Profile.MANGA)return ScreenTone.raster(pixels,mode,strength,profile==Profile.MANGA);
-   if(sierra())return Paper.raster(pixels,this,paper);
+   if(sierra())return Paper.raster(pixels,this,InkModel.relative(paper));
    int manual=mode>=0&&(mode<6||mode==Colour.LAB)?mode:0;
    return profile.raster(pixels,new Panel[3],manual,false,strength,edges());
   }

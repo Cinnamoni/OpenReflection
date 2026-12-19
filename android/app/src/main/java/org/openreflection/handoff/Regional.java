@@ -7,6 +7,7 @@ final class Regional {
     }
 
     static byte[] raster(int[] p,int strength,int edge,boolean mono,boolean anime){
+        if(anime&&!mono&&strength>0)return calibrated(p,strength,edge,false,true,false);
         return render(p,strength,edge,mono,false,strength>0,anime,false);
     }
 
@@ -46,8 +47,8 @@ final class Regional {
         return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null);
     }
 
-    static byte[] standard(int[] p,int strength,int edge,boolean smart){
-        return render(p,strength,edge,false,false,true,false,smart,Prism.base());
+    static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered){
+        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base());
     }
 
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks){
@@ -88,7 +89,7 @@ final class Regional {
                     }
                 }
                 detail=Math.max(-16,Math.min(16,detail));
-                int target=inks!=null?c:neutral?0xff000000|l*0x010101:SpectraRange.map(c);
+                int target=inks!=null?(stroke&&anime&&neutral?Ultra.rgb(l,l,l):c):neutral?0xff000000|l*0x010101:SpectraRange.map(c);
                 int power=smart?Reflective.strength(strength,l,range,warm,stroke,anime):strength;
                 if(ordered){
                     // A single phase across the whole frame prevents visible
@@ -97,12 +98,13 @@ final class Regional {
                     int lift=Math.round(detail*gain*edge/100f);
                     if(lift!=0){
                         int adjusted=Ultra.rgb((target>>16&255)+lift,(target>>8&255)+lift,(target&255)+lift);
-                        target=SpectraRange.map(adjusted);
+                        target=inks==null?SpectraRange.map(adjusted):adjusted;
                     }
                     // Smart strength must not jump at a skin or luminance
                     // threshold within a smooth ramp.
                     int local=stroke?power*(100-edge)/100:strength+Math.round((power-strength)*gain);
-                    int pick=InkScreen.pick(target,ScreenTone.rank(x,y),local,coverage);
+                    int pick=inks==null?InkScreen.pick(target,ScreenTone.rank(x,y),local,coverage)
+                        :InkModel.pick(target,ScreenTone.rank(x,y),local,coverage);
                     p[i]=Photo.palette[pick];
                     raw[i/2]|=(byte)(Photo.codes[pick]<<((i&1)==0?4:0));
                     continue;
@@ -114,16 +116,30 @@ final class Regional {
                     int key=0;
                     float grey=0;
                     for(int k=0;k<3;k++){
-                        float v=(c>>(16-8*k)&255)+detail+row[q+k];
+                        float v=(target>>(16-8*k)&255)+detail+row[q+k];
                         adjustedInk[k]=Math.max(0,Math.min(255,v));
                         key=(key<<6)|((int)adjustedInk[k]>>2);
                     }
-                    if(SpectraRange.neutral(c)){
+                    if(SpectraRange.neutral(target)){
                         grey=(54*adjustedInk[0]+183*adjustedInk[1]+19*adjustedInk[2])/256f;
-                        if(c==-1||c==0xff000000)grey=c&255;
+                        if(target==-1||target==0xff000000)grey=target&255;
                         adjustedInk[0]=adjustedInk[1]=adjustedInk[2]=grey;
                         win=grey>=127.5f?1:0;
-                    }else win=inks.choose(key);
+                    }else{
+                        win=inks.choose(key);
+                        // Keep opposing pigments out of clean anime fills.
+                        if(anime&&range<36&&share(SpectraRange.map(c),win)==0){
+                            int hull=SpectraRange.map(c);
+                            float best=Float.MAX_VALUE;
+                            for(int n=0;n<6;n++)if(share(hull,n)>0){
+                                float dr=adjustedInk[0]-inks.component(n,0);
+                                float dg=adjustedInk[1]-inks.component(n,1);
+                                float db=adjustedInk[2]-inks.component(n,2);
+                                float score=3*dr*dr+5*dg*dg+2*db*db;
+                                if(score<best){best=score;win=n;}
+                            }
+                        }
+                    }
                 }else{
                     // Back off near white/black without applying a second calibration.
                     int endpoint=neutral?Math.min(l,255-l):255-Math.max(share(target,1),share(target,0));

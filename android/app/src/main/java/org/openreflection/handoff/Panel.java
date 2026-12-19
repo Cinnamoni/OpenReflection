@@ -21,7 +21,7 @@ final class Panel {
  final Panel[] styles;
  private Panel(byte[] data,boolean guard){this(data,guard,null);}
  private Panel(byte[] data,boolean guard,Panel[] styles){
-  this.data=data;neutralGuard=guard;this.styles=styles;
+  this.data=data;neutralGuard=guard;this.styles=styles;mappedInput=false;
  }
  static Panel adaptive(Panel[] slots){
   Panel[] styles=java.util.Arrays.copyOf(slots,6);
@@ -49,6 +49,13 @@ final class Panel {
  }
  private static class Dawn {static final Panel TABLE=buildDawn();}
  static Panel dawn(){return Dawn.TABLE;}
+ // AdaptiveColour already produced the targets. Reuse only the ink model.
+ private final boolean mappedInput;
+ private Panel(Panel base){
+  data=base.data;neutralGuard=true;styles=null;mappedInput=true;
+ }
+ private static class IdentityGrid {static final Panel table=new Panel(Prism.base());}
+ static Panel mappedTargets(){return IdentityGrid.table;}
  static Panel prism(){
   // Reuse only the six local ink anchors and quantizer. Replace every RGB target.
   byte[] out=dawn().data.clone();
@@ -91,24 +98,31 @@ final class Panel {
  }
  static int index(int c){return ((c>>>6)&0x3f000)|((c>>>4)&0xfc0)|((c>>>2)&63);}
  int mapped(int c){
+  if(mappedInput)return c;
   int pos=MAP+3*index(c);
   return 0xff000000|(data[pos]&255)<<16|(data[pos+1]&255)<<8|(data[pos+2]&255);
  }
- int target(int c,int k){return data[MAP+3*index(c)+k]&255;}
+ int target(int c,int k){return mappedInput?(c>>(16-8*k)&255):data[MAP+3*index(c)+k]&255;}
  int choose(int key){return data[INDEX+key];}
  int component(int n,int k){return data[3*n+k]&255;}
  // Diffuse in calibrated colour space. Keep the preview and E13 wire codes in Photo order.
  byte[] raster(int[] pixels,int strength,int edge){
-  int w=FrameTools.width(pixels),h=pixels.length/w;
+  return diffuse(pixels,strength,edge,FrameTools.width(pixels),mappedInput);
+ }
+ byte[] uniformPatch(int[] pixels){
+  return diffuse(pixels,100,0,16,true);
+ }
+ private byte[] diffuse(int[] pixels,int strength,int edge,int w,boolean mapped){
+  int h=pixels.length/w;
   byte[] raw=new byte[pixels.length/2];
   float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
   for(int y=0;y<h;y++){
-   FrameTools.checkpoint(y);
+   if(w!=16)FrameTools.checkpoint(y);
    int dir=(y%2==0)?1:-1;
    for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
     int i=y*w+x,p=(x+1)*3,c=pixels[i],base=MAP+3*index(c),key=0;
     for(int k=0;k<3;k++){
-     float value=(data[base+k]&255)+row[p+k];
+     float value=(mapped?(c>>(16-8*k)&255):(data[base+k]&255))+row[p+k];
      rgb[k]=Math.max(0,Math.min(255,value));
      key=(key<<6)|((int)rgb[k]>>2);
     }

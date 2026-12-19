@@ -51,7 +51,7 @@ final class Serpentine {
   static final byte[][] lut=new byte[4][32768];
   static {
    double[][] palette=new double[6][];
-   for(int j=0;j<6;j++)palette[j]=Colour.lab(Photo.palette[j]);
+   for(int j=0;j<6;j++)palette[j]=Colour.lab(InkModel.rgb[j]);
    for(int i=0;i<32768;i++){
     double[] v=Colour.lab(Ultra.rgb((i>>10)*255/31,(i>>5&31)*255/31,(i&31)*255/31));
     double best=10,white=0;int pick=0;
@@ -72,7 +72,7 @@ final class Serpentine {
   float[][] rows=new float[3][3*w];
   int[] rgb=new int[3];
   byte[] raw=new byte[p.length/2];
-  for(int i=0;i<p.length;i++)p[i]=mono?0xff000000|Quality.luma(p[i])*65793:SpectraRange.map(p[i]);
+  if(mono)for(int i=0;i<p.length;i++)p[i]=0xff000000|Quality.luma(p[i])*65793;
   for(int y=0;y<h;y++){
    FrameTools.checkpoint(y);
    int dir=(y&1)==0?1:-1;
@@ -82,8 +82,8 @@ final class Serpentine {
     int spread=Cartoon.spread(c>>16&255,c>>8&255,c&255);
     int penalty=Math.min(3,spread*Math.max(0,180-l)/4500);
     int key=(rgb[0]>>3)<<10|(rgb[1]>>3)<<5|(rgb[2]>>3);
-    int ink=SpectraRange.constrain(c,rgb,Choices.lut[penalty][key]);
-    int out=p[i]=Photo.palette[ink];
+    int ink=InkModel.protect(c,rgb,Choices.lut[penalty][key]);
+    p[i]=Photo.palette[ink];int out=InkModel.rgb[ink];
     raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
     float[] tone=weights[Math.min(l,255-l)];
     for(int j=0;j<kernel.length;j+=3){

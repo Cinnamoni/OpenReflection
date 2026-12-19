@@ -11,7 +11,7 @@ final class ScreenTone {
   int best=0;double min=Double.MAX_VALUE;
   boolean gray=Cartoon.spread(r,g,b)<10;
   for(int i=0;i<(gray?1:5);i++)for(int j=i+1;j<(gray?2:6);j++){
-   int a=Photo.palette[i],c=Photo.palette[j];
+   int a=InkModel.rgb[i],c=InkModel.rgb[j];
    int x=r-(a>>16&255),y=g-(a>>8&255),z=b-(a&255);
    int u=(c>>16&255)-(a>>16&255),v=(c>>8&255)-(a>>8&255),w=(c&255)-(a&255);
    double f=Math.max(0,Math.min(1,(3.*x*u+4.*y*v+2.*z*w)/(3*u*u+4*v*v+2*w*w)));
@@ -40,8 +40,8 @@ final class ScreenTone {
     // Keep dark pigment in the centre of clustered shapes. Bayer
     // retains its light-first phase. Mono never introduces chromatic dots.
     int rank=mode==DOT||mode>=ExtraDither.LINES?threshold:255-threshold;
-    int target=mono?0xff000000|Quality.luma(c)*0x010101:SpectraRange.map(c);
-    win=InkScreen.pick(target,rank,strength,coverage);
+    win=mono?InkScreen.pick(0xff000000|Quality.luma(c)*0x010101,rank,strength,coverage)
+        :InkModel.pick(c,rank,strength,coverage);
    }
    p[i]=Photo.palette[win];raw[i/2]|=(byte)(Photo.codes[win]<<((i&1)==0?4:0));
   }

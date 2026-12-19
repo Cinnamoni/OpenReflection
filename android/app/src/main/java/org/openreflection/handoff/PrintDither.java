@@ -35,8 +35,8 @@ final class PrintDither {
  static int nearest(int r,int g,int b,int limit){
   int best=0,min=Integer.MAX_VALUE;
   for(int k=0;k<limit;k++){
-   int c=Photo.palette[k],x=r-(c>>16&255),y=g-(c>>8&255),z=b-(c&255);
-   int err=x*x+y*y+z*z;
+   int c=InkModel.rgb[k],x=r-(c>>16&255),y=g-(c>>8&255),z=b-(c&255);
+   int err=3*x*x+5*y*y+2*z*z;
    if(err<min){min=err;best=k;}
   }
   return best;
@@ -45,12 +45,12 @@ final class PrintDither {
  static int recipe(int r,int g,int b,int mode,boolean mono){
   int limit=mono?2:6,solid=nearest(r,g,b,limit),fixed=mode==DARK?0:1;
   int best=solid|solid<<3|solid<<6|10<<9|10<<13;
-  int col=Photo.palette[solid];
+  int col=InkModel.rgb[solid];
   if(Cartoon.distance(col,Ultra.rgb(r,g,b))<=8)return best;
   int min=Integer.MAX_VALUE;
   for(int i=0;i<limit;i++)for(int j=0;j<limit;j++){
    if(i==j||mode==CHECK&&j<i||mode!=CHECK&&(i==fixed||j==fixed))continue;
-   int a=Photo.palette[i],d=Photo.palette[j],f=Photo.palette[fixed];
+   int a=InkModel.rgb[i],d=InkModel.rgb[j],f=InkModel.rgb[fixed];
    int start=mode==CHECK?5:mode==CLUSTER?1:7,end=mode==CLUSTER?8:start;
    for(int m=start;m<=end;m++){
     int low=mode==CLUSTER?1:mode==CHECK?5:2,high=mode==CLUSTER?9-m:low;
@@ -94,9 +94,9 @@ final class PrintDither {
    for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
     int i=y*w+x,pos=3*(x+1),c=p[i];
     for(int j=0;j<3;j++)rgb[j]=Render.clip((mono?Quality.luma(c):c>>(16-j*8)&255)+row[pos+j]/400);
-    int id=nearest(rgb[0],rgb[1],rgb[2],mono?2:6);if(!mono)id=SpectraRange.constrain(c,rgb,id);ids[i]=(byte)id;
+    int id=nearest(rgb[0],rgb[1],rgb[2],mono?2:6);if(!mono)id=InkModel.protect(c,rgb,id);ids[i]=(byte)id;
     for(int j=0;j<3;j++){
-     int e=(rgb[j]-(Photo.palette[id]>>(16-j*8)&255))*strength;
+     int e=(rgb[j]-(InkModel.rgb[id]>>(16-j*8)&255))*strength;
      row[pos+j+dir*3]+=2*e;next[pos+j]+=e;next[pos+j-dir*3]+=e;
     }
    }

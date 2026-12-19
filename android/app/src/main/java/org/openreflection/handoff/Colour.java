@@ -27,7 +27,7 @@ final class Colour {
   static final int[] cells=new int[32768];
   static{
    double[][] p=new double[6][];
-   for(int i=0;i<6;i++)p[i]=lab(Photo.palette[i]);
+   for(int i=0;i<6;i++)p[i]=lab(InkModel.rgb[i]);
    for(int i=0;i<cells.length;i++){
     int r=(i>>10)*255/31,g=(i>>5&31)*255/31,b=(i&31)*255/31;
     double[] q=lab(r<<16|g<<8|b);
@@ -61,9 +61,9 @@ final class Colour {
       rgb[a]=Render.clip((c>>(16-a*8)&255)+row[pos+a]/1600);
       key=key<<5|(rgb[a]>>3);
      }
-     win=SpectraRange.constrain(c,rgb,Table.cells[key]&7);
+     win=InkModel.protect(c,rgb,Table.cells[key]&7);
      {
-      int ink=Photo.palette[win];
+      int ink=InkModel.rgb[win];
       for(int j=0;j<12;j+=3){
        int dx=k[j]*dir,dy=k[j+1];
        if(x+dx<0||x+dx>=w||y+dy>=h)continue;

@@ -72,13 +72,13 @@ final class ExtraDither {
     float best=Float.MAX_VALUE;int id=0;
     for(int a=0;a<3;a++)rgb[a]=Math.max(0,Math.min(255,(bw?l:c>>(16-8*a)&255)+cur[x*3+a]));
     for(int j=0;j<(bw?2:6);j++){
-     int ink=Photo.palette[j];float r=rgb[0]-(ink>>16&255),g=rgb[1]-(ink>>8&255),b=rgb[2]-(ink&255);
+     int ink=InkModel.rgb[j];float r=rgb[0]-(ink>>16&255),g=rgb[1]-(ink>>8&255),b=rgb[2]-(ink&255);
      float score=3*r*r+4*g*g+2*b*b;
      if(score<best){best=score;id=j;}
     }
     if(!bw){
      for(int a=0;a<3;a++)rounded[a]=Math.round(rgb[a]);
-     id=SpectraRange.constrain(c,rounded,id);
+     id=InkModel.protect(c,rounded,id);
      if((c&255)==(c>>8&255)&&(c&255)==(c>>16&255))java.util.Arrays.fill(rgb,rounded[0]);
     }
     ids[i]=(byte)id;
@@ -98,7 +98,7 @@ final class ExtraDither {
     float gain=strength/(100f*Math.max(6f,total));
     for(int j=0;j<4;j++)if(weights[j]>0){
      int at=(x+dir*k[3*j])*3;float[] row=j==0?cur:next;
-     for(int a=0;a<3;a++)row[at+a]+=(rgb[a]-(Photo.palette[id]>>(16-8*a)&255))*weights[j]*gain;
+     for(int a=0;a<3;a++)row[at+a]+=(rgb[a]-(InkModel.rgb[id]>>(16-8*a)&255))*weights[j]*gain;
     }
    }
    float[] temp=cur;cur=next;next=temp;java.util.Arrays.fill(next,0);
