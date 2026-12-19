@@ -45,7 +45,7 @@ extension _AutoUI on _StudioState {
     final i=results.selected;
     final profile=catalog['Profile'][results.choices[i]['Profile']];
     return Material(color:highContrast?Colors.black:const Color(0xff30283e),
-      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),
+      shape:RoundedRectangleBorder(borderRadius:_cardRadius,
         side:BorderSide(color:highContrast?Colors.white:accent.withAlpha(95))),
       child:SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(14)*2.5),
         child:Row(children:[
@@ -69,7 +69,7 @@ extension _AutoUI on _StudioState {
       choice=await showModalBottomSheet<int>(context:context,useSafeArea:true,
         isScrollControlled:true,backgroundColor:highContrast?Colors.black:surface,
         showDragHandle:true,builder:(ctx)=>SafeArea(child:SingleChildScrollView(
-          padding:const EdgeInsets.fromLTRB(14,0,14,18),
+          padding:const EdgeInsets.fromLTRB(_inset,0,_inset,_inset),
           child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Row(children:[
               Expanded(child:Text(tr('Auto suggestions'),style:Theme.of(ctx).textTheme.titleLarge)),

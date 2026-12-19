@@ -152,7 +152,7 @@ extension _Navigation on _StudioState {
       return box.maxWidth*(key=='Dither' ? 0.24 : key=='Color' ? 0.21 : 0.55/3);
     }
     return ColoredBox(color:const Color(0xff17151e),child:SizedBox(
-      height:math.max(highContrast?88.0:80.0,48+labelHeight*2.3),
+      height:railHeight(context),
       child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
         for(final key in _sections)SizedBox(width:width(key),child:Padding(
           padding:const EdgeInsets.symmetric(horizontal:2,vertical:6),

@@ -269,7 +269,7 @@ class _OptionTileState extends State<_OptionTile>{
     final note=sheet.compactTiles?'':_optionNote(sheet.widget.category,sheet.widget.names[id]);
     return Semantics(selected:selected,button:true,
       child:Material(clipBehavior:Clip.antiAlias,color:selected?accent:const Color(0xff302f38),
-        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),
+        shape:RoundedRectangleBorder(borderRadius:_cardRadius,
           side:BorderSide(color:selected?accent:highContrast?Colors.white:Colors.white12,width:selected||highContrast?2.5:1)),
         child:InkWell(onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),
           child:Column(children:[

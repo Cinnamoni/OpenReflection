@@ -167,19 +167,7 @@ extension _ContextHelp on _StudioState {
   Future<void> helpFor(String field)async{
     final key=field=='Looks'?'Profile':field=='Adjust'?'Brightness':field;
     final range=sliders[key];
-    final tip=switch(key){
-      'Frame'=>'Fit keeps the whole image. Fill crops the edges. Drag to reframe.',
-      'Profile'=>'Start with Default. Try Anime for line art or People for portraits.',
-      'Color'=>'Start with Standard. Compare skin tones and reds before sending.',
-      'Dither'=>'Start with Automatic. Zoom in to judge grain in smooth areas.',
-      'Strength'=>'Lower the strength to reduce visible dots. Check gradients for banding.',
-      'Smoothing'=>'Smooth flat areas while keeping outlines. Check fine lines as you increase it.',
-      'Adaptive sharpening'=>'Increase gradually until outlines look crisp. Check for bright halos.',
-      'Brightness'=>'Raise to reveal shadows. Check that highlights retain detail.',
-      'Contrast'=>'Increase to separate dark and light tones.',
-      'Saturation'=>'Raise for richer colours. Check skin tones and reds.',
-      _=>'Tap the number to enter a value. Double-tap it to reset.',
-    };
+    final tip=settingTip(key);
     final base=defaults;
     final compare=values.containsKey(key)&&base[key]!=null&&values[key]!=base[key];
     final List<_Edit> edits=compare?[{...values,key:base[key]!},{...values}]:<_Edit>[];

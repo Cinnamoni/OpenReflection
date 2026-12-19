@@ -88,7 +88,7 @@ class _ReviewState extends State<Review>{
   Widget status(){
     final tap=locked&&!preparing&&(label.startsWith('Tap')||label.startsWith('Lift'));
     final sending=locked&&!preparing&&percent>=0;
-    return Container(padding:const EdgeInsets.all(14),
+    return Container(padding:const EdgeInsets.all(_inset),
       decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(24),
         border:Border.all(color:Colors.white12)),
       child:Row(children:[
@@ -159,7 +159,7 @@ class _ReviewState extends State<Review>{
             if(log.isNotEmpty)PopupMenuItem(value:'log',child:Text(tr('Transfer diagnostics'))),
           ]),
       ]),
-      body:SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:Column(
+      body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:InteractiveViewer(maxScale:10,child:Image.memory(widget.image,filterQuality:FilterQuality.none))),
           const SizedBox(height:18),
@@ -226,7 +226,7 @@ class _WorkspaceState extends State<Workspace>{
     canPop:!loading,child:Scaffold(appBar:AppBar(title:Text(tr('Settings'))),
     body:SafeArea(child:AbsorbPointer(absorbing:loading,child:Column(children:[
       if(loading)const LinearProgressIndicator(),
-      Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
+      Expanded(child:ListView(padding:const EdgeInsets.all(_inset),children:[
         group([
           rowTile(Icons.dashboard_outlined,'Create a layout',()async{
             final made=await openPage<bool>(context,const LayoutEditor());
@@ -327,7 +327,7 @@ class _LibraryGridState extends State<LibraryGrid>{
     appBar:AppBar(title:Text(widget.stars?'Favourites':'Sent photos')),
     body:files==null?const Center(child:CircularProgressIndicator()):files!.isEmpty?
       const Center(child:Text('No saved photos yet')):GridView.builder(
-      padding:const EdgeInsets.all(14),itemCount:files!.length,
+      padding:const EdgeInsets.all(_inset),itemCount:files!.length,
       gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:170,
         crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:.75),
       itemBuilder:(_,i){
@@ -390,7 +390,7 @@ class _ReaderState extends State<Reader>{
           const PopupMenuItem(value:'margin+',child:Text('Wider margins')),
           const PopupMenuItem(value:'margin-',child:Text('Narrower margins')),
         ])]),
-      body:SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(
+      body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:InteractiveViewer(key:ValueKey(n),maxScale:8,child:Image.memory(data['preview']))),
           if(loading)const LinearProgressIndicator(),
@@ -440,7 +440,7 @@ class _ChartReviewState extends State<ChartReview>{
   @override Widget build(BuildContext context){
     final valid=(colors?.length??0)>=6;
     return Scaffold(appBar:AppBar(title:const Text('Check colours')),body:SafeArea(
-      child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
+      child:Padding(padding:const EdgeInsets.all(_inset),child:Column(children:[
         Expanded(child:Center(child:AspectRatio(aspectRatio:widget.data['ratio'],
           child:LayoutBuilder(builder:(_,box)=>GestureDetector(onTapUp:(d)=>sample(
             Offset(d.localPosition.dx/box.maxWidth,d.localPosition.dy/box.maxHeight)),
@@ -484,7 +484,7 @@ class _CropSheetState extends State<CropSheet>{
   }
   @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(
     appBar:AppBar(title:const Text('Test sheet')),body:SafeArea(child:Padding(
-      padding:const EdgeInsets.all(16),child:Column(children:[
+      padding:const EdgeInsets.all(_inset),child:Column(children:[
         const Text('Drag to compare the same crop across six rendering settings.'),
         Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
           final scale=box.maxWidth/1200;

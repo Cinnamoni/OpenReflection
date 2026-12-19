@@ -3,6 +3,13 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Original':'Original','Editing drawer':'Redigeringspanel','Collapsed':'Skjult',
+  'Compact':'Kompakt','Expanded':'Utvidet','Loupe magnification':'Forstørrelse',
+  'Try a starting look. The star marks the recommended one.':'Prøv en stil. Stjernen viser anbefalt stil.',
+  'Fill crops the edges. Drag to reframe or pinch to zoom.':'Fyll beskjærer kantene. Dra for å flytte eller knip for å zoome.',
+  'Fit shows the whole image. Drag to position it.':'Tilpass viser hele bildet. Dra for å flytte det.',
+  'Choose a surface pattern. Adjust its intensity with Texture mix.':'Velg overflatemønster. Juster styrken med teksturblanding.',
+  'Change the overall colour and tone before dithering.':'Juster fargene og tonen før rastrering.',
   'Auto progress':'Fremdrift for Auto','Reading image':'Analyserer bildet',
   'Scoring drafts':'Vurderer utkast','Checking detail':'Sjekker detaljer',
   'Cancel Auto':'Avbryt Auto','Dismiss suggestions':'Skjul forslag',
