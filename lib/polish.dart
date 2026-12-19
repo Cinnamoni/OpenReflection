@@ -24,6 +24,8 @@ const _nb=<String,String>{
   'Keep coloured lights clear against dark streets.':'Fremhev farget lys mot mørke gater.',
   'Strengthen bright colours above a deep black point.':'Forsterk lyse farger og bevar dype svarttoner.',
   'Graphic Art':'Grafisk kunst',
+  'Skin Natural':'Naturlige hudtoner',
+  'Soften red and yellow casts while preserving skin detail.':'Demp røde og gule fargestikk og bevar detaljer i huden.',
   'Poster Colour':'Plakatfarger',
   'Keep bold shapes crisp and flat fills even.':'Bevar skarpe former og jevne fargeflater.',
   'Intensify saturated fills and separate light from dark.':'Fremhev mettede farger og skill lys fra mørke.',

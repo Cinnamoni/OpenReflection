@@ -1,6 +1,7 @@
 part of 'main.dart';
 
 const _colourGuides={
+  'Skin Natural':'Soften red and yellow casts while preserving skin detail.',
   'Amber Light':'Enrich gold and orange in warm midtones.',
   'Leaf Green':'Separate yellow greens from deep forest greens.',
   'Petal Pink':'Lift pinks and violets without boosting orange.',

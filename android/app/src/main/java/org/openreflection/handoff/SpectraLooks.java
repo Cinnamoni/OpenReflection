@@ -3,7 +3,7 @@ package org.openreflection.handoff;
 
 final class SpectraLooks {
  static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Reduced",
-  "Amber Light","Leaf Green","Petal Pink","Shadow Detail","Neon Contrast","Poster Colour"};
+  "Amber Light","Leaf Green","Petal Pink","Shadow Detail","Neon Contrast","Poster Colour","Skin Natural"};
  static final String[] hints={
   "Original Prism 6 rendering with rich reds and deep shadows.",
   "Gentle contrast and warm, natural skin tones.",
@@ -18,7 +18,8 @@ final class SpectraLooks {
   "Lift pinks and violets without boosting orange.",
   "Lift dark midtones while holding bright highlights.",
   "Strengthen bright colours above a deep black point.",
-  "Intensify saturated fills and separate light from dark."};
+  "Intensify saturated fills and separate light from dark.",
+  "Soften red and yellow casts while preserving skin detail."};
  static String[] labels(){return names.clone();}
  static String label(int i,Panel[] slots){return names[i];}
  static double ramp(double x){return x<=0?0:x>=1?1:x*x*(3-2*x);}
@@ -28,7 +29,24 @@ final class SpectraLooks {
   if(id>=18&&id<17+names.length)return id-17;
   return id>0&&id<=17?0:-1;
  }
+ // Feather across pink, peach and brown hues and reject saturated primaries.
+ static double skinMask(int r,int g,int b){
+  return ramp((r-g-2)/18.)*ramp((r-b-4)/22.)*ramp((g-b+22)/20.)
+      *ramp((66-g+b)/29.)*ramp((112-r+g)/48.)*ramp(b/21.);
+ }
+ private static int natural(int r,int g,int b){
+  double mask=skinMask(r,g,b);
+  if(mask==0)return Ultra.rgb(r,g,b);
+  double y=(54*r+183*g+19*b)/256.;
+  double lift=y*(.08-.02*ramp((y-50)/65.))*(1-ramp((y-150)/80.))
+      -.07*Math.max(0,y-195);
+  // Reduce excess red and yellow relative to neighbouring channels.
+  double red=.08*(r-g),yellow=.05*Math.max(0,g-b);
+  return Ultra.rgb(channel(r,y,-.04,lift-red,mask),channel(g,y,-.04,lift,mask),
+      channel(b,y,-.04,lift+yellow,mask));
+ }
  static int style(int id,int r,int g,int b){
+  if(id==14)return natural(r,g,b);
   if(id==7)return Ultra.rgb(r,g,b);
   double y=(54*r+183*g+19*b)/256.,t=y/255.,mid=4*t*(1-t);
   double skin=ramp((r-g)/38.)*ramp((g-b+14)/25.)*ramp((y-55)/80.);

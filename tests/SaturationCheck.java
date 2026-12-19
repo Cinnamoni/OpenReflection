@@ -5,8 +5,19 @@ class SaturationCheck {
     public static void main(String[] args){
         Panel[] tables=OpenInk.tables(null);
         Panel base=Prism.base();
-        assert tables.length==14&&tables[0]==base;
+        assert tables.length==15&&tables[0]==base;
         assert SpectraLooks.slot(0)==-1&&SpectraLooks.slot(16)==tables.length&&SpectraLooks.slot(23)==6&&SpectraLooks.slot(24)==7;
+        Panel skin=tables[14];
+        for(int c:new int[]{0xff684537,0xffbe8466,0xffedbdac})
+            assert skin.mapped(c)!=base.mapped(c):Integer.toHexString(c);
+        for(int c:new int[]{0xff808080,0xff41cfff,0xff428346,0xffff0000,-1})
+            assert skin.mapped(c)==base.mapped(c);
+        int[] sample=new int[1200*1600];
+        for(int rows:new int[]{200,280}){
+            java.util.Arrays.fill(sample,0xff41cfff);
+            java.util.Arrays.fill(sample,0,1200*rows,0xff684537);
+            assert SmartImage.suggest(sample,0,0,1200,1600,false).get(0).get("skinNatural").equals(rows>240);
+        }
         for(int id=1;id<=17;id++)if(id!=16)assert SpectraLooks.slot(id)==0;
         for(int t=1;t<tables.length;t++){
             if(t==6||t==7)continue;

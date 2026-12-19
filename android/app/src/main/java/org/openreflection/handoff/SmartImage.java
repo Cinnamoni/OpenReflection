@@ -18,7 +18,7 @@ final class SmartImage {
         if(right<=left||bottom<=top)throw new IllegalArgumentException("Move the photo inside the frame first.");
         int[] histogram=new int[256];
         int count=0;
-        double gray=0,purple=0,skin=0,green=0,blue=0,warm=0,flat=0,edges=0,gradient=0;
+        double gray=0,purple=0,skin=0,portraitArea=0,green=0,blue=0,warm=0,flat=0,edges=0,gradient=0;
         double dark=0,white=0,gamut=0,chroma=0;
         int step=Math.max(1,(int)Math.sqrt((right-left)*(bottom-top)/60000.));
         // Sample within each cell to avoid locking to repeating text or screentones.
@@ -28,7 +28,9 @@ final class SmartImage {
             int x=col+jitter.nextInt(Math.min(step,right-col));
             int i=y*1200+x,c=pixels[i],r=c>>16&255,g=c>>8&255,b=c&255;
             int l=Quality.luma(c),spread=Cartoon.spread(r,g,b);
-            histogram[l]++;count++;chroma+=spread;
+            histogram[l]++;count++;
+            if(SpectraLooks.skinMask(r,g,b)>.35)portraitArea++;
+            chroma+=spread;
             if(l<55)dark++;
             if(l>225)white++;
             if(spread<16)gray++;
@@ -105,6 +107,7 @@ final class SmartImage {
             m.put("illustration",illustration);
             m.put("violet",purple>.055);
             m.put("mono",mono);
+            m.put("skinNatural",!mono&&portraitArea/n>.15);
             m.put("mixed",!mono&&(gamut>.09||dark>.16&&white>.10||skin>.08&&green+blue>.12));
             m.put("Adaptive sharpening",text?0:limit((soft?12:illustration?22:29)+
                 (k==1?-10:k==2?12:0)-edges*42,0,46));

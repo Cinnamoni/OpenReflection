@@ -261,6 +261,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
           final recipe=sceneRecipe(name,catalog,primary);
           if(recipe!=null&&seen.add(jsonEncode(recipe)))candidates.add(recipe);
         }
+        if(analysis['skinNatural']==true&&values['Color']!=0){
+          final portrait=<String,num>{...primary,'Saturation':102,'Contrast':101,
+            'Brightness':0,'Clarity':6,'Adaptive sharpening':10};
+          for(final mode in ['Adaptive Gradients','Adaptive regional']){
+            add(portrait,profile:'People',colour:'Skin Natural',mode:mode,smart:true);
+          }
+        }
         if(analysis['profile']=='Seascape'){
           add(primary,colour:'Reduced');
           add(primary,colour:'Reduced',mode:'Serpentine Jarvis');
