@@ -8,8 +8,8 @@ String? unavailableControl(String key,String method,{bool pc=false,bool texture=
     case 'Pixel size':return pc?null:'Enable PC-98 first';
     case 'Smart strength':return !pc&&const ['Adaptive regional','Adaptive ordered'].contains(method)
         ?null:'Choose Adaptive regional or Adaptive ordered';
-    case 'Pattern size':return !pc&&const ['Honeycomb','Sakura','Star Tone'].contains(method)
-        ?null:'Choose Honeycomb, Star Tone or Sakura';
+    case 'Pattern size':return !pc&&const ['Honeycomb','Sakura','Star Tone','Fingerprint'].contains(method)
+        ?null:'Choose Honeycomb, Star Tone, Sakura or Fingerprint';
     case 'Edges':
       if(pc)return 'Turn off PC-98 first';
       if(!RegExp(r'^(Adaptive|Floyd|Kuwahara|Serpentine|Spectra Ostromoukhov|Atkinson|Stucki|Sierra|Gradient|OKLab|Profile)').hasMatch(method)){
@@ -34,8 +34,8 @@ extension _Navigation on _StudioState {
     'Frame'=>['Border','Lanczos3'],
     'Looks'=>['Profile',if(officialDefaults(catalog)!=null)'Official','Ideas','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
     'Color'=>['Color','Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
-    'Dither'=>['Dither',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
-    'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Clarity',
+    'Dither'=>['Dither',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(!proEdit&&method=='Fingerprint')'Pattern size',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
+    'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity',
       if(proEdit)...['Selective','Exposure','S-curve','Lab range','Text protection']],
     _=>[],
   };

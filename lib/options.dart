@@ -28,7 +28,7 @@ String _family(String name){
   if(['adaptive regional','adaptive ordered','profile default','default'].contains(n))return 'Recommended';
   if(RegExp('bayer|ordered|checker|triple|matrix|coarse|cluster').hasMatch(n))return 'Ordered';
   if(RegExp('sierra|stucki|floyd|atkinson|gradient|diffusion|serpentine|ostromoukhov|jarvis|burkes').hasMatch(n))return 'Error diffusion';
-  if(RegExp('honeycomb|sakura|star|stippl|tone|pocket|dot|rosette|truchet|diagonal').hasMatch(n))return 'Artistic';
+  if(RegExp('fingerprint|honeycomb|sakura|star|stippl|tone|pocket|dot|rosette|truchet|diagonal').hasMatch(n))return 'Artistic';
   return 'Other';
 }
 

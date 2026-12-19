@@ -25,7 +25,7 @@ part 'project_state.dart';
 const bridge = MethodChannel('org.openreflection/studio');
 const adjustments = {
   'Brightness': [-60,60,0], 'Contrast': [40,160,100],
-  'Saturation': [0,200,100], 'Sharpness': [0,100,0],
+  'Saturation': [0,200,100], 'Sharpness': [0,100,0], 'Adaptive sharpening':[0,100,0],
   'Clarity': [0,100,0], 'Strength': [0,100,100], 'Smoothing':[0,100,65],
 };
 const details={

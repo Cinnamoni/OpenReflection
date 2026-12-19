@@ -42,6 +42,8 @@ void main(){
     expect(app.unavailableControl('Strength','No Dithering'),isNotNull);
     expect(app.unavailableControl('Pattern size','Bayer 8 × 8'),isNotNull);
     expect(app.unavailableControl('Pattern size','Honeycomb'),isNull);
+    expect(app.unavailableControl('Pattern size','Fingerprint'),isNull);
+    expect(app.editorDefaults(1)['Adaptive sharpening'],0);
     expect(app.unavailableControl('Smart strength','Adaptive ordered'),isNull);
     expect(app.unavailableControl('Smart strength','Atkinson'),isNotNull);
   });

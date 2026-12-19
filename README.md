@@ -58,6 +58,14 @@ Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a 
 
 Standard is the default. Saved looks using Prism 6 or a retired local table open with Standard. The five new styles use Standard as their starting point and incorporate optional camera correction. Standard itself stays fixed.
 
+### Sharpen line art
+
+In **Adjust**, choose **Adaptive sharpening**. Start around 40 for soft outlines. The control defaults to zero and works independently of Sharpness. It acts after optional Kuwahara smoothing and before colour calibration. It limits contrast changes to the local tonal range.
+
+### Fingerprint
+
+Choose **Image finish → Fingerprint** (or **Dither → Fingerprint** in Pro Edit). Use **Pattern size** in the sliders menu to change ridge spacing. Try 16 for flowing loops or 24 for a bolder print. Midtones show the pattern most clearly. It works in colour and monochrome.
+
 ### Adjust dithering while you edit
 
 Open **Image finish** (Quick Edit) or **Dither** (Pro Edit). Tap the method name to choose a pattern. Drag the percentage slider to see a fast preview. Release it for the full-resolution result. Double-tap the percentage to restore 100%. At 0% the editor uses solid inks.

@@ -9,7 +9,8 @@ final class Serpentine {
    "Tone-dependent diffusion adapted for six pigments.",
    "Smooth flat shading while keeping line art, then diffuse with serpentine Jarvis."};
  static int[] withModes(int[] order){
-  int[] all=java.util.Arrays.copyOf(order,order.length+names.length);
+  int[] all=java.util.Arrays.copyOf(order,order.length+names.length+1);
+  all[all.length-1]=Fingerprint.MODE;
   for(int i=0;i<names.length;i++)all[order.length+i]=FIRST+i;
   return all;
  }
@@ -19,6 +20,7 @@ final class Serpentine {
   if(n<0)return index<0?-1:choices[index];
   if(n==0)return Look.REGIONAL;
   if(n==1)return Look.ORDERED;
+  if(n==3+names.length)return Fingerprint.MODE;
   return n>=3&&n<3+names.length?FIRST+n-3:-1;
  }
  static boolean valid(int mode){return mode>=FIRST&&mode<FIRST+names.length;}

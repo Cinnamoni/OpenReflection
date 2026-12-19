@@ -61,7 +61,7 @@ public class Main extends Activity {
   Look.frameDefault(s,panel!=null);
   return s;
  }
- static String modeName(int mode){return Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
+ static String modeName(int mode){return mode==Fingerprint.MODE?Fingerprint.NAME:Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
  private static class Mark{
   String text;int color;float x,y,size=1;
   Mark copy(){Mark m=new Mark();m.text=text;m.color=color;m.x=x;m.y=y;m.size=size;return m;}
@@ -79,7 +79,7 @@ public class Main extends Activity {
   int rot,mat,backdrop;boolean flip,grid=true,snap=true;Bitmap wall;
   ArrayList<Mark> marks=new ArrayList<>();
   State copy(){
-   State t=new State();t.local=local;t.oled=oled;t.smartStrength=smartStrength;t.mixer=mixer==null?null:mixer.clone();t.patternSize=patternSize;t.smoothing=smoothing;t.texture=texture;t.textureAmount=textureAmount;t.tablesOff=tablesOff;t.ev=ev;t.curve=curve;t.range=range;t.protect=protect;t.calibration=calibration;t.bands=bands.clone();t.mat=mat;t.backdrop=backdrop;t.wall=wall;t.grid=grid;t.snap=snap;t.lightCurve=lightCurve;t.wr=wr;t.wg=wg;t.wb=wb;t.profile=profile;t.auto=auto;t.portraitEdge=portraitEdge;t.landscapeEdge=landscapeEdge;t.cartoonEdge=cartoonEdge;t.sharp=sharp;t.clarity=clarity;t.edge=edge;t.lanczos=lanczos;t.x=x;t.y=y;t.scale=scale;t.rot=rot;t.filter=filter;t.mode=mode;t.sat=sat;t.contrast=contrast;t.bright=bright;t.strength=strength;t.block=block;t.flip=flip;t.pc=pc;
+   State t=new State();t.local=local;t.oled=oled;t.smartStrength=smartStrength;t.mixer=mixer==null?null:mixer.clone();t.patternSize=patternSize;t.smoothing=smoothing;t.adaptiveSharp=adaptiveSharp;t.texture=texture;t.textureAmount=textureAmount;t.tablesOff=tablesOff;t.ev=ev;t.curve=curve;t.range=range;t.protect=protect;t.calibration=calibration;t.bands=bands.clone();t.mat=mat;t.backdrop=backdrop;t.wall=wall;t.grid=grid;t.snap=snap;t.lightCurve=lightCurve;t.wr=wr;t.wg=wg;t.wb=wb;t.profile=profile;t.auto=auto;t.portraitEdge=portraitEdge;t.landscapeEdge=landscapeEdge;t.cartoonEdge=cartoonEdge;t.sharp=sharp;t.clarity=clarity;t.edge=edge;t.lanczos=lanczos;t.x=x;t.y=y;t.scale=scale;t.rot=rot;t.filter=filter;t.mode=mode;t.sat=sat;t.contrast=contrast;t.bright=bright;t.strength=strength;t.block=block;t.flip=flip;t.pc=pc;
    for(Mark m:marks)t.marks.add(m.copy());return t;
   }
   float width(Bitmap b){return rot%180==0?b.getWidth():b.getHeight();}
@@ -381,7 +381,7 @@ public class Main extends Activity {
   boolean selected=(tab==3?adjustChoice:detailChoice)==n;
   Button b=chip(r,name,selected,()->{if(tab==3)adjustChoice=n;else detailChoice=n;controls();});
   boolean modified=tab==3?(n==0?state.sat!=100:n==1?state.contrast!=100:n==2?state.bright!=0:state.bands[n-3]!=0):
-    (n==0?state.sharp!=0:n==1?state.clarity!=0:n==2?state.edges()!=StudioNav.neutral(state,7,2,false):!state.lanczos);
+    (n==4?state.adaptiveSharp!=0:n==0?state.sharp!=0:n==1?state.clarity!=0:n==2?state.edges()!=StudioNav.neutral(state,7,2,false):!state.lanczos);
   if(modified)b.setCompoundDrawables(null,null,null,new Glyph("indicator",selected?BG:ACC,dp(8)));
   b.setSelected(selected);b.setPadding(dp(11),0,dp(11),0);
   if(selected)focusOption(r,b);
@@ -511,15 +511,16 @@ public class Main extends Activity {
    if(tab==EditorTabs.DETAIL){
     boolean edges=!state.pc&&state.profile!=Profile.MANGA&&(Serpentine.valid(state.mode)||state.mode==ExtraDither.GRADIENT||state.mode<4||state.mode>=PANEL&&state.mode<17);
     if(!edges&&detailChoice==2)detailChoice=0;
-    choice(r,"Sharpness",0);choice(r,"Clarity",1);
+    choice(r,"Sharpness",0);choice(r,"Adaptive",4);choice(r,"Clarity",1);
     if(edges)choice(r,"Edges",2);
     choice(r,"More",3);
     if(detailChoice==3){
      LinearLayout extra=strip(options);
      chip(extra,"Lanczos3",state.lanczos,()->change(()->state.lanczos=!state.lanczos));
-    chip(extra,"Off",false,()->change(()->{state.lanczos=false;state.sharp=state.clarity=state.edge=state.portraitEdge=state.landscapeEdge=state.cartoonEdge=0;}));
-    chip(extra,"Defaults",false,()->change(()->{state.lanczos=true;state.sharp=65;state.clarity=20;state.portraitEdge=42;state.landscapeEdge=72;state.cartoonEdge=90;state.edge=state.auto&&state.calibration>=0?0:70;}));
-    }else if(detailChoice==0)slider("Sharpness",state.sharp,0,150,v->state.sharp=v);
+    chip(extra,"Off",false,()->change(()->{state.lanczos=false;state.adaptiveSharp=0;state.sharp=state.clarity=state.edge=state.portraitEdge=state.landscapeEdge=state.cartoonEdge=0;}));
+    chip(extra,"Defaults",false,()->change(()->{state.lanczos=true;state.adaptiveSharp=0;state.sharp=65;state.clarity=20;state.portraitEdge=42;state.landscapeEdge=72;state.cartoonEdge=90;state.edge=state.auto&&state.calibration>=0?0:70;}));
+    }else if(detailChoice==4)slider("Adaptive sharpening",state.adaptiveSharp,0,100,v->state.adaptiveSharp=v);
+    else if(detailChoice==0)slider("Sharpness",state.sharp,0,150,v->state.sharp=v);
     else if(detailChoice==1)slider("Clarity",state.clarity,0,100,v->state.clarity=v);
     else if(edges)slider("Edges",state.edges(),0,100,state::setEdges);
     else line(options,"Edge control requires error diffusion",12);

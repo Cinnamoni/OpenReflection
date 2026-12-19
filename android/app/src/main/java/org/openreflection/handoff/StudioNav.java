@@ -30,7 +30,7 @@ final class StudioNav {
     return v.sat!=100||v.contrast!=100||v.bright!=0;
    case 4:return !v.auto||v.strength!=100;
    case 5:return v.calibration>0||v.tablesOff;
-   case 7:return v.sharp!=0||v.clarity!=0||!v.lanczos||v.edges()!=neutral(v,7,2,false);
+   case 7:return v.adaptiveSharp!=0||v.sharp!=0||v.clarity!=0||!v.lanczos||v.edges()!=neutral(v,7,2,false);
    case 8:return v.texture!=0;
    case 9:return v.ev!=0||v.curve!=0||v.range!=0||v.protect;
    default:return false;

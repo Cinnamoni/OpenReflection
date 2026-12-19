@@ -29,7 +29,7 @@ extension _Collections on _StudioState{
       'Looks'=>['Profile','Filter','Texture','Texture mix'],
       'Color'=>['Color','OLED lift','Saturation',...details.keys.skip(7),for(int i=0;i<27;i++)'mix$i'],
       'Dither'=>['Dither','Smoothing','Strength','Edges','Smart strength','Pattern size','PC-98','Pixel size'],
-      _=>['Brightness','Contrast','Saturation','Sharpness','Clarity','Exposure','S-curve','Lab range','Text protection'],
+      _=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity','Exposure','S-curve','Lab range','Text protection'],
     };
     final base=defaults;
     final patch={for(final key in fields)key:base[key]!};

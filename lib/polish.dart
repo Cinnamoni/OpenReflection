@@ -113,7 +113,7 @@ const _nb=<String,String>{
   'Branch into new project':'Fortsett i nytt prosjekt','Fit':'Tilpass','Fill':'Fyll',
   'Faithful':'Tro','Vivid':'Livlig','Smooth':'Myk','Pin A':'Fest A','Clear A':'Fjern A',
   'E Ink preview':'Vis E Ink','Hold for original':'Hold for original','Apply':'Bruk','Cancel':'Avbryt',
-  'Brightness':'Lysstyrke','Saturation':'Metning','Contrast':'Kontrast','Sharpness':'Skarphet',
+  'Brightness':'Lysstyrke','Saturation':'Metning','Contrast':'Kontrast','Sharpness':'Skarphet','Adaptive sharpening':'Adaptiv skarphet',
   'Smoothing':'Utjevning','Strength':'Styrke','Clarity':'Klarhet','Border':'Kant','Edges':'Kanter','Exposure':'Eksponering',
   'brightness':'Lysstyrke','contrast':'Kontrast','saturation':'Metning','radius':'Radius','feather':'Myk kant',
   'Clear mask':'Fjern maske','Brush':'Pensel','Linear':'Lineær','Radial':'Radiell',
@@ -153,6 +153,7 @@ class _LoadingTile extends StatelessWidget{
 }
 
 String _guide(String name){
+  if(name=='Fingerprint')return norwegian?'Buede linjer, løkker og virvler. Juster mønsterstørrelsen for større avstand.':'Curved ridges, loops and whorls. Increase Pattern size for wider spacing.';
   if(name=='Kuwahara + Jarvis')return norwegian?'Jevner ut fargeflater før Jarvis-rastrering. Juster Utjevning i innstillingene for rastrering.':'Smooth colour fills before serpentine Jarvis. Adjust Smoothing in the image finish options.';
   if(name=='Serpentine Jarvis')return norwegian?'Fordeler fargefeil på tolv naboer for myke overganger.':'Wide 12-neighbour diffusion for soft gradients.';
   if(name=='Serpentine Sierra')return norwegian?'Ti naboer med konturbeskyttelse.':'Ten neighbours with contour protection for fine detail.';
