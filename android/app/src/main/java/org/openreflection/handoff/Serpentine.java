@@ -2,11 +2,12 @@
 package org.openreflection.handoff;
 
 final class Serpentine {
- static final int FIRST=39;
- static final String[] names={"Serpentine Jarvis","Serpentine Sierra","Spectra Ostromoukhov"};
+ static final int FIRST=39,WASH=42;
+ static final String[] names={"Serpentine Jarvis","Serpentine Sierra","Spectra Ostromoukhov","Kuwahara + Jarvis"};
  static final String[] hints={"Wide 12-neighbour diffusion for soft gradients.",
    "Ten neighbours with contour protection for detail.",
-   "Tone-dependent diffusion adapted for six pigments."};
+   "Tone-dependent diffusion adapted for six pigments.",
+   "Smooth flat shading while keeping line art, then diffuse with serpentine Jarvis."};
  static int[] withModes(int[] order){
   int[] all=java.util.Arrays.copyOf(order,order.length+names.length);
   for(int i=0;i<names.length;i++)all[order.length+i]=FIRST+i;
@@ -60,7 +61,7 @@ final class Serpentine {
  }
  static byte[] raster(int[] p,int mode,int strength,int edge,boolean mono){
   int w=FrameTools.width(p),h=p.length/w;
-  int[] kernel=mode==FIRST?JARVIS:mode==FIRST+1?Paper.kernel:VARIABLE;
+  int[] kernel=mode==FIRST||mode==WASH?JARVIS:mode==FIRST+1?Paper.kernel:VARIABLE;
   float power=strength*.01f;
   float[][] rows=new float[3][3*w];
   int[] rgb=new int[3];

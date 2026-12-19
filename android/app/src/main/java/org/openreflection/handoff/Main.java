@@ -79,7 +79,7 @@ public class Main extends Activity {
   int rot,mat,backdrop;boolean flip,grid=true,snap=true;Bitmap wall;
   ArrayList<Mark> marks=new ArrayList<>();
   State copy(){
-   State t=new State();t.local=local;t.oled=oled;t.smartStrength=smartStrength;t.mixer=mixer==null?null:mixer.clone();t.patternSize=patternSize;t.texture=texture;t.textureAmount=textureAmount;t.tablesOff=tablesOff;t.ev=ev;t.curve=curve;t.range=range;t.protect=protect;t.calibration=calibration;t.bands=bands.clone();t.mat=mat;t.backdrop=backdrop;t.wall=wall;t.grid=grid;t.snap=snap;t.lightCurve=lightCurve;t.wr=wr;t.wg=wg;t.wb=wb;t.profile=profile;t.auto=auto;t.portraitEdge=portraitEdge;t.landscapeEdge=landscapeEdge;t.cartoonEdge=cartoonEdge;t.sharp=sharp;t.clarity=clarity;t.edge=edge;t.lanczos=lanczos;t.x=x;t.y=y;t.scale=scale;t.rot=rot;t.filter=filter;t.mode=mode;t.sat=sat;t.contrast=contrast;t.bright=bright;t.strength=strength;t.block=block;t.flip=flip;t.pc=pc;
+   State t=new State();t.local=local;t.oled=oled;t.smartStrength=smartStrength;t.mixer=mixer==null?null:mixer.clone();t.patternSize=patternSize;t.smoothing=smoothing;t.texture=texture;t.textureAmount=textureAmount;t.tablesOff=tablesOff;t.ev=ev;t.curve=curve;t.range=range;t.protect=protect;t.calibration=calibration;t.bands=bands.clone();t.mat=mat;t.backdrop=backdrop;t.wall=wall;t.grid=grid;t.snap=snap;t.lightCurve=lightCurve;t.wr=wr;t.wg=wg;t.wb=wb;t.profile=profile;t.auto=auto;t.portraitEdge=portraitEdge;t.landscapeEdge=landscapeEdge;t.cartoonEdge=cartoonEdge;t.sharp=sharp;t.clarity=clarity;t.edge=edge;t.lanczos=lanczos;t.x=x;t.y=y;t.scale=scale;t.rot=rot;t.filter=filter;t.mode=mode;t.sat=sat;t.contrast=contrast;t.bright=bright;t.strength=strength;t.block=block;t.flip=flip;t.pc=pc;
    for(Mark m:marks)t.marks.add(m.copy());return t;
   }
   float width(Bitmap b){return rot%180==0?b.getWidth():b.getHeight();}
@@ -1136,9 +1136,9 @@ public class Main extends Activity {
  static byte[] process(State v,Bitmap input,int[] p,Bitmap canvas,Canvas c,int ticket,java.util.function.IntSupplier current,boolean calibrated,int[] paper,Panel[] profiles,PreviewCache cache){
     int width=FrameTools.width(p),height=p.length/width,stride=width/2;
     float w=v.width(input)*v.scale/2,h=v.height(input)*v.scale/2;
-    Profile selected=v.pc?Profile.STANDARD:v.profile;
+    Profile selected=v.preparationProfile();
     // Camera response is encoded once in the selected LUT. Off uses reference inks.
-    String key=cache==null?null:cache.key(v,false,null);
+    String key=cache==null?null:cache.key(v,false,null)+"|"+selected.ordinal();
     if(cache!=null&&key.equals(cache.preparedKey)){
       cache.hit=true;p=cache.prepared.clone();
     }else{
@@ -1997,6 +1997,7 @@ public class Main extends Activity {
     String name=n<0?"Profile":n==0?"Floyd–Steinberg":n==1?"Serpentine":modeName(n);
     card(cards,name,opt,!state.pc&&(n<0?state.auto&&!(state.baselineMode()):!state.auto&&state.mode==n),batch,group,px,crop,second);
    }
+   if(state.wash())slider("Smoothing",state.smoothing,0,100,v->state.smoothing=v);
    if(state.geometric()&&sizeRuler)slider("Size (px)",state.patternSize,4,32,v->state.patternSize=v);
    else if(state.mode!=5||state.pc)slider(strengthTitle(),state.strength,0,100,v->state.strength=v);
    else line(options,"No Dithering · Solid inks only",12);
@@ -2049,7 +2050,7 @@ public class Main extends Activity {
    if(batch!=generation)return;
    int[] p=input.clone();
    for(int i=0;i<p.length;i++)p[i]=Colour.tune(Render.adjust(Pixel.filter(Studio.correct(p[i],choice.wr,choice.wg,choice.wb,choice.lightCurve),choice.filter),choice.sat,choice.contrast,choice.bright),choice.bands);
-   Profile style=choice.pc?Profile.STANDARD:choice.profile;
+   Profile style=choice.preparationProfile();
    Paper.tone(p,choice,Studio.PAPER);
    style.prepare(p,0,0,120,160,choice.sharp,choice.clarity);
    Texture.apply(p,choice,0,0,120,160);

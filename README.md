@@ -62,6 +62,8 @@ Standard is the default. Saved looks using Prism 6 or a retired local table open
 
 Open **Image finish** (Quick Edit) or **Dither** (Pro Edit). Tap the method name to choose a pattern. Drag the percentage slider to see a fast preview. Release it for the full-resolution result. Double-tap the percentage to restore 100%. At 0% the editor uses solid inks.
 
+For anime or drawn artwork, choose **Kuwahara + Jarvis**. Open the sliders beside the method and choose **Smoothing**. Start at 65% for light texture, lower it for fine pencil strokes, or set it to zero for ordinary Serpentine Jarvis. Smoothing happens before colour calibration. The strength slider separately controls how much dithering is applied. The existing Kuwahara profile keeps its block effect with other methods.
+
 Try **Serpentine Jarvis** for broad gradients, **Serpentine Sierra** for fine contours, or **Spectra Ostromoukhov** for tone-dependent diffusion. The latter interpolates sampled weights from [Ostromoukhov’s variable-coefficient method](https://www.iro.umontreal.ca/~ostrom/publications/pdf/SIGGRAPH01_varcoeffED.pdf) and uses the target luminance to share one kernel across the colour channels. All three use the selected calibration before diffusion and support Manga in black and white.
 
 ## Use Official settings

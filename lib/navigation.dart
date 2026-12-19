@@ -12,7 +12,7 @@ String? unavailableControl(String key,String method,{bool pc=false,bool texture=
         ?null:'Choose Honeycomb, Star Tone or Sakura';
     case 'Edges':
       if(pc)return 'Turn off PC-98 first';
-      if(!RegExp(r'^(Adaptive|Floyd|Serpentine|Spectra Ostromoukhov|Atkinson|Stucki|Sierra|Gradient|OKLab|Profile)').hasMatch(method)){
+      if(!RegExp(r'^(Adaptive|Floyd|Kuwahara|Serpentine|Spectra Ostromoukhov|Atkinson|Stucki|Sierra|Gradient|OKLab|Profile)').hasMatch(method)){
         return 'Choose a method with edge protection';
       }
       return null;
@@ -34,7 +34,7 @@ extension _Navigation on _StudioState {
     'Frame'=>['Border','Lanczos3'],
     'Looks'=>['Profile',if(officialDefaults(catalog)!=null)'Official','Ideas','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
     'Color'=>['Color','Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
-    'Dither'=>['Dither','Strength',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
+    'Dither'=>['Dither',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
     'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Clarity',
       if(proEdit)...['Selective','Exposure','S-curve','Lab range','Text protection']],
     _=>[],

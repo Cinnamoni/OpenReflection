@@ -584,6 +584,7 @@ public final class FlutterHome extends TransferHost {
         v.contrast=val(m,"Contrast");v.sharp=val(m,"Sharpness");
         v.clarity=val(m,"Clarity");v.strength=val(m,"Strength");
         v.mat=val(m,"Border")*2;v.textureAmount=val(m,"Texture mix");
+        if(m.hasArgument("Smoothing"))v.smoothing=Math.max(0,Math.min(100,val(m,"Smoothing")));
         v.patternSize=val(m,"Pattern size");v.lanczos=val(m,"Lanczos3")==1;
         if(val(m,"Edges")>=0)v.setEdges(val(m,"Edges"));
         for(int i=0;i<8;i++)v.bands[i]=val(m,Colour.bands[i]);

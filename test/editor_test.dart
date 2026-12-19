@@ -5,6 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Kuwahara smoothing survives a saved look independently of strength',(){
+    final catalog={'Profile':['Default'],'Color':['Off','Standard'],
+      'Dither':['Profile default','Kuwahara + Jarvis'],'Texture':['Off'],'Filter':['Natural']};
+    final base=app.editorDefaults(1);
+    expect(base['Smoothing'],65);
+    final look=app.portableLook({...base,'Dither':1,'Smoothing':27,'Strength':83},catalog);
+    final saved=app.restoreEdit(look,base,catalog);
+    expect(saved['Smoothing'],27);
+    expect(saved['Strength'],83);
+    expect(saved['Dither'],1);
+    expect(app.unavailableControl('Edges','Kuwahara + Jarvis'),isNull);
+  });
   test('Quick labels preserve Pro names and finish priority',(){
     expect(app.optionName('Color','Standard',false),'Standard');
     expect(app.optionName('Color','Standard',true),'Standard');

@@ -114,7 +114,7 @@ const _nb=<String,String>{
   'Faithful':'Tro','Vivid':'Livlig','Smooth':'Myk','Pin A':'Fest A','Clear A':'Fjern A',
   'E Ink preview':'Vis E Ink','Hold for original':'Hold for original','Apply':'Bruk','Cancel':'Avbryt',
   'Brightness':'Lysstyrke','Saturation':'Metning','Contrast':'Kontrast','Sharpness':'Skarphet',
-  'Strength':'Styrke','Clarity':'Klarhet','Border':'Kant','Edges':'Kanter','Exposure':'Eksponering',
+  'Smoothing':'Utjevning','Strength':'Styrke','Clarity':'Klarhet','Border':'Kant','Edges':'Kanter','Exposure':'Eksponering',
   'brightness':'Lysstyrke','contrast':'Kontrast','saturation':'Metning','radius':'Radius','feather':'Myk kant',
   'Clear mask':'Fjern maske','Brush':'Pensel','Linear':'Lineær','Radial':'Radiell',
   'Paint on the photo · Soft brush':'Mal på bildet med myk pensel',
@@ -153,6 +153,7 @@ class _LoadingTile extends StatelessWidget{
 }
 
 String _guide(String name){
+  if(name=='Kuwahara + Jarvis')return norwegian?'Jevner ut fargeflater før Jarvis-rastrering. Juster Utjevning i innstillingene for rastrering.':'Smooth colour fills before serpentine Jarvis. Adjust Smoothing in the image finish options.';
   if(name=='Serpentine Jarvis')return norwegian?'Fordeler fargefeil på tolv naboer for myke overganger.':'Wide 12-neighbour diffusion for soft gradients.';
   if(name=='Serpentine Sierra')return norwegian?'Ti naboer med konturbeskyttelse.':'Ten neighbours with contour protection for fine detail.';
   if(name=='Spectra Ostromoukhov')return norwegian?'Tilpasser fargefordelingen etter lysstyrken.':'Changes diffusion weights with brightness for six inks.';

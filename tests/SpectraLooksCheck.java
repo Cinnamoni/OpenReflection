@@ -25,7 +25,12 @@ class SpectraLooksCheck {
     v.auto=false;v.profile=mono?Profile.MANGA:Profile.STANDARD;v.mode=mode;
     v.selectTable(i);
     byte[] on=v.renderColor(input.clone(),slots,Studio.PAPER);
-    int[] once=input.clone();Look.applyTable(once,p);
+    int[] once=input.clone();
+    if(v.wash()){
+     InkWash.filter(once,v.smoothing);
+     v.mode=Serpentine.FIRST;
+    }
+    Look.applyTable(once,p);
     v.selectTable(-1);
     assert Arrays.equals(on,v.renderColor(once,slots,Studio.PAPER)):i+" "+mode;
     runs++;
