@@ -168,42 +168,124 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         result['Dither']=0;
         return result;
       }
-      // Evaluate actual settings maps. The same maps drive the proof tiles and final render.
+      // Keep the user's framing, local edits and calibration Off decision.
+      // Only references resolved against this device's catalogue are eligible.
       final candidates=<Map<String,num>>[];
       final seen=<String>{};
-      for(final row in rows){
-        final base=settings(row as Map);
-        final profile=row['profile'];
-        final modes=catalog[profile=='Manga'?'Mono':'Dither'] as List;
-        final alternate=(catalog['Profile'] as List).indexOf(
-          profile=='Standard'?'Nature':profile=='Manga'?'Document':'Standard');
-        void add(Map<String,num> c){
-          if(seen.add(jsonEncode(c)))candidates.add(c);
-        }
+      final profiles=catalog['Profile'] as List;
+      final colours=catalog['Color'] as List;
+      final analysis=rows.first as Map;
+      final illustration=analysis['illustration']==true||analysis['profile']=='Anime';
+      final mono=analysis['mono']==true||analysis['profile']=='Manga';
+      final text=mono||analysis['profile']=='Document';
+      final violet=analysis['violet']==true||analysis['profile']=='Orchid';
+      void add(Map<String,num> base,{String? profile,String? colour,String? mode,
+          int? strength,bool smart=false,int? smoothing,int? sharpen}){
+        final p=profile==null?base['Profile']!.toInt():profiles.indexOf(profile);
+        if(p<0)return;
+        final modes=catalog[profiles[p]=='Manga'?'Mono':'Dither'] as List;
+        final d=mode==null?0:modes.indexOf(mode);
+        final c=colour==null||values['Color']==0?base['Color']!.toInt():colours.indexOf(colour);
+        if(c<0||d<0||d>=modes.length||modes[d]=='')return;
+        final candidate=<String,num>{...base,'Profile':p,'Dither':d,'Color':c,
+          'Smart strength':smart?1:0,
+          if(strength!=null)'Strength':strength,
+          if(sharpen!=null)'Adaptive sharpening':sharpen,
+          if(mode=='Kuwahara + Jarvis')'Smoothing':smoothing??base['Smoothing']!,
+          if(mode=='Fractal Adaptive')'Pattern size':16,
+        };
+        if(seen.add(jsonEncode(candidate)))candidates.add(candidate);
+      }
+      final primary=settings(analysis);
+      // Reserve a neutral reference with the same framing and local corrections.
+      add({...defaults,for(final k in values.keys)
+        if(_framing.contains(k)||k.startsWith('@'))k:values[k]!,
+        if(values['Color']==0)'Color':0});
+      for(final item in rows){
+        final row=item as Map;
+        final base=settings(row);
         add(base);
-        for(final mode in ['Adaptive regional','Adaptive ordered','Floyd–Steinberg','Atkinson','Bayer 8 × 8',if(row['gradient']==true)'Gradient']){
-          final d=modes.indexOf(mode);
-          if(d>=0){add({...base,'Dither':d});
-            if(mode.startsWith('Adaptive'))add({...base,'Dither':d,'Smart strength':1,'OLED lift':profile=='Manga'?0:55});
-          }
-        }
-        if(alternate>0&&profile!='Manga'){
-          final ordered=modes.indexOf('Adaptive ordered');
-          add({...base,'Profile':alternate,'Dither':0});
-          if(ordered>=0)add({...base,'Profile':alternate,'Dither':ordered});
-        }
+        add(base,mode:'Adaptive regional');
+        add(base,mode:'Adaptive ordered');
+        if(!mono)add(base,profile:row['profile']=='Standard'?'Nature':'Standard');
+        if(illustration||violet)add(base,profile:'Cel Shade',strength:100);
       }
+      for(final mode in ['Adaptive regional','Adaptive ordered']){
+        add(primary,mode:mode,smart:true);
+      }
+      if(!text){
+        add(primary,colour:'Adaptive');
+        add(primary,colour:'Standard',sharpen:0);
+        if(analysis['mixed']==true||illustration){
+          add(primary,colour:'Adaptive',mode:'Adaptive ordered',smart:true);
+        }
+        if(illustration||violet){
+          add(primary,profile:'Anime',colour:'Cel Colour');
+          add(primary,profile:'Cel Shade',colour:'Adaptive');
+          add(primary,profile:'Cel Shade',mode:'Kuwahara + Jarvis',smoothing:65);
+          add(primary,profile:'Cel Shade',mode:'Fractal Adaptive');
+          if(violet)add(primary,profile:'Orchid',colour:'Cel Colour');
+        }
+        if(analysis['gradient']==true)add(primary,mode:'Gradient');
+        add(primary,mode:'Kuwahara + Jarvis');
+        add(primary,mode:'Tetrahedral');
+      }else{
+        add(primary,profile:'Document',mode:'No Dithering');
+        if(mono)add(primary,profile:'Manga',mode:'Bayer 8 × 8');
+      }
+      for(final mode in ['Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov',
+          'Floyd–Steinberg','Atkinson','Bayer 8 × 8']){
+        add(primary,mode:mode);
+      }
+      // Screen at 300 px. Re-render a diverse shortlist at the comparison
+      // resolution so tiny draft patterns cannot decide the final ranking.
       final ranked=<({int id,double score})>[];
-      for(int i=0;i<candidates.length;i++){
-        if(!mounted||!editing||ticket!=generation)return;
-        final score=await bridge.invokeMethod<num>('scorePreview',candidates[i]);
-        if(!mounted||!editing||ticket!=generation)return;
-        if(score!=null&&score.isFinite)ranked.add((id:i,score:score.toDouble()));
-        setState(()=>progress=(i+1)/candidates.length);
+      bool current()=>mounted&&editing&&ticket==generation;
+      Future<void> evaluate(List<int> ids,int width,double start,double share)async{
+        ranked.clear();
+        for(int i=0;i<ids.length;i++){
+          if(!current())return;
+          final id=ids[i];
+          final score=await bridge.invokeMethod<num>('scorePreview',
+            {...candidates[id],'previewWidth':width});
+          if(!current())return;
+          if(score!=null&&score.isFinite)ranked.add((id:id,score:score.toDouble()));
+          setState(()=>progress=start+share*(i+1)/ids.length);
+        }
+        ranked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
       }
+      List<int> shortlist(int count){
+        final ids=<int>[],styles=<String>{};
+        for(final r in ranked){
+          final v=candidates[r.id];
+          final key="${v['Profile']}/${v['Color']}/${v['Dither']}";
+          if(styles.add(key))ids.add(r.id);
+          if(ids.length==count)break;
+        }
+        return ids;
+      }
+      await evaluate(List.generate(candidates.length,(i)=>i),300,0,.58);
+      if(!current())return;
+      final drafts=ranked.length;
+      final finalists=shortlist(5);
+      if(finalists.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
+      // Compare the winning combination with a gentler ink mix and an
+      // alternative detail setting, keeping every other parameter fixed.
+      final winner=candidates[finalists.first];
+      for(final variant in [
+        if(!text){...winner,'Strength':winner['Strength']! >= 95 ? 88 : 100},
+        {...winner,'Adaptive sharpening':winner['Adaptive sharpening']! >= 20 ? 0 : 30},
+      ]){
+        if(seen.add(jsonEncode(variant))){
+          finalists.add(candidates.length);
+          candidates.add(variant);
+        }
+      }
+      await evaluate(finalists,600,.58,.42);
+      if(!current())return;
       if(ranked.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
-      ranked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
-      final best=ranked.take(3).toList();
+      final top=shortlist(3);
+      final best=ranked.where((r)=>top.contains(r.id)).toList();
       final choices=[for(final rank in best)candidates[rank.id]];
       String scoreLabel(int i)=>'${best[i].score.toStringAsFixed(1)}/100';
       change(choices.first);
@@ -220,7 +302,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             builder:(_)=>SafeArea(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
               const Text('Auto suggestions',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
               Padding(padding:const EdgeInsets.symmetric(horizontal:22,vertical:8),
-                child:Text('Estimated from ${ranked.length} drafts using colour, structure and grain',
+                child:Text('$drafts drafts · ${ranked.length} detailed checks\nColour, contours, smoothness and grain',
                   textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:13))),
               for(int i=0;i<choices.length;i++)Padding(
                 padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),
@@ -239,7 +321,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                         const SizedBox(height:5),
                         Text(describe(choices[i])),
                         const SizedBox(height:5),
-                        Text("Contrast ${choices[i]['Contrast']} · Sharpness ${choices[i]['Sharpness']}",
+                        Text("Strength ${choices[i]['Strength']}% · Adaptive sharpening ${choices[i]['Adaptive sharpening']}%",
                           style:const TextStyle(fontSize:12,color:Colors.white70)),
                       ])),
                       if(i==0)const Icon(Icons.check_circle,color:accent,size:19),

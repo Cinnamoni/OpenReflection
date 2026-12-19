@@ -52,6 +52,8 @@ final class SmartImage {
         edges/=n;gradient/=n;dark/=n;white/=n;gamut/=n;chroma/=n;
         int lo=percentile(histogram,count,.05),mid=percentile(histogram,count,.5),hi=percentile(histogram,count,.95);
         boolean mono=gray>.992,lines=flat>.48&&edges>.035;
+        boolean illustration=!mono&&chroma>18&&flat>.44&&edges>.012;
+        boolean shaded=gradient>.16||(!lines&&flat>.60&&hi-lo>55);
         Profile profile=Profile.STANDARD;
         String color="Standard",reason="Balanced tones";
         if(white>.59&&edges>.018&&gray>.78){
@@ -85,11 +87,18 @@ final class SmartImage {
             m.put("title",k==0?reason:k==1?"Softer tones":"Crisper detail");
             m.put("profile",profile.title);
             m.put("color",k==0?color:k==1?"Pastel Wash":mono?"Standard":"Cel Colour");
-            m.put("gradient",profile!=Profile.MANGA&&(k==2||k==0&&profile==Profile.STANDARD&&gradient>.24));
+            m.put("gradient",!text&&shaded);
+            m.put("illustration",illustration);
+            m.put("violet",purple>.055);
+            m.put("mono",mono);
+            m.put("mixed",!mono&&(gamut>.09||dark>.16&&white>.10||skin>.08&&green+blue>.12));
+            m.put("Adaptive sharpening",text?0:limit((soft?12:illustration?22:29)+
+                (k==1?-10:k==2?12:0)-edges*42,0,46));
+            m.put("Smoothing",illustration?k==1?78:60:soft?40:25);
             m.put("Brightness",text?0:limit((124-mid)*.105+(k==1?4:0),-7,14));
             m.put("Contrast",limit(100+(195-hi+lo)*.075+(k==2?7:k==1?-5:0),94,119));
             m.put("Saturation",mono?100:limit(108-.11*chroma-18*gamut+(k==1?-5:k==2?4:0),90,114));
-            m.put("Sharpness",limit((soft?15:32)-edges*55+(k==2?18:k==1?-10:0),5,54));
+            m.put("Sharpness",limit((text?32:soft?9:18)-edges*55+(k==2?10:k==1?-6:0),5,54));
             m.put("Clarity",limit((soft?5:13)+10*gradient+(k==2?10:k==1?-6:0),0,32));
             m.put("Edges",limit(profile.edges+(k==2?8:0),35,100));
             m.put("Strength",text||lines?100:k==1?92:100);

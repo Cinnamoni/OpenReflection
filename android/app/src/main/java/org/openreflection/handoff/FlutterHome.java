@@ -437,7 +437,7 @@ public final class FlutterHome extends TransferHost {
             case "optionPreview":{
                 int ticket=revision,epoch=optionEpoch;
                 Bitmap input=source;
-                int width=call.method.equals("inkProof")?1200:call.method.equals("scorePreview")?300:val(call,"previewWidth")==600?600:120;
+                int width=call.method.equals("inkProof")?1200:call.method.equals("scorePreview")?(call.hasArgument("previewWidth")&&val(call,"previewWidth")==600?600:300):val(call,"previewWidth")==600?600:120;
                 optionWorker.execute(()->{
                     if(epoch!=optionEpoch||ticket!=revision||input==null){
                         runOnUiThread(()->result.success(null));return;

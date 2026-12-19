@@ -176,8 +176,10 @@ void main(){
       .setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
           case 'optionShelf':shelf=call.arguments as String;return null;
-          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard',for(int i=0;i<21;i++)'Other $i'],'defaultColor':0,
-            'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered',''],
+          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard',for(int i=0;i<20;i++)'Other $i','Cel Shade'],'defaultColor':0,
+            'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','',
+              'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
+              'Fractal Adaptive','Fractal Miniature','Fingerprint'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'book':return book(0);
           case 'page':return book(call.arguments['page']);
@@ -197,7 +199,8 @@ void main(){
           case 'scorePreview':
             final m=call.arguments as Map;scored.add(m);
             if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8)return 93.7;
-            if(m['Profile']==3&&m['Dither']==0&&m['Brightness']==4)return 88.2;
+            // The smaller draft picks a different winner. Only the second pass should decide.
+            if(m['Profile']==3&&m['Dither']==0&&m['Brightness']==4)return m['previewWidth']==300?98.4:88.2;
             return 65.0;
           case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Standard','Brightness':title=='Contours'?8:4}];
           case 'render':last=call.arguments;finals++;return texture(1200);
@@ -286,7 +289,14 @@ void main(){
     expect(last['Brightness'],8);
     await tap('Compare');
     expect(find.text('Auto suggestions'),findsOneWidget);
-    expect(scored.length,greaterThanOrEqualTo(10));
+    final firstPass=scored.where((m)=>m['previewWidth']==300);
+    final finalPass=scored.where((m)=>m['previewWidth']==600);
+    expect(firstPass.length,greaterThanOrEqualTo(10));
+    expect(finalPass.length,inInclusiveRange(3,7));
+    expect(firstPass.any((m)=>m['Profile']==24),isTrue);
+    expect(firstPass.map((m)=>m['Dither']),containsAll([5,6,7,8,9]));
+    expect(scored.any((m)=>m['Dither']==10||m['Dither']==11),isFalse);
+    expect(last.containsKey('previewWidth'),isFalse);
     expect(scored.any((m)=>m['Dither']==4),isFalse);
     expect(scored.every((m)=>m['Color']==0&&m['fill']==1),true);
     expect(last['Dither'],3);

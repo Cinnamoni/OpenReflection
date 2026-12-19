@@ -16,7 +16,39 @@ class SmartImageCheck {
             assert Arrays.stream(Profile.values()).anyMatch(v->v.title.equals(row.get("profile")));
         }
     }
+    static void scores(){
+        int w=64;
+        int[] original=new int[w*w],damaged=new int[w*w],rotated=new int[w*w];
+        Arrays.fill(original,0xff888888);
+        Arrays.fill(damaged,0xff888888);
+        for(int i=0;i<w*w;i++){
+            if((i%w/4)%2==0)damaged[i]=0xffaaaaaa;
+        }
+        for(int i=0;i<w*w;i++)rotated[i%w*w+i/w]=damaged[i];
+        double a=ProofScore.score(original,damaged,w,0,0,w,w);
+        double b=ProofScore.score(original,rotated,w,0,0,w,w);
+        assert Math.abs(a-b)<1e-7&&a<100;
+        Arrays.fill(original,0xff000000);
+        Arrays.fill(damaged,0xff000000);
+        for(int i=0;i<w;i++)original[w*i+30]=-1;
+        double lost=ProofScore.score(original,damaged,w,0,0,w,w);
+        assert lost<95&&ProofScore.score(original,original,w,0,0,w,w)>99.99;
+        assert ProofScore.score(original,damaged,w,32,0,w,w)>99.99;
+        Arrays.fill(original,0xff808080);
+        for(int i=0;i<w*w;i++){
+            boolean odd=(i+i/w)%2==0;
+            damaged[i]=odd?0xff000000:-1;
+            rotated[i]=odd?0xff0000ff:0xffffff00;
+        }
+        assert ProofScore.score(original,damaged,w,0,0,w,w)>ProofScore.score(original,rotated,w,0,0,w,w);
+        System.out.println("Draft scoring: orientation, highlight retention, crop and neutral grain passed");
+    }
     public static void main(String[] args){
+        scores();
+        for(int i=0;i<p.length;i++)p[i]=i%32<3?0xff201027:0xffefa694;
+        Map<String,Object> cel=SmartImage.suggest(p,0,0,1200,1600,false).get(0);
+        assert Boolean.TRUE.equals(cel.get("illustration"));
+        assert (int)cel.get("Adaptive sharpening")>0;
         check(0xffba42dc,"Orchid","Cel Colour");
         check(0xffbc8b6e,"People","Portrait Soft");
         check(0xff4a8841,"Nature","Landscape");
