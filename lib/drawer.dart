@@ -131,7 +131,7 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
                 final direction=speed.abs()>420?speed.sign:delta.abs()>28?delta.sign:0;
                 snapDrawer(drawerLevel+direction.toInt());
               },
-              child:SizedBox(height:header,child:Column(children:[
+              child:SizedBox(height:header-2,child:Column(children:[
                 GestureDetector(behavior:HitTestBehavior.opaque,
                   onTap:()=>snapDrawer(drawerLevel==2?1:drawerLevel+1),
                   child:SizedBox(height:20,width:double.infinity,child:Center(child:Container(

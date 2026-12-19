@@ -18,6 +18,9 @@ String _optionNote(String category,String name){
   }));
   if(category=='Dither')return switch(name){
     'Profile default'=>tr('Uses the image profile’s finish.'),
+    'Adaptive regional'=>norwegian?'Bevarer konturer og jevner ut flater.':'Crisp contours and even fills.',
+    'Adaptive ordered'=>norwegian?'Myke overganger med færre prikker.':'Smooth shading with fewer dots.',
+    'No Dithering'=>norwegian?'Én farge per piksel.':'One pigment per pixel.',
     'Fractal Adaptive'=>tr('Smaller patterns near edges.'),
     'Fractal Miniature'=>tr('Tiny copies of your image.'),
     'Fingerprint'=>tr('Curved ridges and whorls.'),
@@ -25,7 +28,12 @@ String _optionNote(String category,String name){
     'Serpentine Jarvis'=>tr('Wide diffusion for gradients.'),
     'Serpentine Sierra'=>tr('Fine edges and balanced shading.'),
     'Spectra Ostromoukhov'=>tr('Diffusion that varies with tone.'),
-    _=>_guide(name),
+    _=>switch(_family(name)){
+      'Ordered'=>norwegian?'Regelmessig mønster.':'Regular dot pattern.',
+      'Error diffusion'=>norwegian?'Jevne fargeoverganger.':'Blended transitions.',
+      'Artistic'=>norwegian?'Dekorativt mønster.':'Decorative pattern.',
+      _=>_guide(name),
+    },
   };
   if(category=='Profile')return tr(switch(name){
     'Default'=>'Balanced starting point.',
@@ -40,8 +48,8 @@ String _optionNote(String category,String name){
   return '';
 }
 
-const _cardTitle=TextStyle(fontSize:16,height:1.2,fontWeight:FontWeight.w600);
-const _cardDetail=TextStyle(fontSize:14,height:1.25);
+const _cardTitle=TextStyle(inherit:false,letterSpacing:0,fontSize:16,height:1.2,fontWeight:FontWeight.w600);
+const _cardDetail=TextStyle(inherit:false,letterSpacing:0,fontSize:14,height:1.25);
 double _linesHeight(BuildContext context,String text,TextStyle style,double width){
   if(text.isEmpty)return 0;
   final painter=TextPainter(text:TextSpan(text:text,style:style),

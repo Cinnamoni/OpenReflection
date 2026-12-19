@@ -254,7 +254,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
               keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
               cacheExtent:145,padding:const EdgeInsets.fromLTRB(12,10,12,26),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:n,
-                crossAxisSpacing:8,mainAxisSpacing:12,mainAxisExtent:w*4/3+caption+30),
+                crossAxisSpacing:8,mainAxisSpacing:12,mainAxisExtent:w*4/3+caption.ceil()+34),
               itemCount:ids.length,itemBuilder:(_,i){
                 final id=ids[i];
                 return _OptionTile(key:ValueKey(id),owner:this,id:id);

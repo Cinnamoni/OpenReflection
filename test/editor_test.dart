@@ -439,7 +439,12 @@ void main(){
     expect(last['Strength'],startStrength);
     await tap('Atkinson');await tap('Detailed');
     expect(last['Dither'],2);
-    await tap('Detailed');await tap('Clean');
+    await tap('Detailed');
+    if(find.text('Clean').evaluate().isEmpty){
+      await tester.drag(find.byType(GridView),const Offset(0,-260));
+      await tester.pumpAndSettle();
+    }
+    await tap('Clean');
     expect(last['Dither'],3);expect(last['PC-98'],0);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last['Dither'],2);
