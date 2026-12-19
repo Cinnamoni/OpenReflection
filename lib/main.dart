@@ -547,7 +547,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         if(key=='Profile')...{
         'Dither':0,
         if(catalog['full']?.contains(id)==true)'Strength':85,
-        if(list[id]=='Kuwahara'||list[id]=='Orchid')'Strength':100,
+        if(list[id]=='Kuwahara'||list[id]=='Orchid'||list[id]=='Cel Shade')'Strength':100,
       }};
     }
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,

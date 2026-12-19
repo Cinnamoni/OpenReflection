@@ -30,6 +30,7 @@ String _optionNote(String category,String name){
   if(category=='Profile')return tr(switch(name){
     'Default'=>'Balanced starting point.',
     'Anime'=>'Bold colours and fine outlines.',
+    'Cel Shade'=>'Smooth fills, crisp lines and bright highlights.',
     'Manga'=>'High contrast line art.',
     'Nature'=>'Foliage, water and sky.',
     'People'=>'Natural skin tones.',

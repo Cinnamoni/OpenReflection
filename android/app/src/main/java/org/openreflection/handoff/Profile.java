@@ -21,13 +21,15 @@ enum Profile {
  RGB_FULL("RGB full","Match colours and diffuse errors in RGB.",0),
  LAB_FULL("Lab full","Match colours and diffuse errors in CIELAB.",0),
  HYBRID_FULL("Lab errRGB full","Match in CIELAB and diffuse in RGB. Try for pinks and magentas.",0),
- KUWAHARA("Kuwahara","Painterly edges and crisp pixel blocks with an ordered 8 × 8 screen.",0);
+ KUWAHARA("Kuwahara","Painterly edges and crisp pixel blocks with an ordered 8 × 8 screen.",0),
+ CEL_SHADE("Cel Shade","Smooth cel fills, crisp strokes and protected highlights.",94);
  boolean full(){return this==RGB_FULL||this==LAB_FULL||this==HYBRID_FULL;}
  final String title,hint;
  final int edges;
  Profile(String title,String hint,int edges){this.title=title;this.hint=hint;this.edges=edges;}
  void prepare(int[] pixels,int l,int t,int r,int b,int sharp,int clarity){
-  if(ordinal()>=CITY.ordinal())Subjects.prepare(this,pixels,l,t,r,b,sharp,clarity);
+  if(this==CEL_SHADE)CelShade.prepare(pixels,l,t,r,b,sharp,clarity);
+  else if(ordinal()>=CITY.ordinal())Subjects.prepare(this,pixels,l,t,r,b,sharp,clarity);
   else if(this==NIGHT)Night.prepare(pixels,l,t,r,b,sharp,clarity);
   else if(this==NATURE||this==PEOPLE)Scene.prepare(pixels,l,t,r,b,sharp,clarity,this==PEOPLE);
   else if(this==ANIME){
@@ -42,6 +44,7 @@ enum Profile {
   if(auto&&this==KUWAHARA)return Kuwahara.render(p,panels[0],strength);
   if(auto&&full())return FullPalette.render(p,this,panels[0],strength);
   if(auto&&this==ORCHID)return Orchid.raster(p,panels[0],strength);
+  if(auto&&this==CEL_SHADE)return CelShade.raster(p,panels[0],strength);
   if(auto&&this==ANIME)return Cartoon.raster(p,panels[0],strength,edge);
   if(auto&&this!=STANDARD)return Scene.raster(p,panels[0],strength,edge);
   if(mode>=6)return panels[mode-6].raster(p,strength,edge);
