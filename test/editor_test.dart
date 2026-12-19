@@ -253,7 +253,7 @@ void main(){
             if(m['autoMetrics']!=true)return 65.0;
             if(pauseAuto)return [await pausedScore.future,0,0];
             final vivid=m['Saturation'] as num;
-            if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8)return [93.7,.3,vivid];
+            if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8&&vivid==110)return [93.7,.3,vivid];
             // The smaller draft picks a different winner. Only the second pass should decide.
             if(m['Profile']==0&&m['Dither']==0&&m['Brightness']==4)return [m['previewWidth']==300?98.4:88.2,.99,vivid];
             return [65.0,.5,vivid];
@@ -423,7 +423,7 @@ void main(){
     expect(scored.every((m)=>m['Color']==0&&m['fill']==1),true);
     expect(last['Dither'],3);
     expect(find.text('93.7/100'),findsOneWidget);
-    expect(find.text('Best score'),findsWidgets);
+    expect(find.text('Best score'),findsOneWidget);
     expect(find.text('Applied'),findsOneWidget);
     await tester.tap(find.byTooltip('Zoom preview').first);
     await tester.pumpAndSettle();
