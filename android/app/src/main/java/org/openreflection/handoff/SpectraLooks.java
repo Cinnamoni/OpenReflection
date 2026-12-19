@@ -2,7 +2,8 @@
 package org.openreflection.handoff;
 
 final class SpectraLooks {
- static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Reduced"};
+ static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Reduced",
+  "Amber Light","Leaf Green","Petal Pink","Shadow Detail","Neon Contrast","Poster Colour"};
  static final String[] hints={
   "Original Prism 6 rendering with rich reds and deep shadows.",
   "Gentle contrast and warm, natural skin tones.",
@@ -11,7 +12,13 @@ final class SpectraLooks {
   "Airy midtones and muted colour for watercolours.",
   "Open shadows and luminous colour for night scenes.",
   "Blend six looks using local colour, brightness and detail.",
-  "Map Standard colours to nearby mixes of up to three inks."};
+  "Map Standard colours to nearby mixes of up to three inks.",
+  "Enrich gold and orange in warm midtones.",
+  "Separate yellow greens from deep forest greens.",
+  "Lift pinks and violets without boosting orange.",
+  "Lift dark midtones while holding bright highlights.",
+  "Strengthen bright colours above a deep black point.",
+  "Intensify saturated fills and separate light from dark."};
  static String[] labels(){return names.clone();}
  static String label(int i,Panel[] slots){return names[i];}
  static double ramp(double x){return x<=0?0:x>=1?1:x*x*(3-2*x);}
@@ -38,6 +45,24 @@ final class SpectraLooks {
    case 5:
     double shadow=1-ramp(t/.68);
     lift=45*shadow-4;gain=.22*ramp(Cartoon.spread(r,g,b)/65.);break;
+   case 8: // Warm light, with a softer response on skin.
+    double sun=ramp((r-b)/65.)*ramp((g-b)/50.)*(1-.55*skin);
+    return Ultra.rgb(channel(r,y,.09,16*sun,mid),channel(g,y,.09,6*sun,mid),channel(b,y,.09,-11*sun,mid));
+   case 9:
+    double leaf=ramp((g-r+14)/52.)*ramp((g-b)/42.);
+    gain=.05+.26*leaf;lift=leaf*(32*t-7);break;
+   case 10:
+    double petal=ramp((Math.min(r,b)-g)/48.)*(1-skin);
+    gain=.05+.20*petal;lift=petal*(20-10*t);break;
+   case 11:
+    lift=40*(1-ramp((t-.12)/.63))-6*ramp((t-.62)/.36);
+    gain=.12*(1-t);break;
+   case 12:
+    double glow=ramp((Cartoon.spread(r,g,b)-18)/80.);
+    gain=.35*glow;lift=18*glow-10*(1-ramp(t/.50));break;
+   case 13:
+    gain=.29*ramp(Cartoon.spread(r,g,b)/42.);
+    lift=32*(ramp((t-.26)/.48)-.5);break;
    default:throw new IllegalArgumentException();
   }
   return Ultra.rgb(channel(r,y,gain,lift,mid),channel(g,y,gain,lift,mid),channel(b,y,gain,lift,mid));

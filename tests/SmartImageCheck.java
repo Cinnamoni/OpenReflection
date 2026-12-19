@@ -45,7 +45,7 @@ class SmartImageCheck {
     }
     public static void main(String[] args){
         scores();
-        assert Profile.PICKER.length==6&&new HashSet<>(Arrays.asList(Profile.PICKER)).size()==6;
+        assert Profile.PICKER.length==12&&new HashSet<>(Arrays.asList(Profile.PICKER)).size()==12;
         assert !Arrays.asList(Profile.PICKER).contains(Profile.STANDARD);
         for(int i=0;i<p.length;i++)p[i]=i%32<3?0xff201027:0xffefa694;
         Map<String,Object> cel=SmartImage.suggest(p,0,0,1200,1600,false).get(0);

@@ -22,9 +22,15 @@ enum Profile {
  LAB_FULL("Lab full","Match colours and diffuse errors in CIELAB.",0),
  HYBRID_FULL("Lab errRGB full","Match in CIELAB and diffuse in RGB. Try for pinks and magentas.",0),
  KUWAHARA("Kuwahara","Painterly edges and crisp pixel blocks with an ordered 8 × 8 screen.",0),
- CEL_SHADE("Cel Shade","Smooth cel fills, crisp strokes and protected highlights.",94);
+ CEL_SHADE("Cel Shade","Smooth cel fills, crisp strokes and protected highlights.",94),
+ GOLDEN_HOUR("Golden Hour","Warm sunlit edges while retaining shadow detail.",100),
+ WOODLAND("Woodland","Separate foliage from shaded branches.",100),
+ BLOSSOM("Blossom","Keep pink and violet petals distinct in soft light.",98),
+ BACKLIGHT("Backlight","Recover shaded subjects against bright backgrounds.",100),
+ CITY_LIGHTS("City Lights","Keep coloured lights clear against dark streets.",100),
+ GRAPHIC_ART("Graphic Art","Keep bold shapes crisp and flat fills even.",96);
  // Keep enum ordinals stable for older saved edits. Default uses STANDARD.
- static final Profile[] PICKER={ANIME,CEL_SHADE,PEOPLE,NATURE,SEA,MANGA};
+ static final Profile[] PICKER={ANIME,CEL_SHADE,PEOPLE,NATURE,SEA,MANGA,GOLDEN_HOUR,WOODLAND,BLOSSOM,BACKLIGHT,CITY_LIGHTS,GRAPHIC_ART};
  boolean full(){return this==RGB_FULL||this==LAB_FULL||this==HYBRID_FULL;}
  final String title,hint;
  final int edges;

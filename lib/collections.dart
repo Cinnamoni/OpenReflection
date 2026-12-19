@@ -1,14 +1,14 @@
 part of 'main.dart';
 
 String collectionFor(String category,String name){
-  if(category=='Color'&&['Cel Colour','Pastel Wash'].contains(name))return 'Illustration';
+  if(category=='Color'&&['Cel Colour','Pastel Wash','Poster Colour'].contains(name))return 'Illustration';
   if(category=='Dither'){
     if(_family(name)=='Artistic')return 'Artistic';
     if(_firstFinishes.contains(name))return 'Everyday';
     if(RegExp('Lab|RGB|DBS|tetra',caseSensitive:false).hasMatch(name))return 'Technical';
     return _family(name);
   }
-  if(RegExp('Anime|Cel Shade|Manga|Orchid|Paint|Sakura|Amethyst|Illustr|Cartoon|Ink drawing|Sketch|Comic',caseSensitive:false).hasMatch(name))return 'Illustration';
+  if(RegExp('Graphic Art|Anime|Cel Shade|Manga|Orchid|Paint|Sakura|Amethyst|Illustr|Cartoon|Ink drawing|Sketch|Comic',caseSensitive:false).hasMatch(name))return 'Illustration';
   if(RegExp('Lab|RGB|OpenInk|Kuwahara|PC-98',caseSensitive:false).hasMatch(name))return 'Technical';
   if(['Default','Off','Official','Standard','Adaptive','Reduced'].contains(name))return 'Everyday';
   return 'Photography';

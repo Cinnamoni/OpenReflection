@@ -1,7 +1,38 @@
 part of 'main.dart';
 
 // Filter by name, preserving IDs for shared looks, undo and old projects.
-const _profiles=['Default','Anime','Cel Shade','People','Nature','Seascape','Manga'];
+const _profiles=['Default','Anime','Cel Shade','People','Nature','Seascape','Manga',
+  'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
+
+// Both the manual preview and Auto resolve the same preset by catalogue name.
+const _sceneRecipes={
+  'Golden Hour':(colour:'Amber Light',mode:'Serpentine Jarvis',saturation:110,contrast:105,brightness:2,
+    sharpness:10,clarity:12,strength:100,edges:48,adaptive:12),
+  'Woodland':(colour:'Leaf Green',mode:'Adaptive regional',saturation:114,contrast:108,brightness:1,
+    sharpness:20,clarity:23,strength:100,edges:72,adaptive:24),
+  'Blossom':(colour:'Petal Pink',mode:'Adaptive ordered',saturation:112,contrast:101,brightness:3,
+    sharpness:8,clarity:6,strength:98,edges:42,adaptive:8),
+  'Backlight':(colour:'Shadow Detail',mode:'Serpentine Sierra',saturation:108,contrast:98,brightness:4,
+    sharpness:16,clarity:16,strength:100,edges:52,adaptive:18),
+  'City Lights':(colour:'Neon Contrast',mode:'Spectra Ostromoukhov',saturation:118,contrast:109,brightness:0,
+    sharpness:18,clarity:15,strength:100,edges:66,adaptive:20),
+  'Graphic Art':(colour:'Poster Colour',mode:'Bayer 8 × 8',saturation:116,contrast:112,brightness:0,
+    sharpness:12,clarity:5,strength:96,edges:90,adaptive:0),
+};
+
+Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
+  final recipe=_sceneRecipes[name];
+  if(recipe==null)return null;
+  final profile=(catalog['Profile'] as List).indexOf(name);
+  final colour=base['Color']==0?0:(catalog['Color'] as List).indexOf(recipe.colour);
+  final mode=(catalog['Dither'] as List).indexOf(recipe.mode);
+  if(profile<0||colour<0||mode<0)return null;
+  return {...base,'Profile':profile,'Color':colour,'Dither':mode,'PC-98':0,
+    'Saturation':recipe.saturation,'Contrast':recipe.contrast,'Brightness':recipe.brightness,
+    'Sharpness':recipe.sharpness,'Clarity':recipe.clarity,'Strength':recipe.strength,
+    'Edges':recipe.edges,'Adaptive sharpening':recipe.adaptive,
+    'Smart strength':recipe.mode.startsWith('Adaptive ')?1:0};
+}
 List<int> _profileIds(List names)=>[
   for(final name in _profiles)if(names.contains(name))names.indexOf(name),
 ];

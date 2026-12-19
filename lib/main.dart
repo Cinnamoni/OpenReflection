@@ -252,6 +252,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         add(primary,mode:mode,smart:true);
       }
       if(!text){
+        // Each scene gets one complete first-pass draft, then competes
+        // for the same shortlist and final five slots as other candidates.
+        for(final name in _sceneRecipes.keys){
+          final recipe=sceneRecipe(name,catalog,primary);
+          if(recipe!=null&&seen.add(jsonEncode(recipe)))candidates.add(recipe);
+        }
         if(analysis['profile']=='Seascape'){
           add(primary,colour:'Reduced');
           add(primary,colour:'Reduced',mode:'Serpentine Jarvis');
@@ -681,6 +687,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       if(key=='Profile'&&id==0){
         return {...defaults,for(final field in ['rotation','flip','fill','zoom','x','y','paper'])
           field:baseline[field]!,if(baseline['Color']==0)'Color':0};
+      }
+      if(key=='Profile'){
+        final recipe=sceneRecipe(list[id],catalog,baseline);
+        if(recipe!=null)return recipe;
       }
       return {...baseline,key:id,
         if(key=='Dither')'PC-98':0,

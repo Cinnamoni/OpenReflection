@@ -6,6 +6,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('six scene recipes resolve matching tables and retain framing',(){
+    final names=['Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
+    final colours=['Amber Light','Leaf Green','Petal Pink','Shadow Detail','Neon Contrast','Poster Colour'];
+    final modes=['Serpentine Jarvis','Adaptive regional','Adaptive ordered','Serpentine Sierra','Spectra Ostromoukhov','Bayer 8 × 8'];
+    final catalog={'Profile':['Default',...names],'Color':['Off','Standard',...colours],
+      'Dither':['Profile default',...modes]};
+    for(int i=0;i<names.length;i++){
+      final result=app.sceneRecipe(names[i],catalog,{'Color':1,'zoom':2,'@x0':17})!;
+      expect(result['Profile'],i+1);
+      expect(result['Color'],i+2);
+      expect(result['Dither'],i+1);
+      expect(result['zoom'],2);
+      expect(result['@x0'],17);
+      expect(app.sceneRecipe(names[i],catalog,{'Color':0})!['Color'],0);
+    }
+  });
   test('Legacy profiles keep their renderer IDs in projects and shared looks',(){
     final catalog={'Profile':['Default','Standard','Orchid','Anime','Cel Shade'],
       'Color':['Off'],'Dither':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
@@ -239,10 +255,10 @@ void main(){
       .setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
           case 'optionShelf':shelf=call.arguments as String;return null;
-          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade'],'defaultColor':0,
+          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'],'defaultColor':0,
             'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','',
               'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
-              'Fractal Adaptive','Fractal Miniature','Fingerprint'],
+              'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'book':return book(0);
           case 'page':return book(call.arguments['page']);
@@ -339,7 +355,7 @@ void main(){
     expect(thumbs.length,lessThan(25));
     expect(thumbs.every((m)=>m['fill']==1&&m['previewWidth']==120),true);
     expect(find.byType(TextField),findsNothing);
-    expect(thumbs.every((m)=>[0,1,2,4,5,10,24].contains(m['Profile'])),isTrue);
+    expect(thumbs.every((m)=>[0,1,2,4,5,10,24,25,26,27,28,29,30].contains(m['Profile'])),isTrue);
     expect(find.text('Anime'),findsOneWidget);
     await tester.longPress(find.text('Anime'));await tester.pumpAndSettle();
     expect(thumbs.last['previewWidth'],600);expect(thumbs.last['Profile'],1);
@@ -425,8 +441,8 @@ void main(){
       expect(find.text(label),findsWidgets);
     }
     expect(finalPass.any((m)=>m['Saturation']>=130),isTrue);
-    expect(firstPass.any((m)=>m['Profile']==24),isTrue);
-    expect(scored.every((m)=>[0,1,2,4,5,10,24].contains(m['Profile'])),isTrue);
+    expect(firstPass.map((m)=>m['Profile']),containsAll([24,25,26,27,28,29,30]));
+    expect(scored.every((m)=>[0,1,2,4,5,10,24,25,26,27,28,29,30].contains(m['Profile'])),isTrue);
     expect(firstPass.map((m)=>m['Dither']),containsAll([5,6,7,8,9]));
     expect(scored.any((m)=>m['Dither']==10||m['Dither']==11),isFalse);
     expect(last.containsKey('previewWidth'),isFalse);

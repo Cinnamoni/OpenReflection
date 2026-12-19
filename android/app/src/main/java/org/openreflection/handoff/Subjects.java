@@ -8,6 +8,21 @@ final class Subjects {
   int chroma=Cartoon.spread(r,g,b),mid=Math.min(l,255-l);
   int warm=Scene.ramp(r-b,55);
   switch(style){
+   case GOLDEN_HOUR:
+    return Ultra.rgb(r+mid*warm/1800,g+mid*warm/3500,b-mid*warm/2600);
+   case WOODLAND:
+    int leaf=Scene.ramp(g-b,52)*Scene.ramp(g-r+18,48)/100;
+    return Ultra.rgb(r-mid*leaf/3000,g+mid*leaf/1400,b);
+   case BLOSSOM:
+    int petal=Scene.ramp(Math.min(r,b)-g,54);
+    return Ultra.rgb(r+mid*petal/2100,g,b+mid*petal/1600);
+   case BACKLIGHT:
+    return Render.adjust(c,100,100,mid*Scene.ramp(160-l,100)/800);
+   case CITY_LIGHTS:
+    int light=Scene.ramp(chroma-18,70);
+    return Render.adjust(c,100+light/7,100,mid*(light-35)/1100);
+   case GRAPHIC_ART:
+    return Render.adjust(c,100+Scene.ramp(chroma,80)/10,106,0);
    case CITY:
     return Render.adjust(c,86,114,l<85?mid/8:0);
    case SUNSET:

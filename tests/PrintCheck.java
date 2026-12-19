@@ -48,7 +48,7 @@ class PrintCheck {
    int[] p=patch.clone();style.prepare(p,0,0,120,160,0,0);
    assert profiles.add(Arrays.hashCode(p)):style.title;
   }
-  assert profiles.size()==13;
+  assert profiles.size()==19;
   assert Profile.NIGHT.ordinal()==6;
   for(int n=25;n<=34;n++){
    Look look=new Look();look.auto=false;look.mode=n;
