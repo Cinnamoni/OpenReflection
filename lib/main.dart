@@ -42,7 +42,7 @@ const categories = {
   'Frame': Icons.crop_rotate_outlined, 'Profile': Icons.auto_awesome_outlined,
   'Looks': Icons.collections_bookmark_outlined, 'Color': Icons.palette_outlined, 'Dither': Icons.grain_outlined,
   'Adjust': Icons.tune_outlined, 'Filter': Icons.filter_vintage_outlined,
-  'Mixer': Icons.color_lens_outlined, 'Ideas':Icons.auto_awesome_outlined, 'Texture': Icons.layers_outlined, 'Selective':Icons.brush_outlined, 'Simulation':Icons.light_mode_outlined, 'History':Icons.history_outlined, 'Lab':Icons.grid_view_outlined, 'Report':Icons.analytics_outlined,
+  'Mixer': Icons.color_lens_outlined, 'Texture': Icons.layers_outlined, 'Selective':Icons.brush_outlined, 'Simulation':Icons.light_mode_outlined, 'History':Icons.history_outlined, 'Lab':Icons.grid_view_outlined, 'Report':Icons.analytics_outlined,
 };
 final contrastMode=ValueNotifier<bool>(false);
 bool get highContrast=>contrastMode.value;
@@ -370,7 +370,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     project=DateTime.now().microsecondsSinceEpoch.toString();
     optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
     inspectMode=false;original=input;reference=null;referenceSettings=null;values={...defaults,if(look!=null)...migrateLook(look,catalog)};history.clear();
-    texture=null;proof=null;editing=true;folded=false;tab='Ideas';render(immediate:true);
+    texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
   }
   Future<Uint8List?> snapshot()async{
     if(!ready)return null;
@@ -731,7 +731,6 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     }))));
   }
   Widget tools(){
-    if(tab=='Ideas')return recommendations();
     const reset={'x':0,'y':0,'zoom':1};
     if(tab=='Frame')return Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
       for(final f in ['Fit','Fill'])Flexible(child:ChoiceChip(padding:EdgeInsets.zero,labelPadding:const EdgeInsets.symmetric(horizontal:6),label:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(f))),showCheckmark:false,

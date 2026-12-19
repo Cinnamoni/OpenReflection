@@ -34,12 +34,6 @@ extension _Workbench on _StudioState {
         });
       }
       setState((){ideas=presets;suggested=-1;});
-      for(final edit in presets){
-        if(!mounted||generation!=ticket)return;
-        final bytes=await thumbnail(edit);
-        if(!mounted||generation!=ticket)return;
-        if(bytes!=null)setState(()=>miniatures[jsonEncode(edit)]=bytes);
-      }
       double high=double.negativeInfinity;
       int winner=-1;
       for(int i=0;i<presets.length;i++){
@@ -61,32 +55,6 @@ extension _Workbench on _StudioState {
     }
     return result;
   }
-  Widget recommendations()=>Row(children:[
-    for(int i=0;i<3;i++)Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),
-      child:Builder(builder:(_){
-        final bytes=ideas.length==3?miniatures[jsonEncode(ideas[i])]:null;
-        final name=tr((proEdit?['Faithful','Vivid','Smooth']:['Natural','Vibrant','Smooth'])[i]);
-        final best=i==suggested&&ideasFor==ideaKey;
-        return Semantics(button:true,hint:best?tr('Recommended'):null,
-          child:Material(color:surface,clipBehavior:Clip.antiAlias,
-            shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
-              side:BorderSide(color:best?accent:Colors.white24,width:best?2:1)),
-            child:InkWell(onTap:ideas.length!=3?null:()=>change({...ideas[i],
-              for(final k in _framing)if(values.containsKey(k))k:values[k]!}),
-              child:Stack(fit:StackFit.expand,children:[
-                if(bytes!=null)Image.memory(bytes,fit:BoxFit.cover,excludeFromSemantics:true)
-                else const _LoadingTile(),
-                const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
-                  begin:Alignment.topCenter,end:Alignment.bottomCenter,
-                  colors:[Colors.transparent,Colors.black87],stops:[.35,1]))),
-                if(best)Positioned(right:4,top:4,child:Tooltip(message:tr('Recommended'),
-                  child:const CircleAvatar(radius:10,backgroundColor:accent,child:Icon(Icons.star,size:15,color:Colors.black)))),
-                Align(alignment:Alignment.bottomCenter,child:Padding(padding:const EdgeInsets.all(5),
-                  child:FittedBox(fit:BoxFit.scaleDown,child:Text(name,style:const TextStyle(
-                    fontSize:14,fontWeight:FontWeight.w600,color:Colors.white))))),
-              ]))));
-      }))),
-  ]);
   Future<void> refreshProjects()async{
     try{
       final rows=await bridge.invokeListMethod<dynamic>('projects');

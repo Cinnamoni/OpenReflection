@@ -231,8 +231,9 @@ void main(){
     Future<void> options(String name)async{
       await tester.tap(find.byTooltip('$name options'));await tester.pumpAndSettle();
     }
-    await tap('Choose photo');expect(find.text('Natural'),findsOneWidget);
-    expect(find.byTooltip('Recommended'),findsOneWidget);
+    await tap('Choose photo');
+    expect(find.text('Fit'),findsOneWidget);
+    expect(find.text('Fill'),findsOneWidget);
     expect(last['Profile'],0);
     final beforeFullScreen=Map.of(last);
     await tester.tap(find.byTooltip('Full screen'));await tester.pumpAndSettle();
@@ -277,7 +278,9 @@ void main(){
     await expandControls();
     expect(find.textContaining('Fill crops the edges'),findsOneWidget);
     await compactControls();
-    thumbs.clear();await tap('Profile');await options('Profile');await tap('Image type');
+    thumbs.clear();await tap('Profile');await options('Profile');
+    expect(find.text('Ideas'),findsNothing);
+    await tap('Image type');
     final beforeBrowse=finals;
     expect(thumbs.isNotEmpty,true);
     expect(thumbs.length,lessThan(25));

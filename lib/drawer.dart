@@ -19,7 +19,6 @@ String settingTip(String key)=>switch(key){
 
 extension _EditorDrawer on _StudioState {
   String get explanation{
-    if(tab=='Ideas')return tr('Try a starting look. The star marks the recommended one.');
     if(tab=='Frame')return tr(values['fill']==1?
       'Fill crops the edges. Drag to reframe or pinch to zoom.':
       'Fit shows the whole image. Drag to position it.');

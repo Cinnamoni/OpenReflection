@@ -23,7 +23,7 @@ String? unavailableControl(String key,String method,{bool pc=false,bool texture=
 
 extension _Navigation on _StudioState {
   String get section=>switch(tab){
-    'Ideas'||'Profile'||'Filter'||'Texture'=>'Looks',
+    'Profile'||'Filter'||'Texture'=>'Looks',
     'Adjust'=>sliderSection,
     _=>tab,
   };
@@ -32,7 +32,7 @@ extension _Navigation on _StudioState {
 
   List<String> commands(String group)=>switch(group){
     'Frame'=>['Border','Lanczos3'],
-    'Looks'=>['Profile',if(officialDefaults(catalog)!=null)'Official','Ideas','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
+    'Looks'=>['Profile',if(officialDefaults(catalog)!=null)'Official','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
     'Color'=>['Color','Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
     'Dither'=>['Dither',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(!proEdit&&values['PC-98']!=1&&const ['Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method))'Pattern size',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
     'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity',
@@ -47,7 +47,7 @@ extension _Navigation on _StudioState {
     if(section!=name)HapticFeedback.selectionClick();
     setState((){
       if(name=='Adjust'){adjust='Brightness';sliderSection='Adjust';}
-      tab=name=='Looks'?(proEdit?'Ideas':'Profile'):name;
+      tab=name=='Looks'?'Profile':name;
     });
   }
 
@@ -124,7 +124,6 @@ extension _Navigation on _StudioState {
       case 'Selective':await local();return;
       case 'Reset section':resetSection(group);return;
       case 'Reset':change(defaults);return;
-      case 'Ideas':setState(()=>tab='Ideas');return;
       case 'Profile':case 'Filter':case 'Texture':case 'Color':case 'Dither':
         setState(()=>tab=selection);
         await browse();return;
