@@ -152,15 +152,7 @@ extension _Workbench on _StudioState {
     await refreshProjects();await load();
   }
   Widget dashboard(BuildContext context)=>ListView(padding:const EdgeInsets.symmetric(vertical:12),children:[
-    if(projects.isEmpty)Container(height:158,alignment:Alignment.center,
-      decoration:BoxDecoration(borderRadius:_panelRadius,gradient:LinearGradient(
-        colors:[Theme.of(context).colorScheme.primaryContainer,Theme.of(context).colorScheme.secondaryContainer])),
-      child:Icon(Icons.photo_library_outlined,size:72,color:Theme.of(context).colorScheme.onPrimaryContainer)),
-    if(projects.isEmpty)Padding(padding:const EdgeInsets.only(top:18),child:Text(tr('Choose a photo to preview it on E Ink.'),
-      textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleMedium)),
-    const SizedBox(height:12),
-    FilledButton.icon(style:FilledButton.styleFrom(minimumSize:const Size(0,62)),onPressed:picking?null:catalog.isEmpty?load:pick,
-      icon:const Icon(Icons.add_photo_alternate_outlined),label:Text(tr('Choose photo'))),
+    photoCard(context),
     const SizedBox(height:14),
     group([
       if(projects.isNotEmpty)rowTile(Icons.play_circle_outline,tr('Continue editing'),picking?null:()=>resumeProject(projects.first[0])),
@@ -173,12 +165,12 @@ extension _Workbench on _StudioState {
         TextButton(onPressed:()async{final id=await openPage<String>(context,_ProjectsPage(projects,tags));
           if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);},child:Text(tr('Manage')))]),
       const SizedBox(height:10),
-      SizedBox(height:226,child:ListView.separated(scrollDirection:Axis.horizontal,
+      SizedBox(height:238+MediaQuery.textScalerOf(context).scale(14),child:ListView.separated(scrollDirection:Axis.horizontal,
         itemCount:projects.length,separatorBuilder:(_,i)=>const SizedBox(width:12),
         itemBuilder:(ctx,i){
           final row=projects[i] as List;
           final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
-          return SizedBox(width:154,child:Material(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),
+          return SizedBox(width:158,child:Material(color:Theme.of(context).colorScheme.surface,borderRadius:_panelRadius,
             clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>resumeProject(row[0]),child:Column(children:[
               Expanded(child:Stack(fit:StackFit.expand,children:[
                 if(row[2]!=null)Image.memory(row[2],fit:BoxFit.cover)else const Icon(Icons.photo_outlined),
@@ -187,8 +179,8 @@ extension _Workbench on _StudioState {
                     PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
                     PopupMenuItem(value:'delete',child:Text(tr('Delete')))]))),
               ])),
-              Padding(padding:const EdgeInsets.all(8),child:Text(tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date),
-                maxLines:1,overflow:TextOverflow.ellipsis)),
+              Padding(padding:const EdgeInsets.all(12),child:Text(tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date),
+                style:Theme.of(ctx).textTheme.titleSmall,maxLines:1,overflow:TextOverflow.ellipsis)),
             ]))));
         })),
       const SizedBox(height:18),
@@ -254,9 +246,9 @@ extension _EditingTools on _StudioState {
     if(choice==null||choice==current||!mounted)return;
     final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,builder:(ctx)=>
       SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        rowTile(Icons.history,tr('Restore'),()=>Navigator.pop(ctx,'restore')),
-        rowTile(Icons.compare,tr('Compare with current'),()=>Navigator.pop(ctx,'compare')),
-        rowTile(Icons.copy,tr('Branch into new project'),()=>Navigator.pop(ctx,'branch')),
+        rowTile(Icons.history_outlined,tr('Restore'),()=>Navigator.pop(ctx,'restore')),
+        rowTile(Icons.compare_outlined,tr('Compare with current'),()=>Navigator.pop(ctx,'compare')),
+        rowTile(Icons.content_copy_outlined,tr('Branch into new project'),()=>Navigator.pop(ctx,'branch')),
       ])));
     if(!mounted||action==null)return;
     if(action=='compare'){

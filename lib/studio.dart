@@ -39,7 +39,7 @@ class _TapGuideState extends State<_TapGuide> with SingleTickerProviderStateMixi
     return Stack(children:[
       Positioned(left:3,top:4,child:Container(width:42,height:55,
         decoration:BoxDecoration(border:Border.all(color:Colors.white54,width:2),borderRadius:BorderRadius.circular(5)),
-        alignment:Alignment.topRight,child:const Icon(Icons.nfc,size:19,color:accent))),
+        alignment:Alignment.topRight,child:const Icon(Icons.nfc_outlined,size:19,color:accent))),
       Positioned(left:41-16*v,top:25-15*v,child:Container(width:25,height:42,
         decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(6),
           border:Border.all(color:accent,width:2)),
@@ -169,7 +169,7 @@ class _ReviewState extends State<Review>{
               status(),
             ]))),
           const SizedBox(height:14),
-          FilledButton.icon(icon:Icon(done?Icons.check:locked?Icons.stop:Icons.nfc),
+          FilledButton.icon(icon:Icon(done?Icons.check:locked?Icons.stop:Icons.nfc_outlined),
             onPressed:preparing?null:done?()=>Navigator.pop(context,true):()=>run(locked?'stop':'send'),
             label:Text(tr(done?'Done':locked?'Stop':'Send to frame'))),
         ])))));
@@ -232,17 +232,17 @@ class _WorkspaceState extends State<Workspace>{
             final made=await openPage<bool>(context,const LayoutEditor());
             if(made==true&&mounted)Navigator.pop(context,'layout');
           },detail:'Collage · 2–12 photos'),
-          rowTile(Icons.menu_book,'Open book',()=>reader('book'),detail:'EPUB, CBZ or PDF'),
+          rowTile(Icons.menu_book_outlined,'Open book',()=>reader('book'),detail:'EPUB, CBZ or PDF'),
           if(settings['recent']==true)rowTile(Icons.bookmark_border,'Continue reading',()=>reader('resume')),
         ]),
         group([
-          for(final star in [true,false])rowTile(star?Icons.favorite_border:Icons.history,
+          for(final star in [true,false])rowTile(star?Icons.favorite_border:Icons.history_outlined,
             star?'Favourites':'Sent photos',()=>openPage(context,LibraryGrid(star))),
           toggle('keep','Keep sent photos'),
         ]),
         if(widget.edit!=null)group([
           rowTile(Icons.add_circle_outline,'Save current look',storePreset),
-          rowTile(Icons.grid_view,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!))),
+          rowTile(Icons.grid_view_outlined,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!))),
           for(final name in presets.keys)ListTile(title:Text(name),onTap:()=>Navigator.pop(context,presets[name]),
             trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>task(()async{
               presets.remove(name);await bridge.invokeMethod('presets',jsonEncode(presets));await load();
@@ -270,7 +270,7 @@ class _WorkspaceState extends State<Workspace>{
             trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>task(()async{
               await bridge.invokeMethod('panelRemove',bank);await load();
             }))),
-          if(settings['measured']==true)rowTile(Icons.restart_alt,'Reset camera calibration',()=>task(()async{
+          if(settings['measured']==true)rowTile(Icons.restart_alt_outlined,'Reset camera calibration',()=>task(()async{
             final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
               title:const Text('Remove measured colours?'),actions:[
                 TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
@@ -292,7 +292,7 @@ class _WorkspaceState extends State<Workspace>{
             toggle('startOfficial','Start with Official'),
           toggle('calibrationOff','Start with calibration Off'),
           rowTile(Icons.school_outlined,tr('Getting started'),()=>playTour(context)),
-          rowTile(Icons.more_horiz,'Classic Studio',()=>bridge.invokeMethod('studio'),
+          rowTile(Icons.more_horiz_outlined,'Classic Studio',()=>bridge.invokeMethod('studio'),
             detail:'Legacy presets and specialist tools'),
         ]),
       ])),
@@ -342,7 +342,7 @@ class _LibraryGridState extends State<LibraryGrid>{
         },child:ClipRRect(borderRadius:BorderRadius.circular(12),
           child:FutureBuilder<Uint8List?>(future:previews.putIfAbsent(name,()=>bridge.invokeMethod<Uint8List>('thumb',args)),
             builder:(_,s)=>s.hasData?Image.memory(s.data!,fit:BoxFit.cover):ColoredBox(color:surface,
-              child:Icon(s.hasError?Icons.broken_image:Icons.image_outlined)))));
+              child:Icon(s.hasError?Icons.broken_image_outlined:Icons.image_outlined)))));
       }));
 }
 
@@ -459,7 +459,7 @@ class _ChartReviewState extends State<ChartReview>{
           TextButton(onPressed:working?null:()=>reset(false),child:const Text('4 rings')),
           TextButton(onPressed:working?null:()=>reset(true),child:const Text('6 inks')),
           IconButton(onPressed:working||taps.isEmpty?null:()=>setState((){taps.removeLast();colors=null;}),
-            icon:const Icon(Icons.undo)),
+            icon:const Icon(Icons.undo_outlined)),
         ]),
         FilledButton(onPressed:valid&&!working?()=>Navigator.pop(context,true):null,child:const Text('Apply calibration')),
       ]))));

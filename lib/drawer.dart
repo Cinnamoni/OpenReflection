@@ -37,7 +37,7 @@ extension _EditorDrawer on _StudioState {
     padding:const EdgeInsets.symmetric(horizontal:_inset),
     child:Align(alignment:Alignment.centerLeft,child:Text(explanation,
       key:const ValueKey('settingHint'),maxLines:2,overflow:TextOverflow.ellipsis,
-      style:TextStyle(fontSize:15,height:1.25,color:highContrast?Colors.white:const Color(0xffe2deea))))));
+      style:TextStyle(fontSize:15,height:1.25,color:highContrast?Colors.white:_secondaryText)))));
 
   void snapDrawer(int level){
     final next=level.clamp(0,2).toInt();
@@ -47,10 +47,10 @@ extension _EditorDrawer on _StudioState {
 
   Widget drawerHeader()=>
 Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-              TextButton.icon(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4)),onPressed:ready?pin:null,icon:const Icon(Icons.compare),label:Text(tr(reference==null?'Pin A':'Clear A'))),
+              TextButton.icon(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4)),onPressed:ready?pin:null,icon:const Icon(Icons.compare_outlined),label:Text(tr(reference==null?'Pin A':'Clear A'))),
               const SizedBox(width:4),Flexible(child:Text(tr('E Ink preview'),maxLines:2,overflow:TextOverflow.ellipsis)),Switch(value:values['paper']==1,
                 onChanged:(on)=>change({'paper':on?1:0})),
-              PopupMenuButton<int>(tooltip:tr('Loupe magnification'),icon:Icon(Icons.zoom_in,color:inspectMode?accent:null),
+              PopupMenuButton<int>(tooltip:tr('Loupe magnification'),icon:Icon(Icons.zoom_in_outlined,color:inspectMode?accent:null),
                 initialValue:inspectMode?magnification:0,onSelected:(value)=>setState((){
                   inspectMode=value!=0;
                   if(inspectMode)magnification=value;
@@ -75,7 +75,7 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
               onPressed:()=>setState((){
                 sliderSection=section;adjust=key;tab='Adjust';
               })),
-        ActionChip(avatar:const Icon(Icons.restart_alt),label:Text(tr('Reset section')),
+        ActionChip(avatar:const Icon(Icons.restart_alt_outlined),label:Text(tr('Reset section')),
           onPressed:modified(section)?()=>resetSection(section):null),
       ]),
     ]));
@@ -83,7 +83,7 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
   Widget editorCanvas()=>LayoutBuilder(builder:(ctx,box){
     final available=box.maxHeight;
     final status=math.max(48.0,MediaQuery.textScalerOf(ctx).scale(14)*2.5);
-    const header=72.0;
+    const header=74.0;
     final body=status+controlHeight(ctx)+railHeight(ctx)+hintHeight(ctx)+4;
     final compact=math.min(header+body,math.max(header,available*.64));
     final expanded=math.min(available,compact+math.min(200.0,available*.29));
@@ -96,15 +96,23 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
       Positioned(left:0,right:0,top:0,bottom:compact,child:Column(children:[
         Expanded(child:preview()),
         if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
-        SizedBox(height:6,child:analysing?LinearProgressIndicator(
-          value:autoWidth==0?null:progress,semanticsLabel:tr('Auto progress')):
+        SizedBox(height:6,child:analysing?TweenAnimationBuilder<double>(
+          duration:_motion(ctx,150),curve:Curves.easeOutCubic,tween:Tween(begin:0.0,end:progress),
+          builder:(_,fraction,child)=>LinearProgressIndicator(
+            value:autoWidth==0?null:fraction,semanticsLabel:tr('Auto progress'))):
           busy||picking?const LinearProgressIndicator():null),
       ])),
       Align(alignment:Alignment.bottomCenter,child:AnimatedContainer(
         duration:moving?Duration.zero:_motion(ctx,190),curve:Curves.easeOutCubic,
-        height:extent,decoration:BoxDecoration(color:highContrast?Colors.black:Theme.of(ctx).scaffoldBackgroundColor,
-          borderRadius:const BorderRadius.vertical(top:Radius.circular(20))),
-        child:Column(children:[
+        height:extent,clipBehavior:Clip.antiAlias,
+        decoration:BoxDecoration(color:highContrast?Colors.black:null,
+          gradient:highContrast?null:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
+            colors:[Color(0xed302c3b),Color(0xf51c1a23),Color(0xf5111016)]),
+          borderRadius:const BorderRadius.vertical(top:Radius.circular(26)),
+          border:Border.all(color:highContrast?Colors.white:_hairline),
+          boxShadow:const [BoxShadow(color:Colors.black38,blurRadius:18,offset:Offset(0,-4))]),
+        child:BackdropFilter(filter:ui.ImageFilter.blur(sigmaX:highContrast?0:14,sigmaY:highContrast?0:14),
+          child:Column(children:[
           Semantics(container:true,explicitChildNodes:true,label:tr('Editing drawer'),
             value:tr(['Collapsed','Compact','Expanded'][drawerLevel]),
             increasedValue:drawerLevel<2?tr(['Compact','Expanded'][drawerLevel]):null,
@@ -138,7 +146,7 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
             tray(),
             if(drawerLevel==2||moving&&extent>compact)expandedTools(),
           ]))),
-        ]))),
+        ])))),
     ]);
   });
 }

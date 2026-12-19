@@ -23,6 +23,7 @@ part 'design.dart';
 part 'controls.dart';
 part 'auto_ui.dart';
 part 'drawer.dart';
+part 'gallery.dart';
 part 'collections.dart';
 part 'project_state.dart';
 const bridge = MethodChannel('org.openreflection/studio');
@@ -38,10 +39,10 @@ const details={
 };
 const pro={'OLED lift':[0,100,0],'Smart strength':[0,1,0],'Exposure':[-20,20,0],'S-curve':[0,100,0],'Lab range':[0,100,0],'Text protection':[0,1,0]};
 const categories = {
-  'Frame': Icons.crop_rotate, 'Profile': Icons.auto_awesome_outlined,
-  'Looks': Icons.collections_bookmark_outlined, 'Color': Icons.palette_outlined, 'Dither': Icons.grain,
-  'Adjust': Icons.tune, 'Filter': Icons.filter_vintage_outlined,
-  'Mixer': Icons.color_lens_outlined, 'Ideas':Icons.auto_awesome, 'Texture': Icons.layers_outlined, 'Selective':Icons.brush_outlined, 'Simulation':Icons.light_mode_outlined, 'History':Icons.history, 'Lab':Icons.grid_view, 'Report':Icons.analytics_outlined,
+  'Frame': Icons.crop_rotate_outlined, 'Profile': Icons.auto_awesome_outlined,
+  'Looks': Icons.collections_bookmark_outlined, 'Color': Icons.palette_outlined, 'Dither': Icons.grain_outlined,
+  'Adjust': Icons.tune_outlined, 'Filter': Icons.filter_vintage_outlined,
+  'Mixer': Icons.color_lens_outlined, 'Ideas':Icons.auto_awesome_outlined, 'Texture': Icons.layers_outlined, 'Selective':Icons.brush_outlined, 'Simulation':Icons.light_mode_outlined, 'History':Icons.history_outlined, 'Lab':Icons.grid_view_outlined, 'Report':Icons.analytics_outlined,
 };
 final contrastMode=ValueNotifier<bool>(false);
 bool get highContrast=>contrastMode.value;
@@ -137,6 +138,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Map tags={};
   final history=<Map<String,num>>[];
   final shelf=_Shelf();
+  bool cardPressed=false;
   bool showOriginal=false;
   int drawerLevel=1;
   double? drawerDrag;
@@ -573,7 +575,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       final selected=List.generate(names.length,(i)=>i).indexWhere((i)=>
         candidate(i).entries.every((e)=>base[e.key]==e.value));
       final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
-        useSafeArea:true,showDragHandle:true,backgroundColor:surface,
+        useSafeArea:true,showDragHandle:true,backgroundColor:highContrast?Colors.black:surface,
         builder:(_)=>_OptionBrowser('Looks',names,selected,candidate));
       if(!mounted||choice==null||ticket!=generation)return;
       if(choice<0){
@@ -606,7 +608,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       }};
     }
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
-      useSafeArea:true,showDragHandle:true,backgroundColor:surface,
+      useSafeArea:true,showDragHandle:true,backgroundColor:highContrast?Colors.black:surface,
       builder:(_)=>_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key)));
     if(choice==null||!mounted)return;
     change(candidate(choice));
@@ -647,7 +649,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
               left:radius-(x+.5)*scale,top:radius-(y+.5)*scale,
               width:1200*scale,height:1600*scale,
               child:Image.memory(lensImage!,fit:BoxFit.fill,filterQuality:FilterQuality.none))
-            else const Center(child:Icon(Icons.zoom_in,color:accent)),
+            else const Center(child:Icon(Icons.zoom_in_outlined,color:accent)),
             Align(alignment:const Alignment(0,.82),child:Chip(
               visualDensity:VisualDensity.compact,label:Text('$magnification×'))),
           ]))))),
@@ -659,7 +661,10 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   }
   Widget preview(){
     if(proof==null&&texture==null&&!gpu)return const Center(child:CircularProgressIndicator());
-    return Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
+    return Center(child:AspectRatio(aspectRatio:.75,child:DecoratedBox(
+      decoration:const BoxDecoration(boxShadow:[
+        BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
+      child:LayoutBuilder(builder:(_,box){
       final factor=1200/box.maxWidth;
       return GestureDetector(
         onLongPressStart:editing&&ready?(d){
@@ -689,6 +694,10 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             layoutBuilder:(active,old)=>Stack(fit:StackFit.expand,children:[...old,if(active!=null)active]),
             child:texture!=null?Texture(key:ValueKey(texture),textureId:texture!,filterQuality:FilterQuality.medium)
               :Image.memory(proof!,key:ObjectKey(proof),fit:BoxFit.fill,gaplessPlayback:true,filterQuality:FilterQuality.medium)),
+          if(editing&&reference==null)Positioned(right:4,top:4,child:IconButton(
+            tooltip:tr('Full screen'),onPressed:ready?fullPreview:null,
+            style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
+            icon:const Icon(Icons.fullscreen_outlined))),
           if(editing&&reference!=null)...[
             ClipRect(child:Align(alignment:Alignment.centerLeft,child:SizedBox(
               width:box.maxWidth,height:box.maxHeight,child:ClipPath(clipper:_Split(split),
@@ -701,7 +710,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                 const CircleAvatar(radius:16,backgroundColor:accent,child:Icon(Icons.swap_horiz,color:Colors.black)),
               ]))),
             Positioned(top:6,right:6,child:FilledButton.tonalIcon(
-              onPressed:ready?compare:null,icon:const Icon(Icons.fullscreen),label:const Text('A/B'))),
+              onPressed:ready?compare:null,icon:const Icon(Icons.fullscreen_outlined),label:const Text('A/B'))),
           ],
           if(showOriginal&&hasTexture)...[
             IgnorePointer(child:fastView(box,clean:true)),
@@ -719,7 +728,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
                 child:Icon(Icons.visibility_outlined,color:Colors.white,size:21))))),
           if(editing&&lensPoint!=null)loupe(box.biggest),
         ]));
-    })));
+    }))));
   }
   Widget tools(){
     if(tab=='Ideas')return recommendations();
@@ -728,19 +737,19 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       for(final f in ['Fit','Fill'])Flexible(child:ChoiceChip(padding:EdgeInsets.zero,labelPadding:const EdgeInsets.symmetric(horizontal:6),label:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(f))),showCheckmark:false,
         selected:values['fill']==(f=='Fit'?0:1),
         onSelected:(_)=>change({...reset,'fill':f=='Fit'?0:1}))),
-      IconButton(tooltip:tr('Rotate'),icon:const Icon(Icons.rotate_right),
+      IconButton(tooltip:tr('Rotate'),icon:const Icon(Icons.rotate_right_outlined),
         onPressed:()=>change({...reset,'rotation':(values['rotation']!+90)%360})),
-      IconButton(tooltip:tr('Mirror'),isSelected:values['flip']==1,icon:const Icon(Icons.flip),
+      IconButton(tooltip:tr('Mirror'),isSelected:values['flip']==1,icon:const Icon(Icons.flip_outlined),
         onPressed:()=>change({'flip':1-values['flip']!})),
     ]);
     if(tab=='Dither'&&reason('Strength')==null)return precision('Strength',finish:true);
     if(tab=='Adjust')return precision(adjust);
     return ListTile(shape:RoundedRectangleBorder(borderRadius:_cardRadius),
-      tileColor:const Color(0xff393542),onTap:browse,onLongPress:()=>helpFor(tab),leading:Icon(categories[tab],color:accent),
+      tileColor:_interactive,onTap:browse,onLongPress:()=>helpFor(tab),leading:Icon(categories[tab],color:accent),
       title:Text(currentName(tab),maxLines:2,overflow:TextOverflow.ellipsis),
       trailing:tab=='Color'&&(catalog['Color'] as List).contains('Cel Colour')
         ?IconButton(tooltip:tr('Compare colours'),onPressed:ready&&!comparingInk?compareInk:null,
-            icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.compare))
+            icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.compare_outlined))
         :const Icon(Icons.expand_more,color:accent));
   }
   Widget summary()=>SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(14)*2.5),child:Row(children:[
@@ -750,7 +759,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         child:Builder(builder:(context){
           final name=currentName(key);
           return Tooltip(message:'${sectionName(key)} · $name',child:Material(
-            color:tab==key?accent:const Color(0xff302e39),
+            color:tab==key?accent:_interactive,
             borderRadius:_cardRadius,child:InkWell(
               borderRadius:_cardRadius,
               onTap:(){setState(()=>tab=key);browse();},
@@ -762,24 +771,17 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         }))),
   ]));
 
-  Widget tray()=>DecoratedBox(decoration:BoxDecoration(
-    borderRadius:_panelRadius,
-    boxShadow:const [BoxShadow(color:Colors.black45,blurRadius:18,offset:Offset(0,6))]),
-    child:ClipRRect(borderRadius:_panelRadius,
-      child:BackdropFilter(filter:ui.ImageFilter.blur(sigmaX:highContrast?0:12,sigmaY:highContrast?0:12),
-        child:DecoratedBox(decoration:BoxDecoration(
-          borderRadius:_panelRadius,border:Border.all(color:highContrast?Colors.white:Colors.white12),
-          color:highContrast?Colors.black:null,
-          gradient:highContrast?null:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
-            colors:[Color(0xe3383343),Color(0xe51c1a23)])),
-          child:Material(type:MaterialType.transparency,child:Column(mainAxisSize:MainAxisSize.min,children:[
+  Widget tray()=>Material(color:highContrast?Colors.black:const Color(0x661c1a23),
+    clipBehavior:Clip.antiAlias,borderRadius:_panelRadius,
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
             SizedBox(height:controlHeight(context),child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),
               child:Center(child:AnimatedSwitcher(duration:_motion(context,160),
+                switchInCurve:Curves.easeOutCubic,switchOutCurve:Curves.easeInCubic,
                 child:KeyedSubtree(key:ValueKey(tab),child:optionsBar()))))),
             inlineHint(),
             const Divider(height:1,color:Colors.white38),
             sectionBar(),
-          ]))))));
+          ]));
   @override Widget build(BuildContext context)=>Theme(
     data:studioTheme(values.isEmpty?MediaQuery.platformBrightnessOf(context):Brightness.dark),
     child:Builder(builder:studioBody));
@@ -787,7 +789,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop){if(analysing){cancelAuto();}else{setState(()=>editing=false);}}},
     child:Scaffold(
       appBar:AppBar(
-        leading:editing?IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo),
+        leading:editing?IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo_outlined),
           onPressed:history.isEmpty?null:()=>step(false)):
           values.isNotEmpty?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),onPressed:ready?home:null):
           IconButton(tooltip:tr('Settings'),
@@ -795,8 +797,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         titleSpacing:0,
         title:editing?autoButton():GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
         actions:editing?[
-          if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),onPressed:()=>step(true),icon:const Icon(Icons.redo)),
-          IconButton(tooltip:tr('Tools'),onPressed:()=>editorMenu('Tools'),icon:const Icon(Icons.more_horiz)),
+          if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),onPressed:()=>step(true),icon:const Icon(Icons.redo_outlined)),
+          IconButton(tooltip:tr('Tools'),onPressed:()=>editorMenu('Tools'),icon:const Icon(Icons.more_horiz_outlined)),
           Padding(padding:const EdgeInsets.symmetric(vertical:8),child:FilledButton(
             style:FilledButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:12)),
             onPressed:ready&&!analysing&&!openingTransfer?sendDirect:null,child:Text(tr('Send')))),
@@ -816,10 +818,10 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
               child:SingleChildScrollView(child:sendSummary(editSetting))),
             Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
               TextButton.icon(onPressed:ready?pick:null,icon:const Icon(Icons.image_outlined),label:Text(tr('Replace'))),
-              TextButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.tune),label:Text(tr('Edit'))),
+              TextButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.tune_outlined),label:Text(tr('Edit'))),
             ]),
             FilledButton.icon(onPressed:ready?review:null,
-              icon:const Icon(Icons.nfc),
+              icon:const Icon(Icons.nfc_outlined),
               label:Text(tr('Continue to send'))),
             TextButton(onPressed:busy||picking||catalog.isEmpty?null:studio,child:Text(tr('Open Studio'))),
           ],

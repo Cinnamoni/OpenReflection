@@ -234,6 +234,12 @@ void main(){
     await tap('Choose photo');expect(find.text('Natural'),findsOneWidget);
     expect(find.byTooltip('Recommended'),findsOneWidget);
     expect(last['Profile'],0);
+    final beforeFullScreen=Map.of(last);
+    await tester.tap(find.byTooltip('Full screen'));await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer),findsOneWidget);
+    await tester.tap(find.byTooltip('Reset zoom'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));await tester.pumpAndSettle();
+    expect(last,beforeFullScreen);
     final handle=find.byKey(const ValueKey('drawerHandle'));
     final viewport=tester.getRect(find.byType(Texture).first);
     await tester.drag(handle,const Offset(0,-110));await tester.pumpAndSettle();
@@ -422,6 +428,7 @@ void main(){
     await tap('Pin A');await tap('Clear A');
     final liveStrength=find.byKey(const ValueKey('liveStrength'));
     expect(liveStrength,findsOneWidget);
+    expect(SliderTheme.of(tester.element(liveStrength)).activeTrackColor,Colors.transparent);
     final startStrength=last['Strength'];
     final draftCount=drafts.length;
     await tester.drag(liveStrength,const Offset(-35,0));

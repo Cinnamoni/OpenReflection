@@ -86,7 +86,8 @@ extension _Precision on _StudioState {
       if(values[key]==next)return;
       final was=values[key]!.round();
       if(drag&&!MediaQuery.disableAnimationsOf(context)&&
-          (next==range.last||(was-range.last)*(next-range.last)<0))HapticFeedback.selectionClick();
+          (next==range.last||(was-range.last)*(next-range.last)<0||
+            (next-range.first)~/20!=(was-range.first)~/20))HapticFeedback.selectionClick();
       if(!drag){change({key:next});return;}
       setState(()=>values[key]=next);
       draft(interactiveWidth);
@@ -104,7 +105,9 @@ extension _Precision on _StudioState {
           ]))),
         Tooltip(message:'$label · ${tr("Enter value")}',child:GestureDetector(onDoubleTap:reset,
           child:TextButton(onPressed:()=>exactValue(key),style:TextButton.styleFrom(
-            foregroundColor:accent,backgroundColor:Colors.black38,padding:const EdgeInsets.symmetric(horizontal:9)),
+            foregroundColor:accent,backgroundColor:highContrast?Colors.black:_interactive,
+            shape:const StadiumBorder(),side:const BorderSide(color:_hairline),
+            padding:const EdgeInsets.symmetric(horizontal:14)),
             child:Text(shown,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700))))),
       ])),
       SizedBox(height:48,child:Row(children:[
@@ -112,13 +115,19 @@ extension _Precision on _StudioState {
         Expanded(child:GestureDetector(onDoubleTap:reset,child:LayoutBuilder(builder:(ctx,box){
           final fraction=(range.last-range.first)/(range[1]-range.first);
           return Stack(alignment:Alignment.center,children:[
-            Positioned(top:1,left:24+(box.maxWidth-48)*fraction-1,
-              child:const IgnorePointer(child:ColoredBox(color:Colors.white70,child:SizedBox(width:2,height:8)))),
+            Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_Graduations(
+              (value-range.first)/(range[1]-range.first),fraction,range[1]-range.first,
+              Directionality.of(ctx)==TextDirection.rtl,highContrast)))),
+            SliderTheme(data:SliderTheme.of(ctx).copyWith(
+              activeTrackColor:Colors.transparent,inactiveTrackColor:Colors.transparent,
+              thumbShape:const RoundSliderThumbShape(enabledThumbRadius:5,elevation:0,pressedElevation:1),
+              overlayShape:const RoundSliderOverlayShape(overlayRadius:24),
+              thumbColor:accent,overlayColor:accent.withAlpha(36)),child:
             Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
               min:range.first.toDouble(),max:range[1].toDouble(),value:value.toDouble(),
               semanticFormatterCallback:(v)=>'$label ${v.round()}${percent?"%":""}',
               onChangeStart:(_)=>beginDrag(['Brightness','Contrast','Saturation'].contains(key)),
-              onChangeEnd:(_)=>render(),onChanged:(v)=>set(v.round(),drag:true)),
+              onChangeEnd:(_)=>render(),onChanged:(v)=>set(v.round(),drag:true))),
           ]);
         }))),
         IconButton(tooltip:'$label +1',onPressed:value<range[1]?()=>set(value+1):null,icon:const Icon(Icons.add)),
@@ -186,4 +195,35 @@ extension _ContextHelp on _StudioState {
         ])),
       ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
   }
+}
+
+// The slider uses a 24 px overlay radius. Match its horizontal travel so
+// ticks align with the thumb even for asymmetric ranges and RTL layouts.
+class _Graduations extends CustomPainter {
+  final double value,home;
+  final int steps;
+  final bool rtl,contrast;
+  const _Graduations(this.value,this.home,this.steps,this.rtl,this.contrast);
+  @override void paint(Canvas canvas,Size size){
+    final width=size.width-48;
+    if(width<=0)return;
+    double x(double t)=>24+(rtl?1-t:t)*width;
+    final mid=size.height/2;
+    final brush=Paint()..strokeCap=StrokeCap.round;
+    final divisions=steps<=10?steps:width>=210?40:20;
+    for(int i=0;i<=divisions;i++){
+      final t=i/divisions;
+      final major=i%5==0||divisions<=10||i*2==divisions;
+      final half=major?8.0:4.0;
+      brush..strokeWidth=major?1.7:1.1
+        ..color=t>=math.min(home,value)&&t<=math.max(home,value)?accent:
+          contrast?Colors.white:major?_secondaryText:Colors.white38;
+      canvas.drawLine(Offset(x(t),mid-half),Offset(x(t),mid+half),brush);
+    }
+    canvas.drawCircle(Offset(x(home),mid+14),2.2,brush..color=Colors.white);
+    canvas.drawLine(Offset(x(value),mid-13),Offset(x(value),mid+13),
+      brush..strokeWidth=3.0..color=accent);
+  }
+  @override bool shouldRepaint(_Graduations old)=>old.value!=value||old.home!=home||
+    old.steps!=steps||old.rtl!=rtl||old.contrast!=contrast;
 }

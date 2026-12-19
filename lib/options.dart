@@ -211,16 +211,18 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     return Padding(padding:EdgeInsets.only(bottom:keyboard),
       child:FractionallySizedBox(heightFactor:compact?1:.92,child:Column(children:[
         if(!compact)Row(children:[
-          const SizedBox(width:48),
-          Expanded(child:Text(tr(title),textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge)),
-          IconButton(tooltip:tr('Thumbnail size'),icon:Icon(compactTiles?Icons.grid_view:Icons.apps),
+          const SizedBox(width:_inset),
+          Expanded(child:Text(tr(title),style:Theme.of(context).textTheme.titleLarge)),
+          IconButton(tooltip:tr('Thumbnail size'),icon:Icon(compactTiles?Icons.grid_view_outlined:Icons.apps),
             onPressed:()=>setState(()=>compactTiles=!compactTiles)),
         ]),
         if(looks)TextButton.icon(onPressed:()=>Navigator.pop(context,-1),
           icon:const Icon(Icons.add_circle_outline),label:const Text('Save current look')),
-        if(!compact&&list.isNotEmpty)Text(tr('Tap to apply · Hold to enlarge'),style:const TextStyle(color:Colors.white70,fontSize:13)),
+        if(!compact&&list.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),
+          child:Align(alignment:Alignment.centerLeft,child:Text(tr('Tap to apply · Hold to enlarge'),
+            style:Theme.of(context).textTheme.bodySmall))),
         if(!profiles&&(list.length>9||personal))Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(
-          decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search options'),
+          decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),hintText:tr('Search options'),
             filled:true,fillColor:Colors.white10,isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
           onChanged:(s){
@@ -241,7 +243,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             final scale=MediaQuery.textScalerOf(context).scale(13)/13;
             final visual=const ['Profile','Color','Dither'].contains(widget.category);
             final n=scale>1.4||box.maxWidth<300?1:compactTiles?3:2;
-            final w=(box.maxWidth-32-(n-1)*10)/n;
+            final w=(box.maxWidth-24-(n-1)*8)/n;
             double caption=0;
             for(final id in ids){
               final note=visual&&!compactTiles?_optionNote(widget.category,list[id]):'';
@@ -250,9 +252,9 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             }
             return GridView.builder(controller:scroll,
               keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
-              cacheExtent:145,padding:const EdgeInsets.fromLTRB(16,10,16,26),
+              cacheExtent:145,padding:const EdgeInsets.fromLTRB(12,10,12,26),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:n,
-                crossAxisSpacing:10,mainAxisSpacing:12,mainAxisExtent:w*4/3+caption+30),
+                crossAxisSpacing:8,mainAxisSpacing:12,mainAxisExtent:w*4/3+caption+30),
               itemCount:ids.length,itemBuilder:(_,i){
                 final id=ids[i];
                 return _OptionTile(key:ValueKey(id),owner:this,id:id);
@@ -277,7 +279,7 @@ class _OptionTileState extends State<_OptionTile>{
     final name=sheet.label(id);
     final note=sheet.compactTiles?'':_optionNote(sheet.widget.category,sheet.widget.names[id]);
     return Semantics(selected:selected,button:true,
-      child:Material(clipBehavior:Clip.antiAlias,color:selected?accent:const Color(0xff302f38),
+      child:Material(clipBehavior:Clip.antiAlias,color:selected?_lilacWash:highContrast?Colors.black:_interactive,
         shape:RoundedRectangleBorder(borderRadius:_cardRadius,
           side:BorderSide(color:selected?accent:highContrast?Colors.white:Colors.white12,width:selected||highContrast?2.5:1)),
         child:InkWell(onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),
@@ -290,19 +292,27 @@ class _OptionTileState extends State<_OptionTile>{
               if(sheet.personal)Positioned(left:4,top:4,child:IconButton(
                 tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
                 style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:sheet.starred(id)?accent:Colors.white),
-                onPressed:()=>sheet.toggle(id),icon:Icon(sheet.starred(id)?Icons.favorite:Icons.favorite_border))),
+                onPressed:(){
+                  if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
+                  sheet.toggle(id);
+                },icon:AnimatedSwitcher(duration:_motion(context,170),switchInCurve:Curves.easeOutBack,
+                  transitionBuilder:(child,a)=>ScaleTransition(scale:a,child:child),
+                  child:Icon(sheet.starred(id)?Icons.favorite:Icons.favorite_border,key:ValueKey(sheet.starred(id)))))),
               if(sheet.widget.recommendation==id)Positioned(bottom:6,left:6,
                 child:Tooltip(message:tr('Recommended'),child:const CircleAvatar(radius:12,
                   backgroundColor:Colors.black87,child:Icon(Icons.star_rounded,color:accent,size:19)))),
-              if(selected)const Positioned(right:7,top:7,child:CircleAvatar(radius:12,
-                backgroundColor:accent,child:Icon(Icons.check,size:17,color:Colors.black))),
+              if(selected)Positioned(right:8,top:8,child:TweenAnimationBuilder<double>(
+                duration:_motion(context,260),curve:Curves.easeOutBack,
+                tween:Tween(begin:.65,end:1.0),builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
+                child:const CircleAvatar(radius:14,backgroundColor:accent,
+                  child:Icon(Icons.check,size:19,color:Colors.black)))),
             ])),
             Expanded(child:Padding(padding:const EdgeInsets.fromLTRB(9,8,9,6),
               child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                Text(name,style:_cardTitle.copyWith(color:selected?Colors.black:Colors.white)),
+                Text(name,style:_cardTitle.copyWith(color:selected?accent:_primaryText)),
                 if(note.isNotEmpty)...[
                   const SizedBox(height:4),
-                  Text(note,style:_cardDetail.copyWith(color:selected?Colors.black87:const Color(0xffdedbe6))),
+                  Text(note,style:_cardDetail.copyWith(color:highContrast?Colors.white:_secondaryText)),
                 ],
               ]))),
           ]))));

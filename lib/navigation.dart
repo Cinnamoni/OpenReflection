@@ -55,9 +55,10 @@ extension _Navigation on _StudioState {
     final general=group=='Tools';
     final items=general?['Edit mode','History',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),'Reset section'];
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
-      useSafeArea:true,backgroundColor:surface,builder:(ctx)=>SafeArea(child:ListView(
+      useSafeArea:true,backgroundColor:highContrast?Colors.black:surface,builder:(ctx)=>SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
-          Center(child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
+          Padding(padding:const EdgeInsets.fromLTRB(4,0,4,12),
+            child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
           for(final key in items)Builder(builder:(_){
             final help=reason(key);
             final disabled=help!=null||(!ready&&const ['Official','Open Reflection Frame','Lab','History','Mixer','Selective','Report'].contains(key));
@@ -71,17 +72,17 @@ extension _Navigation on _StudioState {
             final active=key==tab||tab=='Adjust'&&key==adjust;
             return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:ListTile(
               onLongPress:sliders.containsKey(key)?()=>helpFor(key):null,
-              selected:active&&!disabled,selectedTileColor:accent,selectedColor:Colors.black,
-              tileColor:disabled?Colors.white10:const Color(0xff302e39),enabled:!disabled,
+              selected:active&&!disabled,selectedTileColor:_lilacWash,selectedColor:accent,
+              tileColor:disabled?Colors.white10:_interactive,enabled:!disabled,
               leading:Icon(categories[key]??(switch(key){
-                'Edit mode'=>Icons.tune,'Saved looks'=>Icons.bookmarks_outlined,
-                'Official'=>Icons.photo_filter_outlined,'Open Reflection Frame'=>Icons.open_in_new,
-                'Reset'=>Icons.restart_alt,_=>Icons.linear_scale,
-              }),color:disabled?Colors.white54:active?Colors.black:accent),
+                'Edit mode'=>Icons.tune_outlined,'Saved looks'=>Icons.bookmarks_outlined,
+                'Official'=>Icons.photo_filter_outlined,'Open Reflection Frame'=>Icons.open_in_new_outlined,
+                'Reset'=>Icons.restart_alt_outlined,_=>Icons.linear_scale_outlined,
+              }),color:disabled?Colors.white54:accent),
               title:Text(!proEdit&&_simpleTitles.containsKey(key)?sectionName(key):tr(label)),subtitle:detail==null?(disabled?Text(tr('Wait for the preview')):null):Text(tr(detail)),
               trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-                if(changed)_ChangeDot(active:active),
-                Icon(disabled?Icons.info_outline:Icons.chevron_right,color:disabled?Colors.white54:active?Colors.black:accent),
+                if(changed)const _ChangeDot(active:false),
+                Icon(disabled?Icons.info_outline:active?Icons.check_circle_outlined:Icons.chevron_right,color:disabled?Colors.white54:accent),
               ]),
               onTap:disabled?null:()=>Navigator.pop(ctx,key)));
           }),
@@ -139,7 +140,7 @@ extension _Navigation on _StudioState {
       Expanded(child:stale?TextButton(onPressed:()=>editorMenu(group),
         child:Text(tr(reason(adjust)??'Choose a setting'))):tools()),
       IconButton(tooltip:'${railName(group)} options',onPressed:()=>editorMenu(group),
-        icon:const Icon(Icons.tune,color:accent)),
+        icon:const Icon(Icons.tune_outlined,color:accent)),
     ]);
   }
 
@@ -151,7 +152,7 @@ extension _Navigation on _StudioState {
       if(proEdit)return box.maxWidth/5;
       return box.maxWidth*(key=='Dither' ? 0.24 : key=='Color' ? 0.21 : 0.55/3);
     }
-    return ColoredBox(color:const Color(0xff17151e),child:SizedBox(
+    return ColoredBox(color:surface,child:SizedBox(
       height:railHeight(context),
       child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
         for(final key in _sections)SizedBox(width:width(key),child:Padding(
@@ -164,7 +165,8 @@ extension _Navigation on _StudioState {
             onLongPress:()=>helpFor(key),onPressed:()=>selectSection(key),
             child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
               SizedBox(width:42,child:Stack(alignment:Alignment.center,children:[
-                Icon(categories[key],size:23),
+                AnimatedScale(scale:key==section?1.08:1,duration:_motion(ctx,210),
+                  curve:Curves.easeOutBack,child:Icon(categories[key],size:23)),
                 if(modified(key))Positioned(right:0,top:0,child:_ChangeDot(active:key==section)),
               ])),
               const SizedBox(height:4),

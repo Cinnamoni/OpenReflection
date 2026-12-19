@@ -3,6 +3,7 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Full screen':'Fullskjerm','Reset zoom':'Tilbakestill zoom',
   'Original':'Original','Editing drawer':'Redigeringspanel','Collapsed':'Skjult',
   'Compact':'Kompakt','Expanded':'Utvidet','Loupe magnification':'Forstørrelse',
   'Try a starting look. The star marks the recommended one.':'Prøv en stil. Stjernen viser anbefalt stil.',

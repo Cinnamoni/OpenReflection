@@ -22,7 +22,7 @@ extension _AutoUI on _StudioState {
       onLongPress:timing,onPressed:ready&&!analysing?smartAuto:null,
       style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
       child:Row(mainAxisSize:MainAxisSize.min,children:[
-        if(wide)...[const Icon(Icons.auto_awesome,size:18),const SizedBox(width:5)],
+        if(wide)...[const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
         const Flexible(child:Text('Auto',maxLines:1)),
       ]));
   });
@@ -32,31 +32,31 @@ extension _AutoUI on _StudioState {
     return SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(15)*2.5),
       child:Row(children:[
         const SizedBox(width:8),
-        const Icon(Icons.auto_awesome,color:accent,size:19),
+        const Icon(Icons.auto_awesome_outlined,color:accent,size:19),
         const SizedBox(width:8),
         Expanded(child:Semantics(liveRegion:true,child:Text(stage,maxLines:2,
           overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w600)))),
         if(autoWidth!=0)Text('$autoStep / $autoCount',style:const TextStyle(color:accent,fontSize:14)),
-        IconButton(tooltip:tr('Cancel Auto'),onPressed:cancelAuto,icon:const Icon(Icons.close)),
+        IconButton(tooltip:tr('Cancel Auto'),onPressed:cancelAuto,icon:const Icon(Icons.close_outlined)),
       ]));
   }
 
   Widget autoBanner(_AutoResults results){
     final i=results.selected;
     final profile=catalog['Profile'][results.choices[i]['Profile']];
-    return Material(color:highContrast?Colors.black:const Color(0xff30283e),
+    return Material(color:highContrast?Colors.black:_interactive,
       shape:RoundedRectangleBorder(borderRadius:_cardRadius,
         side:BorderSide(color:highContrast?Colors.white:accent.withAlpha(95))),
       child:SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(14)*2.5),
         child:Row(children:[
           const SizedBox(width:10),
-          const Icon(Icons.auto_awesome,color:accent,size:18),
+          const Icon(Icons.auto_awesome_outlined,color:accent,size:18),
           const SizedBox(width:8),
           Expanded(child:Semantics(liveRegion:true,child:Text('$profile · ${results.score(i)}',
             maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600)))),
           TextButton(onPressed:()=>compareAuto(results),child:Text(tr('Compare'))),
           IconButton(tooltip:tr('Dismiss suggestions'),onPressed:()=>setState(()=>autoResults=null),
-            icon:const Icon(Icons.close,size:19)),
+            icon:const Icon(Icons.close_outlined,size:19)),
         ])));
   }
 
@@ -73,7 +73,7 @@ extension _AutoUI on _StudioState {
           child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Row(children:[
               Expanded(child:Text(tr('Auto suggestions'),style:Theme.of(ctx).textTheme.titleLarge)),
-              IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close)),
+              IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_outlined)),
             ]),
             Text('${results.drafts} ${tr("drafts")} · ${results.checks} ${tr("detailed checks")}',
               style:const TextStyle(color:accent,fontSize:15,fontWeight:FontWeight.w600)),
@@ -102,7 +102,7 @@ extension _AutoUI on _StudioState {
     final caption=optionName('Dither',mode,proEdit);
     return Padding(padding:const EdgeInsets.only(top:12),child:Semantics(selected:selected,
       child:Material(clipBehavior:Clip.antiAlias,
-        color:selected?const Color(0xff382d49):highContrast?Colors.black:const Color(0xff2c2a33),
+        color:selected?_lilacWash:highContrast?Colors.black:_interactive,
         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(20),
           side:BorderSide(color:selected?accent:highContrast?Colors.white:Colors.white12,width:selected?2:1)),
         child:InkWell(onTap:()=>Navigator.pop(ctx,i),child:Padding(
@@ -117,7 +117,7 @@ extension _AutoUI on _StudioState {
                     child:Stack(fit:StackFit.expand,children:[
                       Image.memory(bytes,fit:BoxFit.cover),
                       const Positioned(bottom:4,right:4,child:CircleAvatar(radius:14,
-                        backgroundColor:Colors.black87,child:Icon(Icons.zoom_in,color:Colors.white,size:18))),
+                        backgroundColor:Colors.black87,child:Icon(Icons.zoom_in_outlined,color:Colors.white,size:18))),
                     ])));
                 })))),
             const SizedBox(width:12),
@@ -134,7 +134,7 @@ extension _AutoUI on _StudioState {
                 style:const TextStyle(fontSize:13,color:Colors.white)),
               const SizedBox(height:6),
               Wrap(spacing:5,crossAxisAlignment:WrapCrossAlignment.center,children:[
-                Icon(selected?Icons.check_circle:Icons.arrow_forward,size:17,color:accent),
+                Icon(selected?Icons.check_circle_outlined:Icons.arrow_forward,size:17,color:accent),
                 Text(tr(selected?'Applied':'Apply'),style:const TextStyle(color:accent,fontWeight:FontWeight.w600)),
               ]),
             ])),
@@ -146,6 +146,6 @@ extension _AutoUI on _StudioState {
       fit:StackFit.expand,children:[
         InteractiveViewer(maxScale:8,child:Image.memory(bytes,fit:BoxFit.contain,filterQuality:FilterQuality.none)),
         Positioned(top:6,right:6,child:IconButton.filled(tooltip:tr('Close'),
-          onPressed:()=>Navigator.pop(dialog),icon:const Icon(Icons.close))),
+          onPressed:()=>Navigator.pop(dialog),icon:const Icon(Icons.close_outlined))),
       ]))));
 }
