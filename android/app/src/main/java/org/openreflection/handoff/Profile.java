@@ -23,6 +23,8 @@ enum Profile {
  HYBRID_FULL("Lab errRGB full","Match in CIELAB and diffuse in RGB. Try for pinks and magentas.",0),
  KUWAHARA("Kuwahara","Painterly edges and crisp pixel blocks with an ordered 8 × 8 screen.",0),
  CEL_SHADE("Cel Shade","Smooth cel fills, crisp strokes and protected highlights.",94);
+ // Keep enum ordinals stable for older saved edits. Default uses STANDARD.
+ static final Profile[] PICKER={ANIME,CEL_SHADE,PEOPLE,NATURE,MANGA};
  boolean full(){return this==RGB_FULL||this==LAB_FULL||this==HYBRID_FULL;}
  final String title,hint;
  final int edges;

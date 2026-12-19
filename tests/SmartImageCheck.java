@@ -13,7 +13,7 @@ class SmartImageCheck {
         assert !best.containsKey("Text protection");
         for(Map<String,Object> row:choices){
             assert Arrays.asList(SpectraLooks.labels()).contains(row.get("color"));
-            assert Arrays.stream(Profile.values()).anyMatch(v->v.title.equals(row.get("profile")));
+            assert "Default".equals(row.get("profile"))||Arrays.stream(Profile.PICKER).anyMatch(v->v.title.equals(row.get("profile")));
         }
     }
     static void scores(){
@@ -45,21 +45,23 @@ class SmartImageCheck {
     }
     public static void main(String[] args){
         scores();
+        assert Profile.PICKER.length==5&&new HashSet<>(Arrays.asList(Profile.PICKER)).size()==5;
+        assert !Arrays.asList(Profile.PICKER).contains(Profile.STANDARD);
         for(int i=0;i<p.length;i++)p[i]=i%32<3?0xff201027:0xffefa694;
         Map<String,Object> cel=SmartImage.suggest(p,0,0,1200,1600,false).get(0);
         assert Boolean.TRUE.equals(cel.get("illustration"));
         assert (int)cel.get("Adaptive sharpening")>0;
-        check(0xffba42dc,"Orchid","Cel Colour");
+        check(0xffba42dc,"Default","Cel Colour");
         check(0xffbc8b6e,"People","Portrait Soft");
         check(0xff4a8841,"Nature","Landscape");
-        check(0xff3888bb,"Seascape","Landscape");
-        check(0xff161616,"Standard","Night Glow");
-        check(0xfff05b10,"Sunset","Landscape");
+        check(0xff3888bb,"Nature","Landscape");
+        check(0xff161616,"Default","Night Glow");
+        check(0xfff05b10,"Nature","Landscape");
         for(int y=0;y<1600;y++)for(int x=0;x<1200;x++)
             p[y*1200+x]=x<600?0xffb427ce:y%24<4?0xff101010:0xfffafafa;
-        assert SmartImage.suggest(p,0,0,600,1600,true).get(0).get("profile").equals("Orchid");
+        assert SmartImage.suggest(p,0,0,600,1600,true).get(0).get("profile").equals("Default");
         Map<String,Object> text=SmartImage.suggest(p,600,0,1200,1600,true).get(0);
-        assert text.get("profile").equals("Document"):text;
+        assert text.get("profile").equals("Manga"):text;
         assert text.get("Text protection").equals(1);
         try{SmartImage.suggest(p,0,0,0,0,false);throw new AssertionError();}catch(IllegalArgumentException ok){}
         System.out.println("SmartImage profile, colour, crop, text and empty frame tests passed");

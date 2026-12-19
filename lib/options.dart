@@ -1,5 +1,11 @@
 part of 'main.dart';
 
+// Filter by name, preserving IDs for shared looks, undo and old projects.
+const _profiles=['Default','Anime','Cel Shade','People','Nature','Manga'];
+List<int> _profileIds(List names)=>[
+  for(final name in _profiles)if(names.contains(name))names.indexOf(name),
+];
+
 // Store names per category so sorting and filtered lists never change renderer IDs.
 class _Shelf {
   final entries=<String,List<String>>{};
@@ -169,7 +175,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   }
   @override Widget build(BuildContext context){
     final list=widget.names;
-    final curated=['Profile','Color','Dither'].contains(widget.category);
+    final profiles=widget.category=='Profile';
+    final curated=['Color','Dither'].contains(widget.category);
     final groups=['All','Favourites','Recent',if(widget.recommendation!=null)'Recommended',
       if(curated)for(final g in ['Everyday','Photography','Illustration','Error diffusion','Ordered','Artistic','Technical','Other'])
         if(list.any((name)=>name!=''&&collectionFor(widget.category,name)==g))g];
@@ -182,11 +189,13 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       if(group=='Recommended')return widget.recommendation==i;
       return group=='All'||collectionFor(widget.category,name)==group;
     }
-    final ids=[for(int i=0;i<list.length;i++)if(include(i))i];
+    final ids=profiles?_profileIds(list).where(include).toList():
+        [for(int i=0;i<list.length;i++)if(include(i))i];
     int rank(int id){
       final name=list[id] as String;
       if(group=='Recent')return recent.indexOf(name);
       if(starred(id))return -10000+stars.indexOf(name);
+      if(profiles)return _profiles.indexOf(name);
       if(widget.category=='Dither')return finishRank(name,id);
       if(widget.category=='Color'&&name=='Official')return -2;
       if(widget.category=='Color'&&name=='Standard')return -2;
@@ -210,7 +219,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         if(looks)TextButton.icon(onPressed:()=>Navigator.pop(context,-1),
           icon:const Icon(Icons.add_circle_outline),label:const Text('Save current look')),
         if(!compact&&list.isNotEmpty)Text(tr('Tap to apply · Hold to enlarge'),style:const TextStyle(color:Colors.white70,fontSize:13)),
-        if(list.length>9||personal)Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(
+        if(!profiles&&(list.length>9||personal))Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search options'),
             filled:true,fillColor:Colors.white10,isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),

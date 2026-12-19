@@ -186,12 +186,12 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       final analysis=rows.first as Map;
       final illustration=analysis['illustration']==true||analysis['profile']=='Anime';
       final mono=analysis['mono']==true||analysis['profile']=='Manga';
-      final text=mono||analysis['profile']=='Document';
-      final violet=analysis['violet']==true||analysis['profile']=='Orchid';
+      final text=mono||analysis['text']==true;
+      final violet=analysis['violet']==true;
       void add(Map<String,num> base,{String? profile,String? colour,String? mode,
           int? strength,bool smart=false,int? smoothing,int? sharpen}){
         final p=profile==null?base['Profile']!.toInt():profiles.indexOf(profile);
-        if(p<0)return;
+        if(p<0||!_profiles.contains(profiles[p]))return;
         final modes=catalog[profiles[p]=='Manga'?'Mono':'Dither'] as List;
         final d=mode==null?0:modes.indexOf(mode);
         final c=colour==null||values['Color']==0?base['Color']!.toInt():colours.indexOf(colour);
@@ -216,7 +216,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         add(base);
         add(base,mode:'Adaptive regional');
         add(base,mode:'Adaptive ordered');
-        if(!mono)add(base,profile:row['profile']=='Standard'?'Nature':'Standard');
+        if(!mono)add(base,profile:row['profile']=='Default'?'Nature':'Default');
         if(illustration||violet)add(base,profile:'Cel Shade',strength:100);
       }
       for(final mode in ['Adaptive regional','Adaptive ordered']){
@@ -233,13 +233,13 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           add(primary,profile:'Cel Shade',colour:'Adaptive');
           add(primary,profile:'Cel Shade',mode:'Kuwahara + Jarvis',smoothing:65);
           add(primary,profile:'Cel Shade',mode:'Fractal Adaptive');
-          if(violet)add(primary,profile:'Orchid',colour:'Cel Colour');
+          if(violet)add(primary,profile:'Default',colour:'Cel Colour');
         }
         if(analysis['gradient']==true)add(primary,mode:'Gradient');
         add(primary,mode:'Kuwahara + Jarvis');
         add(primary,mode:'Tetrahedral');
       }else{
-        add(primary,profile:'Document',mode:'No Dithering');
+        add(primary,profile:'Default',mode:'No Dithering');
         if(mono)add(primary,profile:'Manga',mode:'Bayer 8 × 8');
       }
       for(final mode in ['Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov',
@@ -602,7 +602,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         if(key=='Profile')...{
         'Dither':0,
         if(catalog['full']?.contains(id)==true)'Strength':85,
-        if(list[id]=='Kuwahara'||list[id]=='Orchid'||list[id]=='Cel Shade')'Strength':100,
+        if(list[id]=='Cel Shade')'Strength':100,
       }};
     }
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,

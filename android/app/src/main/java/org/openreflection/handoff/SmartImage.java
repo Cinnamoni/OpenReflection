@@ -85,7 +85,18 @@ final class SmartImage {
         for(int k=0;k<3;k++){
             Map<String,Object> m=new LinkedHashMap<>();
             m.put("title",k==0?reason:k==1?"Softer tones":"Crisper detail");
-            m.put("profile",profile.title);
+            // Specialised scene detection still tunes colour and detail, but
+            // every new draft can be recreated with the six public profiles.
+            String name="Default";
+            switch(profile){
+                case PEOPLE:name=Profile.PEOPLE.title;break;
+                case SEA:case SUNSET:case NATURE:name=Profile.NATURE.title;break;
+                case DOCUMENT:case MANGA:if(mono)name=Profile.MANGA.title;break;
+                case ANIME:name=(k==1?Profile.CEL_SHADE:Profile.ANIME).title;break;
+                default:if(illustration)name=Profile.CEL_SHADE.title;
+            }
+            m.put("profile",name);
+            m.put("text",text);
             m.put("color",k==0?color:k==1?"Pastel Wash":mono?"Standard":"Cel Colour");
             m.put("gradient",!text&&shaded);
             m.put("illustration",illustration);

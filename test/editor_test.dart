@@ -6,6 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Legacy profiles keep their renderer IDs in projects and shared looks',(){
+    final catalog={'Profile':['Default','Standard','Orchid','Anime','Cel Shade'],
+      'Color':['Off'],'Dither':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
+    final old={...app.editorDefaults(0),'Profile':2};
+    expect(app.restoreEdit(old,app.editorDefaults(0),catalog)['Profile'],2);
+    expect(app.portableLook(old,catalog)['Profile'],2);
+    expect(app.migrateLook(old,catalog)['Profile'],2);
+  });
+
   test('Kuwahara smoothing survives a saved look independently of strength',(){
     final catalog={'Profile':['Default'],'Color':['Off','Standard'],
       'Dither':['Profile default','Kuwahara + Jarvis'],'Texture':['Off'],'Filter':['Natural']};
@@ -179,7 +188,7 @@ void main(){
       .setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
           case 'optionShelf':shelf=call.arguments as String;return null;
-          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard',for(int i=0;i<20;i++)'Other $i','Cel Shade'],'defaultColor':0,
+          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)'Other $i','Cel Shade'],'defaultColor':0,
             'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','',
               'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
               'Fractal Adaptive','Fractal Miniature','Fingerprint'],
@@ -204,7 +213,7 @@ void main(){
             if(pauseAuto)return await pausedScore.future;
             if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8)return 93.7;
             // The smaller draft picks a different winner. Only the second pass should decide.
-            if(m['Profile']==3&&m['Dither']==0&&m['Brightness']==4)return m['previewWidth']==300?98.4:88.2;
+            if(m['Profile']==0&&m['Dither']==0&&m['Brightness']==4)return m['previewWidth']==300?98.4:88.2;
             return 65.0;
           case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Standard','Brightness':title=='Contours'?8:4}];
           case 'render':last=call.arguments;finals++;return texture(1200);
@@ -248,9 +257,9 @@ void main(){
     expect(thumbs.isNotEmpty,true);
     expect(thumbs.length,lessThan(25));
     expect(thumbs.every((m)=>m['fill']==1&&m['previewWidth']==120),true);
-    await tester.enterText(find.byType(TextField),'anime');
-    await tester.pumpAndSettle();
-    expect(find.text('Manga'),findsNothing);
+    expect(find.byType(TextField),findsNothing);
+    expect(thumbs.every((m)=>[0,1,2,4,5,24].contains(m['Profile'])),isTrue);
+    expect(find.text('Anime'),findsOneWidget);
     await tester.longPress(find.text('Anime'));await tester.pumpAndSettle();
     expect(thumbs.last['previewWidth'],600);expect(thumbs.last['Profile'],1);
     await tap('Back');
@@ -329,6 +338,7 @@ void main(){
     expect(firstPass.length,greaterThanOrEqualTo(10));
     expect(finalPass.length,inInclusiveRange(3,7));
     expect(firstPass.any((m)=>m['Profile']==24),isTrue);
+    expect(scored.every((m)=>[0,1,2,4,5,24].contains(m['Profile'])),isTrue);
     expect(firstPass.map((m)=>m['Dither']),containsAll([5,6,7,8,9]));
     expect(scored.any((m)=>m['Dither']==10||m['Dither']==11),isFalse);
     expect(last.containsKey('previewWidth'),isFalse);
@@ -346,7 +356,7 @@ void main(){
     await tap('Compare');
     expect(find.text('Applied'),findsOneWidget);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
-    expect(last['Profile'],3);
+    expect(last['Profile'],0);
     expect(last['Dither'],0);
     expect(last['Brightness'],4);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
