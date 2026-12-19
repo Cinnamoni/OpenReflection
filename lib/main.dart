@@ -252,6 +252,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         add(primary,mode:mode,smart:true);
       }
       if(!text){
+        if(analysis['profile']=='Seascape'){
+          add(primary,colour:'Reduced');
+          add(primary,colour:'Reduced',mode:'Serpentine Jarvis');
+        }
         add(primary,colour:'Adaptive');
         add(primary,colour:'Standard',sharpen:0);
         if(analysis['mixed']==true||illustration){

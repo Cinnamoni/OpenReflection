@@ -45,7 +45,7 @@ class SmartImageCheck {
     }
     public static void main(String[] args){
         scores();
-        assert Profile.PICKER.length==5&&new HashSet<>(Arrays.asList(Profile.PICKER)).size()==5;
+        assert Profile.PICKER.length==6&&new HashSet<>(Arrays.asList(Profile.PICKER)).size()==6;
         assert !Arrays.asList(Profile.PICKER).contains(Profile.STANDARD);
         for(int i=0;i<p.length;i++)p[i]=i%32<3?0xff201027:0xffefa694;
         Map<String,Object> cel=SmartImage.suggest(p,0,0,1200,1600,false).get(0);
@@ -54,7 +54,12 @@ class SmartImageCheck {
         check(0xffba42dc,"Default","Cel Colour");
         check(0xffbc8b6e,"People","Portrait Soft");
         check(0xff4a8841,"Nature","Landscape");
-        check(0xff3888bb,"Nature","Landscape");
+        check(0xff3888bb,"Seascape","Landscape");
+        check(0xff24c4b6,"Seascape","Landscape");
+        for(int c:new int[]{0xfff2ddad,0xffbc8b6e,0xff4a8841,0xfff9fafc,0xff808080})
+            assert Subjects.tone(Profile.SEA,c)==c;
+        assert Quality.luma(Subjects.tone(Profile.SEA,0xff07386b))>Quality.luma(0xff07386b);
+        assert Subjects.tone(Profile.SEA,0xff24c4b6)!=0xff24c4b6;
         check(0xff161616,"Default","Night Glow");
         check(0xfff05b10,"Nature","Landscape");
         for(int y=0;y<1600;y++)for(int x=0;x<1200;x++)

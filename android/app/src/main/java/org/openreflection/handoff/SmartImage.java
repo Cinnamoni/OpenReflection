@@ -36,8 +36,8 @@ final class SmartImage {
                 if(Math.abs(r-g)+b>255)gamut++;
                 if(r>g+15&&b>g+18&&r*2>b)purple++;
                 if(r>95&&r>g+9&&g>b+3&&g-b<55&&r-g<76&&b>45)skin++;
-                if(g>r+12&&g>b+6)green++;
-                if(b>r+20&&b>g-6)blue++;
+                if(b>r+20&&b>=g-42&&g>=r-12)blue++;
+                else if(g>r+12&&g>b+6)green++;
                 if(r>b+95&&r>g+20)warm++;
             }
             int dx=Math.abs(l-Quality.luma(pixels[x+2<right?i+2:i]));
@@ -68,6 +68,8 @@ final class SmartImage {
             profile=Profile.PEOPLE;color="Portrait Soft";reason="Warm skin-like tones";
         }else if(dark>.45&&chroma>38){
             profile=Profile.NEON;color="Night Glow";reason="Colour in deep shadows";
+        }else if(blue>.25&&blue>green){
+            profile=Profile.SEA;color="Landscape";reason="Blue skies and turquoise water";
         }else if(!lines&&gradient>.18&&chroma>35&&flat<.32&&edges>.045){
             profile=Profile.PAINTING;color="Pastel Wash";reason="Textured colour transitions";
         }else if(warm>.30){
@@ -86,11 +88,12 @@ final class SmartImage {
             Map<String,Object> m=new LinkedHashMap<>();
             m.put("title",k==0?reason:k==1?"Softer tones":"Crisper detail");
             // Specialised scene detection still tunes colour and detail, but
-            // every new draft can be recreated with the six public profiles.
+            // every new draft can be recreated with the public profiles.
             String name="Default";
             switch(profile){
                 case PEOPLE:name=Profile.PEOPLE.title;break;
-                case SEA:case SUNSET:case NATURE:name=Profile.NATURE.title;break;
+                case SEA:name=(k==1?Profile.NATURE:Profile.SEA).title;break;
+                case SUNSET:case NATURE:name=Profile.NATURE.title;break;
                 case DOCUMENT:case MANGA:if(mono)name=Profile.MANGA.title;break;
                 case ANIME:name=(k==1?Profile.CEL_SHADE:Profile.ANIME).title;break;
                 default:if(illustration)name=Profile.CEL_SHADE.title;

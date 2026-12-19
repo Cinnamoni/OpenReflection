@@ -3,6 +3,8 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Seascape':'Kystlandskap',
+  'Blue skies, turquoise water and white surf.':'Blå himmel, turkist vann og hvitt bølgeskum.',
   'Theme':'Tema','Dark':'Mørkt','Light':'Lyst','Pure black backgrounds':'Helsvart bakgrunn',
   'Could not save theme':'Kunne ikke lagre temaet',
   'Reduced':'Redusert',

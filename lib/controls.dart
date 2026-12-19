@@ -41,6 +41,7 @@ String _optionNote(String category,String name){
     'Cel Shade'=>'Smooth fills, crisp lines and bright highlights.',
     'Manga'=>'High contrast line art.',
     'Nature'=>'Foliage, water and sky.',
+    'Seascape'=>'Blue skies, turquoise water and white surf.',
     'People'=>'Natural skin tones.',
     'Painting'=>'Painted textures and soft tones.',
     _=>'',

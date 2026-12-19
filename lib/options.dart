@@ -1,7 +1,7 @@
 part of 'main.dart';
 
 // Filter by name, preserving IDs for shared looks, undo and old projects.
-const _profiles=['Default','Anime','Cel Shade','People','Nature','Manga'];
+const _profiles=['Default','Anime','Cel Shade','People','Nature','Seascape','Manga'];
 List<int> _profileIds(List names)=>[
   for(final name in _profiles)if(names.contains(name))names.indexOf(name),
 ];

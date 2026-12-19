@@ -239,7 +239,7 @@ void main(){
       .setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
           case 'optionShelf':shelf=call.arguments as String;return null;
-          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)'Other $i','Cel Shade'],'defaultColor':0,
+          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade'],'defaultColor':0,
             'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','',
               'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
               'Fractal Adaptive','Fractal Miniature','Fingerprint'],
@@ -339,7 +339,7 @@ void main(){
     expect(thumbs.length,lessThan(25));
     expect(thumbs.every((m)=>m['fill']==1&&m['previewWidth']==120),true);
     expect(find.byType(TextField),findsNothing);
-    expect(thumbs.every((m)=>[0,1,2,4,5,24].contains(m['Profile'])),isTrue);
+    expect(thumbs.every((m)=>[0,1,2,4,5,10,24].contains(m['Profile'])),isTrue);
     expect(find.text('Anime'),findsOneWidget);
     await tester.longPress(find.text('Anime'));await tester.pumpAndSettle();
     expect(thumbs.last['previewWidth'],600);expect(thumbs.last['Profile'],1);
@@ -426,7 +426,7 @@ void main(){
     }
     expect(finalPass.any((m)=>m['Saturation']>=130),isTrue);
     expect(firstPass.any((m)=>m['Profile']==24),isTrue);
-    expect(scored.every((m)=>[0,1,2,4,5,24].contains(m['Profile'])),isTrue);
+    expect(scored.every((m)=>[0,1,2,4,5,10,24].contains(m['Profile'])),isTrue);
     expect(firstPass.map((m)=>m['Dither']),containsAll([5,6,7,8,9]));
     expect(scored.any((m)=>m['Dither']==10||m['Dither']==11),isFalse);
     expect(last.containsKey('previewWidth'),isFalse);

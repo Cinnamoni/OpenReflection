@@ -24,7 +24,7 @@ enum Profile {
  KUWAHARA("Kuwahara","Painterly edges and crisp pixel blocks with an ordered 8 × 8 screen.",0),
  CEL_SHADE("Cel Shade","Smooth cel fills, crisp strokes and protected highlights.",94);
  // Keep enum ordinals stable for older saved edits. Default uses STANDARD.
- static final Profile[] PICKER={ANIME,CEL_SHADE,PEOPLE,NATURE,MANGA};
+ static final Profile[] PICKER={ANIME,CEL_SHADE,PEOPLE,NATURE,SEA,MANGA};
  boolean full(){return this==RGB_FULL||this==LAB_FULL||this==HYBRID_FULL;}
  final String title,hint;
  final int edges;
