@@ -50,7 +50,7 @@ final class ProofScore {
                 for(int j=y;j<Math.min(y+16,bottom);j+=4)
                 for(int i=x;i<Math.min(x+16,right);i+=4){
                     int ar=0,ag=0,az=0,br=0,bg=0,bz=0,count=0;
-                    int pr=0,pg=0,pb=0;
+                    int pr=0,pg=0,pb=0,sum=0,squares=0;
                     int low=255,high=0,white=0,colour=0;
                     double noise=0;
                     for(int v=j;v<Math.min(j+4,bottom);v++)
@@ -61,6 +61,8 @@ final class ProofScore {
                         ar+=r;ag+=g;az+=z;br+=R;bg+=G;bz+=Z;count++;
                         if(display!=null){
                             int ink=display[k];
+                            int diff=Quality.luma(ink)-Quality.luma(a);
+                            sum+=diff;squares+=diff*diff;
                             pr+=ink>>16&255;pg+=ink>>8&255;pb+=ink&255;
                         }
                         noise+=(r-R)*(r-R)+(g-G)*(g-G)+(z-Z)*(z-Z);
@@ -95,6 +97,7 @@ final class ProofScore {
                         // compared as part of its visible colour mixture.
                         int print=Ultra.rgb(pr/count,pg/count,pb/count);
                         double[] simulated=Colour.lab(print);
+                        if(high-low<=14)panel.flatNoise(count,squares/(double)count-Math.pow(sum/(double)count,2));
                         panel.saturation(original,simulated,count);
                         double distance=Math.sqrt(Perceptual.distance(original,simulated));
                         panelError+=count*distance;
@@ -133,7 +136,7 @@ final class ProofScore {
         // Cap rare-feature influence so one bright pixel cannot decide a photo.
         double penalty=.14*damage/Math.max(features,pixels*.003)+.16*spots/Math.max(flats,pixels*.1);
         double score=100*Math.min(1,Math.max(0,fidelity-penalty-.18*missing/pixels));
-        if(panel!=null)score=.24*score+panel.points(Math.exp(-4*panelError/pixels),scene);
+        if(panel!=null)score=Math.max(0,.24*score+panel.points(Math.exp(-4*panelError/pixels),scene)-panel.penalty());
         double smooth=1-.65*grain/pixels-.25*slopes/Math.max(1,pairs)-.10*spots/Math.max(flats,pixels*.1);
         if(panel!=null)smooth=.75*smooth+.25*panel.gradientScore(smooth);
         return new double[]{score,smooth,chroma/pixels};

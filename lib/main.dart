@@ -251,10 +251,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         if(!mono)add(base,profile:row['profile']=='Default'?'Nature':'Default');
         if(illustration||violet)add(base,profile:'Cel Shade',strength:100);
       }
-      for(final mode in ['Adaptive regional','Adaptive ordered','Adaptive Gradients']){
+      for(final mode in ['Adaptive regional','Adaptive ordered','Adaptive Gradients','Silk']){
         add(primary,mode:mode,smart:true);
       }
       if(!text){
+        add({...primary,'Saturation':105,'Contrast':102,'Brightness':0,'Sharpness':5,
+          'Adaptive sharpening':10,'Clarity':5},mode:'Silk',strength:100);
         // Each scene gets one complete first-pass draft, then competes
         // for the same shortlist and final five slots as other candidates.
         for(final name in _sceneRecipes.keys){

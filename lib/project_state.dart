@@ -48,6 +48,7 @@ Map<String,num> editorDefaults(int colour)=>{
     'Profile':0,'Color':colour,'Dither':0,'Texture':0,
     'light':0,'distanceSim':0,'Filter':0,'rotation':0,'flip':0,'fill':0,'zoom':1,'x':0,'y':0,'paper':0,
     for(final e in {...adjustments,...details,...pro}.entries)e.key:e.value.last,
+    'Saturation':105,'Contrast':102,'Sharpness':5,'Adaptive sharpening':10,'Clarity':5,
   };
 
 Map<String,num>? officialDefaults(Map catalog){

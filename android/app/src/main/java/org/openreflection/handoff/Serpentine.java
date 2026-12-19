@@ -9,11 +9,12 @@ final class Serpentine {
    "Tone-dependent diffusion adapted for six pigments.",
    "Smooth flat shading while keeping line art, then diffuse with serpentine Jarvis."};
  static int[] withModes(int[] order){
-  int[] all=java.util.Arrays.copyOf(order,order.length+names.length+4);
-  all[all.length-4]=Fingerprint.MODE;
-  all[all.length-3]=Fractal.ADAPTIVE;
-  all[all.length-2]=Fractal.MINIATURE;
-  all[all.length-1]=Look.GRADIENTS;
+  int[] all=java.util.Arrays.copyOf(order,order.length+names.length+5);
+  all[all.length-5]=Fingerprint.MODE;
+  all[all.length-4]=Fractal.ADAPTIVE;
+  all[all.length-3]=Fractal.MINIATURE;
+  all[all.length-2]=Look.GRADIENTS;
+  all[all.length-1]=Silk.MODE;
   for(int i=0;i<names.length;i++)all[order.length+i]=FIRST+i;
   return all;
  }
@@ -27,6 +28,7 @@ final class Serpentine {
   if(n==4+names.length)return Fractal.ADAPTIVE;
   if(n==5+names.length)return Fractal.MINIATURE;
   if(n==6+names.length)return Look.GRADIENTS;
+  if(n==7+names.length)return Silk.MODE;
   return n>=3&&n<3+names.length?FIRST+n-3:-1;
  }
  static boolean valid(int mode){return mode>=FIRST&&mode<FIRST+names.length;}

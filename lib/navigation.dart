@@ -6,13 +6,13 @@ String? unavailableControl(String key,String method,{bool pc=false,bool texture=
   switch(key){
     case 'Texture mix':return texture?null:'Select a texture first';
     case 'Pixel size':return pc?null:'Enable PC-98 first';
-    case 'Smart strength':return !pc&&const ['Adaptive regional','Adaptive ordered','Adaptive Gradients'].contains(method)
-        ?null:'Choose Adaptive regional, Adaptive ordered or Adaptive Gradients';
+    case 'Smart strength':return !pc&&const ['Adaptive regional','Adaptive ordered','Adaptive Gradients','Silk'].contains(method)
+        ?null:'Choose Adaptive regional, Adaptive ordered, Adaptive Gradients or Silk';
     case 'Pattern size':return !pc&&const ['Honeycomb','Sakura','Star Tone','Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method)
         ?null:'Choose Honeycomb, Star Tone, Sakura, Fingerprint or a fractal pattern';
     case 'Edges':
       if(pc)return 'Turn off PC-98 first';
-      if(!RegExp(r'^(Adaptive|Floyd|Kuwahara|Serpentine|Spectra Ostromoukhov|Atkinson|Stucki|Sierra|Gradient|OKLab|Profile)').hasMatch(method)){
+      if(!RegExp(r'^(Silk|Adaptive|Floyd|Kuwahara|Serpentine|Spectra Ostromoukhov|Atkinson|Stucki|Sierra|Gradient|OKLab|Profile)').hasMatch(method)){
         return 'Choose a method with edge protection';
       }
       return null;

@@ -61,7 +61,7 @@ public class Main extends Activity {
   Look.frameDefault(s,panel!=null);
   return s;
  }
- static String modeName(int mode){return mode==Look.GRADIENTS?"Adaptive Gradients":Fractal.valid(mode)?Fractal.names[mode-Fractal.ADAPTIVE]:mode==Fingerprint.MODE?Fingerprint.NAME:Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
+ static String modeName(int mode){return mode==Silk.MODE?"Silk":mode==Look.GRADIENTS?"Adaptive Gradients":Fractal.valid(mode)?Fractal.names[mode-Fractal.ADAPTIVE]:mode==Fingerprint.MODE?Fingerprint.NAME:Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
  private static class Mark{
   String text;int color;float x,y,size=1;
   Mark copy(){Mark m=new Mark();m.text=text;m.color=color;m.x=x;m.y=y;m.size=size;return m;}
@@ -1144,15 +1144,20 @@ public class Main extends Activity {
       cache.hit=true;p=cache.prepared.clone();
     }else{
     if(cache!=null)p=p.clone();
+    boolean guard=!v.pc&&selected!=Profile.MANGA;
     for(int y=Math.max(0,Math.round(v.y-h));y<Math.min(height,Math.round(v.y+h));y++){
      FrameTools.checkpoint(y);
      for(int x=Math.max(0,Math.round(v.x-w));x<Math.min(width,Math.round(v.x+w));x++){
-      int i=y*width+x;p[i]=Colour.tune(Render.adjust(Pixel.filter(Studio.correct(p[i],v.wr,v.wg,v.wb,v.lightCurve),v.filter),v.sat,v.contrast,v.bright),v.bands);
+      int i=y*width+x;
+      int filtered=Pixel.filter(Studio.correct(p[i],v.wr,v.wg,v.wb,v.lightCurve),v.filter);
+      p[i]=Colour.tune(Render.adjust(filtered,guard?Silk.saturation(filtered,v.sat):v.sat,v.contrast,v.bright),v.bands);
       if(v.mixer!=null)p[i]=HueMixer.apply(p[i],v.mixer);
      }}
     if(ticket>=0&&ticket!=current.getAsInt())return null;
     Paper.tone(p,v,Studio.PAPER);
-    selected.prepare(p,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)),v.sharp,v.clarity);
+    if(guard)Silk.smooth(p,width,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),
+        Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)),false);
+    selected.prepare(p,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)),guard?Silk.detail(v.sharp):v.sharp,guard?Silk.detail(v.clarity):v.clarity);
     if(ticket>=0&&ticket!=current.getAsInt())return null;
     Texture.apply(p,v,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)));
     if(cache!=null){cache.prepared=p.clone();cache.preparedKey=key;}

@@ -153,6 +153,16 @@ class SmartImageCheck {
     }
     public static void main(String[] args){
         tonalChecks();
+        PanelFidelity risk=new PanelFidelity(2,1);
+        risk.cell(0,0,0xff777777,0xff333333,16,.1);
+        risk.cell(1,0,0xff999999,0xffeeeeee,16,.1);
+        double halo=risk.penalty();
+        assert halo>0;
+        risk.saturation(Colour.lab(0xff999999),Colour.lab(0xffff0000),16);
+        double vivid=risk.penalty();
+        assert vivid>halo;
+        risk.flatNoise(16,3600);
+        assert risk.penalty()>vivid;
         fidelityChecks();
         panelScores();
         scores();

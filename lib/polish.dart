@@ -249,6 +249,7 @@ String _guide(String name){
   if(name=='Spectra Ostromoukhov')return norwegian?'Tilpasser fargefordelingen etter lysstyrken.':'Changes diffusion weights with brightness for six inks.';
   if(name=='Adaptive ordered')return norwegian?'Jevne overganger med færre hvite prikker i fargede skygger.':
     'Smooth gradients with fewer white dots in coloured shadows.';
+  if(name=='Silk')return norwegian?'Jevner ut fargestøy og mykner overganger.':'Smooths colour noise and softens gradients while protecting strong boundaries.';
   if(name=='Adaptive Gradients')return norwegian?'Blander lignende farger innenfor to piksler. Gir mykere kanter.':
     'Blends similar colours within two pixels for smoother gradients and softer edges.';
   if(name=='Adaptive regional')return norwegian?'Beskytter konturer og jevner ut fargeflater.':

@@ -101,7 +101,7 @@ void main(){
       expect(app.unavailableControl('Pattern size',mode),isNull);
       expect(app.unavailableControl('Pattern size',mode,pc:true),isNotNull);
     }
-    expect(app.editorDefaults(1)['Adaptive sharpening'],0);
+    expect(app.editorDefaults(1)['Adaptive sharpening'],10);
     expect(app.unavailableControl('Smart strength','Adaptive ordered'),isNull);
     expect(app.unavailableControl('Smart strength','Atkinson'),isNotNull);
   });
@@ -286,7 +286,7 @@ void main(){
           case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'],'defaultColor':0,
             'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','',
               'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
-              'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients'],
+              'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients','Silk'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'book':return book(0);
           case 'page':return book(call.arguments['page']);
@@ -465,6 +465,7 @@ void main(){
     expect(firstPass.length,greaterThanOrEqualTo(20));
     expect(firstPass.length.isEven,isTrue);
     expect(firstPass.any((m)=>m['Dither']==13),isTrue);
+    expect(firstPass.any((m)=>m['Dither']==14),isTrue);
     final half=firstPass.length~/2;
     for(int i=0;i<half;i++){
       final a=firstPass.elementAt(i),b=firstPass.elementAt(i+half);
@@ -531,7 +532,7 @@ void main(){
     await tap('Adaptive sharpening');
     await tester.tap(find.byTooltip('Adaptive sharpening +1'));
     await tester.pumpAndSettle();
-    expect(last['Adaptive sharpening'],1);
+    expect(last['Adaptive sharpening'],11);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     await tap('Dithering');
     await tap('Done');

@@ -61,7 +61,7 @@ class Look {
     return Render.raster(pixels,5,strength,edge);
    }
    if(wash())InkWash.filter(pixels,smoothing);
-   Quality.adaptive(pixels,adaptiveSharp);
+   Quality.adaptive(pixels,profile==Profile.MANGA?adaptiveSharp:Silk.detail(adaptiveSharp));
    if(strength==0){
     applyTable(pixels,map);
     return profile==Profile.MANGA?ScreenTone.raster(pixels,5,0,true):Render.raster(pixels,5,0,0,true);
@@ -74,8 +74,9 @@ class Look {
     applyTable(pixels,map);
     return Serpentine.raster(pixels,mode,strength,edges(),profile==Profile.MANGA);
    }
-   if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==GRADIENTS)){
+   if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==GRADIENTS||mode==Silk.MODE)){
     applyTable(pixels,map);
+    if(mode==Silk.MODE)return Silk.render(pixels,strength,edges(),profile==Profile.MANGA,smartStrength);
     if(mode==GRADIENTS)return Regional.gradients(pixels,strength,edges(),profile==Profile.MANGA,smartStrength);
     if(profile!=Profile.MANGA)return Regional.calibrated(pixels,strength,edges(),smartStrength,profile==Profile.ANIME,mode==ORDERED);
     if(smartStrength)return Regional.smart(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME,mode==ORDERED);

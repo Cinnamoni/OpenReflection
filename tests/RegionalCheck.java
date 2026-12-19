@@ -40,6 +40,19 @@ public class RegionalCheck {
  }
  public static void main(String[] args){
   gradients();
+  assert Silk.saturation(0xffff0022,150)<Silk.saturation(0xff9999aa,150);
+  assert Silk.saturation(0xffcc9475,150)<140;
+  assert Silk.detail(100)<50&&Silk.detail(10)==10;
+  int[] silkSample=new int[19200];
+  for(int i=0;i<silkSample.length;i++)silkSample[i]=i%120<60?0xff506070:0xffeecfa1;
+  int[] clean=silkSample.clone();
+  Silk.smooth(silkSample,120,0,0,120,160,true);
+  assert Arrays.equals(silkSample,clean);
+  silkSample[250]=0xff606060;
+  Silk.smooth(silkSample,120,0,0,120,160,true);
+  assert RegionalDetail.gap(silkSample[250],clean[250])<16;
+  for(int[] modes:new int[][]{ExtraDither.colour,ExtraDither.mono})
+   assert Serpentine.fromPicker(modes,modes.length+11)==Silk.MODE;
   int[] mix=new int[27];
   mix[0]=60;
   assert HueMixer.apply(0xffff0000,mix)==0xffffff00;

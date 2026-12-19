@@ -8,6 +8,7 @@ final class PanelFidelity {
     private final double[] loss=new double[10];
     private final int[] area=new int[10];
     private int pixels,ramps;
+    private double excessColour,halo,grain,flatArea;
     private double saturationLoss,contrastLoss,contrastWeight;
     private double shadowLoss,shadowWeight,highlightLoss,highlightWeight;
     private double ripple,edgeLoss,edgeWeight;
@@ -44,6 +45,7 @@ final class PanelFidelity {
         // missing saturation, without dividing by near-zero neutral chroma.
         double a=Math.sqrt(original[1]*original[1]+original[2]*original[2]);
         double b=Math.sqrt(simulated[1]*simulated[1]+simulated[2]*simulated[2]);
+        excessColour+=count*Math.max(0,Math.min(1,(b-a-.015)/.09));
         saturationLoss+=count*Math.min(1,Math.abs(a-b)/(.055+a));
     }
 
@@ -53,6 +55,8 @@ final class PanelFidelity {
         if(magnitude<4)return;
         int printed=Quality.luma(print[i])-Quality.luma(print[j]);
         double weight=Math.min(1,magnitude/24.);
+        // Penalise contrast overshoot across source edges, not every dot.
+        halo+=weight*Math.max(0,Math.min(1,(Math.abs(printed)-1.25*magnitude-6)/40.));
         contrastWeight+=weight;
         contrastLoss+=weight*Math.min(1,Math.abs(delta-printed)/(magnitude+8.));
         // Require distinctions already in the source. Loss of separation
@@ -139,6 +143,14 @@ final class PanelFidelity {
             if("illustration".equals(name))return ILLUSTRATION;
             return GENERAL;
         }
+    }
+    void flatNoise(int count,double variance){
+        flatArea+=count;
+        grain+=count*Math.max(0,Math.min(1,(Math.sqrt(Math.max(0,variance))-12)/70));
+    }
+    double penalty(){
+        return 5*excessColour/Math.max(1,pixels)+4*halo/Math.max(8,contrastWeight)
+            +4*grain/Math.max(1,Math.max(flatArea,pixels*.1));
     }
     double points(double overall,Scene scene){
         return scene.overall*overall+scene.regional*regional()+scene.saturation*saturationScore()
