@@ -47,9 +47,43 @@ class SmartImageCheck {
         PanelFidelity panel=new PanelFidelity(w,source.length/w);
         for(int i=0;i<source.length;i++){
             double error=Math.sqrt(Perceptual.distance(Colour.lab(source[i]),Colour.lab(display[i])));
+            panel.saturation(Colour.lab(source[i]),Colour.lab(display[i]),16);
             panel.cell(i%w,i/w,source[i],display[i],16,error);
         }
         return panel;
+    }
+    static void tonalChecks(){
+        int[] src=new int[1024],flat=src.clone(),strong=src.clone();
+        Arrays.fill(src,0xffbc7888);
+        Arrays.fill(flat,0xff888888);
+        Arrays.fill(strong,0xffff1050);
+        PanelFidelity exact=compareCells(src,src,32);
+        assert exact.saturationScore()==1;
+        assert compareCells(src,flat,32).saturationScore()<.65;
+        assert compareCells(src,strong,32).saturationScore()<.65;
+        for(PanelFidelity.Scene scene:PanelFidelity.Scene.values())
+            assert exact.points(1,scene)==76;
+        assert exact.shadowScore(.42)==.42&&exact.highlightScore(.42)==.42;
+        for(int start:new int[]{12,100,195}){
+            for(int i=0;i<src.length;i++){
+                int value=start+i%8*6;
+                src[i]=Ultra.rgb(value,value,value);
+                flat[i]=start==12?0xff000000:start==195?-1:0xff777777;
+                strong[i]=Ultra.rgb(255-value,255-value,255-value);
+            }
+            PanelFidelity ok=compareCells(src,src,32),clipped=compareCells(src,flat,32);
+            assert ok.contrastScore(.5)==1&&clipped.contrastScore(.5)<.5;
+            assert compareCells(src,strong,32).contrastScore(.5)<.25;
+            if(start==12){
+                assert ok.shadowScore(.5)==1&&clipped.shadowScore(.5)==0;
+                assert clipped.highlightScore(.5)==.5;
+                assert clipped.points(.8,PanelFidelity.Scene.NIGHT)<clipped.points(.8,PanelFidelity.Scene.GENERAL);
+            }
+            if(start==195){
+                assert ok.highlightScore(.5)==1&&clipped.highlightScore(.5)==0;
+                assert clipped.shadowScore(.5)==.5;
+            }
+        }
     }
     static void fidelityChecks(){
         int[] src=new int[64*64],stepped=src.clone(),bars=src.clone();
@@ -105,7 +139,7 @@ class SmartImageCheck {
             int l=13,t=11,r=w-17,b=h-8;
             double[] base=ProofScore.metrics(source,Studio.unpack(raw,Photo.palette),w,l,t,r,b);
             double[] match=ProofScore.autoMetrics(source,raw,inks,w,l,t,r,b,1,3,true);
-            assert Math.abs(match[0]-(.60*base[0]+40))<1e-8;
+            assert Math.abs(match[0]-(.24*base[0]+76))<1e-8;
             // A perfect ramp can improve the Smoothest ranking by up to 25%.
             assert match[1]>=base[1]-1e-10&&match[1]<=.75*base[1]+.25+1e-10;
             assert match[2]==base[2];
@@ -118,6 +152,7 @@ class SmartImageCheck {
         }
     }
     public static void main(String[] args){
+        tonalChecks();
         fidelityChecks();
         panelScores();
         scores();

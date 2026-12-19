@@ -207,6 +207,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       final illustration=analysis['illustration']==true||analysis['profile']=='Anime';
       final mono=analysis['mono']==true||analysis['profile']=='Manga';
       final text=mono||analysis['text']==true;
+      final autoScene=analysis['color']=='Night Glow'?'night':
+          analysis['profile']=='Seascape'?'seascape':
+          illustration||analysis['profile']=='Cel Shade'||analysis['profile']=='Manga'?'illustration':'general';
       final violet=analysis['violet']==true;
       void add(Map<String,num> base,{String? profile,String? colour,String? mode,
           int? strength,bool smart=false,int? smoothing,int? sharpen}){
@@ -315,7 +318,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
           if(!current())return;
           final id=ids[i];
           final metrics=await bridge.invokeListMethod<num>('scorePreview',
-            {...candidates[id],'previewWidth':width,'autoMetrics':true});
+            {...candidates[id],'previewWidth':width,'autoMetrics':true,'autoScene':autoScene});
           if(!current())return;
           if(metrics!=null&&metrics.length==3&&metrics.every((n)=>n.isFinite)){
             ranked.add((id:id,score:metrics[0].toDouble(),smooth:metrics[1].toDouble(),

@@ -12,19 +12,23 @@ final class ProofScore {
         return metrics(source,proof,width,left,top,right,bottom)[0];
     }
     static double[] metrics(int[] source,int[] proof,int width,int left,int top,int right,int bottom){
-        return compare(source,proof,null,width,left,top,right,bottom);
+        return compare(source,proof,null,PanelFidelity.Scene.GENERAL,width,left,top,right,bottom);
     }
 
     // Keep the structural and grain assessment on the raw dots. Compare the
     // simulated print to the same unedited crop, even with preview toggled off.
     static double[] autoMetrics(int[] source,byte[] raw,int[] inks,int width,
             int left,int top,int right,int bottom,int lamp,int distance,boolean ringlet){
+        return autoMetrics(source,raw,inks,width,left,top,right,bottom,lamp,distance,ringlet,PanelFidelity.Scene.GENERAL);
+    }
+    static double[] autoMetrics(int[] source,byte[] raw,int[] inks,int width,
+            int left,int top,int right,int bottom,int lamp,int distance,boolean ringlet,PanelFidelity.Scene scene){
         int[] display=Studio.unpack(raw,inks);
         LocalEdits.simulate(display,width,lamp,distance,ringlet);
-        return compare(source,Studio.unpack(raw,Photo.palette),display,width,left,top,right,bottom);
+        return compare(source,Studio.unpack(raw,Photo.palette),display,scene,width,left,top,right,bottom);
     }
 
-    private static double[] compare(int[] source,int[] proof,int[] display,int width,
+    private static double[] compare(int[] source,int[] proof,int[] display,PanelFidelity.Scene scene,int width,
             int left,int top,int right,int bottom){
         double panelError=0,chroma=0,missing=0;
         int height=source.length/width;
@@ -90,7 +94,9 @@ final class ProofScore {
                         // Average over the same 4x4 cells so a pigment dot is
                         // compared as part of its visible colour mixture.
                         int print=Ultra.rgb(pr/count,pg/count,pb/count);
-                        double distance=Math.sqrt(Perceptual.distance(original,Colour.lab(print)));
+                        double[] simulated=Colour.lab(print);
+                        panel.saturation(original,simulated,count);
+                        double distance=Math.sqrt(Perceptual.distance(original,simulated));
                         panelError+=count*distance;
                         panel.cell((i-left)/4,(j-top)/4,a,print,count,distance);
                     }
@@ -127,7 +133,7 @@ final class ProofScore {
         // Cap rare-feature influence so one bright pixel cannot decide a photo.
         double penalty=.14*damage/Math.max(features,pixels*.003)+.16*spots/Math.max(flats,pixels*.1);
         double score=100*Math.min(1,Math.max(0,fidelity-penalty-.18*missing/pixels));
-        if(panel!=null)score=.60*score+panel.points(Math.exp(-4*panelError/pixels));
+        if(panel!=null)score=.24*score+panel.points(Math.exp(-4*panelError/pixels),scene);
         double smooth=1-.65*grain/pixels-.25*slopes/Math.max(1,pairs)-.10*spots/Math.max(flats,pixels*.1);
         if(panel!=null)smooth=.75*smooth+.25*panel.gradientScore(smooth);
         return new double[]{score,smooth,chroma/pixels};

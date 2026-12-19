@@ -671,7 +671,7 @@ public final class FlutterHome extends TransferHost {
 
         Map<Object,Object> settings=new HashMap<>((Map<?,?>)m.arguments);
         // Display-only choices never alter the six-pigment raster.
-        settings.remove("autoMetrics");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
+        settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
         settings.put("prismRevision",9);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
@@ -696,7 +696,7 @@ public final class FlutterHome extends TransferHost {
             int right=Math.min(width-v.mat,Math.round(v.x+halfW)),bottom=Math.min(height-v.mat,Math.round(v.y+halfH));
             if(Boolean.TRUE.equals(m.argument("autoMetrics"))){
                 double[] metrics=ProofScore.autoMetrics(cache.pixels,raw,inks,width,left,top,right,bottom,
-                    lamp,distanceSim,ringlet());
+                    lamp,distanceSim,ringlet(),PanelFidelity.Scene.from(m.argument("autoScene")));
                 return Arrays.asList(metrics[0],metrics[1],metrics[2]);
             }
             return ProofScore.score(cache.pixels,Studio.unpack(raw,Photo.palette),width,left,top,right,bottom);

@@ -435,6 +435,7 @@ void main(){
     final firstPass=scored.where((m)=>m['previewWidth']==300);
     final finalPass=scored.where((m)=>m['previewWidth']==600);
     expect(firstPass.length,greaterThanOrEqualTo(10));
+    expect(scored.where((m)=>m['autoMetrics']==true).every((m)=>m['autoScene']=='illustration'),isTrue);
     expect(finalPass.length,inInclusiveRange(5,14));
     expect(find.byTooltip('Zoom preview'),findsNWidgets(5));
     for(final label in ['Error diffusion','Ordered','Smoothest','Most vivid']){

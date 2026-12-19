@@ -103,7 +103,7 @@ extension _AutoUI on _StudioState {
             Text('${results.drafts} ${tr("drafts")} · ${results.checks} ${tr("detailed checks")}',
               style:TextStyle(color:_accentInk,fontSize:15,fontWeight:FontWeight.w600)),
             const SizedBox(height:6),
-            Text(tr('40% Spectra 6 simulation against the original, including colour groups, fine edges and gradients. 60% overall image quality. Tap to zoom.'),
+            Text(tr('76% Spectra 6 simulation, 24% general quality. Auto adapts colour, contrast and detail checks to the scene. Tap to zoom.'),
               style:Theme.of(ctx).textTheme.bodyMedium),
             for(int i=0;i<results.choices.length;i++)
               autoCard(ctx,results,i,previews[i]),

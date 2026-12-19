@@ -8,6 +8,8 @@ final class PanelFidelity {
     private final double[] loss=new double[10];
     private final int[] area=new int[10];
     private int pixels,ramps;
+    private double saturationLoss,contrastLoss,contrastWeight;
+    private double shadowLoss,shadowWeight,highlightLoss,highlightWeight;
     private double ripple,edgeLoss,edgeWeight;
 
     PanelFidelity(int columns,int rows){
@@ -27,9 +29,49 @@ final class PanelFidelity {
         int i=y*columns+x;
         source[i]=original;
         print[i]=simulated;
+        // Use contrasts between mixed colours 4 and 12 pixels apart. The
+        // longer baseline catches washed-out regions behind fine texture.
+        if(x>0)contrast(i,i-1);
+        if(y>0)contrast(i,i-columns);
+        if(x>=3)contrast(i,i-3);
+        if(y>=3)contrast(i,i-3*columns);
         if(x>=2)gradient(i,1);
         if(y>=2)gradient(i,columns);
     }
+
+    void saturation(double[] original,double[] simulated,int count){
+        // OKLab chroma after mixing dots. Penalise overshoot as well as
+        // missing saturation, without dividing by near-zero neutral chroma.
+        double a=Math.sqrt(original[1]*original[1]+original[2]*original[2]);
+        double b=Math.sqrt(simulated[1]*simulated[1]+simulated[2]*simulated[2]);
+        saturationLoss+=count*Math.min(1,Math.abs(a-b)/(.055+a));
+    }
+
+    private void contrast(int i,int j){
+        int a=Quality.luma(source[i]),b=Quality.luma(source[j]);
+        int delta=a-b,magnitude=Math.abs(delta);
+        if(magnitude<4)return;
+        int printed=Quality.luma(print[i])-Quality.luma(print[j]);
+        double weight=Math.min(1,magnitude/24.);
+        contrastWeight+=weight;
+        contrastLoss+=weight*Math.min(1,Math.abs(delta-printed)/(magnitude+8.));
+        // Require distinctions already in the source. Loss of separation
+        // or a reversed slope is clipping. Extra gain earns no bonus.
+        double lost=1-Math.max(0,Math.min(1,printed/(double)delta));
+        double dark=weight*SpectraLooks.ramp((112-Math.max(a,b))/48.);
+        double bright=weight*SpectraLooks.ramp((Math.min(a,b)-144)/48.);
+        shadowWeight+=dark;shadowLoss+=dark*lost;
+        highlightWeight+=bright;highlightLoss+=bright*lost;
+    }
+
+    double saturationScore(){return 1-saturationLoss/Math.max(1,pixels);}
+    private double supported(double loss,double weight,double fallback){
+        double confidence=Math.min(1,weight/Math.max(8.,pixels*.001));
+        return fallback+confidence*(1-loss/Math.max(1e-9,weight)-fallback);
+    }
+    double contrastScore(double fallback){return supported(contrastLoss,contrastWeight,fallback);}
+    double shadowScore(double fallback){return supported(shadowLoss,shadowWeight,fallback);}
+    double highlightScore(double fallback){return supported(highlightLoss,highlightWeight,fallback);}
 
     private void gradient(int i,int step){
         // Look for a steady source ramp in any channel. Compare its first
@@ -79,7 +121,28 @@ final class PanelFidelity {
     double detailScore(double fallback){
         return fallback+(1-edgeLoss/Math.max(1e-9,edgeWeight)-fallback)*Math.min(1,edgeWeight/Math.max(8.,pixels*.002));
     }
-    double points(double overall){
-        return 12*overall+12*regional()+8*gradientScore(overall)+8*detailScore(overall);
+    // The same source analysis is shared by both passes and every candidate.
+    enum Scene {
+        GENERAL(12,12,10,8,8,8),
+        NIGHT(8,12,10,8,12,8),
+        SEASCAPE(8,12,12,8,8,10),
+        ILLUSTRATION(8,14,10,10,8,8);
+
+        final int overall,regional,saturation,detail,shadow,highlight;
+        Scene(int overall,int regional,int saturation,int detail,int shadow,int highlight){
+            this.overall=overall;this.regional=regional;this.saturation=saturation;
+            this.detail=detail;this.shadow=shadow;this.highlight=highlight;
+        }
+        static Scene from(String name){
+            if("night".equals(name))return NIGHT;
+            if("seascape".equals(name))return SEASCAPE;
+            if("illustration".equals(name))return ILLUSTRATION;
+            return GENERAL;
+        }
+    }
+    double points(double overall,Scene scene){
+        return scene.overall*overall+scene.regional*regional()+scene.saturation*saturationScore()
+            +10*contrastScore(overall)+8*gradientScore(overall)+scene.detail*detailScore(overall)
+            +scene.shadow*shadowScore(overall)+scene.highlight*highlightScore(overall);
     }
 }
