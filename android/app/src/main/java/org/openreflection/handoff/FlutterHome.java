@@ -688,19 +688,22 @@ public final class FlutterHome extends TransferHost {
         }
         if(raw==null||ticket!=revision)return null;
         if(full&&option&&m.hasArgument("labIndex"))lab.set(val(m,"labIndex"),raw);
+        int lamp=m.hasArgument("light")?val(m,"light"):0;
+        int distanceSim=m.hasArgument("distanceSim")?val(m,"distanceSim"):0;
         if(option&&m.method.equals("scorePreview")){
             float halfW=v.width(input)*v.scale/2,halfH=v.height(input)*v.scale/2;
-            double[] metrics=ProofScore.metrics(cache.pixels,Studio.unpack(raw,Photo.palette),width,
-                Math.max(v.mat,Math.round(v.x-halfW)),Math.max(v.mat,Math.round(v.y-halfH)),
-                Math.min(width-v.mat,Math.round(v.x+halfW)),Math.min(height-v.mat,Math.round(v.y+halfH)));
-            if(Boolean.TRUE.equals(m.argument("autoMetrics")))return Arrays.asList(metrics[0],metrics[1],metrics[2]);
-            return metrics[0];
+            int left=Math.max(v.mat,Math.round(v.x-halfW)),top=Math.max(v.mat,Math.round(v.y-halfH));
+            int right=Math.min(width-v.mat,Math.round(v.x+halfW)),bottom=Math.min(height-v.mat,Math.round(v.y+halfH));
+            if(Boolean.TRUE.equals(m.argument("autoMetrics"))){
+                double[] metrics=ProofScore.autoMetrics(cache.pixels,raw,inks,width,left,top,right,bottom,
+                    lamp,distanceSim,ringlet());
+                return Arrays.asList(metrics[0],metrics[1],metrics[2]);
+            }
+            return ProofScore.score(cache.pixels,Studio.unpack(raw,Photo.palette),width,left,top,right,bottom);
         }
         boolean simulate=val(m,"paper")==1;
         long processed=System.nanoTime();
         int[] display=Studio.unpack(raw,simulate?inks:Photo.palette);
-        int lamp=m.hasArgument("light")?val(m,"light"):0;
-        int distanceSim=m.hasArgument("distanceSim")?val(m,"distanceSim"):0;
         if(simulate)LocalEdits.simulate(display,width,lamp,distanceSim,ringlet());
         if(option&&Boolean.TRUE.equals(m.argument("gamutWarning"))){
             // Overlay the nominal six-ink hull on the proof only, before calibration.

@@ -12,7 +12,21 @@ final class ProofScore {
         return metrics(source,proof,width,left,top,right,bottom)[0];
     }
     static double[] metrics(int[] source,int[] proof,int width,int left,int top,int right,int bottom){
-        double chroma=0,missing=0;
+        return compare(source,proof,null,width,left,top,right,bottom);
+    }
+
+    // Keep the structural and grain assessment on the raw dots. Compare the
+    // simulated print to the same unedited crop, even with preview toggled off.
+    static double[] autoMetrics(int[] source,byte[] raw,int[] inks,int width,
+            int left,int top,int right,int bottom,int lamp,int distance,boolean ringlet){
+        int[] display=Studio.unpack(raw,inks);
+        LocalEdits.simulate(display,width,lamp,distance,ringlet);
+        return compare(source,Studio.unpack(raw,Photo.palette),display,width,left,top,right,bottom);
+    }
+
+    private static double[] compare(int[] source,int[] proof,int[] display,int width,
+            int left,int top,int right,int bottom){
+        double panelError=0,chroma=0,missing=0;
         int height=source.length/width;
         left=Math.max(0,left);top=Math.max(0,top);
         right=Math.min(width,right);bottom=Math.min(height,bottom);
@@ -31,6 +45,7 @@ final class ProofScore {
                 for(int j=y;j<Math.min(y+16,bottom);j+=4)
                 for(int i=x;i<Math.min(x+16,right);i+=4){
                     int ar=0,ag=0,az=0,br=0,bg=0,bz=0,count=0;
+                    int pr=0,pg=0,pb=0;
                     int low=255,high=0,white=0,colour=0;
                     double noise=0;
                     for(int v=j;v<Math.min(j+4,bottom);v++)
@@ -39,6 +54,10 @@ final class ProofScore {
                         int r=a>>16&255,g=a>>8&255,z=a&255;
                         int R=b>>16&255,G=b>>8&255,Z=b&255;
                         ar+=r;ag+=g;az+=z;br+=R;bg+=G;bz+=Z;count++;
+                        if(display!=null){
+                            int ink=display[k];
+                            pr+=ink>>16&255;pg+=ink>>8&255;pb+=ink&255;
+                        }
                         noise+=(r-R)*(r-R)+(g-G)*(g-G)+(z-Z)*(z-Z);
                         int l=Quality.luma(a);
                         low=Math.min(low,l);high=Math.max(high,l);
@@ -60,7 +79,14 @@ final class ProofScore {
                     double proofRange=(Math.max(br,Math.max(bg,bz))-Math.min(br,Math.min(bg,bz)))/(255.0*count);
                     chroma+=count*proofRange;
                     missing+=count*Math.max(0,sourceRange-proofRange);
-                    error+=count*Math.sqrt(Perceptual.distance(Colour.lab(a),Colour.lab(b)));
+                    double[] original=Colour.lab(a);
+                    error+=count*Math.sqrt(Perceptual.distance(original,Colour.lab(b)));
+                    if(display!=null){
+                        // Average over the same 4x4 cells so a pigment dot is
+                        // compared as part of its visible colour mixture.
+                        int print=Ultra.rgb(pr/count,pg/count,pb/count);
+                        panelError+=count*Math.sqrt(Perceptual.distance(original,Colour.lab(print)));
+                    }
                     double dr=(ar-br)/(double)count,dg=(ag-bg)/(double)count,dz=(az-bz)/(double)count;
                     red+=ar-br;green+=ag-bg;blue+=az-bz;
                     double l=Quality.luma(a),m=Quality.luma(b);
@@ -94,6 +120,7 @@ final class ProofScore {
         // Cap rare-feature influence so one bright pixel cannot decide a photo.
         double penalty=.14*damage/Math.max(features,pixels*.003)+.16*spots/Math.max(flats,pixels*.1);
         double score=100*Math.min(1,Math.max(0,fidelity-penalty-.18*missing/pixels));
+        if(display!=null)score=.60*score+.40*100*Math.exp(-4*panelError/pixels);
         double smooth=1-.65*grain/pixels-.25*slopes/Math.max(1,pairs)-.10*spots/Math.max(flats,pixels*.1);
         return new double[]{score,smooth,chroma/pixels};
     }

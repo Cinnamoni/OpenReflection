@@ -43,7 +43,32 @@ class SmartImageCheck {
         assert ProofScore.score(original,damaged,w,0,0,w,w)>ProofScore.score(original,rotated,w,0,0,w,w);
         System.out.println("Draft scoring: orientation, highlight retention, crop and neutral grain passed");
     }
+    static void panelScores(){
+        for(int w:new int[]{300,600}){
+            int h=w*4/3;
+            byte[] raw=new byte[w*h/2];
+            for(int i=0;i<raw.length;i++)raw[i]=(byte)((i%5==0)?0x15:0x51);
+            byte[] saved=raw.clone();
+            int[] inks=Studio.PAPER.clone();
+            inks[4]=0xff426591;
+            int[] original=Studio.unpack(raw,inks);
+            LocalEdits.simulate(original,w,1,3,true);
+            int[] source=original.clone();
+            int l=13,t=11,r=w-17,b=h-8;
+            double[] base=ProofScore.metrics(source,Studio.unpack(raw,Photo.palette),w,l,t,r,b);
+            double[] match=ProofScore.autoMetrics(source,raw,inks,w,l,t,r,b,1,3,true);
+            assert Math.abs(match[0]-(.60*base[0]+40))<1e-8;
+            assert match[1]==base[1]&&match[2]==base[2];
+            assert match[0]>ProofScore.autoMetrics(source,raw,inks,w,l,t,r,b,3,3,true)[0];
+            assert match[0]>ProofScore.autoMetrics(source,raw,Studio.PAPER,w,l,t,r,b,1,3,true)[0];
+            assert match[0]>ProofScore.autoMetrics(source,raw,inks,w,l,t,r,b,1,0,true)[0];
+            assert Arrays.equals(saved,raw)&&Arrays.equals(original,source);
+            Arrays.fill(source,0,t*w,0xff000000);
+            assert match[0]==ProofScore.autoMetrics(source,raw,inks,w,l,t,r,b,1,3,true)[0];
+        }
+    }
     public static void main(String[] args){
+        panelScores();
         scores();
         assert Profile.PICKER.length==12&&new HashSet<>(Arrays.asList(Profile.PICKER)).size()==12;
         assert !Arrays.asList(Profile.PICKER).contains(Profile.STANDARD);

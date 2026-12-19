@@ -49,8 +49,8 @@ const _nb=<String,String>{
   'Scoring drafts':'Vurderer utkast','Checking detail':'Sjekker detaljer',
   'Cancel Auto':'Avbryt Auto','Dismiss suggestions':'Skjul forslag',
   'Auto suggestions':'Forslag fra Auto','drafts':'utkast','detailed checks':'detaljsjekker',
-  'Scores estimate colour accuracy, detail and smoothness. Tap a preview to zoom.':
-    'Poengene anslår fargenøyaktighet, detaljnivå og jevnhet. Trykk på et bilde for å forstørre.',
+  '40% Spectra 6 simulation compared with the original, 60% colour, detail and smoothness. Tap to zoom.':
+    '40 % Spectra 6-simulering sammenlignet med originalen, 60 % farger, detaljer og jevnhet. Trykk for å forstørre.',
   'Smoothest':'Jevnest','Most vivid':'Mest fargerik',
   'Zoom preview':'Forstørr bildet','Best score':'Høyest poengsum','Applied':'I bruk',
   'Smaller patterns near edges.':'Mindre mønstre langs kanter.',
