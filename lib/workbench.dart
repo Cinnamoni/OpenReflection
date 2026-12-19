@@ -23,7 +23,7 @@ extension _Workbench on _StudioState {
         final row=rows[index] as Map;
         final profile=(catalog['Profile'] as List).indexOf(row['profile']);
         final modes=catalog[row['profile']=='Manga'?'Mono':'Dither'] as List;
-        final ink=(catalog['Color'] as List).indexOf(index==2?'Vivid 6':row['color']);
+        final ink=(catalog['Color'] as List).indexOf(row['color']);
         final method=modes.indexOf(index==1?'Adaptive ordered':'Adaptive regional');
         presets.add({...values,for(final key in sliders.keys)if(row[key] is num)key:row[key] as num,
           'Profile':math.max(0,profile),'Dither':index==0?0:math.max(0,method),'PC-98':0,

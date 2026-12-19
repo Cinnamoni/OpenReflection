@@ -20,10 +20,9 @@ class PrismCheck {
     }
     public static void main(String[] args){
         Panel[] local=OpenInk.tables(null);
-        Panel originalNatural=OpenInk.styles(Studio.PAPER)[0];
         Panel[] offline=Prism.append(local,null),online=Prism.append(local,local[2]);
-        int id=local.length+1;
-        assert offline[id-1]==null&&online[id-1]==local[2];
+        int id=0;
+        assert offline[local.length]==null&&online[local.length]==local[2];
         Panel prism=offline[id];
         assert prism==online[id];
         for(int i=0;i<local.length;i++)assert offline[i]==local[i];
@@ -33,8 +32,8 @@ class PrismCheck {
         }
         for(int c:Photo.palette)assert prism.mapped(c)==c;
         for(int c:new int[]{0xfff2c6ab,0xffffe7cd,0xffedbe99,0xffc04c46,0xff913034,0xffec4566,0xffbf66ba}){
-            int a=originalNatural.mapped(c),b=prism.mapped(c);
-            System.out.printf("%08x Natural %08x Prism %08x%n",c,a,b);
+            int a=Panel.dawn().mapped(c),b=prism.mapped(c);
+            System.out.printf("%08x Dawn %08x Prism %08x%n",c,a,b);
         }
         // Deepen midtones while preserving the steps in a neutral ramp.
         int prior=-1;
@@ -60,10 +59,10 @@ class PrismCheck {
         for(int mode:new int[]{Look.BASE,Look.REGIONAL,Look.ORDERED}){
             double a=0,b=0;
             for(int c:new int[]{0xffc04c46,0xff913034,0xffec4566,0xffb54040}){
-                a+=red(originalNatural,c,mode);b+=red(prism,c,mode);
+                a+=red(Panel.dawn(),c,mode);b+=red(prism,c,mode);
             }
-            System.out.printf("Mode %d red coverage Natural %.2f%% Prism %.2f%%%n",mode,a/4,b/4);
-            assert b>a+16;
+            System.out.printf("Mode %d red coverage Dawn %.2f%% Prism %.2f%%%n",mode,a/4,b/4);
+            assert b>200;
         }
     }
 }

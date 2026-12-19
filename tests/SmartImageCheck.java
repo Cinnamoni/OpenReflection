@@ -17,12 +17,12 @@ class SmartImageCheck {
         }
     }
     public static void main(String[] args){
-        check(0xffba42dc,"Orchid","Amethyst 6");
-        check(0xffbc8b6e,"People","Porcelain 6");
-        check(0xff4a8841,"Nature","Lagoon 6");
-        check(0xff3888bb,"Seascape","Lagoon 6");
-        check(0xff161616,"Standard","Shadow 6");
-        check(0xfff05b10,"Sunset","Ember 6");
+        check(0xffba42dc,"Orchid","Cel Colour");
+        check(0xffbc8b6e,"People","Portrait Soft");
+        check(0xff4a8841,"Nature","Landscape");
+        check(0xff3888bb,"Seascape","Landscape");
+        check(0xff161616,"Standard","Night Glow");
+        check(0xfff05b10,"Sunset","Landscape");
         for(int y=0;y<1600;y++)for(int x=0;x<1200;x++)
             p[y*1200+x]=x<600?0xffb427ce:y%24<4?0xff101010:0xfffafafa;
         assert SmartImage.suggest(p,0,0,600,1600,true).get(0).get("profile").equals("Orchid");

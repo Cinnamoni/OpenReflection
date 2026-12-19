@@ -1,11 +1,12 @@
 part of 'main.dart';
 
-// Catalogue labels and indices stay stable for projects, presets and favourites.
-const _colourNames={
-  'Spectra 6':'Natural','Chroma 6':'Rich Colour','Silk 6':'Soft','Dawn 6':'Bright',
-  'Soft Anime':'Pastel','Vivid 6':'Vivid','Chrome 6':'High Contrast','Velvet 6':'Velvet',
-  'Shadow 6':'Deep Shadows','Porcelain 6':'Soft Portrait','Sakura 6':'Rose',
-  'Amethyst 6':'Purple & Pink','Lagoon 6':'Ocean','Ember 6':'Warm','OpenInk 3':'Perceptual Colour',
+const _colourGuides={
+  'Standard':'Original Prism 6 colours with deep shadows and rich reds.',
+  'Portrait Soft':'Gentle contrast for warm, natural skin tones.',
+  'Landscape':'Stronger greens and blues for foliage, sea and sky.',
+  'Cel Colour':'Bold reds, pinks and violets for illustrated artwork.',
+  'Pastel Wash':'Light midtones and muted colours for watercolours.',
+  'Night Glow':'Lift shadow detail and preserve neon colours.',
 };
 const _finishNames={'Profile default':'Automatic',
   'Adaptive regional':'Detailed','Adaptive ordered':'Clean','No Dithering':'Solid colours'};
@@ -15,7 +16,7 @@ const _firstFinishes=['Profile default','Adaptive regional','Adaptive ordered',
 
 String optionName(String category,String name,bool pro){
   if(pro)return name;
-  final names=category=='Color'?_colourNames:category=='Dither'?_finishNames:null;
+  final names=category=='Dither'?_finishNames:null;
   final alias=names?[name];return alias==null?name:tr(alias);
 }
 int finishRank(String name,int index){

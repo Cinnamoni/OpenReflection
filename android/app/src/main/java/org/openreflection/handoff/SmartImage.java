@@ -53,30 +53,30 @@ final class SmartImage {
         int lo=percentile(histogram,count,.05),mid=percentile(histogram,count,.5),hi=percentile(histogram,count,.95);
         boolean mono=gray>.992,lines=flat>.48&&edges>.035;
         Profile profile=Profile.STANDARD;
-        String color="Spectra 6",reason="Balanced tones";
+        String color="Standard",reason="Balanced tones";
         if(white>.59&&edges>.018&&gray>.78){
             profile=Profile.DOCUMENT;reason="High contrast on light paper";
         }else if(mono&&lines){
             profile=Profile.MANGA;reason="Monochrome line work";
         }else if(purple>.085){
-            profile=Profile.ORCHID;color="Amethyst 6";reason="Violet and magenta";
+            profile=Profile.ORCHID;color="Cel Colour";reason="Violet and magenta";
         }else if(lines&&chroma>23){
-            profile=Profile.ANIME;color="Soft Anime";reason="Flat fills and strong contours";
+            profile=Profile.ANIME;color="Cel Colour";reason="Flat fills and strong contours";
         }else if(skin>.18&&warm<.55){
-            profile=Profile.PEOPLE;color="Porcelain 6";reason="Warm skin-like tones";
+            profile=Profile.PEOPLE;color="Portrait Soft";reason="Warm skin-like tones";
         }else if(dark>.45&&chroma>38){
-            profile=Profile.NEON;color="Shadow 6";reason="Colour in deep shadows";
+            profile=Profile.NEON;color="Night Glow";reason="Colour in deep shadows";
         }else if(!lines&&gradient>.18&&chroma>35&&flat<.32&&edges>.045){
-            profile=Profile.PAINTING;color="Silk 6";reason="Textured colour transitions";
+            profile=Profile.PAINTING;color="Pastel Wash";reason="Textured colour transitions";
         }else if(warm>.30){
-            profile=Profile.SUNSET;color="Ember 6";reason="Warm reds and golds";
+            profile=Profile.SUNSET;color="Landscape";reason="Warm reds and golds";
         }else if(green>.12||blue>.25){
-            profile=green>.12?Profile.NATURE:Profile.SEA;color="Lagoon 6";reason="Greens and blues";
+            profile=green>.12?Profile.NATURE:Profile.SEA;color="Landscape";reason="Greens and blues";
         }else if(dark>.38){
-            color="Shadow 6";reason="Deep shadows";
+            color="Night Glow";reason="Deep shadows";
         }else if(white>.32&&chroma>14){
-            profile=Profile.WASH;color="Silk 6";reason="Light pastel tones";
-        }else if(chroma>30&&gamut<.08)color="Chroma 6";
+            profile=Profile.WASH;color="Pastel Wash";reason="Light pastel tones";
+        }else if(chroma>30&&gamut<.08)color="Landscape";
         boolean text=profile==Profile.DOCUMENT||profile==Profile.MANGA;
         boolean soft=profile==Profile.PEOPLE||profile==Profile.WASH;
         List<Map<String,Object>> results=new ArrayList<>();
@@ -84,7 +84,7 @@ final class SmartImage {
             Map<String,Object> m=new LinkedHashMap<>();
             m.put("title",k==0?reason:k==1?"Softer tones":"Crisper detail");
             m.put("profile",profile.title);
-            m.put("color",k==0?color:k==1?"Silk 6":mono?"Spectra 6":"Chrome 6");
+            m.put("color",k==0?color:k==1?"Pastel Wash":mono?"Standard":"Cel Colour");
             m.put("gradient",profile!=Profile.MANGA&&(k==2||k==0&&profile==Profile.STANDARD&&gradient>.24));
             m.put("Brightness",text?0:limit((124-mid)*.105+(k==1?4:0),-7,14));
             m.put("Contrast",limit(100+(195-hi+lo)*.075+(k==2?7:k==1?-5:0),94,119));

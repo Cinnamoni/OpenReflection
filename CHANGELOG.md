@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Renamed Prism 6 to Standard. Replaced the other 15 local calibrations with Portrait Soft, Landscape, Cel Colour, Pastel Wash and Night Glow. Updated Auto and colour comparison.
+
 ## 2.00 · Build 200
 
 - Tuned Prism 6 against a paired preview comparison to deepen shadows, warm pink midtones and reduce excess red in dark fabric.

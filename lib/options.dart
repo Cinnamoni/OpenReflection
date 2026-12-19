@@ -9,7 +9,7 @@ class _Shelf {
       final saved=jsonDecode(data);
       if(saved is Map){
         for(final e in saved.entries){
-          if(e.value is List)entries[e.key as String]=(e.value as List).whereType<String>().toList();
+          if(e.value is List)entries[e.key as String]=(e.value as List).whereType<String>().map((n)=>n=='Prism 6'?'Standard':n).toSet().toList();
         }
       }
     }on FormatException{entries.clear();}
@@ -116,9 +116,9 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
           Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
-          if(widget.category=='Color'&&widget.names[id]=='Prism 6')
+          if(widget.category=='Color'&&_colourGuides.containsKey(widget.names[id]))
             Padding(padding:const EdgeInsets.only(top:8),child:Text(
-              tr('Richer colours and stronger reds. Works without Reflection Frame.'),
+              tr(_colourGuides[widget.names[id]]!),
               textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70))),
           if(widget.category=='Dither')Padding(padding:const EdgeInsets.only(top:8),
             child:Text(_guide(widget.names[id]),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70))),
@@ -187,8 +187,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       if(starred(id))return -10000+stars.indexOf(name);
       if(widget.category=='Dither')return finishRank(name,id);
       if(widget.category=='Color'&&name=='Official')return -2;
-      if(widget.category=='Color'&&name=='Prism 6')return -1;
-      if(widget.pro&&widget.category=='Color'&&name=='OpenInk 3')return 1;
+      if(widget.category=='Color'&&name=='Standard')return -1;
       return id*2;
     }
     ids.sort((a,b)=>rank(a).compareTo(rank(b)));

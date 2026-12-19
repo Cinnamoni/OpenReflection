@@ -19,64 +19,16 @@ final class Panel {
  }
  private Panel(byte[] data){this(data,false);}
  private Panel(byte[] data,boolean guard){this.data=data;neutralGuard=guard;}
- // Mix the three RGB targets at one source coordinate, retaining the E13 ink
- // selector. No second lookup or post-dither correction is needed.
- Panel derive(int style,Panel nine,Panel el){
-  byte[] result=data.clone();
-  int[] w=SpectraLooks.weights[style];
-  int w9=nine==null?0:w[1],we=el==null?0:w[2],w6=100-w9-we;
-  byte[] a=nine==null?data:nine.data,b=el==null?data:el.data;
-  for(int i=1;i<262143;i++){
-   int pos=MAP+3*i;
-   double red=((data[pos]&255)*w6+(a[pos]&255)*w9+(b[pos]&255)*we)*.01;
-   int q=pos+1;
-   double green=((data[q]&255)*w6+(a[q]&255)*w9+(b[q]&255)*we)*.01;
-   q++;
-   double blue=((data[q]&255)*w6+(a[q]&255)*w9+(b[q]&255)*we)*.01;
-   int c=SpectraLooks.tune(style,(i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63,red,green,blue);
-   result[pos]=(byte)(c>>16);result[pos+1]=(byte)(c>>8);result[pos+2]=(byte)c;
-  }
-  return new Panel(result);
- }
- // Blend targets at the same source coordinate. Preserve the style's
- // selector and ink references, with one lookup per pixel at render time.
- Panel prismStyle(){
-  byte[] out=data.clone(),base=Prism.base().data;
-  for(int i=MAP;i<INDEX;i++)
-   out[i]=(byte)((65*(base[i]&255)+35*(data[i]&255)+50)/100);
-  return new Panel(out,neutralGuard);
- }
- Panel vivid(){
+ // Bake the style and optional measured correction into the Standard grid.
+ Panel style(int id,OpenInk correction){
   byte[] out=data.clone();
-  for(int i=0;i<262144;i++){
-   int src=Ultra.rgb((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63);
-   int p=MAP+3*i;
-   int value=Vivid.tune(src,Ultra.rgb(data[p]&255,data[p+1]&255,data[p+2]&255));
-   for(int k=0;k<3;k++)out[p+k]=(byte)(value>>(16-k*8));
+  for(int pos=MAP;pos<INDEX;pos+=3){
+   int c=SpectraLooks.style(id,data[pos]&255,data[pos+1]&255,data[pos+2]&255);
+   if(correction!=null)c=correction.target(c>>16&255,c>>8&255,c&255);
+   out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
   }
-  return new Panel(out);
+  return new Panel(out,true);
  }
- // Derive a single table from Silk targets. Preserve endpoints and dark line art.
- Panel softAnime(){
-  byte[] soft=data.clone();
-  for(int i=0;i<262144;i++){
-   int r=(i>>12)*255/63,g=(i>>6&63)*255/63,b=(i&63)*255/63;
-   double y=(.213*r+.715*g+.072*b)/255;
-   double pastel=Math.max(0,1-Cartoon.spread(r,g,b)/180.);
-   double weight=pastel*Math.min(1,Math.max(0,(y-.24)*2.6));
-   int pos=MAP+3*i;
-   double l=.213*(data[pos]&255)+.715*(data[pos+1]&255)+.072*(data[pos+2]&255);
-   for(int k=0;k<3;k++){
-    int mapped=data[pos+k]&255,source=k==0?r:k==1?g:b;
-    // Temper colour casts in pale fills. Blend a little original hue back in.
-    double value=mapped+weight*(.24*(source-mapped)+.07*(l-mapped));
-    soft[pos+k]=(byte)Render.clip((int)Math.round(value));
-   }
-  }
-  return new Panel(soft);
- }
- // Independent 64^3 LUT. Normalize the six simulated paper inks to their
- // black and white endpoints so all renderers receive document-space RGB.
  private static class Dawn {static final Panel TABLE=buildDawn();}
  static Panel dawn(){return Dawn.TABLE;}
  static Panel prism(){
@@ -118,24 +70,6 @@ final class Panel {
    out[INDEX+i]=(byte)pick;
   }
   return new Panel(out);
- }
- Panel perceptual(InkThree model){
-  byte[] output=data.clone();
-  for(int i=0;i<262144;i++){
-   int c=model.target((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63);
-   int pos=MAP+i*3;
-   output[pos]=(byte)(c>>16);output[pos+1]=(byte)(c>>8);output[pos+2]=(byte)c;
-  }
-  return new Panel(output,true);
- }
- Panel calibrate(OpenInk model,int style){
-  byte[] output=data.clone();
-  for(int i=0;i<262144;i++){
-   int c=model.target((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63,style);
-   int pos=MAP+i*3;
-   output[pos]=(byte)(c>>16);output[pos+1]=(byte)(c>>8);output[pos+2]=(byte)c;
-  }
-  return new Panel(output);
  }
  static int index(int c){return ((c>>>6)&0x3f000)|((c>>>4)&0xfc0)|((c>>>2)&63);}
  int mapped(int c){

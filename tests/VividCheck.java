@@ -12,7 +12,7 @@ class VividCheck {
    assert chroma(out)>chroma(c):Integer.toHexString(c);
    assert Math.abs(hue(out)-hue(c))<.035;
   }
-  Panel el=OnceCheck.sentinel(),vivid=el.vivid();
+  Panel el=OnceCheck.sentinel(),vivid=el.style(3,null);
   assert vivid!=el;
   Panel[] panels={Panel.dawn(),null,el,null,null,vivid};
   Look v=new Look();v.selectTable(5);
@@ -29,7 +29,7 @@ class VividCheck {
   v.profile=Profile.MANGA;assert v.selectedTable(panels)==vivid;
   Look.frameDefault(v,true);assert v.selectedTable(panels)==panels[0];
   Panel base=Panel.dawn();int before=base.mapped(0xffbc3939);
-  Panel derived=base.vivid();assert base.mapped(0xffbc3939)==before;
+  Panel derived=base.style(3,null);assert base.mapped(0xffbc3939)==before;
   assert derived.mapped(0xffbc3939)!=before;
   System.out.println("Vivid 6 protection, gamut, presets and single-pass routing passed");
  }

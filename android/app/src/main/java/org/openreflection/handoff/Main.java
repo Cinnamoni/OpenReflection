@@ -1354,7 +1354,7 @@ public class Main extends Activity {
  }
  private void restoreDefault(){
   change(()->look(state,encodeLook(defaults())));
-  toast(state.tablesOff?"Default · Tables OFF":panel==null?"Default · Frame table unavailable":"Default · Spectra 6 restored");
+  toast(state.tablesOff?"Default · Tables OFF":panel==null?"Default · Frame table unavailable":"Default · Standard restored");
  }
  private void presets(){
   if(dirty||before==null){toast("Wait for the preview");return;}

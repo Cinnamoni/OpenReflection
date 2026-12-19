@@ -4,9 +4,9 @@ class ScreenCheck {
  public static void main(String[] args)throws Exception{
   boolean[] seen=new boolean[256];
   for(int i=0;i<256;i++){int n=ScreenTone.rank(i%16,i/16);assert !seen[n];seen[n]=true;}
-  Panel el=CalibrationCheck.fixture(3),soft=el.softAnime();
+  Panel el=CalibrationCheck.fixture(3),soft=el.style(4,null);
   Panel[] tables={null,null,el,null,soft};
-  assert soft.mapped(0xff202020)==el.mapped(0xff202020);
+  assert soft.mapped(0xff202020)!=el.mapped(0xff202020);
   assert soft.mapped(0xffffdfdd)!=el.mapped(0xffffdfdd);
   for(int mode:new int[]{5,17,18}){
    Look v=new Look();v.mode=mode;v.auto=false;v.selectTable(4);
@@ -22,6 +22,6 @@ class ScreenCheck {
    t.profile=Profile.MANGA;Arrays.fill(p,0xffddacee);
    for(byte b:t.renderColor(p,tables,Studio.PAPER))assert (b&0xee)==0;
   }
-  System.out.println("Dot Tone, No Dithering, Bayer 16, Soft Anime passed");
+  System.out.println("Dot Tone, No Dithering, Bayer 16, Pastel Wash passed");
  }
 }

@@ -5,18 +5,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
-  test('Prism 6 looks survive changes in Official availability',(){
+  test('Old Prism and retired styles map to Standard, disabled Official to Off',(){
+    final colors=['Off','Standard',...List.filled(16,''),'Portrait Soft','Landscape','Cel Colour','Pastel Wash','Night Glow'];
     final catalog={'Profile':['Default'],'Dither':['Profile default'],'Texture':['Off'],
-      'Filter':['Natural'],'Color':['Off','Spectra 6','','Prism 6']};
-    final look=app.portableLook(app.editorDefaults(3),catalog);
-    expect(app.officialDefaults(catalog),isNull);
-    expect(app.collectionFor('Color','Prism 6'),'Everyday');
-    expect(look['Color'],3);
-    catalog['Color']![2]='Official';
-    expect(app.officialDefaults(catalog)!['Color'],2);
-    expect(app.migrateLook(look,catalog)['Color'],3);
-    catalog['Color']![2]='';
-    expect(app.restoreEdit(look,app.editorDefaults(1),catalog)['Color'],3);
+      'Filter':['Natural'],'Color':colors};
+    for(final id in [1,2,15,17,18,22]){
+      final look=app.editorDefaults(id);
+      final expected=id<18?1:id;
+      expect(app.portableLook(look,catalog)['Color'],expected);
+      expect(app.migrateLook(look,catalog)['Color'],expected);
+      expect(app.restoreEdit(look,app.editorDefaults(1),catalog)['Color'],expected);
+    }
+    expect(app.migrateLook(app.editorDefaults(16),catalog)['Color'],0);
+    colors[16]='Official';
+    expect(app.officialDefaults(catalog)!['Color'],16);
   });
   test('Official requires a verified slot and restores the entire editor',(){
     final catalog={'Profile':['Default'],'Color':['Off','Spectra 6','Official'],

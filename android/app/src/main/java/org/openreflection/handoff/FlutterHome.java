@@ -70,9 +70,11 @@ public final class FlutterHome extends TransferHost {
         }
         out.put("full",full);
         colors.add("Off");
-        Collections.addAll(colors,SpectraLooks.labels());
+        colors.add(Main.labels[0]);
+        while(colors.size()<16)colors.add("");
         colors.add(official==null?"":"Official");
-        colors.add(Prism.NAME);
+        colors.add("");
+        for(int i=1;i<Main.labels.length;i++)colors.add(Main.labels[i]);
         out.put("frameLauncher",enabled&&InstalledFrame.launcher(this)!=null);
         out.put("Profile",profiles);
         out.put("Color",colors);
@@ -119,7 +121,7 @@ public final class FlutterHome extends TransferHost {
             byte[] sample=Main.process(v,source,resized.clone(),canvas,new Canvas(canvas),-1,()->0,
                 prefs().getBoolean("measured",false),paper,tables);
             LabSheet.place(raw,sample,i,x,y);
-            Main.stamp(raw,i,(index<0?"Off":index==Main.labels.length?"Official":index==Main.labels.length+1?Prism.NAME:SpectraLooks.label(index,tables))+" / "+(v.auto?"Profile":Main.modeName(v.mode)));
+            Main.stamp(raw,i,(index<0?"Off":index==Main.labels.length?"Official":SpectraLooks.label(index,tables))+" / "+(v.auto?"Profile":Main.modeName(v.mode)));
         }
         return show(raw);
     }
@@ -574,7 +576,7 @@ public final class FlutterHome extends TransferHost {
         }
         v.auto=id<0;
         v.mode=v.auto?(selected==0?Look.BASE:0):id;
-        v.selectTable(val(m,"Color")-1);
+        v.selectTable(SpectraLooks.slot(val(m,"Color")));
         if(v.calibration==Main.labels.length&&bank[v.calibration]==null)v.selectTable(-1);
         v.filter=val(m,"Filter");v.texture=val(m,"Texture");
         v.sat=val(m,"Saturation");v.bright=val(m,"Brightness");
@@ -629,7 +631,7 @@ public final class FlutterHome extends TransferHost {
         // Display-only choices never alter the six-pigment raster.
         settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
-        settings.put("prismRevision",2);
+        settings.put("prismRevision",3);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
         byte[] raw=cache.memo.find(settings,bank);

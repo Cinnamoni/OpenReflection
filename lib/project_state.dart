@@ -1,5 +1,12 @@
 part of 'main.dart';
 
+// Keep retired local styles separate from the optional Official slot.
+int _colourId(int id,List names){
+  if(id>=0&&id<names.length&&names[id]!='')return id;
+  if(names.length>17&&names[1]=='Standard'&&((id>=2&&id<=15)||id==17))return 1;
+  return 0;
+}
+
 // A project may predate an option or contain a retired catalogue index.
 // Normalise each snapshot before it can reach a slider or preview.
 Map<String,num> restoreEdit(Map source,Map<String,num> base,Map catalog){
@@ -13,6 +20,7 @@ Map<String,num> restoreEdit(Map source,Map<String,num> base,Map catalog){
     final mono=key=='Dither'&&catalog['Profile'][out['Profile']]=='Manga';
     final names=catalog[mono?'Mono':key] as List?;
     final i=out[key]!.toInt();
+    if(key=='Color'&&names!=null){out[key]=_colourId(i,names);continue;}
     out[key]=names!=null&&i>=0&&i<names.length&&names[i]!=''?i:0;
   }
   for(final entry in {...adjustments,...details,...pro}.entries){
@@ -27,7 +35,7 @@ Map<String,num> migrateLook(Map input,Map catalog){
   final result=Map<String,num>.from(input)..remove('Viewing distance');
   final colour=result['Color']?.toInt();
   final colours=catalog['Color'] as List;
-  if(colour!=null&&(colour<0||colour>=colours.length||colours[colour]==''))result['Color']=0;
+  if(colour!=null)result['Color']=_colourId(colour,colours);
   final id=result['Dither']?.toInt();
   final profile=result['Profile']?.toInt()??0;
   final names=catalog[catalog['Profile'][profile]=='Manga'?'Mono':'Dither'] as List;

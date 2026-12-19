@@ -264,7 +264,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         tags=jsonDecode(data?['projectTags']??'{}');
         catalog=data!;norwegian=catalog["norwegian"]==true;shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
         for(final edit in [values,...history,...future,if(referenceSettings!=null)referenceSettings!]){
-          if(edit['Color']!=null&&catalog['Color'][edit['Color']]=='')edit['Color']=0;
+          if(edit['Color']!=null)edit['Color']=_colourId(edit['Color']!.toInt(),catalog['Color']);
         }
         proEdit=prefs?['proEdit']??advanced;
         confirmSend=prefs?['confirmSend']==true;
@@ -365,7 +365,9 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Future<void> compareInk()async{
     if(!ready||comparingInk)return;
     final names=catalog['Color'] as List;
-    final older=names.indexOf('Spectra 6'),newer=names.indexOf('OpenInk 3');
+    final older=names.indexOf('Standard');
+    final current=values['Color']!.toInt();
+    final newer=current!=older&&current>0?current:names.indexOf('Cel Colour');
     if(older<0||newer<0)return;
     final ticket=generation;
     final settings={...values};
@@ -380,7 +382,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       final b=await sample(newer);
       if(!mounted||ticket!=generation||!editing)return;
       if(a==null||b==null)throw StateError('Could not prepare both colour previews.');
-      final choice=await openPage<int>(context,_ProofPair(a,b,proEdit?'OpenInk 2 · Spectra 6':tr('Natural'),proEdit?'OpenInk 3':tr('Perceptual Colour'),allowSwap:false));
+      final choice=await openPage<int>(context,_ProofPair(a,b,names[older],names[newer],allowSwap:false));
       if(mounted&&ticket==generation&&choice!=null)change({'Color':choice==0?older:newer});
     }catch(e){if(mounted)error(e);}
     finally{if(mounted)setState(()=>comparingInk=false);}
@@ -679,8 +681,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     return ListTile(shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17)),
       tileColor:const Color(0xff34313d),onTap:browse,leading:Icon(categories[tab],color:accent),
       title:Text(currentName(tab),maxLines:1,overflow:TextOverflow.ellipsis),
-      trailing:tab=='Color'&&(catalog['Color'] as List).contains('OpenInk 3')
-        ?IconButton(tooltip:proEdit?'Compare OpenInk 2 and 3':tr('Compare colours'),onPressed:ready&&!comparingInk?compareInk:null,
+      trailing:tab=='Color'&&(catalog['Color'] as List).contains('Cel Colour')
+        ?IconButton(tooltip:tr('Compare colours'),onPressed:ready&&!comparingInk?compareInk:null,
             icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.compare))
         :const Icon(Icons.unfold_more));
   }

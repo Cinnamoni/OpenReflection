@@ -105,7 +105,7 @@ class Look {
   StringBuilder out=new StringBuilder();
   for(int i:values)out.append(i).append(',');
   for(int v:s.bands)out.append(v).append(',');
-  out.append(s.calibration).append(',');
+  out.append(s.calibration>0?100+s.calibration:s.calibration).append(',');
   if(s.patternSize!=16||s.texture!=0||s.ev!=0||s.curve!=0||s.range!=0||s.protect)
    out.append(s.ev).append(',').append(s.curve).append(',').append(s.range).append(',').append(s.protect?1:0).append(',');
   if(s.patternSize!=16||s.texture!=0)out.append(s.texture).append(',').append(s.textureAmount).append(',');
@@ -137,6 +137,9 @@ class Look {
   boolean legacyPanel=s.mode>=6&&s.mode<=8;
   s.calibration=fields.length>=30?Integer.parseInt(fields[29]):legacyPanel?s.mode-6:s.auto?0:-1;
   if(legacyPanel){s.calibration=s.mode-6;s.auto=true;}
+  // Classic Studio saves new styles above the retired 0..14 range.
+  if(s.calibration>=100)s.calibration-=100;
+  else if(s.calibration>0&&s.calibration<15&&profiles.length==SpectraLooks.names.length)s.calibration=0;
   if(s.calibration<0||s.calibration>=profiles.length)s.calibration=-1;
   else if(profiles[s.calibration]==null)s.calibration=profiles[0]==null?-1:0;
   if(s.tablesOff)s.calibration=-1;

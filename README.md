@@ -42,11 +42,20 @@ You can replay the introduction from **Settings → Getting started**. Tap **Nor
 
 **Each new picture needs a fresh tap.** NFC identifies the frame. Bluetooth transfers the image. The display may take a little longer to refresh after the phone says **Photo sent**.
 
-## Richer reds without the official app
+## Choose a colour style
 
-Choose **Colours → Prism 6** in Quick Edit or **Color → Prism 6** in Pro Edit. Try it with the **Default** profile first. It deepens shadows, brings out rosy midtones and keeps dark reds subdued while preserving bright highlights. Hold the thumbnail to inspect the result.
+Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a description. Select **Off** to bypass colour calibration.
 
-Prism 6 is an independent calibration inspired by the look of Reflection Frame. It works on a fresh install, uses no manufacturer data and stays the same whether or not the official app is installed. It is an approximation, not a measured match.
+| Style | Try it with | What changes |
+|---|---|---|
+| **Standard** | Everyday images | The original Prism 6 colours, with deep shadows and rich reds |
+| **Portrait Soft** | Faces and family photos | Softer contrast and gentler skin tones |
+| **Landscape** | Forests, coastline and sky | More separation between dark and light areas and stronger greens and blues |
+| **Cel Colour** | Anime and graphic art | Bolder pinks, violets and reds |
+| **Pastel Wash** | Watercolours and soft illustrations | Lighter midtones and muted colours |
+| **Night Glow** | City lights and dark illustrations | More visible shadow detail and brighter coloured lights |
+
+Standard is the default. Saved looks using Prism 6 or a retired local table open with Standard. The five new styles use Standard as their starting point and incorporate optional camera correction. Standard itself stays fixed.
 
 ## Use Official settings
 
@@ -63,7 +72,7 @@ Already have [Reflection Frame](https://play.google.com/store/apps/details?id=co
 
 OpenReflection reads the verified table from the installed app and keeps it in memory. It uses its own resizing and dithering, so the result can differ from the manufacturer’s app. The shortcut opens that app without sharing your picture or edits.
 
-The other 15 built-in colour tables blend 65% Prism 6 with 35% of their original style at each colour. OpenReflection builds each table once and applies one lookup per pixel. Turning Official support on or off leaves these colours unchanged. **Off** bypasses colour calibration.
+OpenReflection builds each table once and applies one lookup per pixel. Turning Official support on or off leaves these colours unchanged. **Off** bypasses colour calibration.
 
 **Can’t find Official?** Check that support is on and the installed app has the supported table. Switching support off hides Official and the app shortcut, clears **Start with Official** and switches active Official edits to **Off**. Saved looks retain their settings for later use.
 

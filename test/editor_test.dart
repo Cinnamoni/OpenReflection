@@ -6,8 +6,8 @@ import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
   test('Quick labels preserve Pro names and finish priority',(){
-    expect(app.optionName('Color','Spectra 6',false),'Natural');
-    expect(app.optionName('Color','Spectra 6',true),'Spectra 6');
+    expect(app.optionName('Color','Standard',false),'Standard');
+    expect(app.optionName('Color','Standard',true),'Standard');
     expect(app.optionName('Dither','Adaptive ordered',false),'Clean');
     const order=['Profile default','Adaptive regional','Adaptive ordered',
       'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16'];
@@ -43,7 +43,7 @@ void main(){
     expect(()=>app.portableLook({...data,'OLED lift':101},catalog),throwsFormatException);
   });
   test('Retired finish falls back without shifting colour or Manga choices',(){
-    final catalog={'Profile':['Default','Manga'],'Color':['Off','Spectra 6'],
+    final catalog={'Profile':['Default','Manga'],'Color':['Off','Standard'],
       'Dither':['Profile default','Atkinson','Adaptive ordered',''],
       'Mono':['Profile default','Adaptive ordered',''],'Texture':['Off'],'Filter':['Natural']};
     for(final profile in [0,1]){
@@ -159,7 +159,7 @@ void main(){
         switch(call.method){
           case 'optionShelf':shelf=call.arguments as String;return null;
           case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard',for(int i=0;i<21;i++)'Other $i'],'defaultColor':0,
-            'Color':['Off','Spectra 6','OpenInk 3'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered',''],
+            'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered',''],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'book':return book(0);
           case 'page':return book(call.arguments['page']);
@@ -181,7 +181,7 @@ void main(){
             if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8)return 93.7;
             if(m['Profile']==3&&m['Dither']==0&&m['Brightness']==4)return 88.2;
             return 65.0;
-          case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Spectra 6','Brightness':title=='Contours'?8:4}];
+          case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Standard','Brightness':title=='Contours'?8:4}];
           case 'render':last=call.arguments;finals++;return texture(1200);
           case 'send':sent=true;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
         }
@@ -281,17 +281,17 @@ void main(){
     expect(last,old);
     expect(sent,false);
     debugPrint('Auto, alternatives and undo passed');
-    for(final text in ['Default','Anime','Colours','Off','Natural']){
+    for(final text in ['Default','Anime','Colours','Off','Standard']){
       await tap(text);
     }
     await tester.tap(find.byTooltip('Compare colours'));
     await tester.pumpAndSettle();
-    expect(find.text('Natural'),findsOneWidget);
+    expect(find.text('Standard'),findsOneWidget);
     expect(find.text('Swap and edit A'),findsNothing);
     await tap('Use B');
     expect(last['Color'],2);
-    await tap('Perceptual Colour');
-    await tap('Natural');
+    await tap('Cel Colour');
+    await tap('Standard');
     await tester.tap(find.byTooltip('Image finish · Automatic'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField),'atkinson');

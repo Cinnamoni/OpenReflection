@@ -17,7 +17,7 @@ final class ChoiceOrder {
     "No Dithering","Halftone","Profile","Default","Bayer 4 × 4","Bayer 16 × 16","Bayer Rotated",
     "Serpentine","Sierra-3 Lab","Sierra-3 Chroma","OKLab","Tetrahedral","Gradient","Pure 6",
     "Dot Tone","Stippling","Checkerboard 50%","Pocket 1-bit","Honeycomb","Star Tone","Sakura");
-   case 5:return Arrays.asList("Spectra 6","OFF","Silk 6","Vivid 6","Soft Anime","Dawn 6","Chroma 6");
+   case 5:return Arrays.asList("Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","OFF");
    case 2:return Arrays.asList("Natural","Vivid","Pastel","Amber","Noir");
    default:return Collections.emptyList();
   }

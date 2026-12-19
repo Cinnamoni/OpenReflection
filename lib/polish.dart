@@ -3,7 +3,12 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
-  'Richer colours and stronger reds. Works without Reflection Frame.':'Fyldigere farger og sterkere rødfarger. Krever ikke Reflection Frame-appen.',
+  'Original Prism 6 colours with deep shadows and rich reds.':'De opprinnelige Prism 6-fargene med dype skygger og fyldige rødtoner.',
+  'Gentle contrast for warm, natural skin tones.':'Myke kontraster for varme, naturlige hudtoner.',
+  'Stronger greens and blues for foliage, sea and sky.':'Kraftigere grønn- og blåtoner for løvverk, hav og himmel.',
+  'Bold reds, pinks and violets for illustrated artwork.':'Kraftige røde, rosa og lilla toner for illustrasjoner.',
+  'Light midtones and muted colours for watercolours.':'Lyse mellomtoner og dempede farger for akvareller.',
+  'Lift shadow detail and preserve neon colours.':'Fremhev detaljer i skyggene og bevar neonfargene.',
   'Official support':'Støtte for Official',
   'Install a compatible Reflection Frame app to use Official.':'Installer en kompatibel versjon av Reflection Frame for å bruke Official.',
   'Start with Official':'Start med Official',
