@@ -249,15 +249,34 @@ void main(){
     expect(find.text('Reset section'),findsNothing);
     await tester.drag(handle,const Offset(0,110));await tester.pumpAndSettle();
     expect(find.byTooltip('Show controls'),findsOneWidget);
-    expect(tester.getRect(find.byType(Texture).first),viewport);
+    final collapsedPreview=tester.getRect(find.byType(Texture).first);
+    expect(collapsedPreview.width,greaterThan(viewport.width));
+    expect(collapsedPreview.height,greaterThan(viewport.height));
+    expect(collapsedPreview.width / collapsedPreview.height,closeTo(.75,.001));
     await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(Texture).first),viewport);
     final originalHold=await tester.startGesture(viewport.center);
     await tester.pump(const Duration(milliseconds:650));
     expect(find.text('Original'),findsOneWidget);
     await originalHold.up();await tester.pumpAndSettle();
     expect(find.text('Original'),findsNothing);
     await tap('Frame');await tap('Fill');
+    Future<void> expandControls() async {
+      if(find.text('Reset section').evaluate().isEmpty){
+        await tester.drag(handle,const Offset(0,-110));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Reset section'),findsOneWidget);
+    }
+    Future<void> compactControls() async {
+      if(find.text('Reset section').evaluate().isNotEmpty){
+        await tester.drag(handle,const Offset(0,110));
+        await tester.pumpAndSettle();
+      }
+    }
+    await expandControls();
     expect(find.textContaining('Fill crops the edges'),findsOneWidget);
+    await compactControls();
     thumbs.clear();await tap('Profile');await options('Profile');await tap('Image type');
     final beforeBrowse=finals;
     expect(thumbs.isNotEmpty,true);
@@ -275,6 +294,7 @@ void main(){
     await tester.tap(find.byTooltip('Hide controls'));await tester.pumpAndSettle();
     expect(find.byTooltip('Image type · Default'),findsNothing);
     await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
+    await expandControls();
     await tester.tap(find.byTooltip('Image type · Default'));await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Favourite Anime'));await tester.pumpAndSettle();
     expect(jsonDecode(shelf)['stars/Profile'],['Anime']);
@@ -286,6 +306,7 @@ void main(){
     expect(find.byTooltip('Remove Anime from favourites'),findsOneWidget);
     await tester.tap(find.byTooltip('Remove Anime from favourites'));await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    await compactControls();
     expect(jsonDecode(shelf)['stars/Profile'],isEmpty);
     await options('Profile');await tap('Saved looks');
     expect(find.textContaining('Save your first'),findsOneWidget);
@@ -380,12 +401,14 @@ void main(){
     expect(last['Color'],2);
     await tap('Cel Colour');
     await tap('Standard');
+    await expandControls();
     await tester.tap(find.byTooltip('Image finish · Automatic'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField),'atkinson');
     await tester.pumpAndSettle();
     await tap('Atkinson');await tap('Done');
     expect(sent,false);
+    await compactControls();
     expect(jsonDecode(shelf)['recent/Dither'],['Atkinson']);
     await tap('Image settings');
     expect(find.text('Adaptive sharpening'),findsOneWidget);
