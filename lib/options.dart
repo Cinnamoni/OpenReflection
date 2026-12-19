@@ -116,6 +116,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
           Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
+          if(widget.category=='Profile'&&_optionNote('Profile',widget.names[id]).isNotEmpty)
+            Text(_optionNote('Profile',widget.names[id]),textAlign:TextAlign.center),
           if(widget.category=='Color'&&_colourGuides.containsKey(widget.names[id]))
             Padding(padding:const EdgeInsets.only(top:8),child:Text(
               tr(_colourGuides[widget.names[id]]!),
@@ -228,13 +230,20 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             textAlign:TextAlign.center))):
           LayoutBuilder(builder:(_,box){
             final scale=MediaQuery.textScalerOf(context).scale(13)/13;
-            final n=((box.maxWidth-20)/((compactTiles?96:145)*scale.clamp(1,1.6))).floor().clamp(2,5).toInt();
+            final visual=const ['Profile','Color','Dither'].contains(widget.category);
+            final n=scale>1.4||box.maxWidth<300?1:compactTiles?3:2;
             final w=(box.maxWidth-32-(n-1)*10)/n;
+            double caption=0;
+            for(final id in ids){
+              final note=visual&&!compactTiles?_optionNote(widget.category,list[id]):'';
+              caption=math.max(caption,_linesHeight(context,label(id),_cardTitle,w-26)+
+                _linesHeight(context,note,_cardDetail,w-26));
+            }
             return GridView.builder(controller:scroll,
               keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
               cacheExtent:145,padding:const EdgeInsets.fromLTRB(16,10,16,26),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:n,
-                crossAxisSpacing:10,mainAxisSpacing:12,mainAxisExtent:w*4/3+50*scale),
+                crossAxisSpacing:10,mainAxisSpacing:12,mainAxisExtent:w*4/3+caption+30),
               itemCount:ids.length,itemBuilder:(_,i){
                 final id=ids[i];
                 return _OptionTile(key:ValueKey(id),owner:this,id:id);
@@ -257,10 +266,11 @@ class _OptionTileState extends State<_OptionTile>{
     final selected=sheet.widget.selected==id;
     final bytes=sheet.cache[id];
     final name=sheet.label(id);
+    final note=sheet.compactTiles?'':_optionNote(sheet.widget.category,sheet.widget.names[id]);
     return Semantics(selected:selected,button:true,
       child:Material(clipBehavior:Clip.antiAlias,color:selected?accent:const Color(0xff302f38),
         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),
-          side:BorderSide(color:selected?accent:Colors.white12,width:selected?2.5:1)),
+          side:BorderSide(color:selected?accent:highContrast?Colors.white:Colors.white12,width:selected||highContrast?2.5:1)),
         child:InkWell(onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),
           child:Column(children:[
             AspectRatio(aspectRatio:.75,child:Stack(fit:StackFit.expand,children:[
@@ -278,12 +288,14 @@ class _OptionTileState extends State<_OptionTile>{
               if(selected)const Positioned(right:7,top:7,child:CircleAvatar(radius:12,
                 backgroundColor:accent,child:Icon(Icons.check,size:17,color:Colors.black))),
             ])),
-            Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),
-              child:Center(child:FittedBox(fit:BoxFit.scaleDown,child:ConstrainedBox(
-                constraints:BoxConstraints(maxWidth:math.max(100.0,MediaQuery.sizeOf(context).width/3-16)),
-                child:Text(name,textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(
-                  fontWeight:FontWeight.w600,fontSize:13,height:1.12,
-                  color:selected?Colors.black:Colors.white))))))),
+            Expanded(child:Padding(padding:const EdgeInsets.fromLTRB(9,8,9,6),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Text(name,style:_cardTitle.copyWith(color:selected?Colors.black:Colors.white)),
+                if(note.isNotEmpty)...[
+                  const SizedBox(height:4),
+                  Text(note,style:_cardDetail.copyWith(color:selected?Colors.black87:const Color(0xffdedbe6))),
+                ],
+              ]))),
           ]))));
   }
 }

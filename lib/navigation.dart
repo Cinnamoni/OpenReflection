@@ -40,11 +40,14 @@ extension _Navigation on _StudioState {
     _=>[],
   };
 
+  String railName(String key)=>!proEdit&&key=='Looks'?tr('Profile'):
+      !proEdit&&key=='Dither'?tr('Dithering'):sectionName(key);
+
   void selectSection(String name){
     if(section!=name)HapticFeedback.selectionClick();
     setState((){
       if(name=='Adjust'){adjust='Brightness';sliderSection='Adjust';}
-      tab=name=='Looks'?'Ideas':name;
+      tab=name=='Looks'?(proEdit?'Ideas':'Profile'):name;
     });
   }
 
@@ -54,7 +57,7 @@ extension _Navigation on _StudioState {
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
       useSafeArea:true,backgroundColor:surface,builder:(ctx)=>SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
-          Center(child:Text(sectionName(group),style:Theme.of(ctx).textTheme.titleLarge)),
+          Center(child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
           for(final key in items)Builder(builder:(_){
             final help=reason(key);
             final disabled=help!=null||(!ready&&const ['Official','Open Reflection Frame','Lab','History','Mixer','Selective','Report'].contains(key));
@@ -64,15 +67,23 @@ extension _Navigation on _StudioState {
                 key=='Report'?'Rendering diagnostics':null);
             final label=key=='Edit mode'?(proEdit?'Pro Edit':'Quick Edit'):key=='Color'?'Color calibration':
               key=='Dither'?'Dithering method':key;
-            return ListTile(enabled:!disabled,
+            final changed=modified(key);
+            final active=key==tab||tab=='Adjust'&&key==adjust;
+            return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:ListTile(
+              onLongPress:sliders.containsKey(key)?()=>helpFor(key):null,
+              selected:active&&!disabled,selectedTileColor:accent,selectedColor:Colors.black,
+              tileColor:disabled?Colors.white10:const Color(0xff302e39),enabled:!disabled,
               leading:Icon(categories[key]??(switch(key){
                 'Edit mode'=>Icons.tune,'Saved looks'=>Icons.bookmarks_outlined,
                 'Official'=>Icons.photo_filter_outlined,'Open Reflection Frame'=>Icons.open_in_new,
                 'Reset'=>Icons.restart_alt,_=>Icons.linear_scale,
-              }),color:disabled?Colors.white30:accent),
-              title:Text(!proEdit&&_simpleTitles.containsKey(key)?sectionName(key):tr(label)),subtitle:detail==null?null:Text(tr(detail)),
-              trailing:disabled?const Icon(Icons.info_outline):const Icon(Icons.chevron_right),
-              onTap:disabled?null:()=>Navigator.pop(ctx,key));
+              }),color:disabled?Colors.white54:active?Colors.black:accent),
+              title:Text(!proEdit&&_simpleTitles.containsKey(key)?sectionName(key):tr(label)),subtitle:detail==null?(disabled?Text(tr('Wait for the preview')):null):Text(tr(detail)),
+              trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+                if(changed)_ChangeDot(active:active),
+                Icon(disabled?Icons.info_outline:Icons.chevron_right,color:disabled?Colors.white54:active?Colors.black:accent),
+              ]),
+              onTap:disabled?null:()=>Navigator.pop(ctx,key)));
           }),
         ])));
     if(!mounted||selection==null)return;
@@ -127,23 +138,39 @@ extension _Navigation on _StudioState {
     return Row(children:[
       Expanded(child:stale?TextButton(onPressed:()=>editorMenu(group),
         child:Text(tr(reason(adjust)??'Choose a setting'))):tools()),
-      IconButton(tooltip:'${sectionName(group)} options',onPressed:()=>editorMenu(group),
+      IconButton(tooltip:'${railName(group)} options',onPressed:()=>editorMenu(group),
         icon:const Icon(Icons.tune,color:accent)),
     ]);
   }
 
-  Widget sectionBar()=>ColoredBox(color:Colors.black26,child:SizedBox(height:72,child:Padding(
-    padding:const EdgeInsets.symmetric(horizontal:4,vertical:5),child:Row(children:[
-      for(final key in _sections)Expanded(child:Semantics(selected:key==section,child:TextButton(
-        style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),
-          minimumSize:const Size(0,58),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17)),
-          backgroundColor:key==section?accent:Colors.transparent,
-          foregroundColor:key==section?Colors.black:Colors.white70),
-        onPressed:()=>selectSection(key),
-        child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-          Icon(categories[key],size:22),const SizedBox(height:3),
-          Flexible(child:FittedBox(fit:BoxFit.scaleDown,child:Text(sectionName(key),
-            style:const TextStyle(fontSize:12,fontWeight:FontWeight.w600))))
-        ])))),
-    ]))));
+  Widget sectionBar()=>LayoutBuilder(builder:(ctx,box){
+    final labelHeight=MediaQuery.textScalerOf(ctx).scale(14);
+    final wide=box.maxWidth<335||labelHeight>14.5||norwegian;
+    double width(String key){
+      if(wide)return math.max(94.0,labelHeight*6.4);
+      if(proEdit)return box.maxWidth/5;
+      return box.maxWidth*(key=='Dither' ? 0.24 : key=='Color' ? 0.21 : 0.55/3);
+    }
+    return ColoredBox(color:const Color(0xff17151e),child:SizedBox(
+      height:math.max(highContrast?88.0:80.0,48+labelHeight*2.3),
+      child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+        for(final key in _sections)SizedBox(width:width(key),child:Padding(
+          padding:const EdgeInsets.symmetric(horizontal:2,vertical:6),
+          child:Semantics(selected:key==section,child:TextButton(
+            style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:1),
+              minimumSize:const Size(48,60),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16)),
+              backgroundColor:key==section?accent:Colors.transparent,
+              foregroundColor:key==section?Colors.black:Colors.white),
+            onLongPress:()=>helpFor(key),onPressed:()=>selectSection(key),
+            child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+              SizedBox(width:42,child:Stack(alignment:Alignment.center,children:[
+                Icon(categories[key],size:23),
+                if(modified(key))Positioned(right:0,top:0,child:_ChangeDot(active:key==section)),
+              ])),
+              const SizedBox(height:4),
+              Flexible(child:Text(railName(key),textAlign:TextAlign.center,
+                style:const TextStyle(fontSize:14,height:1.1,fontWeight:FontWeight.w600))),
+            ]))))),
+      ]))));
+  });
 }

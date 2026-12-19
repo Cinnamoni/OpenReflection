@@ -277,7 +277,7 @@ public final class FlutterHome extends TransferHost {
         case "sheet":return sheet(m);
         case "settings":
             Map<String,Object> opts=new HashMap<>();
-            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","officialSupport","startOfficial","confirmSend"})
+            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","officialSupport","startOfficial","highContrast","confirmSend"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
             opts.put("officialAvailable",official!=null);
             List<String> banks=new ArrayList<>();
@@ -288,7 +288,7 @@ public final class FlutterHome extends TransferHost {
             opts.put("presets",prefs().getString("flutterPresets","{}"));return opts;
         case "setting":
             String key=m.argument("key");
-            if(!Arrays.asList("fast","keep","advanced","calibrationOff","officialSupport","startOfficial","norwegian","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
+            if(!Arrays.asList("fast","keep","advanced","calibrationOff","officialSupport","startOfficial","norwegian","highContrast","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
             if(key.equals("officialSupport")){
                 boolean on=Boolean.TRUE.equals(m.argument("value"));
                 prefs().edit().putBoolean(key,on).putBoolean("startOfficial",false).apply();

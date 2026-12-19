@@ -23,14 +23,21 @@ extension _Collections on _StudioState{
     return edit[key]?.toInt();
   }
 
-  void resetSection(String group){
-    final fields=switch(group){
+  List<String> sectionFields(String group)=>switch(group){
       'Frame'=>['x','y','zoom','rotation','flip','fill','Border','Lanczos3'],
       'Looks'=>['Profile','Filter','Texture','Texture mix'],
       'Color'=>['Color','OLED lift','Saturation',...details.keys.skip(7),for(int i=0;i<27;i++)'mix$i'],
       'Dither'=>['Dither','Smoothing','Strength','Edges','Smart strength','Pattern size','PC-98','Pixel size'],
       _=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity','Exposure','S-curve','Lab range','Text protection'],
     };
+  bool modified(String key){
+    final base=defaults;
+    final fields=_sections.contains(key)?sectionFields(key):[key];
+    return fields.any((k)=>values.containsKey(k)&&values[k]!=base[k]);
+  }
+
+  void resetSection(String group){
+    final fields=sectionFields(group);
     final base=defaults;
     final patch={for(final key in fields)key:base[key]!};
     if(group=='Looks'&&catalog['Profile'][values['Profile']]=='Manga')patch['Dither']=0;

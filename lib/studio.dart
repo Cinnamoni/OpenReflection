@@ -6,7 +6,11 @@ void notice(BuildContext context,Object text){
 }
 
 Future<T?> openPage<T>(BuildContext context,Widget child)=>
-  Navigator.push<T>(context,MaterialPageRoute(builder:(_)=>child));
+  Navigator.push<T>(context,PageRouteBuilder<T>(
+    transitionDuration:_motion(context,200),reverseTransitionDuration:_motion(context,160),
+    pageBuilder:(_,a,b)=>child,transitionsBuilder:(_,a,b,page)=>FadeTransition(
+      opacity:a,child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,.025),end:Offset.zero)
+        .animate(a.drive(CurveTween(curve:Curves.easeOutCubic))),child:page))));
 
 Widget rowTile(IconData icon,String label,VoidCallback? action,{String? detail})=>
   ListTile(leading:Icon(icon),title:Text(tr(label)),
@@ -48,7 +52,8 @@ class Review extends StatefulWidget {
   final Uint8List image;
   final String title;
   final bool extra,autoStart;
-  const Review(this.image,this.title,{this.extra=true,this.autoStart=false,super.key});
+  final Widget? summary;
+  const Review(this.image,this.title,{this.summary,this.extra=true,this.autoStart=false,super.key});
   @override State<Review> createState()=>_ReviewState();
 }
 
@@ -159,7 +164,10 @@ class _ReviewState extends State<Review>{
           Expanded(child:InteractiveViewer(maxScale:10,child:Image.memory(widget.image,filterQuality:FilterQuality.none))),
           const SizedBox(height:18),
           ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.35),
-            child:SingleChildScrollView(child:status())),
+            child:SingleChildScrollView(child:Column(children:[
+              if(!locked&&!done&&!preparing&&widget.summary!=null)widget.summary!,
+              status(),
+            ]))),
           const SizedBox(height:14),
           FilledButton.icon(icon:Icon(done?Icons.check:locked?Icons.stop:Icons.nfc),
             onPressed:preparing?null:done?()=>Navigator.pop(context,true):()=>run(locked?'stop':'send'),
@@ -181,6 +189,7 @@ class _WorkspaceState extends State<Workspace>{
   Future<void> load()async{
     try{
       final opts=(await bridge.invokeMethod<Map>('settings'))!;
+      if(mounted)contrastMode.value=opts['highContrast']==true;
       if(mounted)setState((){settings=opts;presets=jsonDecode(opts['presets']);});
     }catch(e){if(mounted)notice(context,e);}
   }
@@ -272,6 +281,7 @@ class _WorkspaceState extends State<Workspace>{
         group([
           rowTile(Icons.file_open_outlined,'Import .orlook',()=>task(importLook)),
           if(presets.isNotEmpty)rowTile(Icons.ios_share,'Export .orlook',()=>task(exportLook)),
+          toggle('highContrast','High contrast'),
           toggle('confirmSend','Confirm editor sends'),
           toggle('fast','Fast Bluetooth transfer'),
           toggle('advanced','Advanced adjustments'),

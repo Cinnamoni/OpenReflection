@@ -5,15 +5,27 @@ const surface=Color(0xff1e1d24);
 const _panelRadius=BorderRadius.all(Radius.circular(20));
 
 ThemeData studioTheme(Brightness brightness){
+  if(highContrast)brightness=Brightness.dark;
   final dark=brightness==Brightness.dark;
   final colors=ColorScheme.fromSeed(seedColor:accent,brightness:brightness).copyWith(
     primary:dark?accent:const Color(0xff6436a1),
-    surface:dark?surface:Colors.white);
+    surface:highContrast?Colors.black:dark?surface:Colors.white,
+    onSurface:dark?const Color(0xfffaf9ff):const Color(0xff18171c),
+    onSurfaceVariant:highContrast?Colors.white:dark?const Color(0xffd4d0dc):const Color(0xff45414e));
   return ThemeData(useMaterial3:true,colorScheme:colors,
+    textTheme:TextTheme(
+      titleMedium:TextStyle(fontSize:17,height:1.22,fontWeight:FontWeight.w600,color:colors.onSurface),
+      bodyLarge:TextStyle(fontSize:16,height:1.3,color:colors.onSurface),
+      bodyMedium:TextStyle(fontSize:15,height:1.3,color:colors.onSurfaceVariant),
+      labelLarge:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
+    textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(
+      minimumSize:const Size(48,48),textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))),
     scaffoldBackgroundColor:dark?const Color(0xff0c0b10):const Color(0xfff5f3fa),
     appBarTheme:const AppBarTheme(backgroundColor:Colors.transparent,surfaceTintColor:Colors.transparent,
       centerTitle:true,elevation:0),
-    listTileTheme:ListTileThemeData(iconColor:colors.primary,shape:const RoundedRectangleBorder(borderRadius:_panelRadius)),
+    listTileTheme:ListTileThemeData(minVerticalPadding:highContrast?16:8,iconColor:colors.primary,
+      titleTextStyle:TextStyle(fontSize:16,fontWeight:FontWeight.w500,color:colors.onSurface),
+      subtitleTextStyle:TextStyle(fontSize:14,height:1.3,color:colors.onSurfaceVariant),shape:const RoundedRectangleBorder(borderRadius:_panelRadius)),
     bottomSheetTheme:const BottomSheetThemeData(shape:RoundedRectangleBorder(
       borderRadius:BorderRadius.vertical(top:Radius.circular(26)))),
     snackBarTheme:const SnackBarThemeData(behavior:SnackBarBehavior.floating,

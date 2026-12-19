@@ -214,7 +214,7 @@ void main(){
     await tap('Choose photo');expect(find.text('Natural'),findsOneWidget);
     expect(find.byTooltip('Recommended'),findsOneWidget);
     expect(last['Profile'],0);
-    await tap('Frame');await tap('Fill');thumbs.clear();await tap('Looks');await options('Looks');await tap('Image type');
+    await tap('Frame');await tap('Fill');thumbs.clear();await tap('Profile');await options('Profile');await tap('Image type');
     final beforeBrowse=finals;
     expect(thumbs.isNotEmpty,true);
     expect(thumbs.length,lessThan(25));
@@ -243,7 +243,7 @@ void main(){
     await tester.tap(find.byTooltip('Remove Anime from favourites'));await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(jsonDecode(shelf)['stars/Profile'],isEmpty);
-    await options('Looks');await tap('Saved looks');
+    await options('Profile');await tap('Saved looks');
     expect(find.textContaining('Save your first'),findsOneWidget);
     await tap('Save current look');
     await tester.enterText(find.byType(TextField),'My look');
@@ -253,7 +253,7 @@ void main(){
     expect(bank['My look'].containsKey('fill'),false);
     bank['Legacy']={...bank['My look'],'Profile':1,'Brightness':13,'fill':0,'Border':50};
     savedLooks=jsonEncode(bank);
-    await options('Looks');await tap('Saved looks');
+    await options('Profile');await tap('Saved looks');
     expect(thumbs.last['previewWidth'],120);
     await tester.longPress(find.text('Legacy'));await tester.pumpAndSettle();
     expect(thumbs.last['previewWidth'],600);
@@ -269,7 +269,7 @@ void main(){
     await tester.tap(find.byTooltip('Redo'));await tester.pumpAndSettle();
     expect(last['Brightness'],13);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
-    await options('Looks');await tap('Saved looks');await tap('Legacy');
+    await options('Profile');await tap('Saved looks');await tap('Legacy');
     expect(last['Profile'],1);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last,old);
@@ -313,7 +313,17 @@ void main(){
     await tap('Atkinson');await tap('Done');
     expect(sent,false);
     expect(jsonDecode(shelf)['recent/Dither'],['Atkinson']);
+    await tap('Image settings');
+    expect(find.text('Adaptive sharpening'),findsOneWidget);
+    await tap('Adaptive sharpening');
+    await tester.tap(find.byTooltip('Adaptive sharpening +1'));
+    await tester.pumpAndSettle();
+    expect(last['Adaptive sharpening'],1);
+    await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
+    await tap('Dithering');
+    await tap('Done');
     await tap('Continue to send');
+    expect(find.text('Image settings'),findsOneWidget);
     expect(sent,false);
     await tap('Send to frame');
     expect(sent,true);
