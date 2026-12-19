@@ -36,7 +36,7 @@ class Look {
    return tablesOff||calibration<0||calibration>=panels.length?null:panels[calibration];
   }
   int[] mixer;
-  static final int REGIONAL=101,ORDERED=102;
+  static final int REGIONAL=101,ORDERED=102,GRADIENTS=103;
   int calibration=-1;
   int oled;boolean smartStrength;
   void resetDither(){
@@ -74,8 +74,9 @@ class Look {
     applyTable(pixels,map);
     return Serpentine.raster(pixels,mode,strength,edges(),profile==Profile.MANGA);
    }
-   if(!auto&&(mode==REGIONAL||mode==ORDERED)){
+   if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==GRADIENTS)){
     applyTable(pixels,map);
+    if(mode==GRADIENTS)return Regional.gradients(pixels,strength,edges(),profile==Profile.MANGA,smartStrength);
     if(profile!=Profile.MANGA)return Regional.calibrated(pixels,strength,edges(),smartStrength,profile==Profile.ANIME,mode==ORDERED);
     if(smartStrength)return Regional.smart(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME,mode==ORDERED);
     if(mode==ORDERED)return Regional.ordered(pixels,strength,edges(),profile==Profile.MANGA);

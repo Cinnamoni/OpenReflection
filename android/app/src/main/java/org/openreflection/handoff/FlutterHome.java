@@ -48,6 +48,7 @@ public final class FlutterHome extends TransferHost {
         Collections.addAll(names,Serpentine.names);
         names.add(Fingerprint.NAME);
         Collections.addAll(names,Fractal.names);
+        names.add(Main.modeName(Look.GRADIENTS));
         return names;
     }
     private Panel official;

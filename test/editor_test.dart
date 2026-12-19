@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -6,6 +7,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('random Adjust variants stay in range and preserve the original selection',(){
+    final base=app.editorDefaults(1)..addAll({'Brightness':60,'Contrast':40,'Strength':85,
+      '@count':1,'@tool':0,'@x0':123,'@y0':70,'@brightness':12,'@contrast':0,
+      '@saturation':0,'@radius':100,'@feather':70});
+    final saved={...base};
+    final random=math.Random(42);
+    final controls=['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening',
+      'Clarity','Exposure','S-curve','Lab range','Text protection','Selective'];
+    final switches=<num>{};
+    for(int i=0;i<50;i++){
+      final variant=app.randomAdjustDraft(base,controls,random);
+      for(final k in controls.where((k)=>k!='Selective')){
+        final limits=app.adjustments[k]??app.pro[k]!;
+        expect(variant[k],inInclusiveRange(limits[0],limits[1]));
+        if(k!='Text protection')expect(variant[k],isNot(base[k]));
+      }
+      for(final k in ['@brightness','@contrast','@saturation','@radius','@feather']){
+        expect(variant[k],isNot(base[k]));
+      }
+      switches.add(variant['Text protection']!);
+      for(final k in ['@x0','@y0','@tool','Profile','Dither','Color','Strength','zoom']){
+        expect(variant[k],base[k]);
+      }
+    }
+    expect(switches,containsAll([0,1]));
+    expect(base,saved);
+  });
   test('six scene recipes resolve matching tables and retain framing',(){
     final names=['Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
     final colours=['Amber Light','Leaf Green','Petal Pink','Shadow Detail','Neon Contrast','Poster Colour'];
@@ -258,7 +286,7 @@ void main(){
           case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'],'defaultColor':0,
             'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','',
               'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
-              'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8'],
+              'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'book':return book(0);
           case 'page':return book(call.arguments['page']);
@@ -434,7 +462,17 @@ void main(){
     expect(find.text('Auto suggestions'),findsOneWidget);
     final firstPass=scored.where((m)=>m['previewWidth']==300);
     final finalPass=scored.where((m)=>m['previewWidth']==600);
-    expect(firstPass.length,greaterThanOrEqualTo(10));
+    expect(firstPass.length,greaterThanOrEqualTo(20));
+    expect(firstPass.length.isEven,isTrue);
+    expect(firstPass.any((m)=>m['Dither']==13),isTrue);
+    final half=firstPass.length~/2;
+    for(int i=0;i<half;i++){
+      final a=firstPass.elementAt(i),b=firstPass.elementAt(i+half);
+      for(final k in ['Profile','Dither','Color','Strength','fill','zoom'])expect(b[k],a[k]);
+      for(final k in ['Brightness','Saturation','Contrast','Sharpness','Clarity','Adaptive sharpening']){
+        expect(b[k],isNot(a[k]));
+      }
+    }
     expect(scored.where((m)=>m['autoMetrics']==true).every((m)=>m['autoScene']=='illustration'),isTrue);
     expect(finalPass.length,inInclusiveRange(5,14));
     expect(find.byTooltip('Zoom preview'),findsNWidgets(5));

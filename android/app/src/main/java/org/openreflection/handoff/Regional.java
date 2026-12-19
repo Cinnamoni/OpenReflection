@@ -44,18 +44,23 @@ final class Regional {
     }
 
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart){
-        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null);
+        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false);
     }
 
     static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered){
-        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base());
+        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false);
     }
 
-    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks){
+    static byte[] gradients(int[] p,int strength,int edge,boolean mono,boolean smart){
+        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true);
+    }
+
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients){
         float[] adjustedInk=new float[3];
         int w=FrameTools.width(p),h=p.length/w;
         int[] src=p.clone();
-        if(adaptive||ordered&&!mono&&strength>0){
+        if(gradients)RegionalDetail.gradients(p,src,w);
+        else if(adaptive||ordered&&!mono&&strength>0){
             RegionalDetail.prepare(p,src,w,anime);
             if(adaptive&&anime&&w>=600)RegionalDetail.cells(src,w);
         }
@@ -88,7 +93,7 @@ final class Regional {
                         neutral=true;stroke=true;l=l<50?0:255;detail=0;
                     }
                 }
-                detail=Math.max(-16,Math.min(16,detail));
+                detail=gradients?0:Math.max(-16,Math.min(16,detail));
                 int target=inks!=null?(stroke&&anime&&neutral?Ultra.rgb(l,l,l):c):neutral?0xff000000|l*0x010101:SpectraRange.map(c);
                 int power=smart?Reflective.strength(strength,l,range,warm,stroke,anime):strength;
                 if(ordered){

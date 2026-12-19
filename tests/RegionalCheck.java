@@ -1,7 +1,45 @@
 package org.openreflection.handoff;
 import java.util.*;
 public class RegionalCheck {
+ static void gradients(){
+  int w=120;
+  int[] src=new int[w*160],dst=src.clone();
+  for(int i=0;i<src.length;i++)src[i]=i%w<60?0xff404040:0xff40b090;
+  RegionalDetail.gradients(src,dst,w);
+  assert Arrays.equals(src,dst):"crossed a colour boundary";
+  int mid=w*40+20;
+  src[mid]=0xff545454;
+  RegionalDetail.gradients(src,dst,w);
+  assert (dst[mid]&255)>64&&(dst[mid]&255)<84;
+  src[2]=0xff545454;
+  RegionalDetail.gradients(src,dst,w);
+  assert dst[0]!=src[0]&&dst[mid+3]==src[mid+3]&&dst[mid+2*w+1]==src[mid+2*w+1];
+  for(int i=0;i<src.length;i++)src[i]=Ultra.rgb(60+i%w,100+i%w+(i%2)*12,150);
+  RegionalDetail.gradients(src,dst,w);
+  long before=0,after=0;
+  for(int i=1;i<src.length;i++)if(i%w!=0){
+   before+=RegionalDetail.gap(src[i-1],src[i]);after+=RegionalDetail.gap(dst[i-1],dst[i]);
+  }
+  assert after<before/2;
+  Panel[] tables=OpenInk.tables(null);
+  for(boolean mono:new boolean[]{false,true}){
+   int[] modes=mono?ExtraDither.mono:ExtraDither.colour;
+   assert Serpentine.fromPicker(modes,modes.length+10)==Look.GRADIENTS;
+   Look v=new Look();Look.frameDefault(v,true);v.auto=false;v.mode=Look.GRADIENTS;
+   v.profile=mono?Profile.MANGA:Profile.STANDARD;
+   int[] pixels=src.clone();
+   byte[] raw=v.renderColor(pixels,tables,Studio.PAPER);
+   for(int i=0;i<pixels.length;i++){
+    int ink=Vision.ink(raw,i);
+    assert (!mono||ink<2)&&pixels[i]==Photo.palette[ink];
+   }
+   assert Arrays.equals(raw,v.renderColor(src.clone(),tables,Studio.PAPER));
+   v.mode=Look.REGIONAL;
+   assert !Arrays.equals(raw,v.renderColor(src.clone(),tables,Studio.PAPER));
+  }
+ }
  public static void main(String[] args){
+  gradients();
   int[] mix=new int[27];
   mix[0]=60;
   assert HueMixer.apply(0xffff0000,mix)==0xffffff00;

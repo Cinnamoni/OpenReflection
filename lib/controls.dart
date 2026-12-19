@@ -18,6 +18,7 @@ String _optionNote(String category,String name){
   }));
   if(category=='Dither')return switch(name){
     'Profile default'=>tr('Uses the image profile’s finish.'),
+    'Adaptive Gradients'=>norwegian?'Mykner lignende nabofarger for jevnere overganger.':'Softens nearby similar colours for smoother gradients.',
     'Adaptive regional'=>norwegian?'Bevarer konturer og jevner ut flater.':'Crisp contours and even fills.',
     'Adaptive ordered'=>norwegian?'Myke overganger med færre prikker.':'Smooth shading with fewer dots.',
     'No Dithering'=>norwegian?'Én farge per piksel.':'One pigment per pixel.',

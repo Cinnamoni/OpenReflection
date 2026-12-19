@@ -251,7 +251,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         if(!mono)add(base,profile:row['profile']=='Default'?'Nature':'Default');
         if(illustration||violet)add(base,profile:'Cel Shade',strength:100);
       }
-      for(final mode in ['Adaptive regional','Adaptive ordered']){
+      for(final mode in ['Adaptive regional','Adaptive ordered','Adaptive Gradients']){
         add(primary,mode:mode,smart:true);
       }
       if(!text){
@@ -337,6 +337,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
           if(ids.length==count)break;
         }
         return ids;
+      }
+      // Only expand the original first-pass list. Finalists are re-rendered
+      // from their stored values, never re-rolled at higher resolution.
+      final random=math.Random();
+      final controls=this.commands('Adjust');
+      final originalCount=candidates.length;
+      for(int i=0;i<originalCount;i++){
+        final variant=randomAdjustDraft(candidates[i],controls,random);
+        candidates.add(variant);
+        seen.add(jsonEncode(variant));
       }
       await evaluate(List.generate(candidates.length,(i)=>i),300,0,.58);
       if(!current())return;

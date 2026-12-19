@@ -1,5 +1,38 @@
 part of 'main.dart';
 
+// Keep the source draft and sample one nearby point in Adjust space.
+// Choose a different in-range integer even when a slider starts at a limit.
+Map<String,num> randomAdjustDraft(Map<String,num> draft,List<String> controls,math.Random random){
+  final copy={...draft};
+  void vary(String key,int low,int high,int radius){
+    final original=draft[key];
+    if(original==null)return;
+    final value=original.round().clamp(low,high).toInt();
+    final min=math.max(low,value-radius);
+    final max=math.min(high,value+radius);
+    final pick=min+random.nextInt(max-min);
+    copy[key]=pick>=value?pick+1:pick;
+  }
+  const radii={'Brightness':14,'Contrast':18,'Saturation':28,'Sharpness':32,
+    'Adaptive sharpening':32,'Clarity':26,'Exposure':4,'S-curve':32,'Lab range':28};
+  for(final key in controls){
+    if(key=='Selective'){
+      // Vary existing adjustments without inventing or moving a selection.
+      if((draft['@count']??0)>0){
+        for(final k in ['@brightness','@contrast','@saturation'])vary(k,-60,60,15);
+        vary('@feather',1,100,22);
+        if(draft['@tool']==0)vary('@radius',10,320,36);
+      }
+    }else if(key=='Text protection'){
+      copy[key]=random.nextBool()?1:0;
+    }else{
+      final limits=adjustments[key]??pro[key];
+      if(limits!=null)vary(key,limits[0],limits[1],radii[key]??(limits[1]-limits[0]));
+    }
+  }
+  return copy;
+}
+
 typedef _AutoRank=({int id,double score,double smooth,double vivid,String family});
 const _autoLabels=['Best score','Error diffusion','Ordered','Smoothest','Most vivid'];
 

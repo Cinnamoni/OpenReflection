@@ -27,6 +27,7 @@ const _nb=<String,String>{
   'Poster Colour':'Plakatfarger',
   'Keep bold shapes crisp and flat fills even.':'Bevar skarpe former og jevne fargeflater.',
   'Intensify saturated fills and separate light from dark.':'Fremhev mettede farger og skill lys fra mørke.',
+  'Adaptive Gradients':'Adaptive overganger',
   'Seascape':'Kystlandskap',
   'Blue skies, turquoise water and white surf.':'Blå himmel, turkist vann og hvitt bølgeskum.',
   'Theme':'Tema','Dark':'Mørkt','Light':'Lyst','Pure black backgrounds':'Helsvart bakgrunn',
@@ -246,6 +247,8 @@ String _guide(String name){
   if(name=='Spectra Ostromoukhov')return norwegian?'Tilpasser fargefordelingen etter lysstyrken.':'Changes diffusion weights with brightness for six inks.';
   if(name=='Adaptive ordered')return norwegian?'Jevne overganger med færre hvite prikker i fargede skygger.':
     'Smooth gradients with fewer white dots in coloured shadows.';
+  if(name=='Adaptive Gradients')return norwegian?'Blander lignende farger innenfor to piksler. Gir mykere kanter.':
+    'Blends similar colours within two pixels for smoother gradients and softer edges.';
   if(name=='Adaptive regional')return norwegian?'Beskytter konturer og jevner ut fargeflater.':
     'Protects outlines and smooths flat fills. Try this for illustrations.';
   if(name=='No Dithering')return norwegian?'Bruker én av seks farger per piksel uten blanding.':
