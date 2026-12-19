@@ -19,8 +19,8 @@ const _colourGuides={
 const _finishNames={'Profile default':'Automatic',
   'Adaptive regional':'Detailed','Adaptive ordered':'Clean','No Dithering':'Solid colours'};
 const _simpleTitles={'Profile':'Image type','Color':'Colours','Dither':'Image finish','OLED lift':'Brighten dark artwork','Strength':'Pattern intensity','Clarity':'Detail contrast'};
-const _firstFinishes=['Profile default','Adaptive regional','Adaptive ordered','Adaptive Gradients',
-  'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16'];
+const _firstFinishes=['Profile default','Adaptive regional','Adaptive ordered',
+  'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16','Adaptive Gradients'];
 
 String optionName(String category,String name,bool pro){
   if(pro)return name;
