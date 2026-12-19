@@ -55,7 +55,7 @@ extension _Navigation on _StudioState {
     final general=group=='Tools';
     final items=general?['Edit mode','Send','History',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),'Reset section'];
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
-      useSafeArea:true,backgroundColor:highContrast?Colors.black:surface,builder:(ctx)=>SafeArea(child:ListView(
+      useSafeArea:true,backgroundColor:surface,builder:(ctx)=>SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
           Padding(padding:const EdgeInsets.fromLTRB(4,0,4,12),
             child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
@@ -72,17 +72,17 @@ extension _Navigation on _StudioState {
             final active=key==tab||tab=='Adjust'&&key==adjust;
             return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:ListTile(
               onLongPress:sliders.containsKey(key)?()=>helpFor(key):null,
-              selected:active&&!disabled,selectedTileColor:_lilacWash,selectedColor:accent,
-              tileColor:disabled?Colors.white10:_interactive,enabled:!disabled,
+              selected:active&&!disabled,selectedTileColor:_lilacWash,selectedColor:_accentInk,
+              tileColor:disabled?_primaryText.withAlpha(20):_interactive,enabled:!disabled,
               leading:Icon(categories[key]??(switch(key){
                 'Send'=>Icons.nfc_outlined,'Edit mode'=>Icons.tune_outlined,'Saved looks'=>Icons.bookmarks_outlined,
                 'Official'=>Icons.photo_filter_outlined,'Open Reflection Frame'=>Icons.open_in_new_outlined,
                 'Reset'=>Icons.restart_alt_outlined,_=>Icons.linear_scale_outlined,
-              }),color:disabled?Colors.white54:accent),
+              }),color:disabled?_secondaryText:_accentInk),
               title:Text(!proEdit&&_simpleTitles.containsKey(key)?sectionName(key):tr(label)),subtitle:detail==null?(disabled?Text(tr('Wait for the preview')):null):Text(tr(detail)),
               trailing:Row(mainAxisSize:MainAxisSize.min,children:[
                 if(changed)const _ChangeDot(active:false),
-                Icon(disabled?Icons.info_outline:active?Icons.check_circle_outlined:Icons.chevron_right,color:disabled?Colors.white54:accent),
+                Icon(disabled?Icons.info_outline:active?Icons.check_circle_outlined:Icons.chevron_right,color:disabled?_secondaryText:_accentInk),
               ]),
               onTap:disabled?null:()=>Navigator.pop(ctx,key)));
           }),
@@ -140,7 +140,7 @@ extension _Navigation on _StudioState {
       Expanded(child:stale?TextButton(onPressed:()=>editorMenu(group),
         child:Text(tr(reason(adjust)??'Choose a setting'))):tools()),
       IconButton(tooltip:'${railName(group)} options',onPressed:()=>editorMenu(group),
-        icon:const Icon(Icons.tune_outlined,color:accent)),
+        icon:Icon(Icons.tune_outlined,color:_accentInk)),
     ]);
   }
 
@@ -160,8 +160,8 @@ extension _Navigation on _StudioState {
           child:Semantics(selected:key==section,child:TextButton(
             style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:1),
               minimumSize:const Size(48,60),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16)),
-              backgroundColor:key==section?accent:Colors.transparent,
-              foregroundColor:key==section?Colors.black:Colors.white),
+              backgroundColor:key==section?_accentInk:Colors.transparent,
+              foregroundColor:key==section?_onAccent:_primaryText),
             onLongPress:()=>helpFor(key),onPressed:()=>selectSection(key),
             child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
               SizedBox(width:42,child:Stack(alignment:Alignment.center,children:[

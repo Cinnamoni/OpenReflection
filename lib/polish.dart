@@ -3,7 +3,9 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
-  'Balanced':'Balansert',
+  'Theme':'Tema','Dark':'Mørkt','Light':'Lyst','Pure black backgrounds':'Helsvart bakgrunn',
+  'Could not save theme':'Kunne ikke lagre temaet',
+  'Reduced':'Redusert',
   'Match difficult Standard colours to nearby mixes of up to three inks.':'Tilpass vanskelige farger fra Standard til nærliggende blandinger av opptil tre pigmenter.',
   'Continue':'Fortsett','Save':'Lagre','Saving…':'Lagrer…','Retry':'Prøv igjen',
   'Frame hardware':'Rammemodell','Choose your frame':'Velg rammen din',
@@ -205,7 +207,7 @@ class _LoadingTile extends StatelessWidget{
     tween:Tween(begin:-2.0,end:2.0),duration:const Duration(milliseconds:850),
     builder:(_,v,child)=>DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
       begin:Alignment(v-1,-1),end:Alignment(v+1,1),
-      colors:const [Color(0xff292730),Color(0xff453c50),Color(0xff292730)]))));
+      colors:[_interactive,_lilacWash,_interactive]))));
 }
 
 String _guide(String name){

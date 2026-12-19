@@ -1,7 +1,7 @@
 part of 'main.dart';
 
 const _colourGuides={
-  'Balanced':'Match difficult Standard colours to nearby mixes of up to three inks.',
+  'Reduced':'Match difficult Standard colours to nearby mixes of up to three inks.',
   'Adaptive':'Blend six styles across the image using local colour, light and detail.',
   'Standard':'Original Prism 6 colours with deep shadows and rich reds.',
   'Portrait Soft':'Gentle contrast for warm, natural skin tones.',
@@ -70,8 +70,8 @@ class _TourState extends State<WelcomeTour>{
             final step=steps[i];
             return Center(child:SingleChildScrollView(padding:const EdgeInsets.all(28),child:Column(children:[
               Container(width:156,height:190,decoration:BoxDecoration(color:surface,
-                border:Border.all(color:accent,width:4),borderRadius:BorderRadius.circular(20)),
-                child:Icon(step.$1,size:80,color:accent)),
+                border:Border.all(color:_accentInk,width:4),borderRadius:BorderRadius.circular(20)),
+                child:Icon(step.$1,size:80,color:_accentInk)),
               const SizedBox(height:32),
               Text(tr(step.$2),textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height:14),
@@ -80,7 +80,7 @@ class _TourState extends State<WelcomeTour>{
           })),
         Row(mainAxisAlignment:MainAxisAlignment.center,children:[
           for(int i=0;i<steps.length;i++)Container(width:i==page?22:8,height:8,margin:const EdgeInsets.all(4),
-            decoration:BoxDecoration(color:i==page?accent:Colors.white30,borderRadius:BorderRadius.circular(6)))
+            decoration:BoxDecoration(color:i==page?_accentInk:_hairline,borderRadius:BorderRadius.circular(6)))
         ]),
         Padding(padding:const EdgeInsets.all(20),child:SizedBox(width:double.infinity,
           child:FilledButton(onPressed:last?close:(){pages.nextPage(duration:const Duration(milliseconds:250),curve:Curves.easeOut);},

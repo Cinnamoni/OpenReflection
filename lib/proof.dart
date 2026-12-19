@@ -55,8 +55,8 @@ class _ProofPairState extends State<_ProofPair>{
               ]))),
         ]));
       })))),
-      const Padding(padding:EdgeInsets.symmetric(vertical:8),
-        child:Text('Drag to compare · Pinch to zoom · Double-tap for 1:1',textAlign:TextAlign.center,style:TextStyle(color:Colors.white70))),
+      Padding(padding:const EdgeInsets.symmetric(vertical:8),
+        child:Text('Drag to compare · Pinch to zoom · Double-tap for 1:1',textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
       Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Row(children:[
         for(int i=0;i<2;i++)Expanded(child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
           Text(i==0?widget.first:widget.second,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center),
@@ -138,7 +138,7 @@ class _MixerState extends State<_Mixer>{
       ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.49),
         child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(14,4,14,8),child:Column(children:[
           Text(warn?'Pink stripes show estimated out-of-gamut colours':'Tap the photo to select a colour',
-            textAlign:TextAlign.center,style:const TextStyle(fontSize:13,color:Colors.white70)),
+            textAlign:TextAlign.center,style:TextStyle(fontSize:13,color:_secondaryText)),
           SizedBox(height:54,child:ListView.builder(controller:scroll,scrollDirection:Axis.horizontal,
             itemExtent:56,itemCount:labels.length,itemBuilder:(_,i)=>Semantics(selected:i==band,
               child:IconButton(tooltip:labels[i],onPressed:()=>setState(()=>band=i),

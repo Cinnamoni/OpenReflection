@@ -15,7 +15,7 @@ class _Shelf {
       final saved=jsonDecode(data);
       if(saved is Map){
         for(final e in saved.entries){
-          if(e.value is List)entries[e.key as String]=(e.value as List).whereType<String>().map((n)=>n=='Prism 6'?'Standard':n).toSet().toList();
+          if(e.value is List)entries[e.key as String]=(e.value as List).whereType<String>().map((n)=>n=='Prism 6'?'Standard':n=='Balanced'?'Reduced':n).toSet().toList();
         }
       }
     }on FormatException{entries.clear();}
@@ -127,9 +127,9 @@ class _OptionBrowserState extends State<_OptionBrowser>{
           if(widget.category=='Color'&&_colourGuides.containsKey(widget.names[id]))
             Padding(padding:const EdgeInsets.only(top:8),child:Text(
               tr(_colourGuides[widget.names[id]]!),
-              textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70))),
+              textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
           if(widget.category=='Dither')Padding(padding:const EdgeInsets.only(top:8),
-            child:Text(_guide(widget.names[id]),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70))),
+            child:Text(_guide(widget.names[id]),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
           const SizedBox(height:12),
           Flexible(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<Uint8List?>(
             future:image,builder:(_,snapshot){
@@ -223,7 +223,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             style:Theme.of(context).textTheme.bodySmall))),
         if(!profiles&&(list.length>9||personal))Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),hintText:tr('Search options'),
-            filled:true,fillColor:Colors.white10,isDense:true,
+            filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
           onChanged:(s){
             if(scroll.hasClients)scroll.jumpTo(0);
@@ -233,7 +233,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
           padding:const EdgeInsets.symmetric(horizontal:12),scrollDirection:Axis.horizontal,
           children:[for(final g in groups)Padding(padding:const EdgeInsets.symmetric(horizontal:3),
             child:ChoiceChip(label:Text(tr(g)),showCheckmark:false,selected:group==g,
-              selectedColor:accent,labelStyle:TextStyle(color:group==g?Colors.black:Colors.white),
+              selectedColor:_accentInk,labelStyle:TextStyle(color:group==g?_onAccent:_primaryText),
               onSelected:(_)=>filter(g)))])),
         Expanded(child:ids.isEmpty?Center(child:Padding(padding:const EdgeInsets.all(16),
           child:Text(looks&&list.isEmpty?'Save your first look to preview it on any photo.':
@@ -279,9 +279,9 @@ class _OptionTileState extends State<_OptionTile>{
     final name=sheet.label(id);
     final note=sheet.compactTiles?'':_optionNote(sheet.widget.category,sheet.widget.names[id]);
     return Semantics(selected:selected,button:true,
-      child:Material(clipBehavior:Clip.antiAlias,color:selected?_lilacWash:highContrast?Colors.black:_interactive,
+      child:Material(clipBehavior:Clip.antiAlias,color:selected?_lilacWash:highContrast?surface:_interactive,
         shape:RoundedRectangleBorder(borderRadius:_cardRadius,
-          side:BorderSide(color:selected?accent:highContrast?Colors.white:Colors.white12,width:selected||highContrast?2.5:1)),
+          side:BorderSide(color:selected?_accentInk:highContrast?_primaryText:_hairline,width:selected||highContrast?2.5:1)),
         child:InkWell(onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),
           child:Column(children:[
             AspectRatio(aspectRatio:.75,child:Stack(fit:StackFit.expand,children:[
@@ -309,10 +309,10 @@ class _OptionTileState extends State<_OptionTile>{
             ])),
             Expanded(child:Padding(padding:const EdgeInsets.fromLTRB(9,8,9,6),
               child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                Text(name,style:_cardTitle.copyWith(color:selected?accent:_primaryText)),
+                Text(name,style:_cardTitle.copyWith(color:selected?_accentInk:_primaryText)),
                 if(note.isNotEmpty)...[
                   const SizedBox(height:4),
-                  Text(note,style:_cardDetail.copyWith(color:highContrast?Colors.white:_secondaryText)),
+                  Text(note,style:_cardDetail.copyWith(color:highContrast?_primaryText:_secondaryText)),
                 ],
               ]))),
           ]))));

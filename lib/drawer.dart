@@ -37,7 +37,7 @@ extension _EditorDrawer on _StudioState {
       padding:const EdgeInsets.symmetric(horizontal:_inset,vertical:6),
       child:Align(alignment:Alignment.centerLeft,child:Text(explanation,
         key:const ValueKey('settingHint'),
-        style:TextStyle(fontSize:15,height:1.25,color:highContrast?Colors.white:_secondaryText))));
+        style:TextStyle(fontSize:15,height:1.25,color:highContrast?_primaryText:_secondaryText))));
   }
 
   void snapDrawer(int level){
@@ -51,7 +51,7 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
               TextButton.icon(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4)),onPressed:ready?pin:null,icon:const Icon(Icons.compare_outlined),label:Text(tr(reference==null?'Pin A':'Clear A'))),
               const SizedBox(width:4),Flexible(child:Text(tr('E Ink preview'),maxLines:2,overflow:TextOverflow.ellipsis)),Switch(value:values['paper']==1,
                 onChanged:(on)=>change({'paper':on?1:0})),
-              PopupMenuButton<int>(tooltip:tr('Loupe magnification'),icon:Icon(Icons.zoom_in_outlined,color:inspectMode?accent:null),
+              PopupMenuButton<int>(tooltip:tr('Loupe magnification'),icon:Icon(Icons.zoom_in_outlined,color:inspectMode?_accentInk:null),
                 initialValue:inspectMode?magnification:0,onSelected:(value)=>setState((){
                   inspectMode=value!=0;
                   if(inspectMode)magnification=value;
@@ -108,9 +108,9 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
         duration:moving?Duration.zero:_motion(ctx,190),curve:Curves.easeOutCubic,
         height:extent,clipBehavior:Clip.antiAlias,
         decoration:BoxDecoration(
-          color:highContrast?Colors.black:const Color(0xff1c1a23),
+          color:surface,
           borderRadius:const BorderRadius.vertical(top:Radius.circular(16)),
-          border:Border.all(color:highContrast?Colors.white:_hairline)),
+          border:Border.all(color:highContrast?_primaryText:_hairline)),
         child:Column(children:[
           Semantics(container:true,explicitChildNodes:true,label:tr('Editing drawer'),
             value:tr(['Collapsed','Compact','Expanded'][drawerLevel]),
@@ -134,7 +134,7 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
                 GestureDetector(behavior:HitTestBehavior.opaque,
                   onTap:()=>snapDrawer(drawerLevel==2?1:drawerLevel+1),
                   child:SizedBox(height:20,width:double.infinity,child:Center(child:Container(
-                    width:32,height:4,decoration:BoxDecoration(color:highContrast?Colors.white:Colors.white54,
+                    width:32,height:4,decoration:BoxDecoration(color:highContrast?_primaryText:_secondaryText,
                       borderRadius:BorderRadius.circular(4)))))),
                 Expanded(child:drawerHeader()),
               ])))),

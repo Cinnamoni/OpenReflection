@@ -119,14 +119,15 @@ void main(){
     expect(find.text('Done'),findsOneWidget);
   });
   testWidgets('Choose hardware once, change it in Settings and restore it on launch',(tester)async{
-    String model='';
+    String model='',theme='Dark';
     int writes=0;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
         case 'catalog':return {'Profile':['Default'],'Color':['Off'],'defaultColor':0,
           'Dither':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
-        case 'settings':return {'hardware':model,'presets':'{}'};
+        case 'settings':return {'hardware':model,'presets':'{}','appearance':theme};
+        case 'setAppearance':theme=call.arguments as String;return true;
         case 'setHardware':model=call.arguments as String;writes++;return true;
         case 'projects':return [];
       }
@@ -145,6 +146,15 @@ void main(){
     expect(model,'ringlet');
     await tap(find.byTooltip('Settings'));
     expect(find.text('Ringlet · 10″'),findsOneWidget);
+    expect(find.text('Dark'),findsOneWidget);
+    await tap(find.text('Theme'));
+    await tap(find.text('Light'));
+    expect(theme,'Light');
+    expect(Theme.of(tester.element(find.text('Theme'))).brightness,Brightness.light);
+    await tap(find.text('Theme'));
+    await tap(find.text('OLED'));
+    expect(theme,'OLED');
+    expect(Theme.of(tester.element(find.text('Theme'))).scaffoldBackgroundColor,Colors.black);
     await tap(find.text('Frame hardware'));
     await tap(find.text('Skipper · 13.3″'));
     await tap(find.text('Save'));
@@ -155,6 +165,7 @@ void main(){
     expect(find.text('Choose your frame'),findsNothing);
     expect(find.text('Choose photo'),findsOneWidget);
     expect(writes,2);
+    expect(Theme.of(tester.element(find.text('Choose photo'))).scaffoldBackgroundColor,Colors.black);
   });
   testWidgets('Projects restore edits and redo after leaving the editor',(tester)async{
     final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');

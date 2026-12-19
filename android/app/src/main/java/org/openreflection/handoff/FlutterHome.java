@@ -304,11 +304,18 @@ public final class FlutterHome extends TransferHost {
         case "manual":return manual(m);
         case "releaseScan":scanPixels=null;sampled=null;return true;
         case "sheet":return sheet(m);
+        case "setAppearance":{
+            String theme=(String)m.arguments;
+            if(!Arrays.asList("Dark","Light","OLED").contains(theme))throw new IllegalArgumentException();
+            prefs().edit().putString("appearance",theme).apply();
+            return true;
+        }
         case "setHardware":return selectHardware((String)m.arguments);
         case "settings":
             Map<String,Object> opts=new HashMap<>();
             for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","officialSupport","startOfficial","highContrast","confirmSend"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
+            opts.put("appearance",prefs().getString("appearance","Dark"));
             opts.put("hardware",prefs().getString("hardware",""));
             opts.put("officialAvailable",official!=null);
             List<String> banks=new ArrayList<>();

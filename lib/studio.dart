@@ -38,12 +38,12 @@ class _TapGuideState extends State<_TapGuide> with SingleTickerProviderStateMixi
     final v=Curves.easeInOut.transform(motion.value);
     return Stack(children:[
       Positioned(left:3,top:4,child:Container(width:42,height:55,
-        decoration:BoxDecoration(border:Border.all(color:Colors.white54,width:2),borderRadius:BorderRadius.circular(5)),
-        alignment:Alignment.topRight,child:const Icon(Icons.nfc_outlined,size:19,color:accent))),
+        decoration:BoxDecoration(border:Border.all(color:_secondaryText,width:2),borderRadius:BorderRadius.circular(5)),
+        alignment:Alignment.topRight,child:Icon(Icons.nfc_outlined,size:19,color:_accentInk))),
       Positioned(left:41-16*v,top:25-15*v,child:Container(width:25,height:42,
         decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(6),
-          border:Border.all(color:accent,width:2)),
-        child:const Icon(Icons.contactless_outlined,size:16,color:accent))),
+          border:Border.all(color:_accentInk,width:2)),
+        child:Icon(Icons.contactless_outlined,size:16,color:_accentInk))),
     ]);
   });
 }
@@ -90,7 +90,7 @@ class _ReviewState extends State<Review>{
     final sending=locked&&!preparing&&percent>=0;
     return Container(padding:const EdgeInsets.all(_inset),
       decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(24),
-        border:Border.all(color:Colors.white12)),
+        border:Border.all(color:_hairline)),
       child:Row(children:[
         SizedBox.square(dimension:68,child:AnimatedSwitcher(duration:const Duration(milliseconds:240),
           child:done?TweenAnimationBuilder<double>(duration:const Duration(milliseconds:320),
@@ -98,7 +98,7 @@ class _ReviewState extends State<Review>{
             child:const CircleAvatar(radius:31,backgroundColor:accent,child:Icon(Icons.check_rounded,size:38,color:Colors.black))):
           tap?const _TapGuide():
           sending?_TransferRing(percent):locked?const Center(child:CircularProgressIndicator()):
-            const Icon(Icons.nfc_rounded,size:40,color:accent))),
+            Icon(Icons.nfc_rounded,size:40,color:_accentInk))),
         const SizedBox(width:14),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Semantics(liveRegion:true,child:Text(tr(preparing?'Preparing…':done?'Photo sent':
@@ -110,7 +110,7 @@ class _ReviewState extends State<Review>{
               'Wait for the refresh, then return to Calibration to photograph the chart.':
               'Allow the frame to finish refreshing.'):tap?
               'Hold the back of your phone against the NFC mark until it vibrates.':eta!),
-              style:const TextStyle(color:Colors.white70,fontSize:14))),
+              style:TextStyle(color:_secondaryText,fontSize:14))),
         ])),
       ]));
   }
@@ -252,7 +252,7 @@ class _WorkspaceState extends State<Workspace>{
   Future<void> load()async{
     try{
       final opts=(await bridge.invokeMethod<Map>('settings'))!;
-      if(mounted)contrastMode.value=opts['highContrast']==true;
+      if(mounted){_readAppearance(opts);contrastMode.value=opts['highContrast']==true;}
       if(mounted)setState((){settings=opts;presets=jsonDecode(opts['presets']);});
     }catch(e){if(mounted)notice(context,e);}
   }
@@ -277,6 +277,28 @@ class _WorkspaceState extends State<Workspace>{
       }
     }finally{await bridge.invokeMethod('releaseScan');}
   });
+  Future<void> chooseTheme()async{
+    final next=await showModalBottomSheet<String>(context:context,useSafeArea:true,
+      builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(16,0,16,20),children:[
+        Text(tr('Theme'),style:Theme.of(ctx).textTheme.titleLarge),
+        const SizedBox(height:12),
+        for(final mode in _appearances)ListTile(
+          leading:Container(width:42,height:42,decoration:BoxDecoration(
+            borderRadius:BorderRadius.circular(12),border:Border.all(color:_hairline),
+            color:mode=='Light'?const Color(0xfff6f4fa):mode=='OLED'?Colors.black:const Color(0xff302c3b)),
+            child:Icon(mode=='Light'?Icons.light_mode_outlined:mode=='Dark'?Icons.dark_mode_outlined:Icons.contrast,
+              color:mode=='Light'?const Color(0xff63329e):accent)),
+          title:Text(tr(mode)),selected:appearance.value==mode,
+          subtitle:mode=='OLED'?Text(tr('Pure black backgrounds')):null,
+          trailing:appearance.value==mode?Icon(Icons.check_rounded,color:_accentInk):null,
+          onTap:()=>Navigator.pop(ctx,mode)),
+      ])));
+    if(!mounted||next==null||next==appearance.value)return;
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('setAppearance',next)!=true)throw StateError(tr('Could not save theme'));
+      appearance.value=next;
+    });
+  }
   Widget toggle(String key,String title)=>SwitchListTile(title:Text(tr(title)),value:settings[key]==true,
     onChanged:(v)=>task(()async{
       await bridge.invokeMethod('setting',{'key':key,'value':v});
@@ -291,6 +313,7 @@ class _WorkspaceState extends State<Workspace>{
       if(loading)const LinearProgressIndicator(),
       Expanded(child:ListView(padding:const EdgeInsets.all(_inset),children:[
         group([
+          rowTile(Icons.palette_outlined,'Theme',chooseTheme,detail:tr(appearance.value)),
           rowTile(Icons.devices_outlined,'Frame hardware',()async{
             if(await openPage<bool>(context,_FramePicker(current:settings['hardware']))==true&&mounted)await load();
           },detail:_frames[settings['hardware']]),

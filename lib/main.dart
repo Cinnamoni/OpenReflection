@@ -48,11 +48,13 @@ const categories = {
 final contrastMode=ValueNotifier<bool>(false);
 bool get highContrast=>contrastMode.value;
 void main() => runApp(ValueListenableBuilder<bool>(valueListenable:contrastMode,
-  builder:(_,contrast,child)=>MaterialApp(
+  builder:(_,contrast,child)=>ValueListenableBuilder<String>(valueListenable:appearance,
+  builder:(_,mode,child)=>MaterialApp(
   debugShowCheckedModeBanner:false,
-  theme:studioTheme(Brightness.dark),
+  theme:studioTheme(mode=='Light'?Brightness.light:Brightness.dark),
+  themeAnimationDuration:Duration.zero,
   home:const Studio(),
-)));
+))));
 
 class Studio extends StatefulWidget {
   const Studio({super.key});
@@ -383,6 +385,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       final data=await bridge.invokeMethod<Map>('catalog');
       final prefs=await bridge.invokeMethod<Map>('settings');
       if(!mounted)return;
+      _readAppearance(prefs);
       final model=prefs?['hardware'];
       if(!_frames.containsKey(model)){
         setState((){
@@ -651,7 +654,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       final selected=List.generate(names.length,(i)=>i).indexWhere((i)=>
         candidate(i).entries.every((e)=>base[e.key]==e.value));
       final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
-        useSafeArea:true,showDragHandle:true,backgroundColor:highContrast?Colors.black:surface,
+        useSafeArea:true,showDragHandle:true,backgroundColor:surface,
         builder:(_)=>_OptionBrowser('Looks',names,selected,candidate));
       if(!mounted||choice==null||ticket!=generation)return;
       if(choice<0){
@@ -684,7 +687,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       }};
     }
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
-      useSafeArea:true,showDragHandle:true,backgroundColor:highContrast?Colors.black:surface,
+      useSafeArea:true,showDragHandle:true,backgroundColor:surface,
       builder:(_)=>_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key)));
     if(choice==null||!mounted)return;
     change(candidate(choice));
@@ -820,12 +823,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     if(tab=='Dither'&&reason('Strength')==null)return precision('Strength',finish:true);
     if(tab=='Adjust')return precision(adjust);
     return ListTile(shape:RoundedRectangleBorder(borderRadius:_cardRadius),
-      tileColor:_interactive,onTap:browse,onLongPress:()=>helpFor(tab),leading:Icon(categories[tab],color:accent),
+      tileColor:_interactive,onTap:browse,onLongPress:()=>helpFor(tab),leading:Icon(categories[tab],color:_accentInk),
       title:Text(currentName(tab),maxLines:2,overflow:TextOverflow.ellipsis),
       trailing:tab=='Color'&&(catalog['Color'] as List).contains('Cel Colour')
         ?IconButton(tooltip:tr('Compare colours'),onPressed:ready&&!comparingInk?compareInk:null,
             icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.compare_outlined))
-        :const Icon(Icons.expand_more,color:accent));
+        :Icon(Icons.expand_more,color:_accentInk));
   }
   Widget summary()=>SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(14)*2.5),child:Row(children:[
     for(final key in ['Profile','Color','Dither'])
@@ -834,19 +837,19 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         child:Builder(builder:(context){
           final name=currentName(key);
           return Tooltip(message:'${sectionName(key)} · $name',child:Material(
-            color:tab==key?accent:_interactive,
+            color:tab==key?_accentInk:_interactive,
             borderRadius:_cardRadius,child:InkWell(
               borderRadius:_cardRadius,
               onTap:(){setState(()=>tab=key);browse();},
               child:Padding(padding:const EdgeInsets.symmetric(horizontal:5),
                 child:Center(child:RichText(textAlign:TextAlign.center,maxLines:2,
                   overflow:TextOverflow.ellipsis,textScaler:MediaQuery.textScalerOf(context),
-                  text:TextSpan(text:name,style:TextStyle(color:tab==key?Colors.black:Colors.white,
+                  text:TextSpan(text:name,style:TextStyle(color:tab==key?_onAccent:_primaryText,
                     fontSize:14,height:1.15,fontWeight:FontWeight.w600))))))));
         }))),
   ]));
 
-  Widget tray()=>Material(color:highContrast?Colors.black:const Color(0x661c1a23),
+  Widget tray()=>Material(color:surface,
     clipBehavior:Clip.antiAlias,borderRadius:_panelRadius,
     child:Column(mainAxisSize:MainAxisSize.min,children:[
             SizedBox(height:controlHeight(context),child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),
@@ -854,11 +857,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
                 switchInCurve:Curves.easeOutCubic,switchOutCurve:Curves.easeInCubic,
                 child:KeyedSubtree(key:ValueKey(tab),child:optionsBar()))))),
             inlineHint(),
-            const Divider(height:1,color:Colors.white38),
+            Divider(height:1,color:_hairline),
             sectionBar(),
           ]));
   @override Widget build(BuildContext context)=>Theme(
-    data:studioTheme(values.isEmpty?MediaQuery.platformBrightnessOf(context):Brightness.dark),
+    data:Theme.of(context),
     child:Builder(builder:(ctx){
       final page=studioBody(ctx);
       if(!launching||MediaQuery.disableAnimationsOf(ctx))return page;

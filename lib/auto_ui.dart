@@ -57,11 +57,11 @@ extension _AutoUI on _StudioState {
     return SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(15)*2.5),
       child:Row(children:[
         const SizedBox(width:8),
-        const Icon(Icons.auto_awesome_outlined,color:accent,size:19),
+        Icon(Icons.auto_awesome_outlined,color:_accentInk,size:19),
         const SizedBox(width:8),
         Expanded(child:Semantics(liveRegion:true,child:Text(stage,maxLines:2,
           overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w600)))),
-        if(autoWidth!=0)Text('$autoStep / $autoCount',style:const TextStyle(color:accent,fontSize:14)),
+        if(autoWidth!=0)Text('$autoStep / $autoCount',style:TextStyle(color:_accentInk,fontSize:14)),
         IconButton(tooltip:tr('Cancel Auto'),onPressed:cancelAuto,icon:const Icon(Icons.close_outlined)),
       ]));
   }
@@ -69,13 +69,13 @@ extension _AutoUI on _StudioState {
   Widget autoBanner(_AutoResults results){
     final i=results.selected;
     final profile=tr(_autoLabels[i]);
-    return Material(color:highContrast?Colors.black:_interactive,
+    return Material(color:highContrast?surface:_interactive,
       shape:RoundedRectangleBorder(borderRadius:_cardRadius,
-        side:BorderSide(color:highContrast?Colors.white:accent.withAlpha(95))),
+        side:BorderSide(color:highContrast?_primaryText:_accentInk.withAlpha(95))),
       child:SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(14)*2.5),
         child:Row(children:[
           const SizedBox(width:10),
-          const Icon(Icons.auto_awesome_outlined,color:accent,size:18),
+          Icon(Icons.auto_awesome_outlined,color:_accentInk,size:18),
           const SizedBox(width:8),
           Expanded(child:Semantics(liveRegion:true,child:Text('$profile · ${results.score(i)}',
             maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600)))),
@@ -92,7 +92,7 @@ extension _AutoUI on _StudioState {
     int? choice;
     try{
       choice=await showModalBottomSheet<int>(context:context,useSafeArea:true,
-        isScrollControlled:true,backgroundColor:highContrast?Colors.black:surface,
+        isScrollControlled:true,backgroundColor:surface,
         showDragHandle:true,builder:(ctx)=>SafeArea(child:SingleChildScrollView(
           padding:const EdgeInsets.fromLTRB(_inset,0,_inset,_inset),
           child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -101,7 +101,7 @@ extension _AutoUI on _StudioState {
               IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_outlined)),
             ]),
             Text('${results.drafts} ${tr("drafts")} · ${results.checks} ${tr("detailed checks")}',
-              style:const TextStyle(color:accent,fontSize:15,fontWeight:FontWeight.w600)),
+              style:TextStyle(color:_accentInk,fontSize:15,fontWeight:FontWeight.w600)),
             const SizedBox(height:6),
             Text(tr('Scores estimate colour accuracy, detail and smoothness. Tap a preview to zoom.'),
               style:Theme.of(ctx).textTheme.bodyMedium),
@@ -127,9 +127,9 @@ extension _AutoUI on _StudioState {
     final caption=optionName('Dither',mode,proEdit);
     return Padding(padding:const EdgeInsets.only(top:12),child:Semantics(selected:selected,
       child:Material(clipBehavior:Clip.antiAlias,
-        color:selected?_lilacWash:highContrast?Colors.black:_interactive,
+        color:selected?_lilacWash:highContrast?surface:_interactive,
         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(20),
-          side:BorderSide(color:selected?accent:highContrast?Colors.white:Colors.white12,width:selected?2:1)),
+          side:BorderSide(color:selected?_accentInk:highContrast?_primaryText:_hairline,width:selected?2:1)),
         child:InkWell(onTap:()=>Navigator.pop(ctx,i),child:Padding(
           padding:const EdgeInsets.all(12),child:Row(children:[
             SizedBox(width:MediaQuery.sizeOf(ctx).width<360?72:92,
@@ -148,19 +148,19 @@ extension _AutoUI on _StudioState {
             const SizedBox(width:12),
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Wrap(spacing:6,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
-                Text(results.score(i),style:const TextStyle(color:accent,fontSize:16,fontWeight:FontWeight.w700)),
-                Text(tr(_autoLabels[i]),style:const TextStyle(fontSize:13,color:accent)),
+                Text(results.score(i),style:TextStyle(color:_accentInk,fontSize:16,fontWeight:FontWeight.w700)),
+                Text(tr(_autoLabels[i]),style:TextStyle(fontSize:13,color:_accentInk)),
               ]),
               const SizedBox(height:4),
               Text(profile,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
               Text('$colour · $caption',style:Theme.of(ctx).textTheme.bodyMedium),
               const SizedBox(height:6),
               Text('${tr("Saturation")} ${edit["Saturation"]}% · ${tr("Strength")} ${edit["Strength"]}%',
-                style:const TextStyle(fontSize:13,color:Colors.white)),
+                style:TextStyle(fontSize:13,color:_primaryText)),
               const SizedBox(height:6),
               Wrap(spacing:5,crossAxisAlignment:WrapCrossAlignment.center,children:[
-                Icon(selected?Icons.check_circle_outlined:Icons.arrow_forward,size:17,color:accent),
-                Text(tr(selected?'Applied':'Apply'),style:const TextStyle(color:accent,fontWeight:FontWeight.w600)),
+                Icon(selected?Icons.check_circle_outlined:Icons.arrow_forward,size:17,color:_accentInk),
+                Text(tr(selected?'Applied':'Apply'),style:TextStyle(color:_accentInk,fontWeight:FontWeight.w600)),
               ]),
             ])),
           ]))))));

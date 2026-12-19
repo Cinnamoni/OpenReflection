@@ -2,7 +2,7 @@
 package org.openreflection.handoff;
 
 final class SpectraLooks {
- static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Balanced"};
+ static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Reduced"};
  static final String[] hints={
   "Original Prism 6 rendering with rich reds and deep shadows.",
   "Gentle contrast and warm, natural skin tones.",

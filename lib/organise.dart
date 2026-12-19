@@ -61,7 +61,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
           onChanged:(s)=>setState(()=>query=s.toLowerCase().trim()))),
         SizedBox(height:56,child:ListView(scrollDirection:Axis.horizontal,children:[
           IconButton(tooltip:tr('Favourites'),onPressed:()=>setState(()=>favourites=!favourites),
-            icon:Icon(favourites?Icons.favorite:Icons.favorite_border,color:accent)),
+            icon:Icon(favourites?Icons.favorite:Icons.favorite_border,color:_accentInk)),
           DropdownButton<String>(value:order,items:[for(final k in ['Recent','Name','Size'])DropdownMenuItem(value:k,child:Text(tr(k)))],
             onChanged:(s)=>setState(()=>order=s??'Recent')),
           const SizedBox(width:12),
@@ -70,7 +70,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
         Expanded(child:ListView.builder(itemCount:rows.length,itemBuilder:(_,i){
           final row=rows[i];final String id=row[0];final fields=info(id);
           void select()=>setState((){if(!marked.remove(id))marked.add(id);});
-          return ListTile(leading:marked.contains(id)?const Icon(Icons.check_circle,color:accent):
+          return ListTile(leading:marked.contains(id)?Icon(Icons.check_circle,color:_accentInk):
             row[2]==null?const Icon(Icons.photo_outlined):Image.memory(row[2],width:42,fit:BoxFit.cover),
             title:Text(_projectTitle(row,widget.tags),overflow:TextOverflow.ellipsis),
             subtitle:Text('${fields["album"]??tr("Unfiled")} · ${(bytes(row)/1048576).toStringAsFixed(1)} MB'),

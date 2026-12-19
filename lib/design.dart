@@ -5,25 +5,39 @@ const _gap=8.0;
 const _target=48.0;
 const _cardRadius=BorderRadius.all(Radius.circular(16));
 const accent=Color(0xffceadff);
-const surface=Color(0xff1c1a23);
-const _canvas=Color(0xff0c0b10);
-const _interactive=Color(0xff302c3b);
-const _primaryText=Color(0xfffaf9ff);
-const _secondaryText=Color(0xffc1bbcd);
-const _lilacWash=Color(0xff403253);
-const _hairline=Color(0x33ceadff);
+const _appearances=['Dark','Light','OLED'];
+final appearance=ValueNotifier<String>('Dark');
+void _readAppearance(Map? prefs){
+  final name=prefs?['appearance'];
+  appearance.value=_appearances.contains(name)?name as String:'Dark';
+}
+bool get _light=>appearance.value=='Light';
+bool get _oled=>appearance.value=='OLED';
+Color get _accentInk=>_light?const Color(0xff63329e):accent;
+Color get _onAccent=>_light?Colors.white:Colors.black;
+Color get surface=>_light?Colors.white:_oled||highContrast?Colors.black:const Color(0xff1c1a23);
+Color get _canvas=>_light?const Color(0xfff6f4fa):_oled||highContrast?Colors.black:const Color(0xff0c0b10);
+Color get _interactive=>_light?const Color(0xffefeaf6):_oled?const Color(0xff111014):const Color(0xff302c3b);
+Color get _primaryText=>_light?const Color(0xff1d1924):const Color(0xfffaf9ff);
+Color get _secondaryText=>highContrast?_primaryText:_light?const Color(0xff51485e):const Color(0xffc1bbcd);
+Color get _lilacWash=>_light?const Color(0xffe5d5ff):_oled?const Color(0xff231832):const Color(0xff403253);
+Color get _hairline=>highContrast?_primaryText:_light?const Color(0x40542d7a):_oled?const Color(0x55ceadff):const Color(0x33ceadff);
 const _sheetShape=RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(26)));
 const _panelRadius=BorderRadius.all(Radius.circular(20));
 
 ThemeData studioTheme(Brightness brightness){
-  if(highContrast)brightness=Brightness.dark;
+
   final dark=brightness==Brightness.dark;
   final colors=ColorScheme.fromSeed(seedColor:accent,brightness:brightness).copyWith(
-    onPrimary:dark?_canvas:Colors.white,
+    onPrimary:dark?Colors.black:Colors.white,
     primary:dark?accent:const Color(0xff6436a1),
-    surface:highContrast?Colors.black:dark?surface:Colors.white,
+    surface:dark?surface:Colors.white,
+    surfaceContainer: _oled?Colors.black:null,
+    surfaceContainerLow: _oled?Colors.black:null,
+    surfaceContainerHigh: _oled?_interactive:null,
+    surfaceTint: _oled?Colors.transparent:null,
     onSurface:dark?_primaryText:const Color(0xff18171c),
-    onSurfaceVariant:highContrast?Colors.white:dark?_secondaryText:const Color(0xff45414e));
+    onSurfaceVariant:highContrast?(dark?Colors.white:Colors.black):dark?_secondaryText:const Color(0xff45414e));
   return ThemeData(useMaterial3:true,colorScheme:colors,
     iconTheme:IconThemeData(size:23,color:colors.onSurface),
     primaryIconTheme:IconThemeData(size:23,color:colors.primary),
@@ -52,8 +66,10 @@ ThemeData studioTheme(Brightness brightness){
       labelLarge:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
     textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(
       minimumSize:const Size.square(_target),textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))),
-    scaffoldBackgroundColor:highContrast?Colors.black:dark?_canvas:const Color(0xfff5f3fa),
-    appBarTheme:AppBarTheme(titleTextStyle:TextStyle(fontSize:20,letterSpacing:-.35,
+    scaffoldBackgroundColor:dark?_canvas:highContrast?Colors.white:const Color(0xfff6f4fa),
+    appBarTheme:AppBarTheme(systemOverlayStyle:(dark?SystemUiOverlayStyle.light:SystemUiOverlayStyle.dark).copyWith(
+      statusBarColor:Colors.transparent,systemNavigationBarColor:colors.surface),
+      titleTextStyle:TextStyle(fontSize:20,letterSpacing:-.35,
         fontWeight:FontWeight.w600,color:colors.onSurface),
       iconTheme:IconThemeData(color:colors.onSurface,size:23),
       backgroundColor:Colors.transparent,surfaceTintColor:Colors.transparent,
@@ -81,7 +97,7 @@ class _TransferRing extends StatelessWidget{
     duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:170),
     builder:(_,value,__)=>Stack(alignment:Alignment.center,children:[
       SizedBox.square(dimension:60,child:CircularProgressIndicator(value:value,
-        backgroundColor:Colors.white12,strokeCap:StrokeCap.round,strokeWidth:5,
+        backgroundColor:_hairline,strokeCap:StrokeCap.round,strokeWidth:5,
         semanticsLabel:tr('Transfer progress'))),
       Text('$percent%',style:const TextStyle(fontWeight:FontWeight.bold)),
     ]));

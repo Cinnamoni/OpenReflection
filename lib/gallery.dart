@@ -13,9 +13,9 @@ class _Hills extends CustomPainter {
       ..lineTo(100,72)..lineTo(0,72)..close(),paint..color=accent);
     canvas.drawPath(Path()..moveTo(0,37)..quadraticBezierTo(31,70,62,48)
       ..quadraticBezierTo(86,31,100,40)..lineTo(100,72)..lineTo(0,72)..close(),
-      paint..color=_lilacWash);
+      paint..color=const Color(0xff403253));
     canvas.drawPath(Path()..moveTo(0,65)..quadraticBezierTo(60,38,100,68)
-      ..lineTo(100,72)..lineTo(0,72)..close(),paint..color=_interactive);
+      ..lineTo(100,72)..lineTo(0,72)..close(),paint..color=const Color(0xff302c3b));
     canvas.restore();
   }
   @override bool shouldRepaint(_Hills old)=>false;
@@ -29,11 +29,11 @@ extension _Gallery on _StudioState {
     return AnimatedScale(scale:cardPressed ? 0.985 : 1,duration:_motion(ctx,150),curve:Curves.easeOutCubic,
       child:Material(clipBehavior:Clip.antiAlias,
       shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(26),
-        side:BorderSide(color:highContrast?Colors.white:scheme.primary.withAlpha(62))),
+        side:BorderSide(color:highContrast?_primaryText:scheme.primary.withAlpha(62))),
       child:Ink(decoration:BoxDecoration(gradient:LinearGradient(
         begin:Alignment.topLeft,end:Alignment.bottomRight,
-        colors:highContrast?const [Colors.black,Colors.black]:dark?
-          const [_lilacWash,_interactive,surface]:const [Color(0xffede1ff),Colors.white])),
+        colors:highContrast||_oled?[surface,surface]:dark?
+          [_lilacWash,_interactive,surface]:const [Color(0xffede1ff),Colors.white])),
         child:InkWell(onTap:picking?null:catalog.isEmpty?load:pick,
           onHighlightChanged:(pressed){if(mounted)setState(()=>cardPressed=pressed);},
           child:Padding(padding:EdgeInsets.all(large?24:16),child:Column(children:[

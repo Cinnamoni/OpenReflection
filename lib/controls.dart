@@ -5,7 +5,7 @@ class _ChangeDot extends StatelessWidget{
   const _ChangeDot({required this.active});
   @override Widget build(BuildContext context)=>Semantics(label:tr('Modified'),
     child:Container(width:8,height:8,decoration:BoxDecoration(shape:BoxShape.circle,
-      color:active?Colors.black:accent)));
+      color:active?_onAccent:_accentInk)));
 }
 
 double controlHeight(BuildContext context)=>math.max(100.0,58+MediaQuery.textScalerOf(context).scale(16)*2.5);
@@ -104,17 +104,17 @@ extension _Precision on _StudioState {
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
       Expanded(child:Row(children:[
         Expanded(child:TextButton(
-          style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6),foregroundColor:Colors.white),
+          style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6),foregroundColor:_primaryText),
           onLongPress:()=>helpFor(finish?'Dither':key),onPressed:finish?browse:()=>editorMenu(sliderSection),
           child:Row(children:[
             if(modified(key))const Padding(padding:EdgeInsets.only(right:6),child:_ChangeDot(active:false)),
             Flexible(child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:16,height:1.1))),
-            const Icon(Icons.expand_more,size:20,color:accent),
+            Icon(Icons.expand_more,size:20,color:_accentInk),
           ]))),
         Tooltip(message:'$label · ${tr("Enter value")}',child:GestureDetector(onDoubleTap:reset,
           child:TextButton(onPressed:()=>exactValue(key),style:TextButton.styleFrom(
-            foregroundColor:accent,backgroundColor:highContrast?Colors.black:_interactive,
-            shape:const StadiumBorder(),side:const BorderSide(color:_hairline),
+            foregroundColor:_accentInk,backgroundColor:highContrast?surface:_interactive,
+            shape:const StadiumBorder(),side:BorderSide(color:_hairline),
             padding:const EdgeInsets.symmetric(horizontal:14)),
             child:Text(shown,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700))))),
       ])),
@@ -130,7 +130,7 @@ extension _Precision on _StudioState {
               activeTrackColor:Colors.transparent,inactiveTrackColor:Colors.transparent,
               thumbShape:const RoundSliderThumbShape(enabledThumbRadius:5,elevation:0,pressedElevation:1),
               overlayShape:const RoundSliderOverlayShape(overlayRadius:24),
-              thumbColor:accent,overlayColor:accent.withAlpha(36)),child:
+              thumbColor:_accentInk,overlayColor:_accentInk.withAlpha(36)),child:
             Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
               min:range.first.toDouble(),max:range[1].toDouble(),value:value.toDouble(),
               semanticFormatterCallback:(v)=>'$label ${v.round()}${percent?"%":""}',
@@ -164,7 +164,7 @@ extension _SendSummary on _StudioState {
         for(final key in [...choices,if(reason('Strength')==null)'Strength',
           if(commands('Dither').contains('Smoothing'))'Smoothing','Adaptive sharpening'])
           ListTile(title:Text(tr(key=='Color'?'Colours':key=='Dither'?'Dithering':key)),subtitle:Text(choices.contains(key)?currentName(key):'${values[key]!.round()}%',
-            style:const TextStyle(color:accent)),trailing:const Icon(Icons.chevron_right),
+            style:TextStyle(color:_accentInk)),trailing:const Icon(Icons.chevron_right),
             onTap:()=>select(key)),
       ]);
   }
@@ -193,7 +193,7 @@ extension _ContextHelp on _StudioState {
       scrollable:true,title:Text(_sections.contains(field)?railName(field):sectionName(field)),
       content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(tr(tip)),
-        if(range!=null)Text('${tr("Default")} · ${range.last}',style:const TextStyle(color:accent)),
+        if(range!=null)Text('${tr("Default")} · ${range.last}',style:TextStyle(color:_accentInk)),
         if(compare)Padding(padding:const EdgeInsets.only(top:12),child:Row(children:[
           for(int i=0;i<2;i++)Expanded(child:Column(children:[
             AspectRatio(aspectRatio:.75,child:FutureBuilder<Uint8List?>(future:images[i],
@@ -224,13 +224,13 @@ class _Graduations extends CustomPainter {
       final major=i%5==0||divisions<=10||i*2==divisions;
       final half=major?8.0:4.0;
       brush..strokeWidth=major?1.7:1.1
-        ..color=t>=math.min(home,value)&&t<=math.max(home,value)?accent:
-          contrast?Colors.white:major?_secondaryText:Colors.white38;
+        ..color=t>=math.min(home,value)&&t<=math.max(home,value)?_accentInk:
+          contrast?_primaryText:major?_secondaryText:_primaryText.withAlpha(100);
       canvas.drawLine(Offset(x(t),mid-half),Offset(x(t),mid+half),brush);
     }
-    canvas.drawCircle(Offset(x(home),mid+14),2.2,brush..color=Colors.white);
+    canvas.drawCircle(Offset(x(home),mid+14),2.2,brush..color=_primaryText);
     canvas.drawLine(Offset(x(value),mid-13),Offset(x(value),mid+13),
-      brush..strokeWidth=3.0..color=accent);
+      brush..strokeWidth=3.0..color=_accentInk);
   }
   @override bool shouldRepaint(_Graduations old)=>old.value!=value||old.home!=home||
     old.steps!=steps||old.rtl!=rtl||old.contrast!=contrast;

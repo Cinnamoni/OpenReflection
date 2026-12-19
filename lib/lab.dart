@@ -71,9 +71,9 @@ class _LabState extends State<_Lab>{
             child:ClipRect(child:Stack(fit:StackFit.expand,children:[
               if(images[i]==null)const _LoadingTile()else Transform.translate(offset:Offset(pan.dx*w,pan.dy*h),
                 child:Transform.scale(scale:zoom,child:Image.memory(images[i]!,fit:BoxFit.fill,filterQuality:FilterQuality.none))),
-              DecoratedBox(decoration:BoxDecoration(border:Border.all(color:active==i?accent:Colors.white24,width:active==i?3:1))),
-              Align(alignment:Alignment.topLeft,child:CircleAvatar(radius:14,backgroundColor:active==i?accent:Colors.black87,
-                child:Text('ABCD'[i],style:TextStyle(color:active==i?Colors.black:Colors.white)))),
+              DecoratedBox(decoration:BoxDecoration(border:Border.all(color:active==i?_accentInk:_hairline,width:active==i?3:1))),
+              Align(alignment:Alignment.topLeft,child:CircleAvatar(radius:14,backgroundColor:active==i?_accentInk:Colors.black87,
+                child:Text('ABCD'[i],style:TextStyle(color:active==i?_onAccent:Colors.white)))),
             ])))
           ]);
       })))),
