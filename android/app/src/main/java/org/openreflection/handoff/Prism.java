@@ -43,8 +43,13 @@ final class Prism {
         double peach=SpectraLooks.ramp((g-b-14)/16.)*warm*SpectraLooks.ramp((y-162)/42.);
         double weight=(1-SpectraLooks.ramp((span-170)/85.))*(1-.91*peach);
         double lift=scarlet*(shade+16)*(1-rose);
-        return Ultra.rgb(channel(r,weight*((r-y)*gain-shade+lift)),
-            channel(g,weight*((g-y)*gain-shade-28*rose)),
+        // Bright cyan was nearly unmodified at high saturation. Give blue
+        // more coverage relative to green and paper white. Fade across hue,
+        // highlights and shadows to avoid boundaries in sky gradients.
+        double sky=SpectraLooks.ramp((b-r-25)/112.)*SpectraLooks.ramp((g-r-10)/76.)
+            *SpectraLooks.ramp((b-g+26)/56.)*SpectraLooks.ramp((b-135)/96.);
+        return Ultra.rgb(channel(r,weight*((r-y)*gain-shade+lift)-.24*r*sky),
+            channel(g,weight*((g-y)*gain-shade-28*rose)-.48*g*sky),
             channel(b,weight*((b-y)*gain-shade-25*rose)));
     }
 }

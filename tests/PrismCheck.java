@@ -42,6 +42,23 @@ class PrismCheck {
             assert value>prior:"neutral clipping at "+i;
             prior=value;
         }
+        // Representative sky, horizon and ocean samples from a bright day.
+        for(int c:new int[]{0xff41cfff,0xff26a7fe,0xff42bdf6}){
+            int mapped=prism.mapped(c);
+            assert (mapped&255)>235;
+            assert (mapped>>8&255)<(c>>8&255)-40;
+            assert (mapped>>16&255)<=(c>>16&255);
+            int[] pixels=new int[300*400];
+            Arrays.fill(pixels,c);
+            Look look=new Look();
+            Look.frameDefault(look,true);
+            byte[] packed=look.renderColor(pixels,new Panel[]{prism},Studio.PAPER);
+            int blues=0;
+            for(int i=0;i<pixels.length;i++)if(Vision.ink(packed,i)==4)blues++;
+            System.out.printf("Sky/water %08x -> %08x blue %.2f%%%n",c,mapped,100.*blues/pixels.length);
+            assert blues>pixels.length/5;
+        }
+        assert Cartoon.distance(0xfff2fcfe,prism.mapped(0xfff2fcfe))<=10;
         int hair=prism.mapped(Ultra.rgb(82,65,60));
         assert (hair>>8&255)<54;
         int pink=prism.mapped(Ultra.rgb(223,191,181));
