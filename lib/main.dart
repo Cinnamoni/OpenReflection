@@ -74,7 +74,7 @@ class Studio extends StatefulWidget {
 }
 
 class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
-  late final snap=AnimationController(vsync:this,duration:const Duration(milliseconds:190));
+  late final AnimationController snap;
   bool get hasTexture=>original!=null&&original![0]>=0;
   void constrainFill(){
     if(values['fill']!=1||original==null)return;
@@ -311,7 +311,12 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     }
   }
   Map<String,num> get defaults=>editorDefaults(catalog['defaultColor']);
-  @override void initState(){super.initState();load();refreshProjects();}
+  @override void initState(){
+    super.initState();
+    snap=AnimationController(vsync:this,duration:const Duration(milliseconds:190));
+    load();
+    refreshProjects();
+  }
   @override void dispose(){timer?.cancel();snap.dispose();super.dispose();}
   void error(Object e){
     if(!mounted)return;
@@ -802,7 +807,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   Widget studioBody(BuildContext context){
     if(startupFailed)return Scaffold(body:Center(child:FilledButton(
       onPressed:(){setState(()=>startupFailed=false);load();},child:Text(tr('Retry')))));
-    if(hardware==null)return const Scaffold(body:Center(child:CircularProgressIndicator()));
+    if(hardware==null)return const Scaffold(body:Center(child:Icon(Icons.photo_outlined,size:48)));
     if(hardware=='')return _FramePicker(onSaved:load);
     return editorBody(context);
   }
