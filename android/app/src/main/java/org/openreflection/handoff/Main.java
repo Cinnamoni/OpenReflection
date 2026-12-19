@@ -1144,7 +1144,7 @@ public class Main extends Activity {
       cache.hit=true;p=cache.prepared.clone();
     }else{
     if(cache!=null)p=p.clone();
-    boolean guard=!v.pc&&selected!=Profile.MANGA;
+    boolean guard=!v.pc&&selected!=Profile.MANGA&&v.calibration!=Main.labels.length;
     for(int y=Math.max(0,Math.round(v.y-h));y<Math.min(height,Math.round(v.y+h));y++){
      FrameTools.checkpoint(y);
      for(int x=Math.max(0,Math.round(v.x-w));x<Math.min(width,Math.round(v.x+w));x++){

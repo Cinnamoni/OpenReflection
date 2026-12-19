@@ -48,10 +48,11 @@ Map<String,num> editorDefaults(int colour)=>{
     'Profile':0,'Color':colour,'Dither':0,'Texture':0,
     'light':0,'distanceSim':0,'Filter':0,'rotation':0,'flip':0,'fill':0,'zoom':1,'x':0,'y':0,'paper':0,
     for(final e in {...adjustments,...details,...pro}.entries)e.key:e.value.last,
-    'Saturation':105,'Contrast':102,'Sharpness':5,'Adaptive sharpening':10,'Clarity':5,
+    if(colour!=16)...{'Saturation':105,'Contrast':102,'Sharpness':5,'Adaptive sharpening':10,'Clarity':5},
   };
 
 Map<String,num>? officialDefaults(Map catalog){
   final index=(catalog['Color'] as List).indexOf('Official');
-  return index>0?editorDefaults(index):null;
+  return index>0?{...editorDefaults(index),'Saturation':100,'Contrast':100,
+    'Sharpness':0,'Adaptive sharpening':0,'Clarity':0}:null;
 }
