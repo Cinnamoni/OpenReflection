@@ -76,6 +76,7 @@ class Look {
    }
    if(!auto&&(mode==REGIONAL||mode==ORDERED)){
     applyTable(pixels,map);
+    if(mode==REGIONAL&&profile==Profile.STANDARD)return Regional.standard(pixels,strength,edges(),smartStrength);
     if(smartStrength)return Regional.smart(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME,mode==ORDERED);
     if(mode==ORDERED)return Regional.ordered(pixels,strength,edges(),profile==Profile.MANGA);
     return Regional.raster(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME);

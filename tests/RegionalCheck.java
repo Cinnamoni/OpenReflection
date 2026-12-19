@@ -15,6 +15,25 @@ public class RegionalCheck {
   mix[1]=0;mix[2]=100;
   assert HueMixer.apply(0xffff0000,mix)==-1;
   Panel[] tables=OpenInk.tables(null);
+  // Compare simulated paper channels, not the RGB preview swatches.
+  for(int sample:new int[]{0xff41cfff,0xffb575b1,0xffecd16f,0xff5b6f84,0xffc696be,0xff508240}){
+    int[] flat=new int[300*400];
+    Arrays.fill(flat,sample);
+    Look test=new Look();
+    Look.frameDefault(test,true);
+    byte[] reference=test.renderColor(flat.clone(),tables,Studio.PAPER);
+    test.auto=false;test.mode=Look.REGIONAL;
+    byte[] result=test.renderColor(flat,tables,Studio.PAPER);
+    for(int shift=0;shift<=16;shift+=8){
+      long delta=0;
+      for(int i=0;i<flat.length;i++){
+        int ink=Vision.ink(result,i);
+        assert flat[i]==Photo.palette[ink];
+        delta+=(Studio.PAPER[ink]>>shift&255)-(Studio.PAPER[Vision.ink(reference,i)]>>shift&255);
+      }
+      assert Math.abs(delta)<2L*flat.length:Integer.toHexString(sample)+" channel "+shift;
+    }
+  }
   Look v=new Look();v.auto=false;v.mode=Look.REGIONAL;v.strength=100;
   int[] pixels=new int[19200];
   Random ran=new Random(123);

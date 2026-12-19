@@ -43,6 +43,15 @@ final class Regional {
     }
 
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart){
+        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null);
+    }
+
+    static byte[] standard(int[] p,int strength,int edge,boolean smart){
+        return render(p,strength,edge,false,false,true,false,smart,Prism.base());
+    }
+
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks){
+        float[] adjustedInk=new float[3];
         int w=FrameTools.width(p),h=p.length/w;
         int[] src=p.clone();
         if(adaptive||ordered&&!mono&&strength>0){
@@ -79,7 +88,7 @@ final class Regional {
                     }
                 }
                 detail=Math.max(-16,Math.min(16,detail));
-                int target=neutral?0xff000000|l*0x010101:SpectraRange.map(c);
+                int target=inks!=null?c:neutral?0xff000000|l*0x010101:SpectraRange.map(c);
                 int power=smart?Reflective.strength(strength,l,range,warm,stroke,anime):strength;
                 if(ordered){
                     // A single phase across the whole frame prevents visible
@@ -98,52 +107,72 @@ final class Regional {
                     raw[i/2]|=(byte)(Photo.codes[pick]<<((i&1)==0?4:0));
                     continue;
                 }
-                // Back off near white/black without applying a second calibration.
-                int endpoint=neutral?Math.min(l,255-l):255-Math.max(share(target,1),share(target,0));
-                float smooth=Math.max(0,1-range/42f);
-                float incoming=stroke?.18f:1f-.15f*smooth*Math.max(0,1-endpoint/29f);
-                boolean coherent=(!warm||r-bl>=36)&&!neutral&&range<24&&strength>=70;
-                if(warm&&r-bl<36)incoming*=1-(adaptive?.05f:.025f)*smooth*Math.min(1,endpoint/36f);
-                float mean=(row[q]+row[q+1]+row[q+2])/3;
-                for(int k=0;k<3;k++){
-                    float error=neutral?mean:warm&&!coherent?.7f*row[q+k]+.3f*mean:row[q+k];
-                    int adjusted=Math.round((target>>(16-8*k)&255)+detail+incoming*error);
-                    rgb[k]=coherent?Math.max(-128,Math.min(383,adjusted)):Render.clip(adjusted);
-                }
-                // Spread close choices evenly in flat areas. Fade the bias at edges.
-                float bias=smooth*(Render.bayer[(y&7)*8+(x&7)]-32)*12*power/100;
-                // Reduce grid imprint in soft colour gradients without
-                // disturbing the diffusion weights or neutral screens.
-                if(adaptive&&!mono&&!anime&&!neutral&&!warm){
-                    // Saturated mixes rely on regular spacing for accurate coverage.
-                    float muted=Math.max(0,Math.min(1,(72-Cartoon.spread(r,g,bl))/36f));
-                    bias*=1-.30f*smooth*muted;
-                }
-                // Use the same lower-contrast ink support as ordered screening,
-                // but still distribute residuals through the diffusion kernel.
-                // Keep subtle warm gradients and neutral ramps on their own paths.
-                boolean protect=adaptive&&!neutral&&strength>=70&&(!warm||r-bl>=36);
-                boolean soften=protect&&range<36&&Cartoon.spread(r,g,bl)>12;
-                if(soften)InkScreen.separate(target,coverage);
-                int win=0,best=Integer.MAX_VALUE;
-                for(int j=0;j<(neutral?2:6);j++){
-                    int area=soften?coverage[j]:share(target,j);
-                    if((soften&&area==0)||(coherent&&area<=(endpoint<90?8:2)))continue;
-                    int ink=Photo.palette[j],dr=rgb[0]-(ink>>16&255),dg=rgb[1]-(ink>>8&255),db=rgb[2]-(ink&255);
-                    int score=3*dr*dr+4*dg*dg+2*db*db;
-                    if(warm&&(j==4||j==5))score+=14000;
-                    score+=(int)(bias*Quality.luma(ink));
-                    if(protect){
-                        // Penalise rare, high-contrast inks in smooth mixtures.
-                        int contrast=Quality.luma(ink)-l;
-                        float rarity=Math.max(0,1-area/48f);
-                        score+=(int)(smooth*rarity*contrast*contrast*(anime?.55f:.25f));
-                        if(anime&&range<36&&area==0)continue;
-                        if(soften)score+=(int)(smooth*contrast*contrast*(warm?.15f:.9f));
+                int win;
+                if(inks!=null){
+                    // Already mapped once by Look. Use the same ink coordinates
+                    // as Automatic for both quantization and the residual.
+                    int key=0;
+                    float grey=0;
+                    for(int k=0;k<3;k++){
+                        float v=(c>>(16-8*k)&255)+detail+row[q+k];
+                        adjustedInk[k]=Math.max(0,Math.min(255,v));
+                        key=(key<<6)|((int)adjustedInk[k]>>2);
                     }
-                    if(score<best){best=score;win=j;}
+                    if(SpectraRange.neutral(c)){
+                        grey=(54*adjustedInk[0]+183*adjustedInk[1]+19*adjustedInk[2])/256f;
+                        if(c==-1||c==0xff000000)grey=c&255;
+                        adjustedInk[0]=adjustedInk[1]=adjustedInk[2]=grey;
+                        win=grey>=127.5f?1:0;
+                    }else win=inks.choose(key);
+                }else{
+                    // Back off near white/black without applying a second calibration.
+                    int endpoint=neutral?Math.min(l,255-l):255-Math.max(share(target,1),share(target,0));
+                    float smooth=Math.max(0,1-range/42f);
+                    float incoming=stroke?.18f:1f-.15f*smooth*Math.max(0,1-endpoint/29f);
+                    boolean coherent=(!warm||r-bl>=36)&&!neutral&&range<24&&strength>=70;
+                    if(warm&&r-bl<36)incoming*=1-(adaptive?.05f:.025f)*smooth*Math.min(1,endpoint/36f);
+                    float mean=(row[q]+row[q+1]+row[q+2])/3;
+                    for(int k=0;k<3;k++){
+                        float error=neutral?mean:warm&&!coherent?.7f*row[q+k]+.3f*mean:row[q+k];
+                        int adjusted=Math.round((target>>(16-8*k)&255)+detail+incoming*error);
+                        rgb[k]=coherent?Math.max(-128,Math.min(383,adjusted)):Render.clip(adjusted);
+                    }
+                    // Spread close choices evenly in flat areas. Fade the bias at edges.
+                    float bias=smooth*(Render.bayer[(y&7)*8+(x&7)]-32)*12*power/100;
+                    // Reduce grid imprint in soft colour gradients without
+                    // disturbing the diffusion weights or neutral screens.
+                    if(adaptive&&!mono&&!anime&&!neutral&&!warm){
+                        // Saturated mixes rely on regular spacing for accurate coverage.
+                        float muted=Math.max(0,Math.min(1,(72-Cartoon.spread(r,g,bl))/36f));
+                        bias*=1-.30f*smooth*muted;
+                    }
+                    // Use the same lower-contrast ink support as ordered screening,
+                    // but still distribute residuals through the diffusion kernel.
+                    // Keep subtle warm gradients and neutral ramps on their own paths.
+                    boolean protect=adaptive&&!neutral&&strength>=70&&(!warm||r-bl>=36);
+                    boolean soften=protect&&range<36&&Cartoon.spread(r,g,bl)>12;
+                    if(soften)InkScreen.separate(target,coverage);
+                    win=0;
+                    int best=Integer.MAX_VALUE;
+                    for(int j=0;j<(neutral?2:6);j++){
+                        int area=soften?coverage[j]:share(target,j);
+                        if((soften&&area==0)||(coherent&&area<=(endpoint<90?8:2)))continue;
+                        int ink=Photo.palette[j],dr=rgb[0]-(ink>>16&255),dg=rgb[1]-(ink>>8&255),db=rgb[2]-(ink&255);
+                        int score=3*dr*dr+4*dg*dg+2*db*db;
+                        if(warm&&(j==4||j==5))score+=14000;
+                        score+=(int)(bias*Quality.luma(ink));
+                        if(protect){
+                            // Penalise rare, high-contrast inks in smooth mixtures.
+                            int contrast=Quality.luma(ink)-l;
+                            float rarity=Math.max(0,1-area/48f);
+                            score+=(int)(smooth*rarity*contrast*contrast*(anime?.55f:.25f));
+                            if(anime&&range<36&&area==0)continue;
+                            if(soften)score+=(int)(smooth*contrast*contrast*(warm?.15f:.9f));
+                        }
+                        if(score<best){best=score;win=j;}
+                    }
+                    if(!neutral)win=SpectraRange.constrain(target,rgb,win);
                 }
-                if(!neutral)win=SpectraRange.constrain(target,rgb,win);
                 int color=p[i]=Photo.palette[win];
                 raw[i/2]|=(byte)(Photo.codes[win]<<((i&1)==0?4:0));
                 int[] kernel=Render.kernels[0];
@@ -171,7 +200,7 @@ final class Regional {
                     int dx=dir*kernel[j],dy=kernel[j+1];
                     float weight=kernel[j+2]*power*weights[j/3]*redirect*(stroke?.3f:1f)/1600f;
                     float[] dest=dy==0?row:next;
-                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=weight*(rgb[k]-(color>>(16-8*k)&255));
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=weight*(inks==null?rgb[k]-(color>>(16-8*k)&255):adjustedInk[k]-inks.component(win,k));
                 }
             }
             float[] tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
