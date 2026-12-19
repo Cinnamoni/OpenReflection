@@ -43,6 +43,10 @@ void main(){
     expect(app.unavailableControl('Pattern size','Bayer 8 × 8'),isNotNull);
     expect(app.unavailableControl('Pattern size','Honeycomb'),isNull);
     expect(app.unavailableControl('Pattern size','Fingerprint'),isNull);
+    for(final mode in ['Fractal Adaptive','Fractal Miniature']){
+      expect(app.unavailableControl('Pattern size',mode),isNull);
+      expect(app.unavailableControl('Pattern size',mode,pc:true),isNotNull);
+    }
     expect(app.editorDefaults(1)['Adaptive sharpening'],0);
     expect(app.unavailableControl('Smart strength','Adaptive ordered'),isNull);
     expect(app.unavailableControl('Smart strength','Atkinson'),isNotNull);

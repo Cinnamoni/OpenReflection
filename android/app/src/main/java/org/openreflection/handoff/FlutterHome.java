@@ -47,6 +47,7 @@ public final class FlutterHome extends TransferHost {
         names.add(""); // Reserved legacy slot. Never reuse this index.
         Collections.addAll(names,Serpentine.names);
         names.add(Fingerprint.NAME);
+        Collections.addAll(names,Fractal.names);
         return names;
     }
     private Panel official;

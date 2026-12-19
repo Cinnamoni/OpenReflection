@@ -3,6 +3,9 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Smaller patterns near edges.':'Mindre mønstre langs kanter.',
+  'Tiny copies of your image.':'Små kopier av bildet ditt.',
+  'Choose Honeycomb, Star Tone, Sakura, Fingerprint or a fractal pattern':'Velg Honeycomb, Star Tone, Sakura, Fingerprint eller et fraktalmønster',
   'Modified':'Endret','High contrast':'Høy kontrast','Image settings':'Bildeinnstillinger',
   'Dithering':'Rastrering','Enter value':'Skriv inn verdi','Current':'Nåværende','Close':'Lukk',
   'Enter a whole number in range':'Skriv inn et heltall innenfor området',
@@ -183,6 +186,8 @@ class _LoadingTile extends StatelessWidget{
 }
 
 String _guide(String name){
+  if(name=='Fractal Adaptive')return norwegian?'Mønsteret deles opp nær detaljer. Start med 16 piksler.':'Photo patterns shrink around detail. Start with a 16 px maximum.';
+  if(name=='Fractal Miniature')return norwegian?'Gjentar silhuetten av bildet. Prøv 24–32 piksler for tydeligere kopier.':'Repeats a silhouette of the photo. Try 24–32 px for clearer copies.';
   if(name=='Fingerprint')return norwegian?'Buede linjer, løkker og virvler. Juster mønsterstørrelsen for større avstand.':'Curved ridges, loops and whorls. Increase Pattern size for wider spacing.';
   if(name=='Kuwahara + Jarvis')return norwegian?'Jevner ut fargeflater før Jarvis-rastrering. Juster Utjevning i innstillingene for rastrering.':'Smooth colour fills before serpentine Jarvis. Adjust Smoothing in the image finish options.';
   if(name=='Serpentine Jarvis')return norwegian?'Fordeler fargefeil på tolv naboer for myke overganger.':'Wide 12-neighbour diffusion for soft gradients.';

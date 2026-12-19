@@ -5,6 +5,8 @@ final class OptionGuide {
    if(name.startsWith(SpectraLooks.names[i]))return SpectraLooks.hints[i];
   if(tab==EditorTabs.TEXTURE)for(int i=0;i<Texture.names.length;i++)if(name.equals(Texture.names[i]))return Texture.info[i];
   if(tab==4)for(int i=0;i<Serpentine.names.length;i++)if(name.equals(Serpentine.names[i]))return Serpentine.hints[i];
+  if(tab==4&&Fractal.names[0].equals(name))return "Smaller photo patterns around edges and larger ones in flat areas.";
+  if(tab==4&&Fractal.names[1].equals(name))return "Repeat a silhouette of your photo. Try 24–32 px for larger copies.";
   if(tab==4&&Fingerprint.NAME.equals(name))return "Flowing ridges, loops and whorls. Change pattern size for wider ridges.";
   if(tab==4&&name.equals("Default"))return "Use Standard with default dithering. Keep calibration and image adjustments.";
   if(name.equals("Default"))return "Restore neutral settings and keep your crop.";

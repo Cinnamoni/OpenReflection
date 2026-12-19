@@ -61,7 +61,7 @@ public class Main extends Activity {
   Look.frameDefault(s,panel!=null);
   return s;
  }
- static String modeName(int mode){return mode==Fingerprint.MODE?Fingerprint.NAME:Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
+ static String modeName(int mode){return Fractal.valid(mode)?Fractal.names[mode-Fractal.ADAPTIVE]:mode==Fingerprint.MODE?Fingerprint.NAME:Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
  private static class Mark{
   String text;int color;float x,y,size=1;
   Mark copy(){Mark m=new Mark();m.text=text;m.color=color;m.x=x;m.y=y;m.size=size;return m;}

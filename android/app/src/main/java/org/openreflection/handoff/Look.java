@@ -5,7 +5,7 @@ class Look {
   Profile preparationProfile(){
    return pc||(wash()&&profile==Profile.KUWAHARA)?Profile.STANDARD:profile;
   }
-  boolean geometric(){return !pc&&!auto&&(Geometry.valid(mode)||mode==Fingerprint.MODE);}
+  boolean geometric(){return !pc&&!auto&&(Geometry.valid(mode)||mode==Fingerprint.MODE||Fractal.valid(mode));}
   // Encoded Default variant keeps the panel baseline independent of optional
   // camera corrections and the experimental engine.
   static final int BASE=15;

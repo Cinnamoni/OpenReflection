@@ -50,8 +50,59 @@ class GeometryCheck {
   for(int i=0;i<src.length;i++)assert src[i]==Photo.palette[Vision.ink(wire,i)];
   System.out.println("Adaptive sharpening, Fingerprint coverage, preset and full wire raster passed");
  }
+ static void fractals(){
+  int[] photo=new int[120*160];
+  for(int i=0;i<photo.length;i++)photo[i]=i%120<60?0xff222222:0xffdddddd;
+  byte[] miniature=Fractal.screen(photo,Fractal.MINIATURE,16);
+  boolean[] seen=new boolean[256];
+  for(int y=0;y<16;y++)for(int x=0;x<16;x++){
+   int rank=miniature[y*120+x]&255;
+   assert !seen[rank];seen[rank]=true;
+   assert (rank<128)==(x<8);
+  }
+  byte[] adaptive=Fractal.screen(photo,Fractal.ADAPTIVE,16);
+  assert !Arrays.equals(miniature,adaptive);
+  // Edge at x=60 splits the parent at 48 into 8 and 4 pixel cells.
+  boolean[] small=new boolean[16];
+  for(int y=0;y<4;y++)for(int x=56;x<60;x++){
+   int bucket=(adaptive[y*120+x]&255)/16;
+   assert !small[bucket];small[bucket]=true;
+  }
+  Panel[] bank=OpenInk.tables(null);
+  for(int mode:new int[]{Fractal.ADAPTIVE,Fractal.MINIATURE}){
+   for(int[] ids:new int[][]{ExtraDither.colour,ExtraDither.mono})
+    assert Serpentine.fromPicker(ids,ids.length+8+mode-Fractal.ADAPTIVE)==mode;
+   for(int size=4;size<=32;size++){
+    byte[] a=Fractal.screen(photo,mode,size);
+    assert Arrays.equals(a,Fractal.screen(photo,mode,size));
+   }
+   int[] flat=new int[120*160];Arrays.fill(flat,0xff808080);
+   byte[] off=ScreenTone.raster(flat.clone(),mode,0,true,16);
+   for(byte b:off)assert b==off[0];
+   byte[] on=ScreenTone.raster(flat,mode,100,true,16);
+   assert !Arrays.equals(on,off);
+   for(byte b:on)assert (b&0xee)==0;
+   Look v=new Look();Look.frameDefault(v,true);v.auto=false;v.mode=mode;
+   v.patternSize=23;v.selectTable(6);
+   Look saved=new Look();Look.restore(saved,Look.encodeLook(v),bank);
+   assert saved.mode==mode&&saved.patternSize==23&&saved.geometric();
+   int[] full=new int[1200*1600];
+   for(int i=0;i<full.length;i++)full[i]=Ultra.rgb(i%1200/5,i/8000,i%256);
+   int[] ref=full.clone();Look.applyTable(ref,bank[6]);
+   byte[] wire=v.renderColor(full,bank,Studio.PAPER);
+   assert Arrays.equals(wire,ScreenTone.raster(ref,mode,100,false,23));
+   assert wire.length==960000;
+   boolean[] inks=new boolean[6];
+   for(int i=0;i<full.length;i++){
+    int ink=Vision.ink(wire,i);inks[ink]=true;
+    assert full[i]==Photo.palette[ink];
+   }
+   for(boolean used:inks)assert used;
+  }
+  System.out.println("Fractal masks, edge subdivision, saved looks, strength, calibration and six inks passed");
+ }
  public static void main(String[] args)throws Exception{
-  detailCheck();ridges();
+  detailCheck();ridges();fractals();
   Set<Integer> hashes=new HashSet<>();
   Panel[] maps={OnceCheck.sentinel()};
   for(int mode=35;mode<=37;mode++){

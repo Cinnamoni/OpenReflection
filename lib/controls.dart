@@ -18,6 +18,8 @@ String _optionNote(String category,String name){
   }));
   if(category=='Dither')return switch(name){
     'Profile default'=>tr('Uses the image profile’s finish.'),
+    'Fractal Adaptive'=>tr('Smaller patterns near edges.'),
+    'Fractal Miniature'=>tr('Tiny copies of your image.'),
     'Fingerprint'=>tr('Curved ridges and whorls.'),
     'Kuwahara + Jarvis'=>tr('Soft fills and crisp outlines.'),
     'Serpentine Jarvis'=>tr('Wide diffusion for gradients.'),

@@ -25,6 +25,7 @@ final class ScreenTone {
   return raster(p,mode,strength,mono,16);
  }
  static byte[] raster(int[] p,int mode,int strength,boolean mono,int size){
+  byte[] fractal=Fractal.valid(mode)?Fractal.screen(p,mode,size):null;
   Fingerprint ridges=mode==Fingerprint.MODE?Fingerprint.screen(size):null;
   Geometry tile=Geometry.valid(mode)?new Geometry(mode,size):null;
   int width=FrameTools.width(p);
@@ -35,7 +36,7 @@ final class ScreenTone {
    if(x==0)FrameTools.checkpoint(y);
    if(mode==5)win=Quality.luma(c)>=128?1:0;
    else{
-    int threshold=ridges!=null?ridges.at(x,y):tile!=null?tile.at(x,y):PrintDither.valid(mode)?PrintDither.threshold(mode,x,y):mode>=ExtraDither.LINES?ExtraDither.threshold(mode,x,y):mode==DOT?16*dots[(y&3)*4+(x&3)]+8:rank(x,y);
+    int threshold=fractal!=null?(fractal[i]&255):ridges!=null?ridges.at(x,y):tile!=null?tile.at(x,y):PrintDither.valid(mode)?PrintDither.threshold(mode,x,y):mode>=ExtraDither.LINES?ExtraDither.threshold(mode,x,y):mode==DOT?16*dots[(y&3)*4+(x&3)]+8:rank(x,y);
     // Keep dark pigment in the centre of clustered shapes. Bayer
     // retains its light-first phase. Mono never introduces chromatic dots.
     int rank=mode==DOT||mode>=ExtraDither.LINES?threshold:255-threshold;
