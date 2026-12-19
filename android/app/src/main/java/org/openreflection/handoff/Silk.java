@@ -49,6 +49,41 @@ final class Silk {
         int extra=Math.max(0,value-20);
         return Math.min(value,20+extra*40/(40+extra));
     }
+    // Last luminance pass before diffusion. Gaussian support extends to
+    // diagonal neighbours (sqrt(2) px). Outer taps only detect overshoot.
+    static void soften(int[] p,int amount){
+        if(amount<=0)return;
+        int w=FrameTools.width(p),h=p.length/w;
+        byte[] y=new byte[p.length];
+        for(int i=0;i<p.length;i++)y[i]=(byte)Quality.luma(p[i]);
+        for(int row=1;row<h-1;row++){
+            FrameTools.checkpoint(row);
+            for(int x=1;x<w-1;x++){
+                int i=row*w+x,l=y[i]&255,a=y[i-1]&255,b=y[i+1]&255,u=y[i-w]&255,d=y[i+w]&255;
+                int dx=Math.abs(a-b),dy=Math.abs(u-d),edge=Math.max(dx,dy);
+                if(edge<=12)continue;
+                int step=dx>=dy?1:w;
+                int along=dx>=dy?Math.max(Math.abs(l-u),Math.abs(l-d)):Math.max(Math.abs(l-a),Math.abs(l-b));
+                double coherent=1-.8*SpectraLooks.ramp(along/(double)edge);
+                double mix=amount*.01*coherent*SpectraLooks.ramp((edge-12)/68.);
+                int corners=(y[i-w-1]&255)+(y[i-w+1]&255)+(y[i+w-1]&255)+(y[i+w+1]&255);
+                double mean=(4*l+2*(a+b+u+d)+corners)/16.;
+                double target=l+mix*(mean-l);
+                if((step==1?x:row)>=2&&(step==1?x<w-2:row<h-2)){
+                    int left=y[i-2*step]&255,right=y[i+2*step]&255;
+                    int bound=Math.max(Math.min(left,right),Math.min(Math.max(left,right),l));
+                    // Only damp narrow rims adjacent to a sustained step.
+                    if(Math.abs(left-right)>edge*.6&&Math.abs(l-bound)<=32)
+                        target+=(bound-l)*.70*Math.min(1,mix/.35);
+                }
+                int c=p[i],r=c>>16&255,g=c>>8&255,blue=c&255;
+                int shift=Math.max(-Math.min(r,Math.min(g,blue)),Math.min(255-Math.max(r,Math.max(g,blue)),
+                    (int)Math.round(Math.max(-l,Math.min(255-l,target-l)))));
+                p[i]=c+shift*65793;
+            }
+        }
+    }
+
     static byte[] render(int[] p,int strength,int edge,boolean mono,boolean smart){
         int w=FrameTools.width(p);
         smooth(p,w,0,0,w,p.length/w,true);

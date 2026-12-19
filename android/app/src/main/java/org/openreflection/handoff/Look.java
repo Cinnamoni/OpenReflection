@@ -1,5 +1,7 @@
 package org.openreflection.handoff;
 class Look {
+  int softness=35;
+  boolean softEdges(){return !auto&&!pc&&(mode==Silk.MODE||mode==GRADIENTS);}
   int adaptiveSharp=0,patternSize=16,smoothing=InkWash.DEFAULT;
   boolean wash(){return !pc&&!auto&&mode==Serpentine.WASH;}
   Profile preparationProfile(){
@@ -11,7 +13,7 @@ class Look {
   static final int BASE=15;
   int texture,textureAmount=55;
   static void frameDefault(Look s,boolean available){
-   s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
+   s.softness=35;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
    s.profile=Profile.STANDARD;s.auto=true;s.mode=BASE;s.calibration=available&&!s.tablesOff?0:-1;
    s.filter=0;s.sat=s.contrast=s.strength=100;s.bright=s.sharp=s.clarity=s.edge=0;
    s.wr=s.wg=s.wb=0;s.block=4;s.portraitEdge=42;s.landscapeEdge=72;s.cartoonEdge=90;s.pc=s.lightCurve=false;s.lanczos=true;s.bands=new int[8];s.basic();
@@ -40,7 +42,7 @@ class Look {
   int calibration=-1;
   int oled;boolean smartStrength;
   void resetDither(){
-   smoothing=InkWash.DEFAULT;auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
+   softness=35;smoothing=InkWash.DEFAULT;auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
   }
   static void applyTable(int[] pixels,Panel map){
    if(map!=null&&map.styles!=null){AdaptiveColour.apply(pixels,map.styles);return;}
@@ -76,6 +78,7 @@ class Look {
    }
    if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==GRADIENTS||mode==Silk.MODE)){
     applyTable(pixels,map);
+    if(softEdges())Silk.soften(pixels,softness);
     if(mode==Silk.MODE)return Silk.render(pixels,strength,edges(),profile==Profile.MANGA,smartStrength);
     if(mode==GRADIENTS)return Regional.gradients(pixels,strength,edges(),profile==Profile.MANGA,smartStrength);
     if(profile!=Profile.MANGA)return Regional.calibrated(pixels,strength,edges(),smartStrength,profile==Profile.ANIME,mode==ORDERED);
@@ -129,25 +132,27 @@ class Look {
   for(int i:values)out.append(i).append(',');
   for(int v:s.bands)out.append(v).append(',');
   out.append(s.calibration>0?100+s.calibration:s.calibration).append(',');
-  if(s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16||s.texture!=0||s.ev!=0||s.curve!=0||s.range!=0||s.protect)
+  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16||s.texture!=0||s.ev!=0||s.curve!=0||s.range!=0||s.protect)
    out.append(s.ev).append(',').append(s.curve).append(',').append(s.range).append(',').append(s.protect?1:0).append(',');
-  if(s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16||s.texture!=0)out.append(s.texture).append(',').append(s.textureAmount).append(',');
-  if(s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16)out.append(s.patternSize).append(',');
-  if(s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT)out.append(s.smoothing).append(',');
+  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16||s.texture!=0)out.append(s.texture).append(',').append(s.textureAmount).append(',');
+  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16)out.append(s.patternSize).append(',');
+  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT)out.append(s.smoothing).append(',');
   // Field count 39 belongs to legacy projects. Tag the extended format.
-  if(s.adaptiveSharp!=0)out.append(s.adaptiveSharp).append(",1,");
+  if(s.softness!=35||s.adaptiveSharp!=0)out.append(s.adaptiveSharp).append(",1,");
+  if(s.softness!=35)out.append(s.softness).append(',');
   return out.toString();
  }
  static void restore(Look s,String data,Panel[] profiles){
   if(data==null)return;
   String[] fields=data.split(",");
-  if(fields.length!=21&&fields.length!=29&&fields.length!=30&&fields.length!=34&&fields.length!=37&&fields.length!=36&&fields.length!=38&&fields.length!=39&&fields.length!=40)return;
+  if(fields.length!=21&&fields.length!=29&&fields.length!=30&&fields.length!=34&&fields.length!=37&&fields.length!=36&&fields.length!=38&&fields.length!=39&&fields.length!=40&&fields.length!=41)return;
   s.basic();
-  s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
-  if(fields.length==40)s.adaptiveSharp=Math.max(0,Math.min(100,Integer.parseInt(fields[38])));
-  if(fields.length==40||fields.length==38)s.smoothing=Math.max(0,Math.min(100,Integer.parseInt(fields[37])));
-  if(fields.length==37||fields.length==38||fields.length==40)s.patternSize=Math.max(4,Math.min(32,Integer.parseInt(fields[36])));
-  if(fields.length==36||fields.length==37||fields.length==38||fields.length==40){
+  s.softness=35;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
+  if(fields.length==41)s.softness=Math.max(0,Math.min(100,Integer.parseInt(fields[40])));
+  if(fields.length>=40)s.adaptiveSharp=Math.max(0,Math.min(100,Integer.parseInt(fields[38])));
+  if(fields.length>=40||fields.length==38)s.smoothing=Math.max(0,Math.min(100,Integer.parseInt(fields[37])));
+  if(fields.length==37||fields.length==38||fields.length>=40)s.patternSize=Math.max(4,Math.min(32,Integer.parseInt(fields[36])));
+  if(fields.length==36||fields.length==37||fields.length==38||fields.length>=40){
    int id=Integer.parseInt(fields[34]);
    if(id>0&&id<Texture.names.length){
     s.texture=id;s.textureAmount=Math.max(0,Math.min(100,Integer.parseInt(fields[35])));

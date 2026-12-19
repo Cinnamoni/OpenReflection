@@ -40,6 +40,23 @@ public class RegionalCheck {
  }
  public static void main(String[] args){
   gradients();
+  int[] step=new int[19200];
+  for(int i=0;i<step.length;i++)step[i]=i%120<60?0xff404040:0xffc0c0c0;
+  int[] edge=step.clone();
+  Silk.soften(edge,0);
+  assert Arrays.equals(step,edge);
+  Silk.soften(edge,35);
+  int at=120*40+59;
+  assert (edge[at]&255)>64&&(edge[at+1]&255)<192;
+  assert edge[at-1]==step[at-1];
+  step[at]=0xff303030;
+  Silk.soften(step,35);
+  assert (step[at]&255)>60;
+  for(int n:new int[]{0,35,100}){
+   Look v=new Look();v.auto=false;v.mode=Silk.MODE;v.softness=n;
+   Look copy=new Look();Look.restore(copy,Look.encodeLook(v),OpenInk.tables(null));
+   assert copy.softness==n&&copy.softEdges();
+  }
   assert Silk.saturation(0xffff0022,150)<Silk.saturation(0xff9999aa,150);
   assert Silk.saturation(0xffcc9475,150)<140;
   assert Silk.detail(100)<50&&Silk.detail(10)==10;

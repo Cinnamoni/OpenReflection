@@ -31,7 +31,7 @@ const bridge = MethodChannel('org.openreflection/studio');
 const adjustments = {
   'Brightness': [-60,60,0], 'Contrast': [40,160,100],
   'Saturation': [0,200,100], 'Sharpness': [0,100,0], 'Adaptive sharpening':[0,100,0],
-  'Clarity': [0,100,0], 'Strength': [0,100,100], 'Smoothing':[0,100,65],
+  'Clarity': [0,100,0], 'Strength': [0,100,100], 'Smoothing':[0,100,65], 'Softness':[0,100,35],
 };
 const details={
   'Edges':[-1,100,-1],'Texture mix':[0,100,55],'Pattern size':[4,32,16],
@@ -255,8 +255,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         add(primary,mode:mode,smart:true);
       }
       if(!text){
-        add({...primary,'Saturation':105,'Contrast':102,'Brightness':0,'Sharpness':5,
-          'Adaptive sharpening':10,'Clarity':5},mode:'Silk',strength:100);
+        add({...primary,'Saturation':105,'Contrast':102,'Brightness':0,'Sharpness':0,
+          'Adaptive sharpening':5,'Clarity':3},mode:'Silk',strength:100);
         // Each scene gets one complete first-pass draft, then competes
         // for the same shortlist and final five slots as other candidates.
         for(final name in _sceneRecipes.keys){

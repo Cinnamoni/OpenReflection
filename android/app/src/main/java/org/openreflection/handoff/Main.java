@@ -79,7 +79,7 @@ public class Main extends Activity {
   int rot,mat,backdrop;boolean flip,grid=true,snap=true;Bitmap wall;
   ArrayList<Mark> marks=new ArrayList<>();
   State copy(){
-   State t=new State();t.local=local;t.oled=oled;t.smartStrength=smartStrength;t.mixer=mixer==null?null:mixer.clone();t.patternSize=patternSize;t.smoothing=smoothing;t.adaptiveSharp=adaptiveSharp;t.texture=texture;t.textureAmount=textureAmount;t.tablesOff=tablesOff;t.ev=ev;t.curve=curve;t.range=range;t.protect=protect;t.calibration=calibration;t.bands=bands.clone();t.mat=mat;t.backdrop=backdrop;t.wall=wall;t.grid=grid;t.snap=snap;t.lightCurve=lightCurve;t.wr=wr;t.wg=wg;t.wb=wb;t.profile=profile;t.auto=auto;t.portraitEdge=portraitEdge;t.landscapeEdge=landscapeEdge;t.cartoonEdge=cartoonEdge;t.sharp=sharp;t.clarity=clarity;t.edge=edge;t.lanczos=lanczos;t.x=x;t.y=y;t.scale=scale;t.rot=rot;t.filter=filter;t.mode=mode;t.sat=sat;t.contrast=contrast;t.bright=bright;t.strength=strength;t.block=block;t.flip=flip;t.pc=pc;
+   State t=new State();t.local=local;t.oled=oled;t.smartStrength=smartStrength;t.mixer=mixer==null?null:mixer.clone();t.patternSize=patternSize;t.smoothing=smoothing;t.softness=softness;t.adaptiveSharp=adaptiveSharp;t.texture=texture;t.textureAmount=textureAmount;t.tablesOff=tablesOff;t.ev=ev;t.curve=curve;t.range=range;t.protect=protect;t.calibration=calibration;t.bands=bands.clone();t.mat=mat;t.backdrop=backdrop;t.wall=wall;t.grid=grid;t.snap=snap;t.lightCurve=lightCurve;t.wr=wr;t.wg=wg;t.wb=wb;t.profile=profile;t.auto=auto;t.portraitEdge=portraitEdge;t.landscapeEdge=landscapeEdge;t.cartoonEdge=cartoonEdge;t.sharp=sharp;t.clarity=clarity;t.edge=edge;t.lanczos=lanczos;t.x=x;t.y=y;t.scale=scale;t.rot=rot;t.filter=filter;t.mode=mode;t.sat=sat;t.contrast=contrast;t.bright=bright;t.strength=strength;t.block=block;t.flip=flip;t.pc=pc;
    for(Mark m:marks)t.marks.add(m.copy());return t;
   }
   float width(Bitmap b){return rot%180==0?b.getWidth():b.getHeight();}
@@ -2003,6 +2003,7 @@ public class Main extends Activity {
     String name=n<0?"Profile":n==0?"Floyd–Steinberg":n==1?"Serpentine":modeName(n);
     card(cards,name,opt,!state.pc&&(n<0?state.auto&&!(state.baselineMode()):!state.auto&&state.mode==n),batch,group,px,crop,second);
    }
+   if(state.softEdges())slider("Softness",state.softness,0,100,v->state.softness=v);
    if(state.wash())slider("Smoothing",state.smoothing,0,100,v->state.smoothing=v);
    if(state.geometric()&&sizeRuler)slider("Size (px)",state.patternSize,4,32,v->state.patternSize=v);
    else if(state.mode!=5||state.pc)slider(strengthTitle(),state.strength,0,100,v->state.strength=v);

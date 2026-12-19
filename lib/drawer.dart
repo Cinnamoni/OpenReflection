@@ -9,6 +9,7 @@ String settingTip(String key)=>switch(key){
       'Color'=>'Start with Standard. Compare skin tones and reds before sending.',
       'Dither'=>'Start with Automatic. Zoom in to judge grain in smooth areas.',
       'Strength'=>'Lower the strength to reduce visible dots. Check gradients for banding.',
+      'Softness'=>'Soften strong edges and reduce halos before dithering.',
       'Smoothing'=>'Smooth flat areas while keeping outlines. Check fine lines as you increase it.',
       'Adaptive sharpening'=>'Increase gradually until outlines look crisp. Check for bright halos.',
       'Brightness'=>'Raise to reveal shadows. Check that highlights retain detail.',

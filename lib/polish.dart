@@ -201,6 +201,7 @@ const _nb=<String,String>{
   'Faithful':'Tro','Vivid':'Livlig','Smooth':'Myk','Pin A':'Fest A','Clear A':'Fjern A',
   'E Ink preview':'Vis E Ink','Hold for original':'Hold for original','Apply':'Bruk','Cancel':'Avbryt',
   'Brightness':'Lysstyrke','Saturation':'Metning','Contrast':'Kontrast','Sharpness':'Skarphet','Adaptive sharpening':'Adaptiv skarphet',
+  'Softness':'Mykhet','Soften strong edges and reduce halos before dithering.':'Myk opp tydelige kanter og demp lysringer før rastrering.',
   'Smoothing':'Utjevning','Strength':'Styrke','Clarity':'Klarhet','Border':'Kant','Edges':'Kanter','Exposure':'Eksponering',
   'brightness':'Lysstyrke','contrast':'Kontrast','saturation':'Metning','radius':'Radius','feather':'Myk kant',
   'Clear mask':'Fjern maske','Brush':'Pensel','Linear':'Lineær','Radial':'Radiell',

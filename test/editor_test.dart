@@ -63,6 +63,7 @@ void main(){
     final catalog={'Profile':['Default'],'Color':['Off','Standard'],
       'Dither':['Profile default','Kuwahara + Jarvis'],'Texture':['Off'],'Filter':['Natural']};
     final base=app.editorDefaults(1);
+    expect(base['Softness'],35);
     expect(base['Smoothing'],65);
     final look=app.portableLook({...base,'Dither':1,'Smoothing':27,'Strength':83},catalog);
     final saved=app.restoreEdit(look,base,catalog);
@@ -101,7 +102,7 @@ void main(){
       expect(app.unavailableControl('Pattern size',mode),isNull);
       expect(app.unavailableControl('Pattern size',mode,pc:true),isNotNull);
     }
-    expect(app.editorDefaults(1)['Adaptive sharpening'],10);
+    expect(app.editorDefaults(1)['Adaptive sharpening'],5);
     expect(app.unavailableControl('Smart strength','Adaptive ordered'),isNull);
     expect(app.unavailableControl('Smart strength','Atkinson'),isNotNull);
   });
@@ -532,7 +533,7 @@ void main(){
     await tap('Adaptive sharpening');
     await tester.tap(find.byTooltip('Adaptive sharpening +1'));
     await tester.pumpAndSettle();
-    expect(last['Adaptive sharpening'],11);
+    expect(last['Adaptive sharpening'],6);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     await tap('Dithering');
     await tap('Done');

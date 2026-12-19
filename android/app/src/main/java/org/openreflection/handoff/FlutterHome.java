@@ -626,6 +626,7 @@ public final class FlutterHome extends TransferHost {
         v.clarity=val(m,"Clarity");v.strength=val(m,"Strength");
         v.mat=val(m,"Border")*2;v.textureAmount=val(m,"Texture mix");
         if(m.hasArgument("Adaptive sharpening"))v.adaptiveSharp=Math.max(0,Math.min(100,val(m,"Adaptive sharpening")));
+        if(m.hasArgument("Softness"))v.softness=Math.max(0,Math.min(100,val(m,"Softness")));
         if(m.hasArgument("Smoothing"))v.smoothing=Math.max(0,Math.min(100,val(m,"Smoothing")));
         v.patternSize=val(m,"Pattern size");v.lanczos=val(m,"Lanczos3")==1;
         if(val(m,"Edges")>=0)v.setEdges(val(m,"Edges"));
@@ -675,7 +676,7 @@ public final class FlutterHome extends TransferHost {
         // Display-only choices never alter the six-pigment raster.
         settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
-        settings.put("prismRevision",10);
+        settings.put("prismRevision",11);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
         byte[] raw=cache.memo.find(settings,bank);
