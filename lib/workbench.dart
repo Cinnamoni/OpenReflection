@@ -176,6 +176,7 @@ extension _EditingTools on _StudioState {
       builder:(ctx)=>StatefulBuilder(builder:(_,update)=>SingleChildScrollView(
         padding:const EdgeInsets.fromLTRB(18,0,18,30),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(tr('Frame simulation'),style:Theme.of(ctx).textTheme.titleLarge),
+          Text(_frames[hardware]??''),
           Text(tr('Preview only · Uses camera measurements when available')),
           for(final key in ['light','distanceSim'])...[
             const SizedBox(height:16),Text(tr(key=='light'?'Lighting':'Viewing distance')),

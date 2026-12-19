@@ -175,6 +175,69 @@ class _ReviewState extends State<Review>{
         ])))));
 }
 
+const _frames={'skipper':'Skipper · 13.3″','ringlet':'Ringlet · 10″'};
+
+class _FramePicker extends StatefulWidget{
+  final String? current;
+  final Future<void> Function()? onSaved;
+  const _FramePicker({this.current,this.onSaved});
+  @override State<_FramePicker> createState()=>_FramePickerState();
+}
+
+class _FramePickerState extends State<_FramePicker>{
+  late String? selected=widget.current;
+  bool saving=false;
+  Future<void> save()async{
+    if(selected==null||saving)return;
+    setState(()=>saving=true);
+    try{
+      if(selected!=widget.current&&await bridge.invokeMethod<bool>('setHardware',selected)!=true){
+        throw StateError(tr('Could not save frame'));
+      }
+      if(!mounted)return;
+      if(widget.onSaved!=null){
+        await widget.onSaved!();
+      }else{
+        Navigator.pop(context,true);
+      }
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>saving=false);}
+  }
+  @override Widget build(BuildContext context){
+    final theme=Theme.of(context);
+    final first=widget.onSaved!=null;
+    return PopScope(canPop:!saving,child:Scaffold(
+      appBar:AppBar(title:Text(first?'OpenReflection':tr('Frame hardware'))),
+      body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:520),
+        child:ListView(shrinkWrap:true,padding:const EdgeInsets.all(22),children:[
+          Text(tr('Choose your frame'),style:theme.textTheme.headlineSmall),
+          const SizedBox(height:8),
+          Text(tr('Select the screen size. You can change it later in Settings.')),
+          const SizedBox(height:20),
+          for(final frame in _frames.entries)Padding(padding:const EdgeInsets.only(bottom:12),
+            child:Material(
+              color:selected==frame.key?theme.colorScheme.secondaryContainer:theme.colorScheme.surfaceContainer,
+              shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),
+                side:BorderSide(color:selected==frame.key?theme.colorScheme.primary:Colors.transparent,width:2)),
+              clipBehavior:Clip.antiAlias,
+              child:RadioListTile<String>(
+                value:frame.key,groupValue:selected,controlAffinity:ListTileControlAffinity.trailing,
+                onChanged:saving?null:(value)=>setState(()=>selected=value),
+                secondary:SizedBox(width:36,child:Center(child:Container(
+                  width:frame.key=='skipper'?30:23,height:frame.key=='skipper'?40:30,
+                  decoration:BoxDecoration(borderRadius:BorderRadius.circular(3),
+                    border:Border.all(width:3,color:theme.colorScheme.onSurface))))),
+                title:Text(frame.value),subtitle:Text(frame.key=='skipper'?'150 ppi':'200 ppi')))),
+          Text('Spectra 6  ·  1200 × 1600',style:theme.textTheme.bodySmall),
+          if(selected=='ringlet')Padding(padding:const EdgeInsets.only(top:10),
+            child:Text(tr('Ringlet transfers have not been verified on a physical frame.'))),
+          const SizedBox(height:24),
+          FilledButton(onPressed:selected==null||saving?null:save,
+            child:Text(tr(saving?'Saving…':first?'Continue':'Save'))),
+        ]))))));
+  }
+}
+
 class Workspace extends StatefulWidget{
   final Map<String,num>? edit;
   final Uint8List? proof;
@@ -228,6 +291,9 @@ class _WorkspaceState extends State<Workspace>{
       if(loading)const LinearProgressIndicator(),
       Expanded(child:ListView(padding:const EdgeInsets.all(_inset),children:[
         group([
+          rowTile(Icons.devices_outlined,'Frame hardware',()async{
+            if(await openPage<bool>(context,_FramePicker(current:settings['hardware']))==true&&mounted)await load();
+          },detail:_frames[settings['hardware']]),
           rowTile(Icons.dashboard_outlined,'Create a layout',()async{
             final made=await openPage<bool>(context,const LayoutEditor());
             if(made==true&&mounted)Navigator.pop(context,'layout');

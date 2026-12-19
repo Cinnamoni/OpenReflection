@@ -237,6 +237,34 @@ public final class FlutterHome extends TransferHost {
         e.putBoolean("measured",colors!=null).putBoolean("mix51",colors!=null&&colors.length==51).apply();
         tables=calibratedBank(colors);revision++;optionEpoch++;approved=null;
     }
+    private boolean ringlet(){return "ringlet".equals(prefs().getString("hardware","skipper"));}
+    private String panelPrefix(){return ringlet()?"ringlet.panel.":"panel.";}
+
+    // Keep the active ink keys shared with Classic Studio. Older installs used Skipper.
+    private synchronized boolean selectHardware(String model) throws Exception {
+        if(!"skipper".equals(model)&&!"ringlet".equals(model))throw new IllegalArgumentException();
+        SharedPreferences preferences=prefs();
+        String previous=preferences.getString("hardware","skipper");
+        SharedPreferences.Editor edit=preferences.edit().putString("hardware",model);
+        if(!model.equals(previous)){
+            if(preferences.getBoolean("measured",false))
+                edit.putString("camera."+previous,new org.json.JSONArray(paper()).toString());
+            else edit.remove("camera."+previous);
+            org.json.JSONArray saved=new org.json.JSONArray(preferences.getString("camera."+model,"[]"));
+            int n=saved.length();
+            if(n!=0&&n!=6&&n!=51)throw new IllegalStateException("Invalid frame calibration");
+            for(int i=0;i<51;i++){
+                if(i<n)edit.putInt("ink"+i,saved.getInt(i));
+                else edit.remove("ink"+i);
+            }
+            edit.putBoolean("measured",n>0).putBoolean("mix51",n==51);
+        }
+        // This runs on the worker. Persist model and calibration together.
+        boolean stored=edit.commit();
+        tables=new Panel[Main.labels.length];
+        revision++;optionEpoch++;approved=null;auxiliary=null;
+        return stored;
+    }
     private Object action(MethodCall m)throws Exception{
         switch(m.method){
         case "clearLab":for(int k=0;k<4;k++)lab.set(k,null);return true;
@@ -276,13 +304,15 @@ public final class FlutterHome extends TransferHost {
         case "manual":return manual(m);
         case "releaseScan":scanPixels=null;sampled=null;return true;
         case "sheet":return sheet(m);
+        case "setHardware":return selectHardware((String)m.arguments);
         case "settings":
             Map<String,Object> opts=new HashMap<>();
             for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","officialSupport","startOfficial","highContrast","confirmSend"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
+            opts.put("hardware",prefs().getString("hardware",""));
             opts.put("officialAvailable",official!=null);
             List<String> banks=new ArrayList<>();
-            for(String name:prefs().getAll().keySet())if(name.startsWith("panel."))banks.add(name.substring(6));
+            for(String name:prefs().getAll().keySet())if(name.startsWith(panelPrefix()))banks.add(name.substring(panelPrefix().length()));
             Collections.sort(banks);opts.put("banks",banks);
             opts.put("proEdit",prefs().getBoolean("proEdit",prefs().getBoolean("advanced",false)));
             opts.put("recent",prefs().contains("recentBook"));
@@ -304,10 +334,10 @@ public final class FlutterHome extends TransferHost {
             installCalibration((boolean)m.arguments?sampled:null);return true;
         case "panelSave":
             if(!prefs().getBoolean("measured",false))throw new IllegalStateException();
-            prefs().edit().putString("panel."+m.arguments,new org.json.JSONArray(paper()).toString()).apply();return true;
-        case "panelRemove":prefs().edit().remove("panel."+m.arguments).apply();return true;
+            prefs().edit().putString(panelPrefix()+m.arguments,new org.json.JSONArray(paper()).toString()).apply();return true;
+        case "panelRemove":prefs().edit().remove(panelPrefix()+m.arguments).apply();return true;
         case "panelLoad":{
-            org.json.JSONArray values=new org.json.JSONArray(prefs().getString("panel."+m.arguments,"[]"));
+            org.json.JSONArray values=new org.json.JSONArray(prefs().getString(panelPrefix()+m.arguments,"[]"));
             if(values.length()!=6&&values.length()!=51)throw new IllegalArgumentException();
             int[] colors=new int[values.length()];
             for(int i=0;i<colors.length;i++)colors[i]=values.getInt(i);
@@ -425,7 +455,7 @@ public final class FlutterHome extends TransferHost {
                     byte[] bytes=target(false);
                     if(!paperProof)return png(bytes,false);
                     int[] simulated=Studio.preview(bytes,paper());
-                    LocalEdits.simulate(simulated,1200,proofLight,proofDistance);
+                    LocalEdits.simulate(simulated,1200,proofLight,proofDistance,ringlet());
                     Bitmap b=Bitmap.createBitmap(simulated,1200,1600,Bitmap.Config.ARGB_8888);
                     ByteArrayOutputStream buf=new ByteArrayOutputStream();
                     b.compress(Bitmap.CompressFormat.PNG,100,buf);b.recycle();return buf.toByteArray();
@@ -662,7 +692,7 @@ public final class FlutterHome extends TransferHost {
         int[] display=Studio.unpack(raw,simulate?inks:Photo.palette);
         int lamp=m.hasArgument("light")?val(m,"light"):0;
         int distanceSim=m.hasArgument("distanceSim")?val(m,"distanceSim"):0;
-        if(simulate)LocalEdits.simulate(display,width,lamp,distanceSim);
+        if(simulate)LocalEdits.simulate(display,width,lamp,distanceSim,ringlet());
         if(option&&Boolean.TRUE.equals(m.argument("gamutWarning"))){
             // Overlay the nominal six-ink hull on the proof only, before calibration.
             for(int i=0;i<display.length;i++){

@@ -118,6 +118,41 @@ void main(){
     await tester.pump(const Duration(milliseconds:190));await tester.pumpAndSettle();
     expect(find.text('Done'),findsOneWidget);
   });
+  testWidgets('Choose hardware once, change it in Settings and restore it on launch',(tester)async{
+    String model='';
+    int writes=0;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'catalog':return {'Profile':['Default'],'Color':['Off'],'defaultColor':0,
+          'Dither':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
+        case 'settings':return {'hardware':model,'presets':'{}'};
+        case 'setHardware':model=call.arguments as String;writes++;return true;
+        case 'projects':return [];
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    Future<void> tap(Finder item)async{await tester.tap(item);await tester.pumpAndSettle();}
+    app.main();await tester.pumpAndSettle();
+    expect(find.text('Choose your frame'),findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Continue')).onPressed,isNull);
+    await tap(find.text('Ringlet · 10″'));
+    await tap(find.text('Continue'));
+    expect(model,'ringlet');
+    await tap(find.byTooltip('Settings'));
+    expect(find.text('Ringlet · 10″'),findsOneWidget);
+    await tap(find.text('Frame hardware'));
+    await tap(find.text('Skipper · 13.3″'));
+    await tap(find.text('Save'));
+    expect(model,'skipper');
+    expect(find.text('Skipper · 13.3″'),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    app.main();await tester.pumpAndSettle();
+    expect(find.text('Choose your frame'),findsNothing);
+    expect(find.text('Choose photo'),findsOneWidget);
+    expect(writes,2);
+  });
   testWidgets('Projects restore edits and redo after leaving the editor',(tester)async{
     final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
     Map? saved;
@@ -127,7 +162,7 @@ void main(){
       switch(call.method){
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off'],'defaultColor':0,
           'Dither':['Profile default','Adaptive ordered','Adaptive regional',''],'Texture':['Off'],'Filter':['Natural']};
-        case 'settings':return {'presets':'{}','proEdit':pro};
+        case 'settings':return {'presets':'{}','proEdit':pro,'hardware':'skipper'};
         case 'setting':pro=call.arguments['value'];return true;
         case 'snapshot':return png;
         case 'send':directSends++;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
@@ -195,7 +230,7 @@ void main(){
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'book':return book(0);
           case 'page':return book(call.arguments['page']);
-          case 'settings':return {'presets':savedLooks};
+          case 'settings':return {'presets':savedLooks,'hardware':'skipper'};
           case 'presets':savedLooks=call.arguments;return true;
           case 'list':return [];
           case 'sheet':return png;

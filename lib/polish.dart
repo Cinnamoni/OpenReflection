@@ -3,6 +3,11 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Continue':'Fortsett','Save':'Lagre','Saving…':'Lagrer…','Retry':'Prøv igjen',
+  'Frame hardware':'Rammemodell','Choose your frame':'Velg rammen din',
+  'Select the screen size. You can change it later in Settings.':'Velg skjermstørrelse. Du kan endre den senere i Innstillinger.',
+  'Could not save frame':'Kunne ikke lagre rammemodellen',
+  'Ringlet transfers have not been verified on a physical frame.':'Overføring til Ringlet er ikke testet på en fysisk ramme.',
   'Full screen':'Fullskjerm','Reset zoom':'Tilbakestill zoom',
   'Original':'Original','Editing drawer':'Redigeringspanel','Collapsed':'Skjult',
   'Compact':'Kompakt','Expanded':'Utvidet','Loupe magnification':'Forstørrelse',

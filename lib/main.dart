@@ -128,6 +128,8 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   final future=<_Edit>[];
   int suggested=-1;
   bool didTour=false;
+  String? hardware;
+  bool startupFailed=false;
   String ideasFor='';
   List<_Edit> ideas=[];
   final miniatures=<String,Uint8List>{};
@@ -319,7 +321,17 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     try{
       final data=await bridge.invokeMethod<Map>('catalog');
       final prefs=await bridge.invokeMethod<Map>('settings');
-      if(mounted)setState((){
+      if(!mounted)return;
+      final model=prefs?['hardware'];
+      if(!_frames.containsKey(model)){
+        setState((){
+          norwegian=data?['norwegian']==true;
+          hardware='';
+        });
+        return;
+      }
+      setState((){
+        hardware=model as String;
         contrastMode.value=prefs?['highContrast']==true;
         looksBank=jsonDecode(prefs?['presets']??'{}');
         tags=jsonDecode(data?['projectTags']??'{}');
@@ -332,7 +344,10 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
         if(!sliders.containsKey(adjust))adjust='Brightness';
       });
       if(mounted&&catalog['showTour']==true&&values.isEmpty&&!didTour){didTour=true;await playTour(context);}
-    } catch(e){error(e);}
+    } catch(e){
+      if(mounted&&(hardware==null||hardware==''))setState((){startupFailed=true;});
+      error(e);
+    }
   }
   Future<void> pick({_Edit? look})async{
     setState(()=>picking=true);
@@ -784,7 +799,14 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   @override Widget build(BuildContext context)=>Theme(
     data:studioTheme(values.isEmpty?MediaQuery.platformBrightnessOf(context):Brightness.dark),
     child:Builder(builder:studioBody));
-  Widget studioBody(BuildContext context)=>PopScope(
+  Widget studioBody(BuildContext context){
+    if(startupFailed)return Scaffold(body:Center(child:FilledButton(
+      onPressed:(){setState(()=>startupFailed=false);load();},child:Text(tr('Retry')))));
+    if(hardware==null)return const Scaffold(body:Center(child:CircularProgressIndicator()));
+    if(hardware=='')return _FramePicker(onSaved:load);
+    return editorBody(context);
+  }
+  Widget editorBody(BuildContext context)=>PopScope(
     canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop){if(analysing){cancelAuto();}else{setState(()=>editing=false);}}},
     child:Scaffold(
       appBar:AppBar(

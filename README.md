@@ -1,6 +1,6 @@
 # OpenReflection
 
-**Turn photos, illustrations and book pages into pictures for your 13.3-inch Reflection Frame.** OpenReflection is a free, open-source Android app. Choose a picture, preview how it will look on six-colour E Ink, then tap your phone against the frame to send it.
+**Turn photos, illustrations and book pages into pictures for your Reflection Frame.** OpenReflection is a free, open-source Android app. Choose a picture, preview how it will look on six-colour E Ink, then tap your phone against the frame to send it.
 
 [**Download the Android app**](https://github.com/Cinnamoni/OpenReflection/releases/latest) · [Send your first photo](#send-your-first-photo) · [Use Official settings](#use-official-settings) · [What’s new](CHANGELOG.md)
 
@@ -22,7 +22,9 @@ Your images are processed on your phone. You can edit and send local photos offl
 
 ## Install on Android
 
-You’ll need a **13.3-inch Reflection Frame** with a 1200 × 1600 Spectra 6 display and an **ARM64 Android phone running Android 12 or later** with NFC and Bluetooth Low Energy. Other frame models are unverified. There is no iPhone version.
+You’ll need a **13.3-inch Skipper or 10-inch Ringlet** with a 1200 × 1600 Spectra 6 display and an **ARM64 Android phone running Android 12 or later** with NFC and Bluetooth Low Energy. Ringlet transfers are experimental and have not been verified on physical hardware. There is no iPhone version.
+
+On first launch choose the screen size. Change it later under **Settings → Frame hardware**. Both models use the same image dimensions. The selected model controls viewing-distance simulation and camera calibration. Existing measurements stay with Skipper. Tap the matching frame to send via NFC. The choice does not pair a specific serial number.
 
 1. On your phone, open the [latest release](https://github.com/Cinnamoni/OpenReflection/releases/latest).
 2. Under **Assets**, download the file ending in **.apk**. The ZIP files contain source code.
