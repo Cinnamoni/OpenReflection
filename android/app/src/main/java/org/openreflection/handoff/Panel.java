@@ -42,6 +42,7 @@ final class Panel {
   for(int pos=MAP;pos<INDEX;pos+=3){
    int c=SpectraLooks.style(id,data[pos]&255,data[pos+1]&255,data[pos+2]&255);
    if(correction!=null)c=correction.target(c>>16&255,c>>8&255,c&255);
+   if(id==7)c=Balanced.map(c);
    out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
   }
   return new Panel(out,true);

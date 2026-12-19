@@ -2,7 +2,7 @@
 package org.openreflection.handoff;
 
 final class SpectraLooks {
- static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive"};
+ static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Balanced"};
  static final String[] hints={
   "Original Prism 6 rendering with rich reds and deep shadows.",
   "Gentle contrast and warm, natural skin tones.",
@@ -10,7 +10,8 @@ final class SpectraLooks {
   "Bold reds, pinks and violets for illustrated artwork.",
   "Airy midtones and muted colour for watercolours.",
   "Open shadows and luminous colour for night scenes.",
-  "Blend six looks using local colour, brightness and detail."};
+  "Blend six looks using local colour, brightness and detail.",
+  "Map Standard colours to nearby mixes of up to three inks."};
  static String[] labels(){return names.clone();}
  static String label(int i,Panel[] slots){return names[i];}
  static double ramp(double x){return x<=0?0:x>=1?1:x*x*(3-2*x);}
@@ -21,6 +22,7 @@ final class SpectraLooks {
   return id>0&&id<=17?0:-1;
  }
  static int style(int id,int r,int g,int b){
+  if(id==7)return Ultra.rgb(r,g,b);
   double y=(54*r+183*g+19*b)/256.,t=y/255.,mid=4*t*(1-t);
   double skin=ramp((r-g)/38.)*ramp((g-b+14)/25.)*ramp((y-55)/80.);
   double gain=0,lift=0;

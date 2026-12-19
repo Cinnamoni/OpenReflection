@@ -3,6 +3,8 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Balanced':'Balansert',
+  'Match difficult Standard colours to nearby mixes of up to three inks.':'Tilpass vanskelige farger fra Standard til nærliggende blandinger av opptil tre pigmenter.',
   'Continue':'Fortsett','Save':'Lagre','Saving…':'Lagrer…','Retry':'Prøv igjen',
   'Frame hardware':'Rammemodell','Choose your frame':'Velg rammen din',
   'Select the screen size. You can change it later in Settings.':'Velg skjermstørrelse. Du kan endre den senere i Innstillinger.',

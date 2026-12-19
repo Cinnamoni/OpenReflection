@@ -18,6 +18,7 @@ final class OpenInk {
         OpenInk correction=Arrays.equals(samples,Studio.PAPER)?null:new OpenInk(samples);
         for(int i=1;i<6;i++)slots[i]=slots[0].style(i,correction);
         slots[6]=Panel.adaptive(slots);
+        slots[7]=slots[0].style(7,correction);
         last=samples.clone();
         bank=slots;
         return slots.clone();

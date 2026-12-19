@@ -1,6 +1,7 @@
 part of 'main.dart';
 
 const _colourGuides={
+  'Balanced':'Match difficult Standard colours to nearby mixes of up to three inks.',
   'Adaptive':'Blend six styles across the image using local colour, light and detail.',
   'Standard':'Original Prism 6 colours with deep shadows and rich reds.',
   'Portrait Soft':'Gentle contrast for warm, natural skin tones.',

@@ -3,6 +3,20 @@ import java.util.*;
 class SpectraLooksCheck {
  public static void main(String[] args)throws Exception{
   Panel[] slots=OpenInk.tables(null);
+  assert SpectraLooks.slot(24)==7&&SpectraLooks.slot(23)==6;
+  assert SpectraLooks.slot(16)==slots.length;
+  for(int ink:Photo.palette)assert Balanced.map(ink)==ink;
+  for(int i=0;i<256;i++){
+   int grey=Ultra.rgb(i,i,i);
+   assert Balanced.map(grey)==grey;
+  }
+  for(int rgb:new int[]{0x00ffff,0xff00ff,0x8000ff,0x20e0cf,0xceadff,0xff69b4,
+      0xff8800,0x99ff00,0x8b4513,0xffdad0,0xffc396,0x808080}){
+   int source=0xff000000|rgb,base=slots[0].mapped(source),mapped=slots[7].mapped(source);
+   assert mapped==Balanced.map(base);
+   assert Math.abs((mapped>>16&255)-(mapped>>8&255))+(mapped&255)<=256;
+   if(rgb==0x00ffff||rgb==0xff00ff)assert mapped!=base;
+  }
   Set<Integer> fingerprints=new HashSet<>();
   int[] input=new int[19200];
   for(int i=0;i<input.length;i++)input[i]=0xff000000|(i*10667&0xffffff);
