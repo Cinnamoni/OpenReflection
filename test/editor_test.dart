@@ -146,8 +146,8 @@ void main(){
     app.main();await tester.pumpAndSettle();
     Future<void> press(Finder item)async{await tester.tap(item);await tester.pumpAndSettle();}
     await press(find.text('Choose photo'));
-    await press(find.text('Smooth'));
-    expect(last['Dither'],1);
+    await press(find.text('Fill'));
+    expect(last['fill'],1);
     final beforeMode=Map.of(last);
     await press(find.byTooltip('Tools'));
     expect(find.text('Lab'),findsNothing);
@@ -157,13 +157,13 @@ void main(){
     expect(find.text('Viewing distance'),findsNothing);
     expect(find.text('Smart strength'),findsOneWidget);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
-    await press(find.byTooltip('Undo'));expect(last['Dither'],0);
+    await press(find.byTooltip('Undo'));expect(last['fill'],0);
     await press(find.text('Done'));
     await press(find.byTooltip('Home'));
     await press(find.text('Continue editing'));
-    expect(last['Dither'],0);
+    expect(last['fill'],0);
     await press(find.byTooltip('Redo'));
-    expect(last['Dither'],1);
+    expect(last['fill'],1);
     await press(find.text('Send'));
     expect(directSends,1);
     await press(find.text('Done').last);
