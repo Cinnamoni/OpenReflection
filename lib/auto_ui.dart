@@ -1,0 +1,151 @@
+part of 'main.dart';
+
+class _AutoResults {
+  final List<_Edit> choices;
+  final List<double> scores;
+  final int drafts,checks;
+  int selected=0;
+  _AutoResults(this.choices,this.scores,this.drafts,this.checks);
+  String score(int i)=>'${scores[i].toStringAsFixed(1)}/100';
+}
+
+extension _AutoUI on _StudioState {
+  void cancelAuto(){
+    if(!analysing)return;
+    setState((){autoRun++;analysing=false;});
+    bridge.invokeMethod<void>('closeOptions');
+  }
+
+  Widget autoButton()=>LayoutBuilder(builder:(ctx,box){
+    final wide=box.maxWidth>=MediaQuery.textScalerOf(ctx).scale(42)+28;
+    return TextButton(
+      onLongPress:timing,onPressed:ready&&!analysing?smartAuto:null,
+      style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
+      child:Row(mainAxisSize:MainAxisSize.min,children:[
+        if(wide)...[const Icon(Icons.auto_awesome,size:18),const SizedBox(width:5)],
+        const Flexible(child:Text('Auto',maxLines:1)),
+      ]));
+  });
+
+  Widget autoStatus(){
+    final stage=tr(autoWidth==0?'Reading image':autoWidth==300?'Scoring drafts':'Checking detail');
+    return SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(15)*2.5),
+      child:Row(children:[
+        const SizedBox(width:8),
+        const Icon(Icons.auto_awesome,color:accent,size:19),
+        const SizedBox(width:8),
+        Expanded(child:Semantics(liveRegion:true,child:Text(stage,maxLines:2,
+          overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w600)))),
+        if(autoWidth!=0)Text('$autoStep / $autoCount',style:const TextStyle(color:accent,fontSize:14)),
+        IconButton(tooltip:tr('Cancel Auto'),onPressed:cancelAuto,icon:const Icon(Icons.close)),
+      ]));
+  }
+
+  Widget autoBanner(_AutoResults results){
+    final i=results.selected;
+    final profile=catalog['Profile'][results.choices[i]['Profile']];
+    return Material(color:highContrast?Colors.black:const Color(0xff30283e),
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16),
+        side:BorderSide(color:highContrast?Colors.white:accent.withAlpha(95))),
+      child:SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(14)*2.5),
+        child:Row(children:[
+          const SizedBox(width:10),
+          const Icon(Icons.auto_awesome,color:accent,size:18),
+          const SizedBox(width:8),
+          Expanded(child:Semantics(liveRegion:true,child:Text('$profile · ${results.score(i)}',
+            maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600)))),
+          TextButton(onPressed:()=>compareAuto(results),child:Text(tr('Compare'))),
+          IconButton(tooltip:tr('Dismiss suggestions'),onPressed:()=>setState(()=>autoResults=null),
+            icon:const Icon(Icons.close,size:19)),
+        ])));
+  }
+
+  Future<void> compareAuto(_AutoResults results)async{
+    final ticket=generation;
+    final previews=[for(final c in results.choices)
+      bridge.invokeMethod<Uint8List>('optionPreview',{...c,'previewWidth':600}).catchError((_)=>null)];
+    int? choice;
+    try{
+      choice=await showModalBottomSheet<int>(context:context,useSafeArea:true,
+        isScrollControlled:true,backgroundColor:highContrast?Colors.black:surface,
+        showDragHandle:true,builder:(ctx)=>SafeArea(child:SingleChildScrollView(
+          padding:const EdgeInsets.fromLTRB(14,0,14,18),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Row(children:[
+              Expanded(child:Text(tr('Auto suggestions'),style:Theme.of(ctx).textTheme.titleLarge)),
+              IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close)),
+            ]),
+            Text('${results.drafts} ${tr("drafts")} · ${results.checks} ${tr("detailed checks")}',
+              style:const TextStyle(color:accent,fontSize:15,fontWeight:FontWeight.w600)),
+            const SizedBox(height:6),
+            Text(tr('Scores estimate colour accuracy, detail and smoothness. Tap a preview to zoom.'),
+              style:Theme.of(ctx).textTheme.bodyMedium),
+            for(int i=0;i<results.choices.length;i++)
+              autoCard(ctx,results,i,previews[i]),
+          ]))));
+    }finally{
+      await bridge.invokeMethod<void>('closeOptions');
+    }
+    if(!mounted||ticket!=generation||choice==null||choice==results.selected)return;
+    // Switching suggestions stays within a single Auto undo step.
+    results.selected=choice;
+    values={...results.choices[choice]};
+    render();
+    setState(()=>autoResults=results);
+  }
+
+  Widget autoCard(BuildContext ctx,_AutoResults results,int i,Future<Uint8List?> preview){
+    final edit=results.choices[i],selected=i==results.selected;
+    final profile=catalog['Profile'][edit['Profile']];
+    final colour=catalog['Color'][edit['Color']];
+    final mode=catalog[profile=='Manga'?'Mono':'Dither'][edit['Dither']];
+    final caption=optionName('Dither',mode,proEdit);
+    return Padding(padding:const EdgeInsets.only(top:12),child:Semantics(selected:selected,
+      child:Material(clipBehavior:Clip.antiAlias,
+        color:selected?const Color(0xff382d49):highContrast?Colors.black:const Color(0xff2c2a33),
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(20),
+          side:BorderSide(color:selected?accent:highContrast?Colors.white:Colors.white12,width:selected?2:1)),
+        child:InkWell(onTap:()=>Navigator.pop(ctx,i),child:Padding(
+          padding:const EdgeInsets.all(12),child:Row(children:[
+            SizedBox(width:MediaQuery.sizeOf(ctx).width<360?72:92,
+              child:AspectRatio(aspectRatio:.75,child:ClipRRect(borderRadius:BorderRadius.circular(12),
+                child:FutureBuilder<Uint8List?>(future:preview,builder:(_,s){
+                  final bytes=s.data;
+                  if(bytes==null)return Center(child:s.connectionState==ConnectionState.done?
+                    const Icon(Icons.broken_image_outlined):const CircularProgressIndicator());
+                  return Tooltip(message:tr('Zoom preview'),child:InkWell(onTap:()=>zoomAuto(ctx,bytes),
+                    child:Stack(fit:StackFit.expand,children:[
+                      Image.memory(bytes,fit:BoxFit.cover),
+                      const Positioned(bottom:4,right:4,child:CircleAvatar(radius:14,
+                        backgroundColor:Colors.black87,child:Icon(Icons.zoom_in,color:Colors.white,size:18))),
+                    ])));
+                })))),
+            const SizedBox(width:12),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Wrap(spacing:6,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
+                Text(results.score(i),style:const TextStyle(color:accent,fontSize:16,fontWeight:FontWeight.w700)),
+                if(i==0)Text(tr('Best score'),style:const TextStyle(fontSize:13,color:accent)),
+              ]),
+              const SizedBox(height:4),
+              Text(profile,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
+              Text('$colour · $caption',style:Theme.of(ctx).textTheme.bodyMedium),
+              const SizedBox(height:6),
+              Text('${tr("Strength")} ${edit["Strength"]}% · ${tr("Adaptive sharpening")} ${edit["Adaptive sharpening"]}%',
+                style:const TextStyle(fontSize:13,color:Colors.white)),
+              const SizedBox(height:6),
+              Wrap(spacing:5,crossAxisAlignment:WrapCrossAlignment.center,children:[
+                Icon(selected?Icons.check_circle:Icons.arrow_forward,size:17,color:accent),
+                Text(tr(selected?'Applied':'Apply'),style:const TextStyle(color:accent,fontWeight:FontWeight.w600)),
+              ]),
+            ])),
+          ]))))));
+  }
+
+  Future<void> zoomAuto(BuildContext ctx,Uint8List bytes)=>showDialog<void>(context:ctx,
+    builder:(dialog)=>Dialog.fullscreen(backgroundColor:Colors.black,child:SafeArea(child:Stack(
+      fit:StackFit.expand,children:[
+        InteractiveViewer(maxScale:8,child:Image.memory(bytes,fit:BoxFit.contain,filterQuality:FilterQuality.none)),
+        Positioned(top:6,right:6,child:IconButton.filled(tooltip:tr('Close'),
+          onPressed:()=>Navigator.pop(dialog),icon:const Icon(Icons.close))),
+      ]))));
+}

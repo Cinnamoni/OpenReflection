@@ -21,6 +21,7 @@ part 'organise.dart';
 
 part 'design.dart';
 part 'controls.dart';
+part 'auto_ui.dart';
 part 'collections.dart';
 part 'project_state.dart';
 const bridge = MethodChannel('org.openreflection/studio');
@@ -147,13 +148,16 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
   bool get ready=>!busy&&!failed&&!picking&&(proof!=null||texture!=null);
   bool analysing=false;
   double progress=0;
+  int autoRun=0,autoStep=0,autoCount=0,autoWidth=0;
+  _AutoResults? autoResults;
   Future<void> smartAuto()async{
     if(!ready||analysing)return;
     final ticket=generation;
-    setState((){analysing=true;progress=0;});
+    final run=++autoRun;
+    setState((){analysing=true;progress=0;autoWidth=0;autoStep=autoCount=0;});
     try{
       final rows=await bridge.invokeListMethod<dynamic>('smartImage');
-      if(!mounted||!editing||ticket!=generation||rows==null||rows.isEmpty)return;
+      if(!mounted||!editing||ticket!=generation||run!=autoRun||rows==null||rows.isEmpty)return;
       Map<String,num> settings(Map row){
         final result={...defaults,
           for(final k in values.keys)if(_framing.contains(k)||k.startsWith('@')) k:values[k]!,
@@ -240,9 +244,10 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       // Screen at 300 px. Re-render a diverse shortlist at the comparison
       // resolution so tiny draft patterns cannot decide the final ranking.
       final ranked=<({int id,double score})>[];
-      bool current()=>mounted&&editing&&ticket==generation;
+      bool current()=>mounted&&editing&&ticket==generation&&run==autoRun;
       Future<void> evaluate(List<int> ids,int width,double start,double share)async{
         ranked.clear();
+        setState((){autoWidth=width;autoCount=ids.length;autoStep=0;});
         for(int i=0;i<ids.length;i++){
           if(!current())return;
           final id=ids[i];
@@ -250,7 +255,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
             {...candidates[id],'previewWidth':width});
           if(!current())return;
           if(score!=null&&score.isFinite)ranked.add((id:id,score:score.toDouble()));
-          setState(()=>progress=start+share*(i+1)/ids.length);
+          setState((){autoStep=i+1;progress=start+share*autoStep/ids.length;});
         }
         ranked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
       }
@@ -287,52 +292,14 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       final top=shortlist(3);
       final best=ranked.where((r)=>top.contains(r.id)).toList();
       final choices=[for(final rank in best)candidates[rank.id]];
-      String scoreLabel(int i)=>'${best[i].score.toStringAsFixed(1)}/100';
+      final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length);
       change(choices.first);
-      final id=generation;
-      ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(
-        duration:const Duration(seconds:12),
-        content:Text("Auto · ${catalog['Profile'][choices.first['Profile']]}\nEstimated ${scoreLabel(0)}"),
-        action:SnackBarAction(label:'Compare',onPressed:()async{
-          if(!mounted||id!=generation||!editing)return;
-          final previews=[for(final c in choices)bridge.invokeMethod<Uint8List>(
-            'optionPreview',{...c,'previewWidth':600})];
-          final choice=await showModalBottomSheet<int>(context:context,useSafeArea:true,
-            isScrollControlled:true,backgroundColor:surface,showDragHandle:true,
-            builder:(_)=>SafeArea(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-              const Text('Auto suggestions',style:TextStyle(fontSize:20,fontWeight:FontWeight.w600)),
-              Padding(padding:const EdgeInsets.symmetric(horizontal:22,vertical:8),
-                child:Text('$drafts drafts · ${ranked.length} detailed checks\nColour, contours, smoothness and grain',
-                  textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,fontSize:13))),
-              for(int i=0;i<choices.length;i++)Padding(
-                padding:const EdgeInsets.symmetric(horizontal:14,vertical:5),
-                child:Material(color:i==0?const Color(0xff3a3049):const Color(0xff292831),
-                  clipBehavior:Clip.antiAlias,borderRadius:BorderRadius.circular(18),
-                  child:InkWell(onTap:()=>Navigator.pop(_,i),child:Padding(
-                    padding:const EdgeInsets.all(10),child:Row(children:[
-                      ClipRRect(borderRadius:BorderRadius.circular(10),child:SizedBox(
-                        width:84,height:112,child:FutureBuilder<Uint8List?>(
-                          future:previews[i],builder:(_,s)=>s.hasData?Image.memory(s.data!,fit:BoxFit.cover):
-                            s.connectionState==ConnectionState.done?const Icon(Icons.broken_image_outlined):
-                            const Center(child:CircularProgressIndicator(strokeWidth:2))))),
-                      const SizedBox(width:12),
-                      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                        Text(scoreLabel(i),style:const TextStyle(color:accent,fontSize:17,fontWeight:FontWeight.w600)),
-                        const SizedBox(height:5),
-                        Text(describe(choices[i])),
-                        const SizedBox(height:5),
-                        Text("Strength ${choices[i]['Strength']}% · Adaptive sharpening ${choices[i]['Adaptive sharpening']}%",
-                          style:const TextStyle(fontSize:12,color:Colors.white70)),
-                      ])),
-                      if(i==0)const Icon(Icons.check_circle,color:accent,size:19),
-                    ]))))),
-            ]))));
-          await bridge.invokeMethod<void>('closeOptions');
-          if(mounted&&id==generation&&choice!=null&&choice!=0){
-            values=choices[choice];render();
-          }
-        })));
-    }catch(e){error(e);}finally{if(mounted)setState(()=>analysing=false);}
+      autoResults=results;folded=false;
+    }catch(e){
+      if(run==autoRun&&ticket==generation)error(e);
+    }finally{
+      if(mounted&&run==autoRun)setState(()=>analysing=false);
+    }
   }
   Map<String,num> get defaults=>editorDefaults(catalog['defaultColor']);
   @override void initState(){super.initState();load();refreshProjects();}
@@ -516,6 +483,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     finally{drafting=false;}
   }
   void invalidate(){
+    autoResults=null;
     lensPoint=null;lensTicket++;
     snap.stop();
     generation++;timer?.cancel();pendingWidth=null;
@@ -797,7 +765,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
     data:studioTheme(values.isEmpty?MediaQuery.platformBrightnessOf(context):Brightness.dark),
     child:Builder(builder:studioBody));
   Widget studioBody(BuildContext context)=>PopScope(
-    canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop)setState(()=>editing=false);},
+    canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop){if(analysing){cancelAuto();}else{setState(()=>editing=false);}}},
     child:Scaffold(
       appBar:AppBar(
         leading:editing?IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo),
@@ -806,8 +774,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           IconButton(tooltip:tr('Settings'),
             icon:const Icon(Icons.settings_outlined),onPressed:busy||picking||catalog.isEmpty?null:studio),
         titleSpacing:0,
-        title:editing?TextButton(style:TextButton.styleFrom(padding:EdgeInsets.zero,minimumSize:const Size(42,48)),
-          onLongPress:timing,onPressed:ready&&!analysing?smartAuto:null,child:Text(analysing?'…':'Auto')):GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
+        title:editing?autoButton():GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
         actions:editing?[
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),onPressed:()=>step(true),icon:const Icon(Icons.redo)),
           IconButton(tooltip:tr('Tools'),onPressed:()=>editorMenu('Tools'),icon:const Icon(Icons.more_horiz)),
@@ -823,10 +790,12 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       body:SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(editing?6:16,6,editing?6:16,16),
         child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:values.isEmpty?dashboard(context):preview()),
-          SizedBox(height:6,child:analysing?LinearProgressIndicator(value:progress):busy||picking?const LinearProgressIndicator():null),
+          SizedBox(height:6,child:analysing?LinearProgressIndicator(value:autoWidth==0?null:progress,semanticsLabel:tr("Auto progress")):busy||picking?const LinearProgressIndicator():null),
           if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
           if(editing)...[
-            if(!folded)summary(),
+            if(analysing)autoStatus()
+            else if(!folded&&autoResults!=null)autoBanner(autoResults!)
+            else if(!folded)summary(),
             Row(mainAxisAlignment:MainAxisAlignment.center,children:[
               TextButton.icon(onPressed:ready?pin:null,icon:const Icon(Icons.compare),label:Text(tr(reference==null?'Pin A':'Clear A'))),
               const SizedBox(width:8),Flexible(child:Text(tr('E Ink preview'),maxLines:2,overflow:TextOverflow.ellipsis)),Switch(value:values['paper']==1,

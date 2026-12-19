@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -164,6 +165,8 @@ void main(){
     tester.view.devicePixelRatio=1;
     var sent=false;
     final scored=<Map>[];
+    final pausedScore=Completer<double>();
+    bool pauseAuto=true;
     var savedLooks='{}',shelf='{}';
     Map last={};
     int finals=0;
@@ -198,6 +201,7 @@ void main(){
           case 'snapshot':return png;
           case 'scorePreview':
             final m=call.arguments as Map;scored.add(m);
+            if(pauseAuto)return await pausedScore.future;
             if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8)return 93.7;
             // The smaller draft picks a different winner. Only the second pass should decide.
             if(m['Profile']==3&&m['Dither']==0&&m['Brightness']==4)return m['previewWidth']==300?98.4:88.2;
@@ -281,8 +285,20 @@ void main(){
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last,old);
     debugPrint('Looks save, thumbnail, inspection, apply, crop, undo passed');
+    await tester.tap(find.text('Auto'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds:50));
+    expect(find.text('Scoring drafts'),findsOneWidget);
+    await tester.tap(find.byTooltip('Cancel Auto'));
+    pauseAuto=false;
+    pausedScore.complete(100);
+    await tester.pumpAndSettle();
+    expect(last,old);
+    expect(find.text('Compare'),findsNothing);
     scored.clear();
     await tap('Auto');
+    await tester.pump(const Duration(seconds:15));
+    expect(find.text('Compare'),findsOneWidget);
     expect(last['Profile'],1);
     expect(last['fill'],1);
     expect(last['Color'],0);
@@ -301,7 +317,16 @@ void main(){
     expect(scored.every((m)=>m['Color']==0&&m['fill']==1),true);
     expect(last['Dither'],3);
     expect(find.text('93.7/100'),findsOneWidget);
+    expect(find.text('Best score'),findsOneWidget);
+    expect(find.text('Applied'),findsOneWidget);
+    await tester.tap(find.byTooltip('Zoom preview').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog),findsOneWidget);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await tap('88.2/100');
+    await tap('Compare');
+    expect(find.text('Applied'),findsOneWidget);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(last['Profile'],3);
     expect(last['Dither'],0);
     expect(last['Brightness'],4);

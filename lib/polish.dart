@@ -3,6 +3,13 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Auto progress':'Fremdrift for Auto','Reading image':'Analyserer bildet',
+  'Scoring drafts':'Vurderer utkast','Checking detail':'Sjekker detaljer',
+  'Cancel Auto':'Avbryt Auto','Dismiss suggestions':'Skjul forslag',
+  'Auto suggestions':'Forslag fra Auto','drafts':'utkast','detailed checks':'detaljsjekker',
+  'Scores estimate colour accuracy, detail and smoothness. Tap a preview to zoom.':
+    'Poengene anslår fargenøyaktighet, detaljnivå og jevnhet. Trykk på et bilde for å forstørre.',
+  'Zoom preview':'Forstørr bildet','Best score':'Høyest poengsum','Applied':'I bruk',
   'Smaller patterns near edges.':'Mindre mønstre langs kanter.',
   'Tiny copies of your image.':'Små kopier av bildet ditt.',
   'Choose Honeycomb, Star Tone, Sakura, Fingerprint or a fractal pattern':'Velg Honeycomb, Star Tone, Sakura, Fingerprint eller et fraktalmønster',
