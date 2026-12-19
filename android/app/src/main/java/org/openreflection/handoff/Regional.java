@@ -114,7 +114,11 @@ final class Regional {
                 float bias=smooth*(Render.bayer[(y&7)*8+(x&7)]-32)*12*power/100;
                 // Reduce grid imprint in soft colour gradients without
                 // disturbing the diffusion weights or neutral screens.
-                if(adaptive&&!mono&&!anime&&!neutral&&!warm)bias*=1-.45f*smooth;
+                if(adaptive&&!mono&&!anime&&!neutral&&!warm){
+                    // Saturated mixes rely on regular spacing for accurate coverage.
+                    float muted=Math.max(0,Math.min(1,(72-Cartoon.spread(r,g,bl))/36f));
+                    bias*=1-.30f*smooth*muted;
+                }
                 // Use the same lower-contrast ink support as ordered screening,
                 // but still distribute residuals through the diffusion kernel.
                 // Keep subtle warm gradients and neutral ramps on their own paths.
