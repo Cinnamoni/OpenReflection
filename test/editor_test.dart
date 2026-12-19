@@ -250,11 +250,13 @@ void main(){
           case 'snapshot':return png;
           case 'scorePreview':
             final m=call.arguments as Map;scored.add(m);
-            if(pauseAuto)return await pausedScore.future;
-            if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8)return 93.7;
+            if(m['autoMetrics']!=true)return 65.0;
+            if(pauseAuto)return [await pausedScore.future,0,0];
+            final vivid=m['Saturation'] as num;
+            if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8)return [93.7,.3,vivid];
             // The smaller draft picks a different winner. Only the second pass should decide.
-            if(m['Profile']==0&&m['Dither']==0&&m['Brightness']==4)return m['previewWidth']==300?98.4:88.2;
-            return 65.0;
+            if(m['Profile']==0&&m['Dither']==0&&m['Brightness']==4)return [m['previewWidth']==300?98.4:88.2,.99,vivid];
+            return [65.0,.5,vivid];
           case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Standard','Brightness':title=='Contours'?8:4}];
           case 'render':last=call.arguments;finals++;return texture(1200);
           case 'send':sent=true;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
@@ -406,7 +408,12 @@ void main(){
     final firstPass=scored.where((m)=>m['previewWidth']==300);
     final finalPass=scored.where((m)=>m['previewWidth']==600);
     expect(firstPass.length,greaterThanOrEqualTo(10));
-    expect(finalPass.length,inInclusiveRange(3,7));
+    expect(finalPass.length,inInclusiveRange(5,14));
+    expect(find.byTooltip('Zoom preview'),findsNWidgets(5));
+    for(final label in ['Error diffusion','Ordered','Smoothest','Most vivid']){
+      expect(find.text(label),findsWidgets);
+    }
+    expect(finalPass.any((m)=>m['Saturation']>=130),isTrue);
     expect(firstPass.any((m)=>m['Profile']==24),isTrue);
     expect(scored.every((m)=>[0,1,2,4,5,24].contains(m['Profile'])),isTrue);
     expect(firstPass.map((m)=>m['Dither']),containsAll([5,6,7,8,9]));
@@ -416,13 +423,13 @@ void main(){
     expect(scored.every((m)=>m['Color']==0&&m['fill']==1),true);
     expect(last['Dither'],3);
     expect(find.text('93.7/100'),findsOneWidget);
-    expect(find.text('Best score'),findsOneWidget);
+    expect(find.text('Best score'),findsWidgets);
     expect(find.text('Applied'),findsOneWidget);
     await tester.tap(find.byTooltip('Zoom preview').first);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog),findsOneWidget);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
-    await tap('88.2/100');
+    await tap('Smoothest');
     await tap('Compare');
     expect(find.text('Applied'),findsOneWidget);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();

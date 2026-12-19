@@ -224,6 +224,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         if(seen.add(jsonEncode(candidate)))candidates.add(candidate);
       }
       final primary=settings(analysis);
+      if(!mono){
+        // Keep a neutral reference, but avoid compounding lightening and desaturation.
+        primary['Saturation']=math.max(112,primary['Saturation']!);
+        primary['Contrast']=math.max(104,primary['Contrast']!);
+      }
       // Reserve a neutral reference with the same framing and local corrections.
       add({...defaults,for(final k in values.keys)
         if(_framing.contains(k)||k.startsWith('@'))k:values[k]!,
@@ -231,6 +236,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       for(final item in rows){
         final row=item as Map;
         final base=settings(row);
+        if(!mono){
+          base['Saturation']=math.max(110,base['Saturation']!);
+          base['Contrast']=math.max(103,base['Contrast']!);
+        }
         add(base);
         add(base,mode:'Adaptive regional');
         add(base,mode:'Adaptive ordered');
@@ -264,9 +273,28 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
           'Floyd–Steinberg','Atkinson','Bayer 8 × 8']){
         add(primary,mode:mode);
       }
+      final rich=<String,num>{...primary,
+        if(!mono)'Saturation':illustration?140:130,
+        'Contrast':math.max(112,primary['Contrast']!),
+        'Brightness':math.min(0,primary['Brightness']!)};
+      for(final base in [primary,rich]){
+        add(base,mode:'Serpentine Jarvis',strength:100);
+        add(base,mode:'Adaptive ordered',strength:100);
+        add(base,mode:'Bayer 8 × 8',strength:100);
+        add(base,mode:'Bayer 16 × 16',strength:100);
+        add(base,mode:'Kuwahara + Jarvis',smoothing:85,sharpen:0);
+        add(base,mode:'Atkinson',strength:95);
+      }
+      add(rich);
+      String family(int id){
+        final v=candidates[id];
+        final modes=catalog[profiles[v['Profile']!.toInt()]=='Manga'?'Mono':'Dither'] as List;
+        final name=modes[v['Dither']!.toInt()] as String;
+        return name=='Adaptive ordered'?'Ordered':_family(name);
+      }
       // Screen at 300 px. Re-render a diverse shortlist at the comparison
       // resolution so tiny draft patterns cannot decide the final ranking.
-      final ranked=<({int id,double score})>[];
+      final ranked=<_AutoRank>[];
       bool current()=>mounted&&editing&&ticket==generation&&run==autoRun;
       Future<void> evaluate(List<int> ids,int width,double start,double share)async{
         ranked.clear();
@@ -274,10 +302,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         for(int i=0;i<ids.length;i++){
           if(!current())return;
           final id=ids[i];
-          final score=await bridge.invokeMethod<num>('scorePreview',
-            {...candidates[id],'previewWidth':width});
+          final metrics=await bridge.invokeListMethod<num>('scorePreview',
+            {...candidates[id],'previewWidth':width,'autoMetrics':true});
           if(!current())return;
-          if(score!=null&&score.isFinite)ranked.add((id:id,score:score.toDouble()));
+          if(metrics!=null&&metrics.length==3&&metrics.every((n)=>n.isFinite)){
+            ranked.add((id:id,score:metrics[0].toDouble(),smooth:metrics[1].toDouble(),
+              vivid:metrics[2].toDouble(),family:family(id)));
+          }
           setState((){autoStep=i+1;progress=start+share*autoStep/ids.length;});
         }
         ranked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
@@ -295,7 +326,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       await evaluate(List.generate(candidates.length,(i)=>i),300,0,.58);
       if(!current())return;
       final drafts=ranked.length;
-      final finalists=shortlist(5);
+      final finalists=<int>{
+        ...shortlist(4),
+        for(final r in _autoPicks(ranked))r.id,
+        for(final kind in ['Error diffusion','Ordered'])
+          ...ranked.where((r)=>r.family==kind).take(2).map((r)=>r.id),
+      }.toList();
       if(finalists.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
       // Compare the winning combination with a gentler ink mix and an
       // alternative detail setting, keeping every other parameter fixed.
@@ -312,8 +348,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       await evaluate(finalists,600,.58,.42);
       if(!current())return;
       if(ranked.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
-      final top=shortlist(3);
-      final best=ranked.where((r)=>top.contains(r.id)).toList();
+      final best=_autoPicks(ranked);
+      if(best.length!=5)throw StateError('Could not render all five suggestions. Try Auto again.');
       final choices=[for(final rank in best)candidates[rank.id]];
       final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length);
       change(choices.first);

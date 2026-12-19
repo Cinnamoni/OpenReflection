@@ -9,6 +9,10 @@ final class ProofScore {
         return Math.min(1,Math.abs(a-b)/(36+Math.min(80,Math.abs(a))));
     }
     static double score(int[] source,int[] proof,int width,int left,int top,int right,int bottom){
+        return metrics(source,proof,width,left,top,right,bottom)[0];
+    }
+    static double[] metrics(int[] source,int[] proof,int width,int left,int top,int right,int bottom){
+        double chroma=0,missing=0;
         int height=source.length/width;
         left=Math.max(0,left);top=Math.max(0,top);
         right=Math.min(width,right);bottom=Math.min(height,bottom);
@@ -51,6 +55,11 @@ final class ProofScore {
                         }
                     }
                     int a=Ultra.rgb(ar/count,ag/count,az/count),b=Ultra.rgb(br/count,bg/count,bz/count);
+                    // Measure mixed colour over a cell, not the saturation of individual ink dots.
+                    double sourceRange=(Math.max(ar,Math.max(ag,az))-Math.min(ar,Math.min(ag,az)))/(255.0*count);
+                    double proofRange=(Math.max(br,Math.max(bg,bz))-Math.min(br,Math.min(bg,bz)))/(255.0*count);
+                    chroma+=count*proofRange;
+                    missing+=count*Math.max(0,sourceRange-proofRange);
                     error+=count*Math.sqrt(Perceptual.distance(Colour.lab(a),Colour.lab(b)));
                     double dr=(ar-br)/(double)count,dg=(ag-bg)/(double)count,dz=(az-bz)/(double)count;
                     red+=ar-br;green+=ag-bg;blue+=az-bz;
@@ -84,6 +93,8 @@ final class ProofScore {
             .12*(1-grain/pixels)+.12*(1-slopes/Math.max(1,pairs));
         // Cap rare-feature influence so one bright pixel cannot decide a photo.
         double penalty=.14*damage/Math.max(features,pixels*.003)+.16*spots/Math.max(flats,pixels*.1);
-        return 100*Math.min(1,Math.max(0,fidelity-penalty));
+        double score=100*Math.min(1,Math.max(0,fidelity-penalty-.18*missing/pixels));
+        double smooth=1-.65*grain/pixels-.25*slopes/Math.max(1,pairs)-.10*spots/Math.max(flats,pixels*.1);
+        return new double[]{score,smooth,chroma/pixels};
     }
 }

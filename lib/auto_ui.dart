@@ -1,5 +1,30 @@
 part of 'main.dart';
 
+typedef _AutoRank=({int id,double score,double smooth,double vivid,String family});
+const _autoLabels=['Best score','Error diffusion','Ordered','Smoothest','Most vivid'];
+
+// Input is sorted by fidelity. Keep that order as the tie-breaker and reserve
+// one candidate from each required family when choosing the visual extremes.
+List<_AutoRank> _autoPicks(List<_AutoRank> ranked){
+  if(ranked.isEmpty)return [];
+  final pool=ranked.skip(1).toList();
+  const families=['Error diffusion','Ordered'];
+  _AutoRank? extreme(double Function(_AutoRank) metric){
+    _AutoRank? pick;
+    for(final item in pool){
+      if(families.contains(item.family)&&pool.where((v)=>v.family==item.family).length==1)continue;
+      if(pick==null||metric(item)>metric(pick))pick=item;
+    }
+    pool.remove(pick);
+    return pick;
+  }
+  final smooth=extreme((v)=>v.smooth);
+  final vivid=extreme((v)=>v.vivid);
+  return [ranked.first,
+    for(final kind in families)...pool.where((v)=>v.family==kind).take(1),
+    if(smooth!=null)smooth,if(vivid!=null)vivid];
+}
+
 class _AutoResults {
   final List<_Edit> choices;
   final List<double> scores;
@@ -43,7 +68,7 @@ extension _AutoUI on _StudioState {
 
   Widget autoBanner(_AutoResults results){
     final i=results.selected;
-    final profile=catalog['Profile'][results.choices[i]['Profile']];
+    final profile=tr(_autoLabels[i]);
     return Material(color:highContrast?Colors.black:_interactive,
       shape:RoundedRectangleBorder(borderRadius:_cardRadius,
         side:BorderSide(color:highContrast?Colors.white:accent.withAlpha(95))),
@@ -124,13 +149,13 @@ extension _AutoUI on _StudioState {
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Wrap(spacing:6,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
                 Text(results.score(i),style:const TextStyle(color:accent,fontSize:16,fontWeight:FontWeight.w700)),
-                if(i==0)Text(tr('Best score'),style:const TextStyle(fontSize:13,color:accent)),
+                Text(tr(_autoLabels[i]),style:const TextStyle(fontSize:13,color:accent)),
               ]),
               const SizedBox(height:4),
               Text(profile,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
               Text('$colour · $caption',style:Theme.of(ctx).textTheme.bodyMedium),
               const SizedBox(height:6),
-              Text('${tr("Strength")} ${edit["Strength"]}% · ${tr("Adaptive sharpening")} ${edit["Adaptive sharpening"]}%',
+              Text('${tr("Saturation")} ${edit["Saturation"]}% · ${tr("Strength")} ${edit["Strength"]}%',
                 style:const TextStyle(fontSize:13,color:Colors.white)),
               const SizedBox(height:6),
               Wrap(spacing:5,crossAxisAlignment:WrapCrossAlignment.center,children:[

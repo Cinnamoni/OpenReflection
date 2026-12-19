@@ -21,6 +21,7 @@ const _nb=<String,String>{
   'Auto suggestions':'Forslag fra Auto','drafts':'utkast','detailed checks':'detaljsjekker',
   'Scores estimate colour accuracy, detail and smoothness. Tap a preview to zoom.':
     'Poengene anslår fargenøyaktighet, detaljnivå og jevnhet. Trykk på et bilde for å forstørre.',
+  'Smoothest':'Jevnest','Most vivid':'Mest fargerik',
   'Zoom preview':'Forstørr bildet','Best score':'Høyest poengsum','Applied':'I bruk',
   'Smaller patterns near edges.':'Mindre mønstre langs kanter.',
   'Tiny copies of your image.':'Små kopier av bildet ditt.',

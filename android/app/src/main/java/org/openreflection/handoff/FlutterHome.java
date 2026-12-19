@@ -664,7 +664,7 @@ public final class FlutterHome extends TransferHost {
 
         Map<Object,Object> settings=new HashMap<>((Map<?,?>)m.arguments);
         // Display-only choices never alter the six-pigment raster.
-        settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
+        settings.remove("autoMetrics");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
         settings.put("prismRevision",4);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
@@ -683,9 +683,11 @@ public final class FlutterHome extends TransferHost {
         if(full&&option&&m.hasArgument("labIndex"))lab.set(val(m,"labIndex"),raw);
         if(option&&m.method.equals("scorePreview")){
             float halfW=v.width(input)*v.scale/2,halfH=v.height(input)*v.scale/2;
-            return ProofScore.score(cache.pixels,Studio.unpack(raw,Photo.palette),width,
+            double[] metrics=ProofScore.metrics(cache.pixels,Studio.unpack(raw,Photo.palette),width,
                 Math.max(v.mat,Math.round(v.x-halfW)),Math.max(v.mat,Math.round(v.y-halfH)),
                 Math.min(width-v.mat,Math.round(v.x+halfW)),Math.min(height-v.mat,Math.round(v.y+halfH)));
+            if(Boolean.TRUE.equals(m.argument("autoMetrics")))return Arrays.asList(metrics[0],metrics[1],metrics[2]);
+            return metrics[0];
         }
         boolean simulate=val(m,"paper")==1;
         long processed=System.nanoTime();
