@@ -12,7 +12,7 @@ String? unavailableControl(String key,String method,{bool pc=false,bool texture=
         ?null:'Choose Honeycomb, Star Tone or Sakura';
     case 'Edges':
       if(pc)return 'Turn off PC-98 first';
-      if(!RegExp(r'^(Adaptive|Floyd|Serpentine|Atkinson|Stucki|Sierra|Gradient|OKLab|Profile)').hasMatch(method)){
+      if(!RegExp(r'^(Adaptive|Floyd|Serpentine|Spectra Ostromoukhov|Atkinson|Stucki|Sierra|Gradient|OKLab|Profile)').hasMatch(method)){
         return 'Choose a method with edge protection';
       }
       return null;

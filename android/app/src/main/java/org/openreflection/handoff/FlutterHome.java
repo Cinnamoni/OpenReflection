@@ -45,6 +45,7 @@ public final class FlutterHome extends TransferHost {
         names.add("Adaptive regional");
         names.add("Adaptive ordered");
         names.add(""); // Reserved legacy slot. Never reuse this index.
+        Collections.addAll(names,Serpentine.names);
         return names;
     }
     private Panel official;
@@ -566,7 +567,7 @@ public final class FlutterHome extends TransferHost {
         v.profile=Profile.values()[Math.max(0,selected-1)];
         int[] choices=v.profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
         int index=val(m,"Dither");
-        int id=index==choices.length?Look.REGIONAL:index==choices.length+1?Look.ORDERED:index>=0&&index<choices.length?choices[index]:-1;
+        int id=Serpentine.fromPicker(choices,index);
         for(int k=0;k<27;k++){
             Number amount=m.argument("mix"+k);
             if(amount!=null&&amount.intValue()!=0){
@@ -631,7 +632,7 @@ public final class FlutterHome extends TransferHost {
         // Display-only choices never alter the six-pigment raster.
         settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
-        settings.put("prismRevision",3);
+        settings.put("prismRevision",4);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
         byte[] raw=cache.memo.find(settings,bank);

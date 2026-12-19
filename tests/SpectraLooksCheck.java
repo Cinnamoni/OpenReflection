@@ -20,7 +20,7 @@ class SpectraLooksCheck {
    Look v=new Look();Look.frameDefault(v,false);v.selectTable(i);
    Look restored=new Look();Look.restore(restored,Look.encodeLook(v),slots);
    assert restored.selectedTable(slots)==p;
-   for(boolean mono:new boolean[]{false,true})for(int mode:mono?ExtraDither.mono:ExtraDither.colour){
+   for(boolean mono:new boolean[]{false,true})for(int mode:Serpentine.withModes(mono?ExtraDither.mono:ExtraDither.colour)){
     if(mode<0)continue;
     v.auto=false;v.profile=mono?Profile.MANGA:Profile.STANDARD;v.mode=mode;
     v.selectTable(i);

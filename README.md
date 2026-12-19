@@ -53,9 +53,16 @@ Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a 
 | **Landscape** | Forests, coastline and sky | More separation between dark and light areas and stronger greens and blues |
 | **Cel Colour** | Anime and graphic art | Bolder pinks, violets and reds |
 | **Pastel Wash** | Watercolours and soft illustrations | Lighter midtones and muted colours |
+| **Adaptive** | Mixed scenes | Blends the six local styles using neighbourhood colour, brightness and detail |
 | **Night Glow** | City lights and dark illustrations | More visible shadow detail and brighter coloured lights |
 
 Standard is the default. Saved looks using Prism 6 or a retired local table open with Standard. The five new styles use Standard as their starting point and incorporate optional camera correction. Standard itself stays fixed.
+
+### Adjust dithering while you edit
+
+Open **Image finish** (Quick Edit) or **Dither** (Pro Edit). Tap the method name to choose a pattern. Drag the percentage slider to see a fast preview. Release it for the full-resolution result. Double-tap the percentage to restore 100%. At 0% the editor uses solid inks.
+
+Try **Serpentine Jarvis** for broad gradients, **Serpentine Sierra** for fine contours, or **Spectra Ostromoukhov** for tone-dependent diffusion. The latter interpolates sampled weights from [Ostromoukhov’s variable-coefficient method](https://www.iro.umontreal.ca/~ostrom/publications/pdf/SIGGRAPH01_varcoeffED.pdf) and uses the target luminance to share one kernel across the colour channels. All three use the selected calibration before diffusion and support Manga in black and white.
 
 ## Use Official settings
 

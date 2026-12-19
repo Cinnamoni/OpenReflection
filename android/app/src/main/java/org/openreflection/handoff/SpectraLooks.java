@@ -2,14 +2,15 @@
 package org.openreflection.handoff;
 
 final class SpectraLooks {
- static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow"};
+ static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive"};
  static final String[] hints={
   "Original Prism 6 rendering with rich reds and deep shadows.",
   "Gentle contrast and warm, natural skin tones.",
   "Clearer blues and greens with deeper landscape contrast.",
   "Bold reds, pinks and violets for illustrated artwork.",
   "Airy midtones and muted colour for watercolours.",
-  "Open shadows and luminous colour for night scenes."};
+  "Open shadows and luminous colour for night scenes.",
+  "Blend six looks using local colour, brightness and detail."};
  static String[] labels(){return names.clone();}
  static String label(int i,Panel[] slots){return names[i];}
  static double ramp(double x){return x<=0?0:x>=1?1:x*x*(3-2*x);}

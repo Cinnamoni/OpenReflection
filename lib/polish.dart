@@ -3,6 +3,8 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Dithering strength':'Rastreringsstyrke',
+  'Blend six styles across the image using local colour, light and detail.':'Bland seks stiler basert på lokale farger, lys og detaljer.',
   'Original Prism 6 colours with deep shadows and rich reds.':'De opprinnelige Prism 6-fargene med dype skygger og fyldige rødtoner.',
   'Gentle contrast for warm, natural skin tones.':'Myke kontraster for varme, naturlige hudtoner.',
   'Stronger greens and blues for foliage, sea and sky.':'Kraftigere grønn- og blåtoner for løvverk, hav og himmel.',
@@ -151,6 +153,9 @@ class _LoadingTile extends StatelessWidget{
 }
 
 String _guide(String name){
+  if(name=='Serpentine Jarvis')return norwegian?'Fordeler fargefeil på tolv naboer for myke overganger.':'Wide 12-neighbour diffusion for soft gradients.';
+  if(name=='Serpentine Sierra')return norwegian?'Ti naboer med konturbeskyttelse.':'Ten neighbours with contour protection for fine detail.';
+  if(name=='Spectra Ostromoukhov')return norwegian?'Tilpasser fargefordelingen etter lysstyrken.':'Changes diffusion weights with brightness for six inks.';
   if(name=='Adaptive ordered')return norwegian?'Jevne overganger med færre hvite prikker i fargede skygger.':
     'Smooth gradients with fewer white dots in coloured shadows.';
   if(name=='Adaptive regional')return norwegian?'Beskytter konturer og jevner ut fargeflater.':

@@ -328,6 +328,16 @@ void main(){
     await hold.up();await tester.pumpAndSettle();
     expect(find.text('8×'),findsNothing);
     await tap('Pin A');await tap('Clear A');
+    final liveStrength=find.byKey(const ValueKey('liveStrength'));
+    expect(liveStrength,findsOneWidget);
+    final startStrength=last['Strength'];
+    final draftCount=drafts.length;
+    await tester.drag(liveStrength,const Offset(-35,0));
+    await tester.pumpAndSettle();
+    expect(drafts.length,greaterThan(draftCount));
+    expect(last['Strength'],lessThan(startStrength));
+    await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
+    expect(last['Strength'],startStrength);
     await tap('Atkinson');await tap('Detailed');
     expect(last['Dither'],2);
     await tap('Detailed');await tap('Clean');

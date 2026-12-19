@@ -18,7 +18,24 @@ final class Panel {
   return new Panel(table);
  }
  private Panel(byte[] data){this(data,false);}
- private Panel(byte[] data,boolean guard){this.data=data;neutralGuard=guard;}
+ final Panel[] styles;
+ private Panel(byte[] data,boolean guard){this(data,guard,null);}
+ private Panel(byte[] data,boolean guard,Panel[] styles){
+  this.data=data;neutralGuard=guard;this.styles=styles;
+ }
+ static Panel adaptive(Panel[] slots){
+  Panel[] styles=java.util.Arrays.copyOf(slots,6);
+  // A uniform-field fallback for single-colour probes and direct table users.
+  byte[] out=styles[0].data.clone();
+  double[] weights=new double[6];
+  for(int i=0;i<262144;i++){
+   int r=(i>>12)*255/63,g=(i>>6&63)*255/63,b=(i&63)*255/63;
+   int c=AdaptiveColour.mix(styles,Ultra.rgb(r,g,b),r,g,b,0,weights);
+   int pos=MAP+3*i;
+   out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
+  }
+  return new Panel(out,true,styles);
+ }
  // Bake the style and optional measured correction into the Standard grid.
  Panel style(int id,OpenInk correction){
   byte[] out=data.clone();

@@ -16,7 +16,8 @@ final class OpenInk {
         Panel[] slots=new Panel[SpectraLooks.names.length];
         slots[0]=Prism.base();
         OpenInk correction=Arrays.equals(samples,Studio.PAPER)?null:new OpenInk(samples);
-        for(int i=1;i<slots.length;i++)slots[i]=slots[0].style(i,correction);
+        for(int i=1;i<6;i++)slots[i]=slots[0].style(i,correction);
+        slots[6]=Panel.adaptive(slots);
         last=samples.clone();
         bank=slots;
         return slots.clone();

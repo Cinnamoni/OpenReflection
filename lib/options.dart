@@ -27,7 +27,7 @@ String _family(String name){
   final n=name.toLowerCase();
   if(['adaptive regional','adaptive ordered','profile default','default'].contains(n))return 'Recommended';
   if(RegExp('bayer|ordered|checker|triple|matrix|coarse|cluster').hasMatch(n))return 'Ordered';
-  if(RegExp('sierra|stucki|floyd|atkinson|gradient|diffusion|serpentine|jarvis|burkes').hasMatch(n))return 'Error diffusion';
+  if(RegExp('sierra|stucki|floyd|atkinson|gradient|diffusion|serpentine|ostromoukhov|jarvis|burkes').hasMatch(n))return 'Error diffusion';
   if(RegExp('honeycomb|sakura|star|stippl|tone|pocket|dot|rosette|truchet|diagonal').hasMatch(n))return 'Artistic';
   return 'Other';
 }
@@ -187,7 +187,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       if(starred(id))return -10000+stars.indexOf(name);
       if(widget.category=='Dither')return finishRank(name,id);
       if(widget.category=='Color'&&name=='Official')return -2;
-      if(widget.category=='Color'&&name=='Standard')return -1;
+      if(widget.category=='Color'&&name=='Standard')return -2;
+      if(widget.category=='Color'&&name=='Adaptive')return -1;
       return id*2;
     }
     ids.sort((a,b)=>rank(a).compareTo(rank(b)));

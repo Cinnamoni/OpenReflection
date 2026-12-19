@@ -538,7 +538,7 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
           field:baseline[field]!,if(baseline['Color']==0)'Color':0};
       }
       return {...baseline,key:id,
-        if(key=='Dither'&&const ['Adaptive regional','Adaptive ordered'].contains(list[id]))'PC-98':0,
+        if(key=='Dither')'PC-98':0,
         if(key=='Profile')...{
         'Dither':0,
         if(catalog['full']?.contains(id)==true)'Strength':85,
@@ -658,6 +658,31 @@ class _StudioState extends State<Studio> with SingleTickerProviderStateMixin {
       IconButton(tooltip:tr('Mirror'),isSelected:values['flip']==1,icon:const Icon(Icons.flip),
         onPressed:()=>change({'flip':1-values['flip']!})),
     ]);
+    if(tab=='Dither'&&reason('Strength')==null){
+      final percent=values['Strength']!.round();
+      return Row(children:[
+        Expanded(flex:5,child:TextButton(
+          style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4)),
+          onPressed:browse,child:Row(children:[
+            Flexible(child:Text(currentName(tab),maxLines:2,overflow:TextOverflow.ellipsis)),
+            const Icon(Icons.expand_more,size:18),
+          ]))),
+        Expanded(flex:6,child:Semantics(label:tr('Dithering strength'),child:Slider(
+          key:const ValueKey('liveStrength'),min:0,max:100,value:percent.toDouble(),
+          semanticFormatterCallback:(v)=>'${v.round()}%',
+          onChangeStart:(_)=>beginDrag(false),
+          onChanged:(v){
+            if(v.round()==values['Strength'])return;
+            setState(()=>values['Strength']=v.round());
+            draft(interactiveWidth);
+          },
+          onChangeEnd:(_)=>render(),
+        ))),
+        Tooltip(message:tr('Dithering strength'),child:GestureDetector(
+          onDoubleTap:()=>change({'Strength':100}),
+          child:SizedBox(width:44,child:FittedBox(fit:BoxFit.scaleDown,child:Text('$percent%'))))),
+      ]);
+    }
     if(tab=='Adjust'){
       final range=sliders[adjust]!;
       return Row(children:[

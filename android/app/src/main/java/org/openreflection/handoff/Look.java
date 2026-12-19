@@ -39,6 +39,7 @@ class Look {
    auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
   }
   static void applyTable(int[] pixels,Panel map){
+   if(map!=null&&map.styles!=null){AdaptiveColour.apply(pixels,map.styles);return;}
    if(map!=null)for(int i=0;i<pixels.length;i++){
     if((i&4095)==0)FrameTools.checkpoint(0);
     pixels[i]=map.mapped(pixels[i]);
@@ -53,6 +54,18 @@ class Look {
    if(pc){
     preparePC(pixels,panels);
     return Render.raster(pixels,5,strength,edge);
+   }
+   if(strength==0){
+    applyTable(pixels,map);
+    return profile==Profile.MANGA?ScreenTone.raster(pixels,5,0,true):Render.raster(pixels,5,0,0);
+   }
+   if(auto&&map!=null&&map.styles!=null){
+    applyTable(pixels,map);
+    map=null;
+   }
+   if(!auto&&Serpentine.valid(mode)){
+    applyTable(pixels,map);
+    return Serpentine.raster(pixels,mode,strength,edges(),profile==Profile.MANGA);
    }
    if(!auto&&(mode==REGIONAL||mode==ORDERED)){
     applyTable(pixels,map);

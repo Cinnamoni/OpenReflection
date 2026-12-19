@@ -5,10 +5,10 @@ class SaturationCheck {
     public static void main(String[] args){
         Panel[] tables=OpenInk.tables(null);
         Panel base=Prism.base();
-        assert tables.length==6&&tables[0]==base;
-        assert SpectraLooks.slot(0)==-1&&SpectraLooks.slot(16)==6;
+        assert tables.length==7&&tables[0]==base;
+        assert SpectraLooks.slot(0)==-1&&SpectraLooks.slot(16)==7&&SpectraLooks.slot(23)==6;
         for(int id=1;id<=17;id++)if(id!=16)assert SpectraLooks.slot(id)==0;
-        for(int t=1;t<tables.length;t++){
+        for(int t=1;t<6;t++){
             assert SpectraLooks.slot(t+17)==t;
             Panel result=tables[t];
             int different=0;

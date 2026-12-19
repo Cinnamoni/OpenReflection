@@ -1,6 +1,7 @@
 part of 'main.dart';
 
 const _colourGuides={
+  'Adaptive':'Blend six styles across the image using local colour, light and detail.',
   'Standard':'Original Prism 6 colours with deep shadows and rich reds.',
   'Portrait Soft':'Gentle contrast for warm, natural skin tones.',
   'Landscape':'Stronger greens and blues for foliage, sea and sky.',

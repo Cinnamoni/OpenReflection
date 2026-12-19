@@ -61,7 +61,7 @@ public class Main extends Activity {
   Look.frameDefault(s,panel!=null);
   return s;
  }
- static String modeName(int mode){return mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
+ static String modeName(int mode){return Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
  private static class Mark{
   String text;int color;float x,y,size=1;
   Mark copy(){Mark m=new Mark();m.text=text;m.color=color;m.x=x;m.y=y;m.size=size;return m;}
@@ -509,7 +509,7 @@ public class Main extends Activity {
    else {int i=adjustChoice-3;slider(Colour.bands[i],state.bands[i],-100,100,v->state.bands[i]=v);}
   }else{
    if(tab==EditorTabs.DETAIL){
-    boolean edges=!state.pc&&state.profile!=Profile.MANGA&&(state.mode==ExtraDither.GRADIENT||state.mode<4||state.mode>=PANEL&&state.mode<17);
+    boolean edges=!state.pc&&state.profile!=Profile.MANGA&&(Serpentine.valid(state.mode)||state.mode==ExtraDither.GRADIENT||state.mode<4||state.mode>=PANEL&&state.mode<17);
     if(!edges&&detailChoice==2)detailChoice=0;
     choice(r,"Sharpness",0);choice(r,"Clarity",1);
     if(edges)choice(r,"Edges",2);
@@ -1992,7 +1992,7 @@ public class Main extends Activity {
    State base=state.copy();
    base.resetDither();
    card(cards,"Default",base,state.baselineMode()&&state.strength==100,batch,group,px,crop,second,true);
-   for(int n:order){
+   for(int n:Serpentine.withModes(order)){
     State opt=state.copy();opt.pc=false;opt.auto=n<0;opt.mode=n<0?0:n;
     String name=n<0?"Profile":n==0?"Floyd–Steinberg":n==1?"Serpentine":modeName(n);
     card(cards,name,opt,!state.pc&&(n<0?state.auto&&!(state.baselineMode()):!state.auto&&state.mode==n),batch,group,px,crop,second);

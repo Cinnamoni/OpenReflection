@@ -6,7 +6,7 @@ class InkThreeCheck {
         double[] red=InkThree.lab(255,0,0);
         assert Math.abs(red[0]-.627955)<.00001 && Math.abs(red[1]-.224863)<.00001;
         String[] names=SpectraLooks.labels();
-        int id=names.length-1;
+        int id=5;
         assert id==5 && names[id].equals("Night Glow");
         Panel[] tables=OpenInk.tables(null);
         Panel p=tables[id];
