@@ -119,11 +119,21 @@ final class Regional {
                     // Already mapped once by Look. Use the same ink coordinates
                     // as Automatic for both quantization and the residual.
                     int key=0;
+                    // Break repeating diffusion cycles in smooth fills. Perturb
+                    // the decision only, keeping the calibrated residual intact.
+                    float jitter=0;
+                    if(!gradients&&range<20&&power>0){
+                        int hash=x*0x1f123bb5+y*0x5f356495;
+                        hash=(hash^(hash>>>16))*0x7feb352d;
+                        hash=(hash^(hash>>>15))*0x846ca68b;
+                        hash^=hash>>>16;
+                        jitter=((hash&255)-(hash>>>24))*(16f/255)*((20-range)/20f)*Math.min(1,power/100f);
+                    }
                     float grey=0;
                     for(int k=0;k<3;k++){
                         float v=(target>>(16-8*k)&255)+detail+row[q+k];
                         adjustedInk[k]=Math.max(0,Math.min(255,v));
-                        key=(key<<6)|((int)adjustedInk[k]>>2);
+                        key=(key<<6)|(Render.clip((int)(adjustedInk[k]+jitter))>>2);
                     }
                     if(SpectraRange.neutral(target)){
                         grey=(54*adjustedInk[0]+183*adjustedInk[1]+19*adjustedInk[2])/256f;

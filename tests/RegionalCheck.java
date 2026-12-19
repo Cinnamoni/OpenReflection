@@ -38,8 +38,30 @@ public class RegionalCheck {
    assert !Arrays.equals(raw,v.renderColor(src.clone(),tables,Studio.PAPER));
   }
  }
+ // Long alternating stripes produce large differences in the number of
+ // white pixels in adjacent 32-pixel column segments.
+ static void skyStreaks(){
+  Look v=new Look();Look.frameDefault(v,true);v.auto=false;v.mode=Look.REGIONAL;
+  for(int c:new int[]{0xff99bed2,0xffaed3e2,0xffb8dbe4,0xffc1e1e7}){
+   int[] sky=new int[300*400];Arrays.fill(sky,c);
+   byte[] raw=v.renderColor(sky.clone(),OpenInk.tables(null),Studio.PAPER);
+   assert Arrays.equals(raw,v.renderColor(sky,OpenInk.tables(null),Studio.PAPER));
+   int squared=0,segments=0;
+   for(int y=8;y<392;y+=32)for(int x=8;x<292;x++){
+    int delta=0;
+    for(int t=0;t<32;t++){
+     int k=(y+t)*300+x;
+     if(Vision.ink(raw,k)==1)delta++;
+     if(Vision.ink(raw,k+1)==1)delta--;
+    }
+    squared+=delta*delta;segments++;
+   }
+   assert squared<36*segments:Integer.toHexString(c);
+  }
+ }
  public static void main(String[] args){
   gradients();
+  skyStreaks();
   int[] step=new int[19200];
   for(int i=0;i<step.length;i++)step[i]=i%120<60?0xff404040:0xffc0c0c0;
   int[] edge=step.clone();
