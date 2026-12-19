@@ -48,8 +48,15 @@ final class Prism {
         // highlights and shadows to avoid boundaries in sky gradients.
         double sky=SpectraLooks.ramp((b-r-25)/112.)*SpectraLooks.ramp((g-r-10)/76.)
             *SpectraLooks.ramp((b-g+26)/56.)*SpectraLooks.ramp((b-135)/96.);
-        return Ultra.rgb(channel(r,weight*((r-y)*gain-shade+lift)-.24*r*sky),
-            channel(g,weight*((g-y)*gain-shade-28*rose)-.48*g*sky),
-            channel(b,weight*((b-y)*gain-shade-25*rose)));
+        // Mauve petals need less red ink and a higher paper floor. Keep
+        // warm pinks, vivid magenta and blue-dominant violets separate.
+        double mauve=SpectraLooks.ramp((Math.min(r,b)-g-5)/32.)
+            *(1-SpectraLooks.ramp((Math.abs(r-b)-12)/42.))
+            *SpectraLooks.ramp((y-65)/55.)*(1-SpectraLooks.ramp((span-85)/80.));
+        double gold=SpectraLooks.ramp((g-b-30)/60.)*SpectraLooks.ramp((r-g+4)/25.)
+            *(1-SpectraLooks.ramp((r-g-42)/38.))*SpectraLooks.ramp((y-130)/55.);
+        return Ultra.rgb(channel(r,weight*((r-y)*gain-shade+lift)-.24*r*sky-7*mauve-5*gold),
+            channel(g,weight*((g-y)*gain-shade-28*rose)-.48*g*sky+17*mauve-10*gold),
+            channel(b,weight*((b-y)*gain-shade-25*rose)+6*mauve-8*gold));
     }
 }

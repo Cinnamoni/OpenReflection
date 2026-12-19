@@ -59,6 +59,15 @@ class PrismCheck {
             assert blues>pixels.length/5;
         }
         assert Cartoon.distance(0xfff2fcfe,prism.mapped(0xfff2fcfe))<=10;
+        // Muted pink petals should retain blue without excessive red.
+        for(int c:new int[]{0xffb575b1,0xffc696be}){
+            int petal=prism.mapped(c);
+            int redGap=(petal>>16&255)-(petal>>8&255);
+            assert redGap>10&&redGap<(c>>16&255)-(c>>8&255);
+            assert (petal&255)>(petal>>8&255)+15;
+        }
+        int gold=prism.mapped(0xffecd16f);
+        assert (gold>>16&255)>(gold>>8&255)&&(gold>>8&255)<205;
         int hair=prism.mapped(Ultra.rgb(82,65,60));
         assert (hair>>8&255)<54;
         int pink=prism.mapped(Ultra.rgb(223,191,181));

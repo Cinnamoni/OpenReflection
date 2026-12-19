@@ -69,7 +69,11 @@ final class Regional {
                 if(adaptive){
                     // Give detail more contrast only on real, non-skin edges.
                     float gain=warm?.08f:range<16?0:Math.min(1,(range-16)/44f)*(anime?.55f:.38f);
-                    detail=(l-(a+b+u+d)*.25f)*gain*edge/100f;
+                    // Keep mid-contrast texture in foliage even at default edge
+                    // protection. Leave flat gradients and hard lines alone.
+                    float texture=!mono&&!anime&&!warm
+                        ?Math.max(0,1-Math.abs(range-38)/26f)*.20f:0;
+                    detail=(l-(a+b+u+d)*.25f)*(gain*edge/100f+texture);
                     if(anime&&range>55&&(l<50||l>235)&&Cartoon.spread(r,g,bl)<25){
                         neutral=true;stroke=true;l=l<50?0:255;detail=0;
                     }
@@ -108,6 +112,9 @@ final class Regional {
                 }
                 // Spread close choices evenly in flat areas. Fade the bias at edges.
                 float bias=smooth*(Render.bayer[(y&7)*8+(x&7)]-32)*12*power/100;
+                // Reduce grid imprint in soft colour gradients without
+                // disturbing the diffusion weights or neutral screens.
+                if(adaptive&&!mono&&!anime&&!neutral)bias*=1-.45f*smooth;
                 // Use the same lower-contrast ink support as ordered screening,
                 // but still distribute residuals through the diffusion kernel.
                 // Keep subtle warm gradients and neutral ramps on their own paths.
