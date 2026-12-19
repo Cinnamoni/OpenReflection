@@ -105,7 +105,10 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
         height:extent,decoration:BoxDecoration(color:highContrast?Colors.black:Theme.of(ctx).scaffoldBackgroundColor,
           borderRadius:const BorderRadius.vertical(top:Radius.circular(20))),
         child:Column(children:[
-          Semantics(label:tr('Editing drawer'),value:tr(['Collapsed','Compact','Expanded'][drawerLevel]),
+          Semantics(container:true,explicitChildNodes:true,label:tr('Editing drawer'),
+            value:tr(['Collapsed','Compact','Expanded'][drawerLevel]),
+            increasedValue:drawerLevel<2?tr(['Compact','Expanded'][drawerLevel]):null,
+            decreasedValue:drawerLevel>0?tr(['Collapsed','Compact'][drawerLevel-1]):null,
             onIncrease:drawerLevel<2?()=>snapDrawer(drawerLevel+1):null,
             onDecrease:drawerLevel>0?()=>snapDrawer(drawerLevel-1):null,
             child:GestureDetector(key:const ValueKey('drawerHandle'),behavior:HitTestBehavior.opaque,
