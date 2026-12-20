@@ -604,8 +604,6 @@ public final class FlutterHome extends TransferHost {
         if(m.hasArgument("@count"))v.local=new LocalEdits((Map<?,?>)m.arguments);
         v.oled=m.hasArgument("OLED lift")?val(m,"OLED lift"):0;
         if(m.hasArgument("Shadow cutoff"))v.shadowCutoff=val(m,"Shadow cutoff");
-        if(m.hasArgument("White penalty"))v.whitePenalty=val(m,"White penalty");
-        if(m.hasArgument("Jitter suppression"))v.jitterSuppression=val(m,"Jitter suppression");
         v.smartStrength=m.hasArgument("Smart strength")&&val(m,"Smart strength")==1;
         int selected=val(m,"Profile");
         v.profile=Profile.values()[Math.max(0,selected-1)];

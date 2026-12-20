@@ -44,7 +44,7 @@ final class Regional {
     }
 
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart){
-        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false,DEFAULT_CUTOFF,0,0);
+        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false,DEFAULT_CUTOFF);
     }
 
     // Fade pale specular tones into paper white. A white target also
@@ -74,29 +74,14 @@ final class Regional {
     }
 
     static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff){
-        return calibrated(p,strength,edge,smart,anime,ordered,cutoff,0,0);
-    }
-
-    static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff,int penalty,int suppression){
-        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false,
-            Math.max(16,Math.min(128,cutoff)),Math.max(0,Math.min(100,penalty)),Math.max(0,Math.min(100,suppression)));
-    }
-
-    static float shadowMask(float scale){
-        return Math.min(1f,(1f-scale)/.65f);
-    }
-
-    static int decisionKey(float[] ink,float offset){
-        int key=0;
-        for(int k=0;k<3;k++)key=(key<<6)|(Render.clip((int)(ink[k]+offset))>>2);
-        return key;
+        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false,Math.max(16,Math.min(128,cutoff)));
     }
 
     static byte[] gradients(int[] p,int strength,int edge,boolean mono,boolean smart){
-        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true,DEFAULT_CUTOFF,0,0);
+        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true,DEFAULT_CUTOFF);
     }
 
-    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff,int penalty,int suppression){
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff){
         boolean regional=inks!=null&&!ordered&&!gradients;
         float[] adjustedInk=new float[3];
         int w=FrameTools.width(p),h=p.length/w;
@@ -157,14 +142,11 @@ final class Regional {
                     raw[i/2]|=(byte)(Photo.codes[pick]<<((i&1)==0?4:0));
                     continue;
                 }
-                float scale=regional?shadowStrength(l,cutoff):1f;
                 int win;
                 if(inks!=null){
                     // Already mapped once by Look. Use the same ink coordinates
                     // as Automatic for both quantization and the residual.
-                    float shadow=shadowMask(scale);
-                    // At maximum, require 48 extra luma levels to select white.
-                    float bias=shadow*penalty*.48f;
+                    int key=0;
                     // Break repeating diffusion cycles in smooth fills. Perturb
                     // the decision only, keeping the calibrated residual intact.
                     float jitter=0;
@@ -175,21 +157,19 @@ final class Regional {
                         hash^=hash>>>16;
                         jitter=((hash&255)-(hash>>>24))*(16f/255)*((20-range)/20f)*Math.min(1,power/100f);
                     }
-                    jitter*=1f-shadow*suppression/100f;
                     float grey=0;
                     for(int k=0;k<3;k++){
                         float v=(target>>(16-8*k)&255)+detail+row[q+k];
                         adjustedInk[k]=Math.max(0,Math.min(255,v));
+                        key=(key<<6)|(Render.clip((int)(adjustedInk[k]+jitter))>>2);
                     }
                     if(SpectraRange.neutral(target)){
                         grey=(54*adjustedInk[0]+183*adjustedInk[1]+19*adjustedInk[2])/256f;
                         if(target==-1||target==0xff000000)grey=target&255;
                         adjustedInk[0]=adjustedInk[1]=adjustedInk[2]=grey;
-                        win=grey>=127.5f+bias?1:0;
+                        win=grey>=127.5f?1:0;
                     }else{
-                        win=inks.choose(decisionKey(adjustedInk,jitter));
-                        // Recheck only white candidates. Keep the residual unbiased.
-                        if(win==1&&bias>0)win=inks.choose(decisionKey(adjustedInk,jitter-bias));
+                        win=inks.choose(key);
                         // Keep opposing pigments out of clean anime fills.
                         if(anime&&range<36&&share(SpectraRange.map(c),win)==0){
                             int hull=SpectraRange.map(c);
@@ -199,7 +179,6 @@ final class Regional {
                                 float dg=adjustedInk[1]-inks.component(n,1);
                                 float db=adjustedInk[2]-inks.component(n,2);
                                 float score=3*dr*dr+5*dg*dg+2*db*db;
-                                if(n==1)score+=5100f*bias;
                                 if(score<best){best=score;win=n;}
                             }
                         }
@@ -274,7 +253,7 @@ final class Regional {
                     total+=kernel[j+2]*gate;
                     weights[j/3]=gate;
                 }
-                float diffusionPower=power*scale;
+                float diffusionPower=regional?power*shadowStrength(l,cutoff):power;
                 float redirect=adaptive&&total>0?Math.min(1.6f,original/total):1;
                 for(int j=0;j<kernel.length;j+=3){
                     if(weights[j/3]==0)continue;

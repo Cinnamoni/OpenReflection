@@ -59,26 +59,7 @@ public class RegionalCheck {
    assert squared<36*segments:Integer.toHexString(c);
   }
  }
- static void shadowControls(){
-  int[] ramp=new int[120*160];
-  for(int i=0;i<ramp.length;i++){
-   int v=i%120;
-   ramp[i]=Ultra.rgb(v,v,v);
-  }
-  int[] normal=ramp.clone(),penalized=ramp.clone();
-  byte[] baseline=Regional.calibrated(normal,100,85,false,false,false,128);
-  Regional.calibrated(penalized,100,85,false,false,false,128,100,0);
-  assert Arrays.stream(penalized).filter(c->c==-1).count()<Arrays.stream(normal).filter(c->c==-1).count();
-  assert Arrays.equals(baseline,Regional.calibrated(ramp.clone(),100,85,false,false,false,128,0,100));
-  Arrays.fill(ramp,0xff424d74);
-  assert !Arrays.equals(Regional.calibrated(ramp.clone(),100,85,false,false,false,128,0,0),
-      Regional.calibrated(ramp.clone(),100,85,false,false,false,128,0,100));
-  Arrays.fill(ramp,0xff98bacc);
-  assert Arrays.equals(Regional.calibrated(ramp.clone(),100,85,false,false,false,128),
-      Regional.calibrated(ramp.clone(),100,85,false,false,false,128,100,100));
- }
  public static void main(String[] args){
-  shadowControls();
   assert Regional.DEFAULT_CUTOFF==64;
   for(int cutoff=16;cutoff<=128;cutoff++)for(int luma=0;luma<=255;luma++){
    float scale=Regional.shadowStrength(luma,cutoff);

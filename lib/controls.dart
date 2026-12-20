@@ -97,7 +97,7 @@ extension _Precision on _StudioState {
     final range=sliders[key]!,value=values[key]!.round();
     final title=finish?currentName('Dither'):sectionName(key);
     final label=sectionName(key);
-    final percent=isTableBrightness(key)||const ['Strength','White penalty','Jitter suppression','Softness','Smoothing','Adaptive sharpening','Texture mix'].contains(key);
+    final percent=isTableBrightness(key)||const ['Strength','Softness','Smoothing','Adaptive sharpening','Texture mix'].contains(key);
     final shown=(value==-1&&key=='Edges')?tr('Auto'):range[1]==1?tr(value==1?'On':'Off'):'$value${percent?"%":""}';
     void set(int next,{bool drag=false}){
       if(values[key]==next)return;
@@ -171,7 +171,7 @@ extension _SendSummary on _StudioState {
       subtitle:Text(choices.map(currentName).join(' · ')),
       children:[
         for(final key in [...choices,if(reason('Strength')==null)'Strength',
-          if(commands('Dither').contains('Shadow cutoff'))...['Shadow cutoff','White penalty','Jitter suppression'],
+          if(commands('Dither').contains('Shadow cutoff'))'Shadow cutoff',
           if(commands('Dither').contains('Softness'))'Softness',if(commands('Dither').contains('Smoothing'))'Smoothing','Adaptive sharpening'])
           ListTile(title:Text(tr(key=='Color'?'Colours':key=='Dither'?'Dithering':key)),subtitle:Text(choices.contains(key)?currentName(key):key=='Shadow cutoff'?'${values[key]!.round()} / 255':'${values[key]!.round()}%',
             style:TextStyle(color:_accentInk)),trailing:const Icon(Icons.chevron_right),
