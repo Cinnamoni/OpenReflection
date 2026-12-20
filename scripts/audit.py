@@ -23,7 +23,8 @@ for row in Path('scripts/reviewed.sha256').read_text().splitlines():
 
 tracked = subprocess.check_output(['git','ls-files','-z']).decode().strip('\0').split('\0')
 exceptions = {'LICENSE', 'THIRD_PARTY.txt', 'docs/Apache-2.0.txt', 'LICENSES/GPL-3.0-only.txt',
-              'LICENSES/Apache-2.0.txt', 'android/gradle/wrapper/gradle-wrapper.jar'}
+              'LICENSES/Apache-2.0.txt', 'android/gradle/wrapper/gradle-wrapper.jar',
+              'android/app/src/main/assets/continuous_v3_coverage.bin.gz'}
 for name in tracked:
     p = Path(name)
     require(not p.is_symlink(), 'Review symbolic link ' + name)

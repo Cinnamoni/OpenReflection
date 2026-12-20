@@ -31,7 +31,8 @@ extension _Navigation on _StudioState {
     'Adjust'=>sliderSection,
     _=>tab,
   };
-  String get method=>options('Dither')[values['Dither']!.toInt()] as String;
+  bool get continuousV3=>catalog['Profile'][values['Profile']]=='Paperlesspaper V3';
+  String get method=>continuousV3?'Adaptive Regional 6D':options('Dither')[values['Dither']!.toInt()] as String;
   bool get fixedOfficial=>method=='Official'&&values['PC-98']!=1;
   bool finishSwitch(String key){
     if(fixedOfficial)return false;
@@ -44,6 +45,7 @@ extension _Navigation on _StudioState {
         const ['People','Nature','Anime'].contains(catalog['Profile'][values['Profile']]));
   }
   String? reason(String key){
+    if(continuousV3&&const ['Color','Dither','Strength','Edges','Edge damping','Smart strength','PC-98','Pixel size','Pattern size'].contains(key))return 'Paperlesspaper V3 uses its own calibrated six-pigment renderer';
     if(!fixedOfficial){
       if(key=='Edges'&&values['Edge damping']==0)return 'Enable edge damping first';
       if((key=='Sharpness'||key=='Adaptive sharpening')&&values['Sharpening']==0)return 'Enable sharpening first';

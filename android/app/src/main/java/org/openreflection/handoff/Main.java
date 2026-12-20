@@ -23,6 +23,7 @@ public class Main extends Activity {
  }
  public void onCreate(Bundle state){
   super.onCreate(state);
+  try{ContinuousV3Mode.load(getAssets().open("continuous_v3_coverage.bin.gz"));}catch(java.io.IOException e){android.util.Log.e("OpenReflection","Paperlesspaper V3 unavailable",e);}
   getWindow().setStatusBarColor(BG);
   getWindow().setNavigationBarColor(BG);
   LinearLayout root=new LinearLayout(this);root.setOrientation(LinearLayout.VERTICAL);
@@ -63,7 +64,7 @@ public class Main extends Activity {
   Look.frameDefault(s,panel!=null);
   return s;
  }
- static String modeName(int mode){return mode==Look.OFFICIAL?"Official":mode==Silk.MODE?"Silk":mode==Look.GRADIENTS?"Adaptive Gradients":Fractal.valid(mode)?Fractal.names[mode-Fractal.ADAPTIVE]:mode==Fingerprint.MODE?Fingerprint.NAME:Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
+ static String modeName(int mode){return mode==ContinuousV3Mode.MODE?"Adaptive Regional 6D":mode==Look.OFFICIAL?"Official":mode==Silk.MODE?"Silk":mode==Look.GRADIENTS?"Adaptive Gradients":Fractal.valid(mode)?Fractal.names[mode-Fractal.ADAPTIVE]:mode==Fingerprint.MODE?Fingerprint.NAME:Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
  private static class Mark{
   String text;int color;float x,y,size=1;
   Mark copy(){Mark m=new Mark();m.text=text;m.color=color;m.x=x;m.y=y;m.size=size;return m;}
@@ -1142,7 +1143,7 @@ public class Main extends Activity {
     Profile selected=v.preparationProfile();
     // Camera response is encoded once in the selected LUT. Off uses reference inks.
     Panel activeTable=v.selectedTable(profiles);
-    boolean guard=!v.pc&&selected!=Profile.MANGA&&v.calibration<Main.labels.length
+    boolean guard=!v.continuousV3()&&!v.pc&&selected!=Profile.MANGA&&v.calibration<Main.labels.length
         &&(activeTable==null||!activeTable.usesVerifiedGrid());
     String key=cache==null?null:cache.key(v,false,null)+"|"+selected.ordinal()+"|"+guard;
     if(cache!=null&&key.equals(cache.preparedKey)){
@@ -1178,7 +1179,7 @@ public class Main extends Activity {
     matWhite(p,v.mat,width);
     if(canvas!=null)canvas.recycle();
     if(ticket>=0&&ticket!=current.getAsInt())return null;
-    byte[] packed=v.pc?Render.raster(p,5,v.strength,v.edge):v.renderColor(p,profiles,Studio.PAPER);
+    byte[] packed=v.pc?Render.raster(p,5,v.strength,v.edge):v.renderColor(p,profiles,Studio.PAPER,width,height);
     if(v.mat>0)for(int y=0;y<height;y++){
      if(y<v.mat||y>=height-v.mat)Arrays.fill(packed,y*stride,(y+1)*stride,(byte)17);
      else{Arrays.fill(packed,y*stride,y*stride+v.mat/2,(byte)17);Arrays.fill(packed,(y+1)*stride-v.mat/2,(y+1)*stride,(byte)17);}
