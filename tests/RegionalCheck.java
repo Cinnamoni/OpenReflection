@@ -209,7 +209,25 @@ public class RegionalCheck {
        Regional.calibrated(pixels,100,70,false,false,false,64,65,true));
   }
  }
+ static void portraitChecks(){
+  Panel plus=OpenInk.tables(null)[SpectraLooks.STANDARD_PLUS].brightness(-5);
+  int skin=plus.mapped(0xffddb1b2),cool=plus.mapped(0xff475a6d);
+  assert (skin>>16&255)>(skin>>8&255)+45;
+  assert (cool&255)-(cool>>16&255)<34;
+  int[] patch=new int[13*13];
+  Arrays.fill(patch,skin);
+  int y=Quality.luma(skin);
+  assert Regional.portraitDetail(patch,13,6,6,y,3)==0;
+  patch[84]=skin-0x0c0c0c;
+  assert Regional.portraitDetail(patch,13,6,6,y-12,3)<-3;
+  patch[84]=skin+0x080808;
+  assert Regional.portraitDetail(patch,13,6,6,y+8,3)>2;
+  Arrays.fill(patch,0xff202020);
+  patch[84]=skin;
+  assert Regional.portraitDetail(patch,13,6,6,y,3)==0;
+ }
  public static void main(String[] args){
+  portraitChecks();
   redChecks();
   violetChecks();
   shadowRecovery();

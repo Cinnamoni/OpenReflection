@@ -185,6 +185,29 @@ final class Regional {
         return calibrated(p,strength,edge,smart,anime,ordered,cutoff,DEFAULT_RECOVERY);
     }
 
+    // Look for small variations inside warm surfaces. Reject large jumps
+    // at hair and outlines so they cannot generate a bright fringe.
+    static float portraitDetail(int[] src,int w,int x,int y,int l,int radius){
+        if(x<radius||y<radius||x+radius>=w||y+radius>=src.length/w)return 0;
+        int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255;
+        if(r-g<8||r-g>106||Math.abs(g-b)>40||l<76||l>230)return 0;
+        float mask=(float)(SpectraLooks.ramp((r-g-8)/22.)*(1-SpectraLooks.ramp((r-g-76)/30.))
+            *(1-SpectraLooks.ramp((Math.abs(g-b)-15)/25.))
+            *SpectraLooks.ramp((l-76)/42.)*(1-SpectraLooks.ramp((l-198)/32.)));
+        float sum=0,total=0;
+        for(int dy=-radius;dy<=radius;dy+=radius)for(int dx=-radius;dx<=radius;dx+=radius){
+            if(dx==0&&dy==0)continue;
+            int other=src[i+dy*w+dx];
+            float weight=Math.min(1,(56-RegionalDetail.gap(c,other))/28f);
+            if(weight<=0)continue;
+            sum+=(l-Quality.luma(other))*weight;
+            total+=weight;
+        }
+        if(total<4)return 0;
+        float diff=sum/total;
+        return mask*Math.signum(diff)*Math.min(8,Math.max(0,Math.abs(diff)-1)*.55f);
+    }
+
     // Coherent contrast across a 5x5 window. Opposite sides cancel
     // unstructured noise. Ignore strong boundaries and deep black ink.
     static float shadowDetail(int[] src,int w,int x,int y,int l){
@@ -260,6 +283,7 @@ final class Regional {
                         neutral=true;stroke=true;l=l<50?0:255;detail=0;
                     }
                 }
+                if(plus&&!stroke)detail+=portraitDetail(src,w,x,y,l,Math.max(1,w/200));
                 detail=gradients?0:Math.max(-16,Math.min(16,detail));
                 int target=inks!=null?(stroke&&anime&&neutral?Ultra.rgb(l,l,l):c):neutral?0xff000000|l*0x010101:SpectraRange.map(c);
                 double violet=plus?Prism.violetWeight(target>>16&255,target>>8&255,target&255):0;

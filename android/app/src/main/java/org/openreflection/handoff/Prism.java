@@ -77,6 +77,23 @@ final class Prism {
             channel(g,weight*((g-y)*gain-shade-28*rose)-.48*g*sky+17*mauve-10*gold),
             channel(b,weight*((b-y)*gain-shade-25*rose)+6*mauve-8*gold));
         if(!plus)return mapped;
+        // Match muted blue-green backgrounds without muting saturated sky,
+        // violets or the interpolation cells along the neutral diagonal.
+        double muted=SpectraLooks.ramp((span-5)/16.)*(1-SpectraLooks.ramp((span-48)/45.))
+            *SpectraLooks.ramp((y-35)/45.)*(1-SpectraLooks.ramp((y-152)/65.));
+        double cool=muted*SpectraLooks.ramp((Math.min(g,b)-r-3)/12.);
+        double foliage=muted*SpectraLooks.ramp((g-b-5)/16.)*(1-SpectraLooks.ramp((r-g-4)/18.));
+        // Rosy midtones need a larger lift in red than in blue. Ease out
+        // before warm beige, violet, saturated reds and near-paper glints.
+        double skin=SpectraLooks.ramp((r-g-6)/26.)*(1-SpectraLooks.ramp((r-g-54)/36.))
+            *(1-SpectraLooks.ramp((Math.abs(g-b)-5)/16.))
+            *SpectraLooks.ramp((y-96)/84.)*(1-SpectraLooks.ramp((y-195)/48.));
+        if(cool+foliage+skin>0){
+            double blueDrop=Math.min(16,Math.max(0,b-r)*.49);
+            mapped=Ultra.rgb((mapped>>16&255)+(int)Math.round(18*skin-2*foliage),
+                (mapped>>8&255)+(int)Math.round(9*skin-5*cool-7*foliage),
+                (mapped&255)+(int)Math.round(5*skin-blueDrop*cool-5*foliage));
+        }
         // Ease yellow in warm midtones and pale paper. Leave the cells
         // touching neutral grey and deliberate saturated yellows alone.
         int warmth=Math.min(r,g)-b;
