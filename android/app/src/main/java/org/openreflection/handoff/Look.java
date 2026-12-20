@@ -90,7 +90,7 @@ class Look {
     if(softEdges())Silk.soften(pixels,softness);
     if(mode==Silk.MODE)return Silk.render(pixels,strength,edges(),profile==Profile.MANGA,smartStrength);
     if(mode==GRADIENTS)return Regional.gradients(pixels,strength,edges(),profile==Profile.MANGA,smartStrength);
-    if(profile!=Profile.MANGA)return Regional.calibrated(pixels,strength,edges(),smartStrength,profile==Profile.ANIME,mode==ORDERED,shadowCutoff,shadowRecovery);
+    if(profile!=Profile.MANGA)return Regional.calibrated(pixels,strength,edges(),smartStrength,profile==Profile.ANIME,mode==ORDERED,shadowCutoff,shadowRecovery,mode==REGIONAL&&map!=null&&calibration==SpectraLooks.STANDARD_PLUS);
     if(smartStrength)return Regional.smart(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME,mode==ORDERED);
     if(mode==ORDERED)return Regional.ordered(pixels,strength,edges(),profile==Profile.MANGA);
     return Regional.raster(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME);

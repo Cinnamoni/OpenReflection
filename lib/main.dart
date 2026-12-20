@@ -271,6 +271,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         // Each scene gets one complete first-pass draft, then competes
         // for the same shortlist and final five slots as other candidates.
         for(final name in _sceneRecipes.keys){
+          if(name=='Standard+'&&values['Color']==0)continue;
           final recipe=sceneRecipe(name,catalog,primary);
           if(recipe!=null&&seen.add(jsonEncode(recipe)))candidates.add(recipe);
         }

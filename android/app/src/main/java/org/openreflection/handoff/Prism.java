@@ -23,6 +23,13 @@ final class Prism {
         return (int)Math.round(value+step);
     }
 
+    // Require both red and blue above green. Roll off gently towards
+    // neutral paper, warm skin, blue skies and the black endpoint.
+    static double violetWeight(int r,int g,int b){
+        return SpectraLooks.ramp((Math.min(r,b)-g-1)/12.)
+            *SpectraLooks.ramp((Math.max(r,b)-18)/50.);
+    }
+
     static int target(int r,int g,int b){
         return target(r,g,b,false);
     }
@@ -62,8 +69,24 @@ final class Prism {
             *SpectraLooks.ramp((y-65)/55.)*(1-SpectraLooks.ramp((span-85)/80.));
         double gold=SpectraLooks.ramp((g-b-30)/60.)*SpectraLooks.ramp((r-g)/21.)
             *(1-SpectraLooks.ramp((r-g-42)/38.))*SpectraLooks.ramp((y-130)/55.);
-        return Ultra.rgb(channel(r,weight*((r-y)*gain-shade+lift)-.24*r*sky-7*mauve-5*gold),
+        int mapped=Ultra.rgb(channel(r,weight*((r-y)*gain-shade+lift)-.24*r*sky-7*mauve-5*gold),
             channel(g,weight*((g-y)*gain-shade-28*rose)-.48*g*sky+17*mauve-10*gold),
             channel(b,weight*((b-y)*gain-shade-25*rose)+6*mauve-8*gold));
+        if(!plus)return mapped;
+        double mask=violetWeight(r,g,b);
+        if(mask==0)return mapped;
+        // Rebuild the tint on a common lightness axis, retaining the source
+        // R-G to B-G ratio. Keep headroom for both saturated ribbon colours.
+        double oldY=Quality.luma(mapped);
+        double light=oldY+.60*(y-oldY)+7*SpectraLooks.ramp((span-30)/90.)
+            *(1-SpectraLooks.ramp((y-150)/85.));
+        double scale=Math.min(1.06,Math.min(light/(y-g),(255-light)/(Math.max(r,b)-y)));
+        return Ultra.rgb(blend(mapped>>16&255,light+(r-y)*scale,mask),
+            blend(mapped>>8&255,light+(g-y)*scale,mask),
+            blend(mapped&255,light+(b-y)*scale,mask));
+    }
+
+    private static int blend(int from,double to,double weight){
+        return (int)Math.round(from+(to-from)*weight);
     }
 }

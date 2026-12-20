@@ -73,6 +73,8 @@ public final class FlutterHome extends TransferHost {
             if(p.full())full.add(profiles.size());
             profiles.add(p.title);
         }
+        // Append a recipe ID without shifting saved profile ordinals.
+        profiles.add("Standard+");
         out.put("full",full);
         colors.add("Off");
         colors.add(Main.labels[0]);
@@ -607,7 +609,8 @@ public final class FlutterHome extends TransferHost {
         if(m.hasArgument("Shadow detail recovery"))v.shadowRecovery=val(m,"Shadow detail recovery");
         v.smartStrength=m.hasArgument("Smart strength")&&val(m,"Smart strength")==1;
         int selected=val(m,"Profile");
-        v.profile=Profile.values()[Math.max(0,selected-1)];
+        Profile[] profiles=Profile.values();
+        v.profile=selected==profiles.length+1?Profile.STANDARD:profiles[Math.max(0,selected-1)];
         int[] choices=v.profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
         int index=val(m,"Dither");
         int id=Serpentine.fromPicker(choices,index);

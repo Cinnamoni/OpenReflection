@@ -142,7 +142,34 @@ public class RegionalCheck {
    }
   }
  }
+ static void violetChecks(){
+  for(int c:new int[]{0xffed53d1,0xff7849d8,0xffe6c8dd,0xfff8dfef}){
+   int r=c>>16&255,g=c>>8&255,b=c&255;
+   int target=Prism.target(r,g,b,true);
+   int dr=(target>>16&255)-(target>>8&255),db=(target&255)-(target>>8&255);
+   assert dr>0&&db>0;
+   assert Math.abs(dr*(b-g)-db*(r-g))<2*(r+b-2*g);
+   int[] pixels=new int[120*160];
+   Arrays.fill(pixels,target);
+   byte[] raw=Regional.calibrated(pixels,100,70,false,false,false,64,65,true);
+   int[] dots=new int[6];
+   for(int i=0;i<pixels.length;i++){
+    int n=Vision.ink(raw,i);
+    dots[n]++;
+    assert pixels[i]==Photo.palette[n];
+   }
+   assert dots[3]>0&&dots[4]>0&&dots[2]==0&&dots[5]==0:Arrays.toString(dots);
+   if(g>190)assert dots[1]>dots[0]*4;
+  }
+  for(int c:new int[]{-1,0xff808080,0xff000000,0xff40bbfa,0xffffb290}){
+   int[] pixels=new int[120*160];
+   Arrays.fill(pixels,c);
+   assert Arrays.equals(Regional.calibrated(pixels.clone(),100,70,false,false,false,64,65),
+       Regional.calibrated(pixels,100,70,false,false,false,64,65,true));
+  }
+ }
  public static void main(String[] args){
+  violetChecks();
   shadowRecovery();
   grayRamps();
   assert Regional.DEFAULT_CUTOFF==64;

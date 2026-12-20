@@ -73,6 +73,7 @@ const _nb=<String,String>{
   'Fine edges and balanced shading.':'Fine kanter og balanserte skygger.',
   'Diffusion that varies with tone.':'Spredning tilpasset lysstyrken.',
   'Balanced starting point.':'Balansert utgangspunkt.',
+  'Standard+ colours with Adaptive Regional dithering.':'Standard+ med adaptiv regional rastrering.',
   'Smooth fills, crisp lines and bright highlights.':'Jevne flater, skarpe linjer og lyse høylys.',
   'Bold colours and fine outlines.':'Sterke farger og fine konturer.',
   'High contrast line art.':'Strektegning med høy kontrast.',

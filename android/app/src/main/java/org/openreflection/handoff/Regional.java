@@ -44,7 +44,7 @@ final class Regional {
     }
 
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart){
-        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false,DEFAULT_CUTOFF,DEFAULT_RECOVERY);
+        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false,DEFAULT_CUTOFF,DEFAULT_RECOVERY,false);
     }
 
     // Fade pale specular tones into paper white. A white target also
@@ -115,6 +115,35 @@ final class Regional {
         }
     }
 
+    // Solve the two chroma axes using calibrated red and blue. A common
+    // scale fits the available light and dark without changing their ratio.
+    // Screen chroma independently and carry only luma error to nearby dots.
+    private static int violetInk(int c,Panel inks,float[] rgb,int x,int y,int power,int range){
+        int rg=(c>>16&255)-(c>>8&255),bg=(c&255)-(c>>8&255);
+        int a=inks.component(3,0)-inks.component(3,1),b=inks.component(4,0)-inks.component(4,1);
+        int d=inks.component(3,2)-inks.component(3,1),e=inks.component(4,2)-inks.component(4,1);
+        float det=a*e-b*d;
+        float red=Math.max(0,(rg*e-bg*b)/det),blue=Math.max(0,(bg*a-rg*d)/det);
+        float ry=inkLuma(inks,3),by=inkLuma(inks,4),light=Quality.luma(c);
+        float used=red*ry+blue*by,dark=255*(red+blue)-used;
+        float scale=Math.min(1,power/100f)*Math.min(1,Math.min(light/Math.max(.001f,used),
+            (255-light)/Math.max(.001f,dark)));
+        // Reduce sparse black dots in light pastels, bounded to five luma units.
+        float blackRoom=Math.max(0,255-light-dark*scale);
+        float lift=(float)SpectraLooks.ramp((light-150)/65.)*Math.min(5,.4f*blackRoom);
+        float value=(54*rgb[0]+183*rgb[1]+19*rgb[2])/256f+lift;
+        rgb[0]=rgb[1]=rgb[2]=value;
+        float rank=GrayNoise.at(y+7,39-x);
+        if(rank<red*scale)return 3;
+        if(rank<(red+blue)*scale)return 4;
+        float noise=(GrayNoise.at(x,y)-.5f)*64f*Math.min(1,power/100f)*Math.max(0,1-range/24f);
+        return value+noise>=127.5f?1:0;
+    }
+
+    private static float inkLuma(Panel inks,int n){
+        return (54*inks.component(n,0)+183*inks.component(n,1)+19*inks.component(n,2))/256f;
+    }
+
     // Project the tint onto the closest ink direction in the R-G, B-G plane.
     // Limit coverage by available light and dark so the remaining black and
     // white dots can still reproduce the target brightness.
@@ -181,14 +210,18 @@ final class Regional {
     }
 
     static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff,int recovery){
-        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false,Math.max(16,Math.min(128,cutoff)),Math.max(0,Math.min(100,recovery)));
+        return calibrated(p,strength,edge,smart,anime,ordered,cutoff,recovery,false);
+    }
+
+    static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff,int recovery,boolean plus){
+        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false,Math.max(16,Math.min(128,cutoff)),Math.max(0,Math.min(100,recovery)),plus&&!ordered);
     }
 
     static byte[] gradients(int[] p,int strength,int edge,boolean mono,boolean smart){
-        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true,DEFAULT_CUTOFF,DEFAULT_RECOVERY);
+        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true,DEFAULT_CUTOFF,DEFAULT_RECOVERY,false);
     }
 
-    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff,int recovery){
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff,int recovery,boolean plus){
         boolean regional=inks!=null&&!ordered&&!gradients;
         float[] adjustedInk=new float[3];
         int w=FrameTools.width(p),h=p.length/w;
@@ -229,7 +262,15 @@ final class Regional {
                 }
                 detail=gradients?0:Math.max(-16,Math.min(16,detail));
                 int target=inks!=null?(stroke&&anime&&neutral?Ultra.rgb(l,l,l):c):neutral?0xff000000|l*0x010101:SpectraRange.map(c);
-                if(regional)target=highlight(target);
+                double violet=plus?Prism.violetWeight(target>>16&255,target>>8&255,target&255):0;
+                if(regional){
+                    int shine=highlight(target);
+                    if(violet>0&&shine!=target){
+                        // A pastel glint keeps its tint. True paper white still bypasses diffusion.
+                        int delta=(int)Math.round((Quality.luma(shine)-Quality.luma(target))*(1-violet));
+                        target=Ultra.rgb((target>>16&255)+delta,(target>>8&255)+delta,(target&255)+delta);
+                    }else target=shine;
+                }
                 int power=smart?Reflective.strength(strength,l,range,warm,stroke,anime):strength;
                 if(ordered){
                     // A single phase across the whole frame prevents visible
@@ -274,7 +315,10 @@ final class Regional {
                     int spread=Cartoon.spread(target>>16&255,target>>8&255,target&255);
                     float mix=regional?(float)SpectraLooks.ramp((spread-8)/16.):1f;
                     boolean gray=regional?mix<1&&GrayNoise.at(x+19,y+31)>=mix:SpectraRange.neutral(target);
-                    if(gray){
+                    if(violet>0&&power>0&&GrayNoise.at(x+11,y+47)<violet){
+                        grayResidual=true;
+                        win=violetInk(target,inks,adjustedInk,x,y,power,range);
+                    }else if(gray){
                         grayResidual=regional;
                         grey=(54*adjustedInk[0]+183*adjustedInk[1]+19*adjustedInk[2])/256f;
                         if(target==-1||target==0xff000000)grey=target&255;

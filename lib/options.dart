@@ -1,11 +1,13 @@
 part of 'main.dart';
 
 // Filter by name, preserving IDs for shared looks, undo and old projects.
-const _profiles=['Default','Anime','Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default','Standard+','Anime','Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
 const _sceneRecipes={
+  'Standard+':(colour:'Standard+',mode:'Adaptive regional',saturation:100,contrast:100,brightness:0,
+    sharpness:0,clarity:0,strength:100,edges:70,adaptive:0),
   'Golden Hour':(colour:'Amber Light',mode:'Serpentine Jarvis',saturation:110,contrast:105,brightness:2,
     sharpness:10,clarity:12,strength:100,edges:48,adaptive:12),
   'Woodland':(colour:'Leaf Green',mode:'Adaptive regional',saturation:114,contrast:108,brightness:1,
@@ -24,7 +26,7 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
   final recipe=_sceneRecipes[name];
   if(recipe==null)return null;
   final profile=(catalog['Profile'] as List).indexOf(name);
-  final colour=base['Color']==0?0:(catalog['Color'] as List).indexOf(recipe.colour);
+  final colour=base['Color']==0&&name!='Standard+'?0:(catalog['Color'] as List).indexOf(recipe.colour);
   final mode=(catalog['Dither'] as List).indexOf(recipe.mode);
   if(profile<0||colour<0||mode<0)return null;
   return {...base,'Profile':profile,'Color':colour,'Dither':mode,'PC-98':0,
