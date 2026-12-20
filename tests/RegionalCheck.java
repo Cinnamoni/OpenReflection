@@ -60,6 +60,13 @@ public class RegionalCheck {
   }
  }
  public static void main(String[] args){
+  for(int luma=0;luma<=255;luma++){
+   float scale=Regional.shadowStrength(luma);
+   assert scale>=.35f&&scale<=1f;
+   if(luma<=12)assert scale==.35f;
+   if(luma>=64)assert scale==1f;
+   if(luma>12&&luma<=64)assert scale>Regional.shadowStrength(luma-1);
+  }
   gradients();
   skyStreaks();
   for(int c:new int[]{0xff9ac0d5,0xff989e98,0xffffdfcc,0xffdddddd})

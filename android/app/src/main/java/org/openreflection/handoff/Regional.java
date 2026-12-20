@@ -60,6 +60,14 @@ final class Regional {
             g+(int)Math.round((255-g)*lift),b+(int)Math.round((255-b)*lift));
     }
 
+    // Scale outgoing diffusion only. Ease back to full strength by quarter tone.
+    static float shadowStrength(int luma){
+        if(luma<=12)return .35f;
+        if(luma>=64)return 1f;
+        float t=(luma-12)/52f;
+        return .35f+.65f*t*t*(3-2*t);
+    }
+
     static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered){
         return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false);
     }
@@ -69,6 +77,7 @@ final class Regional {
     }
 
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients){
+        boolean regional=inks!=null&&!ordered&&!gradients;
         float[] adjustedInk=new float[3];
         int w=FrameTools.width(p),h=p.length/w;
         int[] src=p.clone();
@@ -108,7 +117,7 @@ final class Regional {
                 }
                 detail=gradients?0:Math.max(-16,Math.min(16,detail));
                 int target=inks!=null?(stroke&&anime&&neutral?Ultra.rgb(l,l,l):c):neutral?0xff000000|l*0x010101:SpectraRange.map(c);
-                if(inks!=null&&!ordered&&!gradients)target=highlight(target);
+                if(regional)target=highlight(target);
                 int power=smart?Reflective.strength(strength,l,range,warm,stroke,anime):strength;
                 if(ordered){
                     // A single phase across the whole frame prevents visible
@@ -239,11 +248,12 @@ final class Regional {
                     total+=kernel[j+2]*gate;
                     weights[j/3]=gate;
                 }
+                float diffusionPower=regional?power*shadowStrength(l):power;
                 float redirect=adaptive&&total>0?Math.min(1.6f,original/total):1;
                 for(int j=0;j<kernel.length;j+=3){
                     if(weights[j/3]==0)continue;
                     int dx=dir*kernel[j],dy=kernel[j+1];
-                    float weight=kernel[j+2]*power*weights[j/3]*redirect*(stroke?.3f:1f)/1600f;
+                    float weight=kernel[j+2]*diffusionPower*weights[j/3]*redirect*(stroke?.3f:1f)/1600f;
                     float[] dest=dy==0?row:next;
                     for(int k=0;k<3;k++)dest[q+dx*3+k]+=weight*(inks==null?rgb[k]-(color>>(16-8*k)&255):adjustedInk[k]-inks.component(win,k));
                 }
