@@ -5,6 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Standard+ keeps full diffusion in warm areas without changing other profiles',(){
+    final catalog={'Profile':['Default','Standard+','Woodland'],
+      'Color':['Off','Standard+','Leaf Green'],'Dither':['Profile default','Adaptive regional']};
+    final base=app.editorDefaults(0)..['Smart strength']=1..['Strength']=45;
+    final plus=app.sceneRecipe('Standard+',catalog,base)!;
+    expect(plus['Color'],1);
+    expect(plus['Dither'],1);
+    expect(plus['Strength'],100);
+    expect(plus['Smart strength'],0);
+    expect(app.sceneRecipe('Woodland',catalog,plus)!['Smart strength'],1);
+  });
   test('Enhanced Official remains independent of Official and requires its slot',(){
     final colors=List<String>.filled(34,'')..[0]='Off'..[16]='Official'..[33]='Enhanced Official';
     final catalog={'Profile':['Default'],'Dither':['Profile default'],'Color':colors,

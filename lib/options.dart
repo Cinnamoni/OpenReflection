@@ -43,7 +43,8 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
     'Saturation':recipe.saturation,'Contrast':recipe.contrast,'Brightness':recipe.brightness,
     'Sharpness':recipe.sharpness,'Clarity':recipe.clarity,'Strength':recipe.strength,
     'Edges':recipe.edges,'Adaptive sharpening':recipe.adaptive,
-    'Smart strength':recipe.mode.startsWith('Adaptive ')?1:0};
+    // Lower diffusion on flat warm tones overuses yellow with Standard+.
+    'Smart strength':name!='Standard+'&&recipe.mode.startsWith('Adaptive ')?1:0};
 }
 List<int> _profileIds(List names)=>[
   for(final name in _profiles)if(names.contains(name))names.indexOf(name),
