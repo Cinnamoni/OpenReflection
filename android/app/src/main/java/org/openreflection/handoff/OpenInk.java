@@ -13,15 +13,13 @@ final class OpenInk {
         for (int s=0;s<=16;s+=8)
             if (ch(samples[1],s)-ch(samples[0],s)<40) samples=Studio.PAPER;
         if (Arrays.equals(last,samples)) return bank.clone();
-        OpenInk model=new OpenInk(samples);
-        Panel[] slots=new Panel[SpectraLooks.labels().length];
-        slots[3]=Panel.dawn();
-        for(int i=0;i<3;i++) slots[i]=slots[3].calibrate(model,i);
-        slots[4]=slots[2].softAnime();
-        slots[Vivid.SLOT]=slots[2].vivid();
-        for(int i=0;i<SpectraLooks.names.length;i++)
-            slots[i+SpectraLooks.FIRST]=slots[0].derive(i,slots[1],slots[2]);
-        slots[slots.length-1]=slots[3].perceptual(new InkThree(samples));
+        Panel[] slots=new Panel[SpectraLooks.names.length];
+        slots[0]=Prism.base();
+        OpenInk correction=Arrays.equals(samples,Studio.PAPER)?null:new OpenInk(samples);
+        for(int i=1;i<6;i++)slots[i]=slots[0].style(i,correction);
+        slots[6]=Panel.adaptive(slots);
+        for(int i=7;i<slots.length;i++)
+            slots[i]=i==SpectraLooks.STANDARD_PLUS?Panel.standardPlus(correction):slots[0].style(i,correction);
         last=samples.clone();
         bank=slots;
         return slots.clone();
@@ -67,17 +65,13 @@ final class OpenInk {
     private static double plane(float[] f,int i,double y,double z){
         return (1-y)*lerp(f,i,z)+y*lerp(f,i+N,z);
     }
-    int target(int r,int g,int b,int style){
+    int target(int r,int g,int b){
         double x=r*16./255,y=g*16./255,z=b*16./255;
         int u=Math.min(15,(int)x),v=Math.min(15,(int)y),w=Math.min(15,(int)z);
         int i=(u*N+v)*N+w;
         x-=u;y-=v;z-=w;
         double l=(54*r+183*g+19*b)/256.,mid=l*(255-l)/16256.25;
         double chroma=SpectraLooks.ramp(Cartoon.spread(r,g,b)/36.);
-        double violet=SpectraLooks.ramp((Math.min(r,b)-g)/70.);
-        double skin=SpectraLooks.ramp((r-g)/32.)*SpectraLooks.ramp((g-b+5)/32.);
-        double sat=(style==1?.145:style==2?.035:.075)+.09*violet;
-        double lift=(style==2?9:style==1?-2:0)+7*(1-l/255.)+3*skin+4*violet;
         double neutral=(1-x)*plane(field[3],i,y,z)+x*plane(field[3],i+N*N,y,z);
         int out=0xff000000;
         for(int k=0;k<3;k++){
@@ -85,7 +79,7 @@ final class OpenInk {
             double delta=(1-x)*plane(f,i,y,z)+x*plane(f,i+N*N,y,z);
             double correction=neutral*(1-chroma)+delta*chroma;
             int c=k==0?r:k==1?g:b;
-            double value=c+mid*(lift+(c-l)*sat*(1-.75*skin)+.72*correction);
+            double value=c+mid*.72*correction;
             out|=Render.clip((int)Math.round(value))<<(16-8*k);
         }
         return out;

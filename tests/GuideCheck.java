@@ -9,7 +9,7 @@ class GuideCheck {
   for(String n:Pixel.filters)verify(2,n);
   for(String n:Paper.names)verify(4,n);
   for(String n:new String[]{"Profile","Dot Tone","Bayer 16 × 16","Bayer 8 × 8","No Dithering","Pure 6","Default","Serpentine","Floyd–Steinberg","Atkinson","Stucki","OKLab"})verify(4,n);
-  for(String n:new String[]{"OFF","Spectra 6","Chroma 6","Silk 6","Dawn 6","Soft Anime","Vivid 6"})verify(5,n);
+  for(String n:new String[]{"OFF","Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow"})verify(5,n);
   System.out.println("Expanded option descriptions passed");
  }
 }

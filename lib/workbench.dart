@@ -10,7 +10,11 @@ extension _Workbench on _StudioState {
     render();
   }
 
+  String get ideaKey=>jsonEncode([project,values['Color']==0,
+    for(final e in values.entries)if(_framing.contains(e.key)||e.key.startsWith('@'))e.value]);
+
   Future<void> prepareIdeas(int ticket)async{
+    final key=ideaKey;
     try{
       final rows=await bridge.invokeListMethod<dynamic>('smartImage');
       if(!mounted||ticket!=generation||rows==null||rows.length<3)return;
@@ -19,8 +23,8 @@ extension _Workbench on _StudioState {
         final row=rows[index] as Map;
         final profile=(catalog['Profile'] as List).indexOf(row['profile']);
         final modes=catalog[row['profile']=='Manga'?'Mono':'Dither'] as List;
-        final ink=(catalog['Color'] as List).indexOf(index==2?'Vivid 6':row['color']);
-        final method=modes.indexOf(index==1?'Perceptual':'Adaptive regional');
+        final ink=(catalog['Color'] as List).indexOf(row['color']);
+        final method=modes.indexOf(index==1?'Adaptive ordered':'Adaptive regional');
         presets.add({...values,for(final key in sliders.keys)if(row[key] is num)key:row[key] as num,
           'Profile':math.max(0,profile),'Dither':index==0?0:math.max(0,method),'PC-98':0,
           if(values['Color']!=0&&ink>=0)'Color':ink,
@@ -29,13 +33,15 @@ extension _Workbench on _StudioState {
           if(index==1)...{'Clarity':4,'Sharpness':10,'Strength':100}
         });
       }
-      setState((){ideas=presets;});
-      for(final edit in presets){
+      setState((){ideas=presets;suggested=-1;});
+      double high=double.negativeInfinity;
+      int winner=-1;
+      for(int i=0;i<presets.length;i++){
         if(!mounted||generation!=ticket)return;
-        final bytes=await thumbnail(edit);
-        if(!mounted||generation!=ticket)return;
-        if(bytes!=null)setState(()=>miniatures[jsonEncode(edit)]=bytes);
+        final score=await bridge.invokeMethod<num>('scorePreview',presets[i]);
+        if(score!=null&&score.isFinite&&score>high){winner=i;high=score.toDouble();}
       }
+      if(mounted&&generation==ticket)setState((){suggested=winner;ideasFor=key;});
     }on PlatformException{/* Auto is still available for a manual retry. */}
   }
   Future<Uint8List?> thumbnail(_Edit edit)async{
@@ -49,20 +55,6 @@ extension _Workbench on _StudioState {
     }
     return result;
   }
-  Widget recommendations()=>Row(children:[
-    for(int i=0;i<3;i++)Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),
-      child:TextButton(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:3),
-        backgroundColor:Colors.white10,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13))),
-        onPressed:ideas.length==3?()=>change({...ideas[i],for(final k in _framing)if(values.containsKey(k))k:values[k]!}):null,
-        child:Row(children:[
-          ClipRRect(borderRadius:BorderRadius.circular(7),child:SizedBox(width:30,height:40,
-            child:ideas.length==3&&miniatures[jsonEncode(ideas[i])]!=null?
-              Image.memory(miniatures[jsonEncode(ideas[i])]!,fit:BoxFit.cover):const _LoadingTile())),
-          const SizedBox(width:4),
-          Expanded(child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(['Faithful','Vivid','Smooth'][i])))),
-        ])))),
-  ]);
-
   Future<void> refreshProjects()async{
     try{
       final rows=await bridge.invokeListMethod<dynamic>('projects');
@@ -86,19 +78,20 @@ extension _Workbench on _StudioState {
       final state=jsonDecode((await bridge.invokeMethod<String>('openProject',id))!) as Map;
       final input=await bridge.invokeMethod<List>('source');
       if(!mounted)return;
-      _Edit read(dynamic data){
-        final edit={...defaults,...Map<String,num>.from(data as Map)};
-        if(catalog['Color'][edit['Color']]=='')edit['Color']=0;
-        return edit;
-      }
-      original=input;project=id;values=read(state['edit']);
-      history..clear()..addAll((state['past'] as List).map(read));
-      future..clear()..addAll((state['future'] as List).map(read));
+      _Edit read(Map data)=>restoreEdit(data,defaults,catalog);
+      List<_Edit> snapshots(dynamic rows)=>rows is List?
+        rows.whereType<Map>().take(30).map(read).toList():<_Edit>[];
+      final edit=read(state['edit'] as Map);
+      final past=snapshots(state['past']),redo=snapshots(state['future']);
+      optionCache.clear();original=input;project=id;values=edit;
+      history..clear()..addAll(past);
+      future..clear()..addAll(redo);
       reference=null;referenceSettings=null;ideas=[];miniatures.clear();
-      split=(state['split'] as num?)?.toDouble()??.5;
-      if(state['pin']!=null){
+      split=state['split'] is num?(state['split'] as num).clamp(0,1).toDouble():.5;
+      if(state['pin'] is Map){
         final pin=read(state['pin']);
-        reference=await bridge.invokeMethod<Uint8List>('inkProof',pin);
+        try{reference=await bridge.invokeMethod<Uint8List>('inkProof',pin);}
+        on PlatformException{reference=null;}
         if(reference!=null)referenceSettings=pin;
       }
       if(!mounted)return;
@@ -126,21 +119,26 @@ extension _Workbench on _StudioState {
       original=null;texture=null;proof=null;ideas=[];miniatures.clear();editing=false;});
     await refreshProjects();await load();
   }
-  Widget dashboard()=>ListView(padding:const EdgeInsets.symmetric(vertical:12),children:[
-    Text(tr('Your studio'),style:const TextStyle(fontWeight:FontWeight.w700,fontSize:30,letterSpacing:-1)),
-    const SizedBox(height:12),
+  Widget dashboard(BuildContext context)=>ListView(padding:const EdgeInsets.symmetric(vertical:12),children:[
+    photoCard(context),
+    const SizedBox(height:14),
+    group([
+      if(projects.isNotEmpty)rowTile(Icons.play_circle_outline,tr('Continue editing'),picking?null:()=>resumeProject(projects.first[0])),
+      rowTile(Icons.dashboard_outlined,tr('Create collage'),picking||catalog.isEmpty?null:()async{
+        if(await openPage<bool>(context,const LayoutEditor())==true&&mounted)await newPhoto();
+      }),
+    ]),
     if(projects.isNotEmpty)...[
-      group([rowTile(Icons.play_circle_outline,tr('Continue editing'),()=>resumeProject(projects.first[0]))]),
       Row(children:[Expanded(child:Text(tr('Recent projects'),style:Theme.of(context).textTheme.titleMedium)),
         TextButton(onPressed:()async{final id=await openPage<String>(context,_ProjectsPage(projects,tags));
-          if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);},child:const Text('Manage'))]),
+          if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);},child:Text(tr('Manage')))]),
       const SizedBox(height:10),
-      SizedBox(height:190,child:ListView.separated(scrollDirection:Axis.horizontal,
+      SizedBox(height:238+MediaQuery.textScalerOf(context).scale(14),child:ListView.separated(scrollDirection:Axis.horizontal,
         itemCount:projects.length,separatorBuilder:(_,i)=>const SizedBox(width:12),
         itemBuilder:(ctx,i){
           final row=projects[i] as List;
           final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
-          return SizedBox(width:122,child:Material(color:surface,borderRadius:BorderRadius.circular(18),
+          return SizedBox(width:158,child:Material(color:Theme.of(context).colorScheme.surface,borderRadius:_panelRadius,
             clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>resumeProject(row[0]),child:Column(children:[
               Expanded(child:Stack(fit:StackFit.expand,children:[
                 if(row[2]!=null)Image.memory(row[2],fit:BoxFit.cover)else const Icon(Icons.photo_outlined),
@@ -149,24 +147,18 @@ extension _Workbench on _StudioState {
                     PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
                     PopupMenuItem(value:'delete',child:Text(tr('Delete')))]))),
               ])),
-              Padding(padding:const EdgeInsets.all(8),child:Text(tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date),
-                maxLines:1,overflow:TextOverflow.ellipsis)),
+              Padding(padding:const EdgeInsets.all(12),child:Text(tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date),
+                style:Theme.of(ctx).textTheme.titleSmall,maxLines:1,overflow:TextOverflow.ellipsis)),
             ]))));
         })),
       const SizedBox(height:18),
     ],
-    group([
-      rowTile(Icons.dashboard_outlined,tr('Create collage'),()async{
-        if(await openPage<bool>(context,const LayoutEditor())==true&&mounted)await newPhoto();
-      }),
-      rowTile(Icons.settings_input_antenna,tr('Frame tools'),studio,detail:tr('Calibration and diagnostics')),
-    ]),
-    if(looksBank.isNotEmpty)...[
+    if(proEdit&&looksBank.isNotEmpty)...[
       Text(tr('Favourite looks'),style:Theme.of(context).textTheme.titleMedium),
       Wrap(spacing:8,children:[for(final name in looksBank.keys)ActionChip(label:Text(name),
         onPressed:()=>pick(look:Map<String,num>.from(looksBank[name])))])
     ],
-    Text(tr('Projects are saved on this device.'),style:const TextStyle(color:Colors.white60)),
+    Text(tr('Projects are saved on this device.'),style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)),
   ]);
 }
 
@@ -184,6 +176,7 @@ extension _EditingTools on _StudioState {
       builder:(ctx)=>StatefulBuilder(builder:(_,update)=>SingleChildScrollView(
         padding:const EdgeInsets.fromLTRB(18,0,18,30),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(tr('Frame simulation'),style:Theme.of(ctx).textTheme.titleLarge),
+          Text(_frames[hardware]??''),
           Text(tr('Preview only · Uses camera measurements when available')),
           for(final key in ['light','distanceSim'])...[
             const SizedBox(height:16),Text(tr(key=='light'?'Lighting':'Viewing distance')),
@@ -201,7 +194,7 @@ extension _EditingTools on _StudioState {
     for(final key in ['Profile','Color','Dither','Texture','Filter']){
       if(a[key]!=b[key]){
         final names=catalog[key=='Dither'&&catalog['Profile'][b['Profile']]=='Manga'?'Mono':key] as List;
-        return names[b[key]!.toInt()] as String;
+        return '${sectionName(key)} · ${optionName(key,names[b[key]!.toInt()],proEdit)}';
       }
     }
     for(final k in {...a.keys,...b.keys}){
@@ -209,7 +202,7 @@ extension _EditingTools on _StudioState {
       if(k.startsWith('@'))return tr('Selective');
       if(k.startsWith('mix'))return tr('Mixer');
       if(_framing.contains(k))return tr(['light','paper','distanceSim'].contains(k)?'Frame simulation':'Frame');
-      return tr(k);
+      return '${sectionName(k)} · ${a[k]??"–"} → ${b[k]??"–"}';
     }
     return tr('Edit');
   }
@@ -222,9 +215,9 @@ extension _EditingTools on _StudioState {
     if(choice==null||choice==current||!mounted)return;
     final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,builder:(ctx)=>
       SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
-        rowTile(Icons.history,tr('Restore'),()=>Navigator.pop(ctx,'restore')),
-        rowTile(Icons.compare,tr('Compare with current'),()=>Navigator.pop(ctx,'compare')),
-        rowTile(Icons.copy,tr('Branch into new project'),()=>Navigator.pop(ctx,'branch')),
+        rowTile(Icons.history_outlined,tr('Restore'),()=>Navigator.pop(ctx,'restore')),
+        rowTile(Icons.compare_outlined,tr('Compare with current'),()=>Navigator.pop(ctx,'compare')),
+        rowTile(Icons.content_copy_outlined,tr('Branch into new project'),()=>Navigator.pop(ctx,'branch')),
       ])));
     if(!mounted||action==null)return;
     if(action=='compare'){

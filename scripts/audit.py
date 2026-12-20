@@ -23,7 +23,8 @@ for row in Path('scripts/reviewed.sha256').read_text().splitlines():
 
 tracked = subprocess.check_output(['git','ls-files','-z']).decode().strip('\0').split('\0')
 exceptions = {'LICENSE', 'THIRD_PARTY.txt', 'docs/Apache-2.0.txt', 'LICENSES/GPL-3.0-only.txt',
-              'LICENSES/Apache-2.0.txt', 'android/gradle/wrapper/gradle-wrapper.jar'}
+              'LICENSES/Apache-2.0.txt', 'android/gradle/wrapper/gradle-wrapper.jar',
+              'android/app/src/main/assets/continuous_v3_coverage.bin.gz'}
 for name in tracked:
     p = Path(name)
     require(not p.is_symlink(), 'Review symbolic link ' + name)
@@ -44,7 +45,10 @@ for name in tracked:
     require(not re.search(r'-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[A-Z0-9]{16}',source),
             'Possible credential in ' + name)
     if p.suffix in {'.java','.dart'}:
-        require(not re.search(r'getResourcesForApplication|com\.feibi\.|getPackageArchiveInfo|createPackageContext',source),
+        # One reviewed, hash-pinned adapter reads only the installed default table.
+        adapter = 'android/app/src/main/java/org/openreflection/handoff/InstalledFrame.java'
+        require((name == adapter and name in reviewed) or
+                not re.search(r'getResourcesForApplication|com\.feibi\.|getPackageArchiveInfo|createPackageContext',source),
                 'Review external application access in ' + name)
         require(not re.search(r'(?i)(?:password|api[_-]?key|token)\s*=\s*["\x27][^"\x27]{8,}',source),
                 'Review literal credential in ' + name)

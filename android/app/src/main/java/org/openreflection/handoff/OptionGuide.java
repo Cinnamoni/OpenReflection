@@ -1,10 +1,13 @@
 package org.openreflection.handoff;
 final class OptionGuide {
  static String description(int tab,String name){
-  if(tab==5&&name.equals("OpenInk 3"))return "Perceptual colour with measured mixtures, soft neutrals and violet detail.";
   if(tab==5)for(int i=0;i<SpectraLooks.names.length;i++)
    if(name.startsWith(SpectraLooks.names[i]))return SpectraLooks.hints[i];
   if(tab==EditorTabs.TEXTURE)for(int i=0;i<Texture.names.length;i++)if(name.equals(Texture.names[i]))return Texture.info[i];
+  if(tab==4)for(int i=0;i<Serpentine.names.length;i++)if(name.equals(Serpentine.names[i]))return Serpentine.hints[i];
+  if(tab==4&&Fractal.names[0].equals(name))return "Smaller photo patterns around edges and larger ones in flat areas.";
+  if(tab==4&&Fractal.names[1].equals(name))return "Repeat a silhouette of your photo. Try 24–32 px for larger copies.";
+  if(tab==4&&Fingerprint.NAME.equals(name))return "Flowing ridges, loops and whorls. Change pattern size for wider ridges.";
   if(tab==4&&name.equals("Default"))return "Use Standard with default dithering. Keep calibration and image adjustments.";
   if(name.equals("Default"))return "Restore neutral settings and keep your crop.";
   if(tab==4)for(int i=0;i<Geometry.names.length;i++)if(name.equals(Geometry.names[i]))return Geometry.hints[i];
@@ -28,12 +31,6 @@ final class OptionGuide {
    case "Sierra-3 Lab":return "Three-row diffusion using Lab distance.";
    case "Sierra-3 Chroma":return "Give colour differences more weight.";
    case "OFF":return "Bypass colour tables. Camera settings stay separate.";
-   case "Spectra 6":return "OpenInk balanced colour with optional camera correction.";
-   case "Chroma 6":return "Stronger colour with restrained skin tones.";
-   case "Silk 6":return "Gentler colour with lifted midtones.";
-   case "Soft Anime":return "Gentler Silk colours for pastel artwork.";
-   case "Vivid 6":return "Richer Silk colours with protected skin tones and highlights."; 
-   case "Dawn 6":return "Deeper midtones with gentle colour.";
    case "Natural":return "Keep the original colours.";
    case "Vivid":return "Bring out rich colours.";
    case "Amber":return "Warm golden tones.";

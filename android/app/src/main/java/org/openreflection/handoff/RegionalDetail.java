@@ -7,6 +7,31 @@ final class RegionalDetail {
             Math.max(Math.abs((a>>8&255)-(b>>8&255)),Math.abs((a&255)-(b&255))));
     }
 
+    // One bilateral pass on the mapped colours. Reading only the original
+    // buffer prevents repeated averaging from extending the two-pixel radius.
+    static void gradients(int[] input,int[] out,int w){
+        int h=input.length/w;
+        for(int y=0;y<h;y++){
+            FrameTools.checkpoint(y);
+            for(int x=0;x<w;x++){
+                int i=y*w+x,c=input[i],sum=0,r=0,g=0,b=0;
+                for(int dy=Math.max(-2,-y);dy<=Math.min(2,h-y-1);dy++){
+                    int row=(y+dy)*w+x;
+                    for(int dx=Math.max(-2,-x);dx<=Math.min(2,w-x-1);dx++){
+                        int distance=dx*dx+dy*dy;
+                        if(distance>4)continue;
+                        int other=input[row+dx],delta=gap(c,other);
+                        if(delta>=32)continue;
+                        int weight=(6-distance)*(32-delta);
+                        sum+=weight;
+                        r+=weight*(other>>16&255);g+=weight*(other>>8&255);b+=weight*(other&255);
+                    }
+                }
+                out[i]=Ultra.rgb((r+sum/2)/sum,(g+sum/2)/sum,(b+sum/2)/sum);
+            }
+        }
+    }
+
     // One range-gated cross pass. Never average across a chromatic boundary.
     static void prepare(int[] input,int[] src,int w,boolean anime){
         int[] offsets={-1,1,-w,w};
@@ -56,13 +81,14 @@ final class RegionalDetail {
 
     // A swap changes only windows containing exactly one of the two samples.
     // Score paired square windows ending/starting at the seam. Preserve ink counts.
-    static void balance(int[] p,int[] src,byte[] raw,int w,int max){
+    static void balance(int[] p,int[] src,byte[] raw,int w,int max,boolean[] locked){
         int h=p.length/w;
         for(int y=max;y<h-max;y++){
             FrameTools.checkpoint(y);
             for(int x=max+((y*3)&3);x<w-max;x+=4){
                 int i=y*w+x,step=((x/4+y)&1)==0?1:w,across=step==1?w:1;
                 int j=i+step,delta=Quality.luma(p[j])-Quality.luma(p[i]);
+                if(locked!=null&&(locked[i]||locked[j]))continue;
                 if(Math.abs(delta)<32||gap(src[i],src[j])>2)continue;
                 if(gap(src[i],src[i-step])>8||gap(src[j],src[j+step])>8)continue;
                 if(gap(src[i],src[i-across])>8||gap(src[i],src[i+across])>8

@@ -12,3 +12,7 @@ The public repository began with Alpha 15. Its original implementation remains i
 | Build tools | Gradle 8.7 wrapper JAR from gradle/gradle v8.7.0. The wrapper and distribution are checked against Gradle's [published hashes](https://gradle.org/release-checksums/). |
 
 The official APK was unavailable for a side-by-side audit. A code rewrite cannot establish the legal basis of historical decompilation or certify every contribution. Maintain a record of independently obtained measurements, test conditions and permissions. Revisit any disputed material before redistributing it.
+
+## Optional installed-app calibration
+
+The earlier OpenReflection compatibility record for Reflection Frame 1.5.5 identifies the six-colour Default v2 asset and its SHA-256 fingerprint. InstalledFrame uses Android package visibility and PackageManager resources to read that single data file locally. The repository contains a format adapter, fingerprint and synthetic tests. It contains no vendor table or executable code from that package. The dependency audit pins the adapter and manifest. Presets store an index only. No claim of official affiliation or exact renderer parity is made.

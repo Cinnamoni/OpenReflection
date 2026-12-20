@@ -1,5 +1,74 @@
 part of 'main.dart';
 
+// Filter by name, preserving IDs for shared looks, undo and old projects.
+const _profiles=['Default','Standard+','Paperlesspaper V3','Official','Anime','Cel Shade','People','Nature','Seascape','Manga',
+  'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
+
+// Both the manual preview and Auto resolve the same preset by catalogue name.
+const _sceneRecipes={
+  'Standard+':(colour:'Standard+',mode:'Adaptive regional',saturation:100,contrast:100,brightness:0,
+    sharpness:0,clarity:0,strength:100,edges:70,adaptive:0),
+  'Golden Hour':(colour:'Amber Light',mode:'Serpentine Jarvis',saturation:110,contrast:105,brightness:2,
+    sharpness:10,clarity:12,strength:100,edges:48,adaptive:12),
+  'Woodland':(colour:'Leaf Green',mode:'Adaptive regional',saturation:114,contrast:108,brightness:1,
+    sharpness:20,clarity:23,strength:100,edges:72,adaptive:24),
+  'Blossom':(colour:'Petal Pink',mode:'Adaptive ordered',saturation:112,contrast:101,brightness:3,
+    sharpness:8,clarity:6,strength:98,edges:42,adaptive:8),
+  'Backlight':(colour:'Shadow Detail',mode:'Serpentine Sierra',saturation:108,contrast:98,brightness:4,
+    sharpness:16,clarity:16,strength:100,edges:52,adaptive:18),
+  'City Lights':(colour:'Neon Contrast',mode:'Spectra Ostromoukhov',saturation:118,contrast:109,brightness:0,
+    sharpness:18,clarity:15,strength:100,edges:66,adaptive:20),
+  'Graphic Art':(colour:'Poster Colour',mode:'Bayer 8 × 8',saturation:116,contrast:112,brightness:0,
+    sharpness:12,clarity:5,strength:96,edges:90,adaptive:0),
+};
+
+Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
+  if(name=='Paperlesspaper V3'){
+    final id=(catalog['Profile'] as List).indexOf(name);
+    if(id<0)return null;
+    return {...base,'Profile':id,'Color':0,'Dither':0,'PC-98':0,
+      'Saturation':100,'Contrast':100,'Brightness':0,'Sharpness':0,'Clarity':0,
+      'Adaptive sharpening':0,'Strength':100,'Smart strength':0,'Edges':70};
+  }
+  final localPlus=name=='Standard+'&&catalog['privatePlus']==true;
+  if(name=='Official'||localPlus){
+    Map<String,num>? preset;
+    if(localPlus){
+      final color=(catalog['Color'] as List).indexOf('Standard+');
+      final id=(catalog['Profile'] as List).indexOf('Standard+');
+      final mode=(catalog['Dither'] as List).indexOf('Official');
+      if(color<1||id<1||mode<1)return null;
+      preset={...editorDefaults(color),'Profile':id,'Dither':mode,'Edges':0,
+        'Contrast':100,'Saturation':100,'Clarity':0,'Adaptive sharpening':0,
+        tableBrightnessKey(color):0};
+    }else{
+      preset=officialDefaults(catalog);
+    }
+    if(preset==null||preset['Profile']==0)return null;
+    // Keep the crop and independent brightness settings for other tables.
+    return {...preset,
+      for(final entry in base.entries)
+        if(const ['rotation','flip','fill','zoom','x','y','paper','Border'].contains(entry.key)||
+            (isTableBrightness(entry.key)&&entry.key!=tableBrightnessKey(preset['Color']!.toInt())))
+          entry.key:entry.value};
+  }
+  final recipe=_sceneRecipes[name];
+  if(recipe==null)return null;
+  final profile=(catalog['Profile'] as List).indexOf(name);
+  final colour=base['Color']==0&&name!='Standard+'?0:(catalog['Color'] as List).indexOf(recipe.colour);
+  final mode=(catalog['Dither'] as List).indexOf(recipe.mode);
+  if(profile<0||colour<0||mode<0)return null;
+  return {...base,'Profile':profile,'Color':colour,'Dither':mode,'PC-98':0,
+    'Saturation':recipe.saturation,'Contrast':recipe.contrast,'Brightness':recipe.brightness,
+    'Sharpness':recipe.sharpness,'Clarity':recipe.clarity,'Strength':recipe.strength,
+    'Edges':recipe.edges,'Adaptive sharpening':recipe.adaptive,
+    // Lower diffusion on flat warm tones overuses yellow with Standard+.
+    'Smart strength':name!='Standard+'&&recipe.mode.startsWith('Adaptive ')?1:0};
+}
+List<int> _profileIds(List names)=>[
+  for(final name in _profiles)if(names.contains(name))names.indexOf(name),
+];
+
 // Store names per category so sorting and filtered lists never change renderer IDs.
 class _Shelf {
   final entries=<String,List<String>>{};
@@ -9,7 +78,7 @@ class _Shelf {
       final saved=jsonDecode(data);
       if(saved is Map){
         for(final e in saved.entries){
-          if(e.value is List)entries[e.key as String]=(e.value as List).whereType<String>().toList();
+          if(e.value is List)entries[e.key as String]=(e.value as List).whereType<String>().map((n)=>n=='Prism 6'?'Standard':n=='Balanced'?'Reduced':n).toSet().toList();
         }
       }
     }on FormatException{entries.clear();}
@@ -25,10 +94,11 @@ class _Shelf {
 
 String _family(String name){
   final n=name.toLowerCase();
-  if(['perceptual','adaptive regional','adaptive ordered','profile default','default'].contains(n))return 'Recommended';
+  if(['adaptive regional','adaptive ordered','profile default','default'].contains(n))return 'Recommended';
   if(RegExp('bayer|ordered|checker|triple|matrix|coarse|cluster').hasMatch(n))return 'Ordered';
-  if(RegExp('sierra|stucki|floyd|atkinson|gradient|diffusion|serpentine|jarvis|burkes').hasMatch(n))return 'Error diffusion';
-  if(RegExp('honeycomb|sakura|star|stippl|tone|pocket|dot').hasMatch(n))return 'Artistic';
+  if(n=='official')return 'Error diffusion';
+  if(RegExp('sierra|stucki|floyd|atkinson|gradient|diffusion|serpentine|ostromoukhov|jarvis|burkes').hasMatch(n))return 'Error diffusion';
+  if(RegExp('fractal|fingerprint|honeycomb|sakura|star|stippl|tone|pocket|dot|rosette|truchet|diagonal').hasMatch(n))return 'Artistic';
   return 'Other';
 }
 
@@ -38,11 +108,15 @@ class _OptionBrowser extends StatefulWidget {
   final int selected;
   final Map<String,num> Function(int) settings;
   final _Shelf? shelf;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf});
+  final bool pro;
+  final Map<String,Uint8List>? shared;
+  final int? recommendation;
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf,this.pro=true,this.shared,this.recommendation});
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
 class _OptionBrowserState extends State<_OptionBrowser>{
+  String label(int id)=>optionName(widget.category,widget.names[id],widget.pro);
   String query='';
   bool compactTiles=false;
   final cache=<int,Uint8List>{};
@@ -74,8 +148,17 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   }
   Future<Uint8List?> request(int id,int width)async{
     try{
-      return await bridge.invokeMethod<Uint8List>('optionPreview',
-        {...widget.settings(id),'previewWidth':width});
+      final args={...widget.settings(id),'previewWidth':width};
+      final pool=width==120?widget.shared:null;
+      final key=pool==null?'':jsonEncode(args);
+      final hit=pool?[key];
+      if(hit!=null)return hit;
+      final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',args);
+      if(mounted&&pool!=null&&bytes!=null){
+        if(pool.length>=64)pool.remove(pool.keys.first);
+        pool[key]=bytes;
+      }
+      return bytes;
     }on PlatformException{return null;}
   }
   Future<void> pump()async{
@@ -102,9 +185,15 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       insetPadding:const EdgeInsets.symmetric(horizontal:14,vertical:30),
       backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
-          Text(widget.names[id],textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
+          Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
+          if(widget.category=='Profile'&&_optionNote('Profile',widget.names[id]).isNotEmpty)
+            Text(_optionNote('Profile',widget.names[id]),textAlign:TextAlign.center),
+          if(widget.category=='Color'&&_colourGuides.containsKey(widget.names[id]))
+            Padding(padding:const EdgeInsets.only(top:8),child:Text(
+              tr(_colourGuides[widget.names[id]]!),
+              textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
           if(widget.category=='Dither')Padding(padding:const EdgeInsets.only(top:8),
-            child:Text(_guide(widget.names[id]),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70))),
+            child:Text(_guide(widget.names[id]),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
           const SizedBox(height:12),
           Flexible(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<Uint8List?>(
             future:image,builder:(_,snapshot){
@@ -150,48 +239,56 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   }
   @override Widget build(BuildContext context){
     final list=widget.names;
-    final dither=widget.category=='Dither';
-    final groups=['All','Favourites','Recent',if(dither)
-      for(final g in ['Recommended','Error diffusion','Ordered','Artistic','Other'])
-        if(list.any((name)=>name!=''&&_family(name)==g))g];
+    final profiles=widget.category=='Profile';
+    final curated=['Color','Dither'].contains(widget.category);
+    final groups=['All','Favourites','Recent',if(widget.recommendation!=null)'Recommended',
+      if(curated)for(final g in ['Everyday','Photography','Illustration','Error diffusion','Ordered','Artistic','Technical','Other'])
+        if(list.any((name)=>name!=''&&collectionFor(widget.category,name)==g))g];
     bool include(int i){
       final name=list[i] as String;
-      if(name.isEmpty||!name.toLowerCase().contains(query))return false;
+      if(name.isEmpty)return false;
+      if(![name,label(i),optionName(widget.category,name,false)].any((s)=>s.toLowerCase().contains(query)))return false;
       if(group=='Favourites')return starred(i);
       if(group=='Recent')return recent.contains(name);
-      return group=='All'||_family(name)==group;
+      if(group=='Recommended')return widget.recommendation==i;
+      return group=='All'||collectionFor(widget.category,name)==group;
     }
-    final ids=[for(int i=0;i<list.length;i++)if(include(i))i];
+    final ids=profiles?_profileIds(list).where(include).toList():
+        [for(int i=0;i<list.length;i++)if(include(i))i];
     int rank(int id){
       final name=list[id] as String;
       if(group=='Recent')return recent.indexOf(name);
       if(starred(id))return -10000+stars.indexOf(name);
-      if(dither){
-        final n=['Profile default','Perceptual','Adaptive regional','Adaptive ordered'].indexOf(name);
-        if(n>=0)return n-100;
-      }
-      if(widget.category=='Color'&&name=='OpenInk 3')return 1;
+      if(profiles)return _profiles.indexOf(name);
+      if(widget.category=='Dither')return finishRank(name,id);
+      if(widget.category=='Color'&&name=='Official')return -4;
+      if(widget.category=='Color'&&name=='Enhanced Official')return -3;
+      if(widget.category=='Color'&&name=='Standard')return -2;
+      if(widget.category=='Color'&&name=='Adaptive')return -1;
       return id*2;
     }
     ids.sort((a,b)=>rank(a).compareTo(rank(b)));
     final looks=widget.category=='Looks';
-    final title=widget.category=='Color'?'Color calibration':widget.category;
+    final title=widget.pro?(widget.category=='Color'?'Color calibration':widget.category):
+      (_simpleTitles[widget.category]??widget.category);
     final keyboard=MediaQuery.viewInsetsOf(context).bottom;
     final compact=MediaQuery.sizeOf(context).height-keyboard<480;
     return Padding(padding:EdgeInsets.only(bottom:keyboard),
       child:FractionallySizedBox(heightFactor:compact?1:.92,child:Column(children:[
         if(!compact)Row(children:[
-          const SizedBox(width:48),
-          Expanded(child:Text(tr(title),textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleLarge)),
-          IconButton(tooltip:tr('Thumbnail size'),icon:Icon(compactTiles?Icons.grid_view:Icons.apps),
+          const SizedBox(width:_inset),
+          Expanded(child:Text(tr(title),style:Theme.of(context).textTheme.titleLarge)),
+          IconButton(tooltip:tr('Thumbnail size'),icon:Icon(compactTiles?Icons.grid_view_outlined:Icons.apps),
             onPressed:()=>setState(()=>compactTiles=!compactTiles)),
         ]),
         if(looks)TextButton.icon(onPressed:()=>Navigator.pop(context,-1),
           icon:const Icon(Icons.add_circle_outline),label:const Text('Save current look')),
-        if(!compact&&list.isNotEmpty)Text(tr('Tap to apply · Hold to enlarge'),style:const TextStyle(color:Colors.white70,fontSize:13)),
-        if(list.length>9||personal)Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(
-          decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search options'),
-            filled:true,fillColor:Colors.white10,isDense:true,
+        if(!compact&&list.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),
+          child:Align(alignment:Alignment.centerLeft,child:Text(tr('Tap to apply · Hold to enlarge'),
+            style:Theme.of(context).textTheme.bodySmall))),
+        if(!profiles&&(list.length>9||personal))Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(
+          decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),hintText:tr('Search options'),
+            filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
           onChanged:(s){
             if(scroll.hasClients)scroll.jumpTo(0);
@@ -201,7 +298,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
           padding:const EdgeInsets.symmetric(horizontal:12),scrollDirection:Axis.horizontal,
           children:[for(final g in groups)Padding(padding:const EdgeInsets.symmetric(horizontal:3),
             child:ChoiceChip(label:Text(tr(g)),showCheckmark:false,selected:group==g,
-              selectedColor:accent,labelStyle:TextStyle(color:group==g?Colors.black:Colors.white),
+              selectedColor:_accentInk,labelStyle:TextStyle(color:group==g?_onAccent:_primaryText),
               onSelected:(_)=>filter(g)))])),
         Expanded(child:ids.isEmpty?Center(child:Padding(padding:const EdgeInsets.all(16),
           child:Text(looks&&list.isEmpty?'Save your first look to preview it on any photo.':
@@ -209,13 +306,20 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             textAlign:TextAlign.center))):
           LayoutBuilder(builder:(_,box){
             final scale=MediaQuery.textScalerOf(context).scale(13)/13;
-            final n=((box.maxWidth-20)/((compactTiles?96:145)*scale.clamp(1,1.6))).floor().clamp(2,5).toInt();
-            final w=(box.maxWidth-32-(n-1)*10)/n;
+            final visual=const ['Profile','Color','Dither'].contains(widget.category);
+            final n=scale>1.4||box.maxWidth<300?1:compactTiles?3:2;
+            final w=(box.maxWidth-24-(n-1)*8)/n;
+            double caption=0;
+            for(final id in ids){
+              final note=visual&&!compactTiles?_optionNote(widget.category,list[id]):'';
+              caption=math.max(caption,_linesHeight(context,label(id),_cardTitle,w-26)+
+                _linesHeight(context,note,_cardDetail,w-26));
+            }
             return GridView.builder(controller:scroll,
               keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
-              cacheExtent:145,padding:const EdgeInsets.fromLTRB(16,10,16,26),
+              cacheExtent:145,padding:const EdgeInsets.fromLTRB(12,10,12,26),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:n,
-                crossAxisSpacing:10,mainAxisSpacing:12,mainAxisExtent:w*4/3+50*scale),
+                crossAxisSpacing:8,mainAxisSpacing:12,mainAxisExtent:w*4/3+caption.ceil()+34),
               itemCount:ids.length,itemBuilder:(_,i){
                 final id=ids[i];
                 return _OptionTile(key:ValueKey(id),owner:this,id:id);
@@ -237,11 +341,12 @@ class _OptionTileState extends State<_OptionTile>{
     final sheet=widget.owner,id=widget.id;
     final selected=sheet.widget.selected==id;
     final bytes=sheet.cache[id];
-    final String name=sheet.widget.names[id];
+    final name=sheet.label(id);
+    final note=sheet.compactTiles?'':_optionNote(sheet.widget.category,sheet.widget.names[id]);
     return Semantics(selected:selected,button:true,
-      child:Material(clipBehavior:Clip.antiAlias,color:selected?accent:const Color(0xff302f38),
-        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),
-          side:BorderSide(color:selected?accent:Colors.white12,width:selected?2.5:1)),
+      child:Material(clipBehavior:Clip.antiAlias,color:selected?_lilacWash:highContrast?surface:_interactive,
+        shape:RoundedRectangleBorder(borderRadius:_cardRadius,
+          side:BorderSide(color:selected?_accentInk:highContrast?_primaryText:_hairline,width:selected||highContrast?2.5:1)),
         child:InkWell(onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),
           child:Column(children:[
             AspectRatio(aspectRatio:.75,child:Stack(fit:StackFit.expand,children:[
@@ -252,16 +357,29 @@ class _OptionTileState extends State<_OptionTile>{
               if(sheet.personal)Positioned(left:4,top:4,child:IconButton(
                 tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
                 style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:sheet.starred(id)?accent:Colors.white),
-                onPressed:()=>sheet.toggle(id),icon:Icon(sheet.starred(id)?Icons.favorite:Icons.favorite_border))),
-              if(selected)const Positioned(right:7,top:7,child:CircleAvatar(radius:12,
-                backgroundColor:accent,child:Icon(Icons.check,size:17,color:Colors.black))),
+                onPressed:(){
+                  if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
+                  sheet.toggle(id);
+                },icon:AnimatedSwitcher(duration:_motion(context,170),switchInCurve:Curves.easeOutBack,
+                  transitionBuilder:(child,a)=>ScaleTransition(scale:a,child:child),
+                  child:Icon(sheet.starred(id)?Icons.favorite:Icons.favorite_border,key:ValueKey(sheet.starred(id)))))),
+              if(sheet.widget.recommendation==id)Positioned(bottom:6,left:6,
+                child:Tooltip(message:tr('Recommended'),child:const CircleAvatar(radius:12,
+                  backgroundColor:Colors.black87,child:Icon(Icons.star_rounded,color:accent,size:19)))),
+              if(selected)Positioned(right:8,top:8,child:TweenAnimationBuilder<double>(
+                duration:_motion(context,260),curve:Curves.easeOutBack,
+                tween:Tween(begin:.65,end:1.0),builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
+                child:const CircleAvatar(radius:14,backgroundColor:accent,
+                  child:Icon(Icons.check,size:19,color:Colors.black)))),
             ])),
-            Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),
-              child:Center(child:FittedBox(fit:BoxFit.scaleDown,child:ConstrainedBox(
-                constraints:BoxConstraints(maxWidth:math.max(100.0,MediaQuery.sizeOf(context).width/3-16)),
-                child:Text(name,textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,style:TextStyle(
-                  fontWeight:FontWeight.w600,fontSize:13,height:1.12,
-                  color:selected?Colors.black:Colors.white))))))),
+            Expanded(child:Padding(padding:const EdgeInsets.fromLTRB(9,8,9,6),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Text(name,style:_cardTitle.copyWith(color:selected?_accentInk:_primaryText)),
+                if(note.isNotEmpty)...[
+                  const SizedBox(height:4),
+                  Text(note,style:_cardDetail.copyWith(color:highContrast?_primaryText:_secondaryText)),
+                ],
+              ]))),
           ]))));
   }
 }

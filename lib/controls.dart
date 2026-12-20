@@ -1,0 +1,251 @@
+part of 'main.dart';
+
+class _ChangeDot extends StatelessWidget{
+  final bool active;
+  const _ChangeDot({required this.active});
+  @override Widget build(BuildContext context)=>Semantics(label:tr('Modified'),
+    child:Container(width:8,height:8,decoration:BoxDecoration(shape:BoxShape.circle,
+      color:active?_onAccent:_accentInk)));
+}
+
+double controlHeight(BuildContext context)=>math.max(100.0,58+MediaQuery.textScalerOf(context).scale(16)*2.5);
+
+String _optionNote(String category,String name){
+  if(category=='Color')return tr(_colourGuides[name]??(switch(name){
+    'Off'=>'Bypass colour calibration.',
+    'Enhanced Official'=>'Smooth gradients with trilinear interpolation of the verified Official colour table.',
+    'Official'=>'Use the verified Reflection Frame table.',
+    _=>'Use the selected colour table.',
+  }));
+  if(category=='Dither')return switch(name){
+    'Official'=>tr('Serpentine Floyd–Steinberg at 100% with the selected colour table. No edge damping or sharpening.'),
+    'Profile default'=>tr('Uses the image profile’s finish.'),
+    'Silk'=>norwegian?'Myke toner og mindre fargestøy.':'Soft tones and reduced colour noise.',
+    'Adaptive Gradients'=>norwegian?'Mykner lignende nabofarger for jevnere overganger.':'Softens nearby similar colours for smoother gradients.',
+    'Adaptive regional'=>norwegian?'Bevarer konturer og jevner ut flater.':'Crisp contours and even fills.',
+    'Adaptive ordered'=>norwegian?'Myke overganger med færre prikker.':'Smooth shading with fewer dots.',
+    'No Dithering'=>norwegian?'Én farge per piksel.':'One pigment per pixel.',
+    'Fractal Adaptive'=>tr('Smaller patterns near edges.'),
+    'Fractal Miniature'=>tr('Tiny copies of your image.'),
+    'Fingerprint'=>tr('Curved ridges and whorls.'),
+    'Kuwahara + Jarvis'=>tr('Soft fills and crisp outlines.'),
+    'Serpentine Jarvis'=>tr('Wide diffusion for gradients.'),
+    'Serpentine Sierra'=>tr('Fine edges and balanced shading.'),
+    'Spectra Ostromoukhov'=>tr('Diffusion that varies with tone.'),
+    _=>switch(_family(name)){
+      'Ordered'=>norwegian?'Regelmessig mønster.':'Regular dot pattern.',
+      'Error diffusion'=>norwegian?'Jevne fargeoverganger.':'Blended transitions.',
+      'Artistic'=>norwegian?'Dekorativt mønster.':'Decorative pattern.',
+      _=>_guide(name),
+    },
+  };
+  if(category=='Profile')return tr(switch(name){
+    'Default'=>'Balanced starting point.',
+    'Official'=>'Verified Official table with full-strength serpentine Floyd–Steinberg and no edge damping.',
+    'Standard+'=>'Standard+ colours with the matching dithering preset.',
+    'Anime'=>'Bold colours and fine outlines.',
+    'Cel Shade'=>'Smooth fills, crisp lines and bright highlights.',
+    'Manga'=>'High contrast line art.',
+    'Nature'=>'Foliage, water and sky.',
+    'Golden Hour'=>'Warm sunlit edges while retaining shadow detail.',
+    'Woodland'=>'Separate foliage from shaded branches.',
+    'Blossom'=>'Keep pink and violet petals distinct in soft light.',
+    'Backlight'=>'Recover shaded subjects against bright backgrounds.',
+    'City Lights'=>'Keep coloured lights clear against dark streets.',
+    'Graphic Art'=>'Keep bold shapes crisp and flat fills even.',
+    'Seascape'=>'Blue skies, turquoise water and white surf.',
+    'People'=>'Natural skin tones.',
+    'Painting'=>'Painted textures and soft tones.',
+    _=>'',
+  });
+  return '';
+}
+
+const _cardTitle=TextStyle(inherit:false,letterSpacing:0,fontSize:16,height:1.2,fontWeight:FontWeight.w600);
+const _cardDetail=TextStyle(inherit:false,letterSpacing:0,fontSize:14,height:1.25);
+double _linesHeight(BuildContext context,String text,TextStyle style,double width){
+  if(text.isEmpty)return 0;
+  final painter=TextPainter(text:TextSpan(text:text,style:style),
+    textScaler:MediaQuery.textScalerOf(context),textDirection:Directionality.of(context))
+    ..layout(maxWidth:math.max(1.0,width));
+  final value=painter.height;
+  painter.dispose();
+  return value;
+}
+
+extension _Precision on _StudioState {
+  Future<void> exactValue(String key)async{
+    final range=sliders[key]!,current=values[key]!.round();
+    final form=GlobalKey<FormState>();
+    int parsed=current;
+    final answer=await showDialog<int>(context:context,builder:(ctx){
+      void apply(){if(form.currentState!.validate())Navigator.pop(ctx,parsed);}
+      return AlertDialog(scrollable:true,title:Text(sectionName(key)),content:Form(key:form,
+        child:TextFormField(autofocus:true,initialValue:'$current',
+          keyboardType:TextInputType.numberWithOptions(signed:range.first<0),
+          decoration:InputDecoration(labelText:'${range.first} – ${range[1]}',helperText:'${tr("Default")} · ${range.last}'),
+          onFieldSubmitted:(_)=>apply(),
+          validator:(s){
+            final n=int.tryParse(s?.trim()??'');
+            if(n==null||n<range.first||n>range[1])return tr('Enter a whole number in range');
+            parsed=n;return null;
+          })),actions:[
+            TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            FilledButton(onPressed:apply,child:Text(tr('Apply'))),
+          ]);
+    });
+    if(mounted&&answer!=null&&answer!=current)change({key:answer});
+  }
+
+  Widget precision(String key,{bool finish=false}){
+    final range=sliders[key]!,value=values[key]!.round();
+    final title=finish?currentName('Dither'):sectionName(key);
+    final label=sectionName(key);
+    final percent=isTableBrightness(key)||const ['Strength','Softness','Smoothing','Adaptive sharpening','Texture mix'].contains(key);
+    final shown=(value==-1&&key=='Edges')?tr('Auto'):range[1]==1?tr(value==1?'On':'Off'):'$value${percent?"%":""}';
+    void set(int next,{bool drag=false}){
+      if(values[key]==next)return;
+      final was=values[key]!.round();
+      if(drag&&!MediaQuery.disableAnimationsOf(context)&&
+          (next==range.last||(was-range.last)*(next-range.last)<0||
+            (next-range.first)~/20!=(was-range.first)~/20))HapticFeedback.selectionClick();
+      if(!drag){change({key:next});return;}
+      setState(()=>values[key]=next);
+      draft(interactiveWidth);
+    }
+    void reset()=>set(range.last);
+    return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+      Expanded(child:Row(children:[
+        Expanded(child:TextButton(
+          style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6),foregroundColor:_primaryText),
+          onLongPress:()=>helpFor(finish?'Dither':key),onPressed:finish?browse:()=>editorMenu(sliderSection),
+          child:Row(children:[
+            if(modified(key))const Padding(padding:EdgeInsets.only(right:6),child:_ChangeDot(active:false)),
+            Flexible(child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:16,height:1.1))),
+            Icon(Icons.expand_more,size:20,color:_accentInk),
+          ]))),
+        Tooltip(message:'$label · ${tr("Enter value")}',child:GestureDetector(onDoubleTap:reset,
+          child:TextButton(onPressed:()=>exactValue(key),style:TextButton.styleFrom(
+            foregroundColor:_accentInk,backgroundColor:highContrast?surface:_interactive,
+            shape:const StadiumBorder(),side:BorderSide(color:_hairline),
+            padding:const EdgeInsets.symmetric(horizontal:14)),
+            child:Text(shown,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700))))),
+      ])),
+      SizedBox(height:48,child:Row(children:[
+        IconButton(tooltip:'$label −1',onPressed:value>range.first?()=>set(value-1):null,icon:const Icon(Icons.remove)),
+        Expanded(child:GestureDetector(onDoubleTap:reset,child:LayoutBuilder(builder:(ctx,box){
+          final fraction=(range.last-range.first)/(range[1]-range.first);
+          return Stack(alignment:Alignment.center,children:[
+            Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_Graduations(
+              (value-range.first)/(range[1]-range.first),fraction,range[1]-range.first,
+              Directionality.of(ctx)==TextDirection.rtl,highContrast)))),
+            SliderTheme(data:SliderTheme.of(ctx).copyWith(
+              activeTrackColor:Colors.transparent,inactiveTrackColor:Colors.transparent,
+              thumbShape:const RoundSliderThumbShape(enabledThumbRadius:5,elevation:0,pressedElevation:1),
+              overlayShape:const RoundSliderOverlayShape(overlayRadius:24),
+              thumbColor:_accentInk,overlayColor:_accentInk.withAlpha(36)),child:
+            Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
+              min:range.first.toDouble(),max:range[1].toDouble(),value:value.toDouble(),
+              semanticFormatterCallback:(v)=>'$label ${v.round()}${percent?"%":""}',
+              onChangeStart:(_)=>beginDrag(['Brightness','Contrast','Saturation'].contains(key)),
+              onChangeEnd:(_)=>render(),onChanged:(v)=>set(v.round(),drag:true))),
+          ]);
+        }))),
+        IconButton(tooltip:'$label +1',onPressed:value<range[1]?()=>set(value+1):null,icon:const Icon(Icons.add)),
+      ])),
+    ]);
+  }
+}
+
+extension _SendSummary on _StudioState {
+  void editSetting(String key){
+    setState((){
+      folded=false;editing=true;
+      if(sliders.containsKey(key)){
+        tab='Adjust';adjust=key;
+        sliderSection=commands('Dither').contains(key)?'Dither':'Adjust';
+      }else{tab=key;}
+    });
+    if(!sliders.containsKey(key))browse();
+  }
+
+  Widget sendSummary(ValueChanged<String> select){
+    const choices=['Profile','Color','Dither'];
+    return ExpansionTile(title:Text(tr('Image settings')),
+      subtitle:Text(choices.map(currentName).join(' · ')),
+      children:[
+        for(final key in [...choices,if(reason('Strength')==null)'Strength',
+          if(commands('Dither').contains('Shadow cutoff'))'Shadow cutoff',
+          if(commands('Dither').contains('Softness'))'Softness',if(commands('Dither').contains('Smoothing'))'Smoothing',if(reason('Adaptive sharpening')==null)'Adaptive sharpening'])
+          ListTile(title:Text(tr(key=='Color'?'Colours':key=='Dither'?'Dithering':key)),subtitle:Text(choices.contains(key)?currentName(key):key=='Shadow cutoff'?'${values[key]!.round()} / 255':'${values[key]!.round()}%',
+            style:TextStyle(color:_accentInk)),trailing:const Icon(Icons.chevron_right),
+            onTap:()=>select(key)),
+      ]);
+  }
+
+  Future<void> reviewSettings(Uint8List image,{bool autoStart=false})async{
+    String? target;
+    await openPage<bool>(context,Review(image,'Review photo',extra:false,autoStart:autoStart,
+      summary:sendSummary((key){target=key;Navigator.of(context).pop(false);})));
+    if(mounted&&target!=null)editSetting(target!);
+  }
+}
+
+Duration _motion(BuildContext context,int ms)=>MediaQuery.disableAnimationsOf(context)
+    ?Duration.zero:Duration(milliseconds:ms);
+
+extension _ContextHelp on _StudioState {
+  Future<void> helpFor(String field)async{
+    final key=field=='Looks'?'Profile':field=='Adjust'?'Brightness':field;
+    final range=sliders[key];
+    final tip=settingTip(isTableBrightness(key)?'Table brightness':key);
+    final base=defaults;
+    final compare=values.containsKey(key)&&base[key]!=null&&values[key]!=base[key];
+    final List<_Edit> edits=compare?[{...values,key:base[key]!},{...values}]:<_Edit>[];
+    final images=[for(final edit in edits)thumbnail(edit).catchError((_)=>null)];
+    await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+      scrollable:true,title:Text(_sections.contains(field)?railName(field):sectionName(field)),
+      content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(tr(tip)),
+        if(range!=null)Text('${tr("Default")} · ${range.last}',style:TextStyle(color:_accentInk)),
+        if(compare)Padding(padding:const EdgeInsets.only(top:12),child:Row(children:[
+          for(int i=0;i<2;i++)Expanded(child:Column(children:[
+            AspectRatio(aspectRatio:.75,child:FutureBuilder<Uint8List?>(future:images[i],
+              builder:(_,s)=>s.hasData?Image.memory(s.data!):const Icon(Icons.photo_outlined))),
+            Text(tr(i==0?'Default':'Current')),
+          ])),
+        ])),
+      ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
+  }
+}
+
+// The slider uses a 24 px overlay radius. Match its horizontal travel so
+// ticks align with the thumb even for asymmetric ranges and RTL layouts.
+class _Graduations extends CustomPainter {
+  final double value,home;
+  final int steps;
+  final bool rtl,contrast;
+  const _Graduations(this.value,this.home,this.steps,this.rtl,this.contrast);
+  @override void paint(Canvas canvas,Size size){
+    final width=size.width-48;
+    if(width<=0)return;
+    double x(double t)=>24+(rtl?1-t:t)*width;
+    final mid=size.height/2;
+    final brush=Paint()..strokeCap=StrokeCap.round;
+    final divisions=steps<=10?steps:width>=210?40:20;
+    for(int i=0;i<=divisions;i++){
+      final t=i/divisions;
+      final major=i%5==0||divisions<=10||i*2==divisions;
+      final half=major?8.0:4.0;
+      brush..strokeWidth=major?1.7:1.1
+        ..color=t>=math.min(home,value)&&t<=math.max(home,value)?_accentInk:
+          contrast?_primaryText:major?_secondaryText:_primaryText.withAlpha(100);
+      canvas.drawLine(Offset(x(t),mid-half),Offset(x(t),mid+half),brush);
+    }
+    canvas.drawCircle(Offset(x(home),mid+14),2.2,brush..color=_primaryText);
+    canvas.drawLine(Offset(x(value),mid-13),Offset(x(value),mid+13),
+      brush..strokeWidth=3.0..color=_accentInk);
+  }
+  @override bool shouldRepaint(_Graduations old)=>old.value!=value||old.home!=home||
+    old.steps!=steps||old.rtl!=rtl||old.contrast!=contrast;
+}

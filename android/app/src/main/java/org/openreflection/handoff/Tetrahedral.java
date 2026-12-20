@@ -39,6 +39,22 @@ final class Tetrahedral {
   }
   return 1;
  }
+ // Keep the four-ink limit. Fold small interpolation tails into the
+ // nearest retained pigment in paper-relative RGB.
+ static void limit(int[] weights){
+  int count=0;
+  for(int value:weights)if(value>0)count++;
+  while(count-->4){
+   int least=-1;
+   for(int i=0;i<6;i++)if(weights[i]>0&&(least<0||weights[i]<weights[least]))least=i;
+   int best=Integer.MAX_VALUE,nearest=-1;
+   for(int i=0;i<6;i++)if(i!=least&&weights[i]>0){
+    int distance=Cartoon.distance(InkModel.rgb[i],InkModel.rgb[least]);
+    if(distance<best){nearest=i;best=distance;}
+   }
+   weights[nearest]+=weights[least];weights[least]=0;
+  }
+ }
  static byte[] raster(int[] pixels,int strength){
   return raster(pixels,strength,false);
  }
@@ -47,7 +63,8 @@ final class Tetrahedral {
   int[] weights=new int[6];
   byte[] packed=new byte[pixels.length/2];
   for(int i=0;i<pixels.length;i++){
-   separate(pixels[i],weights);
+   InkModel.separate(pixels[i],weights);
+   if(!eight)limit(weights);
    int rank=eight?4*Render.bayer[(i/w&7)*8+(i%w&7)]+2:ScreenTone.rank(i%w,i/w);
    int k=ink(weights,rank,strength);
    pixels[i]=Photo.palette[k];

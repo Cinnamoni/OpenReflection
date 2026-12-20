@@ -380,13 +380,13 @@ class _LayoutEditorState extends State<LayoutEditor>{
     itemBuilder:(_,i)=>Semantics(selected:model.style==i,button:true,child:InkWell(
       borderRadius:BorderRadius.circular(14),onTap:()=>update(()=>model.style=i),
       child:Container(width:84,decoration:BoxDecoration(
-        borderRadius:BorderRadius.circular(14),color:i==model.style?accent.withOpacity(.15):null,
-        border:Border.all(color:i==model.style?accent:Colors.transparent)),
+        borderRadius:BorderRadius.circular(14),color:i==model.style?_accentInk.withOpacity(.15):null,
+        border:Border.all(color:i==model.style?_accentInk:Colors.transparent)),
         child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
           ClipRRect(borderRadius:BorderRadius.circular(4),child:CustomPaint(
             size:const Size(45,60),painter:_BoardPainter(model,sample:i))),
           const SizedBox(height:5),
-          FittedBox(fit:BoxFit.scaleDown,child:Text(_styles[i],style:TextStyle(color:i==model.style?accent:Colors.white70,fontSize:13))),
+          FittedBox(fit:BoxFit.scaleDown,child:Text(_styles[i],style:TextStyle(color:i==model.style?_accentInk:_secondaryText,fontSize:13))),
         ])),
     )));
   Widget spacing(){
@@ -394,7 +394,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
       Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
         for(int i=0;i<3;i++)TextButton(onPressed:()=>update(()=>tool=i),
-          child:Text(['Margin','Gap','Corners'][i],style:TextStyle(color:tool==i?accent:Colors.white60))),
+          child:Text(['Margin','Gap','Corners'][i],style:TextStyle(color:tool==i?_accentInk:_secondaryText))),
       ]),
       Row(children:[
         Expanded(child:Slider(value:val,max:[100.0,58.0,80.0][tool],onChanged:(x)=>update((){
@@ -408,7 +408,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     for(int i=0;i<_papers.length;i++)InkWell(onTap:()=>update(()=>model.paper=i),
       child:SizedBox(width:82,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
         Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:Color(_colors[i]),
-          border:Border.all(color:i==model.paper?accent:Colors.white24,width:3)),child:i==model.paper?
+          border:Border.all(color:i==model.paper?_accentInk:_hairline,width:3)),child:i==model.paper?
             Icon(Icons.check,color:i==1?Colors.white:Colors.black):null),
         const SizedBox(height:7),Text(_papers[i],style:const TextStyle(fontSize:13)),
       ]))),
@@ -450,21 +450,21 @@ class _LayoutEditorState extends State<LayoutEditor>{
           SizedBox(height:46,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
             Flexible(child:Text(busy?status:empty?'Sample layout · Choose photos to begin':
               'Drag to frame · Pinch to zoom',textAlign:TextAlign.center,
-              style:const TextStyle(fontSize:13,color:Colors.white70))),
+              style:TextStyle(fontSize:13,color:_secondaryText))),
             if(model.style>=8)TextButton.icon(icon:const Icon(Icons.shuffle,size:18),
               onPressed:()=>update(()=>model.seed++),label:const Text('Shuffle')),
           ])),
           Material(color:surface,borderRadius:BorderRadius.circular(24),clipBehavior:Clip.antiAlias,
             child:Column(children:[
               SizedBox(height:112,child:[stylePicker,cropTools,spacing,papers][tab]()),
-              const Divider(height:1,color:Colors.white12),
+              Divider(height:1,color:_hairline),
               Row(children:[
                 for(int i=0;i<4;i++)Expanded(child:InkWell(onTap:()=>update(()=>tab=i),
                   child:SizedBox(height:62,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
                     Icon([Icons.dashboard_outlined,Icons.crop,Icons.space_bar,Icons.palette_outlined][i],
-                      color:i==tab?accent:Colors.white60,size:21),
+                      color:i==tab?_accentInk:_secondaryText,size:21),
                     const SizedBox(height:3),Text(['Layout','Photo','Spacing','Paper'][i],
-                      style:TextStyle(color:i==tab?accent:Colors.white70,fontSize:13)),
+                      style:TextStyle(color:i==tab?_accentInk:_secondaryText,fontSize:13)),
                   ])))),
               ]),
             ])),

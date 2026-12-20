@@ -50,6 +50,9 @@ final class LocalEdits {
 
     // Only the displayed copy passes through this function.
     static void simulate(int[] display,int w,int lamp,int distance){
+        simulate(display,w,lamp,distance,false);
+    }
+    static void simulate(int[] display,int w,int lamp,int distance,boolean ringlet){
         float r=1,g=1,b=1;
         if(lamp==1){g=.91f;b=.76f;}
         if(lamp==2){r=.87f;g=.95f;}
@@ -58,7 +61,9 @@ final class LocalEdits {
             int c=display[i];
             display[i]=Ultra.rgb(Math.round((c>>16&255)*r),Math.round((c>>8&255)*g),Math.round((c&255)*b));
         }
-        int radius=Math.round((distance==1?1:distance==2?2:distance==3?4:0)*w/1200f);
+        // Same pixel grid, smaller physical pixels at the same viewing distance.
+        float density=ringlet?13.3f/10f:1f;
+        int radius=Math.round((distance==1?1:distance==2?2:distance==3?4:0)*w/1200f*density);
         if(radius==0)return;
         int[] tmp=new int[display.length];
         for(int pass=0;pass<2;pass++){

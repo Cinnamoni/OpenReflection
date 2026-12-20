@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -5,6 +7,105 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('random Adjust variants stay in range and preserve the original selection',(){
+    final base=app.editorDefaults(1)..addAll({'Brightness':60,'Contrast':40,'Strength':85,
+      '@count':1,'@tool':0,'@x0':123,'@y0':70,'@brightness':12,'@contrast':0,
+      '@saturation':0,'@radius':100,'@feather':70});
+    final saved={...base};
+    final random=math.Random(42);
+    final controls=['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening',
+      'Clarity','Exposure','S-curve','Lab range','Text protection','Selective'];
+    final switches=<num>{};
+    for(int i=0;i<50;i++){
+      final variant=app.randomAdjustDraft(base,controls,random);
+      for(final k in controls.where((k)=>k!='Selective')){
+        final limits=app.adjustments[k]??app.pro[k]!;
+        expect(variant[k],inInclusiveRange(limits[0],limits[1]));
+        if(k!='Text protection')expect(variant[k],isNot(base[k]));
+      }
+      for(final k in ['@brightness','@contrast','@saturation','@radius','@feather']){
+        expect(variant[k],isNot(base[k]));
+      }
+      switches.add(variant['Text protection']!);
+      for(final k in ['@x0','@y0','@tool','Profile','Dither','Color','Strength','zoom']){
+        expect(variant[k],base[k]);
+      }
+    }
+    expect(switches,containsAll([0,1]));
+    expect(base,saved);
+  });
+  test('six scene recipes resolve matching tables and retain framing',(){
+    final names=['Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
+    final colours=['Amber Light','Leaf Green','Petal Pink','Shadow Detail','Neon Contrast','Poster Colour'];
+    final modes=['Serpentine Jarvis','Adaptive regional','Adaptive ordered','Serpentine Sierra','Spectra Ostromoukhov','Bayer 8 × 8'];
+    final catalog={'Profile':['Default',...names],'Color':['Off','Standard',...colours],
+      'Dither':['Profile default',...modes]};
+    for(int i=0;i<names.length;i++){
+      final result=app.sceneRecipe(names[i],catalog,{'Color':1,'zoom':2,'@x0':17})!;
+      expect(result['Profile'],i+1);
+      expect(result['Color'],i+2);
+      expect(result['Dither'],i+1);
+      expect(result['zoom'],2);
+      expect(result['@x0'],17);
+      expect(app.sceneRecipe(names[i],catalog,{'Color':0})!['Color'],0);
+    }
+  });
+  test('Legacy profiles keep their renderer IDs in projects and shared looks',(){
+    final catalog={'Profile':['Default','Standard','Orchid','Anime','Cel Shade'],
+      'Color':['Off'],'Dither':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
+    final old={...app.editorDefaults(0),'Profile':2};
+    expect(app.restoreEdit(old,app.editorDefaults(0),catalog)['Profile'],2);
+    expect(app.portableLook(old,catalog)['Profile'],2);
+    expect(app.migrateLook(old,catalog)['Profile'],2);
+  });
+
+  test('Kuwahara smoothing survives a saved look independently of strength',(){
+    final catalog={'Profile':['Default'],'Color':['Off','Standard'],
+      'Dither':['Profile default','Kuwahara + Jarvis'],'Texture':['Off'],'Filter':['Natural']};
+    final base=app.editorDefaults(1);
+    expect(base['Softness'],35);
+    expect(base['Smoothing'],65);
+    final look=app.portableLook({...base,'Dither':1,'Smoothing':27,'Strength':83},catalog);
+    final saved=app.restoreEdit(look,base,catalog);
+    expect(saved['Smoothing'],27);
+    expect(saved['Strength'],83);
+    expect(saved['Dither'],1);
+    expect(app.unavailableControl('Edges','Kuwahara + Jarvis'),isNull);
+  });
+  test('Quick labels preserve Pro names and finish priority',(){
+    expect(app.optionName('Color','Standard',false),'Standard');
+    expect(app.optionName('Color','Standard',true),'Standard');
+    expect(app.optionName('Dither','Adaptive ordered',false),'Clean');
+    const order=['Profile default','Adaptive regional','Adaptive ordered',
+      'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16'];
+    for(int i=0;i<order.length;i++)expect(app.finishRank(order[i],30-i),i);
+    expect(app.finishRank('Sakura',0),greaterThan(order.length));
+  });
+  testWidgets('The guide can be skipped or completed',(tester)async{
+    await tester.pumpWidget(MaterialApp(home:Builder(builder:(context)=>TextButton(
+      onPressed:()=>Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>const app.WelcomeTour())),
+      child:const Text('Replay')))));
+    Future<void> press(String label)async{
+      await tester.tap(find.text(label));await tester.pumpAndSettle();
+    }
+    await press('Replay');await press('Skip');await press('Replay');
+    for(int i=0;i<4;i++)await press('Next');
+    expect(find.text('Send to frame'),findsOneWidget);
+    await press('Get started');expect(find.text('Replay'),findsOneWidget);
+  });
+  test('Controls follow the selected renderer',(){
+    expect(app.unavailableControl('Strength','No Dithering'),isNotNull);
+    expect(app.unavailableControl('Pattern size','Bayer 8 × 8'),isNotNull);
+    expect(app.unavailableControl('Pattern size','Honeycomb'),isNull);
+    expect(app.unavailableControl('Pattern size','Fingerprint'),isNull);
+    for(final mode in ['Fractal Adaptive','Fractal Miniature']){
+      expect(app.unavailableControl('Pattern size',mode),isNull);
+      expect(app.unavailableControl('Pattern size',mode,pc:true),isNotNull);
+    }
+    expect(app.editorDefaults(1)['Adaptive sharpening'],5);
+    expect(app.unavailableControl('Smart strength','Adaptive ordered'),isNull);
+    expect(app.unavailableControl('Smart strength','Atkinson'),isNotNull);
+  });
   test('Portable looks exclude framing and masks and reject unsupported settings',(){
     final catalog={'Profile':['Default'],'Color':['Off'],'Dither':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
     final data={'Profile':0,'Color':0,'Dither':0,'Texture':0,'Filter':0,'OLED lift':50,'@x0':43,'Border':1};
@@ -13,6 +114,20 @@ void main(){
     expect(exported.containsKey('Border'),false);
     expect(()=>app.portableLook({...data,'Dither':-1},catalog),throwsFormatException);
     expect(()=>app.portableLook({...data,'OLED lift':101},catalog),throwsFormatException);
+  });
+  test('Retired finish falls back without shifting colour or Manga choices',(){
+    final catalog={'Profile':['Default','Manga'],'Color':['Off','Standard'],
+      'Dither':['Profile default','Atkinson','Adaptive ordered',''],
+      'Mono':['Profile default','Adaptive ordered',''],'Texture':['Off'],'Filter':['Natural']};
+    for(final profile in [0,1]){
+      final retired=profile==0?3:2;
+      final edit={'Profile':profile,'Color':1,'Dither':retired,'Texture':0,'Filter':0,'Viewing distance':2};
+      final base={...edit,'Dither':0}..remove('Viewing distance');
+      expect(app.portableLook(edit,catalog),base);
+      expect(app.migrateLook(edit,catalog),base);
+      expect(app.restoreEdit(edit,base,catalog),base);
+      expect(app.migrateLook({...edit,'Dither':retired-1},catalog)['Dither'],retired-1);
+    }
   });
   test('Fill respects rotation, borders and zoom',(){
     for(final rotation in [0,90,180,270]){
@@ -48,15 +163,68 @@ void main(){
     await tester.pump(const Duration(milliseconds:190));await tester.pumpAndSettle();
     expect(find.text('Done'),findsOneWidget);
   });
+  testWidgets('Choose hardware once, change it in Settings and restore it on launch',(tester)async{
+    String model='',theme='Dark';
+    int writes=0;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'catalog':return {'Profile':['Default'],'Color':['Off'],'defaultColor':0,
+          'Dither':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
+        case 'settings':return {'hardware':model,'presets':'{}','appearance':theme};
+        case 'setAppearance':theme=call.arguments as String;return true;
+        case 'setHardware':model=call.arguments as String;writes++;return true;
+        case 'projects':return [];
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    Future<void> tap(Finder item)async{await tester.tap(item);await tester.pumpAndSettle();}
+    app.main();await tester.pump();
+    await tester.pump(const Duration(milliseconds:350));
+    await tester.tapAt(tester.getCenter(find.byType(Scaffold).first));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your frame'),findsOneWidget);
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Continue')).onPressed,isNull);
+    await tap(find.text('Ringlet · 10″'));
+    await tap(find.text('Continue'));
+    expect(model,'ringlet');
+    await tap(find.byTooltip('Settings'));
+    expect(find.text('Ringlet · 10″'),findsOneWidget);
+    expect(find.text('Dark'),findsOneWidget);
+    await tap(find.text('Theme'));
+    await tap(find.text('Light'));
+    expect(theme,'Light');
+    expect(Theme.of(tester.element(find.text('Theme'))).brightness,Brightness.light);
+    await tap(find.text('Theme'));
+    await tap(find.text('OLED'));
+    expect(theme,'OLED');
+    expect(Theme.of(tester.element(find.text('Theme'))).scaffoldBackgroundColor,Colors.black);
+    await tap(find.text('Frame hardware'));
+    await tap(find.text('Skipper · 13.3″'));
+    await tap(find.text('Save'));
+    expect(model,'skipper');
+    expect(find.text('Skipper · 13.3″'),findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    app.main();await tester.pumpAndSettle();
+    expect(find.text('Choose your frame'),findsNothing);
+    expect(find.text('Choose photo'),findsOneWidget);
+    expect(writes,2);
+    expect(Theme.of(tester.element(find.text('Choose photo'))).scaffoldBackgroundColor,Colors.black);
+  });
   testWidgets('Projects restore edits and redo after leaving the editor',(tester)async{
     final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
     Map? saved;
+    int directSends=0;bool pro=false;
     Map last={};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off'],'defaultColor':0,
-          'Dither':['Profile default','Perceptual','Adaptive regional'],'Texture':['Off'],'Filter':['Natural']};
-        case 'settings':return {'presets':'{}'};
+          'Dither':['Profile default','Adaptive ordered','Adaptive regional',''],'Texture':['Off'],'Filter':['Natural']};
+        case 'settings':return {'presets':'{}','proEdit':pro,'hardware':'skipper'};
+        case 'setting':pro=call.arguments['value'];return true;
+        case 'snapshot':return png;
+        case 'send':directSends++;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
         case 'pick':return true;
         case 'source':return [11,900,1200,1];
         case 'draft':return {'texture':22};
@@ -72,21 +240,42 @@ void main(){
     app.main();await tester.pumpAndSettle();
     Future<void> press(Finder item)async{await tester.tap(item);await tester.pumpAndSettle();}
     await press(find.text('Choose photo'));
-    await press(find.text('Smooth'));
-    expect(last['Dither'],1);
-    await press(find.byTooltip('Undo'));expect(last['Dither'],0);
+    await press(find.text('Fill'));
+    expect(last['fill'],1);
+    final beforeMode=Map.of(last);
+    await press(find.byTooltip('Tools'));
+    expect(find.text('Lab'),findsNothing);
+    await press(find.text('Switch to Pro Edit'));
+    expect(pro,isTrue);expect(last,beforeMode);
+    await press(find.text('Dither'));await press(find.byTooltip('Dither options'));
+    expect(find.text('Viewing distance'),findsNothing);
+    // The damping and sharpening switches can push this row below the fold.
+    await tester.scrollUntilVisible(find.text('Smart strength'),120,
+      scrollable:find.descendant(of:find.byType(BottomSheet),matching:find.byType(Scrollable)).last);
+    await tester.pumpAndSettle();
+    expect(find.text('Smart strength'),findsOneWidget);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    await press(find.byTooltip('Undo'));expect(last['fill'],0);
     await press(find.text('Done'));
     await press(find.byTooltip('Home'));
     await press(find.text('Continue editing'));
-    expect(last['Dither'],0);
+    expect(last['fill'],0);
     await press(find.byTooltip('Redo'));
-    expect(last['Dither'],1);
+    expect(last['fill'],1);
+    expect(find.text('Send'),findsNothing);
+    await press(find.byTooltip('Tools'));
+    await press(find.text('Send'));
+    expect(directSends,1);
+    await press(find.text('Done').last);
+    expect(directSends,1);
   });
   testWidgets('Preview before transfer', (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     var sent=false;
     final scored=<Map>[];
+    final pausedScore=Completer<double>();
+    bool pauseAuto=false;
     var savedLooks='{}',shelf='{}';
     Map last={};
     int finals=0;
@@ -99,12 +288,14 @@ void main(){
       .setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
           case 'optionShelf':shelf=call.arguments as String;return null;
-          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard',for(int i=0;i<21;i++)'Other $i'],'defaultColor':0,
-            'Color':['Off','Spectra 6','OpenInk 3'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','Perceptual'],
+          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'],'defaultColor':0,
+            'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','',
+              'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
+              'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients','Silk'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'book':return book(0);
           case 'page':return book(call.arguments['page']);
-          case 'settings':return {'presets':savedLooks};
+          case 'settings':return {'presets':savedLooks,'hardware':'skipper'};
           case 'presets':savedLooks=call.arguments;return true;
           case 'list':return [];
           case 'sheet':return png;
@@ -119,10 +310,14 @@ void main(){
           case 'snapshot':return png;
           case 'scorePreview':
             final m=call.arguments as Map;scored.add(m);
-            if(m['Profile']==1&&m['Dither']==4&&m['Brightness']==8)return 93.7;
-            if(m['Profile']==3&&m['Dither']==0&&m['Brightness']==4)return 88.2;
-            return 65.0;
-          case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Spectra 6','Brightness':title=='Contours'?8:4}];
+            if(m['autoMetrics']!=true)return 65.0;
+            if(pauseAuto)return [await pausedScore.future,0,0];
+            final vivid=m['Saturation'] as num;
+            if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8&&vivid==110)return [93.7,.3,vivid];
+            // The smaller draft picks a different winner. Only the second pass should decide.
+            if(m['Profile']==0&&m['Dither']==0&&m['Brightness']==4)return [m['previewWidth']==300?98.4:88.2,.99,vivid];
+            return [65.0,.5,vivid];
+          case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Standard','Brightness':title=='Contours'?8:4}];
           case 'render':last=call.arguments;finals++;return texture(1200);
           case 'send':sent=true;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
         }
@@ -135,15 +330,66 @@ void main(){
       await tester.tap(find.text(text).last);
       await tester.pumpAndSettle();
     }
-    await tap('Choose photo');expect(find.text('Faithful'),findsOneWidget);
-    await tap('Frame');await tap('Fill');thumbs.clear();await tap('Profile');await tap('Default');
+    Future<void> options(String name)async{
+      await tester.tap(find.byTooltip('$name options'));await tester.pumpAndSettle();
+    }
+    await tap('Choose photo');
+    expect(find.text('Fit'),findsOneWidget);
+    expect(find.text('Fill'),findsOneWidget);
+    expect(last['Profile'],0);
+    final beforeFullScreen=Map.of(last);
+    await tester.tap(find.byTooltip('Full screen'));await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer),findsOneWidget);
+    await tester.tap(find.byTooltip('Reset zoom'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Close'));await tester.pumpAndSettle();
+    expect(last,beforeFullScreen);
+    final handle=find.byKey(const ValueKey('drawerHandle'));
+    final viewport=tester.getRect(find.byType(Texture).first);
+    await tester.drag(handle,const Offset(0,-110));await tester.pumpAndSettle();
+    expect(find.text('Reset section'),findsOneWidget);
+    expect(tester.getRect(find.byType(Texture).first),viewport);
+    await tester.drag(handle,const Offset(0,100));await tester.pumpAndSettle();
+    expect(find.text('Reset section'),findsNothing);
+    await tester.drag(handle,const Offset(0,110));await tester.pumpAndSettle();
+    expect(find.byTooltip('Show controls'),findsOneWidget);
+    final collapsedPreview=tester.getRect(find.byType(Texture).first);
+    expect(collapsedPreview.width,greaterThan(viewport.width));
+    expect(collapsedPreview.height,greaterThan(viewport.height));
+    expect(collapsedPreview.width / collapsedPreview.height,closeTo(.75,.001));
+    await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
+    expect(tester.getRect(find.byType(Texture).first),viewport);
+    final originalHold=await tester.startGesture(viewport.center);
+    await tester.pump(const Duration(milliseconds:650));
+    expect(find.text('Original'),findsOneWidget);
+    await originalHold.up();await tester.pumpAndSettle();
+    expect(find.text('Original'),findsNothing);
+    await tap('Frame');await tap('Fill');
+    Future<void> expandControls() async {
+      if(find.text('Reset section').evaluate().isEmpty){
+        await tester.drag(handle,const Offset(0,-110));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Reset section'),findsOneWidget);
+    }
+    Future<void> compactControls() async {
+      if(find.text('Reset section').evaluate().isNotEmpty){
+        await tester.drag(handle,const Offset(0,110));
+        await tester.pumpAndSettle();
+      }
+    }
+    await expandControls();
+    expect(find.textContaining('Fill crops the edges'),findsOneWidget);
+    await compactControls();
+    thumbs.clear();await tap('Profile');await options('Profile');
+    expect(find.text('Ideas'),findsNothing);
+    await tap('Image type');
     final beforeBrowse=finals;
     expect(thumbs.isNotEmpty,true);
     expect(thumbs.length,lessThan(25));
     expect(thumbs.every((m)=>m['fill']==1&&m['previewWidth']==120),true);
-    await tester.enterText(find.byType(TextField),'anime');
-    await tester.pumpAndSettle();
-    expect(find.text('Manga'),findsNothing);
+    expect(find.byType(TextField),findsNothing);
+    expect(thumbs.every((m)=>[0,1,2,4,5,10,24,25,26,27,28,29,30].contains(m['Profile'])),isTrue);
+    expect(find.text('Anime'),findsOneWidget);
     await tester.longPress(find.text('Anime'));await tester.pumpAndSettle();
     expect(thumbs.last['previewWidth'],600);expect(thumbs.last['Profile'],1);
     await tap('Back');
@@ -151,9 +397,10 @@ void main(){
     expect(finals,beforeBrowse);expect(last['Profile'],0);
     final old=Map.of(last);
     await tester.tap(find.byTooltip('Hide controls'));await tester.pumpAndSettle();
-    expect(find.byTooltip('Profile · Default'),findsNothing);
+    expect(find.byTooltip('Image type · Default'),findsNothing);
     await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Profile · Default'));await tester.pumpAndSettle();
+    await expandControls();
+    await tester.tap(find.byTooltip('Image type · Default'));await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Favourite Anime'));await tester.pumpAndSettle();
     expect(jsonDecode(shelf)['stars/Profile'],['Anime']);
     await tap('Favourites');
@@ -164,8 +411,9 @@ void main(){
     expect(find.byTooltip('Remove Anime from favourites'),findsOneWidget);
     await tester.tap(find.byTooltip('Remove Anime from favourites'));await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    await compactControls();
     expect(jsonDecode(shelf)['stars/Profile'],isEmpty);
-    await tap('Looks');
+    await options('Profile');await tap('Saved looks');
     expect(find.textContaining('Save your first'),findsOneWidget);
     await tap('Save current look');
     await tester.enterText(find.byType(TextField),'My look');
@@ -175,7 +423,7 @@ void main(){
     expect(bank['My look'].containsKey('fill'),false);
     bank['Legacy']={...bank['My look'],'Profile':1,'Brightness':13,'fill':0,'Border':50};
     savedLooks=jsonEncode(bank);
-    await tap('Looks');
+    await options('Profile');await tap('Saved looks');
     expect(thumbs.last['previewWidth'],120);
     await tester.longPress(find.text('Legacy'));await tester.pumpAndSettle();
     expect(thumbs.last['previewWidth'],600);
@@ -191,49 +439,110 @@ void main(){
     await tester.tap(find.byTooltip('Redo'));await tester.pumpAndSettle();
     expect(last['Brightness'],13);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
-    await tap('Looks');await tap('Legacy');
+    await options('Profile');await tap('Saved looks');await tap('Legacy');
     expect(last['Profile'],1);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last,old);
     debugPrint('Looks save, thumbnail, inspection, apply, crop, undo passed');
+    pauseAuto=true;
+    await tester.tap(find.text('Auto'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds:50));
+    expect(find.text('Scoring drafts'),findsOneWidget);
+    await tester.tap(find.byTooltip('Cancel Auto'));
+    pauseAuto=false;
+    pausedScore.complete(100);
+    await tester.pumpAndSettle();
+    expect(last,old);
+    expect(find.text('Compare'),findsNothing);
+    scored.clear();
     await tap('Auto');
+    await tester.pump(const Duration(seconds:15));
+    expect(find.text('Compare'),findsOneWidget);
     expect(last['Profile'],1);
     expect(last['fill'],1);
     expect(last['Color'],0);
     expect(last['Brightness'],8);
     await tap('Compare');
     expect(find.text('Auto suggestions'),findsOneWidget);
-    expect(scored.length,greaterThanOrEqualTo(10));
+    final firstPass=scored.where((m)=>m['previewWidth']==300);
+    final finalPass=scored.where((m)=>m['previewWidth']==600);
+    expect(firstPass.length,greaterThanOrEqualTo(20));
+    expect(firstPass.length.isEven,isTrue);
+    expect(firstPass.any((m)=>m['Dither']==13),isTrue);
+    expect(firstPass.any((m)=>m['Dither']==14),isTrue);
+    final half=firstPass.length~/2;
+    for(int i=0;i<half;i++){
+      final a=firstPass.elementAt(i),b=firstPass.elementAt(i+half);
+      for(final k in ['Profile','Dither','Color','Strength','fill','zoom'])expect(b[k],a[k]);
+      for(final k in ['Brightness','Saturation','Contrast','Sharpness','Clarity','Adaptive sharpening']){
+        expect(b[k],isNot(a[k]));
+      }
+    }
+    expect(scored.where((m)=>m['autoMetrics']==true).every((m)=>m['autoScene']=='illustration'),isTrue);
+    expect(finalPass.length,inInclusiveRange(5,14));
+    expect(find.byTooltip('Zoom preview'),findsNWidgets(5));
+    for(final label in ['Error diffusion','Ordered','Smoothest','Most vivid']){
+      expect(find.text(label),findsWidgets);
+    }
+    expect(finalPass.any((m)=>m['Saturation']>=130),isTrue);
+    expect(firstPass.map((m)=>m['Profile']),containsAll([24,25,26,27,28,29,30]));
+    expect(scored.every((m)=>[0,1,2,4,5,10,24,25,26,27,28,29,30].contains(m['Profile'])),isTrue);
+    expect(firstPass.map((m)=>m['Dither']),containsAll([5,6,7,8,9]));
+    expect(scored.any((m)=>m['Dither']==10||m['Dither']==11),isFalse);
+    expect(last.containsKey('previewWidth'),isFalse);
+    expect(scored.any((m)=>m['Dither']==4),isFalse);
     expect(scored.every((m)=>m['Color']==0&&m['fill']==1),true);
-    expect(last['Dither'],4);
+    expect(last['Dither'],3);
     expect(find.text('93.7/100'),findsOneWidget);
-    await tap('88.2/100');
-    expect(last['Profile'],3);
+    expect(find.text('Best score'),findsOneWidget);
+    expect(find.text('Applied'),findsOneWidget);
+    await tester.tap(find.byTooltip('Zoom preview').first);
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog),findsOneWidget);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    await tap('Smoothest');
+    await tap('Compare');
+    expect(find.text('Applied'),findsOneWidget);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    expect(last['Profile'],0);
     expect(last['Dither'],0);
     expect(last['Brightness'],4);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last,old);
     expect(sent,false);
     debugPrint('Auto, alternatives and undo passed');
-    for(final text in ['Default','Anime','Color','Off','Spectra 6']){
+    for(final text in ['Default','Anime','Colours','Off','Standard']){
       await tap(text);
     }
-    await tester.tap(find.byTooltip('Compare OpenInk 2 and 3'));
+    await tester.tap(find.byTooltip('Compare colours'));
     await tester.pumpAndSettle();
-    expect(find.text('OpenInk 2 · Spectra 6'),findsOneWidget);
+    expect(find.text('Standard'),findsOneWidget);
     expect(find.text('Swap and edit A'),findsNothing);
     await tap('Use B');
     expect(last['Color'],2);
-    await tap('OpenInk 3');
-    await tap('Spectra 6');
-    await tester.tap(find.byTooltip('Dither · Profile default'));
+    await tap('Cel Colour');
+    await tap('Standard');
+    await expandControls();
+    await tester.tap(find.byTooltip('Image finish · Automatic'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField),'atkinson');
     await tester.pumpAndSettle();
     await tap('Atkinson');await tap('Done');
     expect(sent,false);
+    await compactControls();
     expect(jsonDecode(shelf)['recent/Dither'],['Atkinson']);
+    await tap('Image settings');
+    expect(find.text('Adaptive sharpening'),findsOneWidget);
+    await tap('Adaptive sharpening');
+    await tester.tap(find.byTooltip('Adaptive sharpening +1'));
+    await tester.pumpAndSettle();
+    expect(last['Adaptive sharpening'],6);
+    await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
+    await tap('Dithering');
+    await tap('Done');
     await tap('Continue to send');
+    expect(find.text('Image settings'),findsOneWidget);
     expect(sent,false);
     await tap('Send to frame');
     expect(sent,true);
@@ -262,15 +571,33 @@ void main(){
     await hold.up();await tester.pumpAndSettle();
     expect(find.text('8×'),findsNothing);
     await tap('Pin A');await tap('Clear A');
-    await tap('Atkinson');await tap('Adaptive regional');
+    final liveStrength=find.byKey(const ValueKey('liveStrength'));
+    expect(liveStrength,findsOneWidget);
+    expect(SliderTheme.of(tester.element(liveStrength)).activeTrackColor,Colors.transparent);
+    final startStrength=last['Strength'];
+    final draftCount=drafts.length;
+    await tester.drag(liveStrength,const Offset(-35,0));
+    await tester.pumpAndSettle();
+    expect(drafts.length,greaterThan(draftCount));
+    expect(last['Strength'],lessThan(startStrength));
+    await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
+    expect(last['Strength'],startStrength);
+    await tap('Atkinson');await tap('Detailed');
     expect(last['Dither'],2);
-    await tap('Adaptive regional');await tap('Adaptive ordered');
+    await tap('Detailed');
+    if(find.text('Clean').evaluate().isEmpty){
+      await tester.drag(find.byType(GridView),const Offset(0,-260));
+      await tester.pumpAndSettle();
+    }
+    await tap('Clean');
     expect(last['Dither'],3);expect(last['PC-98'],0);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last['Dither'],2);
     await tap('Pin A');
     final pinned=Map.of(last);
-    await tester.drag(find.byType(ListView).last,const Offset(-380,0));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tools'));await tester.pumpAndSettle();
+    await tap('Switch to Pro Edit');
+    await tap('Color');await options('Color');
     await tap('Mixer');
     await tester.tap(find.byType(Image).last);await tester.pumpAndSettle();
     expect(find.text('Magenta'),findsOneWidget);
@@ -297,7 +624,7 @@ void main(){
     expect(last['mix21'],greaterThan(0));
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last,pinned);
-    await tester.drag(find.byType(ListView).last,const Offset(1000,0));await tester.pumpAndSettle();
+
     debugPrint('Mixer, warning, swap, A/B and undo passed');
     expect(drafts.contains(600),isTrue);
     final before=finals;
@@ -317,7 +644,7 @@ void main(){
     await tester.pumpAndSettle();
     expect(last['x'],greaterThan(40));expect(last['y'],greaterThan(0));
     await tap('Fill');
-    await tester.drag(find.text("Frame"),const Offset(-285,0));await tester.pumpAndSettle();
+
     await tester.ensureVisible(find.text('Adjust'));
     await tap('Adjust');
     final slider=await tester.startGesture(tester.getCenter(find.byType(Slider)));

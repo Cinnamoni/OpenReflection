@@ -5,7 +5,7 @@ on:
       publish:
         description: Sign and publish the next numbered release from main
         type: boolean
-        default: false
+        default: true
   pull_request:
   push:
     branches: [main]

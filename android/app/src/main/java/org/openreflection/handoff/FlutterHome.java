@@ -23,6 +23,7 @@ public final class FlutterHome extends TransferHost {
 
     @Override public void configureFlutterEngine(FlutterEngine engine) {
         super.configureFlutterEngine(engine);
+        try{ContinuousV3Mode.load(getAssets().open("continuous_v3_coverage.bin.gz"));}catch(java.io.IOException e){android.util.Log.e("OpenReflection","Paperlesspaper V3 unavailable",e);}
         try{
             for(int i=0;i<surfaces.length;i++)surfaces[i]=new PreviewSurface(engine.getRenderer());
         }catch(RuntimeException unavailable){ /* Fallback to byte previews. */ }
@@ -44,14 +45,38 @@ public final class FlutterHome extends TransferHost {
         for(int id:ids) names.add(id<0?"Profile default":Main.modeName(id));
         names.add("Adaptive regional");
         names.add("Adaptive ordered");
-        names.add("Perceptual");
+        names.add(""); // Reserved legacy slot. Never reuse this index.
+        Collections.addAll(names,Serpentine.names);
+        names.add(Fingerprint.NAME);
+        Collections.addAll(names,Fractal.names);
+        names.add(Main.modeName(Look.GRADIENTS));
+        names.add(Main.modeName(Silk.MODE));
+        names.add("Official");
         return names;
     }
+    private Panel official;
+    private volatile Panel privatePlus;
+    private synchronized boolean changePlus(java.io.InputStream input,boolean remove)throws java.io.IOException{
+        if(remove)PlusPack.remove(getNoBackupFilesDir());
+        privatePlus=remove?null:PlusPack.install(getNoBackupFilesDir(),input);
+        tables=new Panel[Main.labels.length];
+        revision++;optionEpoch++;approved=null;ready=-1;auxiliary=null;
+        for(int i=0;i<4;i++)lab.set(i,null);
+        return true;
+    }
+    private Panel[] calibratedBank(int[] samples){
+        Panel[] local=OpenInk.tables(samples);
+        if(privatePlus!=null)local[SpectraLooks.STANDARD_PLUS]=privatePlus;
+        return Prism.append(local,official);
+    }
     private synchronized Panel[] bank(){
-        if(tables[0]==null)tables=OpenInk.tables(prefs().getBoolean("measured",false)?paper():null);
+        if(tables[0]==null)tables=calibratedBank(prefs().getBoolean("measured",false)?paper():null);
         return tables;
     }
     private synchronized Object catalog() {
+        privatePlus=PlusPack.load(getNoBackupFilesDir());
+        boolean enabled=prefs().getBoolean("officialSupport",false);
+        official=enabled?InstalledFrame.load(this):null;
         tables=new Panel[Main.labels.length];
         Map<String,Object> out = new HashMap<>();
         List<String> profiles = new ArrayList<>(), colors = new ArrayList<>();
@@ -61,11 +86,22 @@ public final class FlutterHome extends TransferHost {
             if(p.full())full.add(profiles.size());
             profiles.add(p.title);
         }
+        // Append a recipe ID without shifting saved profile ordinals.
+        profiles.add("Standard+");
+        profiles.add(official==null?"":"Official");
+        profiles.add(ContinuousV3Mode.ready()?"Paperlesspaper V3":"");
         out.put("full",full);
         colors.add("Off");
-        Collections.addAll(colors,SpectraLooks.labels());
+        colors.add(Main.labels[0]);
+        while(colors.size()<16)colors.add("");
+        colors.add(official==null?"":"Official");
+        colors.add("");
+        for(int i=1;i<Main.labels.length;i++)colors.add(Main.labels[i]);
+        colors.add(official==null?"":"Enhanced Official"); // Stable colour ID 33
+        out.put("frameLauncher",enabled&&InstalledFrame.launcher(this)!=null);
         out.put("Profile",profiles);
         out.put("Color",colors);
+        out.put("privatePlus",privatePlus!=null);
         out.put("Dither",modes(ExtraDither.colour));
         out.put("Mono",modes(ExtraDither.mono));
         out.put("Texture",Arrays.asList(Texture.names));
@@ -73,8 +109,10 @@ public final class FlutterHome extends TransferHost {
         out.put("advanced",prefs().getBoolean("advanced",false));
         out.put("optionShelf",prefs().getString("optionShelf","{}"));
         out.put("norwegian",prefs().getBoolean("norwegian",false));
+        out.put("showTour",!prefs().getBoolean("tourSeen",false));
         out.put("projectTags",prefs().getString("projectTags","{}"));
-        out.put("defaultColor",!prefs().getBoolean("calibrationOff",false)?1:0);
+        boolean startOfficial=official!=null&&prefs().getBoolean("startOfficial",false);
+        out.put("defaultColor",prefs().getBoolean("calibrationOff",false)?0:startOfficial?colors.indexOf("Official"):1);
         return out;
     }
     private SharedPreferences prefs(){return CalibrationPreferences.read(this);}
@@ -212,13 +250,41 @@ public final class FlutterHome extends TransferHost {
         if(found==null||found.colors.length<6)throw new IllegalArgumentException(found==null?"Check ring order and try again":found.message);
         sampled=CalibrationFit.fit(found,scanPixels,scanWidth,scanHeight);return sampled;
     }
-    private void installCalibration(int[] colors){
+    private synchronized void installCalibration(int[] colors){
         SharedPreferences.Editor e=prefs().edit();
         for(int i=0;i<51;i++){
             if(colors!=null&&i<colors.length)e.putInt("ink"+i,colors[i]);else e.remove("ink"+i);
         }
         e.putBoolean("measured",colors!=null).putBoolean("mix51",colors!=null&&colors.length==51).apply();
-        tables=OpenInk.tables(colors);revision++;optionEpoch++;approved=null;
+        tables=calibratedBank(colors);revision++;optionEpoch++;approved=null;
+    }
+    private boolean ringlet(){return "ringlet".equals(prefs().getString("hardware","skipper"));}
+    private String panelPrefix(){return ringlet()?"ringlet.panel.":"panel.";}
+
+    // Keep the active ink keys shared with Classic Studio. Older installs used Skipper.
+    private synchronized boolean selectHardware(String model) throws Exception {
+        if(!"skipper".equals(model)&&!"ringlet".equals(model))throw new IllegalArgumentException();
+        SharedPreferences preferences=prefs();
+        String previous=preferences.getString("hardware","skipper");
+        SharedPreferences.Editor edit=preferences.edit().putString("hardware",model);
+        if(!model.equals(previous)){
+            if(preferences.getBoolean("measured",false))
+                edit.putString("camera."+previous,new org.json.JSONArray(paper()).toString());
+            else edit.remove("camera."+previous);
+            org.json.JSONArray saved=new org.json.JSONArray(preferences.getString("camera."+model,"[]"));
+            int n=saved.length();
+            if(n!=0&&n!=6&&n!=51)throw new IllegalStateException("Invalid frame calibration");
+            for(int i=0;i<51;i++){
+                if(i<n)edit.putInt("ink"+i,saved.getInt(i));
+                else edit.remove("ink"+i);
+            }
+            edit.putBoolean("measured",n>0).putBoolean("mix51",n==51);
+        }
+        // This runs on the worker. Persist model and calibration together.
+        boolean stored=edit.commit();
+        tables=new Panel[Main.labels.length];
+        revision++;optionEpoch++;approved=null;auxiliary=null;
+        return stored;
     }
     private Object action(MethodCall m)throws Exception{
         switch(m.method){
@@ -259,18 +325,37 @@ public final class FlutterHome extends TransferHost {
         case "manual":return manual(m);
         case "releaseScan":scanPixels=null;sampled=null;return true;
         case "sheet":return sheet(m);
+        case "setAppearance":{
+            String theme=(String)m.arguments;
+            if(!Arrays.asList("Dark","Light","OLED").contains(theme))throw new IllegalArgumentException();
+            prefs().edit().putString("appearance",theme).apply();
+            return true;
+        }
+        case "setHardware":return selectHardware((String)m.arguments);
+        case "removePlus":return changePlus(null,true);
         case "settings":
             Map<String,Object> opts=new HashMap<>();
-            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff"})
+            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","officialSupport","startOfficial","highContrast","confirmSend"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
+            opts.put("appearance",prefs().getString("appearance","Dark"));
+            opts.put("hardware",prefs().getString("hardware",""));
+            opts.put("privatePlus",privatePlus!=null);
+            opts.put("officialAvailable",official!=null);
             List<String> banks=new ArrayList<>();
-            for(String name:prefs().getAll().keySet())if(name.startsWith("panel."))banks.add(name.substring(6));
+            for(String name:prefs().getAll().keySet())if(name.startsWith(panelPrefix()))banks.add(name.substring(panelPrefix().length()));
             Collections.sort(banks);opts.put("banks",banks);
+            opts.put("proEdit",prefs().getBoolean("proEdit",prefs().getBoolean("advanced",false)));
             opts.put("recent",prefs().contains("recentBook"));
             opts.put("presets",prefs().getString("flutterPresets","{}"));return opts;
         case "setting":
             String key=m.argument("key");
-            if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian").contains(key))throw new IllegalArgumentException();
+            if(!Arrays.asList("fast","keep","advanced","calibrationOff","officialSupport","startOfficial","norwegian","highContrast","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
+            if(key.equals("officialSupport")){
+                boolean on=Boolean.TRUE.equals(m.argument("value"));
+                prefs().edit().putBoolean(key,on).putBoolean("startOfficial",false).apply();
+                catalog();
+                return true;
+            }
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(LabSheet.chart());
@@ -279,10 +364,10 @@ public final class FlutterHome extends TransferHost {
             installCalibration((boolean)m.arguments?sampled:null);return true;
         case "panelSave":
             if(!prefs().getBoolean("measured",false))throw new IllegalStateException();
-            prefs().edit().putString("panel."+m.arguments,new org.json.JSONArray(paper()).toString()).apply();return true;
-        case "panelRemove":prefs().edit().remove("panel."+m.arguments).apply();return true;
+            prefs().edit().putString(panelPrefix()+m.arguments,new org.json.JSONArray(paper()).toString()).apply();return true;
+        case "panelRemove":prefs().edit().remove(panelPrefix()+m.arguments).apply();return true;
         case "panelLoad":{
-            org.json.JSONArray values=new org.json.JSONArray(prefs().getString("panel."+m.arguments,"[]"));
+            org.json.JSONArray values=new org.json.JSONArray(prefs().getString(panelPrefix()+m.arguments,"[]"));
             if(values.length()!=6&&values.length()!=51)throw new IllegalArgumentException();
             int[] colors=new int[values.length()];
             for(int i=0;i<colors.length;i++)colors[i]=values.getInt(i);
@@ -343,6 +428,7 @@ public final class FlutterHome extends TransferHost {
             code=725;extraExport=(boolean)m.arguments;
             i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/png")
               .putExtra(Intent.EXTRA_TITLE,"OpenReflection.png");break;
+        case "importPlus":code=729;break;
         case "importLook":code=727;break;
         case "exportLook":
             code=728;outgoingLook=(String)m.arguments;
@@ -374,6 +460,15 @@ public final class FlutterHome extends TransferHost {
             case "optionShelf":
                 prefs().edit().putString("optionShelf",(String)call.arguments).apply();
                 result.success(null);break;
+            case "openFrame":
+                try{
+                    if(!prefs().getBoolean("officialSupport",false))throw new IllegalStateException();
+                    Intent launch=InstalledFrame.launcher(this);
+                    if(launch==null)throw new IllegalStateException();
+                    startActivity(launch);
+                    result.success(true);
+                }catch(RuntimeException unavailable){result.success(false);}
+                break;
             case "catalog": submit(result,this::catalog); break;
             case "pick":
                 if(picker!=null){result.error("busy","Picker already open",null);return;}
@@ -391,7 +486,7 @@ public final class FlutterHome extends TransferHost {
                     byte[] bytes=target(false);
                     if(!paperProof)return png(bytes,false);
                     int[] simulated=Studio.preview(bytes,paper());
-                    LocalEdits.simulate(simulated,1200,proofLight,proofDistance);
+                    LocalEdits.simulate(simulated,1200,proofLight,proofDistance,ringlet());
                     Bitmap b=Bitmap.createBitmap(simulated,1200,1600,Bitmap.Config.ARGB_8888);
                     ByteArrayOutputStream buf=new ByteArrayOutputStream();
                     b.compress(Bitmap.CompressFormat.PNG,100,buf);b.recycle();return buf.toByteArray();
@@ -403,7 +498,7 @@ public final class FlutterHome extends TransferHost {
             case "optionPreview":{
                 int ticket=revision,epoch=optionEpoch;
                 Bitmap input=source;
-                int width=call.method.equals("inkProof")?1200:call.method.equals("scorePreview")?300:val(call,"previewWidth")==600?600:120;
+                int width=call.method.equals("inkProof")?1200:call.method.equals("scorePreview")?(call.hasArgument("previewWidth")&&val(call,"previewWidth")==600?600:300):val(call,"previewWidth")==600?600:120;
                 optionWorker.execute(()->{
                     if(epoch!=optionEpoch||ticket!=revision||input==null){
                         runOnUiThread(()->result.success(null));return;
@@ -451,17 +546,23 @@ public final class FlutterHome extends TransferHost {
                 });break;
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
-            case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
+            case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
             default:submit(result,()->action(call));
         }
     }
     @Override protected void onActivityResult(int request,int code,Intent intent) {
         super.onActivityResult(request,code,intent);
-        if(request<721||request>728||picker==null)return;
+        if(request<721||request>729||picker==null)return;
         MethodChannel.Result result=picker;picker=null;
         if(code!=RESULT_OK){result.success(null);return;}
         Uri uri=request==723?Capture.uri(this):intent==null?null:intent.getData();
         submit(result,()->{
+            if(request==729){
+                if(uri==null)return null;
+                try(java.io.InputStream input=getContentResolver().openInputStream(uri)){
+                    return changePlus(input,false);
+                }
+            }
             if(request==727||request==728){
                 if(uri==null)return null;
                 if(request==728){
@@ -530,12 +631,9 @@ public final class FlutterHome extends TransferHost {
         Look.frameDefault(v,bank[0]!=null);
         if(m.hasArgument("@count"))v.local=new LocalEdits((Map<?,?>)m.arguments);
         v.oled=m.hasArgument("OLED lift")?val(m,"OLED lift"):0;
+        if(m.hasArgument("Shadow cutoff"))v.shadowCutoff=val(m,"Shadow cutoff");
         v.smartStrength=m.hasArgument("Smart strength")&&val(m,"Smart strength")==1;
-        int selected=val(m,"Profile");
-        v.profile=Profile.values()[Math.max(0,selected-1)];
-        int[] choices=v.profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
-        int index=val(m,"Dither");
-        int id=index==choices.length?Look.REGIONAL:index==choices.length+1?Look.ORDERED:index==choices.length+2?Look.PERCEPTUAL:choices[index];
+        v.selectEditorProfile(val(m,"Profile"),val(m,"Dither"));
         for(int k=0;k<27;k++){
             Number amount=m.argument("mix"+k);
             if(amount!=null&&amount.intValue()!=0){
@@ -543,21 +641,27 @@ public final class FlutterHome extends TransferHost {
                 v.mixer[k]=amount.intValue();
             }
         }
-        v.auto=id<0;
-        v.mode=v.auto?(selected==0?Look.BASE:0):id;
-        v.selectTable(val(m,"Color")-1);
+        int colourId=val(m,"Color");
+        v.selectTable(SpectraLooks.slot(colourId));
+        String brightnessKey="Table brightness "+colourId;
+        v.tableBrightness=m.hasArgument(brightnessKey)?val(m,brightnessKey):(v.calibration==0||v.calibration==SpectraLooks.STANDARD_PLUS?-5:0);
+        if(v.calibration>=Main.labels.length&&v.selectedTable(bank)==null)v.selectTable(-1);
         v.filter=val(m,"Filter");v.texture=val(m,"Texture");
         v.sat=val(m,"Saturation");v.bright=val(m,"Brightness");
         v.contrast=val(m,"Contrast");v.sharp=val(m,"Sharpness");
         v.clarity=val(m,"Clarity");v.strength=val(m,"Strength");
-        Number distance=m.argument("Viewing distance");
-        if(distance!=null)v.viewDistance=Math.max(0,Math.min(3,distance.intValue()));
         v.mat=val(m,"Border")*2;v.textureAmount=val(m,"Texture mix");
+        if(m.hasArgument("Adaptive sharpening"))v.adaptiveSharp=Math.max(0,Math.min(100,val(m,"Adaptive sharpening")));
+        if(m.hasArgument("Softness"))v.softness=Math.max(0,Math.min(100,val(m,"Softness")));
+        if(m.hasArgument("Smoothing"))v.smoothing=Math.max(0,Math.min(100,val(m,"Smoothing")));
         v.patternSize=val(m,"Pattern size");v.lanczos=val(m,"Lanczos3")==1;
         if(val(m,"Edges")>=0)v.setEdges(val(m,"Edges"));
         for(int i=0;i<8;i++)v.bands[i]=val(m,Colour.bands[i]);
         v.ev=val(m,"Exposure");v.curve=val(m,"S-curve");v.range=val(m,"Lab range");v.protect=val(m,"Text protection")==1;
         v.pc=val(m,"PC-98")==1;v.block=val(m,"Pixel size");
+        if(v.mode==ContinuousV3Mode.MODE){v.pc=false;v.selectTable(-1);v.strength=100;v.smartStrength=false;}
+        v.finishControls(m.hasArgument("Edge damping")?val(m,"Edge damping"):-1,
+            !m.hasArgument("Sharpening")||val(m,"Sharpening")==1);
         v.rot=val(m,"rotation");v.flip=val(m,"flip")==1;
         v.align(input,val(m,"fill")==1);
         v.scale*=((Number)m.argument("zoom")).floatValue();
@@ -599,8 +703,10 @@ public final class FlutterHome extends TransferHost {
 
         Map<Object,Object> settings=new HashMap<>((Map<?,?>)m.arguments);
         // Display-only choices never alter the six-pigment raster.
-        settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
+        settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
+        settings.put("prismRevision",16);
+        settings.put("privatePlus",privatePlus!=null);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
         byte[] raw=cache.memo.find(settings,bank);
@@ -615,18 +721,23 @@ public final class FlutterHome extends TransferHost {
         }
         if(raw==null||ticket!=revision)return null;
         if(full&&option&&m.hasArgument("labIndex"))lab.set(val(m,"labIndex"),raw);
+        int lamp=m.hasArgument("light")?val(m,"light"):0;
+        int distanceSim=m.hasArgument("distanceSim")?val(m,"distanceSim"):0;
         if(option&&m.method.equals("scorePreview")){
             float halfW=v.width(input)*v.scale/2,halfH=v.height(input)*v.scale/2;
-            return ProofScore.score(cache.pixels,Studio.unpack(raw,Photo.palette),width,
-                Math.max(v.mat,Math.round(v.x-halfW)),Math.max(v.mat,Math.round(v.y-halfH)),
-                Math.min(width-v.mat,Math.round(v.x+halfW)),Math.min(height-v.mat,Math.round(v.y+halfH)));
+            int left=Math.max(v.mat,Math.round(v.x-halfW)),top=Math.max(v.mat,Math.round(v.y-halfH));
+            int right=Math.min(width-v.mat,Math.round(v.x+halfW)),bottom=Math.min(height-v.mat,Math.round(v.y+halfH));
+            if(Boolean.TRUE.equals(m.argument("autoMetrics"))){
+                double[] metrics=ProofScore.autoMetrics(cache.pixels,raw,inks,width,left,top,right,bottom,
+                    lamp,distanceSim,ringlet(),PanelFidelity.Scene.from(m.argument("autoScene")));
+                return Arrays.asList(metrics[0],metrics[1],metrics[2]);
+            }
+            return ProofScore.score(cache.pixels,Studio.unpack(raw,Photo.palette),width,left,top,right,bottom);
         }
         boolean simulate=val(m,"paper")==1;
         long processed=System.nanoTime();
         int[] display=Studio.unpack(raw,simulate?inks:Photo.palette);
-        int lamp=m.hasArgument("light")?val(m,"light"):0;
-        int distanceSim=m.hasArgument("distanceSim")?val(m,"distanceSim"):0;
-        if(simulate)LocalEdits.simulate(display,width,lamp,distanceSim);
+        if(simulate)LocalEdits.simulate(display,width,lamp,distanceSim,ringlet());
         if(option&&Boolean.TRUE.equals(m.argument("gamutWarning"))){
             // Overlay the nominal six-ink hull on the proof only, before calibration.
             for(int i=0;i<display.length;i++){

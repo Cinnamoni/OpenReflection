@@ -1,17 +1,35 @@
 package org.openreflection.handoff;
 class Look {
-  int patternSize=16;
-  boolean geometric(){return !pc&&!auto&&Geometry.valid(mode);}
+  int softness=35;
+  boolean softEdges(){return !auto&&!pc&&(mode==Silk.MODE||mode==GRADIENTS);}
+  int adaptiveSharp=0,patternSize=16,smoothing=InkWash.DEFAULT;
+  boolean wash(){return !pc&&!auto&&mode==Serpentine.WASH;}
+  Profile preparationProfile(){
+   return pc||(wash()&&profile==Profile.KUWAHARA)?Profile.STANDARD:profile;
+  }
+  boolean geometric(){return !pc&&!auto&&(Geometry.valid(mode)||mode==Fingerprint.MODE||Fractal.valid(mode));}
   // Encoded Default variant keeps the panel baseline independent of optional
   // camera corrections and the experimental engine.
   static final int BASE=15;
   int texture,textureAmount=55;
   static void frameDefault(Look s,boolean available){
-   s.patternSize=16;s.texture=0;s.textureAmount=55;
+   s.softness=35;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
    s.profile=Profile.STANDARD;s.auto=true;s.mode=BASE;s.calibration=available&&!s.tablesOff?0:-1;
    s.filter=0;s.sat=s.contrast=s.strength=100;s.bright=s.sharp=s.clarity=s.edge=0;
    s.wr=s.wg=s.wb=0;s.block=4;s.portraitEdge=42;s.landscapeEdge=72;s.cartoonEdge=90;s.pc=s.lightCurve=false;s.lanczos=true;s.bands=new int[8];s.basic();
   }
+  // Flutter lists Default, native profiles, Standard+, then optional Official.
+  void selectEditorProfile(int selected,int dither){
+   Profile[] profiles=Profile.values();
+   boolean officialRecipe=selected==profiles.length+2;
+   if(selected==profiles.length+3){profile=Profile.STANDARD;auto=false;mode=ContinuousV3Mode.MODE;return;}
+   profile=selected>profiles.length?Profile.STANDARD:profiles[Math.max(0,selected-1)];
+   int[] choices=profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
+   int id=Serpentine.fromPicker(choices,dither);
+   auto=id<0;
+   mode=auto?((selected==0||officialRecipe)?BASE:0):id;
+  }
+  boolean continuousV3(){return !auto&&!pc&&mode==ContinuousV3Mode.MODE;}
   boolean baselineMode(){return auto&&mode==BASE&&!pc&&profile==Profile.STANDARD;}
   int ev,curve,range;
   boolean protect;
@@ -32,34 +50,84 @@ class Look {
    return tablesOff||calibration<0||calibration>=panels.length?null:panels[calibration];
   }
   int[] mixer;
-  static final int REGIONAL=101,ORDERED=102,PERCEPTUAL=103;
+  static final int REGIONAL=101,ORDERED=102,GRADIENTS=103,OFFICIAL=105;
+  boolean dampingOff,sharpeningOff;
+  int detailEdge;
+  boolean officialDither(){return !auto&&mode==OFFICIAL&&!pc;}
+  // Resolve after loading all edit fields, before preparation or memoization.
+  void finishControls(int damping,boolean sharpen){
+   boolean fixed=officialDither();
+   if(fixed){strength=100;smartStrength=false;}
+   sharpeningOff=fixed||!sharpen;
+   if(sharpeningOff)sharp=adaptiveSharp=0;
+   detailEdge=edges();
+   dampingOff=fixed||damping==0;
+   if(dampingOff)setEdges(0);
+   else if(damping==1&&edges()==0)setEdges(70);
+  }
   int calibration=-1;
-  int viewDistance=1,oled;boolean smartStrength;
+  int tableBrightness;
+  private Panel renderingTable(Panel[] panels){
+   Panel table=selectedTable(panels);
+   return table==null?null:table.brightness(tableBrightness);
+  }
+  int oled;boolean smartStrength;
+  int shadowCutoff=Regional.DEFAULT_CUTOFF;
   void resetDither(){
-   auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
+   softness=35;smoothing=InkWash.DEFAULT;auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
   }
   static void applyTable(int[] pixels,Panel map){
+   if(map!=null&&map.styles!=null){AdaptiveColour.apply(pixels,map.styles);
+    for(int i=0;i<pixels.length;i++)pixels[i]=map.compensate(pixels[i]);
+    return;}
    if(map!=null)for(int i=0;i<pixels.length;i++){
     if((i&4095)==0)FrameTools.checkpoint(0);
     pixels[i]=map.mapped(pixels[i]);
    }
   }
   void preparePC(int[] pixels,Panel[] panels){
-   applyTable(pixels,selectedTable(panels));
+   Quality.adaptive(pixels,adaptiveSharp);
+   applyTable(pixels,renderingTable(panels));
    Pixel.pc(pixels,block,strength);
   }
   byte[] renderColor(int[] pixels,Panel[] panels,int[] paper){
-   Panel map=selectedTable(panels);
+   int w=FrameTools.width(pixels);return renderColor(pixels,panels,paper,w,pixels.length/w);
+  }
+  byte[] renderColor(int[] pixels,Panel[] panels,int[] paper,int width,int height){
+   if(continuousV3()){Quality.adaptive(pixels,adaptiveSharp);return ContinuousV3Mode.raster(pixels,width,height);}
+   Panel map=renderingTable(panels);
    if(pc){
     preparePC(pixels,panels);
     return Render.raster(pixels,5,strength,edge);
    }
-   if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==PERCEPTUAL)){
+   if(officialDither()){
+    if(map!=null&&map.styles!=null){
+     applyTable(pixels,map);
+     map=Panel.mappedTargets();
+    }
+    if(map==null)map=Panel.mappedTargets();
+    return profile==Profile.MANGA?map.monoFloyd(pixels):map.raster(pixels,100,0);
+   }
+   if(wash())InkWash.filter(pixels,smoothing);
+   Quality.adaptive(pixels,profile==Profile.MANGA?adaptiveSharp:Silk.detail(adaptiveSharp));
+   if(strength==0){
     applyTable(pixels,map);
-    if(mode==PERCEPTUAL)return Perceptual.raster(pixels,strength,edges(),profile==Profile.MANGA,viewDistance,map==null?Studio.PAPER:paper);
-    if(smartStrength)return Regional.smart(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME,mode==ORDERED);
-    if(mode==ORDERED)return Regional.ordered(pixels,strength,edges(),profile==Profile.MANGA);
-    return Regional.raster(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME);
+    return profile==Profile.MANGA?ScreenTone.raster(pixels,5,0,true):Render.raster(pixels,5,0,0,true);
+   }
+   if(auto&&map!=null&&map.styles!=null){
+    applyTable(pixels,map);
+    map=Panel.mappedTargets();
+   }
+   if(!auto&&Serpentine.valid(mode)){
+    applyTable(pixels,map);
+    return Serpentine.raster(pixels,mode,strength,edges(),profile==Profile.MANGA);
+   }
+   if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==GRADIENTS||mode==Silk.MODE)){
+    applyTable(pixels,map);
+    if(softEdges())Silk.soften(pixels,softness);
+    if(mode==Silk.MODE)return Silk.render(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
+    if(mode==GRADIENTS)return Regional.gradients(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
+    return Regional.editor(pixels,this,map!=null&&!map.usesVerifiedGrid()&&calibration==SpectraLooks.STANDARD_PLUS);
    }
    // Automatic colour profiles transform internally. Manga needs calibrated
    // luminance before its monochrome screen, with no second lookup.
@@ -67,12 +135,12 @@ class Look {
     applyTable(pixels,map);
     return Colour.raster(pixels,mode,strength,edges(),true);
    }
+   if(auto&&map==null)map=Panel.mappedTargets();
    if(auto)
     return profile.raster(pixels,new Panel[]{map,null,null},map==null?0:6,true,strength,edges());
    applyTable(pixels,map);
-   if(profile!=Profile.MANGA&&SpectraRange.applies(mode)){
-    for(int i=0;i<pixels.length;i++)pixels[i]=SpectraRange.map(pixels[i]);
-    if(mode<=3)return Render.raster(pixels,mode,strength,edges(),true);
+   if(profile!=Profile.MANGA){
+    if((mode>=0&&mode<=3)||mode==5)return Render.raster(pixels,mode,strength,edges(),true);
     if(mode==4)return Tetrahedral.raster(pixels,strength,true);
    }
    if(mode==Tetrahedral.MODE)return profile==Profile.MANGA?ScreenTone.raster(pixels,ScreenTone.BAYER,strength,true):Tetrahedral.raster(pixels,strength);
@@ -83,7 +151,7 @@ class Look {
    if(mode>=ExtraDither.LINES&&mode<=ExtraDither.TRUCHET)return ScreenTone.raster(pixels,mode,strength,profile==Profile.MANGA);
    if(pure())return new Pure(paper,strength,profile==Profile.MANGA).raster(pixels);
    if(mode==ScreenTone.DOT||mode==ScreenTone.BAYER||mode==5&&profile==Profile.MANGA)return ScreenTone.raster(pixels,mode,strength,profile==Profile.MANGA);
-   if(sierra())return Paper.raster(pixels,this,paper);
+   if(sierra())return Paper.raster(pixels,this,InkModel.relative(paper));
    int manual=mode>=0&&(mode<6||mode==Colour.LAB)?mode:0;
    return profile.raster(pixels,new Panel[3],manual,false,strength,edges());
   }
@@ -106,21 +174,28 @@ class Look {
   StringBuilder out=new StringBuilder();
   for(int i:values)out.append(i).append(',');
   for(int v:s.bands)out.append(v).append(',');
-  out.append(s.calibration).append(',');
-  if(s.patternSize!=16||s.texture!=0||s.ev!=0||s.curve!=0||s.range!=0||s.protect)
+  out.append(s.calibration>0?100+s.calibration:s.calibration).append(',');
+  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16||s.texture!=0||s.ev!=0||s.curve!=0||s.range!=0||s.protect)
    out.append(s.ev).append(',').append(s.curve).append(',').append(s.range).append(',').append(s.protect?1:0).append(',');
-  if(s.patternSize!=16||s.texture!=0)out.append(s.texture).append(',').append(s.textureAmount).append(',');
-  if(s.patternSize!=16)out.append(s.patternSize).append(',');
+  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16||s.texture!=0)out.append(s.texture).append(',').append(s.textureAmount).append(',');
+  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16)out.append(s.patternSize).append(',');
+  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT)out.append(s.smoothing).append(',');
+  // Field count 39 belongs to legacy projects. Tag the extended format.
+  if(s.softness!=35||s.adaptiveSharp!=0)out.append(s.adaptiveSharp).append(",1,");
+  if(s.softness!=35)out.append(s.softness).append(',');
   return out.toString();
  }
  static void restore(Look s,String data,Panel[] profiles){
   if(data==null)return;
   String[] fields=data.split(",");
-  if(fields.length!=21&&fields.length!=29&&fields.length!=30&&fields.length!=34&&fields.length!=37&&fields.length!=36&&fields.length!=39)return;
+  if(fields.length!=21&&fields.length!=29&&fields.length!=30&&fields.length!=34&&fields.length!=37&&fields.length!=36&&fields.length!=38&&fields.length!=39&&fields.length!=40&&fields.length!=41)return;
   s.basic();
-  s.patternSize=16;s.texture=0;s.textureAmount=55;
-  if(fields.length==37)s.patternSize=Math.max(4,Math.min(32,Integer.parseInt(fields[36])));
-  if(fields.length==36||fields.length==37){
+  s.softness=35;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
+  if(fields.length==41)s.softness=Math.max(0,Math.min(100,Integer.parseInt(fields[40])));
+  if(fields.length>=40)s.adaptiveSharp=Math.max(0,Math.min(100,Integer.parseInt(fields[38])));
+  if(fields.length>=40||fields.length==38)s.smoothing=Math.max(0,Math.min(100,Integer.parseInt(fields[37])));
+  if(fields.length==37||fields.length==38||fields.length>=40)s.patternSize=Math.max(4,Math.min(32,Integer.parseInt(fields[36])));
+  if(fields.length==36||fields.length==37||fields.length==38||fields.length>=40){
    int id=Integer.parseInt(fields[34]);
    if(id>0&&id<Texture.names.length){
     s.texture=id;s.textureAmount=Math.max(0,Math.min(100,Integer.parseInt(fields[35])));
@@ -138,6 +213,9 @@ class Look {
   boolean legacyPanel=s.mode>=6&&s.mode<=8;
   s.calibration=fields.length>=30?Integer.parseInt(fields[29]):legacyPanel?s.mode-6:s.auto?0:-1;
   if(legacyPanel){s.calibration=s.mode-6;s.auto=true;}
+  // Classic Studio saves new styles above the retired 0..14 range.
+  if(s.calibration>=100)s.calibration-=100;
+  else if(s.calibration>0&&s.calibration<15&&profiles.length==SpectraLooks.names.length)s.calibration=0;
   if(s.calibration<0||s.calibration>=profiles.length)s.calibration=-1;
   else if(profiles[s.calibration]==null)s.calibration=profiles[0]==null?-1:0;
   if(s.tablesOff)s.calibration=-1;

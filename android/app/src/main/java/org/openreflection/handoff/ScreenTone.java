@@ -11,7 +11,7 @@ final class ScreenTone {
   int best=0;double min=Double.MAX_VALUE;
   boolean gray=Cartoon.spread(r,g,b)<10;
   for(int i=0;i<(gray?1:5);i++)for(int j=i+1;j<(gray?2:6);j++){
-   int a=Photo.palette[i],c=Photo.palette[j];
+   int a=InkModel.rgb[i],c=InkModel.rgb[j];
    int x=r-(a>>16&255),y=g-(a>>8&255),z=b-(a&255);
    int u=(c>>16&255)-(a>>16&255),v=(c>>8&255)-(a>>8&255),w=(c&255)-(a&255);
    double f=Math.max(0,Math.min(1,(3.*x*u+4.*y*v+2.*z*w)/(3*u*u+4*v*v+2*w*w)));
@@ -25,24 +25,23 @@ final class ScreenTone {
   return raster(p,mode,strength,mono,16);
  }
  static byte[] raster(int[] p,int mode,int strength,boolean mono,int size){
+  byte[] fractal=Fractal.valid(mode)?Fractal.screen(p,mode,size):null;
+  Fingerprint ridges=mode==Fingerprint.MODE?Fingerprint.screen(size):null;
   Geometry tile=Geometry.valid(mode)?new Geometry(mode,size):null;
   int width=FrameTools.width(p);
-  int[] cache=new int[65536],keys=new int[65536];
+  int[] coverage=new int[6];
   byte[] raw=new byte[p.length/2];
   for(int i=0;i<p.length;i++){
    int c=p[i],x=i%width,y=i/width,win;
+   if(x==0)FrameTools.checkpoint(y);
    if(mode==5)win=Quality.luma(c)>=128?1:0;
    else{
-    int key=(c^(c>>>12))&65535;
-    if(cache[key]==0||keys[key]!=c){
-     int l=Quality.luma(c);
-     cache[key]=1+(mono?mix(l,l,l):mix(c>>16&255,c>>8&255,c&255));keys[key]=c;
-    }
-    int m=cache[key]-1,a=m&7,b=m>>3&7;
-    int threshold=tile!=null?tile.at(x,y):PrintDither.valid(mode)?PrintDither.threshold(mode,x,y):mode>=ExtraDither.LINES?ExtraDither.threshold(mode,x,y):mode==DOT?16*dots[(y&3)*4+(x&3)]+8:rank(x,y);
-    // Grow the darker pigment from the centre of each clustered dot.
-    if((mode==DOT||mode>=ExtraDither.LINES)&&Quality.luma(Photo.palette[a])<Quality.luma(Photo.palette[b]))threshold=255-threshold;
-    win=(m>>6)*200>256*(25600+(2*threshold-255)*strength)?b:a;
+    int threshold=fractal!=null?(fractal[i]&255):ridges!=null?ridges.at(x,y):tile!=null?tile.at(x,y):PrintDither.valid(mode)?PrintDither.threshold(mode,x,y):mode>=ExtraDither.LINES?ExtraDither.threshold(mode,x,y):mode==DOT?16*dots[(y&3)*4+(x&3)]+8:rank(x,y);
+    // Keep dark pigment in the centre of clustered shapes. Bayer
+    // retains its light-first phase. Mono never introduces chromatic dots.
+    int rank=mode==DOT||mode>=ExtraDither.LINES?threshold:255-threshold;
+    win=mono?InkScreen.pick(0xff000000|Quality.luma(c)*0x010101,rank,strength,coverage)
+        :InkModel.pick(c,rank,strength,coverage);
    }
    p[i]=Photo.palette[win];raw[i/2]|=(byte)(Photo.codes[win]<<((i&1)==0?4:0));
   }

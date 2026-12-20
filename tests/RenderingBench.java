@@ -23,10 +23,15 @@ final class RenderingBench {
         for(int k=0;k<cases.length;k++){
             int[] src=new int[120000];
             for(int i=0;i<src.length;i++)src[i]=scene(k,i%300,i/300);
+            long start=System.nanoTime();
             int[] p=src.clone();
             Reflective.adapt(p,0);assert Arrays.equals(src,p);
             Reflective.adapt(p,55);
             byte[] raw=Regional.smart(p,100,85,k==3||k==5,k==0,false);
+            long elapsed=System.nanoTime()-start;
+            Runtime vm=Runtime.getRuntime();
+            System.out.printf(Locale.ROOT,"%s 300x400: %.1f ms, JVM heap in use %.1f MiB%n",
+                cases[k],elapsed/1e6,(vm.totalMemory()-vm.freeMemory())/1048576.0);
             for(int i=0;i<p.length;i++){
                 assert p[i]==Photo.palette[Vision.ink(raw,i)];
                 if(k==3||k==5)assert p[i]==src[i];

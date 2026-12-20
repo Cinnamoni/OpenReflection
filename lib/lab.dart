@@ -14,9 +14,13 @@ class _LabState extends State<_Lab>{
   double zoom=1,start=1;
   Offset pan=Offset.zero,anchor=Offset.zero;
   List options(String key,_Edit config)=>widget.catalog[key=='Dither'&&widget.catalog['Profile'][config['Profile']]=='Manga'?'Mono':key];
+  List<int> ids(String key,_Edit config){
+    final names=options(key,config);
+    return key=='Profile'?_profileIds(names):[for(int i=0;i<names.length;i++)if(names[i]!='')i];
+  }
   @override void initState(){
     super.initState();
-    for(final method in ['','Adaptive regional','Perceptual','Adaptive ordered']){
+    for(final method in ['','Adaptive regional','No Dithering','Adaptive ordered']){
       final v={...widget.base,'paper':0};
       final id=options('Dither',v).indexOf(method);
       if(id>=0&&method.isNotEmpty){v['Dither']=id;v['PC-98']=0;}
@@ -67,22 +71,29 @@ class _LabState extends State<_Lab>{
             child:ClipRect(child:Stack(fit:StackFit.expand,children:[
               if(images[i]==null)const _LoadingTile()else Transform.translate(offset:Offset(pan.dx*w,pan.dy*h),
                 child:Transform.scale(scale:zoom,child:Image.memory(images[i]!,fit:BoxFit.fill,filterQuality:FilterQuality.none))),
-              DecoratedBox(decoration:BoxDecoration(border:Border.all(color:active==i?accent:Colors.white24,width:active==i?3:1))),
-              Align(alignment:Alignment.topLeft,child:CircleAvatar(radius:14,backgroundColor:active==i?accent:Colors.black87,
-                child:Text('ABCD'[i],style:TextStyle(color:active==i?Colors.black:Colors.white)))),
+              DecoratedBox(decoration:BoxDecoration(border:Border.all(color:active==i?_accentInk:_hairline,width:active==i?3:1))),
+              Align(alignment:Alignment.topLeft,child:CircleAvatar(radius:14,backgroundColor:active==i?_accentInk:Colors.black87,
+                child:Text('ABCD'[i],style:TextStyle(color:active==i?_onAccent:Colors.white)))),
             ])))
           ]);
       })))),
       const Text('Tap a panel to edit · Pinch or double-tap to inspect',textAlign:TextAlign.center),
       for(final key in ['Profile','Color','Dither'])Padding(padding:const EdgeInsets.symmetric(horizontal:14),
-        child:DropdownButton<int>(isExpanded:true,value:config[key]!.toInt(),
-          items:[for(final item in options(key,config).asMap().entries)if(item.value!='')
-            DropdownMenuItem<int>(value:item.key,child:Text('${tr(key)} · ${item.value}',overflow:TextOverflow.ellipsis))],
+        child:DropdownButton<int>(isExpanded:true,value:ids(key,config).contains(config[key])?config[key]!.toInt():null,
+          hint:Text('${tr(key)} · ${options(key,config)[config[key]!.toInt()]}'),
+          items:[for(final id in ids(key,config))
+            DropdownMenuItem<int>(value:id,child:Text('${tr(key)} · ${options(key,config)[id]}',overflow:TextOverflow.ellipsis))],
           onChanged:(index){
             if(index==null)return;
             setState((){
               config[key]=index;config['PC-98']=0;
-              if(key=='Profile')config['Dither']=0;
+              if(key=='Profile'){
+                config['Dither']=0;
+                if(widget.catalog['Profile'][index]=='Official'){
+                  final preset=sceneRecipe('Official',widget.catalog,config);
+                  if(preset!=null)config..clear()..addAll(preset);
+                }
+              }
               images[active]=null;
             });
             refresh(active);

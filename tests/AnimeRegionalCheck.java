@@ -34,7 +34,9 @@ final class AnimeRegionalCheck {
             int[] expected=small.clone();
             Look.applyTable(expected,tables[slot]);
             assert Arrays.equals(look.renderColor(small.clone(),tables,Studio.PAPER),
-                Regional.raster(expected,96,look.edges(),false,true));
+                slot==SpectraLooks.STANDARD_PLUS
+                    ?Regional.calibrated(expected,96,look.edges(),false,true,false,look.shadowCutoff,true)
+                    :Regional.raster(expected,96,look.edges(),false,true)):slot;
         }
         System.out.println("Anime cel pigments, contour, highlight, packing and single calibration passed");
     }

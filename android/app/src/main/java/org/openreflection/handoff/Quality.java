@@ -85,6 +85,43 @@ final class Quality {
    pixels[i]=0xff000000|Render.clip((c>>16&255)+delta)<<16|Render.clip((c>>8&255)+delta)<<8|Render.clip((c&255)+delta);
   }
  }
+ // Sharpen across coherent edges, never along them. Read from a stable
+ // luminance plane so a changed pixel cannot affect the next decision.
+ static void adaptive(int[] pixels,int amount){
+  if(amount<=0)return;
+  int w=FrameTools.width(pixels),h=pixels.length/w;
+  byte[] light=new byte[pixels.length];
+  for(int i=0;i<pixels.length;i++)light[i]=(byte)luma(pixels[i]);
+  int[] axes={1,w,w+1,w-1};
+  float power=Math.min(amount,100)*.01f;
+  for(int y=2;y<h-2;y++){
+   FrameTools.checkpoint(y);
+   for(int i=y*w+2,end=(y+1)*w-2;i<end;i++){
+    int l=light[i]&255,best=0,residual=0,lo=l,hi=l;
+    for(int k=0;k<4;k++){
+     int d=axes[k],t=axes[k^1];
+     int a=light[i-d]&255,b=light[i+d]&255;
+     int left=light[i-2*d]&255,right=light[i+2*d]&255;
+     int across=Math.max(Math.abs(a-b),Math.abs(left-right));
+     int along=Math.abs((light[i+t]&255)-l)+Math.abs((light[i-t]&255)-l);
+     int score=across-2*along;
+     if(score<=best)continue;
+     best=score;
+     residual=6*l-2*(a+b)-left-right;
+     lo=Math.min(Math.min(a,b),Math.min(left,right));
+     hi=Math.max(Math.max(a,b),Math.max(left,right));
+    }
+    if(best<=12||residual==0)continue;
+    int c=pixels[i],r=c>>16&255,g=c>>8&255,b=c&255;
+    float gain=power*Math.min(1f,(best-12)/34f);
+    int delta=Math.round(Math.max(-16f,Math.min(16f,residual/7f))*gain);
+    // Clamp to local extrema and channel headroom to avoid halos and hue shifts.
+    if(delta>0)delta=Math.min(delta,Math.min(Math.max(0,hi-l),255-Math.max(r,Math.max(g,b))));
+    else delta=Math.max(delta,Math.max(Math.min(0,lo-l),-Math.min(r,Math.min(g,b))));
+    pixels[i]=c+delta*65793;
+   }
+  }
+ }
  static int gate(int a,int b,int edge){
   int diff=Math.max(Math.abs((a&255)-(b&255)),Math.max(Math.abs((a>>8&255)-(b>>8&255)),Math.abs((a>>16&255)-(b>>16&255))));
   return 100-edge*Math.min(80,Math.max(0,diff-8))/80;

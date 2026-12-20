@@ -1,62 +1,106 @@
 package org.openreflection.handoff;
 final class Panel {
  private final byte[] data;
+ private final float[] gain;
+ private final boolean interpolate;
+ // Share the ink model and colour grid. Only the 256 luma gains vary per edit.
+ private Panel(Panel base,int amount){
+  interpolate=base.interpolate;data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
+  gain=new float[256];
+  for(int y=0;y<256;y++){
+   double weight=.2+.4*SpectraLooks.ramp(y/48.)+.4*SpectraLooks.ramp((y-48)/48.)
+       -.6*SpectraLooks.ramp((y-176)/48.)-.4*SpectraLooks.ramp((y-224)/31.);
+   gain[y]=(float)(1+amount*.01*weight);
+  }
+ }
+ Panel brightness(int amount){
+  return amount==0?this:new Panel(this,Math.max(-15,Math.min(15,amount)));
+ }
+ int compensate(int c){
+  if(gain==null)return c;
+  float k=gain[Quality.luma(c)];
+  int r=c>>16&255,g=c>>8&255,b=c&255;
+  if(k>1)k=Math.min(k,255f/Math.max(1,Math.max(r,Math.max(g,b))));
+  return Ultra.rgb(Math.round(r*k),Math.round(g*k),Math.round(b*k));
+ }
  private static final int MAP=18, INDEX=MAP+3*262144;
  private final boolean neutralGuard;
- private Panel(byte[] data){this(data,false);}
- private Panel(byte[] data,boolean guard){this.data=data;neutralGuard=guard;}
- // Mix the three RGB targets at one source coordinate, retaining the E13 ink
- // selector. No second lookup or post-dither correction is needed.
- Panel derive(int style,Panel nine,Panel el){
-  byte[] result=data.clone();
-  int[] w=SpectraLooks.weights[style];
-  int w9=nine==null?0:w[1],we=el==null?0:w[2],w6=100-w9-we;
-  byte[] a=nine==null?data:nine.data,b=el==null?data:el.data;
-  for(int i=1;i<262143;i++){
-   int pos=MAP+3*i;
-   double red=((data[pos]&255)*w6+(a[pos]&255)*w9+(b[pos]&255)*we)*.01;
-   int q=pos+1;
-   double green=((data[q]&255)*w6+(a[q]&255)*w9+(b[q]&255)*we)*.01;
-   q++;
-   double blue=((data[q]&255)*w6+(a[q]&255)*w9+(b[q]&255)*we)*.01;
-   int c=SpectraLooks.tune(style,(i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63,red,green,blue);
-   result[pos]=(byte)(c>>16);result[pos+1]=(byte)(c>>8);result[pos+2]=(byte)c;
-  }
-  return new Panel(result);
- }
- Panel vivid(){
-  byte[] out=data.clone();
+ // Convert EI41 palette and selector ordering together. The RGB grid is untouched.
+ static Panel fromEI41(byte[] input){
+  if(input.length!=50+4*262144)throw new IllegalArgumentException("Invalid EI41 length");
+  int[] order={0,1,2,3,5,4};
+  byte[] table=new byte[INDEX+262144];
+  for(int i=0;i<6;i++)System.arraycopy(input,32+3*i,table,3*order[i],3);
+  System.arraycopy(input,50,table,MAP,3*262144);
   for(int i=0;i<262144;i++){
-   int src=Ultra.rgb((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63);
-   int p=MAP+3*i;
-   int value=Vivid.tune(src,Ultra.rgb(data[p]&255,data[p+1]&255,data[p+2]&255));
-   for(int k=0;k<3;k++)out[p+k]=(byte)(value>>(16-k*8));
+   int n=input[50+3*262144+i]&255;
+   if(n>=6)throw new IllegalArgumentException("Invalid EI41 ink");
+   table[INDEX+i]=(byte)order[n];
   }
-  return new Panel(out);
+  return new Panel(table);
  }
- // Derive a single table from Silk targets. Preserve endpoints and dark line art.
- Panel softAnime(){
-  byte[] soft=data.clone();
+ // Share the verified EI41 bytes. Only the RGB target lookup changes.
+ static Panel interpolatedGrid(byte[] data){return new Panel(data,false,null,true);}
+ boolean usesVerifiedGrid(){return interpolate&&!neutralGuard;}
+ Panel enhancedOfficial(){
+  return new Panel(data,neutralGuard,null,true);
+ }
+ private Panel(byte[] data){this(data,false);}
+ final Panel[] styles;
+ private Panel(byte[] data,boolean guard){this(data,guard,null);}
+ private Panel(byte[] data,boolean guard,Panel[] styles){
+  this(data,guard,styles,false);
+ }
+ private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate){
+  this.interpolate=interpolate;
+  gain=null;this.data=data;neutralGuard=guard;this.styles=styles;mappedInput=false;
+ }
+ static Panel adaptive(Panel[] slots){
+  Panel[] styles=java.util.Arrays.copyOf(slots,6);
+  // A uniform-field fallback for single-colour probes and direct table users.
+  byte[] out=styles[0].data.clone();
+  double[] weights=new double[6];
   for(int i=0;i<262144;i++){
    int r=(i>>12)*255/63,g=(i>>6&63)*255/63,b=(i&63)*255/63;
-   double y=(.213*r+.715*g+.072*b)/255;
-   double pastel=Math.max(0,1-Cartoon.spread(r,g,b)/180.);
-   double weight=pastel*Math.min(1,Math.max(0,(y-.24)*2.6));
+   int c=AdaptiveColour.mix(styles,Ultra.rgb(r,g,b),r,g,b,0,weights);
    int pos=MAP+3*i;
-   double l=.213*(data[pos]&255)+.715*(data[pos+1]&255)+.072*(data[pos+2]&255);
-   for(int k=0;k<3;k++){
-    int mapped=data[pos+k]&255,source=k==0?r:k==1?g:b;
-    // Temper colour casts in pale fills. Blend a little original hue back in.
-    double value=mapped+weight*(.24*(source-mapped)+.07*(l-mapped));
-    soft[pos+k]=(byte)Render.clip((int)Math.round(value));
-   }
+   out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
   }
-  return new Panel(soft);
+  return new Panel(out,true,styles);
  }
- // Independent 64^3 LUT. Normalize the six simulated paper inks to their
- // black and white endpoints so all renderers receive document-space RGB.
+ // Bake the style and optional measured correction into the Standard grid.
+ Panel style(int id,OpenInk correction){
+  byte[] out=data.clone();
+  for(int pos=MAP;pos<INDEX;pos+=3){
+   int c=SpectraLooks.style(id,data[pos]&255,data[pos+1]&255,data[pos+2]&255);
+   if(correction!=null)c=correction.target(c>>16&255,c>>8&255,c&255);
+   if(id==7)c=Balanced.map(c);
+   out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
+  }
+  return new Panel(out,true);
+ }
  private static class Dawn {static final Panel TABLE=buildDawn();}
  static Panel dawn(){return Dawn.TABLE;}
+ // AdaptiveColour already produced the targets. Reuse only the ink model.
+ private final boolean mappedInput;
+ private Panel(Panel base){
+  interpolate=false;gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
+ }
+ private static class IdentityGrid {static final Panel table=new Panel(Prism.base());}
+ static Panel mappedTargets(){return IdentityGrid.table;}
+ static Panel prism(){return prism(false,null);}
+ static Panel standardPlus(OpenInk correction){return prism(true,correction);}
+ private static Panel prism(boolean plus,OpenInk correction){
+  // Reuse only the six local ink anchors and quantizer. Replace every RGB target.
+  byte[] out=dawn().data.clone();
+  for(int i=0;i<262144;i++){
+   int c=Prism.target((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63,plus);
+   if(correction!=null)c=correction.target(c>>16&255,c>>8&255,c&255);
+   int pos=MAP+i*3;
+   out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
+  }
+  return new Panel(out,true,null,plus);
+ }
  private static Panel buildDawn(){
   byte[] out=new byte[INDEX+262144];
   int[][] targets=new int[6][3];
@@ -87,49 +131,75 @@ final class Panel {
   }
   return new Panel(out);
  }
- Panel perceptual(InkThree model){
-  byte[] output=data.clone();
-  for(int i=0;i<262144;i++){
-   int c=model.target((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63);
-   int pos=MAP+i*3;
-   output[pos]=(byte)(c>>16);output[pos+1]=(byte)(c>>8);output[pos+2]=(byte)c;
-  }
-  return new Panel(output,true);
- }
- Panel calibrate(OpenInk model,int style){
-  byte[] output=data.clone();
-  for(int i=0;i<262144;i++){
-   int c=model.target((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63,style);
-   int pos=MAP+i*3;
-   output[pos]=(byte)(c>>16);output[pos+1]=(byte)(c>>8);output[pos+2]=(byte)c;
-  }
-  return new Panel(output);
- }
  static int index(int c){return ((c>>>6)&0x3f000)|((c>>>4)&0xfc0)|((c>>>2)&63);}
- int mapped(int c){
-  int pos=MAP+3*index(c);
-  return 0xff000000|(data[pos]&255)<<16|(data[pos+1]&255)<<8|(data[pos+2]&255);
+ // Grid nodes are floor(i*255/63), so intervals are four or five
+ // codes wide. Cache exact endpoints and fractions for all byte values.
+ private static class Axis {
+  static final int[] lower=new int[256];
+  static final float[] fraction=new float[256];
+  static {
+   for(int v=0;v<256;v++){
+    int i=Math.min(62,((v+1)*63-1)/255);
+    int lo=i*255/63,hi=(i+1)*255/63;
+    lower[v]=i;
+    fraction[v]=(v-lo)/(float)(hi-lo);
+   }
+  }
  }
- int target(int c,int k){return data[MAP+3*index(c)+k]&255;}
+ private float line(int pos,float t){
+  int a=data[pos]&255;
+  return a+((data[pos+3]&255)-a)*t;
+ }
+ private float plane(int pos,float g,float b){
+  float a=line(pos,b);
+  return a+(line(pos+192,b)-a)*g;
+ }
+ private int trilinear(int c){
+  int r=c>>16&255,g=c>>8&255,b=c&255;
+  int pos=MAP+3*((Axis.lower[r]<<12)+(Axis.lower[g]<<6)+Axis.lower[b]);
+  float x=Axis.fraction[r],y=Axis.fraction[g],z=Axis.fraction[b];
+  int rgb=0xff000000;
+  for(int k=0;k<3;k++){
+   float a=plane(pos+k,y,z);
+   rgb|=Math.round(a+(plane(pos+k+12288,y,z)-a)*x)<<(16-8*k);
+  }
+  return rgb;
+ }
+ int mapped(int c){
+  if(mappedInput)return c;
+  if(interpolate)return compensate(trilinear(c));
+  int pos=MAP+3*index(c);
+  return compensate(0xff000000|(data[pos]&255)<<16|(data[pos+1]&255)<<8|(data[pos+2]&255));
+ }
+ int target(int c,int k){if(interpolate||gain!=null)return mapped(c)>>(16-8*k)&255;return mappedInput?(c>>(16-8*k)&255):data[MAP+3*index(c)+k]&255;}
  int choose(int key){return data[INDEX+key];}
  int component(int n,int k){return data[3*n+k]&255;}
  // Diffuse in calibrated colour space. Keep the preview and E13 wire codes in Photo order.
  byte[] raster(int[] pixels,int strength,int edge){
-  int w=FrameTools.width(pixels),h=pixels.length/w;
+  return diffuse(pixels,strength,edge,FrameTools.width(pixels),mappedInput,false);
+ }
+ byte[] monoFloyd(int[] pixels){
+  return diffuse(pixels,100,0,FrameTools.width(pixels),mappedInput,true);
+ }
+ byte[] uniformPatch(int[] pixels){
+  return diffuse(pixels,100,0,16,true,false);
+ }
+ private byte[] diffuse(int[] pixels,int strength,int edge,int w,boolean mapped,boolean mono){
+  int h=pixels.length/w;
   byte[] raw=new byte[pixels.length/2];
   float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
   for(int y=0;y<h;y++){
-   FrameTools.checkpoint(y);
+   if(w!=16)FrameTools.checkpoint(y);
    int dir=(y%2==0)?1:-1;
    for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
-    int i=y*w+x,p=(x+1)*3,c=pixels[i],base=MAP+3*index(c),key=0;
+    int i=y*w+x,p=(x+1)*3,c=pixels[i],target=mapped?c:mapped(c),key=0;
     for(int k=0;k<3;k++){
-     float value=(data[base+k]&255)+row[p+k];
+     float value=(target>>(16-8*k)&255)+row[p+k];
      rgb[k]=Math.max(0,Math.min(255,value));
      key=(key<<6)|((int)rgb[k]>>2);
     }
     int pick=data[INDEX+key];
-    if(neutralGuard&&SpectraRange.neutral(c)){
+    if(mono||neutralGuard&&SpectraRange.neutral(c)){
      float luma=(54*rgb[0]+183*rgb[1]+19*rgb[2])/256f;
      if((c&0xffffff)==0)luma=0;
      if((c&0xffffff)==0xffffff)luma=255;

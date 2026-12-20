@@ -6,15 +6,19 @@ void notice(BuildContext context,Object text){
 }
 
 Future<T?> openPage<T>(BuildContext context,Widget child)=>
-  Navigator.push<T>(context,MaterialPageRoute(builder:(_)=>child));
+  Navigator.push<T>(context,PageRouteBuilder<T>(
+    transitionDuration:_motion(context,260),reverseTransitionDuration:_motion(context,200),
+    pageBuilder:(_,a,b)=>child,transitionsBuilder:(_,a,b,page)=>FadeTransition(
+      opacity:a.drive(CurveTween(curve:Curves.easeOut)),child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,.025),end:Offset.zero)
+        .animate(a.drive(CurveTween(curve:Curves.easeOutCubic))),child:page))));
 
 Widget rowTile(IconData icon,String label,VoidCallback? action,{String? detail})=>
-  ListTile(leading:Icon(icon,color:accent),title:Text(tr(label)),
+  ListTile(leading:Icon(icon),title:Text(tr(label)),
     subtitle:detail==null?null:Text(detail),trailing:const Icon(Icons.chevron_right),
     onTap:action);
 
 Widget group(List<Widget> items)=>Padding(padding:const EdgeInsets.only(bottom:18),
-  child:Material(color:surface,borderRadius:BorderRadius.circular(20),
+  child:Material(borderRadius:_panelRadius,
     clipBehavior:Clip.antiAlias,child:Column(children:items)));
 
 class _TapGuide extends StatefulWidget{
@@ -34,12 +38,12 @@ class _TapGuideState extends State<_TapGuide> with SingleTickerProviderStateMixi
     final v=Curves.easeInOut.transform(motion.value);
     return Stack(children:[
       Positioned(left:3,top:4,child:Container(width:42,height:55,
-        decoration:BoxDecoration(border:Border.all(color:Colors.white54,width:2),borderRadius:BorderRadius.circular(5)),
-        alignment:Alignment.topRight,child:const Icon(Icons.nfc,size:19,color:accent))),
+        decoration:BoxDecoration(border:Border.all(color:_secondaryText,width:2),borderRadius:BorderRadius.circular(5)),
+        alignment:Alignment.topRight,child:Icon(Icons.nfc_outlined,size:19,color:_accentInk))),
       Positioned(left:41-16*v,top:25-15*v,child:Container(width:25,height:42,
         decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(6),
-          border:Border.all(color:accent,width:2)),
-        child:const Icon(Icons.contactless_outlined,size:16,color:accent))),
+          border:Border.all(color:_accentInk,width:2)),
+        child:Icon(Icons.contactless_outlined,size:16,color:_accentInk))),
     ]);
   });
 }
@@ -47,13 +51,21 @@ class _TapGuideState extends State<_TapGuide> with SingleTickerProviderStateMixi
 class Review extends StatefulWidget {
   final Uint8List image;
   final String title;
-  final bool extra;
-  const Review(this.image,this.title,{this.extra=true,super.key});
+  final bool extra,autoStart;
+  final Widget? summary;
+  const Review(this.image,this.title,{this.summary,this.extra=true,this.autoStart=false,super.key});
   @override State<Review> createState()=>_ReviewState();
 }
 
 class _ReviewState extends State<Review>{
   bool locked=false,preparing=false,done=false;
+  @override void initState(){
+    super.initState();
+    if(widget.autoStart){
+      locked=true;preparing=true;
+      WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)run('send');});
+    }
+  }
   String label='Start sending, then tap the frame.',log='';
   int percent=-1;
   Timer? timer;
@@ -76,31 +88,29 @@ class _ReviewState extends State<Review>{
   Widget status(){
     final tap=locked&&!preparing&&(label.startsWith('Tap')||label.startsWith('Lift'));
     final sending=locked&&!preparing&&percent>=0;
-    return Container(padding:const EdgeInsets.all(14),
+    return Container(padding:const EdgeInsets.all(_inset),
       decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(24),
-        border:Border.all(color:Colors.white12)),
+        border:Border.all(color:_hairline)),
       child:Row(children:[
         SizedBox.square(dimension:68,child:AnimatedSwitcher(duration:const Duration(milliseconds:240),
           child:done?TweenAnimationBuilder<double>(duration:const Duration(milliseconds:320),
             tween:Tween(begin:.55,end:1.0),builder:(_,v,child)=>Transform.scale(scale:v,child:child),
             child:const CircleAvatar(radius:31,backgroundColor:accent,child:Icon(Icons.check_rounded,size:38,color:Colors.black))):
           tap?const _TapGuide():
-          sending?Stack(alignment:Alignment.center,children:[
-            SizedBox.square(dimension:60,child:CircularProgressIndicator(
-              backgroundColor:Colors.white12,strokeCap:StrokeCap.round,strokeWidth:5,
-              value:(percent/100).clamp(0.0,1.0),semanticsLabel:'Transfer progress')),
-            Text('$percent%',style:const TextStyle(fontWeight:FontWeight.bold)),
-          ]):locked?const Center(child:CircularProgressIndicator()):
-            const Icon(Icons.nfc_rounded,size:40,color:accent))),
+          sending?_TransferRing(percent):locked?const Center(child:CircularProgressIndicator()):
+            Icon(Icons.nfc_rounded,size:40,color:_accentInk))),
         const SizedBox(width:14),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(tr(preparing?'Preparing…':label),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
+          Semantics(liveRegion:true,child:Text(tr(preparing?'Preparing…':done?'Photo sent':
+              tap?'Hold your phone against the frame':label.startsWith('Move your phone')?'Frame detected':label),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600))),
+          if(locked&&!preparing&&label.startsWith('Move your phone'))Text(tr('Move your phone away from the NFC corner')),
+          if(!locked&&!done&&epoch>0)Text(tr('Check Bluetooth and NFC, then send again with a fresh tap.')),
           if(tap||eta!=null||done)Padding(padding:const EdgeInsets.only(top:5),
             child:Text(tr(done?(widget.title=='Calibration chart'?
               'Wait for the refresh, then return to Calibration to photograph the chart.':
               'Allow the frame to finish refreshing.'):tap?
               'Hold the back of your phone against the NFC mark until it vibrates.':eta!),
-              style:const TextStyle(color:Colors.white70,fontSize:14))),
+              style:TextStyle(color:_secondaryText,fontSize:14))),
         ])),
       ]));
   }
@@ -122,7 +132,7 @@ class _ReviewState extends State<Review>{
         label=state['text'];percent=state['percent'];log=state['log'];
         updateEstimate();
       });
-      if(done)HapticFeedback.lightImpact();
+      if(done)HapticFeedback.mediumImpact();
       if(locked)timer=Timer(const Duration(milliseconds:180),()=>run('progress'));
     }catch(e){
       if(mounted&&id==epoch)setState((){locked=false;preparing=false;eta=null;label=e.toString();});
@@ -144,22 +154,88 @@ class _ReviewState extends State<Review>{
             showModalBottomSheet(context:context,showDragHandle:true,builder:(_)=>
               SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:SelectableText(log))));
           },itemBuilder:(_)=>[
-            const PopupMenuItem(value:'star',child:Text('Save to Favourites')),
-            const PopupMenuItem(value:'export',child:Text('Export PNG')),
-            if(log.isNotEmpty)const PopupMenuItem(value:'log',child:Text('Transfer diagnostics')),
+            PopupMenuItem(value:'star',child:Text(tr('Save to Favourites'))),
+            PopupMenuItem(value:'export',child:Text(tr('Export PNG'))),
+            if(log.isNotEmpty)PopupMenuItem(value:'log',child:Text(tr('Transfer diagnostics'))),
           ]),
       ]),
-      body:SafeArea(child:Padding(padding:const EdgeInsets.all(18),child:Column(
+      body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:InteractiveViewer(maxScale:10,child:Image.memory(widget.image,filterQuality:FilterQuality.none))),
           const SizedBox(height:18),
           ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.35),
-            child:SingleChildScrollView(child:status())),
+            child:SingleChildScrollView(child:Column(children:[
+              if(!locked&&!done&&!preparing&&widget.summary!=null)widget.summary!,
+              status(),
+            ]))),
           const SizedBox(height:14),
-          FilledButton.icon(icon:Icon(done?Icons.check:locked?Icons.stop:Icons.nfc),
+          FilledButton.icon(icon:Icon(done?Icons.check:locked?Icons.stop:Icons.nfc_outlined),
             onPressed:preparing?null:done?()=>Navigator.pop(context,true):()=>run(locked?'stop':'send'),
             label:Text(tr(done?'Done':locked?'Stop':'Send to frame'))),
         ])))));
+}
+
+const _frames={'skipper':'Skipper · 13.3″','ringlet':'Ringlet · 10″'};
+
+class _FramePicker extends StatefulWidget{
+  final String? current;
+  final Future<void> Function()? onSaved;
+  const _FramePicker({this.current,this.onSaved});
+  @override State<_FramePicker> createState()=>_FramePickerState();
+}
+
+class _FramePickerState extends State<_FramePicker>{
+  late String? selected=widget.current;
+  bool saving=false;
+  Future<void> save()async{
+    if(selected==null||saving)return;
+    setState(()=>saving=true);
+    try{
+      if(selected!=widget.current&&await bridge.invokeMethod<bool>('setHardware',selected)!=true){
+        throw StateError(tr('Could not save frame'));
+      }
+      if(!mounted)return;
+      if(widget.onSaved!=null){
+        await widget.onSaved!();
+      }else{
+        Navigator.pop(context,true);
+      }
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>saving=false);}
+  }
+  @override Widget build(BuildContext context){
+    final theme=Theme.of(context);
+    final first=widget.onSaved!=null;
+    return PopScope(canPop:!saving,child:Scaffold(
+      appBar:AppBar(title:Text(first?'OpenReflection':tr('Frame hardware'))),
+      body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:520),
+        child:ListView(shrinkWrap:true,padding:const EdgeInsets.all(22),children:[
+          Text(tr('Choose your frame'),style:theme.textTheme.headlineSmall),
+          const SizedBox(height:8),
+          Text(tr('Select the screen size. You can change it later in Settings.')),
+          const SizedBox(height:20),
+          for(final frame in _frames.entries)Padding(padding:const EdgeInsets.only(bottom:12),
+            child:Material(
+              color:selected==frame.key?theme.colorScheme.secondaryContainer:theme.colorScheme.surfaceContainer,
+              shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),
+                side:BorderSide(color:selected==frame.key?theme.colorScheme.primary:Colors.transparent,width:2)),
+              clipBehavior:Clip.antiAlias,
+              child:RadioListTile<String>(
+                value:frame.key,groupValue:selected,controlAffinity:ListTileControlAffinity.trailing,
+                onChanged:saving?null:(value)=>setState(()=>selected=value),
+                secondary:SizedBox(width:36,child:Center(child:Container(
+                  width:frame.key=='skipper'?30:23,height:frame.key=='skipper'?40:30,
+                  decoration:BoxDecoration(borderRadius:BorderRadius.circular(3),
+                    border:Border.all(width:3,color:theme.colorScheme.onSurface))))),
+                title:Text(frame.value),subtitle:Text(frame.key=='skipper'?'150 ppi':'200 ppi')))),
+          Text('Spectra 6  ·  1200 × 1600',style:theme.textTheme.bodySmall),
+          if(selected=='ringlet')Padding(padding:const EdgeInsets.only(top:10),
+            child:Text(tr('Ringlet transfers have not been verified on a physical frame.'))),
+          const SizedBox(height:24),
+          FilledButton(onPressed:selected==null||saving?null:save,
+            child:Text(tr(saving?'Saving…':first?'Continue':'Save'))),
+        ]))))));
+  }
 }
 
 class Workspace extends StatefulWidget{
@@ -176,6 +252,7 @@ class _WorkspaceState extends State<Workspace>{
   Future<void> load()async{
     try{
       final opts=(await bridge.invokeMethod<Map>('settings'))!;
+      if(mounted){_readAppearance(opts);contrastMode.value=opts['highContrast']==true;}
       if(mounted)setState((){settings=opts;presets=jsonDecode(opts['presets']);});
     }catch(e){if(mounted)notice(context,e);}
   }
@@ -200,6 +277,28 @@ class _WorkspaceState extends State<Workspace>{
       }
     }finally{await bridge.invokeMethod('releaseScan');}
   });
+  Future<void> chooseTheme()async{
+    final next=await showModalBottomSheet<String>(context:context,useSafeArea:true,
+      builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(16,0,16,20),children:[
+        Text(tr('Theme'),style:Theme.of(ctx).textTheme.titleLarge),
+        const SizedBox(height:12),
+        for(final mode in _appearances)ListTile(
+          leading:Container(width:42,height:42,decoration:BoxDecoration(
+            borderRadius:BorderRadius.circular(12),border:Border.all(color:_hairline),
+            color:mode=='Light'?const Color(0xfff6f4fa):mode=='OLED'?Colors.black:const Color(0xff302c3b)),
+            child:Icon(mode=='Light'?Icons.light_mode_outlined:mode=='Dark'?Icons.dark_mode_outlined:Icons.contrast,
+              color:mode=='Light'?const Color(0xff63329e):accent)),
+          title:Text(tr(mode)),selected:appearance.value==mode,
+          subtitle:mode=='OLED'?Text(tr('Pure black backgrounds')):null,
+          trailing:appearance.value==mode?Icon(Icons.check_rounded,color:_accentInk):null,
+          onTap:()=>Navigator.pop(ctx,mode)),
+      ])));
+    if(!mounted||next==null||next==appearance.value)return;
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('setAppearance',next)!=true)throw StateError(tr('Could not save theme'));
+      appearance.value=next;
+    });
+  }
   Widget toggle(String key,String title)=>SwitchListTile(title:Text(tr(title)),value:settings[key]==true,
     onChanged:(v)=>task(()async{
       await bridge.invokeMethod('setting',{'key':key,'value':v});
@@ -209,26 +308,30 @@ class _WorkspaceState extends State<Workspace>{
     if(await saveLook(context,presets,widget.edit!) && mounted)await load();
   });
   @override Widget build(BuildContext context)=>PopScope(
-    canPop:!loading,child:Scaffold(appBar:AppBar(title:const Text('Studio')),
+    canPop:!loading,child:Scaffold(appBar:AppBar(title:Text(tr('Settings'))),
     body:SafeArea(child:AbsorbPointer(absorbing:loading,child:Column(children:[
       if(loading)const LinearProgressIndicator(),
-      Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
+      Expanded(child:ListView(padding:const EdgeInsets.all(_inset),children:[
         group([
+          rowTile(Icons.palette_outlined,'Theme',chooseTheme,detail:tr(appearance.value)),
+          rowTile(Icons.devices_outlined,'Frame hardware',()async{
+            if(await openPage<bool>(context,_FramePicker(current:settings['hardware']))==true&&mounted)await load();
+          },detail:_frames[settings['hardware']]),
           rowTile(Icons.dashboard_outlined,'Create a layout',()async{
             final made=await openPage<bool>(context,const LayoutEditor());
             if(made==true&&mounted)Navigator.pop(context,'layout');
           },detail:'Collage · 2–12 photos'),
-          rowTile(Icons.menu_book,'Open book',()=>reader('book'),detail:'EPUB, CBZ or PDF'),
+          rowTile(Icons.menu_book_outlined,'Open book',()=>reader('book'),detail:'EPUB, CBZ or PDF'),
           if(settings['recent']==true)rowTile(Icons.bookmark_border,'Continue reading',()=>reader('resume')),
         ]),
         group([
-          for(final star in [true,false])rowTile(star?Icons.favorite_border:Icons.history,
+          for(final star in [true,false])rowTile(star?Icons.favorite_border:Icons.history_outlined,
             star?'Favourites':'Sent photos',()=>openPage(context,LibraryGrid(star))),
           toggle('keep','Keep sent photos'),
         ]),
         if(widget.edit!=null)group([
           rowTile(Icons.add_circle_outline,'Save current look',storePreset),
-          rowTile(Icons.grid_view,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!))),
+          rowTile(Icons.grid_view_outlined,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!))),
           for(final name in presets.keys)ListTile(title:Text(name),onTap:()=>Navigator.pop(context,presets[name]),
             trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>task(()async{
               presets.remove(name);await bridge.invokeMethod('presets',jsonEncode(presets));await load();
@@ -256,7 +359,7 @@ class _WorkspaceState extends State<Workspace>{
             trailing:IconButton(icon:const Icon(Icons.delete_outline),onPressed:()=>task(()async{
               await bridge.invokeMethod('panelRemove',bank);await load();
             }))),
-          if(settings['measured']==true)rowTile(Icons.restart_alt,'Reset camera calibration',()=>task(()async{
+          if(settings['measured']==true)rowTile(Icons.restart_alt_outlined,'Reset camera calibration',()=>task(()async{
             final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
               title:const Text('Remove measured colours?'),actions:[
                 TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
@@ -267,10 +370,27 @@ class _WorkspaceState extends State<Workspace>{
         group([
           rowTile(Icons.file_open_outlined,'Import .orlook',()=>task(importLook)),
           if(presets.isNotEmpty)rowTile(Icons.ios_share,'Export .orlook',()=>task(exportLook)),
+          toggle('highContrast','High contrast'),
+          toggle('confirmSend','Confirm editor sends'),
           toggle('fast','Fast Bluetooth transfer'),
           toggle('advanced','Advanced adjustments'),
+          if(settings['privatePlus']==true)
+            rowTile(Icons.restore,'Restore built-in Standard+',()=>task(()async{
+              await bridge.invokeMethod('removePlus');
+              await load();
+            }),detail:tr('Local Standard+ table active'))
+          else
+            rowTile(Icons.file_open_outlined,'Import Standard+ table',()=>task(()async{
+              if(await bridge.invokeMethod<bool>('importPlus')==true)await load();
+            }),detail:'StandardPlus.orlut'),
+          toggle('officialSupport','Official support'),
+          if(settings['officialSupport']==true&&settings['officialAvailable']!=true)
+            ListTile(title:Text(tr('Install a compatible Reflection Frame app to use Official.'))),
+          if(settings['officialSupport']==true&&settings['officialAvailable']==true&&settings['calibrationOff']!=true)
+            toggle('startOfficial','Start with Official'),
           toggle('calibrationOff','Start with calibration Off'),
-          rowTile(Icons.more_horiz,'Classic Studio',()=>bridge.invokeMethod('studio'),
+          rowTile(Icons.school_outlined,tr('Getting started'),()=>playTour(context)),
+          rowTile(Icons.more_horiz_outlined,'Classic Studio',()=>bridge.invokeMethod('studio'),
             detail:'Legacy presets and specialist tools'),
         ]),
       ])),
@@ -305,7 +425,7 @@ class _LibraryGridState extends State<LibraryGrid>{
     appBar:AppBar(title:Text(widget.stars?'Favourites':'Sent photos')),
     body:files==null?const Center(child:CircularProgressIndicator()):files!.isEmpty?
       const Center(child:Text('No saved photos yet')):GridView.builder(
-      padding:const EdgeInsets.all(14),itemCount:files!.length,
+      padding:const EdgeInsets.all(_inset),itemCount:files!.length,
       gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:170,
         crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:.75),
       itemBuilder:(_,i){
@@ -320,7 +440,7 @@ class _LibraryGridState extends State<LibraryGrid>{
         },child:ClipRRect(borderRadius:BorderRadius.circular(12),
           child:FutureBuilder<Uint8List?>(future:previews.putIfAbsent(name,()=>bridge.invokeMethod<Uint8List>('thumb',args)),
             builder:(_,s)=>s.hasData?Image.memory(s.data!,fit:BoxFit.cover):ColoredBox(color:surface,
-              child:Icon(s.hasError?Icons.broken_image:Icons.image_outlined)))));
+              child:Icon(s.hasError?Icons.broken_image_outlined:Icons.image_outlined)))));
       }));
 }
 
@@ -368,7 +488,7 @@ class _ReaderState extends State<Reader>{
           const PopupMenuItem(value:'margin+',child:Text('Wider margins')),
           const PopupMenuItem(value:'margin-',child:Text('Narrower margins')),
         ])]),
-      body:SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(
+      body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:InteractiveViewer(key:ValueKey(n),maxScale:8,child:Image.memory(data['preview']))),
           if(loading)const LinearProgressIndicator(),
@@ -418,7 +538,7 @@ class _ChartReviewState extends State<ChartReview>{
   @override Widget build(BuildContext context){
     final valid=(colors?.length??0)>=6;
     return Scaffold(appBar:AppBar(title:const Text('Check colours')),body:SafeArea(
-      child:Padding(padding:const EdgeInsets.all(16),child:Column(children:[
+      child:Padding(padding:const EdgeInsets.all(_inset),child:Column(children:[
         Expanded(child:Center(child:AspectRatio(aspectRatio:widget.data['ratio'],
           child:LayoutBuilder(builder:(_,box)=>GestureDetector(onTapUp:(d)=>sample(
             Offset(d.localPosition.dx/box.maxWidth,d.localPosition.dy/box.maxHeight)),
@@ -437,7 +557,7 @@ class _ChartReviewState extends State<ChartReview>{
           TextButton(onPressed:working?null:()=>reset(false),child:const Text('4 rings')),
           TextButton(onPressed:working?null:()=>reset(true),child:const Text('6 inks')),
           IconButton(onPressed:working||taps.isEmpty?null:()=>setState((){taps.removeLast();colors=null;}),
-            icon:const Icon(Icons.undo)),
+            icon:const Icon(Icons.undo_outlined)),
         ]),
         FilledButton(onPressed:valid&&!working?()=>Navigator.pop(context,true):null,child:const Text('Apply calibration')),
       ]))));
@@ -462,7 +582,7 @@ class _CropSheetState extends State<CropSheet>{
   }
   @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(
     appBar:AppBar(title:const Text('Test sheet')),body:SafeArea(child:Padding(
-      padding:const EdgeInsets.all(16),child:Column(children:[
+      padding:const EdgeInsets.all(_inset),child:Column(children:[
         const Text('Drag to compare the same crop across six rendering settings.'),
         Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
           final scale=box.maxWidth/1200;
