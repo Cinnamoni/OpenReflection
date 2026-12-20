@@ -26,7 +26,11 @@ final class Prism {
     // Require both red and blue above green. Roll off gently towards
     // neutral paper, warm skin, blue skies and the black endpoint.
     static double violetWeight(int r,int g,int b){
-        return SpectraLooks.ramp((Math.min(r,b)-g-1)/12.)
+        // A small blue excess in crimson is not a violet highlight.
+        // Use relative hue in both the table and the regional ink selector.
+        double ratio=(b-g)/(double)Math.max(1,r-g);
+        return SpectraLooks.ramp((ratio-.20)/.30)
+            *SpectraLooks.ramp((Math.min(r,b)-g-1)/12.)
             *SpectraLooks.ramp((Math.max(r,b)-18)/50.);
     }
 
@@ -73,6 +77,13 @@ final class Prism {
             channel(g,weight*((g-y)*gain-shade-28*rose)-.48*g*sky+17*mauve-10*gold),
             channel(b,weight*((b-y)*gain-shade-25*rose)+6*mauve-8*gold));
         if(!plus)return mapped;
+        // Compress only the cool component of strongly red targets. Keep
+        // some blue for cherry reds and taper out before pink and magenta.
+        double protect=SpectraLooks.ramp((r-g-55)/65.)
+            *(1-SpectraLooks.ramp(((b-g)/(double)Math.max(1,r-g)-.16)/.29));
+        int excess=(mapped&255)-(mapped>>8&255);
+        if(protect>0&&excess>0)
+            mapped-=Math.round(.65*protect*excess);
         // Adjacent grid nodes are up to five levels apart. Keep every
         // corner touching the neutral diagonal free of hue adjustments.
         double mask=violetWeight(r,g,b)*SpectraLooks.ramp((Math.min(r,b)-g-5)/8.);

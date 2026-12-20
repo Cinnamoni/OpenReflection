@@ -142,6 +142,32 @@ public class RegionalCheck {
    }
   }
  }
+ static void redChecks(){
+  Panel plus=OpenInk.tables(null)[SpectraLooks.STANDARD_PLUS].brightness(-5);
+  for(int c:new int[]{0xffed2036,0xffd92440,0xffb42032,0xffff0000}){
+   int r=c>>16&255,g=c>>8&255,b=c&255;
+   assert Prism.violetWeight(r,g,b)==0;
+   int target=plus.mapped(c);
+   assert Prism.violetWeight(target>>16&255,target>>8&255,target&255)==0;
+   int[] pixels=new int[120*160];
+   Arrays.fill(pixels,target);
+   byte[] raw=Regional.calibrated(pixels,100,70,false,false,false,64,65,true);
+   int red=0,blue=0;
+   for(int i=0;i<pixels.length;i++){
+    int n=Vision.ink(raw,i);
+    if(n==3)red++;
+    if(n==4)blue++;
+   }
+   assert red>pixels.length/2&&blue*6<red:Integer.toHexString(c)+" red="+red+" blue="+blue;
+  }
+  double last=0;
+  for(int b=30;b<=220;b++){
+   double w=Prism.violetWeight(220,30,b);
+   assert w>=last&&w-last<.03;
+   last=w;
+  }
+  assert last==1;
+ }
  static void violetChecks(){
   for(int c:new int[]{0xffed53d1,0xff7849d8,0xffe6c8dd,0xfff8dfef}){
    int r=c>>16&255,g=c>>8&255,b=c&255;
@@ -169,6 +195,7 @@ public class RegionalCheck {
   }
  }
  public static void main(String[] args){
+  redChecks();
   violetChecks();
   shadowRecovery();
   grayRamps();
