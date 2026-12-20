@@ -59,6 +59,37 @@ public class RegionalCheck {
    assert squared<36*segments:Integer.toHexString(c);
   }
  }
+ static void shadowRecovery(){
+  int[] patch=new int[25];
+  Arrays.fill(patch,Ultra.rgb(24,24,24));
+  assert Regional.shadowDetail(patch,5,2,2,24)==0;
+  patch[12]=Ultra.rgb(32,32,32);
+  assert Regional.shadowDetail(patch,5,2,2,32)==0;
+  for(int i=2;i<25;i+=5)patch[i]=patch[12];
+  assert Regional.shadowDetail(patch,5,2,2,32)>0;
+  patch[11]=Ultra.rgb(150,150,150);
+  assert Regional.shadowDetail(patch,5,2,2,32)==0;
+  int[] a=new int[120*160];
+  for(int v:new int[]{0,12,32,64}){
+   Arrays.fill(a,Ultra.rgb(v,v,v));
+   assert Arrays.equals(Regional.calibrated(a.clone(),100,85,false,false,false,64,0),
+                        Regional.calibrated(a.clone(),100,85,false,false,false,64,100));
+  }
+  for(int i=0;i<a.length;i++){
+   int v=24+(int)(8*Math.sin(i*Math.PI/6));
+   a[i]=Ultra.rgb(v,v,v);
+  }
+  byte[] off=Regional.calibrated(a.clone(),100,85,false,false,false,64,0);
+  byte[] on=Regional.calibrated(a.clone(),100,85,false,false,false);
+  int bright=0,dark=0;
+  for(int i=0;i<a.length;i++){
+   int change=Vision.ink(on,i)-Vision.ink(off,i);
+   if((a[i]&255)>24)bright+=change;else dark+=change;
+  }
+  assert bright>0&&bright>dark;
+  assert Arrays.equals(Regional.calibrated(a.clone(),100,85,false,false,true,64,0),
+                       Regional.calibrated(a.clone(),100,85,false,false,true,64,100));
+ }
  static void grayRamps(){
   int[] a=new int[300*400];
   for(int i=0;i<a.length;i++){
@@ -112,6 +143,7 @@ public class RegionalCheck {
   }
  }
  public static void main(String[] args){
+  shadowRecovery();
   grayRamps();
   assert Regional.DEFAULT_CUTOFF==64;
   for(int cutoff=16;cutoff<=128;cutoff++)for(int luma=0;luma<=255;luma++){

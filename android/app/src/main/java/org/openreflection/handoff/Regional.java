@@ -44,7 +44,7 @@ final class Regional {
     }
 
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart){
-        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false,DEFAULT_CUTOFF);
+        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false,DEFAULT_CUTOFF,DEFAULT_RECOVERY);
     }
 
     // Fade pale specular tones into paper white. A white target also
@@ -139,6 +139,7 @@ final class Regional {
     }
 
     // Scale outgoing diffusion only. Ease back to full strength at the selected cutoff.
+    static final int DEFAULT_RECOVERY=65;
     static final int DEFAULT_CUTOFF=64;
     static float shadowStrength(int luma,int cutoff){
         if(luma<=12)return .35f;
@@ -148,18 +149,46 @@ final class Regional {
     }
 
     static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered){
-        return calibrated(p,strength,edge,smart,anime,ordered,DEFAULT_CUTOFF);
+        return calibrated(p,strength,edge,smart,anime,ordered,DEFAULT_CUTOFF,DEFAULT_RECOVERY);
     }
 
     static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff){
-        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false,Math.max(16,Math.min(128,cutoff)));
+        return calibrated(p,strength,edge,smart,anime,ordered,cutoff,DEFAULT_RECOVERY);
+    }
+
+    // Coherent contrast across a 5x5 window. Opposite sides cancel
+    // unstructured noise. Ignore strong boundaries and deep black ink.
+    static float shadowDetail(int[] src,int w,int x,int y,int l){
+        if(l<=12||x<2||y<2||x+2>=w||y+2>=src.length/w)return 0;
+        int dx=0,dy=0,sum=0,similar=0;
+        for(int v=-2;v<=2;v++){
+            int center=(y+v)*w+x;
+            for(int u=-2;u<=2;u++){
+                int delta=Quality.luma(src[center+u])-l;
+                if(Math.abs(delta)>40)return 0;
+                if(Math.abs(delta)<=3)similar++;
+                sum+=delta;
+                dx+=Integer.signum(u)*delta;
+                dy+=Integer.signum(v)*delta;
+            }
+        }
+        if(similar<3)return 0; // Reject isolated bright pixels.
+        // Favour raised details so the troughs between them stay dark.
+        float contrast=Math.max(-sum*.4f,Math.max(Math.abs(dx),Math.abs(dy))*.1f);
+        float raised=Math.max(0f,Math.min(1f,.4f-sum*.02f));
+        float t=Math.max(0f,Math.min(1f,(contrast-2f)/10f));
+        return raised*t*t*(3-2*t)*Math.min(1f,(l-12)/8f);
+    }
+
+    static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff,int recovery){
+        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false,Math.max(16,Math.min(128,cutoff)),Math.max(0,Math.min(100,recovery)));
     }
 
     static byte[] gradients(int[] p,int strength,int edge,boolean mono,boolean smart){
-        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true,DEFAULT_CUTOFF);
+        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true,DEFAULT_CUTOFF,DEFAULT_RECOVERY);
     }
 
-    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff){
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff,int recovery){
         boolean regional=inks!=null&&!ordered&&!gradients;
         float[] adjustedInk=new float[3];
         int w=FrameTools.width(p),h=p.length/w;
@@ -346,7 +375,13 @@ final class Regional {
                     float inkY=(54*inks.component(win,0)+183*inks.component(win,1)+19*inks.component(win,2))/256f;
                     for(int k=0;k<3;k++)adjustedInk[k]+=inks.component(win,k)-inkY;
                 }
-                float diffusionPower=regional?power*shadowStrength(l,cutoff):power;
+                float diffusionPower=power;
+                if(regional){
+                    float scale=shadowStrength(l,cutoff);
+                    if(recovery>0&&!stroke&&l>12&&l<cutoff&&range>0)
+                        scale+=(1f-scale)*shadowDetail(src,w,x,y,l)*(recovery*.01f);
+                    diffusionPower=power*scale;
+                }
                 float redirect=adaptive&&total>0?Math.min(1.6f,original/total):1;
                 for(int j=0;j<kernel.length;j+=3){
                     if(weights[j/3]==0)continue;

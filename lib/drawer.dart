@@ -9,6 +9,7 @@ String settingTip(String key)=>switch(key){
       'Color'=>'Start with Standard. Compare skin tones and reds before sending.',
       'Dither'=>'Start with Automatic. Zoom in to judge grain in smooth areas.',
       'Table brightness'=>'Adjust midtones for this color table. Use 0% for the original colors. Black and white stay fixed.',
+      'Shadow detail recovery'=>'Restore texture in dark areas. Set to 0% for the original shadow handling.',
       'Shadow cutoff'=>'Full strength returns at this brightness (0–255). Raise it to reduce specks in lighter shadows.',
       'Strength'=>'Lower the strength to reduce visible dots. Check gradients for banding.',
       'Softness'=>'Soften strong edges and reduce halos before dithering.',
