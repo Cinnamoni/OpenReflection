@@ -18,7 +18,7 @@ final class PlusPack {
             throw new IOException("Expected a six-colour EI41 v1 .bin LUT (64 x 64 x 64)");
         try {
             // Remap both palette and selector order, then interpolate RGB targets.
-            return Panel.fromEI41(data).enhancedOfficial();
+            return Panel.fromEI41(data).importedGrid();
         } catch(IllegalArgumentException invalid){
             throw new IOException("Invalid LUT ink index",invalid);
         }

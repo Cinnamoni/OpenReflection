@@ -375,13 +375,13 @@ class _WorkspaceState extends State<Workspace>{
           toggle('fast','Fast Bluetooth transfer'),
           toggle('advanced','Advanced adjustments'),
           if(settings['privatePlus']==true)
-            rowTile(Icons.restore,'Restore built-in Standard+',()=>task(()async{
+            rowTile(Icons.delete_outline,'Remove imported LUT',()=>task(()async{
               await bridge.invokeMethod('removePlus');
               await load();
-            }),detail:tr('Local Standard+ table active')),
+            }),detail:tr('Imported table available')),
           rowTile(Icons.file_open_outlined,'Import .bin LUT',()=>task(()async{
               if(await bridge.invokeMethod<bool>('importPlus')==true)await load();
-            }),detail:'Standard+ · EI41 v1 · 64³'),
+            }),detail:'Imported · EI41 v1 · 64³'),
           toggle('officialSupport','Official support'),
           if(settings['officialSupport']==true&&settings['officialAvailable']!=true)
             ListTile(title:Text(tr('Install a compatible Reflection Frame app to use Official.'))),

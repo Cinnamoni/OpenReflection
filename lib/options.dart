@@ -23,20 +23,8 @@ const _sceneRecipes={
 };
 
 Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
-  final localPlus=name=='Standard+'&&catalog['privatePlus']==true;
-  if(name=='Official'||localPlus){
-    Map<String,num>? preset;
-    if(localPlus){
-      final color=(catalog['Color'] as List).indexOf('Standard+');
-      final id=(catalog['Profile'] as List).indexOf('Standard+');
-      final mode=(catalog['Dither'] as List).indexOf('Official');
-      if(color<1||id<1||mode<1)return null;
-      preset={...editorDefaults(color),'Profile':id,'Dither':mode,'Edges':0,
-        'Contrast':100,'Saturation':100,'Clarity':0,'Adaptive sharpening':0,
-        tableBrightnessKey(color):0};
-    }else{
-      preset=officialDefaults(catalog);
-    }
+  if(name=='Official'){
+    final preset=officialDefaults(catalog);
     if(preset==null||preset['Profile']==0)return null;
     // Keep the crop and independent brightness settings for other tables.
     return {...preset,

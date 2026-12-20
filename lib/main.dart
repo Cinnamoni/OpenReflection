@@ -35,6 +35,7 @@ final tableLevels={
   tableBrightnessKey(1):const [-15,15,-5],
   tableBrightnessKey(32):const [-15,15,-5], // Standard+
   tableBrightnessKey(33):const [-15,15,0], // Enhanced Official
+  tableBrightnessKey(35):const [-15,15,0], // Imported
   tableBrightnessKey(34):const [-15,15,0], // DKE 13.3
   tableBrightnessKey(16):const [-15,15,0],
   for(int id=18;id<=31;id++)tableBrightnessKey(id):const [-15,15,0],
@@ -411,7 +412,6 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
   }
   Map<String,num> get defaults=>{
     ...editorDefaults(catalog['defaultColor']),
-    if(catalog['privatePlus']==true)tableBrightnessKey(32):0,
   };
   @override void initState(){
     super.initState();

@@ -52,8 +52,6 @@ public class Main extends Activity {
  static final String[] labels=SpectraLooks.labels();
  private void loadProfile(){
   Panel[] next=OpenInk.tables(calibrated?paper:null);
-  Panel imported=PlusPack.load(getNoBackupFilesDir());
-  if(imported!=null)next[SpectraLooks.STANDARD_PLUS]=imported;
   profiles=next;
   panel=next[0];
  }

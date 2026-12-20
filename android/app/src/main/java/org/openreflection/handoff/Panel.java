@@ -2,10 +2,10 @@ package org.openreflection.handoff;
 final class Panel {
  private final byte[] data;
  private final float[] gain;
- private final boolean interpolate;
+ private final boolean interpolate,exact;
  // Share the ink model and colour grid. Only the 256 luma gains vary per edit.
  private Panel(Panel base,int amount){
-  interpolate=base.interpolate;data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
+  exact=base.exact;interpolate=base.interpolate;data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
   gain=new float[256];
   for(int y=0;y<256;y++){
    double weight=.2+.4*SpectraLooks.ramp(y/48.)+.4*SpectraLooks.ramp((y-48)/48.)
@@ -53,6 +53,11 @@ final class Panel {
   this(data,guard,styles,false);
  }
  private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate){
+  this(data,guard,styles,interpolate,false);
+ }
+ Panel importedGrid(){return new Panel(data,false,null,true,true);}
+ private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate,boolean exact){
+  this.exact=exact;
   this.interpolate=interpolate;
   gain=null;this.data=data;neutralGuard=guard;this.styles=styles;mappedInput=false;
  }
@@ -85,7 +90,7 @@ final class Panel {
  // AdaptiveColour already produced the targets. Reuse only the ink model.
  private final boolean mappedInput;
  private Panel(Panel base){
-  interpolate=false;gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
+  exact=false;interpolate=false;gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
  }
  private static class IdentityGrid {static final Panel table=new Panel(Prism.base());}
  static Panel mappedTargets(){return IdentityGrid.table;}
@@ -137,11 +142,13 @@ final class Panel {
  // codes wide. Cache exact endpoints and fractions for all byte values.
  private static class Axis {
   static final int[] lower=new int[256];
+  static final int[] width=new int[256],offset=new int[256];
   static final float[] fraction=new float[256];
   static {
    for(int v=0;v<256;v++){
     int i=Math.min(62,((v+1)*63-1)/255);
     int lo=i*255/63,hi=(i+1)*255/63;
+    width[v]=hi-lo;offset[v]=v-lo;
     lower[v]=i;
     fraction[v]=(v-lo)/(float)(hi-lo);
    }
@@ -155,9 +162,25 @@ final class Panel {
   float a=line(pos,b);
   return a+(line(pos+192,b)-a)*g;
  }
+ // Integer grid intervals are 4 or 5 codes wide. Keep the complete
+ // weighted sum (at most 255*125) until the single final rounding.
+ private int exactPlane(int p,int y,int dy,int z,int dz){
+  int a=(data[p]&255)*(dz-z)+(data[p+3]&255)*z;
+  int b=(data[p+192]&255)*(dz-z)+(data[p+195]&255)*z;
+  return a*(dy-y)+b*y;
+ }
  private int trilinear(int c){
   int r=c>>16&255,g=c>>8&255,b=c&255;
   int pos=MAP+3*((Axis.lower[r]<<12)+(Axis.lower[g]<<6)+Axis.lower[b]);
+  if(exact){
+   int dx=Axis.width[r],dy=Axis.width[g],dz=Axis.width[b],den=dx*dy*dz;
+   int x=Axis.offset[r],y=Axis.offset[g],z=Axis.offset[b],out=0xff000000;
+   for(int k=0;k<3;k++){
+    int a=exactPlane(pos+k,y,dy,z,dz),b2=exactPlane(pos+k+12288,y,dy,z,dz);
+    out|=((a*(dx-x)+b2*x+den/2)/den)<<(16-8*k);
+   }
+   return out;
+  }
   float x=Axis.fraction[r],y=Axis.fraction[g],z=Axis.fraction[b];
   int rgb=0xff000000;
   for(int k=0;k<3;k++){

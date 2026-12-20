@@ -76,13 +76,13 @@ For anime or drawn artwork, choose **Kuwahara + Jarvis**. Open the sliders besid
 
 Try **Serpentine Jarvis** for broad gradients, **Serpentine Sierra** for fine contours, or **Spectra Ostromoukhov** for tone-dependent diffusion. The latter interpolates sampled weights from [Ostromoukhov’s variable-coefficient method](https://www.iro.umontreal.ca/~ostrom/publications/pdf/SIGGRAPH01_varcoeffED.pdf) and uses the target luminance to share one kernel across the colour channels. All three use the selected calibration before diffusion and support Manga in black and white.
 
-## Local Standard+ colour table
+## Imported colour table
 
-In Settings, choose **Import .bin LUT** and select a Spectra 6 EI41 v1 binary table (1,048,626 bytes). The format contains a 32-byte header, six RGB inks, 64³ RGB targets and 64³ ink selectors. OpenReflection interpolates the targets trilinearly. Other binary formats and previous packed tables are unsupported. After upgrading, the built-in Standard+ is active until you import a compatible file.
+In Settings, choose **Import .bin LUT** and select a Spectra 6 EI41 v1 binary table (1,048,626 bytes). The format contains a 32-byte header, six RGB inks, 64³ RGB targets and 64³ ink selectors. OpenReflection interpolates the targets trilinearly. Other binary formats and previous packed tables are unsupported.
 
 The app validates the file before replacing the active table and saves it privately outside Android backups. Import again to replace it. No LUT file is bundled.
 
-Select **Profile → Standard+** to use the imported table at neutral brightness with Official dithering. This works offline with Official support disabled. Selecting only **Colours → Standard+** keeps the existing dithering method. Saved edits referencing Standard+ use the active table on this device. **Restore built-in Standard+** removes the imported copy and restores the original profile for future selections.
+Select **Colour calibration → Imported** to use the table with your chosen dithering method. The table has its own brightness control, initially neutral. **Remove imported LUT** deletes the private copy. Standard+ always uses the built-in table and its profile retains Adaptive Regional.
 
 ## Official dithering
 

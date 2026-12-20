@@ -8,7 +8,14 @@ class InstalledTableCheck {
         try {
             Panel p=PlusPack.install(dir,new java.io.ByteArrayInputStream(data));
             assert p.usesVerifiedGrid();
-            assert p.mapped(0x2060a0)==Panel.fromEI41(data).enhancedOfficial().mapped(0x2060a0);
+            assert SpectraLooks.slot(32)==SpectraLooks.STANDARD_PLUS;
+            assert SpectraLooks.slot(35)==SpectraLooks.names.length+3;
+            int[] order={0,1,2,3,5,4};
+            for(int n=0;n<262144;n++){
+                assert p.choose(n)==order[data[50+3*262144+n]];
+                int rgb=((n>>12)*255/63<<16)|((n>>6&63)*255/63<<8)|((n&63)*255/63);
+                for(int k=0;k<3;k++)assert p.target(rgb,k)==(data[50+3*n+k]&255);
+            }
             byte[] invalid=data.clone();
             invalid[0]='X';
             reject(dir,invalid);

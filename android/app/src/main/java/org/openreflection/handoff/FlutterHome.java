@@ -65,10 +65,10 @@ public final class FlutterHome extends TransferHost {
     }
     private Panel[] calibratedBank(int[] samples){
         Panel[] local=OpenInk.tables(samples);
-        if(privatePlus!=null)local[SpectraLooks.STANDARD_PLUS]=privatePlus;
         Panel[] all=Prism.append(local,official);
-        Panel[] result=Arrays.copyOf(all,all.length+1);
+        Panel[] result=Arrays.copyOf(all,all.length+2);
         result[all.length]=Dke133.TABLE;
+        result[all.length+1]=privatePlus;
         return result;
     }
     private synchronized Panel[] bank(){
@@ -100,6 +100,7 @@ public final class FlutterHome extends TransferHost {
         for(int i=1;i<Main.labels.length;i++)colors.add(Main.labels[i]);
         colors.add(official==null?"":"Enhanced Official"); // Stable colour ID 33
         colors.add(Dke133.NAME); // 34
+        colors.add(privatePlus==null?"":"Imported"); // 35
         out.put("frameLauncher",enabled&&InstalledFrame.launcher(this)!=null);
         out.put("Profile",profiles);
         out.put("Color",colors);
