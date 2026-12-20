@@ -53,6 +53,24 @@ Map<String,num> editorDefaults(int colour)=>{
     else if(colour!=16)...{'Saturation':105,'Contrast':102,'Sharpness':0,'Adaptive sharpening':5,'Clarity':3},
   };
 
+// Resolve the two pickers independently. Official dithering is built in
+// even when the optional Official colour table is unavailable.
+Map<String,num> standardDefaults(Map catalog){
+  final color=(catalog['Color'] as List?)?.indexOf('Standard')??-1;
+  final mode=(catalog['Dither'] as List?)?.indexOf('Official')??-1;
+  if(color<1||mode<1)return editorDefaults(catalog['defaultColor']??0);
+  return {...editorDefaults(color),'Dither':mode,'Strength':100,'Edges':0,
+    'Smart strength':0,'Saturation':99,'Contrast':100,'Brightness':0,
+    'Sharpness':0,'Adaptive sharpening':0,'Clarity':0,tableBrightnessKey(color):1};
+}
+
+Map<String,num> startupDefaults(Map catalog){
+  final color=catalog['defaultColor'];
+  if(color==0)return editorDefaults(0);
+  if(color==16)return officialDefaults(catalog)??editorDefaults(16);
+  return standardDefaults(catalog);
+}
+
 int availableProfile(num? value,Map catalog){
   final names=catalog['Profile'] as List?;
   final id=value?.toInt()??0;

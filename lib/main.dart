@@ -252,7 +252,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       // Reserve a neutral reference with the same framing and local corrections.
       add({...defaults,for(final k in values.keys)
         if(_framing.contains(k)||k.startsWith('@'))k:values[k]!,
-        if(values['Color']==0)'Color':0});
+        if(values['Color']==0)'Color':0},
+        mode:values['Color']!=0&&(catalog['Dither'] as List).contains('Official')?'Official':null);
       for(final item in rows){
         final row=item as Map;
         final base=settings(row);
@@ -410,9 +411,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       if(mounted&&run==autoRun)setState(()=>analysing=false);
     }
   }
-  Map<String,num> get defaults=>{
-    ...editorDefaults(catalog['defaultColor']),
-  };
+  Map<String,num> get defaults=>standardDefaults(catalog);
   @override void initState(){
     super.initState();
     flight=AnimationController(vsync:this,duration:const Duration(milliseconds:1850));
@@ -499,7 +498,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     if(!mounted)return;
     project=DateTime.now().microsecondsSinceEpoch.toString();
     optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
-    inspectMode=false;original=input;reference=null;referenceSettings=null;values={...defaults,if(look!=null)...migrateLook(look,catalog)};history.clear();
+    inspectMode=false;original=input;reference=null;referenceSettings=null;values={...startupDefaults(catalog),if(look!=null)...migrateLook(look,catalog)};history.clear();
     texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
   }
   Future<Uint8List?> snapshot()async{
@@ -725,10 +724,6 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     final baseline={...values};
     // Rendering and committing use identical settings, including profile resets.
     Map<String,num> candidate(int id){
-      if(key=='Profile'&&id==0){
-        return {...defaults,for(final field in ['rotation','flip','fill','zoom','x','y','paper'])
-          field:baseline[field]!,if(baseline['Color']==0)'Color':0};
-      }
       if(key=='Profile'){
         final recipe=sceneRecipe(list[id],catalog,baseline);
         if(recipe!=null)return recipe;

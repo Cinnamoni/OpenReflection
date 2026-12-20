@@ -5,6 +5,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Default pairs Standard with built-in Official even from Off or Legacy',(){
+    final colors=List<String>.filled(36,'')..[0]='Off'..[1]='Legacy'..[34]='Standard';
+    final catalog=<String,dynamic>{'Color':colors,'Profile':['Default','Legacy+',''],
+      'Dither':['Profile default','Atkinson','Official'],'defaultColor':34};
+    expect(app.officialDefaults(catalog),isNull);
+    expect(app.startupDefaults(catalog),app.standardDefaults(catalog));
+    for(final start in [0,1,34,35]){
+      final old=app.editorDefaults(start)..['zoom']=2..['PC-98']=1..['Dither']=1;
+      final result=app.sceneRecipe('Default',catalog,old)!;
+      for(final pair in {'Profile':0,'Color':34,'Dither':2,'Strength':100,
+          'Sharpness':0,'Adaptive sharpening':0,'Edges':0,'PC-98':0,
+          'Table brightness 34':1,'zoom':2}.entries){
+        expect(result[pair.key],pair.value,reason:pair.key);
+      }
+    }
+    catalog['defaultColor']=0;
+    expect(app.startupDefaults(catalog)['Color'],0);
+    colors[16]='Official';
+    catalog['defaultColor']=16;
+    expect(app.startupDefaults(catalog)['Color'],16);
+    expect(app.standardDefaults(catalog)['Color'],34);
+  });
   test('DKE defaults, subject recipes and saved table IDs remain independent',(){
     final colors=List<String>.filled(36,'')..[0]='Off'..[1]='Legacy'..[19]='Landscape'
       ..[20]='Cel Colour'..[31]='Skin Natural'..[32]='Legacy+'..[34]='Standard';

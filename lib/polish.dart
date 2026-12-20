@@ -72,7 +72,7 @@ const _nb=<String,String>{
   'Wide diffusion for gradients.':'Bred spredning for myke overganger.',
   'Fine edges and balanced shading.':'Fine kanter og balanserte skygger.',
   'Diffusion that varies with tone.':'Spredning tilpasset lysstyrken.',
-  'Balanced starting point.':'Balansert utgangspunkt.',
+  'Standard colours with full-strength Official dithering.':'Standard-farger med Official-rastrering på full styrke.',
   'Verified Official table with full-strength serpentine Floyd–Steinberg and no edge damping.':'Verifisert Official-tabell med sikksakkbasert Floyd–Steinberg på full styrke uten kantdemping.',
   'Measured DKE 13.3 colours with full-strength serpentine diffusion.':'Målte DKE 13,3-farger med sikksakkbasert feilspredning på full styrke.',
   'Legacy+ colours with the matching dithering preset.':'Legacy+ med tilpasset rastrering.',

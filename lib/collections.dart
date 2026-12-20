@@ -40,7 +40,15 @@ extension _Collections on _StudioState{
     final fields=sectionFields(group);
     final base=defaults;
     final patch={for(final key in fields)key:base[key]!};
-    if(group=='Looks'&&catalog['Profile'][values['Profile']]=='Manga')patch['Dither']=0;
+    if(group=='Looks'){
+      patch['Color']=base['Color']!;
+      patch['Dither']=base['Dither']!;
+      patch['PC-98']=0;
+    }
+    if(group=='Dither'&&catalog['Profile'][values['Profile']]=='Manga'){
+      final id=(catalog['Mono'] as List).indexOf('Official');
+      patch['Dither']=id<0?0:id;
+    }
     if(patch.keys.any((k)=>values[k]!=patch[k]))change(patch);
   }
 }

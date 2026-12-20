@@ -60,7 +60,7 @@ Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a 
 | **Adaptive** | Mixed scenes | Blends the six local styles using neighbourhood colour, brightness and detail |
 | **Night Glow** | City lights and dark illustrations | More visible shadow detail and brighter coloured lights |
 
-Standard is the default. All 14 derived tables use its measured palette and RGB grid. Adaptive blends six of these looks including Standard. Saved table IDs 1, 32 and 34 still select the original Prism, Prism+ and DKE tables respectively. Edits using a derived style pick up the new rendering.
+The Default profile pairs Standard with Official dithering at 100% strength. It works offline without the official app. Startup settings can override this for new photos. Selecting Default restores the pairing while keeping the crop. All 14 derived tables use its measured palette and RGB grid. Adaptive blends six of these looks including Standard. Saved table IDs 1, 32 and 34 still select the original Prism, Prism+ and DKE tables respectively. Edits using a derived style pick up the new rendering.
 
 People uses Skin Natural, Nature uses Landscape, Anime uses Cel Colour, and Seascape uses Standard with Adaptive Gradients. Cel Shade starts with Standard. The six scene presets retain their original subjects with more restrained adjustments to avoid stacking saturation on top of the colour table.
 

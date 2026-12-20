@@ -33,6 +33,11 @@ const _sceneRecipes={
 };
 
 Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
+  if(name=='Default'){
+    return {...standardDefaults(catalog),for(final entry in base.entries)
+      if(const ['rotation','flip','fill','zoom','x','y','paper'].contains(entry.key))
+        entry.key:entry.value};
+  }
   if(name=='Official'||name=='Paperless'){
     Map<String,num>? preset;
     if(name=='Paperless'){
@@ -41,10 +46,7 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
       // This diffusion mode uses the selected table's inks and selectors.
       final mode=(catalog['Dither'] as List).indexOf('Official');
       if(color<1||profile<1||mode<1)return null;
-      preset={...editorDefaults(color),'Profile':profile,'Dither':mode,
-        'Saturation':99,'Contrast':100,'Brightness':0,tableBrightnessKey(color):1,
-        'Edges':0,'Strength':100,'Smart strength':0,'Clarity':0,
-        'Sharpness':0,'Adaptive sharpening':0,'Lanczos3':1};
+      preset={...standardDefaults(catalog),'Profile':profile};
     }else{
       preset=officialDefaults(catalog);
     }

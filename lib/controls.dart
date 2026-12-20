@@ -40,7 +40,7 @@ String _optionNote(String category,String name){
     },
   };
   if(category=='Profile')return tr(switch(name){
-    'Default'=>'Balanced starting point.',
+    'Default'=>'Standard colours with full-strength Official dithering.',
     'Official'=>'Verified Official table with full-strength serpentine Floyd–Steinberg and no edge damping.',
     'Paperless'=>'Measured DKE 13.3 colours with full-strength serpentine diffusion.',
     'Legacy+'=>'Legacy+ colours with the matching dithering preset.',

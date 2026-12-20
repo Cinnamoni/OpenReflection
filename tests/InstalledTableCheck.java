@@ -112,6 +112,12 @@ class InstalledTableCheck {
         assert settings.strength==100&&settings.sharp==0&&settings.adaptiveSharp==0;
         assert settings.edges()==0&&!settings.smartStrength;
         assert Arrays.equals(table.raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
+        settings.selectTable(SpectraLooks.slot(34));
+        assert settings.selectedTable(bank)==Dke133.TABLE;
+        settings.tableBrightness=1;
+        assert Arrays.equals(Dke133.TABLE.brightness(1).raster(pixels.clone(),100,0),
+            settings.renderColor(pixels.clone(),bank,Studio.PAPER));
+        settings.tableBrightness=0;
         settings.selectTable(slot);
         assert Arrays.equals(enhanced.raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
         settings.selectTable(-1);
