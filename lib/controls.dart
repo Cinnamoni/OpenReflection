@@ -13,6 +13,7 @@ double controlHeight(BuildContext context)=>math.max(100.0,58+MediaQuery.textSca
 String _optionNote(String category,String name){
   if(category=='Color')return tr(_colourGuides[name]??(switch(name){
     'Off'=>'Bypass colour calibration.',
+    'Enhanced Official'=>'Smooth gradients with trilinear interpolation of the verified Official colour table.',
     'Official'=>'Use the verified Reflection Frame table.',
     _=>'Use the selected colour table.',
   }));

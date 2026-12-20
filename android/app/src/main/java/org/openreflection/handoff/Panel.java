@@ -39,6 +39,10 @@ final class Panel {
   }
   return new Panel(table);
  }
+ // Share the verified EI41 bytes. Only the RGB target lookup changes.
+ Panel enhancedOfficial(){
+  return new Panel(data,neutralGuard,null,true);
+ }
  private Panel(byte[] data){this(data,false);}
  final Panel[] styles;
  private Panel(byte[] data,boolean guard){this(data,guard,null);}

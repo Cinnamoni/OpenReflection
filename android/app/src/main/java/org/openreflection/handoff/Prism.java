@@ -8,9 +8,10 @@ final class Prism {
     static Panel base(){return Holder.TABLE;}
 
     static Panel[] append(Panel[] local,Panel official){
-        // Keep the optional Official slot reserved, even on a fresh install.
-        Panel[] all=java.util.Arrays.copyOf(local,local.length+1);
+        // Reserve both Official slots, even on a fresh install.
+        Panel[] all=java.util.Arrays.copyOf(local,local.length+2);
         all[local.length]=official;
+        if(official!=null)all[local.length+1]=official.enhancedOfficial();
         return all;
     }
 

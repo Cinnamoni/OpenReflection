@@ -84,13 +84,14 @@ For other methods, use **Sharpening** in the Dither menu to bypass both sharpeni
 
 ## Use Official settings
 
-Already have [Reflection Frame](https://play.google.com/store/apps/details?id=com.feibi.frame) installed? Turn on **Settings → Official support** and return to the editor. This switch is off by default. If it recognises the official app’s Spectra 6 Default v2 colour table, you’ll see **Official** in the editor.
+Already have [Reflection Frame](https://play.google.com/store/apps/details?id=com.feibi.frame) installed? Turn on **Settings → Official support** and return to the editor. This switch is off by default. If it recognises the official app’s Spectra 6 Default v2 colour table, you’ll see **Official** and **Enhanced Official** in the editor. Enhanced Official blends the eight surrounding RGB targets using trilinear interpolation. It retains the original ink references and selector and has a separate brightness control.
 
 | What you want | Where to tap |
 | --- | --- |
 | Apply the verified table and Official dithering preset while keeping framing | **Profile → Official** |
 | Start over with the full Official preset | **Looks → sliders icon → Official** |
 | Keep your crop and edits and change only the colour table | **Colours → Official** in Quick Edit, or **Color → Official** in Pro Edit |
+| Smooth gradients while keeping your current dithering method | **Colours → Enhanced Official** |
 | Start new photos with Official | Turn off **Settings → Start with calibration Off**, then enable **Start with Official** |
 | Use the manufacturer’s own image processing | **Tools → Open Reflection Frame**, then choose the original photo there |
 
@@ -100,7 +101,7 @@ OpenReflection reads the verified table from the installed app and keeps it in m
 
 OpenReflection builds each table once and applies one lookup per pixel. Turning Official support on or off leaves these colours unchanged. **Off** bypasses colour calibration.
 
-**Can’t find Official?** Check that support is on and the installed app has the supported table. Switching support off hides Official and the app shortcut, clears **Start with Official** and switches active Official edits to **Off**. Saved looks retain their settings for later use.
+**Can’t find Official?** Check that support is on and the installed app has the supported table. Switching support off hides both Official tables and the app shortcut, clears **Start with Official** and switches active Official edits to **Off**. Saved looks retain their settings for later use.
 
 ## Get more out of the editor
 

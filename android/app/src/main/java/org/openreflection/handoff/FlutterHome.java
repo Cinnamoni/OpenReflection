@@ -84,6 +84,7 @@ public final class FlutterHome extends TransferHost {
         colors.add(official==null?"":"Official");
         colors.add("");
         for(int i=1;i<Main.labels.length;i++)colors.add(Main.labels[i]);
+        colors.add(official==null?"":"Enhanced Official"); // Stable colour ID 33
         out.put("frameLauncher",enabled&&InstalledFrame.launcher(this)!=null);
         out.put("Profile",profiles);
         out.put("Color",colors);
@@ -130,7 +131,7 @@ public final class FlutterHome extends TransferHost {
             byte[] sample=Main.process(v,source,resized.clone(),canvas,new Canvas(canvas),-1,()->0,
                 prefs().getBoolean("measured",false),paper,tables);
             LabSheet.place(raw,sample,i,x,y);
-            Main.stamp(raw,i,(index<0?"Off":index==Main.labels.length?"Official":SpectraLooks.label(index,tables))+" / "+(v.auto?"Profile":Main.modeName(v.mode)));
+            Main.stamp(raw,i,(index<0?"Off":SpectraLooks.label(index,tables))+" / "+(v.auto?"Profile":Main.modeName(v.mode)));
         }
         return show(raw);
     }
@@ -622,7 +623,7 @@ public final class FlutterHome extends TransferHost {
         v.selectTable(SpectraLooks.slot(colourId));
         String brightnessKey="Table brightness "+colourId;
         v.tableBrightness=m.hasArgument(brightnessKey)?val(m,brightnessKey):(v.calibration==0||v.calibration==SpectraLooks.STANDARD_PLUS?-5:0);
-        if(v.calibration==Main.labels.length&&bank[v.calibration]==null)v.selectTable(-1);
+        if(v.calibration>=Main.labels.length&&v.selectedTable(bank)==null)v.selectTable(-1);
         v.filter=val(m,"Filter");v.texture=val(m,"Texture");
         v.sat=val(m,"Saturation");v.bright=val(m,"Brightness");
         v.contrast=val(m,"Contrast");v.sharp=val(m,"Sharpness");

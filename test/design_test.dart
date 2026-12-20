@@ -5,6 +5,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Enhanced Official remains independent of Official and requires its slot',(){
+    final colors=List<String>.filled(34,'')..[0]='Off'..[16]='Official'..[33]='Enhanced Official';
+    final catalog={'Profile':['Default'],'Dither':['Profile default'],'Color':colors,
+      'Filter':['Natural'],'Texture':['Off']};
+    final edit=app.editorDefaults(33)..['Table brightness 33']=5;
+    expect(app.portableLook(edit,catalog)['Color'],33);
+    expect(app.restoreEdit(edit,app.editorDefaults(1),catalog)['Table brightness 33'],5);
+    expect(edit['Table brightness 16'],0);
+    expect(app.officialDefaults(catalog)!['Color'],16);
+    colors[33]='';
+    expect(app.migrateLook(edit,catalog)['Color'],0);
+  });
   test('Official preset resolves the named dither and its controls are fixed',(){
     final colors=List<String>.filled(17,'')..[16]='Official';
     final catalog={'Color':colors,'Profile':['Default','Official'],

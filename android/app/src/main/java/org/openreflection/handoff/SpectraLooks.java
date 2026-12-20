@@ -23,11 +23,16 @@ final class SpectraLooks {
   "Soften red and yellow casts while preserving skin detail.",
   "Open up shadows, retain dark colours and smooth gradients."};
  static String[] labels(){return names.clone();}
- static String label(int i,Panel[] slots){return names[i];}
+ static String label(int i,Panel[] slots){
+  if(i==names.length)return "Official";
+  if(i==names.length+1)return "Enhanced Official";
+  return names[i];
+ }
  static double ramp(double x){return x<=0?0:x>=1?1:x*x*(3-2*x);}
  // Flutter IDs 2..15 and 17 are retired. Keep Official at 16.
  static int slot(int id){
   if(id==16)return names.length;
+  if(id==33)return names.length+1;
   if(id>=18&&id<17+names.length)return id-17;
   return id>0&&id<=17?0:-1;
  }

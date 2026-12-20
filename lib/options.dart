@@ -241,7 +241,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       if(starred(id))return -10000+stars.indexOf(name);
       if(profiles)return _profiles.indexOf(name);
       if(widget.category=='Dither')return finishRank(name,id);
-      if(widget.category=='Color'&&name=='Official')return -2;
+      if(widget.category=='Color'&&name=='Official')return -4;
+      if(widget.category=='Color'&&name=='Enhanced Official')return -3;
       if(widget.category=='Color'&&name=='Standard')return -2;
       if(widget.category=='Color'&&name=='Adaptive')return -1;
       return id*2;

@@ -22,9 +22,39 @@ class InstalledTableCheck {
         }
         Look settings=new Look();
         Look.frameDefault(settings,true);
-        Panel[] bank=OpenInk.tables(null);
-        bank=Arrays.copyOf(bank,bank.length+1);
-        bank[bank.length-1]=table;
+        Panel[] local=OpenInk.tables(null);
+        Panel[] bank=Prism.append(local,table);
+        int slot=SpectraLooks.slot(33);
+        assert Prism.append(local,null)[slot]==null;
+        assert bank[SpectraLooks.slot(16)]==table;
+        Panel enhanced=bank[slot];
+        assert SpectraLooks.label(slot,bank).equals("Enhanced Official");
+        for(int i=0;i<6;i++)for(int j=0;j<3;j++)
+            assert enhanced.component(i,j)==table.component(i,j);
+        for(int i=0;i<n;i++){
+            int c=Ultra.rgb((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63);
+            assert enhanced.mapped(c)==table.mapped(c);
+            assert enhanced.choose(i)==table.choose(i);
+        }
+        // Identity cube exercises all three axes and uneven grid intervals.
+        byte[] ramp=bytes.clone();
+        for(int i=0;i<n;i++)for(int j=0;j<3;j++)
+            ramp[50+3*i+j]=(byte)(((i>>(12-6*j))&63)*255/63);
+        Panel original=Panel.fromEI41(ramp),smoothRamp=original.enhancedOfficial();
+        int levels=0,previous=-1;
+        for(int i=0;i<256;i++){
+            int rgb=Ultra.rgb(i,255-i,(i*73)&255);
+            assert smoothRamp.mapped(rgb)==rgb;
+            int red=original.mapped(rgb)>>16&255;
+            if(previous!=red)levels++;
+            previous=red;
+        }
+        assert levels==64;
+        assert smoothRamp.brightness(-5).mapped(0xff808080)==0xff7a7a7a;
+        // Only the far corner is lit. Its weight at the midpoint is 1/8.
+        Arrays.fill(ramp,50,50+3*n,(byte)0);
+        ramp[50+3*(4096+64+1)]=(byte)240;
+        assert Panel.fromEI41(ramp).enhancedOfficial().mapped(0xff020202)==0xff1e0000;
         settings.selectEditorProfile(Profile.values().length+1,0);
         assert !settings.baselineMode();
         settings.selectEditorProfile(Profile.values().length+2,0);
@@ -43,6 +73,8 @@ class InstalledTableCheck {
         assert settings.strength==100&&settings.sharp==0&&settings.adaptiveSharp==0;
         assert settings.edges()==0&&!settings.smartStrength;
         assert Arrays.equals(table.raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
+        settings.selectTable(slot);
+        assert Arrays.equals(enhanced.raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
         settings.selectTable(-1);
         assert Arrays.equals(Panel.mappedTargets().raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
         settings.selectEditorProfile(Profile.MANGA.ordinal()+1,ExtraDither.mono.length+8+Serpentine.names.length);

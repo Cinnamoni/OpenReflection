@@ -101,6 +101,8 @@ const _nb=<String,String>{
   'Bold reds, pinks and violets for illustrated artwork.':'Kraftige røde, rosa og lilla toner for illustrasjoner.',
   'Light midtones and muted colours for watercolours.':'Lyse mellomtoner og dempede farger for akvareller.',
   'Lift shadow detail and preserve neon colours.':'Fremhev detaljer i skyggene og bevar neonfargene.',
+  'Enhanced Official':'Forbedret Official',
+  'Smooth gradients with trilinear interpolation of the verified Official colour table.':'Jevn ut fargeoverganger med trilineær interpolasjon av den verifiserte Official-fargetabellen.',
   'Official support':'Støtte for Official',
   'Install a compatible Reflection Frame app to use Official.':'Installer en kompatibel versjon av Reflection Frame for å bruke Official.',
   'Start with Official':'Start med Official',
