@@ -272,7 +272,12 @@ public class RegionalCheck {
     byte[] once=v.renderColor(src,tables,Studio.PAPER);
     int[] mapped=pixels.clone();
     Look.applyTable(mapped,tables[slot]);v.selectTable(-1);
-    assert Arrays.equals(once,v.renderColor(mapped,tables,Studio.PAPER));
+    // Compare one explicit lookup with the same ink selector. Switching
+    // calibration off would also turn off Standard+ pastel coverage.
+    byte[] expected=slot==SpectraLooks.STANDARD_PLUS
+        ?Regional.calibrated(mapped,v.strength,v.edges(),false,false,false,v.shadowCutoff,v.shadowRecovery,true)
+        :v.renderColor(mapped,tables,Studio.PAPER);
+    assert Arrays.equals(once,expected):"double mapping in slot "+slot;
   }
   v.profile=Profile.MANGA;
   for(byte q:v.renderColor(pixels,tables,Studio.PAPER))assert (q&0xee)==0;
