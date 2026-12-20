@@ -644,7 +644,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     });
     saveProject();
     final cached=miniatures[jsonEncode(values)];
-    if(cached!=null){proof=cached;gpu=false;texture=null;}else{draft(settledWidth);}
+    if(cached!=null){proof=cached;gpu=false;texture=null;}else{
+      // A new photo has no previous proof to show during the full render.
+      draft(proof==null&&texture==null?300:settledWidth);
+    }
     // Only the expensive final pass waits for the control to settle.
     timer=Timer(Duration(milliseconds:cached!=null?0:draftCost>95?120:65),()async{
       final clock=Stopwatch()..start();
