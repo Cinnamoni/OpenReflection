@@ -60,6 +60,84 @@ final class Regional {
             g+(int)Math.round((255-g)*lift),b+(int)Math.round((255-b)*lift));
     }
 
+    // Progressive blue-noise ranks. Fill the widest gaps, then remove the
+    // densest points to rank the lower half. Wrap distances at tile edges.
+    private static final class GrayNoise {
+        static final int SIDE=64,N=SIDE*SIDE;
+        static final float[] ranks=build();
+        static float at(int x,int y){return ranks[(y&63)*SIDE+(x&63)];}
+
+        static void update(float[] density,int i,int sign,float[] kernel){
+            int k=0;
+            for(int y=-5;y<=5;y++)for(int x=-5;x<=5;x++)
+                density[((i/SIDE+y)&63)*SIDE+((i+x)&63)]+=sign*kernel[k++];
+        }
+        static int extremum(boolean[] used,float[] density,boolean cluster){
+            int best=-1;
+            for(int i=0;i<N;i++)if(used[i]==cluster&&
+                (best<0||(cluster?density[i]>density[best]:density[i]<density[best])))best=i;
+            return best;
+        }
+        static float[] build(){
+            float[] kernel=new float[121],density=new float[N],rank=new float[N];
+            int k=0;
+            for(int y=-5;y<=5;y++)for(int x=-5;x<=5;x++)
+                kernel[k++]=(float)Math.exp(-(x*x+y*y)/4.5);
+            boolean[] used=new boolean[N];
+            java.util.Random rng=new java.util.Random(719);
+            for(int i=0;i<N;i++)density[i]=rng.nextFloat()*.0001f;
+            // Relax a random seed before ranking both tails.
+            for(int j=0;j<N/8;j++){
+                int i;
+                do{i=rng.nextInt(N);}while(used[i]);
+                used[i]=true;update(density,i,1,kernel);
+            }
+            for(int j=0;j<N;j++){
+                int a=extremum(used,density,true);
+                used[a]=false;update(density,a,-1,kernel);
+                int b=extremum(used,density,false);
+                used[b]=true;update(density,b,1,kernel);
+                if(a==b)break;
+            }
+            boolean[] seed=used.clone();
+            float[] initial=density.clone();
+            for(int j=N/8-1;j>=0;j--){
+                int i=extremum(used,density,true);
+                rank[i]=(j+.5f)/N;
+                used[i]=false;update(density,i,-1,kernel);
+            }
+            for(int j=N/8;j<N;j++){
+                int i=extremum(seed,initial,false);
+                rank[i]=(j+.5f)/N;
+                seed[i]=true;update(initial,i,1,kernel);
+            }
+            return rank;
+        }
+    }
+
+    // Project the tint onto the closest ink direction in the R-G, B-G plane.
+    // Limit coverage by available light and dark so the remaining black and
+    // white dots can still reproduce the target brightness.
+    static int grayInk(int target,Panel inks,float rank,int fallback,float strength){
+        int r=target>>16&255,g=target>>8&255,b=target&255;
+        if(r==g&&g==b)return fallback;
+        int best=fallback;
+        float error=(r-g)*(r-g)+(b-g)*(b-g),coverage=0;
+        for(int n=2;n<6;n++){
+            int ir=inks.component(n,0),ig=inks.component(n,1),ib=inks.component(n,2);
+            int a=ir-ig,d=ib-ig;
+            float amount=((r-g)*a+(b-g)*d)/(float)Math.max(1,a*a+d*d);
+            if(amount<=0)continue;
+            int y=Quality.luma(target),inkY=(54*ir+183*ig+19*ib+128)>>8;
+            amount=Math.min(amount,Math.min(y/(float)Math.max(1,inkY),(255-y)/(float)Math.max(1,255-inkY)));
+            float u=r-g-amount*a,v=b-g-amount*d;
+            if(u*u+v*v<error){
+                error=u*u+v*v;best=n;coverage=amount;
+            }
+        }
+        return rank<coverage*strength?best:fallback;
+    }
+
     // Scale outgoing diffusion only. Ease back to full strength at the selected cutoff.
     static final int DEFAULT_CUTOFF=64;
     static float shadowStrength(int luma,int cutoff){
@@ -143,6 +221,7 @@ final class Regional {
                     continue;
                 }
                 int win;
+                boolean grayResidual=false;
                 if(inks!=null){
                     // Already mapped once by Look. Use the same ink coordinates
                     // as Automatic for both quantization and the residual.
@@ -163,11 +242,19 @@ final class Regional {
                         adjustedInk[k]=Math.max(0,Math.min(255,v));
                         key=(key<<6)|(Render.clip((int)(adjustedInk[k]+jitter))>>2);
                     }
-                    if(SpectraRange.neutral(target)){
+                    int spread=Cartoon.spread(target>>16&255,target>>8&255,target&255);
+                    float mix=regional?(float)SpectraLooks.ramp((spread-8)/16.):1f;
+                    boolean gray=regional?mix<1&&GrayNoise.at(x+19,y+31)>=mix:SpectraRange.neutral(target);
+                    if(gray){
+                        grayResidual=regional;
                         grey=(54*adjustedInk[0]+183*adjustedInk[1]+19*adjustedInk[2])/256f;
                         if(target==-1||target==0xff000000)grey=target&255;
                         adjustedInk[0]=adjustedInk[1]=adjustedInk[2]=grey;
-                        win=grey>=127.5f?1:0;
+                        float amount=Math.min(1,power/100f);
+                        float noise=regional?(GrayNoise.at(x,y)-.5f)*64f*amount*Math.max(0,1-range/24f):0;
+                        win=grey+noise>=127.5f?1:0;
+                        if(regional&&spread>0)
+                            win=grayInk(target,inks,GrayNoise.at(y+7,39-x),win,amount);
                     }else{
                         win=inks.choose(key);
                         // Keep opposing pigments out of clean anime fills.
@@ -252,6 +339,12 @@ final class Regional {
                     }
                     total+=kernel[j+2]*gate;
                     weights[j/3]=gate;
+                }
+                // Tint coverage is already screened. Diffuse only its luma
+                // error to avoid sending the opposite tint to the next dot.
+                if(grayResidual&&win>1){
+                    float inkY=(54*inks.component(win,0)+183*inks.component(win,1)+19*inks.component(win,2))/256f;
+                    for(int k=0;k<3;k++)adjustedInk[k]+=inks.component(win,k)-inkY;
                 }
                 float diffusionPower=regional?power*shadowStrength(l,cutoff):power;
                 float redirect=adaptive&&total>0?Math.min(1.6f,original/total):1;

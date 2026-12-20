@@ -59,7 +59,60 @@ public class RegionalCheck {
    assert squared<36*segments:Integer.toHexString(c);
   }
  }
+ static void grayRamps(){
+  int[] a=new int[300*400];
+  for(int i=0;i<a.length;i++){
+   int v=32+i%300*192/300;
+   a[i]=Ultra.rgb(v,v,v);
+  }
+  byte[] ramp=Regional.calibrated(a.clone(),100,85,false,false,false);
+  assert Arrays.equals(ramp,Regional.calibrated(a.clone(),100,85,false,false,false));
+  for(int i=0;i<a.length;i++)assert Vision.ink(ramp,i)<=1;
+  for(int y:new int[]{96,128,160}){
+   Arrays.fill(a,Ultra.rgb(y,y,y));
+   byte[] raw=Regional.calibrated(a,100,85,false,false,false);
+   int white=0,energy=0;
+   for(int i=0;i<a.length;i++)white+=Vision.ink(raw,i);
+   assert Math.abs(255f*white/a.length-y)<2;
+   for(int x=0;x<299;x++)for(int row=0;row<384;row+=32){
+    int drift=0;
+    for(int j=0;j<32;j++){
+     int i=(row+j)*300+x;
+     drift+=Vision.ink(raw,i)-Vision.ink(raw,i+1);
+    }
+    energy+=drift*drift;
+   }
+   assert energy<36*299*12:"gray streaks "+y+" "+energy;
+  }
+  // Walk through the whole transition and check for abrupt coverage jumps.
+  double last=-1;
+  for(int span=6;span<=25;span++){
+   Arrays.fill(a,Ultra.rgb(128,128,128+span));
+   byte[] raw=Regional.calibrated(a,100,85,false,false,false);
+   int colored=0;
+   for(int i=0;i<a.length;i++)if(Vision.ink(raw,i)>1)colored++;
+   double fraction=colored/(double)a.length;
+   if(last>=0)assert Math.abs(fraction-last)<.12:"coverage jump "+span+" "+last+" "+fraction;
+   last=fraction;
+  }
+  for(int tone:new int[]{2,4}){
+   int previous=0;
+   for(int spread=0;spread<=8;spread++){
+    Arrays.fill(a,tone==2?Ultra.rgb(128,128,128-spread):Ultra.rgb(128,128,128+spread));
+    byte[] raw=Regional.calibrated(a,100,85,false,false,false);
+    int count=0;
+    for(int i=0;i<a.length;i++){
+     int ink=Vision.ink(raw,i);
+     assert ink<=1||ink==tone;
+     if(ink==tone)count++;
+    }
+    if(spread>0)assert count>previous&&count-previous<a.length/30;
+    previous=count;
+   }
+  }
+ }
  public static void main(String[] args){
+  grayRamps();
   assert Regional.DEFAULT_CUTOFF==64;
   for(int cutoff=16;cutoff<=128;cutoff++)for(int luma=0;luma<=255;luma++){
    float scale=Regional.shadowStrength(luma,cutoff);
