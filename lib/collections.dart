@@ -26,7 +26,7 @@ extension _Collections on _StudioState{
   List<String> sectionFields(String group)=>switch(group){
       'Frame'=>['x','y','zoom','rotation','flip','fill','Border','Lanczos3'],
       'Looks'=>['Profile','Filter','Texture','Texture mix'],
-      'Color'=>['Color','OLED lift','Saturation',...details.keys.skip(7),for(int i=0;i<27;i++)'mix$i'],
+      'Color'=>['Color',...tableLevels.keys,'OLED lift','Saturation',...details.keys.skip(7),for(int i=0;i<27;i++)'mix$i'],
       'Dither'=>['Dither','Smoothing','Strength','Shadow cutoff','White penalty','Jitter suppression','Edges','Smart strength','Pattern size','PC-98','Pixel size'],
       _=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity','Exposure','S-curve','Lab range','Text protection'],
     };

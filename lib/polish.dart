@@ -203,6 +203,8 @@ const _nb=<String,String>{
   'Brightness':'Lysstyrke','Saturation':'Metning','Contrast':'Kontrast','Sharpness':'Skarphet','Adaptive sharpening':'Adaptiv skarphet',
   'Softness':'Mykhet','Soften strong edges and reduce halos before dithering.':'Myk opp tydelige kanter og demp lysringer før rastrering.',
   'Smoothing':'Utjevning','Strength':'Styrke','Shadow cutoff':'Skyggegrense',
+  'Table brightness':'Lysstyrke for fargetabell',
+  'Adjust midtones for this color table. Use 0% for the original colors. Black and white stay fixed.':'Juster mellomtonene for denne fargetabellen. Bruk 0 % for opprinnelige farger. Svart og hvitt beholdes.',
   'White penalty':'Demp hvitt','Jitter suppression':'Støydemping',
   'Discourage white dots in shadows. High values can hide dark detail.':'Reduser hvite prikker i skygger. Høye verdier kan skjule mørke detaljer.',
   'Reduce random variation in smooth shadows. High values can reveal repeating patterns.':'Demp tilfeldig variasjon i jevne skygger. Høye verdier kan gi synlige mønstre.',

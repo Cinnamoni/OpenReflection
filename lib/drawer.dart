@@ -10,6 +10,7 @@ String settingTip(String key)=>switch(key){
       'Dither'=>'Start with Automatic. Zoom in to judge grain in smooth areas.',
       'White penalty'=>'Discourage white dots in shadows. High values can hide dark detail.',
       'Jitter suppression'=>'Reduce random variation in smooth shadows. High values can reveal repeating patterns.',
+      'Table brightness'=>'Adjust midtones for this color table. Use 0% for the original colors. Black and white stay fixed.',
       'Shadow cutoff'=>'Full strength returns at this brightness (0–255). Raise it to reduce specks in lighter shadows.',
       'Strength'=>'Lower the strength to reduce visible dots. Check gradients for banding.',
       'Softness'=>'Soften strong edges and reduce halos before dithering.',

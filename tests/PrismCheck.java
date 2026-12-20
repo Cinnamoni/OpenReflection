@@ -18,8 +18,28 @@ class PrismCheck {
         }
         return reds*100./p.length;
     }
+    static void brightness(Panel[] tables){
+        for(Panel table:tables){
+            assert table.brightness(0)==table;
+            Panel dim=table.brightness(-5),lift=table.brightness(15);
+            assert dim.compensate(0xff808080)==0xff7a7a7a;
+            assert lift.compensate(0xff808080)==0xff939393;
+            for(Panel p:new Panel[]{dim,lift}){
+                assert p.compensate(-1)==-1&&p.compensate(0xff000000)==0xff000000;
+                int c=0xff997755;
+                assert p.mapped(c)==p.compensate(table.mapped(c));
+                for(int k=0;k<3;k++)assert p.target(c,k)==(p.mapped(c)>>(16-8*k)&255);
+            }
+            int[] a=new int[120*160],b=new int[a.length];
+            Arrays.fill(a,0xff889999);Arrays.fill(b,0xff889999);
+            Look.applyTable(a,table);Look.applyTable(b,dim);
+            assert a[0]!=b[0];
+            for(int i=0;i<a.length;i++)assert b[i]==dim.compensate(a[i]);
+        }
+    }
     public static void main(String[] args){
         Panel[] local=OpenInk.tables(null);
+        brightness(local);
         Panel[] offline=Prism.append(local,null),online=Prism.append(local,local[2]);
         int id=0;
         assert offline[local.length]==null&&online[local.length]==local[2];

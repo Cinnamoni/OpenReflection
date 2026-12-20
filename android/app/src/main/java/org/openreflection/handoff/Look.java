@@ -40,13 +40,20 @@ class Look {
   int[] mixer;
   static final int REGIONAL=101,ORDERED=102,GRADIENTS=103;
   int calibration=-1;
+  int tableBrightness;
+  private Panel renderingTable(Panel[] panels){
+   Panel table=selectedTable(panels);
+   return table==null?null:table.brightness(tableBrightness);
+  }
   int oled;boolean smartStrength;
   int shadowCutoff=Regional.DEFAULT_CUTOFF,whitePenalty,jitterSuppression;
   void resetDither(){
    softness=35;smoothing=InkWash.DEFAULT;auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
   }
   static void applyTable(int[] pixels,Panel map){
-   if(map!=null&&map.styles!=null){AdaptiveColour.apply(pixels,map.styles);return;}
+   if(map!=null&&map.styles!=null){AdaptiveColour.apply(pixels,map.styles);
+    for(int i=0;i<pixels.length;i++)pixels[i]=map.compensate(pixels[i]);
+    return;}
    if(map!=null)for(int i=0;i<pixels.length;i++){
     if((i&4095)==0)FrameTools.checkpoint(0);
     pixels[i]=map.mapped(pixels[i]);
@@ -54,11 +61,11 @@ class Look {
   }
   void preparePC(int[] pixels,Panel[] panels){
    Quality.adaptive(pixels,adaptiveSharp);
-   applyTable(pixels,selectedTable(panels));
+   applyTable(pixels,renderingTable(panels));
    Pixel.pc(pixels,block,strength);
   }
   byte[] renderColor(int[] pixels,Panel[] panels,int[] paper){
-   Panel map=selectedTable(panels);
+   Panel map=renderingTable(panels);
    if(pc){
     preparePC(pixels,panels);
     return Render.raster(pixels,5,strength,edge);

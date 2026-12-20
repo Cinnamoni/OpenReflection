@@ -36,7 +36,7 @@ int finishRank(String name,int index){
 }
 
 extension _Labels on _StudioState {
-  String sectionName(String key)=>tr(proEdit?key:(_simpleTitles[key]??key));
+  String sectionName(String key)=>tr(isTableBrightness(key)?'Table brightness':proEdit?key:(_simpleTitles[key]??key));
   String currentName(String key)=>optionName(key,options(key)[values[key]!.toInt()],proEdit);
 }
 

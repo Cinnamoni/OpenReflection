@@ -621,7 +621,10 @@ public final class FlutterHome extends TransferHost {
         }
         v.auto=id<0;
         v.mode=v.auto?(selected==0?Look.BASE:0):id;
-        v.selectTable(SpectraLooks.slot(val(m,"Color")));
+        int colourId=val(m,"Color");
+        v.selectTable(SpectraLooks.slot(colourId));
+        String brightnessKey="Table brightness "+colourId;
+        v.tableBrightness=m.hasArgument(brightnessKey)?val(m,brightnessKey):(v.calibration==0?-5:0);
         if(v.calibration==Main.labels.length&&bank[v.calibration]==null)v.selectTable(-1);
         v.filter=val(m,"Filter");v.texture=val(m,"Texture");
         v.sat=val(m,"Saturation");v.bright=val(m,"Brightness");

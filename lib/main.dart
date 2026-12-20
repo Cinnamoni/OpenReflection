@@ -28,7 +28,16 @@ part 'gallery.dart';
 part 'collections.dart';
 part 'project_state.dart';
 const bridge = MethodChannel('org.openreflection/studio');
-const adjustments = {
+String tableBrightnessKey(int id)=>'Table brightness $id';
+bool isTableBrightness(String key)=>key.startsWith('Table brightness ');
+// Stable colour IDs. Official occupies 16 and local styles start at 18.
+final tableLevels={
+  tableBrightnessKey(1):const [-15,15,-5],
+  tableBrightnessKey(16):const [-15,15,0],
+  for(int id=18;id<=31;id++)tableBrightnessKey(id):const [-15,15,0],
+};
+final adjustments = {
+  ...tableLevels,
   'Brightness': [-60,60,0], 'Contrast': [40,160,100],
   'Saturation': [0,200,100], 'Sharpness': [0,100,0], 'Adaptive sharpening':[0,100,0],
   'Clarity': [0,100,0], 'Strength': [0,100,100], 'Shadow cutoff':[16,128,64],
@@ -186,7 +195,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       if(!mounted||!editing||ticket!=generation||run!=autoRun||rows==null||rows.isEmpty)return;
       Map<String,num> settings(Map row){
         final result={...defaults,
-          for(final k in values.keys)if(_framing.contains(k)||k.startsWith('@')) k:values[k]!,
+          for(final k in values.keys)if(_framing.contains(k)||k.startsWith('@')||isTableBrightness(k)) k:values[k]!,
           for(final k in sliders.keys)if(row[k] is num) k:row[k] as num};
         int index(String key,String name){
           final id=(catalog[key] as List).indexOf(name);

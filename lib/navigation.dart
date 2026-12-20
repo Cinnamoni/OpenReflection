@@ -33,7 +33,7 @@ extension _Navigation on _StudioState {
   List<String> commands(String group)=>switch(group){
     'Frame'=>['Border','Lanczos3'],
     'Looks'=>['Profile',if(officialDefaults(catalog)!=null)'Official','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
-    'Color'=>['Color','Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
+    'Color'=>['Color',if(values['Color']!=0)tableBrightnessKey(values['Color']!.toInt()),'Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
     'Dither'=>['Dither',if((method=='Silk'||method=='Adaptive Gradients')&&values['PC-98']!=1)'Softness',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(method=='Adaptive regional'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga')...['Shadow cutoff','White penalty','Jitter suppression'],if(!proEdit&&values['PC-98']!=1&&const ['Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method))'Pattern size',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
     'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity',
       if(proEdit)...['Selective','Exposure','S-curve','Lab range','Text protection']],
@@ -66,7 +66,7 @@ extension _Navigation on _StudioState {
                 key=='Official'?'Reset all edits and framing. Uses the verified table with OpenReflection rendering.':
                 key=='Open Reflection Frame'?'Choose the original photo there to use the manufacturer’s renderer.':
                 key=='Report'?'Rendering diagnostics':null);
-            final label=key=='Edit mode'?(proEdit?'Pro Edit':'Quick Edit'):key=='Color'?'Color calibration':
+            final label=isTableBrightness(key)?'Table brightness':key=='Edit mode'?(proEdit?'Pro Edit':'Quick Edit'):key=='Color'?'Color calibration':
               key=='Dither'?'Dithering method':key;
             final changed=modified(key);
             final active=key==tab||tab=='Adjust'&&key==adjust;

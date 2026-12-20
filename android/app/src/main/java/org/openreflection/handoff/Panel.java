@@ -1,6 +1,27 @@
 package org.openreflection.handoff;
 final class Panel {
  private final byte[] data;
+ private final float[] gain;
+ // Share the ink model and colour grid. Only the 256 luma gains vary per edit.
+ private Panel(Panel base,int amount){
+  data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
+  gain=new float[256];
+  for(int y=0;y<256;y++){
+   double weight=.2+.4*SpectraLooks.ramp(y/48.)+.4*SpectraLooks.ramp((y-48)/48.)
+       -.6*SpectraLooks.ramp((y-176)/48.)-.4*SpectraLooks.ramp((y-224)/31.);
+   gain[y]=(float)(1+amount*.01*weight);
+  }
+ }
+ Panel brightness(int amount){
+  return amount==0?this:new Panel(this,Math.max(-15,Math.min(15,amount)));
+ }
+ int compensate(int c){
+  if(gain==null)return c;
+  float k=gain[Quality.luma(c)];
+  int r=c>>16&255,g=c>>8&255,b=c&255;
+  if(k>1)k=Math.min(k,255f/Math.max(1,Math.max(r,Math.max(g,b))));
+  return Ultra.rgb(Math.round(r*k),Math.round(g*k),Math.round(b*k));
+ }
  private static final int MAP=18, INDEX=MAP+3*262144;
  private final boolean neutralGuard;
  // Convert EI41 palette and selector ordering together. The RGB grid is untouched.
@@ -21,7 +42,7 @@ final class Panel {
  final Panel[] styles;
  private Panel(byte[] data,boolean guard){this(data,guard,null);}
  private Panel(byte[] data,boolean guard,Panel[] styles){
-  this.data=data;neutralGuard=guard;this.styles=styles;mappedInput=false;
+  gain=null;this.data=data;neutralGuard=guard;this.styles=styles;mappedInput=false;
  }
  static Panel adaptive(Panel[] slots){
   Panel[] styles=java.util.Arrays.copyOf(slots,6);
@@ -52,7 +73,7 @@ final class Panel {
  // AdaptiveColour already produced the targets. Reuse only the ink model.
  private final boolean mappedInput;
  private Panel(Panel base){
-  data=base.data;neutralGuard=true;styles=null;mappedInput=true;
+  gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
  }
  private static class IdentityGrid {static final Panel table=new Panel(Prism.base());}
  static Panel mappedTargets(){return IdentityGrid.table;}
@@ -100,9 +121,9 @@ final class Panel {
  int mapped(int c){
   if(mappedInput)return c;
   int pos=MAP+3*index(c);
-  return 0xff000000|(data[pos]&255)<<16|(data[pos+1]&255)<<8|(data[pos+2]&255);
+  return compensate(0xff000000|(data[pos]&255)<<16|(data[pos+1]&255)<<8|(data[pos+2]&255));
  }
- int target(int c,int k){return mappedInput?(c>>(16-8*k)&255):data[MAP+3*index(c)+k]&255;}
+ int target(int c,int k){if(gain!=null)return mapped(c)>>(16-8*k)&255;return mappedInput?(c>>(16-8*k)&255):data[MAP+3*index(c)+k]&255;}
  int choose(int key){return data[INDEX+key];}
  int component(int n,int k){return data[3*n+k]&255;}
  // Diffuse in calibrated colour space. Keep the preview and E13 wire codes in Photo order.
@@ -120,9 +141,9 @@ final class Panel {
    if(w!=16)FrameTools.checkpoint(y);
    int dir=(y%2==0)?1:-1;
    for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
-    int i=y*w+x,p=(x+1)*3,c=pixels[i],base=MAP+3*index(c),key=0;
+    int i=y*w+x,p=(x+1)*3,c=pixels[i],target=mapped?c:mapped(c),key=0;
     for(int k=0;k<3;k++){
-     float value=(mapped?(c>>(16-8*k)&255):(data[base+k]&255))+row[p+k];
+     float value=(target>>(16-8*k)&255)+row[p+k];
      rgb[k]=Math.max(0,Math.min(255,value));
      key=(key<<6)|((int)rgb[k]>>2);
     }
