@@ -82,6 +82,7 @@ Already have [Reflection Frame](https://play.google.com/store/apps/details?id=co
 
 | What you want | Where to tap |
 | --- | --- |
+| Apply the verified table and Official dithering preset while keeping framing | **Profile → Official** |
 | Start over with the full Official preset | **Looks → sliders icon → Official** |
 | Keep your crop and edits and change only the colour table | **Colours → Official** in Quick Edit, or **Color → Official** in Pro Edit |
 | Start new photos with Official | Turn off **Settings → Start with calibration Off**, then enable **Start with Official** |

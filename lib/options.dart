@@ -1,7 +1,7 @@
 part of 'main.dart';
 
 // Filter by name, preserving IDs for shared looks, undo and old projects.
-const _profiles=['Default','Standard+','Anime','Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default','Standard+','Official','Anime','Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
@@ -23,6 +23,16 @@ const _sceneRecipes={
 };
 
 Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
+  if(name=='Official'){
+    final preset=officialDefaults(catalog);
+    if(preset==null||preset['Profile']==0)return null;
+    // Keep the crop and independent brightness settings for other tables.
+    return {...preset,
+      for(final entry in base.entries)
+        if(const ['rotation','flip','fill','zoom','x','y','paper','Border'].contains(entry.key)||
+            (isTableBrightness(entry.key)&&entry.key!=tableBrightnessKey(preset['Color']!.toInt())))
+          entry.key:entry.value};
+  }
   final recipe=_sceneRecipes[name];
   if(recipe==null)return null;
   final profile=(catalog['Profile'] as List).indexOf(name);

@@ -445,6 +445,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         tags=jsonDecode(data?['projectTags']??'{}');
         catalog=data!;norwegian=catalog["norwegian"]==true;shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
         for(final edit in [values,...history,...future,if(referenceSettings!=null)referenceSettings!]){
+          if(edit['Profile']!=null)edit['Profile']=availableProfile(edit['Profile'],catalog);
           if(edit['Color']!=null)edit['Color']=_colourId(edit['Color']!.toInt(),catalog['Color']);
         }
         proEdit=prefs?['proEdit']??advanced;

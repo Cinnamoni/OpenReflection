@@ -5,6 +5,27 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Official profile needs both verified slots and resets rendering while keeping framing',(){
+    final colors=List<String>.filled(17,'')..[0]='Off'..[16]='Official';
+    final profiles=['Default','Standard+','Official'];
+    final catalog={'Profile':profiles,'Color':colors,'Dither':['Profile default']};
+    final base=<String,num>{...app.editorDefaults(0),'PC-98':1,'Dither':4,'Edges':80,
+      'Strength':47,'Smart strength':1,'zoom':2,'rotation':1,'Table brightness 16':10,
+      'Table brightness 32':-8,'@count':2};
+    final v=app.sceneRecipe('Official',catalog,base)!;
+    expect(v['Profile'],2);expect(v['Color'],16);
+    expect(v['zoom'],2);expect(v['rotation'],1);expect(v['Table brightness 32'],-8);
+    expect(v['Strength'],100);expect(v['Lanczos3'],1);expect(v.containsKey('@count'),isFalse);
+    for(final k in ['Edges','Dither','Smart strength','PC-98','Table brightness 16',
+        'Sharpness','Adaptive sharpening','Clarity'])expect(v[k],0,reason:k);
+    profiles[2]='';
+    expect(app.sceneRecipe('Official',catalog,base),isNull);
+    colors[16]='';
+    final restored=app.migrateLook(v,catalog);
+    expect(restored['Profile'],0);expect(restored['Color'],0);
+    profiles[2]='Official';
+    expect(app.sceneRecipe('Official',catalog,base),isNull);
+  });
   test('Old Prism and retired styles map to Standard, disabled Official to Off',(){
     final colors=['Off','Standard',...List.filled(16,''),'Portrait Soft','Landscape','Cel Colour','Pastel Wash','Night Glow'];
     final catalog={'Profile':['Default'],'Dither':['Profile default'],'Texture':['Off'],

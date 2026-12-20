@@ -75,6 +75,7 @@ public final class FlutterHome extends TransferHost {
         }
         // Append a recipe ID without shifting saved profile ordinals.
         profiles.add("Standard+");
+        profiles.add(official==null?"":"Official");
         out.put("full",full);
         colors.add("Off");
         colors.add(Main.labels[0]);
@@ -608,12 +609,7 @@ public final class FlutterHome extends TransferHost {
         if(m.hasArgument("Shadow cutoff"))v.shadowCutoff=val(m,"Shadow cutoff");
         if(m.hasArgument("Shadow detail recovery"))v.shadowRecovery=val(m,"Shadow detail recovery");
         v.smartStrength=m.hasArgument("Smart strength")&&val(m,"Smart strength")==1;
-        int selected=val(m,"Profile");
-        Profile[] profiles=Profile.values();
-        v.profile=selected==profiles.length+1?Profile.STANDARD:profiles[Math.max(0,selected-1)];
-        int[] choices=v.profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
-        int index=val(m,"Dither");
-        int id=Serpentine.fromPicker(choices,index);
+        v.selectEditorProfile(val(m,"Profile"),val(m,"Dither"));
         for(int k=0;k<27;k++){
             Number amount=m.argument("mix"+k);
             if(amount!=null&&amount.intValue()!=0){
@@ -621,8 +617,6 @@ public final class FlutterHome extends TransferHost {
                 v.mixer[k]=amount.intValue();
             }
         }
-        v.auto=id<0;
-        v.mode=v.auto?(selected==0?Look.BASE:0):id;
         int colourId=val(m,"Color");
         v.selectTable(SpectraLooks.slot(colourId));
         String brightnessKey="Table brightness "+colourId;

@@ -87,7 +87,13 @@ class _LabState extends State<_Lab>{
             if(index==null)return;
             setState((){
               config[key]=index;config['PC-98']=0;
-              if(key=='Profile')config['Dither']=0;
+              if(key=='Profile'){
+                config['Dither']=0;
+                if(widget.catalog['Profile'][index]=='Official'){
+                  final preset=sceneRecipe('Official',widget.catalog,config);
+                  if(preset!=null)config..clear()..addAll(preset);
+                }
+              }
               images[active]=null;
             });
             refresh(active);

@@ -25,7 +25,12 @@ class InstalledTableCheck {
         Panel[] bank=OpenInk.tables(null);
         bank=Arrays.copyOf(bank,bank.length+1);
         bank[bank.length-1]=table;
-        settings.selectTable(bank.length-1);
+        settings.selectEditorProfile(Profile.values().length+1,0);
+        assert !settings.baselineMode();
+        settings.selectEditorProfile(Profile.values().length+2,0);
+        settings.selectTable(SpectraLooks.slot(16));
+        assert settings.baselineMode()&&settings.selectedTable(bank)==table;
+        assert settings.strength==100&&settings.edges()==0;
         int[] pixels=new int[120*160];
         for(int i=0;i<pixels.length;i++)pixels[i]=0xff000000|(i*78233&0xffffff);
         assert Arrays.equals(table.raster(pixels.clone(),100,0),settings.renderColor(pixels,bank,Studio.PAPER));

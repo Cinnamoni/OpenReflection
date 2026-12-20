@@ -37,7 +37,8 @@ Map<String,num> migrateLook(Map input,Map catalog){
   final colours=catalog['Color'] as List;
   if(colour!=null)result['Color']=_colourId(colour,colours);
   final id=result['Dither']?.toInt();
-  final profile=result['Profile']?.toInt()??0;
+  final profile=availableProfile(result['Profile'],catalog);
+  if(result.containsKey('Profile'))result['Profile']=profile;
   final names=catalog[catalog['Profile'][profile]=='Manga'?'Mono':'Dither'] as List;
   if(id!=null&&(id<0||id>=names.length||names[id]==''))result['Dither']=0;
   return result;
@@ -51,8 +52,17 @@ Map<String,num> editorDefaults(int colour)=>{
     if(colour!=16)...{'Saturation':105,'Contrast':102,'Sharpness':0,'Adaptive sharpening':5,'Clarity':3},
   };
 
+int availableProfile(num? value,Map catalog){
+  final names=catalog['Profile'] as List?;
+  final id=value?.toInt()??0;
+  return names!=null&&id>=0&&id<names.length&&names[id]!=''?id:0;
+}
+
 Map<String,num>? officialDefaults(Map catalog){
   final index=(catalog['Color'] as List).indexOf('Official');
-  return index>0?{...editorDefaults(index),'Saturation':100,'Contrast':100,
+  final profile=(catalog['Profile'] as List?)?.indexOf('Official')??-1;
+  return index>0?{...editorDefaults(index),'Profile':profile>0?profile:0,
+    'Dither':0,'Strength':100,'Edges':0,'Smart strength':0,'Lanczos3':1,
+    tableBrightnessKey(index):0,'Saturation':100,'Contrast':100,
     'Sharpness':0,'Adaptive sharpening':0,'Clarity':0}:null;
 }
