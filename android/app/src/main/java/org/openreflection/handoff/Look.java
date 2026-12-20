@@ -41,6 +41,7 @@ class Look {
   static final int REGIONAL=101,ORDERED=102,GRADIENTS=103;
   int calibration=-1;
   int oled;boolean smartStrength;
+  int shadowCutoff=Regional.DEFAULT_CUTOFF;
   void resetDither(){
    softness=35;smoothing=InkWash.DEFAULT;auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
   }
@@ -81,7 +82,7 @@ class Look {
     if(softEdges())Silk.soften(pixels,softness);
     if(mode==Silk.MODE)return Silk.render(pixels,strength,edges(),profile==Profile.MANGA,smartStrength);
     if(mode==GRADIENTS)return Regional.gradients(pixels,strength,edges(),profile==Profile.MANGA,smartStrength);
-    if(profile!=Profile.MANGA)return Regional.calibrated(pixels,strength,edges(),smartStrength,profile==Profile.ANIME,mode==ORDERED);
+    if(profile!=Profile.MANGA)return Regional.calibrated(pixels,strength,edges(),smartStrength,profile==Profile.ANIME,mode==ORDERED,shadowCutoff);
     if(smartStrength)return Regional.smart(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME,mode==ORDERED);
     if(mode==ORDERED)return Regional.ordered(pixels,strength,edges(),profile==Profile.MANGA);
     return Regional.raster(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME);

@@ -8,6 +8,7 @@ String settingTip(String key)=>switch(key){
       'Profile'=>'Start with Default. Try Anime for line art or People for portraits.',
       'Color'=>'Start with Standard. Compare skin tones and reds before sending.',
       'Dither'=>'Start with Automatic. Zoom in to judge grain in smooth areas.',
+      'Shadow cutoff'=>'Full strength returns at this brightness (0–255). Raise it to reduce specks in lighter shadows.',
       'Strength'=>'Lower the strength to reduce visible dots. Check gradients for banding.',
       'Softness'=>'Soften strong edges and reduce halos before dithering.',
       'Smoothing'=>'Smooth flat areas while keeping outlines. Check fine lines as you increase it.',

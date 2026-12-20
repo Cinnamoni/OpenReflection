@@ -603,6 +603,7 @@ public final class FlutterHome extends TransferHost {
         Look.frameDefault(v,bank[0]!=null);
         if(m.hasArgument("@count"))v.local=new LocalEdits((Map<?,?>)m.arguments);
         v.oled=m.hasArgument("OLED lift")?val(m,"OLED lift"):0;
+        if(m.hasArgument("Shadow cutoff"))v.shadowCutoff=val(m,"Shadow cutoff");
         v.smartStrength=m.hasArgument("Smart strength")&&val(m,"Smart strength")==1;
         int selected=val(m,"Profile");
         v.profile=Profile.values()[Math.max(0,selected-1)];

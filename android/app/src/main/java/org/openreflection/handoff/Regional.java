@@ -44,7 +44,7 @@ final class Regional {
     }
 
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart){
-        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false);
+        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false,DEFAULT_CUTOFF);
     }
 
     // Fade pale specular tones into paper white. A white target also
@@ -60,23 +60,28 @@ final class Regional {
             g+(int)Math.round((255-g)*lift),b+(int)Math.round((255-b)*lift));
     }
 
-    // Scale outgoing diffusion only. Ease back to full strength by quarter tone.
-    static float shadowStrength(int luma){
+    // Scale outgoing diffusion only. Ease back to full strength at the selected cutoff.
+    static final int DEFAULT_CUTOFF=64;
+    static float shadowStrength(int luma,int cutoff){
         if(luma<=12)return .35f;
-        if(luma>=64)return 1f;
-        float t=(luma-12)/52f;
+        if(luma>=cutoff)return 1f;
+        float t=(luma-12)/(float)(cutoff-12);
         return .35f+.65f*t*t*(3-2*t);
     }
 
     static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered){
-        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false);
+        return calibrated(p,strength,edge,smart,anime,ordered,DEFAULT_CUTOFF);
+    }
+
+    static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff){
+        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false,Math.max(16,Math.min(128,cutoff)));
     }
 
     static byte[] gradients(int[] p,int strength,int edge,boolean mono,boolean smart){
-        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true);
+        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true,DEFAULT_CUTOFF);
     }
 
-    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients){
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff){
         boolean regional=inks!=null&&!ordered&&!gradients;
         float[] adjustedInk=new float[3];
         int w=FrameTools.width(p),h=p.length/w;
@@ -248,7 +253,7 @@ final class Regional {
                     total+=kernel[j+2]*gate;
                     weights[j/3]=gate;
                 }
-                float diffusionPower=regional?power*shadowStrength(l):power;
+                float diffusionPower=regional?power*shadowStrength(l,cutoff):power;
                 float redirect=adaptive&&total>0?Math.min(1.6f,original/total):1;
                 for(int j=0;j<kernel.length;j+=3){
                     if(weights[j/3]==0)continue;
