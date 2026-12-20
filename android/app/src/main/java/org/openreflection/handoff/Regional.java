@@ -47,6 +47,19 @@ final class Regional {
         return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false);
     }
 
+    // Fade pale specular tones into paper white. A white target also
+    // clears the incoming diffusion residual so dark dots cannot creep in.
+    static int highlight(int c){
+        int l=Quality.luma(c);
+        if(l<=221)return c;
+        int r=c>>16&255,g=c>>8&255,b=c&255;
+        int span=Cartoon.spread(r,g,b);
+        if(span>=32)return c;
+        double lift=SpectraLooks.ramp((l-221)/20.)*SpectraLooks.ramp((32-span)/14.);
+        return Ultra.rgb(r+(int)Math.round((255-r)*lift),
+            g+(int)Math.round((255-g)*lift),b+(int)Math.round((255-b)*lift));
+    }
+
     static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered){
         return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false);
     }
@@ -95,6 +108,7 @@ final class Regional {
                 }
                 detail=gradients?0:Math.max(-16,Math.min(16,detail));
                 int target=inks!=null?(stroke&&anime&&neutral?Ultra.rgb(l,l,l):c):neutral?0xff000000|l*0x010101:SpectraRange.map(c);
+                if(inks!=null&&!ordered&&!gradients)target=highlight(target);
                 int power=smart?Reflective.strength(strength,l,range,warm,stroke,anime):strength;
                 if(ordered){
                     // A single phase across the whole frame prevents visible

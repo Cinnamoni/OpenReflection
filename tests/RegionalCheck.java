@@ -62,6 +62,23 @@ public class RegionalCheck {
  public static void main(String[] args){
   gradients();
   skyStreaks();
+  for(int c:new int[]{0xff9ac0d5,0xff989e98,0xffffdfcc,0xffdddddd})
+   assert Regional.highlight(c)==c;
+  int last=0;
+  for(int l=210;l<=255;l++){
+   int next=Quality.luma(Regional.highlight(Ultra.rgb(l,l,l)));
+   assert next>=last;
+   last=next;
+  }
+  for(int c:new int[]{0xfff6f4f0,0xfff5f4eb,0xfffff7ed}){
+   int[] shine=new int[19200];
+   Arrays.fill(shine,0xff989e98);
+   for(int i=0;i<shine.length;i++)if(i%120>=30&&i%120<55)shine[i]=c;
+   Look look=new Look();Look.frameDefault(look,true);look.auto=false;look.mode=Look.REGIONAL;
+   byte[] wire=look.renderColor(shine,OpenInk.tables(null),Studio.PAPER);
+   for(int i=0;i<shine.length;i++)if(i%120>=30&&i%120<55)
+    assert shine[i]==-1&&Vision.ink(wire,i)==1;
+  }
   int[] step=new int[19200];
   for(int i=0;i<step.length;i++)step[i]=i%120<60?0xff404040:0xffc0c0c0;
   int[] edge=step.clone();
