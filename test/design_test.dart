@@ -5,6 +5,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Private Standard+ uses neutral Official diffusion without Official support',(){
+    final colors=List<String>.filled(34,'')..[0]='Off'..[32]='Standard+';
+    final catalog=<String,dynamic>{'Profile':['Default','Standard+'],'Color':colors,
+      'Dither':['Profile default','Adaptive regional','Official'],'privatePlus':true};
+    final edit=app.editorDefaults(0)..['zoom']=2..['Contrast']=140;
+    expect(app.officialDefaults(catalog),isNull);
+    final local=app.sceneRecipe('Standard+',catalog,edit)!;
+    expect(local['Profile'],1);expect(local['Color'],32);expect(local['Dither'],2);
+    expect(local['Contrast'],100);expect(local['Table brightness 32'],0);
+    expect(local['zoom'],2);
+    catalog['privatePlus']=false;
+    expect(app.sceneRecipe('Standard+',catalog,edit)!['Dither'],1);
+  });
   test('Standard+ keeps full diffusion in warm areas without changing other profiles',(){
     final catalog={'Profile':['Default','Standard+','Woodland'],
       'Color':['Off','Standard+','Leaf Green'],'Dither':['Profile default','Adaptive regional']};

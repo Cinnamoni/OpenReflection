@@ -121,7 +121,7 @@ class Look {
     if(softEdges())Silk.soften(pixels,softness);
     if(mode==Silk.MODE)return Silk.render(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
     if(mode==GRADIENTS)return Regional.gradients(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
-    return Regional.editor(pixels,this,map!=null&&calibration==SpectraLooks.STANDARD_PLUS);
+    return Regional.editor(pixels,this,map!=null&&!map.usesVerifiedGrid()&&calibration==SpectraLooks.STANDARD_PLUS);
    }
    // Automatic colour profiles transform internally. Manga needs calibrated
    // luminance before its monochrome screen, with no second lookup.

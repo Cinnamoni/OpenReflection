@@ -42,7 +42,7 @@ String _optionNote(String category,String name){
   if(category=='Profile')return tr(switch(name){
     'Default'=>'Balanced starting point.',
     'Official'=>'Verified Official table with full-strength serpentine Floyd–Steinberg and no edge damping.',
-    'Standard+'=>'Standard+ colours with Adaptive Regional dithering.',
+    'Standard+'=>'Standard+ colours with the matching dithering preset.',
     'Anime'=>'Bold colours and fine outlines.',
     'Cel Shade'=>'Smooth fills, crisp lines and bright highlights.',
     'Manga'=>'High contrast line art.',

@@ -374,6 +374,15 @@ class _WorkspaceState extends State<Workspace>{
           toggle('confirmSend','Confirm editor sends'),
           toggle('fast','Fast Bluetooth transfer'),
           toggle('advanced','Advanced adjustments'),
+          if(settings['privatePlus']==true)
+            rowTile(Icons.restore,'Restore built-in Standard+',()=>task(()async{
+              await bridge.invokeMethod('removePlus');
+              await load();
+            }),detail:tr('Local Standard+ table active'))
+          else
+            rowTile(Icons.file_open_outlined,'Import Standard+ table',()=>task(()async{
+              if(await bridge.invokeMethod<bool>('importPlus')==true)await load();
+            }),detail:'StandardPlus.orlut'),
           toggle('officialSupport','Official support'),
           if(settings['officialSupport']==true&&settings['officialAvailable']!=true)
             ListTile(title:Text(tr('Install a compatible Reflection Frame app to use Official.'))),

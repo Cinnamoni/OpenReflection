@@ -54,8 +54,18 @@ public final class FlutterHome extends TransferHost {
         return names;
     }
     private Panel official;
+    private volatile Panel privatePlus;
+    private synchronized boolean changePlus(java.io.InputStream input,boolean remove)throws java.io.IOException{
+        if(remove)PlusPack.remove(getNoBackupFilesDir());
+        privatePlus=remove?null:PlusPack.install(getNoBackupFilesDir(),input);
+        tables=new Panel[Main.labels.length];
+        revision++;optionEpoch++;approved=null;ready=-1;auxiliary=null;
+        for(int i=0;i<4;i++)lab.set(i,null);
+        return true;
+    }
     private Panel[] calibratedBank(int[] samples){
         Panel[] local=OpenInk.tables(samples);
+        if(privatePlus!=null)local[SpectraLooks.STANDARD_PLUS]=privatePlus;
         return Prism.append(local,official);
     }
     private synchronized Panel[] bank(){
@@ -63,6 +73,7 @@ public final class FlutterHome extends TransferHost {
         return tables;
     }
     private synchronized Object catalog() {
+        privatePlus=PlusPack.load(getNoBackupFilesDir());
         boolean enabled=prefs().getBoolean("officialSupport",false);
         official=enabled?InstalledFrame.load(this):null;
         tables=new Panel[Main.labels.length];
@@ -88,6 +99,7 @@ public final class FlutterHome extends TransferHost {
         out.put("frameLauncher",enabled&&InstalledFrame.launcher(this)!=null);
         out.put("Profile",profiles);
         out.put("Color",colors);
+        out.put("privatePlus",privatePlus!=null);
         out.put("Dither",modes(ExtraDither.colour));
         out.put("Mono",modes(ExtraDither.mono));
         out.put("Texture",Arrays.asList(Texture.names));
@@ -318,12 +330,14 @@ public final class FlutterHome extends TransferHost {
             return true;
         }
         case "setHardware":return selectHardware((String)m.arguments);
+        case "removePlus":return changePlus(null,true);
         case "settings":
             Map<String,Object> opts=new HashMap<>();
             for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","officialSupport","startOfficial","highContrast","confirmSend"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
             opts.put("appearance",prefs().getString("appearance","Dark"));
             opts.put("hardware",prefs().getString("hardware",""));
+            opts.put("privatePlus",privatePlus!=null);
             opts.put("officialAvailable",official!=null);
             List<String> banks=new ArrayList<>();
             for(String name:prefs().getAll().keySet())if(name.startsWith(panelPrefix()))banks.add(name.substring(panelPrefix().length()));
@@ -412,6 +426,7 @@ public final class FlutterHome extends TransferHost {
             code=725;extraExport=(boolean)m.arguments;
             i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/png")
               .putExtra(Intent.EXTRA_TITLE,"OpenReflection.png");break;
+        case "importPlus":code=729;break;
         case "importLook":code=727;break;
         case "exportLook":
             code=728;outgoingLook=(String)m.arguments;
@@ -529,17 +544,23 @@ public final class FlutterHome extends TransferHost {
                 });break;
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
-            case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
+            case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
             default:submit(result,()->action(call));
         }
     }
     @Override protected void onActivityResult(int request,int code,Intent intent) {
         super.onActivityResult(request,code,intent);
-        if(request<721||request>728||picker==null)return;
+        if(request<721||request>729||picker==null)return;
         MethodChannel.Result result=picker;picker=null;
         if(code!=RESULT_OK){result.success(null);return;}
         Uri uri=request==723?Capture.uri(this):intent==null?null:intent.getData();
         submit(result,()->{
+            if(request==729){
+                if(uri==null)return null;
+                try(java.io.InputStream input=getContentResolver().openInputStream(uri)){
+                    return changePlus(input,false);
+                }
+            }
             if(request==727||request==728){
                 if(uri==null)return null;
                 if(request==728){
@@ -681,7 +702,8 @@ public final class FlutterHome extends TransferHost {
         // Display-only choices never alter the six-pigment raster.
         settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
-        settings.put("prismRevision",15);
+        settings.put("prismRevision",16);
+        settings.put("privatePlus",privatePlus!=null);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
         byte[] raw=cache.memo.find(settings,bank);

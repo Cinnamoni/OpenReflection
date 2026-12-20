@@ -408,7 +408,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       if(mounted&&run==autoRun)setState(()=>analysing=false);
     }
   }
-  Map<String,num> get defaults=>editorDefaults(catalog['defaultColor']);
+  Map<String,num> get defaults=>{
+    ...editorDefaults(catalog['defaultColor']),
+    if(catalog['privatePlus']==true)tableBrightnessKey(32):0,
+  };
   @override void initState(){
     super.initState();
     flight=AnimationController(vsync:this,duration:const Duration(milliseconds:1850));

@@ -76,6 +76,12 @@ For anime or drawn artwork, choose **Kuwahara + Jarvis**. Open the sliders besid
 
 Try **Serpentine Jarvis** for broad gradients, **Serpentine Sierra** for fine contours, or **Spectra Ostromoukhov** for tone-dependent diffusion. The latter interpolates sampled weights from [Ostromoukhov’s variable-coefficient method](https://www.iro.umontreal.ca/~ostrom/publications/pdf/SIGGRAPH01_varcoeffED.pdf) and uses the target luminance to share one kernel across the colour channels. All three use the selected calibration before diffusion and support Manga in black and white.
 
+## Local Standard+ colour table
+
+In Settings, choose **Import Standard+ table** and select a compatible StandardPlus.orlut file. The app checks the file before saving it in private local storage. The pack is stored obfuscated and is excluded from Android backup. No table data is included in this repository.
+
+Select **Profile → Standard+** to use the imported table at neutral brightness with Official dithering. This works offline with Official support disabled. Selecting only **Colours → Standard+** keeps the existing dithering method. Saved edits referencing Standard+ use the active table on this device. **Restore built-in Standard+** removes the imported copy and restores the original profile for future selections.
+
 ## Official dithering
 
 Choose **Dither → Official** with any colour table, including Off. This runs serpentine Floyd–Steinberg at 100% with edge damping and sharpening disabled. Switching methods restores your previous controls. The standalone method works without the Reflection Frame app. **Profile → Official** also selects the verified table and requires Official support.

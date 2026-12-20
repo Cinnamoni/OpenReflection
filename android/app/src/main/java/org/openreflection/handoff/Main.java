@@ -52,6 +52,8 @@ public class Main extends Activity {
  static final String[] labels=SpectraLooks.labels();
  private void loadProfile(){
   Panel[] next=OpenInk.tables(calibrated?paper:null);
+  Panel imported=PlusPack.load(getNoBackupFilesDir());
+  if(imported!=null)next[SpectraLooks.STANDARD_PLUS]=imported;
   profiles=next;
   panel=next[0];
  }
@@ -1139,12 +1141,15 @@ public class Main extends Activity {
     float w=v.width(input)*v.scale/2,h=v.height(input)*v.scale/2;
     Profile selected=v.preparationProfile();
     // Camera response is encoded once in the selected LUT. Off uses reference inks.
-    String key=cache==null?null:cache.key(v,false,null)+"|"+selected.ordinal();
+    Panel activeTable=v.selectedTable(profiles);
+    boolean guard=!v.pc&&selected!=Profile.MANGA&&v.calibration<Main.labels.length
+        &&(activeTable==null||!activeTable.usesVerifiedGrid());
+    String key=cache==null?null:cache.key(v,false,null)+"|"+selected.ordinal()+"|"+guard;
     if(cache!=null&&key.equals(cache.preparedKey)){
       cache.hit=true;p=cache.prepared.clone();
     }else{
     if(cache!=null)p=p.clone();
-    boolean guard=!v.pc&&selected!=Profile.MANGA&&v.calibration<Main.labels.length;
+
     for(int y=Math.max(0,Math.round(v.y-h));y<Math.min(height,Math.round(v.y+h));y++){
      FrameTools.checkpoint(y);
      for(int x=Math.max(0,Math.round(v.x-w));x<Math.min(width,Math.round(v.x+w));x++){
