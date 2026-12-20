@@ -77,6 +77,16 @@ final class Prism {
             channel(g,weight*((g-y)*gain-shade-28*rose)-.48*g*sky+17*mauve-10*gold),
             channel(b,weight*((b-y)*gain-shade-25*rose)+6*mauve-8*gold));
         if(!plus)return mapped;
+        // Ease yellow in warm midtones and pale paper. Leave the cells
+        // touching neutral grey and deliberate saturated yellows alone.
+        int warmth=Math.min(r,g)-b;
+        if(warmth>5){
+            double ease=SpectraLooks.ramp((warmth-5)/10.)
+                *SpectraLooks.ramp((y-40)/65.)
+                *(1-SpectraLooks.ramp((span-75)/70.));
+            int gap=Math.min(mapped>>16&255,mapped>>8&255)-(mapped&255);
+            mapped+=(int)Math.round(ease*Math.min(5,Math.max(0,gap)*.10));
+        }
         // Compress only the cool component of strongly red targets. Keep
         // some blue for cherry reds and taper out before pink and magenta.
         double protect=SpectraLooks.ramp((r-g-55)/65.)

@@ -142,7 +142,22 @@ public class RegionalCheck {
    }
   }
  }
+ static void warmthChecks(){
+  Panel plus=OpenInk.tables(null)[SpectraLooks.STANDARD_PLUS].brightness(-5);
+  int beige=plus.mapped(0xffdbbe90);
+  assert (beige&255)>130&&(beige&255)<=135;
+  assert (beige>>>8)==0xffd1b0;
+  int[] pixels=new int[120*160];
+  Arrays.fill(pixels,beige);
+  byte[] raw=Regional.calibrated(pixels,100,70,false,false,false,64,65,true);
+  int yellow=0;
+  for(int i=0;i<pixels.length;i++)if(Vision.ink(raw,i)==2)yellow++;
+  assert yellow>pixels.length*.24&&yellow<pixels.length*.28;
+  assert plus.mapped(0xfff8d940)==0xffecc936;
+  assert plus.mapped(0xff808080)==0xff636363;
+ }
  static void redChecks(){
+  warmthChecks();
   Panel plus=OpenInk.tables(null)[SpectraLooks.STANDARD_PLUS].brightness(-5);
   for(int c:new int[]{0xffed2036,0xffd92440,0xffb42032,0xffff0000}){
    int r=c>>16&255,g=c>>8&255,b=c&255;
