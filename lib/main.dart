@@ -274,8 +274,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
           'Adaptive sharpening':5,'Clarity':3},mode:'Silk',strength:100);
         // Each scene gets one complete first-pass draft, then competes
         // for the same shortlist and final five slots as other candidates.
-        for(final name in _sceneRecipes.keys){
-          if(name=='Standard+'&&values['Color']==0)continue;
+        for(final name in [..._sceneRecipes.keys,'Paperless']){
+          if((name=='Standard+'||name=='Paperless')&&values['Color']==0)continue;
           final recipe=sceneRecipe(name,catalog,primary);
           if(recipe!=null&&seen.add(jsonEncode(recipe)))candidates.add(recipe);
         }

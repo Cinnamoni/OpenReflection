@@ -5,6 +5,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Paperless uses DKE inks without installed or imported tables',(){
+    final colors=List<String>.filled(36,'')..[0]='Off'..[32]='Standard+'..[34]='Paperlesspaper DKE 13.3';
+    final catalog={'Color':colors,'Profile':['Default','Standard+','','Paperless'],
+      'Dither':['Profile default','Adaptive regional','Official']};
+    final base=app.editorDefaults(0)..['zoom']=2..['@count']=1..['PC-98']=1
+      ..['Table brightness 34']=-10..['Table brightness 32']=4..['Clarity']=50;
+    final result=app.sceneRecipe('Paperless',catalog,base)!;
+    for(final e in {'Profile':3,'Color':34,'Dither':2,'Table brightness 34':1,
+        'Table brightness 32':4,'zoom':2,'@count':1,'PC-98':0,'Clarity':0,
+        'Saturation':99,'Contrast':100,'Brightness':0,'Strength':100,
+        'Edges':0,'Adaptive sharpening':0,'Smart strength':0}.entries){
+      expect(result[e.key],e.value,reason:e.key);
+    }
+    expect(base['Table brightness 34'],-10);
+    colors[34]='';
+    expect(app.sceneRecipe('Paperless',catalog,base),isNull);
+  });
   test('Imported LUT leaves built-in Standard+ and its brightness independent',(){
     final colors=List<String>.filled(36,'')..[0]='Off'..[32]='Standard+'..[35]='Imported';
     final catalog=<String,dynamic>{'Profile':['Default','Standard+'],'Color':colors,

@@ -1,7 +1,7 @@
 part of 'main.dart';
 
 // Filter by name, preserving IDs for shared looks, undo and old projects.
-const _profiles=['Default','Standard+','Official','Anime','Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default','Standard+','Paperless','Official','Anime','Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
@@ -23,13 +23,26 @@ const _sceneRecipes={
 };
 
 Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
-  if(name=='Official'){
-    final preset=officialDefaults(catalog);
+  if(name=='Official'||name=='Paperless'){
+    Map<String,num>? preset;
+    if(name=='Paperless'){
+      final color=(catalog['Color'] as List).indexOf('Paperlesspaper DKE 13.3');
+      final profile=(catalog['Profile'] as List).indexOf(name);
+      // This diffusion mode uses the selected table's inks and selectors.
+      final mode=(catalog['Dither'] as List).indexOf('Official');
+      if(color<1||profile<1||mode<1)return null;
+      preset={...editorDefaults(color),'Profile':profile,'Dither':mode,
+        'Saturation':99,'Contrast':100,'Brightness':0,tableBrightnessKey(color):1,
+        'Edges':0,'Strength':100,'Smart strength':0,'Clarity':0,
+        'Sharpness':0,'Adaptive sharpening':0,'Lanczos3':1};
+    }else{
+      preset=officialDefaults(catalog);
+    }
     if(preset==null||preset['Profile']==0)return null;
     // Keep the crop and independent brightness settings for other tables.
     return {...preset,
       for(final entry in base.entries)
-        if(const ['rotation','flip','fill','zoom','x','y','paper','Border'].contains(entry.key)||
+        if((name=='Paperless'&&entry.key.startsWith('@'))||const ['rotation','flip','fill','zoom','x','y','paper','Border'].contains(entry.key)||
             (isTableBrightness(entry.key)&&entry.key!=tableBrightnessKey(preset['Color']!.toInt())))
           entry.key:entry.value};
   }

@@ -76,6 +76,12 @@ For anime or drawn artwork, choose **Kuwahara + Jarvis**. Open the sliders besid
 
 Try **Serpentine Jarvis** for broad gradients, **Serpentine Sierra** for fine contours, or **Spectra Ostromoukhov** for tone-dependent diffusion. The latter interpolates sampled weights from [Ostromoukhov’s variable-coefficient method](https://www.iro.umontreal.ca/~ostrom/publications/pdf/SIGGRAPH01_varcoeffED.pdf) and uses the target luminance to share one kernel across the colour channels. All three use the selected calibration before diffusion and support Manga in black and white.
 
+## Paperless profile
+
+Choose **Profile → Paperless** for the 13.3-inch DKE Spectra 6 calibration. The built-in table uses [six camera-measured solids and 45 mixtures](https://docs.paperlesspaper.de/panels/dke-13-3-inch). The Official dithering option runs serpentine Floyd–Steinberg with the DKE palette and selectors. No external app or LUT is required.
+
+The preset uses saturation 99, contrast 100, table brightness +1 and full diffusion without sharpening or edge damping. These settings were selected by comparing rendered ink proportions against the measured two-ink recipes. Physical appearance depends on panel and lighting.
+
 ## Imported colour table
 
 In Settings, choose **Import .bin LUT** and select a Spectra 6 EI41 v1 binary table (1,048,626 bytes). The format contains a 32-byte header, six RGB inks, 64³ RGB targets and 64³ ink selectors. OpenReflection interpolates the targets trilinearly. Other binary formats and previous packed tables are unsupported.

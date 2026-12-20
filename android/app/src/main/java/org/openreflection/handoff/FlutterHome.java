@@ -91,6 +91,7 @@ public final class FlutterHome extends TransferHost {
         // Append a recipe ID without shifting saved profile ordinals.
         profiles.add("Standard+");
         profiles.add(official==null?"":"Official");
+        profiles.add("Paperless"); // Append to preserve saved profile IDs.
         out.put("full",full);
         colors.add("Off");
         colors.add(Main.labels[0]);

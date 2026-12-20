@@ -74,6 +74,7 @@ const _nb=<String,String>{
   'Diffusion that varies with tone.':'Spredning tilpasset lysstyrken.',
   'Balanced starting point.':'Balansert utgangspunkt.',
   'Verified Official table with full-strength serpentine Floyd–Steinberg and no edge damping.':'Verifisert Official-tabell med sikksakkbasert Floyd–Steinberg på full styrke uten kantdemping.',
+  'Measured DKE 13.3 colours with full-strength serpentine diffusion.':'Målte DKE 13,3-farger med sikksakkbasert feilspredning på full styrke.',
   'Standard+ colours with the matching dithering preset.':'Standard+ med tilpasset rastrering.',
   'Smooth fills, crisp lines and bright highlights.':'Jevne flater, skarpe linjer og lyse høylys.',
   'Bold colours and fine outlines.':'Sterke farger og fine konturer.',

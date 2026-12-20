@@ -89,8 +89,9 @@ class _LabState extends State<_Lab>{
               config[key]=index;config['PC-98']=0;
               if(key=='Profile'){
                 config['Dither']=0;
-                if(widget.catalog['Profile'][index]=='Official'){
-                  final preset=sceneRecipe('Official',widget.catalog,config);
+                final name=widget.catalog['Profile'][index] as String;
+                if(name=='Official'||name=='Paperless'){
+                  final preset=sceneRecipe(name,widget.catalog,config);
                   if(preset!=null)config..clear()..addAll(preset);
                 }
               }
