@@ -33,6 +33,7 @@ bool isTableBrightness(String key)=>key.startsWith('Table brightness ');
 // Stable colour IDs. Official occupies 16 and local styles start at 18.
 final tableLevels={
   tableBrightnessKey(1):const [-15,15,-5],
+  tableBrightnessKey(32):const [-15,15,-5], // Standard+
   tableBrightnessKey(16):const [-15,15,0],
   for(int id=18;id<=31;id++)tableBrightnessKey(id):const [-15,15,0],
 };

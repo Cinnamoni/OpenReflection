@@ -10,6 +10,7 @@ const _colourGuides={
   'Poster Colour':'Intensify saturated fills and separate light from dark.',
   'Reduced':'Match difficult Standard colours to nearby mixes of up to three inks.',
   'Adaptive':'Blend six styles across the image using local colour, light and detail.',
+  'Standard+':'Open up shadows, retain dark colours and smooth gradients.',
   'Standard':'Original Prism 6 colours with deep shadows and rich reds.',
   'Portrait Soft':'Gentle contrast for warm, natural skin tones.',
   'Landscape':'Stronger greens and blues for foliage, sea and sky.',

@@ -18,7 +18,8 @@ final class OpenInk {
         OpenInk correction=Arrays.equals(samples,Studio.PAPER)?null:new OpenInk(samples);
         for(int i=1;i<6;i++)slots[i]=slots[0].style(i,correction);
         slots[6]=Panel.adaptive(slots);
-        for(int i=7;i<slots.length;i++)slots[i]=slots[0].style(i,correction);
+        for(int i=7;i<slots.length;i++)
+            slots[i]=i==SpectraLooks.STANDARD_PLUS?Panel.standardPlus(correction):slots[0].style(i,correction);
         last=samples.clone();
         bank=slots;
         return slots.clone();

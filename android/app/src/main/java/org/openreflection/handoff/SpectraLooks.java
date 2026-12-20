@@ -2,8 +2,9 @@
 package org.openreflection.handoff;
 
 final class SpectraLooks {
+ static final int STANDARD_PLUS=15;
  static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Reduced",
-  "Amber Light","Leaf Green","Petal Pink","Shadow Detail","Neon Contrast","Poster Colour","Skin Natural"};
+  "Amber Light","Leaf Green","Petal Pink","Shadow Detail","Neon Contrast","Poster Colour","Skin Natural","Standard+"};
  static final String[] hints={
   "Original Prism 6 rendering with rich reds and deep shadows.",
   "Gentle contrast and warm, natural skin tones.",
@@ -19,7 +20,8 @@ final class SpectraLooks {
   "Lift dark midtones while holding bright highlights.",
   "Strengthen bright colours above a deep black point.",
   "Intensify saturated fills and separate light from dark.",
-  "Soften red and yellow casts while preserving skin detail."};
+  "Soften red and yellow casts while preserving skin detail.",
+  "Open up shadows, retain dark colours and smooth gradients."};
  static String[] labels(){return names.clone();}
  static String label(int i,Panel[] slots){return names[i];}
  static double ramp(double x){return x<=0?0:x>=1?1:x*x*(3-2*x);}

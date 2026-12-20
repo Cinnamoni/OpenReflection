@@ -24,11 +24,18 @@ final class Prism {
     }
 
     static int target(int r,int g,int b){
+        return target(r,g,b,false);
+    }
+
+    static int target(int r,int g,int b,boolean plus){
         int span=Cartoon.spread(r,g,b);
         double y=(54*r+183*g+19*b)/256.;
         // Darken lower midtones without moving black or paper white.
         double depth=SpectraLooks.ramp(y/85.)*(1-SpectraLooks.ramp((y-100)/155.));
         double shade=33*depth*(1-.22*SpectraLooks.ramp((r-g)/60.)*(1-SpectraLooks.ramp((r-120)/55.)));
+        // Standard+ eases into the original shade curve, rejoining it
+        // near mid-grey. Keep more chroma below the same low-light knee.
+        if(plus)shade*=SpectraLooks.ramp((y-14)/120.);
         double low=1-SpectraLooks.ramp((y-60)/65.);
         double chroma=SpectraLooks.ramp((span-6)/35.);
         double red=SpectraLooks.ramp((r-Math.max(g,b))/78.);
@@ -39,7 +46,7 @@ final class Prism {
             *(1-SpectraLooks.ramp((g-b-12)/18.))*(1-SpectraLooks.ramp((span-65)/75.));
         double vivid=chroma*SpectraLooks.ramp((y-58)/85.)*(1-SpectraLooks.ramp((y-154)/84.));
         double scarlet=red*SpectraLooks.ramp((r-105)/68.);
-        double gain=vivid*(.26+.17*red)*(1-rose)-.56*low;
+        double gain=vivid*(.26+.17*red)*(1-rose)-(plus?.32:.56)*low;
         double peach=SpectraLooks.ramp((g-b-14)/16.)*warm*SpectraLooks.ramp((y-162)/42.);
         double weight=(1-SpectraLooks.ramp((span-170)/85.))*(1-.91*peach);
         double lift=scarlet*(shade+16)*(1-rose);

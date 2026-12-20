@@ -1,8 +1,39 @@
 package org.openreflection.handoff;
 import java.util.*;
 class SpectraLooksCheck {
+ static void standardPlus(Panel[] slots){
+  assert SpectraLooks.slot(32)==SpectraLooks.STANDARD_PLUS;
+  Panel grid=slots[SpectraLooks.STANDARD_PLUS];
+  Panel plus=grid.brightness(-5),base=slots[0].brightness(-5);
+  int last=-1,levels=0,original=0,prev=-1;
+  for(int i=0;i<256;i++){
+   int c=Ultra.rgb(i,i,i),a=plus.mapped(c),b=base.mapped(c)&255;
+   int y=a&255;
+   assert y>=last:"grey reversal at "+i;
+   assert Math.abs((a>>16&255)-y)<=1&&Math.abs((a>>8&255)-y)<=1;
+   if(i<96){
+    if(y!=last)levels++;
+    if(b!=prev)original++;
+   }
+   if(i>=16&&i<=80)assert y>b;
+   last=y;prev=b;
+  }
+  assert levels>=original*2;
+  for(int c:new int[]{0xff182448,0xff362046,0xff18391e,0xff482e18,0xff493530}){
+   int a=plus.mapped(c),b=base.mapped(c);
+   assert Cartoon.spread(a>>16&255,a>>8&255,a&255)>Cartoon.spread(b>>16&255,b>>8&255,b&255);
+  }
+  // Check the uneven grid intervals, including the final cell at white.
+  for(int i=0;i<64;i++){
+   int r=i*255/63,g=(63-i)*255/63,b=(i*13%64)*255/63;
+   int c=Ultra.rgb(r,g,b);
+   assert grid.mapped(c)==Prism.target(r,g,b,true);
+   for(int k=0;k<3;k++)assert grid.target(c,k)==(grid.mapped(c)>>(16-8*k)&255);
+  }
+ }
  public static void main(String[] args)throws Exception{
   Panel[] slots=OpenInk.tables(null);
+  standardPlus(slots);
   assert SpectraLooks.slot(24)==7&&SpectraLooks.slot(23)==6;
   assert SpectraLooks.slot(16)==slots.length;
   for(int ink:Photo.palette)assert Balanced.map(ink)==ink;

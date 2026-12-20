@@ -2,9 +2,10 @@ package org.openreflection.handoff;
 final class Panel {
  private final byte[] data;
  private final float[] gain;
+ private final boolean interpolate;
  // Share the ink model and colour grid. Only the 256 luma gains vary per edit.
  private Panel(Panel base,int amount){
-  data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
+  interpolate=base.interpolate;data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
   gain=new float[256];
   for(int y=0;y<256;y++){
    double weight=.2+.4*SpectraLooks.ramp(y/48.)+.4*SpectraLooks.ramp((y-48)/48.)
@@ -42,6 +43,10 @@ final class Panel {
  final Panel[] styles;
  private Panel(byte[] data,boolean guard){this(data,guard,null);}
  private Panel(byte[] data,boolean guard,Panel[] styles){
+  this(data,guard,styles,false);
+ }
+ private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate){
+  this.interpolate=interpolate;
   gain=null;this.data=data;neutralGuard=guard;this.styles=styles;mappedInput=false;
  }
  static Panel adaptive(Panel[] slots){
@@ -73,19 +78,22 @@ final class Panel {
  // AdaptiveColour already produced the targets. Reuse only the ink model.
  private final boolean mappedInput;
  private Panel(Panel base){
-  gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
+  interpolate=false;gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
  }
  private static class IdentityGrid {static final Panel table=new Panel(Prism.base());}
  static Panel mappedTargets(){return IdentityGrid.table;}
- static Panel prism(){
+ static Panel prism(){return prism(false,null);}
+ static Panel standardPlus(OpenInk correction){return prism(true,correction);}
+ private static Panel prism(boolean plus,OpenInk correction){
   // Reuse only the six local ink anchors and quantizer. Replace every RGB target.
   byte[] out=dawn().data.clone();
   for(int i=0;i<262144;i++){
-   int c=Prism.target((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63);
+   int c=Prism.target((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63,plus);
+   if(correction!=null)c=correction.target(c>>16&255,c>>8&255,c&255);
    int pos=MAP+i*3;
    out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
   }
-  return new Panel(out,true);
+  return new Panel(out,true,null,plus);
  }
  private static Panel buildDawn(){
   byte[] out=new byte[INDEX+262144];
@@ -118,12 +126,46 @@ final class Panel {
   return new Panel(out);
  }
  static int index(int c){return ((c>>>6)&0x3f000)|((c>>>4)&0xfc0)|((c>>>2)&63);}
+ // Grid nodes are floor(i*255/63), so intervals are four or five
+ // codes wide. Cache exact endpoints and fractions for all byte values.
+ private static class Axis {
+  static final int[] lower=new int[256];
+  static final float[] fraction=new float[256];
+  static {
+   for(int v=0;v<256;v++){
+    int i=Math.min(62,((v+1)*63-1)/255);
+    int lo=i*255/63,hi=(i+1)*255/63;
+    lower[v]=i;
+    fraction[v]=(v-lo)/(float)(hi-lo);
+   }
+  }
+ }
+ private float line(int pos,float t){
+  int a=data[pos]&255;
+  return a+((data[pos+3]&255)-a)*t;
+ }
+ private float plane(int pos,float g,float b){
+  float a=line(pos,b);
+  return a+(line(pos+192,b)-a)*g;
+ }
+ private int trilinear(int c){
+  int r=c>>16&255,g=c>>8&255,b=c&255;
+  int pos=MAP+3*((Axis.lower[r]<<12)+(Axis.lower[g]<<6)+Axis.lower[b]);
+  float x=Axis.fraction[r],y=Axis.fraction[g],z=Axis.fraction[b];
+  int rgb=0xff000000;
+  for(int k=0;k<3;k++){
+   float a=plane(pos+k,y,z);
+   rgb|=Math.round(a+(plane(pos+k+12288,y,z)-a)*x)<<(16-8*k);
+  }
+  return rgb;
+ }
  int mapped(int c){
   if(mappedInput)return c;
+  if(interpolate)return compensate(trilinear(c));
   int pos=MAP+3*index(c);
   return compensate(0xff000000|(data[pos]&255)<<16|(data[pos+1]&255)<<8|(data[pos+2]&255));
  }
- int target(int c,int k){if(gain!=null)return mapped(c)>>(16-8*k)&255;return mappedInput?(c>>(16-8*k)&255):data[MAP+3*index(c)+k]&255;}
+ int target(int c,int k){if(interpolate||gain!=null)return mapped(c)>>(16-8*k)&255;return mappedInput?(c>>(16-8*k)&255):data[MAP+3*index(c)+k]&255;}
  int choose(int key){return data[INDEX+key];}
  int component(int n,int k){return data[3*n+k]&255;}
  // Diffuse in calibrated colour space. Keep the preview and E13 wire codes in Photo order.

@@ -92,6 +92,7 @@ const _nb=<String,String>{
   'Tap the number to enter a value. Double-tap it to reset.':'Trykk på tallet for å skrive inn en verdi. Dobbelttrykk for å tilbakestille.',
   'Dithering strength':'Rastreringsstyrke',
   'Blend six styles across the image using local colour, light and detail.':'Bland seks stiler basert på lokale farger, lys og detaljer.',
+  'Open up shadows, retain dark colours and smooth gradients.':'Lysne skyggene, bevar mørke farger og jevn ut fargeoverganger.',
   'Original Prism 6 colours with deep shadows and rich reds.':'De opprinnelige Prism 6-fargene med dype skygger og fyldige rødtoner.',
   'Gentle contrast for warm, natural skin tones.':'Myke kontraster for varme, naturlige hudtoner.',
   'Stronger greens and blues for foliage, sea and sky.':'Kraftigere grønn- og blåtoner for løvverk, hav og himmel.',

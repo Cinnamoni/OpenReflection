@@ -5,7 +5,7 @@ class SaturationCheck {
     public static void main(String[] args){
         Panel[] tables=OpenInk.tables(null);
         Panel base=Prism.base();
-        assert tables.length==15&&tables[0]==base;
+        assert tables.length==16&&tables[0]==base;
         assert SpectraLooks.slot(0)==-1&&SpectraLooks.slot(16)==tables.length&&SpectraLooks.slot(23)==6&&SpectraLooks.slot(24)==7;
         Panel skin=tables[14];
         for(int c:new int[]{0xff684537,0xffbe8466,0xffedbdac})
@@ -27,7 +27,10 @@ class SaturationCheck {
             for(int i=0;i<262144;i++){
                 int c=Ultra.rgb((i>>12)*4,(i>>6&63)*4,(i&63)*4);
                 int b=base.mapped(c);
-                assert result.mapped(c)==SpectraLooks.style(t,b>>16&255,b>>8&255,b&255);
+                if(t==SpectraLooks.STANDARD_PLUS){
+                    int r=(i>>12)*255/63,g=(i>>6&63)*255/63,blue=(i&63)*255/63;
+                    assert result.mapped(Ultra.rgb(r,g,blue))==Prism.target(r,g,blue,true);
+                }else assert result.mapped(c)==SpectraLooks.style(t,b>>16&255,b>>8&255,b&255);
                 assert result.choose(i)==base.choose(i);
                 if(result.mapped(c)!=b)different++;
             }
