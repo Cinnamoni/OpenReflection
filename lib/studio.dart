@@ -378,11 +378,10 @@ class _WorkspaceState extends State<Workspace>{
             rowTile(Icons.restore,'Restore built-in Standard+',()=>task(()async{
               await bridge.invokeMethod('removePlus');
               await load();
-            }),detail:tr('Local Standard+ table active'))
-          else
-            rowTile(Icons.file_open_outlined,'Import Standard+ table',()=>task(()async{
+            }),detail:tr('Local Standard+ table active')),
+          rowTile(Icons.file_open_outlined,'Import .bin LUT',()=>task(()async{
               if(await bridge.invokeMethod<bool>('importPlus')==true)await load();
-            }),detail:'StandardPlus.orlut'),
+            }),detail:'Standard+ · EI41 v1 · 64³'),
           toggle('officialSupport','Official support'),
           if(settings['officialSupport']==true&&settings['officialAvailable']!=true)
             ListTile(title:Text(tr('Install a compatible Reflection Frame app to use Official.'))),

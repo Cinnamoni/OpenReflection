@@ -78,7 +78,9 @@ Try **Serpentine Jarvis** for broad gradients, **Serpentine Sierra** for fine co
 
 ## Local Standard+ colour table
 
-In Settings, choose **Import Standard+ table** and select a compatible StandardPlus.orlut file. The app checks the file before saving it in private local storage. The pack is stored obfuscated and is excluded from Android backup. No table data is included in this repository.
+In Settings, choose **Import .bin LUT** and select a Spectra 6 EI41 v1 binary table (1,048,626 bytes). The format contains a 32-byte header, six RGB inks, 64³ RGB targets and 64³ ink selectors. OpenReflection interpolates the targets trilinearly. Other binary formats and previous packed tables are unsupported. After upgrading, the built-in Standard+ is active until you import a compatible file.
+
+The app validates the file before replacing the active table and saves it privately outside Android backups. Import again to replace it. No LUT file is bundled.
 
 Select **Profile → Standard+** to use the imported table at neutral brightness with Official dithering. This works offline with Official support disabled. Selecting only **Colours → Standard+** keeps the existing dithering method. Saved edits referencing Standard+ use the active table on this device. **Restore built-in Standard+** removes the imported copy and restores the original profile for future selections.
 

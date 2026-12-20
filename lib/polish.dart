@@ -105,7 +105,7 @@ const _nb=<String,String>{
   'Smooth gradients with trilinear interpolation of the verified Official colour table.':'Jevn ut fargeoverganger med trilineær interpolasjon av den verifiserte Official-fargetabellen.',
   'Restore built-in Standard+':'Gjenopprett innebygd Standard+',
   'Local Standard+ table active':'Lokal Standard+-tabell er aktiv',
-  'Import Standard+ table':'Importer Standard+-tabell',
+  'Import .bin LUT':'Importer .bin-fargetabell',
   'Official support':'Støtte for Official',
   'Install a compatible Reflection Frame app to use Official.':'Installer en kompatibel versjon av Reflection Frame for å bruke Official.',
   'Start with Official':'Start med Official',

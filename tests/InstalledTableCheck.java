@@ -3,7 +3,36 @@ package org.openreflection.handoff;
 import java.util.Arrays;
 
 class InstalledTableCheck {
-    public static void main(String[] args){
+    private static void checkImport(byte[] data) throws java.io.IOException {
+        java.io.File dir=java.nio.file.Files.createTempDirectory("bin-lut").toFile();
+        try {
+            Panel p=PlusPack.install(dir,new java.io.ByteArrayInputStream(data));
+            assert p.usesVerifiedGrid();
+            assert p.mapped(0x2060a0)==Panel.fromEI41(data).enhancedOfficial().mapped(0x2060a0);
+            byte[] invalid=data.clone();
+            invalid[0]='X';
+            reject(dir,invalid);
+            invalid[0]='E';
+            invalid[invalid.length-1]=6;
+            reject(dir,invalid);
+            reject(dir,Arrays.copyOf(data,data.length-1));
+            reject(dir,Arrays.copyOf(data,data.length+1));
+            assert Arrays.equals(data,java.nio.file.Files.readAllBytes(new java.io.File(dir,PlusPack.NAME).toPath()));
+            assert PlusPack.load(dir).mapped(0x765432)==p.mapped(0x765432);
+            PlusPack.remove(dir);
+            assert PlusPack.load(dir)==null;
+        } finally {
+            PlusPack.remove(dir);
+            java.nio.file.Files.delete(dir.toPath());
+        }
+    }
+    private static void reject(java.io.File dir,byte[] bytes) throws java.io.IOException {
+        try {
+            PlusPack.install(dir,new java.io.ByteArrayInputStream(bytes));
+            throw new AssertionError("Invalid LUT accepted");
+        } catch(java.io.IOException expected){}
+    }
+    public static void main(String[] args) throws java.io.IOException {
         // Generated fixture only. No vendor bytes required by the tests.
         int n=1<<18;
         byte[] bytes=new byte[50+4*n];
@@ -13,6 +42,9 @@ class InstalledTableCheck {
             for(int j=0;j<3;j++)bytes[50+3*i+j]=(byte)(i+7*j);
             bytes[50+3*n+i]=(byte)(i%6);
         }
+        java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            .putInt(0x31344945).putInt(1).putInt(6).putInt(18).putInt(3*n).putInt(n);
+        checkImport(bytes);
         Panel table=Panel.fromEI41(bytes);
         for(int i=0;i<6;i++)for(int j=0;j<3;j++)assert table.component(order[i],j)==i*34+j;
         for(int i=0;i<n;i++){

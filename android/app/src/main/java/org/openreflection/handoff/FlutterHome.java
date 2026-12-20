@@ -561,6 +561,17 @@ public final class FlutterHome extends TransferHost {
         submit(result,()->{
             if(request==729){
                 if(uri==null)return null;
+                // Providers use inconsistent MIME types for binary tables.
+                String column=android.provider.OpenableColumns.DISPLAY_NAME;
+                try(android.database.Cursor cursor=getContentResolver().query(
+                        uri,new String[]{column},null,null,null)){
+                    if(cursor!=null&&cursor.moveToFirst()){
+                        int index=cursor.getColumnIndex(column);
+                        String name=index<0?null:cursor.getString(index);
+                        if(name!=null&&!name.toLowerCase(java.util.Locale.ROOT).endsWith(".bin"))
+                            throw new java.io.IOException("Select an EI41 .bin LUT file");
+                    }
+                }
                 try(java.io.InputStream input=getContentResolver().openInputStream(uri)){
                     return changePlus(input,false);
                 }
