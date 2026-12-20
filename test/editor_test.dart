@@ -249,6 +249,10 @@ void main(){
     expect(pro,isTrue);expect(last,beforeMode);
     await press(find.text('Dither'));await press(find.byTooltip('Dither options'));
     expect(find.text('Viewing distance'),findsNothing);
+    // The damping and sharpening switches can push this row below the fold.
+    await tester.scrollUntilVisible(find.text('Smart strength'),120,
+      scrollable:find.descendant(of:find.byType(BottomSheet),matching:find.byType(Scrollable)).last);
+    await tester.pumpAndSettle();
     expect(find.text('Smart strength'),findsOneWidget);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await press(find.byTooltip('Undo'));expect(last['fill'],0);
