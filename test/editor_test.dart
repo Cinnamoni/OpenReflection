@@ -535,10 +535,12 @@ void main(){
     await tap('Image settings');
     expect(find.text('Adaptive sharpening'),findsOneWidget);
     await tap('Adaptive sharpening');
+    expect(last['Adaptive sharpening'],0); // Anime starts without extra sharpening.
     await tester.tap(find.byTooltip('Adaptive sharpening +1'));
     await tester.pumpAndSettle();
-    expect(last['Adaptive sharpening'],6);
+    expect(last['Adaptive sharpening'],1);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
+    expect(last['Adaptive sharpening'],0);
     await tap('Dithering');
     await tap('Done');
     await tap('Continue to send');
