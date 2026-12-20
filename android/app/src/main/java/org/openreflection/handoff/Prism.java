@@ -73,7 +73,9 @@ final class Prism {
             channel(g,weight*((g-y)*gain-shade-28*rose)-.48*g*sky+17*mauve-10*gold),
             channel(b,weight*((b-y)*gain-shade-25*rose)+6*mauve-8*gold));
         if(!plus)return mapped;
-        double mask=violetWeight(r,g,b);
+        // Adjacent grid nodes are up to five levels apart. Keep every
+        // corner touching the neutral diagonal free of hue adjustments.
+        double mask=violetWeight(r,g,b)*SpectraLooks.ramp((Math.min(r,b)-g-5)/8.);
         if(mask==0)return mapped;
         // Rebuild the tint on a common lightness axis, retaining the source
         // R-G to B-G ratio. Keep headroom for both saturated ribbon colours.
