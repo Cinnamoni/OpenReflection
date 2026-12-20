@@ -446,6 +446,36 @@ final class Regional {
         }
         if(adaptive&&strength>=70&&w>=600)
             RegionalDetail.balance(p,src,raw,w,w==600?8:16,locked);
+        if(regional&&inks==Dke133.TABLE)trimBlue(p,src,raw,w);
         return raw;
+    }
+
+    // Reduce blue coverage by one tenth in mixed regions. Select dots
+    // after diffusion so the residual cannot add the blue back. Use only
+    // original neighbouring inks from the same tone, never another edit.
+    static void trimBlue(int[] pixels,int[] source,byte[] raw,int width){
+        int height=pixels.length/width;
+        for(int y=0;y<height;y++)for(int x=0;x<width;x++){
+            int i=y*width+x;
+            if(pixels[i]!=Photo.palette[4]||GrayNoise.at(x+37,y+13)>=.10f)continue;
+            int c=source[i],choice=-1,count=0;
+            int seed=(i*0x9e3779b9)^(i>>>7);
+            for(int ny=Math.max(0,y-2);ny<=Math.min(height-1,y+2);ny++){
+                for(int nx=Math.max(0,x-2);nx<=Math.min(width-1,x+2);nx++){
+                    int j=ny*width+nx;
+                    if(pixels[j]==Photo.palette[4]||GrayNoise.at(nx+37,ny+13)<.10f)continue;
+                    int other=source[j];
+                    if(Math.abs((c>>16&255)-(other>>16&255))>18||
+                       Math.abs((c>>8&255)-(other>>8&255))>18||
+                       Math.abs((c&255)-(other&255))>18)continue;
+                    seed=seed*1664525+1013904223;
+                    if((seed>>>1)%++count==0)choice=j;
+                }
+            }
+            if(choice<0)continue; // Keep solid blues and isolated detail.
+            int ink=Vision.ink(raw,choice),shift=(1-(i&1))*4;
+            pixels[i]=Photo.palette[ink];
+            raw[i>>1]=(byte)((raw[i>>1]&~(15<<shift))|(Photo.codes[ink]<<shift));
+        }
     }
 }

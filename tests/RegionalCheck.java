@@ -306,15 +306,34 @@ public class RegionalCheck {
   mix[1]=0;mix[2]=100;
   assert HueMixer.apply(0xffff0000,mix)==-1;
   Panel[] tables=OpenInk.tables(null);
+  // Solid pigment patches must not bleed across high-contrast edges.
+  int[] solid=new int[19200];
+  for(int i=0;i<solid.length;i++)solid[i]=i%120<60?Photo.palette[4]:Photo.palette[1];
+  int[] unchanged=solid.clone();
+  byte[] solidWire=new byte[solid.length/2];
+  for(int i=0;i<solidWire.length;i++)solidWire[i]=(byte)(i%60<30?0x55:0x11);
+  Regional.trimBlue(solid,unchanged,solidWire,120);
+  assert Arrays.equals(solid,unchanged);
+  for(int i=0;i<solid.length;i++)assert solid[i]==Photo.palette[Vision.ink(solidWire,i)];
   // Compare simulated paper channels, not the RGB preview swatches.
   for(int sample:new int[]{0xff41cfff,0xffb575b1,0xffecd16f,0xff5b6f84,0xffc696be,0xff508240}){
     int[] flat=new int[300*400];
     Arrays.fill(flat,sample);
     Look test=new Look();
     Look.frameDefault(test,true);
-    byte[] reference=test.renderColor(flat.clone(),tables,Studio.PAPER);
+    int[] baseline=flat.clone();
+    byte[] reference=test.renderColor(baseline,tables,Studio.PAPER);
+    int blueBefore=0;
+    for(int c:baseline)if(c==Photo.palette[4])blueBefore++;
+    int[] source=flat.clone();
+    Look.applyTable(source,tables[0]);
+    Regional.trimBlue(baseline,source,reference,300);
     test.auto=false;test.mode=Look.REGIONAL;
     byte[] result=test.renderColor(flat,tables,Studio.PAPER);
+    int blueAfter=0;
+    for(int c:flat)if(c==Photo.palette[4])blueAfter++;
+    if(blueBefore>flat.length/5)
+      assert Math.abs(blueAfter/(double)blueBefore-.90)<.025:Integer.toHexString(sample)+" blue "+blueBefore+" -> "+blueAfter;
     for(int shift=0;shift<=16;shift+=8){
       long delta=0;
       for(int i=0;i<flat.length;i++){
