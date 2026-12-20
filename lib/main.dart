@@ -394,11 +394,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       if(mounted&&run==autoRun)setState(()=>analysing=false);
     }
   }
-  Map<String,num> get defaults {
-    final modes=catalog['Dither'] as List;
-    final regional=modes.indexOf('Adaptive regional');
-    return {...editorDefaults(catalog['defaultColor']),'Dither':regional<0?0:regional};
-  }
+  Map<String,num> get defaults=>editorDefaults(catalog['defaultColor']);
   @override void initState(){
     super.initState();
     flight=AnimationController(vsync:this,duration:const Duration(milliseconds:1850));
