@@ -720,7 +720,6 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
 
   Future<void> browse()async{
     final key=tab;
-    if(continuousV3&&(key=='Color'||key=='Dither'))return;
     final list=options(key);
     final baseline={...values};
     // Rendering and committing use identical settings, including profile resets.

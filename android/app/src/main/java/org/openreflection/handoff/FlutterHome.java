@@ -23,7 +23,6 @@ public final class FlutterHome extends TransferHost {
 
     @Override public void configureFlutterEngine(FlutterEngine engine) {
         super.configureFlutterEngine(engine);
-        try{ContinuousV3Mode.load(getAssets().open("continuous_v3_coverage.bin.gz"));}catch(java.io.IOException e){android.util.Log.e("OpenReflection","Paperlesspaper V3 unavailable",e);}
         try{
             for(int i=0;i<surfaces.length;i++)surfaces[i]=new PreviewSurface(engine.getRenderer());
         }catch(RuntimeException unavailable){ /* Fallback to byte previews. */ }
@@ -89,7 +88,6 @@ public final class FlutterHome extends TransferHost {
         // Append a recipe ID without shifting saved profile ordinals.
         profiles.add("Standard+");
         profiles.add(official==null?"":"Official");
-        profiles.add(ContinuousV3Mode.ready()?"Paperlesspaper V3":"");
         out.put("full",full);
         colors.add("Off");
         colors.add(Main.labels[0]);
@@ -659,7 +657,6 @@ public final class FlutterHome extends TransferHost {
         for(int i=0;i<8;i++)v.bands[i]=val(m,Colour.bands[i]);
         v.ev=val(m,"Exposure");v.curve=val(m,"S-curve");v.range=val(m,"Lab range");v.protect=val(m,"Text protection")==1;
         v.pc=val(m,"PC-98")==1;v.block=val(m,"Pixel size");
-        if(v.mode==ContinuousV3Mode.MODE){v.pc=false;v.selectTable(-1);v.strength=100;v.smartStrength=false;}
         v.finishControls(m.hasArgument("Edge damping")?val(m,"Edge damping"):-1,
             !m.hasArgument("Sharpening")||val(m,"Sharpening")==1);
         v.rot=val(m,"rotation");v.flip=val(m,"flip")==1;

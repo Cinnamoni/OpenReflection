@@ -22,14 +22,12 @@ class Look {
   void selectEditorProfile(int selected,int dither){
    Profile[] profiles=Profile.values();
    boolean officialRecipe=selected==profiles.length+2;
-   if(selected==profiles.length+3){profile=Profile.STANDARD;auto=false;mode=ContinuousV3Mode.MODE;return;}
    profile=selected>profiles.length?Profile.STANDARD:profiles[Math.max(0,selected-1)];
    int[] choices=profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
    int id=Serpentine.fromPicker(choices,dither);
    auto=id<0;
    mode=auto?((selected==0||officialRecipe)?BASE:0):id;
   }
-  boolean continuousV3(){return !auto&&!pc&&mode==ContinuousV3Mode.MODE;}
   boolean baselineMode(){return auto&&mode==BASE&&!pc&&profile==Profile.STANDARD;}
   int ev,curve,range;
   boolean protect;
@@ -91,10 +89,6 @@ class Look {
    Pixel.pc(pixels,block,strength);
   }
   byte[] renderColor(int[] pixels,Panel[] panels,int[] paper){
-   int w=FrameTools.width(pixels);return renderColor(pixels,panels,paper,w,pixels.length/w);
-  }
-  byte[] renderColor(int[] pixels,Panel[] panels,int[] paper,int width,int height){
-   if(continuousV3()){Quality.adaptive(pixels,adaptiveSharp);return ContinuousV3Mode.raster(pixels,width,height);}
    Panel map=renderingTable(panels);
    if(pc){
     preparePC(pixels,panels);

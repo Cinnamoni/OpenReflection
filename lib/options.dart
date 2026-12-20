@@ -1,7 +1,7 @@
 part of 'main.dart';
 
 // Filter by name, preserving IDs for shared looks, undo and old projects.
-const _profiles=['Default','Standard+','Paperlesspaper V3','Official','Anime','Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default','Standard+','Official','Anime','Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
@@ -23,13 +23,6 @@ const _sceneRecipes={
 };
 
 Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
-  if(name=='Paperlesspaper V3'){
-    final id=(catalog['Profile'] as List).indexOf(name);
-    if(id<0)return null;
-    return {...base,'Profile':id,'Color':0,'Dither':0,'PC-98':0,
-      'Saturation':100,'Contrast':100,'Brightness':0,'Sharpness':0,'Clarity':0,
-      'Adaptive sharpening':0,'Strength':100,'Smart strength':0,'Edges':70};
-  }
   final localPlus=name=='Standard+'&&catalog['privatePlus']==true;
   if(name=='Official'||localPlus){
     Map<String,num>? preset;
