@@ -28,6 +28,8 @@ final class SpectraLooks {
   if(i==names.length+1)return "Enhanced Official";
   if(i==names.length+2)return Dke133.NAME;
   if(i==names.length+4)return EnhancedPaperless.NAME;
+  if(i==names.length+5)return CommunityPalettes.PAINTER_NAME;
+  if(i==names.length+6)return CommunityPalettes.ESP32_NAME;
   if(i==names.length+3)return "Imported";
   return names[i];
  }
@@ -39,6 +41,8 @@ final class SpectraLooks {
   if(id==34)return names.length+2;
   if(id==35)return names.length+3;
   if(id==36)return names.length+4;
+  if(id==37)return names.length+5;
+  if(id==38)return names.length+6;
   if(id>=18&&id<17+names.length)return id-17;
   return id>0&&id<=17?0:-1;
  }
