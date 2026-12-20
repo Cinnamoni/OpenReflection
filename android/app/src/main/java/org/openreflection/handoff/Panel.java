@@ -170,12 +170,15 @@ final class Panel {
  int component(int n,int k){return data[3*n+k]&255;}
  // Diffuse in calibrated colour space. Keep the preview and E13 wire codes in Photo order.
  byte[] raster(int[] pixels,int strength,int edge){
-  return diffuse(pixels,strength,edge,FrameTools.width(pixels),mappedInput);
+  return diffuse(pixels,strength,edge,FrameTools.width(pixels),mappedInput,false);
+ }
+ byte[] monoFloyd(int[] pixels){
+  return diffuse(pixels,100,0,FrameTools.width(pixels),mappedInput,true);
  }
  byte[] uniformPatch(int[] pixels){
-  return diffuse(pixels,100,0,16,true);
+  return diffuse(pixels,100,0,16,true,false);
  }
- private byte[] diffuse(int[] pixels,int strength,int edge,int w,boolean mapped){
+ private byte[] diffuse(int[] pixels,int strength,int edge,int w,boolean mapped,boolean mono){
   int h=pixels.length/w;
   byte[] raw=new byte[pixels.length/2];
   float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -190,7 +193,7 @@ final class Panel {
      key=(key<<6)|((int)rgb[k]>>2);
     }
     int pick=data[INDEX+key];
-    if(neutralGuard&&SpectraRange.neutral(c)){
+    if(mono||neutralGuard&&SpectraRange.neutral(c)){
      float luma=(54*rgb[0]+183*rgb[1]+19*rgb[2])/256f;
      if((c&0xffffff)==0)luma=0;
      if((c&0xffffff)==0xffffff)luma=255;

@@ -5,6 +5,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Official preset resolves the named dither and its controls are fixed',(){
+    final colors=List<String>.filled(17,'')..[16]='Official';
+    final catalog={'Color':colors,'Profile':['Default','Official'],
+      'Dither':['Profile default','Adaptive regional','Official']};
+    expect(app.officialDefaults(catalog)!['Dither'],2);
+    for(final key in ['Strength','Edges','Sharpness','Adaptive sharpening','Edge damping','Sharpening']){
+      expect(app.unavailableControl(key,'Official'),isNotNull);
+      expect(app.unavailableControl(key,'Adaptive regional'),isNull);
+    }
+    colors[16]='';
+    expect(app.officialDefaults(catalog),isNull);
+    expect(app.unavailableControl('Edge damping','Bayer 8 × 8'),isNotNull);
+  });
   test('Official profile needs both verified slots and resets rendering while keeping framing',(){
     final colors=List<String>.filled(17,'')..[0]='Off'..[16]='Official';
     final profiles=['Default','Standard+','Official'];

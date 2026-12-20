@@ -17,6 +17,7 @@ String _optionNote(String category,String name){
     _=>'Use the selected colour table.',
   }));
   if(category=='Dither')return switch(name){
+    'Official'=>tr('Serpentine Floyd–Steinberg at 100% with the selected colour table. No edge damping or sharpening.'),
     'Profile default'=>tr('Uses the image profile’s finish.'),
     'Silk'=>norwegian?'Myke toner og mindre fargestøy.':'Soft tones and reduced colour noise.',
     'Adaptive Gradients'=>norwegian?'Mykner lignende nabofarger for jevnere overganger.':'Softens nearby similar colours for smoother gradients.',
@@ -174,7 +175,7 @@ extension _SendSummary on _StudioState {
       children:[
         for(final key in [...choices,if(reason('Strength')==null)'Strength',
           if(commands('Dither').contains('Shadow cutoff'))...['Shadow cutoff','Shadow detail recovery'],
-          if(commands('Dither').contains('Softness'))'Softness',if(commands('Dither').contains('Smoothing'))'Smoothing','Adaptive sharpening'])
+          if(commands('Dither').contains('Softness'))'Softness',if(commands('Dither').contains('Smoothing'))'Smoothing',if(reason('Adaptive sharpening')==null)'Adaptive sharpening'])
           ListTile(title:Text(tr(key=='Color'?'Colours':key=='Dither'?'Dithering':key)),subtitle:Text(choices.contains(key)?currentName(key):key=='Shadow cutoff'?'${values[key]!.round()} / 255':'${values[key]!.round()}%',
             style:TextStyle(color:_accentInk)),trailing:const Icon(Icons.chevron_right),
             onTap:()=>select(key)),

@@ -50,6 +50,7 @@ public final class FlutterHome extends TransferHost {
         Collections.addAll(names,Fractal.names);
         names.add(Main.modeName(Look.GRADIENTS));
         names.add(Main.modeName(Silk.MODE));
+        names.add("Official");
         return names;
     }
     private Panel official;
@@ -635,6 +636,8 @@ public final class FlutterHome extends TransferHost {
         for(int i=0;i<8;i++)v.bands[i]=val(m,Colour.bands[i]);
         v.ev=val(m,"Exposure");v.curve=val(m,"S-curve");v.range=val(m,"Lab range");v.protect=val(m,"Text protection")==1;
         v.pc=val(m,"PC-98")==1;v.block=val(m,"Pixel size");
+        v.finishControls(m.hasArgument("Edge damping")?val(m,"Edge damping"):-1,
+            !m.hasArgument("Sharpening")||val(m,"Sharpening")==1);
         v.rot=val(m,"rotation");v.flip=val(m,"flip")==1;
         v.align(input,val(m,"fill")==1);
         v.scale*=((Number)m.argument("zoom")).floatValue();
@@ -678,7 +681,7 @@ public final class FlutterHome extends TransferHost {
         // Display-only choices never alter the six-pigment raster.
         settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
-        settings.put("prismRevision",13);
+        settings.put("prismRevision",14);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
         byte[] raw=cache.memo.find(settings,bank);

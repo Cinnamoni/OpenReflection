@@ -28,6 +28,7 @@ final class Serpentine {
   if(n==4+names.length)return Fractal.ADAPTIVE;
   if(n==5+names.length)return Fractal.MINIATURE;
   if(n==6+names.length)return Look.GRADIENTS;
+  if(n==8+names.length)return Look.OFFICIAL;
   if(n==7+names.length)return Silk.MODE;
   return n>=3&&n<3+names.length?FIRST+n-3:-1;
  }

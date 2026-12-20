@@ -3,6 +3,9 @@ part of 'main.dart';
 const _sections=['Frame','Looks','Color','Dither','Adjust'];
 
 String? unavailableControl(String key,String method,{bool pc=false,bool texture=false}){
+  if(!pc&&method=='Official'&&const ['Strength','Edges','Edge damping','Sharpening','Sharpness','Adaptive sharpening','Smart strength'].contains(key)){
+    return 'Official uses 100% strength without damping or sharpening.';
+  }
   switch(key){
     case 'Texture mix':return texture?null:'Select a texture first';
     case 'Pixel size':return pc?null:'Enable PC-98 first';
@@ -10,6 +13,7 @@ String? unavailableControl(String key,String method,{bool pc=false,bool texture=
         ?null:'Choose Adaptive regional, Adaptive ordered, Adaptive Gradients or Silk';
     case 'Pattern size':return !pc&&const ['Honeycomb','Sakura','Star Tone','Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method)
         ?null:'Choose Honeycomb, Star Tone, Sakura, Fingerprint or a fractal pattern';
+    case 'Edge damping':
     case 'Edges':
       if(pc)return 'Turn off PC-98 first';
       if(!RegExp(r'^(Silk|Adaptive|Floyd|Kuwahara|Serpentine|Spectra Ostromoukhov|Atkinson|Stucki|Sierra|Gradient|OKLab|Profile)').hasMatch(method)){
@@ -28,13 +32,30 @@ extension _Navigation on _StudioState {
     _=>tab,
   };
   String get method=>options('Dither')[values['Dither']!.toInt()] as String;
-  String? reason(String key)=>unavailableControl(key,method,pc:values['PC-98']==1,texture:values['Texture']!=0);
+  bool get fixedOfficial=>method=='Official'&&values['PC-98']!=1;
+  bool finishSwitch(String key){
+    if(fixedOfficial)return false;
+    if(key=='Sharpening')return values[key]!=0&&
+        ((values['Sharpness']??0)>0||(values['Adaptive sharpening']??0)>0);
+    if(values[key]==0)return false;
+    if(values[key]==1)return true;
+    final edge=values['Edges']??-1;
+    return method.startsWith('Adaptive')||method=='Silk'||(edge>=0?edge>0:
+        const ['People','Nature','Anime'].contains(catalog['Profile'][values['Profile']]));
+  }
+  String? reason(String key){
+    if(!fixedOfficial){
+      if(key=='Edges'&&values['Edge damping']==0)return 'Enable edge damping first';
+      if((key=='Sharpness'||key=='Adaptive sharpening')&&values['Sharpening']==0)return 'Enable sharpening first';
+    }
+    return unavailableControl(key,method,pc:values['PC-98']==1,texture:values['Texture']!=0);
+  }
 
   List<String> commands(String group)=>switch(group){
     'Frame'=>['Border','Lanczos3'],
     'Looks'=>['Profile',if(officialDefaults(catalog)!=null)'Official','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
     'Color'=>['Color',if(values['Color']!=0)tableBrightnessKey(values['Color']!.toInt()),'Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
-    'Dither'=>['Dither',if((method=='Silk'||method=='Adaptive Gradients')&&values['PC-98']!=1)'Softness',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(method=='Adaptive regional'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga')...['Shadow cutoff','Shadow detail recovery'],if(!proEdit&&values['PC-98']!=1&&const ['Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method))'Pattern size',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
+    'Dither'=>['Dither',if(reason('Edge damping')==null||fixedOfficial)'Edge damping','Sharpening',if((method=='Silk'||method=='Adaptive Gradients')&&values['PC-98']!=1)'Softness',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(method=='Adaptive regional'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga')...['Shadow cutoff','Shadow detail recovery'],if(!proEdit&&values['PC-98']!=1&&const ['Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method))'Pattern size',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
     'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity',
       if(proEdit)...['Selective','Exposure','S-curve','Lab range','Text protection']],
     _=>[],
@@ -61,6 +82,11 @@ extension _Navigation on _StudioState {
             child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
           for(final key in items)Builder(builder:(_){
             final help=reason(key);
+            if(key=='Edge damping'||key=='Sharpening'){
+              return SwitchListTile(title:Text(tr(key)),value:finishSwitch(key),
+                subtitle:fixedOfficial&&key=='Sharpening'?Text(tr('Official uses 100% strength without damping or sharpening.')):null,
+                onChanged:fixedOfficial?null:(_)=>Navigator.pop(ctx,key));
+            }
             final disabled=(key=='Send'&&(!ready||analysing||openingTransfer))||help!=null||(!ready&&const ['Official','Open Reflection Frame','Lab','History','Mixer','Selective','Report'].contains(key));
             final detail=help??(key=='Edit mode'?(proEdit?'Switch to Quick Edit':'Switch to Pro Edit'):
                 key=='Official'?'Reset all edits and framing. Uses the verified table with OpenReflection rendering.':
@@ -89,6 +115,13 @@ extension _Navigation on _StudioState {
         ])));
     if(!mounted||selection==null)return;
     switch(selection){
+      case 'Edge damping':case 'Sharpening':
+        final enable=!finishSwitch(selection);
+        change({selection:enable?1:0,
+          if(enable&&selection=='Sharpening'&&values['Sharpness']==0&&values['Adaptive sharpening']==0)
+            'Adaptive sharpening':5,
+          if(enable&&selection=='Edge damping'&&(values['Edges']??-1)<=0)'Edges':70});
+        return;
       case 'Send':await sendDirect();return;
       case 'Edit mode':
         final next=!proEdit;

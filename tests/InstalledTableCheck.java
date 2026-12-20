@@ -33,7 +33,36 @@ class InstalledTableCheck {
         assert settings.strength==100&&settings.edges()==0;
         int[] pixels=new int[120*160];
         for(int i=0;i<pixels.length;i++)pixels[i]=0xff000000|(i*78233&0xffffff);
-        assert Arrays.equals(table.raster(pixels.clone(),100,0),settings.renderColor(pixels,bank,Studio.PAPER));
+        assert Arrays.equals(table.raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
+        int picker=ExtraDither.colour.length+8+Serpentine.names.length;
+        settings.selectEditorProfile(0,picker);
+        assert settings.officialDither();
+        settings.strength=0;settings.sharp=settings.adaptiveSharp=80;
+        settings.setEdges(90);settings.smartStrength=true;
+        settings.finishControls(1,true);
+        assert settings.strength==100&&settings.sharp==0&&settings.adaptiveSharp==0;
+        assert settings.edges()==0&&!settings.smartStrength;
+        assert Arrays.equals(table.raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
+        settings.selectTable(-1);
+        assert Arrays.equals(Panel.mappedTargets().raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
+        settings.selectEditorProfile(Profile.MANGA.ordinal()+1,ExtraDither.mono.length+8+Serpentine.names.length);
+        assert settings.officialDither();
+        for(byte code:settings.renderColor(pixels.clone(),bank,Studio.PAPER))assert (code&0xee)==0;
+        settings.selectEditorProfile(0,ExtraDither.colour.length);
+        settings.sharp=40;settings.adaptiveSharp=18;settings.setEdges(75);
+        settings.finishControls(0,true);
+        assert settings.edges()==0&&settings.sharp==40&&settings.adaptiveSharp==18;
+        settings.adaptiveSharp=0;
+        byte[] free=settings.renderColor(pixels.clone(),bank,Studio.PAPER);
+        settings.finishControls(1,false);
+        assert settings.edges()>0&&settings.sharp==0&&settings.adaptiveSharp==0;
+        assert !Arrays.equals(free,settings.renderColor(pixels.clone(),bank,Studio.PAPER));
+        byte[] smooth=settings.renderColor(pixels.clone(),bank,Studio.PAPER);
+        settings.finishControls(1,true);
+        assert !Arrays.equals(smooth,settings.renderColor(pixels.clone(),bank,Studio.PAPER));
+        settings.finishControls(0,true);
+        assert settings.detailEdge==70&&settings.edges()==0;
+        assert !Arrays.equals(smooth,settings.renderColor(pixels.clone(),bank,Studio.PAPER));
         bytes[bytes.length-1]=6;
         try{Panel.fromEI41(bytes);throw new AssertionError();}catch(IllegalArgumentException expected){}
         try{Panel.fromEI41(new byte[10]);throw new AssertionError();}catch(IllegalArgumentException expected){}

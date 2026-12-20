@@ -48,7 +48,21 @@ class Look {
    return tablesOff||calibration<0||calibration>=panels.length?null:panels[calibration];
   }
   int[] mixer;
-  static final int REGIONAL=101,ORDERED=102,GRADIENTS=103;
+  static final int REGIONAL=101,ORDERED=102,GRADIENTS=103,OFFICIAL=105;
+  boolean dampingOff,sharpeningOff;
+  int detailEdge;
+  boolean officialDither(){return !auto&&mode==OFFICIAL&&!pc;}
+  // Resolve after loading all edit fields, before preparation or memoization.
+  void finishControls(int damping,boolean sharpen){
+   boolean fixed=officialDither();
+   if(fixed){strength=100;smartStrength=false;}
+   sharpeningOff=fixed||!sharpen;
+   if(sharpeningOff)sharp=adaptiveSharp=0;
+   detailEdge=edges();
+   dampingOff=fixed||damping==0;
+   if(dampingOff)setEdges(0);
+   else if(damping==1&&edges()==0)setEdges(70);
+  }
   int calibration=-1;
   int tableBrightness;
   private Panel renderingTable(Panel[] panels){
@@ -81,6 +95,14 @@ class Look {
     preparePC(pixels,panels);
     return Render.raster(pixels,5,strength,edge);
    }
+   if(officialDither()){
+    if(map!=null&&map.styles!=null){
+     applyTable(pixels,map);
+     map=Panel.mappedTargets();
+    }
+    if(map==null)map=Panel.mappedTargets();
+    return profile==Profile.MANGA?map.monoFloyd(pixels):map.raster(pixels,100,0);
+   }
    if(wash())InkWash.filter(pixels,smoothing);
    Quality.adaptive(pixels,profile==Profile.MANGA?adaptiveSharp:Silk.detail(adaptiveSharp));
    if(strength==0){
@@ -98,12 +120,9 @@ class Look {
    if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==GRADIENTS||mode==Silk.MODE)){
     applyTable(pixels,map);
     if(softEdges())Silk.soften(pixels,softness);
-    if(mode==Silk.MODE)return Silk.render(pixels,strength,edges(),profile==Profile.MANGA,smartStrength);
-    if(mode==GRADIENTS)return Regional.gradients(pixels,strength,edges(),profile==Profile.MANGA,smartStrength);
-    if(profile!=Profile.MANGA)return Regional.calibrated(pixels,strength,edges(),smartStrength,profile==Profile.ANIME,mode==ORDERED,shadowCutoff,shadowRecovery,mode==REGIONAL&&map!=null&&calibration==SpectraLooks.STANDARD_PLUS);
-    if(smartStrength)return Regional.smart(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME,mode==ORDERED);
-    if(mode==ORDERED)return Regional.ordered(pixels,strength,edges(),profile==Profile.MANGA);
-    return Regional.raster(pixels,strength,edges(),profile==Profile.MANGA,profile==Profile.ANIME);
+    if(mode==Silk.MODE)return Silk.render(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
+    if(mode==GRADIENTS)return Regional.gradients(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
+    return Regional.editor(pixels,this,map!=null&&calibration==SpectraLooks.STANDARD_PLUS);
    }
    // Automatic colour profiles transform internally. Manga needs calibrated
    // luminance before its monochrome screen, with no second lookup.

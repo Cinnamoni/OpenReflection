@@ -60,9 +60,10 @@ int availableProfile(num? value,Map catalog){
 
 Map<String,num>? officialDefaults(Map catalog){
   final index=(catalog['Color'] as List).indexOf('Official');
+  final method=(catalog['Dither'] as List?)?.indexOf('Official')??-1;
   final profile=(catalog['Profile'] as List?)?.indexOf('Official')??-1;
   return index>0?{...editorDefaults(index),'Profile':profile>0?profile:0,
-    'Dither':0,'Strength':100,'Edges':0,'Smart strength':0,'Lanczos3':1,
+    'Dither':method>0?method:0,'Strength':100,'Edges':0,'Smart strength':0,'Lanczos3':1,
     tableBrightnessKey(index):0,'Saturation':100,'Contrast':100,
     'Sharpness':0,'Adaptive sharpening':0,'Clarity':0}:null;
 }
