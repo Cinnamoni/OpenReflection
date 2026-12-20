@@ -67,16 +67,28 @@ public final class FlutterHome extends TransferHost {
         Panel[] local=OpenInk.tables(samples);
         Panel[] all=Prism.append(local,official);
         Panel[] result=Arrays.copyOf(all,all.length+5);
-        result[all.length]=Dke133.TABLE;
         result[all.length+1]=privatePlus;
-        result[all.length+2]=EnhancedPaperless.TABLE;
-        result[all.length+3]=CommunityPalettes.PAINTER;
-        result[all.length+4]=CommunityPalettes.ESP32;
         return result;
     }
-    private synchronized Panel[] bank(){
+    // Publish immutable snapshots so concurrent drafts keep their original bank.
+    // The comparison sheet enumerates every available table.
+    private synchronized Panel[] bank(int slot,boolean sheet){
         if(tables[0]==null)tables=calibratedBank(prefs().getBoolean("measured",false)?paper():null);
-        return tables;
+        Panel[] next=tables;
+        for(int id=34;id<=38;id++){
+            if(id==35)continue; // Imported, already loaded by catalog().
+            int index=SpectraLooks.slot(id);
+            if((!sheet&&slot!=index)||next[index]!=null)continue;
+            if(next==tables)next=tables.clone();
+            switch(id){
+                case 34:next[index]=Dke133.TABLE;break;
+                case 36:next[index]=EnhancedPaperless.TABLE;break;
+                case 37:next[index]=CommunityPalettes.PAINTER;break;
+                case 38:next[index]=CommunityPalettes.ESP32;break;
+            }
+        }
+        if(next!=tables)tables=next;
+        return next;
     }
     private synchronized Object catalog() {
         privatePlus=PlusPack.load(getNoBackupFilesDir());
@@ -138,7 +150,7 @@ public final class FlutterHome extends TransferHost {
     private Main.State lastLook;
     private int[] resized;
     private Object sheet(MethodCall m){
-        bank();
+        bank(0,true);
         Main.State v=lastLook.copy();
         if(v.pc||v.profile==Profile.MANGA)throw new IllegalArgumentException("Use a colour profile");
         int x=val(m,"x")&~1,y=val(m,"y");
@@ -214,7 +226,7 @@ public final class FlutterHome extends TransferHost {
         return out;
     }
     private Object readPage(int index,Book.Style s)throws Exception{
-        byte[] raw=book.render(index,s,prefs().getBoolean("calibrationOff",false)?null:bank()[0]);
+        byte[] raw=book.render(index,s,prefs().getBoolean("calibrationOff",false)?null:bank(0,false)[0]);
         Map<String,Object> out=new HashMap<>();
         out.put("preview",show(raw));out.put("page",index);out.put("count",book.count());
         out.put("type",book.type());out.put("mono",s.mono);out.put("manga",s.manga);
@@ -648,7 +660,7 @@ public final class FlutterHome extends TransferHost {
         long start=System.nanoTime();
         if(ticket!=revision)return null;
         Main.State v=new Main.State();
-        Panel[] bank=bank();
+        Panel[] bank=bank(SpectraLooks.slot(val(m,"Color")),false);
         Look.frameDefault(v,bank[0]!=null);
         if(m.hasArgument("@count"))v.local=new LocalEdits((Map<?,?>)m.arguments);
         v.oled=m.hasArgument("OLED lift")?val(m,"OLED lift"):0;
