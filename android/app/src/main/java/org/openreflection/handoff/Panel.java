@@ -40,6 +40,7 @@ final class Panel {
   return new Panel(table);
  }
  // Share the verified EI41 bytes. Only the RGB target lookup changes.
+ static Panel measuredGrid(byte[] data){return new Panel(data,true,null,true);}
  static Panel interpolatedGrid(byte[] data){return new Panel(data,false,null,true);}
  boolean usesVerifiedGrid(){return interpolate&&!neutralGuard;}
  Panel enhancedOfficial(){
