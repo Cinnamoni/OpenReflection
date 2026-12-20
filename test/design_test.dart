@@ -5,17 +5,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
-  test('Private Standard+ uses neutral Official diffusion without Official support',(){
-    final colors=List<String>.filled(34,'')..[0]='Off'..[32]='Standard+';
+  test('Imported LUT leaves built-in Standard+ and its brightness independent',(){
+    final colors=List<String>.filled(36,'')..[0]='Off'..[32]='Standard+'..[35]='Imported';
     final catalog=<String,dynamic>{'Profile':['Default','Standard+'],'Color':colors,
-      'Dither':['Profile default','Adaptive regional','Official'],'privatePlus':true};
-    final edit=app.editorDefaults(0)..['zoom']=2..['Contrast']=140;
+      'Dither':['Profile default','Adaptive regional','Official'],'Texture':['Off'],'Filter':['Off'],'privatePlus':true};
+    final edit=app.editorDefaults(35)..['zoom']=2..['Contrast']=140;
     expect(app.officialDefaults(catalog),isNull);
     final local=app.sceneRecipe('Standard+',catalog,edit)!;
-    expect(local['Profile'],1);expect(local['Color'],32);expect(local['Dither'],2);
-    expect(local['Contrast'],100);expect(local['Table brightness 32'],0);
+    expect(local['Profile'],1);expect(local['Color'],32);expect(local['Dither'],1);
+    expect(local['Contrast'],100);expect(local['Table brightness 32'],-5);
+    expect(edit['Table brightness 35'],0);
+    expect(app.portableLook(edit,catalog)['Color'],35);
     expect(local['zoom'],2);
+    colors[35]='';
     catalog['privatePlus']=false;
+    expect(app.migrateLook(edit,catalog)['Color'],0);
     expect(app.sceneRecipe('Standard+',catalog,edit)!['Dither'],1);
   });
   test('Standard+ keeps full diffusion in warm areas without changing other profiles',(){
