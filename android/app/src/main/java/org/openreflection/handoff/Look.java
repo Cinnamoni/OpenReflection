@@ -70,7 +70,6 @@ class Look {
    return table==null?null:table.brightness(tableBrightness);
   }
   int oled;boolean smartStrength;
-  int shadowRecovery=Regional.DEFAULT_RECOVERY;
   int shadowCutoff=Regional.DEFAULT_CUTOFF;
   void resetDither(){
    softness=35;smoothing=InkWash.DEFAULT;auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;

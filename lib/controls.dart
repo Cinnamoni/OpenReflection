@@ -175,7 +175,7 @@ extension _SendSummary on _StudioState {
       subtitle:Text(choices.map(currentName).join(' · ')),
       children:[
         for(final key in [...choices,if(reason('Strength')==null)'Strength',
-          if(commands('Dither').contains('Shadow cutoff'))...['Shadow cutoff','Shadow detail recovery'],
+          if(commands('Dither').contains('Shadow cutoff'))'Shadow cutoff',
           if(commands('Dither').contains('Softness'))'Softness',if(commands('Dither').contains('Smoothing'))'Smoothing',if(reason('Adaptive sharpening')==null)'Adaptive sharpening'])
           ListTile(title:Text(tr(key=='Color'?'Colours':key=='Dither'?'Dithering':key)),subtitle:Text(choices.contains(key)?currentName(key):key=='Shadow cutoff'?'${values[key]!.round()} / 255':'${values[key]!.round()}%',
             style:TextStyle(color:_accentInk)),trailing:const Icon(Icons.chevron_right),

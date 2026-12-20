@@ -29,13 +29,34 @@ final class Render {
  static byte[] raster(int[] pixels,int mode,int strength,int edge,boolean protect){
   if(!protect&&pixels.length==1920000&&edge==0&&mode==0&&strength==100)return Photo.raster(pixels);
   int width=FrameTools.width(pixels),height=pixels.length/width;
-  int[][] rows=new int[3][(width+4)*3];
-  int[] rgb=new int[3],k=kernels[mode];
+  Diffusion diffusion=new Diffusion(width,height,mode,strength,edge,protect);
   byte[] raw=new byte[pixels.length/2];
   for(int y=0;y<height;y++){
    FrameTools.checkpoint(y);
    int dir=mode>=1&&mode<=3&&(y&1)==1?-1:1;
    for(int x=dir>0?0:width-1;x>=0&&x<width;x+=dir){
+    diffusion.pixel(pixels,raw,x,y,dir);
+   }
+   diffusion.advance();
+  }
+  return raw;
+ }
+ // Also used by Adaptive Regional for the shadow pixels only. Skipping
+ // a pixel discards its incoming error, keeping the two passes isolated.
+ static final class Diffusion {
+  final int width,height,mode,strength,edge;
+  final boolean protect;
+  final int[][] rows;
+  final int[] rgb=new int[3],k;
+  Diffusion(int width,int height,int mode,int strength,int edge,boolean protect){
+   this.width=width;this.height=height;this.mode=mode;this.strength=strength;
+   this.edge=edge;this.protect=protect;
+   rows=new int[3][(width+4)*3];k=kernels[mode];
+  }
+  void advance(){
+   int[] tmp=rows[0];rows[0]=rows[1];rows[1]=rows[2];rows[2]=tmp;java.util.Arrays.fill(tmp,0);
+  }
+  void pixel(int[] pixels,byte[] raw,int x,int y,int dir){
     int i=y*width+x,q=(x+2)*3;
     int bias=mode==4?(bayer[(y&7)*8+(x&7)]*2-63)*strength/50:0;
     for(int a=0;a<3;a++)rgb[a]=clip(((pixels[i]>>(16-8*a))&255)+rows[0][q+a]/(div[mode]*100)+bias);
@@ -56,10 +77,7 @@ final class Render {
       rows[dy][q+a+3*dx]+=error*k[j+2]*factor/100;
      }
     }
-   }
-   int[] tmp=rows[0];rows[0]=rows[1];rows[1]=rows[2];rows[2]=tmp;java.util.Arrays.fill(tmp,0);
   }
-  return raw;
  }
  // Box filter the actual quantized pixels so small previews don't alias repeating patterns.
  static int[] small(int[] pixels){

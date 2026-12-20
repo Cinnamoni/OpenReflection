@@ -609,7 +609,6 @@ public final class FlutterHome extends TransferHost {
         if(m.hasArgument("@count"))v.local=new LocalEdits((Map<?,?>)m.arguments);
         v.oled=m.hasArgument("OLED lift")?val(m,"OLED lift"):0;
         if(m.hasArgument("Shadow cutoff"))v.shadowCutoff=val(m,"Shadow cutoff");
-        if(m.hasArgument("Shadow detail recovery"))v.shadowRecovery=val(m,"Shadow detail recovery");
         v.smartStrength=m.hasArgument("Smart strength")&&val(m,"Smart strength")==1;
         v.selectEditorProfile(val(m,"Profile"),val(m,"Dither"));
         for(int k=0;k<27;k++){
@@ -682,7 +681,7 @@ public final class FlutterHome extends TransferHost {
         // Display-only choices never alter the six-pigment raster.
         settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
-        settings.put("prismRevision",14);
+        settings.put("prismRevision",15);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
         byte[] raw=cache.memo.find(settings,bank);

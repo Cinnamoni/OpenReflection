@@ -27,7 +27,7 @@ extension _Collections on _StudioState{
       'Frame'=>['x','y','zoom','rotation','flip','fill','Border','Lanczos3'],
       'Looks'=>['Profile','Filter','Texture','Texture mix'],
       'Color'=>['Color',...tableLevels.keys,'OLED lift','Saturation',...details.keys.skip(7),for(int i=0;i<27;i++)'mix$i'],
-      'Dither'=>['Dither','Edge damping','Sharpening','Smoothing','Strength','Shadow cutoff','Shadow detail recovery','Edges','Smart strength','Pattern size','PC-98','Pixel size'],
+      'Dither'=>['Dither','Edge damping','Sharpening','Smoothing','Strength','Shadow cutoff','Edges','Smart strength','Pattern size','PC-98','Pixel size'],
       _=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity','Exposure','S-curve','Lab range','Text protection'],
     };
   bool modified(String key){

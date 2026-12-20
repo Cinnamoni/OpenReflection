@@ -59,36 +59,42 @@ public class RegionalCheck {
    assert squared<36*segments:Integer.toHexString(c);
   }
  }
- static void shadowRecovery(){
-  int[] patch=new int[25];
-  Arrays.fill(patch,Ultra.rgb(24,24,24));
-  assert Regional.shadowDetail(patch,5,2,2,24)==0;
-  patch[12]=Ultra.rgb(32,32,32);
-  assert Regional.shadowDetail(patch,5,2,2,32)==0;
-  for(int i=2;i<25;i+=5)patch[i]=patch[12];
-  assert Regional.shadowDetail(patch,5,2,2,32)>0;
-  patch[11]=Ultra.rgb(150,150,150);
-  assert Regional.shadowDetail(patch,5,2,2,32)==0;
-  int[] a=new int[120*160];
-  for(int v:new int[]{0,12,32,64}){
-   Arrays.fill(a,Ultra.rgb(v,v,v));
-   assert Arrays.equals(Regional.calibrated(a.clone(),100,85,false,false,false,64,0),
-                        Regional.calibrated(a.clone(),100,85,false,false,false,64,100));
+ static void shadowSwitch(){
+  assert Regional.DEFAULT_CUTOFF==64;
+  for(int w:new int[]{120,600}){
+   int[] src=new int[w*w/3*4];
+   for(int i=0;i<src.length;i++){
+    int l=(i*13+i/w*7)&63;
+    src[i]=i%3==0?Ultra.rgb(l,63-l,l/2):Ultra.rgb(l,l,l);
+   }
+   for(int power:new int[]{50,100}){
+    int[] direct=src.clone(),hybrid=src.clone();
+    byte[] expected=Render.raster(direct,1,power,70,true);
+    byte[] actual=Regional.calibrated(hybrid,power,70,true,true,false,64,true);
+    assert Arrays.equals(expected,actual)&&Arrays.equals(direct,hybrid);
+   }
   }
-  for(int i=0;i<a.length;i++){
-   int v=24+(int)(8*Math.sin(i*Math.PI/6));
-   a[i]=Ultra.rgb(v,v,v);
+  for(int value:new int[]{0,1,32,63,64,65}){
+   int[] src=new int[120*160];
+   Arrays.fill(src,Ultra.rgb(value,value,value));
+   byte[] actual=Regional.calibrated(src.clone(),100,0,false,false,false);
+   byte[] floyd=Render.raster(src.clone(),1,100,0,true);
+   if(value<64)assert Arrays.equals(actual,floyd);
+   else{
+    assert Arrays.equals(actual,Regional.calibrated(src.clone(),100,0,false,false,false,16,false));
+    assert !Arrays.equals(actual,floyd);
+   }
+   if(value==0)for(byte b:actual)assert b==0;
+   assert Arrays.equals(floyd,Regional.calibrated(src.clone(),100,0,false,false,false,80,false));
   }
-  byte[] off=Regional.calibrated(a.clone(),100,85,false,false,false,64,0);
-  byte[] on=Regional.calibrated(a.clone(),100,85,false,false,false);
-  int bright=0,dark=0;
-  for(int i=0;i<a.length;i++){
-   int change=Vision.ink(on,i)-Vision.ink(off,i);
-   if((a[i]&255)>24)bright+=change;else dark+=change;
+  int[] mixed=new int[120*160];
+  for(int i=0;i<mixed.length;i++)mixed[i]=i%120<59?0xff000000:0xffb395dd;
+  byte[] packed=Regional.calibrated(mixed,100,70,true,false,false);
+  for(int i=0;i<mixed.length;i++){
+   int ink=Vision.ink(packed,i);
+   assert mixed[i]==Photo.palette[ink];
+   if(i%120<59)assert ink==0;
   }
-  assert bright>0&&bright>dark;
-  assert Arrays.equals(Regional.calibrated(a.clone(),100,85,false,false,true,64,0),
-                       Regional.calibrated(a.clone(),100,85,false,false,true,64,100));
  }
  static void grayRamps(){
   int[] a=new int[300*400];
@@ -149,7 +155,7 @@ public class RegionalCheck {
   assert (beige>>>8)==0xffd1b0;
   int[] pixels=new int[120*160];
   Arrays.fill(pixels,beige);
-  byte[] raw=Regional.calibrated(pixels,100,70,false,false,false,64,65,true);
+  byte[] raw=Regional.calibrated(pixels,100,70,false,false,false,64,true);
   int yellow=0;
   for(int i=0;i<pixels.length;i++)if(Vision.ink(raw,i)==2)yellow++;
   assert yellow>pixels.length*.24&&yellow<pixels.length*.28;
@@ -166,7 +172,7 @@ public class RegionalCheck {
    assert Prism.violetWeight(target>>16&255,target>>8&255,target&255)==0;
    int[] pixels=new int[120*160];
    Arrays.fill(pixels,target);
-   byte[] raw=Regional.calibrated(pixels,100,70,false,false,false,64,65,true);
+   byte[] raw=Regional.calibrated(pixels,100,70,false,false,false,64,true);
    int red=0,blue=0;
    for(int i=0;i<pixels.length;i++){
     int n=Vision.ink(raw,i);
@@ -192,7 +198,7 @@ public class RegionalCheck {
    assert Math.abs(dr*(b-g)-db*(r-g))<2*(r+b-2*g);
    int[] pixels=new int[120*160];
    Arrays.fill(pixels,target);
-   byte[] raw=Regional.calibrated(pixels,100,70,false,false,false,64,65,true);
+   byte[] raw=Regional.calibrated(pixels,100,70,false,false,false,64,true);
    int[] dots=new int[6];
    for(int i=0;i<pixels.length;i++){
     int n=Vision.ink(raw,i);
@@ -205,8 +211,8 @@ public class RegionalCheck {
   for(int c:new int[]{-1,0xff808080,0xff000000,0xff40bbfa,0xffffb290}){
    int[] pixels=new int[120*160];
    Arrays.fill(pixels,c);
-   assert Arrays.equals(Regional.calibrated(pixels.clone(),100,70,false,false,false,64,65),
-       Regional.calibrated(pixels,100,70,false,false,false,64,65,true));
+   assert Arrays.equals(Regional.calibrated(pixels.clone(),100,70,false,false,false,64,false),
+       Regional.calibrated(pixels,100,70,false,false,false,64,true));
   }
  }
  static void portraitChecks(){
@@ -230,17 +236,9 @@ public class RegionalCheck {
   portraitChecks();
   redChecks();
   violetChecks();
-  shadowRecovery();
+  shadowSwitch();
   grayRamps();
   assert Regional.DEFAULT_CUTOFF==64;
-  for(int cutoff=16;cutoff<=128;cutoff++)for(int luma=0;luma<=255;luma++){
-   float scale=Regional.shadowStrength(luma,cutoff);
-   assert scale>=.35f&&scale<=1f;
-   if(luma<=12)assert scale==.35f;
-   if(luma>=cutoff)assert scale==1f;
-   if(luma>12&&luma<=cutoff)assert scale>Regional.shadowStrength(luma-1,cutoff);
-  }
-  assert Regional.shadowStrength(48,128)<Regional.shadowStrength(48,64);
   gradients();
   skyStreaks();
   for(int c:new int[]{0xff9ac0d5,0xff989e98,0xffffdfcc,0xffdddddd})
@@ -335,7 +333,7 @@ public class RegionalCheck {
     // Compare one explicit lookup with the same ink selector. Switching
     // calibration off would also turn off Standard+ pastel coverage.
     byte[] expected=slot==SpectraLooks.STANDARD_PLUS
-        ?Regional.calibrated(mapped,v.strength,v.edges(),false,false,false,v.shadowCutoff,v.shadowRecovery,true)
+        ?Regional.calibrated(mapped,v.strength,v.edges(),false,false,false,v.shadowCutoff,true)
         :v.renderColor(mapped,tables,Studio.PAPER);
     assert Arrays.equals(once,expected):"double mapping in slot "+slot;
   }

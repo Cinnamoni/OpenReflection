@@ -43,7 +43,7 @@ final adjustments = {
   'Edge damping':[-1,1,-1],'Sharpening':[0,1,1],
   'Brightness': [-60,60,0], 'Contrast': [40,160,100],
   'Saturation': [0,200,100], 'Sharpness': [0,100,0], 'Adaptive sharpening':[0,100,0],
-  'Clarity': [0,100,0], 'Strength': [0,100,100], 'Shadow cutoff':[16,128,64], 'Shadow detail recovery':[0,100,65],
+  'Clarity': [0,100,0], 'Strength': [0,100,100], 'Shadow cutoff':[16,128,64],
   'Smoothing':[0,100,65], 'Softness':[0,100,35],
 };
 const details={

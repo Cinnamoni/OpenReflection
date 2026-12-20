@@ -81,13 +81,14 @@ final class RegionalDetail {
 
     // A swap changes only windows containing exactly one of the two samples.
     // Score paired square windows ending/starting at the seam. Preserve ink counts.
-    static void balance(int[] p,int[] src,byte[] raw,int w,int max){
+    static void balance(int[] p,int[] src,byte[] raw,int w,int max,boolean[] locked){
         int h=p.length/w;
         for(int y=max;y<h-max;y++){
             FrameTools.checkpoint(y);
             for(int x=max+((y*3)&3);x<w-max;x+=4){
                 int i=y*w+x,step=((x/4+y)&1)==0?1:w,across=step==1?w:1;
                 int j=i+step,delta=Quality.luma(p[j])-Quality.luma(p[i]);
+                if(locked!=null&&(locked[i]||locked[j]))continue;
                 if(Math.abs(delta)<32||gap(src[i],src[j])>2)continue;
                 if(gap(src[i],src[i-step])>8||gap(src[j],src[j+step])>8)continue;
                 if(gap(src[i],src[i-across])>8||gap(src[i],src[i+across])>8

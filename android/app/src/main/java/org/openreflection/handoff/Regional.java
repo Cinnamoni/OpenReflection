@@ -44,7 +44,7 @@ final class Regional {
     }
 
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart){
-        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false,DEFAULT_CUTOFF,DEFAULT_RECOVERY,false);
+        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,null,false,DEFAULT_CUTOFF,false);
     }
 
     // Fade pale specular tones into paper white. A white target also
@@ -167,24 +167,6 @@ final class Regional {
         return rank<coverage*strength?best:fallback;
     }
 
-    // Scale outgoing diffusion only. Ease back to full strength at the selected cutoff.
-    static final int DEFAULT_RECOVERY=65;
-    static final int DEFAULT_CUTOFF=64;
-    static float shadowStrength(int luma,int cutoff){
-        if(luma<=12)return .35f;
-        if(luma>=cutoff)return 1f;
-        float t=(luma-12)/(float)(cutoff-12);
-        return .35f+.65f*t*t*(3-2*t);
-    }
-
-    static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered){
-        return calibrated(p,strength,edge,smart,anime,ordered,DEFAULT_CUTOFF,DEFAULT_RECOVERY);
-    }
-
-    static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff){
-        return calibrated(p,strength,edge,smart,anime,ordered,cutoff,DEFAULT_RECOVERY);
-    }
-
     // Look for small variations inside warm surfaces. Reject large jumps
     // at hair and outlines so they cannot generate a bright fringe.
     static float portraitDetail(int[] src,int w,int x,int y,int l,int radius){
@@ -208,40 +190,18 @@ final class Regional {
         return mask*Math.signum(diff)*Math.min(8,Math.max(0,Math.abs(diff)-1)*.55f);
     }
 
-    // Coherent contrast across a 5x5 window. Opposite sides cancel
-    // unstructured noise. Ignore strong boundaries and deep black ink.
-    static float shadowDetail(int[] src,int w,int x,int y,int l){
-        if(l<=12||x<2||y<2||x+2>=w||y+2>=src.length/w)return 0;
-        int dx=0,dy=0,sum=0,similar=0;
-        for(int v=-2;v<=2;v++){
-            int center=(y+v)*w+x;
-            for(int u=-2;u<=2;u++){
-                int delta=Quality.luma(src[center+u])-l;
-                if(Math.abs(delta)>40)return 0;
-                if(Math.abs(delta)<=3)similar++;
-                sum+=delta;
-                dx+=Integer.signum(u)*delta;
-                dy+=Integer.signum(v)*delta;
-            }
-        }
-        if(similar<3)return 0; // Reject isolated bright pixels.
-        // Favour raised details so the troughs between them stay dark.
-        float contrast=Math.max(-sum*.4f,Math.max(Math.abs(dx),Math.abs(dy))*.1f);
-        float raised=Math.max(0f,Math.min(1f,.4f-sum*.02f));
-        float t=Math.max(0f,Math.min(1f,(contrast-2f)/10f));
-        return raised*t*t*(3-2*t)*Math.min(1f,(l-12)/8f);
+    static final int DEFAULT_CUTOFF=64;
+    static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered){
+        return calibrated(p,strength,edge,smart,anime,ordered,DEFAULT_CUTOFF,false);
     }
 
-    static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff,int recovery){
-        return calibrated(p,strength,edge,smart,anime,ordered,cutoff,recovery,false);
-    }
-
-    static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff,int recovery,boolean plus){
-        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false,Math.max(16,Math.min(128,cutoff)),Math.max(0,Math.min(100,recovery)),plus&&!ordered);
+    static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff,boolean plus){
+        return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false,
+            Math.max(16,Math.min(128,cutoff)),plus&&!ordered);
     }
 
     static byte[] gradients(int[] p,int strength,int edge,boolean mono,boolean smart){
-        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true,DEFAULT_CUTOFF,DEFAULT_RECOVERY,false);
+        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true,DEFAULT_CUTOFF,false);
     }
 
     static byte[] editor(int[] p,Look look,boolean plus){
@@ -249,21 +209,25 @@ final class Regional {
         int detailEdge=look.dampingOff?look.detailEdge:look.edges();
         return render(p,look.strength,look.dampingOff?-1:look.edges(),mono,ordered,!ordered,
             look.profile==Profile.ANIME,look.smartStrength,mono?null:Prism.base(),false,
-            Math.max(16,Math.min(128,look.shadowCutoff)),Math.max(0,Math.min(100,look.shadowRecovery)),
+            Math.max(16,Math.min(128,look.shadowCutoff)),
             plus&&!ordered&&!mono,detailEdge,!look.sharpeningOff);
     }
 
-    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff,int recovery,boolean plus){
-        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,inks,gradients,cutoff,recovery,plus,Math.max(0,edge),true);
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff,boolean plus){
+        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,inks,gradients,cutoff,plus,Math.max(0,edge),true);
     }
 
-    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff,int recovery,boolean plus,int detailEdge,boolean sharpen){
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff,boolean plus,int detailEdge,boolean sharpen){
         // Negative requests a full bypass. Zero retains legacy contour protection.
         boolean damp=edge>=0;
         if(!damp)edge=0;
         boolean regional=inks!=null&&!ordered&&!gradients;
         float[] adjustedInk=new float[3];
         int w=FrameTools.width(p),h=p.length/w;
+        // Use the mapped input before RegionalDetail modifies contrast.
+        // Both paths scan in the same direction and write the same packed row.
+        Render.Diffusion shadows=regional?new Render.Diffusion(w,h,1,strength,Math.max(0,edge),true):null;
+        boolean[] locked=regional&&strength>=70&&w>=600?new boolean[p.length]:null;
         int[] src=p.clone();
         if(gradients)RegionalDetail.gradients(p,src,w);
         else if(adaptive||ordered&&!mono&&strength>0){
@@ -279,6 +243,11 @@ final class Regional {
             int dir=(y&1)==0?1:-1;
             for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=src[i],l=Quality.luma(c);
+                if(shadows!=null&&Quality.luma(p[i])<cutoff){
+                    shadows.pixel(p,raw,x,y,dir);
+                    if(locked!=null)locked[i]=true;
+                    continue;
+                }
                 int a=Quality.luma(src[x==0?i:i-1]),b=Quality.luma(src[x==w-1?i:i+1]);
                 int u=Quality.luma(src[y==0?i:i-w]),d=Quality.luma(src[y==h-1?i:i+w]);
                 int range=Math.max(l,Math.max(Math.max(a,b),Math.max(u,d)))-Math.min(l,Math.min(Math.min(a,b),Math.min(u,d)));
@@ -459,26 +428,20 @@ final class Regional {
                     float inkY=(54*inks.component(win,0)+183*inks.component(win,1)+19*inks.component(win,2))/256f;
                     for(int k=0;k<3;k++)adjustedInk[k]+=inks.component(win,k)-inkY;
                 }
-                float diffusionPower=power;
-                if(regional){
-                    float scale=shadowStrength(l,cutoff);
-                    if(recovery>0&&!stroke&&l>12&&l<cutoff&&range>0)
-                        scale+=(1f-scale)*shadowDetail(src,w,x,y,l)*(recovery*.01f);
-                    diffusionPower=power*scale;
-                }
                 float redirect=adaptive&&total>0?Math.min(1.6f,original/total):1;
                 for(int j=0;j<kernel.length;j+=3){
                     if(weights[j/3]==0)continue;
                     int dx=dir*kernel[j],dy=kernel[j+1];
-                    float weight=kernel[j+2]*diffusionPower*weights[j/3]*redirect*(damp&&stroke?.3f:1f)/1600f;
+                    float weight=kernel[j+2]*power*weights[j/3]*redirect*(damp&&stroke?.3f:1f)/1600f;
                     float[] dest=dy==0?row:next;
                     for(int k=0;k<3;k++)dest[q+dx*3+k]+=weight*(inks==null?rgb[k]-(color>>(16-8*k)&255):adjustedInk[k]-inks.component(win,k));
                 }
             }
+            if(shadows!=null)shadows.advance();
             float[] tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
         }
         if(adaptive&&strength>=70&&w>=600)
-            RegionalDetail.balance(p,src,raw,w,w==600?8:16);
+            RegionalDetail.balance(p,src,raw,w,w==600?8:16,locked);
         return raw;
     }
 }
