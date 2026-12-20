@@ -115,16 +115,37 @@ final class Prism {
         // Adjacent grid nodes are up to five levels apart. Keep every
         // corner touching the neutral diagonal free of hue adjustments.
         double mask=violetWeight(r,g,b)*SpectraLooks.ramp((Math.min(r,b)-g-5)/8.);
-        if(mask==0)return mapped;
+        if(mask==0)return warmBalance(mapped);
         // Rebuild the tint on a common lightness axis, retaining the source
         // R-G to B-G ratio. Keep headroom for both saturated ribbon colours.
         double oldY=Quality.luma(mapped);
         double light=oldY+.60*(y-oldY)+7*SpectraLooks.ramp((span-30)/90.)
             *(1-SpectraLooks.ramp((y-150)/85.));
         double scale=Math.min(1.06,Math.min(light/(y-g),(255-light)/(Math.max(r,b)-y)));
-        return Ultra.rgb(blend(mapped>>16&255,light+(r-y)*scale,mask),
+        return warmBalance(Ultra.rgb(blend(mapped>>16&255,light+(r-y)*scale,mask),
             blend(mapped>>8&255,light+(g-y)*scale,mask),
-            blend(mapped&255,light+(b-y)*scale,mask));
+            blend(mapped&255,light+(b-y)*scale,mask)));
+    }
+
+    // Corrections fitted to paired 16x16 pigment averages in normalized
+    // panel RGB. Apply before table brightness, never to the ink anchors.
+    static int warmBalance(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255;
+        if(r-b<=5||g-b<=-6)return c;
+        double y=(54*r+183*g+19*b)/256.;
+        double warm=SpectraLooks.ramp((r-g-5)/18.)*SpectraLooks.ramp((r-b-5)/20.)
+            *SpectraLooks.ramp((g-b+6)/12.);
+        // Deep browns: reduce excess cool ink, fading out before black.
+        double depth=warm*SpectraLooks.ramp((y-8)/22.)*(1-SpectraLooks.ramp((y-45)/55.));
+        // Restore red coverage in peach midtones. Keep beige and scarlet separate.
+        double peach=warm*SpectraLooks.ramp((y-80)/42.)*(1-SpectraLooks.ramp((y-176)/30.))
+            *(1-SpectraLooks.ramp((g-b-18)/22.))*(1-SpectraLooks.ramp((r-g-74)/48.));
+        // Light amber reflections need more yellow relative to white.
+        double amber=SpectraLooks.ramp((y-192)/30.)*SpectraLooks.ramp((g-b-5)/30.)
+            *(1-SpectraLooks.ramp((g-b-72)/54.))*SpectraLooks.ramp((r-b-5)/23.);
+        return Ultra.rgb(r+(int)Math.round(14*peach-3*depth),
+            g+(int)Math.round(4*peach-11*depth-3*amber),
+            b+(int)Math.round(2*peach-12*depth-14*amber));
     }
 
     private static int blend(int from,double to,double weight){

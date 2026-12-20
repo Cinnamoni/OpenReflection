@@ -1,7 +1,25 @@
 package org.openreflection.handoff;
 import java.util.*;
 class SpectraLooksCheck {
+ static void warmReference(){
+  // Standard+ and Official pigment means, measured in normalized panel RGB.
+  int[][] pairs={{42,31,24,41,22,12},{60,42,28,55,29,16},
+      {193,143,131,207,147,134},{216,162,147,227,166,145},
+      {244,216,171,246,213,156}};
+  for(int[] v:pairs){
+   int c=Ultra.rgb(v[0],v[1],v[2]),fixed=Prism.warmBalance(c);
+   int before=0,after=0;
+   for(int k=0;k<3;k++){
+    before+=Math.abs(v[k]-v[k+3]);
+    after+=Math.abs((fixed>>(16-8*k)&255)-v[k+3]);
+   }
+   assert after<before:Arrays.toString(v);
+  }
+  for(int c:new int[]{-1,0xff000000,0xff999999,0xff479eef,0xffb469ba,0xfff8d940,0xffed2036})
+   assert Prism.warmBalance(c)==c;
+ }
  static void standardPlus(Panel[] slots){
+  warmReference();
   assert SpectraLooks.slot(32)==SpectraLooks.STANDARD_PLUS;
   Panel grid=slots[SpectraLooks.STANDARD_PLUS];
   Panel plus=grid.brightness(-5),base=slots[0].brightness(-5);
