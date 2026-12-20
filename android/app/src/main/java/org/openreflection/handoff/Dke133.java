@@ -27,6 +27,7 @@ final class Dke133 {
     };
     static final Panel TABLE=Panel.measuredGrid(build());
 
+    static int sample(int i,int k){return clip(255.0*(channel(RGB[i],k)-channel(RGB[1],k))/(channel(RGB[0],k)-channel(RGB[1],k)));}
     private static int channel(int c,int k){return (c>>(16-8*k))&255;}
     private static int clip(double x){return (int)Math.round(Math.max(0,Math.min(255,x)));}
     private static byte[] build(){
