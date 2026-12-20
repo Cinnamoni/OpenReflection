@@ -43,7 +43,7 @@ String _optionNote(String category,String name){
     'Default'=>'Balanced starting point.',
     'Official'=>'Verified Official table with full-strength serpentine Floyd–Steinberg and no edge damping.',
     'Paperless'=>'Measured DKE 13.3 colours with full-strength serpentine diffusion.',
-    'Standard+'=>'Standard+ colours with the matching dithering preset.',
+    'Legacy+'=>'Legacy+ colours with the matching dithering preset.',
     'Anime'=>'Bold colours and fine outlines.',
     'Cel Shade'=>'Smooth fills, crisp lines and bright highlights.',
     'Manga'=>'High contrast line art.',

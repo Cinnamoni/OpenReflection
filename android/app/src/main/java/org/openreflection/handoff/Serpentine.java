@@ -53,24 +53,30 @@ final class Serpentine {
  // Cache OKLab distances for the six native states. Discourage isolated
  // paper-white pixels in saturated shadows, leaving highlights unrestricted.
  private static class Choices {
-  static final byte[][] lut=new byte[4][32768];
-  static {
+  static final byte[][] lut=build(InkModel.rgb),measured=build(InkModel.dke);
+  static byte[][] build(int[] inks){
+   byte[][] lut=new byte[4][32768];
    double[][] palette=new double[6][];
-   for(int j=0;j<6;j++)palette[j]=Colour.lab(InkModel.rgb[j]);
+   for(int j=0;j<6;j++)palette[j]=Colour.lab(inks[j]);
    for(int i=0;i<32768;i++){
-    double[] v=Colour.lab(Ultra.rgb((i>>10)*255/31,(i>>5&31)*255/31,(i&31)*255/31));
+    int c=Ultra.rgb((i>>10)*255/31,(i>>5&31)*255/31,(i&31)*255/31);
+    double[] v=Colour.lab(c);
     double best=10,white=0;int pick=0;
     for(int j=0;j<6;j++){
      double l=v[0]-palette[j][0],a=v[1]-palette[j][1],b=v[2]-palette[j][2];
      double d=l*l+1.35*(a*a+b*b);
+     if(inks==InkModel.dke)d+=6*InkModel.residual(c,inks[j]);
      if(j==1)white=d;
      else if(d<best){best=d;pick=j;}
     }
     for(int j=0;j<4;j++)lut[j][i]=(byte)(white+.018*j<best?1:pick);
    }
+   return lut;
   }
  }
  static byte[] raster(int[] p,int mode,int strength,int edge,boolean mono){
+  int[] inks=InkModel.inks();
+  byte[][] lut=InkModel.useDke()?Choices.measured:Choices.lut;
   int w=FrameTools.width(p),h=p.length/w;
   int[] kernel=mode==FIRST||mode==WASH?JARVIS:mode==FIRST+1?Paper.kernel:VARIABLE;
   float power=strength*.01f;
@@ -87,14 +93,20 @@ final class Serpentine {
     int spread=Cartoon.spread(c>>16&255,c>>8&255,c&255);
     int penalty=Math.min(3,spread*Math.max(0,180-l)/4500);
     int key=(rgb[0]>>3)<<10|(rgb[1]>>3)<<5|(rgb[2]>>3);
-    int ink=InkModel.protect(c,rgb,Choices.lut[penalty][key]);
-    p[i]=Photo.palette[ink];int out=InkModel.rgb[ink];
+    int nearest=kernel==VARIABLE&&inks==InkModel.dke
+        ?Dke133.TABLE.choose((rgb[0]>>2)*4096+(rgb[1]>>2)*64+(rgb[2]>>2))
+        :lut[penalty][key];
+    int ink=InkModel.protect(c,rgb,nearest);
+    p[i]=Photo.palette[ink];int out=inks[ink];
     raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
     float[] tone=weights[Math.min(l,255-l)];
     for(int j=0;j<kernel.length;j+=3){
      int dx=dir*kernel[j],dy=kernel[j+1];
      if(x+dx<0||x+dx>=w||y+dy>=h)continue;
      float fraction=kernel==VARIABLE?tone[j/3]:kernel[j+2]/(kernel==JARVIS?48f:32f);
+     // Moderate the extreme one-direction weights on the DKE gamut.
+     // Blending with equal shares keeps the three weights summing to one.
+     if(kernel==VARIABLE&&inks==InkModel.dke)fraction+=.5f*(1f/3-fraction);
      float gain=power*fraction*Quality.gate(c,p[i+dy*w+dx],edge)*.01f;
      for(int k=0;k<3;k++)rows[dy][q+dx*3+k]+=gain*(rgb[k]-(out>>(16-8*k)&255));
     }

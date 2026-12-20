@@ -1,6 +1,12 @@
 package org.openreflection.handoff;
 import java.util.*;
 class GeometryCheck {
+ static byte[] measuredScreen(int[] mapped,int mode,int size){
+  assert !InkModel.useDke();
+  InkModel.select(true);
+  try{return ScreenTone.raster(mapped,mode,100,false,size);}
+  finally{InkModel.select(false);}
+ }
  static void detailCheck(){
   int[] p=new int[120*160];
   for(int i=0;i<p.length;i++){
@@ -44,7 +50,7 @@ class GeometryCheck {
   Look v=new Look();Look.frameDefault(v,true);v.auto=false;v.mode=Fingerprint.MODE;
   v.adaptiveSharp=65;v.selectTable(6);
   int[] expected=src.clone();Quality.adaptive(expected,65);Look.applyTable(expected,bank[6]);
-  byte[] reference=ScreenTone.raster(expected,v.mode,100,false,16);
+  byte[] reference=measuredScreen(expected,v.mode,16);
   byte[] wire=v.renderColor(src,bank,Studio.PAPER);
   assert Arrays.equals(reference,wire)&&wire.length==960000;
   for(int i=0;i<src.length;i++)assert src[i]==Photo.palette[Vision.ink(wire,i)];
@@ -90,7 +96,7 @@ class GeometryCheck {
    for(int i=0;i<full.length;i++)full[i]=Ultra.rgb(i%1200/5,i/8000,i%256);
    int[] ref=full.clone();Look.applyTable(ref,bank[6]);
    byte[] wire=v.renderColor(full,bank,Studio.PAPER);
-   assert Arrays.equals(wire,ScreenTone.raster(ref,mode,100,false,23));
+   assert Arrays.equals(wire,measuredScreen(ref,mode,23));
    assert wire.length==960000;
    boolean[] inks=new boolean[6];
    for(int i=0;i<full.length;i++){

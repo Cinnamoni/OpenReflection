@@ -1,6 +1,11 @@
 package org.openreflection.handoff;
 import java.util.*;
 public class RegionalCheck {
+ static Panel[] identities(Panel[] tables,int slot){
+   Panel[] copy=tables.clone();
+   copy[slot]=tables[slot].mappedInks();
+   return copy;
+ }
  static void gradients(){
   int w=120;
   int[] src=new int[w*160],dst=src.clone();
@@ -329,12 +334,12 @@ public class RegionalCheck {
     int[] src=pixels.clone();
     byte[] once=v.renderColor(src,tables,Studio.PAPER);
     int[] mapped=pixels.clone();
-    Look.applyTable(mapped,tables[slot]);v.selectTable(-1);
+    Look.applyTable(mapped,tables[slot]);
     // Compare one explicit lookup with the same ink selector. Switching
-    // calibration off would also turn off Standard+ pastel coverage.
+    // calibration off would also turn off Legacy+ pastel coverage.
     byte[] expected=slot==SpectraLooks.STANDARD_PLUS
         ?Regional.calibrated(mapped,v.strength,v.edges(),false,false,false,v.shadowCutoff,true)
-        :v.renderColor(mapped,tables,Studio.PAPER);
+        :v.renderColor(mapped,identities(tables,slot),Studio.PAPER);
     assert Arrays.equals(once,expected):"double mapping in slot "+slot;
   }
   v.profile=Profile.MANGA;

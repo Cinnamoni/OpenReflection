@@ -1,24 +1,34 @@
 part of 'main.dart';
 
 // Filter by name, preserving IDs for shared looks, undo and old projects.
-const _profiles=['Default','Standard+','Paperless','Official','Anime','Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default','Paperless','Legacy+','Official','Anime','Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
 const _sceneRecipes={
-  'Standard+':(colour:'Standard+',mode:'Adaptive regional',saturation:100,contrast:100,brightness:0,
+  'People':(colour:'Skin Natural',mode:'Profile default',saturation:100,contrast:99,brightness:0,
+    sharpness:0,clarity:2,strength:100,edges:35,adaptive:3),
+  'Nature':(colour:'Landscape',mode:'Profile default',saturation:100,contrast:100,brightness:0,
+    sharpness:4,clarity:6,strength:100,edges:55,adaptive:8),
+  'Seascape':(colour:'Standard',mode:'Adaptive Gradients',saturation:101,contrast:100,brightness:0,
+    sharpness:0,clarity:2,strength:100,edges:38,adaptive:3),
+  'Anime':(colour:'Cel Colour',mode:'Profile default',saturation:100,contrast:100,brightness:0,
+    sharpness:0,clarity:0,strength:100,edges:75,adaptive:0),
+  'Cel Shade':(colour:'Standard',mode:'Profile default',saturation:99,contrast:100,brightness:0,
+    sharpness:0,clarity:0,strength:100,edges:85,adaptive:0),
+  'Legacy+':(colour:'Legacy+',mode:'Adaptive regional',saturation:100,contrast:100,brightness:0,
     sharpness:0,clarity:0,strength:100,edges:70,adaptive:0),
-  'Golden Hour':(colour:'Amber Light',mode:'Serpentine Jarvis',saturation:110,contrast:105,brightness:2,
+  'Golden Hour':(colour:'Amber Light',mode:'Serpentine Jarvis',saturation:102,contrast:101,brightness:0,
     sharpness:10,clarity:12,strength:100,edges:48,adaptive:12),
-  'Woodland':(colour:'Leaf Green',mode:'Adaptive regional',saturation:114,contrast:108,brightness:1,
-    sharpness:20,clarity:23,strength:100,edges:72,adaptive:24),
-  'Blossom':(colour:'Petal Pink',mode:'Adaptive ordered',saturation:112,contrast:101,brightness:3,
+  'Woodland':(colour:'Leaf Green',mode:'Adaptive regional',saturation:103,contrast:102,brightness:0,
+    sharpness:6,clarity:9,strength:100,edges:58,adaptive:10),
+  'Blossom':(colour:'Petal Pink',mode:'Adaptive ordered',saturation:101,contrast:100,brightness:0,
     sharpness:8,clarity:6,strength:98,edges:42,adaptive:8),
-  'Backlight':(colour:'Shadow Detail',mode:'Serpentine Sierra',saturation:108,contrast:98,brightness:4,
+  'Backlight':(colour:'Shadow Detail',mode:'Serpentine Sierra',saturation:100,contrast:98,brightness:1,
     sharpness:16,clarity:16,strength:100,edges:52,adaptive:18),
-  'City Lights':(colour:'Neon Contrast',mode:'Spectra Ostromoukhov',saturation:118,contrast:109,brightness:0,
+  'City Lights':(colour:'Neon Contrast',mode:'Spectra Ostromoukhov',saturation:104,contrast:102,brightness:0,
     sharpness:18,clarity:15,strength:100,edges:66,adaptive:20),
-  'Graphic Art':(colour:'Poster Colour',mode:'Bayer 8 × 8',saturation:116,contrast:112,brightness:0,
+  'Graphic Art':(colour:'Poster Colour',mode:'Bayer 8 × 8',saturation:103,contrast:104,brightness:0,
     sharpness:12,clarity:5,strength:96,edges:90,adaptive:0),
 };
 
@@ -26,7 +36,7 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
   if(name=='Official'||name=='Paperless'){
     Map<String,num>? preset;
     if(name=='Paperless'){
-      final color=(catalog['Color'] as List).indexOf('Paperlesspaper DKE 13.3');
+      final color=(catalog['Color'] as List).indexOf('Standard');
       final profile=(catalog['Profile'] as List).indexOf(name);
       // This diffusion mode uses the selected table's inks and selectors.
       final mode=(catalog['Dither'] as List).indexOf('Official');
@@ -49,15 +59,15 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
   final recipe=_sceneRecipes[name];
   if(recipe==null)return null;
   final profile=(catalog['Profile'] as List).indexOf(name);
-  final colour=base['Color']==0&&name!='Standard+'?0:(catalog['Color'] as List).indexOf(recipe.colour);
+  final colour=base['Color']==0&&name!='Legacy+'?0:(catalog['Color'] as List).indexOf(recipe.colour);
   final mode=(catalog['Dither'] as List).indexOf(recipe.mode);
   if(profile<0||colour<0||mode<0)return null;
   return {...base,'Profile':profile,'Color':colour,'Dither':mode,'PC-98':0,
     'Saturation':recipe.saturation,'Contrast':recipe.contrast,'Brightness':recipe.brightness,
     'Sharpness':recipe.sharpness,'Clarity':recipe.clarity,'Strength':recipe.strength,
     'Edges':recipe.edges,'Adaptive sharpening':recipe.adaptive,
-    // Lower diffusion on flat warm tones overuses yellow with Standard+.
-    'Smart strength':name!='Standard+'&&recipe.mode.startsWith('Adaptive ')?1:0};
+    // Lower diffusion on flat warm tones overuses yellow with Legacy+.
+    'Smart strength':name!='Legacy+'&&recipe.mode.startsWith('Adaptive ')?1:0};
 }
 List<int> _profileIds(List names)=>[
   for(final name in _profiles)if(names.contains(name))names.indexOf(name),
@@ -72,13 +82,22 @@ class _Shelf {
       final saved=jsonDecode(data);
       if(saved is Map){
         for(final e in saved.entries){
-          if(e.value is List)entries[e.key as String]=(e.value as List).whereType<String>().map((n)=>n=='Prism 6'?'Standard':n=='Balanced'?'Reduced':n).toSet().toList();
+          if(e.value is! List)continue;
+          final key=e.key as String;
+          entries[key]=(e.value as List).whereType<String>().map((n){
+            if(key.endsWith('/Color')){
+              if(n=='Prism 6'||(n=='Standard'&&saved['dke']!=true))return 'Legacy';
+              if(n=='Paperlesspaper DKE 13.3')return 'Standard';
+              if(n=='Balanced')return 'Reduced';
+            }
+            return n=='Standard+'?'Legacy+':n;
+          }).toSet().toList();
         }
       }
     }on FormatException{entries.clear();}
   }
   List<String> read(String key)=>entries.putIfAbsent(key,()=>[]);
-  Future<void> save() => bridge.invokeMethod<void>('optionShelf',jsonEncode(entries));
+  Future<void> save() => bridge.invokeMethod<void>('optionShelf',jsonEncode({...entries,'dke':true}));
   Future<void> used(String category,String name){
     final names=read('recent/$category')..remove(name)..insert(0,name);
     if(names.length>8)names.removeRange(8,names.length);
@@ -257,7 +276,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       if(widget.category=='Dither')return finishRank(name,id);
       if(widget.category=='Color'&&name=='Official')return -4;
       if(widget.category=='Color'&&name=='Enhanced Official')return -3;
-      if(widget.category=='Color'&&name=='Standard')return -2;
+      if(widget.category=='Color'&&name=='Standard')return -5;
       if(widget.category=='Color'&&name=='Adaptive')return -1;
       return id*2;
     }

@@ -68,6 +68,7 @@ final class Paper {
     double delta=mode==11?channel(c,j)-channel(inks[i],j):q[j]-labs[i][j];
     d+=delta*delta*(mode==13&&j>0?1.8:1);
    }
+   if(inks==InkModel.dke&&mode!=11)d+=24000*InkModel.residual(c,inks[i]);
    if(d<best){best=d;pick=i;}
   }
   return pick;

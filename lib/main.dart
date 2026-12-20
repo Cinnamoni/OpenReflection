@@ -32,11 +32,11 @@ String tableBrightnessKey(int id)=>'Table brightness $id';
 bool isTableBrightness(String key)=>key.startsWith('Table brightness ');
 // Stable colour IDs. Official occupies 16 and local styles start at 18.
 final tableLevels={
-  tableBrightnessKey(1):const [-15,15,-5],
-  tableBrightnessKey(32):const [-15,15,-5], // Standard+
+  tableBrightnessKey(1):const [-15,15,-5], // Legacy
+  tableBrightnessKey(32):const [-15,15,-5], // Legacy+
   tableBrightnessKey(33):const [-15,15,0], // Enhanced Official
   tableBrightnessKey(35):const [-15,15,0], // Imported
-  tableBrightnessKey(34):const [-15,15,0], // DKE 13.3
+  tableBrightnessKey(34):const [-15,15,1], // Standard (DKE 13.3)
   tableBrightnessKey(16):const [-15,15,0],
   for(int id=18;id<=31;id++)tableBrightnessKey(id):const [-15,15,0],
 };
@@ -275,7 +275,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         // Each scene gets one complete first-pass draft, then competes
         // for the same shortlist and final five slots as other candidates.
         for(final name in [..._sceneRecipes.keys,'Paperless']){
-          if((name=='Standard+'||name=='Paperless')&&values['Color']==0)continue;
+          if((name=='Legacy+'||name=='Paperless')&&values['Color']==0)continue;
           final recipe=sceneRecipe(name,catalog,primary);
           if(recipe!=null&&seen.add(jsonEncode(recipe)))candidates.add(recipe);
         }
@@ -558,7 +558,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     final names=catalog['Color'] as List;
     final older=names.indexOf('Standard');
     final current=values['Color']!.toInt();
-    final newer=current!=older&&current>0?current:names.indexOf('Cel Colour');
+    final newer=current!=older&&current>0?current:names.indexOf('Legacy');
     if(older<0||newer<0)return;
     final ticket=generation;
     final settings={...values};
@@ -880,7 +880,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     return ListTile(shape:RoundedRectangleBorder(borderRadius:_cardRadius),
       tileColor:_interactive,onTap:browse,onLongPress:()=>helpFor(tab),leading:Icon(categories[tab],color:_accentInk),
       title:Text(currentName(tab),maxLines:2,overflow:TextOverflow.ellipsis),
-      trailing:tab=='Color'&&(catalog['Color'] as List).contains('Cel Colour')
+      trailing:tab=='Color'&&(catalog['Color'] as List).contains('Legacy')
         ?IconButton(tooltip:tr('Compare colours'),onPressed:ready&&!comparingInk?compareInk:null,
             icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.compare_outlined))
         :Icon(Icons.expand_more,color:_accentInk));

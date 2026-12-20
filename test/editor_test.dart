@@ -289,7 +289,7 @@ void main(){
         switch(call.method){
           case 'optionShelf':shelf=call.arguments as String;return null;
           case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'],'defaultColor':0,
-            'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','',
+            'Color':['Off','Standard','Legacy','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','',
               'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
               'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients','Silk'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
@@ -521,7 +521,7 @@ void main(){
     expect(find.text('Swap and edit A'),findsNothing);
     await tap('Use B');
     expect(last['Color'],2);
-    await tap('Cel Colour');
+    await tap('Legacy');
     await tap('Standard');
     await expandControls();
     await tester.tap(find.byTooltip('Image finish · Automatic'));

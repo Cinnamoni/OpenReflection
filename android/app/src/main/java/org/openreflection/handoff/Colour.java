@@ -24,21 +24,24 @@ final class Colour {
   return new double[]{.2104542553*l+.793617785*m-.0040720468*s,1.9779984951*l-2.428592205*m+.4505937099*s,.0259040371*l+.7827717662*m-.808675766*s};
  }
  private static final class Table {
-  static final int[] cells=new int[32768];
-  static{
+  static final int[] cells=build(InkModel.rgb),measured=build(InkModel.dke);
+  static int[] build(int[] inks){
+   int[] cells=new int[32768];
    double[][] p=new double[6][];
-   for(int i=0;i<6;i++)p[i]=lab(InkModel.rgb[i]);
+   for(int i=0;i<6;i++)p[i]=lab(inks[i]);
    for(int i=0;i<cells.length;i++){
     int r=(i>>10)*255/31,g=(i>>5&31)*255/31,b=(i&31)*255/31;
-    double[] q=lab(r<<16|g<<8|b);
+    int c=r<<16|g<<8|b;double[] q=lab(c);
     int nearest=0;double min=10;
     for(int j=0;j<6;j++){
      double x=q[0]-p[j][0],y=q[1]-p[j][1],z=q[2]-p[j][2];
      double dist=x*x+y*y+z*z;
+     if(inks==InkModel.dke)dist+=6*InkModel.residual(c,inks[j]);
      if(dist<min){nearest=j;min=dist;}
     }
     cells[i]=nearest;
    }
+   return cells;
   }
  }
  static byte[] raster(int[] pixels,int mode,int strength,int edges,boolean manga){
@@ -61,9 +64,9 @@ final class Colour {
       rgb[a]=Render.clip((c>>(16-a*8)&255)+row[pos+a]/1600);
       key=key<<5|(rgb[a]>>3);
      }
-     win=InkModel.protect(c,rgb,Table.cells[key]&7);
+     win=InkModel.protect(c,rgb,(InkModel.useDke()?Table.measured:Table.cells)[key]&7);
      {
-      int ink=InkModel.rgb[win];
+      int ink=InkModel.inks()[win];
       for(int j=0;j<12;j+=3){
        int dx=k[j]*dir,dy=k[j+1];
        if(x+dx<0||x+dx>=w||y+dy>=h)continue;

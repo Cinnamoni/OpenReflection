@@ -3,7 +3,7 @@ part of 'main.dart';
 // Keep retired local styles separate from the optional Official slot.
 int _colourId(int id,List names){
   if(id>=0&&id<names.length&&names[id]!='')return id;
-  if(names.length>17&&names[1]=='Standard'&&((id>=2&&id<=15)||id==17))return 1;
+  if(names.length>17&&(names[1]=='Legacy'||names[1]=='Standard')&&((id>=2&&id<=15)||id==17))return 1;
   return 0;
 }
 
@@ -49,7 +49,8 @@ Map<String,num> editorDefaults(int colour)=>{
     'Profile':0,'Color':colour,'Dither':0,'Texture':0,
     'light':0,'distanceSim':0,'Filter':0,'rotation':0,'flip':0,'fill':0,'zoom':1,'x':0,'y':0,'paper':0,
     for(final e in {...adjustments,...details,...pro}.entries)e.key:e.value.last,
-    if(colour!=16)...{'Saturation':105,'Contrast':102,'Sharpness':0,'Adaptive sharpening':5,'Clarity':3},
+    if(colour==34)...{'Saturation':99,'Contrast':100,'Clarity':0,'Adaptive sharpening':0}
+    else if(colour!=16)...{'Saturation':105,'Contrast':102,'Sharpness':0,'Adaptive sharpening':5,'Clarity':3},
   };
 
 int availableProfile(num? value,Map catalog){

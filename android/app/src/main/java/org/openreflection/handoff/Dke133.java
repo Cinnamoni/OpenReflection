@@ -5,7 +5,7 @@ package org.openreflection.handoff;
 // DEPG1330RTE133F5HP, camera estimates. First six: W K R Y B G.
 // Then each unordered pair in that order, 25/50/75% of the first ink.
 final class Dke133 {
-    static final String NAME="Paperlesspaper DKE 13.3";
+    static final String NAME="Standard";
     private static final int[] RGB={
 
         0xC0C0C5,0x212A39,0xA3212C,0xCFBF21,0x0757AD,0x4E6B58,

@@ -49,7 +49,7 @@ final class Tetrahedral {
    for(int i=0;i<6;i++)if(weights[i]>0&&(least<0||weights[i]<weights[least]))least=i;
    int best=Integer.MAX_VALUE,nearest=-1;
    for(int i=0;i<6;i++)if(i!=least&&weights[i]>0){
-    int distance=Cartoon.distance(InkModel.rgb[i],InkModel.rgb[least]);
+    int distance=Cartoon.distance(InkModel.inks()[i],InkModel.inks()[least]);
     if(distance<best){nearest=i;best=distance;}
    }
    weights[nearest]+=weights[least];weights[least]=0;

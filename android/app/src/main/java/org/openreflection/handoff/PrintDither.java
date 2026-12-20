@@ -35,7 +35,7 @@ final class PrintDither {
  static int nearest(int r,int g,int b,int limit){
   int best=0,min=Integer.MAX_VALUE;
   for(int k=0;k<limit;k++){
-   int c=InkModel.rgb[k],x=r-(c>>16&255),y=g-(c>>8&255),z=b-(c&255);
+   int c=InkModel.inks()[k],x=r-(c>>16&255),y=g-(c>>8&255),z=b-(c&255);
    int err=3*x*x+5*y*y+2*z*z;
    if(err<min){min=err;best=k;}
   }
@@ -45,12 +45,12 @@ final class PrintDither {
  static int recipe(int r,int g,int b,int mode,boolean mono){
   int limit=mono?2:6,solid=nearest(r,g,b,limit),fixed=mode==DARK?0:1;
   int best=solid|solid<<3|solid<<6|10<<9|10<<13;
-  int col=InkModel.rgb[solid];
+  int col=InkModel.inks()[solid];
   if(Cartoon.distance(col,Ultra.rgb(r,g,b))<=8)return best;
   int min=Integer.MAX_VALUE;
   for(int i=0;i<limit;i++)for(int j=0;j<limit;j++){
    if(i==j||mode==CHECK&&j<i||mode!=CHECK&&(i==fixed||j==fixed))continue;
-   int a=InkModel.rgb[i],d=InkModel.rgb[j],f=InkModel.rgb[fixed];
+   int a=InkModel.inks()[i],d=InkModel.inks()[j],f=InkModel.inks()[fixed];
    int start=mode==CHECK?5:mode==CLUSTER?1:7,end=mode==CLUSTER?8:start;
    for(int m=start;m<=end;m++){
     int low=mode==CLUSTER?1:mode==CHECK?5:2,high=mode==CLUSTER?9-m:low;
@@ -96,7 +96,7 @@ final class PrintDither {
     for(int j=0;j<3;j++)rgb[j]=Render.clip((mono?Quality.luma(c):c>>(16-j*8)&255)+row[pos+j]/400);
     int id=nearest(rgb[0],rgb[1],rgb[2],mono?2:6);if(!mono)id=InkModel.protect(c,rgb,id);ids[i]=(byte)id;
     for(int j=0;j<3;j++){
-     int e=(rgb[j]-(InkModel.rgb[id]>>(16-j*8)&255))*strength;
+     int e=(rgb[j]-(InkModel.inks()[id]>>(16-j*8)&255))*strength;
      row[pos+j+dir*3]+=2*e;next[pos+j]+=e;next[pos+j-dir*3]+=e;
     }
    }

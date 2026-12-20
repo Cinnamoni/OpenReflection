@@ -14,7 +14,7 @@ final class OpenInk {
             if (ch(samples[1],s)-ch(samples[0],s)<40) samples=Studio.PAPER;
         if (Arrays.equals(last,samples)) return bank.clone();
         Panel[] slots=new Panel[SpectraLooks.names.length];
-        slots[0]=Prism.base();
+        slots[0]=Dke133.TABLE;
         OpenInk correction=Arrays.equals(samples,Studio.PAPER)?null:new OpenInk(samples);
         for(int i=1;i<6;i++)slots[i]=slots[0].style(i,correction);
         slots[6]=Panel.adaptive(slots);

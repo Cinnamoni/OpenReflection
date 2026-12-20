@@ -50,7 +50,9 @@ Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a 
 
 | Style | Try it with | What changes |
 |---|---|---|
-| **Standard** | Everyday images | The original Prism 6 colours, with deep shadows and rich reds |
+| **Standard** | Everyday images | Paperlesspaper DKE 13.3 calibration with trilinear interpolation |
+| **Legacy** | Older edits | Original Prism 6 colours with deep shadows and rich reds |
+| **Legacy+** | Older edits and dark artwork | Original Standard+ with its lifted shadow curve |
 | **Portrait Soft** | Faces and family photos | Softer contrast and gentler skin tones |
 | **Landscape** | Forests, coastline and sky | More separation between dark and light areas and stronger greens and blues |
 | **Cel Colour** | Anime and graphic art | Bolder pinks, violets and reds |
@@ -58,7 +60,9 @@ Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a 
 | **Adaptive** | Mixed scenes | Blends the six local styles using neighbourhood colour, brightness and detail |
 | **Night Glow** | City lights and dark illustrations | More visible shadow detail and brighter coloured lights |
 
-Standard is the default. Saved looks using Prism 6 or a retired local table open with Standard. The five new styles use Standard as their starting point and incorporate optional camera correction. Standard itself stays fixed.
+Standard is the default. All 14 derived tables use its measured palette and RGB grid. Adaptive blends six of these looks including Standard. Saved table IDs 1, 32 and 34 still select the original Prism, Prism+ and DKE tables respectively. Edits using a derived style pick up the new rendering.
+
+People uses Skin Natural, Nature uses Landscape, Anime uses Cel Colour, and Seascape uses Standard with Adaptive Gradients. Cel Shade starts with Standard. The six scene presets retain their original subjects with more restrained adjustments to avoid stacking saturation on top of the colour table.
 
 ### Sharpen line art
 
@@ -88,7 +92,7 @@ In Settings, choose **Import .bin LUT** and select a Spectra 6 EI41 v1 binary ta
 
 The app validates the file before replacing the active table and saves it privately outside Android backups. Import again to replace it. No LUT file is bundled.
 
-Select **Colour calibration → Imported** to use the table with your chosen dithering method. The table has its own brightness control, initially neutral. **Remove imported LUT** deletes the private copy. Standard+ always uses the built-in table and its profile retains Adaptive Regional.
+Select **Colour calibration → Imported** to use the table with your chosen dithering method. The table has its own brightness control, initially neutral. **Remove imported LUT** deletes the private copy. Legacy+ always uses the built-in table and its profile retains Adaptive Regional.
 
 ## Official dithering
 

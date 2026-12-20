@@ -5,9 +5,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('DKE defaults, subject recipes and saved table IDs remain independent',(){
+    final colors=List<String>.filled(36,'')..[0]='Off'..[1]='Legacy'..[19]='Landscape'
+      ..[20]='Cel Colour'..[31]='Skin Natural'..[32]='Legacy+'..[34]='Standard';
+    final catalog={'Color':colors,'Profile':['Default','People','Nature','Anime','Cel Shade','Seascape'],
+      'Dither':['Profile default','Adaptive Gradients']};
+    final base=app.editorDefaults(34);
+    expect(base['Table brightness 34'],1);
+    expect(base['Table brightness 1'],-5);
+    expect(base['Saturation'],99);
+    for(final id in [1,32,34]){
+      expect(app.migrateLook(app.editorDefaults(id),catalog)['Color'],id);
+    }
+    for(final pair in {'People':31,'Nature':19,'Anime':20,'Cel Shade':34,'Seascape':34}.entries){
+      final v=app.sceneRecipe(pair.key,catalog,base)!;
+      expect(v['Color'],pair.value);
+      expect(v['Dither'],pair.key=='Seascape'?1:0);
+      expect(app.sceneRecipe(pair.key,catalog,app.editorDefaults(0))!['Color'],0);
+    }
+  });
   test('Paperless uses DKE inks without installed or imported tables',(){
-    final colors=List<String>.filled(36,'')..[0]='Off'..[32]='Standard+'..[34]='Paperlesspaper DKE 13.3';
-    final catalog={'Color':colors,'Profile':['Default','Standard+','','Paperless'],
+    final colors=List<String>.filled(36,'')..[0]='Off'..[32]='Legacy+'..[1]='Legacy'..[34]='Standard';
+    final catalog={'Color':colors,'Profile':['Default','Legacy+','','Paperless'],
       'Dither':['Profile default','Adaptive regional','Official']};
     final base=app.editorDefaults(0)..['zoom']=2..['@count']=1..['PC-98']=1
       ..['Table brightness 34']=-10..['Table brightness 32']=4..['Clarity']=50;
@@ -22,13 +41,13 @@ void main(){
     colors[34]='';
     expect(app.sceneRecipe('Paperless',catalog,base),isNull);
   });
-  test('Imported LUT leaves built-in Standard+ and its brightness independent',(){
-    final colors=List<String>.filled(36,'')..[0]='Off'..[32]='Standard+'..[35]='Imported';
-    final catalog=<String,dynamic>{'Profile':['Default','Standard+'],'Color':colors,
+  test('Imported LUT leaves built-in Legacy+ and its brightness independent',(){
+    final colors=List<String>.filled(36,'')..[0]='Off'..[32]='Legacy+'..[35]='Imported';
+    final catalog=<String,dynamic>{'Profile':['Default','Legacy+'],'Color':colors,
       'Dither':['Profile default','Adaptive regional','Official'],'Texture':['Off'],'Filter':['Off'],'privatePlus':true};
     final edit=app.editorDefaults(35)..['zoom']=2..['Contrast']=140;
     expect(app.officialDefaults(catalog),isNull);
-    final local=app.sceneRecipe('Standard+',catalog,edit)!;
+    final local=app.sceneRecipe('Legacy+',catalog,edit)!;
     expect(local['Profile'],1);expect(local['Color'],32);expect(local['Dither'],1);
     expect(local['Contrast'],100);expect(local['Table brightness 32'],-5);
     expect(edit['Table brightness 35'],0);
@@ -37,13 +56,13 @@ void main(){
     colors[35]='';
     catalog['privatePlus']=false;
     expect(app.migrateLook(edit,catalog)['Color'],0);
-    expect(app.sceneRecipe('Standard+',catalog,edit)!['Dither'],1);
+    expect(app.sceneRecipe('Legacy+',catalog,edit)!['Dither'],1);
   });
-  test('Standard+ keeps full diffusion in warm areas without changing other profiles',(){
-    final catalog={'Profile':['Default','Standard+','Woodland'],
-      'Color':['Off','Standard+','Leaf Green'],'Dither':['Profile default','Adaptive regional']};
+  test('Legacy+ keeps full diffusion in warm areas without changing other profiles',(){
+    final catalog={'Profile':['Default','Legacy+','Woodland'],
+      'Color':['Off','Legacy+','Leaf Green'],'Dither':['Profile default','Adaptive regional']};
     final base=app.editorDefaults(0)..['Smart strength']=1..['Strength']=45;
-    final plus=app.sceneRecipe('Standard+',catalog,base)!;
+    final plus=app.sceneRecipe('Legacy+',catalog,base)!;
     expect(plus['Color'],1);
     expect(plus['Dither'],1);
     expect(plus['Strength'],100);
@@ -77,7 +96,7 @@ void main(){
   });
   test('Official profile needs both verified slots and resets rendering while keeping framing',(){
     final colors=List<String>.filled(17,'')..[0]='Off'..[16]='Official';
-    final profiles=['Default','Standard+','Official'];
+    final profiles=['Default','Legacy+','Official'];
     final catalog={'Profile':profiles,'Color':colors,'Dither':['Profile default']};
     final base=<String,num>{...app.editorDefaults(0),'PC-98':1,'Dither':4,'Edges':80,
       'Strength':47,'Smart strength':1,'zoom':2,'rotation':1,'Table brightness 16':10,
@@ -96,8 +115,8 @@ void main(){
     profiles[2]='Official';
     expect(app.sceneRecipe('Official',catalog,base),isNull);
   });
-  test('Old Prism and retired styles map to Standard, disabled Official to Off',(){
-    final colors=['Off','Standard',...List.filled(16,''),'Portrait Soft','Landscape','Cel Colour','Pastel Wash','Night Glow'];
+  test('Old Prism and retired styles map to Legacy, disabled Official to Off',(){
+    final colors=['Off','Legacy',...List.filled(16,''),'Portrait Soft','Landscape','Cel Colour','Pastel Wash','Night Glow'];
     final catalog={'Profile':['Default'],'Dither':['Profile default'],'Texture':['Off'],
       'Filter':['Natural'],'Color':colors};
     for(final id in [1,2,15,17,18,22]){

@@ -28,8 +28,9 @@ class OrderedCheck {
    v.selectTable(k);
    byte[] actual=v.renderColor(p.clone(),tables,Studio.PAPER);
    int[] mapped=p.clone();
-   Look.applyTable(mapped,tables[k]);v.selectTable(-1);
-   assert Arrays.equals(actual,v.renderColor(mapped,tables,Studio.PAPER));
+   Look.applyTable(mapped,tables[k]);
+   Panel[] identity=tables.clone();identity[k]=tables[k].mappedInks();
+   assert Arrays.equals(actual,v.renderColor(mapped,identity,Studio.PAPER));
   }
   v.profile=Profile.MANGA;
   for(byte b:v.renderColor(p.clone(),tables,Studio.PAPER))assert (b&0xee)==0;

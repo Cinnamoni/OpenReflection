@@ -18,7 +18,7 @@ class Look {
    s.filter=0;s.sat=s.contrast=s.strength=100;s.bright=s.sharp=s.clarity=s.edge=0;
    s.wr=s.wg=s.wb=0;s.block=4;s.portraitEdge=42;s.landscapeEdge=72;s.cartoonEdge=90;s.pc=s.lightCurve=false;s.lanczos=true;s.bands=new int[8];s.basic();
   }
-  // Flutter lists Default, native profiles, Standard+, then optional Official.
+  // Flutter lists Default, native profiles, Legacy+, optional Official, then Paperless.
   void selectEditorProfile(int selected,int dither){
    Profile[] profiles=Profile.values();
    boolean officialRecipe=selected==profiles.length+2;
@@ -90,6 +90,12 @@ class Look {
   }
   byte[] renderColor(int[] pixels,Panel[] panels,int[] paper){
    Panel map=renderingTable(panels);
+   boolean previous=InkModel.useDke();
+   InkModel.select(map!=null&&map.measuredInks());
+   try{return renderMapped(pixels,panels,paper,map);}
+   finally{InkModel.select(previous);}
+  }
+  private byte[] renderMapped(int[] pixels,Panel[] panels,int[] paper,Panel map){
    if(pc){
     preparePC(pixels,panels);
     return Render.raster(pixels,5,strength,edge);
@@ -97,7 +103,7 @@ class Look {
    if(officialDither()){
     if(map!=null&&map.styles!=null){
      applyTable(pixels,map);
-     map=Panel.mappedTargets();
+     map=map.mappedInks();
     }
     if(map==null)map=Panel.mappedTargets();
     return profile==Profile.MANGA?map.monoFloyd(pixels):map.raster(pixels,100,0);
@@ -110,7 +116,7 @@ class Look {
    }
    if(auto&&map!=null&&map.styles!=null){
     applyTable(pixels,map);
-    map=Panel.mappedTargets();
+    map=map.mappedInks();
    }
    if(!auto&&Serpentine.valid(mode)){
     applyTable(pixels,map);
@@ -118,10 +124,11 @@ class Look {
    }
    if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==GRADIENTS||mode==Silk.MODE)){
     applyTable(pixels,map);
+    Panel inks=map!=null&&map.measuredInks()?Dke133.TABLE:Prism.base();
     if(softEdges())Silk.soften(pixels,softness);
-    if(mode==Silk.MODE)return Silk.render(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
-    if(mode==GRADIENTS)return Regional.gradients(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
-    return Regional.editor(pixels,this,map!=null&&!map.usesVerifiedGrid()&&calibration==SpectraLooks.STANDARD_PLUS);
+    if(mode==Silk.MODE)return Silk.render(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength,inks);
+    if(mode==GRADIENTS)return Regional.gradients(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength,inks);
+    return Regional.editor(pixels,this,inks,map!=null&&!map.usesVerifiedGrid()&&calibration==SpectraLooks.STANDARD_PLUS);
    }
    // Automatic colour profiles transform internally. Manga needs calibrated
    // luminance before its monochrome screen, with no second lookup.
@@ -145,7 +152,7 @@ class Look {
    if(mode>=ExtraDither.LINES&&mode<=ExtraDither.TRUCHET)return ScreenTone.raster(pixels,mode,strength,profile==Profile.MANGA);
    if(pure())return new Pure(paper,strength,profile==Profile.MANGA).raster(pixels);
    if(mode==ScreenTone.DOT||mode==ScreenTone.BAYER||mode==5&&profile==Profile.MANGA)return ScreenTone.raster(pixels,mode,strength,profile==Profile.MANGA);
-   if(sierra())return Paper.raster(pixels,this,InkModel.relative(paper));
+   if(sierra())return Paper.raster(pixels,this,InkModel.useDke()?InkModel.dke:InkModel.relative(paper));
    int manual=mode>=0&&(mode<6||mode==Colour.LAB)?mode:0;
    return profile.raster(pixels,new Panel[3],manual,false,strength,edges());
   }

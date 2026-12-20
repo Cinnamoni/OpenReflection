@@ -3,10 +3,24 @@ package org.openreflection.handoff;
 
 /** Targets are already table-mapped. Photo.palette is only the wire preview. */
 final class InkModel {
-    static final int[] rgb=new int[6];
-    static {
-        Panel panel=Prism.base();
+    // Render workers may concurrently generate thumbnails for different tables.
+    private static final ThreadLocal<Boolean> measured=new ThreadLocal<>();
+    static boolean useDke(){return measured.get()==Boolean.TRUE;}
+    static void select(boolean dke){if(dke)measured.set(true);else measured.remove();}
+    static final int[] rgb=palette(Prism.base());
+    static final int[] dke=palette(Dke133.TABLE);
+    static int[] inks(){return useDke()?dke:rgb;}
+    private static int[] palette(Panel panel){
+        int[] rgb=new int[6];
         for(int i=0;i<6;i++)rgb[i]=Ultra.rgb(panel.component(i,0),panel.component(i,1),panel.component(i,2));
+        return rgb;
+    }
+
+    // Bound perceptual matches by the same weighted residual the DKE
+    // selector diffuses, especially near the dark green and blue anchors.
+    static double residual(int c,int ink){
+        int r=(c>>16&255)-(ink>>16&255),g=(c>>8&255)-(ink>>8&255),b=(c&255)-(ink&255);
+        return (3*r*r+5*g*g+2*b*b)/650250.;
     }
 
     static int[] relative(int[] paper){
@@ -38,9 +52,9 @@ final class InkModel {
     // the image twice. The immutable grid is shared by preview and transfer.
     private static class Grid {
         static final int N=17;
-        static final short[] counts=new short[N*N*N*6];
-        static {
-            Panel panel=Prism.base();
+        static final short[] counts=build(Prism.base());
+        static short[] build(Panel panel){
+            short[] counts=new short[N*N*N*6];
             int[] patch=new int[256];
             for(int i=0;i<N*N*N;i++){
                 int c=Ultra.rgb((i/N/N*255+8)/16,(i/N%N*255+8)/16,(i%N*255+8)/16);
@@ -48,10 +62,13 @@ final class InkModel {
                 byte[] raw=panel.uniformPatch(patch);
                 for(int k=0;k<256;k++)counts[6*i+Vision.ink(raw,k)]++;
             }
+            return counts;
         }
     }
+    private static class Measured {static final short[] counts=Grid.build(Dke133.TABLE);}
 
-    static void separate(int c,int[] weights){
+    static void separate(int c,int[] weights){separate(c,weights,useDke());}
+    private static void separate(int c,int[] weights,boolean measured){
         if(SpectraRange.neutral(c)){
             java.util.Arrays.fill(weights,0);
             weights[1]=Quality.luma(c);weights[0]=255-weights[1];
@@ -66,7 +83,7 @@ final class InkModel {
         if(u<v){t=u;u=v;v=t;t=a;a=d;d=t;}
         if(v<w){t=v;v=w;w=t;t=d;d=e;e=t;}
         if(u<v){t=u;u=v;v=t;t=a;a=d;d=t;}
-        short[] n=Grid.counts;
+        short[] n=measured?Measured.counts:Grid.counts;
         int carry=128;
         for(int k=0;k<6;k++,base++){
             carry+=(255-u)*n[base]+(u-v)*n[base+a]+(v-w)*n[base+a+d]+w*n[base+a+d+e];
@@ -75,7 +92,10 @@ final class InkModel {
         }
     }
     static int pick(int c,int rank,int strength,int[] weights){
-        separate(c,weights);
+        return pick(c,rank,strength,weights,useDke());
+    }
+    static int pick(int c,int rank,int strength,int[] weights,boolean measured){
+        separate(c,weights,measured);
         return Tetrahedral.ink(weights,rank,strength);
     }
 }

@@ -22,7 +22,7 @@ class SpectraLooksCheck {
   warmReference();
   assert SpectraLooks.slot(32)==SpectraLooks.STANDARD_PLUS;
   Panel grid=slots[SpectraLooks.STANDARD_PLUS];
-  Panel plus=grid.brightness(-5),base=slots[0].brightness(-5);
+  Panel plus=grid.brightness(-5),base=Prism.base().brightness(-5);
   int last=-1,levels=0,original=0,prev=-1;
   for(int i=0;i<256;i++){
    int c=Ultra.rgb(i,i,i),a=plus.mapped(c),b=base.mapped(c)&255;
@@ -62,8 +62,14 @@ class SpectraLooksCheck {
   for(int rgb:new int[]{0x00ffff,0xff00ff,0x8000ff,0x20e0cf,0xceadff,0xff69b4,
       0xff8800,0x99ff00,0x8b4513,0xffdad0,0xffc396,0x808080}){
    int source=0xff000000|rgb,base=slots[0].mapped(source),mapped=slots[7].mapped(source);
-   assert mapped==Balanced.map(base);
-   assert Math.abs((mapped>>16&255)-(mapped>>8&255))+(mapped&255)<=256;
+   int r=(rgb>>16&255)*63/255,g=(rgb>>8&255)*63/255,b=(rgb&255)*63/255;
+   int node=Ultra.rgb(r*255/63,g*255/63,b*255/63);
+   assert slots[7].mapped(node)==Balanced.measured(slots[0].mapped(node));
+   // DKE blue has nonzero green, so the ideal RGB pigment hull is
+   // inapplicable. Reprojection should move a mapped colour very little.
+   int projected=Balanced.measured(mapped);
+   for(int shift=0;shift<=16;shift+=8)
+    assert Math.abs((mapped>>shift&255)-(projected>>shift&255))<=5:Integer.toHexString(rgb);
    if(rgb==0x00ffff||rgb==0xff00ff)assert mapped!=base;
   }
   Set<Integer> fingerprints=new HashSet<>();
@@ -76,7 +82,7 @@ class SpectraLooksCheck {
    int hash=0;
    for(int n=0;n<262144;n++){
     int c=Ultra.rgb((n>>12)*255/63,(n>>6&63)*255/63,(n&63)*255/63);
-    assert p.choose(n)==slots[3].choose(n);
+    assert p.choose(n)==(i==SpectraLooks.STANDARD_PLUS?Prism.base():Dke133.TABLE).choose(n);
     hash=31*hash+p.mapped(c);
    }
    assert fingerprints.add(hash);
@@ -95,7 +101,10 @@ class SpectraLooksCheck {
     }
     Look.applyTable(once,p);
     v.selectTable(-1);
-    assert Arrays.equals(on,v.renderColor(once,slots,Studio.PAPER)):i+" "+mode;
+    // Reuse the same palette while bypassing only the RGB mapping.
+    Panel[] identity={p.mappedInks()};
+    v.selectTable(0);
+    assert Arrays.equals(on,v.renderColor(once,identity,Studio.PAPER)):i+" "+mode;
     runs++;
    }
   }

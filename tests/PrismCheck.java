@@ -43,8 +43,8 @@ class PrismCheck {
         Panel[] offline=Prism.append(local,null),online=Prism.append(local,local[2]);
         int id=0;
         assert offline[local.length]==null&&online[local.length]==local[2];
-        Panel prism=offline[id];
-        assert prism==online[id];
+        Panel prism=Prism.base();
+        assert offline[id]==Dke133.TABLE&&online[id]==offline[id];
         for(int i=0;i<local.length;i++)assert offline[i]==local[i];
         for(int i=0;i<256;i++){
             int grey=prism.mapped(0xff000000|i*65793);

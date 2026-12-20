@@ -72,7 +72,7 @@ final class Panel {
    int pos=MAP+3*i;
    out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
   }
-  return new Panel(out,true,styles);
+  return new Panel(out,true,styles,styles[0].interpolate);
  }
  // Bake the style and optional measured correction into the Standard grid.
  Panel style(int id,OpenInk correction){
@@ -80,10 +80,10 @@ final class Panel {
   for(int pos=MAP;pos<INDEX;pos+=3){
    int c=SpectraLooks.style(id,data[pos]&255,data[pos+1]&255,data[pos+2]&255);
    if(correction!=null)c=correction.target(c>>16&255,c>>8&255,c&255);
-   if(id==7)c=Balanced.map(c);
+   if(id==7)c=Balanced.measured(c);
    out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
   }
-  return new Panel(out,true);
+  return new Panel(out,true,null,interpolate);
  }
  private static class Dawn {static final Panel TABLE=buildDawn();}
  static Panel dawn(){return Dawn.TABLE;}
@@ -93,6 +93,12 @@ final class Panel {
   exact=false;interpolate=false;gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
  }
  private static class IdentityGrid {static final Panel table=new Panel(Prism.base());}
+ boolean measuredInks(){
+  // Keep legacy and external grids independent of the DKE family.
+  for(int i=0;i<MAP;i++)if(data[i]!=Dke133.TABLE.data[i])return false;
+  return true;
+ }
+ Panel mappedInks(){return new Panel(this);}
  static Panel mappedTargets(){return IdentityGrid.table;}
  static Panel prism(){return prism(false,null);}
  static Panel standardPlus(OpenInk correction){return prism(true,correction);}
@@ -187,6 +193,7 @@ final class Panel {
    float a=plane(pos+k,y,z);
    rgb|=Math.round(a+(plane(pos+k+12288,y,z)-a)*x)<<(16-8*k);
   }
+  if(neutralGuard&&r==g&&g==b)return 0xff000000|Quality.luma(rgb)*65793;
   return rgb;
  }
  int mapped(int c){

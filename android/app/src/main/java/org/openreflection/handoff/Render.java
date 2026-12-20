@@ -46,6 +46,7 @@ final class Render {
  static final class Diffusion {
   final int width,height,mode,strength,edge;
   final boolean protect;
+  final int[] inks=InkModel.inks();
   final int[][] rows;
   final int[] rgb=new int[3],k;
   Diffusion(int width,int height,int mode,int strength,int edge,boolean protect){
@@ -62,11 +63,11 @@ final class Render {
     for(int a=0;a<3;a++)rgb[a]=clip(((pixels[i]>>(16-8*a))&255)+rows[0][q+a]/(div[mode]*100)+bias);
     int win=0,min=Integer.MAX_VALUE;
     for(int j=0;j<6;j++){
-     int c=protect?InkModel.rgb[j]:Photo.palette[j],r=rgb[0]-(c>>16&255),g=rgb[1]-(c>>8&255),b=rgb[2]-(c&255);
+     int c=protect?inks[j]:Photo.palette[j],r=rgb[0]-(c>>16&255),g=rgb[1]-(c>>8&255),b=rgb[2]-(c&255);
      int d=protect?3*r*r+5*g*g+2*b*b:r*r+g*g+b*b;if(d<min){min=d;win=j;}
     }
     if(protect)win=InkModel.protect(pixels[i],rgb,win);
-    int input=pixels[i];pixels[i]=Photo.palette[win];int color=protect?InkModel.rgb[win]:pixels[i];raw[i>>1]|=(byte)(Photo.codes[win]<<((i&1)==0?4:0));
+    int input=pixels[i];pixels[i]=Photo.palette[win];int color=protect?inks[win]:pixels[i];raw[i>>1]|=(byte)(Photo.codes[win]<<((i&1)==0?4:0));
     for(int j=0;j<k.length;j+=3){
      int dx=dir*k[j],dy=k[j+1];
      if(x+dx<0||x+dx>=width||y+dy>=height)continue;

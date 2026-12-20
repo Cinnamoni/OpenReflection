@@ -67,7 +67,7 @@ public final class FlutterHome extends TransferHost {
         Panel[] local=OpenInk.tables(samples);
         Panel[] all=Prism.append(local,official);
         Panel[] result=Arrays.copyOf(all,all.length+2);
-        result[all.length]=Dke133.TABLE;
+        result[all.length]=Prism.base();
         result[all.length+1]=privatePlus;
         return result;
     }
@@ -89,12 +89,12 @@ public final class FlutterHome extends TransferHost {
             profiles.add(p.title);
         }
         // Append a recipe ID without shifting saved profile ordinals.
-        profiles.add("Standard+");
+        profiles.add("Legacy+");
         profiles.add(official==null?"":"Official");
         profiles.add("Paperless"); // Append to preserve saved profile IDs.
         out.put("full",full);
         colors.add("Off");
-        colors.add(Main.labels[0]);
+        colors.add("Legacy");
         while(colors.size()<16)colors.add("");
         colors.add(official==null?"":"Official");
         colors.add("");
@@ -116,7 +116,7 @@ public final class FlutterHome extends TransferHost {
         out.put("showTour",!prefs().getBoolean("tourSeen",false));
         out.put("projectTags",prefs().getString("projectTags","{}"));
         boolean startOfficial=official!=null&&prefs().getBoolean("startOfficial",false);
-        out.put("defaultColor",prefs().getBoolean("calibrationOff",false)?0:startOfficial?colors.indexOf("Official"):1);
+        out.put("defaultColor",prefs().getBoolean("calibrationOff",false)?0:startOfficial?colors.indexOf("Official"):colors.indexOf(Dke133.NAME));
         return out;
     }
     private SharedPreferences prefs(){return CalibrationPreferences.read(this);}
@@ -659,7 +659,7 @@ public final class FlutterHome extends TransferHost {
         int colourId=val(m,"Color");
         v.selectTable(SpectraLooks.slot(colourId));
         String brightnessKey="Table brightness "+colourId;
-        v.tableBrightness=m.hasArgument(brightnessKey)?val(m,brightnessKey):(v.calibration==0||v.calibration==SpectraLooks.STANDARD_PLUS?-5:0);
+        v.tableBrightness=m.hasArgument(brightnessKey)?val(m,brightnessKey):(colourId==1||colourId==32?-5:colourId==34?1:0);
         if(v.calibration>=Main.labels.length&&v.selectedTable(bank)==null)v.selectTable(-1);
         v.filter=val(m,"Filter");v.texture=val(m,"Texture");
         v.sat=val(m,"Saturation");v.bright=val(m,"Brightness");

@@ -28,9 +28,17 @@ final class Balanced {
         }
     }
 
-    private static final Face[] faces=build();
-    private static Face[] build(){
-        int[] ink=Photo.palette;
+    private static final Face[] faces=build(Photo.palette);
+    private static class Measured {
+        static final Face[] faces=build(palette());
+        static int[] palette(){
+            int[] ink=new int[6];
+            Panel p=Dke133.TABLE;
+            for(int i=0;i<6;i++)ink[i]=Ultra.rgb(p.component(i,0),p.component(i,1),p.component(i,2));
+            return ink;
+        }
+    }
+    private static Face[] build(int[] ink){
         List<Face> all=new ArrayList<>();
         for(int i=0;i<6;i++)for(int j=i+1;j<6;j++){
             // Include every edge once, so projections outside a triangle
@@ -41,7 +49,9 @@ final class Balanced {
         return all.toArray(new Face[0]);
     }
 
-    static int map(int c){
+    static int map(int c){return project(c,faces);}
+    static int measured(int c){return project(c,Measured.faces);}
+    private static int project(int c,Face[] faces){
         int r=c>>16&255,g=c>>8&255,b=c&255;
         if(SpectraRange.neutral(c))return 0xff000000|Quality.luma(c)*0x010101;
         double best=Double.POSITIVE_INFINITY;

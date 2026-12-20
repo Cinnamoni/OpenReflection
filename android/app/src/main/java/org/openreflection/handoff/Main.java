@@ -1140,7 +1140,9 @@ public class Main extends Activity {
     Profile selected=v.preparationProfile();
     // Camera response is encoded once in the selected LUT. Off uses reference inks.
     Panel activeTable=v.selectedTable(profiles);
-    boolean guard=!v.pc&&selected!=Profile.MANGA&&v.calibration<Main.labels.length
+    // Keep the previous DKE direct path and the Prism guard after renaming.
+    boolean styled=v.calibration!=0&&v.calibration<Main.labels.length;
+    boolean guard=!v.pc&&selected!=Profile.MANGA&&(styled||v.calibration==SpectraLooks.slot(1))
         &&(activeTable==null||!activeTable.usesVerifiedGrid());
     String key=cache==null?null:cache.key(v,false,null)+"|"+selected.ordinal()+"|"+guard;
     if(cache!=null&&key.equals(cache.preparedKey)){

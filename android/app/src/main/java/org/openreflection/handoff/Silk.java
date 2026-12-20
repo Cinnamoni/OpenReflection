@@ -85,8 +85,11 @@ final class Silk {
     }
 
     static byte[] render(int[] p,int strength,int edge,boolean mono,boolean smart){
+        return render(p,strength,edge,mono,smart,Prism.base());
+    }
+    static byte[] render(int[] p,int strength,int edge,boolean mono,boolean smart,Panel inks){
         int w=FrameTools.width(p);
         smooth(p,w,0,0,w,p.length/w,true);
-        return Regional.gradients(p,strength,edge<0?-1:edge/2,mono,smart);
+        return Regional.gradients(p,strength,edge<0?-1:edge/2,mono,smart,inks);
     }
 }

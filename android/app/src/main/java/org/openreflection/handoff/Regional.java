@@ -201,14 +201,18 @@ final class Regional {
     }
 
     static byte[] gradients(int[] p,int strength,int edge,boolean mono,boolean smart){
-        return render(p,strength,edge,mono,false,true,false,smart,mono?null:Prism.base(),true,DEFAULT_CUTOFF,false);
+        return gradients(p,strength,edge,mono,smart,Prism.base());
     }
 
-    static byte[] editor(int[] p,Look look,boolean plus){
+    static byte[] gradients(int[] p,int strength,int edge,boolean mono,boolean smart,Panel inks){
+        return render(p,strength,edge,mono,false,true,false,smart,mono?null:inks,true,DEFAULT_CUTOFF,false);
+    }
+
+    static byte[] editor(int[] p,Look look,Panel inks,boolean plus){
         boolean ordered=look.mode==Look.ORDERED,mono=look.profile==Profile.MANGA;
         int detailEdge=look.dampingOff?look.detailEdge:look.edges();
         return render(p,look.strength,look.dampingOff?-1:look.edges(),mono,ordered,!ordered,
-            look.profile==Profile.ANIME,look.smartStrength,mono?null:Prism.base(),false,
+            look.profile==Profile.ANIME,look.smartStrength,mono?null:inks,false,
             Math.max(16,Math.min(128,look.shadowCutoff)),
             plus&&!ordered&&!mono,detailEdge,!look.sharpeningOff);
     }
@@ -294,7 +298,7 @@ final class Regional {
                     // threshold within a smooth ramp.
                     int local=stroke?power*(100-edge)/100:strength+Math.round((power-strength)*gain);
                     int pick=inks==null?InkScreen.pick(target,ScreenTone.rank(x,y),local,coverage)
-                        :InkModel.pick(target,ScreenTone.rank(x,y),local,coverage);
+                        :InkModel.pick(target,ScreenTone.rank(x,y),local,coverage,inks==Dke133.TABLE);
                     p[i]=Photo.palette[pick];
                     raw[i/2]|=(byte)(Photo.codes[pick]<<((i&1)==0?4:0));
                     continue;
@@ -313,7 +317,7 @@ final class Regional {
                         hash=(hash^(hash>>>16))*0x7feb352d;
                         hash=(hash^(hash>>>15))*0x846ca68b;
                         hash^=hash>>>16;
-                        jitter=((hash&255)-(hash>>>24))*(16f/255)*((20-range)/20f)*Math.min(1,power/100f);
+                        jitter=(inks==Dke133.TABLE?.25f:1f)*((hash&255)-(hash>>>24))*(16f/255)*((20-range)/20f)*Math.min(1,power/100f);
                     }
                     float grey=0;
                     for(int k=0;k<3;k++){

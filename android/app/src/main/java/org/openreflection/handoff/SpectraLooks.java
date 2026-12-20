@@ -2,11 +2,11 @@
 package org.openreflection.handoff;
 
 final class SpectraLooks {
- static final int STANDARD_PLUS=15;
- static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Reduced",
-  "Amber Light","Leaf Green","Petal Pink","Shadow Detail","Neon Contrast","Poster Colour","Skin Natural","Standard+"};
+ static final int STANDARD_PLUS=15; // Legacy+ in the picker
+ static final String[] names={Dke133.NAME,"Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Reduced",
+  "Amber Light","Leaf Green","Petal Pink","Shadow Detail","Neon Contrast","Poster Colour","Skin Natural","Legacy+"};
  static final String[] hints={
-  "Original Prism 6 rendering with rich reds and deep shadows.",
+  "Measured Paperlesspaper DKE 13.3 colours with trilinear interpolation.",
   "Gentle contrast and warm, natural skin tones.",
   "Clearer blues and greens with deeper landscape contrast.",
   "Bold reds, pinks and violets for illustrated artwork.",
@@ -26,7 +26,7 @@ final class SpectraLooks {
  static String label(int i,Panel[] slots){
   if(i==names.length)return "Official";
   if(i==names.length+1)return "Enhanced Official";
-  if(i==names.length+2)return Dke133.NAME;
+  if(i==names.length+2)return "Legacy";
   if(i==names.length+3)return "Imported";
   return names[i];
  }
@@ -35,10 +35,12 @@ final class SpectraLooks {
  static int slot(int id){
   if(id==16)return names.length;
   if(id==33)return names.length+1;
-  if(id==34)return names.length+2;
+  // Preserve Flutter IDs in saved projects. Only the default changes.
+  if(id==34)return 0;
+  if(id>0&&id<=17)return names.length+2;
   if(id==35)return names.length+3;
   if(id>=18&&id<17+names.length)return id-17;
-  return id>0&&id<=17?0:-1;
+  return -1;
  }
  // Feather across pink, peach and brown hues and reject saturated primaries.
  static double skinMask(int r,int g,int b){
