@@ -377,6 +377,7 @@ public final class FlutterHome extends TransferHost {
             opts.put("measurementCount",CalibrationPreferences.count(prefs()));
             opts.put("appearance",prefs().getString("appearance","Dark"));
             opts.put("hardware",prefs().getString("hardware",""));
+            opts.put("calibrationDraft",prefs().getString("calibrationDraft."+opts.get("hardware"),""));
             opts.put("privatePlus",privatePlus!=null);
             opts.put("officialAvailable",official!=null);
             opts.put("derivativeBase",derivativeBase());
@@ -386,6 +387,18 @@ public final class FlutterHome extends TransferHost {
             opts.put("proEdit",prefs().getBoolean("proEdit",prefs().getBoolean("advanced",false)));
             opts.put("recent",prefs().contains("recentBook"));
             opts.put("presets",prefs().getString("flutterPresets","{}"));return opts;
+        case "calibrationDraft":{
+            String draftKey="calibrationDraft."+prefs().getString("hardware","");
+            if(m.arguments==null)return prefs().edit().remove(draftKey).commit();
+            if(!(m.arguments instanceof String)||((String)m.arguments).length()>4096)
+                throw new IllegalArgumentException("Invalid calibration draft");
+            org.json.JSONObject draft=new org.json.JSONObject((String)m.arguments);
+            int step=draft.getInt("step");
+            if(step<0||step>6)throw new IllegalArgumentException("Invalid calibration step");
+            org.json.JSONArray samples=draft.optJSONArray("first");
+            if(samples!=null&&samples.length()!=51)throw new IllegalArgumentException("Invalid calibration samples");
+            return prefs().edit().putString(draftKey,draft.toString()).commit();
+        }
         case "setting":
             String key=m.argument("key");
             if(!Arrays.asList("fast","keep","advanced","calibrationOff","officialSupport","startOfficial","norwegian","highContrast","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
@@ -827,6 +840,11 @@ public final class FlutterHome extends TransferHost {
             if(Boolean.TRUE.equals(m.argument("autoMetrics"))){
                 double[] metrics=ProofScore.autoMetricsV2(cache.pixels,raw,inks,width,left,top,right,bottom,
                     lamp,distanceSim,ringlet(),PanelFidelity.Scene.from(m.argument("autoScene")));
+                if(Boolean.TRUE.equals(m.argument("autoDetails"))){
+                    List<Double> details=new ArrayList<>();
+                    for(double metric:metrics)details.add(metric);
+                    return details;
+                }
                 return Arrays.asList(metrics[0],metrics[1],metrics[2]);
             }
             return ProofScore.score(cache.pixels,Studio.unpack(raw,Photo.palette),width,left,top,right,bottom);

@@ -105,7 +105,8 @@ class _OptionBrowser extends StatefulWidget {
   final bool pro;
   final Map<String,Uint8List>? shared;
   final int? recommendation;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf,this.pro=true,this.shared,this.recommendation});
+  final bool allowAudition;
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false});
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
@@ -272,6 +273,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         if(!compact)Row(children:[
           const SizedBox(width:_inset),
           Expanded(child:Text(tr(title),style:Theme.of(context).textTheme.titleLarge)),
+          if(widget.allowAudition)IconButton(tooltip:tr('Try options live'),
+            icon:const Icon(Icons.slideshow_outlined),onPressed:()=>Navigator.pop(context,-2)),
           IconButton(tooltip:tr('Thumbnail size'),icon:Icon(compactTiles?Icons.grid_view_outlined:Icons.apps),
             onPressed:()=>setState(()=>compactTiles=!compactTiles)),
         ]),

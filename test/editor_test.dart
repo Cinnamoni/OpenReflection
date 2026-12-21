@@ -262,7 +262,7 @@ void main(){
       },child:const Text('Open settings'))))));
     Future<void> tapText(String label,{double delta=160})async{
       final f=find.text(label);
-      if(f.evaluate().isEmpty)await tester.scrollUntilVisible(f,delta);
+      if(f.evaluate().isEmpty)await tester.scrollUntilVisible(f,delta,scrollable:find.byType(Scrollable).first);
       await tester.ensureVisible(f.last);
       await tester.pumpAndSettle();await tester.tap(f.last);await tester.pumpAndSettle();
     }
@@ -274,6 +274,13 @@ void main(){
     await tapText('Open settings');
     expect(find.widgetWithText(AppBar,'Settings'),findsOneWidget);
     expect(find.text('Official support'),findsNothing);
+    final search=find.byKey(const ValueKey('settings-search'));
+    await tester.enterText(search,'BLE');await tester.pumpAndSettle();
+    expect(find.text('Fast Bluetooth transfer'),findsOneWidget);
+    await tapText('Fast Bluetooth transfer');
+    expect(find.widgetWithText(AppBar,'Frame & transfer'),findsOneWidget);
+    expect(settings['fast'],isTrue); // navigating to a search result is not a toggle
+    await back();
     await open('Appearance');
     expect(find.text('Theme'),findsOneWidget);
     expect(find.text('High contrast'),findsOneWidget);
@@ -458,10 +465,12 @@ void main(){
             if(m['autoMetrics']!=true)return 65.0;
             if(pauseAuto)return [await pausedScore.future,0,0];
             final vivid=m['Saturation'] as num;
-            if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8&&vivid==110)return [93.7,.3,vivid];
+            List<num> score(double overall,double smooth)=>[overall,smooth,vivid,
+              if(m['autoDetails']==true)...[.83,.72,.93,.84,.75,.9]];
+            if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8&&vivid==110)return score(93.7,.3);
             // The middle-resolution shortlist picks a different winner. Only the final pass should decide.
-            if(m['Profile']==0&&m['Dither']==0&&m['Brightness']==4)return [m['previewWidth']==300?98.4:88.2,.99,vivid];
-            return [65.0,.5,vivid];
+            if(m['Profile']==0&&m['Dither']==0&&m['Brightness']==4)return score(m['previewWidth']==300?98.4:88.2,.99);
+            return score(65.0,.5);
           case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Standard','Brightness':title=='Contours'?8:4}];
           case 'render':last=call.arguments;finals++;return texture(1200);
           case 'send':sent=true;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
@@ -550,6 +559,28 @@ void main(){
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(finals,beforeBrowse);expect(last['Profile'],0);
     final old=Map.of(last);
+    // Live audition is temporary and uses the same native option-preview recipe.
+    await tap('Default');
+    await tester.tap(find.byTooltip('Try options live'));await tester.pumpAndSettle();
+    await tap('Anime');
+    expect(last,old);expect(finals,beforeBrowse);
+    await tester.tap(find.byTooltip('Full catalogue'));await tester.pumpAndSettle();
+    await tap('Default');
+    await tap('Cancel');
+    expect(last,old);expect(finals,beforeBrowse);
+    await options('Profile');await tap('Try options live');await tap('Anime');await tap('Apply');
+    expect(last['Profile'],1);
+    expect(finals,beforeBrowse+1);
+    await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
+    expect(last,old);
+    // Zoom is viewport-only outside the Frame section.
+    final beforeInspect=finals;
+    final point=tester.getCenter(find.byType(Texture).first);
+    await tester.tapAt(point);await tester.pump(const Duration(milliseconds:60));await tester.tapAt(point);await tester.pumpAndSettle();
+    expect(find.byTooltip('Reset inspection zoom'),findsOneWidget);
+    await tester.dragFrom(point,const Offset(35,10));await tester.pumpAndSettle();
+    expect(last,old);expect(finals,beforeInspect);
+    await tester.tap(find.byTooltip('Reset inspection zoom'));await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Hide controls'));await tester.pumpAndSettle();
     expect(find.byTooltip('Image type · Default'),findsNothing);
     await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
@@ -658,6 +689,15 @@ void main(){
     expect(find.text('93.7/100'),findsOneWidget);
     expect(find.text('Best score'),findsOneWidget);
     expect(find.text('Applied'),findsOneWidget);
+    final beforeComparison=Map.of(last);
+    await tap('Compare any two');
+    expect(find.text('Use A'),findsOneWidget);expect(find.text('Use B'),findsOneWidget);
+    await tap('Score breakdown');expect(find.text('Colour accuracy'),findsNWidgets(2));
+    expect(find.text('83/100'),findsNWidgets(2));
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    await tap('Ink pixels');expect(find.text('Use B'),findsOneWidget);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    expect(last,beforeComparison);
     await tester.tap(find.byTooltip('Zoom preview').first);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog),findsOneWidget);
@@ -712,7 +752,7 @@ void main(){
     Future<void> back()async{
       await tester.pageBack();await tester.pumpAndSettle();
     }
-    await tester.scrollUntilVisible(find.text('Reading'),180);
+    await tester.scrollUntilVisible(find.text('Reading'),180,scrollable:find.byType(Scrollable).first);
     await tap('Reading');
     expect(find.text('Create a layout'),findsNothing);
     await tap('Open book');await tap('Review page');await back();
@@ -721,7 +761,7 @@ void main(){
     expect(find.text('2 of 2'),findsOneWidget);await back();await back();
     await tap('Photo library');await tap('Favourites');
     expect(find.text('No saved photos yet'),findsOneWidget);await back();await back();
-    await tester.scrollUntilVisible(find.text('Editor & rendering'),-180);
+    await tester.scrollUntilVisible(find.text('Editor & rendering'),-180,scrollable:find.byType(Scrollable).first);
     await tap('Editor & rendering');
     await tester.ensureVisible(find.text('Six-way test sheet'));
     await tap('Six-way test sheet');await tap('Build sheet');
@@ -793,6 +833,8 @@ void main(){
 
     debugPrint('Mixer, warning, swap, A/B and undo passed');
     expect(drafts.contains(600),isTrue);
+    await tester.ensureVisible(find.text('Frame'));await tap('Frame');
+    await tester.tap(find.byTooltip('Composition grid'));await tester.pumpAndSettle();
     final before=finals;
     final drag=await tester.startGesture(tester.getCenter(find.byType(Texture).first));
     await drag.moveBy(const Offset(40,10));await tester.pump();

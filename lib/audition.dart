@@ -1,0 +1,113 @@
+part of 'main.dart';
+
+// Isolated audition route: its previews never mutate the editor, history or
+// native full-resolution transfer buffer. Only Apply returns a renderer ID.
+class _Audition extends StatefulWidget {
+  final _OptionBrowser browser;
+  const _Audition(this.browser);
+  @override State<_Audition> createState()=>_AuditionState();
+}
+class _AuditionState extends State<_Audition>{
+  late int selected;
+  late List<int> ids;
+  final images=<int,Uint8List>{};
+  final thumbs=<int,Future<Uint8List?>>{};
+  late Future<Uint8List?> mainPreview;
+  final ScrollController strip=ScrollController();
+  final TransformationController view=TransformationController();
+  _OptionBrowser get browser=>widget.browser;
+  String name(int id)=>optionName(browser.category,browser.names[id],browser.pro);
+  @override void initState(){
+    super.initState();
+    selected=browser.selected;
+    final available=browser.category=='Profile'?_profileIds(browser.names):
+      [for(int i=0;i<browser.names.length;i++)if(browser.names[i]!='')i];
+    final stars=browser.shelf?.read('stars/${browser.category}')??[];
+    final recents=browser.shelf?.read('recent/${browser.category}')??[];
+    ids=<int>{selected,for(final n in [...stars,...recents])
+      ...available.where((i)=>browser.names[i]==n),...available}.toList();
+    // The selected ID can be legacy, but never a retired or invalid slot.
+    ids=ids.where((i)=>i>=0&&i<browser.names.length&&browser.names[i]!='').toList();
+    if(!ids.contains(selected))selected=ids.first;
+    mainPreview=preview(selected,600);
+  }
+  Future<Uint8List?> preview(int id,int width)async{
+    try{
+      if(width==600&&images.containsKey(id))return images[id];
+      final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',
+        {...browser.settings(id),'previewWidth':width});
+      if(mounted&&bytes!=null&&width==600){
+        if(images.length>=5)images.remove(images.keys.first);
+        images[id]=bytes;
+      }
+      return bytes;
+    }catch(_){return null;}
+  }
+  void select(int id){
+    if(selected==id)return;
+    setState((){
+      selected=id;view.value=Matrix4.identity();
+      mainPreview=preview(id,600);
+    });
+  }
+  Future<void> catalogue()async{
+    await bridge.invokeMethod<void>('closeOptions');
+    if(!mounted)return;
+    ModalRoute<dynamic>? route;
+    final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
+      useSafeArea:true,showDragHandle:true,builder:(ctx){route=ModalRoute.of(ctx);return _OptionBrowser(
+        browser.category,browser.names,selected,browser.settings,
+        shelf:browser.shelf,pro:browser.pro,shared:browser.shared,recommendation:browser.recommendation);});
+    await route?.completed;
+    if(!mounted)return;
+    setState((){thumbs.clear();if(choice!=null&&choice>=0)selected=choice;
+      mainPreview=preview(selected,600);view.value=Matrix4.identity();});
+  }
+  @override void dispose(){
+    strip.dispose();view.dispose();
+    bridge.invokeMethod<void>('closeOptions');
+    super.dispose();
+  }
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:Text(tr('Try options live')),actions:[
+      IconButton(tooltip:tr('Full catalogue'),onPressed:catalogue,icon:const Icon(Icons.grid_view_outlined))]),
+    body:SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+      Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<Uint8List?>(
+        key:ValueKey(selected),future:mainPreview,builder:(_,result){
+          final bytes=result.data;
+          if(bytes==null)return Center(child:result.connectionState==ConnectionState.done?
+            TextButton.icon(onPressed:()=>setState(()=>mainPreview=preview(selected,600)),
+              icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))):const CircularProgressIndicator());
+          return InteractiveViewer(transformationController:view,maxScale:8,
+            child:Image.memory(bytes,fit:BoxFit.contain,filterQuality:FilterQuality.none));
+        })))),
+      Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(name(selected),
+        maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,
+        style:Theme.of(context).textTheme.titleMedium)),
+      SizedBox(height:math.min(148,MediaQuery.sizeOf(context).height*.21),child:ListView.separated(
+        controller:strip,scrollDirection:Axis.horizontal,itemCount:ids.length,
+        separatorBuilder:(_,__)=>const SizedBox(width:8),itemBuilder:(_,index){
+          final id=ids[index];
+          return SizedBox(width:92,child:Semantics(selected:id==selected,button:true,
+            child:Material(color:id==selected?_lilacWash:_interactive,
+              shape:RoundedRectangleBorder(borderRadius:_cardRadius,side:BorderSide(
+                color:id==selected?_accentInk:_hairline,width:id==selected?2:1)),clipBehavior:Clip.antiAlias,
+              child:InkWell(onTap:()=>select(id),child:Column(children:[
+                Expanded(child:FutureBuilder<Uint8List?>(future:thumbs.putIfAbsent(id,()=>preview(id,120)),
+                  builder:(_,result)=>result.data!=null?Image.memory(result.data!,fit:BoxFit.contain):
+                    Icon(result.connectionState==ConnectionState.done?Icons.broken_image_outlined:Icons.image_outlined))),
+                Padding(padding:const EdgeInsets.all(4),child:Text(name(id),maxLines:2,
+                  overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,
+                  style:Theme.of(context).textTheme.bodySmall)),
+              ])))));
+        })),
+      const SizedBox(height:8),
+      Row(children:[
+        Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))),
+        const SizedBox(width:8),
+        Expanded(child:FutureBuilder<Uint8List?>(future:mainPreview,builder:(_,result)=>FilledButton(
+          onPressed:result.connectionState==ConnectionState.done&&result.data!=null?()=>Navigator.pop(context,selected):null,
+          child:Text(tr('Apply'))))),
+      ]),
+    ]))));
+}

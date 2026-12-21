@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Separate photo framing from non-destructive inspection zoom and panning; double-tap for native pixels, with an optional composition grid in Frame.
+- Try profiles, colour tables and dithering methods in a live preview strip; browse the full catalogue, then apply once or cancel without an undo entry.
+- Compare any two Auto candidates with synchronized full-resolution proofs, raw ink/E Ink views and scene-weighted criterion scores.
+- Guide Standard and Professional camera calibration through transfer, capture, independent validation and saving, with resumable hardware-specific sessions. Retain manual calibration.
+- Search currently available settings with synonyms, recent in-session destinations and highlighted deep links; open calibration settings directly from the editor's Colour menu.
+
 - Cache fitted camera models and generated local LUT grids across app restarts, with versioned keys, integrity checks and bounded storage. No installed vendor LUT derivatives are persisted.
 - Auto now screens at 150 × 200, shortlists up to 24 at 300 × 400, and checks up to 12 at 600 × 800 while keeping visual and algorithm diversity.
 - Accelerate physical proofs with exact sliding pigment counts, recipe memoization and separable blur; reuse the prepared proof for light changes. Parallelize independent pixel operations with a bounded worker pool and use packed exact trilinear LUT arithmetic; error-diffusion order and rounding are unchanged.

@@ -83,7 +83,7 @@ extension _Workbench on _StudioState {
         rows.whereType<Map>().take(30).map(read).toList():<_Edit>[];
       final edit=read(state['edit'] as Map);
       final past=snapshots(state['past']),redo=snapshots(state['future']);
-      optionCache.clear();original=input;project=id;values=edit;
+      optionCache.clear();resetInspection();original=input;project=id;values=edit;
       history..clear()..addAll(past);
       future..clear()..addAll(redo);
       reference=null;referenceSettings=null;ideas=[];miniatures.clear();
