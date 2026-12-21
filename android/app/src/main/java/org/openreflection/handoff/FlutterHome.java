@@ -69,7 +69,7 @@ public final class FlutterHome extends TransferHost {
     // not invalidate existing previews; a changed calibration always does.
     private synchronized PanelBank bank(int slot,boolean sheet){
         if(tables==null)tables=new DerivedTableBank(
-            prefs().getBoolean("measured",false)?paper():null,official,privatePlus);
+            prefs().getBoolean("measured",false)?paper():null,official,privatePlus,new CalibrationCache(getCacheDir()));
         return tables.bank(slot,sheet);
     }
     private String derivativeBase(){
@@ -554,7 +554,9 @@ public final class FlutterHome extends TransferHost {
             case "optionPreview":{
                 int ticket=revision,epoch=optionEpoch;
                 Bitmap input=source;
-                int width=call.method.equals("inkProof")?1200:call.method.equals("scorePreview")?(call.hasArgument("previewWidth")&&val(call,"previewWidth")==600?600:300):val(call,"previewWidth")==600?600:120;
+                int requested=call.hasArgument("previewWidth")?val(call,"previewWidth"):300;
+                int width=call.method.equals("inkProof")?1200:call.method.equals("scorePreview")?
+                    (requested==600?600:requested==150?150:300):requested==600?600:120;
                 optionWorker.execute(()->{
                     if(epoch!=optionEpoch||ticket!=revision||input==null){
                         runOnUiThread(()->result.success(null));return;
@@ -619,7 +621,7 @@ public final class FlutterHome extends TransferHost {
                 if(uri==null)return null;
                 // Compile/validate before opening the document; never change My Frame,
                 // its saved profile, the Imported slot, or the editor's active LUT.
-                byte[] bytes=CameraLut.encode(calibrationProfile(exportProfile));
+                byte[] bytes=CameraLut.encode(calibrationProfile(exportProfile),new CalibrationCache(getCacheDir()));
                 try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
                     if(out==null)throw new java.io.IOException("Cannot write LUT file");
                     out.write(bytes);
@@ -756,7 +758,7 @@ public final class FlutterHome extends TransferHost {
         int[] inks=chart!=null?chart:paper();
         boolean full=width==1200;
         if(option&&full&&!m.method.equals("inkProof"))throw new IllegalArgumentException();
-        PreviewCache cache=chart!=null?new PreviewCache():option?(full?labCache:width==120?tileCache:optionCache):
+        PreviewCache cache=chart!=null?new PreviewCache():option?(full?labCache:width==120?tileCache:width==150?screenCache:optionCache):
             full?finalCache:width==600?quickCache:width==300?mediumCache:smallCache;
         int height=width*4/3;
         int slot=full?3:width==600?2:1;
@@ -831,7 +833,7 @@ public final class FlutterHome extends TransferHost {
         }
         boolean simulate=val(m,"paper")==1;
         long processed=System.nanoTime();
-        int[] display=simulate?PanelPreview.render(raw,inks,width,lamp,distanceSim,ringlet()):Studio.unpack(raw,Photo.palette);
+        int[] display=simulate?PanelPreview.render(raw,inks,width,lamp,distanceSim,ringlet(),cache.proof):Studio.unpack(raw,Photo.palette);
         if(gamutWarning){
             // Overlay the nominal six-ink hull on the proof only, before calibration.
             for(int i=0;i<display.length;i++){
@@ -879,7 +881,7 @@ public final class FlutterHome extends TransferHost {
     private volatile int optionEpoch;
     private final ExecutorService optionWorker=Executors.newSingleThreadExecutor();
     private final PreviewCache labCache=new PreviewCache();
-    private final PreviewCache optionCache=new PreviewCache(),tileCache=new PreviewCache();
+    private final PreviewCache optionCache=new PreviewCache(),tileCache=new PreviewCache(),screenCache=new PreviewCache();
     private final ExecutorService drafts=Executors.newSingleThreadExecutor();
     private final PreviewSurface[] surfaces=new PreviewSurface[4];
     private final PreviewCache finalCache=new PreviewCache(),quickCache=new PreviewCache();

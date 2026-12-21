@@ -76,10 +76,12 @@ class Look {
   }
   static void applyTable(int[] pixels,Panel map){
    if(map!=null&&map.styles!=null){AdaptiveColour.apply(pixels,map);return;}
-   if(map!=null)for(int i=0;i<pixels.length;i++){
-    if((i&4095)==0)FrameTools.checkpoint(0);
-    pixels[i]=map.mapped(pixels[i]);
-   }
+   if(map!=null)RenderWorkers.ranges(pixels.length,pixels.length,(start,end)->{
+    for(int i=start;i<end;i++){
+     if((i&4095)==0)FrameTools.checkpoint(0);
+     pixels[i]=map.mapped(pixels[i]);
+    }
+   });
   }
   void preparePC(int[] pixels,Panel[] panels){
    Quality.adaptive(pixels,adaptiveSharp);

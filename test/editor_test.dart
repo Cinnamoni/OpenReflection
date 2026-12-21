@@ -459,7 +459,7 @@ void main(){
             if(pauseAuto)return [await pausedScore.future,0,0];
             final vivid=m['Saturation'] as num;
             if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8&&vivid==110)return [93.7,.3,vivid];
-            // The smaller draft picks a different winner. Only the second pass should decide.
+            // The middle-resolution shortlist picks a different winner. Only the final pass should decide.
             if(m['Profile']==0&&m['Dither']==0&&m['Brightness']==4)return [m['previewWidth']==300?98.4:88.2,.99,vivid];
             return [65.0,.5,vivid];
           case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Standard','Brightness':title=='Contours'?8:4}];
@@ -619,10 +619,17 @@ void main(){
     expect(last['Brightness'],8);
     await tap('Compare');
     expect(find.text('Auto suggestions'),findsOneWidget);
-    final firstPass=scored.where((m)=>m['previewWidth']==300);
+    final firstPass=scored.where((m)=>m['previewWidth']==150);
+    final middlePass=scored.where((m)=>m['previewWidth']==300);
     final finalPass=scored.where((m)=>m['previewWidth']==600);
     expect(firstPass.length,greaterThanOrEqualTo(20));
     expect(firstPass.length.isEven,isTrue);
+    expect(middlePass.length,inInclusiveRange(5,24));
+    expect(middlePass.length,lessThan(firstPass.length));
+    for(final candidate in middlePass){
+      final settings=Map.of(candidate)..remove('previewWidth');
+      expect(firstPass.any((m)=>settings.keys.every((key)=>m[key]==settings[key])),isTrue);
+    }
     expect(firstPass.any((m)=>m['Dither']==13),isTrue);
     expect(firstPass.any((m)=>m['Dither']==14),isTrue);
     final half=firstPass.length~/2;
@@ -634,7 +641,7 @@ void main(){
       }
     }
     expect(scored.where((m)=>m['autoMetrics']==true).every((m)=>m['autoScene']=='illustration'),isTrue);
-    expect(finalPass.length,inInclusiveRange(5,14));
+    expect(finalPass.length,inInclusiveRange(5,12));
     expect(find.byTooltip('Zoom preview'),findsNWidgets(5));
     for(final label in ['Error diffusion','Ordered','Smoothest','Most vivid']){
       expect(find.text(label),findsWidgets);

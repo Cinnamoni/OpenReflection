@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Cache fitted camera models and generated local LUT grids across app restarts, with versioned keys, integrity checks and bounded storage. No installed vendor LUT derivatives are persisted.
+- Auto now screens at 150 × 200, shortlists up to 24 at 300 × 400, and checks up to 12 at 600 × 800 while keeping visual and algorithm diversity.
+- Accelerate physical proofs with exact sliding pigment counts, recipe memoization and separable blur; reuse the prepared proof for light changes. Parallelize independent pixel operations with a bounded worker pool and use packed exact trilinear LUT arithmetic; error-diffusion order and rounding are unchanged.
+
 - Fit a nonlinear pigment interaction model from Standard/Professional camera measurements, with an OKLab chroma-compression knee and a portable inverse RGB grid. Existing six-solid profiles retain their original correction.
 - Added a third coded independent validation sheet with 45 held-out recipes, camera-relative CIEDE2000 metrics, reference/saved-calibration comparisons and matched swatches. Validation cannot overwrite a calibration.
 - Realistic preview estimates local mixed-ink reflectance from measured recipes and averages in linear light. Auto V2 uses scene-weighted colour, detail, contrast, gradient, grain and neutral metrics, and includes My Frame candidates.

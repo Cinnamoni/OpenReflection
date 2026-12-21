@@ -10,10 +10,11 @@ final class OpenInk {
 
     static Panel[] tables(int[] samples){return tables(samples,null);}
 
-    static synchronized Panel[] tables(int[] samples,Panel official) {
+    static Panel[] tables(int[] samples,Panel official){return tables(samples,official,null);}
+    static synchronized Panel[] tables(int[] samples,Panel official,CalibrationCache cache) {
         if(!DerivedTableBank.validSamples(samples))samples=null;
         if(bank!=null&&Arrays.equals(last,samples)&&lastOfficial==official)return bank.clone();
-        Panel[] slots=new DerivedTableBank(samples,official,null).localTables();
+        Panel[] slots=new DerivedTableBank(samples,official,null,cache).localTables();
         last=samples==null?null:samples.clone();
         lastOfficial=official;
         bank=slots;

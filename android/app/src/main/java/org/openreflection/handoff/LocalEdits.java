@@ -73,17 +73,7 @@ final class LocalEdits {
         int radius=Math.round((distance==1?1:distance==2?2:distance==3?4:0)*w/1200f*density);
         if(radius==0)return;
         int[] tmp=new int[display.length];
-        for(int pass=0;pass<2;pass++){
-            int step=pass==0?1:w,limit=pass==0?w:display.length/w;
-            int[] from=pass==0?display:tmp,to=pass==0?tmp:display;
-            for(int i=0;i<display.length;i++){
-                int pos=i/step%limit,sum=0,sr=0,sg=0,sb=0;
-                for(int k=Math.max(-pos,-radius);k<=Math.min(radius,limit-pos-1);k++){
-                    int c=from[i+k*step],weight=radius+1-Math.abs(k);
-                    sr+=(c>>16&255)*weight;sg+=(c>>8&255)*weight;sb+=(c&255)*weight;sum+=weight;
-                }
-                to[i]=Ultra.rgb(sr/sum,sg/sum,sb/sum);
-            }
-        }
+        TriangleBlur.apply(display,tmp,w,radius,1,8,false);
+        TriangleBlur.apply(tmp,display,w,radius,w,8,false);
     }
 }
