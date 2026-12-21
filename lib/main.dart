@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 
 part 'studio.dart';
@@ -28,6 +29,7 @@ part 'drawer.dart';
 part 'gallery.dart';
 part 'collections.dart';
 part 'project_state.dart';
+part 'audition.dart';
 const bridge = MethodChannel('org.openreflection/studio');
 String tableBrightnessKey(int id)=>'Table brightness $id';
 bool isTableBrightness(String key)=>key.startsWith('Table brightness ');
@@ -95,7 +97,7 @@ class Studio extends StatefulWidget {
   return (position:Offset(limit('x',w*scale-innerW),limit('y',h*scale-innerH)),zoom:zoom);
 }
 
-class _StudioState extends State<Studio> with TickerProviderStateMixin {
+class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController snap;
   bool get hasTexture=>original!=null&&original![0]>=0;
   void constrainFill(){
@@ -130,10 +132,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
   bool advanced=false,proEdit=false,confirmSend=false,openingTransfer=false;
   String sliderSection='Adjust';
   Map<String,List<int>> get sliders=>{...adjustments,...details,'OLED lift':pro['OLED lift']!,if(proEdit||advanced)...pro};
-  Future<void> studio()async{
+  Future<void> studio({String? destination})async{
+    await saveProject(flush:true);
     final snap=await snapshot();
     if(!mounted)return;
-    final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog));
+    final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog,initialCategory:destination));
     if(!mounted)return;
     optionCache.clear();miniatures.clear();ideas=[];suggested=-1;
     await load();
@@ -170,6 +173,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
   final miniatures=<String,Uint8List>{};
   final optionCache=<String,Uint8List>{};
   String project='';
+  Timer? projectSaveTimer;
+  Future<void> projectSaveTail=Future.value();
+  String? savedProjectKey,savedProjectState;
+  Uint8List? completedThumbnail,savedProjectThumbnail;
+  int thumbnailGeneration=-1;
   List projects=[];
   Map looksBank={};
   Map tags={};
@@ -335,9 +343,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         final name=modes[v['Dither']!.toInt()] as String;
         return name=='Adaptive ordered'?'Ordered':_family(name);
       }
-      // Screen at 300 px. Re-render a diverse shortlist at the comparison
-      // resolution so tiny draft patterns cannot decide the final ranking.
+      // Screen at 150 px, check a diverse shortlist at 300 px, then
+      // re-render finalists at comparison resolution.
       final ranked=<_AutoRank>[];
+      final criteria=<int,List<double>>{};
       bool current()=>mounted&&editing&&ticket==generation&&run==autoRun;
       Future<void> evaluate(List<int> ids,int width,double start,double share)async{
         ranked.clear();
@@ -346,9 +355,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
           if(!current())return;
           final id=ids[i];
           final metrics=await bridge.invokeListMethod<num>('scorePreview',
-            {...candidates[id],'previewWidth':width,'autoMetrics':true,'autoScene':autoScene});
+            {...candidates[id],'previewWidth':width,'autoMetrics':true,'autoScene':autoScene,if(width==600)'autoDetails':true});
           if(!current())return;
-          if(metrics!=null&&metrics.length==3&&metrics.every((n)=>n.isFinite)){
+          if(metrics!=null&&(metrics.length==3||metrics.length==9)&&metrics.every((n)=>n.isFinite)){
+            if(metrics.length==9)criteria[id]=metrics.skip(3).map((n)=>n.toDouble()).toList();
             ranked.add((id:id,score:metrics[0].toDouble(),smooth:metrics[1].toDouble(),
               vivid:metrics[2].toDouble(),family:family(id)));
           }
@@ -356,15 +366,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         }
         ranked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
       }
-      List<int> shortlist(int count){
-        final ids=<int>[],styles=<String>{};
-        for(final r in ranked){
-          final v=candidates[r.id];
-          final key="${v['Profile']}/${v['Color']}/${v['Dither']}";
-          if(styles.add(key))ids.add(r.id);
-          if(ids.length==count)break;
-        }
-        return ids;
+      String styleKey(int id){
+        final v=candidates[id];
+        return "${v['Profile']}/${v['Color']}/${v['Dither']}";
       }
       // Only expand the original first-pass list. Finalists are re-rendered
       // from their stored values, never re-rolled at higher resolution.
@@ -376,15 +380,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         candidates.add(variant);
         seen.add(jsonEncode(variant));
       }
-      await evaluate(List.generate(candidates.length,(i)=>i),300,0,.58);
+      await evaluate(List.generate(candidates.length,(i)=>i),150,0,.35);
       if(!current())return;
       final drafts=ranked.length;
-      final finalists=<int>{
-        ...shortlist(4),
-        for(final r in _autoPicks(ranked))r.id,
-        for(final kind in ['Error diffusion','Ordered'])
-          ...ranked.where((r)=>r.family==kind).take(2).map((r)=>r.id),
-      }.toList();
+      final shortlist=_autoShortlist(ranked,24,styleKey);
+      if(shortlist.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
+      await evaluate(shortlist,300,.35,.30);
+      if(!current())return;
+      final finalists=_autoShortlist(ranked,10,styleKey);
       if(finalists.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
       // Compare the winning combination with a gentler ink mix and an
       // alternative detail setting, keeping every other parameter fixed.
@@ -398,13 +401,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
           candidates.add(variant);
         }
       }
-      await evaluate(finalists,600,.58,.42);
+      await evaluate(finalists,600,.65,.35);
       if(!current())return;
       if(ranked.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
       final best=_autoPicks(ranked);
       if(best.length!=5)throw StateError('Could not render all five suggestions. Try Auto again.');
       final choices=[for(final rank in best)candidates[rank.id]];
-      final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length);
+      final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,criteria:[for(final r in best)criteria[r.id]??const <double>[]]);
       change(choices.first);
       autoResults=results;folded=false;
     }catch(e){
@@ -418,6 +421,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
   };
   @override void initState(){
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     flight=AnimationController(vsync:this,duration:const Duration(milliseconds:1850));
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted||!launching)return;
@@ -428,7 +432,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     load();
     refreshProjects();
   }
-  @override void dispose(){timer?.cancel();flight.dispose();snap.dispose();super.dispose();}
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state==AppLifecycleState.paused||state==AppLifecycleState.inactive){
+      saveProject(flush:true);
+    }
+  }
+  @override void dispose(){
+    WidgetsBinding.instance.removeObserver(this);
+    projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();super.dispose();
+  }
   void error(Object e){
     if(!mounted)return;
     ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(content:Text(e.toString())));
@@ -470,6 +482,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
   Future<void> pick({_Edit? look})async{
     setState(()=>picking=true);
     try{
+      await saveProject(flush:true);
+      if(!mounted)return;
       if(await bridge.invokeMethod<bool>('pick')==true&&mounted){
         await newPhoto(look:look);
       }
@@ -502,7 +516,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     if(!mounted)return;
     project=DateTime.now().microsecondsSinceEpoch.toString();
     optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
-    inspectMode=false;original=input;reference=null;referenceSettings=null;values={...defaults,if(look!=null)...migrateLook(look,catalog)};history.clear();
+    inspectMode=false;inspectionZoom=1;inspectionPan=Offset.zero;original=input;reference=null;referenceSettings=null;values={...defaults,if(look!=null)...migrateLook(look,catalog)};history.clear();
     texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
   }
   Future<Uint8List?> snapshot()async{
@@ -521,12 +535,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     final ticket=generation;
     setState(()=>openingTransfer=true);
     try{
+      await saveProject(flush:true);
       final image=await snapshot();
       if(!mounted||image==null||!ready||!editing||ticket!=generation)return;
       await reviewSettings(image,autoStart:!confirmSend);
     }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
   Future<void> review()async{
+    await saveProject(flush:true);
     final bytes=await snapshot();
     if(mounted&&bytes!=null)await reviewSettings(bytes);
   }
@@ -655,10 +671,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         final result=await bridge.invokeMethod('render',{...values});
         if(!mounted||ticket!=generation)return;
         if(result==null)throw StateError('Preview interrupted');
-        if(result is Map)finalTime=metrics(result,clock);
+        if(result is Map){
+          finalTime=metrics(result,clock);
+          completedThumbnail=result['thumb'] is Uint8List?result['thumb'] as Uint8List:null;
+          thumbnailGeneration=ticket;
+        }else{completedThumbnail=null;thumbnailGeneration=-1;}
         setState((){displayResult(result);busy=false;});
         if(ideas.isEmpty||ideaKey!=ideasFor)prepareIdeas(ticket);
-        saveProject(image:true);
+        saveProject();
       }catch(e){
         if(!mounted||ticket!=generation)return;
         setState((){failed=true;busy=false;gpu=false;});error(e);
@@ -725,7 +745,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     }catch(e){error(e);}finally{openingLooks=false;}
   }
 
-  Future<void> browse()async{
+  Future<void> browse({bool audition=false})async{
+    final ticket=generation;
     final key=tab;
     final list=options(key);
     final baseline={...values};
@@ -747,10 +768,20 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         if(list[id]=='Cel Shade')'Strength':100,
       }};
     }
-    final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
-      useSafeArea:true,showDragHandle:true,backgroundColor:surface,
-      builder:(_)=>_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key)));
-    if(choice==null||!mounted)return;
+    final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,
+      shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true);
+    int? choice;
+    if(!audition){
+      ModalRoute<dynamic>? route;
+      choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
+        useSafeArea:true,showDragHandle:true,backgroundColor:surface,builder:(ctx){route=ModalRoute.of(ctx);return browser;});
+      if(choice==-2)await route?.completed;
+    }
+    if(!mounted||ticket!=generation)return;
+    if(audition||choice==-2){
+      choice=await openPage<int>(context,_Audition(browser),waitForExit:true);
+    }
+    if(choice==null||choice<0||!mounted||ticket!=generation)return;
     change(candidate(choice));
     try{
       await shelf.used(key,list[choice]);
@@ -771,11 +802,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
   }
   Widget loupe(Size size){
     final point=lensPoint!;
+    final centre=Offset(size.width/2,size.height/2);
+    final sample=editing&&!framing?(point-centre-inspectionPan)/inspectionZoom+centre:point;
     final diameter=math.min(148.0,size.shortestSide*.52);
     final radius=diameter/2;
     final scale=magnification/MediaQuery.devicePixelRatioOf(context);
-    final x=(point.dx*1200/size.width).floor().clamp(0,1199);
-    final y=(point.dy*1600/size.height).floor().clamp(0,1599);
+    final x=(sample.dx*1200/size.width).floor().clamp(0,1199);
+    final y=(sample.dy*1600/size.height).floor().clamp(0,1599);
     return IgnorePointer(child:Stack(children:[
       Positioned(left:point.dx-9,top:point.dy-9,child:Container(width:18,height:18,
         decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:Colors.white,width:2),
@@ -799,6 +832,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     if(showOriginal)setState(()=>showOriginal=false);
     hideLens();
   }
+  // Inspection is viewport state, deliberately absent from values and undo.
+  double inspectionZoom=1,inspectionStart=1;
+  Offset inspectionPan=Offset.zero,inspectionAnchor=Offset.zero,inspectionTap=Offset.zero;
+  bool showGrid=false;
+  Offset inspectionClamp(Offset pan,Size size,double zoom){
+    final limit=Offset(size.width,size.height)*((zoom-1)/2);
+    return Offset(pan.dx.clamp(-limit.dx,limit.dx).toDouble(),pan.dy.clamp(-limit.dy,limit.dy).toDouble());
+  }
+  bool get framing=>editing&&section=='Frame';
+  void resetInspection(){inspectionZoom=1;inspectionPan=Offset.zero;}
   Widget preview(){
     if(proof==null&&texture==null&&!gpu)return const Center(child:CircularProgressIndicator());
     return Center(child:AspectRatio(aspectRatio:.75,child:DecoratedBox(
@@ -806,7 +849,20 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
       child:LayoutBuilder(builder:(_,box){
       final factor=1200/box.maxWidth;
-      return GestureDetector(
+      final size=box.biggest,centre=Offset(size.width/2,size.height/2);
+      final inspect=editing&&!framing;
+      Widget viewport(Widget child)=>inspect?Transform.translate(offset:inspectionPan,
+        child:Transform.scale(scale:inspectionZoom,child:child)):child;
+      return ClipRect(child:Stack(fit:StackFit.expand,children:[
+        GestureDetector(
+        onDoubleTapDown:inspect?(d)=>inspectionTap=d.localPosition:null,
+        onDoubleTap:inspect?()=>setState((){
+          final native=(1200/(size.width*MediaQuery.devicePixelRatioOf(context))).clamp(1.0,10.0).toDouble();
+          final next=(inspectionZoom-native).abs()<.01?1.0:native;
+          final offset=inspectionTap-centre;
+          inspectionPan=inspectionClamp(offset-(offset-inspectionPan)*(next/inspectionZoom),size,next);
+          inspectionZoom=next;
+        }):null,
         onLongPressStart:editing&&ready?(d){
           if(inspectMode||!hasTexture){inspectPixel(d.localPosition,box.maxWidth);}
           else{setState(()=>showOriginal=true);}
@@ -817,47 +873,65 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         }):null,
         onLongPressEnd:(_)=>endHold(),onLongPressCancel:endHold,
         onScaleStart:editing?(s){
+          if(inspect){
+            inspectionStart=inspectionZoom;
+            inspectionAnchor=(s.localFocalPoint-centre-inspectionPan)/inspectionZoom;
+            return;
+          }
           beginDrag(true);startZoom=values['zoom']!.toDouble();
           origin=Offset(values['x']!.toDouble(),values['y']!.toDouble());
           anchor=s.localFocalPoint*factor-const Offset(600,800);
         }:null,
         onScaleUpdate:editing?(s){
+          if(inspect){
+            setState((){
+              inspectionZoom=(inspectionStart*s.scale).clamp(1.0,10.0).toDouble();
+              inspectionPan=inspectionClamp(s.localFocalPoint-centre-inspectionAnchor*inspectionZoom,size,inspectionZoom);
+            });
+            return;
+          }
           final zoom=(startZoom*s.scale).clamp(.3,6.0);
           final offset=s.localFocalPoint*factor-const Offset(600,800)-(anchor-origin)*(zoom/startZoom);
           values.addAll({'zoom':zoom,'x':offset.dx.clamp(-1200,1200),'y':offset.dy.clamp(-1600,1600)});
           setState((){});
         }:null,
-        onScaleEnd:editing?(_)=>releaseFrame():null,
+        onScaleEnd:framing?(_)=>releaseFrame():null,
         child:Stack(fit:StackFit.expand,children:[
-          if(gpu)fastView(box)
-          else AnimatedSwitcher(duration:dragging?Duration.zero:_motion(context,120),
+          viewport(gpu?fastView(box):AnimatedSwitcher(duration:dragging?Duration.zero:_motion(context,120),
             layoutBuilder:(active,old)=>Stack(fit:StackFit.expand,children:[...old,if(active!=null)active]),
-            child:texture!=null?Texture(key:ValueKey(texture),textureId:texture!,filterQuality:FilterQuality.medium)
-              :Image.memory(proof!,key:ObjectKey(proof),fit:BoxFit.fill,gaplessPlayback:true,filterQuality:FilterQuality.medium)),
+            child:texture!=null?Texture(key:ValueKey(texture),textureId:texture!,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium)
+              :Image.memory(proof!,key:ObjectKey(proof),fit:BoxFit.fill,gaplessPlayback:true,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium))),
+          if(editing&&reference!=null)
+            ClipRect(child:Align(alignment:Alignment.centerLeft,child:SizedBox(
+              width:box.maxWidth,height:box.maxHeight,child:ClipPath(clipper:_Split(split),
+                child:viewport(Image.memory(reference!,fit:BoxFit.fill)))))),
+          if(showOriginal&&hasTexture)...[
+            IgnorePointer(child:viewport(fastView(box,clean:true))),
+            Positioned(top:10,left:0,right:0,child:IgnorePointer(child:Center(
+              child:DecoratedBox(decoration:BoxDecoration(color:Colors.black87,borderRadius:_panelRadius),
+                child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
+                  child:Text(tr('Original'),style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w600))))))),
+          ],
+          if(framing&&showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:const _CompositionGrid()))),
+        ])),
+          if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:tr('Reset inspection zoom'),
+            onPressed:()=>setState(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
+            icon:const Icon(Icons.fit_screen_outlined))),
           if(editing&&reference==null)Positioned(right:4,top:4,child:IconButton(
             tooltip:tr('Full screen'),onPressed:ready?fullPreview:null,
             style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const Icon(Icons.fullscreen_outlined))),
           if(editing&&reference!=null)...[
-            ClipRect(child:Align(alignment:Alignment.centerLeft,child:SizedBox(
-              width:box.maxWidth,height:box.maxHeight,child:ClipPath(clipper:_Split(split),
-                child:Image.memory(reference!,fit:BoxFit.fill))))),
             Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:GestureDetector(
               behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d)=>setState((){
                 split=(split+d.delta.dx/box.maxWidth).clamp(.04,.96);
+                saveProject();
               }),child:Stack(alignment:Alignment.center,children:[
                 Container(width:2,color:Colors.white),
                 const CircleAvatar(radius:16,backgroundColor:accent,child:Icon(Icons.swap_horiz,color:Colors.black)),
               ]))),
             Positioned(top:6,right:6,child:FilledButton.tonalIcon(
               onPressed:ready?compare:null,icon:const Icon(Icons.fullscreen_outlined),label:const Text('A/B'))),
-          ],
-          if(showOriginal&&hasTexture)...[
-            IgnorePointer(child:fastView(box,clean:true)),
-            Positioned(top:10,left:0,right:0,child:IgnorePointer(child:Center(
-              child:DecoratedBox(decoration:BoxDecoration(color:Colors.black87,borderRadius:_panelRadius),
-                child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
-                  child:Text(tr('Original'),style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w600))))))),
           ],
           if(editing&&hasTexture)Positioned(top:5,left:5,child:Tooltip(message:tr('Hold for original'),
             triggerMode:TooltipTriggerMode.manual,child:Listener(
@@ -867,7 +941,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
               child:const CircleAvatar(radius:22,backgroundColor:Colors.black54,
                 child:Icon(Icons.visibility_outlined,color:Colors.white,size:21))))),
           if(editing&&lensPoint!=null)loupe(box.biggest),
-        ]));
+      ]));
     }))));
   }
   Widget tools(){
@@ -878,6 +952,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         onSelected:(_)=>change({...reset,'fill':f=='Fit'?0:1}))),
       IconButton(tooltip:tr('Rotate'),icon:const Icon(Icons.rotate_right_outlined),
         onPressed:()=>change({...reset,'rotation':(values['rotation']!+90)%360})),
+      IconButton(tooltip:tr('Composition grid'),isSelected:showGrid,icon:const Icon(Icons.grid_3x3),
+        onPressed:()=>setState(()=>showGrid=!showGrid)),
       IconButton(tooltip:tr('Mirror'),isSelected:values['flip']==1,icon:const Icon(Icons.flip_outlined),
         onPressed:()=>change({'flip':1-values['flip']!})),
     ]);
@@ -944,7 +1020,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     return editorBody(context);
   }
   Widget editorBody(BuildContext context)=>PopScope(
-    canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop){if(analysing){cancelAuto();}else{setState(()=>editing=false);}}},
+    canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop){if(analysing){cancelAuto();}else{saveProject(flush:true);setState(()=>editing=false);}}},
     child:Scaffold(
       appBar:AppBar(
         leading:editing?IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo_outlined),
@@ -957,7 +1033,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         actions:editing?[
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),onPressed:()=>step(true),icon:const Icon(Icons.redo_outlined)),
           IconButton(tooltip:tr('Tools'),onPressed:()=>editorMenu('Tools'),icon:const Icon(Icons.tune_rounded)),
-          TextButton(onPressed:ready&&!analysing?()=>setState(()=>editing=false):null,child:Text(tr('Done'))),
+          TextButton(onPressed:ready&&!analysing?(){saveProject(flush:true);setState(()=>editing=false);}:null,child:Text(tr('Done'))),
         ]:values.isEmpty?[TextButton(onPressed:()async{
           final next=!norwegian;
           await bridge.invokeMethod('setting',{'key':'norwegian','value':next});

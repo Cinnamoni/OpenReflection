@@ -22,7 +22,7 @@ class _SelectiveState extends State<_Selective>{
     final id=++ticket;timer?.cancel();
     timer=Timer(const Duration(milliseconds:110),()async{
       try{
-        final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',{...edit,'previewWidth':600});
+        final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',{...edit,'previewWidth':600,'previewChannel':'selective'});
         if(mounted&&ticket==id&&bytes!=null)setState(()=>photo=bytes);
       }on PlatformException catch(e){if(mounted)notice(context,e);}
     });

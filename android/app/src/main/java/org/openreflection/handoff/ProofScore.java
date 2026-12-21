@@ -139,6 +139,11 @@ final class ProofScore {
         if(panel!=null)score=Math.max(0,.24*score+panel.points(Math.exp(-4*panelError/pixels),scene)-panel.penalty());
         double smooth=1-.65*grain/pixels-.25*slopes/Math.max(1,pairs)-.10*spots/Math.max(flats,pixels*.1);
         if(panel!=null)smooth=.75*smooth+.25*panel.gradientScore(smooth);
+        // Retain the later comparison UI diagnostics without changing legacy ranking.
+        if(panel!=null){
+            double[] details=panel.autoCriteria(Math.exp(-4*panelError/pixels),structure/pixels,smooth,scene);
+            return new double[]{score,smooth,chroma/pixels,details[0],details[1],details[2],details[3],details[4],details[5]};
+        }
         return new double[]{score,smooth,chroma/pixels};
     }
 }

@@ -20,7 +20,8 @@ class Workspace extends StatefulWidget{
   final Map<String,num>? edit;
   final Uint8List? proof;
   final Map catalog;
-  const Workspace(this.edit,this.proof,{super.key,this.catalog=const {}});
+  final String? initialCategory;
+  const Workspace(this.edit,this.proof,{super.key,this.catalog=const {},this.initialCategory});
   @override State<Workspace> createState()=>_WorkspaceState();
 }
 class _WorkspaceState extends State<Workspace>{
@@ -30,7 +31,33 @@ class _WorkspaceState extends State<Workspace>{
   Int32List? firstCalibrationSheet;
   int get chartPage=>professionalCalibration&&firstCalibrationSheet!=null?1:0;
   _SettingsCategory? category;
-  @override void initState(){super.initState();initialLoad();}
+  final searchController=TextEditingController();
+  final searchFocus=FocusNode();
+  final targetKey=GlobalKey();
+  String query='';
+  _SettingsHit? target;
+  @override void initState(){
+    super.initState();
+    for(final page in _SettingsCategory.values){if(page.name==widget.initialCategory)category=page;}
+    searchFocus.addListener(searchChanged);initialLoad();
+  }
+  void searchChanged(){if(mounted)setState((){});}
+  @override void dispose(){searchFocus.dispose();searchController.dispose();super.dispose();}
+  void openHit(_SettingsHit hit){
+    searchFocus.unfocus();
+    _settingsRecent.removeWhere((r)=>r.page==hit.page&&r.label==hit.label);
+    _settingsRecent.insert(0,hit);
+    if(_settingsRecent.length>5)_settingsRecent.removeLast();
+    setState((){category=hit.page;target=null;});
+    if(hit.group.isNotEmpty){
+      setState(()=>target=hit);
+      WidgetsBinding.instance.addPostFrameCallback((_){
+        if(mounted&&targetKey.currentContext!=null){
+          Scrollable.ensureVisible(targetKey.currentContext!,alignment:.05,duration:_motion(context,220));
+        }
+      });
+    }
+  }
   Future<void> initialLoad()async{
     await load();
     if(mounted)setState(()=>initialLoading=false);
@@ -121,25 +148,40 @@ class _WorkspaceState extends State<Workspace>{
     (settings['measurementCount']==96?'96 measured colours · Professional':settings['mix51']==true?'51 measured colours':'6 measured inks'):'Using standard colours');
 
   // Use the same surface, contrast and focus colours as the rest of the editor.
-  Widget section(String title,List<Widget> items,{String? description}){
-    if(items.isEmpty)return const SizedBox.shrink();
-    final textTheme=Theme.of(context).textTheme;
-    return Padding(padding:const EdgeInsets.only(bottom:22),child:Column(
-      crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Padding(padding:const EdgeInsets.fromLTRB(4,0,4,8),child:Text(tr(title),
-          style:textTheme.titleSmall?.copyWith(color:_accentInk,fontWeight:FontWeight.w700))),
-        if(description!=null)Padding(padding:const EdgeInsets.fromLTRB(4,0,4,10),
-          child:Text(tr(description),style:textTheme.bodySmall)),
-        Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_panelRadius,
-          side:BorderSide(color:_hairline)),clipBehavior:Clip.antiAlias,
-          child:Column(children:[
-            for(int i=0;i<items.length;i++)...[
-              if(i!=0)Divider(height:1,thickness:1,indent:_inset,endIndent:_inset,color:_hairline),
-              items[i],
-            ],
-          ])),
-      ]));
+  Widget section(String title,List<Widget> items,{String? description})=>
+    _SettingsGroup(title,items,description:description,
+      target:target?.page==category&&target?.group==title?target:null,anchor:targetKey);
+
+  List<_SettingsHit> get searchable=>[
+    for(final page in _SettingsCategory.values)...[
+      _SettingsHit(page,'',page.title,''),
+      for(final group in detail(page).whereType<_SettingsGroup>())
+        for(final item in group.items)
+          if(_settingsLabel(item).isNotEmpty)
+            _SettingsHit(page,group.title,_settingsLabel(item),_settingsSubtitle(item)),
+    ],
+  ];
+  Widget searchBox()=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(
+    key:const ValueKey('settings-search'),controller:searchController,focusNode:searchFocus,onTapOutside:(_)=>searchFocus.unfocus(),
+    decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search settings'),
+      suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const Icon(Icons.close),
+        onPressed:(){searchController.clear();setState(()=>query='');}),
+      filled:true,fillColor:surface,border:OutlineInputBorder(borderRadius:_cardRadius,borderSide:BorderSide.none)),
+    onChanged:(value)=>setState(()=>query=value.trim())));
+  List<Widget> searchResults(){
+    final available=searchable;
+    if(query.isEmpty){
+      final recent=_settingsRecent.where((r)=>available.any((a)=>a.page==r.page&&a.label==r.label&&a.group==r.group));
+      return [if(recent.isNotEmpty)section('Recent settings',[for(final r in recent)hitRow(r)])];
+    }
+    final hits=available.where((h)=>h.matches(query)).toList();
+    return [if(hits.isEmpty)Padding(padding:const EdgeInsets.all(20),child:Text(tr('No matching settings')))
+      else for(final hit in hits)hitRow(hit)];
   }
+  Widget hitRow(_SettingsHit hit)=>ListTile(
+    leading:Icon(hit.page.icon),title:Text(tr(hit.label)),
+    subtitle:Text([tr(hit.page.title),if(hit.group.isNotEmpty)tr(hit.group)].join(' · ')),
+    trailing:const Icon(Icons.chevron_right),onTap:()=>openHit(hit));
 
   Widget row(IconData icon,String label,VoidCallback? action,{String? detail})=>
     rowTile(icon,label,action,detail:detail==null?null:tr(detail));
@@ -151,7 +193,7 @@ class _WorkspaceState extends State<Workspace>{
       alignment:Alignment.center,child:Icon(page.icon,color:_accentInk,size:22)),
     title:Text(tr(page.title)),subtitle:Text(detail),
     trailing:Icon(Icons.chevron_right,color:_secondaryText,size:22),
-    onTap:()=>setState(()=>category=page));
+    onTap:()=>openHit(_SettingsHit(page,'',page.title,'')));
 
   List<Widget> index()=>[
     section('General',[
@@ -385,7 +427,7 @@ class _WorkspaceState extends State<Workspace>{
   }
 
   void backToIndex(){
-    if(!loading&&category!=null)setState(()=>category=null);
+    if(!loading&&category!=null)setState((){category=null;target=null;query='';searchController.clear();});
   }
 
   @override Widget build(BuildContext context){
@@ -405,11 +447,89 @@ class _WorkspaceState extends State<Workspace>{
                 Text(tr('Could not load settings')),
                 TextButton(onPressed:()=>task(load),child:Text(tr('Retry'))),
               ])):
-              ListView(key:PageStorageKey('settings-${page?.name??'index'}'),
-                padding:const EdgeInsets.fromLTRB(_inset,8,_inset,8),
-                children:page==null?index():detail(page)),
+              page==null?ListView(key:const PageStorageKey('settings-index'),
+                padding:const EdgeInsets.fromLTRB(_inset,8,_inset,8),children:[
+                  searchBox(),if(query.isNotEmpty||searchFocus.hasFocus)...searchResults(),
+                  if(query.isEmpty&&!searchFocus.hasFocus)...index(),
+                ]):target!=null?SingleChildScrollView(
+                  key:ValueKey('settings-target-${target!.label}'),
+                  padding:const EdgeInsets.fromLTRB(_inset,8,_inset,8),
+                  child:Column(children:detail(page))):
+                ListView(key:PageStorageKey('settings-${page.name}'),
+                  padding:const EdgeInsets.fromLTRB(_inset,8,_inset,8),children:detail(page)),
           )),
         ])),
       ));
+  }
+}
+
+
+// Search is derived from the actual current settings rows; hidden controls
+// (including legacy tools and unavailable Official options) cannot leak in.
+String _widgetText(Widget? widget)=>widget is Text?widget.data??widget.textSpan?.toPlainText()??'':'';
+String _settingsLabel(Widget item)=>switch(item){
+  ListTile tile=>_widgetText(tile.title),
+  SwitchListTile tile=>_widgetText(tile.title),
+  RadioListTile<bool> tile=>_widgetText(tile.title),
+  _=>'',
+};
+String _settingsSubtitle(Widget item)=>switch(item){
+  ListTile tile=>_widgetText(tile.subtitle),
+  SwitchListTile tile=>_widgetText(tile.subtitle),
+  RadioListTile<bool> tile=>_widgetText(tile.subtitle),
+  _=>'',
+};
+final _settingsRecent=<_SettingsHit>[];
+class _SettingsHit{
+  final _SettingsCategory page;
+  final String group,label,detail;
+  const _SettingsHit(this.page,this.group,this.label,this.detail);
+  bool matches(String query){
+    String normal(String s)=>s.toLowerCase().replaceAll('colour','color')
+      .replaceAll(RegExp(r'[^a-z0-9æøåé]+'),' ');
+    final value=normal('$label ${tr(label)} $detail $group ${tr(group)} ${page.title} ${tr(page.title)} '
+      '${_nb.entries.where((e)=>e.value==label||e.value==detail).map((e)=>e.key).join(' ')}');
+    // Add synonyms only to applicable rows, not whole categories.
+    final aliases={
+      'lut':'lut color table calibration bin',
+      'bluetooth':'ble wireless connection speed upload',
+      'camera':'camera photograph chart measurement white balance',
+      'theme':'appearance dark light oled display',
+      'contrast':'accessibility contrast readability',
+      'profile':'presets profiles looks',
+      'official':'official manufacturer stock vendor',
+      'legacy':'classic old advanced',
+      'calibration':'calibrate calibrated measurement',
+    };
+    final expanded='$value ${[for(final e in aliases.entries)if(value.contains(e.key))e.value].join(' ')}';
+    return normal(query).trim().split(RegExp(r'\s+')).every(expanded.contains);
+  }
+}
+class _SettingsGroup extends StatelessWidget{
+  final String title;
+  final List<Widget> items;
+  final String? description;
+  final _SettingsHit? target;
+  final GlobalKey anchor;
+  const _SettingsGroup(this.title,this.items,{this.description,this.target,required this.anchor});
+  @override Widget build(BuildContext context){
+    if(items.isEmpty)return const SizedBox.shrink();
+    final theme=Theme.of(context).textTheme;
+    bool selected(Widget item)=>target!=null&&target!.label==_settingsLabel(item);
+    return Padding(padding:const EdgeInsets.only(bottom:22),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Padding(padding:const EdgeInsets.fromLTRB(4,0,4,8),child:Text(tr(title),
+          style:theme.titleSmall?.copyWith(color:_accentInk,fontWeight:FontWeight.w700))),
+        if(description!=null)Padding(padding:const EdgeInsets.fromLTRB(4,0,4,10),
+          child:Text(tr(description!),style:theme.bodySmall)),
+        Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_panelRadius,
+          side:BorderSide(color:_hairline)),clipBehavior:Clip.antiAlias,
+          child:Column(children:[
+            for(int i=0;i<items.length;i++)...[
+              if(i!=0)Divider(height:1,thickness:1,indent:_inset,endIndent:_inset,color:_hairline),
+              if(selected(items[i]))ColoredBox(key:anchor,color:_lilacWash,child:items[i])else items[i],
+            ],
+          ])),
+      ]));
   }
 }

@@ -8,8 +8,7 @@ final class AdaptiveColour {
   int[] src=pixels.clone();
   int radius=Math.max(1,w/300);
   Panel parent=table.styles[0];
-  for(int y=0;y<h;y++){
-   FrameTools.checkpoint(y);
+  RenderWorkers.rows(w,h,y->{
    for(int x=0;x<w;x++){
     int i=y*w+x,c=src[i],mapped=table.mapped(c);
     // Protect details only where neighbouring colours actually differ.
@@ -27,7 +26,7 @@ final class AdaptiveColour {
     }
     pixels[i]=mapped;
    }
-  }
+  });
  }
  private static int blend(int a,int b,int weight){return (a*(100-weight)+b*weight+50)/100;}
  static double smooth(double v){return SpectraLooks.ramp(v);}

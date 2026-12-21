@@ -1148,14 +1148,18 @@ public class Main extends Activity {
     }else{
     if(cache!=null)p=p.clone();
 
-    for(int y=Math.max(0,Math.round(v.y-h));y<Math.min(height,Math.round(v.y+h));y++){
-     FrameTools.checkpoint(y);
-     for(int x=Math.max(0,Math.round(v.x-w));x<Math.min(width,Math.round(v.x+w));x++){
+    int top=Math.max(0,Math.round(v.y-h)),bottom=Math.min(height,Math.round(v.y+h));
+    int left=Math.max(0,Math.round(v.x-w)),right=Math.min(width,Math.round(v.x+w));
+    int[] target=p;
+    RenderWorkers.rows(Math.max(0,right-left),Math.max(0,bottom-top),row->{
+     int y=top+row;
+     for(int x=left;x<right;x++){
       int i=y*width+x;
-      int filtered=Pixel.filter(Studio.correct(p[i],v.wr,v.wg,v.wb,v.lightCurve),v.filter);
-      p[i]=Colour.tune(Render.adjust(filtered,guard?Silk.saturation(filtered,v.sat):v.sat,v.contrast,v.bright),v.bands);
-      if(v.mixer!=null)p[i]=HueMixer.apply(p[i],v.mixer);
-     }}
+      int filtered=Pixel.filter(Studio.correct(target[i],v.wr,v.wg,v.wb,v.lightCurve),v.filter);
+      target[i]=Colour.tune(Render.adjust(filtered,guard?Silk.saturation(filtered,v.sat):v.sat,v.contrast,v.bright),v.bands);
+      if(v.mixer!=null)target[i]=HueMixer.apply(target[i],v.mixer);
+     }
+    });
     if(ticket>=0&&ticket!=current.getAsInt())return null;
     Paper.tone(p,v,Studio.PAPER);
     if(guard)Silk.smooth(p,width,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),

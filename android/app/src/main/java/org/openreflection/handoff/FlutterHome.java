@@ -13,7 +13,7 @@ import java.io.ByteArrayOutputStream;
 public final class FlutterHome extends TransferHost {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private DerivedTableBank tables;
-    private Bitmap source;
+    private volatile Bitmap source;
     private byte[] approved;
     private boolean paperProof;
     private int proofLight,proofDistance;
@@ -24,7 +24,8 @@ public final class FlutterHome extends TransferHost {
     @Override public void configureFlutterEngine(FlutterEngine engine) {
         super.configureFlutterEngine(engine);
         try{
-            for(int i=0;i<surfaces.length;i++)surfaces[i]=new PreviewSurface(engine.getRenderer());
+            textureRegistry=engine.getRenderer();
+            for(int i=0;i<surfaces.length;i++)surfaces[i]=new PreviewSurface(textureRegistry);
         }catch(RuntimeException unavailable){ /* Fallback to byte previews. */ }
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(),
             "org.openreflection/studio").setMethodCallHandler(this::call);
@@ -62,7 +63,7 @@ public final class FlutterHome extends TransferHost {
         return true;
     }
     private void resetTables(){
-        tables=null;revision++;optionEpoch++;approved=null;ready=-1;auxiliary=null;
+        tables=null;revision++;optionEpoch++;optionWorker.cancelAll();approved=null;ready=-1;auxiliary=null;
         for(int i=0;i<4;i++)lab.set(i,null);
     }
     // One immutable calibration identity per session. Lazy slot creation does
@@ -539,26 +540,52 @@ public final class FlutterHome extends TransferHost {
                     ByteArrayOutputStream buf=new ByteArrayOutputStream();
                     b.compress(Bitmap.CompressFormat.PNG,100,buf);b.recycle();return buf.toByteArray();
                 });break;
-            case "invalidate":revision++;result.success(null);break;
-            case "closeOptions":optionEpoch++;result.success(null);break;
+            case "invalidate":revision++;optionWorker.cancelAll();result.success(null);break;
+            case "closeOptions":optionEpoch++;optionWorker.cancelAll();result.success(null);break;
+            case "closeProofTextures":{
+                String prefix="proof/"+(String)call.arguments+"/";
+                optionWorker.cancelPrefix(prefix);
+                for(Iterator<Map.Entry<String,PreviewSurface>> it=proofSurfaces.entrySet().iterator();it.hasNext();){
+                    Map.Entry<String,PreviewSurface> entry=it.next();
+                    if(entry.getKey().startsWith(prefix)){entry.getValue().close();it.remove();}
+                }
+                result.success(null);break;
+            }
             case "inkProof":
             case "scorePreview":
             case "optionPreview":{
                 int ticket=revision,epoch=optionEpoch;
                 Bitmap input=source;
-                int width=call.method.equals("inkProof")?1200:call.method.equals("scorePreview")?(call.hasArgument("previewWidth")&&val(call,"previewWidth")==600?600:300):val(call,"previewWidth")==600?600:120;
-                optionWorker.execute(()->{
-                    if(epoch!=optionEpoch||ticket!=revision||input==null){
-                        runOnUiThread(()->result.success(null));return;
-                    }
-                    FrameTools.superseded.set(()->epoch!=optionEpoch||ticket!=revision);
+                int requested=call.hasArgument("previewWidth")?val(call,"previewWidth"):300;
+                int width=call.method.equals("inkProof")?1200:call.method.equals("scorePreview")?
+                    (requested==600?600:requested==150?150:300):requested==600?600:120;
+                String session=call.argument("proofSession"),slot=call.argument("proofSlot");
+                String channel=call.argument("previewChannel");
+                PreviewSurface surface=null;
+                if(session!=null&&slot!=null&&Arrays.asList("a","b","audition").contains(slot)){
+                    channel="proof/"+session+"/"+slot;
+                    if(textureRegistry!=null)try{
+                        surface=proofSurfaces.computeIfAbsent(channel,k->new PreviewSurface(textureRegistry));
+                    }catch(RuntimeException unavailable){/* PNG fallback */}
+                }
+                final PreviewSurface target=surface;
+                int priority=call.method.equals("scorePreview")?
+                    (Boolean.TRUE.equals(call.argument("autoMetrics"))?PreviewScheduler.SCORE:PreviewScheduler.TILE):
+                    channel!=null&&!channel.startsWith("proof/")?PreviewScheduler.ADJUST:
+                    "tile".equals(call.argument("previewPriority"))?PreviewScheduler.TILE:
+                    call.method.equals("inkProof")||width==600?PreviewScheduler.PROOF:
+                    call.hasArgument("projectId")?PreviewScheduler.PROJECT:PreviewScheduler.TILE;
+                optionWorker.submit(priority,channel,cancelled->{
+                    java.util.function.BooleanSupplier stale=()->cancelled.getAsBoolean()||
+                        epoch!=optionEpoch||ticket!=revision||input!=source;
+                    FrameTools.superseded.set(stale);
                     try{
-                        Object data=computePreview(call,ticket,width,input,true);
-                        runOnUiThread(()->result.success(epoch==optionEpoch&&ticket==revision?data:null));
+                        Object data=stale.getAsBoolean()||input==null?null:computePreview(call,ticket,width,input,true,target);
+                        runOnUiThread(()->result.success(stale.getAsBoolean()?null:data));
                     }catch(Exception|OutOfMemoryError error){
                         runOnUiThread(()->result.success(null));
                     }finally{FrameTools.superseded.remove();}
-                });break;
+                },()->runOnUiThread(()->result.success(null)));break;
             }
             case "draft":{
                 int ticket=revision;
@@ -691,11 +718,11 @@ public final class FlutterHome extends TransferHost {
     private int val(MethodCall m,String key){return ((Number)m.argument(key)).intValue();}
     private Object render(MethodCall m,int ticket,int width,Bitmap input) {
         FrameTools.superseded.set(()->ticket!=revision);
-        try{return computePreview(m,ticket,width,input,false);}
+        try{return computePreview(m,ticket,width,input,false,null);}
         catch(CancellationException cancelled){return null;}
         finally{FrameTools.superseded.remove();}
     }
-    private Object computePreview(MethodCall m,int ticket,int width,Bitmap input,boolean option){
+    private Object computePreview(MethodCall m,int ticket,int width,Bitmap input,boolean option,PreviewSurface proofSurface){
         long start=System.nanoTime();
         if(ticket!=revision)return null;
         Main.State v=new Main.State();
@@ -748,7 +775,7 @@ public final class FlutterHome extends TransferHost {
         int[] inks=chart!=null?chart:paper();
         boolean full=width==1200;
         if(option&&full&&!m.method.equals("inkProof"))throw new IllegalArgumentException();
-        PreviewCache cache=chart!=null?new PreviewCache():option?(full?labCache:width==120?tileCache:optionCache):
+        PreviewCache cache=chart!=null?new PreviewCache():option?(full?labCache:width==120?tileCache:width==150?screenCache:optionCache):
             full?finalCache:width==600?quickCache:width==300?mediumCache:smallCache;
         int height=width*4/3;
         int slot=full?3:width==600?2:1;
@@ -783,6 +810,8 @@ public final class FlutterHome extends TransferHost {
         // Display-only choices never alter the six-pigment raster.
         settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
+        settings.remove("proofSession");settings.remove("proofSlot");settings.remove("previewChannel");settings.remove("previewPriority");
+
         settings.put("prismRevision",17);
         settings.put("privatePlus",privatePlus!=null);
         if(v.calibration==SpectraLooks.slot(35)&&bank[SpectraLooks.slot(35)]!=null)
@@ -817,6 +846,11 @@ public final class FlutterHome extends TransferHost {
             if(Boolean.TRUE.equals(m.argument("autoMetrics"))){
                 double[] metrics=ProofScore.autoMetrics(cache.pixels,raw,inks,width,left,top,right,bottom,
                     lamp,distanceSim,ringlet(),PanelFidelity.Scene.from(m.argument("autoScene")));
+                if(Boolean.TRUE.equals(m.argument("autoDetails"))){
+                    List<Double> details=new ArrayList<>();
+                    for(double metric:metrics)details.add(metric);
+                    return details;
+                }
                 return Arrays.asList(metrics[0],metrics[1],metrics[2]);
             }
             return ProofScore.score(cache.pixels,Studio.unpack(raw,Photo.palette),width,left,top,right,bottom);
@@ -840,6 +874,11 @@ public final class FlutterHome extends TransferHost {
             if(ticket!=revision)return null;
             // Picker images never touch the editor textures or the approved raster.
             if(option){
+                FrameTools.checkpoint(0);
+                if(proofSurface!=null)try{
+                    proofSurface.draw(proof,width,height);
+                    return Collections.singletonMap("texture",proofSurface.id());
+                }catch(RuntimeException unavailable){/* PNG fallback */}
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 if(!proof.compress(Bitmap.CompressFormat.PNG,100,bytes))return null;
                 return bytes.toByteArray();
@@ -852,6 +891,17 @@ public final class FlutterHome extends TransferHost {
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 proof.compress(Bitmap.CompressFormat.PNG,100,bytes);
                 output.put("bytes",bytes.toByteArray());
+            }
+            if(full&&ticket==revision){
+                // Reuse the completed display, not a second low-resolution dither.
+                Bitmap thumb=null;
+                try{
+                    thumb=Bitmap.createScaledBitmap(proof,120,160,true);
+                    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                    if(thumb.compress(Bitmap.CompressFormat.PNG,100,bytes))output.put("thumb",bytes.toByteArray());
+                }catch(RuntimeException|OutOfMemoryError unavailable){
+                    // A missing project thumbnail must not invalidate the approved render.
+                }finally{if(thumb!=null&&thumb!=proof)thumb.recycle();}
             }
         }finally{proof.recycle();}
         if(ticket!=revision)return null;
@@ -869,9 +919,12 @@ public final class FlutterHome extends TransferHost {
         return output;
     }
     private volatile int optionEpoch;
-    private final ExecutorService optionWorker=Executors.newSingleThreadExecutor();
+    private final PreviewScheduler optionWorker=new PreviewScheduler();
+    private io.flutter.view.TextureRegistry textureRegistry;
+    // Created and released on the platform thread, separate from editor surfaces.
+    private final Map<String,PreviewSurface> proofSurfaces=new HashMap<>();
     private final PreviewCache labCache=new PreviewCache();
-    private final PreviewCache optionCache=new PreviewCache(),tileCache=new PreviewCache();
+    private final PreviewCache optionCache=new PreviewCache(),tileCache=new PreviewCache(),screenCache=new PreviewCache();
     private final ExecutorService drafts=Executors.newSingleThreadExecutor();
     private final PreviewSurface[] surfaces=new PreviewSurface[4];
     private final PreviewCache finalCache=new PreviewCache(),quickCache=new PreviewCache();
@@ -879,7 +932,7 @@ public final class FlutterHome extends TransferHost {
     private volatile int sourceEpoch;
     private final PreviewCache mediumCache=new PreviewCache(),smallCache=new PreviewCache();
     private void replaceSource(Bitmap next){
-        sourceEpoch++;
+        revision++;optionEpoch++;optionWorker.cancelAll();sourceEpoch++;
         source=next;approved=null;ready=-1;hasSourceTexture=false;
         finalCache.update(null,null);lastLook=null;resized=null;
         if(surfaces[0]!=null)try{
@@ -889,8 +942,10 @@ public final class FlutterHome extends TransferHost {
         }catch(RuntimeException unavailable){hasSourceTexture=false;}
     }
     @Override protected void onDestroy(){
-        revision++;optionEpoch++;optionWorker.shutdownNow();drafts.shutdownNow();
+        revision++;optionEpoch++;optionWorker.close();drafts.shutdownNow();
         worker.execute(()->{if(book!=null)book.close();});worker.shutdown();
+        for(PreviewSurface s:proofSurfaces.values())s.close();
+        proofSurfaces.clear();
         for(PreviewSurface s:surfaces)if(s!=null)s.close();
         super.onDestroy();
     }

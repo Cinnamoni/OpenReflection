@@ -58,12 +58,31 @@ List<_AutoRank> _autoPicks(List<_AutoRank> ranked){
     if(smooth!=null)smooth,if(vivid!=null)vivid];
 }
 
+// Reserve high fidelity, family representatives and visual extremes before
+// spending the remaining budget on distinct profile/table/dither combinations.
+List<int> _autoShortlist(List<_AutoRank> ranked,int limit,String Function(int) style){
+  final selected=<int>{};
+  void add(int id){if(selected.length<limit)selected.add(id);}
+  for(final r in ranked.take(5))add(r.id);
+  for(final r in _autoPicks(ranked))add(r.id);
+  for(final family in ['Error diffusion','Ordered']){
+    for(final r in ranked.where((r)=>r.family==family).take(2))add(r.id);
+  }
+  final families=<String>{};
+  for(final r in ranked){if(families.add(r.family))add(r.id);}
+  final styles=selected.map(style).toSet();
+  for(final r in ranked){if(styles.add(style(r.id)))add(r.id);}
+  for(final r in ranked)add(r.id);
+  return selected.toList();
+}
+
 class _AutoResults {
   final List<_Edit> choices;
   final List<double> scores;
   final int drafts,checks;
+  final List<List<double>> criteria;
   int selected=0;
-  _AutoResults(this.choices,this.scores,this.drafts,this.checks);
+  _AutoResults(this.choices,this.scores,this.drafts,this.checks,{required this.criteria});
   String score(int i)=>'${scores[i].toStringAsFixed(1)}/100';
 }
 
@@ -86,7 +105,7 @@ extension _AutoUI on _StudioState {
   });
 
   Widget autoStatus(){
-    final stage=tr(autoWidth==0?'Reading image':autoWidth==300?'Scoring drafts':'Checking detail');
+    final stage=tr(autoWidth==0?'Reading image':autoWidth==150?'Scoring drafts':autoWidth==300?'Checking shortlist':'Checking detail');
     return SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(15)*2.5),
       child:Row(children:[
         const SizedBox(width:8),
@@ -121,7 +140,7 @@ extension _AutoUI on _StudioState {
   Future<void> compareAuto(_AutoResults results)async{
     final ticket=generation;
     final previews=[for(final c in results.choices)
-      bridge.invokeMethod<Uint8List>('optionPreview',{...c,'previewWidth':600}).catchError((_)=>null)];
+      bridge.invokeMethod<Uint8List>('optionPreview',{...c,'previewWidth':600,'previewPriority':'tile'}).catchError((_)=>null)];
     int? choice;
     try{
       choice=await showModalBottomSheet<int>(context:context,useSafeArea:true,
@@ -136,8 +155,12 @@ extension _AutoUI on _StudioState {
             Text('${results.drafts} ${tr("drafts")} · ${results.checks} ${tr("detailed checks")}',
               style:TextStyle(color:_accentInk,fontSize:15,fontWeight:FontWeight.w600)),
             const SizedBox(height:6),
-            Text(tr('76% Spectra 6 simulation, 24% general quality. Auto adapts colour, contrast and detail checks to the scene. Tap to zoom.'),
+            Text(tr('Auto screens small drafts, checks a diverse shortlist, then ranks detailed previews using scene-adaptive colour, gradients, detail, contrast, grain and neutral accuracy. Tap to zoom.'),
               style:Theme.of(ctx).textTheme.bodyMedium),
+            OutlinedButton.icon(onPressed:()async{
+              final selected=await openPage<int>(ctx,_AutoWorkspace(results,catalog,proEdit));
+              if(ctx.mounted&&selected!=null)Navigator.pop(ctx,selected);
+            },icon:const Icon(Icons.compare_outlined),label:Text(tr('Compare any two'))),
             for(int i=0;i<results.choices.length;i++)
               autoCard(ctx,results,i,previews[i]),
           ]))));
@@ -206,4 +229,101 @@ extension _AutoUI on _StudioState {
         Positioned(top:6,right:6,child:IconButton.filled(tooltip:tr('Close'),
           onPressed:()=>Navigator.pop(dialog),icon:const Icon(Icons.close_outlined))),
       ]))));
+}
+
+// Comparison works on isolated exact-render proofs, not the committed edit.
+class _AutoWorkspace extends StatefulWidget {
+  final _AutoResults results;
+  final Map catalog;
+  final bool pro;
+  const _AutoWorkspace(this.results,this.catalog,this.pro);
+  @override State<_AutoWorkspace> createState()=>_AutoWorkspaceState();
+}
+class _AutoWorkspaceState extends State<_AutoWorkspace>{
+  late int a,b;
+  bool simulated=true;
+  final textures=_ProofTextures();
+  final slots=<String,({String key,Future<_ProofFrame?> future})>{};
+  late Future<List<_ProofFrame?>> pair;
+  @override void initState(){
+    super.initState();a=widget.results.selected;b=a==0?1:0;refresh();
+  }
+  @override void dispose(){textures.close();super.dispose();}
+  Future<_ProofFrame?> proof(String slot,int id){
+    final key='$id/$simulated';
+    final existing=slots[slot];
+    if(existing!=null&&existing.key==key)return existing.future;
+    final future=textures.request('inkProof',slot,{
+      ...widget.results.choices[id],'paper':simulated?1:0,
+      if(simulated)'distanceSim':math.max(1,widget.results.choices[id]['distanceSim']??0)});
+    slots[slot]=(key:key,future:future);
+    return future;
+  }
+  void refresh(){pair=Future.wait([proof('a',a),proof('b',b)]);}
+  String label(int id)=>'${tr(_autoLabels[id])} · ${widget.results.score(id)}';
+  Widget selector(bool first)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),
+    child:DropdownButtonFormField<int>(isExpanded:true,value:first?a:b,
+      decoration:InputDecoration(labelText:first?'A':'B',isDense:true,border:const OutlineInputBorder()),
+      items:[for(int i=0;i<widget.results.choices.length;i++)if(i!=(first?b:a))
+        DropdownMenuItem(value:i,child:Text(label(i),overflow:TextOverflow.ellipsis,maxLines:1))],
+      onChanged:(value){if(value!=null)setState((){if(first){a=value;}else{b=value;}refresh();});})));
+  Widget get header=>Padding(padding:const EdgeInsets.fromLTRB(12,4,12,4),child:Column(children:[
+    Row(children:[selector(true),selector(false)]),
+    Wrap(alignment:WrapAlignment.center,spacing:8,children:[
+      ChoiceChip(label:Text(tr('E Ink preview')),selected:simulated,onSelected:(_){
+        if(!simulated)setState((){simulated=true;refresh();});}),
+      ChoiceChip(label:Text(tr('Ink pixels')),selected:!simulated,onSelected:(_){
+        if(simulated)setState((){simulated=false;refresh();});}),
+      TextButton.icon(onPressed:()=>setState((){final old=a;a=b;b=old;refresh();}),
+        icon:const Icon(Icons.swap_horiz),label:Text(tr('Swap'))),
+    ]),
+  ]));
+  Future<void> explain()async{
+    const labels=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
+    final result=widget.results;
+    await showModalBottomSheet<void>(context:context,useSafeArea:true,isScrollControlled:true,
+      builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(
+        crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(tr('Estimated rendering scores'),style:Theme.of(context).textTheme.titleLarge),
+          Text(tr('Relative estimates from the same crop, not physical measurements.')),
+          const SizedBox(height:12),
+          for(final id in [a,b])...[
+            Text(label(id),style:Theme.of(context).textTheme.titleMedium),
+            if(result.criteria[id].length==labels.length)
+              for(int i=0;i<labels.length;i++)Padding(padding:const EdgeInsets.symmetric(vertical:4),
+                child:Row(children:[Expanded(child:Text(tr(labels[i]))),
+                  Text('${(100*result.criteria[id][i]).round()}/100')])),
+            if(result.criteria[id].length==labels.length)
+              Builder(builder:(_){
+                final scores=result.criteria[id];
+                final strongest=scores.indexOf(scores.reduce(math.max));
+                final weakest=scores.indexOf(scores.reduce(math.min));
+                return Text('${tr('Highest criterion')}: ${tr(labels[strongest])} · ${tr('Lowest criterion')}: ${tr(labels[weakest])}',
+                  style:Theme.of(context).textTheme.bodySmall);
+              }),
+            if(result.criteria[id].isEmpty)Text(tr('Detailed scores unavailable')),
+            Text(_description(id)),
+            const Divider(),
+          ],
+        ]))));
+  }
+  String _description(int id){
+    final e=widget.results.choices[id],c=widget.catalog;
+    final profile=c['Profile'][e['Profile']];
+    return '$profile · ${c['Color'][e['Color']]} · ${c[profile=='Manga'?'Mono':'Dither'][e['Dither']]}';
+  }
+  @override Widget build(BuildContext context)=>FutureBuilder<List<_ProofFrame?>>(
+    future:pair,builder:(_,snapshot){
+      final bytes=snapshot.data;
+      if(snapshot.connectionState==ConnectionState.done&&bytes!=null&&bytes.every((v)=>v!=null)){
+        return _ProofPair.frames(bytes[0]!,bytes[1]!,label(a),label(b),allowSwap:false,
+          header:header,details:TextButton.icon(onPressed:explain,icon:const Icon(Icons.analytics_outlined),
+            label:Text(tr('Score breakdown'))),onSelect:(i)=>Navigator.pop(context,i==0?a:b));
+      }
+      return Scaffold(appBar:AppBar(title:Text(tr('Compare'))),body:SafeArea(child:Column(children:[
+        header,Expanded(child:Center(child:snapshot.connectionState==ConnectionState.done?
+          TextButton.icon(onPressed:()=>setState((){slots.clear();refresh();}),icon:const Icon(Icons.refresh),
+            label:Text(tr('Retry preview'))):const CircularProgressIndicator())),
+      ])));
+    });
 }

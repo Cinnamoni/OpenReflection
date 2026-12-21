@@ -7,7 +7,7 @@ final class FrameTools {
   java.util.function.BooleanSupplier stop=superseded.get();
   if(stop!=null&&stop.getAsBoolean())throw new java.util.concurrent.CancellationException();
  }
- static int width(int[] p){return p.length==120*160?120:p.length==300*400?300:p.length==600*800?600:1200;}
+ static int width(int[] p){return p.length==120*160?120:p.length==150*200?150:p.length==300*400?300:p.length==600*800?600:1200;}
  static float snap(float value,float size,float viewport,float mat){
   float mid=viewport/2,available=viewport-2*mat;
   float from=Pixel.center(value-mat,size,available)+mat;
