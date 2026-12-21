@@ -199,14 +199,16 @@ final class Panel {
  // codes wide. Cache exact endpoints and fractions for all byte values.
  private static class Axis {
   static final int[] lower=new int[256];
-  static final int[] width=new int[256],offset=new int[256];
+  static final int[] width=new int[256],offset=new int[256],low=new int[256];
+  static final int[] red=new int[256],green=new int[256],blue=new int[256];
   static final float[] fraction=new float[256];
   static {
    for(int v=0;v<256;v++){
     int i=Math.min(62,((v+1)*63-1)/255);
     int lo=i*255/63,hi=(i+1)*255/63;
     width[v]=hi-lo;offset[v]=v-lo;
-    lower[v]=i;
+    lower[v]=i;low[v]=hi-v;
+    red[v]=i*12288;green[v]=i*192;blue[v]=i*3;
     fraction[v]=(v-lo)/(float)(hi-lo);
    }
   }
@@ -221,22 +223,30 @@ final class Panel {
  }
  // Integer grid intervals are 4 or 5 codes wide. Keep the complete
  // weighted sum (at most 255*125) until the single final rounding.
- private int exactPlane(int p,int y,int dy,int z,int dz){
-  int a=(data[p]&255)*(dz-z)+(data[p+3]&255)*z;
-  int b=(data[p+192]&255)*(dz-z)+(data[p+195]&255)*z;
-  return a*(dy-y)+b*y;
+ private long packedNode(int p){
+  return ((long)(data[p]&255)<<32)|((long)(data[p+1]&255)<<16)|(data[p+2]&255);
+ }
+ private long packedPlane(int p,int yl,int yh,int zl,int zh){
+  long a=packedNode(p)*zl+packedNode(p+3)*zh;
+  long b=packedNode(p+192)*zl+packedNode(p+195)*zh;
+  return a*yl+b*yh;
  }
  private int trilinear(int c){
   int r=c>>16&255,g=c>>8&255,b=c&255;
-  int pos=MAP+3*((Axis.lower[r]<<12)+(Axis.lower[g]<<6)+Axis.lower[b]);
+  int pos=MAP+Axis.red[r]+Axis.green[g]+Axis.blue[b];
   if(exact){
-   int dx=Axis.width[r],dy=Axis.width[g],dz=Axis.width[b],den=dx*dy*dz;
-   int x=Axis.offset[r],y=Axis.offset[g],z=Axis.offset[b],out=0xff000000;
-   for(int k=0;k<3;k++){
-    int a=exactPlane(pos+k,y,dy,z,dz),b2=exactPlane(pos+k+12288,y,dy,z,dz);
-    out|=((a*(dx-x)+b2*x+den/2)/den)<<(16-8*k);
+   int den=Axis.width[r]*Axis.width[g]*Axis.width[b],half=den/2;
+   long sum=packedPlane(pos,Axis.low[g],Axis.offset[g],Axis.low[b],Axis.offset[b])*Axis.low[r]
+     +packedPlane(pos+12288,Axis.low[g],Axis.offset[g],Axis.low[b],Axis.offset[b])*Axis.offset[r];
+   // Lane sums fit in 15 bits; adding half the denominator stays below 65536.
+   int rr=(int)(sum>>>32)+half,gg=(int)(sum>>>16&65535)+half,bb=(int)(sum&65535)+half;
+   // The four possible denominators are compile-time constants in each branch.
+   switch(den){
+    case 64:return 0xff000000|(rr>>>6)<<16|(gg>>>6)<<8|(bb>>>6);
+    case 80:return 0xff000000|(rr/80)<<16|(gg/80)<<8|bb/80;
+    case 100:return 0xff000000|(rr/100)<<16|(gg/100)<<8|bb/100;
+    default:return 0xff000000|(rr/125)<<16|(gg/125)<<8|bb/125;
    }
-   return out;
   }
   float x=Axis.fraction[r],y=Axis.fraction[g],z=Axis.fraction[b];
   int rgb=0xff000000;

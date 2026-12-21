@@ -61,20 +61,46 @@ extension _Workbench on _StudioState {
       if(mounted)setState(()=>projects=rows??[]);
     }on PlatformException catch(e){error(e);}
   }
-  Future<void> saveProject({bool image=false})async{
+  // One debounced write per settled edit. Render completion supplies the
+  // thumbnail, so saving never creates a second dither/render request.
+  Future<void> saveProject({bool flush=false})async{
+    projectSaveTimer?.cancel();
     if(project.isEmpty||original==null||original!.length<4)return;
-    final id=project,epoch=original![3],ticket=generation;
+    if(!flush){
+      projectSaveTimer=Timer(const Duration(milliseconds:320),(){
+        if(!mounted)return;
+        if(busy||dragging){saveProject();return;}
+        saveProject(flush:true);
+      });
+      return;
+    }
+    final id=project,epoch=original![3],key='$id/$epoch';
     final state=jsonEncode({'edit':values,'past':history,'future':future,'pin':referenceSettings,'split':split});
-    try{
-      final thumb=image?await thumbnail({...values}):null;
-      if(!mounted||id!=project||ticket!=generation)return;
-      await bridge.invokeMethod('saveProject',{'id':id,'epoch':epoch,'state':state,'thumb':thumb});
-    }on PlatformException catch(e){error(e);}
+    final thumb=thumbnailGeneration==generation?completedThumbnail:null;
+    // Snapshot synchronously and serialize writes; a later flush waits for
+    // all earlier writes before replacing the native source.
+    projectSaveTail=projectSaveTail.then((_)async{
+      final sameProject=savedProjectKey==key;
+      final changedThumb=thumb!=null&&(!sameProject||!listEquals(thumb,savedProjectThumbnail));
+      if(sameProject&&savedProjectState==state&&!changedThumb)return;
+      try{
+        final ok=await bridge.invokeMethod<bool>('saveProject',{
+          'id':id,'epoch':epoch,'state':state,'thumb':changedThumb?thumb:null});
+        if(ok==true){
+          if(!sameProject)savedProjectThumbnail=null;
+          savedProjectKey=key;savedProjectState=state;
+          if(changedThumb)savedProjectThumbnail=thumb;
+        }
+      }catch(e){error(e);}
+    });
+    await projectSaveTail;
   }
   Future<void> resumeProject(String id)async{
     if(picking)return;
     setState(()=>picking=true);
     try{
+      await saveProject(flush:true);
+      if(!mounted)return;
       final state=jsonDecode((await bridge.invokeMethod<String>('openProject',id))!) as Map;
       final input=await bridge.invokeMethod<List>('source');
       if(!mounted)return;
@@ -83,7 +109,7 @@ extension _Workbench on _StudioState {
         rows.whereType<Map>().take(30).map(read).toList():<_Edit>[];
       final edit=read(state['edit'] as Map);
       final past=snapshots(state['past']),redo=snapshots(state['future']);
-      optionCache.clear();original=input;project=id;values=edit;
+      optionCache.clear();resetInspection();original=input;project=id;values=edit;
       history..clear()..addAll(past);
       future..clear()..addAll(redo);
       reference=null;referenceSettings=null;ideas=[];miniatures.clear();
@@ -113,7 +139,7 @@ extension _Workbench on _StudioState {
     }catch(e){error(e);}
   }
   Future<void> home()async{
-    await saveProject(image:true);
+    await saveProject(flush:true);
     if(!mounted)return;
     setState((){project='';values={};history.clear();future.clear();reference=null;referenceSettings=null;
       original=null;texture=null;proof=null;ideas=[];miniatures.clear();editing=false;});
@@ -245,7 +271,7 @@ extension _EditingTools on _StudioState {
       if(!mounted||result!=0)return;
     }
     if(action=='branch'){
-      await saveProject(image:true);
+      await saveProject(flush:true);
       if(!mounted)return;
       final next=DateTime.now().microsecondsSinceEpoch.toString();
       try{await bridge.invokeMethod('copyProject',{'id':project,'next':next});}
