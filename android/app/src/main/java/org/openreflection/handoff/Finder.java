@@ -8,7 +8,7 @@ final class Finder {
   final float[] corners,points;
   final int[] colors;
   final String message;
-  final int page; // -1 legacy, 0 standard V2, 1 professional supplement, 2 independent validation
+  final int page; // -1 legacy, 0 standard V2, 1 professional supplement
   final int[] quality,confidence;
   Result(float[] c,float[] p,int[] samples,int page,int[] quality,int[] confidence,String message){
    corners=c.clone();points=p;colors=samples;this.page=page;this.quality=quality;this.confidence=confidence;this.message=message;

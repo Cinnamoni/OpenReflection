@@ -9,7 +9,7 @@ import java.util.Arrays;
 import java.util.Random;
 
 final class CameraLutCheck {
-    private static int[] samples(int count){
+    static int[] samples(int count){
         int[] p=Arrays.copyOf(Studio.PAPER,count);
         // Simulated nonlinear measurements, independent of any vendor LUT.
         p[3]=0xffac4842;p[4]=0xff464e8c;
@@ -70,12 +70,11 @@ final class CameraLutCheck {
                 assert previousIdentity==null||!previousIdentity.equals(restored.contentIdentity());
                 assert !restored.usesVerifiedGrid();
                 for(int i=0;i<6;i++)for(int k=0;k<3;k++)assert restored.component(i,k)==original.component(i,k);
-                OpenInk fit=count==6?new OpenInk(p):null;
-                PigmentModel model=fit==null?PigmentModel.of(p):null;
+                OpenInk fit=new OpenInk(p);
                 Panel standard=Prism.base();
                 for(int i=0;i<262144;i++){
                     int old=standard.node(i);
-                    assert original.node(i)==(fit==null?model.coverageTarget(old):fit.target(old>>16&255,old>>8&255,old&255));
+                    assert original.node(i)==fit.target(old>>16&255,old>>8&255,old&255);
                     assert original.choose(i)==standard.choose(i);
                     assert original.mapped(coordinate(i))==original.node(i):"Exact grid node "+i;
                     assert restored.node(i)==original.node(i);

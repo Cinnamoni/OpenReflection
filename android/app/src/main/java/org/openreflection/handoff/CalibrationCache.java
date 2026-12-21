@@ -10,7 +10,7 @@ import java.util.function.Supplier;
 /** Disposable, private cache of generated tables. The persisted measurements
  *  remain the source of truth. Bump VERSION when any fitting/style math changes. */
 final class CalibrationCache {
-    private static final String VERSION="calibration-2";
+    private static final String VERSION="calibration-3";
     private static final int MAGIC=0x4f524331, MAX_PAYLOAD=1100000, LIMIT=48;
     private static final long BUDGET=40L*1024*1024;
     final File dir;
@@ -94,7 +94,6 @@ final class CalibrationCache {
     }
     Panel cameraTable(int[] samples){
         Panel standard=Prism.base();
-        if(samples.length>6)PigmentModel.of(samples,this);
         return panel(key("camera",samples,standard.contentIdentity()),null,()->standard.cameraTable(samples));
     }
 }
