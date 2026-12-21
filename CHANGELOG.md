@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a Skipper Anime profile that applies the Skipper table and Adaptive at full strength, keeping an already-selected compatible camera LUT.
+
 - Refine Anime with Adaptive and the Skipper or Imported OpenReflection camera table: balance ink across smooth green gradients without row-direction diffusion, and break long runs in flat areas without changing their pigment totals. Older camera imports sample green gradients between their stored LUT nodes; the LUT file and ink codes are unchanged.
 
 - Renamed Adaptive Regional to Adaptive. Below the adjustable shadow cutoff, disable edge damping and sharpening while retaining the selected diffusion strength.

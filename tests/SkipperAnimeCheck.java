@@ -79,7 +79,29 @@ final class SkipperAnimeCheck {
         System.out.println("Changes by colour patch: "+Arrays.toString(byPatch));
     }
 
+    private static void profileShortcut(){
+        int mode=ExtraDither.colour.length;
+        int nativeCount=Profile.values().length;
+        Look old=new Look(),shortcut=new Look();
+        old.selectEditorProfile(Profile.ANIME.ordinal()+1,mode);
+        shortcut.selectEditorProfile(Look.SKIPPER_ANIME_PROFILE,mode);
+        assert Look.SKIPPER_ANIME_PROFILE==nativeCount+4;
+        assert shortcut.profile==Profile.ANIME&&!shortcut.auto&&shortcut.mode==Look.REGIONAL;
+        for(int id=nativeCount+1;id<nativeCount+4;id++){
+            Look earlier=new Look();
+            earlier.selectEditorProfile(id,mode);
+            assert earlier.profile==Profile.STANDARD;
+        }
+        int colour=SpectraLooks.slot(Skipper.ID);
+        Panel[] tables=new Panel[colour+1];tables[colour]=Skipper.table();
+        old.selectTable(colour);shortcut.selectTable(colour);
+        int[] src=fixture(120);
+        assert Arrays.equals(old.renderColor(src.clone(),tables,Studio.PAPER),
+            shortcut.renderColor(src.clone(),tables,Studio.PAPER));
+    }
+
     public static void main(String[] args)throws IOException{
+        profileShortcut();
         byte[] lut=args.length==0?Prism.base().exportCameraLut():Files.readAllBytes(Path.of(args[0]));
         Path dir=Files.createTempDirectory("anime-camera");
         try {

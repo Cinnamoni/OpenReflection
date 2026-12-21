@@ -1,7 +1,8 @@
 part of 'main.dart';
 
 // Filter by name, preserving IDs for shared looks, undo and old projects.
-const _profiles=['Default','Standard+','Paperless','Official','Anime','Cel Shade','People','Nature','Seascape','Manga',
+const _skipperAnime='Skipper Anime';
+const _profiles=['Default','Standard+','Paperless','Official','Anime',_skipperAnime,'Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
@@ -23,6 +24,17 @@ const _sceneRecipes={
 };
 
 Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
+  if(name==_skipperAnime){
+    final profile=(catalog['Profile'] as List).indexOf(name);
+    final colours=catalog['Color'] as List;
+    final imported=colours.indexOf('Imported');
+    final colour=catalog['animeCameraImport']==true&&imported>0&&base['Color']==imported
+        ?imported:colours.indexOf('Skipper');
+    final mode=(catalog['Dither'] as List).indexOf('Adaptive');
+    if(profile<1||colour<1||mode<1)return null;
+    return {...base,'Profile':profile,'Color':colour,'Dither':mode,'PC-98':0,
+      'Strength':100,'Smart strength':0};
+  }
   if(name=='Official'||name=='Paperless'){
     Map<String,num>? preset;
     if(name=='Paperless'){

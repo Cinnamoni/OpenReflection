@@ -22,4 +22,38 @@ void main(){
     expect(migrateLook({'Color':39},catalog)['Color'],39);
     expect(migrateLook({'Color':35},catalog)['Color'],35);
   });
+
+  test('Skipper Anime uses the refined Adaptive renderer settings',(){
+    final colours=List<String>.filled(41,'');
+    colours[0]='Off';colours[1]='Standard';colours[35]='Imported';colours[40]='Skipper';
+    final catalog=<String,dynamic>{
+      'Color':colours,'Profile':['Default','Anime','Skipper Anime'],
+      'Dither':['Profile default','Adaptive ordered','Adaptive'],
+    };
+    final base=editorDefaults(0)..addAll({
+      'Profile':1,'zoom':2,'@x0':17,'PC-98':1,'Strength':50,'Smart strength':1,
+    });
+    final edit=sceneRecipe('Skipper Anime',catalog,base)!;
+    expect(edit['Profile'],2);
+    expect(edit['Color'],40);
+    expect(edit['Dither'],2);
+    expect(edit['PC-98'],0);
+    expect(edit['Strength'],100);
+    expect(edit['Smart strength'],0);
+    expect(edit['zoom'],2);
+    expect(edit['@x0'],17);
+    expect(base['Color'],0);
+    expect(base['Profile'],1);
+    expect(sceneRecipe('Anime',catalog,base),isNull);
+
+    final withImported={...base,'Color':35};
+    expect(sceneRecipe('Skipper Anime',catalog,withImported)!['Color'],40);
+    catalog['animeCameraImport']=true;
+    expect(sceneRecipe('Skipper Anime',catalog,withImported)!['Color'],35);
+    expect(sceneRecipe('Skipper Anime',catalog,base)!['Color'],40);
+    colours[35]='';
+    expect(sceneRecipe('Skipper Anime',catalog,withImported)!['Color'],40);
+    catalog['Dither']=['Profile default','Adaptive ordered'];
+    expect(sceneRecipe('Skipper Anime',catalog,base),isNull);
+  });
 }

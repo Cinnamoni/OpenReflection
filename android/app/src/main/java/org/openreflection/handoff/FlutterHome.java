@@ -100,6 +100,7 @@ public final class FlutterHome extends TransferHost {
         profiles.add("Standard+");
         profiles.add(official==null?"":"Official");
         profiles.add("Paperless"); // Append to preserve saved profile IDs.
+        profiles.add("Skipper Anime"); // Look.SKIPPER_ANIME_PROFILE
         out.put("full",full);
         colors.add("Off");
         colors.add(Main.labels[0]);
@@ -119,6 +120,7 @@ public final class FlutterHome extends TransferHost {
         out.put("Profile",profiles);
         out.put("Color",colors);
         out.put("privatePlus",privatePlus!=null);
+        out.put("animeCameraImport",privatePlus!=null&&privatePlus.hasCameraInkCoordinates());
         out.put("derivativeBase",derivativeBase());
         out.put("Dither",modes(ExtraDither.colour));
         out.put("Mono",modes(ExtraDither.mono));
