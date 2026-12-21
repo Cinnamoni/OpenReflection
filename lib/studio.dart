@@ -272,7 +272,7 @@ class _WorkspaceState extends State<Workspace>{
     final scan=await bridge.invokeMethod<Map>(cmd);
     if(!mounted||scan==null)return;
     try{
-      if(await openPage<bool>(context,ChartReview(scan))==true){
+      if(await openPage<bool>(context,ChartReview(scan,edit:widget.edit))==true){
         await bridge.invokeMethod('apply',true);await load();
       }
     }finally{await bridge.invokeMethod('releaseScan');}
@@ -345,9 +345,11 @@ class _WorkspaceState extends State<Workspace>{
             if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Calibration chart'));
           })),
           const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text(
-            'Send the chart first. After the frame refreshes, photograph all four rings in even light without flash.')),
+            'Send the chart, wait for the frame to refresh, then photograph all four rings in even light without flash. Open a photo in the editor first to compare Standard and My Frame before applying.')),
           rowTile(Icons.photo_camera_outlined,'Photograph chart',()=>sample('camera')),
           rowTile(Icons.photo_library_outlined,'Choose chart photo',()=>sample('sample')),
+          if(settings['measured']==true&&widget.edit!=null)
+            rowTile(Icons.photo_outlined,'Use My Frame on this photo',()=>Navigator.pop(context,'myFrame')),
           if(settings['measured']==true)rowTile(Icons.bookmark_add_outlined,'Save calibration profile',()=>task(()async{
             final name=await _nameDialog(context,'Calibration name');
             if(name==null||name.isEmpty)return;
@@ -513,7 +515,8 @@ class _Split extends CustomClipper<Path>{
 
 class ChartReview extends StatefulWidget{
   final Map data;
-  const ChartReview(this.data,{super.key});
+  final Map<String,num>? edit;
+  const ChartReview(this.data,{super.key,this.edit});
   @override State<ChartReview> createState()=>_ChartReviewState();
 }
 class _ChartReviewState extends State<ChartReview>{
@@ -522,6 +525,26 @@ class _ChartReviewState extends State<ChartReview>{
   bool direct=false,working=false;
   List<String> get names=>direct?['black','white','yellow','red','blue','green']:
     ['top left','top right','bottom right','bottom left'];
+  Future<void> compare()async{
+    final samples=colors!;
+    setState(()=>working=true);
+    try{
+      Future<Uint8List> proof(int id)async{
+        final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',{
+          ...widget.edit!,'Color':id,'paper':1,'previewWidth':600,'chartSamples':samples,
+        });
+        if(bytes==null)throw StateError('Could not render the photo. Check the chart lighting and try again.');
+        return bytes;
+      }
+      final standard=await proof(1);
+      if(!mounted)return;
+      final custom=await proof(39);
+      if(!mounted)return;
+      final apply=await openPage<bool>(context,_CameraComparison(standard,custom));
+      if(mounted&&apply==true)Navigator.pop(context,true);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>working=false);}
+  }
   void reset(bool six)=>setState((){taps.clear();colors=null;direct=six;});
   Future<void> sample(Offset p)async{
     if(working||taps.length>=names.length)return;
@@ -536,7 +559,11 @@ class _ChartReviewState extends State<ChartReview>{
   }
   @override Widget build(BuildContext context){
     final valid=(colors?.length??0)>=6;
-    return Scaffold(appBar:AppBar(title:const Text('Check colours')),body:SafeArea(
+    final contrast=valid&&[0,8,16].every((s)=>
+      ((colors![1]>>s)&255)-((colors![0]>>s)&255)>=40);
+    return Scaffold(appBar:AppBar(title:const Text('Check colours'),actions:[
+        if(widget.edit!=null)TextButton(onPressed:contrast&&!working?compare:null,child:const Text('Preview photo')),
+      ]),body:SafeArea(
       child:Padding(padding:const EdgeInsets.all(_inset),child:Column(children:[
         Expanded(child:Center(child:AspectRatio(aspectRatio:widget.data['ratio'],
           child:LayoutBuilder(builder:(_,box)=>GestureDetector(onTapUp:(d)=>sample(
@@ -547,7 +574,7 @@ class _ChartReviewState extends State<ChartReview>{
                 child:const Icon(Icons.adjust,size:16,color:Colors.cyan)),
             ])))))),
         const SizedBox(height:12),
-        Text(working?'Checking…':valid?'${colors!.length} colours detected. Verify the six inks before applying.':
+        Text(working?'Checking…':valid&&!contrast?'Too little contrast. Retake the chart or mark the rings again.':valid?'${colors!.length} colours detected. Verify the six inks before applying.':
           direct?'Tap the ${names[taps.length]} square in the first row':
           'Tap the centre of the ${names[taps.length]} ring',textAlign:TextAlign.center),
         if(valid)Row(children:[for(final c in colors!.take(6))Expanded(child:Container(height:36,color:Color(c)))]),
@@ -558,9 +585,38 @@ class _ChartReviewState extends State<ChartReview>{
           IconButton(onPressed:working||taps.isEmpty?null:()=>setState((){taps.removeLast();colors=null;}),
             icon:const Icon(Icons.undo_outlined)),
         ]),
-        FilledButton(onPressed:valid&&!working?()=>Navigator.pop(context,true):null,child:const Text('Apply calibration')),
+        FilledButton(onPressed:contrast&&!working?()=>Navigator.pop(context,true):null,child:const Text('Apply calibration')),
       ]))));
   }
+}
+
+class _CameraComparison extends StatefulWidget{
+  final Uint8List standard,custom;
+  const _CameraComparison(this.standard,this.custom);
+  @override State<_CameraComparison> createState()=>_CameraComparisonState();
+}
+class _CameraComparisonState extends State<_CameraComparison>{
+  double split=.5;
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Compare colour tables')),
+    body:SafeArea(child:Column(children:[
+      const Text('Standard   /   My Frame',textAlign:TextAlign.center),
+      Expanded(child:Center(child:AspectRatio(aspectRatio:3/4,child:LayoutBuilder(
+        builder:(_,box)=>GestureDetector(
+          onHorizontalDragUpdate:(d)=>setState(()=>split=(d.localPosition.dx/box.maxWidth).clamp(0.0,1.0).toDouble()),
+          child:Stack(fit:StackFit.expand,children:[
+            Image.memory(widget.custom,fit:BoxFit.fill),
+            ClipPath(clipper:_Split(split),child:Image.memory(widget.standard,fit:BoxFit.fill)),
+            Positioned(left:box.maxWidth*split,top:0,bottom:0,width:1,child:const ColoredBox(color:Colors.white)),
+          ]),
+        ),
+      )))),
+      Slider(value:split,onChanged:(v)=>setState(()=>split=v),
+        semanticFormatterCallback:(v)=>'${(100*v).round()} percent Standard'),
+      const Text('Both previews simulate the photographed inks.',textAlign:TextAlign.center),
+      FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Apply calibration')),
+    ])),
+  );
 }
 
 class CropSheet extends StatefulWidget{
