@@ -66,6 +66,53 @@ void main(){
     expect(status,findsOneWidget);
     expect(tester.takeException(),isNull);
   });
+  testWidgets('Guided Professional calibration resumes without installing the first sheet',(tester)async{
+    tester.view.physicalSize=const Size(390,844);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final previous=app.norwegian;app.norwegian=false;
+    addTearDown(()=>app.norwegian=previous);
+    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final samples=Int32List(51);samples[0]=0xff303030;samples[1]=0xffe0e0e0;
+    String draft='';int installations=0;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'settings':return {'presets':'{}','hardware':'skipper','appearance':'Dark',
+          'calibrationDraft':draft,'measured':installations>0,'measurementCount':installations>0?96:6,'banks':[]};
+        case 'calibrationDraft':draft=call.arguments as String? ?? '';return true;
+        case 'sample':return {'photo':png,'ratio':.75,'colors':samples,'page':call.arguments};
+        case 'acceptSheet':return samples;
+        case 'applyProfessional':expect(call.arguments,orderedEquals(samples));installations++;return true;
+        case 'apply':fail('A single sheet must not be installed');
+        case 'releaseScan':return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+      home:const app.Workspace(null,null)));
+    await tester.pumpAndSettle();
+    Future<void> tap(String label)async{
+      final f=find.text(label);
+      if(f.hitTestable().evaluate().isEmpty){await tester.ensureVisible(f.last);await tester.pumpAndSettle();}
+      await tester.tap(f.last);await tester.pumpAndSettle();
+    }
+    await tap('Camera calibration');await tap('Start calibration wizard');
+    await tap('Professional');await tap('Continue');await tap('Chart is already displayed');
+    await tap('Choose chart photo');await tap('Accept sheet 1 and continue');
+    expect(installations,0);expect(jsonDecode(draft)['step'],3);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    await tap('Resume calibration wizard');
+    expect(find.text('4 / 6 · Transfer sheet 2'),findsOneWidget);
+    await tap('Chart is already displayed');await tap('Choose chart photo');
+    await tap('Apply Professional calibration');
+    expect(installations,1);
+    expect(find.text('Professional calibration applied'),findsOneWidget);await tap('Finish without saving a profile');
+    expect(draft,isEmpty);expect(find.text('96 measured colours · Professional'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
   testWidgets('Active and named calibration LUT exports do not apply profiles',(tester) async {
     tester.view.physicalSize=const Size(390,844);
     tester.view.devicePixelRatio=1;
