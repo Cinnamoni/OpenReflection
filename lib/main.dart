@@ -340,8 +340,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         final name=modes[v['Dither']!.toInt()] as String;
         return name=='Adaptive ordered'?'Ordered':_family(name);
       }
-      // Screen at 300 px. Re-render a diverse shortlist at the comparison
-      // resolution so tiny draft patterns cannot decide the final ranking.
+      // Screen at 150 px, check a diverse shortlist at 300 px, then
+      // re-render finalists at comparison resolution.
       final ranked=<_AutoRank>[];
       bool current()=>mounted&&editing&&ticket==generation&&run==autoRun;
       Future<void> evaluate(List<int> ids,int width,double start,double share)async{
@@ -361,15 +361,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         }
         ranked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
       }
-      List<int> shortlist(int count){
-        final ids=<int>[],styles=<String>{};
-        for(final r in ranked){
-          final v=candidates[r.id];
-          final key="${v['Profile']}/${v['Color']}/${v['Dither']}";
-          if(styles.add(key))ids.add(r.id);
-          if(ids.length==count)break;
-        }
-        return ids;
+      String styleKey(int id){
+        final v=candidates[id];
+        return "${v['Profile']}/${v['Color']}/${v['Dither']}";
       }
       // Only expand the original first-pass list. Finalists are re-rendered
       // from their stored values, never re-rolled at higher resolution.
@@ -381,15 +375,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         candidates.add(variant);
         seen.add(jsonEncode(variant));
       }
-      await evaluate(List.generate(candidates.length,(i)=>i),300,0,.58);
+      await evaluate(List.generate(candidates.length,(i)=>i),150,0,.35);
       if(!current())return;
       final drafts=ranked.length;
-      final finalists=<int>{
-        ...shortlist(4),
-        for(final r in _autoPicks(ranked))r.id,
-        for(final kind in ['Error diffusion','Ordered'])
-          ...ranked.where((r)=>r.family==kind).take(2).map((r)=>r.id),
-      }.toList();
+      final shortlist=_autoShortlist(ranked,24,styleKey);
+      if(shortlist.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
+      await evaluate(shortlist,300,.35,.30);
+      if(!current())return;
+      final finalists=_autoShortlist(ranked,10,styleKey);
       if(finalists.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
       // Compare the winning combination with a gentler ink mix and an
       // alternative detail setting, keeping every other parameter fixed.
@@ -403,7 +396,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
           candidates.add(variant);
         }
       }
-      await evaluate(finalists,600,.58,.42);
+      await evaluate(finalists,600,.65,.35);
       if(!current())return;
       if(ranked.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
       final best=_autoPicks(ranked);

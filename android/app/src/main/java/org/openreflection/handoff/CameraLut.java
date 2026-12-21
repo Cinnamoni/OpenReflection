@@ -13,10 +13,11 @@ final class CameraLut {
     static final int MAGIC=0x3143524f; // ORC1
     static final int GUARD=1, INTERPOLATE=2, EXACT=4, FLAGS=GUARD|INTERPOLATE|EXACT;
     private static final int[] ORDER={0,1,2,3,5,4};
-    static byte[] encode(int[] samples){
+    static byte[] encode(int[] samples){return encode(samples,null);}
+    static byte[] encode(int[] samples,CalibrationCache cache){
         if(!DerivedTableBank.validSamples(samples))
             throw new IllegalArgumentException("No valid camera calibration to export");
-        return Prism.base().cameraTable(samples).exportCameraLut();
+        return (cache==null?Prism.base().cameraTable(samples):cache.cameraTable(samples)).exportCameraLut();
     }
     static byte[] encodePanel(Panel panel,int flags){
         byte[] bytes=new byte[SIZE];

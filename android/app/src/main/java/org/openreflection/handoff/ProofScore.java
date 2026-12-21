@@ -32,7 +32,7 @@ final class ProofScore {
         // Auto scores perceptible colour mixtures even when the user's
         // preview is set to inspect individual pigment dots. Keep raw dots
         // separately for grain and structural checks.
-        int viewing=inks.length>6?Math.max(2,distance):distance;
+        int viewing=inks.length>6?Math.max(width<=150?3:2,distance):distance;
         int[] display=PanelPreview.render(raw,inks,width,lamp,viewing,ringlet);
         return compare(source,Studio.unpack(raw,Photo.palette),display,scene,true,width,left,top,right,bottom);
     }

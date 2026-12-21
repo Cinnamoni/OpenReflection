@@ -58,6 +58,24 @@ List<_AutoRank> _autoPicks(List<_AutoRank> ranked){
     if(smooth!=null)smooth,if(vivid!=null)vivid];
 }
 
+// Reserve high fidelity, family representatives and visual extremes before
+// spending the remaining budget on distinct profile/table/dither combinations.
+List<int> _autoShortlist(List<_AutoRank> ranked,int limit,String Function(int) style){
+  final selected=<int>{};
+  void add(int id){if(selected.length<limit)selected.add(id);}
+  for(final r in ranked.take(5))add(r.id);
+  for(final r in _autoPicks(ranked))add(r.id);
+  for(final family in ['Error diffusion','Ordered']){
+    for(final r in ranked.where((r)=>r.family==family).take(2))add(r.id);
+  }
+  final families=<String>{};
+  for(final r in ranked){if(families.add(r.family))add(r.id);}
+  final styles=selected.map(style).toSet();
+  for(final r in ranked){if(styles.add(style(r.id)))add(r.id);}
+  for(final r in ranked)add(r.id);
+  return selected.toList();
+}
+
 class _AutoResults {
   final List<_Edit> choices;
   final List<double> scores;
@@ -86,7 +104,7 @@ extension _AutoUI on _StudioState {
   });
 
   Widget autoStatus(){
-    final stage=tr(autoWidth==0?'Reading image':autoWidth==300?'Scoring drafts':'Checking detail');
+    final stage=tr(autoWidth==0?'Reading image':autoWidth==150?'Scoring drafts':autoWidth==300?'Checking shortlist':'Checking detail');
     return SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(15)*2.5),
       child:Row(children:[
         const SizedBox(width:8),
@@ -136,7 +154,7 @@ extension _AutoUI on _StudioState {
             Text('${results.drafts} ${tr("drafts")} · ${results.checks} ${tr("detailed checks")}',
               style:TextStyle(color:_accentInk,fontSize:15,fontWeight:FontWeight.w600)),
             const SizedBox(height:6),
-            Text(tr('76% Spectra 6 simulation, 24% general quality. Auto adapts colour, contrast and detail checks to the scene. Tap to zoom.'),
+            Text(tr('Auto screens small drafts, checks a diverse shortlist, then ranks detailed previews using scene-adaptive colour, gradients, detail, contrast, grain and neutral accuracy. Tap to zoom.'),
               style:Theme.of(ctx).textTheme.bodyMedium),
             for(int i=0;i<results.choices.length;i++)
               autoCard(ctx,results,i,previews[i]),

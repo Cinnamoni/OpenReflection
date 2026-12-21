@@ -10,18 +10,38 @@ final class PigmentModel {
     private final double[][] solids=new double[6][3],coeff;
     private final int terms;
     private static final java.util.ArrayDeque<PigmentModel> CACHE=new java.util.ArrayDeque<>();
-    static synchronized PigmentModel of(int[] samples){
+    static PigmentModel of(int[] samples){return of(samples,null);}
+    static synchronized PigmentModel of(int[] samples,CalibrationCache cache){
         if(!DerivedTableBank.validSamples(samples))return null;
-        for(var it=CACHE.iterator();it.hasNext();){PigmentModel model=it.next();if(Arrays.equals(model.samples,samples)){it.remove();CACHE.addFirst(model);return model;}}
-        PigmentModel model=new PigmentModel(samples);CACHE.addFirst(model);
+        String key=cache==null?null:CalibrationCache.key("pigment",samples,Prism.base().contentIdentity());
+        for(var it=CACHE.iterator();it.hasNext();){PigmentModel model=it.next();if(Arrays.equals(model.samples,samples)){
+            it.remove();CACHE.addFirst(model);
+            if(cache!=null&&cache.read(key)==null)cache.write(key,model.cacheBytes());
+            return model;
+        }}
+        byte[] stored=cache==null?null:cache.read(key);
+        PigmentModel model=new PigmentModel(samples,stored);
+        if(cache!=null&&!model.restored)cache.write(key,model.cacheBytes());
+        CACHE.addFirst(model);
         if(CACHE.size()>3)CACHE.removeLast();return model;
     }
-    PigmentModel(int[] samples){
+    private boolean restored;
+    PigmentModel(int[] samples){this(samples,null);}
+    private PigmentModel(int[] samples,byte[] stored){
         if(!DerivedTableBank.validSamples(samples))throw new IllegalArgumentException("Invalid camera measurements");
         this.samples=samples.clone();
         terms=samples.length==6?0:samples.length==51?30:50;
         for(int i=0;i<6;i++)for(int k=0;k<3;k++)solids[i][k]=CalibrationSheet.LINEAR[Ultra.ch(samples[i],16-8*k)];
         coeff=new double[terms][3];
+        if(stored!=null&&stored.length==terms*3*8){
+            java.nio.ByteBuffer buffer=java.nio.ByteBuffer.wrap(stored);
+            boolean valid=true;
+            for(int j=0;j<terms;j++)for(int k=0;k<3;k++){
+                double value=buffer.getDouble();coeff[j][k]=value;
+                valid&=Double.isFinite(value)&&Math.abs(value)<10000;
+            }
+            if(valid){restored=true;return;}
+        }
         if(terms==0)return;
         // Pair products, asymmetric pair interactions, and (Professional) triple products.
         // Ridge regularization prevents unconstrained large terms from sparse mixtures.
@@ -52,6 +72,11 @@ final class PigmentModel {
         }
         for(int j=0;j<terms;j++)for(int k=0;k<3;k++)coeff[j][k]=normal[j][terms+k];
     }
+    byte[] cacheBytes(){
+        java.nio.ByteBuffer out=java.nio.ByteBuffer.allocate(terms*3*8);
+        for(double[] row:coeff)for(double value:row)out.putDouble(value);
+        return out.array();
+    }
     boolean mixed(){return terms!=0;}
     private void features(double[] w,double[] f){
         if(terms==0)return;
@@ -66,12 +91,16 @@ final class PigmentModel {
     }
     double[] weights(int[] counts){
         double total=0;for(int n:counts)total+=n;
-        double[] w=new double[6];
-        if(total<=0)w[1]=1;else for(int i=0;i<6;i++)w[i]=counts[i]/total;
-        return w;
+        double[] w=new double[6];weightsInto(counts,total,w);return w;
+    }
+    private static void weightsInto(int[] counts,double total,double[] w){
+        if(total<=0){Arrays.fill(w,0);w[1]=1;}else for(int i=0;i<6;i++)w[i]=counts[i]/total;
     }
     double[] predict(double[] w){
-        double[] f=new double[terms],out=new double[3];features(w,f);
+        double[] f=new double[terms],out=new double[3];predictInto(w,f,out);return out;
+    }
+    private void predictInto(double[] w,double[] f,double[] out){
+        features(w,f);
         int active=0;for(double v:w)if(v>1e-9)active++;
         for(int k=0;k<3;k++){
             double base=linear(w,k),d=0;
@@ -80,7 +109,19 @@ final class PigmentModel {
             double limit=active>3?.16:.24;
             out[k]=Math.max(0,Math.min(1,base+Math.max(-limit,Math.min(limit,d))));
         }
-        return out;
+    }
+    /** Worker-local scratch for repeated neighbourhood predictions. */
+    final class Mixer {
+        private final double[] w=new double[6],f=new double[terms],out=new double[3];
+        void correction(int[] counts,int total,double scale,float[] result,int at){
+            weightsInto(counts,total,w);predictInto(w,f,out);
+            for(int k=0;k<3;k++){
+                double base=0;
+                // Preserve the previous floating-point operation order exactly.
+                for(int j=0;j<6;j++)base+=counts[j]*solids[j][k]/total;
+                result[at+k]=(float)((out[k]-base)*scale);
+            }
+        }
     }
     int colour(int[] counts){
         double[] v=predict(weights(counts));
@@ -150,7 +191,7 @@ final class PigmentModel {
     int target(int c){
         int r=Ultra.ch(c,16),g=Ultra.ch(c,8),b=Ultra.ch(c,0);
         for(int i=0;i<6;i++)if(c==Photo.palette[i])return c;
-        int[] grid=inverse();
+        int[] grid=inverse;if(grid==null)grid=inverse();
         int x=Math.min(15,r*16/255),y=Math.min(15,g*16/255),z=Math.min(15,b*16/255);
         int rx=r*16-x*255,gy=g*16-y*255,bz=b*16-z*255;
         int red=0,green=0,blue=0; // use long below to retain exact rounding

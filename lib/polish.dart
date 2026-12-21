@@ -148,11 +148,11 @@ const _nb=<String,String>{
   'Choose a surface pattern. Adjust its intensity with Texture mix.':'Velg overflatemønster. Juster styrken med teksturblanding.',
   'Change the overall colour and tone before dithering.':'Juster fargene og tonen før rastrering.',
   'Auto progress':'Fremdrift for Auto','Reading image':'Analyserer bildet',
-  'Scoring drafts':'Vurderer utkast','Checking detail':'Sjekker detaljer',
+  'Scoring drafts':'Vurderer utkast','Checking shortlist':'Sjekker kortlisten','Checking detail':'Sjekker detaljer',
   'Cancel Auto':'Avbryt Auto','Dismiss suggestions':'Skjul forslag',
   'Auto suggestions':'Forslag fra Auto','drafts':'utkast','detailed checks':'detaljsjekker',
-  '76% Spectra 6 simulation, 24% general quality. Auto adapts colour, contrast and detail checks to the scene. Tap to zoom.':
-    '76 % Spectra 6-simulering, 24 % generell kvalitet. Auto tilpasser vurderingen av farger, kontrast og detaljer til motivet. Trykk for å forstørre.',
+  'Auto screens small drafts, checks a diverse shortlist, then ranks detailed previews using scene-adaptive colour, gradients, detail, contrast, grain and neutral accuracy. Tap to zoom.':
+    'Auto vurderer små utkast, velger en variert kortliste og rangerer deretter detaljerte forhåndsvisninger etter motivtilpasset farge, graderinger, detaljer, kontrast, korn og nøytrale toner. Trykk for å forstørre.',
   'Smoothest':'Jevnest','Most vivid':'Mest fargerik',
   'Zoom preview':'Forstørr bildet','Best score':'Høyest poengsum','Applied':'I bruk',
   'Smaller patterns near edges.':'Mindre mønstre langs kanter.',
