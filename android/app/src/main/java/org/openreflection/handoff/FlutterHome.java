@@ -76,14 +76,13 @@ public final class FlutterHome extends TransferHost {
         if(tables[0]==null)tables=calibratedBank(prefs().getBoolean("measured",false)?paper():null);
         Panel[] next=tables;
         for(int id=34;id<=39;id++){
-            if(id==35)continue; // Imported, already loaded by catalog().
+            if(id==35||id==36)continue; // Imported or retired.
             int index=SpectraLooks.slot(id);
             if((!sheet&&slot!=index)||next[index]!=null)continue;
             if(id==39&&!prefs().getBoolean("measured",false))continue;
             if(next==tables)next=tables.clone();
             switch(id){
                 case 34:next[index]=Dke133.TABLE;break;
-                case 36:next[index]=EnhancedPaperless.TABLE;break;
                 case 37:next[index]=CommunityPalettes.PAINTER;break;
                 case 39:
                     try{next[index]=next[0].cameraTable(paper());}
@@ -122,7 +121,7 @@ public final class FlutterHome extends TransferHost {
         colors.add(official==null?"":"Enhanced Official"); // Stable colour ID 33
         colors.add(Dke133.NAME); // 34
         colors.add(privatePlus==null?"":"Imported"); // 35
-        colors.add(EnhancedPaperless.NAME); // 36
+        colors.add(""); // 36: retired; preserve subsequent IDs
         colors.add(CommunityPalettes.PAINTER_NAME); // 37
         colors.add(CommunityPalettes.ESP32_NAME); // 38
         colors.add(prefs().getBoolean("measured",false)?SpectraLooks.MY_FRAME:""); // 39

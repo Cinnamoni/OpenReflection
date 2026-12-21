@@ -54,6 +54,10 @@ class SpectraLooksCheck {
   standardPlus(slots);
   assert SpectraLooks.slot(24)==7&&SpectraLooks.slot(23)==6;
   assert SpectraLooks.slot(16)==slots.length;
+  assert SpectraLooks.slot(36)==0;
+  assert SpectraLooks.slot(37)==slots.length+5;
+  assert SpectraLooks.slot(38)==slots.length+6;
+  assert SpectraLooks.slot(39)==slots.length+7;
   for(int ink:Photo.palette)assert Balanced.map(ink)==ink;
   for(int i=0;i<256;i++){
    int grey=Ultra.rgb(i,i,i);

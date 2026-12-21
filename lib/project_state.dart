@@ -3,7 +3,7 @@ part of 'main.dart';
 // Keep retired local styles separate from the optional Official slot.
 int _colourId(int id,List names){
   if(id>=0&&id<names.length&&names[id]!='')return id;
-  if(names.length>17&&names[1]=='Standard'&&((id>=2&&id<=15)||id==17))return 1;
+  if(names.length>17&&names[1]=='Standard'&&((id>=2&&id<=15)||id==17||id==36))return 1;
   return 0;
 }
 

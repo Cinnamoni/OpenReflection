@@ -37,7 +37,6 @@ final tableLevels={
   tableBrightnessKey(33):const [-15,15,0], // Enhanced Official
   tableBrightnessKey(35):const [-15,15,0], // Imported
   tableBrightnessKey(34):const [-15,15,0], // DKE 13.3
-  tableBrightnessKey(36):const [-15,15,0], // Enhanced Paperless
   tableBrightnessKey(37):const [-15,15,0], // PhotoPainter
   tableBrightnessKey(39):const [-15,15,-5], // My Frame
   tableBrightnessKey(38):const [-15,15,0], // ESP32 Spectra E6
