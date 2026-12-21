@@ -7,6 +7,13 @@ final class LocalEdits {
     private final Map<?,?> settings;
     LocalEdits(Map<?,?> settings){this.settings=settings;}
     int get(String key){Object n=settings.get("@"+key);return n instanceof Number?((Number)n).intValue():0;}
+    Map<String,Object> cacheKey(){
+        Map<String,Object> key=new java.util.TreeMap<>();
+        for(Map.Entry<?,?> entry:settings.entrySet())
+            if(entry.getKey() instanceof String&&((String)entry.getKey()).startsWith("@"))
+                key.put((String)entry.getKey(),entry.getValue());
+        return key;
+    }
     static float falloff(float d,float softness){
         float t=Math.max(0,Math.min(1,(1-d)/softness));
         return t*t*(3-2*t);
