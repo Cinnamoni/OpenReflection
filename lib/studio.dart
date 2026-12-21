@@ -345,7 +345,7 @@ class _WorkspaceState extends State<Workspace>{
             if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Calibration chart'));
           })),
           const Padding(padding:EdgeInsets.symmetric(horizontal:16),child:Text(
-            'Send the chart, wait for the frame to refresh, then photograph all four rings in even light without flash. Open a photo in the editor first to compare Standard and My Frame before applying.')),
+            'Send the chart and wait for the frame to refresh. Keep all four rings visible in even light. The camera captures automatically when the chart is steady. Open a photo in the editor first to compare Standard and My Frame before applying.')),
           rowTile(Icons.photo_camera_outlined,'Photograph chart',()=>sample('camera')),
           rowTile(Icons.photo_library_outlined,'Choose chart photo',()=>sample('sample')),
           if(settings['measured']==true&&widget.edit!=null)
