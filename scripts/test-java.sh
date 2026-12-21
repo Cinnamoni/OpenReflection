@@ -5,7 +5,7 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 pkg=org.openreflection.handoff
 src=android/app/src/main/java
-tests=(SerpentineCheck SmartImageCheck PrismCheck SaturationCheck InstalledTableCheck InkThreeCheck Check UploadSessionCheck TapCheck ReplyCheck InitCheck OpenCheck InfoCheck ProgressCheck SpeedCheck ProbeCheck PhotoCheck WireCheck PanelCheck CalibrationCheck OnceCheck DawnCheck AllTablesCheck SpectraLooksCheck DerivativeTableCheck RegionalCheck RegionalRampCheck OrderedCheck InkCoverageCheck ScreenCheck GeometryCheck PrintCheck ExtraCheck PerceptualCheck SmoothCheck AnimeRegionalCheck VisionCheck LocalCheck FinderCheck CalibrationV2Check CameraLutCheck MeasuredEngineCheck PerformanceCheck PreviewSchedulerCheck RenderingBench)
+tests=(UpdatePolicyCheck SerpentineCheck SmartImageCheck PrismCheck SaturationCheck InstalledTableCheck InkThreeCheck Check UploadSessionCheck TapCheck ReplyCheck InitCheck OpenCheck InfoCheck ProgressCheck SpeedCheck ProbeCheck PhotoCheck WireCheck PanelCheck CalibrationCheck OnceCheck DawnCheck AllTablesCheck SpectraLooksCheck DerivativeTableCheck RegionalCheck RegionalRampCheck OrderedCheck InkCoverageCheck ScreenCheck GeometryCheck PrintCheck ExtraCheck PerceptualCheck SmoothCheck AnimeRegionalCheck VisionCheck LocalCheck FinderCheck CalibrationV2Check CameraLutCheck MeasuredEngineCheck PerformanceCheck PreviewSchedulerCheck RenderingBench)
 files=()
 for test in "${tests[@]}"; do files+=("tests/$test.java"); done
 files+=(tests/PreviewReference.java tests/LocalEditsReference.java)

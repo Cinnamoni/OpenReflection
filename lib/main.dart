@@ -31,6 +31,7 @@ part 'collections.dart';
 part 'project_state.dart';
 part 'audition.dart';
 part 'calibration_wizard.dart';
+part 'updates.dart';
 const bridge = MethodChannel('org.openreflection/studio');
 String tableBrightnessKey(int id)=>'Table brightness $id';
 bool isTableBrightness(String key)=>key.startsWith('Table brightness ');
@@ -435,10 +436,31 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       flight.forward().whenComplete(finishLaunch);
     });
     snap=AnimationController(vsync:this,duration:const Duration(milliseconds:190));
-    load();
+    load().whenComplete(checkAutomaticUpdates);
     refreshProjects();
   }
+  String? notifiedUpdate;
+  bool checkingUpdates=false;
+  Future<void> checkAutomaticUpdates()async{
+    if(!mounted||checkingUpdates)return;
+    checkingUpdates=true;
+    try{
+      final update=await updateBridge.invokeMethod<Map>('check',false);
+      if(!mounted||update?['automatic']!=true||update?['supported']!=true)return;
+      final version=update?['version'] as String?;
+      if(version==null||version==notifiedUpdate)return;
+      notifiedUpdate=version;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content:Text('${tr('Update available')} · $version'),
+        action:SnackBarAction(label:tr('View update'),onPressed:()async{
+          await saveProject(flush:true);
+          if(mounted)await openPage(context,const SoftwareUpdates());
+        })));
+    }catch(_){/* Offline startup and older hosts must remain usable. */}
+    finally{checkingUpdates=false;}
+  }
   @override void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state==AppLifecycleState.resumed)unawaited(checkAutomaticUpdates());
     if(state==AppLifecycleState.paused||state==AppLifecycleState.inactive){
       saveProject(flush:true);
     }
