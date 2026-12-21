@@ -107,7 +107,7 @@ Three more **Profile** shortcuts use Skipper (or keep a compatible selected Impo
 - **Skipper Stronger Fills**: stronger dot breakup for broad, flat colours.
 - **Skipper Stock Approx**: the existing ErrorDiffusion Approx renderer, useful for mist and fine detail.
 
-All three start at 100% with Smart strength, edge damping and sharpening off. The two hybrids automatically taper the green-only screen in dark teal based on the source colour; strong green ramps retain the existing screen. The hybrids also avoid paper-white ink inside deep shadows while leaving highlights, their edges, and grayscale interiors eligible. Other profiles and saved option IDs are unchanged.
+All three start at 100% with Smart strength, edge damping and sharpening off. The two hybrids automatically taper the green-only screen in dark teal based on the source colour; strong green ramps retain the existing screen. The hybrids also avoid paper-white ink inside deep shadows while leaving highlights, their edges, and grayscale interiors eligible. The hybrids can also reopen compressed shadow detail and replace unwanted blue clusters in muted shadows with a feathered, luminance-matched mix. Strong source blues are left alone. Other profiles and saved option IDs are unchanged.
 
 ## Imported colour table
 
