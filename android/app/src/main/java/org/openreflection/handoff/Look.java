@@ -75,9 +75,7 @@ class Look {
    softness=35;smoothing=InkWash.DEFAULT;auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
   }
   static void applyTable(int[] pixels,Panel map){
-   if(map!=null&&map.styles!=null){AdaptiveColour.apply(pixels,map.styles);
-    for(int i=0;i<pixels.length;i++)pixels[i]=map.compensate(pixels[i]);
-    return;}
+   if(map!=null&&map.styles!=null){AdaptiveColour.apply(pixels,map);return;}
    if(map!=null)for(int i=0;i<pixels.length;i++){
     if((i&4095)==0)FrameTools.checkpoint(0);
     pixels[i]=map.mapped(pixels[i]);
@@ -97,7 +95,7 @@ class Look {
    if(officialDither()){
     if(map!=null&&map.styles!=null){
      applyTable(pixels,map);
-     map=Panel.mappedTargets();
+     map=map.forMappedTargets();
     }
     if(map==null)map=Panel.mappedTargets();
     return profile==Profile.MANGA?map.monoFloyd(pixels):map.raster(pixels,100,0);
@@ -110,7 +108,7 @@ class Look {
    }
    if(auto&&map!=null&&map.styles!=null){
     applyTable(pixels,map);
-    map=Panel.mappedTargets();
+    map=map.forMappedTargets();
    }
    if(!auto&&Serpentine.valid(mode)){
     applyTable(pixels,map);

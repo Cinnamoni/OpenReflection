@@ -230,6 +230,7 @@ void main(){
       'highContrast':false,'confirmSend':true,'fast':true,'keep':true,'advanced':false,
       'officialSupport':false,'officialAvailable':false,'startOfficial':false,'calibrationOff':false,
       'privatePlus':true,'measured':true,'mix51':true,'banks':['Daylight'],'recent':true,
+      'derivativeBase':'My Frame',
     };
     final changes=<String>[];
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -240,7 +241,10 @@ void main(){
           final key=call.arguments['key'] as String;
           final value=call.arguments['value'];
           settings[key]=value;changes.add(key);
-          if(key=='officialSupport'){settings['officialAvailable']=value;settings['startOfficial']=false;}
+          if(key=='officialSupport'){
+            settings['officialAvailable']=value;settings['startOfficial']=false;
+            settings['derivativeBase']=value==true?'Official':'My Frame';
+          }
           return true;
       }
       return null;
@@ -298,9 +302,12 @@ void main(){
     expect(find.text('Classic Studio'),findsNothing);
     await back();
     await open('Colour tables');
+    expect(find.text('Derivative base'),findsOneWidget);
+    expect(find.text('My Frame'),findsOneWidget);
     expect(find.text('Start with Official'),findsNothing);
     await tapText('Official support');
     expect(settings['officialSupport'],isTrue);
+    expect(find.text('Official'),findsWidgets);
     await tapText('Start with Official');expect(settings['startOfficial'],isTrue);
     await tapText('Start with calibration Off',delta:-160);
     final official=find.widgetWithText(SwitchListTile,'Start with Official');

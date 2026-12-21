@@ -13,8 +13,8 @@ final class SpectraLooks {
   "Bold reds, pinks and violets for illustrated artwork.",
   "Airy midtones and muted colour for watercolours.",
   "Open shadows and luminous colour for night scenes.",
-  "Blend six looks using local colour, brightness and detail.",
-  "Map Standard colours to nearby mixes of up to three inks.",
+  "Blend calibrated styles by colour and brightness; protect local detail.",
+  "Map the active calibration to nearby mixes of up to three inks.",
   "Enrich gold and orange in warm midtones.",
   "Separate yellow greens from deep forest greens.",
   "Lift pinks and violets without boosting orange.",
@@ -65,45 +65,74 @@ final class SpectraLooks {
   return Ultra.rgb(channel(r,y,-.04,lift-red,mask),channel(g,y,-.04,lift,mask),
       channel(b,y,-.04,lift+yellow,mask));
  }
+ // Transform only the selected parent's calibrated RGB target. The source LUT
+ // is never replaced with a separately modelled colour space. Feather colour
+ // edits across hue and lightness, then compress chroma along a common axis.
  static int style(int id,int r,int g,int b){
-  if(id==14)return natural(r,g,b);
-  if(id==7)return Ultra.rgb(r,g,b);
-  double y=(54*r+183*g+19*b)/256.,t=y/255.,mid=4*t*(1-t);
-  double skin=ramp((r-g)/38.)*ramp((g-b+14)/25.)*ramp((y-55)/80.);
-  double gain=0,lift=0;
+  if(id==14)return natural(r,g,b); // Existing independent Skin Natural recipe.
+  if(id==7)return Ultra.rgb(r,g,b); // Reduced projects the parent target later.
+  if((r|g|b)==0||(r&g&b)==255)return Ultra.rgb(r,g,b);
+  double y=(54*r+183*g+19*b)/256.,t=y/255.;
+  double span=Cartoon.spread(r,g,b),chroma=ramp((span-5)/42.);
+  double mid=4*t*(1-t),shadow=ramp(t/.12)*(1-ramp((t-.13)/.58));
+  double light=ramp((t-.65)/.35),skin=skinMask(r,g,b);
+  double blue=ramp((b-r-8)/70.)*ramp((b-g+27)/70.);
+  double green=ramp((g-b-8)/65.)*ramp((g-r+20)/62.);
+  double warm=ramp((Math.min(r,g)-b-8)/58.)*ramp((r-g+9)/42.);
+  double violet=Prism.violetWeight(r,g,b)*(1-.85*skin);
+  double vivid=ramp((span-22)/85.);
+  double lift=0,gain=0,dr=0,dg=0,db=0;
   switch(id){
-   case 1: lift=11+6*skin;gain=-.09-.09*skin;break;
-   case 2:
-    double cool=ramp((Math.max(g,b)-r+4)/52.);
-    lift=26*(t-.5)+5*cool;gain=.07+.32*cool;break;
-   case 3:
-    double pink=ramp((Math.max(r,b)-g)/65.);
-    gain=(.16+.33*pink)*(1-.85*skin);lift=17*(t-.45)+6*pink;break;
-   case 4: lift=27-10*t;gain=-.30;break;
-   case 5:
-    double shadow=1-ramp(t/.68);
-    lift=45*shadow-4;gain=.22*ramp(Cartoon.spread(r,g,b)/65.);break;
-   case 8: // Warm light, with a softer response on skin.
-    double sun=ramp((r-b)/65.)*ramp((g-b)/50.)*(1-.55*skin);
-    return Ultra.rgb(channel(r,y,.09,16*sun,mid),channel(g,y,.09,6*sun,mid),channel(b,y,.09,-11*sun,mid));
-   case 9:
-    double leaf=ramp((g-r+14)/52.)*ramp((g-b)/42.);
-    gain=.05+.26*leaf;lift=leaf*(32*t-7);break;
-   case 10:
-    double petal=ramp((Math.min(r,b)-g)/48.)*(1-skin);
-    gain=.05+.20*petal;lift=petal*(20-10*t);break;
-   case 11:
-    lift=40*(1-ramp((t-.12)/.63))-6*ramp((t-.62)/.36);
-    gain=.12*(1-t);break;
-   case 12:
-    double glow=ramp((Cartoon.spread(r,g,b)-18)/80.);
-    gain=.35*glow;lift=18*glow-10*(1-ramp(t/.50));break;
-   case 13:
-    gain=.29*ramp(Cartoon.spread(r,g,b)/42.);
-    lift=32*(ramp((t-.26)/.48)-.5);break;
-   default:throw new IllegalArgumentException();
+   case 1: // Portrait: lift facial shadows, soften strong skin chroma and pin highlights.
+    lift=mid*(7+9*skin)+11*shadow*(.45+.55*skin);
+    gain=-.045-.15*skin;break;
+   case 2: // Landscape: clearer sky and foliage, restrained warm highlights.
+    lift=mid*(13*(t-.48)+4*blue+3*green);
+    gain=chroma*(.035+.22*blue+.17*green)*(1-.8*skin);break;
+   case 3: // Cel artwork: vibrant flat fills, protected contour blacks and skin.
+    lift=mid*(12*(t-.5)+5*violet)*(1-.75*skin);
+    gain=chroma*(.12+.18*violet+.12*vivid)*(1-.85*skin);break;
+   case 4: // Pastel watercolour: higher paper fraction, gentler chromatic contrast.
+    lift=mid*(20-5*t)+8*shadow;
+    gain=-.24-.06*vivid;break;
+   case 5: // Night: recover dark colour without greying deep black or bright lights.
+    lift=29*shadow+3*mid;
+    gain=chroma*(.11+.12*shadow)*(1-.75*light);break;
+   case 8: // Amber: warm light only, with skin and white protection.
+    double gold=mid*warm*(1-.8*skin);
+    lift=7*gold;gain=.08*chroma*warm;
+    dr=8*gold;dg=3*gold;db=-12*gold;break;
+   case 9: // Leaves: separate deep foliage from near-yellow illuminated leaves.
+    double leaf=mid*green*(1-.9*skin);
+    lift=leaf*(19*t-5)+3*shadow*green;
+    gain=.21*chroma*green;
+    dr=-3*leaf;dg=5*leaf;db=-3*leaf;break;
+   case 10: // Petals: pinks, mauves, violets; leave scarlet and peach alone.
+    lift=mid*violet*(12+5*(1-t));
+    gain=.19*chroma*violet;
+    break;
+   case 11: // Backlight: lift lower midtones, roll off smoothly before paper white.
+    lift=38*shadow+6*mid*(1-light);
+    gain=.06*chroma*shadow;break;
+   case 12: // Neon: keep dark backgrounds dark; vivid luminous signs.
+    lift=mid*(15*vivid-9*(1-vivid)*(1-t));
+    gain=.27*chroma*vivid;break;
+   case 13: // Poster: punchier fills, strong silhouettes, controlled channel endpoints.
+    lift=mid*24*(ramp((t-.22)/.58)-.5);
+    gain=.24*chroma*vivid*(1-.55*skin);break;
+   default:throw new IllegalArgumentException("Unknown derivative "+id);
   }
-  return Ultra.rgb(channel(r,y,gain,lift,mid),channel(g,y,gain,lift,mid),channel(b,y,gain,lift,mid));
+  // Keep calibrated near-neutrals on their original chromatic axis. Limit
+  // saturation without clipping individual channels or rotating the hue.
+  double l=Math.max(0,Math.min(255,y+lift));
+  double chromatic=1+gain*mid;
+  double x=chromatic*(r-y)+chroma*dr,z=chromatic*(g-y)+chroma*dg,w=chromatic*(b-y)+chroma*db;
+  double offset=(54*x+183*z+19*w)/256.;
+  x-=offset;z-=offset;w-=offset;
+  // A bounded base-relative chroma scale retains hue and gradient separation.
+  double lo=Math.min(x,Math.min(z,w)),hi=Math.max(x,Math.max(z,w));
+  double k=Math.min(1,Math.min(lo<0?l/-lo:1,hi>0?(255-l)/hi:1));
+  return Ultra.rgb((int)Math.round(l+k*x),(int)Math.round(l+k*z),(int)Math.round(l+k*w));
  }
  private static int channel(int c,double y,double gain,double lift,double mid){
   return Render.clip((int)Math.round(c+mid*(lift+(c-y)*gain)));
