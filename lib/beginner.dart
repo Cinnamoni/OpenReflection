@@ -2,6 +2,7 @@ part of 'main.dart';
 
 const _colourGuides={
   'PhotoPainter':'Match six primary inks using PhotoPainter’s weighted colour and brightness formula.',
+  'My Frame':'Correct Standard using the active camera calibration. Change measurements in Settings.',
   'ESP32 Spectra E6':'Use the six BMP colours from shi-314 with local dithering.',
   'Skin Natural':'Soften red and yellow casts while preserving skin detail.',
   'Amber Light':'Enrich gold and orange in warm midtones.',
