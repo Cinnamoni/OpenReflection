@@ -61,13 +61,14 @@ final class Cartoon {
     if(panel==null)for(int j=0;j<6;j++)if(c==Photo.palette[j]){n=j;break;}
     if(n<0){
      boolean gray=spread(c>>16&255,c>>8&255,c&255)<=7;
-     int grayLevel=gray?Quality.luma(panel==null?c:panel.mapped(c)):0;
+     int mapped=panel==null?c:panel.mapped(c);
+     int grayLevel=gray?Quality.luma(mapped):0;
      // Small deterministic threshold variation breaks up repeating dot patterns.
      int hash=i*0x9e3779b9;hash=(hash^(hash>>>16))*0x7feb352d;
      float jitter=((hash>>>24)-127.5f)*strength/2400f;
      int key=0;
      for(int k=0;k<3;k++){
-      int target=gray?grayLevel:panel==null?(c>>(16-8*k)&255):panel.target(c,k);
+      int target=gray?grayLevel:(mapped>>(16-8*k)&255);
       rgb[k]=Math.max(0,Math.min(255,target+row[pos+k]));
       key=(key<<6)|(Render.clip((int)(rgb[k]+jitter))>>2);
      }
