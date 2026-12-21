@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Keep paper-white dots out of deep-shadow interiors in Skipper Balanced and Stronger Fills, while preserving grayscale diffusion and leaving nearby glints and bright contours eligible.
 - Add Skipper Balanced, Skipper Stronger Fills, and Skipper Stock Approx quick profiles. The two new hybrids suppress the green screen in dark teal transitions without changing the Skipper LUT.
 
 - Add a Skipper Anime profile that applies the Skipper table and Adaptive at full strength, keeping an already-selected compatible camera LUT.

@@ -251,6 +251,10 @@ final class RegionalMixture {
     }
 
     void screen(int[] pixels,byte[] raw,int strength,int cutoff,byte[] sourceAllowance){
+        screen(pixels,raw,strength,cutoff,sourceAllowance,null);
+    }
+
+    void screen(int[] pixels,byte[] raw,int strength,int cutoff,byte[] sourceAllowance,boolean[] protect){
         int[] order={0,1,2,3,4,5};
         for(int j=1;j<6;j++)for(int k=j;k>0&&y[order[k]]<y[order[k-1]];k--){
             int swap=order[k];order[k]=order[k-1];order[k-1]=swap;
@@ -283,16 +287,18 @@ final class RegionalMixture {
                 float rank=ScreenRanks.rank(x+(yy>>5),yy);
                 int win=order[5];
                 for(int n:order)if((rank-=fraction[n])<0){win=n;break;}
-                write(pixels,raw,i,win);
+                // Keep the diffuser's non-white choice if the screen would
+                // put a new white dot into a protected shadow.
+                if(win!=1||protect==null||!protect[i])write(pixels,raw,i,win);
             }
         }
-        if(strength>=90&&haveNonGreen)breakRuns(pixels,raw,cutoff);
+        if(strength>=90&&haveNonGreen)breakRuns(pixels,raw,cutoff,protect);
     }
 
     // Swap only adjacent dots in genuinely flat non-green regions. Keep
     // the exact pigment counts and reject swaps that worsen the current
     // small- or large-scale colour structure.
-    private void breakRuns(int[] pixels,byte[] raw,int cutoff){
+    private void breakRuns(int[] pixels,byte[] raw,int cutoff,boolean[] protect){
         Window small=new Window(4,1,true),large=new Window(8,4,true);
         for(int yy=0;yy<h;yy++){
             FrameTools.checkpoint(yy);
@@ -304,6 +310,7 @@ final class RegionalMixture {
                 if(l<cutoff+8||l>224||(c>>8&255)>Math.max(c>>16&255,c&255)+6
                     ||RegionalDetail.gap(c,objective[j])>2)continue;
                 int old=Vision.ink(raw,i),other=Vision.ink(raw,j);
+                if(protect!=null&&(other==1&&protect[i]||old==1&&protect[j]))continue;
                 if(old==other||isHarsh(c,other)||isHarsh(objective[j],old))continue;
                 float dl=y[other]-y[old],du=a[other]-a[old],dv=b[other]-b[old];
                 if(!smooth(objective,w,h,x,yy)||!smooth(objective,w,h,xx,yy)
