@@ -2,7 +2,15 @@ part of 'main.dart';
 
 // Filter by name, preserving IDs for shared looks, undo and old projects.
 const _skipperAnime='Skipper Anime';
-const _profiles=['Default','Standard+','Paperless','Official','Anime',_skipperAnime,'Cel Shade','People','Nature','Seascape','Manga',
+const _skipperBalanced='Skipper Balanced';
+const _skipperStronger='Skipper Stronger Fills';
+const _skipperApprox='Skipper Stock Approx';
+const _skipperMethods={
+  _skipperBalanced:_skipperBalanced,
+  _skipperStronger:_skipperStronger,
+  _skipperApprox:'ErrorDiffusion Approx',
+};
+const _profiles=['Default','Standard+','Paperless','Official','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,_skipperApprox,'Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
@@ -24,16 +32,19 @@ const _sceneRecipes={
 };
 
 Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
-  if(name==_skipperAnime){
+  if(name==_skipperAnime||_skipperMethods.containsKey(name)){
     final profile=(catalog['Profile'] as List).indexOf(name);
     final colours=catalog['Color'] as List;
     final imported=colours.indexOf('Imported');
     final colour=catalog['animeCameraImport']==true&&imported>0&&base['Color']==imported
         ?imported:colours.indexOf('Skipper');
-    final mode=(catalog['Dither'] as List).indexOf('Adaptive');
+    final mode=(catalog['Dither'] as List).indexOf(_skipperMethods[name]??'Adaptive');
     if(profile<1||colour<1||mode<1)return null;
     return {...base,'Profile':profile,'Color':colour,'Dither':mode,'PC-98':0,
-      'Strength':100,'Smart strength':0};
+      'Strength':100,'Smart strength':0,
+      if(name!=_skipperAnime)...{
+        'Edge damping':0,'Sharpening':0,'Sharpness':0,'Adaptive sharpening':0,
+      }};
   }
   if(name=='Official'||name=='Paperless'){
     Map<String,num>? preset;
@@ -107,7 +118,7 @@ String _family(String name){
   final n=name.toLowerCase();
   if(['adaptive','adaptive ordered','profile default','default'].contains(n))return 'Recommended';
   if(RegExp('bayer|ordered|checker|triple|matrix|coarse|cluster').hasMatch(n))return 'Ordered';
-  if(n=='official')return 'Error diffusion';
+  if(n=='official'||_skipperMethods.containsKey(name))return 'Error diffusion';
   if(RegExp('sierra|stucki|floyd|atkinson|gradient|diffusion|serpentine|ostromoukhov|jarvis|burkes').hasMatch(n))return 'Error diffusion';
   if(RegExp('fractal|fingerprint|honeycomb|sakura|star|stippl|tone|pocket|dot|rosette|truchet|diagonal').hasMatch(n))return 'Artistic';
   return 'Other';

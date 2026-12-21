@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add Skipper Balanced, Skipper Stronger Fills, and Skipper Stock Approx quick profiles. The two new hybrids suppress the green screen in dark teal transitions without changing the Skipper LUT.
 
 - Add a Skipper Anime profile that applies the Skipper table and Adaptive at full strength, keeping an already-selected compatible camera LUT.
 
