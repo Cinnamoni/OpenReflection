@@ -140,7 +140,7 @@ extension _AutoUI on _StudioState {
   Future<void> compareAuto(_AutoResults results)async{
     final ticket=generation;
     final previews=[for(final c in results.choices)
-      bridge.invokeMethod<Uint8List>('optionPreview',{...c,'previewWidth':600}).catchError((_)=>null)];
+      bridge.invokeMethod<Uint8List>('optionPreview',{...c,'previewWidth':600,'previewPriority':'tile'}).catchError((_)=>null)];
     int? choice;
     try{
       choice=await showModalBottomSheet<int>(context:context,useSafeArea:true,
@@ -242,22 +242,24 @@ class _AutoWorkspace extends StatefulWidget {
 class _AutoWorkspaceState extends State<_AutoWorkspace>{
   late int a,b;
   bool simulated=true;
-  final proofs=<String,Future<Uint8List?>>{};
-  late Future<List<Uint8List?>> pair;
+  final textures=_ProofTextures();
+  final slots=<String,({String key,Future<_ProofFrame?> future})>{};
+  late Future<List<_ProofFrame?>> pair;
   @override void initState(){
     super.initState();a=widget.results.selected;b=a==0?1:0;refresh();
   }
-  Future<Uint8List?> proof(int id){
+  @override void dispose(){textures.close();super.dispose();}
+  Future<_ProofFrame?> proof(String slot,int id){
     final key='$id/$simulated';
-    return proofs.putIfAbsent(key,()async{
-      try{
-        return await bridge.invokeMethod<Uint8List>('inkProof',{
-          ...widget.results.choices[id],'paper':simulated?1:0,
-          if(simulated)'distanceSim':math.max(1,widget.results.choices[id]['distanceSim']??0)});
-      }catch(_){return null;}
-    });
+    final existing=slots[slot];
+    if(existing!=null&&existing.key==key)return existing.future;
+    final future=textures.request('inkProof',slot,{
+      ...widget.results.choices[id],'paper':simulated?1:0,
+      if(simulated)'distanceSim':math.max(1,widget.results.choices[id]['distanceSim']??0)});
+    slots[slot]=(key:key,future:future);
+    return future;
   }
-  void refresh(){pair=Future.wait([proof(a),proof(b)]);}
+  void refresh(){pair=Future.wait([proof('a',a),proof('b',b)]);}
   String label(int id)=>'${tr(_autoLabels[id])} · ${widget.results.score(id)}';
   Widget selector(bool first)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),
     child:DropdownButtonFormField<int>(isExpanded:true,value:first?a:b,
@@ -310,17 +312,17 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
     final profile=c['Profile'][e['Profile']];
     return '$profile · ${c['Color'][e['Color']]} · ${c[profile=='Manga'?'Mono':'Dither'][e['Dither']]}';
   }
-  @override Widget build(BuildContext context)=>FutureBuilder<List<Uint8List?>>(
+  @override Widget build(BuildContext context)=>FutureBuilder<List<_ProofFrame?>>(
     future:pair,builder:(_,snapshot){
       final bytes=snapshot.data;
       if(snapshot.connectionState==ConnectionState.done&&bytes!=null&&bytes.every((v)=>v!=null)){
-        return _ProofPair(bytes[0]!,bytes[1]!,label(a),label(b),allowSwap:false,
+        return _ProofPair.frames(bytes[0]!,bytes[1]!,label(a),label(b),allowSwap:false,
           header:header,details:TextButton.icon(onPressed:explain,icon:const Icon(Icons.analytics_outlined),
             label:Text(tr('Score breakdown'))),onSelect:(i)=>Navigator.pop(context,i==0?a:b));
       }
       return Scaffold(appBar:AppBar(title:Text(tr('Compare'))),body:SafeArea(child:Column(children:[
         header,Expanded(child:Center(child:snapshot.connectionState==ConnectionState.done?
-          TextButton.icon(onPressed:()=>setState((){proofs.clear();refresh();}),icon:const Icon(Icons.refresh),
+          TextButton.icon(onPressed:()=>setState((){slots.clear();refresh();}),icon:const Icon(Icons.refresh),
             label:Text(tr('Retry preview'))):const CircularProgressIndicator())),
       ])));
     });

@@ -367,6 +367,8 @@ void main(){
   testWidgets('Projects restore edits and redo after leaving the editor',(tester)async{
     final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
     Map? saved;
+    final writes=<Map>[];
+    int thumbnailRenders=0;
     int directSends=0;bool pro=false;
     Map last={};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -380,10 +382,10 @@ void main(){
         case 'pick':return true;
         case 'source':return [11,900,1200,1];
         case 'draft':return {'texture':22};
-        case 'render':last=call.arguments;return {'texture':33};
+        case 'render':last=call.arguments;return {'texture':33,'thumb':png};
         case 'smartImage':return List.generate(3,(i)=>{'profile':'Anime','color':'Off'});
-        case 'optionPreview':return png;
-        case 'saveProject':saved=call.arguments;return true;
+        case 'optionPreview':thumbnailRenders++;return png;
+        case 'saveProject':saved=call.arguments;writes.add(saved!);return true;
         case 'projects':return [if(saved!=null)[saved!['id'],1000000000000,png]];
         case 'openProject':return saved!['state'];
       }
@@ -394,6 +396,13 @@ void main(){
     await press(find.text('Choose photo'));
     await press(find.text('Fill'));
     expect(last['fill'],1);
+    await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
+    expect(writes,isNotEmpty);
+    expect(writes.first['thumb'],png);
+    expect(thumbnailRenders,0,reason:'Autosaving reuses the final thumbnail');
+    final count=writes.length;
+    await tester.pump(const Duration(seconds:1));
+    expect(writes.length,count,reason:'Unchanged state is not written again');
     final beforeMode=Map.of(last);
     await press(find.byTooltip('Tools'));
     expect(find.text('Lab'),findsNothing);
@@ -409,7 +418,10 @@ void main(){
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await press(find.byTooltip('Undo'));expect(last['fill'],0);
     await press(find.text('Done'));
+    final afterDone=writes.length;
+    expect(jsonDecode(saved!['state'])['edit']['fill'],0);
     await press(find.byTooltip('Home'));
+    expect(writes.length,afterDone,reason:'An unchanged exit does not rewrite the project');
     await press(find.text('Continue editing'));
     expect(last['fill'],0);
     await press(find.byTooltip('Redo'));
@@ -425,6 +437,9 @@ void main(){
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     var sent=false;
+    bool nativeProofs=false;
+    final proofRequests=<Map>[];
+    final closedProofs=<String>[];
     final scored=<Map>[];
     final pausedScore=Completer<double>();
     bool pauseAuto=false;
@@ -435,6 +450,11 @@ void main(){
     final drafts=<int>[];
     Map texture(int width)=>{'texture':width,'width':width,'resize':'cached','prepared':true,'processing':10,'display':1};
     final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    Object proofResponse(Map args){
+      if(!nativeProofs||!args.containsKey('proofSlot'))return png;
+      proofRequests.add(args);
+      return {'texture':{'audition':901,'a':902,'b':903}[args['proofSlot']]};
+    }
     Map book(int n)=>{'page':n,'count':2,'preview':png,'type':'EPUB','size':46,'margin':56,'mono':true,'manga':false};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
       .setMockMethodCallHandler(app.bridge,(call)async{
@@ -453,8 +473,9 @@ void main(){
           case 'sheet':return png;
           case 'pick':return true;
           case 'source':return [77,800,1000];
-          case 'optionPreview':thumbs.add(call.arguments);return png;
-          case 'inkProof':return png;
+          case 'optionPreview':thumbs.add(call.arguments);return proofResponse(call.arguments);
+          case 'inkProof':return proofResponse(call.arguments);
+          case 'closeProofTextures':closedProofs.add(call.arguments as String);return null;
           case 'draft':
             drafts.add(call.arguments['previewWidth']);
             return texture(drafts.last);
@@ -568,7 +589,12 @@ void main(){
     await tap('Default');
     await tap('Cancel');
     expect(last,old);expect(finals,beforeBrowse);
-    await options('Profile');await tap('Try options live');await tap('Anime');await tap('Apply');
+    nativeProofs=true;
+    await options('Profile');await tap('Try options live');await tap('Anime');
+    expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==901),findsOneWidget);
+    final auditionSession=proofRequests.last['proofSession'];
+    await tap('Apply');
+    expect(closedProofs,contains(auditionSession));
     expect(last['Profile'],1);
     expect(finals,beforeBrowse+1);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
@@ -691,6 +717,10 @@ void main(){
     expect(find.text('Applied'),findsOneWidget);
     final beforeComparison=Map.of(last);
     await tap('Compare any two');
+    expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==902),findsOneWidget);
+    expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==903),findsOneWidget);
+    final comparisonSession=proofRequests.last['proofSession'];
+    expect(proofRequests.where((m)=>m['proofSession']==comparisonSession).map((m)=>m['proofSlot']),containsAll(['a','b']));
     expect(find.text('Use A'),findsOneWidget);expect(find.text('Use B'),findsOneWidget);
     await tap('Score breakdown');expect(find.text('Colour accuracy'),findsNWidgets(2));
     expect(find.text('83/100'),findsNWidgets(2));
@@ -698,6 +728,7 @@ void main(){
     await tap('Ink pixels');expect(find.text('Use B'),findsOneWidget);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(last,beforeComparison);
+    expect(closedProofs,contains(comparisonSession));
     await tester.tap(find.byTooltip('Zoom preview').first);
     await tester.pumpAndSettle();
     expect(find.byType(Dialog),findsOneWidget);

@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 
 part 'studio.dart';
@@ -97,7 +98,7 @@ class Studio extends StatefulWidget {
   return (position:Offset(limit('x',w*scale-innerW),limit('y',h*scale-innerH)),zoom:zoom);
 }
 
-class _StudioState extends State<Studio> with TickerProviderStateMixin {
+class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController snap;
   bool get hasTexture=>original!=null&&original![0]>=0;
   void constrainFill(){
@@ -133,6 +134,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
   String sliderSection='Adjust';
   Map<String,List<int>> get sliders=>{...adjustments,...details,'OLED lift':pro['OLED lift']!,if(proEdit||advanced)...pro};
   Future<void> studio({String? destination})async{
+    await saveProject(flush:true);
     final snap=await snapshot();
     if(!mounted)return;
     final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog,initialCategory:destination));
@@ -172,6 +174,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
   final miniatures=<String,Uint8List>{};
   final optionCache=<String,Uint8List>{};
   String project='';
+  Timer? projectSaveTimer;
+  Future<void> projectSaveTail=Future.value();
+  String? savedProjectKey,savedProjectState;
+  Uint8List? completedThumbnail,savedProjectThumbnail;
+  int thumbnailGeneration=-1;
   List projects=[];
   Map looksBank={};
   Map tags={};
@@ -420,6 +427,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
   };
   @override void initState(){
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     flight=AnimationController(vsync:this,duration:const Duration(milliseconds:1850));
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted||!launching)return;
@@ -430,7 +438,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     load();
     refreshProjects();
   }
-  @override void dispose(){timer?.cancel();flight.dispose();snap.dispose();super.dispose();}
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state==AppLifecycleState.paused||state==AppLifecycleState.inactive){
+      saveProject(flush:true);
+    }
+  }
+  @override void dispose(){
+    WidgetsBinding.instance.removeObserver(this);
+    projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();super.dispose();
+  }
   void error(Object e){
     if(!mounted)return;
     ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(content:Text(e.toString())));
@@ -472,6 +488,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
   Future<void> pick({_Edit? look})async{
     setState(()=>picking=true);
     try{
+      await saveProject(flush:true);
+      if(!mounted)return;
       if(await bridge.invokeMethod<bool>('pick')==true&&mounted){
         await newPhoto(look:look);
       }
@@ -523,12 +541,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     final ticket=generation;
     setState(()=>openingTransfer=true);
     try{
+      await saveProject(flush:true);
       final image=await snapshot();
       if(!mounted||image==null||!ready||!editing||ticket!=generation)return;
       await reviewSettings(image,autoStart:!confirmSend);
     }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
   Future<void> review()async{
+    await saveProject(flush:true);
     final bytes=await snapshot();
     if(mounted&&bytes!=null)await reviewSettings(bytes);
   }
@@ -657,10 +677,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         final result=await bridge.invokeMethod('render',{...values});
         if(!mounted||ticket!=generation)return;
         if(result==null)throw StateError('Preview interrupted');
-        if(result is Map)finalTime=metrics(result,clock);
+        if(result is Map){
+          finalTime=metrics(result,clock);
+          completedThumbnail=result['thumb'] is Uint8List?result['thumb'] as Uint8List:null;
+          thumbnailGeneration=ticket;
+        }else{completedThumbnail=null;thumbnailGeneration=-1;}
         setState((){displayResult(result);busy=false;});
         if(ideas.isEmpty||ideaKey!=ideasFor)prepareIdeas(ticket);
-        saveProject(image:true);
+        saveProject();
       }catch(e){
         if(!mounted||ticket!=generation)return;
         setState((){failed=true;busy=false;gpu=false;});error(e);
@@ -907,6 +931,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
             Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:GestureDetector(
               behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d)=>setState((){
                 split=(split+d.delta.dx/box.maxWidth).clamp(.04,.96);
+                saveProject();
               }),child:Stack(alignment:Alignment.center,children:[
                 Container(width:2,color:Colors.white),
                 const CircleAvatar(radius:16,backgroundColor:accent,child:Icon(Icons.swap_horiz,color:Colors.black)),
@@ -1001,7 +1026,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     return editorBody(context);
   }
   Widget editorBody(BuildContext context)=>PopScope(
-    canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop){if(analysing){cancelAuto();}else{setState(()=>editing=false);}}},
+    canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop){if(analysing){cancelAuto();}else{saveProject(flush:true);setState(()=>editing=false);}}},
     child:Scaffold(
       appBar:AppBar(
         leading:editing?IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo_outlined),
@@ -1014,7 +1039,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         actions:editing?[
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),onPressed:()=>step(true),icon:const Icon(Icons.redo_outlined)),
           IconButton(tooltip:tr('Tools'),onPressed:()=>editorMenu('Tools'),icon:const Icon(Icons.tune_rounded)),
-          TextButton(onPressed:ready&&!analysing?()=>setState(()=>editing=false):null,child:Text(tr('Done'))),
+          TextButton(onPressed:ready&&!analysing?(){saveProject(flush:true);setState(()=>editing=false);}:null,child:Text(tr('Done'))),
         ]:values.isEmpty?[TextButton(onPressed:()async{
           final next=!norwegian;
           await bridge.invokeMethod('setting',{'key':'norwegian','value':next});
