@@ -45,6 +45,7 @@ String _optionNote(String category,String name){
     'Paperless'=>'Measured DKE 13.3 colours with full-strength serpentine diffusion.',
     'Standard+'=>'Standard+ colours with the matching dithering preset.',
     'Anime'=>'Bold colours and fine outlines.',
+    _skipperAnime=>'Adaptive at full strength for smoother Skipper anime fills and green gradients.',
     'Cel Shade'=>'Smooth fills, crisp lines and bright highlights.',
     'Manga'=>'High contrast line art.',
     'Nature'=>'Foliage, water and sky.',

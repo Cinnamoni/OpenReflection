@@ -396,6 +396,7 @@ const _nb=<String,String>{
   'Softness':'Mykhet','Soften strong edges and reduce halos before dithering.':'Myk opp tydelige kanter og demp lysringer før rastrering.',
   'Smoothing':'Utjevning','Strength':'Styrke','Shadow cutoff':'Skyggegrense',
   'Table brightness':'Lysstyrke for fargetabell',
+  'Adaptive at full strength for smoother Skipper anime fills and green gradients.':'Adaptive med full styrke for jevnere animeflater og grønne graderinger på Skipper.',
   'Camera-calibrated Skipper colours with smoother gradients and preserved midtone detail. Try Adaptive regional.':'Kamerakalibrerte Skipper-farger med jevnere graderinger og bevarte mellomtonedetaljer. Prøv adaptiv regional rastrering.',
   'Adjust midtones for this color table. Use 0% for the original colors. Black and white stay fixed.':'Juster mellomtonene for denne fargetabellen. Bruk 0 % for opprinnelige farger. Svart og hvitt beholdes.',
   'Below this brightness, disable edge damping and sharpening. Colour images use serpentine Floyd–Steinberg at the selected strength.':'Under denne lysstyrken slås kantdemping og skarphet av. Fargebilder bruker Floyd–Steinberg i sikksakk med valgt styrke.',

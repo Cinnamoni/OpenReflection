@@ -97,6 +97,10 @@ python3 scripts/generate-skipper.py OpenReflection-Skipper-Pro.bin "$out/standar
 
 The source camera export is not bundled. See `scripts/skipper-metrics.md` for the original generation's numerical checks and simulator results.
 
+## Skipper Anime
+
+Choose **Profile → Skipper Anime** for Anime processing with Adaptive dithering at strength 100. It selects the built-in Skipper colour table, or keeps **Imported** if you already selected a compatible OpenReflection camera LUT. Framing and existing image adjustments are preserved.
+
 ## Imported colour table
 
 In Settings, choose **Import .bin LUT** and select a Spectra 6 EI41 v1 binary table (1,048,626 bytes). The format contains a 32-byte header, six RGB inks, 64³ RGB targets and 64³ ink selectors. OpenReflection interpolates the targets trilinearly. Other binary formats and previous packed tables are unsupported.

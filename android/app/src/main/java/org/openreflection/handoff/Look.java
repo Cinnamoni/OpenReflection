@@ -18,11 +18,13 @@ class Look {
    s.filter=0;s.sat=s.contrast=s.strength=100;s.bright=s.sharp=s.clarity=s.edge=0;
    s.wr=s.wg=s.wb=0;s.block=4;s.portraitEdge=42;s.landscapeEdge=72;s.cartoonEdge=90;s.pc=s.lightCurve=false;s.lanczos=true;s.bands=new int[8];s.basic();
   }
-  // Flutter lists Default, native profiles, Standard+, then optional Official.
+  // Recipe IDs are appended after the native profiles; never reorder them.
+  static final int SKIPPER_ANIME_PROFILE=Profile.values().length+4;
   void selectEditorProfile(int selected,int dither){
    Profile[] profiles=Profile.values();
    boolean officialRecipe=selected==profiles.length+2;
-   profile=selected>profiles.length?Profile.STANDARD:profiles[Math.max(0,selected-1)];
+   profile=selected==SKIPPER_ANIME_PROFILE?Profile.ANIME:
+       selected>profiles.length?Profile.STANDARD:profiles[Math.max(0,selected-1)];
    int[] choices=profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
    int id=Serpentine.fromPicker(choices,dither);
    auto=id<0;
