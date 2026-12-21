@@ -66,7 +66,62 @@ final class SkipperHybridCheck {
         assert protectedCount>W*H/10&&colours>protectedCount/20:"the shadows were crushed to black";
         assert !protect[glint-1]&&Vision.ink(raster,glint)==1:"the glint was lost";
     }
+    static void checkShadowLift(){
+        int w=64,h=48;
+        int[] source=new int[w*h],target=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int i=y*w+x,v=(x/4+y/4)%2*5;
+            source[i]=x<16?0xff242424:Ultra.rgb(76+v,63+v,42+v);
+            target[i]=x<16?0xff1f1f1f:Ultra.rgb(58+v,45+v,24+v);
+        }
+        int black=15*w+22,glint=15*w+43,gray=24*w+8;
+        source[black]=target[black]=0xff000000;
+        source[glint]=target[glint]=0xffffffff;
+        int[] before=target.clone();
+        boolean[] protect=new boolean[source.length];
+        SkipperShadowLift.apply(source,target,w,0,protect);
+        assert Arrays.equals(target,before);
+        SkipperShadowLift.apply(source,target,w,100,protect);
+        int open=26*w+30;
+        assert Quality.luma(target[open])>Quality.luma(before[open])+3;
+        assert protect[open];
+        assert target[black]==before[black]&&target[glint]==before[glint]&&target[gray]==before[gray];
+        assert !protect[glint]&&!protect[gray];
+        int d=(target[open]&255)-(before[open]&255);
+        assert d==((target[open]>>8&255)-(before[open]>>8&255));
+        assert d==((target[open]>>16&255)-(before[open]>>16&255));
+    }
+    static void checkShadowMix(Panel panel){
+        int w=160,h=100;
+        int[] src=new int[w*h],target=new int[src.length],pixels=new int[src.length];
+        byte[] raw=new byte[src.length/2];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int i=y*w+x;
+            src[i]=x<80?Ultra.rgb(52,58,53):x<120?Ultra.rgb(23,44,90):Ultra.rgb(24,95,38);
+            target[i]=panel.linearCameraTarget(src[i]);
+            pixels[i]=Photo.palette[4];
+            raw[i/2]|=(byte)(Photo.codes[4]<<((1-i%2)*4));
+        }
+        int glint=40*w+45;
+        src[glint]=target[glint]=0xffffffff;
+        int shift=(1-glint%2)*4;
+        raw[glint/2]=(byte)((raw[glint/2]&~(15<<shift))|(Photo.codes[1]<<shift));
+        SkipperShadowMix.apply(src,target,pixels,raw,w,panel);
+        int coloured=0;
+        for(int y=10;y<h-10;y++)for(int x=15;x<w-15;x++){
+            int i=y*w+x,n=Vision.ink(raw,i);
+            if(i==glint){assert n==1;continue;}
+            if(x<70){
+                assert n!=4&&n!=1:"blue or white leaked into a muted shadow";
+                if(n!=0)coloured++;
+            }
+            if(x>=80)assert n==4:"a saturated blue or green region was edited";
+        }
+        assert coloured>400:"the replacement crushed the shadow to black";
+    }
     public static void main(String[] args){
+        checkShadowLift();
+        checkShadowMix(Skipper.table());
         checkShadowMask();
         int n=ExtraDither.colour.length+Serpentine.names.length;
         int first=Look.SKIPPER_ANIME_PROFILE;

@@ -24,6 +24,7 @@ final class SkipperHybrid {
             allowance[i]=(byte)RegionalMixture.greenScreenAllowance(source[i]);
         }
         boolean[] protect=shadowInterior(source,w);
+        SkipperShadowLift.apply(source,mapped,w,strength,protect);
         float[] row=new float[3*(w+2)],next=new float[row.length],rgb=new float[3],error=new float[3];
         float power=strength/100f;
         int amplitude=mode==STRONGER?25:14;
@@ -85,6 +86,7 @@ final class SkipperHybrid {
             cutoff=Regional.cutoff(cutoff);
             new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
+            SkipperShadowMix.apply(source,mapped,pixels,raw,w,panel);
         }
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;

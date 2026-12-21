@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Recover texture in dark Skipper shadows and replace unwanted blue clusters with a feathered, blue- and white-free ink mix in Balanced and Stronger Fills.
+
 - Auto tries the selected Skipper table with its calibrated dithering methods, uses repeatable one-control draft variations, and checks finalist rasters at panel resolution for shadow specks, directional banding and missing detail.
 
 - Keep paper-white dots out of deep-shadow interiors in Skipper Balanced and Stronger Fills, while preserving grayscale diffusion and leaving nearby glints and bright contours eligible.
