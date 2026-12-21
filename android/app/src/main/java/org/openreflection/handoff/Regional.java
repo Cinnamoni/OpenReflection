@@ -206,19 +206,23 @@ final class Regional {
     }
 
     static byte[] editor(int[] p,Look look,boolean plus){
+        return editor(p,look,plus,null);
+    }
+
+    static byte[] editor(int[] p,Look look,boolean plus,Panel animeCamera){
         boolean ordered=look.mode==Look.ORDERED,mono=look.profile==Profile.MANGA;
         int detailEdge=look.dampingOff?look.detailEdge:look.edges();
         return render(p,look.strength,look.dampingOff?-1:look.edges(),mono,ordered,!ordered,
             look.profile==Profile.ANIME,look.smartStrength,mono?null:Prism.base(),false,
             cutoff(look.shadowCutoff),
-            plus&&!ordered&&!mono,detailEdge,!look.sharpeningOff);
+            plus&&!ordered&&!mono,detailEdge,!look.sharpeningOff,animeCamera);
     }
 
     private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff,boolean plus){
-        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,inks,gradients,cutoff,plus,Math.max(0,edge),true);
+        return render(p,strength,edge,mono,ordered,adaptive,anime,smart,inks,gradients,cutoff,plus,Math.max(0,edge),true,null);
     }
 
-    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff,boolean plus,int detailEdge,boolean sharpen){
+    private static byte[] render(int[] p,int strength,int edge,boolean mono,boolean ordered,boolean adaptive,boolean anime,boolean smart,Panel inks,boolean gradients,int cutoff,boolean plus,int detailEdge,boolean sharpen,Panel animeCamera){
         // Negative requests a full bypass. Zero retains legacy contour protection.
         boolean damp=edge>=0;
         if(!damp)edge=0;
@@ -237,6 +241,8 @@ final class Regional {
             if(adaptive&&anime&&w>=600)RegionalDetail.cells(src,w);
         }
         RegionalMixture mixture=regional&&strength>=70?new RegionalMixture(p,src,w,cutoff,inks,damp,edge):null;
+        RegionalMixture cel=mixture!=null&&animeCamera!=null
+            ?new RegionalMixture(p,src,w,cutoff,animeCamera,damp,edge,true):null;
         float[] weights=new float[Render.kernels[0].length/3];
         byte[] raw=new byte[p.length/2];
         float[] row=new float[(w+2)*3],next=row.clone();
@@ -448,6 +454,10 @@ final class Regional {
         if(adaptive&&strength>=70&&w>=600)
             RegionalDetail.balance(p,src,raw,w,w==600?8:16,locked);
         if(mixture!=null)mixture.apply(p,raw,strength,smart,anime);
+        if(cel!=null){
+            cel.apply(p,raw,strength,smart,anime);
+            cel.screen(p,raw,strength,cutoff);
+        }
         return raw;
     }
 }

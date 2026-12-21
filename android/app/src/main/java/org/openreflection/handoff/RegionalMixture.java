@@ -11,8 +11,8 @@ final class RegionalMixture {
     private static final int[] CHROMA={6,3,4,3,2,1,1,2,1,1};
 
     private final int w,h,edge;
-    private final boolean damp;
-    private final int[] src;
+    private final boolean damp,animeCamera;
+    private final int[] src,objective;
     private final byte[] mask;
     private int eligible;
     private final int[] rowCounts;
@@ -25,7 +25,11 @@ final class RegionalMixture {
     private final float[] cache=new float[4096*6];
 
     RegionalMixture(int[] original,int[] src,int w,int cutoff,Panel inks,boolean damp,int edge){
-        this.w=w;h=src.length/w;this.src=src;this.damp=damp;this.edge=edge;
+        this(original,src,w,cutoff,inks,damp,edge,false);
+    }
+
+    RegionalMixture(int[] original,int[] src,int w,int cutoff,Panel inks,boolean damp,int edge,boolean animeCamera){
+        this.w=w;h=src.length/w;this.src=src;this.damp=damp;this.edge=edge;this.animeCamera=animeCamera;
         mask=new byte[src.length];rowCounts=new int[h+1];rows=new float[3][(w+4)*CHANNELS];
         for(int n=0;n<6;n++){
             int r=inks.component(n,0),g=inks.component(n,1),bl=inks.component(n,2);
@@ -35,7 +39,12 @@ final class RegionalMixture {
             FrameTools.checkpoint(yy);
             for(int x=0;x<w;x++){
                 int i=yy*w+x,c=original[i];
-                if(Quality.luma(c)<cutoff||!muted(src[i]))continue;
+                int target=src[i],light=Quality.luma(c);
+                if(light<cutoff)continue;
+                boolean cool=muted(target);
+                if(animeCamera?!celColour(target):!cool)continue;
+                // Guard original edges and near-paper accents, even after cel pooling.
+                if(animeCamera&&(light>=232||!smooth(original,w,h,x,yy)))continue;
                 // A sparse 9x9 footprint checks both luminance and isoluminant
                 // chromatic edges without a warm-skin or face-colour assumption.
                 if(!smooth(src,w,h,x,yy))continue;
@@ -45,6 +54,7 @@ final class RegionalMixture {
                 }
             }
         }
+        objective=animeCamera?original.clone():src;
         for(int yy=1;yy<=h;yy++)rowCounts[yy]+=rowCounts[yy-1];
     }
 
@@ -53,6 +63,16 @@ final class RegionalMixture {
         int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
         int span=Cartoon.spread(r,g,b);
         return l<=191&&(span>=26||span>=14&&Math.abs(r-g)>=3)&&span<=68&&b>g+5&&r>=g-24;
+    }
+
+    private static boolean celColour(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+        int span=Cartoon.spread(r,g,b);
+        if(l<96||l>229||span<13||span>104)return false;
+        boolean skin=r-g>=10&&r-b>=12&&g-b>=-8&&g-b<=55;
+        boolean lilac=r>g+8&&b>g+8;
+        boolean blue=b>g+9&&b>=r-8&&g>=r-24;
+        return skin||lilac||blue;
     }
 
     static boolean smooth(int[] src,int w,int h,int x,int yy){
@@ -86,16 +106,29 @@ final class RegionalMixture {
             float dl=y[n]-light,du=a[n]-u,dv=b[n]-v;
             cost[n]=dl*dl+.35f*(du*du+dv*dv);
         }
-        float best=Float.POSITIVE_INFINITY;
+        float best=Float.POSITIVE_INFINITY,bestScale=0;
         int first=-1,second=-1;float one=0,two=0,white=0,black=0;
         for(int j=2;j<6;j++)for(int k=j+1;k<6;k++){
             float det=a[j]*b[k]-a[k]*b[j];
             if(Math.abs(det)<1)continue;
             float p=(u*b[k]-v*a[k])/det,q=(v*a[j]-u*b[j])/det;
+            if(p<-.00001f||q<-.00001f)continue;
+            float scale=1;
+            if(animeCamera){
+                p=Math.max(0,p);q=Math.max(0,q);
+                float used=p*y[j]+q*y[k],dark=p*(255-y[j])+q*(255-y[k]);
+                // Closest feasible chroma along the same hue ray at fixed luma.
+                // This is only a proposal: compare the result against the unmodified LUT target.
+                scale=Math.min(1,Math.min(light/Math.max(.00001f,used),(255-light)/Math.max(.00001f,dark)));
+                if(scale<.30f||scale<bestScale-.00001f)continue;
+                p*=scale;q*=scale;
+            }
             float f=(light-p*y[j]-q*y[k])/255f,t=1-p-q-f;
-            if(p<-.00001f||q<-.00001f||f<-.00001f||t<-.00001f)continue;
+            if(f<-.00001f||t<-.00001f)continue;
             float score=p*cost[j]+q*cost[k]+f*cost[1]+t*cost[0];
-            if(score<best){best=score;first=j;second=k;one=p;two=q;white=f;black=t;}
+            if(scale>bestScale+.00001f||score<best){
+                best=score;bestScale=scale;first=j;second=k;one=p;two=q;white=f;black=t;
+            }
         }
         if(first<0){cache[offset]=-1;return false;}
         java.util.Arrays.fill(fraction,0);
@@ -147,6 +180,7 @@ final class RegionalMixture {
                 float best=0;
                 for(int n=0;n<6;n++){
                     if(n==old||(mask[i]&(1<<n))==0)continue;
+                    if(animeCamera&&isHarsh(src[i],n))continue;
                     if((strength<100||smart)&&n!=preferred)continue;
                     float dl=y[n]-y[old],du=a[n]-a[old],dv=b[n]-b[old];
                     float gainL=2*local[0]*dl-local[3]*dl*dl;
@@ -171,6 +205,7 @@ final class RegionalMixture {
                     ||RegionalDetail.gap(src[i],src[j])>4)continue;
                 int other=Vision.ink(raw,j);
                 if(win==other||(mask[i]&(1<<other))==0||(mask[j]&(1<<win))==0)continue;
+                if(animeCamera&&(isHarsh(src[i],other)||isHarsh(src[j],win)))continue;
                 float dl=y[other]-y[win],du=a[other]-a[win],dv=b[other]-b[win];
                 java.util.Arrays.fill(local,0);
                 small.swap(x,xx,yy);large.swap(x,xx,yy);
@@ -183,6 +218,112 @@ final class RegionalMixture {
                 }
             }
         }
+    }
+
+    private static final class ScreenRanks {
+        static final byte[] ROW=new byte[4096];
+        static {
+            for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+                float v=Regional.GrayNoise.at(x,y);
+                int rank=0;
+                for(int j=0;j<64;j++)if(Regional.GrayNoise.at(j,y)<v)rank++;
+                ROW[y*64+x]=(byte)rank;
+            }
+        }
+        static float rank(int x,int y){return (ROW[(y&63)*64+(x&63)]+.5f)/64;}
+    }
+
+    // Screen gentle interiors with a position-only rank instead of carrying
+    // a directional error from the previous dot. Keep a single phase across
+    // the frame. A shallow shear breaks the exact 64-pixel repetition.
+    void screen(int[] pixels,byte[] raw,int strength,int cutoff){
+        int[] order={0,1,2,3,4,5};
+        for(int j=1;j<6;j++)for(int k=j;k>0&&y[order[k]]<y[order[k-1]];k--){
+            int swap=order[k];order[k]=order[k-1];order[k-1]=swap;
+        }
+        boolean haveNonGreen=false;
+        for(int yy=4;yy<h-4;yy++){
+            FrameTools.checkpoint(yy);
+            for(int x=4;x<w-4;x++){
+                int i=yy*w+x,c=objective[i],l=Quality.luma(c);
+                if(l<46||l>=227)continue;
+                int r=c>>16&255,g=c>>8&255,b=c&255;
+                boolean green=g>Math.max(r,b)+6;
+                if(!green){
+                    haveNonGreen|=l>=cutoff+8&&l<=224;
+                    continue;
+                }
+                // Sample across several scales so a contour cannot be
+                // reclassified as a fill just because its luma is constant.
+                int jump=Math.max(Math.max(RegionalDetail.gap(c,objective[i-4]),RegionalDetail.gap(c,objective[i+4])),
+                    Math.max(RegionalDetail.gap(c,objective[i-4*w]),RegionalDetail.gap(c,objective[i+4*w])));
+                if(jump>14||!smooth(objective,w,h,x,yy))continue;
+                float fade=Math.max(0,Math.min(1,(15-jump)/6f));
+                fade*=Math.min(1,(l-45)/12f)*Math.min(1,(227-l)/12f);
+                if(strength<100)fade*=(strength-65)/35f;
+                if(fade<1&&Regional.GrayNoise.at(3*yy+13,x-yy+29)>=fade)continue;
+                if(!solve(c))continue;
+                float rank=ScreenRanks.rank(x+(yy>>5),yy);
+                int win=order[5];
+                for(int n:order)if((rank-=fraction[n])<0){win=n;break;}
+                write(pixels,raw,i,win);
+            }
+        }
+        if(strength>=90&&haveNonGreen)breakRuns(pixels,raw,cutoff);
+    }
+
+    // Swap only adjacent dots in genuinely flat non-green regions. Keep
+    // the exact pigment counts and reject swaps that worsen the current
+    // small- or large-scale colour structure.
+    private void breakRuns(int[] pixels,byte[] raw,int cutoff){
+        Window small=new Window(4,1,true),large=new Window(8,4,true);
+        for(int yy=0;yy<h;yy++){
+            FrameTools.checkpoint(yy);
+            small.prepare(yy,raw);large.prepare(yy,raw);
+            if(yy<5||yy+5>=h)continue;
+            int dir=(yy&1)==0?1:-1;
+            for(int x=dir==1?5:w-6;x>=5&&x<w-5;x+=dir){
+                int xx=x+dir,i=yy*w+x,j=yy*w+xx,c=objective[i],l=Quality.luma(c);
+                if(l<cutoff+8||l>224||(c>>8&255)>Math.max(c>>16&255,c&255)+6
+                    ||RegionalDetail.gap(c,objective[j])>2)continue;
+                int old=Vision.ink(raw,i),other=Vision.ink(raw,j);
+                if(old==other||isHarsh(c,other)||isHarsh(objective[j],old))continue;
+                float dl=y[other]-y[old],du=a[other]-a[old],dv=b[other]-b[old];
+                if(!smooth(objective,w,h,x,yy)||!smooth(objective,w,h,xx,yy)
+                    ||RegionalDetail.gap(c,objective[i-4*w])>3||RegionalDetail.gap(c,objective[i+4*w])>3
+                    ||RegionalDetail.gap(c,objective[i-4])>3||RegionalDetail.gap(c,objective[i+4])>3)continue;
+                java.util.Arrays.fill(local,0);
+                small.swap(x,xx,yy);large.swap(x,xx,yy);
+                float gainL=2*local[0]*dl-local[3]*dl*dl;
+                float gainC=2*local[1]*du+2*local[2]*dv-local[3]*(du*du+dv*dv);
+                if(gainL<0||gainC<0)continue;
+                int before=lineRuns(raw,i,j,old)+lineRuns(raw,j,i,other);
+                if(before==0||lineRuns(raw,i,j,other)+lineRuns(raw,j,i,old)>=before)continue;
+                small.change(x,yy,dl,du,dv);large.change(x,yy,dl,du,dv);
+                small.change(xx,yy,-dl,-du,-dv);large.change(xx,yy,-dl,-du,-dv);
+                write(pixels,raw,i,other);write(pixels,raw,j,old);
+            }
+        }
+    }
+
+    // Count 5-dot collinear runs containing this pixel. The other member
+    // of the proposed swap is always a different ink, before and after.
+    private int lineRuns(byte[] raw,int i,int stop,int ink){
+        int count=0;
+        for(int axis=0;axis<4;axis++){
+            int d=axis==0?1:axis==1?w:axis==2?w-1:w+1;
+            int left=0,right=0;
+            while(left<4&&i-(left+1)*d!=stop&&Vision.ink(raw,i-(left+1)*d)==ink)left++;
+            while(right<4&&i+(right+1)*d!=stop&&Vision.ink(raw,i+(right+1)*d)==ink)right++;
+            count+=Math.max(0,left+right-3);
+        }
+        return count;
+    }
+
+    private static boolean isHarsh(int target,int ink){
+        if(ink!=0&&ink!=1)return false;
+        int light=Quality.luma(target);
+        return ink==0?light>=176:light<=100;
     }
 
     private static void write(int[] pixels,byte[] raw,int i,int ink){
@@ -198,18 +339,20 @@ final class RegionalMixture {
         final int size,stride,cols,lines,depth;
         final float[] sums,vertical;
         final float scale;
-        Window(int size,int stride){
-            this.size=size;this.stride=stride;
+        final boolean allRows;
+        Window(int size,int stride){this(size,stride,false);}
+        Window(int size,int stride,boolean allRows){
+            this.size=size;this.stride=stride;this.allRows=allRows;
             cols=(w-size)/stride+1;lines=(h-size)/stride+1;
             depth=(size+stride-1)/stride;
             sums=new float[cols*depth*3];vertical=new float[w*3];
             scale=1f/(size*size*size*size);
         }
         void prepare(int yy,byte[] raw){
-            if(yy%stride!=0||yy+size>h||rowCounts[yy+size]==rowCounts[yy])return;
+            if(yy%stride!=0||yy+size>h||!allRows&&rowCounts[yy+size]==rowCounts[yy])return;
             java.util.Arrays.fill(vertical,0);
             for(int j=yy;j<yy+size;j++)for(int k=0;k<w;k++){
-                int i=j*w+k,c=src[i],n=Vision.ink(raw,i),q=k*3;
+                int i=j*w+k,c=objective[i],n=Vision.ink(raw,i),q=k*3;
                 int r=c>>16&255,g=c>>8&255,bl=c&255;
                 vertical[q]+=luma(r,g,bl)-y[n];
                 vertical[q+1]+=r-g-a[n];vertical[q+2]+=bl-g-b[n];
