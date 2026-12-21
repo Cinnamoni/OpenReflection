@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Camera-calibrated tables now use exact trilinear interpolation across their RGB target grids, including My Frame derivatives and older saved measurements. Camera LUT exports preserve the new sampling policy; previous exports remain compatible.
+
 - Export active or saved camera calibration LUTs as EI41 v1 .bin files. Reimport via Imported, preserving the generated palette, targets, selectors and original lookup policy. Replacing an imported LUT also invalidates its cached thumbnails.
 
 - Added V2 coded 60-patch camera calibration, with spatial illumination compensation, linear-light regional sampling, glare checks and measured patch-confidence review. Professional mode combines two sheets into 96 measured colours, including 45 three-pigment recipes, used by My Frame and its derivatives. Existing calibration profiles remain compatible.

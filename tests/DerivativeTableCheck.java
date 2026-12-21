@@ -92,6 +92,23 @@ final class DerivativeTableCheck {
   assert official.baseName.equals("Official");
   assert measured.base==measured.bank(SpectraLooks.slot(39),false).panels[SpectraLooks.slot(39)];
   verify(standard,Prism.base());verify(measured,measured.base);verify(official,installed);
+  // Every derivative of My Frame, including Adaptive's component grids,
+  // uses the exact calibrated interpolation path. Legacy corrected looks
+  // also interpolate, while plain Standard retains its existing indexing.
+  for(int id:DERIVATIVES){
+   Panel m=measured.bank(id,false).panels[id];
+   for(int c=0;c<0xffffff;c+=7919){
+    assert m.mapped(c)==CameraLutCheck.reference(m,c):"Camera derivative "+id;
+    assert Prism.base().mapped(c)==Prism.base().node(Panel.index(c));
+    if(id==6)for(Panel style:m.styles)
+     assert style.mapped(c)==CameraLutCheck.reference(style,c):"Adaptive camera component";
+   }
+  }
+  for(int id:new int[]{14,SpectraLooks.STANDARD_PLUS}){
+   Panel m=measured.bank(id,false).panels[id];
+   for(int c=0;c<0xffffff;c+=7919)
+    assert m.mapped(c)==CameraLutCheck.reference(m,c):"Legacy camera look "+id;
+  }
   for(int id:DERIVATIVES){
    Panel a=standard.bank(id,false).panels[id],b=measured.bank(id,false).panels[id],c=official.bank(id,false).panels[id];
    int ab=0,bc=0;

@@ -108,7 +108,8 @@ final class Panel {
   }
   return new Panel(out,true,styles,styles[0].interpolate,styles[0].exact);
  }
- // Retain Standard's ink decisions and sampling mode. Only correct RGB targets.
+ // Retain Standard's ink decisions and neutral guard. Fit the RGB nodes
+ // once, then sample the calibrated 64-cube continuously in RGB space.
  Panel cameraTable(int[] samples){
   if(!CalibrationSheet.validLength(samples.length))throw new IllegalArgumentException("Invalid chart");
   for(int s=0;s<=16;s+=8)
@@ -120,7 +121,7 @@ final class Panel {
    int c=fit.target(data[p]&255,data[p+1]&255,data[p+2]&255);
    out[p]=(byte)(c>>16);out[p+1]=(byte)(c>>8);out[p+2]=(byte)c;
   }
-  return new Panel(out,neutralGuard,null,interpolate,exact);
+  return new Panel(out,neutralGuard,null,true,true);
  }
  // Derivatives retain the parent's palette, selectors and sampling policy.
  // The calibration has already been applied to the parent's RGB nodes.
@@ -138,7 +139,7 @@ final class Panel {
    if(id==7)c=Balanced.map(c);
    out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
   }
-  return new Panel(out,true,null,interpolate,exact);
+  return new Panel(out,true,null,interpolate||correction!=null,exact||correction!=null);
  }
  private static class Dawn {static final Panel TABLE=buildDawn();}
  static Panel dawn(){return Dawn.TABLE;}
@@ -162,7 +163,7 @@ final class Panel {
    int pos=MAP+i*3;
    out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
   }
-  return new Panel(out,true,null,plus);
+  return new Panel(out,true,null,plus||correction!=null,correction!=null);
  }
  private static Panel buildDawn(){
   byte[] out=new byte[INDEX+262144];
