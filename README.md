@@ -37,7 +37,7 @@ You can replay the introduction from **Settings → Getting started**. Tap **Nor
 
 1. Tap **Choose photo** and select a picture.
 2. Open **Frame**. Choose **Fit** to show the whole picture or **Fill** to cover the screen. Pinch to zoom and drag to reposition.
-3. Tap **Auto** to apply a recommendation. Auto V2 ranks colour fidelity, gradient smoothness, detail, contrast, noise and neutral accuracy with scene-specific weights and the measured panel proof when available. If you prefer to choose, open **Looks** and tap a preview. The star marks a suggestion.
+3. Tap **Auto** to apply a recommendation. Auto V2 ranks colour fidelity, gradient smoothness, detail, contrast, noise and neutral accuracy with scene-specific weights and the measured panel proof when available. With mixture measurements, scoring uses at least the first mixed-colour viewing distance even when pixel inspection is selected; the editor preview is unchanged. If you prefer to choose, open **Looks** and tap a preview. The star marks a suggestion.
 4. Turn on **E Ink preview** to estimate the result. This switch only changes the preview.
 5. Tap **Send**. Allow **Nearby devices** access if Android asks. If you see a review screen, tap **Send to frame**.
 6. Hold the back of your phone against the frame’s NFC corner until the app detects it. Move the phone away from the corner and keep it nearby until the transfer finishes.

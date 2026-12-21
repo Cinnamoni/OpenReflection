@@ -103,6 +103,9 @@ final class MeasuredEngineCheck {
         double score=ProofScore.autoMetricsV2(view,raw,samples,w,0,0,w,h,0,3,false,PanelFidelity.Scene.GENERAL)[0];
         double wrong=ProofScore.autoMetricsV2(view,raw,samples,w,0,0,w,h,3,3,false,PanelFidelity.Scene.GENERAL)[0];
         assert score>wrong&&score<=100&&wrong>=0;
+        double[] defaultView=ProofScore.autoMetricsV2(view,raw,samples,w,0,0,w,h,0,0,false,PanelFidelity.Scene.GENERAL);
+        double[] mixedView=ProofScore.autoMetricsV2(view,raw,samples,w,0,0,w,h,0,2,false,PanelFidelity.Scene.GENERAL);
+        assert Arrays.equals(defaultView,mixedView):"Auto must assess mixtures even in pixel inspection mode";
         assert Arrays.equals(saved,raw);
     }
     static void memo(){
