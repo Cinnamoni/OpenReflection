@@ -282,6 +282,21 @@ void main(){
     expect(find.text('Official support'),findsNothing);
     await tapText('Fast Bluetooth transfer');expect(settings['fast'],isFalse);
     await back();
+    await open('Editor & rendering');
+    expect(find.text('Legacy tools'),findsNothing);
+    expect(find.text('Classic Studio'),findsNothing);
+    await tapText('Advanced adjustments');
+    expect(settings['advanced'],isTrue);
+    expect(find.text('Legacy tools'),findsOneWidget);
+    expect(find.text('Classic Studio'),findsOneWidget);
+    await back();
+    await open('Editor & rendering');
+    expect(find.text('Classic Studio'),findsOneWidget);
+    await tapText('Advanced adjustments');
+    expect(settings['advanced'],isFalse);
+    expect(find.text('Legacy tools'),findsNothing);
+    expect(find.text('Classic Studio'),findsNothing);
+    await back();
     await open('Colour tables');
     expect(find.text('Start with Official'),findsNothing);
     await tapText('Official support');
@@ -311,10 +326,18 @@ void main(){
     expect(find.text('Save current look'),findsNothing);
     expect(tester.widget<ListTile>(find.widgetWithText(ListTile,'Warm look')).onTap,isNull);
     await back();
-    await open('Help & tools');expect(find.text('Classic Studio'),findsOneWidget);
+    await open('Reading');
+    expect(find.text('Open book'),findsOneWidget);
+    expect(find.text('Continue reading'),findsOneWidget);
+    expect(find.text('Create a layout'),findsNothing);
+    expect(find.text('Create collage'),findsNothing);
+    await back();
+    await open('Help');
+    expect(find.text('Getting started'),findsOneWidget);
+    expect(find.text('Classic Studio'),findsNothing);
     await back();await back();
     expect(find.text('Open settings'),findsOneWidget);
-    expect(changes,containsAll(['fast','officialSupport','startOfficial','calibrationOff']));
+    expect(changes,containsAll(['fast','advanced','officialSupport','startOfficial','calibrationOff']));
     photo=true;
     await tapText('Open settings');
     await open('Camera calibration');
@@ -448,6 +471,15 @@ void main(){
     Future<void> options(String name)async{
       await tester.tap(find.byTooltip('$name options'));await tester.pumpAndSettle();
     }
+    expect(find.byKey(const ValueKey('home-choose-photo')),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-create-collage')),findsOneWidget);
+    expect(find.text('No recent projects'),findsOneWidget);
+    expect(find.text('Create collage').hitTestable(),findsOneWidget);
+    await tap('Create collage');
+    expect(find.widgetWithText(AppBar,'Collage'),findsOneWidget);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.text('Create collage'),findsOneWidget);
+    expect(find.text('Fit'),findsNothing);
     await tap('Choose photo');
     expect(find.text('Fit'),findsOneWidget);
     expect(find.text('Fill'),findsOneWidget);
@@ -666,9 +698,9 @@ void main(){
     Future<void> back()async{
       await tester.pageBack();await tester.pumpAndSettle();
     }
-    await tester.scrollUntilVisible(find.text('Layouts & reading'),180);
-    await tap('Layouts & reading');
-    await tap('Create a layout');expect(find.text('Collage'),findsOneWidget);await back();
+    await tester.scrollUntilVisible(find.text('Reading'),180);
+    await tap('Reading');
+    expect(find.text('Create a layout'),findsNothing);
     await tap('Open book');await tap('Review page');await back();
     expect(find.text('1 of 2'),findsOneWidget);
     await tap('Review page');await tap('Send to frame');await tap('Done');
@@ -803,14 +835,22 @@ void main(){
       }
     }
   });
-  testWidgets('Collage crops individual photos and exports a native resolution page',(tester)async{
+  testWidgets('Home collage crops photos, exports a native resolution page and opens the editor',(tester)async{
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
     final crops=<Map>[];
-    var width=0,height=0;
+    var width=0,height=0,sourceCalls=0;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
+        case 'catalog':return {'Profile':['Default'],'Color':['Off'],'defaultColor':0,
+          'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
+        case 'settings':return {'presets':'{}','hardware':'skipper'};
+        case 'projects':return [];
+        case 'source':sourceCalls++;return [77,1200,1600];
+        case 'draft':return {'texture':300,'width':300,'processing':10,'display':1};
+        case 'render':return {'texture':1200,'width':1200,'processing':10,'display':1};
+        case 'snapshot':return png;
         case 'photos':return [for(int i=0;i<2;i++){'id':i,'w':2200,'h':800,'png':png}];
         case 'collageCrop':crops.add(call.arguments);return png;
         case 'design':
@@ -819,7 +859,9 @@ void main(){
       }
       return null;
     });
-    await tester.pumpWidget(MaterialApp(theme:ThemeData(splashFactory:InkRipple.splashFactory),home:const app.LayoutEditor()));
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Create collage'));await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar,'Collage'),findsOneWidget);
     Future<void> waitFor(bool Function() done)async{
       for(int i=0;i<150&&!done();i++){
         await tester.runAsync(()async{await Future<void>.delayed(const Duration(milliseconds:15));});
@@ -842,6 +884,10 @@ void main(){
     expect(width,1200);expect(height,1600);expect(crops.length,2);
     expect(crops.first['left']+crops.first['right'],lessThan(1.0));
     expect(crops.last['left']+crops.last['right'],closeTo(1,.00001));
+    await waitFor(()=>sourceCalls==1);
     await tester.pumpAndSettle();
+    expect(find.text('Fit'),findsOneWidget);
+    expect(find.text('Create collage'),findsNothing);
+    expect(tester.takeException(),isNull);
   });
 }

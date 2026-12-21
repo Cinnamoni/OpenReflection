@@ -140,8 +140,6 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     if(!mounted)return;
     if(output=='myFrame'&&values.isNotEmpty&&_colourId(39,catalog['Color'])==39){
       change({'Color':39,'paper':1});
-    }else if(output=='layout'){
-      await newPhoto();
     }else if(output is Map){
       final preset=migrateLook(output,catalog)..removeWhere((key,_)=>_framing.contains(key));
       if(catalog['Color'][preset['Color']]=='')preset['Color']=0;
@@ -177,7 +175,6 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
   Map tags={};
   final history=<Map<String,num>>[];
   final shelf=_Shelf();
-  bool cardPressed=false;
   bool showOriginal=false;
   int drawerLevel=1;
   double? drawerDrag;
