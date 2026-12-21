@@ -10,9 +10,8 @@ class _CalibrationWizard extends StatefulWidget{
 }
 class _CalibrationWizardState extends State<_CalibrationWizard>{
   bool professional=false,busy=false;
-  int step=0; // prepare, transfer 1, capture 1, transfer 2, capture 2, validate, save
+  int step=0; // prepare, transfer 1, capture 1, transfer 2, capture 2, retired validation step, save
   Int32List? first;
-  bool validationSent=false,validated=false;
   @override void initState(){
     super.initState();
     try{
@@ -21,15 +20,13 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
       professional=data['professional']==true;
       first=data['first'] is List?Int32List.fromList((data['first'] as List).cast<int>()):null;
       step=(data['step'] as int).clamp(0,6);
+      if(step==5)step=6; // Earlier builds already applied the calibration before validation.
       if((step==3||step==4)&&(!professional||first?.length!=51)){step=0;first=null;}
-      validationSent=data['validationSent']==true;
-      validated=data['validated']==true;
     }catch(_){step=0;first=null;professional=false;}
   }
   Future<void> persist()async{
     final stored=await bridge.invokeMethod<bool>('calibrationDraft',jsonEncode({
       'step':step,'professional':professional,if(first!=null)'first':first!.toList(),
-      'validationSent':validationSent,'validated':validated,
     }));
     if(stored!=true)throw StateError(tr('Could not save calibration session'));
   }
@@ -47,23 +44,19 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
   Future<void> transfer(int page)async{
     final bytes=await bridge.invokeMethod<Uint8List>('chart',page);
     if(!mounted||bytes==null)throw StateError(tr('Could not prepare chart'));
-    final sent=await openPage<bool>(context,Review(bytes,page==2?'Independent validation sheet':
+    final sent=await openPage<bool>(context,Review(bytes,
       professional?'Calibration chart · Sheet ${page+1}':'Calibration chart'));
     if(sent!=true||!mounted)return;
-    if(page==2){setState(()=>validationSent=true);await persist();}
-    else{await advance(page==0?2:4);}
+    await advance(page==0?2:4);
   }
   Future<void> capture(int page,String mode)async{
-    final scan=await bridge.invokeMethod<Map>(mode,page==2?2:professional?page:-2);
+    final scan=await bridge.invokeMethod<Map>(mode,professional?page:-2);
     if(scan==null)return;
     try{
       if(!mounted)return;
-      final accepted=await openPage<bool>(context,ChartReview(scan,requiredPage:page==2||professional?page:null));
+      final accepted=await openPage<bool>(context,ChartReview(scan,requiredPage:professional?page:null));
       if(accepted!=true||!mounted)return;
-      if(page==2){
-        final confirmed=await openPage<bool>(context,_ValidationReport(widget.banks,confirm:true));
-        if(confirmed==true&&mounted){setState(()=>validated=true);await persist();}
-      }else if(professional&&page==0){
+      if(professional&&page==0){
         final measured=await bridge.invokeMethod<Int32List>('acceptSheet');
         if(measured==null||measured.length!=51)throw StateError(tr('Measure all patches on sheet 1.'));
         first=measured;
@@ -74,7 +67,7 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
           await bridge.invokeMethod<bool>('apply',true);
         if(installed!=true)throw StateError(tr('Could not apply calibration'));
         first=null;
-        await advance(5);
+        await advance(6);
       }
     }finally{await bridge.invokeMethod('releaseScan');}
   }
@@ -85,7 +78,7 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Restart')))]));
     if(ok!=true||!mounted)return;
-    setState((){step=0;first=null;validated=false;validationSent=false;});
+    setState((){step=0;first=null;});
     if(await bridge.invokeMethod<bool>('calibrationDraft')!=true)throw StateError(tr('Could not save calibration session'));
   }
   Future<void> finish({bool save=false})async{
@@ -109,12 +102,12 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
     const SizedBox(height:12),
     action('Photograph chart',Icons.photo_camera_outlined,()=>capture(page,'camera'),primary:true),
     action('Choose chart photo',Icons.photo_library_outlined,()=>capture(page,'sample')),
-    if(page!=2)action('Transfer chart again',Icons.nfc,()=>transfer(page)),
+    action('Transfer chart again',Icons.nfc,()=>transfer(page)),
   ];
   @override Widget build(BuildContext context){
-    final stages=professional?[0,1,2,3,4,5,6]:[0,1,2,5,6];
+    final stages=professional?[0,1,2,3,4,6]:[0,1,2,6];
     final labels={0:'Preparation',1:'Transfer sheet 1',2:'Capture sheet 1',
-      3:'Transfer sheet 2',4:'Capture sheet 2',5:'Independent validation',6:'Save calibration'};
+      3:'Transfer sheet 2',4:'Capture sheet 2',6:'Save calibration'};
     final position=stages.indexOf(step).clamp(0,stages.length-1);
     final theme=Theme.of(context).textTheme;
     return PopScope(canPop:!busy,child:Scaffold(
@@ -145,19 +138,9 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
             action('Chart is already displayed',Icons.check,()=>advance(step==1?2:4)),
           ],
           if(step==2||step==4)...captureActions(step==2?0:1),
-          if(step==5)...[
-            Text(tr('Calibration applied. Optionally measure unseen mixtures to check its accuracy.')),
-            if(!validationSent)action('Review validation sheet',Icons.grid_on,()=>transfer(2),primary:true),
-            if(!validationSent)action('Chart is already displayed',Icons.check,()async{
-              setState(()=>validationSent=true);await persist();}),
-            if(validationSent)...captureActions(2),
-            if(validated)Text(tr('Validation measurements reviewed.')),
-            action(validated?'Continue':'Skip validation',Icons.arrow_forward,()=>advance(6)),
-          ],
           if(step==6)...[
             Icon(Icons.check_circle_outline,color:_accentInk,size:48),
             Text(tr(professional?'Professional calibration applied':'Standard calibration applied'),style:theme.titleMedium),
-            Text(tr(validated?'Independent validation reviewed.':'Independent validation not completed.')),
             const SizedBox(height:12),
             action('Save calibration profile',Icons.bookmark_add_outlined,()=>finish(save:true),primary:true),
             action('Finish without saving a profile',Icons.done,()=>finish()),

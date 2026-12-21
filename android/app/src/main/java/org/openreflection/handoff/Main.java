@@ -1180,10 +1180,7 @@ public class Main extends Activity {
     matWhite(p,v.mat,width);
     if(canvas!=null)canvas.recycle();
     if(ticket>=0&&ticket!=current.getAsInt())return null;
-    MappedMemo mapped=cache!=null&&v.marks.isEmpty()?cache.mapped:null;
-    Object stage=mapped==null?null:Arrays.asList(cache.preparedKey,v.local==null?null:v.local.cacheKey(),v.oled,v.mat);
-    if(mapped!=null)mapped.hit=false;
-    byte[] packed=v.pc?Render.raster(p,5,v.strength,v.edge):v.renderColor(p,profiles,Studio.PAPER,mapped,stage);
+    byte[] packed=v.pc?Render.raster(p,5,v.strength,v.edge):v.renderColor(p,profiles,Studio.PAPER);
     if(v.mat>0)for(int y=0;y<height;y++){
      if(y<v.mat||y>=height-v.mat)Arrays.fill(packed,y*stride,(y+1)*stride,(byte)17);
      else{Arrays.fill(packed,y*stride,y*stride+v.mat/2,(byte)17);Arrays.fill(packed,(y+1)*stride-v.mat/2,(y+1)*stride,(byte)17);}
@@ -1535,7 +1532,7 @@ public class Main extends Activity {
   LinearLayout actions=row(page);actions.setGravity(Gravity.CENTER);
   linkStyle(chip(actions,"Cancel",false,d::dismiss));
   Button apply=chip(actions,"Apply",true,()->{
-   if(sample[0]==null||sample[0].page>0||sample[0].colors.length<6)return;
+   if(sample[0]==null||sample[0].page==1||sample[0].colors.length<6)return;
    int[] colors=sample[0].colors;
    SharedPreferences.Editor e=prefs().edit().putBoolean("measured",true).putBoolean("mix51",colors.length==51).putInt("measurementCount",colors.length);
    for(int k=0;k<CalibrationSheet.PROFESSIONAL;k++){
@@ -1546,10 +1543,10 @@ public class Main extends Activity {
   Runnable review=()->{
    Finder.Result result=sample[0];
    int count=result==null?0:result.colors.length;
-   boolean allowed=count>=6&&result.page<1;
+   boolean allowed=count>=6&&result.page!=1;
    apply.setEnabled(allowed);apply.setAlpha(allowed?1f:.45f);
    apply.setText(count==0?"Apply":"Apply "+count);
-   if(result!=null)label.setText(result.page==2?"Validation sheet: use the main app Settings.":result.page==1?"Professional sheet 2: use the main app Settings.":result.message);
+   if(result!=null)label.setText(result.page==1?"Professional sheet 2: use the main app Settings.":result.message);
    for(int i=0;i<6;i++)blocks[i].setBackgroundColor(count>=6?result.colors[i]:direct[0]&&i<n[0]?picked[i]:BG);
    photo.invalidate();
   };

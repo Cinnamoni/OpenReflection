@@ -157,7 +157,7 @@ final class PanelFidelity {
         return 5*excessColour/Math.max(1,pixels)+4*halo/Math.max(8,contrastWeight)
             +4*grain/Math.max(1,Math.max(flatArea,pixels*.1));
     }
-    // V2 score: independent normalized criteria, with a shared scene
+    // Comparison details: independent normalized criteria, with a shared scene
     // prior and source evidence. Renormalization is independent of candidate.
     double[] autoCriteria(double overall,double structural,double smooth,Scene scene){
         double colour=.60*overall+.27*regional()+.13*saturationScore();
@@ -169,20 +169,6 @@ final class PanelFidelity {
         double[] metrics={colour,gradientScore(smooth),detail,contrast,noise,neutral};
         for(int i=0;i<metrics.length;i++)metrics[i]=Math.max(0,Math.min(1,metrics[i]));
         return metrics;
-    }
-    double autoScore(double overall,double structural,double smooth,Scene scene){
-        return scoreCriteria(autoCriteria(overall,structural,smooth,scene),scene);
-    }
-    double scoreCriteria(double[] metrics,Scene scene){
-        int[] weights=switch(scene){
-            case NIGHT -> new int[]{26,17,22,22,8,5};
-            case SEASCAPE -> new int[]{28,26,14,15,12,5};
-            case ILLUSTRATION -> new int[]{28,19,27,12,9,5};
-            default -> new int[]{30,20,20,15,10,5};
-        };
-        double sum=0;
-        for(int i=0;i<weights.length;i++)sum+=weights[i]*Math.max(0,Math.min(1,metrics[i]));
-        return Math.max(0,Math.min(100,sum-penalty()));
     }
     double points(double overall,Scene scene){
         return scene.overall*overall+scene.regional*regional()+scene.saturation*saturationScore()

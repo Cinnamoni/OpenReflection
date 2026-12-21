@@ -13,15 +13,12 @@ final class PerformanceCheck {
     static Panel calibration()throws Exception{
         File dir=Files.createTempDirectory("calibration-cache").toFile();
         try{
-            int[] samples=MeasuredEngineCheck.samples(96);
+            int[] samples=CameraLutCheck.samples(96);
             CalibrationCache cache=new CalibrationCache(dir);
             long t=System.nanoTime();Panel cold=cache.cameraTable(samples);double coldMs=ms(t);
             String key=key("camera",samples,Prism.base());
             String modelKey=key("pigment",samples,Prism.base());
-            byte[] coefficients=cache.read(modelKey);
-            check(Arrays.equals(coefficients,PigmentModel.of(samples).cacheBytes()),"Fitted model missing");
-            for(int i=1;i<=3;i++){int[] other=samples.clone();other[9]^=i;PigmentModel.of(other);}
-            check(Arrays.equals(coefficients,PigmentModel.of(samples,cache).cacheBytes()),"Restored model changed coefficients");
+            check(cache.read(modelKey)==null,"Obsolete pigment fit cached");
             // A fresh cache instance, with a producer that must never be called.
             CalibrationCache warmCache=new CalibrationCache(dir);
             t=System.nanoTime();
@@ -59,7 +56,7 @@ final class PerformanceCheck {
         return raw;
     }
     static void proof(){
-        int[] samples=MeasuredEngineCheck.samples(96);
+        int[] samples=CameraLutCheck.samples(96);
         for(int w:new int[]{150,300,600,1200}){
             for(boolean patterned:new boolean[]{false,true}){
                 byte[] raw=raster(w,patterned);
@@ -67,25 +64,15 @@ final class PerformanceCheck {
                     for(int distance:new int[]{0,1,2,3}){
                         boolean ringlet=patterned;
                         int lamp=distance%4;
-                        int[] old=PreviewReference.render(raw,inks,w,lamp,distance,ringlet);
-                        int[] now=PanelPreview.render(raw,inks,w,lamp,distance,ringlet);
-                        check(Arrays.equals(old,now),"Proof mismatch "+w+" "+inks.length+" "+distance+" "+ringlet);
+                        int[] old=Studio.unpack(raw,Arrays.copyOf(inks,6));
+                        LocalEditsReference.simulate(old,w,lamp,distance,ringlet);
+                        int[] now=Studio.unpack(raw,inks);
+                        LocalEdits.simulate(now,w,lamp,distance,ringlet);
+                        check(Arrays.equals(old,now),"Legacy proof mismatch");
                     }
                 }
             }
         }
-        byte[] raw=raster(600,true);PanelPreview.Memo memo=new PanelPreview.Memo();
-        long t=System.nanoTime();int[] old=PreviewReference.render(raw,samples,600,1,3,true);double oldMs=ms(t);
-        t=System.nanoTime();int[] now=PanelPreview.render(raw,samples,600,1,3,true,memo);double newMs=ms(t);
-        check(Arrays.equals(old,now),"Measured proof changed");
-        t=System.nanoTime();int[] relit=PanelPreview.render(raw,samples,600,2,3,true,memo);double lampMs=ms(t);
-        check(memo.proofHit&&memo.baseHit,"Lighting did not reuse mixture");
-        check(Arrays.equals(relit,PreviewReference.render(raw,samples,600,2,3,true)),"Cached lighting changed");
-        PanelPreview.render(raw,samples,600,2,2,true,memo);
-        check(memo.baseHit&&!memo.proofHit,"Distance cache incorrect");
-        PanelPreview.render(raw.clone(),samples,600,2,2,true,memo);
-        check(!memo.baseHit&&!memo.proofHit,"New raster did not invalidate");
-        System.out.printf(Locale.ROOT,"Measured 600×800 proof old %.1f ms; optimized %.1f ms; cached light %.1f ms%n",oldMs,newMs,lampMs);
     }
     // Previously used per-channel integer interpolation, on the original raw grid.
     static final int[] LO=new int[256],OFF=new int[256],WIDTH=new int[256];

@@ -414,15 +414,6 @@ public final class FlutterHome extends TransferHost {
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(CalibrationSheet.chart(m.arguments==null?0:((Number)m.arguments).intValue()));
-        case "validationReport":
-            if(sampledPage!=2||sampled==null||sampled.length!=51||!prefs().getBoolean("measured",false))
-                throw new IllegalStateException("Measure the complete validation sheet first");
-            Map<String,Object> validation=new LinkedHashMap<>();
-            validation.put("My Frame",ValidationChart.report(sampled,PigmentModel.of(paper())));
-            validation.put("Standard reference",ValidationChart.report(sampled,new PigmentModel(Studio.PAPER)));
-            if(m.arguments instanceof String)validation.put("Saved: "+m.arguments,
-                ValidationChart.report(sampled,PigmentModel.of(calibrationProfile((String)m.arguments))));
-            return validation;
         case "acceptSheet":
             if(sampledPage!=0||sampled==null||sampled.length!=51||!DerivedTableBank.validSamples(sampled))
                 throw new IllegalStateException("Measure all patches on V2 sheet 1 first");
@@ -432,7 +423,7 @@ public final class FlutterHome extends TransferHost {
                 throw new IllegalStateException("Measure all patches on V2 sheet 2 first");
             installCalibration(CalibrationSheet.combine((int[])m.arguments,sampled));return true;
         case "apply":
-            if((boolean)m.arguments&&(sampled==null||sampledPage>0))throw new IllegalStateException();
+            if((boolean)m.arguments&&(sampled==null||sampledPage==1))throw new IllegalStateException();
             installCalibration((boolean)m.arguments?sampled:null);return true;
         case "panelSave":
             if(!prefs().getBoolean("measured",false))throw new IllegalStateException();
@@ -558,7 +549,8 @@ public final class FlutterHome extends TransferHost {
                 submit(result,()->{
                     byte[] bytes=target(false);
                     if(!paperProof)return png(bytes,false);
-                    int[] simulated=PanelPreview.render(bytes,paper(),1200,proofLight,proofDistance,ringlet());
+                    int[] simulated=Studio.preview(bytes,paper());
+                    LocalEdits.simulate(simulated,1200,proofLight,proofDistance,ringlet());
                     Bitmap b=Bitmap.createBitmap(simulated,1200,1600,Bitmap.Config.ARGB_8888);
                     ByteArrayOutputStream buf=new ByteArrayOutputStream();
                     b.compress(Bitmap.CompressFormat.PNG,100,buf);b.recycle();return buf.toByteArray();
@@ -827,7 +819,7 @@ public final class FlutterHome extends TransferHost {
         }
         if(ticket!=revision)return null;
         long scaled=System.nanoTime();
-        cache.hit=false;cache.mapped.hit=false;
+        cache.hit=false;
 
         Map<Object,Object> settings=new HashMap<>((Map<?,?>)m.arguments);
         // Display-only choices never alter the six-pigment raster.
@@ -835,7 +827,7 @@ public final class FlutterHome extends TransferHost {
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
         settings.remove("proofSession");settings.remove("proofSlot");settings.remove("previewChannel");settings.remove("previewPriority");
 
-        settings.put("prismRevision",19);
+        settings.put("prismRevision",20);
         settings.put("privatePlus",privatePlus!=null);
         if(v.calibration==SpectraLooks.slot(35)&&bank[SpectraLooks.slot(35)]!=null)
             settings.put("importedLutIdentity",bank[SpectraLooks.slot(35)].contentIdentity());
@@ -867,7 +859,7 @@ public final class FlutterHome extends TransferHost {
             int left=Math.max(v.mat,Math.round(v.x-halfW)),top=Math.max(v.mat,Math.round(v.y-halfH));
             int right=Math.min(width-v.mat,Math.round(v.x+halfW)),bottom=Math.min(height-v.mat,Math.round(v.y+halfH));
             if(Boolean.TRUE.equals(m.argument("autoMetrics"))){
-                double[] metrics=ProofScore.autoMetricsV2(cache.pixels,raw,inks,width,left,top,right,bottom,
+                double[] metrics=ProofScore.autoMetrics(cache.pixels,raw,inks,width,left,top,right,bottom,
                     lamp,distanceSim,ringlet(),PanelFidelity.Scene.from(m.argument("autoScene")));
                 if(Boolean.TRUE.equals(m.argument("autoDetails"))){
                     List<Double> details=new ArrayList<>();
@@ -880,7 +872,8 @@ public final class FlutterHome extends TransferHost {
         }
         boolean simulate=val(m,"paper")==1;
         long processed=System.nanoTime();
-        int[] display=simulate?PanelPreview.render(raw,inks,width,lamp,distanceSim,ringlet(),cache.proof):Studio.unpack(raw,Photo.palette);
+        int[] display=Studio.unpack(raw,simulate?inks:Photo.palette);
+        if(simulate)LocalEdits.simulate(display,width,lamp,distanceSim,ringlet());
         if(gamutWarning){
             // Overlay the nominal six-ink hull on the proof only, before calibration.
             for(int i=0;i<display.length;i++){
@@ -935,7 +928,6 @@ public final class FlutterHome extends TransferHost {
         output.put("width",width);
         output.put("resize",reused?"cached":((scaled-start)/1000000)+" ms");
         output.put("prepared",cache.hit);
-        output.put("mapped",cache.mapped.hit);
         output.put("cached",cached);
         output.put("processing",(processed-scaled)/1000000);
         output.put("display",(System.nanoTime()-processed)/1000000);

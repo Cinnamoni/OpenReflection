@@ -12,7 +12,7 @@ final class ProofScore {
         return metrics(source,proof,width,left,top,right,bottom)[0];
     }
     static double[] metrics(int[] source,int[] proof,int width,int left,int top,int right,int bottom){
-        return compare(source,proof,null,PanelFidelity.Scene.GENERAL,false,width,left,top,right,bottom);
+        return compare(source,proof,null,PanelFidelity.Scene.GENERAL,width,left,top,right,bottom);
     }
 
     // Keep the structural and grain assessment on the raw dots. Compare the
@@ -23,21 +23,12 @@ final class ProofScore {
     }
     static double[] autoMetrics(int[] source,byte[] raw,int[] inks,int width,
             int left,int top,int right,int bottom,int lamp,int distance,boolean ringlet,PanelFidelity.Scene scene){
-        int[] display=PanelPreview.render(raw,inks,width,lamp,distance,ringlet);
-        return compare(source,Studio.unpack(raw,Photo.palette),display,scene,false,width,left,top,right,bottom);
+        int[] display=Studio.unpack(raw,inks);
+        LocalEdits.simulate(display,width,lamp,distance,ringlet);
+        return compare(source,Studio.unpack(raw,Photo.palette),display,scene,width,left,top,right,bottom);
     }
 
-    static double[] autoMetricsV2(int[] source,byte[] raw,int[] inks,int width,
-            int left,int top,int right,int bottom,int lamp,int distance,boolean ringlet,PanelFidelity.Scene scene){
-        // Auto scores perceptible colour mixtures even when the user's
-        // preview is set to inspect individual pigment dots. Keep raw dots
-        // separately for grain and structural checks.
-        int viewing=inks.length>6?Math.max(width<=150?3:2,distance):distance;
-        int[] display=PanelPreview.render(raw,inks,width,lamp,viewing,ringlet);
-        return compare(source,Studio.unpack(raw,Photo.palette),display,scene,true,width,left,top,right,bottom);
-    }
-
-    private static double[] compare(int[] source,int[] proof,int[] display,PanelFidelity.Scene scene,boolean v2,int width,
+    private static double[] compare(int[] source,int[] proof,int[] display,PanelFidelity.Scene scene,int width,
             int left,int top,int right,int bottom){
         double panelError=0,chroma=0,missing=0;
         int height=source.length/width;
@@ -147,17 +138,12 @@ final class ProofScore {
         double score=100*Math.min(1,Math.max(0,fidelity-penalty-.18*missing/pixels));
         if(panel!=null)score=Math.max(0,.24*score+panel.points(Math.exp(-4*panelError/pixels),scene)-panel.penalty());
         double smooth=1-.65*grain/pixels-.25*slopes/Math.max(1,pairs)-.10*spots/Math.max(flats,pixels*.1);
-        double[] criteria=null;
+        if(panel!=null)smooth=.75*smooth+.25*panel.gradientScore(smooth);
+        // Retain the later comparison UI diagnostics without changing legacy ranking.
         if(panel!=null){
-            if(v2){
-                double overall=Math.exp(-4*panelError/pixels);
-                criteria=panel.autoCriteria(overall,structure/pixels,smooth,scene);
-                score=panel.scoreCriteria(criteria,scene);
-            }
-            smooth=.75*smooth+.25*panel.gradientScore(smooth);
+            double[] details=panel.autoCriteria(Math.exp(-4*panelError/pixels),structure/pixels,smooth,scene);
+            return new double[]{score,smooth,chroma/pixels,details[0],details[1],details[2],details[3],details[4],details[5]};
         }
-        if(criteria!=null)return new double[]{score,smooth,chroma/pixels,
-            criteria[0],criteria[1],criteria[2],criteria[3],criteria[4],criteria[5]};
         return new double[]{score,smooth,chroma/pixels};
     }
 }

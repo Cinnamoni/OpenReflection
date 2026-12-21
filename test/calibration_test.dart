@@ -105,11 +105,11 @@ void main(){
     expect(installations,0);expect(jsonDecode(draft)['step'],3);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await tap('Resume calibration wizard');
-    expect(find.text('4 / 7 · Transfer sheet 2'),findsOneWidget);
+    expect(find.text('4 / 6 · Transfer sheet 2'),findsOneWidget);
     await tap('Chart is already displayed');await tap('Choose chart photo');
     await tap('Apply Professional calibration');
     expect(installations,1);
-    await tap('Skip validation');await tap('Finish without saving a profile');
+    expect(find.text('Professional calibration applied'),findsOneWidget);await tap('Finish without saving a profile');
     expect(draft,isEmpty);expect(find.text('96 measured colours · Professional'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });

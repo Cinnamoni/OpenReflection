@@ -130,12 +130,10 @@ final class Panel {
   for(int s=0;s<=16;s+=8)
    if(((samples[1]>>>s)&255)-((samples[0]>>>s)&255)<40)
     throw new IllegalArgumentException("Retake the chart in even light");
-  OpenInk fit=samples.length==6?new OpenInk(samples):null;
-  PigmentModel model=fit==null?PigmentModel.of(samples):null;
+  OpenInk fit=new OpenInk(samples);
   byte[] out=data.clone();
   for(int p=MAP;p<INDEX;p+=3){
-   int c=model==null?fit.target(data[p]&255,data[p+1]&255,data[p+2]&255):
-       model.coverageTarget(0xff000000|(data[p]&255)<<16|(data[p+1]&255)<<8|(data[p+2]&255));
+   int c=fit.target(data[p]&255,data[p+1]&255,data[p+2]&255);
    out[p]=(byte)(c>>16);out[p+1]=(byte)(c>>8);out[p+2]=(byte)c;
   }
   return new Panel(out,neutralGuard,null,true,true);

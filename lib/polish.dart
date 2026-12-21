@@ -51,7 +51,7 @@ const _nb=<String,String>{
   'Guided calibration':'Veiledet kalibrering',
   'Start calibration wizard':'Start kalibreringsveiviser',
   'Resume calibration wizard':'Fortsett kalibreringsveiviser',
-  'Guided transfer, capture, verification and saving.':'Veiledet overføring, fotografering, kontroll og lagring.',
+  'Guided transfer, capture and saving.':'Veiledet overføring, fotografering og lagring.',
   'Manual calibration mode':'Manuell kalibrering',
   'Calibration progress':'Kalibreringsfremdrift',
   'Preparation':'Forberedelse',
