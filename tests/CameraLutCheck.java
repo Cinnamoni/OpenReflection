@@ -75,7 +75,7 @@ final class CameraLutCheck {
                 Panel standard=Prism.base();
                 for(int i=0;i<262144;i++){
                     int old=standard.node(i);
-                    assert original.node(i)==(fit==null?model.target(old):fit.target(old>>16&255,old>>8&255,old&255));
+                    assert original.node(i)==(fit==null?model.coverageTarget(old):fit.target(old>>16&255,old>>8&255,old&255));
                     assert original.choose(i)==standard.choose(i);
                     assert original.mapped(coordinate(i))==original.node(i):"Exact grid node "+i;
                     assert restored.node(i)==original.node(i);

@@ -141,9 +141,15 @@ final class PigmentModel {
     }
     // Cache a compact inverse, sampled at 17^3 vertices. Each candidate is the
     // actual ink coverage of Standard's uniform-field reference diffuser.
-    private volatile int[] inverse;
+    private volatile int[] inverse,coverageInverse;
+    // Standard's virtual RGB describes diffuser coverage. Keep most of the
+    // linear white fraction, with a modest contrast roll-off for dark tones.
+    private static int paperTone(int v){
+        return CalibrationSheet.encoded(Math.pow(v/255.,1.22));
+    }
     private static final int N=17;
-    private synchronized int[] inverse(){
+    private synchronized int[] inverse(boolean coverage){
+        int[] inverse=coverage?coverageInverse:this.inverse;
         if(inverse!=null)return inverse;
         int n=N*N*N;
         int[] virtual=new int[n],counts=new int[6],out=new int[n];
@@ -153,15 +159,28 @@ final class PigmentModel {
             InkModel.separate(virtual[i],counts);
             lab[i]=Colour.lab(relative(counts));
         }
+        PigmentModel reference=coverage?new PigmentModel(Studio.PAPER):null;
         MeasuredGamut gamut=new MeasuredGamut(lab);
         for(int i=0;i<n;i++){
             // Not cancellable: the complete immutable inverse is reused
             // across preview, rendering and exports, never publish a partial grid.
             int c=virtual[i];
             if(Cartoon.spread(Ultra.ch(c,16),Ultra.ch(c,8),Ultra.ch(c,0))==0){
-                out[i]=neutral(c&255);continue;
+                out[i]=neutral(coverage?paperTone(c&255):c&255);continue;
             }
-            double[] target=gamut.compress(Colour.lab(c));
+            double[] goal=Colour.lab(c);
+            if(coverage){
+                // Anchor lightness to the reference panel under the same ink
+                // coverage. Preserve the requested hue before gamut compression.
+                InkModel.separate(c,counts);
+                double light=Colour.lab(reference.relative(counts))[0];
+                int y=paperTone(Quality.luma(c));
+                double grey=Colour.lab(Ultra.rgb(y,y,y))[0];
+                double colour=SpectraLooks.ramp(Cartoon.spread(Ultra.ch(c,16),Ultra.ch(c,8),Ultra.ch(c,0))/64.);
+                double balanced=.8*light+.2*Math.cbrt(Quality.luma(c)/255.);
+                goal[0]=grey+(balanced-grey)*colour;
+            }
+            double[] target=gamut.compress(goal);
             double best=Double.POSITIVE_INFINITY;int pick=0;
             for(int j=0;j<n;j++){
                 double[] q=lab[j];
@@ -170,12 +189,13 @@ final class PigmentModel {
                 // metameric mixtures; maintain source hue in measured OKLab.
                 int v=virtual[j];
                 double dr=(Ultra.ch(v,16)-Ultra.ch(c,16))/255.,dg=(Ultra.ch(v,8)-Ultra.ch(c,8))/255.,db=(Ultra.ch(v,0)-Ultra.ch(c,0))/255.;
-                double error=l*l+1.25*(a*a+b*b)+.001*(dr*dr+dg*dg+db*db);
+                double error=(coverage?2.:1.)*l*l+1.25*(a*a+b*b)+.001*(dr*dr+dg*dg+db*db);
                 if(error<best){best=error;pick=j;}
             }
             out[i]=virtual[pick];
         }
-        inverse=out;return out;
+        if(coverage)coverageInverse=out;else this.inverse=out;
+        return out;
     }
     private int neutral(int desired){
         if(desired==0||desired==255)return Ultra.rgb(desired,desired,desired);
@@ -188,10 +208,12 @@ final class PigmentModel {
         }
         return Ultra.rgb(best,best,best);
     }
-    int target(int c){
+    int target(int c){return lookup(c,false);}
+    int coverageTarget(int c){return lookup(c,true);}
+    private int lookup(int c,boolean coverage){
         int r=Ultra.ch(c,16),g=Ultra.ch(c,8),b=Ultra.ch(c,0);
         for(int i=0;i<6;i++)if(c==Photo.palette[i])return c;
-        int[] grid=inverse;if(grid==null)grid=inverse();
+        int[] grid=coverage?coverageInverse:inverse;if(grid==null)grid=inverse(coverage);
         int x=Math.min(15,r*16/255),y=Math.min(15,g*16/255),z=Math.min(15,b*16/255);
         int rx=r*16-x*255,gy=g*16-y*255,bz=b*16-z*255;
         int red=0,green=0,blue=0; // use long below to retain exact rounding
@@ -205,11 +227,12 @@ final class PigmentModel {
         // Neutral ink guard: use the 1D inverse on the diagonal, then feather
         // near-neutral targets into the full 3D inverse.
         int span=Cartoon.spread(r,g,b),l=Quality.luma(c);
-        if(span<24){
+        int guard=coverage?12:0;
+        if(span<guard+24){
             int u=Math.min(15,l*16/255),f=l*16-u*255;
             int a=grid[(u*N+u)*N+u]&255,d=grid[((u+1)*N+u+1)*N+u+1]&255;
             int grey=(a*(255-f)+d*f+127)/255;
-            double w=SpectraLooks.ramp(span/24.);
+            double w=SpectraLooks.ramp((span-guard)/24.);
             red=(int)Math.round(grey+(red-grey)*w);green=(int)Math.round(grey+(green-grey)*w);blue=(int)Math.round(grey+(blue-grey)*w);
         }
         return Ultra.rgb(red,green,blue);

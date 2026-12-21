@@ -135,7 +135,7 @@ final class Panel {
   byte[] out=data.clone();
   for(int p=MAP;p<INDEX;p+=3){
    int c=model==null?fit.target(data[p]&255,data[p+1]&255,data[p+2]&255):
-       model.target(0xff000000|(data[p]&255)<<16|(data[p+1]&255)<<8|(data[p+2]&255));
+       model.coverageTarget(0xff000000|(data[p]&255)<<16|(data[p+1]&255)<<8|(data[p+2]&255));
    out[p]=(byte)(c>>16);out[p+1]=(byte)(c>>8);out[p+2]=(byte)c;
   }
   return new Panel(out,neutralGuard,null,true,true);
