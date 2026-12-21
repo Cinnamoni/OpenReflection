@@ -1198,7 +1198,7 @@ public class Main extends Activity {
   advanced=prefs().getBoolean("advanced",false);
   calibrated=prefs().getBoolean("measured",false);
   paperOn=prefs().getBoolean("paperChosen",false)&&prefs().getBoolean("paper",false);
-  int[] a=Arrays.copyOf(Studio.PAPER,calibrated&&prefs().getBoolean("mix51",false)?51:6);
+  int[] a=Arrays.copyOf(Studio.PAPER,calibrated?CalibrationPreferences.count(prefs()):6);
   for(int i=0;i<a.length;i++)a[i]=prefs().getInt("ink"+i,a[i]);
   paper=a;
  }
@@ -1448,7 +1448,7 @@ public class Main extends Activity {
   progress.setText("Preparing image…");
   work.execute(()->{
    try{
-    byte[] raw=file==null?LabSheet.chart():Studio.read(file);
+    byte[] raw=file==null?CalibrationSheet.chart(0):Studio.read(file);
     Bitmap b=display(raw);byte[] encoded=new Photo().encode(raw);
     screen.post(()->{
      if(isDestroyed())return;
@@ -1461,19 +1461,19 @@ public class Main extends Activity {
  private void camera(){
   try{
    Capture.file(this).delete();
-   startActivityForResult(new Intent(this,CalibrationCamera.class),35);
+   startActivityForResult(new Intent(this,CalibrationCamera.class).putExtra("chartPage",-2),35);
   }catch(RuntimeException e){toast("Camera unavailable. Use Choose photo.");calibrate();}
  }
  private void calibrate(){
   LinearLayout list=new LinearLayout(this);android.app.Dialog d=sheet("Camera calibration",list);
-  line(list,calibrated?(paper.length==51?"51 measured colours active":"6 measured colours active"):"Using default colours",17).setTextColor(ACC);
-  line(list,"1   Load the new 51-colour grid with four circular targets. Older charts will not work. This replaces your current edit. Press Send and tap the frame to replace its picture.",16);
+  line(list,calibrated?(paper.length+" measured colours active"):"Using default colours",17).setTextColor(ACC);
+  line(list,"1   Load the V2 60-patch Standard grid. For two-sheet Professional calibration, use Settings in the main app. This replaces your current edit. Press Send and tap the frame to replace its picture.",16);
   flexible(chip(row(list),"Load chart",true,()->{d.dismiss();loadFinished(null);}),1);
   line(list,"2   Wait for the refresh. Keep all four targets visible in even light. The camera will capture automatically when the chart is steady. You can also capture manually.",16);
   flexible(chip(row(list),"Open camera",true,()->{d.dismiss();camera();}),1);
   flexible(chip(row(list),"Choose photo",false,()->{d.dismiss();startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),8);}),1);
   line(list,"3   The app finds the targets automatically after capture. Check the dots land inside the patches, then tap Apply. If alignment fails, choose 6 inks and tap the solid colours in the first row. This skips the mixture checks.",15).setTextColor(MUTED);
-  chip(row(list),"Reset calibration",false,()->{SharedPreferences.Editor e=prefs().edit().remove("measured").remove("mix51");for(int k=0;k<51;k++)e.remove("ink"+k);e.apply();d.dismiss();thumbnails.evictAll();updatePaper();toast("Default colours restored");});
+  chip(row(list),"Reset calibration",false,()->{SharedPreferences.Editor e=prefs().edit().remove("measured").remove("mix51").remove("measurementCount");for(int k=0;k<CalibrationSheet.PROFESSIONAL;k++)e.remove("ink"+k);e.apply();d.dismiss();thumbnails.evictAll();updatePaper();toast("Default colours restored");});
   d.show();
  }
  private void sampleChart(android.net.Uri uri){
@@ -1528,10 +1528,10 @@ public class Main extends Activity {
   LinearLayout actions=row(page);actions.setGravity(Gravity.CENTER);
   linkStyle(chip(actions,"Cancel",false,d::dismiss));
   Button apply=chip(actions,"Apply",true,()->{
-   if(sample[0]==null||sample[0].colors.length<6)return;
+   if(sample[0]==null||sample[0].page==1||sample[0].colors.length<6)return;
    int[] colors=sample[0].colors;
-   SharedPreferences.Editor e=prefs().edit().putBoolean("measured",true).putBoolean("mix51",colors.length==51);
-   for(int k=0;k<51;k++){
+   SharedPreferences.Editor e=prefs().edit().putBoolean("measured",true).putBoolean("mix51",colors.length==51).putInt("measurementCount",colors.length);
+   for(int k=0;k<CalibrationSheet.PROFESSIONAL;k++){
     if(k<colors.length)e.putInt("ink"+k,colors[k]);else e.remove("ink"+k);
    }
    e.apply();d.dismiss();thumbnails.evictAll();updatePaper();toast(colors.length+" colours saved for future renders");
@@ -1539,9 +1539,10 @@ public class Main extends Activity {
   Runnable review=()->{
    Finder.Result result=sample[0];
    int count=result==null?0:result.colors.length;
-   apply.setEnabled(count>=6);apply.setAlpha(count>=6?1f:.45f);
+   boolean allowed=count>=6&&result.page!=1;
+   apply.setEnabled(allowed);apply.setAlpha(allowed?1f:.45f);
    apply.setText(count==0?"Apply":"Apply "+count);
-   if(result!=null)label.setText(result.message);
+   if(result!=null)label.setText(result.page==1?"Professional sheet 2: use the main app Settings.":result.message);
    for(int i=0;i<6;i++)blocks[i].setBackgroundColor(count>=6?result.colors[i]:direct[0]&&i<n[0]?picked[i]:BG);
    photo.invalidate();
   };

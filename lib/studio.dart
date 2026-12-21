@@ -106,7 +106,7 @@ class _ReviewState extends State<Review>{
           if(locked&&!preparing&&label.startsWith('Move your phone'))Text(tr('Move your phone away from the NFC corner')),
           if(!locked&&!done&&epoch>0)Text(tr('Check Bluetooth and NFC, then send again with a fresh tap.')),
           if(tap||eta!=null||done)Padding(padding:const EdgeInsets.only(top:5),
-            child:Text(tr(done?(widget.title=='Calibration chart'?
+            child:Text(tr(done?(widget.title.startsWith('Calibration chart')?
               'Wait for the refresh, then return to Calibration to photograph the chart.':
               'Allow the frame to finish refreshing.'):tap?
               'Hold the back of your phone against the NFC mark until it vibrates.':eta!),
@@ -356,11 +356,17 @@ class _Split extends CustomClipper<Path>{
 class ChartReview extends StatefulWidget{
   final Map data;
   final Map<String,num>? edit;
-  const ChartReview(this.data,{super.key,this.edit});
+  final int? requiredPage;
+  const ChartReview(this.data,{super.key,this.edit,this.requiredPage});
   @override State<ChartReview> createState()=>_ChartReviewState();
 }
 class _ChartReviewState extends State<ChartReview>{
-  late Int32List? colors=widget.data['colors'];
+  late Map report=Map.of(widget.data);
+  Int32List? get colors=>report['colors'] as Int32List?;
+  int get page=>(report['page'] as int?)??-1;
+  bool get correctPage=>widget.requiredPage==null?page!=1:page==widget.requiredPage;
+  bool get fullRequired=>widget.requiredPage!=null;
+  void clearReport()=>report={};
   final taps=<Offset>[];
   bool direct=false,working=false;
   List<String> get names=>direct?['black','white','yellow','red','blue','green']:
@@ -385,15 +391,15 @@ class _ChartReviewState extends State<ChartReview>{
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>working=false);}
   }
-  void reset(bool six)=>setState((){taps.clear();colors=null;direct=six;});
+  void reset(bool six)=>setState((){taps.clear();clearReport();direct=six;});
   Future<void> sample(Offset p)async{
     if(working||taps.length>=names.length)return;
-    setState((){colors=null;taps.add(p);});
+    setState((){clearReport();taps.add(p);});
     if(taps.length!=names.length)return;
     setState(()=>working=true);
     try{
-      final result=await bridge.invokeMethod<Int32List>('manual',[for(final t in taps)...[t.dx,t.dy]]);
-      if(mounted)setState(()=>colors=result);
+      final result=await bridge.invokeMethod<Map>('manual',[for(final t in taps)...[t.dx,t.dy]]);
+      if(mounted&&result!=null)setState(()=>report=result);
     }catch(e){if(mounted){taps.removeLast();notice(context,e);}}
     finally{if(mounted)setState(()=>working=false);}
   }
@@ -401,8 +407,17 @@ class _ChartReviewState extends State<ChartReview>{
     final valid=(colors?.length??0)>=6;
     final contrast=valid&&[0,8,16].every((s)=>
       ((colors![1]>>s)&255)-((colors![0]>>s)&255)>=40);
+    final canApply=contrast&&correctPage&&(!fullRequired||colors!.length==51)&&!working;
+    final points=(report['points'] as Float64List?)??Float64List(0);
+    final scores=(report['confidence'] as Int32List?)??Int32List(0);
+    final quality=(report['quality'] as Int32List?)??Int32List(0);
+    final status=working?'Checking…':!correctPage&&report.containsKey('page')?
+      'Wrong sheet. Send and photograph ${widget.requiredPage==1?'sheet 2':'sheet 1'} instead.':
+      (report['message'] as String?) ??
+      (direct?'Tap the ${names[math.min(taps.length,names.length-1)]} square in the first row':
+        'Tap the centre of the ${names[math.min(taps.length,names.length-1)]} ring');
     return Scaffold(appBar:AppBar(title:const Text('Check colours'),actions:[
-        if(widget.edit!=null)TextButton(onPressed:contrast&&!working?compare:null,child:const Text('Preview photo')),
+        if(widget.edit!=null)TextButton(onPressed:canApply?compare:null,child:const Text('Preview photo')),
       ]),body:SafeArea(
       child:Padding(padding:const EdgeInsets.all(_inset),child:Column(children:[
         Expanded(child:Center(child:AspectRatio(aspectRatio:widget.data['ratio'],
@@ -410,24 +425,60 @@ class _ChartReviewState extends State<ChartReview>{
             Offset(d.localPosition.dx/box.maxWidth,d.localPosition.dy/box.maxHeight)),
             child:Stack(fit:StackFit.expand,children:[
               Image.memory(widget.data['photo'],fit:BoxFit.fill),
+              for(int i=0;i<points.length~/2;i++)
+                Positioned(left:points[2*i]*box.maxWidth-3,top:points[2*i+1]*box.maxHeight-3,
+                  child:IgnorePointer(child:Container(width:6,height:6,decoration:BoxDecoration(
+                    shape:BoxShape.circle,color:i<scores.length&&scores[i]<55?Colors.orange:Colors.white,
+                    border:Border.all(color:Colors.black))))),
               for(final p in taps)Positioned(left:p.dx*box.maxWidth-8,top:p.dy*box.maxHeight-8,
                 child:const Icon(Icons.adjust,size:16,color:Colors.cyan)),
             ])))))),
         const SizedBox(height:12),
-        Text(working?'Checking…':valid&&!contrast?'Too little contrast. Retake the chart or mark the rings again.':valid?'${colors!.length} colours detected. Verify the six inks before applying.':
-          direct?'Tap the ${names[taps.length]} square in the first row':
-          'Tap the centre of the ${names[taps.length]} ring',textAlign:TextAlign.center),
-        if(valid)Row(children:[for(final c in colors!.take(6))Expanded(child:Container(height:36,color:Color(c)))]),
-        if(valid)_PanelReport(colors!),
+        Text(status,textAlign:TextAlign.center,maxLines:3,overflow:TextOverflow.ellipsis),
+        if(valid)Row(children:[for(final c in colors!.take(6))Expanded(child:Container(height:28,color:Color(c)))]),
+        if(quality.length==4)_CalibrationQuality(quality,scores)
+        else if(valid)_PanelReport(colors!),
         Row(mainAxisAlignment:MainAxisAlignment.center,children:[
           TextButton(onPressed:working?null:()=>reset(false),child:const Text('4 rings')),
-          TextButton(onPressed:working?null:()=>reset(true),child:const Text('6 inks')),
-          IconButton(onPressed:working||taps.isEmpty?null:()=>setState((){taps.removeLast();colors=null;}),
+          if(!fullRequired)TextButton(onPressed:working?null:()=>reset(true),child:const Text('6 inks')),
+          IconButton(onPressed:working||taps.isEmpty?null:()=>setState((){taps.removeLast();clearReport();}),
             icon:const Icon(Icons.undo_outlined)),
         ]),
-        FilledButton(onPressed:contrast&&!working?()=>Navigator.pop(context,true):null,child:const Text('Apply calibration')),
+        FilledButton(onPressed:canApply?()=>Navigator.pop(context,true):null,
+          child:Text(widget.requiredPage==0?'Accept sheet 1 and continue':widget.requiredPage==1?
+            'Apply Professional calibration':'Apply calibration')),
       ]))));
   }
+}
+
+class _CalibrationQuality extends StatelessWidget {
+  final Int32List quality,scores;
+  const _CalibrationQuality(this.quality,this.scores);
+  static const labels=['Marker IDs','Lighting','Sampling','Mixtures'];
+  @override Widget build(BuildContext context)=>Column(children:[
+    for(int row=0;row<2;row++)Row(children:[
+      for(int i=row*2;i<row*2+2;i++)Expanded(child:Padding(
+        padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('${labels[i]} · ${quality[i]}/100',style:Theme.of(context).textTheme.labelSmall),
+          LinearProgressIndicator(value:quality[i]/100,
+            color:quality[i]<55?Colors.orange:null),
+        ]))),
+    ]),
+    TextButton(onPressed:()=>showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+      title:const Text('Patch confidence'),
+      content:SizedBox(width:320,child:SingleChildScrollView(child:Column(children:[
+        const Text('Heuristic camera consistency scores, not absolute colour accuracy. Orange cells may need a retake.'),
+        for(int y=0;y<10;y++)Row(children:[
+          for(int x=0;x<6;x++)Expanded(child:Padding(padding:const EdgeInsets.all(2),
+            child:Container(padding:const EdgeInsets.symmetric(vertical:5),
+              color:scores[y*6+x]<55?Colors.orange.withOpacity(.25):surface,
+              child:Text('${scores[y*6+x]}',textAlign:TextAlign.center)))),
+        ]),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Done'))],
+    )),child:const Text('View patch confidence')),
+  ]);
 }
 
 class _CameraComparison extends StatefulWidget{

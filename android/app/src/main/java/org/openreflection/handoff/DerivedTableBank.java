@@ -21,7 +21,7 @@ final class DerivedTableBank {
     private PanelBank current;
 
     static boolean validSamples(int[] samples){
-        if(samples==null||(samples.length!=6&&samples.length!=51))return false;
+        if(samples==null||!CalibrationSheet.validLength(samples.length))return false;
         for(int s=0;s<=16;s+=8)
             if(((samples[1]>>>s)&255)-((samples[0]>>>s)&255)<40)return false;
         return true;

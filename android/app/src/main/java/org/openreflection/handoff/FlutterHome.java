@@ -138,6 +138,7 @@ public final class FlutterHome extends TransferHost {
     private final Map<Integer,Uri> photos=new HashMap<>();
     private int nextPhoto;
     private int[] sampled,scanPixels;
+    private int sampledPage=-1;
     private int scanWidth,scanHeight;
     private Main.State lastLook;
     private int[] resized;
@@ -164,7 +165,7 @@ public final class FlutterHome extends TransferHost {
         return show(raw);
     }
     private int[] paper(){
-        int[] colors=Arrays.copyOf(Studio.PAPER,prefs().getBoolean("mix51",false)?51:6);
+        int[] colors=Arrays.copyOf(Studio.PAPER,CalibrationPreferences.count(prefs()));
         for(int i=0;i<colors.length;i++)colors[i]=prefs().getInt("ink"+i,colors[i]);
         return colors;
     }
@@ -230,7 +231,7 @@ public final class FlutterHome extends TransferHost {
         return out;
     }
     private Object chartPhoto(Uri uri)throws Exception{
-        sampled=null;
+        sampled=null;sampledPage=-1;
         Bitmap b=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),(decoder,info,s)->{
             decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
             int w=info.getSize().getWidth(),h=info.getSize().getHeight();
@@ -244,10 +245,19 @@ public final class FlutterHome extends TransferHost {
         Map<String,Object> out=new HashMap<>();
         out.put("photo",jpg.toByteArray());out.put("ratio",(double)w/h);
         Finder.Result found=Finder.find(pixels,w,h);
-        if(found!=null){
-            sampled=CalibrationFit.fit(found,scanPixels,scanWidth,scanHeight);out.put("colors",sampled);
-            out.put("message",found.message);
-        }
+        if(found!=null)out.putAll(reviewScan(found));
+        return out;
+    }
+    private Map<String,Object> reviewScan(Finder.Result found){
+        sampled=CalibrationFit.fit(found,scanPixels,scanWidth,scanHeight);
+        sampledPage=found.page;
+        Map<String,Object> out=new HashMap<>();
+        out.put("colors",sampled);out.put("page",sampledPage);
+        out.put("message",found.message);out.put("quality",found.quality);
+        out.put("confidence",found.confidence);
+        double[] points=new double[found.points.length];
+        for(int i=0;i<points.length;i++)points[i]=found.points[i]/(i%2==0?scanWidth:scanHeight);
+        out.put("points",points);
         return out;
     }
     private Object manual(MethodCall m){
@@ -261,17 +271,17 @@ public final class FlutterHome extends TransferHost {
             for(int i=0;i<6;i++)picked[i]=Recovery.spot(scanPixels,scanWidth,scanHeight,taps[2*i],taps[2*i+1]);
             found=new Finder.Result(new float[8],taps,picked);
         }
-        if(found==null||found.colors.length<6)throw new IllegalArgumentException(found==null?"Check ring order and try again":found.message);
-        sampled=CalibrationFit.fit(found,scanPixels,scanWidth,scanHeight);return sampled;
+        if(found==null)throw new IllegalArgumentException("Check ring order and try again");
+        return reviewScan(found);
     }
     private synchronized void installCalibration(int[] colors){
         if(colors!=null&&!DerivedTableBank.validSamples(colors))
             throw new IllegalArgumentException("Retake the calibration chart in even light");
         SharedPreferences.Editor e=prefs().edit();
-        for(int i=0;i<51;i++){
+        for(int i=0;i<CalibrationSheet.PROFESSIONAL;i++){
             if(colors!=null&&i<colors.length)e.putInt("ink"+i,colors[i]);else e.remove("ink"+i);
         }
-        e.putBoolean("measured",colors!=null).putBoolean("mix51",colors!=null&&colors.length==51).apply();
+        e.putBoolean("measured",colors!=null).putBoolean("mix51",colors!=null&&colors.length>=51).putInt("measurementCount",colors==null?6:colors.length).apply();
         resetTables();
     }
     private boolean ringlet(){return "ringlet".equals(prefs().getString("hardware","skipper"));}
@@ -289,12 +299,12 @@ public final class FlutterHome extends TransferHost {
             else edit.remove("camera."+previous);
             org.json.JSONArray saved=new org.json.JSONArray(preferences.getString("camera."+model,"[]"));
             int n=saved.length();
-            if(n!=0&&n!=6&&n!=51)throw new IllegalStateException("Invalid frame calibration");
-            for(int i=0;i<51;i++){
+            if(n!=0&&!CalibrationSheet.validLength(n))throw new IllegalStateException("Invalid frame calibration");
+            for(int i=0;i<CalibrationSheet.PROFESSIONAL;i++){
                 if(i<n)edit.putInt("ink"+i,saved.getInt(i));
                 else edit.remove("ink"+i);
             }
-            edit.putBoolean("measured",n>0).putBoolean("mix51",n==51);
+            edit.putBoolean("measured",n>0).putBoolean("mix51",n>=51).putInt("measurementCount",n==0?6:n);
         }
         // This runs on the worker. Persist model and calibration together.
         boolean stored=edit.commit();
@@ -338,7 +348,7 @@ public final class FlutterHome extends TransferHost {
             replaceSource(projects.open(id));return data;
         }
         case "manual":return manual(m);
-        case "releaseScan":scanPixels=null;sampled=null;return true;
+        case "releaseScan":scanPixels=null;sampled=null;sampledPage=-1;return true;
         case "sheet":return sheet(m);
         case "setAppearance":{
             String theme=(String)m.arguments;
@@ -352,6 +362,7 @@ public final class FlutterHome extends TransferHost {
             Map<String,Object> opts=new HashMap<>();
             for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","officialSupport","startOfficial","highContrast","confirmSend"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
+            opts.put("measurementCount",CalibrationPreferences.count(prefs()));
             opts.put("appearance",prefs().getString("appearance","Dark"));
             opts.put("hardware",prefs().getString("hardware",""));
             opts.put("privatePlus",privatePlus!=null);
@@ -374,9 +385,17 @@ public final class FlutterHome extends TransferHost {
             }
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
-        case "chart":return show(LabSheet.chart());
+        case "chart":return show(CalibrationSheet.chart(m.arguments==null?0:((Number)m.arguments).intValue()));
+        case "acceptSheet":
+            if(sampledPage!=0||sampled==null||sampled.length!=51||!DerivedTableBank.validSamples(sampled))
+                throw new IllegalStateException("Measure all patches on V2 sheet 1 first");
+            return sampled.clone();
+        case "applyProfessional":
+            if(sampledPage!=1||sampled==null||sampled.length!=51)
+                throw new IllegalStateException("Measure all patches on V2 sheet 2 first");
+            installCalibration(CalibrationSheet.combine((int[])m.arguments,sampled));return true;
         case "apply":
-            if((boolean)m.arguments&&sampled==null)throw new IllegalStateException();
+            if((boolean)m.arguments&&(sampled==null||sampledPage==1))throw new IllegalStateException();
             installCalibration((boolean)m.arguments?sampled:null);return true;
         case "panelSave":
             if(!prefs().getBoolean("measured",false))throw new IllegalStateException();
@@ -384,7 +403,7 @@ public final class FlutterHome extends TransferHost {
         case "panelRemove":prefs().edit().remove(panelPrefix()+m.arguments).apply();return true;
         case "panelLoad":{
             org.json.JSONArray values=new org.json.JSONArray(prefs().getString(panelPrefix()+m.arguments,"[]"));
-            if(values.length()!=6&&values.length()!=51)throw new IllegalArgumentException();
+            if(!CalibrationSheet.validLength(values.length()))throw new IllegalArgumentException();
             int[] colors=new int[values.length()];
             for(int i=0;i<colors.length;i++)colors[i]=values.getInt(i);
             installCalibration(colors);return true;
@@ -437,7 +456,7 @@ public final class FlutterHome extends TransferHost {
         switch(m.method){
         case "camera":
             code=723;Capture.file(this).delete();
-            i=new Intent(this,CalibrationCamera.class);break;
+            i=new Intent(this,CalibrationCamera.class).putExtra("chartPage",m.arguments==null?-1:((Number)m.arguments).intValue());break;
         case "sample":code=724;i.setType("image/*");break;
         case "export":
             code=725;extraExport=(boolean)m.arguments;

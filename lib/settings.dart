@@ -26,6 +26,9 @@ class Workspace extends StatefulWidget{
 class _WorkspaceState extends State<Workspace>{
   Map settings={},presets={};
   bool loading=false,initialLoading=true;
+  bool professionalCalibration=false;
+  Int32List? firstCalibrationSheet;
+  int get chartPage=>professionalCalibration&&firstCalibrationSheet!=null?1:0;
   _SettingsCategory? category;
   @override void initState(){super.initState();initialLoad();}
   Future<void> initialLoad()async{
@@ -52,11 +55,24 @@ class _WorkspaceState extends State<Workspace>{
     finally{await bridge.invokeMethod('closeBook');await load();}
   });
   void sample(String cmd)=>task(()async{
-    final scan=await bridge.invokeMethod<Map>(cmd);
+    final page=chartPage;
+    final pro=professionalCalibration;
+    final scan=await bridge.invokeMethod<Map>(cmd,pro?page:-2);
     if(!mounted||scan==null)return;
     try{
-      if(await openPage<bool>(context,ChartReview(scan,edit:widget.edit))==true){
-        await bridge.invokeMethod('apply',true);await load();
+      if(await openPage<bool>(context,ChartReview(scan,edit:pro?null:widget.edit,
+          requiredPage:pro?page:null))==true&&mounted){
+        if(pro&&page==0){
+          final samples=await bridge.invokeMethod<Int32List>('acceptSheet');
+          if(samples==null||samples.length!=51)throw StateError('Measure all patches on sheet 1.');
+          if(mounted)setState(()=>firstCalibrationSheet=samples);
+        }else if(pro){
+          await bridge.invokeMethod('applyProfessional',firstCalibrationSheet!);
+          if(mounted)setState(()=>firstCalibrationSheet=null);
+          await load();
+        }else{
+          await bridge.invokeMethod('apply',true);await load();
+        }
       }
     }finally{await bridge.invokeMethod('releaseScan');}
   });
@@ -102,7 +118,7 @@ class _WorkspaceState extends State<Workspace>{
   bool get calibrationOff=>settings['calibrationOff']==true;
   bool get hasEdit=>widget.edit!=null;
   String get calibrationStatus=>tr(measured?
-    (settings['mix51']==true?'51 measured colours':'6 measured inks'):'Using standard colours');
+    (settings['measurementCount']==96?'96 measured colours · Professional':settings['mix51']==true?'51 measured colours':'6 measured inks'):'Using standard colours');
 
   // Use the same surface, contrast and focus colours as the rest of the editor.
   Widget section(String title,List<Widget> items,{String? description}){
@@ -159,12 +175,14 @@ class _WorkspaceState extends State<Workspace>{
   ];
 
   Future<void> chooseHardware()async{
-    if(await openPage<bool>(context,_FramePicker(current:settings['hardware']))==true&&mounted)await load();
+    if(await openPage<bool>(context,_FramePicker(current:settings['hardware']))==true&&mounted){
+      setState(()=>firstCalibrationSheet=null);await load();
+    }
   }
 
   void reviewChart()=>task(()async{
-    final bytes=await bridge.invokeMethod<Uint8List>('chart');
-    if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Calibration chart'));
+    final bytes=await bridge.invokeMethod<Uint8List>('chart',chartPage);
+    if(mounted&&bytes!=null)await openPage(context,Review(bytes,professionalCalibration?'Calibration chart · Sheet ${chartPage+1}':'Calibration chart'));
   });
 
   void saveCalibration()=>task(()async{
@@ -266,13 +284,27 @@ class _WorkspaceState extends State<Workspace>{
             if(measured&&hasEdit)
               row(Icons.photo_outlined,'Use My Frame on this photo',()=>Navigator.pop(context,'myFrame')),
           ]),
-          section('Calibration chart',[
+          section('Calibration mode',[
+            RadioListTile<bool>(value:false,groupValue:professionalCalibration,
+              title:Text(tr('Standard')),subtitle:Text(tr('One sheet · 60 patches · 51 measured colours')),
+              onChanged:loading?null:(v)=>setState((){professionalCalibration=false;firstCalibrationSheet=null;})),
+            RadioListTile<bool>(value:true,groupValue:professionalCalibration,
+              title:Text(tr('Professional')),subtitle:Text(tr('Two sheets · 120 patches · 96 measured colours')),
+              onChanged:loading?null:(v)=>setState((){professionalCalibration=true;firstCalibrationSheet=null;})),
+          ]),
+          section(professionalCalibration?'Sheet ${chartPage+1} of 2':'Calibration chart',[
+            if(professionalCalibration)ListTile(
+              leading:Icon(chartPage==0?Icons.looks_one_outlined:Icons.check_circle_outline),
+              title:Text(tr(chartPage==0?'Measure the six inks and pair mixtures':'Sheet 1 accepted. Measure triple mixtures.')),
+              subtitle:Text(tr('Your active calibration stays unchanged until both sheets are accepted.'))),
             row(Icons.grid_on,'Review calibration chart',reviewChart,
-              detail:'Send the chart to your frame.'),
+              detail:professionalCalibration&&chartPage==1?'Send sheet 2 to your frame.':'Send the chart to your frame.'),
             row(Icons.photo_camera_outlined,'Photograph chart',()=>sample('camera'),
               detail:'Automatically capture when the four rings are steady.'),
             row(Icons.photo_library_outlined,'Choose chart photo',()=>sample('sample')),
-          ],description:'Wait for the frame to refresh. Keep all four rings visible in even light. Open a photo in the editor to compare Standard and My Frame.'),
+            if(professionalCalibration&&firstCalibrationSheet!=null)
+              row(Icons.restart_alt_outlined,'Restart two-sheet calibration',()=>setState(()=>firstCalibrationSheet=null)),
+          ],description:'Wait for the frame to refresh. Keep all four rings visible in even, diffuse light. Use the same lighting for both sheets.'),
           section('Calibration profiles',[
             if(measured)row(Icons.bookmark_add_outlined,'Save calibration profile',saveCalibration),
             for(final bank in settings['banks']??[])
