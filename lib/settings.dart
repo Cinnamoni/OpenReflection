@@ -8,8 +8,8 @@ enum _SettingsCategory {
   camera('Camera calibration',Icons.photo_camera_outlined),
   library('Photo library',Icons.photo_library_outlined),
   looks('Saved looks',Icons.bookmarks_outlined),
-  creation('Layouts & reading',Icons.dashboard_outlined),
-  help('Help & tools',Icons.help_outline);
+  reading('Reading',Icons.menu_book_outlined),
+  help('Help',Icons.help_outline);
 
   final String title;
   final IconData icon;
@@ -95,6 +95,7 @@ class _WorkspaceState extends State<Workspace>{
     if(await saveLook(context,presets,widget.edit!) && mounted)await load();
   });
 
+  bool get advancedEnabled=>settings['advanced']==true;
   bool get measured=>settings['measured']==true;
   bool get officialEnabled=>settings['officialSupport']==true;
   bool get officialAvailable=>settings['officialAvailable']==true;
@@ -140,29 +141,25 @@ class _WorkspaceState extends State<Workspace>{
     section('General',[
       categoryTile(_SettingsCategory.appearance,tr(appearance.value)),
       categoryTile(_SettingsCategory.frame,_frames[settings['hardware']]??tr('Choose your frame')),
-      categoryTile(_SettingsCategory.editor,tr('Adjustments and test previews')),
+      categoryTile(_SettingsCategory.editor,tr(advancedEnabled?
+        'Advanced adjustments and legacy tools':'Adjustments and test previews')),
     ]),
     section('Colour & calibration',[
       categoryTile(_SettingsCategory.tables,tr('Startup, Official and imported LUTs')),
       categoryTile(_SettingsCategory.camera,calibrationStatus),
     ]),
-    section('Library & creation',[
+    section('Library & reading',[
       categoryTile(_SettingsCategory.library,tr('Favourites and sent photos')),
       categoryTile(_SettingsCategory.looks,tr('Manage and share presets')),
-      categoryTile(_SettingsCategory.creation,tr('Collages and books')),
+      categoryTile(_SettingsCategory.reading,tr('EPUB, CBZ or PDF')),
     ]),
     section('Support',[
-      categoryTile(_SettingsCategory.help,tr('Getting started and Classic Studio')),
+      categoryTile(_SettingsCategory.help,tr('Getting started')),
     ]),
   ];
 
   Future<void> chooseHardware()async{
     if(await openPage<bool>(context,_FramePicker(current:settings['hardware']))==true&&mounted)await load();
-  }
-
-  Future<void> createLayout()async{
-    final made=await openPage<bool>(context,const LayoutEditor());
-    if(made==true&&mounted)Navigator.pop(context,'layout');
   }
 
   void reviewChart()=>task(()async{
@@ -212,7 +209,11 @@ class _WorkspaceState extends State<Workspace>{
         return [
           section('Adjustments',[
             toggle('advanced','Advanced adjustments',Icons.tune,
-              detail:'Show additional editing controls.'),
+              detail:'Show additional editing controls and legacy tools.'),
+          ]),
+          if(advancedEnabled)section('Legacy tools',[
+            row(Icons.more_horiz_outlined,'Classic Studio',()=>bridge.invokeMethod('studio'),
+              detail:'Legacy presets and specialist tools'),
           ]),
           section('Diagnostics',[
             if(widget.proof!=null)
@@ -314,24 +315,17 @@ class _WorkspaceState extends State<Workspace>{
                   }))),
           ]),
         ];
-      case _SettingsCategory.creation:
+      case _SettingsCategory.reading:
         return [
-          section('Layouts',[
-            row(Icons.dashboard_outlined,'Create a layout',createLayout,detail:'Collage · 2–12 photos'),
-          ]),
-          section('Reading',[
+          section('Books',[
             row(Icons.menu_book_outlined,'Open book',()=>reader('book'),detail:'EPUB, CBZ or PDF'),
             if(settings['recent']==true)row(Icons.bookmark_border,'Continue reading',()=>reader('resume')),
           ]),
         ];
       case _SettingsCategory.help:
         return [
-          section('Help',[
+          section('Guides',[
             row(Icons.school_outlined,'Getting started',()=>playTour(context)),
-          ]),
-          section('Advanced tools',[
-            row(Icons.more_horiz_outlined,'Classic Studio',()=>bridge.invokeMethod('studio'),
-              detail:'Legacy presets and specialist tools'),
           ]),
         ];
     }

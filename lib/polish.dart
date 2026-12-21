@@ -3,6 +3,16 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Create':'Opprett',
+  'Single photo':'Ett bilde',
+  '2–12 photos':'2–12 bilder',
+  'No recent projects':'Ingen nylige prosjekter',
+  'Library & reading':'Bibliotek og lesing',
+  'Legacy tools':'Eldre verktøy',
+  'Advanced adjustments and legacy tools':'Avanserte justeringer og eldre verktøy',
+  'Show additional editing controls and legacy tools.':'Vis flere redigeringskontroller og eldre verktøy.',
+  'Books':'Bøker',
+  'Guides':'Veiledninger',
   'Appearance':'Utseende',
   'Frame & transfer':'Ramme og overføring',
   'Editor & rendering':'Redigering og bildebehandling',

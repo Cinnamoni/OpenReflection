@@ -1,66 +1,54 @@
 part of 'main.dart';
 
-// Vector artwork for the empty photo frame on the home screen.
-class _Hills extends CustomPainter {
-  const _Hills();
-  @override void paint(Canvas canvas,Size size){
-    canvas.save();
-    canvas.scale(size.width/100,size.height/72);
-    final paint=Paint()..color=const Color(0xff705398);
-    canvas.drawRect(const Rect.fromLTWH(0,0,100,72),paint);
-    canvas.drawCircle(const Offset(70,20),10,paint..color=const Color(0xffffebcf));
-    canvas.drawPath(Path()..moveTo(0,47)..lineTo(33,17)..lineTo(68,53)..lineTo(100,31)
-      ..lineTo(100,72)..lineTo(0,72)..close(),paint..color=accent);
-    canvas.drawPath(Path()..moveTo(0,37)..quadraticBezierTo(31,70,62,48)
-      ..quadraticBezierTo(86,31,100,40)..lineTo(100,72)..lineTo(0,72)..close(),
-      paint..color=const Color(0xff403253));
-    canvas.drawPath(Path()..moveTo(0,65)..quadraticBezierTo(60,38,100,68)
-      ..lineTo(100,72)..lineTo(0,72)..close(),paint..color=const Color(0xff302c3b));
-    canvas.restore();
-  }
-  @override bool shouldRepaint(_Hills old)=>false;
-}
-
 extension _Gallery on _StudioState {
-  Widget photoCard(BuildContext ctx){
+  Widget homeActions(BuildContext ctx){
     final scheme=Theme.of(ctx).colorScheme;
-    final dark=scheme.brightness==Brightness.dark;
-    final large=projects.isEmpty;
-    return AnimatedScale(scale:cardPressed ? 0.985 : 1,duration:_motion(ctx,150),curve:Curves.easeOutCubic,
-      child:Material(clipBehavior:Clip.antiAlias,
-      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(26),
-        side:BorderSide(color:highContrast?_primaryText:scheme.primary.withAlpha(62))),
-      child:Ink(decoration:BoxDecoration(gradient:LinearGradient(
-        begin:Alignment.topLeft,end:Alignment.bottomRight,
-        colors:highContrast||_oled?[surface,surface]:dark?
-          [_lilacWash,_interactive,surface]:const [Color(0xffede1ff),Colors.white])),
-        child:InkWell(onTap:picking?null:catalog.isEmpty?load:pick,
-          onHighlightChanged:(pressed){if(mounted)setState(()=>cardPressed=pressed);},
-          child:Padding(padding:EdgeInsets.all(large?24:16),child:Column(children:[
-            if(large)...[
-              SizedBox(height:108,width:138,child:Stack(alignment:Alignment.center,children:[
-                Transform.rotate(angle:-.14,child:Container(width:106,height:80,
-                  decoration:BoxDecoration(borderRadius:_cardRadius,color:scheme.primary.withAlpha(95)))),
-                Transform.rotate(angle:.07,child:Container(width:106,height:80,
-                  decoration:const BoxDecoration(color:Colors.white,borderRadius:_cardRadius,
-                    boxShadow:[BoxShadow(color:Colors.black26,blurRadius:14,offset:Offset(0,5))]),
-                  padding:const EdgeInsets.all(4),child:ClipRRect(borderRadius:BorderRadius.circular(12),
-                    child:const CustomPaint(painter:_Hills())))),
-              ])),
-              const SizedBox(height:10),
-              Text(tr('Choose a photo to preview it on E Ink.'),textAlign:TextAlign.center,
-                style:Theme.of(ctx).textTheme.titleMedium),
-              const SizedBox(height:18),
-            ],
-            Container(padding:const EdgeInsets.symmetric(vertical:14,horizontal:12),
-              decoration:BoxDecoration(color:scheme.primary,borderRadius:_cardRadius),
-              child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-                Icon(Icons.add_photo_alternate_outlined,color:scheme.onPrimary),
-                const SizedBox(width:10),
-                Flexible(child:Text(tr('Choose photo'),textAlign:TextAlign.center,
-                  style:Theme.of(ctx).textTheme.titleMedium!.copyWith(color:scheme.onPrimary))),
-              ])),
-          ]))))));
+    final theme=Theme.of(ctx).textTheme;
+    Widget action({required String key,required String label,required String detail,
+      required IconData icon,required VoidCallback? onTap,bool primary=false}){
+      final enabled=onTap!=null;
+      final tinted=primary&&!highContrast&&!_oled;
+      final foreground=enabled?_accentInk:scheme.onSurfaceVariant;
+      return Material(
+        key:ValueKey(key),
+        color:tinted?_lilacWash:surface,
+        shape:RoundedRectangleBorder(borderRadius:_panelRadius,
+          side:BorderSide(color:primary&&enabled?scheme.primary.withAlpha(highContrast?255:105):_hairline)),
+        clipBehavior:Clip.antiAlias,
+        child:InkWell(onTap:onTap,child:Padding(padding:const EdgeInsets.all(16),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Row(children:[
+              Container(width:44,height:44,alignment:Alignment.center,
+                decoration:BoxDecoration(color:primary&&enabled?scheme.primary:_interactive,
+                  borderRadius:BorderRadius.circular(13)),
+                child:Icon(icon,color:primary&&enabled?scheme.onPrimary:foreground,size:26)),
+              const Spacer(),
+              Icon(Icons.arrow_forward_rounded,color:foreground,size:19),
+            ]),
+            const SizedBox(height:18),
+            Text(tr(label),style:theme.titleMedium?.copyWith(
+              color:enabled?scheme.onSurface:scheme.onSurfaceVariant)),
+            const SizedBox(height:4),
+            Text(tr(detail),style:theme.bodySmall),
+          ]))),
+      );
+    }
+    final photo=action(key:'home-choose-photo',label:'Choose photo',detail:'Single photo',
+      icon:Icons.add_photo_alternate_outlined,primary:true,
+      onTap:picking||busy?null:catalog.isEmpty?load:pick);
+    final collage=action(key:'home-create-collage',label:'Create collage',detail:'2–12 photos',
+      icon:Icons.dashboard_outlined,onTap:picking||busy||catalog.isEmpty?null:createCollage);
+    return LayoutBuilder(builder:(context,constraints){
+      final scale=MediaQuery.textScalerOf(context).scale(17)/17;
+      if(constraints.maxWidth<300||scale>1.3){
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          photo,const SizedBox(height:12),collage,
+        ]);
+      }
+      return IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Expanded(child:photo),const SizedBox(width:12),Expanded(child:collage),
+      ]));
+    });
   }
 
   Future<void> fullPreview()async{

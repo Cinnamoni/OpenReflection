@@ -119,20 +119,38 @@ extension _Workbench on _StudioState {
       original=null;texture=null;proof=null;ideas=[];miniatures.clear();editing=false;});
     await refreshProjects();await load();
   }
-  Widget dashboard(BuildContext context)=>ListView(padding:const EdgeInsets.symmetric(vertical:12),children:[
-    photoCard(context),
-    const SizedBox(height:14),
-    group([
-      if(projects.isNotEmpty)rowTile(Icons.play_circle_outline,tr('Continue editing'),picking?null:()=>resumeProject(projects.first[0])),
-      rowTile(Icons.dashboard_outlined,tr('Create collage'),picking||catalog.isEmpty?null:()async{
-        if(await openPage<bool>(context,const LayoutEditor())==true&&mounted)await newPhoto();
-      }),
-    ]),
-    if(projects.isNotEmpty)...[
-      Row(children:[Expanded(child:Text(tr('Recent projects'),style:Theme.of(context).textTheme.titleMedium)),
-        TextButton(onPressed:()async{final id=await openPage<String>(context,_ProjectsPage(projects,tags));
-          if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);},child:Text(tr('Manage')))]),
-      const SizedBox(height:10),
+  Future<void> createCollage()async{
+    if(picking||busy||catalog.isEmpty)return;
+    setState(()=>picking=true);
+    try{
+      if(await openPage<bool>(context,const LayoutEditor())==true&&mounted)await newPhoto();
+    }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
+  }
+  Widget dashboard(BuildContext context)=>ListView(padding:const EdgeInsets.symmetric(vertical:16),children:[
+    Text(tr('Create'),style:Theme.of(context).textTheme.headlineSmall),
+    if(_frames[hardware]!=null)Padding(padding:const EdgeInsets.only(top:4),
+      child:Text(_frames[hardware]!,style:Theme.of(context).textTheme.bodySmall)),
+    const SizedBox(height:16),
+    homeActions(context),
+    const SizedBox(height:24),
+    Row(children:[Expanded(child:Text(tr('Recent projects'),style:Theme.of(context).textTheme.titleLarge)),
+      if(projects.isNotEmpty)TextButton(onPressed:picking?null:()async{
+        final id=await openPage<String>(context,_ProjectsPage(projects,tags));
+        if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);
+      },child:Text(tr('Manage')))]),
+    const SizedBox(height:12),
+    if(projects.isEmpty)
+      Container(padding:const EdgeInsets.all(16),
+        decoration:BoxDecoration(color:surface,border:Border.all(color:_hairline),borderRadius:_panelRadius),
+        child:Row(children:[
+          Icon(Icons.history_outlined,color:_secondaryText,size:26),
+          const SizedBox(width:12),
+          Expanded(child:Text(tr('No recent projects'),style:Theme.of(context).textTheme.bodyMedium)),
+        ]))
+    else...[
+      group([rowTile(Icons.play_circle_outline,tr('Continue editing'),
+        picking?null:()=>resumeProject(projects.first[0]))]),
+      const SizedBox(height:12),
       SizedBox(height:238+MediaQuery.textScalerOf(context).scale(14),child:ListView.separated(scrollDirection:Axis.horizontal,
         itemCount:projects.length,separatorBuilder:(_,i)=>const SizedBox(width:12),
         itemBuilder:(ctx,i){
@@ -151,8 +169,8 @@ extension _Workbench on _StudioState {
                 style:Theme.of(ctx).textTheme.titleSmall,maxLines:1,overflow:TextOverflow.ellipsis)),
             ]))));
         })),
-      const SizedBox(height:18),
     ],
+    const SizedBox(height:18),
     if(proEdit&&looksBank.isNotEmpty)...[
       Text(tr('Favourite looks'),style:Theme.of(context).textTheme.titleMedium),
       Wrap(spacing:8,children:[for(final name in looksBank.keys)ActionChip(label:Text(name),
