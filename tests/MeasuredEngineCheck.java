@@ -64,6 +64,39 @@ final class MeasuredEngineCheck {
         }
         System.out.printf(Locale.ROOT,"Synthetic holdout mean ΔE00 %.2f → %.2f; attainable inverse OKLab error %.4f → %.4f%n",fixed/45,measured/45,before/125,after/125);
     }
+    static double lightness(PigmentModel model,Panel table,int c){
+        int[] patch=new int[256],inks=new int[6];
+        Arrays.fill(patch,table.mapped(c));
+        byte[] raw=table.uniformPatch(patch);
+        for(int i=0;i<256;i++)inks[Vision.ink(raw,i)]++;
+        return Colour.lab(model.relative(inks))[0];
+    }
+    static void cameraTone(){
+        for(int n:new int[]{51,96}){
+            int[] readings=samples(n);
+            PigmentModel model=PigmentModel.of(readings);
+            Panel table=Prism.base().cameraTable(readings);
+            assert model.relativeColour(readings[0])==0xff000000;
+            assert model.relativeColour(readings[1])==0xffffffff;
+            int previous=0;
+            for(int i=0;i<=255;i++){
+                int mapped=table.mapped(Ultra.rgb(i,i,i));
+                assert SpectraRange.neutral(mapped):i;
+                assert Quality.luma(mapped)>=previous:i;
+                previous=Quality.luma(mapped);
+            }
+            assert previous==255;
+            // Simulated paper-relative OKLab L after diffusion. Catch a second
+            // transfer curve on coverage as well as a blanket brightness lift.
+            int[] colours={0xff000000,0xff303236,0xff808080,0xffb77a61,
+                0xffefbfaa,0xffeed0eb,0xffcdaafa,0xffacdedf,0xffffffff};
+            double[] expected={0,.40,.70,.72,.89,.94,.84,.89,1};
+            for(int i=0;i<colours.length;i++){
+                double actual=lightness(model,table,colours[i]);
+                assert Math.abs(actual-expected[i])<.06:n+" patch "+i+" L="+actual;
+            }
+        }
+    }
     static void gamut(){
         double[][] cloud=new double[180][];
         for(int i=0;i<cloud.length;i++){double h=i*2*Math.PI/180;cloud[i]=new double[]{.5,.14*Math.cos(h),.14*Math.sin(h)};}
@@ -134,7 +167,7 @@ final class MeasuredEngineCheck {
         cache.clear();assert !cache.hit;
     }
     public static void main(String[] args){
-        model();gamut();chart();previewAndAuto();memo();
+        model();cameraTone();gamut();chart();previewAndAuto();memo();
         System.out.println("Measured model, independent validation, hue compression, measured proof, Auto V2 and mapped-cache integrity passed");
     }
 }
