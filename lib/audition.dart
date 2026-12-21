@@ -10,9 +10,9 @@ class _Audition extends StatefulWidget {
 class _AuditionState extends State<_Audition>{
   late int selected;
   late List<int> ids;
-  final images=<int,Uint8List>{};
+  final textures=_ProofTextures();
   final thumbs=<int,Future<Uint8List?>>{};
-  late Future<Uint8List?> mainPreview;
+  late Future<_ProofFrame?> mainPreview;
   final ScrollController strip=ScrollController();
   final TransformationController view=TransformationController();
   _OptionBrowser get browser=>widget.browser;
@@ -29,25 +29,21 @@ class _AuditionState extends State<_Audition>{
     // The selected ID can be legacy, but never a retired or invalid slot.
     ids=ids.where((i)=>i>=0&&i<browser.names.length&&browser.names[i]!='').toList();
     if(!ids.contains(selected))selected=ids.first;
-    mainPreview=preview(selected,600);
+    mainPreview=selectedPreview(selected);
   }
+  Future<_ProofFrame?> selectedPreview(int id)=>textures.request('optionPreview','audition',
+    {...browser.settings(id),'previewWidth':600});
   Future<Uint8List?> preview(int id,int width)async{
     try{
-      if(width==600&&images.containsKey(id))return images[id];
-      final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',
+      return await bridge.invokeMethod<Uint8List>('optionPreview',
         {...browser.settings(id),'previewWidth':width});
-      if(mounted&&bytes!=null&&width==600){
-        if(images.length>=5)images.remove(images.keys.first);
-        images[id]=bytes;
-      }
-      return bytes;
     }catch(_){return null;}
   }
   void select(int id){
     if(selected==id)return;
     setState((){
       selected=id;view.value=Matrix4.identity();
-      mainPreview=preview(id,600);
+      mainPreview=selectedPreview(id);
     });
   }
   Future<void> catalogue()async{
@@ -61,10 +57,10 @@ class _AuditionState extends State<_Audition>{
     await route?.completed;
     if(!mounted)return;
     setState((){thumbs.clear();if(choice!=null&&choice>=0)selected=choice;
-      mainPreview=preview(selected,600);view.value=Matrix4.identity();});
+      mainPreview=selectedPreview(selected);view.value=Matrix4.identity();});
   }
   @override void dispose(){
-    strip.dispose();view.dispose();
+    strip.dispose();view.dispose();textures.close();
     bridge.invokeMethod<void>('closeOptions');
     super.dispose();
   }
@@ -72,14 +68,14 @@ class _AuditionState extends State<_Audition>{
     appBar:AppBar(title:Text(tr('Try options live')),actions:[
       IconButton(tooltip:tr('Full catalogue'),onPressed:catalogue,icon:const Icon(Icons.grid_view_outlined))]),
     body:SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
-      Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<Uint8List?>(
+      Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<_ProofFrame?>(
         key:ValueKey(selected),future:mainPreview,builder:(_,result){
           final bytes=result.data;
-          if(bytes==null)return Center(child:result.connectionState==ConnectionState.done?
-            TextButton.icon(onPressed:()=>setState(()=>mainPreview=preview(selected,600)),
+          if(bytes==null||result.connectionState!=ConnectionState.done)return Center(child:result.connectionState==ConnectionState.done?
+            TextButton.icon(onPressed:()=>setState(()=>mainPreview=selectedPreview(selected)),
               icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))):const CircularProgressIndicator());
           return InteractiveViewer(transformationController:view,maxScale:8,
-            child:Image.memory(bytes,fit:BoxFit.contain,filterQuality:FilterQuality.none));
+            child:bytes.image(fit:BoxFit.contain));
         })))),
       Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(name(selected),
         maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,
@@ -105,7 +101,7 @@ class _AuditionState extends State<_Audition>{
       Row(children:[
         Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))),
         const SizedBox(width:8),
-        Expanded(child:FutureBuilder<Uint8List?>(future:mainPreview,builder:(_,result)=>FilledButton(
+        Expanded(child:FutureBuilder<_ProofFrame?>(future:mainPreview,builder:(_,result)=>FilledButton(
           onPressed:result.connectionState==ConnectionState.done&&result.data!=null?()=>Navigator.pop(context,selected):null,
           child:Text(tr('Apply'))))),
       ]),

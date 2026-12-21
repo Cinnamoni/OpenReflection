@@ -16,7 +16,7 @@ final class PreviewSurface {
     }
     long id(){return entry.id();}
     synchronized void draw(Bitmap b,int width,int height){
-        if(closed)return;
+        if(closed)throw new IllegalStateException("Texture closed");
         if(w!=width||h!=height){
             entry.surfaceTexture().setDefaultBufferSize(width,height);
             w=width;h=height;
