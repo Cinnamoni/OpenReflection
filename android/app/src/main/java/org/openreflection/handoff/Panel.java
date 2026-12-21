@@ -2,10 +2,10 @@ package org.openreflection.handoff;
 final class Panel {
  private final byte[] data;
  private final float[] gain;
- private final boolean interpolate,exact;
+ private final boolean interpolate,exact,identityTargets;
  // Share the ink model and colour grid. Only the 256 luma gains vary per edit.
  private Panel(Panel base,int amount){
-  exact=base.exact;interpolate=base.interpolate;data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
+  exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
   gain=new float[256];
   for(int y=0;y<256;y++){
    double weight=.2+.4*SpectraLooks.ramp(y/48.)+.4*SpectraLooks.ramp((y-48)/48.)
@@ -56,8 +56,13 @@ final class Panel {
   this(data,guard,styles,interpolate,false);
  }
  Panel importedGrid(){return new Panel(data,false,null,true,true);}
+ // Community grids use exact RGB identity targets with their own six-ink selectors.
+ static Panel identityGrid(byte[] data){return new Panel(data,false,null,true,true,true);}
  private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate,boolean exact){
-  this.exact=exact;
+  this(data,guard,styles,interpolate,exact,false);
+ }
+ private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate,boolean exact,boolean identityTargets){
+  this.exact=exact;this.identityTargets=identityTargets;
   this.interpolate=interpolate;
   gain=null;this.data=data;neutralGuard=guard;this.styles=styles;mappedInput=false;
  }
@@ -104,7 +109,7 @@ final class Panel {
  // AdaptiveColour already produced the targets. Reuse only the ink model.
  private final boolean mappedInput;
  private Panel(Panel base){
-  exact=false;interpolate=false;gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
+  exact=false;interpolate=false;identityTargets=false;gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
  }
  private static class IdentityGrid {static final Panel table=new Panel(Prism.base());}
  static Panel mappedTargets(){return IdentityGrid.table;}
@@ -205,6 +210,7 @@ final class Panel {
  }
  int mapped(int c){
   if(mappedInput)return c;
+  if(identityTargets)return compensate(c|0xff000000);
   if(interpolate)return compensate(trilinear(c));
   int pos=MAP+3*index(c);
   return compensate(0xff000000|(data[pos]&255)<<16|(data[pos+1]&255)<<8|(data[pos+2]&255));

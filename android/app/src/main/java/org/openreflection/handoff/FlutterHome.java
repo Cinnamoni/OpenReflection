@@ -12,7 +12,7 @@ import java.io.ByteArrayOutputStream;
 
 public final class FlutterHome extends TransferHost {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private volatile Panel[] tables = new Panel[Main.labels.length];
+    private volatile PanelBank tableBank = new PanelBank(new Panel[Main.labels.length]);
     private Bitmap source;
     private byte[] approved;
     private boolean paperProof;
@@ -58,7 +58,7 @@ public final class FlutterHome extends TransferHost {
     private synchronized boolean changePlus(java.io.InputStream input,boolean remove)throws java.io.IOException{
         if(remove)PlusPack.remove(getNoBackupFilesDir());
         privatePlus=remove?null:PlusPack.install(getNoBackupFilesDir(),input);
-        tables=new Panel[Main.labels.length];
+        tableBank=new PanelBank(new Panel[Main.labels.length]);
         revision++;optionEpoch++;approved=null;ready=-1;auxiliary=null;
         for(int i=0;i<4;i++)lab.set(i,null);
         return true;
@@ -72,9 +72,9 @@ public final class FlutterHome extends TransferHost {
     }
     // Publish immutable snapshots so concurrent drafts keep their original bank.
     // The comparison sheet enumerates every available table.
-    private synchronized Panel[] bank(int slot,boolean sheet){
-        if(tables[0]==null)tables=calibratedBank(prefs().getBoolean("measured",false)?paper():null);
-        Panel[] next=tables;
+    private synchronized PanelBank bank(int slot,boolean sheet){
+        if(tableBank.panels[0]==null)tableBank=new PanelBank(calibratedBank(prefs().getBoolean("measured",false)?paper():null));
+        Panel[] tables=tableBank.panels,next=tables;
         for(int id=34;id<=39;id++){
             if(id==35||id==36)continue; // Imported or retired.
             int index=SpectraLooks.slot(id);
@@ -83,22 +83,22 @@ public final class FlutterHome extends TransferHost {
             if(next==tables)next=tables.clone();
             switch(id){
                 case 34:next[index]=Dke133.TABLE;break;
-                case 37:next[index]=CommunityPalettes.PAINTER;break;
+                case 37:next[index]=CommunityPalettes.painter();break;
                 case 39:
                     try{next[index]=next[0].cameraTable(paper());}
                     catch(IllegalArgumentException badScan){throw new IllegalStateException("Retake the calibration chart in even light",badScan);}
                     break;
-                case 38:next[index]=CommunityPalettes.ESP32;break;
+                case 38:next[index]=CommunityPalettes.esp32();break;
             }
         }
-        if(next!=tables)tables=next;
-        return next;
+        tableBank=tableBank.withLazyTables(next);
+        return tableBank;
     }
     private synchronized Object catalog() {
         privatePlus=PlusPack.load(getNoBackupFilesDir());
         boolean enabled=prefs().getBoolean("officialSupport",false);
         official=enabled?InstalledFrame.load(this):null;
-        tables=new Panel[Main.labels.length];
+        tableBank=new PanelBank(new Panel[Main.labels.length]);
         Map<String,Object> out = new HashMap<>();
         List<String> profiles = new ArrayList<>(), colors = new ArrayList<>();
         profiles.add("Default");
@@ -155,7 +155,7 @@ public final class FlutterHome extends TransferHost {
     private Main.State lastLook;
     private int[] resized;
     private Object sheet(MethodCall m){
-        bank(0,true);
+        Panel[] tables=bank(0,true).panels;
         Main.State v=lastLook.copy();
         if(v.pc||v.profile==Profile.MANGA)throw new IllegalArgumentException("Use a colour profile");
         int x=val(m,"x")&~1,y=val(m,"y");
@@ -231,7 +231,7 @@ public final class FlutterHome extends TransferHost {
         return out;
     }
     private Object readPage(int index,Book.Style s)throws Exception{
-        byte[] raw=book.render(index,s,prefs().getBoolean("calibrationOff",false)?null:bank(0,false)[0]);
+        byte[] raw=book.render(index,s,prefs().getBoolean("calibrationOff",false)?null:bank(0,false).panels[0]);
         Map<String,Object> out=new HashMap<>();
         out.put("preview",show(raw));out.put("page",index);out.put("count",book.count());
         out.put("type",book.type());out.put("mono",s.mono);out.put("manga",s.manga);
@@ -283,7 +283,7 @@ public final class FlutterHome extends TransferHost {
             if(colors!=null&&i<colors.length)e.putInt("ink"+i,colors[i]);else e.remove("ink"+i);
         }
         e.putBoolean("measured",colors!=null).putBoolean("mix51",colors!=null&&colors.length==51).apply();
-        tables=calibratedBank(colors);revision++;optionEpoch++;approved=null;
+        tableBank=new PanelBank(calibratedBank(colors));revision++;optionEpoch++;approved=null;
     }
     private boolean ringlet(){return "ringlet".equals(prefs().getString("hardware","skipper"));}
     private String panelPrefix(){return ringlet()?"ringlet.panel.":"panel.";}
@@ -309,7 +309,7 @@ public final class FlutterHome extends TransferHost {
         }
         // This runs on the worker. Persist model and calibration together.
         boolean stored=edit.commit();
-        tables=new Panel[Main.labels.length];
+        tableBank=new PanelBank(new Panel[Main.labels.length]);
         revision++;optionEpoch++;approved=null;auxiliary=null;
         return stored;
     }
@@ -667,7 +667,8 @@ public final class FlutterHome extends TransferHost {
         Main.State v=new Main.State();
         // The review page passes a snapshot, never installing a provisional scan.
         int[] chart=option&&width==600&&m.method.equals("optionPreview")?m.argument("chartSamples"):null;
-        Panel[] bank=bank(chart==null?SpectraLooks.slot(val(m,"Color")):0,false);
+        PanelBank snapshot=bank(chart==null?SpectraLooks.slot(val(m,"Color")):0,false);
+        Panel[] bank=snapshot.panels;
         if(chart!=null&&val(m,"Color")==39){
             bank=bank.clone();
             bank[SpectraLooks.slot(39)]=bank[0].cameraTable(chart);
@@ -752,8 +753,14 @@ public final class FlutterHome extends TransferHost {
         settings.put("privatePlus",privatePlus!=null);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
-        byte[] raw=cache.memo.find(settings,bank);
-        if(raw==null&&disk!=null)raw=disk.load();
+        // Include the resolved slot so a previously unavailable table cannot
+        // reuse an Off raster if that table becomes available later.
+        settings.put("resolvedColor",v.calibration);
+        // Gamut overlays need the prepared image from this request as well as its raster.
+        boolean gamutWarning=option&&Boolean.TRUE.equals(m.argument("gamutWarning"));
+        byte[] raw=cache.memo.find(settings,snapshot.generation);
+        if(gamutWarning)raw=null;
+        else if(raw==null&&disk!=null)raw=disk.load();
         boolean cached=raw!=null;
         if(!cached){
             raw=Main.process(v,input,cache.pixels,null,null,ticket,()->revision,measured,inks,bank,cache);
@@ -781,7 +788,7 @@ public final class FlutterHome extends TransferHost {
         long processed=System.nanoTime();
         int[] display=Studio.unpack(raw,simulate?inks:Photo.palette);
         if(simulate)LocalEdits.simulate(display,width,lamp,distanceSim,ringlet());
-        if(option&&Boolean.TRUE.equals(m.argument("gamutWarning"))){
+        if(gamutWarning){
             // Overlay the nominal six-ink hull on the proof only, before calibration.
             for(int i=0;i<display.length;i++){
                 int x=i%width,y=i/width,c=cache.prepared[i];
