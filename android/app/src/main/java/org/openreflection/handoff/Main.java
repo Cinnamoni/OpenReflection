@@ -62,7 +62,7 @@ public class Main extends Activity {
   Look.frameDefault(s,panel!=null);
   return s;
  }
- static String modeName(int mode){return mode==Look.OFFICIAL?"Official":mode==Silk.MODE?"Silk":mode==Look.GRADIENTS?"Adaptive Gradients":Fractal.valid(mode)?Fractal.names[mode-Fractal.ADAPTIVE]:mode==Fingerprint.MODE?Fingerprint.NAME:Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
+ static String modeName(int mode){return mode==Look.REGIONAL?"Adaptive":mode==Look.ORDERED?"Adaptive ordered":mode==Look.OFFICIAL?"Official":mode==Silk.MODE?"Silk":mode==Look.GRADIENTS?"Adaptive Gradients":Fractal.valid(mode)?Fractal.names[mode-Fractal.ADAPTIVE]:mode==Fingerprint.MODE?Fingerprint.NAME:Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
  private static class Mark{
   String text;int color;float x,y,size=1;
   Mark copy(){Mark m=new Mark();m.text=text;m.color=color;m.x=x;m.y=y;m.size=size;return m;}
@@ -80,7 +80,7 @@ public class Main extends Activity {
   int rot,mat,backdrop;boolean flip,grid=true,snap=true;Bitmap wall;
   ArrayList<Mark> marks=new ArrayList<>();
   State copy(){
-   State t=new State();t.dampingOff=dampingOff;t.detailEdge=detailEdge;t.sharpeningOff=sharpeningOff;t.local=local;t.oled=oled;t.smartStrength=smartStrength;t.mixer=mixer==null?null:mixer.clone();t.patternSize=patternSize;t.smoothing=smoothing;t.softness=softness;t.adaptiveSharp=adaptiveSharp;t.texture=texture;t.textureAmount=textureAmount;t.tablesOff=tablesOff;t.ev=ev;t.curve=curve;t.range=range;t.protect=protect;t.calibration=calibration;t.bands=bands.clone();t.mat=mat;t.backdrop=backdrop;t.wall=wall;t.grid=grid;t.snap=snap;t.lightCurve=lightCurve;t.wr=wr;t.wg=wg;t.wb=wb;t.profile=profile;t.auto=auto;t.portraitEdge=portraitEdge;t.landscapeEdge=landscapeEdge;t.cartoonEdge=cartoonEdge;t.sharp=sharp;t.clarity=clarity;t.edge=edge;t.lanczos=lanczos;t.x=x;t.y=y;t.scale=scale;t.rot=rot;t.filter=filter;t.mode=mode;t.sat=sat;t.contrast=contrast;t.bright=bright;t.strength=strength;t.block=block;t.flip=flip;t.pc=pc;
+   State t=new State();t.dampingOff=dampingOff;t.detailEdge=detailEdge;t.sharpeningOff=sharpeningOff;t.shadowCutoff=shadowCutoff;t.local=local;t.oled=oled;t.smartStrength=smartStrength;t.mixer=mixer==null?null:mixer.clone();t.patternSize=patternSize;t.smoothing=smoothing;t.softness=softness;t.adaptiveSharp=adaptiveSharp;t.texture=texture;t.textureAmount=textureAmount;t.tablesOff=tablesOff;t.ev=ev;t.curve=curve;t.range=range;t.protect=protect;t.calibration=calibration;t.bands=bands.clone();t.mat=mat;t.backdrop=backdrop;t.wall=wall;t.grid=grid;t.snap=snap;t.lightCurve=lightCurve;t.wr=wr;t.wg=wg;t.wb=wb;t.profile=profile;t.auto=auto;t.portraitEdge=portraitEdge;t.landscapeEdge=landscapeEdge;t.cartoonEdge=cartoonEdge;t.sharp=sharp;t.clarity=clarity;t.edge=edge;t.lanczos=lanczos;t.x=x;t.y=y;t.scale=scale;t.rot=rot;t.filter=filter;t.mode=mode;t.sat=sat;t.contrast=contrast;t.bright=bright;t.strength=strength;t.block=block;t.flip=flip;t.pc=pc;
    for(Mark m:marks)t.marks.add(m.copy());return t;
   }
   float width(Bitmap b){return rot%180==0?b.getWidth():b.getHeight();}
@@ -1142,7 +1142,7 @@ public class Main extends Activity {
     Panel activeTable=v.selectedTable(profiles);
     boolean guard=!v.pc&&selected!=Profile.MANGA&&v.calibration<Main.labels.length
         &&(activeTable==null||!activeTable.usesVerifiedGrid());
-    String key=cache==null?null:cache.key(v,false,null)+"|"+selected.ordinal()+"|"+guard;
+    String key=cache==null?null:cache.key(v,false,null)+"|"+selected.ordinal()+"|"+guard+"|"+v.sharpeningCutoff();
     if(cache!=null&&key.equals(cache.preparedKey)){
       cache.hit=true;p=cache.prepared.clone();
     }else{
@@ -1164,7 +1164,7 @@ public class Main extends Activity {
     Paper.tone(p,v,Studio.PAPER);
     if(guard)Silk.smooth(p,width,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),
         Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)),false);
-    selected.prepare(p,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)),guard?Silk.detail(v.sharp):v.sharp,guard?Silk.detail(v.clarity):v.clarity);
+    selected.prepare(p,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)),guard?Silk.detail(v.sharp):v.sharp,guard?Silk.detail(v.clarity):v.clarity,v.sharpeningCutoff());
     if(ticket>=0&&ticket!=current.getAsInt())return null;
     Texture.apply(p,v,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)));
     if(cache!=null){cache.prepared=p.clone();cache.preparedKey=key;}
@@ -2062,7 +2062,7 @@ public class Main extends Activity {
    for(int i=0;i<p.length;i++)p[i]=Colour.tune(Render.adjust(Pixel.filter(Studio.correct(p[i],choice.wr,choice.wg,choice.wb,choice.lightCurve),choice.filter),choice.sat,choice.contrast,choice.bright),choice.bands);
    Profile style=choice.preparationProfile();
    Paper.tone(p,choice,Studio.PAPER);
-   style.prepare(p,0,0,120,160,choice.sharp,choice.clarity);
+   style.prepare(p,0,0,120,160,choice.sharp,choice.clarity,choice.sharpeningCutoff());
    Texture.apply(p,choice,0,0,120,160);
    if(choice.pc)choice.preparePC(p,profiles);
    else choice.renderColor(p,profiles,Studio.PAPER);

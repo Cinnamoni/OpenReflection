@@ -69,9 +69,12 @@ public class RegionalCheck {
    }
    for(int power:new int[]{50,100}){
     int[] direct=src.clone(),hybrid=src.clone();
-    byte[] expected=Render.raster(direct,1,power,70,true);
+    byte[] expected=Render.raster(direct,1,power,0,true);
     byte[] actual=Regional.calibrated(hybrid,power,70,true,true,false,64,true);
     assert Arrays.equals(expected,actual)&&Arrays.equals(direct,hybrid);
+    assert Arrays.equals(expected,Regional.calibrated(src.clone(),power,100,true,false,false,64,false));
+    assert Arrays.equals(expected,Regional.calibrated(src.clone(),power,-1,false,true,false,64,true));
+    assert !Arrays.equals(expected,Render.raster(src.clone(),1,power,70,true)):"fixture must distinguish damping";
    }
   }
   for(int value:new int[]{0,1,32,63,64,65}){
@@ -95,6 +98,40 @@ public class RegionalCheck {
    assert mixed[i]==Photo.palette[ink];
    if(i%120<59)assert ink==0;
   }
+ }
+ // The preparation passes must retain dark pixels even when sharpening is high,
+ // and still sharpen the same edge pattern in the brighter portion of the image.
+ static void shadowSharpening(){
+  int w=120,h=160;
+  int[] src=new int[w*h];
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   int l=(y<h/2?0:100)+15+Math.min(40,x%20*5);
+   src[y*w+x]=Ultra.rgb(l,l,l);
+  }
+  int[] fine=src.clone(),directional=src.clone();
+  Quality.enhance(fine,0,0,w,h,100,0,false,64);
+  Quality.adaptive(directional,100,64);
+  boolean fineChanged=false,directionalChanged=false;
+  for(int i=0;i<src.length;i++){
+   if(Quality.luma(src[i])<64){
+    assert fine[i]==src[i]:"shadow fine sharpening";
+    assert directional[i]==src[i]:"shadow directional sharpening";
+   }else{
+    fineChanged|=fine[i]!=src[i];
+    directionalChanged|=directional[i]!=src[i];
+   }
+  }
+  assert fineChanged&&directionalChanged:"bright sharpening must remain active";
+  Look v=new Look();Look.frameDefault(v,false);v.auto=false;v.mode=Look.REGIONAL;v.shadowCutoff=80;
+  assert v.sharpeningCutoff()==80;
+  v.mode=Look.GRADIENTS;assert v.sharpeningCutoff()==0;
+  v.mode=Look.ORDERED;assert v.sharpeningCutoff()==0;
+  v.mode=Look.REGIONAL;v.profile=Profile.MANGA;
+  int[] dark=Arrays.copyOf(src,w*h);for(int i=0;i<dark.length;i++)dark[i]=src[i%(w*h/2)];
+  v.finishControls(1,true);
+  byte[] enabled=Regional.editor(dark.clone(),v,false);
+  v.finishControls(0,false);
+  assert Arrays.equals(enabled,Regional.editor(dark.clone(),v,false)):"mono shadows must ignore damping and sharpening";
  }
  static void grayRamps(){
   int[] a=new int[300*400];
@@ -237,6 +274,7 @@ public class RegionalCheck {
   redChecks();
   violetChecks();
   shadowSwitch();
+  shadowSharpening();
   grayRamps();
   assert Regional.DEFAULT_CUTOFF==64;
   gradients();

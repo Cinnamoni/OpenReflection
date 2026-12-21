@@ -66,12 +66,15 @@ final class Subjects {
   }
  }
  static void prepare(Profile style,int[] p,int l,int t,int r,int b,int sharp,int clarity){
+  prepare(style,p,l,t,r,b,sharp,clarity,0);
+ }
+ static void prepare(Profile style,int[] p,int l,int t,int r,int b,int sharp,int clarity,int shadowCutoff){
   int w=FrameTools.width(p);
   for(int y=t;y<b;y++)for(int x=l;x<r;x++)p[y*w+x]=tone(style,p[y*w+x]);
   if(style==Profile.MACRO){sharp+=38;clarity+=20;}
   if(style==Profile.CITY||style==Profile.DOCUMENT){sharp+=24;clarity+=14;}
   if(style==Profile.WASH||style==Profile.SUNSET){sharp/=2;clarity/=2;}
-  Quality.enhance(p,l,t,r,b,Math.min(150,sharp),Math.min(100,clarity),style==Profile.COMIC);
+  Quality.enhance(p,l,t,r,b,Math.min(150,sharp),Math.min(100,clarity),style==Profile.COMIC,shadowCutoff);
   if(style==Profile.KUWAHARA)Kuwahara.filter(p,l,t,r,b);
  }
 }

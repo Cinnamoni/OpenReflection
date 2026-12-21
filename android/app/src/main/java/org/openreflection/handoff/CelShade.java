@@ -9,6 +9,9 @@ final class CelShade {
  }
 
  static void prepare(int[] p,int left,int top,int right,int bottom,int sharp,int clarity){
+  prepare(p,left,top,right,bottom,sharp,clarity,0);
+ }
+ static void prepare(int[] p,int left,int top,int right,int bottom,int sharp,int clarity,int shadowCutoff){
   int w=FrameTools.width(p);
   int[] src=p.clone();
   for(int y=top;y<bottom;y++){
@@ -59,7 +62,7 @@ final class CelShade {
     p[i]=violet(r,g,b);
    }
   }
-  Quality.enhance(p,left,top,right,bottom,sharp/2,clarity/3,true);
+  Quality.enhance(p,left,top,right,bottom,sharp/2,clarity/3,true,shadowCutoff);
  }
 
  private static int violet(int r,int g,int b){

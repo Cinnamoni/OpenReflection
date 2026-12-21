@@ -397,7 +397,7 @@ const _nb=<String,String>{
   'Smoothing':'Utjevning','Strength':'Styrke','Shadow cutoff':'Skyggegrense',
   'Table brightness':'Lysstyrke for fargetabell',
   'Adjust midtones for this color table. Use 0% for the original colors. Black and white stay fixed.':'Juster mellomtonene for denne fargetabellen. Bruk 0 % for opprinnelige farger. Svart og hvitt beholdes.',
-  'Below this brightness, use serpentine Floyd–Steinberg at the selected strength.':'Under denne lysstyrken brukes Floyd–Steinberg i sikksakk med valgt styrke.',
+  'Below this brightness, disable edge damping and sharpening. Colour images use serpentine Floyd–Steinberg at the selected strength.':'Under denne lysstyrken slås kantdemping og skarphet av. Fargebilder bruker Floyd–Steinberg i sikksakk med valgt styrke.',
   'Clarity':'Klarhet','Border':'Kant','Edges':'Kanter','Exposure':'Eksponering',
   'brightness':'Lysstyrke','contrast':'Kontrast','saturation':'Metning','radius':'Radius','feather':'Myk kant',
   'Clear mask':'Fjern maske','Brush':'Pensel','Linear':'Lineær','Radial':'Radiell',
@@ -449,8 +449,8 @@ String _guide(String name){
   if(name=='Silk')return norwegian?'Jevner ut fargestøy og mykner overganger.':'Smooths colour noise and softens gradients while protecting strong boundaries.';
   if(name=='Adaptive Gradients')return norwegian?'Blander lignende farger innenfor to piksler. Gir mykere kanter.':
     'Blends similar colours within two pixels for smoother gradients and softer edges.';
-  if(name=='Adaptive regional')return norwegian?'Beskytter konturer og jevner ut fargeflater.':
-    'Protects outlines and smooths flat fills. Try this for illustrations.';
+  if(name=='Adaptive')return norwegian?'Beskytter konturer og jevner ut fargeflater; demping og skarphet er av i skyggene.':
+    'Protects outlines and smooths flat fills; damping and sharpening are off in shadows.';
   if(name=='No Dithering')return norwegian?'Bruker én av seks farger per piksel uten blanding.':
     'Chooses a single pigment per pixel. Gradients may show bands.';
   return switch(_family(name)){

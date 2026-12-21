@@ -92,7 +92,7 @@ To export a camera calibration, open **Settings → Camera calibration → Calib
 
 Use **Settings → Colour tables → Import .bin LUT** to reopen the file, then select **Imported** in the editor. Supported for six-, 51- and 96-colour calibrations. The file captures the fitted table, not the raw measurement set, the active profile, or editing controls. Match the table brightness and dithering settings when comparing; importing does not replace My Frame measurements or change the derivative-table base. A new imported file replaces the previous Imported table.
 
-Select **Colour calibration → Imported** to use the table with your chosen dithering method. The table has its own brightness control, initially neutral. **Remove imported LUT** deletes the private copy. Standard+ always uses the built-in table and its profile retains Adaptive Regional.
+Select **Colour calibration → Imported** to use the table with your chosen dithering method. The table has its own brightness control, initially neutral. **Remove imported LUT** deletes the private copy. Standard+ always uses the built-in table and its profile retains Adaptive.
 
 ## Official dithering
 
@@ -128,7 +128,7 @@ The frame has six inks — black, white, red, yellow, blue and green. It creates
 | If you want to… | Try this |
 | --- | --- |
 | Smooth out gradients | Start with **Image finish → Clean**. In Pro Edit this is **Adaptive ordered**. |
-| Keep outlines crisp | Try **Detailed**, called **Adaptive regional** in Pro Edit. |
+| Keep outlines crisp | Try **Detailed**, called **Adaptive** in Pro Edit. Below Shadow cutoff (64/255 by default), edge damping and sharpening are disabled. |
 | Bring out pinks and purples | Pair **Cel Shade** with **Cel Colour**. |
 | Compare two versions | Tap **Pin A**, make a change, then tap **A/B** and drag the divider. |
 | Check the original | Hold the eye button. Release it to see your edits again. |

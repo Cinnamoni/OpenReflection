@@ -71,6 +71,7 @@ class Look {
   }
   int oled;boolean smartStrength;
   int shadowCutoff=Regional.DEFAULT_CUTOFF;
+  int sharpeningCutoff(){return !pc&&!auto&&mode==REGIONAL?Regional.cutoff(shadowCutoff):0;}
   void resetDither(){
    softness=35;smoothing=InkWash.DEFAULT;auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
   }
@@ -103,7 +104,7 @@ class Look {
     return profile==Profile.MANGA?map.monoFloyd(pixels):map.raster(pixels,100,0);
    }
    if(wash())InkWash.filter(pixels,smoothing);
-   Quality.adaptive(pixels,profile==Profile.MANGA?adaptiveSharp:Silk.detail(adaptiveSharp));
+   Quality.adaptive(pixels,profile==Profile.MANGA?adaptiveSharp:Silk.detail(adaptiveSharp),sharpeningCutoff());
    if(strength==0){
     applyTable(pixels,map);
     return profile==Profile.MANGA?ScreenTone.raster(pixels,5,0,true):Render.raster(pixels,5,0,0,true);

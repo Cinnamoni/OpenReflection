@@ -8,7 +8,7 @@ void main(){
   test('Paperless uses DKE inks without installed or imported tables',(){
     final colors=List<String>.filled(36,'')..[0]='Off'..[32]='Standard+'..[34]='Paperlesspaper DKE 13.3';
     final catalog={'Color':colors,'Profile':['Default','Standard+','','Paperless'],
-      'Dither':['Profile default','Adaptive regional','Official']};
+      'Dither':['Profile default','Adaptive','Official']};
     final base=app.editorDefaults(0)..['zoom']=2..['@count']=1..['PC-98']=1
       ..['Table brightness 34']=-10..['Table brightness 32']=4..['Clarity']=50;
     final result=app.sceneRecipe('Paperless',catalog,base)!;
@@ -25,7 +25,7 @@ void main(){
   test('Imported LUT leaves built-in Standard+ and its brightness independent',(){
     final colors=List<String>.filled(36,'')..[0]='Off'..[32]='Standard+'..[35]='Imported';
     final catalog=<String,dynamic>{'Profile':['Default','Standard+'],'Color':colors,
-      'Dither':['Profile default','Adaptive regional','Official'],'Texture':['Off'],'Filter':['Off'],'privatePlus':true};
+      'Dither':['Profile default','Adaptive','Official'],'Texture':['Off'],'Filter':['Off'],'privatePlus':true};
     final edit=app.editorDefaults(35)..['zoom']=2..['Contrast']=140;
     expect(app.officialDefaults(catalog),isNull);
     final local=app.sceneRecipe('Standard+',catalog,edit)!;
@@ -41,7 +41,7 @@ void main(){
   });
   test('Standard+ keeps full diffusion in warm areas without changing other profiles',(){
     final catalog={'Profile':['Default','Standard+','Woodland'],
-      'Color':['Off','Standard+','Leaf Green'],'Dither':['Profile default','Adaptive regional']};
+      'Color':['Off','Standard+','Leaf Green'],'Dither':['Profile default','Adaptive']};
     final base=app.editorDefaults(0)..['Smart strength']=1..['Strength']=45;
     final plus=app.sceneRecipe('Standard+',catalog,base)!;
     expect(plus['Color'],1);
@@ -65,11 +65,11 @@ void main(){
   test('Official preset resolves the named dither and its controls are fixed',(){
     final colors=List<String>.filled(17,'')..[16]='Official';
     final catalog={'Color':colors,'Profile':['Default','Official'],
-      'Dither':['Profile default','Adaptive regional','Official']};
+      'Dither':['Profile default','Adaptive','Official']};
     expect(app.officialDefaults(catalog)!['Dither'],2);
     for(final key in ['Strength','Edges','Sharpness','Adaptive sharpening','Edge damping','Sharpening']){
       expect(app.unavailableControl(key,'Official'),isNotNull);
-      expect(app.unavailableControl(key,'Adaptive regional'),isNull);
+      expect(app.unavailableControl(key,'Adaptive'),isNull);
     }
     colors[16]='';
     expect(app.officialDefaults(catalog),isNull);
@@ -146,7 +146,7 @@ void main(){
   test('Collections classify canonical renderer names',(){
     expect(app.collectionFor('Color','Amethyst 6'),'Illustration');
     expect(app.collectionFor('Profile','Nature'),'Photography');
-    expect(app.collectionFor('Dither','Adaptive regional'),'Everyday');
+    expect(app.collectionFor('Dither','Adaptive'),'Everyday');
     expect(app.collectionFor('Dither','Honeycomb'),'Artistic');
     expect(app.collectionFor('Dither','Lab full'),'Technical');
   });

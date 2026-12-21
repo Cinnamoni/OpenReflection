@@ -37,7 +37,7 @@ void main(){
   test('six scene recipes resolve matching tables and retain framing',(){
     final names=['Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
     final colours=['Amber Light','Leaf Green','Petal Pink','Shadow Detail','Neon Contrast','Poster Colour'];
-    final modes=['Serpentine Jarvis','Adaptive regional','Adaptive ordered','Serpentine Sierra','Spectra Ostromoukhov','Bayer 8 × 8'];
+    final modes=['Serpentine Jarvis','Adaptive','Adaptive ordered','Serpentine Sierra','Spectra Ostromoukhov','Bayer 8 × 8'];
     final catalog={'Profile':['Default',...names],'Color':['Off','Standard',...colours],
       'Dither':['Profile default',...modes]};
     for(int i=0;i<names.length;i++){
@@ -76,7 +76,10 @@ void main(){
     expect(app.optionName('Color','Standard',false),'Standard');
     expect(app.optionName('Color','Standard',true),'Standard');
     expect(app.optionName('Dither','Adaptive ordered',false),'Clean');
-    const order=['Profile default','Adaptive regional','Adaptive ordered',
+    expect(app.optionName('Dither','Adaptive',true),'Adaptive');
+    expect(app.optionName('Dither','Adaptive',false),'Detailed');
+    expect(app.unavailableControl('Smart strength','Adaptive'),isNull);
+    const order=['Profile default','Adaptive','Adaptive ordered',
       'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16'];
     for(int i=0;i<order.length;i++)expect(app.finishRank(order[i],30-i),i);
     expect(app.finishRank('Sakura',0),greaterThan(order.length));
@@ -374,7 +377,7 @@ void main(){
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off'],'defaultColor':0,
-          'Dither':['Profile default','Adaptive ordered','Adaptive regional',''],'Texture':['Off'],'Filter':['Natural']};
+          'Dither':['Profile default','Adaptive ordered','Adaptive',''],'Texture':['Off'],'Filter':['Natural']};
         case 'settings':return {'presets':'{}','proEdit':pro,'hardware':'skipper'};
         case 'setting':pro=call.arguments['value'];return true;
         case 'snapshot':return png;
@@ -461,7 +464,7 @@ void main(){
         switch(call.method){
           case 'optionShelf':shelf=call.arguments as String;return null;
           case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'],'defaultColor':0,
-            'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive regional','Adaptive ordered','',
+            'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive','Adaptive ordered','',
               'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
               'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients','Silk'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};

@@ -36,15 +36,18 @@ enum Profile {
  final int edges;
  Profile(String title,String hint,int edges){this.title=title;this.hint=hint;this.edges=edges;}
  void prepare(int[] pixels,int l,int t,int r,int b,int sharp,int clarity){
-  if(this==CEL_SHADE)CelShade.prepare(pixels,l,t,r,b,sharp,clarity);
-  else if(ordinal()>=CITY.ordinal())Subjects.prepare(this,pixels,l,t,r,b,sharp,clarity);
-  else if(this==NIGHT)Night.prepare(pixels,l,t,r,b,sharp,clarity);
-  else if(this==NATURE||this==PEOPLE)Scene.prepare(pixels,l,t,r,b,sharp,clarity,this==PEOPLE);
+  prepare(pixels,l,t,r,b,sharp,clarity,0);
+ }
+ void prepare(int[] pixels,int l,int t,int r,int b,int sharp,int clarity,int shadowCutoff){
+  if(this==CEL_SHADE)CelShade.prepare(pixels,l,t,r,b,sharp,clarity,shadowCutoff);
+  else if(ordinal()>=CITY.ordinal())Subjects.prepare(this,pixels,l,t,r,b,sharp,clarity,shadowCutoff);
+  else if(this==NIGHT)Night.prepare(pixels,l,t,r,b,sharp,clarity,shadowCutoff);
+  else if(this==NATURE||this==PEOPLE)Scene.prepare(pixels,l,t,r,b,sharp,clarity,this==PEOPLE,shadowCutoff);
   else if(this==ANIME){
    Cartoon.prepare(pixels);
-   Quality.enhance(pixels,l,t,r,b,sharp/2,clarity/3,true);
-  }else if(this==PAINTING)Quality.enhance(pixels,l,t,r,b,sharp/2,Math.min(100,clarity*2));
-  else Quality.enhance(pixels,l,t,r,b,sharp,clarity);
+   Quality.enhance(pixels,l,t,r,b,sharp/2,clarity/3,true,shadowCutoff);
+  }else if(this==PAINTING)Quality.enhance(pixels,l,t,r,b,sharp/2,Math.min(100,clarity*2),false,shadowCutoff);
+  else Quality.enhance(pixels,l,t,r,b,sharp,clarity,false,shadowCutoff);
  }
  byte[] raster(int[] p,Panel[] panels,int mode,boolean auto,int strength,int edge){
   if(this==MANGA)return Colour.raster(p,mode,strength,edge,true);

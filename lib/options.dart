@@ -6,11 +6,11 @@ const _profiles=['Default','Standard+','Paperless','Official','Anime','Cel Shade
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
 const _sceneRecipes={
-  'Standard+':(colour:'Standard+',mode:'Adaptive regional',saturation:100,contrast:100,brightness:0,
+  'Standard+':(colour:'Standard+',mode:'Adaptive',saturation:100,contrast:100,brightness:0,
     sharpness:0,clarity:0,strength:100,edges:70,adaptive:0),
   'Golden Hour':(colour:'Amber Light',mode:'Serpentine Jarvis',saturation:110,contrast:105,brightness:2,
     sharpness:10,clarity:12,strength:100,edges:48,adaptive:12),
-  'Woodland':(colour:'Leaf Green',mode:'Adaptive regional',saturation:114,contrast:108,brightness:1,
+  'Woodland':(colour:'Leaf Green',mode:'Adaptive',saturation:114,contrast:108,brightness:1,
     sharpness:20,clarity:23,strength:100,edges:72,adaptive:24),
   'Blossom':(colour:'Petal Pink',mode:'Adaptive ordered',saturation:112,contrast:101,brightness:3,
     sharpness:8,clarity:6,strength:98,edges:42,adaptive:8),
@@ -72,7 +72,12 @@ class _Shelf {
       final saved=jsonDecode(data);
       if(saved is Map){
         for(final e in saved.entries){
-          if(e.value is List)entries[e.key as String]=(e.value as List).whereType<String>().map((n)=>n=='Prism 6'?'Standard':n=='Balanced'?'Reduced':n).toSet().toList();
+          if(e.value is List){
+            final key=e.key as String;
+            entries[key]=(e.value as List).whereType<String>().map((n)=>
+                key.endsWith('/Dither')&&n=='Adaptive regional'?'Adaptive':
+                n=='Prism 6'?'Standard':n=='Balanced'?'Reduced':n).toSet().toList();
+          }
         }
       }
     }on FormatException{entries.clear();}
@@ -88,7 +93,7 @@ class _Shelf {
 
 String _family(String name){
   final n=name.toLowerCase();
-  if(['adaptive regional','adaptive ordered','profile default','default'].contains(n))return 'Recommended';
+  if(['adaptive','adaptive ordered','profile default','default'].contains(n))return 'Recommended';
   if(RegExp('bayer|ordered|checker|triple|matrix|coarse|cluster').hasMatch(n))return 'Ordered';
   if(n=='official')return 'Error diffusion';
   if(RegExp('sierra|stucki|floyd|atkinson|gradient|diffusion|serpentine|ostromoukhov|jarvis|burkes').hasMatch(n))return 'Error diffusion';

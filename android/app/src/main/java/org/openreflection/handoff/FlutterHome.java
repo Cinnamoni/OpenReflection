@@ -45,7 +45,7 @@ public final class FlutterHome extends TransferHost {
     private List<String> modes(int[] ids) {
         List<String> names = new ArrayList<>();
         for(int id:ids) names.add(id<0?"Profile default":Main.modeName(id));
-        names.add("Adaptive regional");
+        names.add("Adaptive");
         names.add("Adaptive ordered");
         names.add(""); // Reserved legacy slot. Never reuse this index.
         Collections.addAll(names,Serpentine.names);
@@ -827,7 +827,7 @@ public final class FlutterHome extends TransferHost {
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
         settings.remove("proofSession");settings.remove("proofSlot");settings.remove("previewChannel");settings.remove("previewPriority");
 
-        settings.put("prismRevision",17);
+        settings.put("prismRevision",18);
         settings.put("privatePlus",privatePlus!=null);
         if(v.calibration==SpectraLooks.slot(35)&&bank[SpectraLooks.slot(35)]!=null)
             settings.put("importedLutIdentity",bank[SpectraLooks.slot(35)].contentIdentity());

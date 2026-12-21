@@ -23,9 +23,9 @@ const _colourGuides={
   'Night Glow':'Lift shadow detail and preserve neon colours.',
 };
 const _finishNames={'Profile default':'Automatic',
-  'Adaptive regional':'Detailed','Adaptive ordered':'Clean','No Dithering':'Solid colours'};
+  'Adaptive':'Detailed','Adaptive ordered':'Clean','No Dithering':'Solid colours'};
 const _simpleTitles={'Profile':'Image type','Color':'Colours','Dither':'Image finish','OLED lift':'Brighten dark artwork','Strength':'Pattern intensity','Clarity':'Detail contrast'};
-const _firstFinishes=['Profile default','Adaptive regional','Adaptive ordered',
+const _firstFinishes=['Profile default','Adaptive','Adaptive ordered',
   'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16','Adaptive Gradients','Silk'];
 
 String optionName(String category,String name,bool pro){

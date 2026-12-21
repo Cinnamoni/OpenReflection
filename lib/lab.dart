@@ -20,7 +20,7 @@ class _LabState extends State<_Lab>{
   }
   @override void initState(){
     super.initState();
-    for(final method in ['','Adaptive regional','No Dithering','Adaptive ordered']){
+    for(final method in ['','Adaptive','No Dithering','Adaptive ordered']){
       final v={...widget.base,'paper':0};
       final id=options('Dither',v).indexOf(method);
       if(id>=0&&method.isNotEmpty){v['Dither']=id;v['PC-98']=0;}

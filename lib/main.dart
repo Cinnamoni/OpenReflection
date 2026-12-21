@@ -274,12 +274,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           base['Contrast']=math.max(103,base['Contrast']!);
         }
         add(base);
-        add(base,mode:'Adaptive regional');
+        add(base,mode:'Adaptive');
         add(base,mode:'Adaptive ordered');
         if(!mono)add(base,profile:row['profile']=='Default'?'Nature':'Default');
         if(illustration||violet)add(base,profile:'Cel Shade',strength:100);
       }
-      for(final mode in ['Adaptive regional','Adaptive ordered','Adaptive Gradients','Silk']){
+      for(final mode in ['Adaptive','Adaptive ordered','Adaptive Gradients','Silk']){
         add(primary,mode:mode,smart:true);
       }
       if(!text){
@@ -295,7 +295,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(analysis['skinNatural']==true&&values['Color']!=0){
           final portrait=<String,num>{...primary,'Saturation':102,'Contrast':101,
             'Brightness':0,'Clarity':6,'Adaptive sharpening':10};
-          for(final mode in ['Adaptive Gradients','Adaptive regional']){
+          for(final mode in ['Adaptive Gradients','Adaptive']){
             add(portrait,profile:'People',colour:'Skin Natural',mode:mode,smart:true);
           }
         }

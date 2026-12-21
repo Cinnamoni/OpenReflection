@@ -22,12 +22,15 @@ final class Scene {
   return Render.adjust(c,100+(sat-100)*room/100,100,lift);
  }
  static void prepare(int[] p,int left,int top,int right,int bottom,int sharp,int clarity,boolean portrait){
+  prepare(p,left,top,right,bottom,sharp,clarity,portrait,0);
+ }
+ static void prepare(int[] p,int left,int top,int right,int bottom,int sharp,int clarity,boolean portrait,int shadowCutoff){
   int w=FrameTools.width(p);
   for(int y=top;y<bottom;y++)for(int x=left;x<right;x++){
    int i=y*w+x;p[i]=tone(p[i],portrait);
   }
   int[] base=p.clone();
-  Quality.enhance(p,left,top,right,bottom,portrait?sharp:sharp*6/5,portrait?clarity/2:clarity*3/2);
+  Quality.enhance(p,left,top,right,bottom,portrait?sharp:sharp*6/5,portrait?clarity/2:clarity*3/2,false,shadowCutoff);
   for(int y=top+1;y<bottom-1;y++)for(int x=left+1;x<right-1;x++){
    int i=y*w+x,c=base[i],peak=0;
    int rr=0,gg=0,bb=0,sum=0;

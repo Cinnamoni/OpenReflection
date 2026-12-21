@@ -2,11 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' show sceneRecipe;
 
 void main() {
-  test('Standard+ selects its own table and Adaptive regional', () {
+  test('Standard+ selects its own table and Adaptive', () {
     const catalog = {
       'Profile': ['Default', 'Anime', 'Standard+'],
       'Color': ['Off', 'Standard', 'Reduced', 'Standard+'],
-      'Dither': ['Profile default', 'Adaptive regional'],
+      'Dither': ['Profile default', 'Adaptive'],
     };
     for (final color in [0, 1, 2]) {
       final original = <String, num>{'Color': color, 'PC-98': 1, 'zoom': 2};

@@ -63,6 +63,10 @@ final class Quality {
   enhance(pixels,left,top,right,bottom,sharp,clarity,false);
  }
  static void enhance(int[] pixels,int left,int top,int right,int bottom,int sharp,int clarity,boolean preserveInks){
+  enhance(pixels,left,top,right,bottom,sharp,clarity,preserveInks,0);
+ }
+ // The cutoff applies only to sharpening; independently requested clarity is unchanged.
+ static void enhance(int[] pixels,int left,int top,int right,int bottom,int sharp,int clarity,boolean preserveInks,int shadowCutoff){
   int w=right-left,h=bottom-top;
   int stride=FrameTools.width(pixels);
   if(w<=0||h<=0||(sharp==0&&clarity==0))return;
@@ -81,13 +85,16 @@ final class Quality {
    float fine=l-mean(sum,x,y,1,w,h),a=Math.abs(fine);
    float gain=Math.min(1,a/6)*Math.min(1,24/(a+1));
    float broad=l-mean(sum,x,y,16,w,h);
-   int delta=Math.round((fine*gain*sharp+Math.max(-48,Math.min(48,broad))*clarity)/100);
+   int delta=Math.round((fine*gain*(l<shadowCutoff?0:sharp)+Math.max(-48,Math.min(48,broad))*clarity)/100);
    pixels[i]=0xff000000|Render.clip((c>>16&255)+delta)<<16|Render.clip((c>>8&255)+delta)<<8|Render.clip((c&255)+delta);
   }
  }
  // Sharpen across coherent edges, never along them. Read from a stable
  // luminance plane so a changed pixel cannot affect the next decision.
  static void adaptive(int[] pixels,int amount){
+  adaptive(pixels,amount,0);
+ }
+ static void adaptive(int[] pixels,int amount,int shadowCutoff){
   if(amount<=0)return;
   int w=FrameTools.width(pixels),h=pixels.length/w;
   byte[] light=new byte[pixels.length];
@@ -98,6 +105,7 @@ final class Quality {
    FrameTools.checkpoint(y);
    for(int i=y*w+2,end=(y+1)*w-2;i<end;i++){
     int l=light[i]&255,best=0,residual=0,lo=l,hi=l;
+    if(l<shadowCutoff)continue;
     for(int k=0;k<4;k++){
      int d=axes[k],t=axes[k^1];
      int a=light[i-d]&255,b=light[i+d]&255;

@@ -12,9 +12,12 @@ final class Night {
   return (sum[b*stride+r]-sum[t*stride+r]-sum[b*stride+l]+sum[t*stride+l])/((r-l)*(b-t));
  }
  static void prepare(int[] p,int l,int t,int r,int b,int sharp,int clarity){
+  prepare(p,l,t,r,b,sharp,clarity,0);
+ }
+ static void prepare(int[] p,int l,int t,int r,int b,int sharp,int clarity,int shadowCutoff){
   if(l>=r||t>=b)return;
   int w=FrameTools.width(p),stride=w+1,radius=Math.max(2,w/65);
-  Quality.enhance(p,l,t,r,b,sharp,clarity/2);
+  Quality.enhance(p,l,t,r,b,sharp,clarity/2,false,shadowCutoff);
   int[] src=p.clone(),sum=new int[stride*(b+1)];
   for(int y=t;y<b;y++){
    int row=0;

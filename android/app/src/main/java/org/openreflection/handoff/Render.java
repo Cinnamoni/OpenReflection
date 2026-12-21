@@ -41,7 +41,7 @@ final class Render {
   }
   return raw;
  }
- // Also used by Adaptive Regional for the shadow pixels only. Skipping
+ // Also used by Adaptive for the shadow pixels only. Skipping
  // a pixel discards its incoming error, keeping the two passes isolated.
  static final class Diffusion {
   final int width,height,mode,strength,edge;

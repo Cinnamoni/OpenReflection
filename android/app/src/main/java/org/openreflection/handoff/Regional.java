@@ -191,13 +191,14 @@ final class Regional {
     }
 
     static final int DEFAULT_CUTOFF=64;
+    static int cutoff(int value){return Math.max(16,Math.min(128,value));}
     static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered){
         return calibrated(p,strength,edge,smart,anime,ordered,DEFAULT_CUTOFF,false);
     }
 
     static byte[] calibrated(int[] p,int strength,int edge,boolean smart,boolean anime,boolean ordered,int cutoff,boolean plus){
         return render(p,strength,edge,false,ordered,!ordered,anime,smart,Prism.base(),false,
-            Math.max(16,Math.min(128,cutoff)),plus&&!ordered);
+            cutoff(cutoff),plus&&!ordered);
     }
 
     static byte[] gradients(int[] p,int strength,int edge,boolean mono,boolean smart){
@@ -209,7 +210,7 @@ final class Regional {
         int detailEdge=look.dampingOff?look.detailEdge:look.edges();
         return render(p,look.strength,look.dampingOff?-1:look.edges(),mono,ordered,!ordered,
             look.profile==Profile.ANIME,look.smartStrength,mono?null:Prism.base(),false,
-            Math.max(16,Math.min(128,look.shadowCutoff)),
+            cutoff(look.shadowCutoff),
             plus&&!ordered&&!mono,detailEdge,!look.sharpeningOff);
     }
 
@@ -222,11 +223,12 @@ final class Regional {
         boolean damp=edge>=0;
         if(!damp)edge=0;
         boolean regional=inks!=null&&!ordered&&!gradients;
+        boolean shadowControls=adaptive&&!ordered&&!gradients;
         float[] adjustedInk=new float[3];
         int w=FrameTools.width(p),h=p.length/w;
         // Use the mapped input before RegionalDetail modifies contrast.
         // Both paths scan in the same direction and write the same packed row.
-        Render.Diffusion shadows=regional?new Render.Diffusion(w,h,1,strength,Math.max(0,edge),true):null;
+        Render.Diffusion shadows=regional?new Render.Diffusion(w,h,1,strength,0,true):null;
         boolean[] locked=regional&&strength>=70&&w>=600?new boolean[p.length]:null;
         int[] src=p.clone();
         if(gradients)RegionalDetail.gradients(p,src,w);
@@ -244,7 +246,9 @@ final class Regional {
             int dir=(y&1)==0?1:-1;
             for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=src[i],l=Quality.luma(c);
-                if(shadows!=null&&Quality.luma(p[i])<cutoff){
+                boolean shadow=shadowControls&&Quality.luma(p[i])<cutoff;
+                boolean dampPixel=damp&&!shadow;
+                if(shadows!=null&&shadow){
                     shadows.pixel(p,raw,x,y,dir);
                     if(locked!=null)locked[i]=true;
                     continue;
@@ -269,8 +273,8 @@ final class Regional {
                         neutral=true;stroke=true;l=l<50?0:255;detail=0;
                     }
                 }
-                if(sharpen&&plus&&!stroke)detail+=portraitDetail(src,w,x,y,l,Math.max(1,w/200));
-                detail=gradients||!sharpen?0:Math.max(-16,Math.min(16,detail));
+                if(!shadow&&sharpen&&plus&&!stroke)detail+=portraitDetail(src,w,x,y,l,Math.max(1,w/200));
+                detail=gradients||shadow||!sharpen?0:Math.max(-16,Math.min(16,detail));
                 int target=inks!=null?(stroke&&anime&&neutral?Ultra.rgb(l,l,l):c):neutral?0xff000000|l*0x010101:SpectraRange.map(c);
                 double violet=plus?Prism.violetWeight(target>>16&255,target>>8&255,target&255):0;
                 if(regional){
@@ -281,7 +285,7 @@ final class Regional {
                         target=Ultra.rgb((target>>16&255)+delta,(target>>8&255)+delta,(target&255)+delta);
                     }else target=shine;
                 }
-                int power=smart?Reflective.strength(strength,l,range,warm,stroke,anime):strength;
+                int power=smart&&!shadow?Reflective.strength(strength,l,range,warm,stroke,anime):strength;
                 if(ordered){
                     // A single phase across the whole frame prevents visible
                     // seams when a gradient crosses a texture threshold.
@@ -357,7 +361,7 @@ final class Regional {
                     // Back off near white/black without applying a second calibration.
                     int endpoint=neutral?Math.min(l,255-l):255-Math.max(share(target,1),share(target,0));
                     float smooth=Math.max(0,1-range/42f);
-                    float incoming=damp&&stroke?.18f:1f-.15f*smooth*Math.max(0,1-endpoint/29f);
+                    float incoming=dampPixel&&stroke?.18f:1f-.15f*smooth*Math.max(0,1-endpoint/29f);
                     boolean coherent=(!warm||r-bl>=36)&&!neutral&&range<24&&strength>=70;
                     if(warm&&r-bl<36)incoming*=1-(adaptive?.05f:.025f)*smooth*Math.min(1,endpoint/36f);
                     float mean=(row[q]+row[q+1]+row[q+2])/3;
@@ -412,11 +416,11 @@ final class Regional {
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
                     int other=src[i+dy*w+dx];
                     int jump=Math.max(Math.abs(r-(other>>16&255)),Math.max(Math.abs(g-(other>>8&255)),Math.abs(bl-(other&255))));
-                    float gate=!damp?1:1-Math.min(1,Math.max(0,jump-12)/68f)*(.55f+.0045f*edge);
+                    float gate=!dampPixel?1:1-Math.min(1,Math.max(0,jump-12)/68f)*(.55f+.0045f*edge);
                     original+=kernel[j+2]*gate;
                     // Redirect the residual along similar colours, including
                     // isoluminant contours. Never amplify across a hard seam.
-                    if(adaptive&&damp){
+                    if(adaptive&&dampPixel){
                         float similarity=1-Math.min(1,Math.max(0,jump-6)/(anime?34f:60f));
                         gate*=similarity;
                     }
@@ -433,7 +437,7 @@ final class Regional {
                 for(int j=0;j<kernel.length;j+=3){
                     if(weights[j/3]==0)continue;
                     int dx=dir*kernel[j],dy=kernel[j+1];
-                    float weight=kernel[j+2]*power*weights[j/3]*redirect*(damp&&stroke?.3f:1f)/1600f;
+                    float weight=kernel[j+2]*power*weights[j/3]*redirect*(dampPixel&&stroke?.3f:1f)/1600f;
                     float[] dest=dy==0?row:next;
                     for(int k=0;k<3;k++)dest[q+dx*3+k]+=weight*(inks==null?rgb[k]-(color>>(16-8*k)&255):adjustedInk[k]-inks.component(win,k));
                 }
