@@ -88,6 +88,10 @@ In Settings, choose **Import .bin LUT** and select a Spectra 6 EI41 v1 binary ta
 
 The app validates the file before replacing the active table and saves it privately outside Android backups. Import again to replace it. No LUT file is bundled.
 
+To export a camera calibration, open **Settings → Camera calibration → Calibration profiles → Export active LUT (.bin)**, or select **Export LUT (.bin)** from the menu of a saved calibration profile (it does not need to be active). The Android file picker lets you choose a location/name. The file is a 1,048,626-byte EI41 v1 snapshot of the generated **My Frame** LUT, including the six-pigment palette, 64³ colour targets and selectors. The two normally reserved header words carry an OpenReflection marker and sampling flags so reimport preserves the LUT mapping and neutral-guard policy rather than forcing interpolation. Ordinary third-party EI41 imports are unchanged. Other readers that require zero reserved words may not accept this extension.
+
+Use **Settings → Colour tables → Import .bin LUT** to reopen the file, then select **Imported** in the editor. Supported for six-, 51- and 96-colour calibrations. The file captures the fitted table, not the raw measurement set, the active profile, or editing controls. Match the table brightness and dithering settings when comparing; importing does not replace My Frame measurements or change the derivative-table base. A new imported file replaces the previous Imported table.
+
 Select **Colour calibration → Imported** to use the table with your chosen dithering method. The table has its own brightness control, initially neutral. **Remove imported LUT** deletes the private copy. Standard+ always uses the built-in table and its profile retains Adaptive Regional.
 
 ## Official dithering

@@ -192,6 +192,11 @@ class _WorkspaceState extends State<Workspace>{
     await bridge.invokeMethod('panelSave',name);await load();
   });
 
+  void exportCalibration([String? profile])=>task(()async{
+    if(await bridge.invokeMethod<bool>('exportCalibrationLut',profile)==true&&mounted)
+      notice(context,tr('Calibration LUT exported'));
+  });
+
   void resetCalibration()=>task(()async{
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
       title:Text(tr('Remove measured colours?')),actions:[
@@ -307,12 +312,22 @@ class _WorkspaceState extends State<Workspace>{
           ],description:'Wait for the frame to refresh. Keep all four rings visible in even, diffuse light. Use the same lighting for both sheets.'),
           section('Calibration profiles',[
             if(measured)row(Icons.bookmark_add_outlined,'Save calibration profile',saveCalibration),
+            if(measured)row(Icons.file_download_outlined,'Export active LUT (.bin)',()=>exportCalibration(),
+              detail:'Import later from Colour tables.'),
             for(final bank in settings['banks']??[])
               ListTile(leading:const Icon(Icons.bookmark_outline),
                 title:Text(bank),subtitle:Text(tr('Tap to apply calibration')),
                 onTap:()=>task(()async{await bridge.invokeMethod('panelLoad',bank);await load();}),
-                trailing:IconButton(tooltip:tr('Delete calibration profile'),icon:const Icon(Icons.delete_outline),
-                  onPressed:()=>task(()async{await bridge.invokeMethod('panelRemove',bank);await load();}))),
+                trailing:PopupMenuButton<String>(
+                  tooltip:tr('Calibration profile options'),
+                  onSelected:(action){
+                    if(action=='export')exportCalibration(bank as String);
+                    if(action=='delete')task(()async{await bridge.invokeMethod('panelRemove',bank);await load();});
+                  },
+                  itemBuilder:(_)=>[
+                    PopupMenuItem(value:'export',child:Text(tr('Export LUT (.bin)'))),
+                    PopupMenuItem(value:'delete',child:Text(tr('Delete calibration profile'))),
+                  ])),
             if(!measured&&(settings['banks']??[]).isEmpty)
               ListTile(leading:const Icon(Icons.bookmark_border),title:Text(tr('No saved calibration profiles')),
                 subtitle:Text(tr('Measure the chart to save a profile.'))),

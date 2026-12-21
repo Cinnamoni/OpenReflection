@@ -66,4 +66,54 @@ void main(){
     expect(status,findsOneWidget);
     expect(tester.takeException(),isNull);
   });
+  testWidgets('Active and named calibration LUT exports do not apply profiles',(tester) async {
+    tester.view.physicalSize=const Size(390,844);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final previous=app.norwegian;app.norwegian=false;
+    addTearDown(()=>app.norwegian=previous);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final exports=<Object?>[];
+    bool measured=true,cancel=false;
+    messenger.setMockMethodCallHandler(app.bridge,(call) async {
+      if(call.method=='settings')return {'presets':'{}','appearance':'Dark','hardware':'ringlet',
+        'measured':measured,'mix51':measured,'measurementCount':measured?96:6,'banks':['Daylight']};
+      if(call.method=='exportCalibrationLut'){
+        exports.add(call.arguments);return cancel?null:true;
+      }
+      fail('Unexpected calibration modification: ${call.method}');
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    Future<void> showSettings()async{
+      await tester.pumpWidget(MaterialApp(key:ValueKey(measured),
+        theme:app.studioTheme(Brightness.dark),home:const app.Workspace(null,null)));
+      await tester.pumpAndSettle();
+    }
+    Future<void> tap(Finder target)async{
+      if(target.evaluate().isEmpty)await tester.scrollUntilVisible(target,150);
+      await tester.ensureVisible(target.last);await tester.pumpAndSettle();
+      await tester.tap(target.last);await tester.pumpAndSettle();
+    }
+    await showSettings();
+    await tap(find.text('Camera calibration'));
+    await tap(find.text('Export active LUT (.bin)'));
+    expect(exports,[null]);expect(find.text('Calibration LUT exported'),findsOneWidget);
+    await tap(find.byTooltip('Calibration profile options'));
+    await tap(find.text('Export LUT (.bin)'));
+    expect(exports,[null,'Daylight']);
+    cancel=true;
+    await tap(find.byTooltip('Calibration profile options'));
+    await tap(find.text('Export LUT (.bin)'));
+    expect(exports,[null,'Daylight','Daylight']);
+    measured=false;
+    await showSettings();
+    await tap(find.text('Camera calibration'));
+    expect(find.text('Export active LUT (.bin)'),findsNothing);
+    await tap(find.byTooltip('Calibration profile options'));
+    await tap(find.text('Export LUT (.bin)'));
+    expect(exports,[null,'Daylight','Daylight','Daylight']);
+    expect(tester.takeException(),isNull);
+  });
+
 }

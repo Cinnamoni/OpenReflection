@@ -286,6 +286,18 @@ public final class FlutterHome extends TransferHost {
     }
     private boolean ringlet(){return "ringlet".equals(prefs().getString("hardware","skipper"));}
     private String panelPrefix(){return ringlet()?"ringlet.panel.":"panel.";}
+    private int[] calibrationProfile(String name) throws org.json.JSONException {
+        if(name==null){
+            if(!prefs().getBoolean("measured",false))throw new IllegalStateException("Measure the chart before exporting");
+            return paper();
+        }
+        org.json.JSONArray values=new org.json.JSONArray(prefs().getString(panelPrefix()+name,"[]"));
+        if(!CalibrationSheet.validLength(values.length()))throw new IllegalArgumentException("Calibration profile not found");
+        int[] colors=new int[values.length()];
+        for(int i=0;i<colors.length;i++)colors[i]=values.getInt(i);
+        if(!DerivedTableBank.validSamples(colors))throw new IllegalArgumentException("Invalid camera calibration");
+        return colors;
+    }
 
     // Keep the active ink keys shared with Classic Studio. Older installs used Skipper.
     private synchronized boolean selectHardware(String model) throws Exception {
@@ -402,11 +414,8 @@ public final class FlutterHome extends TransferHost {
             prefs().edit().putString(panelPrefix()+m.arguments,new org.json.JSONArray(paper()).toString()).apply();return true;
         case "panelRemove":prefs().edit().remove(panelPrefix()+m.arguments).apply();return true;
         case "panelLoad":{
-            org.json.JSONArray values=new org.json.JSONArray(prefs().getString(panelPrefix()+m.arguments,"[]"));
-            if(!CalibrationSheet.validLength(values.length()))throw new IllegalArgumentException();
-            int[] colors=new int[values.length()];
-            for(int i=0;i<colors.length;i++)colors[i]=values.getInt(i);
-            installCalibration(colors);return true;
+            if(!(m.arguments instanceof String))throw new IllegalArgumentException("Select a saved calibration");
+            installCalibration(calibrationProfile((String)m.arguments));return true;
         }
         case "list":
             List<String> names=new ArrayList<>();
@@ -446,7 +455,7 @@ public final class FlutterHome extends TransferHost {
         default:throw new IllegalArgumentException(m.method);
         }
     }
-    private String outgoingLook;
+    private String outgoingLook,outgoingCalibration;
     private boolean extraExport;
     private void launch(MethodCall m,MethodChannel.Result result){
         if(picker!=null){result.error("busy","Picker already open",null);return;}
@@ -463,6 +472,11 @@ public final class FlutterHome extends TransferHost {
             i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/png")
               .putExtra(Intent.EXTRA_TITLE,"OpenReflection.png");break;
         case "importPlus":code=729;break;
+        case "exportCalibrationLut":
+            code=730;outgoingCalibration=(String)m.arguments;
+            i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+              .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,
+                CameraLut.filename(outgoingCalibration,prefs().getString("hardware","skipper")));break;
         case "importLook":code=727;break;
         case "exportLook":
             code=728;outgoingLook=(String)m.arguments;
@@ -580,17 +594,30 @@ public final class FlutterHome extends TransferHost {
                 });break;
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
-            case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
+            case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
             default:submit(result,()->action(call));
         }
     }
     @Override protected void onActivityResult(int request,int code,Intent intent) {
         super.onActivityResult(request,code,intent);
-        if(request<721||request>729||picker==null)return;
+        if(request<721||request>730||picker==null)return;
         MethodChannel.Result result=picker;picker=null;
+        final String exportProfile=outgoingCalibration;
+        outgoingCalibration=null;
         if(code!=RESULT_OK){result.success(null);return;}
         Uri uri=request==723?Capture.uri(this):intent==null?null:intent.getData();
         submit(result,()->{
+            if(request==730){
+                if(uri==null)return null;
+                // Compile/validate before opening the document; never change My Frame,
+                // its saved profile, the Imported slot, or the editor's active LUT.
+                byte[] bytes=CameraLut.encode(calibrationProfile(exportProfile));
+                try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){
+                    if(out==null)throw new java.io.IOException("Cannot write LUT file");
+                    out.write(bytes);
+                }
+                return true;
+            }
             if(request==729){
                 if(uri==null)return null;
                 // Providers use inconsistent MIME types for binary tables.
@@ -758,6 +785,8 @@ public final class FlutterHome extends TransferHost {
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
         settings.put("prismRevision",17);
         settings.put("privatePlus",privatePlus!=null);
+        if(v.calibration==SpectraLooks.slot(35)&&bank[SpectraLooks.slot(35)]!=null)
+            settings.put("importedLutIdentity",bank[SpectraLooks.slot(35)].contentIdentity());
         // Include the runtime base and resolved slot before hashing thumbnails.
         // Official can appear/disappear without changing camera measurements.
         settings.put("derivativeBase",DerivedTableBank.baseName(bank));
