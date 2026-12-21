@@ -39,6 +39,7 @@ final tableLevels={
   tableBrightnessKey(34):const [-15,15,0], // DKE 13.3
   tableBrightnessKey(36):const [-15,15,0], // Enhanced Paperless
   tableBrightnessKey(37):const [-15,15,0], // PhotoPainter
+  tableBrightnessKey(39):const [-15,15,-5], // My Frame
   tableBrightnessKey(38):const [-15,15,0], // ESP32 Spectra E6
   tableBrightnessKey(16):const [-15,15,0],
   for(int id=18;id<=31;id++)tableBrightnessKey(id):const [-15,15,0],
@@ -137,7 +138,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
     optionCache.clear();miniatures.clear();ideas=[];suggested=-1;
     await load();
     if(!mounted)return;
-    if(output=='layout'){
+    if(output=='myFrame'&&values.isNotEmpty&&_colourId(39,catalog['Color'])==39){
+      change({'Color':39,'paper':1});
+    }else if(output=='layout'){
       await newPhoto();
     }else if(output is Map){
       final preset=migrateLook(output,catalog)..removeWhere((key,_)=>_framing.contains(key));
