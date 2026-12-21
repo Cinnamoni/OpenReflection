@@ -33,6 +33,55 @@ Map<String,num> randomAdjustDraft(Map<String,num> draft,List<String> controls,ma
   return copy;
 }
 
+// One known change per draft. Keep local edits, frame and all other settings fixed.
+Map<String,num> controlledAutoDraft(Map<String,num> base,int index,{required bool text}){
+  const knobs=[('Brightness',4),('Contrast',6),('Saturation',8)];
+  final (key,step)=knobs[text?0:index%knobs.length];
+  final limits=adjustments[key]!;
+  final value=(base[key]??limits[2]).round().clamp(limits[0],limits[1]).toInt();
+  final direction=(index~/(text?1:knobs.length)).isEven?1:-1;
+  final next=(value+step*direction).clamp(limits[0],limits[1]);
+  final alternate=(value-step*direction).clamp(limits[0],limits[1]);
+  return {...base,key:next==value?alternate:next};
+}
+
+String autoDraftKey(Map<String,num> settings)=>jsonEncode({
+  for(final key in settings.keys.toList()..sort())key:settings[key],
+});
+
+// Compare all four methods on the exact selected Skipper table. A stale,
+// unavailable or incompatible imported calibration is not a Skipper table.
+List<Map<String,num>> skipperAutoDrafts(Map catalog,Map<String,num> base){
+  final colours=catalog['Color'] as List? ?? const [];
+  final selected=(base['Color']??0).toInt();
+  if(selected<=0||selected>=colours.length||
+      !(colours[selected]=='Skipper'||colours[selected]=='Imported'&&catalog['animeCameraImport']==true)){
+    return [];
+  }
+  final drafts=<Map<String,num>>[];
+  for(final name in _skipperMethods.keys){
+    final recipe=sceneRecipe(name,catalog,base);
+    if(recipe!=null)drafts.add(recipe);
+  }
+  final official=(catalog['Dither'] as List).indexOf('Official');
+  if(drafts.isNotEmpty&&official>0){
+    // Reuse native Anime, not the Official profile, which changes the LUT.
+    final anime=(catalog['Profile'] as List).indexOf('Anime');
+    if(anime>0)drafts.add({...drafts.first,'Profile':anime,'Dither':official});
+  }
+  return drafts;
+}
+
+double autoNativeScore(double base,List<double> risk){
+  if(risk.length!=4||risk.any((x)=>!x.isFinite))return base;
+  // Shadows matter most. The separate crush check stops a solid black tile
+  // from earning back all the points simply because it contains no white.
+  const weights=[8.0,5.0,4.0,5.0];
+  var penalty=0.0;
+  for(var i=0;i<4;i++)penalty+=weights[i]*risk[i].clamp(0,1);
+  return (base-penalty).clamp(0,100).toDouble();
+}
+
 typedef _AutoRank=({int id,double score,double smooth,double vivid,String family});
 const _autoLabels=['Best score','Error diffusion','Ordered','Smoothest','Most vivid'];
 
@@ -60,11 +109,13 @@ List<_AutoRank> _autoPicks(List<_AutoRank> ranked){
 
 // Reserve high fidelity, family representatives and visual extremes before
 // spending the remaining budget on distinct profile/table/dither combinations.
-List<int> _autoShortlist(List<_AutoRank> ranked,int limit,String Function(int) style){
+List<int> _autoShortlist(List<_AutoRank> ranked,int limit,String Function(int) style,{Iterable<int> reserve=const []}){
   final selected=<int>{};
   void add(int id){if(selected.length<limit)selected.add(id);}
   for(final r in ranked.take(5))add(r.id);
   for(final r in _autoPicks(ranked))add(r.id);
+  final available=ranked.map((r)=>r.id).toSet();
+  for(final id in reserve){if(available.contains(id))add(id);}
   for(final family in ['Error diffusion','Ordered']){
     for(final r in ranked.where((r)=>r.family==family).take(2))add(r.id);
   }
@@ -105,7 +156,7 @@ extension _AutoUI on _StudioState {
   });
 
   Widget autoStatus(){
-    final stage=tr(autoWidth==0?'Reading image':autoWidth==150?'Scoring drafts':autoWidth==300?'Checking shortlist':'Checking detail');
+    final stage=tr(autoWidth==0?'Reading image':autoWidth==150?'Scoring drafts':autoWidth==300?'Checking shortlist':autoWidth==1200?'Checking full-resolution artifacts':'Checking detail');
     return SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(15)*2.5),
       child:Row(children:[
         const SizedBox(width:8),

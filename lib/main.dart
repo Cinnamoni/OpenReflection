@@ -230,6 +230,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // Only references resolved against this device's catalogue are eligible.
       final candidates=<Map<String,num>>[];
       final seen=<String>{};
+      final reserved=<int>[];
+      void addDraft(Map<String,num> draft,{bool reserve=false}){
+        if(!seen.add(autoDraftKey(draft)))return;
+        if(reserve)reserved.add(candidates.length);
+        candidates.add(draft);
+      }
       final profiles=catalog['Profile'] as List;
       final colours=catalog['Color'] as List;
       final analysis=rows.first as Map;
@@ -255,13 +261,17 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(mode=='Kuwahara + Jarvis')'Smoothing':smoothing??base['Smoothing']!,
           if(mode=='Fractal Adaptive')'Pattern size':16,
         };
-        if(seen.add(jsonEncode(candidate)))candidates.add(candidate);
+        addDraft(candidate);
       }
       final primary=settings(analysis);
       if(!mono){
         // Keep a neutral reference, but avoid compounding lightening and desaturation.
         primary['Saturation']=math.max(112,primary['Saturation']!);
         primary['Contrast']=math.max(104,primary['Contrast']!);
+      }
+      addDraft({...values},reserve:true);
+      if(!text)for(final draft in skipperAutoDrafts(catalog,{...primary,'Color':values['Color']!})){
+        addDraft(draft,reserve:true);
       }
       // Reserve a neutral reference with the same framing and local corrections.
       add({...defaults,for(final k in values.keys)
@@ -291,7 +301,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         for(final name in [..._sceneRecipes.keys,'Paperless']){
           if((name=='Standard+'||name=='Paperless')&&values['Color']==0)continue;
           final recipe=sceneRecipe(name,catalog,primary);
-          if(recipe!=null&&seen.add(jsonEncode(recipe)))candidates.add(recipe);
+          if(recipe!=null)addDraft(recipe);
         }
         if(analysis['skinNatural']==true&&values['Color']!=0){
           final portrait=<String,num>{...primary,'Saturation':102,'Contrast':101,
@@ -375,22 +385,18 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }
       // Only expand the original first-pass list. Finalists are re-rendered
       // from their stored values, never re-rolled at higher resolution.
-      final random=math.Random();
-      final controls=this.commands('Adjust');
       final originalCount=candidates.length;
       for(int i=0;i<originalCount;i++){
-        final variant=randomAdjustDraft(candidates[i],controls,random);
-        candidates.add(variant);
-        seen.add(jsonEncode(variant));
+        if(!reserved.contains(i))addDraft(controlledAutoDraft(candidates[i],i,text:text));
       }
-      await evaluate(List.generate(candidates.length,(i)=>i),150,0,.35);
+      await evaluate(List.generate(candidates.length,(i)=>i),150,0,.24);
       if(!current())return;
       final drafts=ranked.length;
-      final shortlist=_autoShortlist(ranked,24,styleKey);
+      final shortlist=_autoShortlist(ranked,24,styleKey,reserve:reserved);
       if(shortlist.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
-      await evaluate(shortlist,300,.35,.30);
+      await evaluate(shortlist,300,.24,.22);
       if(!current())return;
-      final finalists=_autoShortlist(ranked,10,styleKey);
+      final finalists=_autoShortlist(ranked,10,styleKey,reserve:reserved.take(1));
       if(finalists.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
       // Compare the winning combination with a gentler ink mix and an
       // alternative detail setting, keeping every other parameter fixed.
@@ -399,15 +405,39 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(!text){...winner,'Strength':winner['Strength']! >= 95 ? 88 : 100},
         {...winner,'Adaptive sharpening':winner['Adaptive sharpening']! >= 20 ? 0 : 30},
       ]){
-        if(seen.add(jsonEncode(variant))){
+        if(seen.add(autoDraftKey(variant))){
           finalists.add(candidates.length);
           candidates.add(variant);
         }
       }
-      await evaluate(finalists,600,.65,.35);
+      await evaluate(finalists,600,.46,.24);
       if(!current())return;
       if(ranked.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
-      final best=_autoPicks(ranked);
+      // Carry the five current suggestions and up to three more fidelity
+      // leaders through the same native-raster check. If it is unavailable,
+      // retain the complete 600 px ranking rather than comparing mixed scores.
+      final nativeIds={..._autoPicks(ranked).map((r)=>r.id),
+        ...reserved.take(1).where((id)=>ranked.any((r)=>r.id==id)),...ranked.map((r)=>r.id)}
+          .take(8).toList();
+      final checked=<_AutoRank>[];
+      setState((){autoWidth=1200;autoCount=nativeIds.length;autoStep=0;});
+      for(final id in nativeIds){
+        if(!current())return;
+        final risk=await bridge.invokeListMethod<num>('scorePreview',
+          {...candidates[id],'previewWidth':1200,'autoMetrics':true,'autoScene':autoScene,'autoNative':true});
+        if(!current())return;
+        if(risk!=null&&risk.length==4&&risk.every((v)=>v.isFinite)){
+          final draft=ranked.firstWhere((r)=>r.id==id);
+          final values=risk.map((v)=>v.toDouble()).toList();
+          checked.add((id:id,score:autoNativeScore(draft.score,values),
+            smooth:draft.smooth-.10*values[0]-.10*values[1],
+            vivid:draft.vivid,family:draft.family));
+        }
+        setState((){autoStep++;progress=.70+.30*autoStep/nativeIds.length;});
+      }
+      checked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
+      final best=checked.length==nativeIds.length&&_autoPicks(checked).length==5
+          ?_autoPicks(checked):_autoPicks(ranked);
       if(best.length!=5)throw StateError('Could not render all five suggestions. Try Auto again.');
       final choices=[for(final rank in best)candidates[rank.id]];
       final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,criteria:[for(final r in best)criteria[r.id]??const <double>[]]);

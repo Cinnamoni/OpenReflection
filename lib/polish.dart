@@ -227,7 +227,7 @@ const _nb=<String,String>{
   'Choose a surface pattern. Adjust its intensity with Texture mix.':'Velg overflatemønster. Juster styrken med teksturblanding.',
   'Change the overall colour and tone before dithering.':'Juster fargene og tonen før rastrering.',
   'Auto progress':'Fremdrift for Auto','Reading image':'Analyserer bildet',
-  'Scoring drafts':'Vurderer utkast','Checking shortlist':'Sjekker kortlisten','Checking detail':'Sjekker detaljer',
+  'Scoring drafts':'Vurderer utkast','Checking shortlist':'Sjekker kortlisten','Checking detail':'Sjekker detaljer','Checking full-resolution artifacts':'Sjekker mønstre i full oppløsning',
   'Cancel Auto':'Avbryt Auto','Dismiss suggestions':'Skjul forslag',
   'Auto suggestions':'Forslag fra Auto','drafts':'utkast','detailed checks':'detaljsjekker',
   'Auto screens small drafts, checks a diverse shortlist, then ranks detailed previews using scene-adaptive colour, gradients, detail, contrast, grain and neutral accuracy. Tap to zoom.':

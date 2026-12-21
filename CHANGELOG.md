@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Auto tries the selected Skipper table with its calibrated dithering methods, uses repeatable one-control draft variations, and checks finalist rasters at panel resolution for shadow specks, directional banding and missing detail.
+
 - Keep paper-white dots out of deep-shadow interiors in Skipper Balanced and Stronger Fills, while preserving grayscale diffusion and leaving nearby glints and bright contours eligible.
 - Add Skipper Balanced, Skipper Stronger Fills, and Skipper Stock Approx quick profiles. The two new hybrids suppress the green screen in dark teal transitions without changing the Skipper LUT.
 

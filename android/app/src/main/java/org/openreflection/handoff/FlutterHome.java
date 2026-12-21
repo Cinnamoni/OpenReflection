@@ -580,7 +580,7 @@ public final class FlutterHome extends TransferHost {
                 Bitmap input=source;
                 int requested=call.hasArgument("previewWidth")?val(call,"previewWidth"):300;
                 int width=call.method.equals("inkProof")?1200:call.method.equals("scorePreview")?
-                    (requested==600?600:requested==150?150:300):requested==600?600:120;
+                    (requested==1200&&Boolean.TRUE.equals(call.argument("autoNative"))?1200:requested==600?600:requested==150?150:300):requested==600?600:120;
                 String session=call.argument("proofSession"),slot=call.argument("proofSlot");
                 String channel=call.argument("previewChannel");
                 PreviewSurface surface=null;
@@ -796,7 +796,8 @@ public final class FlutterHome extends TransferHost {
         boolean measured=chart!=null||prefs().getBoolean("measured",false);
         int[] inks=chart!=null?chart:paper();
         boolean full=width==1200;
-        if(option&&full&&!m.method.equals("inkProof"))throw new IllegalArgumentException();
+        boolean nativeAuto=option&&full&&m.method.equals("scorePreview")&&Boolean.TRUE.equals(m.argument("autoNative"));
+        if(option&&full&&!nativeAuto&&!m.method.equals("inkProof"))throw new IllegalArgumentException();
         PreviewCache cache=chart!=null?new PreviewCache():option?(full?labCache:width==120?tileCache:width==150?screenCache:optionCache):
             full?finalCache:width==600?quickCache:width==300?mediumCache:smallCache;
         int height=width*4/3;
@@ -830,7 +831,7 @@ public final class FlutterHome extends TransferHost {
 
         Map<Object,Object> settings=new HashMap<>((Map<?,?>)m.arguments);
         // Display-only choices never alter the six-pigment raster.
-        settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
+        settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("autoDetails");settings.remove("autoNative");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
         settings.remove("proofSession");settings.remove("proofSlot");settings.remove("previewChannel");settings.remove("previewPriority");
 
@@ -867,6 +868,10 @@ public final class FlutterHome extends TransferHost {
             float halfW=v.width(input)*v.scale/2,halfH=v.height(input)*v.scale/2;
             int left=Math.max(v.mat,Math.round(v.x-halfW)),top=Math.max(v.mat,Math.round(v.y-halfH));
             int right=Math.min(width-v.mat,Math.round(v.x+halfW)),bottom=Math.min(height-v.mat,Math.round(v.y+halfH));
+            if(nativeAuto){
+                double[] risk=AutoArtifacts.measure(cache.pixels,raw,inks,width,left,top,right,bottom);
+                return Arrays.asList(risk[0],risk[1],risk[2],risk[3]);
+            }
             if(Boolean.TRUE.equals(m.argument("autoMetrics"))){
                 double[] metrics=ProofScore.autoMetrics(cache.pixels,raw,inks,width,left,top,right,bottom,
                     lamp,distanceSim,ringlet(),PanelFidelity.Scene.from(m.argument("autoScene")));
