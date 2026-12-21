@@ -5,22 +5,17 @@ import java.util.Arrays;
 /** Reference-relative calibration. All target transforms are baked before rendering. */
 final class OpenInk {
     private static int[] last;
+    private static Panel lastOfficial;
     private static Panel[] bank;
 
-    static synchronized Panel[] tables(int[] samples) {
-        if (samples == null || (samples.length != 6 && samples.length != 51))
-            samples = Studio.PAPER;
-        for (int s=0;s<=16;s+=8)
-            if (ch(samples[1],s)-ch(samples[0],s)<40) samples=Studio.PAPER;
-        if (Arrays.equals(last,samples)) return bank.clone();
-        Panel[] slots=new Panel[SpectraLooks.names.length];
-        slots[0]=Prism.base();
-        OpenInk correction=Arrays.equals(samples,Studio.PAPER)?null:new OpenInk(samples);
-        for(int i=1;i<6;i++)slots[i]=slots[0].style(i,correction);
-        slots[6]=Panel.adaptive(slots);
-        for(int i=7;i<slots.length;i++)
-            slots[i]=i==SpectraLooks.STANDARD_PLUS?Panel.standardPlus(correction):slots[0].style(i,correction);
-        last=samples.clone();
+    static Panel[] tables(int[] samples){return tables(samples,null);}
+
+    static synchronized Panel[] tables(int[] samples,Panel official) {
+        if(!DerivedTableBank.validSamples(samples))samples=null;
+        if(bank!=null&&Arrays.equals(last,samples)&&lastOfficial==official)return bank.clone();
+        Panel[] slots=new DerivedTableBank(samples,official,null).localTables();
+        last=samples==null?null:samples.clone();
+        lastOfficial=official;
         bank=slots;
         return slots.clone();
     }

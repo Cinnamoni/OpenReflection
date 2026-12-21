@@ -44,6 +44,8 @@ const _nb=<String,String>{
   'Startup':'Oppstart',
   'Open new photos with colour calibration disabled.':'Åpne nye bilder med fargekalibrering av.',
   'Official':'Official',
+  'Derivative base':'Grunnlag for avledede fargetabeller',
+  'Creative colour tables inherit the active calibration automatically.':'Kreative fargetabeller arver den aktive kalibreringen automatisk.',
   'Enable supported colour tables from the installed Reflection Frame app.':'Aktiver støttede fargetabeller fra den installerte Reflection Frame-appen.',
   'Turn off Start with calibration Off to enable this option.':'Slå av «Start uten kalibrering» for å aktivere dette valget.',
   'Use Official when opening new photos.':'Bruk Official når du åpner nye bilder.',

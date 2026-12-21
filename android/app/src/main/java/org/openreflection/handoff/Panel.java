@@ -73,11 +73,13 @@ final class Panel {
   double[] weights=new double[6];
   for(int i=0;i<262144;i++){
    int r=(i>>12)*255/63,g=(i>>6&63)*255/63,b=(i&63)*255/63;
-   int c=AdaptiveColour.mix(styles,Ultra.rgb(r,g,b),r,g,b,0,weights);
+   // Use the exact parent node. Rounded node coordinates need not coincide
+   // with the coarse lookup bins (Standard and Official use 6-bit indexing).
+   int c=AdaptiveColour.mixNode(styles,i,r,g,b,weights);
    int pos=MAP+3*i;
    out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
   }
-  return new Panel(out,true,styles);
+  return new Panel(out,true,styles,styles[0].interpolate,styles[0].exact);
  }
  // Retain Standard's ink decisions and sampling mode. Only correct RGB targets.
  Panel cameraTable(int[] samples){
@@ -93,7 +95,14 @@ final class Panel {
   }
   return new Panel(out,neutralGuard,null,interpolate,exact);
  }
- // Bake the style and optional measured correction into the Standard grid.
+ // Derivatives retain the parent's palette, selectors and sampling policy.
+ // The calibration has already been applied to the parent's RGB nodes.
+ Panel derive(int id){return style(id,null);}
+ int node(int i){
+  int pos=MAP+3*i;
+  return 0xff000000|(data[pos]&255)<<16|(data[pos+1]&255)<<8|(data[pos+2]&255);
+ }
+ // Legacy Skin Natural still accepts its old optional correction.
  Panel style(int id,OpenInk correction){
   byte[] out=data.clone();
   for(int pos=MAP;pos<INDEX;pos+=3){
@@ -102,7 +111,7 @@ final class Panel {
    if(id==7)c=Balanced.map(c);
    out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
   }
-  return new Panel(out,true);
+  return new Panel(out,true,null,interpolate,exact);
  }
  private static class Dawn {static final Panel TABLE=buildDawn();}
  static Panel dawn(){return Dawn.TABLE;}
@@ -113,6 +122,8 @@ final class Panel {
  }
  private static class IdentityGrid {static final Panel table=new Panel(Prism.base());}
  static Panel mappedTargets(){return IdentityGrid.table;}
+ // Already-mapped Adaptive targets must diffuse with their own parent's inks.
+ Panel forMappedTargets(){return new Panel(this);}
  static Panel prism(){return prism(false,null);}
  static Panel standardPlus(OpenInk correction){return prism(true,correction);}
  private static Panel prism(boolean plus,OpenInk correction){

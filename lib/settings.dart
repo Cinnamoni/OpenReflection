@@ -226,6 +226,12 @@ class _WorkspaceState extends State<Workspace>{
         ];
       case _SettingsCategory.tables:
         return [
+          section('Derivative base',[
+            ListTile(leading:const Icon(Icons.account_tree_outlined),
+              title:Text(tr(settings['derivativeBase'] as String? ??
+                (officialEnabled&&officialAvailable?'Official':measured?'My Frame':'Standard'))),
+              subtitle:Text(tr('Creative colour tables inherit the active calibration automatically.'))),
+          ]),
           section('Startup',[
             toggle('calibrationOff','Start with calibration Off',Icons.do_not_disturb_on_outlined,
               detail:'Open new photos with colour calibration disabled.'),

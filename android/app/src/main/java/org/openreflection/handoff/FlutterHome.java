@@ -12,7 +12,7 @@ import java.io.ByteArrayOutputStream;
 
 public final class FlutterHome extends TransferHost {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private volatile PanelBank tableBank = new PanelBank(new Panel[Main.labels.length]);
+    private DerivedTableBank tables;
     private Bitmap source;
     private byte[] approved;
     private boolean paperProof;
@@ -58,47 +58,33 @@ public final class FlutterHome extends TransferHost {
     private synchronized boolean changePlus(java.io.InputStream input,boolean remove)throws java.io.IOException{
         if(remove)PlusPack.remove(getNoBackupFilesDir());
         privatePlus=remove?null:PlusPack.install(getNoBackupFilesDir(),input);
-        tableBank=new PanelBank(new Panel[Main.labels.length]);
-        revision++;optionEpoch++;approved=null;ready=-1;auxiliary=null;
-        for(int i=0;i<4;i++)lab.set(i,null);
+        resetTables();
         return true;
     }
-    private Panel[] calibratedBank(int[] samples){
-        Panel[] local=OpenInk.tables(samples);
-        Panel[] all=Prism.append(local,official);
-        Panel[] result=Arrays.copyOf(all,all.length+6);
-        result[all.length+1]=privatePlus;
-        return result;
+    private void resetTables(){
+        tables=null;revision++;optionEpoch++;approved=null;ready=-1;auxiliary=null;
+        for(int i=0;i<4;i++)lab.set(i,null);
     }
-    // Publish immutable snapshots so concurrent drafts keep their original bank.
-    // The comparison sheet enumerates every available table.
+    // One immutable calibration identity per session. Lazy slot creation does
+    // not invalidate existing previews; a changed calibration always does.
     private synchronized PanelBank bank(int slot,boolean sheet){
-        if(tableBank.panels[0]==null)tableBank=new PanelBank(calibratedBank(prefs().getBoolean("measured",false)?paper():null));
-        Panel[] tables=tableBank.panels,next=tables;
-        for(int id=34;id<=39;id++){
-            if(id==35||id==36)continue; // Imported or retired.
-            int index=SpectraLooks.slot(id);
-            if((!sheet&&slot!=index)||next[index]!=null)continue;
-            if(id==39&&!prefs().getBoolean("measured",false))continue;
-            if(next==tables)next=tables.clone();
-            switch(id){
-                case 34:next[index]=Dke133.TABLE;break;
-                case 37:next[index]=CommunityPalettes.painter();break;
-                case 39:
-                    try{next[index]=next[0].cameraTable(paper());}
-                    catch(IllegalArgumentException badScan){throw new IllegalStateException("Retake the calibration chart in even light",badScan);}
-                    break;
-                case 38:next[index]=CommunityPalettes.esp32();break;
-            }
-        }
-        tableBank=tableBank.withLazyTables(next);
-        return tableBank;
+        if(tables==null)tables=new DerivedTableBank(
+            prefs().getBoolean("measured",false)?paper():null,official,privatePlus);
+        return tables.bank(slot,sheet);
+    }
+    private String derivativeBase(){
+        return DerivedTableBank.baseName(official!=null,
+            prefs().getBoolean("measured",false)&&DerivedTableBank.validSamples(paper()));
     }
     private synchronized Object catalog() {
         privatePlus=PlusPack.load(getNoBackupFilesDir());
         boolean enabled=prefs().getBoolean("officialSupport",false);
-        official=enabled?InstalledFrame.load(this):null;
-        tableBank=new PanelBank(new Panel[Main.labels.length]);
+        Panel installed=enabled?InstalledFrame.load(this):null;
+        // InstalledFrame accepts one verified asset hash. Reuse its immutable
+        // object on ordinary catalogue refreshes, but discard it if unavailable.
+        if(official==null||installed==null)official=installed;
+        int[] measured=prefs().getBoolean("measured",false)?paper():null;
+        if(tables!=null&&!tables.matches(measured,official,privatePlus))resetTables();
         Map<String,Object> out = new HashMap<>();
         List<String> profiles = new ArrayList<>(), colors = new ArrayList<>();
         profiles.add("Default");
@@ -129,6 +115,7 @@ public final class FlutterHome extends TransferHost {
         out.put("Profile",profiles);
         out.put("Color",colors);
         out.put("privatePlus",privatePlus!=null);
+        out.put("derivativeBase",derivativeBase());
         out.put("Dither",modes(ExtraDither.colour));
         out.put("Mono",modes(ExtraDither.mono));
         out.put("Texture",Arrays.asList(Texture.names));
@@ -278,12 +265,14 @@ public final class FlutterHome extends TransferHost {
         sampled=CalibrationFit.fit(found,scanPixels,scanWidth,scanHeight);return sampled;
     }
     private synchronized void installCalibration(int[] colors){
+        if(colors!=null&&!DerivedTableBank.validSamples(colors))
+            throw new IllegalArgumentException("Retake the calibration chart in even light");
         SharedPreferences.Editor e=prefs().edit();
         for(int i=0;i<51;i++){
             if(colors!=null&&i<colors.length)e.putInt("ink"+i,colors[i]);else e.remove("ink"+i);
         }
         e.putBoolean("measured",colors!=null).putBoolean("mix51",colors!=null&&colors.length==51).apply();
-        tableBank=new PanelBank(calibratedBank(colors));revision++;optionEpoch++;approved=null;
+        resetTables();
     }
     private boolean ringlet(){return "ringlet".equals(prefs().getString("hardware","skipper"));}
     private String panelPrefix(){return ringlet()?"ringlet.panel.":"panel.";}
@@ -309,8 +298,7 @@ public final class FlutterHome extends TransferHost {
         }
         // This runs on the worker. Persist model and calibration together.
         boolean stored=edit.commit();
-        tableBank=new PanelBank(new Panel[Main.labels.length]);
-        revision++;optionEpoch++;approved=null;auxiliary=null;
+        resetTables();
         return stored;
     }
     private Object action(MethodCall m)throws Exception{
@@ -368,6 +356,7 @@ public final class FlutterHome extends TransferHost {
             opts.put("hardware",prefs().getString("hardware",""));
             opts.put("privatePlus",privatePlus!=null);
             opts.put("officialAvailable",official!=null);
+            opts.put("derivativeBase",derivativeBase());
             List<String> banks=new ArrayList<>();
             for(String name:prefs().getAll().keySet())if(name.startsWith(panelPrefix()))banks.add(name.substring(panelPrefix().length()));
             Collections.sort(banks);opts.put("banks",banks);
@@ -748,13 +737,14 @@ public final class FlutterHome extends TransferHost {
         // Display-only choices never alter the six-pigment raster.
         settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
-        settings.put("prismRevision",16);
+        settings.put("prismRevision",17);
         settings.put("privatePlus",privatePlus!=null);
+        // Include the runtime base and resolved slot before hashing thumbnails.
+        // Official can appear/disappear without changing camera measurements.
+        settings.put("derivativeBase",DerivedTableBank.baseName(bank));
+        settings.put("resolvedColor",v.calibration);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;
-        // Include the resolved slot so a previously unavailable table cannot
-        // reuse an Off raster if that table becomes available later.
-        settings.put("resolvedColor",v.calibration);
         // Gamut overlays need the prepared image from this request as well as its raster.
         boolean gamutWarning=option&&Boolean.TRUE.equals(m.argument("gamutWarning"));
         byte[] raw=cache.memo.find(settings,snapshot.generation);
