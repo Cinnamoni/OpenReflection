@@ -33,6 +33,7 @@ final class SpectraLooks {
   if(i==names.length+6)return CommunityPalettes.ESP32_NAME;
   if(i==names.length+3)return "Imported";
   if(i==names.length+7)return MY_FRAME;
+  if(i==names.length+8)return Skipper.NAME;
   return names[i];
  }
  static double ramp(double x){return x<=0?0:x>=1?1:x*x*(3-2*x);}
@@ -45,6 +46,7 @@ final class SpectraLooks {
   if(id==36)return 0; // Restore old projects with Standard
   if(id==37)return names.length+5;
   if(id==39)return names.length+7;
+  if(id==Skipper.ID)return names.length+8;
   if(id==38)return names.length+6;
   if(id>=18&&id<17+names.length)return id-17;
   return id>0&&id<=17?0:-1;
@@ -138,3 +140,4 @@ final class SpectraLooks {
   return Render.clip((int)Math.round(c+mid*(lift+(c-y)*gain)));
  }
 }
+

@@ -42,7 +42,7 @@ final class DerivedTableBank {
         Panel camera=samples==null?null:standard.cameraTable(samples);
         base=official!=null?official:camera!=null?camera:standard;
         baseName=baseName(official!=null,camera!=null);
-        Panel[] slots=new Panel[SpectraLooks.names.length+8];
+        Panel[] slots=new Panel[SpectraLooks.names.length+9];
         slots[0]=standard;
         slots[SpectraLooks.slot(OFFICIAL)]=official;
         if(official!=null)slots[SpectraLooks.slot(33)]=official.enhancedOfficial();
@@ -70,6 +70,7 @@ final class DerivedTableBank {
         else if(i==SpectraLooks.slot(34))slots[i]=Dke133.TABLE;
         else if(i==SpectraLooks.slot(37))slots[i]=CommunityPalettes.painter();
         else if(i==SpectraLooks.slot(38))slots[i]=CommunityPalettes.esp32();
+        else if(i==SpectraLooks.slot(Skipper.ID))slots[i]=Skipper.table();
     }
 
     synchronized PanelBank bank(int slot,boolean all){
@@ -90,3 +91,4 @@ final class DerivedTableBank {
         return Arrays.copyOf(current.panels,SpectraLooks.names.length);
     }
 }
+

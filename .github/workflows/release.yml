@@ -65,6 +65,7 @@ jobs:
           set -euo pipefail
           flutter build apk --release --no-shrink --target-platform android-arm64
           cp build/app/outputs/flutter-apk/app-release.apk candidate.apk
+          cmp <(unzip -p candidate.apk org/openreflection/handoff/skipper.bin) android/app/src/main/resources/org/openreflection/handoff/skipper.bin
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           "$tools/aapt" dump badging candidate.apk > "$RUNNER_TEMP/app.txt"
           grep -F "versionName='$OR_VERSION_NAME'" "$RUNNER_TEMP/app.txt"
