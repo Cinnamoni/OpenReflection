@@ -703,9 +703,9 @@ void main(){
     }
     // Each controlled variant has one nearby parent, not a different frame,
     // kernel or ten simultaneously changed controls.
-    final drafts=firstPass.toList();
+    final sampledDrafts=firstPass.toList();
     final tweakKeys=['Brightness','Contrast','Saturation'];
-    expect(drafts.asMap().entries.any((e)=>drafts.take(e.key).any((parent){
+    expect(sampledDrafts.asMap().entries.any((e)=>sampledDrafts.take(e.key).any((parent){
       final diff=e.value.keys.where((key)=>e.value[key]!=parent[key]).toList();
       return diff.length==1&&tweakKeys.contains(diff.single);
     })),isTrue);
