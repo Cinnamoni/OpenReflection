@@ -62,7 +62,7 @@ final class Regional {
 
     // Progressive blue-noise ranks. Fill the widest gaps, then remove the
     // densest points to rank the lower half. Wrap distances at tile edges.
-    private static final class GrayNoise {
+    static final class GrayNoise {
         static final int SIDE=64,N=SIDE*SIDE;
         static final float[] ranks=build();
         static float at(int x,int y){return ranks[(y&63)*SIDE+(x&63)];}
@@ -234,6 +234,7 @@ final class Regional {
             RegionalDetail.prepare(p,src,w,anime);
             if(adaptive&&anime&&w>=600)RegionalDetail.cells(src,w);
         }
+        RegionalMixture mixture=regional&&strength>=70?new RegionalMixture(p,src,w,cutoff,inks,damp,edge):null;
         float[] weights=new float[Render.kernels[0].length/3];
         byte[] raw=new byte[p.length/2];
         float[] row=new float[(w+2)*3],next=row.clone();
@@ -442,6 +443,8 @@ final class Regional {
         }
         if(adaptive&&strength>=70&&w>=600)
             RegionalDetail.balance(p,src,raw,w,w==600?8:16,locked);
+        if(mixture!=null)mixture.apply(p,raw,strength,smart,anime);
         return raw;
     }
 }
+
