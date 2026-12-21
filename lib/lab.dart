@@ -90,7 +90,7 @@ class _LabState extends State<_Lab>{
               if(key=='Profile'){
                 config['Dither']=0;
                 final name=widget.catalog['Profile'][index] as String;
-                if(name=='Official'||name=='Paperless'||name==_skipperAnime){
+                if(name=='Official'||name=='Paperless'||name==_skipperAnime||_skipperMethods.containsKey(name)){
                   final preset=sceneRecipe(name,widget.catalog,config);
                   if(preset!=null)config..clear()..addAll(preset);
                 }

@@ -20,10 +20,13 @@ class Look {
   }
   // Recipe IDs are appended after the native profiles; never reorder them.
   static final int SKIPPER_ANIME_PROFILE=Profile.values().length+4;
+  static boolean skipperProfile(int selected){
+   return selected>=SKIPPER_ANIME_PROFILE&&selected<=SKIPPER_ANIME_PROFILE+3;
+  }
   void selectEditorProfile(int selected,int dither){
    Profile[] profiles=Profile.values();
    boolean officialRecipe=selected==profiles.length+2;
-   profile=selected==SKIPPER_ANIME_PROFILE?Profile.ANIME:
+   profile=skipperProfile(selected)?Profile.ANIME:
        selected>profiles.length?Profile.STANDARD:profiles[Math.max(0,selected-1)];
    int[] choices=profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
    int id=Serpentine.fromPicker(choices,dither);
@@ -110,6 +113,15 @@ class Look {
    if(strength==0){
     applyTable(pixels,map);
     return profile==Profile.MANGA?ScreenTone.raster(pixels,5,0,true):Render.raster(pixels,5,0,0,true);
+   }
+   if(!auto&&SkipperHybrid.valid(mode)){
+    if((calibration==SpectraLooks.slot(35)||calibration==SpectraLooks.slot(Skipper.ID))
+        &&map!=null&&map.hasCameraInkCoordinates())
+     return SkipperHybrid.raster(pixels,map,mode,strength,shadowCutoff);
+    // A saved look can outlive its imported LUT. Never assume another
+    // table uses the same ink coordinates.
+    applyTable(pixels,map);
+    return PrintDither.raster(pixels,PrintDither.APPROX,strength,profile==Profile.MANGA);
    }
    if(auto&&map!=null&&map.styles!=null){
     applyTable(pixels,map);

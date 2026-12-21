@@ -236,7 +236,21 @@ final class RegionalMixture {
     // Screen gentle interiors with a position-only rank instead of carrying
     // a directional error from the previous dot. Keep a single phase across
     // the frame. A shallow shear breaks the exact 64-pixel repetition.
+    // Test the source hue before the LUT can shift dark teal towards green.
+    // A strong green lead is always eligible. At the margins, crossfade the
+    // probability of a screened dot instead of cutting a seam into the ramp.
+    static int greenScreenAllowance(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+        int hue=Math.max(0,Math.min(12,g-Math.max(r,b)-5));
+        int light=Math.max(0,Math.min(40,l-106));
+        return 255-(255*(12-hue)*(40-light)+240)/480;
+    }
+
     void screen(int[] pixels,byte[] raw,int strength,int cutoff){
+        screen(pixels,raw,strength,cutoff,null);
+    }
+
+    void screen(int[] pixels,byte[] raw,int strength,int cutoff,byte[] sourceAllowance){
         int[] order={0,1,2,3,4,5};
         for(int j=1;j<6;j++)for(int k=j;k>0&&y[order[k]]<y[order[k-1]];k--){
             int swap=order[k];order[k]=order[k-1];order[k-1]=swap;
@@ -253,6 +267,8 @@ final class RegionalMixture {
                     haveNonGreen|=l>=cutoff+8&&l<=224;
                     continue;
                 }
+                int allowance=sourceAllowance==null?255:sourceAllowance[i]&255;
+                if(allowance==0)continue;
                 // Sample across several scales so a contour cannot be
                 // reclassified as a fill just because its luma is constant.
                 int jump=Math.max(Math.max(RegionalDetail.gap(c,objective[i-4]),RegionalDetail.gap(c,objective[i+4])),
@@ -260,6 +276,7 @@ final class RegionalMixture {
                 if(jump>14||!smooth(objective,w,h,x,yy))continue;
                 float fade=Math.max(0,Math.min(1,(15-jump)/6f));
                 fade*=Math.min(1,(l-45)/12f)*Math.min(1,(227-l)/12f);
+                fade*=allowance/255f;
                 if(strength<100)fade*=(strength-65)/35f;
                 if(fade<1&&Regional.GrayNoise.at(3*yy+13,x-yy+29)>=fade)continue;
                 if(!solve(c))continue;

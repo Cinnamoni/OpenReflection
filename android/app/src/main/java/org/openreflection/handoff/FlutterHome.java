@@ -54,6 +54,7 @@ public final class FlutterHome extends TransferHost {
         names.add(Main.modeName(Look.GRADIENTS));
         names.add(Main.modeName(Silk.MODE));
         names.add("Official");
+        if(ids==ExtraDither.colour){names.add(SkipperHybrid.BALANCED_NAME);names.add(SkipperHybrid.STRONGER_NAME);}
         return names;
     }
     private Panel official;
@@ -101,6 +102,9 @@ public final class FlutterHome extends TransferHost {
         profiles.add(official==null?"":"Official");
         profiles.add("Paperless"); // Append to preserve saved profile IDs.
         profiles.add("Skipper Anime"); // Look.SKIPPER_ANIME_PROFILE
+        profiles.add(SkipperHybrid.BALANCED_NAME);
+        profiles.add(SkipperHybrid.STRONGER_NAME);
+        profiles.add("Skipper Stock Approx");
         out.put("full",full);
         colors.add("Off");
         colors.add(Main.labels[0]);

@@ -101,6 +101,14 @@ The source camera export is not bundled. See `scripts/skipper-metrics.md` for th
 
 Choose **Profile → Skipper Anime** for Anime processing with Adaptive dithering at strength 100. It selects the built-in Skipper colour table, or keeps **Imported** if you already selected a compatible OpenReflection camera LUT. Framing and existing image adjustments are preserved.
 
+Three more **Profile** shortcuts use Skipper (or keep a compatible selected Imported table):
+
+- **Skipper Balanced**: the general-purpose hybrid with light, flat-only dot breakup.
+- **Skipper Stronger Fills**: stronger dot breakup for broad, flat colours.
+- **Skipper Stock Approx**: the existing ErrorDiffusion Approx renderer, useful for mist and fine detail.
+
+All three start at 100% with Smart strength, edge damping and sharpening off. The two hybrids automatically taper the green-only screen in dark teal based on the source colour; strong green ramps retain the existing screen. Other profiles and saved option IDs are unchanged.
+
 ## Imported colour table
 
 In Settings, choose **Import .bin LUT** and select a Spectra 6 EI41 v1 binary table (1,048,626 bytes). The format contains a 32-byte header, six RGB inks, 64³ RGB targets and 64³ ink selectors. OpenReflection interpolates the targets trilinearly. Other binary formats and previous packed tables are unsupported.

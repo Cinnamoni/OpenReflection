@@ -30,6 +30,10 @@ final class Serpentine {
   if(n==6+names.length)return Look.GRADIENTS;
   if(n==8+names.length)return Look.OFFICIAL;
   if(n==7+names.length)return Silk.MODE;
+  if(choices==ExtraDither.colour){
+   if(n==9+names.length)return SkipperHybrid.BALANCED;
+   if(n==10+names.length)return SkipperHybrid.STRONGER;
+  }
   return n>=3&&n<3+names.length?FIRST+n-3:-1;
  }
  static boolean valid(int mode){return mode>=FIRST&&mode<FIRST+names.length;}

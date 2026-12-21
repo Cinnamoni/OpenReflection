@@ -56,4 +56,36 @@ void main(){
     catalog['Dither']=['Profile default','Adaptive ordered'];
     expect(sceneRecipe('Skipper Anime',catalog,base),isNull);
   });
+
+  test('The three new shortcuts select their renderer and reproduce lab controls',(){
+    final colours=List<String>.filled(41,'');
+    colours[0]='Off';colours[35]='Imported';colours[40]='Skipper';
+    const names=['Skipper Balanced','Skipper Stronger Fills','Skipper Stock Approx'];
+    final catalog=<String,dynamic>{
+      'Color':colours,'Profile':['Default','Skipper Anime',...names],
+      'Dither':['Profile default','Adaptive','ErrorDiffusion Approx',...names.take(2)],
+      'animeCameraImport':true,
+    };
+    final base=editorDefaults(35)..addAll({
+      'zoom':2,'@x0':19,'PC-98':1,'Strength':60,'Smart strength':1,
+      'Edge damping':1,'Sharpening':1,'Sharpness':50,'Adaptive sharpening':50,
+    });
+    for(var i=0;i<names.length;i++){
+      final edit=sceneRecipe(names[i],catalog,base)!;
+      expect(edit['Profile'],i+2);
+      expect(edit['Dither'],[3,4,2][i]);
+      expect(edit['Color'],35);
+      expect(edit['Strength'],100);
+      for(final k in ['PC-98','Smart strength','Edge damping','Sharpening','Sharpness','Adaptive sharpening']){
+        expect(edit[k],0,reason:k);
+      }
+      expect(edit['zoom'],2);
+      expect(edit['@x0'],19);
+      expect(sceneRecipe(names[i],catalog,{...base,'Color':0})!['Color'],40);
+    }
+    expect(base['Strength'],60);
+    expect(sceneRecipe('Skipper Anime',catalog,base)!['Sharpening'],1);
+    catalog['animeCameraImport']=false;
+    expect(sceneRecipe(names.first,catalog,base)!['Color'],40);
+  });
 }

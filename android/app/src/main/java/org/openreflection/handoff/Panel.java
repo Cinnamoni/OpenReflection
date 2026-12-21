@@ -266,6 +266,7 @@ final class Panel {
   }
   return rgb;
  }
+ int linearCameraTarget(int c){return compensate(trilinear(c,true));}
  int smoothGreenMapped(int c){
   int old=mapped(c);
   if(interpolate||!cameraExport)return old;
