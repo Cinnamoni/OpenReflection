@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 <queries><package android:name="com.feibi.frame"/></queries>
 <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/>
+<uses-permission android:name="android.permission.INTERNET"/>
+<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
 <uses-permission android:name="android.permission.NFC"/>
 <uses-permission android:name="android.permission.CAMERA"/>
 <uses-permission android:name="android.permission.VIBRATE"/>
@@ -12,6 +14,7 @@
 <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
 <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:label="OpenReflection" android:theme="@style/StudioTheme">
 <provider android:name="org.openreflection.handoff.Capture" android:authorities="org.openreflection.hybrid.capture" android:exported="false" android:grantUriPermissions="true"/>
+<provider android:name="org.openreflection.handoff.UpdateApkProvider" android:authorities="org.openreflection.hybrid.updates" android:exported="false" android:grantUriPermissions="true"/>
 <meta-data android:name="flutterEmbedding" android:value="2"/>
 <activity android:name="org.openreflection.handoff.CalibrationCamera" android:exported="false" android:screenOrientation="portrait"/>
 <activity android:name="org.openreflection.handoff.FrameReview" android:exported="false" android:screenOrientation="portrait"/>

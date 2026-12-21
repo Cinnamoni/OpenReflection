@@ -28,6 +28,8 @@ public final class FlutterHome extends TransferHost {
             for(int i=0;i<surfaces.length;i++)surfaces[i]=new PreviewSurface(textureRegistry);
         }catch(RuntimeException unavailable){ /* Fallback to byte previews. */ }
         new MethodChannel(engine.getDartExecutor().getBinaryMessenger(),
+            "org.openreflection/updates").setMethodCallHandler((call,result)->ReleaseUpdater.get(this).call(this,call,result));
+        new MethodChannel(engine.getDartExecutor().getBinaryMessenger(),
             "org.openreflection/studio").setMethodCallHandler(this::call);
     }
     private void submit(MethodChannel.Result result, Callable<Object> work) {
