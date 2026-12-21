@@ -2,6 +2,7 @@
 package org.openreflection.handoff;
 
 final class SpectraLooks {
+ static final String MY_FRAME="My Frame";
  static final int STANDARD_PLUS=15;
  static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Reduced",
   "Amber Light","Leaf Green","Petal Pink","Shadow Detail","Neon Contrast","Poster Colour","Skin Natural","Standard+"};
@@ -31,6 +32,7 @@ final class SpectraLooks {
   if(i==names.length+5)return CommunityPalettes.PAINTER_NAME;
   if(i==names.length+6)return CommunityPalettes.ESP32_NAME;
   if(i==names.length+3)return "Imported";
+  if(i==names.length+7)return MY_FRAME;
   return names[i];
  }
  static double ramp(double x){return x<=0?0:x>=1?1:x*x*(3-2*x);}
@@ -42,6 +44,7 @@ final class SpectraLooks {
   if(id==35)return names.length+3;
   if(id==36)return names.length+4;
   if(id==37)return names.length+5;
+  if(id==39)return names.length+7;
   if(id==38)return names.length+6;
   if(id>=18&&id<17+names.length)return id-17;
   return id>0&&id<=17?0:-1;
