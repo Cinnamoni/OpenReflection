@@ -114,6 +114,7 @@ public final class FlutterHome extends TransferHost {
         colors.add(CommunityPalettes.PAINTER_NAME); // 37
         colors.add(CommunityPalettes.ESP32_NAME); // 38
         colors.add(prefs().getBoolean("measured",false)?SpectraLooks.MY_FRAME:""); // 39
+        colors.add(Skipper.NAME); // 40: independent camera-calibrated table
         out.put("frameLauncher",enabled&&InstalledFrame.launcher(this)!=null);
         out.put("Profile",profiles);
         out.put("Color",colors);
@@ -831,6 +832,8 @@ public final class FlutterHome extends TransferHost {
         settings.put("privatePlus",privatePlus!=null);
         if(v.calibration==SpectraLooks.slot(35)&&bank[SpectraLooks.slot(35)]!=null)
             settings.put("importedLutIdentity",bank[SpectraLooks.slot(35)].contentIdentity());
+        if(v.calibration==SpectraLooks.slot(Skipper.ID)&&bank[v.calibration]!=null)
+            settings.put("skipperLutIdentity",bank[v.calibration].contentIdentity());
         // Include the runtime base and resolved slot before hashing thumbnails.
         // Official can appear/disappear without changing camera measurements.
         settings.put("derivativeBase",DerivedTableBank.baseName(bank));
@@ -965,3 +968,4 @@ public final class FlutterHome extends TransferHost {
         super.onDestroy();
     }
 }
+

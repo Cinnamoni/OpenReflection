@@ -82,6 +82,21 @@ Choose **Profile → Paperless** for the 13.3-inch DKE Spectra 6 calibration. Th
 
 The preset uses saturation 99, contrast 100, table brightness +1 and full diffusion without sharpening or edge damping. These settings were selected by comparing rendered ink proportions against the measured two-ink recipes. Physical appearance depends on panel and lighting.
 
+## Skipper colour table
+
+**Skipper** is a standalone table derived from a real Skipper panel camera calibration, independent of Standard, My Frame, Imported and Official. Select it under **Color calibration → Skipper**, start at table brightness 0%, and try **Adaptive regional** dithering. It uses exact trilinear interpolation, bounded OKLab residual regularisation, soft colour compression, a monotonic neutral curve and a limited simulator-validated correction for pigment averages. The original six ink anchors and all selectors are unchanged. The LUT is not a vendor table or a new pigment model. Physical colour accuracy still depends on panel and light; the simulator is not a fresh physical measurement.
+
+The bundled resource is an ordinary OpenReflection camera EI41 snapshot (64³, ORC1 flags 7). To regenerate it from your own original Skipper Pro export, with NumPy and SciPy installed:
+
+```sh
+out=$(mktemp -d)
+javac -sourcepath android/app/src/main/java -d "$out" tests/SkipperBench.java
+java -cp "$out" org.openreflection.handoff.SkipperBench standard "$out/standard.bin"
+python3 scripts/generate-skipper.py OpenReflection-Skipper-Pro.bin "$out/standard.bin" Skipper.bin --work "$out/fit" --bench-classpath "$out"
+```
+
+The source camera export is not bundled. See `scripts/skipper-metrics.md` for the original generation's numerical checks and simulator results.
+
 ## Imported colour table
 
 In Settings, choose **Import .bin LUT** and select a Spectra 6 EI41 v1 binary table (1,048,626 bytes). The format contains a 32-byte header, six RGB inks, 64³ RGB targets and 64³ ink selectors. OpenReflection interpolates the targets trilinearly. Other binary formats and previous packed tables are unsupported.

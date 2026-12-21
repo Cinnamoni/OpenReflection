@@ -15,3 +15,4 @@ bd9540902e1dbdf3f9cbb6d003a14a057adc5b6cd7e3922ad311834ad67d6f8a  android/gradle
 7118fcc333d513655f55855abd472f82241c794e5cf4a0857df93cba2d8ae833  android/app/src/main/java/org/openreflection/handoff/InstalledFrame.java
 9a25e5f50a9a7ea315963d902e38d95c80c6e5e5e44d304dee18a9c7e849ed0f  android/app/src/main/AndroidManifest.xml
 4bd726783a53cc2d10a6a6b06737bb8e36762b5bec918f0cf4c66ad8f2fea944  android/app/src/main/java/org/openreflection/handoff/ReleaseUpdater.java
+8296833add00e824f4abe63a15bbd8311c9aa5bf47082907febba7108562f32c  android/app/src/main/resources/org/openreflection/handoff/skipper.bin

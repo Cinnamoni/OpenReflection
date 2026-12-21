@@ -44,6 +44,7 @@ final tableLevels={
   tableBrightnessKey(34):const [-15,15,0], // DKE 13.3
   tableBrightnessKey(37):const [-15,15,0], // PhotoPainter
   tableBrightnessKey(39):const [-15,15,-5], // My Frame
+  tableBrightnessKey(40):const [-15,15,0], // Skipper
   tableBrightnessKey(38):const [-15,15,0], // ESP32 Spectra E6
   tableBrightnessKey(16):const [-15,15,0],
   for(int id=18;id<=31;id++)tableBrightnessKey(id):const [-15,15,0],

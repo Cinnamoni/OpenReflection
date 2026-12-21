@@ -32,6 +32,12 @@ for name in tracked:
         continue
     ids = {r['SPDX-License-Identifier'] for r in rules if any(fnmatch.fnmatchcase(name, pat) for pat in r['path'])}
     require(len(ids) == 1 and ids <= {'GPL-3.0-only','Apache-2.0'}, 'Review licence for ' + name)
+    # This one camera-derived project asset is explicitly reviewed and pinned.
+    # Do not allow other bundled LUTs or general binary payloads.
+    if name == 'android/app/src/main/resources/org/openreflection/handoff/skipper.bin':
+        require(name in reviewed, 'Missing reviewed Skipper LUT hash')
+        require(p.stat().st_size == 1048626, 'Invalid Skipper LUT size')
+        continue
     if p.suffix in {'.gradle','.kts','.properties','.yaml','.lock'}:
         require(name in reviewed, 'Unreviewed dependency file ' + name)
     require(p.suffix in {'.java','.xml','.dart','.gradle','.sh','.py','.properties','.md','.yaml',
