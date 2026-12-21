@@ -66,7 +66,7 @@ public final class FlutterHome extends TransferHost {
     private Panel[] calibratedBank(int[] samples){
         Panel[] local=OpenInk.tables(samples);
         Panel[] all=Prism.append(local,official);
-        Panel[] result=Arrays.copyOf(all,all.length+5);
+        Panel[] result=Arrays.copyOf(all,all.length+6);
         result[all.length+1]=privatePlus;
         return result;
     }
@@ -75,15 +75,20 @@ public final class FlutterHome extends TransferHost {
     private synchronized Panel[] bank(int slot,boolean sheet){
         if(tables[0]==null)tables=calibratedBank(prefs().getBoolean("measured",false)?paper():null);
         Panel[] next=tables;
-        for(int id=34;id<=38;id++){
+        for(int id=34;id<=39;id++){
             if(id==35)continue; // Imported, already loaded by catalog().
             int index=SpectraLooks.slot(id);
             if((!sheet&&slot!=index)||next[index]!=null)continue;
+            if(id==39&&!prefs().getBoolean("measured",false))continue;
             if(next==tables)next=tables.clone();
             switch(id){
                 case 34:next[index]=Dke133.TABLE;break;
                 case 36:next[index]=EnhancedPaperless.TABLE;break;
                 case 37:next[index]=CommunityPalettes.PAINTER;break;
+                case 39:
+                    try{next[index]=next[0].cameraTable(paper());}
+                    catch(IllegalArgumentException badScan){throw new IllegalStateException("Retake the calibration chart in even light",badScan);}
+                    break;
                 case 38:next[index]=CommunityPalettes.ESP32;break;
             }
         }
@@ -120,6 +125,7 @@ public final class FlutterHome extends TransferHost {
         colors.add(EnhancedPaperless.NAME); // 36
         colors.add(CommunityPalettes.PAINTER_NAME); // 37
         colors.add(CommunityPalettes.ESP32_NAME); // 38
+        colors.add(prefs().getBoolean("measured",false)?SpectraLooks.MY_FRAME:""); // 39
         out.put("frameLauncher",enabled&&InstalledFrame.launcher(this)!=null);
         out.put("Profile",profiles);
         out.put("Color",colors);
@@ -660,7 +666,13 @@ public final class FlutterHome extends TransferHost {
         long start=System.nanoTime();
         if(ticket!=revision)return null;
         Main.State v=new Main.State();
-        Panel[] bank=bank(SpectraLooks.slot(val(m,"Color")),false);
+        // The review page passes a snapshot, never installing a provisional scan.
+        int[] chart=option&&width==600&&m.method.equals("optionPreview")?m.argument("chartSamples"):null;
+        Panel[] bank=bank(chart==null?SpectraLooks.slot(val(m,"Color")):0,false);
+        if(chart!=null&&val(m,"Color")==39){
+            bank=bank.clone();
+            bank[SpectraLooks.slot(39)]=bank[0].cameraTable(chart);
+        }
         Look.frameDefault(v,bank[0]!=null);
         if(m.hasArgument("@count"))v.local=new LocalEdits((Map<?,?>)m.arguments);
         v.oled=m.hasArgument("OLED lift")?val(m,"OLED lift"):0;
@@ -698,11 +710,11 @@ public final class FlutterHome extends TransferHost {
         v.align(input,val(m,"fill")==1);
         v.scale*=((Number)m.argument("zoom")).floatValue();
         v.x+=val(m,"x");v.y+=val(m,"y");
-        boolean measured=prefs().getBoolean("measured",false);
-        int[] inks=paper();
+        boolean measured=chart!=null||prefs().getBoolean("measured",false);
+        int[] inks=chart!=null?chart:paper();
         boolean full=width==1200;
         if(option&&full&&!m.method.equals("inkProof"))throw new IllegalArgumentException();
-        PreviewCache cache=option?(full?labCache:width==120?tileCache:optionCache):
+        PreviewCache cache=chart!=null?new PreviewCache():option?(full?labCache:width==120?tileCache:optionCache):
             full?finalCache:width==600?quickCache:width==300?mediumCache:smallCache;
         int height=width*4/3;
         int slot=full?3:width==600?2:1;
