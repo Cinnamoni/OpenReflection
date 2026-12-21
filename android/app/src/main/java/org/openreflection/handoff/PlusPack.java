@@ -17,8 +17,9 @@ final class PlusPack {
            h.getInt()!=18 || h.getInt()!=3*CELLS || h.getInt()!=CELLS)
             throw new IOException("Expected a six-colour EI41 v1 .bin LUT (64 x 64 x 64)");
         try {
-            // Remap both palette and selector order, then interpolate RGB targets.
-            return Panel.fromEI41(data).importedGrid();
+            // Remap the palette/selectors. Our camera exports retain their sampling policy;
+            // ordinary EI41 files still use exact trilinear interpolation.
+            return CameraLut.imported(data);
         } catch(IllegalArgumentException invalid){
             throw new IOException("Invalid LUT ink index",invalid);
         }

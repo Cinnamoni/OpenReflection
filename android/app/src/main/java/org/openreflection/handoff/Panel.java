@@ -56,6 +56,33 @@ final class Panel {
   this(data,guard,styles,interpolate,false);
  }
  Panel importedGrid(){return new Panel(data,false,null,true,true);}
+ Panel cameraImportedGrid(int flags){
+  return new Panel(data,(flags&CameraLut.GUARD)!=0,null,
+      (flags&CameraLut.INTERPOLATE)!=0,(flags&CameraLut.EXACT)!=0);
+ }
+ byte[] exportCameraLut(){
+  if(styles!=null||identityTargets||mappedInput||gain!=null)throw new IllegalStateException("Export the base camera table, not an edited look");
+  int flags=(neutralGuard?CameraLut.GUARD:0)|(interpolate?CameraLut.INTERPOLATE:0)|(exact?CameraLut.EXACT:0);
+  return CameraLut.encodePanel(this,flags);
+ }
+ // A replaced Imported LUT must not reuse another file's on-disk thumbnails.
+ private volatile String contentIdentity;
+ String contentIdentity(){
+  String identity=contentIdentity;
+  if(identity==null){
+   try{
+    java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+    digest.update((byte)(neutralGuard?1:0));digest.update((byte)(interpolate?1:0));
+    digest.update((byte)(exact?1:0));digest.update((byte)(identityTargets?1:0));
+    StringBuilder hex=new StringBuilder(64);
+    for(byte value:digest.digest(data)){
+     int n=value&255;hex.append(Character.forDigit(n>>>4,16));hex.append(Character.forDigit(n&15,16));
+    }
+    contentIdentity=identity=hex.toString();
+   }catch(java.security.NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}
+  }
+  return identity;
+ }
  // Community grids use exact RGB identity targets with their own six-ink selectors.
  static Panel identityGrid(byte[] data){return new Panel(data,false,null,true,true,true);}
  private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate,boolean exact){
