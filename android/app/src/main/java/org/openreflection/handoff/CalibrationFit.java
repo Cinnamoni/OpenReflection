@@ -16,6 +16,7 @@ final class CalibrationFit {
     }
     static int[] fit(Finder.Result f,int[] pixels,int w,int h){
         int[] p=f.colors.clone();
+        if(f.page>=0)return p; // V2 already normalized using spatial references.
         if(p.length!=51)return balance(p);
         Finder.Map map=new Finder.Map(f.corners);
         int white=strip(map,pixels,w,h,52,0);

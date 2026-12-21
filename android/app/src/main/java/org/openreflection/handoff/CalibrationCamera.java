@@ -35,6 +35,7 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
     private Button shutter;
     private Switch auto;
     private boolean resumed,permissionAsked;
+    private int expectedPage;
     private volatile boolean ending;
     private volatile boolean automatic=true;
     private volatile Run current;
@@ -43,6 +44,7 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
 
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
+        expectedPage=getIntent().getIntExtra("chartPage",-1);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setResult(RESULT_CANCELED);
         LinearLayout column=new LinearLayout(this);
@@ -329,11 +331,16 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
             Finder.Result found;
             try{found=Finder.find(image.pixels,image.width,image.height);}
             catch(RuntimeException e){found=null;}
-            float[] corners=found!=null&&found.colors.length>=6?found.corners:null;
+            boolean wrongSheet=found!=null&&((expectedPage>=0&&found.page!=expectedPage)
+                ||(expectedPage==-2&&found.page==1));
+            boolean poorChart=found!=null&&found.page>=0&&found.colors.length<6;
+            float[] corners=found!=null&&!wrongSheet&&found.colors.length>=6?found.corners:null;
             int w=image.width,h=image.height;
             main.post(()->{
                 if(!live()||!ready||capturing||!automatic||!analysisAvailable)return;
                 if(SystemClock.elapsedRealtime()-observed>1600){gate.reset();showSearching();return;}
+                if(wrongSheet){gate.reset();status.setText(expectedPage==1?"Wrong chart. Send Professional sheet 2.":"Wrong chart. Send sheet 1.");return;}
+                if(poorChart){gate.reset();status.setText("Chart detected. Move closer and avoid reflections or uneven light.");return;}
                 AutoChartCapture.State state=gate.observe(corners,w,h,cameraReady&&settled,observed);
                 switch(state){
                     case SEARCHING:showSearching();break;
@@ -351,6 +358,12 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
             try{
                 CaptureRequest.Builder request=camera.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
                 request.addTarget(jpeg.getSurface());controls(request);
+                if(settled){
+                    if(Boolean.TRUE.equals(config.characteristics.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE)))
+                        request.set(CaptureRequest.CONTROL_AE_LOCK,true);
+                    if(Boolean.TRUE.equals(config.characteristics.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE)))
+                        request.set(CaptureRequest.CONTROL_AWB_LOCK,true);
+                }
                 request.set(CaptureRequest.JPEG_ORIENTATION,config.rotation());
                 request.set(CaptureRequest.JPEG_QUALITY,(byte)95);
                 session.capture(request.build(),new CameraCaptureSession.CaptureCallback(){

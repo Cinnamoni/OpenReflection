@@ -8,8 +8,13 @@ final class Finder {
   final float[] corners,points;
   final int[] colors;
   final String message;
+  final int page; // -1 legacy, 0 standard V2, 1 professional supplement
+  final int[] quality,confidence;
+  Result(float[] c,float[] p,int[] samples,int page,int[] quality,int[] confidence,String message){
+   corners=c.clone();points=p;colors=samples;this.page=page;this.quality=quality;this.confidence=confidence;this.message=message;
+  }
   Result(float[] c,float[] p,int[] samples){
-   corners=c.clone();points=p;
+   corners=c.clone();points=p;page=-1;quality=confidence=new int[0];
    String issue=Recovery.solids(samples);
    if(issue!=null){colors=new int[0];message=issue;return;}
    String warn=samples.length==6?null:Recovery.problem(samples);
@@ -55,6 +60,14 @@ final class Finder {
  }
  static Result align(int[] pixels,int w,int h,float[] corners){
   Result best=null;
+  // Check the versioned corner IDs before interpreting any grid as legacy.
+  for(int flip=0;flip<2;flip++)for(int turn=0;turn<4;turn++){
+   float[] ordered=new float[8];
+   for(int i=0;i<4;i++){int j=(turn+(flip==0?i:4-i))%4;ordered[i*2]=corners[j*2];ordered[i*2+1]=corners[j*2+1];}
+   try{Map map=new Map(ordered);int page=CalibrationScan.page(map,pixels,w,h);
+    if(page>=0)return CalibrationScan.sample(page,map,pixels,w,h,ordered);
+   }catch(IllegalArgumentException ignored){}
+  }
   for(int flip=0;flip<2;flip++)for(int turn=0;turn<4;turn++){
    float[] ordered=new float[8];
    for(int i=0;i<4;i++){
@@ -118,13 +131,17 @@ final class Finder {
     }
    }
    int dx=x1-x0+1,dy=y1-y0+1;
-   if(dx<5||dy<5||dx>2*dy||dy>2*dx||dx>Math.max(w,h)/22||tail<.54*dx*dy||tail>.96*dx*dy)continue;
+   if(dx<5||dy<5||dx>2*dy||dy>2*dx||Math.max(dx,dy)>Math.max(w,h)/30||tail<.54*dx*dy||tail>.96*dx*dy)continue;
    float x=(float)sx/tail,y=(float)sy/tail;
    int score=ring(dark,w,h,x,y,dx*.5f,dy*.5f);
    if(score>=11)dots.add(new Dot(x,y,(dx+dy)/4f,score));
   }
-  dots.sort((a,b)->Float.compare(b.score+b.r*.2f,a.score+a.r*.2f));
-  int n=Math.min(12,dots.size());
+  // Pigment fields can create large circular-looking connected components.
+  // Prefer the expected fiducial scale rather than rewarding large blobs.
+  double expected=Math.max(w,h)/115.;
+  dots.sort((a,b)->Double.compare(b.score-3*Math.abs(Math.log(b.r/expected)),
+                                  a.score-3*Math.abs(Math.log(a.r/expected))));
+  int n=Math.min(16,dots.size());
   Result fallback=null;int attempts=0;
   TreeMap<Double,float[]> candidates=new TreeMap<>();
   for(int i=0;i<n;i++)for(int j=i+1;j<n;j++)for(int k=j+1;k<n;k++)for(int l=k+1;l<n;l++){
@@ -151,7 +168,7 @@ final class Finder {
   }
   for(float[] corners:candidates.values()){
    Result result=align(pixels,w,h,corners);
-   if(result!=null&&result.colors.length==51)return result;
+   if(result!=null&&(result.page>=0||result.colors.length==51))return result;
    if(result!=null&&result.colors.length>=6&&(fallback==null||result.colors.length>fallback.colors.length))fallback=result;
    if(++attempts>=6)return fallback;
   }

@@ -83,7 +83,7 @@ final class Panel {
  }
  // Retain Standard's ink decisions and sampling mode. Only correct RGB targets.
  Panel cameraTable(int[] samples){
-  if(samples.length!=6&&samples.length!=51)throw new IllegalArgumentException("Invalid chart");
+  if(!CalibrationSheet.validLength(samples.length))throw new IllegalArgumentException("Invalid chart");
   for(int s=0;s<=16;s+=8)
    if(((samples[1]>>>s)&255)-((samples[0]>>>s)&255)<40)
     throw new IllegalArgumentException("Retake the chart in even light");

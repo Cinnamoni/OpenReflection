@@ -137,7 +137,10 @@ For more control, open **Tools** (three dots) and select **Switch to Pro Edit**.
 
 - **Create collage** is on the home screen. Once opened in the editor, the collage is saved as one combined picture.
 - **Settings → Open book** lets you choose a page to review and send. Each page needs its own NFC tap.
-- **Settings → Review calibration chart** starts camera calibration. Send the chart, wait for the display to refresh, then photograph it in even light with all four corner markers visible.
+- **Settings → Camera calibration** offers Standard (one V2 sheet, 60 patches, 51 saved colours) and Professional (two V2 sheets, 120 patches, 96 saved colours, including 45 three-pigment mixtures).
+- Review and send sheet 1, wait for the display to finish refreshing, then photograph it in diffuse light with all four coded rings visible. The review shows measured swatches, sampling locations and heuristic quality scores; retake if lighting, clipping or patch consistency is poor.
+- In Professional mode, accept the first sheet, send sheet 2 and repeat in the same lighting. The active calibration is not changed until both sheets are accepted and their neutral endpoints and ink colours agree. Incomplete Professional sessions are not persisted when leaving Settings. Existing six- and 51-colour profiles are still supported.
+- The new sheet is packed directly into pigment codes and uses spatially distributed neutral references, linear-light region sampling and a bounded local illumination correction. Camera readings are estimates, not certified colourimeter measurements. The Classic Studio can use the Standard sheet; the two-sheet flow is in the main Settings.
 - **Manage** lets you search and organise projects. Uninstalling the app or clearing its storage removes local projects. Export any looks you want to keep before reinstalling.
 
 ## Troubleshooting

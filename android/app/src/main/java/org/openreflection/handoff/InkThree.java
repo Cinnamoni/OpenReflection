@@ -40,8 +40,7 @@ final class InkThree {
         for(int i=0;i<samples.length;i++){
             int[] goal=new int[3];
             for(int k=0;k<3;k++){
-                int x=channel(paper[LabSheet.left[i]],k),y=channel(paper[LabSheet.right[i]],k);
-                int c=(x*(4-LabSheet.amount[i])+y*LabSheet.amount[i]+2)/4;
+                int c=(int)Math.round(CalibrationSheet.reference(i,paper,16-8*k,false));
                 goal[k]=relative(c<<(16-8*k),k,paper);
             }
             ref[i]=lab(goal[0],goal[1],goal[2]);

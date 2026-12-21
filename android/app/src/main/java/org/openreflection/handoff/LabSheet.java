@@ -60,10 +60,27 @@ final class LabSheet {
   return Ultra.ch(inks[l],s)*(1-pos+k)+Ultra.ch(inks[r],s)*(pos-k)
     -(Ultra.ch(inks[a],s)*wa+Ultra.ch(inks[b],s)*wb)/(double)(wa+wb);
  }
- static int mix(int[] inks,int i,int j,int k,int a,int b,int d,int s){
+ static double pairMix(int[] inks,int i,int j,int k,int a,int b,int d,int s){
   double value=(Ultra.ch(inks[i],s)*a+Ultra.ch(inks[j],s)*b+Ultra.ch(inks[k],s)*d)/8.;
   int weight=a*b+a*d+b*d;
-  if(inks.length==51&&weight>0)value+=(a*b*residual(inks,i,j,a,b,s)+a*d*residual(inks,i,k,a,d,s)+b*d*residual(inks,j,k,b,d,s))/weight;
+  if(inks.length>=51&&weight>0)value+=(a*b*residual(inks,i,j,a,b,s)+a*d*residual(inks,i,k,a,d,s)+b*d*residual(inks,j,k,b,d,s))/weight;
+  return value;
+ }
+ static int mix(int[] inks,int i,int j,int k,int a,int b,int d,int s){
+  double value=pairMix(inks,i,j,k,a,b,d,s);
+  if(inks.length==CalibrationSheet.PROFESSIONAL&&a>0&&b>0&&d>0&&i!=j&&j!=k){
+   double correction=0,sum=0;
+   for(int n=51;n<inks.length;n++){
+    int[] r=CalibrationSheet.RECIPES[n];
+    if(r[i]==0||r[j]==0||r[k]==0)continue;
+    double delta=Ultra.ch(inks[n],s)-pairMix(inks,i,j,k,r[i],r[j],r[k],s);
+    double distance=(a-r[i])*(a-r[i])+(b-r[j])*(b-r[j])+(d-r[k])*(d-r[k]);
+    if(distance==0)return Ultra.ch(inks[n],s);
+    double w=1/(distance*distance);
+    correction+=w*delta;sum+=w;
+   }
+   if(sum>0)value+=Math.min(1,Math.min(a,Math.min(b,d))/2.)*correction/sum;
+  }
   return Render.clip((int)Math.round(value));
  }
  static final int W=592,H=480;

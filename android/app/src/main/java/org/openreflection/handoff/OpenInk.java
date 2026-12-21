@@ -35,9 +35,9 @@ final class OpenInk {
         double[][] ref=new double[n][3],err=new double[n][3];
         int[] p=Studio.PAPER;
         for(int i=0;i<n;i++) for(int k=0;k<3;k++){
-            int s=16-8*k,a=LabSheet.left[i],b=LabSheet.right[i];
-            double t=LabSheet.amount[i]*.25;
-            double target=norm(p[a],p,s)*(1-t)+norm(p[b],p,s)*t;
+            int s=16-8*k;
+            double target=0;
+            for(int ink=0;ink<6;ink++)target+=norm(p[ink],p,s)*CalibrationSheet.RECIPES[i][ink]/8.;
             ref[i][k]=target;
             err[i][k]=Math.max(-40,Math.min(40,target-norm(samples[i],samples,s)));
         }

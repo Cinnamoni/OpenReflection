@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added V2 coded 60-patch camera calibration, with spatial illumination compensation, linear-light regional sampling, glare checks and measured patch-confidence review. Professional mode combines two sheets into 96 measured colours, including 45 three-pigment recipes, used by My Frame and its derivatives. Existing calibration profiles remain compatible.
+
 - Renamed Prism 6 to Standard. Replaced the other 15 local calibrations with Portrait Soft, Landscape, Cel Colour, Pastel Wash and Night Glow. Updated Auto and colour comparison.
 
 ## 2.00 · Build 200
