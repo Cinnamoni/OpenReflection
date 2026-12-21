@@ -12,7 +12,7 @@ final class ProofScore {
         return metrics(source,proof,width,left,top,right,bottom)[0];
     }
     static double[] metrics(int[] source,int[] proof,int width,int left,int top,int right,int bottom){
-        return compare(source,proof,null,PanelFidelity.Scene.GENERAL,width,left,top,right,bottom);
+        return compare(source,proof,null,PanelFidelity.Scene.GENERAL,false,width,left,top,right,bottom);
     }
 
     // Keep the structural and grain assessment on the raw dots. Compare the
@@ -23,12 +23,17 @@ final class ProofScore {
     }
     static double[] autoMetrics(int[] source,byte[] raw,int[] inks,int width,
             int left,int top,int right,int bottom,int lamp,int distance,boolean ringlet,PanelFidelity.Scene scene){
-        int[] display=Studio.unpack(raw,inks);
-        LocalEdits.simulate(display,width,lamp,distance,ringlet);
-        return compare(source,Studio.unpack(raw,Photo.palette),display,scene,width,left,top,right,bottom);
+        int[] display=PanelPreview.render(raw,inks,width,lamp,distance,ringlet);
+        return compare(source,Studio.unpack(raw,Photo.palette),display,scene,false,width,left,top,right,bottom);
     }
 
-    private static double[] compare(int[] source,int[] proof,int[] display,PanelFidelity.Scene scene,int width,
+    static double[] autoMetricsV2(int[] source,byte[] raw,int[] inks,int width,
+            int left,int top,int right,int bottom,int lamp,int distance,boolean ringlet,PanelFidelity.Scene scene){
+        int[] display=PanelPreview.render(raw,inks,width,lamp,distance,ringlet);
+        return compare(source,Studio.unpack(raw,Photo.palette),display,scene,true,width,left,top,right,bottom);
+    }
+
+    private static double[] compare(int[] source,int[] proof,int[] display,PanelFidelity.Scene scene,boolean v2,int width,
             int left,int top,int right,int bottom){
         double panelError=0,chroma=0,missing=0;
         int height=source.length/width;
@@ -138,7 +143,10 @@ final class ProofScore {
         double score=100*Math.min(1,Math.max(0,fidelity-penalty-.18*missing/pixels));
         if(panel!=null)score=Math.max(0,.24*score+panel.points(Math.exp(-4*panelError/pixels),scene)-panel.penalty());
         double smooth=1-.65*grain/pixels-.25*slopes/Math.max(1,pairs)-.10*spots/Math.max(flats,pixels*.1);
-        if(panel!=null)smooth=.75*smooth+.25*panel.gradientScore(smooth);
+        if(panel!=null){
+            if(v2)score=panel.autoScore(Math.exp(-4*panelError/pixels),structure/pixels,smooth,scene);
+            smooth=.75*smooth+.25*panel.gradientScore(smooth);
+        }
         return new double[]{score,smooth,chroma/pixels};
     }
 }

@@ -12,6 +12,7 @@ final class PanelFidelity {
     private double saturationLoss,contrastLoss,contrastWeight;
     private double shadowLoss,shadowWeight,highlightLoss,highlightWeight;
     private double ripple,edgeLoss,edgeWeight;
+    private double neutralLoss,neutralWeight;
 
     PanelFidelity(int columns,int rows){
         this.columns=columns;
@@ -47,6 +48,10 @@ final class PanelFidelity {
         double b=Math.sqrt(simulated[1]*simulated[1]+simulated[2]*simulated[2]);
         excessColour+=count*Math.max(0,Math.min(1,(b-a-.015)/.09));
         saturationLoss+=count*Math.min(1,Math.abs(a-b)/(.055+a));
+        if(a<.025){
+            double w=count*(1-a/.025);
+            neutralWeight+=w;neutralLoss+=w*Math.min(1,b/.10);
+        }
     }
 
     private void contrast(int i,int j){
@@ -151,6 +156,26 @@ final class PanelFidelity {
     double penalty(){
         return 5*excessColour/Math.max(1,pixels)+4*halo/Math.max(8,contrastWeight)
             +4*grain/Math.max(1,Math.max(flatArea,pixels*.1));
+    }
+    // V2 score: independent normalized criteria, with a shared scene
+    // prior and source evidence. Renormalization is independent of candidate.
+    double autoScore(double overall,double structural,double smooth,Scene scene){
+        double colour=.60*overall+.27*regional()+.13*saturationScore();
+        double detail=.72*detailScore(structural)+.28*structural;
+        double contrast=.62*contrastScore(overall)+.19*shadowScore(overall)+.19*highlightScore(overall);
+        if(scene==Scene.NIGHT)contrast=.45*contrastScore(overall)+.40*shadowScore(overall)+.15*highlightScore(overall);
+        double noise=.65*Math.max(0,Math.min(1,smooth))+.35*(1-grain/Math.max(1,Math.max(flatArea,pixels*.1)));
+        double neutral=supported(neutralLoss,neutralWeight,overall);
+        double[] metrics={colour,gradientScore(smooth),detail,contrast,noise,neutral};
+        int[] weights=switch(scene){
+            case NIGHT -> new int[]{26,17,22,22,8,5};
+            case SEASCAPE -> new int[]{28,26,14,15,12,5};
+            case ILLUSTRATION -> new int[]{28,19,27,12,9,5};
+            default -> new int[]{30,20,20,15,10,5};
+        };
+        double sum=0;
+        for(int i=0;i<weights.length;i++)sum+=weights[i]*Math.max(0,Math.min(1,metrics[i]));
+        return Math.max(0,Math.min(100,sum-penalty()));
     }
     double points(double overall,Scene scene){
         return scene.overall*overall+scene.regional*regional()+scene.saturation*saturationScore()

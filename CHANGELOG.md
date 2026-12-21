@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Fit a nonlinear pigment interaction model from Standard/Professional camera measurements, with an OKLab chroma-compression knee and a portable inverse RGB grid. Existing six-solid profiles retain their original correction.
+- Added a third coded independent validation sheet with 45 held-out recipes, camera-relative CIEDE2000 metrics, reference/saved-calibration comparisons and matched swatches. Validation cannot overwrite a calibration.
+- Realistic preview estimates local mixed-ink reflectance from measured recipes and averages in linear light. Auto V2 uses scene-weighted colour, detail, contrast, gradient, grain and neutral metrics, and includes My Frame candidates.
+- Reuse mapped colour targets on pre-mapped dither paths when only dithering settings change; invalidate on crop, colour, local edit, sharpening or calibration changes.
+
 - Camera-calibrated tables now use exact trilinear interpolation across their RGB target grids, including My Frame derivatives and older saved measurements. Camera LUT exports preserve the new sampling policy; previous exports remain compatible.
 
 - Export active or saved camera calibration LUTs as EI41 v1 .bin files. Reimport via Imported, preserving the generated palette, targets, selectors and original lookup policy. Replacing an imported LUT also invalidates its cached thumbnails.

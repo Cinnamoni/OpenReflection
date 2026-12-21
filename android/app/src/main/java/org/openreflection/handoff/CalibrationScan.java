@@ -28,7 +28,7 @@ final class CalibrationScan {
                 if(sum/9<(light+dark)/2)codes[k]|=1<<bit;
             }
         }
-        for(int page=0;page<2;page++){
+        for(int page=0;page<CalibrationSheet.PAGES;page++){
             boolean yes=true;
             for(int k=0;k<4;k++)yes&=codes[k]==CalibrationSheet.tag(page,k);
             if(yes)return page;
@@ -106,8 +106,8 @@ final class CalibrationScan {
             for(int s=0;s<=16;s+=8){
                 // Mixtures may deviate from linear light; allow real panel nonlinearity
                 // rather than fitting the measurements to a predicted average.
-                int linear=CalibrationSheet.encoded(CalibrationSheet.reference(recipe,patches,s,true));
-                double encoded=CalibrationSheet.reference(recipe,patches,s,false);
+                int linear=CalibrationSheet.encoded((page==2?ValidationChart.reference(i,patches,s,true):CalibrationSheet.reference(recipe,patches,s,true)));
+                double encoded=page==2?ValidationChart.reference(i,patches,s,false):CalibrationSheet.reference(recipe,patches,s,false);
                 int value=Ultra.ch(c,s);
                 double distance=value<Math.min(linear,encoded)?Math.min(linear,encoded)-value:
                     Math.max(0,value-Math.max(linear,encoded));
@@ -117,14 +117,14 @@ final class CalibrationScan {
             confidence[i]=Math.min(confidence[i],score(error,80));
             if(error>worstError){worstError=error;if(!severe)worst=i;}
             if(i==CalibrationSheet.NEUTRAL&&error>30)severe=true;
-            if(recipe>=6&&i!=CalibrationSheet.NEUTRAL)colors[page==0?recipe:recipe-CalibrationSheet.STANDARD+6]=c;
+            if(recipe>=6&&i!=CalibrationSheet.NEUTRAL)colors[page==1?recipe-CalibrationSheet.STANDARD+6:recipe]=c;
         }
         int[] quality={100,score(drift,.65),score(zoneError,65),score(meanError/count,65)};
-        boolean full=!severe&&worstError<=48;
+        boolean full=!severe&&(page==2||worstError<=48);
         String message=full?"All 60 patches measured. Check the sampling dots and quality report.":
             severe?(issue!=null?issue:"Uneven light, clipping or glare detected. Retake in diffuse light."):
             "Unreliable mixture"+(worst>=0?" in row "+(1+worst/6)+", column "+(1+worst%6):"")+". Retake for full calibration.";
-        int[] result=full?colors:severe||page==1?new int[0]:Arrays.copyOf(colors,6);
+        int[] result=full?colors:severe||page!=0?new int[0]:Arrays.copyOf(colors,6);
         return new Finder.Result(corners,pts,result,page,quality,confidence,message);
     }
 }

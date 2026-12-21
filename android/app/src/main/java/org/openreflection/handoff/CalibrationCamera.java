@@ -332,14 +332,14 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
             try{found=Finder.find(image.pixels,image.width,image.height);}
             catch(RuntimeException e){found=null;}
             boolean wrongSheet=found!=null&&((expectedPage>=0&&found.page!=expectedPage)
-                ||(expectedPage==-2&&found.page==1));
+                ||(expectedPage==-2&&found.page>0));
             boolean poorChart=found!=null&&found.page>=0&&found.colors.length<6;
             float[] corners=found!=null&&!wrongSheet&&found.colors.length>=6?found.corners:null;
             int w=image.width,h=image.height;
             main.post(()->{
                 if(!live()||!ready||capturing||!automatic||!analysisAvailable)return;
                 if(SystemClock.elapsedRealtime()-observed>1600){gate.reset();showSearching();return;}
-                if(wrongSheet){gate.reset();status.setText(expectedPage==1?"Wrong chart. Send Professional sheet 2.":"Wrong chart. Send sheet 1.");return;}
+                if(wrongSheet){gate.reset();status.setText(expectedPage==2?"Wrong chart. Send the validation sheet.":expectedPage==1?"Wrong chart. Send Professional sheet 2.":"Wrong chart. Send sheet 1.");return;}
                 if(poorChart){gate.reset();status.setText("Chart detected. Move closer and avoid reflections or uneven light.");return;}
                 AutoChartCapture.State state=gate.observe(corners,w,h,cameraReady&&settled,observed);
                 switch(state){

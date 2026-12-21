@@ -295,6 +295,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
         }
         add(primary,colour:'Adaptive');
         add(primary,colour:'Standard',sharpen:0);
+        if(values['Color']!=0&&colours.contains('My Frame')){
+          add(primary,colour:'My Frame',mode:'Official');
+          add(primary,colour:'My Frame',mode:'Adaptive regional',smart:true);
+          add(primary,colour:'My Frame',mode:'Serpentine Jarvis');
+        }
         if(analysis['mixed']==true||illustration){
           add(primary,colour:'Adaptive',mode:'Adaptive ordered',smart:true);
         }
@@ -592,7 +597,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin {
       content:Text('Last completed requests, including queue time. Screen refresh is excluded.\n\nDraft\n${draftTime.isEmpty?"—":draftTime}\n\nFinal\n${finalTime.isEmpty?"—":finalTime}'),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))]));
   }
-  String metrics(Map m,Stopwatch sw)=>'${m["width"]} px wide · ${sw.elapsedMilliseconds} ms\nResize ${m["resize"]} · ${m["cached"]==true?"cached raster":m["prepared"]==true?"reused adjustments":"new adjustments"}\nProcessing ${m["processing"]} ms · Output ${m["display"]} ms';
+  String metrics(Map m,Stopwatch sw)=>'${m["width"]} px wide · ${sw.elapsedMilliseconds} ms\nResize ${m["resize"]} · ${m["cached"]==true?"cached raster":m["mapped"]==true?"reused colour mapping":m["prepared"]==true?"reused adjustments":"new adjustments"}\nProcessing ${m["processing"]} ms · Output ${m["display"]} ms';
   void displayResult(dynamic result){
     texture=result is Map?result['texture']:null;
     proof=result is Map?result['bytes']:result;

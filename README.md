@@ -37,7 +37,7 @@ You can replay the introduction from **Settings → Getting started**. Tap **Nor
 
 1. Tap **Choose photo** and select a picture.
 2. Open **Frame**. Choose **Fit** to show the whole picture or **Fill** to cover the screen. Pinch to zoom and drag to reposition.
-3. Tap **Auto** to apply a recommendation. If you prefer to choose, open **Looks** and tap a preview. The star marks a suggestion.
+3. Tap **Auto** to apply a recommendation. Auto V2 ranks colour fidelity, gradient smoothness, detail, contrast, noise and neutral accuracy with scene-specific weights and the measured panel proof when available. If you prefer to choose, open **Looks** and tap a preview. The star marks a suggestion.
 4. Turn on **E Ink preview** to estimate the result. This switch only changes the preview.
 5. Tap **Send**. Allow **Nearby devices** access if Android asks. If you see a review screen, tap **Send to frame**.
 6. Hold the back of your phone against the frame’s NFC corner until the app detects it. Move the phone away from the corner and keep it nearby until the transfer finishes.
@@ -58,7 +58,7 @@ Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a 
 | **Adaptive** | Mixed scenes | Blends the six local styles using neighbourhood colour, brightness and detail |
 | **Night Glow** | City lights and dark illustrations | More visible shadow detail and brighter coloured lights |
 
-Standard is the default. Saved looks using Prism 6 or a retired local table open with Standard. The five new styles use Standard as their starting point and incorporate optional camera correction. Standard itself stays fixed.
+Standard is the default. Saved looks using Prism 6 or a retired local table open with Standard. The five new styles use Standard as their starting point and incorporate optional camera correction. Standard itself stays fixed. With a valid My Frame calibration and no Official table, the thirteen derived looks inherit the generated camera LUT; Official takes precedence when enabled.
 
 ### Sharpen line art
 
@@ -70,7 +70,7 @@ Choose **Image finish → Fingerprint** (or **Dither → Fingerprint** in Pro Ed
 
 ### Adjust dithering while you edit
 
-Open **Image finish** (Quick Edit) or **Dither** (Pro Edit). Tap the method name to choose a pattern. Drag the percentage slider to see a fast preview. Release it for the full-resolution result. Double-tap the percentage to restore 100%. At 0% the editor uses solid inks.
+Open **Image finish** (Quick Edit) or **Dither** (Pro Edit). Tap the method name to choose a pattern. Drag the percentage slider to see a fast preview. Release it for the full-resolution result. Double-tap the percentage to restore 100%. Dithering-only changes on pre-mapped rendering paths reuse the calibrated colour targets; table-integrated automatic and Official diffusers retain their original per-pixel processing. At 0% the editor uses solid inks.
 
 For anime or drawn artwork, choose **Kuwahara + Jarvis**. Open the sliders beside the method and choose **Smoothing**. Start at 65% for light texture, lower it for fine pencil strokes, or set it to zero for ordinary Serpentine Jarvis. Smoothing happens before colour calibration. The strength slider separately controls how much dithering is applied.
 
@@ -143,8 +143,10 @@ For more control, open **Tools** (three dots) and select **Switch to Pro Edit**.
 - **Settings → Open book** lets you choose a page to review and send. Each page needs its own NFC tap.
 - **Settings → Camera calibration** offers Standard (one V2 sheet, 60 patches, 51 saved colours) and Professional (two V2 sheets, 120 patches, 96 saved colours, including 45 three-pigment mixtures).
 - Review and send sheet 1, wait for the display to finish refreshing, then photograph it in diffuse light with all four coded rings visible. The review shows measured swatches, sampling locations and heuristic quality scores; retake if lighting, clipping or patch consistency is poor.
-- In Professional mode, accept the first sheet, send sheet 2 and repeat in the same lighting. The active calibration is not changed until both sheets are accepted and their neutral endpoints and ink colours agree. Incomplete Professional sessions are not persisted when leaving Settings. Existing six- and 51-colour profiles are still supported. My Frame automatically uses exact trilinear interpolation between the eight surrounding RGB nodes of its fitted 64³ LUT. This applies to saved measurements as well as new scans and to colour styles derived from My Frame. No rescan is required. The six-ink palette and selectors are unchanged; interpolation smooths the RGB target mapping before dithering, not the physical ink codes.
-- The new sheet is packed directly into pigment codes and uses spatially distributed neutral references, linear-light region sampling and a bounded local illumination correction. Camera readings are estimates, not certified colourimeter measurements. The Classic Studio can use the Standard sheet; the two-sheet flow is in the main Settings.
+- In Professional mode, accept the first sheet, send sheet 2 and repeat in the same lighting. The active calibration is not changed until both sheets are accepted and their neutral endpoints and ink colours agree. Incomplete Professional sessions are not persisted when leaving Settings. Existing six- and 51-colour profiles are still supported. My Frame automatically uses exact trilinear interpolation between the eight surrounding RGB nodes of its fitted 64³ LUT. This applies to saved measurements as well as new scans and to colour styles derived from My Frame. No rescan is required. The six-ink wire palette is unchanged; interpolation smooths the RGB target mapping before dithering, not the physical ink codes.
+- For 51- and 96-colour measurements, My Frame fits a regularized nonlinear linear-light pigment model (pair interactions, asymmetric pair effects and, in Professional, triple interactions). It estimates attainable colours using the measured response and reference diffuser coverage, softly compresses high chroma in OKLab, and bakes the inverse into the portable LUT. Six-solid-only calibrations retain the previous correction. The inverse is an estimate: precise ink proportions depend on the selected dithering algorithm. No measured pigment coefficients are embedded in exported .bin files; the fitted RGB target grid is.
+- **Independent validation** in Camera calibration sends a third coded sheet containing 45 held-out pair and four-ink recipes. Photograph it in the same diffuse light and check camera-relative mean/max CIEDE2000, neutral, lightness and hue-component errors, measured/predicted swatches and comparisons against the six-ink Standard reference or a saved calibration. This checks the forward model rather than the final photo-rendering pipeline, and does not modify your measurements.
+- The new sheet is packed directly into pigment codes and uses spatially distributed neutral references, linear-light region sampling and a bounded local illumination correction. Camera readings are estimates, not certified colourimeter measurements. The realistic proof uses the active camera measurements to approximate nonlinear local ink mixtures at simulated viewing distances, with linear-light averaging and approximate illumination; exact panel spectra and viewing conditions are not measured. The Classic Studio can use the Standard sheet; the two-sheet flow is in the main Settings.
 - **Manage** lets you search and organise projects. Uninstalling the app or clearing its storage removes local projects. Export any looks you want to keep before reinstalling.
 
 ## Troubleshooting

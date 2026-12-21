@@ -364,7 +364,7 @@ class _ChartReviewState extends State<ChartReview>{
   late Map report=Map.of(widget.data);
   Int32List? get colors=>report['colors'] as Int32List?;
   int get page=>(report['page'] as int?)??-1;
-  bool get correctPage=>widget.requiredPage==null?page!=1:page==widget.requiredPage;
+  bool get correctPage=>widget.requiredPage==null?page<1:page==widget.requiredPage;
   bool get fullRequired=>widget.requiredPage!=null;
   void clearReport()=>report={};
   final taps=<Offset>[];
@@ -412,7 +412,7 @@ class _ChartReviewState extends State<ChartReview>{
     final scores=(report['confidence'] as Int32List?)??Int32List(0);
     final quality=(report['quality'] as Int32List?)??Int32List(0);
     final status=working?'Checking…':!correctPage&&report.containsKey('page')?
-      'Wrong sheet. Send and photograph ${widget.requiredPage==1?'sheet 2':'sheet 1'} instead.':
+      'Wrong sheet. Send and photograph ${widget.requiredPage==2?'the validation sheet':widget.requiredPage==1?'sheet 2':'sheet 1'} instead.':
       (report['message'] as String?) ??
       (direct?'Tap the ${names[math.min(taps.length,names.length-1)]} square in the first row':
         'Tap the centre of the ${names[math.min(taps.length,names.length-1)]} ring');
@@ -446,7 +446,7 @@ class _ChartReviewState extends State<ChartReview>{
         ]),
         FilledButton(onPressed:canApply?()=>Navigator.pop(context,true):null,
           child:Text(widget.requiredPage==0?'Accept sheet 1 and continue':widget.requiredPage==1?
-            'Apply Professional calibration':'Apply calibration')),
+            'Apply Professional calibration':widget.requiredPage==2?'View validation report':'Apply calibration')),
       ]))));
   }
 }

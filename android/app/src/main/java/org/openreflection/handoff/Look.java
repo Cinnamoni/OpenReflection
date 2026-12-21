@@ -87,50 +87,58 @@ class Look {
    Pixel.pc(pixels,block,strength);
   }
   byte[] renderColor(int[] pixels,Panel[] panels,int[] paper){
-   Panel map=renderingTable(panels);
+   return renderColor(pixels,panels,paper,null,null);
+  }
+  // Only cache existing pre-map routes. The table-specific automatic and
+  // Official diffusers keep their original per-pixel neutral-guard semantics.
+  private void mappedStage(int[] pixels,Panel map,Panel base,MappedMemo memo,Object prep,boolean official){
+   Object key=java.util.Arrays.asList(prep,base,tableBrightness,official,
+       official?0:adaptiveSharp,official?false:wash(),official||!wash()?0:smoothing,profile==Profile.MANGA);
+   if(memo!=null&&memo.restore(key,pixels))return;
+   if(!official){
+    if(wash())InkWash.filter(pixels,smoothing);
+    Quality.adaptive(pixels,profile==Profile.MANGA?adaptiveSharp:Silk.detail(adaptiveSharp));
+   }
+   applyTable(pixels,map);
+   if(memo!=null)memo.save(key,pixels);
+  }
+  byte[] renderColor(int[] pixels,Panel[] panels,int[] paper,MappedMemo memo,Object prep){
+   Panel base=selectedTable(panels),map=renderingTable(panels);
+   if(memo!=null)memo.hit=false;
    if(pc){
     preparePC(pixels,panels);
     return Render.raster(pixels,5,strength,edge);
    }
    if(officialDither()){
     if(map!=null&&map.styles!=null){
-     applyTable(pixels,map);
+     mappedStage(pixels,map,base,memo,prep,true);
      map=map.forMappedTargets();
     }
     if(map==null)map=Panel.mappedTargets();
     return profile==Profile.MANGA?map.monoFloyd(pixels):map.raster(pixels,100,0);
    }
-   if(wash())InkWash.filter(pixels,smoothing);
-   Quality.adaptive(pixels,profile==Profile.MANGA?adaptiveSharp:Silk.detail(adaptiveSharp));
-   if(strength==0){
-    applyTable(pixels,map);
+   boolean mapped=!auto||strength==0||profile==Profile.MANGA||map!=null&&map.styles!=null;
+   if(mapped)mappedStage(pixels,map,base,memo,prep,false);
+   else{
+    if(wash())InkWash.filter(pixels,smoothing);
+    Quality.adaptive(pixels,profile==Profile.MANGA?adaptiveSharp:Silk.detail(adaptiveSharp));
+   }
+   if(strength==0)
     return profile==Profile.MANGA?ScreenTone.raster(pixels,5,0,true):Render.raster(pixels,5,0,0,true);
-   }
-   if(auto&&map!=null&&map.styles!=null){
-    applyTable(pixels,map);
-    map=map.forMappedTargets();
-   }
-   if(!auto&&Serpentine.valid(mode)){
-    applyTable(pixels,map);
+   if(auto&&map!=null&&map.styles!=null)map=map.forMappedTargets();
+   if(!auto&&Serpentine.valid(mode))
     return Serpentine.raster(pixels,mode,strength,edges(),profile==Profile.MANGA);
-   }
    if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==GRADIENTS||mode==Silk.MODE)){
-    applyTable(pixels,map);
     if(softEdges())Silk.soften(pixels,softness);
     if(mode==Silk.MODE)return Silk.render(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
     if(mode==GRADIENTS)return Regional.gradients(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
     return Regional.editor(pixels,this,map!=null&&!map.usesVerifiedGrid()&&calibration==SpectraLooks.STANDARD_PLUS);
    }
-   // Automatic colour profiles transform internally. Manga needs calibrated
-   // luminance before its monochrome screen, with no second lookup.
-   if(auto&&profile==Profile.MANGA){
-    applyTable(pixels,map);
+   if(auto&&profile==Profile.MANGA)
     return Colour.raster(pixels,mode,strength,edges(),true);
-   }
    if(auto&&map==null)map=Panel.mappedTargets();
    if(auto)
     return profile.raster(pixels,new Panel[]{map,null,null},map==null?0:6,true,strength,edges());
-   applyTable(pixels,map);
    if(profile!=Profile.MANGA){
     if((mode>=0&&mode<=3)||mode==5)return Render.raster(pixels,mode,strength,edges(),true);
     if(mode==4)return Tetrahedral.raster(pixels,strength,true);

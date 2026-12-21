@@ -185,6 +185,21 @@ class _WorkspaceState extends State<Workspace>{
     if(mounted&&bytes!=null)await openPage(context,Review(bytes,professionalCalibration?'Calibration chart · Sheet ${chartPage+1}':'Calibration chart'));
   });
 
+  void reviewValidation()=>task(()async{
+    final bytes=await bridge.invokeMethod<Uint8List>('chart',2);
+    if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Independent validation sheet'));
+  });
+
+  void validateCalibration(String cmd)=>task(()async{
+    final scan=await bridge.invokeMethod<Map>(cmd,2);
+    if(!mounted||scan==null)return;
+    try{
+      if(await openPage<bool>(context,ChartReview(scan,requiredPage:2))!=true||!mounted)return;
+      final names=(settings['banks'] as List? ?? []).cast<String>();
+      await openPage(context,_ValidationReport(names));
+    }finally{await bridge.invokeMethod('releaseScan');}
+  });
+
   void saveCalibration()=>task(()async{
     final name=await _nameDialog(context,tr('Calibration name'));
     if(name==null||name.isEmpty)return;
@@ -310,6 +325,12 @@ class _WorkspaceState extends State<Workspace>{
             if(professionalCalibration&&firstCalibrationSheet!=null)
               row(Icons.restart_alt_outlined,'Restart two-sheet calibration',()=>setState(()=>firstCalibrationSheet=null)),
           ],description:'Wait for the frame to refresh. Keep all four rings visible in even, diffuse light. Use the same lighting for both sheets.'),
+          if(measured)section('Independent validation',[
+            row(Icons.grid_on,'Review validation sheet',reviewValidation,
+              detail:'45 unseen mixtures, including four-ink colours. Send to your frame first.'),
+            row(Icons.photo_camera_outlined,'Photograph validation sheet',()=>validateCalibration('camera')),
+            row(Icons.photo_library_outlined,'Choose validation photo',()=>validateCalibration('sample')),
+          ],description:'Checks the current model against new measurements without modifying your calibration.'),
           section('Calibration profiles',[
             if(measured)row(Icons.bookmark_add_outlined,'Save calibration profile',saveCalibration),
             if(measured)row(Icons.file_download_outlined,'Export active LUT (.bin)',()=>exportCalibration(),
@@ -412,4 +433,56 @@ class _WorkspaceState extends State<Workspace>{
         ])),
       ));
   }
+}
+
+
+class _ValidationReport extends StatefulWidget{
+  final List<String> names;
+  const _ValidationReport(this.names);
+  @override State<_ValidationReport> createState()=>_ValidationReportState();
+}
+class _ValidationReportState extends State<_ValidationReport>{
+  Map? results;
+  String? saved;
+  Object? error;
+  bool busy=true;
+  @override void initState(){super.initState();load();}
+  Future<void> load()async{
+    setState((){busy=true;error=null;});
+    try{
+      final data=await bridge.invokeMethod<Map>('validationReport',saved);
+      if(mounted)setState(()=>results=data);
+    }catch(e){if(mounted)setState(()=>error=e);}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  String value(Map data,String key)=>(data[key] as num).toStringAsFixed(2);
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:Text(tr('Calibration validation'))),
+    body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:[
+      const Text('45 unseen mixtures · camera-relative CIEDE2000'),
+      const SizedBox(height:8),
+      Text('Lower error is better. These estimates compare the predicted mixture with the photographed patch after black/white normalization; they are not certified colour measurements.',style:TextStyle(color:_secondaryText)),
+      if(widget.names.isNotEmpty)DropdownButtonFormField<String>(
+        value:saved,isExpanded:true,decoration:const InputDecoration(labelText:'Compare saved calibration'),
+        items:[const DropdownMenuItem<String>(value:null,child:Text('None')),
+          for(final name in widget.names)DropdownMenuItem(value:name,child:Text(name,overflow:TextOverflow.ellipsis))],
+        onChanged:busy?null:(v){setState(()=>saved=v);load();}),
+      if(busy)const Padding(padding:EdgeInsets.all(20),child:Center(child:CircularProgressIndicator())),
+      if(error!=null)ListTile(title:Text(error.toString()),trailing:IconButton(onPressed:load,icon:const Icon(Icons.refresh))),
+      if(!busy&&error==null&&results!=null)for(final entry in results!.entries)
+        Padding(padding:const EdgeInsets.only(top:12),child:Card(child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(entry.key.toString(),style:Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height:10),
+          for(final item in {'mean':'Mean ΔE00','max':'Maximum ΔE00','neutral':'Neutral ΔE00','lightness':'Mean lightness error','hue':'Mean hue component'}.entries)
+            Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Row(children:[Expanded(child:Text(item.value)),Text(value(entry.value as Map,item.key))])),
+          const SizedBox(height:8),
+          const Text('Measured / predicted'),
+          for(int row=0;row<9;row++)Row(children:[
+            for(int i=row*5;i<row*5+5;i++)Expanded(child:Padding(padding:const EdgeInsets.all(2),child:Column(children:[
+              Container(height:16,color:Color((entry.value['observed'] as Int32List)[i])),
+              Container(height:16,color:Color((entry.value['predicted'] as Int32List)[i])),
+            ]))),
+          ]),
+        ])))),
+    ])));
 }
