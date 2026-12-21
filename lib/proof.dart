@@ -4,7 +4,10 @@ class _ProofPair extends StatefulWidget{
   final Uint8List a,b;
   final String first,second;
   final bool allowSwap;
-  const _ProofPair(this.a,this.b,this.first,this.second,{this.allowSwap=true});
+  final Widget? header;
+  final Widget? details;
+  final ValueChanged<int>? onSelect;
+  const _ProofPair(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.header,this.details,this.onSelect});
   @override State<_ProofPair> createState()=>_ProofPairState();
 }
 
@@ -18,6 +21,7 @@ class _ProofPairState extends State<_ProofPair>{
       IconButton(tooltip:'Reset zoom',onPressed:()=>setState((){pan=Offset.zero;zoom=1;split=.5;}),
         icon:const Icon(Icons.zoom_out_map))]),
     body:SafeArea(child:Column(children:[
+      if(widget.header!=null)widget.header!,
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
         final centre=Offset(box.maxWidth/2,box.maxHeight/2);
         final native=1200/(box.maxWidth*MediaQuery.devicePixelRatioOf(context));
@@ -57,12 +61,13 @@ class _ProofPairState extends State<_ProofPair>{
       })))),
       Padding(padding:const EdgeInsets.symmetric(vertical:8),
         child:Text('Drag to compare · Pinch to zoom · Double-tap for 1:1',textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
+      if(widget.details!=null)widget.details!,
       Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Row(children:[
         for(int i=0;i<2;i++)Expanded(child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
           Text(i==0?widget.first:widget.second,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center),
           const SizedBox(height:6),
           SizedBox(width:double.infinity,child:FilledButton.tonal(
-            onPressed:()=>Navigator.pop(context,i),child:Text(tr(i==0?'Use A':'Use B')))),
+            onPressed:()=>widget.onSelect!=null?widget.onSelect!(i):Navigator.pop(context,i),child:Text(tr(i==0?'Use A':'Use B')))),
         ]))),
       ])),
       if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const Icon(Icons.swap_horiz),

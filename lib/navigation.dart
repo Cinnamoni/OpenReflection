@@ -67,6 +67,7 @@ extension _Navigation on _StudioState {
   void selectSection(String name){
     if(section!=name)HapticFeedback.selectionClick();
     setState((){
+      if(name=='Frame')resetInspection();
       if(name=='Adjust'){adjust='Brightness';sliderSection='Adjust';}
       tab=name=='Looks'?'Profile':name;
     });
@@ -74,7 +75,7 @@ extension _Navigation on _StudioState {
 
   Future<void> editorMenu(String group)async{
     final general=group=='Tools';
-    final items=general?['Edit mode','Send','History',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),'Reset section'];
+    final items=general?['Edit mode','Send','History',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live',if(group=='Color')'Calibration settings','Reset section'];
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
       useSafeArea:true,backgroundColor:surface,builder:(ctx)=>SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
@@ -154,6 +155,10 @@ extension _Navigation on _StudioState {
       case 'Simulation':await simulation();return;
       case 'Report':await report();return;
       case 'Saved looks':await looks();return;
+      case 'Calibration settings':await studio(destination:currentName('Color')=='My Frame'?'camera':'tables');return;
+      case 'Try options live':
+        setState(()=>tab=group=='Looks'?'Profile':group);
+        await browse(audition:true);return;
       case 'Mixer':await mixer();return;
       case 'Selective':await local();return;
       case 'Reset section':resetSection(group);return;

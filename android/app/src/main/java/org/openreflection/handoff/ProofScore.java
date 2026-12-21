@@ -147,10 +147,17 @@ final class ProofScore {
         double score=100*Math.min(1,Math.max(0,fidelity-penalty-.18*missing/pixels));
         if(panel!=null)score=Math.max(0,.24*score+panel.points(Math.exp(-4*panelError/pixels),scene)-panel.penalty());
         double smooth=1-.65*grain/pixels-.25*slopes/Math.max(1,pairs)-.10*spots/Math.max(flats,pixels*.1);
+        double[] criteria=null;
         if(panel!=null){
-            if(v2)score=panel.autoScore(Math.exp(-4*panelError/pixels),structure/pixels,smooth,scene);
+            if(v2){
+                double overall=Math.exp(-4*panelError/pixels);
+                criteria=panel.autoCriteria(overall,structure/pixels,smooth,scene);
+                score=panel.scoreCriteria(criteria,scene);
+            }
             smooth=.75*smooth+.25*panel.gradientScore(smooth);
         }
+        if(criteria!=null)return new double[]{score,smooth,chroma/pixels,
+            criteria[0],criteria[1],criteria[2],criteria[3],criteria[4],criteria[5]};
         return new double[]{score,smooth,chroma/pixels};
     }
 }

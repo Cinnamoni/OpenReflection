@@ -102,3 +102,19 @@ class _TransferRing extends StatelessWidget{
       Text('$percent%',style:const TextStyle(fontWeight:FontWeight.bold)),
     ]));
 }
+
+// Guides are an overlay only, never part of the rendered image.
+class _CompositionGrid extends CustomPainter {
+  const _CompositionGrid();
+  @override void paint(Canvas canvas,Size size){
+    final shadow=Paint()..color=Colors.black54..strokeWidth=2;
+    final line=Paint()..color=Colors.white70..strokeWidth=1;
+    for(final t in [1/3,2/3]){
+      for(final paint in [shadow,line]){
+        canvas.drawLine(Offset(size.width*t,0),Offset(size.width*t,size.height),paint);
+        canvas.drawLine(Offset(0,size.height*t),Offset(size.width,size.height*t),paint);
+      }
+    }
+  }
+  @override bool shouldRepaint(covariant _CompositionGrid oldDelegate)=>false;
+}

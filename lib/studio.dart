@@ -5,12 +5,16 @@ void notice(BuildContext context,Object text){
     ..clearSnackBars()..showSnackBar(SnackBar(content:Text(text.toString())));
 }
 
-Future<T?> openPage<T>(BuildContext context,Widget child)=>
-  Navigator.push<T>(context,PageRouteBuilder<T>(
+Future<T?> openPage<T>(BuildContext context,Widget child,{bool waitForExit=false})async{
+  final route=PageRouteBuilder<T>(
     transitionDuration:_motion(context,260),reverseTransitionDuration:_motion(context,200),
     pageBuilder:(_,a,b)=>child,transitionsBuilder:(_,a,b,page)=>FadeTransition(
       opacity:a.drive(CurveTween(curve:Curves.easeOut)),child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,.025),end:Offset.zero)
-        .animate(a.drive(CurveTween(curve:Curves.easeOutCubic))),child:page))));
+        .animate(a.drive(CurveTween(curve:Curves.easeOutCubic))),child:page)));
+  final result=await Navigator.push<T>(context,route);
+  if(waitForExit)await route.completed;
+  return result;
+}
 
 Widget rowTile(IconData icon,String label,VoidCallback? action,{String? detail})=>
   ListTile(leading:Icon(icon),title:Text(tr(label)),
