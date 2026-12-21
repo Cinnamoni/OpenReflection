@@ -118,11 +118,20 @@ class Look {
     return Serpentine.raster(pixels,mode,strength,edges(),profile==Profile.MANGA);
    }
    if(!auto&&(mode==REGIONAL||mode==ORDERED||mode==GRADIENTS||mode==Silk.MODE)){
-    applyTable(pixels,map);
+    Panel animeCamera=mode==REGIONAL&&profile==Profile.ANIME&&strength>=70
+        &&(calibration==SpectraLooks.slot(35)||calibration==SpectraLooks.slot(Skipper.ID))
+        &&map!=null&&map.hasCameraInkCoordinates()?map:null;
+    if(animeCamera==null)applyTable(pixels,map);
+    else RenderWorkers.ranges(pixels.length,pixels.length,(start,end)->{
+     for(int i=start;i<end;i++){
+      if((i&4095)==0)FrameTools.checkpoint(0);
+      pixels[i]=animeCamera.smoothGreenMapped(pixels[i]);
+     }
+    });
     if(softEdges())Silk.soften(pixels,softness);
     if(mode==Silk.MODE)return Silk.render(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
     if(mode==GRADIENTS)return Regional.gradients(pixels,strength,dampingOff?-1:edges(),profile==Profile.MANGA,smartStrength);
-    return Regional.editor(pixels,this,map!=null&&!map.usesVerifiedGrid()&&calibration==SpectraLooks.STANDARD_PLUS);
+    return Regional.editor(pixels,this,map!=null&&!map.usesVerifiedGrid()&&calibration==SpectraLooks.STANDARD_PLUS,animeCamera);
    }
    // Automatic colour profiles transform internally. Manga needs calibrated
    // luminance before its monochrome screen, with no second lookup.

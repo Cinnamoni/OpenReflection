@@ -828,7 +828,7 @@ public final class FlutterHome extends TransferHost {
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
         settings.remove("proofSession");settings.remove("proofSlot");settings.remove("previewChannel");settings.remove("previewPriority");
 
-        settings.put("prismRevision",18);
+        settings.put("prismRevision",19);
         settings.put("privatePlus",privatePlus!=null);
         if(v.calibration==SpectraLooks.slot(35)&&bank[SpectraLooks.slot(35)]!=null)
             settings.put("importedLutIdentity",bank[SpectraLooks.slot(35)].contentIdentity());

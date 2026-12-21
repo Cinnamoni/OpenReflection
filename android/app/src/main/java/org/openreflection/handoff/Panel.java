@@ -2,10 +2,10 @@ package org.openreflection.handoff;
 final class Panel {
  private final byte[] data;
  private final float[] gain;
- private final boolean interpolate,exact,identityTargets;
+ private final boolean interpolate,exact,identityTargets,cameraExport;
  // Share the ink model and colour grid. Only the 256 luma gains vary per edit.
  private Panel(Panel base,int amount){
-  exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
+  exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;cameraExport=base.cameraExport;data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
   gain=new float[256];
   for(int y=0;y<256;y++){
    double weight=.2+.4*SpectraLooks.ramp(y/48.)+.4*SpectraLooks.ramp((y-48)/48.)
@@ -58,7 +58,13 @@ final class Panel {
  Panel importedGrid(){return new Panel(data,false,null,true,true);}
  Panel cameraImportedGrid(int flags){
   return new Panel(data,(flags&CameraLut.GUARD)!=0,null,
-      (flags&CameraLut.INTERPOLATE)!=0,(flags&CameraLut.EXACT)!=0);
+      (flags&CameraLut.INTERPOLATE)!=0,(flags&CameraLut.EXACT)!=0,false,true);
+ }
+ // The anime mixture solver needs neutral, normalized black and white.
+ boolean hasCameraInkCoordinates(){
+  if(!cameraExport)return false;
+  for(int k=0;k<3;k++)if(component(0,k)!=0||component(1,k)!=255)return false;
+  return true;
  }
  byte[] exportCameraLut(){
   if(styles!=null||identityTargets||mappedInput||gain!=null)throw new IllegalStateException("Export the base camera table, not an edited look");
@@ -89,7 +95,10 @@ final class Panel {
   this(data,guard,styles,interpolate,exact,false);
  }
  private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate,boolean exact,boolean identityTargets){
-  this.exact=exact;this.identityTargets=identityTargets;
+  this(data,guard,styles,interpolate,exact,identityTargets,false);
+ }
+ private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate,boolean exact,boolean identityTargets,boolean cameraExport){
+  this.exact=exact;this.identityTargets=identityTargets;this.cameraExport=cameraExport;
   this.interpolate=interpolate;
   gain=null;this.data=data;neutralGuard=guard;this.styles=styles;mappedInput=false;
  }
@@ -145,7 +154,7 @@ final class Panel {
  // AdaptiveColour already produced the targets. Reuse only the ink model.
  private final boolean mappedInput;
  private Panel(Panel base){
-  exact=false;interpolate=false;identityTargets=false;gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
+  exact=false;interpolate=false;identityTargets=false;cameraExport=false;gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
  }
  private static class IdentityGrid {static final Panel table=new Panel(Prism.base());}
  static Panel mappedTargets(){return IdentityGrid.table;}
@@ -231,10 +240,11 @@ final class Panel {
   long b=packedNode(p+192)*zl+packedNode(p+195)*zh;
   return a*yl+b*yh;
  }
- private int trilinear(int c){
+ private int trilinear(int c){return trilinear(c,exact);}
+ private int trilinear(int c,boolean integer){
   int r=c>>16&255,g=c>>8&255,b=c&255;
   int pos=MAP+Axis.red[r]+Axis.green[g]+Axis.blue[b];
-  if(exact){
+  if(integer){
    int den=Axis.width[r]*Axis.width[g]*Axis.width[b],half=den/2;
    long sum=packedPlane(pos,Axis.low[g],Axis.offset[g],Axis.low[b],Axis.offset[b])*Axis.low[r]
      +packedPlane(pos+12288,Axis.low[g],Axis.offset[g],Axis.low[b],Axis.offset[b])*Axis.offset[r];
@@ -255,6 +265,18 @@ final class Panel {
    rgb|=Math.round(a+(plane(pos+k+12288,y,z)-a)*x)<<(16-8*k);
   }
   return rgb;
+ }
+ int smoothGreenMapped(int c){
+  int old=mapped(c);
+  if(interpolate||!cameraExport)return old;
+  int g=c>>8&255,green=g-Math.max(c>>16&255,c&255);
+  if(green<=8)return old;
+  int smooth=compensate(trilinear(c,true));
+  if(green>=24)return smooth;
+  int f=green-8,k=16-f;
+  return Ultra.rgb(((old>>16&255)*k+(smooth>>16&255)*f+8)>>4,
+      ((old>>8&255)*k+(smooth>>8&255)*f+8)>>4,
+      ((old&255)*k+(smooth&255)*f+8)>>4);
  }
  int mapped(int c){
   if(mappedInput)return c;

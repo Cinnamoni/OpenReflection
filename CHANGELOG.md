@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Refine Anime with Adaptive and the Skipper or Imported OpenReflection camera table: balance ink across smooth green gradients without row-direction diffusion, and break long runs in flat areas without changing their pigment totals. Older camera imports sample green gradients between their stored LUT nodes; the LUT file and ink codes are unchanged.
+
 - Renamed Adaptive Regional to Adaptive. Below the adjustable shadow cutoff, disable edge damping and sharpening while retaining the selected diffusion strength.
 
 - Export active or saved camera calibration LUTs as EI41 v1 .bin files. Reimport via Imported, preserving the generated palette, targets, selectors and original lookup policy. Replacing an imported LUT also invalidates its cached thumbnails.
