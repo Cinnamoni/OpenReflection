@@ -46,7 +46,10 @@ for name in tracked:
     if p.suffix in {'.java','.dart'}:
         # One reviewed, hash-pinned adapter reads only the installed default table.
         adapter = 'android/app/src/main/java/org/openreflection/handoff/InstalledFrame.java'
+        updater = 'android/app/src/main/java/org/openreflection/handoff/ReleaseUpdater.java'
         require((name == adapter and name in reviewed) or
+                (name == updater and name in reviewed and
+                 not re.search(r'getResourcesForApplication|com\.feibi\.|createPackageContext',source)) or
                 not re.search(r'getResourcesForApplication|com\.feibi\.|getPackageArchiveInfo|createPackageContext',source),
                 'Review external application access in ' + name)
         require(not re.search(r'(?i)(?:password|api[_-]?key|token)\s*=\s*["\x27][^"\x27]{8,}',source),

@@ -9,6 +9,7 @@ enum _SettingsCategory {
   library('Photo library',Icons.photo_library_outlined),
   looks('Saved looks',Icons.bookmarks_outlined),
   reading('Reading',Icons.menu_book_outlined),
+  updates('Software updates',Icons.system_update_outlined),
   help('Help',Icons.help_outline);
 
   final String title;
@@ -45,6 +46,9 @@ class _WorkspaceState extends State<Workspace>{
   @override void dispose(){searchFocus.dispose();searchController.dispose();super.dispose();}
   void openHit(_SettingsHit hit){
     searchFocus.unfocus();
+    if(hit.page==_SettingsCategory.updates){
+      openPage(context,const SoftwareUpdates());return;
+    }
     _settingsRecent.removeWhere((r)=>r.page==hit.page&&r.label==hit.label);
     _settingsRecent.insert(0,hit);
     if(_settingsRecent.length>5)_settingsRecent.removeLast();
@@ -213,6 +217,7 @@ class _WorkspaceState extends State<Workspace>{
     ]),
     section('Support',[
       categoryTile(_SettingsCategory.help,tr('Getting started')),
+      categoryTile(_SettingsCategory.updates,tr('Check for updates')),
     ]),
   ];
 
@@ -221,6 +226,14 @@ class _WorkspaceState extends State<Workspace>{
       setState(()=>firstCalibrationSheet=null);await load();
     }
   }
+
+  void calibrationWizard()=>task(()async{
+    await openPage<void>(context,_CalibrationWizard(
+      hardware:settings['hardware'] as String? ?? '',
+      saved:settings['calibrationDraft'] as String? ?? '',
+      banks:(settings['banks'] as List? ?? []).cast<String>()));
+    if(mounted)await load();
+  });
 
   void reviewChart()=>task(()async{
     final bytes=await bridge.invokeMethod<Uint8List>('chart',chartPage);
@@ -331,7 +344,12 @@ class _WorkspaceState extends State<Workspace>{
             if(measured&&hasEdit)
               row(Icons.photo_outlined,'Use My Frame on this photo',()=>Navigator.pop(context,'myFrame')),
           ]),
-          section('Calibration mode',[
+          section('Guided calibration',[
+            row(Icons.auto_awesome_outlined,
+              (settings['calibrationDraft'] as String? ?? '').isNotEmpty?'Resume calibration wizard':'Start calibration wizard',
+              calibrationWizard,detail:'Guided transfer, capture and saving.'),
+          ]),
+          section('Manual calibration mode',[
             RadioListTile<bool>(value:false,groupValue:professionalCalibration,
               title:Text(tr('Standard')),subtitle:Text(tr('One sheet · 60 patches · 51 measured colours')),
               onChanged:loading?null:(v)=>setState((){professionalCalibration=false;firstCalibrationSheet=null;})),
@@ -423,6 +441,8 @@ class _WorkspaceState extends State<Workspace>{
             row(Icons.school_outlined,'Getting started',()=>playTour(context)),
           ]),
         ];
+      case _SettingsCategory.updates:
+        return [section('Software updates',[row(Icons.system_update_outlined,'Check for updates',()=>openPage(context,const SoftwareUpdates()))])];
     }
   }
 
