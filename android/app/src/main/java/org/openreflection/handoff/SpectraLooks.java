@@ -28,7 +28,7 @@ final class SpectraLooks {
   if(i==names.length)return "Official";
   if(i==names.length+1)return "Enhanced Official";
   if(i==names.length+2)return Dke133.NAME;
-  if(i==names.length+4)return EnhancedPaperless.NAME;
+  if(i==names.length+4)return ""; // Retired slot
   if(i==names.length+5)return CommunityPalettes.PAINTER_NAME;
   if(i==names.length+6)return CommunityPalettes.ESP32_NAME;
   if(i==names.length+3)return "Imported";
@@ -42,7 +42,7 @@ final class SpectraLooks {
   if(id==33)return names.length+1;
   if(id==34)return names.length+2;
   if(id==35)return names.length+3;
-  if(id==36)return names.length+4;
+  if(id==36)return 0; // Restore old projects with Standard
   if(id==37)return names.length+5;
   if(id==39)return names.length+7;
   if(id==38)return names.length+6;
