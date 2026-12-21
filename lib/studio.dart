@@ -606,7 +606,7 @@ class _CameraComparisonState extends State<_CameraComparison>{
           onHorizontalDragUpdate:(d)=>setState(()=>split=(d.localPosition.dx/box.maxWidth).clamp(0.0,1.0).toDouble()),
           child:Stack(fit:StackFit.expand,children:[
             Image.memory(widget.custom,fit:BoxFit.fill),
-            ClipRect(clipper:_Split(split),child:Image.memory(widget.standard,fit:BoxFit.fill)),
+            ClipPath(clipper:_Split(split),child:Image.memory(widget.standard,fit:BoxFit.fill)),
             Positioned(left:box.maxWidth*split,top:0,bottom:0,width:1,child:const ColoredBox(color:Colors.white)),
           ]),
         ),
