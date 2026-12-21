@@ -192,6 +192,7 @@ void main(){
     await tap(find.byTooltip('Settings'));
     expect(find.text('Ringlet · 10″'),findsOneWidget);
     expect(find.text('Dark'),findsOneWidget);
+    await tap(find.text('Appearance'));
     await tap(find.text('Theme'));
     await tap(find.text('Light'));
     expect(theme,'Light');
@@ -200,6 +201,8 @@ void main(){
     await tap(find.text('OLED'));
     expect(theme,'OLED');
     expect(Theme.of(tester.element(find.text('Theme'))).scaffoldBackgroundColor,Colors.black);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    await tap(find.text('Frame & transfer'));
     await tap(find.text('Frame hardware'));
     await tap(find.text('Skipper · 13.3″'));
     await tap(find.text('Save'));
@@ -211,6 +214,118 @@ void main(){
     expect(find.text('Choose photo'),findsOneWidget);
     expect(writes,2);
     expect(Theme.of(tester.element(find.text('Choose photo'))).scaffoldBackgroundColor,Colors.black);
+  });
+  testWidgets('Settings groups related controls and retains conditionals and route results',(tester)async{
+    tester.view.physicalSize=const Size(360,740);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final prevAppearance=app.appearance.value,prevContrast=app.contrastMode.value,prevLanguage=app.norwegian;
+    app.norwegian=false;
+    addTearDown((){
+      app.appearance.value=prevAppearance;app.contrastMode.value=prevContrast;app.norwegian=prevLanguage;
+    });
+    final settings=<String,dynamic>{
+      'appearance':'Dark','hardware':'skipper','presets':jsonEncode({'Warm look':{'Color':1}}),
+      'highContrast':false,'confirmSend':true,'fast':true,'keep':true,'advanced':false,
+      'officialSupport':false,'officialAvailable':false,'startOfficial':false,'calibrationOff':false,
+      'privatePlus':true,'measured':true,'mix51':true,'banks':['Daylight'],'recent':true,
+    };
+    final changes=<String>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'settings':return Map.of(settings);
+        case 'setting':
+          final key=call.arguments['key'] as String;
+          final value=call.arguments['value'];
+          settings[key]=value;changes.add(key);
+          if(key=='officialSupport'){settings['officialAvailable']=value;settings['startOfficial']=false;}
+          return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    Object? result;
+    bool photo=false;
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+      builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:const TextScaler.linear(1.3)),
+        child:child!),
+      home:Builder(builder:(context)=>Scaffold(body:TextButton(onPressed:()async{
+        result=await Navigator.push(context,MaterialPageRoute(builder:(_)=>app.Workspace(
+          photo?app.editorDefaults(1):null,photo?png:null)));
+      },child:const Text('Open settings'))))));
+    Future<void> tapText(String label,{double delta=160})async{
+      final f=find.text(label);
+      if(f.evaluate().isEmpty)await tester.scrollUntilVisible(f,delta);
+      await tester.ensureVisible(f.last);
+      await tester.pumpAndSettle();await tester.tap(f.last);await tester.pumpAndSettle();
+    }
+    Future<void> back()async{await tester.binding.handlePopRoute();await tester.pumpAndSettle();}
+    Future<void> open(String label,{double delta=160})async{
+      await tapText(label,delta:delta);
+      expect(find.widgetWithText(AppBar,label),findsOneWidget);
+    }
+    await tapText('Open settings');
+    expect(find.widgetWithText(AppBar,'Settings'),findsOneWidget);
+    expect(find.text('Official support'),findsNothing);
+    await open('Appearance');
+    expect(find.text('Theme'),findsOneWidget);
+    expect(find.text('High contrast'),findsOneWidget);
+    expect(find.text('Fast Bluetooth transfer'),findsNothing);
+    await back();
+    await open('Frame & transfer');
+    expect(find.text('Frame hardware'),findsOneWidget);
+    expect(find.text('Confirm editor sends'),findsOneWidget);
+    expect(find.text('Fast Bluetooth transfer'),findsOneWidget);
+    expect(find.text('Official support'),findsNothing);
+    await tapText('Fast Bluetooth transfer');expect(settings['fast'],isFalse);
+    await back();
+    await open('Colour tables');
+    expect(find.text('Start with Official'),findsNothing);
+    await tapText('Official support');
+    expect(settings['officialSupport'],isTrue);
+    await tapText('Start with Official');expect(settings['startOfficial'],isTrue);
+    await tapText('Start with calibration Off',delta:-160);
+    final official=find.widgetWithText(SwitchListTile,'Start with Official');
+    if(official.evaluate().isEmpty)await tester.scrollUntilVisible(official,160);
+    expect(tester.widget<SwitchListTile>(official).onChanged,isNull);
+    await tester.scrollUntilVisible(find.text('Remove imported LUT'),160);
+    expect(find.text('Import .bin LUT'),findsOneWidget);
+    expect(find.text('Remove imported LUT'),findsOneWidget);
+    expect(find.text('Photograph chart'),findsNothing);
+    await back();
+    await open('Camera calibration');
+    expect(find.text('51 measured colours'),findsOneWidget);
+    expect(find.text('Use My Frame on this photo'),findsNothing);
+    await tester.scrollUntilVisible(find.text('Save calibration profile'),160);
+    expect(find.text('Save calibration profile'),findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Reset camera calibration'),160);
+    expect(find.text('Reset camera calibration'),findsOneWidget);
+    await back();
+    await open('Saved looks');
+    expect(find.text('Import .orlook'),findsOneWidget);
+    expect(find.text('Export .orlook'),findsOneWidget);
+    expect(find.text('Warm look'),findsOneWidget);
+    expect(find.text('Save current look'),findsNothing);
+    expect(tester.widget<ListTile>(find.widgetWithText(ListTile,'Warm look')).onTap,isNull);
+    await back();
+    await open('Help & tools');expect(find.text('Classic Studio'),findsOneWidget);
+    await back();await back();
+    expect(find.text('Open settings'),findsOneWidget);
+    expect(changes,containsAll(['fast','officialSupport','startOfficial','calibrationOff']));
+    photo=true;
+    await tapText('Open settings');
+    await open('Camera calibration');
+    await tapText('Use My Frame on this photo');
+    expect(result,'myFrame');
+    await tapText('Open settings');
+    await open('Saved looks');
+    expect(find.text('Save current look'),findsOneWidget);
+    await tapText('Warm look');
+    expect(result,{'Color':1});
+    expect(tester.takeException(),isNull);
   });
   testWidgets('Projects restore edits and redo after leaving the editor',(tester)async{
     final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
@@ -551,16 +666,21 @@ void main(){
     Future<void> back()async{
       await tester.pageBack();await tester.pumpAndSettle();
     }
+    await tester.scrollUntilVisible(find.text('Layouts & reading'),180);
+    await tap('Layouts & reading');
     await tap('Create a layout');expect(find.text('Collage'),findsOneWidget);await back();
-    await tap('Favourites');expect(find.text('No saved photos yet'),findsOneWidget);await back();
     await tap('Open book');await tap('Review page');await back();
     expect(find.text('1 of 2'),findsOneWidget);
     await tap('Review page');await tap('Send to frame');await tap('Done');
-    expect(find.text('2 of 2'),findsOneWidget);await back();
+    expect(find.text('2 of 2'),findsOneWidget);await back();await back();
+    await tap('Photo library');await tap('Favourites');
+    expect(find.text('No saved photos yet'),findsOneWidget);await back();await back();
+    await tester.scrollUntilVisible(find.text('Editor & rendering'),-180);
+    await tap('Editor & rendering');
     await tester.ensureVisible(find.text('Six-way test sheet'));
     await tap('Six-way test sheet');await tap('Build sheet');
     expect(find.text('Send to frame'),findsOneWidget);
-    await back();await back();await back();
+    await back();await back();await back();await back();
     await tap('Edit');
     await tester.tap(find.byTooltip('Loupe magnification'));await tester.pumpAndSettle();
     await tap('8×');

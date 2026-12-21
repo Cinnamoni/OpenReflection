@@ -1,0 +1,368 @@
+part of 'main.dart';
+
+enum _SettingsCategory {
+  appearance('Appearance',Icons.palette_outlined),
+  frame('Frame & transfer',Icons.devices_outlined),
+  editor('Editor & rendering',Icons.tune),
+  tables('Colour tables',Icons.color_lens_outlined),
+  camera('Camera calibration',Icons.photo_camera_outlined),
+  library('Photo library',Icons.photo_library_outlined),
+  looks('Saved looks',Icons.bookmarks_outlined),
+  creation('Layouts & reading',Icons.dashboard_outlined),
+  help('Help & tools',Icons.help_outline);
+
+  final String title;
+  final IconData icon;
+  const _SettingsCategory(this.title,this.icon);
+}
+
+class Workspace extends StatefulWidget{
+  final Map<String,num>? edit;
+  final Uint8List? proof;
+  final Map catalog;
+  const Workspace(this.edit,this.proof,{super.key,this.catalog=const {}});
+  @override State<Workspace> createState()=>_WorkspaceState();
+}
+class _WorkspaceState extends State<Workspace>{
+  Map settings={},presets={};
+  bool loading=false,initialLoading=true;
+  _SettingsCategory? category;
+  @override void initState(){super.initState();initialLoad();}
+  Future<void> initialLoad()async{
+    await load();
+    if(mounted)setState(()=>initialLoading=false);
+  }
+  Future<void> load()async{
+    try{
+      final opts=(await bridge.invokeMethod<Map>('settings'))!;
+      if(mounted){_readAppearance(opts);contrastMode.value=opts['highContrast']==true;}
+      if(mounted)setState((){settings=opts;presets=jsonDecode(opts['presets']);});
+    }catch(e){if(mounted)notice(context,e);}
+  }
+  Future<void> task(Future<void> Function() work)async{
+    if(loading)return;
+    setState(()=>loading=true);
+    try{await work();}catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  void reader(String cmd)=>task(()async{
+    final data=await bridge.invokeMethod<Map>(cmd);
+    if(!mounted||data==null)return;
+    try{await openPage(context,Reader(data));}
+    finally{await bridge.invokeMethod('closeBook');await load();}
+  });
+  void sample(String cmd)=>task(()async{
+    final scan=await bridge.invokeMethod<Map>(cmd);
+    if(!mounted||scan==null)return;
+    try{
+      if(await openPage<bool>(context,ChartReview(scan,edit:widget.edit))==true){
+        await bridge.invokeMethod('apply',true);await load();
+      }
+    }finally{await bridge.invokeMethod('releaseScan');}
+  });
+  Future<void> chooseTheme()async{
+    final next=await showModalBottomSheet<String>(context:context,useSafeArea:true,
+      builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(16,0,16,20),children:[
+        Text(tr('Theme'),style:Theme.of(ctx).textTheme.titleLarge),
+        const SizedBox(height:12),
+        for(final mode in _appearances)ListTile(
+          leading:Container(width:42,height:42,decoration:BoxDecoration(
+            borderRadius:BorderRadius.circular(12),border:Border.all(color:_hairline),
+            color:mode=='Light'?const Color(0xfff6f4fa):mode=='OLED'?Colors.black:const Color(0xff302c3b)),
+            child:Icon(mode=='Light'?Icons.light_mode_outlined:mode=='Dark'?Icons.dark_mode_outlined:Icons.contrast,
+              color:mode=='Light'?const Color(0xff63329e):accent)),
+          title:Text(tr(mode)),selected:appearance.value==mode,
+          subtitle:mode=='OLED'?Text(tr('Pure black backgrounds')):null,
+          trailing:appearance.value==mode?Icon(Icons.check_rounded,color:_accentInk):null,
+          onTap:()=>Navigator.pop(ctx,mode)),
+      ])));
+    if(!mounted||next==null||next==appearance.value)return;
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('setAppearance',next)!=true)throw StateError(tr('Could not save theme'));
+      appearance.value=next;
+    });
+  }
+  Widget toggle(String key,String title,IconData icon,{String? detail,bool enabled=true})=>SwitchListTile(
+    secondary:Icon(icon),title:Text(tr(title)),subtitle:detail==null?null:Text(tr(detail)),
+    contentPadding:const EdgeInsets.symmetric(horizontal:_inset,vertical:3),
+    value:settings[key]==true,
+    onChanged:enabled?(v)=>task(()async{
+      await bridge.invokeMethod('setting',{'key':key,'value':v});
+      await load();
+    }):null);
+
+  void storePreset()=>task(()async{
+    if(await saveLook(context,presets,widget.edit!) && mounted)await load();
+  });
+
+  bool get measured=>settings['measured']==true;
+  bool get officialEnabled=>settings['officialSupport']==true;
+  bool get officialAvailable=>settings['officialAvailable']==true;
+  bool get calibrationOff=>settings['calibrationOff']==true;
+  bool get hasEdit=>widget.edit!=null;
+  String get calibrationStatus=>tr(measured?
+    (settings['mix51']==true?'51 measured colours':'6 measured inks'):'Using standard colours');
+
+  // Use the same surface, contrast and focus colours as the rest of the editor.
+  Widget section(String title,List<Widget> items,{String? description}){
+    if(items.isEmpty)return const SizedBox.shrink();
+    final textTheme=Theme.of(context).textTheme;
+    return Padding(padding:const EdgeInsets.only(bottom:22),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Padding(padding:const EdgeInsets.fromLTRB(4,0,4,8),child:Text(tr(title),
+          style:textTheme.titleSmall?.copyWith(color:_accentInk,fontWeight:FontWeight.w700))),
+        if(description!=null)Padding(padding:const EdgeInsets.fromLTRB(4,0,4,10),
+          child:Text(tr(description),style:textTheme.bodySmall)),
+        Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_panelRadius,
+          side:BorderSide(color:_hairline)),clipBehavior:Clip.antiAlias,
+          child:Column(children:[
+            for(int i=0;i<items.length;i++)...[
+              if(i!=0)Divider(height:1,thickness:1,indent:_inset,endIndent:_inset,color:_hairline),
+              items[i],
+            ],
+          ])),
+      ]));
+  }
+
+  Widget row(IconData icon,String label,VoidCallback? action,{String? detail})=>
+    rowTile(icon,label,action,detail:detail==null?null:tr(detail));
+
+  Widget categoryTile(_SettingsCategory page,String detail)=>ListTile(
+    key:ValueKey('settings-category-${page.name}'),
+    leading:Container(width:40,height:40,decoration:BoxDecoration(
+      color:_lilacWash,borderRadius:BorderRadius.circular(12)),
+      alignment:Alignment.center,child:Icon(page.icon,color:_accentInk,size:22)),
+    title:Text(tr(page.title)),subtitle:Text(detail),
+    trailing:Icon(Icons.chevron_right,color:_secondaryText,size:22),
+    onTap:()=>setState(()=>category=page));
+
+  List<Widget> index()=>[
+    section('General',[
+      categoryTile(_SettingsCategory.appearance,tr(appearance.value)),
+      categoryTile(_SettingsCategory.frame,_frames[settings['hardware']]??tr('Choose your frame')),
+      categoryTile(_SettingsCategory.editor,tr('Adjustments and test previews')),
+    ]),
+    section('Colour & calibration',[
+      categoryTile(_SettingsCategory.tables,tr('Startup, Official and imported LUTs')),
+      categoryTile(_SettingsCategory.camera,calibrationStatus),
+    ]),
+    section('Library & creation',[
+      categoryTile(_SettingsCategory.library,tr('Favourites and sent photos')),
+      categoryTile(_SettingsCategory.looks,tr('Manage and share presets')),
+      categoryTile(_SettingsCategory.creation,tr('Collages and books')),
+    ]),
+    section('Support',[
+      categoryTile(_SettingsCategory.help,tr('Getting started and Classic Studio')),
+    ]),
+  ];
+
+  Future<void> chooseHardware()async{
+    if(await openPage<bool>(context,_FramePicker(current:settings['hardware']))==true&&mounted)await load();
+  }
+
+  Future<void> createLayout()async{
+    final made=await openPage<bool>(context,const LayoutEditor());
+    if(made==true&&mounted)Navigator.pop(context,'layout');
+  }
+
+  void reviewChart()=>task(()async{
+    final bytes=await bridge.invokeMethod<Uint8List>('chart');
+    if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Calibration chart'));
+  });
+
+  void saveCalibration()=>task(()async{
+    final name=await _nameDialog(context,tr('Calibration name'));
+    if(name==null||name.isEmpty)return;
+    if((settings['banks']??[]).contains(name))throw StateError(tr('Choose a unique name'));
+    await bridge.invokeMethod('panelSave',name);await load();
+  });
+
+  void resetCalibration()=>task(()async{
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Remove measured colours?')),actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Reset'))),
+      ]));
+    if(ok==true){await bridge.invokeMethod('apply',false);await load();}
+  });
+
+  List<Widget> detail(_SettingsCategory page){
+    switch(page){
+      case _SettingsCategory.appearance:
+        return [
+          section('Display',[
+            row(Icons.palette_outlined,'Theme',chooseTheme,detail:appearance.value),
+            toggle('highContrast','High contrast',Icons.contrast,
+              detail:'Increase contrast for text and controls.'),
+          ]),
+        ];
+      case _SettingsCategory.frame:
+        return [
+          section('Frame',[
+            row(Icons.devices_outlined,'Frame hardware',chooseHardware,detail:_frames[settings['hardware']]),
+          ]),
+          section('Transfer',[
+            toggle('confirmSend','Confirm editor sends',Icons.check_circle_outline,
+              detail:'Review the image before sending it from the editor.'),
+            toggle('fast','Fast Bluetooth transfer',Icons.bluetooth,
+              detail:'Use the faster transfer mode when available.'),
+          ]),
+        ];
+      case _SettingsCategory.editor:
+        return [
+          section('Adjustments',[
+            toggle('advanced','Advanced adjustments',Icons.tune,
+              detail:'Show additional editing controls.'),
+          ]),
+          section('Diagnostics',[
+            if(widget.proof!=null)
+              row(Icons.grid_view_outlined,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!)),
+                detail:'Compare colour tables and dithering on the frame.')
+            else ListTile(leading:const Icon(Icons.grid_view_outlined),
+              title:Text(tr('Six-way test sheet')),
+              subtitle:Text(tr('Open a photo to create a test sheet.')),enabled:false),
+          ]),
+        ];
+      case _SettingsCategory.tables:
+        return [
+          section('Startup',[
+            toggle('calibrationOff','Start with calibration Off',Icons.do_not_disturb_on_outlined,
+              detail:'Open new photos with colour calibration disabled.'),
+          ]),
+          section('Official',[
+            toggle('officialSupport','Official support',Icons.verified_outlined,
+              detail:'Enable supported colour tables from the installed Reflection Frame app.'),
+            if(officialEnabled&&!officialAvailable)
+              ListTile(leading:const Icon(Icons.info_outline),
+                title:Text(tr('Install a compatible Reflection Frame app to use Official.'))),
+            if(officialEnabled&&officialAvailable)
+              toggle('startOfficial','Start with Official',Icons.play_circle_outline,
+                enabled:!calibrationOff,detail:calibrationOff?
+                  'Turn off Start with calibration Off to enable this option.':
+                  'Use Official when opening new photos.'),
+          ]),
+          section('Imported LUT',[
+            row(Icons.file_open_outlined,'Import .bin LUT',()=>task(()async{
+              if(await bridge.invokeMethod<bool>('importPlus')==true)await load();
+            }),detail:'EI41 v1 · 64³'),
+            if(settings['privatePlus']==true)
+              row(Icons.delete_outline,'Remove imported LUT',()=>task(()async{
+                await bridge.invokeMethod('removePlus');await load();
+              }),detail:'Imported table available'),
+          ]),
+        ];
+      case _SettingsCategory.camera:
+        return [
+          section('Calibration status',[
+            ListTile(leading:Icon(measured?Icons.check_circle_outline:Icons.color_lens_outlined),
+              title:Text(calibrationStatus),subtitle:Text(tr('Camera measurements are used by My Frame.'))),
+            if(measured&&hasEdit)
+              row(Icons.photo_outlined,'Use My Frame on this photo',()=>Navigator.pop(context,'myFrame')),
+          ]),
+          section('Calibration chart',[
+            row(Icons.grid_on,'Review calibration chart',reviewChart,
+              detail:'Send the chart to your frame.'),
+            row(Icons.photo_camera_outlined,'Photograph chart',()=>sample('camera'),
+              detail:'Automatically capture when the four rings are steady.'),
+            row(Icons.photo_library_outlined,'Choose chart photo',()=>sample('sample')),
+          ],description:'Wait for the frame to refresh. Keep all four rings visible in even light. Open a photo in the editor to compare Standard and My Frame.'),
+          section('Calibration profiles',[
+            if(measured)row(Icons.bookmark_add_outlined,'Save calibration profile',saveCalibration),
+            for(final bank in settings['banks']??[])
+              ListTile(leading:const Icon(Icons.bookmark_outline),
+                title:Text(bank),subtitle:Text(tr('Tap to apply calibration')),
+                onTap:()=>task(()async{await bridge.invokeMethod('panelLoad',bank);await load();}),
+                trailing:IconButton(tooltip:tr('Delete calibration profile'),icon:const Icon(Icons.delete_outline),
+                  onPressed:()=>task(()async{await bridge.invokeMethod('panelRemove',bank);await load();}))),
+            if(!measured&&(settings['banks']??[]).isEmpty)
+              ListTile(leading:const Icon(Icons.bookmark_border),title:Text(tr('No saved calibration profiles')),
+                subtitle:Text(tr('Measure the chart to save a profile.'))),
+          ]),
+          if(measured)section('Reset',[
+            row(Icons.restart_alt_outlined,'Reset camera calibration',resetCalibration),
+          ]),
+        ];
+      case _SettingsCategory.library:
+        return [
+          section('Photos',[
+            for(final star in [true,false])
+              row(star?Icons.favorite_border:Icons.history_outlined,
+                star?'Favourites':'Sent photos',()=>openPage(context,LibraryGrid(star))),
+          ]),
+          section('Storage',[
+            toggle('keep','Keep sent photos',Icons.save_outlined,
+              detail:'Keep a local copy of images sent to the frame.'),
+          ]),
+        ];
+      case _SettingsCategory.looks:
+        return [
+          section('Presets',[
+            if(hasEdit)row(Icons.add_circle_outline,'Save current look',storePreset),
+            row(Icons.file_open_outlined,'Import .orlook',()=>task(importLook)),
+            if(presets.isNotEmpty)row(Icons.ios_share,'Export .orlook',()=>task(exportLook)),
+          ]),
+          section('Your looks',[
+            if(presets.isEmpty)ListTile(leading:const Icon(Icons.bookmark_border),
+              title:Text(tr('No saved looks')),subtitle:Text(tr('Save a look in the editor or import a preset.'))),
+            for(final name in presets.keys)
+              ListTile(leading:const Icon(Icons.bookmark_outline),title:Text(name),
+                subtitle:hasEdit?null:Text(tr('Open a photo to apply this look.')),
+                onTap:hasEdit?()=>Navigator.pop(context,presets[name]):null,
+                trailing:IconButton(tooltip:tr('Delete look'),icon:const Icon(Icons.delete_outline),
+                  onPressed:()=>task(()async{
+                    presets.remove(name);await bridge.invokeMethod('presets',jsonEncode(presets));await load();
+                  }))),
+          ]),
+        ];
+      case _SettingsCategory.creation:
+        return [
+          section('Layouts',[
+            row(Icons.dashboard_outlined,'Create a layout',createLayout,detail:'Collage · 2–12 photos'),
+          ]),
+          section('Reading',[
+            row(Icons.menu_book_outlined,'Open book',()=>reader('book'),detail:'EPUB, CBZ or PDF'),
+            if(settings['recent']==true)row(Icons.bookmark_border,'Continue reading',()=>reader('resume')),
+          ]),
+        ];
+      case _SettingsCategory.help:
+        return [
+          section('Help',[
+            row(Icons.school_outlined,'Getting started',()=>playTour(context)),
+          ]),
+          section('Advanced tools',[
+            row(Icons.more_horiz_outlined,'Classic Studio',()=>bridge.invokeMethod('studio'),
+              detail:'Legacy presets and specialist tools'),
+          ]),
+        ];
+    }
+  }
+
+  void backToIndex(){
+    if(!loading&&category!=null)setState(()=>category=null);
+  }
+
+  @override Widget build(BuildContext context){
+    final page=category;
+    final waiting=loading||initialLoading;
+    return PopScope(
+      canPop:!loading&&page==null,
+      onPopInvokedWithResult:(didPop,result){if(!didPop&&!loading)backToIndex();},
+      child:Scaffold(
+        appBar:AppBar(title:Text(tr(page?.title??'Settings')),
+          leading:page!=null?BackButton(onPressed:backToIndex):null),
+        body:SafeArea(child:Column(children:[
+          if(waiting)const LinearProgressIndicator(),
+          Expanded(child:AbsorbPointer(absorbing:waiting,
+            child:initialLoading?const SizedBox.shrink():settings.isEmpty?
+              Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+                Text(tr('Could not load settings')),
+                TextButton(onPressed:()=>task(load),child:Text(tr('Retry'))),
+              ])):
+              ListView(key:PageStorageKey('settings-${page?.name??'index'}'),
+                padding:const EdgeInsets.fromLTRB(_inset,8,_inset,8),
+                children:page==null?index():detail(page)),
+          )),
+        ])),
+      ));
+  }
+}
