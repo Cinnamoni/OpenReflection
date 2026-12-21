@@ -424,7 +424,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       for(final id in nativeIds){
         if(!current())return;
         final risk=await bridge.invokeListMethod<num>('scorePreview',
-          {...candidates[id],'previewWidth':1200,'autoMetrics':true,'autoNative':true});
+          {...candidates[id],'previewWidth':1200,'autoMetrics':true,'autoScene':autoScene,'autoNative':true});
         if(!current())return;
         if(risk!=null&&risk.length==4&&risk.every((v)=>v.isFinite)){
           final draft=ranked.firstWhere((r)=>r.id==id);

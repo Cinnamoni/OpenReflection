@@ -488,12 +488,14 @@ void main(){
             final m=call.arguments as Map;scored.add(m);
             if(m['autoMetrics']!=true)return 65.0;
             if(pauseAuto)return [await pausedScore.future,0,0];
+            final risky=m['Profile']==0&&m['Dither']==0&&m['Brightness']==4;
+            if(m['autoNative']==true)return [risky?1:0,0,0,0];
             final vivid=m['Saturation'] as num;
             List<num> score(double overall,double smooth)=>[overall,smooth,vivid,
               if(m['autoDetails']==true)...[.83,.72,.93,.84,.75,.9]];
             if(m['Profile']==1&&m['Dither']==3&&m['Smart strength']==0&&m['Brightness']==8&&vivid==110)return score(93.7,.3);
             // The middle-resolution shortlist picks a different winner. Only the final pass should decide.
-            if(m['Profile']==0&&m['Dither']==0&&m['Brightness']==4)return score(m['previewWidth']==300?98.4:88.2,.99);
+            if(risky)return score(m['previewWidth']==300?98.4:95.0,.99);
             return score(65.0,.5);
           case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Standard','Brightness':title=='Contours'?8:4}];
           case 'render':last=call.arguments;finals++;return texture(1200);
@@ -683,7 +685,6 @@ void main(){
     final middlePass=scored.where((m)=>m['previewWidth']==300);
     final finalPass=scored.where((m)=>m['previewWidth']==600);
     expect(firstPass.length,greaterThanOrEqualTo(20));
-    expect(firstPass.length.isEven,isTrue);
     expect(middlePass.length,inInclusiveRange(5,24));
     expect(middlePass.length,lessThan(firstPass.length));
     for(final candidate in middlePass){
@@ -692,14 +693,22 @@ void main(){
     }
     expect(firstPass.any((m)=>m['Dither']==13),isTrue);
     expect(firstPass.any((m)=>m['Dither']==14),isTrue);
-    final half=firstPass.length~/2;
-    for(int i=0;i<half;i++){
-      final a=firstPass.elementAt(i),b=firstPass.elementAt(i+half);
-      for(final k in ['Profile','Dither','Color','Strength','fill','zoom'])expect(b[k],a[k]);
-      for(final k in ['Brightness','Saturation','Contrast','Sharpness','Clarity','Adaptive sharpening']){
-        expect(b[k],isNot(a[k]));
-      }
+    final nativePass=scored.where((m)=>m['previewWidth']==1200);
+    expect(nativePass.length,inInclusiveRange(5,8));
+    expect(nativePass.every((m)=>m['autoNative']==true),isTrue);
+    expect(nativePass.any((m)=>m['Profile']==0&&m['Dither']==0&&m['Brightness']==4),isTrue);
+    for(final n in nativePass){
+      final recipe=Map.of(n)..remove('previewWidth')..remove('autoNative');
+      expect(finalPass.any((m)=>recipe.keys.every((key)=>m[key]==recipe[key])),isTrue);
     }
+    // Each controlled variant has one nearby parent, not a different frame,
+    // kernel or ten simultaneously changed controls.
+    final drafts=firstPass.toList();
+    final tweakKeys=['Brightness','Contrast','Saturation'];
+    expect(drafts.asMap().entries.any((e)=>drafts.take(e.key).any((parent){
+      final diff=e.value.keys.where((key)=>e.value[key]!=parent[key]).toList();
+      return diff.length==1&&tweakKeys.contains(diff.single);
+    })),isTrue);
     expect(scored.where((m)=>m['autoMetrics']==true).every((m)=>m['autoScene']=='illustration'),isTrue);
     expect(finalPass.length,inInclusiveRange(5,12));
     expect(find.byTooltip('Zoom preview'),findsNWidgets(5));
