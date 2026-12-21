@@ -7,6 +7,7 @@ import java.util.Arrays;
 final class SkipperHybrid {
     static final int BALANCED=106,STRONGER=107;
     static final String BALANCED_NAME="Skipper Balanced",STRONGER_NAME="Skipper Stronger Fills";
+    private static final int SHADOW_LIMIT=64, EXCLUDE_NEARBY=81, RADIUS=3, CHROMA_FLAG=64;
     private static final int[] DX={1,-1,0,1},DY={0,1,1,1};
     private static final float[] FS={7f/16,3f/16,5f/16,1f/16},APPROX={.5f,.25f,.25f,0};
 
@@ -22,6 +23,7 @@ final class SkipperHybrid {
             mapped[i]=panel.linearCameraTarget(source[i]);
             allowance[i]=(byte)RegionalMixture.greenScreenAllowance(source[i]);
         }
+        boolean[] protect=shadowInterior(source,w);
         float[] row=new float[3*(w+2)],next=new float[row.length],rgb=new float[3],error=new float[3];
         float power=strength/100f;
         int amplitude=mode==STRONGER?25:14;
@@ -57,6 +59,7 @@ final class SkipperHybrid {
                     Arrays.fill(rgb,light);
                     ink=light+jitter>=127.5f?1:0;
                 }
+                if(ink==1&&protect[i])ink=nonWhiteInk(panel,rgb,jitter);
                 pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((1-i%2)*4));
                 float blend=0;
@@ -81,10 +84,62 @@ final class SkipperHybrid {
         if(strength>=70){
             cutoff=Regional.cutoff(cutoff);
             new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
-                .screen(pixels,raw,strength,cutoff,allowance);
+                .screen(pixels,raw,strength,cutoff,allowance,protect);
         }
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
+    }
+
+    // A 7x7 window leaves nearby glints and bright contours unprotected.
+    // Grayscale interiors keep black/white diffusion: substituting a colour
+    // there would tint a neutral ramp. Rolling counts use one row of scratch.
+    static boolean[] shadowInterior(int[] source,int w){
+        int h=source.length/w;
+        boolean[] mask=new boolean[source.length];
+        if(w<=2*RADIUS||h<=2*RADIUS)return mask;
+        int[] columns=new int[w];
+        for(int yy=0;yy<2*RADIUS;yy++)for(int x=0;x<w;x++)
+            columns[x]+=shadowSample(source[yy*w+x]);
+        for(int y=RADIUS;y<h-RADIUS;y++){
+            FrameTools.checkpoint(y);
+            int entering=(y+RADIUS)*w, leaving=(y-RADIUS)*w, start=y*w;
+            for(int x=0;x<w;x++)columns[x]+=shadowSample(source[entering+x]);
+            int nearby=0;
+            for(int x=0;x<w;x++){
+                nearby+=columns[x];
+                if(x>2*RADIUS)nearby-=columns[x-2*RADIUS-1];
+                // At most 49 bright samples, so they cannot carry into the
+                // chroma counter stored above the low six bits.
+                if(x>=2*RADIUS&&nearby>=CHROMA_FLAG&&(nearby&(CHROMA_FLAG-1))==0){
+                    int i=start+x-RADIUS;
+                    mask[i]=Quality.luma(source[i])<SHADOW_LIMIT;
+                }
+            }
+            for(int x=0;x<w;x++)columns[x]-=shadowSample(source[leaving+x]);
+        }
+        return mask;
+    }
+
+    private static int shadowSample(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255;
+        int spread=Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b));
+        return (Quality.luma(c)>=EXCLUDE_NEARBY?1:0)+(spread>2?CHROMA_FLAG:0);
+    }
+
+    // If white was the calibrated choice, pick the closest non-white ink
+    // and diffuse the residual of that actual choice, rather than removing
+    // dots after rendering and losing their tone contribution.
+    private static int nonWhiteInk(Panel panel,float[] rgb,float jitter){
+        int best=0;float distance=Float.POSITIVE_INFINITY;
+        for(int n=0;n<6;n++){
+            if(n==1)continue;
+            float r=rgb[0]+jitter-panel.component(n,0);
+            float g=rgb[1]+jitter-panel.component(n,1);
+            float b=rgb[2]+jitter-panel.component(n,2);
+            float error=r*r+g*g+b*b;
+            if(error<distance){best=n;distance=error;}
+        }
+        return best;
     }
 
     private SkipperHybrid(){}
