@@ -998,7 +998,6 @@ public class Main extends Activity {
   super.onActivityResult(code,result,data);
   if(code==35){
    android.net.Uri uri=Capture.uri(this);
-   revokeUriPermission(uri,Intent.FLAG_GRANT_WRITE_URI_PERMISSION|Intent.FLAG_GRANT_READ_URI_PERMISSION);
    if(result==RESULT_OK&&Capture.file(this).length()>0)sampleChart(uri);
    else {Capture.file(this).delete();if(result==RESULT_OK)toast("Camera did not save the photo. Choose a photo instead.");}
    return;
@@ -1459,14 +1458,9 @@ public class Main extends Activity {
   });
  }
  private void camera(){
-  android.net.Uri u=Capture.uri(this);
   try{
    Capture.file(this).delete();
-   Intent i=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE);
-   i.putExtra(android.provider.MediaStore.EXTRA_OUTPUT,u);
-   i.setClipData(ClipData.newRawUri("Calibration",u));
-   i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-   startActivityForResult(i,35);
+   startActivityForResult(new Intent(this,CalibrationCamera.class),35);
   }catch(RuntimeException e){toast("Camera unavailable. Use Choose photo.");calibrate();}
  }
  private void calibrate(){
@@ -1474,7 +1468,7 @@ public class Main extends Activity {
   line(list,calibrated?(paper.length==51?"51 measured colours active":"6 measured colours active"):"Using default colours",17).setTextColor(ACC);
   line(list,"1   Load the new 51-colour grid with four circular targets. Older charts will not work. This replaces your current edit. Press Send and tap the frame to replace its picture.",16);
   flexible(chip(row(list),"Load chart",true,()->{d.dismiss();loadFinished(null);}),1);
-  line(list,"2   Wait for the refresh. Fill the photo with the chart. Keep all four targets visible and avoid glare or flash.",16);
+  line(list,"2   Wait for the refresh. Keep all four targets visible in even light. The camera will capture automatically when the chart is steady. You can also capture manually.",16);
   flexible(chip(row(list),"Open camera",true,()->{d.dismiss();camera();}),1);
   flexible(chip(row(list),"Choose photo",false,()->{d.dismiss();startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),8);}),1);
   line(list,"3   The app finds the targets automatically after capture. Check the dots land inside the patches, then tap Apply. If alignment fails, choose 6 inks and tap the solid colours in the first row. This skips the mixture checks.",15).setTextColor(MUTED);

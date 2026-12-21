@@ -447,9 +447,8 @@ public final class FlutterHome extends TransferHost {
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
         switch(m.method){
         case "camera":
-            code=723;Uri u=Capture.uri(this);Capture.file(this).delete();
-            i=new Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).putExtra(android.provider.MediaStore.EXTRA_OUTPUT,u);
-            i.setClipData(ClipData.newRawUri("Chart",u));i.addFlags(3);break;
+            code=723;Capture.file(this).delete();
+            i=new Intent(this,CalibrationCamera.class);break;
         case "sample":code=724;i.setType("image/*");break;
         case "export":
             code=725;extraExport=(boolean)m.arguments;
