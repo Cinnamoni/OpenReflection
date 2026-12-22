@@ -670,7 +670,7 @@ void main(){
     await tester.tap(find.text('Auto'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds:50));
-    expect(find.text('Scoring drafts'),findsOneWidget);
+    expect(find.text('Comparing profiles'),findsOneWidget);
     await tester.tap(find.byTooltip('Cancel Auto'));
     pauseAuto=false;
     pausedScore.complete(100);

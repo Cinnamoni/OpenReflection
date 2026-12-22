@@ -97,7 +97,7 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
     // Grow the image as controls fold away. Extra tools slide over the compact preview.
     final inset=math.min(extent,compact);
     return Stack(children:[
-      AnimatedPositioned(duration:moving?Duration.zero:_motion(ctx,190),
+      AnimatedPositioned(duration:moving?Duration.zero:_motion(ctx,_Motion.normal),
         curve:Curves.easeOutCubic,left:0,right:0,top:0,bottom:inset,child:Column(children:[
         Expanded(child:preview()),
         if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
@@ -105,10 +105,10 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
           duration:_motion(ctx,150),curve:Curves.easeOutCubic,tween:Tween(begin:0.0,end:progress),
           builder:(_,fraction,child)=>LinearProgressIndicator(
             value:autoWidth==0?null:fraction,semanticsLabel:tr('Auto progress'))):
-          busy||picking?const LinearProgressIndicator():null),
+          busy||picking?LinearProgressIndicator(value:_motionEnabled(ctx)&&!economy?null:0.0,semanticsLabel:tr('Rendering preview')):null),
       ])),
       Align(alignment:Alignment.bottomCenter,child:AnimatedContainer(
-        duration:moving?Duration.zero:_motion(ctx,190),curve:Curves.easeOutCubic,
+        duration:moving?Duration.zero:_motion(ctx,_Motion.normal),curve:Curves.easeOutCubic,
         height:extent,clipBehavior:Clip.antiAlias,
         decoration:BoxDecoration(
           color:surface,

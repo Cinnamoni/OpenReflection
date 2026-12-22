@@ -108,7 +108,7 @@ class _WorkspaceState extends State<Workspace>{
     }finally{await bridge.invokeMethod('releaseScan');}
   });
   Future<void> chooseTheme()async{
-    final next=await showModalBottomSheet<String>(context:context,useSafeArea:true,
+    final next=await showModalBottomSheet<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
       builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),children:[
         Text(tr('Theme'),style:Theme.of(ctx).textTheme.titleLarge),
         const SizedBox(height:12),
@@ -152,7 +152,7 @@ class _WorkspaceState extends State<Workspace>{
     final choices=available!;
     final preferred=preferredOpeningProfile(settings);
     final selected=choices.contains(preferred)?preferred:'Default';
-    final next=await showModalBottomSheet<String>(context:context,useSafeArea:true,
+    final next=await showModalBottomSheet<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
       isScrollControlled:true,showDragHandle:true,backgroundColor:surface,
       builder:(ctx)=>FractionallySizedBox(heightFactor:.86,child:SafeArea(
         child:ListView(padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),children:[
@@ -335,10 +335,10 @@ class _WorkspaceState extends State<Workspace>{
             toggle('advanced','Advanced adjustments',Icons.tune,
               detail:'Show additional editing controls and legacy tools.'),
           ]),
-          if(advancedEnabled)section('Legacy tools',[
+          AnimatedSize(duration:_motion(context,160),curve:Curves.easeOutCubic,alignment:Alignment.topCenter,child:advancedEnabled?section('Legacy tools',[
             row(Icons.more_horiz_outlined,'Classic Studio',()=>bridge.invokeMethod('studio'),
               detail:'Legacy presets and specialist tools'),
-          ]),
+          ]):const SizedBox.shrink()),
           section('New images',[
             row(Icons.auto_awesome_outlined,'Default profile',chooseDefaultProfile,
               detail:openingProfileDetail),

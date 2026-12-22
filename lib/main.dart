@@ -24,6 +24,8 @@ part 'sharing.dart';
 part 'organise.dart';
 
 part 'design.dart';
+part 'motion.dart';
+part 'transfer_motion.dart';
 part 'controls.dart';
 part 'auto_ui.dart';
 part 'drawer.dart';
@@ -111,7 +113,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     values.addAll({'x':target.position.dx,'y':target.position.dy,'zoom':target.zoom});
   }
   Future<void> releaseFrame()async{
-    if(MediaQuery.disableAnimationsOf(context)||values['fill']!=1||!hasTexture){render();return;}
+    if(_motion(context,150)==Duration.zero||values['fill']!=1||!hasTexture){render();return;}
     final target=fillBounds(original!,values);
     final from=Offset(values['x']!.toDouble(),values['y']!.toDouble());
     final previous=values['zoom']!.toDouble();
@@ -502,13 +504,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   @override void initState(){
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    flight=AnimationController(vsync:this,duration:const Duration(milliseconds:1850));
+    flight=AnimationController(vsync:this,duration:const Duration(milliseconds:650));
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted||!launching)return;
-      if(MediaQuery.disableAnimationsOf(context)){finishLaunch();return;}
+      if(!_motionEnabled(context)){finishLaunch();return;}
       flight.forward().whenComplete(finishLaunch);
     });
-    snap=AnimationController(vsync:this,duration:const Duration(milliseconds:190));
+    snap=AnimationController(vsync:this,duration:const Duration(milliseconds:150));
     load().whenComplete(checkAutomaticUpdates);
     refreshProjects();
   }
@@ -535,7 +537,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   @override void didChangeAppLifecycleState(AppLifecycleState state){
     foreground=state==AppLifecycleState.resumed;
     if(foreground){unawaited(refreshBudget());scheduleIdeas();unawaited(checkAutomaticUpdates());}
-    else{ideaTimer?.cancel();bridge.invokeMethod<void>('cancelIdeas');}
+    else{ideaTimer?.cancel();bridge.invokeMethod<void>('cancelIdeas');if(launching)finishLaunch();}
     if(state==AppLifecycleState.paused||state==AppLifecycleState.inactive){
       saveProject(flush:true);
     }
@@ -645,6 +647,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Future<void> sendDirect()async{
     if(!ready||analysing||openingTransfer)return;
     final ticket=generation;
+    HapticFeedback.selectionClick();
     setState(()=>openingTransfer=true);
     try{
       await saveProject(flush:true);
@@ -745,7 +748,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     remember();invalidate();
     setState((){dragging=true;gpu=showSource&&hasTexture;});
   }
-  void render({bool immediate=false}){
+  int historyMotion=0;
+  void render({bool immediate=false,int direction=0}){
+    historyMotion=direction;
     invalidate();
     constrainFill();
     final ticket=generation;
@@ -826,7 +831,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }
       final selected=List.generate(names.length,(i)=>i).indexWhere((i)=>
         candidate(i).entries.every((e)=>base[e.key]==e.value));
-      final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
+      final choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,
         builder:(_)=>_OptionBrowser('Looks',names,selected,candidate));
       if(!mounted||choice==null||ticket!=generation)return;
@@ -861,7 +866,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     int? choice;
     if(!audition){
       ModalRoute<dynamic>? route;
-      choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
+      choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,builder:(ctx){route=ModalRoute.of(ctx);return browser;});
       if(choice==-2)await route?.completed;
     }
@@ -934,7 +939,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   void resetInspection(){inspectionZoom=1;inspectionPan=Offset.zero;}
   Widget preview(){
     if(proof==null&&texture==null&&!gpu)return const Center(child:CircularProgressIndicator());
-    return Center(child:AspectRatio(aspectRatio:.75,child:DecoratedBox(
+    return TweenAnimationBuilder<double>(key:ValueKey(project),duration:economy?Duration.zero:_motion(context,200),
+      tween:Tween(begin:.96,end:1),curve:Curves.easeOutCubic,
+      builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
+      child:Center(child:AspectRatio(aspectRatio:.75,child:DecoratedBox(
       decoration:const BoxDecoration(boxShadow:[
         BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
       child:LayoutBuilder(builder:(_,box){
@@ -987,7 +995,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }:null,
         onScaleEnd:framing?(_)=>releaseFrame():null,
         child:Stack(fit:StackFit.expand,children:[
-          viewport(gpu?fastView(box):AnimatedSwitcher(duration:dragging?Duration.zero:_motion(context,120),
+          viewport(gpu?fastView(box):AnimatedSwitcher(duration:dragging||economy?Duration.zero:_motion(context,historyMotion==0?100:120),
+            transitionBuilder:(child,a)=>FadeTransition(opacity:a,child:SlideTransition(
+              position:Tween(begin:Offset(historyMotion*.035,0),end:Offset.zero).animate(a),child:child)),
             layoutBuilder:(active,old)=>Stack(fit:StackFit.expand,children:[...old,if(active!=null)active]),
             child:texture!=null?Texture(key:ValueKey(texture),textureId:texture!,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium)
               :Image.memory(proof!,key:ObjectKey(proof),fit:BoxFit.fill,gaplessPlayback:true,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium))),
@@ -1032,7 +1042,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 child:Icon(Icons.visibility_outlined,color:Colors.white,size:21))))),
           if(editing&&lensPoint!=null)loupe(box.biggest),
       ]));
-    }))));
+    })))));
   }
   Widget tools(){
     const reset={'x':0,'y':0,'zoom':1};
@@ -1080,7 +1090,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     clipBehavior:Clip.antiAlias,borderRadius:_panelRadius,
     child:Column(mainAxisSize:MainAxisSize.min,children:[
             SizedBox(height:controlHeight(context),child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),
-              child:Center(child:AnimatedSwitcher(duration:_motion(context,160),
+              child:Center(child:AnimatedSwitcher(duration:_motion(context,100),
                 switchInCurve:Curves.easeOutCubic,switchOutCurve:Curves.easeInCubic,
                 child:KeyedSubtree(key:ValueKey(tab),child:optionsBar()))))),
             inlineHint(),
@@ -1091,7 +1101,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     data:Theme.of(context),
     child:Builder(builder:(ctx){
       final page=studioBody(ctx);
-      if(!launching||MediaQuery.disableAnimationsOf(ctx))return page;
+      if(!launching||!_motionEnabled(ctx))return page;
       return Stack(fit:StackFit.expand,children:[
         ExcludeSemantics(child:page),
         Semantics(label:tr('Skip'),button:true,child:GestureDetector(

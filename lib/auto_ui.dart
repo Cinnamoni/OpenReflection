@@ -194,7 +194,7 @@ extension _AutoUI on _StudioState {
   Future<void> configureAuto()async{
     var preference=autoPreference,speed=autoSpeed;
     final locks={...autoLocks};
-    final accepted=await showModalBottomSheet<bool>(context:context,useSafeArea:true,isScrollControlled:true,
+    final accepted=await showModalBottomSheet<bool>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
       builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:SingleChildScrollView(
         padding:const EdgeInsets.all(_inset),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(tr('Auto preferences'),style:Theme.of(ctx).textTheme.titleLarge),
@@ -243,14 +243,15 @@ extension _AutoUI on _StudioState {
   });
 
   Widget autoStatus(){
-    final stage=tr(autoWidth==0?'Reading image':autoWidth==150?'Scoring drafts':autoWidth==300?'Checking shortlist':autoWidth==1200?'Checking full-resolution artifacts':'Checking detail');
+    final stage=tr(autoWidth==0?'Analysing colours':autoWidth==150?'Comparing profiles':autoWidth==300?'Testing ink patterns':'Refining results');
     return SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(15)*2.5),
       child:Row(children:[
         const SizedBox(width:8),
         Icon(Icons.auto_awesome_outlined,color:_accentInk,size:19),
         const SizedBox(width:8),
-        Expanded(child:Semantics(liveRegion:true,child:Text(stage,maxLines:2,
-          overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w600)))),
+        Expanded(child:Semantics(liveRegion:true,child:AnimatedSwitcher(duration:economy?Duration.zero:_motion(context,_Motion.fast),
+          child:Text(stage,key:ValueKey(stage),maxLines:2,
+          overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w600))))),
         if(autoWidth!=0)Text('$autoStep / $autoCount',style:TextStyle(color:_accentInk,fontSize:14)),
         IconButton(tooltip:tr('Cancel Auto'),onPressed:cancelAuto,icon:const Icon(Icons.close_outlined)),
       ]));
@@ -267,9 +268,9 @@ extension _AutoUI on _StudioState {
           const SizedBox(width:10),
           Icon(Icons.auto_awesome_outlined,color:_accentInk,size:18),
           const SizedBox(width:8),
-          Expanded(child:Semantics(liveRegion:true,child:Text('$profile · ${results.score(i)}',
+          Expanded(child:Semantics(liveRegion:true,child:Text(busy?tr('Applying best result'):'$profile · ${results.score(i)}',
             maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600)))),
-          TextButton(onPressed:()=>compareAuto(results),child:Text(tr('Compare'))),
+          TextButton(onPressed:busy?null:()=>compareAuto(results),child:Text(tr('Compare'))),
           IconButton(tooltip:tr('Dismiss suggestions'),onPressed:()=>setState(()=>autoResults=null),
             icon:const Icon(Icons.close_outlined,size:19)),
         ])));
@@ -281,7 +282,7 @@ extension _AutoUI on _StudioState {
       bridge.invokeMethod<Uint8List>('optionPreview',{...c,'previewWidth':600,'previewPriority':'tile'}).catchError((_)=>null)];
     int? choice;
     try{
-      choice=await showModalBottomSheet<int>(context:context,useSafeArea:true,
+      choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
         isScrollControlled:true,backgroundColor:surface,
         showDragHandle:true,builder:(ctx)=>SafeArea(child:SingleChildScrollView(
           padding:const EdgeInsets.fromLTRB(_inset,0,_inset,_inset),
@@ -330,14 +331,13 @@ extension _AutoUI on _StudioState {
               child:AspectRatio(aspectRatio:.75,child:ClipRRect(borderRadius:BorderRadius.circular(12),
                 child:FutureBuilder<Uint8List?>(future:preview,builder:(_,s){
                   final bytes=s.data;
-                  if(bytes==null)return Center(child:s.connectionState==ConnectionState.done?
-                    const Icon(Icons.broken_image_outlined):const CircularProgressIndicator());
-                  return Tooltip(message:tr('Zoom preview'),child:InkWell(onTap:()=>zoomAuto(ctx,bytes),
+                  return AnimatedSwitcher(duration:economy?Duration.zero:_motion(ctx,100),child:bytes==null?Center(child:s.connectionState==ConnectionState.done?
+                    const Icon(Icons.broken_image_outlined):const CircularProgressIndicator()):Tooltip(message:tr('Zoom preview'),child:InkWell(onTap:()=>zoomAuto(ctx,bytes),
                     child:Stack(fit:StackFit.expand,children:[
                       Image.memory(bytes,fit:BoxFit.cover),
                       const Positioned(bottom:4,right:4,child:CircleAvatar(radius:14,
                         backgroundColor:Colors.black87,child:Icon(Icons.zoom_in_outlined,color:Colors.white,size:18))),
-                    ])));
+                    ]))));
                 })))),
             const SizedBox(width:12),
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -419,7 +419,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   Future<void> explain()async{
     const labels=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
     final result=widget.results;
-    await showModalBottomSheet<void>(context:context,useSafeArea:true,isScrollControlled:true,
+    await showModalBottomSheet<void>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
       builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(tr('Estimated rendering scores'),style:Theme.of(context).textTheme.titleLarge),

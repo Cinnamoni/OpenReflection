@@ -384,14 +384,14 @@ class _OptionTileState extends State<_OptionTile>{
                 onPressed:(){
                   if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
                   sheet.toggle(id);
-                },icon:AnimatedSwitcher(duration:_motion(context,170),switchInCurve:Curves.easeOutBack,
+                },icon:AnimatedSwitcher(duration:_motion(context,_Motion.fast),switchInCurve:Curves.easeOutBack,
                   transitionBuilder:(child,a)=>ScaleTransition(scale:a,child:child),
                   child:Icon(sheet.starred(id)?Icons.favorite:Icons.favorite_border,key:ValueKey(sheet.starred(id)))))),
               if(sheet.widget.recommendation==id)Positioned(bottom:6,left:6,
                 child:Tooltip(message:tr('Recommended'),child:const CircleAvatar(radius:12,
                   backgroundColor:Colors.black87,child:Icon(Icons.star_rounded,color:accent,size:19)))),
               if(selected)Positioned(right:8,top:8,child:TweenAnimationBuilder<double>(
-                duration:_motion(context,260),curve:Curves.easeOutBack,
+                duration:_motion(context,160),curve:Curves.easeOutBack,
                 tween:Tween(begin:.65,end:1.0),builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
                 child:const CircleAvatar(radius:14,backgroundColor:accent,
                   child:Icon(Icons.check,size:19,color:Colors.black)))),

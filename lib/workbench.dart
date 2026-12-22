@@ -7,7 +7,7 @@ extension _Workbench on _StudioState {
     final from=forward?future:history,to=forward?history:future;
     if(from.isEmpty)return;
     to.add({...values});values=from.removeLast();
-    render();
+    render(direction:forward?1:-1);
   }
 
   String get ideaKey=>jsonEncode([project,values['Color']==0,

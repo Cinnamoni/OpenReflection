@@ -76,7 +76,7 @@ extension _Navigation on _StudioState {
   Future<void> editorMenu(String group)async{
     final general=group=='Tools';
     final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
-    final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+    final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,sheetAnimationStyle:_sheetMotion(context),
       useSafeArea:true,backgroundColor:surface,builder:(ctx)=>SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
           Padding(padding:const EdgeInsets.fromLTRB(4,0,4,12),
@@ -192,20 +192,27 @@ extension _Navigation on _StudioState {
       if(proEdit)return box.maxWidth/5;
       return box.maxWidth*(key=='Dither' ? 0.24 : key=='Color' ? 0.21 : 0.55/3);
     }
+    final activeWidth=width(section);
+    final start=_sections.takeWhile((key)=>key!=section).fold(0.0,(sum,key)=>sum+width(key));
     return ColoredBox(color:surface,child:SizedBox(
       height:railHeight(context),
-      child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
+      child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Stack(children:[
+        AnimatedPositionedDirectional(duration:_motion(ctx,_Motion.fast),curve:Curves.easeOutCubic,
+          start:start+2,top:6,bottom:6,width:activeWidth-4,
+          child:DecoratedBox(decoration:BoxDecoration(color:_lilacWash,
+            border:Border.all(color:_accentInk),borderRadius:BorderRadius.circular(16)))),
+        Row(children:[
         for(final key in _sections)SizedBox(width:width(key),child:Padding(
           padding:const EdgeInsets.symmetric(horizontal:2,vertical:6),
           child:Semantics(selected:key==section,child:TextButton(
             style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:1),
               minimumSize:const Size(48,60),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16)),
-              backgroundColor:key==section?_accentInk:Colors.transparent,
-              foregroundColor:key==section?_onAccent:_primaryText),
+              backgroundColor:Colors.transparent,
+              foregroundColor:key==section?_accentInk:_primaryText),
             onLongPress:()=>helpFor(key),onPressed:()=>selectSection(key),
             child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
               SizedBox(width:42,child:Stack(alignment:Alignment.center,children:[
-                AnimatedScale(scale:key==section?1.08:1,duration:_motion(ctx,210),
+                AnimatedScale(scale:key==section?1.08:1,duration:_motion(ctx,_Motion.fast),
                   curve:Curves.easeOutBack,child:Icon(categories[key],size:23)),
                 if(modified(key))Positioned(right:0,top:0,child:_ChangeDot(active:key==section)),
               ])),
@@ -213,6 +220,6 @@ extension _Navigation on _StudioState {
               Flexible(child:Text(railName(key),textAlign:TextAlign.center,
                 style:const TextStyle(fontSize:14,height:1.1,fontWeight:FontWeight.w600))),
             ]))))),
-      ]))));
+      ]),]))));
   });
 }

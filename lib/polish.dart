@@ -422,6 +422,9 @@ const _nb=<String,String>{
   'Fit shows the whole image. Drag to position it.':'Tilpass viser hele bildet. Dra for å flytte det.',
   'Choose a surface pattern. Adjust its intensity with Texture mix.':'Velg overflatemønster. Juster styrken med teksturblanding.',
   'Change the overall colour and tone before dithering.':'Juster fargene og tonen før rastrering.',
+  'Analysing colours':'Analyserer farger','Comparing profiles':'Sammenligner profiler',
+  'Testing ink patterns':'Tester blekkmønstre','Refining results':'Finjusterer resultater',
+  'Applying best result':'Bruker beste resultat',
   'Auto progress':'Fremdrift for Auto','Reading image':'Analyserer bildet',
   'Scoring drafts':'Vurderer utkast','Checking shortlist':'Sjekker kortlisten','Checking detail':'Sjekker detaljer','Checking full-resolution artifacts':'Sjekker mønstre i full oppløsning',
   'Cancel Auto':'Avbryt Auto','Dismiss suggestions':'Skjul forslag',
@@ -619,6 +622,10 @@ const _nb=<String,String>{
   'Tap the NFC corner of your frame':'Hold telefonen mot NFC-hjørnet',
   'Hold the back of your phone against the NFC mark until it vibrates.':'Hold baksiden av telefonen mot NFC-merket til telefonen vibrerer.',
   'Move your phone away from the NFC corner':'Flytt telefonen vekk fra NFC-hjørnet',
+  'Connecting':'Kobler til','Preparing transfer':'Klargjør overføring',
+  'Confirming transfer':'Bekrefter overføring','Your frame is refreshing.':'Rammen oppdateres.',
+  'Sending to':'Sender til','Stop transfer':'Stopp overføring','About':'Omtrent',
+  's left':'s igjen','min left':'min igjen','Rendering preview':'Gjengir forhåndsvisning',
   'Connecting to frame':'Kobler til rammen','Sending photo':'Sender bilde','Waiting for the frame':'Venter på rammen',
   'Allow the frame to finish refreshing.':'Vent til rammen er ferdig med oppdateringen.',
   'Create a layout':'Lag et oppsett','Open book':'Åpne bok','Continue reading':'Les videre',
@@ -634,7 +641,7 @@ const _nb=<String,String>{
 class _LoadingTile extends StatelessWidget{
   const _LoadingTile();
   @override Widget build(BuildContext context)=>TweenAnimationBuilder<double>(
-    tween:Tween(begin:-2.0,end:2.0),duration:const Duration(milliseconds:850),
+    tween:Tween(begin:-2.0,end:2.0),duration:_motion(context,850),
     builder:(_,v,child)=>DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
       begin:Alignment(v-1,-1),end:Alignment(v+1,1),
       colors:[_interactive,_lilacWash,_interactive]))));

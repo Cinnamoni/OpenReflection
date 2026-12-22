@@ -64,7 +64,7 @@ ThemeData studioTheme(Brightness brightness){
       bodyLarge:TextStyle(fontSize:16,height:1.3,color:colors.onSurface),
       bodyMedium:TextStyle(fontSize:15,height:1.3,color:colors.onSurfaceVariant),
       labelLarge:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
-    textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(
+    textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(animationDuration:const Duration(milliseconds:_Motion.instant),
       minimumSize:const Size.square(_target),textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))),
     scaffoldBackgroundColor:dark?_canvas:highContrast?Colors.white:const Color(0xfff6f4fa),
     appBarTheme:AppBarTheme(systemOverlayStyle:(dark?SystemUiOverlayStyle.light:SystemUiOverlayStyle.dark).copyWith(
@@ -84,23 +84,9 @@ ThemeData studioTheme(Brightness brightness){
       surfaceTintColor:Colors.transparent,elevation:0,modalElevation:0),
     snackBarTheme:const SnackBarThemeData(behavior:SnackBarBehavior.floating,
       shape:RoundedRectangleBorder(borderRadius:_panelRadius)),
-    filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(
+    filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(animationDuration:const Duration(milliseconds:_Motion.instant),
       minimumSize:const Size(0,52),shape:const RoundedRectangleBorder(borderRadius:_panelRadius),
       textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))));
-}
-
-class _TransferRing extends StatelessWidget{
-  final int percent;
-  const _TransferRing(this.percent);
-  @override Widget build(BuildContext context)=>TweenAnimationBuilder<double>(
-    tween:Tween<double>(begin:0,end:(percent/100).clamp(0.0,1.0).toDouble()),
-    duration:MediaQuery.disableAnimationsOf(context)?Duration.zero:const Duration(milliseconds:170),
-    builder:(_,value,__)=>Stack(alignment:Alignment.center,children:[
-      SizedBox.square(dimension:60,child:CircularProgressIndicator(value:value,
-        backgroundColor:_hairline,strokeCap:StrokeCap.round,strokeWidth:5,
-        semanticsLabel:tr('Transfer progress'))),
-      Text('$percent%',style:const TextStyle(fontWeight:FontWeight.bold)),
-    ]));
 }
 
 // Guides are an overlay only, never part of the rendered image.
