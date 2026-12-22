@@ -119,6 +119,9 @@ class _ReviewState extends State<Review>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final state = WidgetsBinding.instance.lifecycleState;
+    foreground = state == null || state == AppLifecycleState.resumed ||
+        state == AppLifecycleState.detached;
     hardware = widget.hardware;
     conserve = widget.conserveMotion;
     if (widget.autoStart) {
@@ -753,7 +756,9 @@ class TransferOutlinePainter extends CustomPainter {
         flow: flow.value, color: color, track: track,
         complete: phase == TransferPhase.accepted,
         sweep: phase == TransferPhase.confirming,
-        animate: animate);
+        animate: animate,
+        highlight: phase == TransferPhase.sending ||
+            phase == TransferPhase.confirming);
   }
 
   @override
@@ -862,3 +867,4 @@ class _ConnectionGuide extends CustomPainter {
       background != old.background ||
       animate != old.animate;
 }
+
