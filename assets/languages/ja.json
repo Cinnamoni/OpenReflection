@@ -1128,7 +1128,7 @@
     "You can skip calibration": "キャリブレーションは省略可能",
     "Skipper Calibrated is a built-in independent table, ready to use. If you like the results, leave it as is. Calibrate when your own frame consistently differs in colour from the estimate.": "Skipper キャリブレーション済みはすぐに使える内蔵の独立したテーブルです。結果が気に入っていればそのまま使用できます。ご自身のフレームの色が推定結果と常に異なる場合にキャリブレーションしてください。",
     "What the app measures": "アプリが測定する内容",
-    "A chart places known combinations of the six pigments on the frame. Your phone photographs the refreshed chart; the app estimates the panel’s colours and fits My Calibration. Good lighting matters.": "チャートで 6 色の顔料の既知の組み合わせをフレームに表示します。更新が完了したチャートをスマートフォンで撮影すると、アプリがパネルの色を推定してマイキャリブレーションを調整します。適切な照明が重要です。",
+    "A chart places known combinations of the six pigments on the frame. Your phone photographs the refreshed chart. Standard and Professional use measured colours and relative luminance from grey patches to fit My Calibration. Use even light; this is not an absolute brightness measurement.": "チャートで6色の顔料の既知の組み合わせをフレームに表示します。更新が完了したチャートをスマートフォンで撮影します。標準・プロフェッショナルモードでは、測定した色と灰色パッチの相対輝度を使ってマイキャリブレーションを調整します。均一な照明で撮影してください。絶対輝度を測定するものではありません。",
     "Choose a mode": "モードを選択",
     "Start the wizard in Settings › Camera calibration. Standard uses one sheet with 60 patches and 51 measured colours. Professional uses two sheets, 120 patches and 96 measured colours. Choose Standard first unless you want the more detailed session.": "「設定 › カメラキャリブレーション」でウィザードを開始します。標準は 60 色パッチと 51 色測定の 1 シート、プロフェッショナルは 120 色パッチと 96 色測定の 2 シートを使用します。詳細な測定が必要でなければ、まず標準を選びます。",
     "Apply and compare": "適用して比較",

@@ -233,7 +233,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Your measured frame"),Icons.photo_camera_outlined,"chart"),
       ],[
         _HelpStep(_HelpText("You can skip calibration"),_HelpText("Skipper Calibrated is a built-in independent table, ready to use. If you like the results, leave it as is. Calibrate when your own frame consistently differs in colour from the estimate.")),
-        _HelpStep(_HelpText("What the app measures"),_HelpText("A chart places known combinations of the six pigments on the frame. Your phone photographs the refreshed chart; the app estimates the panel’s colours and fits My Calibration. Good lighting matters.")),
+        _HelpStep(_HelpText("What the app measures"),_HelpText("A chart places known combinations of the six pigments on the frame. Your phone photographs the refreshed chart. Standard and Professional use measured colours and relative luminance from grey patches to fit My Calibration. Use even light; this is not an absolute brightness measurement.")),
         _HelpStep(_HelpText("Choose a mode"),_HelpText("Start the wizard in Settings › Camera calibration. Standard uses one sheet with 60 patches and 51 measured colours. Professional uses two sheets, 120 patches and 96 measured colours. Choose Standard first unless you want the more detailed session.")),
         _HelpStep(_HelpText("Apply and compare"),_HelpText("Select My Calibration from the Colour table picker after a successful measurement, or use the corresponding Settings action when a photo is open. Compare with Skipper before deciding.")),
       ],_HelpText("Camera measurements depend on light, camera processing and panel variation. They are estimates, not certified colourimeter measurements."),warning:false),
