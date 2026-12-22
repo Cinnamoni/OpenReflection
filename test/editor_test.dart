@@ -162,7 +162,10 @@ void main(){
     await tester.tap(find.text('Send to frame'));await tester.pump();
     expect(find.textContaining('Hold the back'),findsOneWidget);
     await tester.pump(const Duration(milliseconds:190));await tester.pump();
-    expect(find.text('35%'),findsOneWidget);
+    final counter=find.byKey(const ValueKey('transfer-percent'));
+    expect(counter,findsOneWidget);
+    expect(int.parse(tester.widget<Text>(counter).data!.replaceAll('%','')),
+      lessThan(35));
     await tester.pump(const Duration(milliseconds:190));await tester.pumpAndSettle();
     expect(find.text('Done'),findsOneWidget);
   });

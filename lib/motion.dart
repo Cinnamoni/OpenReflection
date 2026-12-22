@@ -4,6 +4,10 @@ part of 'main.dart';
 abstract final class _Motion {
   static const instant = 80, fast = 140, normal = 180, emphasis = 240;
   static const progress = 200, phase = 160, flow = 1600;
+  // Keep small acknowledgements flowing across the 180 ms transfer poll,
+  // while giving bigger batches time to traverse intermediate percentages.
+  static const progressMin = 240, progressMax = 1200;
+  static const progressPerPercent = 16;
 }
 
 bool _motionEnabled(BuildContext context) =>
@@ -19,19 +23,56 @@ AnimationStyle _sheetMotion(BuildContext context) => AnimationStyle(
       reverseDuration: _motion(context, _Motion.fast),
     );
 
-// Keep visuals bounded by reported work. A repeated update must not restart
-// an in-flight animation, and disabled motion must snap to the actual target.
+// Keep visuals bounded by reported work. Retarget from the displayed value
+// rather than starting a new tween at the last reported percentage. Repeated
+// reports must not restart the animation; a correction must stop the old tween.
 void _retargetProgress(AnimationController progress, double target,
-    double previousTarget, {required bool animate, Curve curve = Curves.easeOutSine}) {
-  if (!animate || target < progress.value) {
+    double previousTarget, {required bool animate, Curve curve = Curves.linear}) {
+  if (!animate || target <= progress.value) {
     if (progress.value != target || progress.isAnimating) progress.value = target;
-  } else if (target != progress.value &&
-      (!progress.isAnimating || target != previousTarget)) {
-    // The controller samples elapsed vsync time, not a per-frame increment.
-    // Retarget from the currently displayed fraction, so dropped or faster
-    // frames change sampling density without changing the motion duration.
-    progress.animateTo(target,
-        duration: const Duration(milliseconds: _Motion.progress), curve: curve);
+  } else if (!progress.isAnimating || target != previousTarget) {
+    // Use a distance-based duration rather than squeezing every size of jump
+    // into 200 ms. Elapsed vsync time makes this independent of refresh rate.
+    final distance = target - progress.value;
+    final ms = (distance * 100 * _Motion.progressPerPercent)
+        .ceil().clamp(_Motion.progressMin, _Motion.progressMax).toInt();
+    progress.animateTo(target, duration: Duration(milliseconds: ms), curve: curve);
+  }
+}
+
+// This label listens to the same animation as the bar and perimeter. Only
+// its small subtree rebuilds on a tick; the editor/artwork stays untouched.
+// Semantics are supplied separately by the caller using the real reported
+// percentage, not by the animated text.
+class _OperationPercent extends StatelessWidget {
+  final Animation<double> progress;
+  final TextStyle? style;
+  final Key? textKey;
+  final bool indeterminate;
+  final int maximum;
+  final TextAlign textAlign;
+  const _OperationPercent({required this.progress, this.style, this.textKey,
+    this.indeterminate = false, this.maximum = 100,
+    this.textAlign = TextAlign.end});
+
+  @override
+  Widget build(BuildContext context) {
+    final resolved = DefaultTextStyle.of(context).style.merge(style);
+    // Tabular figures plus a width reserved for the largest value prevent
+    // the neighbouring content from shifting at 9 -> 10 or 99 -> 100.
+    final measure = TextPainter(text: TextSpan(text: '$maximum%', style: resolved),
+        textDirection: Directionality.of(context),
+        textScaler: MediaQuery.textScalerOf(context), maxLines: 1)..layout();
+    final width = measure.width.ceilToDouble();
+    measure.dispose();
+    return ExcludeSemantics(child: SizedBox(width: width,
+      child: AnimatedBuilder(animation: progress, builder: (_, __) {
+        final percent = (progress.value * 100 + 1e-9).floor()
+            .clamp(0, maximum).toInt();
+        return Text(indeterminate ? '—' : '$percent%', key: textKey,
+          style: style, textAlign: textAlign, maxLines: 1);
+      }),
+    ));
   }
 }
 
@@ -308,6 +349,10 @@ class AutoProgressVisuals {
           child: _OperationProgressBar(progress: progress, flow: flow,
               color: _accentInk, track: _hairline,
               sweep: indeterminate, animate: animate));
+
+  Widget percentage({TextStyle? style, Key? key}) => _OperationPercent(
+      progress: progress, indeterminate: indeterminate, textKey: key,
+      style: style);
 
   CustomPainter outline({double inset = 1.5}) => _AutoOutlinePainter(
       progress, flow, highContrast ? _accentInk : accent,

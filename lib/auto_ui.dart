@@ -271,11 +271,12 @@ extension _AutoUI on _StudioState {
             overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall?.copyWith(height:1.2)),
         ])),
       const SizedBox(width:8),
-      // Announce the actual value from the bar's semantics, not twice.
-      ExcludeSemantics(child:Text(autoWidth==0?'—':'$autoProgressPercent%',
-        key:const ValueKey('auto-percent'),style:TextStyle(color:_accentInk,
+      // The displayed count follows the same animation as the bar and
+      // outline; the bar's semantics still announce the actual report.
+      motion.percentage(key:const ValueKey('auto-percent'),
+        style:TextStyle(color:_accentInk,
           fontSize:18,fontWeight:FontWeight.w600,
-          fontFeatures:const [ui.FontFeature.tabularFigures()]))),
+          fontFeatures:const [ui.FontFeature.tabularFigures()])),
       IconButton(tooltip:tr('Cancel Auto'),onPressed:cancelAuto,
         icon:const Icon(Icons.close_outlined)),
     ]));
