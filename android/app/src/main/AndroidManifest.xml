@@ -14,6 +14,7 @@
 <application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:label="OpenReflection" android:theme="@style/StudioTheme">
 <provider android:name="org.openreflection.handoff.Capture" android:authorities="org.openreflection.hybrid.capture" android:exported="false" android:grantUriPermissions="true"/>
 <provider android:name="org.openreflection.handoff.UpdateApkProvider" android:authorities="org.openreflection.hybrid.updates" android:exported="false" android:grantUriPermissions="true"/>
+<provider android:name="org.openreflection.handoff.ShareImageProvider" android:authorities="org.openreflection.hybrid.share" android:exported="false" android:grantUriPermissions="true"/>
 <meta-data android:name="flutterEmbedding" android:value="2"/>
 <activity android:name="org.openreflection.handoff.CalibrationCamera" android:exported="false" android:screenOrientation="portrait"/>
 <activity android:name="org.openreflection.handoff.FrameReview" android:exported="false" android:screenOrientation="portrait"/>

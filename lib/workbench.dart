@@ -301,7 +301,7 @@ extension _Workbench on _StudioState {
         Wrap(spacing:10,runSpacing:3,crossAxisAlignment:WrapCrossAlignment.center,children:[
           Text(tr('Create'),style:theme.textTheme.titleLarge),
           if(_frames[hardware]!=null)
-            Text(_frames[hardware]!,style:theme.textTheme.bodySmall),
+            Text(tr(_frames[hardware]!),style:theme.textTheme.bodySmall),
         ]),
         const SizedBox(height:10),
         homeActions(context),
@@ -493,7 +493,7 @@ extension _EditingTools on _StudioState {
       builder:(ctx)=>StatefulBuilder(builder:(_,update)=>SingleChildScrollView(
         padding:const EdgeInsets.fromLTRB(18,0,18,30),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(tr('Frame simulation'),style:Theme.of(ctx).textTheme.titleLarge),
-          Text(_frames[hardware]??''),
+          Text(tr(_frames[hardware]??'')),
           Text(tr('Preview only · Uses camera measurements when available')),
           for(final key in ['light','distanceSim'])...[
             const SizedBox(height:16),Text(tr(key=='light'?'Lighting':'Viewing distance')),

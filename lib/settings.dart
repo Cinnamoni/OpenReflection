@@ -287,7 +287,7 @@ class _WorkspaceState extends State<Workspace>{
   List<Widget> index()=>[
     section('General',[
       categoryTile(_SettingsCategory.appearance,tr(appearance.value)),
-      categoryTile(_SettingsCategory.frame,_frames[settings['hardware']]??tr('Choose your frame')),
+      categoryTile(_SettingsCategory.frame,tr(_frames[settings['hardware']]??'Choose your frame')),
       categoryTile(_SettingsCategory.editor,tr(advancedEnabled?
         'Advanced adjustments and legacy tools':'Adjustments and test previews')),
     ]),
@@ -359,13 +359,18 @@ class _WorkspaceState extends State<Workspace>{
       case _SettingsCategory.frame:
         return [
           section('Frame',[
-            row(Icons.devices_outlined,'Frame hardware',chooseHardware,detail:_frames[settings['hardware']]),
+            row(Icons.devices_outlined,'Frame hardware',chooseHardware,detail:tr(_frames[settings['hardware']]??'Choose your frame')),
           ]),
           section('Transfer',[
+            if(settings['hardware']=='other')
+              ListTile(leading:const Icon(Icons.share_outlined),title:Text(tr('Share through another app')),
+                subtitle:Text(tr('The selected app handles the device transfer.')))
+            else ...[
             toggle('confirmSend','Confirm before sending',Icons.check_circle_outline,
               detail:'Review the image before sending it to the frame.'),
             toggle('fast','Fast Bluetooth transfer',Icons.bluetooth,
               detail:'Use the faster transfer mode when available.'),
+            ],
           ]),
         ];
       case _SettingsCategory.editor:

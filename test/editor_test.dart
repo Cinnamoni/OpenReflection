@@ -211,12 +211,54 @@ void main(){
     await tap(find.text('Save'));
     expect(model,'skipper');
     expect(find.text('Skipper · 13.3″'),findsOneWidget);
+    await tap(find.text('Frame hardware'));
+    await tap(find.text('Other'));
+    await tap(find.text('Save'));
+    expect(model,'other');
+    expect(find.text('Other'),findsOneWidget);
+    expect(find.text('Share through another app'),findsOneWidget);
+    expect(find.text('Fast Bluetooth transfer'),findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     app.main();await tester.pumpAndSettle();
     expect(find.text('Choose your frame'),findsNothing);
     expect(find.text('Choose photo'),findsOneWidget);
-    expect(writes,2);
+    expect(writes,3);
+    expect(find.text('Other'),findsOneWidget);
     expect(Theme.of(tester.element(find.text('Choose photo'))).scaffoldBackgroundColor,Colors.black);
+  });
+  testWidgets('Other hardware opens a review before sharing even without confirmSend',(tester)async{
+    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final messages=<String>[];
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      messages.add(call.method);
+      switch(call.method){
+        case 'catalog':return {'Profile':['Default'],'Color':['Off'],'defaultColor':0,
+          'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
+        case 'settings':return {'hardware':'other','presets':'{}','confirmSend':false};
+        case 'projects':return [];
+        case 'pick':return true;
+        case 'source':return [11,900,1200,1];
+        case 'draft':return {'texture':22};
+        case 'render':return {'texture':33,'thumb':png};
+        case 'snapshot':return png;
+        case 'saveProject':return true;
+        case 'sharePhoto':expect(call.arguments,false);return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose photo'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('gallery-send')));await tester.pumpAndSettle();
+    expect(find.byType(app.Review),findsOneWidget);
+    expect(messages,isNot(contains('send')));expect(messages,isNot(contains('sharePhoto')));
+    await tester.tap(find.byKey(const ValueKey('transfer-primary')));await tester.pumpAndSettle();
+    expect(messages.where((m)=>m=='sharePhoto').length,1);
+    expect(messages,isNot(contains('send')));
+    expect(find.text('Share image'),findsOneWidget);
+    expect(tester.takeException(),isNull);
   });
   testWidgets('Settings groups related controls and retains conditionals and route results',(tester)async{
     tester.view.physicalSize=const Size(360,740);

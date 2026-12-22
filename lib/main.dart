@@ -776,8 +776,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       key:const ValueKey('gallery-send'),
       onPressed:ready&&!openingTransfer?review:null,
       style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:const StadiumBorder()),
-      icon:Icon(openingTransfer?Icons.hourglass_top_rounded:Icons.nfc_outlined),
-      label:Text(openingTransfer?tr('Preparing…'):confirmSend?tr('Review photo'):_sendToFrame(hardware),
+      icon:Icon(openingTransfer?Icons.hourglass_top_rounded:hardware=='other'?Icons.share_outlined:Icons.nfc_outlined),
+      label:Text(openingTransfer?tr('Preparing…'):confirmSend||hardware=='other'?tr('Review photo'):_sendToFrame(hardware),
         textAlign:TextAlign.center)));
 
   Future<void> pin()async{

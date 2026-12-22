@@ -335,7 +335,8 @@ public final class FlutterHome extends TransferHost {
         resetTables();
     }
     private boolean ringlet(){return "ringlet".equals(prefs().getString("hardware","skipper"));}
-    private String panelPrefix(){return ringlet()?"ringlet.panel.":"panel.";}
+    private boolean otherDevice(){return "other".equals(prefs().getString("hardware","skipper"));}
+    private String panelPrefix(){return otherDevice()?"other.panel.":ringlet()?"ringlet.panel.":"panel.";}
     private int[] calibrationProfile(String name) throws org.json.JSONException {
         if(name==null){
             if(!prefs().getBoolean("measured",false))throw new IllegalStateException("Measure the chart before exporting");
@@ -351,7 +352,7 @@ public final class FlutterHome extends TransferHost {
 
     // Keep the active ink keys shared with Classic Studio. Older installs used Skipper.
     private synchronized boolean selectHardware(String model) throws Exception {
-        if(!"skipper".equals(model)&&!"ringlet".equals(model))throw new IllegalArgumentException();
+        if(!"skipper".equals(model)&&!"ringlet".equals(model)&&!"other".equals(model))throw new IllegalArgumentException();
         SharedPreferences preferences=prefs();
         String previous=preferences.getString("hardware","skipper");
         SharedPreferences.Editor edit=preferences.edit().putString("hardware",model);
@@ -625,6 +626,36 @@ public final class FlutterHome extends TransferHost {
         }
         try{startActivityForResult(i,code);}catch(Exception err){picker=null;result.error("picker",err.toString(),null);}
     }
+    private void sharePhoto(MethodCall call,MethodChannel.Result result){
+        if(sending()||picker!=null){result.error("busy","Another action is running",null);return;}
+        final byte[] raw;
+        try{raw=target(Boolean.TRUE.equals(call.arguments));}
+        catch(Exception e){result.error("preview","Refresh the preview first",null);return;}
+        // Snapshot the approved wire raster, not the scaled screenshot or
+        // current editor source. Match the established Export PNG path.
+        worker.execute(()->{
+            try{
+                final java.io.File file=ReviewShareFile.store(ShareImageProvider.directory(this),png(raw,false));
+                final Uri uri=ShareImageProvider.uri(this,file.getName());
+                runOnUiThread(()->{
+                    try{
+                        if(isFinishing()||isDestroyed()||!hasWindowFocus())throw new IllegalStateException();
+                        Intent intent=new Intent(Intent.ACTION_SEND).setType("image/png")
+                            .putExtra(Intent.EXTRA_STREAM,uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        intent.setClipData(ClipData.newUri(getContentResolver(),"OpenReflection image",uri));
+                        Intent chooser=Intent.createChooser(intent,null);
+                        chooser.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(chooser);
+                        result.success(true);
+                    }catch(RuntimeException e){
+                        file.delete();
+                        result.error("share","Could not open the Android share sheet",null);
+                    }
+                });
+            }catch(Exception e){runOnUiThread(()->result.error("share","Could not prepare the image",null));}
+        });
+    }
     private void call(MethodCall call,MethodChannel.Result result) {
         switch(call.method) {
             case "claimLaunchAnimation":result.success(STARTUP.claim(restoredActivity));break;
@@ -742,7 +773,9 @@ public final class FlutterHome extends TransferHost {
             }
             case "studio":
                 startActivity(new Intent(this,Main.class));result.success(null);break;
+            case "sharePhoto":sharePhoto(call,result);break;
             case "send":
+                if(otherDevice()){result.error("hardware","Share this image with another app",null);return;}
                 if(sending()){result.error("busy","Already sending",null);return;}
                 try{transmitting=target((boolean)call.arguments);}
                 catch(Exception err){result.error("preview",err.toString(),null);return;}

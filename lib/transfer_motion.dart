@@ -81,7 +81,8 @@ class _ReviewState extends State<Review>
       preparing = false,
       done = false,
       attempted = false,
-      stopping = false;
+      stopping = false,
+      sharing = false;
   bool foreground = true, conserve = false, motionEnabled = true;
   String label = '', log = '';
   String? hardware;
@@ -102,6 +103,7 @@ class _ReviewState extends State<Review>
       accepted: done,
       attempted: attempted,
       text: label);
+  bool get otherDevice => hardware == 'other';
   bool get animate => foreground && motionEnabled && !conserve;
   bool get moving =>
       phase == TransferPhase.tap ||
@@ -124,19 +126,23 @@ class _ReviewState extends State<Review>
         state == AppLifecycleState.detached;
     hardware = widget.hardware;
     conserve = widget.conserveMotion;
-    if (widget.autoStart) {
+    if (widget.autoStart && hardware != null && !otherDevice) {
       locked = true;
       preparing = true;
       attempted = true;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (widget.autoStart) unawaited(run('send'));
-      if (hardware == null) unawaited(readFrame());
+      if (hardware == null) {
+        unawaited(readFrame(startWhenResolved: widget.autoStart));
+      } else if (widget.autoStart && !otherDevice) {
+        unawaited(run('send'));
+      }
+      // Other always waits for an explicit Share tap; no NFC auto-start.
     });
   }
 
-  Future<void> readFrame() async {
+  Future<void> readFrame({bool startWhenResolved = false}) async {
     try {
       final settings =
           await bridge.invokeMapMethod<String, dynamic>('settings');
@@ -147,6 +153,9 @@ class _ReviewState extends State<Review>
             settings['renderBudget'] == 'Power saving';
       });
       syncMotion();
+      if (startWhenResolved && hardware != null && !otherDevice && !attempted) {
+        unawaited(run('send'));
+      }
     } on PlatformException {
       /* Optional presentation metadata. */
     } on MissingPluginException {
@@ -255,6 +264,7 @@ class _ReviewState extends State<Review>
   }
 
   Future<void> run(String action) async {
+    if (action == 'send' && (otherDevice || sharing)) return;
     timer?.cancel();
     final id = ++epoch;
     if (action == 'send') {
@@ -327,6 +337,37 @@ class _ReviewState extends State<Review>
       });
       syncMotion();
     }
+  }
+
+  Future<void> sharePhoto() async {
+    if (locked || sharing) return;
+    setState(() => sharing = true);
+    try {
+      if (await bridge.invokeMethod<bool>('sharePhoto', widget.extra) != true) {
+        if (mounted) notice(context, tr('Could not share image. Try again.'));
+      }
+    } catch (_) {
+      if (mounted) notice(context, tr('Could not share image. Try again.'));
+    } finally {
+      if (mounted) setState(() => sharing = false);
+    }
+  }
+
+  Widget shareAction() {
+    final action = sharing ? null : sharePhoto;
+    final wide = MediaQuery.sizeOf(context).width >= 370 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 18;
+    if (wide) {
+      return Tooltip(message: tr('Share image'), child: TextButton.icon(
+        key: const ValueKey('transfer-share'),
+        style: TextButton.styleFrom(minimumSize: const Size(48,48)),
+        onPressed: action, icon: const Icon(Icons.share_outlined),
+        label: Text(tr('Share')),
+      ));
+    }
+    return IconButton(key: const ValueKey('transfer-share'),
+      tooltip: tr('Share image'), onPressed: action,
+      icon: const Icon(Icons.share_outlined));
   }
 
   Future<void> save(String action) async {
@@ -535,6 +576,17 @@ class _ReviewState extends State<Review>
             textAlign: TextAlign.center),
       );
     }
+    if (otherDevice && !done) {
+      return FilledButton.icon(
+        key: const ValueKey('transfer-primary'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0,56), shape: shape, padding: inset),
+        icon: Icon(sharing ? Icons.hourglass_top_rounded : Icons.share_outlined),
+        onPressed: sharing ? null : sharePhoto,
+        label: Text(tr(sharing ? 'Preparing…' : 'Share image'),
+          textAlign: TextAlign.center),
+      );
+    }
     final stopped = phase == TransferPhase.stopped;
     return FilledButton.icon(
       key: const ValueKey('transfer-primary'),
@@ -545,7 +597,7 @@ class _ReviewState extends State<Review>
           : attempted && !stopped
               ? Icons.refresh_rounded
               : Icons.nfc_outlined),
-      onPressed: done ? () => Navigator.pop(context, true) : () => run('send'),
+      onPressed: sharing ? null : done ? () => Navigator.pop(context, true) : () => run('send'),
       label: Text(
           done
               ? tr('Done')
@@ -560,7 +612,7 @@ class _ReviewState extends State<Review>
 
   @override
   Widget build(BuildContext context) => PopScope(
-      canPop: !locked,
+      canPop: !locked && !sharing,
       child: Scaffold(
           backgroundColor: locked && !done && !_light && !highContrast
               ? const Color(0xff050609) : null,
@@ -569,11 +621,13 @@ class _ReviewState extends State<Review>
               title: Text(done
                   ? tr('Sent photo')
                   : widget.title == 'Review photo'
-                      ? tr('Send photo')
+                      ? tr(otherDevice ? 'Share photo' : 'Send photo')
                       : tr(widget.title)),
               actions: [
+                if (!locked && !otherDevice) shareAction(),
                 if (!locked)
                   PopupMenuButton<String>(
+                      enabled: !sharing,
                       onSelected: (s) {
                         if (s != 'log') {
                           save(s);
@@ -603,6 +657,7 @@ class _ReviewState extends State<Review>
           body: SafeArea(
               child: _GalleryTransferStage(
                   hardware: hardware,
+                  caption: otherDevice ? 'Final image preview' : 'Final frame preview',
                   artwork: artwork(),
                   spotlight: locked && !done,
                   animateSpotlight: animate,
@@ -616,6 +671,7 @@ class _ReviewState extends State<Review>
 }
 
 String _sendToFrame(String? hardware) =>
+    hardware == 'other' ? tr('Share image') :
     hardware != null && _frames.containsKey(hardware)
         ? '${tr("Send to")} ${hardware == "ringlet" ? "Ringlet" : "Skipper"}'
         : tr('Send to frame');
@@ -660,7 +716,7 @@ class _GalleryTransferStage extends StatelessWidget {
                       const SizedBox(width: 7),
                       Flexible(
                           child: Text(
-                              _frames[hardware] ?? tr('Reflection Frame'),
+                              hardware == 'other' ? tr('Other') : _frames[hardware] ?? tr('Reflection Frame'),
                               style: Theme.of(context).textTheme.bodySmall,
                               textAlign: TextAlign.center)),
                     ])))),
