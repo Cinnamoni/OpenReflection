@@ -12,11 +12,12 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false}){
     calls.clear();
+    final deleted=<String>{};var lists=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
-      if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,
+      if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':nb,
         'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
         'projectTags':jsonEncode({'a':{'name':'Sunflower study'},'b':{'name':'Pastel kimono'},
           for(int i=2;i<count;i++)'p$i':{'name':'Illustration ${i+1}',
@@ -26,10 +27,18 @@ void main(){
       if(call.method=='projects')return recent?[['a',1700000000000,png],['b',1699990000000,png],
         for(int i=2;i<count;i++)['p$i',1699990000000-i*100000,png]]:[];
       if(call.method=='projectTags'&&failTagWrite)throw PlatformException(code:'write_failed');
-      if(call.method=='list'&&savedResponse!=null)return savedResponse.future;
-      if(call.method=='list')return !saved?<String>[]:savedCount==2?
-        (call.arguments==true?['a.e13','b.e13']:['c.e13','d.e13']):
-        [for(int i=0;i<savedCount;i++)'${call.arguments==true?'f':'s'}$i.e13'];
+      if(call.method=='list'){
+        lists++;if(lists==failListCall)throw PlatformException(code:'list_failed');
+        if(savedResponse!=null)return savedResponse.future;
+        final files=!saved?<String>[]:savedCount==2?
+          (call.arguments==true?['a.e13','b.e13']:['c.e13','d.e13']):
+          [for(int i=0;i<savedCount;i++)'${call.arguments==true?'f':'s'}$i.e13'];
+        return files.where((name)=>!deleted.contains(name)).toList();
+      }
+      if(call.method=='remove'){
+        if(removeSucceeds)deleted.add(call.arguments['name'] as String);
+        return removeSucceeds;
+      }
       if(call.method=='saved'&&failedSavedReads>0){
         failedSavedReads--;
         if(throwSavedRead)throw PlatformException(code:'read_failed');
@@ -377,6 +386,104 @@ void main(){
     expect(calls.where((c)=>c.method=='star').length,1);
     expect(calls.where((c)=>c.method=='list').length,2);
     expect(tester.takeException(),isNull);
+  });
+  testWidgets('Full library is image-first, lazy, and bounded with 89 favourites',(tester)async{
+    size(tester,const Size(390,844));mock(savedCount:89);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    expect(find.text('89 photos'),findsOneWidget);
+    final grid=find.byKey(const ValueKey('saved-library-grid'));
+    final delegate=tester.widget<GridView>(grid).gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    expect(delegate.crossAxisCount,2);
+    final images=find.descendant(of:grid,matching:find.byType(Image));
+    expect(tester.widget<Image>(images.first).fit,BoxFit.contain);
+    expect(calls.where((c)=>c.method=='thumb').length,lessThan(25));
+    final pos=tester.state<ScrollableState>(find.descendant(of:grid,matching:find.byType(Scrollable))).position;
+    final step=delegate.mainAxisExtent!*6;
+    for(double offset=step;offset<pos.maxScrollExtent;offset+=step){
+      pos.jumpTo(offset);await tester.pumpAndSettle();
+    }
+    pos.jumpTo(pos.maxScrollExtent);await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('saved-library-photo-f88.e13')),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('saved-library-photo-f88.e13')));
+    await tester.pumpAndSettle();expect(find.byType(app.Review),findsOneWidget);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('saved-library-photo-f88.e13')),findsOneWidget);
+    final firstReads=calls.where((c)=>c.method=='thumb'&&c.arguments['name']=='f0.e13').length;
+    pos.jumpTo(0);await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='thumb'&&c.arguments['name']=='f0.e13').length,firstReads+1);
+    final lists=calls.where((c)=>c.method=='list').length;
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='list').length,lists);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Sent library can reverse order and retry an initial list failure',(tester)async{
+    size(tester,const Size(390,844));mock(savedCount:20,failListCall:2);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-sent')));await tester.pumpAndSettle();
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    expect(find.text('Could not load photos'),findsOneWidget);
+    await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+    expect(find.text('20 photos'),findsOneWidget);
+    final first=find.byKey(const ValueKey('saved-library-photo-s0.e13'));
+    expect(first.hitTestable(),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('saved-library-sort')));await tester.pumpAndSettle();
+    expect(find.text('Oldest first'),findsOneWidget);
+    expect(find.byKey(const ValueKey('saved-library-photo-s19.e13')).hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  for(final succeeds in [false,true]){
+    testWidgets('Library delete confirms and reports the native outcome (success: $succeeds)',(tester)async{
+      size(tester,const Size(390,844));mock(savedCount:20,removeSucceeds:succeeds);
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+      await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+      final menu=find.byKey(const ValueKey('saved-library-options-f0.e13'));
+      Future<void> ask()async{
+        await tester.tap(menu);await tester.pumpAndSettle();
+        await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+        expect(find.text('Delete this saved photo?'),findsOneWidget);
+      }
+      await ask();await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+      expect(calls.where((c)=>c.method=='remove'),isEmpty);
+      await ask();await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+      expect(calls.where((c)=>c.method=='remove').length,1);
+      expect(find.text(succeeds?'19 photos':'20 photos'),findsOneWidget);
+      expect(menu,succeeds?findsNothing:findsOneWidget);
+      if(!succeeds)expect(find.text('Could not delete photo. Please try again.'),findsOneWidget);
+      await tester.pageBack();await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-saved-photo-f0.e13')),succeeds?findsNothing:findsOneWidget);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Bokmål full library fits a narrow display with larger text',(tester)async{
+    size(tester,const Size(320,700),scale:1.8);mock(nb:true,savedCount:20);
+    app.main();await tester.pumpAndSettle();
+    final favourite=find.byKey(const ValueKey('home-favourites'));
+    if(favourite.evaluate().isEmpty)await tester.scrollUntilVisible(favourite,120,
+      scrollable:find.descendant(of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+    await tester.ensureVisible(favourite);await tester.pumpAndSettle();
+    await tester.tap(favourite);await tester.pumpAndSettle();
+    final all=find.text('Vis alle');await tester.ensureVisible(all);await tester.pumpAndSettle();
+    await tester.tap(all);await tester.pumpAndSettle();
+    expect(find.text('20 bilder'),findsOneWidget);
+    expect(find.byTooltip('Oppdater bilder'),findsOneWidget);
+    expect(find.byTooltip('Bildevalg'),findsWidgets);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Bokmål Sent sort remains accessible at large text',(tester)async{
+    size(tester,const Size(320,700),scale:1.8);mock(nb:true,savedCount:20);
+    app.main();await tester.pumpAndSettle();
+    final sent=find.byKey(const ValueKey('home-sent'));
+    if(sent.evaluate().isEmpty)await tester.scrollUntilVisible(sent,120,
+      scrollable:find.descendant(of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+    await tester.ensureVisible(sent);await tester.pumpAndSettle();
+    await tester.tap(sent);await tester.pumpAndSettle();
+    final all=find.text('Vis alle');await tester.ensureVisible(all);await tester.pumpAndSettle();
+    await tester.tap(all);await tester.pumpAndSettle();
+    final sort=find.byKey(const ValueKey('saved-library-sort'));
+    expect(find.text('Nyeste først'),findsOneWidget);
+    await tester.tap(sort);await tester.pumpAndSettle();
+    expect(find.text('Eldste først'),findsOneWidget);expect(tester.takeException(),isNull);
   });
   testWidgets('Recent project menus edit title and album without opening Manage',(tester)async{
     size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();

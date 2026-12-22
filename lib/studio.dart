@@ -111,49 +111,154 @@ Future<Uint8List?> _readSavedPhoto(BuildContext context,Map args)async{
 
 class LibraryGrid extends StatefulWidget{
   final bool stars;
-  const LibraryGrid(this.stars,{super.key});
+  final VoidCallback? onLibraryChanged;
+  const LibraryGrid(this.stars,{this.onLibraryChanged,super.key});
   @override State<LibraryGrid> createState()=>_LibraryGridState();
 }
 class _LibraryGridState extends State<LibraryGrid>{
-  List? files;
-  bool loading=false;
+  List<String>? files;
+  bool loading=false,refreshing=false,listFailed=false,oldestFirst=false;
   final previews=<String,Future<Uint8List?>>{};
+  final scroll=ScrollController();
   @override void initState(){super.initState();load();}
+  @override void dispose(){scroll.dispose();super.dispose();}
+  Map<String,dynamic> args(String name)=>{'name':name,'stars':widget.stars};
   Future<void> load()async{
-    try{final result=await bridge.invokeMethod<List>('list',widget.stars);
-      if(mounted)setState(()=>files=result);}
-    catch(e){if(mounted)notice(context,e);}
+    if(refreshing)return;
+    setState((){refreshing=true;listFailed=false;});
+    try{
+      final result=await bridge.invokeListMethod<String>('list',widget.stars);
+      if(result==null)throw StateError('Missing library list');
+      if(mounted)setState((){
+        files=List<String>.of(result);final names=result.toSet();
+        previews.removeWhere((name,_)=>!names.contains(name));
+      });
+    }catch(_){
+      if(mounted){
+        setState(()=>listFailed=true);
+        if(files!=null)notice(context,tr('Could not load photos'));
+      }
+    }finally{if(mounted)setState(()=>refreshing=false);}
   }
-  Future<void> view(Map args)async{
+  void changed(){
+    widget.onLibraryChanged?.call();
+    if(mounted)unawaited(load());
+  }
+  Future<void> view(String name)async{
     if(loading)return;
     setState(()=>loading=true);
     try{
-      final bytes=await _readSavedPhoto(context,args);
-      if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo'));
+      final bytes=await _readSavedPhoto(context,args(name));
+      if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo',onLibraryChanged:changed));
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>loading=false);}
   }
-  @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Text(widget.stars?'Favourites':'Sent photos')),
-    body:files==null?const Center(child:CircularProgressIndicator()):files!.isEmpty?
-      const Center(child:Text('No saved photos yet')):GridView.builder(
-      padding:const EdgeInsets.all(_inset),itemCount:files!.length,
-      gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:170,
-        crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:.75),
-      itemBuilder:(_,i){
-        final name=files![i] as String;
-        final args={'name':name,'stars':widget.stars};
-        return GestureDetector(onTap:()=>view(args),onLongPress:()async{
-          final remove=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-            title:const Text('Delete this saved photo?'),actions:[
-              TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-              TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Delete'))]));
-          if(remove==true){await bridge.invokeMethod('remove',args);await load();}
-        },child:ClipRRect(borderRadius:BorderRadius.circular(12),
-          child:FutureBuilder<Uint8List?>(future:previews.putIfAbsent(name,()=>bridge.invokeMethod<Uint8List>('thumb',args)),
-            builder:(_,s)=>s.hasData?Image.memory(s.data!,fit:BoxFit.cover):ColoredBox(color:surface,
-              child:Icon(s.hasError?Icons.broken_image_outlined:Icons.image_outlined)))));
-      }));
+  Future<void> remove(String name)async{
+    if(loading||refreshing)return;
+    setState(()=>loading=true);
+    try{
+      final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(tr('Delete this saved photo?')),
+        content:Text(tr('The photo on your frame will not change.')),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete'))),
+        ]));
+      if(confirmed!=true||!mounted)return;
+      if(await bridge.invokeMethod<bool>('remove',args(name))!=true)
+        throw StateError('Photo not removed');
+      if(mounted)setState((){files?.remove(name);previews.remove(name);});
+      widget.onLibraryChanged?.call();
+    }catch(_){if(mounted)notice(context,tr('Could not delete photo. Please try again.'));}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  String label(String name,int index){
+    // Sent outputs have timestamp-UUID filenames; favourites have hashes.
+    // Never interpret a hash or an arbitrary file name as a date.
+    if(!widget.stars){
+      final match=RegExp(r'^(\d{13})-').firstMatch(name);
+      final stamp=int.tryParse(match?.group(1)??'');
+      if(stamp!=null)return MaterialLocalizations.of(context).formatShortDate(DateTime.fromMillisecondsSinceEpoch(stamp));
+    }
+    return '${tr('Saved photo')} ${index+1}';
+  }
+  Widget status(IconData icon,String title,String detail,{bool retry=false})=>Center(child:Padding(
+    padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      Icon(icon,size:32,color:_secondaryText),const SizedBox(height:12),
+      Text(tr(title),style:Theme.of(context).textTheme.titleMedium,textAlign:TextAlign.center),
+      const SizedBox(height:6),Text(tr(detail),textAlign:TextAlign.center),
+      if(retry)TextButton(onPressed:load,child:Text(tr('Retry'))),
+    ])));
+  @override Widget build(BuildContext context){
+    final data=files;
+    final ordered=data==null?<String>[]:oldestFirst?data.reversed.toList():data;
+    final enabled=!loading&&!refreshing;
+    return Scaffold(
+      appBar:AppBar(title:Text(tr(widget.stars?'Favourites':'Sent photos')),actions:[
+        IconButton(tooltip:tr('Refresh photos'),onPressed:enabled?load:null,icon:const Icon(Icons.refresh_rounded)),
+      ]),
+      body:data==null?listFailed?
+        status(Icons.error_outline,'Could not load photos','Please try again.',retry:true):
+        const Center(child:CircularProgressIndicator()):
+        data.isEmpty?status(widget.stars?Icons.favorite_border:Icons.history_outlined,
+          widget.stars?'No favourites yet':'No sent photos yet',
+          widget.stars?'Save a favourite from a photo preview.':'Photos sent to your frame appear here.'):
+        LayoutBuilder(builder:(ctx,box){
+          final width=math.min(900.0,box.maxWidth-24);
+          final scale=MediaQuery.textScalerOf(context).scale(16)/16;
+          final columns=scale>1.3?math.max(1,(width/150).floor()).clamp(1,4).toInt():
+            width>=820?5:width>=650?4:width>=480?3:width>=250?2:1;
+          final tileWidth=(width-10*(columns-1))/columns;
+          final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
+          final footerHeight=48+math.max(0.0,MediaQuery.textScalerOf(context).scale(14)-14)*2;
+          return Center(child:SizedBox(width:width,child:Column(children:[
+            Padding(padding:const EdgeInsets.only(top:6,bottom:6),child:Row(children:[
+              Expanded(child:Text('${data.length} ${tr(data.length==1?'photo':'photos')}',
+                key:const ValueKey('saved-library-count'),style:Theme.of(context).textTheme.titleSmall)),
+              if(!widget.stars)Flexible(child:TextButton.icon(
+                key:const ValueKey('saved-library-sort'),onPressed:enabled?(){
+                  setState(()=>oldestFirst=!oldestFirst);
+                  if(scroll.hasClients)scroll.jumpTo(0);
+                }:null,
+                icon:const Icon(Icons.swap_vert_rounded),
+                label:Text(tr(oldestFirst?'Oldest first':'Newest first')))),
+            ])),
+            if(refreshing)const LinearProgressIndicator(minHeight:2),
+            Expanded(child:GridView.builder(
+              key:const ValueKey('saved-library-grid'),controller:scroll,
+              padding:const EdgeInsets.only(bottom:16),itemCount:ordered.length,
+              gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
+                crossAxisSpacing:10,mainAxisSpacing:10,mainAxisExtent:tileWidth*4/3+footerHeight),
+              itemBuilder:(_,i){
+                final name=ordered[i],title=label(name,i);
+                final VoidCallback? open=enabled?()=>view(name):null;
+                final VoidCallback? delete=enabled?()=>remove(name):null;
+                return Material(key:ValueKey('saved-library-photo-$name'),color:surface,
+                  shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
+                  clipBehavior:Clip.antiAlias,
+                  child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                    Expanded(child:Semantics(label:title,button:true,enabled:enabled,
+                      explicitChildNodes:true,onTap:open,onLongPress:delete,
+                      child:InkWell(onTap:open,onLongPress:delete,excludeFromSemantics:true,
+                        child:ColoredBox(color:_interactive,child:_SavedPhotoPreview(
+                          thumbnail:_cachedSavedThumbnail(previews,name,widget.stars,40),
+                          decodeWidth:decodeWidth,retryKey:ValueKey('library-retry-thumbnail-$name'),
+                          retry:enabled?()=>setState((){previews.remove(name);}):null))))),
+                    Row(children:[
+                      Expanded(child:ExcludeSemantics(child:InkWell(onTap:open,canRequestFocus:false,
+                        child:Padding(padding:const EdgeInsets.only(left:10),
+                          child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,
+                            style:Theme.of(context).textTheme.titleSmall))))),
+                      PopupMenuButton<String>(key:ValueKey('saved-library-options-$name'),
+                        tooltip:tr('Photo options'),enabled:enabled,icon:const Icon(Icons.more_vert),
+                        onSelected:(_)=>remove(name),
+                        itemBuilder:(_)=>[PopupMenuItem(value:'delete',child:Text(tr('Delete')))]),
+                    ]),
+                  ]));
+              })),
+          ])));
+        }));
+  }
 }
 
 class Reader extends StatefulWidget{

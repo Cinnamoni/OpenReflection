@@ -154,6 +154,40 @@ class _GalleryPreviewState extends State<_GalleryPreview>{
 }
 
 
+/// Keep compressed thumbnails bounded in both Home and the full library.
+Future<Uint8List?> _cachedSavedThumbnail(Map<String,Future<Uint8List?>> cache,
+    String name,bool stars,int limit){
+  final cached=cache.remove(name);
+  final result=cached??bridge.invokeMethod<Uint8List>('thumb',{'name':name,'stars':stars});
+  cache[name]=result;
+  while(cache.length>limit){cache.remove(cache.keys.first);}
+  return result;
+}
+
+/// A failed thumbnail never prevents opening the original saved photo.
+class _SavedPhotoPreview extends StatelessWidget{
+  final Future<Uint8List?> thumbnail;
+  final int decodeWidth;
+  final VoidCallback? retry;
+  final Key retryKey;
+  const _SavedPhotoPreview({required this.thumbnail,required this.decodeWidth,
+    required this.retry,required this.retryKey});
+  @override Widget build(BuildContext context)=>FutureBuilder<Uint8List?>(future:thumbnail,
+    builder:(_,state){
+      Widget unavailable()=>Stack(fit:StackFit.expand,children:[
+        const Center(child:Icon(Icons.broken_image_outlined)),
+        Align(alignment:Alignment.bottomRight,child:IconButton(key:retryKey,
+          tooltip:tr('Retry thumbnail'),onPressed:retry,icon:const Icon(Icons.refresh_rounded))),
+      ]);
+      if(state.connectionState!=ConnectionState.done)
+        return const Center(child:Icon(Icons.hourglass_empty_rounded));
+      final bytes=state.data;
+      if(state.hasError||bytes==null||bytes.isEmpty)return unavailable();
+      return Image.memory(bytes,fit:BoxFit.contain,cacheWidth:decodeWidth,
+        excludeFromSemantics:true,errorBuilder:(_,__,___)=>unavailable());
+    });
+}
+
 /// Saved-photo shelf loads only when selected. The complete collection remains
 /// available through View all, with the same review and send workflow.
 class _HomeSavedPhotos extends StatefulWidget {
@@ -168,17 +202,10 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
   // Bounded LRU of lazy thumbnail requests. Long saved collections do
   // not allocate previews for every file or retain the complete history.
   final previews=<String,Future<Uint8List?>>{};
-  Future<Uint8List?> thumbnail(String name){
-    final cached=previews.remove(name);
-    final result=cached??bridge.invokeMethod<Uint8List>('thumb',args(name));
-    previews[name]=result;
-    while(previews.length>24){previews.remove(previews.keys.first);}
-    return result;
-  }
+  Future<Uint8List?> thumbnail(String name)=>_cachedSavedThumbnail(previews,name,widget.stars,24);
   @override void initState(){super.initState();names=load();}
   Future<List<String>> load()async=>
     (await bridge.invokeListMethod<String>('list',widget.stars))??[];
-  Map<String,dynamic> args(String name)=>{'name':name,'stars':widget.stars};
   void refresh()=>setState((){
     previews.clear();names=load();
   });
@@ -231,23 +258,9 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
               onTap:widget.enabled?()=>widget.onPhoto(name):null,
               child:InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
                 excludeFromSemantics:true,
-                child:FutureBuilder<Uint8List?>(future:this.thumbnail(name),
-                  builder:(_,thumbnail){
-                    Widget unavailable()=>Stack(fit:StackFit.expand,children:[
-                      const Center(child:Icon(Icons.broken_image_outlined)),
-                      Align(alignment:Alignment.bottomRight,child:IconButton(
-                        key:ValueKey('home-retry-thumbnail-$name'),
-                        tooltip:tr('Retry thumbnail'),
-                        onPressed:widget.enabled?()=>setState((){previews.remove(name);}):null,
-                        icon:const Icon(Icons.refresh_rounded))),
-                    ]);
-                    if(thumbnail.connectionState!=ConnectionState.done)
-                      return const Center(child:Icon(Icons.hourglass_empty_rounded));
-                    final bytes=thumbnail.data;
-                    if(thumbnail.hasError||bytes==null||bytes.isEmpty)return unavailable();
-                    return Image.memory(bytes,fit:BoxFit.contain,cacheWidth:decodeWidth,
-                      excludeFromSemantics:true,errorBuilder:(_,__,___)=>unavailable());
-                  })))));
+                child:_SavedPhotoPreview(thumbnail:this.thumbnail(name),decodeWidth:decodeWidth,
+                  retryKey:ValueKey('home-retry-thumbnail-$name'),
+                  retry:widget.enabled?()=>setState((){previews.remove(name);}):null)))));
         });
   });
 }

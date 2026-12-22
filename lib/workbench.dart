@@ -230,17 +230,23 @@ extension _Workbench on _StudioState {
           const SizedBox(height:8),resume,
         ],
     ];
+    final heading=Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
+      Text(tr('Library'),style:theme.textTheme.titleLarge),
+      if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
+        key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
+    ]);
+    final Widget? libraryAction=homeShelf==0?
+      projects.isEmpty?null:TextButton(onPressed:enabled?manage:null,child:Text(tr('Manage'))):
+      TextButton(onPressed:enabled?()async{
+        await openPage<void>(context,LibraryGrid(homeShelf==1,
+          onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
+      }:null,child:Text(tr('View all')));
     final library=<Widget>[
-        Row(children:[Expanded(child:Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
-          Text(tr('Library'),style:theme.textTheme.titleLarge),
-          if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
-            key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
-        ])),
-          if(homeShelf==0&&projects.isNotEmpty)TextButton(onPressed:enabled?manage:null,child:Text(tr('Manage'))),
-          if(homeShelf!=0)TextButton(onPressed:enabled?()async{
-            await openPage<void>(context,LibraryGrid(homeShelf==1));
-            if(mounted)setState(()=>savedShelfVersion++);
-          }:null,child:Text(tr('View all')))]),
+      if(libraryWidth<300||MediaQuery.textScalerOf(context).scale(16)>20.8)
+        Wrap(spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          heading,if(libraryAction!=null)libraryAction,
+        ])
+      else Row(children:[Expanded(child:heading),if(libraryAction!=null)libraryAction]),
         _HomeLibraryTabs(selected:homeShelf,enabled:enabled&&!returningHome,
           animate:!economy,onSelected:(index){
             if(homeShelf!=index){HapticFeedback.selectionClick();setState(()=>homeShelf=index);}
