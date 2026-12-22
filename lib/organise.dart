@@ -288,9 +288,16 @@ class _ProjectsPageState extends State<_ProjectsPage>{
               onChanged:canFilter?(s)=>changeFilter(()=>order=s??'Recent'):null),
             const SizedBox(width:12),
           ];
-          final chips=<Widget>[for(final a in albums)Padding(padding:const EdgeInsets.only(right:6),
-            child:FilterChip(selected:a==album,label:Text(a),
-              onSelected:canFilter?(v)=>changeFilter(()=>album=v?a:null):null))];
+          // User-named albums may be much wider than the viewport.
+          // Keep the entire chip tappable, preserving the full name in
+          // semantics and on long press rather than hiding adjacent filters.
+          final chipWidth=math.min(230.0,box.maxWidth*.60);
+          final chips=<Widget>[for(final a in albums)Padding(padding:const EdgeInsetsDirectional.only(end:6),
+            child:ConstrainedBox(constraints:BoxConstraints(maxWidth:chipWidth),
+              child:Tooltip(message:a,excludeFromSemantics:true,
+                child:FilterChip(selected:a==album,
+                  label:Text(a,maxLines:1,overflow:TextOverflow.ellipsis),
+                  onSelected:canFilter?(v)=>changeFilter(()=>album=v?a:null):null))))];
           // On typical phone sizes keep the two core controls in view while
           // albums scroll. At larger text sizes allow all controls to scroll.
           final scrollAll=box.maxWidth<340||MediaQuery.textScalerOf(ctx).scale(16)>20.8;

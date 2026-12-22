@@ -1696,4 +1696,50 @@ void main(){
     });
   }
 
+  for(final code in ['en','ar','ja']){
+    testWidgets('Long album names leave other filters reachable ($code)',(tester)async{
+      final narrow=code!='en';
+      final width=narrow?320.0:393.0;
+      final name=code=='ar'?'رحلة طويلة إلى مدينة جميلة بين الجبال والبحر والحدائق والزهور':
+        code=='ja'?'京都の旅行で撮影した美しい景色と庭園と花のイラスト作品':
+        'Illustrations from the long summer journey through mountains and seaside gardens';
+      const short='Art';
+      size(tester,Size(width,narrow?780:851),scale:narrow?1.8:1);
+      mock(count:90,code:code,customTags:{
+        'a':{'name':'Sunflower study','album':name},
+        'b':{'name':'Pastel kimono','album':short},
+      });
+      app.main();await tester.pumpAndSettle();
+      final manage=find.text(app.tr('Manage'));
+      await tester.ensureVisible(manage);await tester.pumpAndSettle();
+      await tester.tap(manage.hitTestable());await tester.pumpAndSettle();
+      final longChip=find.widgetWithText(FilterChip,name);
+      final shortChip=find.widgetWithText(FilterChip,short);
+      final grid=find.byKey(const ValueKey('manage-project-grid'));
+      expect(longChip,findsOneWidget);
+      expect(tester.getSize(longChip).width,lessThanOrEqualTo(width*.67),
+        reason:'One album must not consume the entire horizontal strip.');
+      await tester.ensureVisible(longChip);await tester.pumpAndSettle();
+      expect(longChip.hitTestable(),findsOneWidget);
+      expect(find.byTooltip(name),findsOneWidget);
+      await tester.longPress(longChip);await tester.pumpAndSettle();
+      expect(find.text(name),findsNWidgets(2),reason:'Long press reveals the complete album name.');
+      expect(tester.widget<FilterChip>(longChip).selected,isFalse);
+      await tester.pump(const Duration(seconds:2));await tester.pumpAndSettle();
+      await tester.tap(longChip);await tester.pumpAndSettle();
+      expect(tester.widget<FilterChip>(longChip).selected,isTrue);
+      expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,1);
+      expect(find.byKey(const ValueKey('manage-project-a')).hitTestable(),findsOneWidget);
+      if(shortChip.evaluate().isEmpty)await tester.scrollUntilVisible(shortChip,100,
+        scrollable:find.descendant(of:find.byType(ListView),matching:find.byType(Scrollable)).first);
+      await tester.ensureVisible(shortChip);await tester.pumpAndSettle();
+      await tester.tap(shortChip.hitTestable());await tester.pumpAndSettle();
+      expect(tester.widget<FilterChip>(shortChip).selected,isTrue);
+      expect(find.byKey(const ValueKey('manage-project-b')).hitTestable(),findsOneWidget);
+      expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,1);
+      expect(calls.where((c)=>['projectTags','openProject','removeProject'].contains(c.method)),isEmpty);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
 }
