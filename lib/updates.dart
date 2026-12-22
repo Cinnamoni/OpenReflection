@@ -64,32 +64,31 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
   @override Widget build(BuildContext context){
     final size=(data['size'] as num?)??0,received=(data['downloaded'] as num?)??0;
     final progress=size>0?(received/size).clamp(0.0,1.0).toDouble():null;
-    final enabled=!busy&&!requesting&&!unavailable;
+    final canCheck=!busy&&!requesting;
     final checked=(data['lastChecked'] as int?)??0;
     final when=checked>0?DateTime.fromMillisecondsSinceEpoch(checked).toLocal():null;
     final updateAvailable=data['version']!=null&&data['supported']!=false&&!unavailable;
+    final ready=data['phase']=='ready';
+    final VoidCallback? check=canCheck?()=>action('check',true):null;
+    final checkLabel=Text(tr('Check for updates'),textAlign:TextAlign.center);
+    const buttonSpacing=EdgeInsets.symmetric(horizontal:_inset,vertical:12);
     return Scaffold(appBar:AppBar(title:Text(tr('Software updates'))),
       bottomNavigationBar:_SettingsActions([
-        if(updateAvailable)
-          FilledButton.icon(onPressed:enabled?()=>action(data['phase']=='ready'?'install':'download'):null,
-            icon:Icon(data['phase']=='ready'?Icons.system_update_alt:Icons.download),
-            label:Text(tr(data['phase']=='ready'?'Install update':'Download update')))
-        else FilledButton.icon(onPressed:busy||requesting?null:()=>action('check',true),
-          icon:const Icon(Icons.refresh),label:Text(tr('Check for updates'))),
+        if(updateAvailable)...[
+          OutlinedButton.icon(key:const ValueKey('updates-check'),
+            style:OutlinedButton.styleFrom(minimumSize:const Size(0,52),padding:buttonSpacing,
+              shape:const RoundedRectangleBorder(borderRadius:_panelRadius)),
+            onPressed:check,
+            icon:const Icon(Icons.refresh),label:checkLabel),
+          const SizedBox(height:_gap),
+        ],
+        FilledButton.icon(key:const ValueKey('updates-primary'),
+          style:FilledButton.styleFrom(minimumSize:const Size(0,52),padding:buttonSpacing),
+          onPressed:updateAvailable?(canCheck?()=>action(ready?'install':'download'):null):check,
+          icon:Icon(!updateAvailable?Icons.refresh:ready?Icons.system_update_alt:Icons.download),
+          label:updateAvailable?Text(tr(ready?'Install update':'Download update'),textAlign:TextAlign.center):checkLabel),
       ]),
       body:SafeArea(bottom:false,child:ListView(padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:[
-        _SettingsGroup('Updates',[
-          SwitchListTile(secondary:const Icon(Icons.update),title:Text(tr('Automatic update checks')),
-            subtitle:Text(tr('Check GitHub daily when the app is opened.')),
-            value:data['automatic']==true,
-            onChanged:data.isEmpty||requesting||unavailable?null:(value)=>action('automatic',value)),
-          ListTile(leading:const Icon(Icons.info_outline),title:Text(tr('Installed version')),
-            trailing:Text(data['installed']?.toString()??'—')),
-          if(when!=null)ListTile(leading:const Icon(Icons.schedule),title:Text(tr('Last successful check')),
-            subtitle:Text('${MaterialLocalizations.of(context).formatMediumDate(when)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(when))}')),
-          if(updateAvailable)ListTile(leading:const Icon(Icons.refresh),title:Text(tr('Check for updates')),
-            enabled:!busy&&!requesting,onTap:busy||requesting?null:()=>action('check',true)),
-        ]),
         if(unavailable)_SettingsGroup('Status',[
           ListTile(leading:const Icon(Icons.error_outline),title:Text(tr('Update service unavailable. Try again.'))),
         ])
@@ -103,7 +102,8 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
               const SizedBox(height:12),
               Text('OpenReflection ${data['version']} · ${megabytes(size)}'),
               if(data['phase']=='downloading')...[
-                const SizedBox(height:8),LinearProgressIndicator(value:progress),
+                const SizedBox(height:_gap),LinearProgressIndicator(value:progress),
+                const SizedBox(height:_gap),
                 Text('${megabytes(received)} / ${megabytes(size)}'),
               ],
               const SizedBox(height:8),
@@ -111,6 +111,16 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
                 'Android will ask you to confirm installation. Your app data is kept.')),
             ]
           ])),
+        ]),
+        _SettingsGroup('Updates',[
+          SwitchListTile(secondary:const Icon(Icons.update),title:Text(tr('Automatic update checks')),
+            subtitle:Text(tr('Check GitHub daily when the app is opened.')),
+            value:data['automatic']==true,
+            onChanged:data.isEmpty||requesting||unavailable?null:(value)=>action('automatic',value)),
+          ListTile(leading:const Icon(Icons.info_outline),title:Text(tr('Installed version')),
+            subtitle:Text(data['installed']?.toString()??'—')),
+          if(when!=null)ListTile(leading:const Icon(Icons.schedule),title:Text(tr('Last successful check')),
+            subtitle:Text('${MaterialLocalizations.of(context).formatMediumDate(when)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(when))}')),
         ]),
         if(!unavailable&&data['version']!=null)_SettingsGroup('Release notes',[
           Padding(padding:const EdgeInsets.all(_inset),
