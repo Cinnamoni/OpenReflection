@@ -73,7 +73,14 @@ const categories = {
 };
 final contrastMode=ValueNotifier<bool>(false);
 bool get highContrast=>contrastMode.value;
-void main() => runApp(ValueListenableBuilder<bool>(valueListenable:contrastMode,
+void main(){
+  WidgetsFlutterBinding.ensureInitialized();
+  // Decoded photos are much larger than their compressed PNG thumbnails.
+  // Bound the non-live Flutter cache; visible proofs retain full resolution.
+  PaintingBinding.instance.imageCache
+    ..maximumSize=128
+    ..maximumSizeBytes=32*1024*1024;
+  runApp(ValueListenableBuilder<bool>(valueListenable:contrastMode,
   builder:(_,contrast,child)=>ValueListenableBuilder<String>(valueListenable:appearance,
   builder:(_,mode,child)=>ValueListenableBuilder<String>(valueListenable:appLanguageCode,
   builder:(_,language,child)=>MaterialApp(
@@ -86,6 +93,7 @@ void main() => runApp(ValueListenableBuilder<bool>(valueListenable:contrastMode,
   builder:(_,child)=>Directionality(textDirection:currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr,child:child??const SizedBox.shrink()),
   home:const Studio(),
 )))));
+}
 
 
 class Studio extends StatefulWidget {
@@ -619,6 +627,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(state==AppLifecycleState.paused||state==AppLifecycleState.inactive){
       saveProject(flush:true);
     }
+  }
+  @override void didHaveMemoryPressure(){
+    // These are reproducible thumbnails/snapshots, not the active proof,
+    // comparison reference, original source or persisted project state.
+    miniatures.clear();optionCache.clear();savedSnapshot=null;
+    projectPreviews.cache.clear();
+    for(final cache in homeSavedCaches){cache.previews.clear();cache.ready.clear();}
+    PaintingBinding.instance.imageCache.clear();
   }
   @override void dispose(){
     ideaTimer?.cancel();autoProgressTimer?.cancel();
