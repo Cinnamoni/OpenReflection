@@ -273,5 +273,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+  test('Measured cadence adapts per work unit and resets for each phase',(){
+    final cadence=app.OperationCadence();
+    expect(cadence.estimate(1),isNull);
+    cadence.observe(const Duration(milliseconds:800),units:2);
+    expect(cadence.estimate(5),const Duration(seconds:2));
+    cadence.observe(const Duration(seconds:2));
+    expect(cadence.estimate(1)!.inMilliseconds,1120);
+    expect(cadence.estimate(9)!.inMilliseconds,10080);
+    cadence.reset();expect(cadence.estimate(1),isNull);
+    expect(cadence.samples,0);
+  });
+
+  testWidgets('Nine-step native stage uses measured cadence without false progress',(tester)async{
+    double? fraction=.7;
+    var stage=1200;
+    Duration interval=const Duration(seconds:3);
+    late StateSetter update;
+    late app.AutoProgressVisuals visuals;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:StatefulBuilder(builder:(_,setState){
+      update=setState;
+      return app.AutoProgressMotion(active:true,run:1,stage:stage,fraction:fraction,
+        expectedInterval:interval,conserve:false,builder:(_,v){visuals=v;return v.percentage(key:const ValueKey('paced-percent'));});
+    }))));
+    await tester.pump();await tester.pump(const Duration(seconds:3));
+    expect(visuals.progress.value,closeTo(.7,.001));
+    for(var step=1;step<=9;step++){
+      final target=.7+.3*step/9;
+      update(()=>fraction=target);await tester.pump();
+      final start=visuals.progress.value;
+      var prior=start;
+      // Motion persists across the three-second report cadence rather than
+      // racing through a 3.3-point batch and waiting at its end.
+      for(var frame=1;frame<=25;frame++){
+        await tester.pump(const Duration(milliseconds:100));
+        final v=visuals.progress.value;
+        expect(v,greaterThan(prior));
+        expect(v,lessThanOrEqualTo(target+1e-8));
+        prior=v;
+      }
+      expect(visuals.progress.value,lessThan(target));
+      await tester.pump(const Duration(milliseconds:500));
+      expect(visuals.progress.value,closeTo(target,.001));
+    }
+    expect(visuals.progress.value,closeTo(1,.001));
+  });
+
+  testWidgets('A slower upcoming resolution retimes only the remaining confirmed extent',(tester)async{
+    double? fraction=0;
+    var stage=300;
+    Duration interval=const Duration(milliseconds:200);
+    late StateSetter update;
+    late app.AutoProgressVisuals visuals;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:StatefulBuilder(builder:(_,setState){
+      update=setState;
+      return app.AutoProgressMotion(active:true,run:1,stage:stage,fraction:fraction,
+        expectedInterval:interval,conserve:false,builder:(_,v){visuals=v;return const SizedBox.shrink();});
+    }))));
+    update(()=>fraction=.46);await tester.pump();
+    await tester.pump(const Duration(milliseconds:100));
+    final before=visuals.progress.value;
+    update((){stage=600;interval=const Duration(seconds:3);});await tester.pump();
+    await tester.pump(const Duration(milliseconds:700));
+    expect(visuals.progress.value,greaterThan(before));
+    expect(visuals.progress.value,lessThan(.46));
+    await tester.pump(const Duration(seconds:3));
+    expect(visuals.progress.value,closeTo(.46,.001));
+    // A second idle interval must not invent any further completed work.
+    await tester.pump(const Duration(seconds:5));
+    expect(visuals.progress.value,closeTo(.46,.001));
+  });
+
 }
 

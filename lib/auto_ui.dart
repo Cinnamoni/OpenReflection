@@ -228,6 +228,7 @@ extension _AutoUI on _StudioState {
 
   void cancelAuto(){
     if(!analysing)return;
+    autoProgressTimer?.cancel();
     setState((){autoRun++;analysing=false;});
     bridge.invokeMethod<void>('closeOptions');
   }
