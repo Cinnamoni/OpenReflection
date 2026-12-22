@@ -95,6 +95,13 @@ void main(){
     expect(troubleshoot,findsOneWidget);expect(wizard,findsNothing);
     await tester.enterText(search,'laste inn valgt bilde på nytt');await tester.pumpAndSettle();
     expect(troubleshoot,findsOneWidget);
+    await tester.enterText(search,'fine-grained GitHub token');await tester.pumpAndSettle();
+    final updates=find.byKey(const ValueKey('help-guide-updates'));
+    expect(updates,findsOneWidget);expect(troubleshoot,findsNothing);
+    await tester.enterText(search,'finmasket GitHub-token');await tester.pumpAndSettle();
+    expect(updates,findsOneWidget);
+    await tester.enterText(search,'blends the pigment dots');await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('help-guide-saved')),findsOneWidget);
     await tester.enterText(search,'xyznonexistent');await tester.pumpAndSettle();
     expect(find.text('No matching help guides'),findsOneWidget);
     await tester.tap(find.byTooltip('Clear search'));await tester.pumpAndSettle();
