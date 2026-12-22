@@ -133,6 +133,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Map<String,num>? referenceSettings;
   double split=.5;
   Map catalog={};
+  String openingProfile=_skipperBalanced;
   bool advanced=false,proEdit=false,confirmSend=false,openingTransfer=false;
   String sliderSection='Adjust';
   Map<String,List<int>> get sliders=>{...adjustments,...details,'OLED lift':pro['OLED lift']!,if(proEdit||advanced)...pro};
@@ -571,6 +572,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(edit['Profile']!=null)edit['Profile']=availableProfile(edit['Profile'],catalog);
           if(edit['Color']!=null)edit['Color']=_colourId(edit['Color']!.toInt(),catalog['Color']);
         }
+        openingProfile=preferredOpeningProfile(prefs);
         proEdit=prefs?['proEdit']??advanced;
         confirmSend=prefs?['confirmSend']==true;
         if(autoSpeeds.contains(prefs?['autoSpeed']))autoSpeed=prefs!['autoSpeed'] as String;
@@ -625,7 +627,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(!mounted)return;
     project=DateTime.now().microsecondsSinceEpoch.toString();
     optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
-    inspectMode=false;inspectionZoom=1;inspectionPan=Offset.zero;original=input;reference=null;referenceSettings=null;values={...defaults,if(look!=null)...migrateLook(look,catalog)};history.clear();
+    inspectMode=false;inspectionZoom=1;inspectionPan=Offset.zero;original=input;reference=null;referenceSettings=null;values=openingPhotoDefaults(catalog,openingProfile,look:look);history.clear();
     texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
   }
   Future<Uint8List?> snapshot()async{
@@ -849,17 +851,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         return {...defaults,for(final field in ['rotation','flip','fill','zoom','x','y','paper'])
           field:baseline[field]!,if(baseline['Color']==0)'Color':0};
       }
-      if(key=='Profile'){
-        final recipe=sceneRecipe(list[id],catalog,baseline);
-        if(recipe!=null)return recipe;
-      }
-      return {...baseline,key:id,
-        if(key=='Dither')'PC-98':0,
-        if(key=='Profile')...{
-        'Dither':0,
-        if(catalog['full']?.contains(id)==true)'Strength':85,
-        if(list[id]=='Cel Shade')'Strength':100,
-      }};
+      if(key=='Profile')return profileEdit(id,catalog,baseline);
+      return {...baseline,key:id,if(key=='Dither')'PC-98':0};
     }
     final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,
       shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true);

@@ -129,6 +129,51 @@ class _WorkspaceState extends State<Workspace>{
       appearance.value=next;
     });
   }
+  Map? profileCatalog;
+  String get openingProfileDetail{
+    final name=preferredOpeningProfile(settings);
+    final known=profileCatalog??widget.catalog;
+    final available=name=='Official'?officialAvailable:
+      known.isEmpty||openingProfileChoices(known).contains(name);
+    return available?name:'Default (selected profile unavailable)';
+  }
+  Future<void> chooseDefaultProfile()async{
+    // Settings can change the availability of optional profiles while open.
+    List<String>? available;
+    await task(()async{
+      final latest=await bridge.invokeMethod<Map>('catalog')??widget.catalog;
+      if(!mounted)return;
+      setState(()=>profileCatalog=latest);
+      final choices=openingProfileChoices(latest);
+      if(choices.isEmpty)throw StateError(tr('No profiles available'));
+      available=choices;
+    });
+    if(!mounted||available==null)return;
+    final choices=available!;
+    final preferred=preferredOpeningProfile(settings);
+    final selected=choices.contains(preferred)?preferred:'Default';
+    final next=await showModalBottomSheet<String>(context:context,useSafeArea:true,
+      isScrollControlled:true,showDragHandle:true,backgroundColor:surface,
+      builder:(ctx)=>FractionallySizedBox(heightFactor:.86,child:SafeArea(
+        child:ListView(padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),children:[
+          Text(tr('Default profile'),style:Theme.of(ctx).textTheme.titleLarge),
+          const SizedBox(height:8),
+          Text(tr('Used for new photos only. Saved projects and looks keep their own settings.')),
+          if(preferred!=selected)Padding(padding:const EdgeInsets.only(top:8),
+            child:Text(tr('The selected profile is unavailable. New photos use Default instead.'))),
+          const SizedBox(height:8),
+          for(final name in choices)RadioListTile<String>(
+            title:Text(tr(name)),value:name,groupValue:selected,
+            contentPadding:EdgeInsets.zero,
+            onChanged:(value)=>Navigator.pop(ctx,value)),
+        ]))));
+    if(!mounted||next==null)return;
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('setDefaultProfile',next)!=true)
+        throw StateError(tr('Could not save default profile'));
+      await load();
+    });
+  }
   Widget toggle(String key,String title,IconData icon,{String? detail,bool enabled=true})=>SwitchListTile(
     secondary:Icon(icon),title:Text(tr(title)),subtitle:detail==null?null:Text(tr(detail)),
     contentPadding:const EdgeInsets.symmetric(horizontal:_inset,vertical:4),
@@ -294,6 +339,10 @@ class _WorkspaceState extends State<Workspace>{
             row(Icons.more_horiz_outlined,'Classic Studio',()=>bridge.invokeMethod('studio'),
               detail:'Legacy presets and specialist tools'),
           ]),
+          section('New images',[
+            row(Icons.auto_awesome_outlined,'Default profile',chooseDefaultProfile,
+              detail:openingProfileDetail),
+          ]),
           section('Diagnostics',[
             if(widget.proof!=null)
               row(Icons.grid_view_outlined,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!)),
@@ -325,7 +374,7 @@ class _WorkspaceState extends State<Workspace>{
           ]),
           section('Startup',[
             toggle('calibrationOff','Start with calibration Off',Icons.do_not_disturb_on_outlined,
-              detail:'Open new photos with colour calibration disabled.'),
+              detail:'Disable calibration for profiles that use the startup colour table.'),
           ]),
           section('Official',[
             toggle('officialSupport','Official support',Icons.verified_outlined,
@@ -337,7 +386,7 @@ class _WorkspaceState extends State<Workspace>{
               toggle('startOfficial','Start with Official',Icons.play_circle_outline,
                 enabled:!calibrationOff,detail:calibrationOff?
                   'Turn off Start with calibration Off to enable this option.':
-                  'Use Official when opening new photos.'),
+                  'Use Official for profiles that use the startup colour table.'),
           ]),
           section('Imported LUT',[
             row(Icons.file_open_outlined,'Import .bin LUT',()=>task(()async{
