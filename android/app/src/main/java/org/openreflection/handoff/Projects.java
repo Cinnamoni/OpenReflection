@@ -11,12 +11,9 @@ import java.util.*;
 
 /** Private working images. Only the editor worker reads or writes this store. */
 final class Projects {
-    private final File root;
-    Projects(File home){ root=new File(home,"projects"); }
-    File file(String id,String suffix){
-        if(id==null||!id.matches("[0-9]{12,20}"))throw new IllegalArgumentException("Invalid project");
-        return new File(root,id+suffix);
-    }
+    private final ProjectIndex index;
+    Projects(File home){ index=new ProjectIndex(new File(home,"projects")); }
+    File file(String id,String suffix){return index.file(id,suffix);}
     private interface Writer {void write(OutputStream stream)throws IOException;}
     private void atomic(File dest,Writer writer)throws IOException{
         AtomicFile file=new AtomicFile(dest);
@@ -51,17 +48,8 @@ final class Projects {
         if(b==null)throw new IOException("Cannot read project image");
         return b;
     }
-    List<Object> list()throws IOException{
-        List<Object> rows=new ArrayList<>();
-        File[] files=root.listFiles((dir,name)->name.matches("[0-9]{12,20}\\.json"));
-        if(files==null)return rows;
-        Arrays.sort(files,Comparator.comparingLong(File::lastModified).reversed());
-        for(File f:files){
-            String id=f.getName().split("\\.")[0];
-            File thumb=file(id,".thumb");
-            rows.add(Arrays.asList(id,f.lastModified(),thumb.exists()?Files.readAllBytes(thumb.toPath()):null,
-                f.length()+thumb.length()+file(id,".png").length()));
-        }
-        return rows;
+    List<Object> list(boolean includeThumbnails)throws IOException{
+        return index.list(includeThumbnails);
     }
+    byte[] thumbnail(String id)throws IOException{return index.thumbnail(id);}
 }

@@ -498,6 +498,7 @@ void main(){
           case 'settings':return {'presets':savedLooks,'hardware':'skipper','confirmSend':confirmSend};
           case 'setting':if(call.arguments['key']=='confirmSend')confirmSend=call.arguments['value']==true;return true;
           case 'presets':savedLooks=call.arguments;return true;
+          case 'projects':return [];
           case 'list':return [];
           case 'sheet':return png;
           case 'pick':return true;
@@ -844,7 +845,7 @@ void main(){
     await tap('Review page');await tester.tap(find.byKey(const ValueKey('transfer-primary')));await tester.pumpAndSettle();await tap('Done');
     expect(find.text('2 of 2'),findsOneWidget);await back();await back();
     await tap('Photo library');await tap('Favourites');
-    expect(find.text('No saved photos yet'),findsOneWidget);await back();await back();
+    expect(find.text('No favourites yet'),findsOneWidget);await back();await back();
     await tester.scrollUntilVisible(find.text('Editor & rendering'),-180,scrollable:find.byType(Scrollable).first);
     await tap('Editor & rendering');
     await tester.ensureVisible(find.text('Six-way test sheet'));

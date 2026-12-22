@@ -56,10 +56,20 @@ extension _Workbench on _StudioState {
     return result;
   }
   Future<void> refreshProjects()async{
+    if(!mounted)return;
+    final request=++projectRefreshEpoch;
+    setState((){projectsLoading=true;projectsFailed=false;});
     try{
-      final rows=await bridge.invokeListMethod<dynamic>('projects');
-      if(mounted)setState(()=>projects=rows??[]);
-    }on PlatformException catch(e){error(e);}
+      final rows=await bridge.invokeListMethod<dynamic>('projects',true);
+      if(rows==null)throw StateError('Missing project index');
+      if(mounted&&request==projectRefreshEpoch)setState(()=>projects=List<dynamic>.of(rows));
+    }catch(_){
+      // A failed index read is not an empty library. Retain any prior rows
+      // and give the user an explicit retry instead of a transient error.
+      if(mounted&&request==projectRefreshEpoch)setState(()=>projectsFailed=true);
+    }finally{
+      if(mounted&&request==projectRefreshEpoch)setState(()=>projectsLoading=false);
+    }
   }
   // One debounced write per settled edit. Render completion supplies the
   // thumbnail, so saving never creates a second dither/render request.
@@ -138,10 +148,28 @@ extension _Workbench on _StudioState {
       if(ok!=true)return;
     }
     try{
-      if(action=='delete'){await bridge.invokeMethod('removeProject',id);tags.remove(id);await bridge.invokeMethod('projectTags',jsonEncode(tags));}
-      else{await bridge.invokeMethod('copyProject',{'id':id,'next':DateTime.now().microsecondsSinceEpoch.toString()});}
+      if(action=='name'||action=='album'){
+        if(await _editProjectMetadata(context,tags,id,action)&&mounted)setState((){});
+        return;
+      }
+      if(action=='delete'){
+        if(await bridge.invokeMethod<bool>('removeProject',id)!=true)throw StateError('Project not removed');
+        if(!mounted)return;
+        setState((){projects.removeWhere((row)=>row[0]==id);tags.remove(id);});
+        try{
+          if(await bridge.invokeMethod('projectTags',jsonEncode(tags))==false)
+            throw StateError('Could not update project labels');
+        }catch(_){if(mounted)notice(context,tr('Projects removed, but their labels could not be updated.'));}
+      }
+      else if(action=='copy'){await bridge.invokeMethod('copyProject',{'id':id,'next':DateTime.now().microsecondsSinceEpoch.toString()});}
+      else{return;}
       await refreshProjects();
-    }catch(e){error(e);}
+    }catch(e){
+      if(!mounted)return;
+      if(action=='name'||action=='album')notice(context,tr('Could not save project. Please try again.'));
+      else if(action=='delete')notice(context,tr('Could not delete project. Please try again.'));
+      else error(e);
+    }
   }
   Future<void> home()async{
     if(returningHome||openingTransfer||picking||values.isEmpty)return;
@@ -174,42 +202,71 @@ extension _Workbench on _StudioState {
     if(picking||busy)return;
     setState(()=>picking=true);
     try{
-      final bytes=await bridge.invokeMethod<Uint8List>('saved',{'name':name,'stars':stars});
-      if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo'));
+      final bytes=await _readSavedPhoto(context,{'name':name,'stars':stars});
+      if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo',
+        onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
     }catch(e){if(mounted)error(e);}
-    finally{if(mounted)setState((){picking=false;savedShelfVersion++;});}
+    // Returning without starring/sending preserves both the shelf and its
+    // cached previews, even after a failed read or a cancelled retry.
+    finally{if(mounted)setState(()=>picking=false);}
   }
   Widget dashboard(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
     final theme=Theme.of(context);
     final enabled=!picking&&!busy&&!catalog.isEmpty&&!returningHome;
+    final projectEnabled=enabled&&!projectsLoading&&!projectsFailed;
     final inset=math.max(0.0,(box.maxWidth-700)/2);
     final width=math.min(700.0,box.maxWidth);
-    // Fit two complete portrait previews on a phone; keep scrolling for longer
-    // histories and avoid enormous thumbnails on landscape/tablet screens.
-    final tileWidth=math.min(190.0,math.max(126.0,(width-10)/2));
+    // On short, wide screens keep creation controls beside the artwork,
+    // rather than making users scroll past them to reach the library.
+    final splitLayout=width>=620&&box.maxHeight<520&&
+      MediaQuery.textScalerOf(context).scale(16)<=20.8;
+    final railWidth=math.min(224.0,width*.34);
+    final libraryWidth=splitLayout?width-railWidth-16:width;
+    // Always fit complete portrait cards; avoid a clipped third/fourth
+    // picture at wider sizes and overflow at very narrow sizes.
+    final columns=libraryWidth>=650?4:libraryWidth>=510?3:libraryWidth>=260?2:1;
+    final tileWidth=(libraryWidth-10*(columns-1))/columns;
+    final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     final footerHeight=48+math.max(0.0,MediaQuery.textScalerOf(context).scale(15)-15)*2;
     Future<void> manage()async{
-      final id=await openPage<String>(context,_ProjectsPage(projects,tags));
+      final id=await openPage<String>(context,_ProjectsPage(projects,tags,projectPreviews));
       if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);
     }
-    return ListView(key:const ValueKey('home-dashboard'),
-      padding:EdgeInsets.fromLTRB(inset,12,inset,18),children:[
-        Text(tr('Create'),style:theme.textTheme.headlineSmall),
-        if(_frames[hardware]!=null)Padding(padding:const EdgeInsets.only(top:4),
-          child:Text(_frames[hardware]!,style:theme.textTheme.bodySmall)),
-        const SizedBox(height:12),
+    final resume=Align(alignment:AlignmentDirectional.centerStart,
+      child:TextButton.icon(
+        key:const ValueKey('home-continue-project'),
+        onPressed:projectEnabled?()=>resumeProject(projects.first[0]):null,
+        icon:const Icon(Icons.play_circle_outline,size:20),
+        label:Text(tr('Continue editing'))));
+    final creation=<Widget>[
+        Wrap(spacing:10,runSpacing:3,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          Text(tr('Create'),style:theme.textTheme.titleLarge),
+          if(_frames[hardware]!=null)
+            Text(_frames[hardware]!,style:theme.textTheme.bodySmall),
+        ]),
+        const SizedBox(height:10),
         homeActions(context),
-        const SizedBox(height:18),
-        Row(children:[Expanded(child:Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
-          Text(tr('Library'),style:theme.textTheme.titleLarge),
-          if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
-            key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
-        ])),
-          if(homeShelf==0&&projects.isNotEmpty)TextButton(onPressed:enabled?manage:null,child:Text(tr('Manage'))),
-          if(homeShelf!=0)TextButton(onPressed:enabled?()async{
-            await openPage<void>(context,LibraryGrid(homeShelf==1));
-            if(mounted)setState(()=>savedShelfVersion++);
-          }:null,child:Text(tr('View all')))]),
+        if(splitLayout&&homeShelf==0&&projects.isNotEmpty)...[
+          const SizedBox(height:8),resume,
+        ],
+    ];
+    final heading=Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
+      Text(tr('Library'),style:theme.textTheme.titleLarge),
+      if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
+        key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
+    ]);
+    final Widget? libraryAction=homeShelf==0?
+      projects.isEmpty?null:TextButton(onPressed:projectEnabled?manage:null,child:Text(tr('Manage'))):
+      TextButton(onPressed:enabled?()async{
+        await openPage<void>(context,LibraryGrid(homeShelf==1,
+          onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
+      }:null,child:Text(tr('View all')));
+    final library=<Widget>[
+      if(libraryWidth<300||MediaQuery.textScalerOf(context).scale(16)>20.8)
+        Wrap(spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          heading,if(libraryAction!=null)libraryAction,
+        ])
+      else Row(children:[Expanded(child:heading),if(libraryAction!=null)libraryAction]),
         _HomeLibraryTabs(selected:homeShelf,enabled:enabled&&!returningHome,
           animate:!economy,onSelected:(index){
             if(homeShelf!=index){HapticFeedback.selectionClick();setState(()=>homeShelf=index);}
@@ -217,54 +274,58 @@ extension _Workbench on _StudioState {
         const SizedBox(height:10),
         if(homeShelf!=0)
           _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion'),
-            stars:homeShelf==1,tileWidth:tileWidth,enabled:enabled,
+            stars:homeShelf==1,tileWidth:tileWidth,enabled:enabled,bookmark:homeBookmarks[homeShelf],
             onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))
-        else if(projects.isEmpty)
-          Container(padding:const EdgeInsets.all(14),
-            decoration:BoxDecoration(color:surface,border:Border.all(color:_hairline),borderRadius:_panelRadius),
-            child:Row(children:[
-              Icon(Icons.history_outlined,color:_secondaryText,size:24),
-              const SizedBox(width:12),
-              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Text(tr('No recent projects'),style:theme.textTheme.titleSmall),
-                const SizedBox(height:3),
-                Text(tr('New projects appear here after editing.'),style:theme.textTheme.bodySmall),
-              ])),
-            ]))
         else...[
-          Material(color:surface,borderRadius:_panelRadius,clipBehavior:Clip.antiAlias,
-            child:rowTile(Icons.play_circle_outline,tr('Continue editing'),
-              enabled?()=>resumeProject(projects.first[0]):null)),
-          const SizedBox(height:10),
-          SizedBox(height:tileWidth*4/3+footerHeight,child:ListView.separated(
-            key:const ValueKey('home-project-gallery'),scrollDirection:Axis.horizontal,
-            itemCount:projects.length,separatorBuilder:(_,i)=>const SizedBox(width:10),
-            itemBuilder:(ctx,i){
+          if(projectsFailed)_HomeLibraryMessage(
+            key:const ValueKey('home-project-error'),icon:Icons.error_outline,
+            title:'Could not load projects',
+            detail:projects.isEmpty?'Please try again.':'Showing previously loaded projects. Refresh before editing.',
+            retry:projectsLoading?null:refreshProjects),
+          if(projectsLoading&&projects.isEmpty)
+            _HomeShelfLoading(key:const ValueKey('home-project-loading'),label:'Loading projects',
+              tileWidth:tileWidth,height:tileWidth*4/3+footerHeight)
+          else if(projects.isEmpty&&!projectsFailed)
+            const _HomeLibraryMessage(icon:Icons.history_outlined,title:'No recent projects',
+              detail:'New projects appear here after editing.')
+          else if(projects.isNotEmpty)...[
+            if(projectsLoading)const LinearProgressIndicator(minHeight:2),
+            if(projectsFailed||projectsLoading)const SizedBox(height:8),
+            if(!splitLayout)...[resume,const SizedBox(height:4)],
+          _HomeArtworkShelf(
+            key:ValueKey('recent-shelf-${projects.first[0]}-${projects.first[1]}'),
+            storageId:'recent-${projects.first[0]}-${projects.first[1]}',
+            ids:[for(final row in projects)row[0] as String],bookmark:homeBookmarks[0],
+            tileWidth:tileWidth,height:tileWidth*4/3+footerHeight,
+            enabled:projectEnabled,itemBuilder:(ctx,i){
               final row=projects[i] as List;
               final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
-              final name=tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date);
-              final thumb=row.length>2?row[2]:null;
+              final String name=tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date);
+              final VoidCallback? open=projectEnabled?()=>resumeProject(row[0]):null;
               return SizedBox(width:tileWidth,child:Material(color:surface,
                 shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
                 clipBehavior:Clip.antiAlias,
                 child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                  Expanded(child:InkWell(onTap:enabled?()=>resumeProject(row[0]):null,
-                    child:ColoredBox(color:_interactive,child:thumb is Uint8List?
-                      Image.memory(thumb,fit:BoxFit.contain,cacheWidth:360,
-                        errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.photo_outlined))):
-                      const Center(child:Icon(Icons.photo_outlined))))),
+                  Expanded(child:Semantics(key:ValueKey('home-open-project-${row[0]}'),
+                    label:name,button:true,enabled:projectEnabled,excludeSemantics:true,onTap:open,
+                    child:InkWell(onTap:open,
+                      child:ColoredBox(color:_interactive,child:projectPreviews.image(row,decodeWidth))))),
                   Row(children:[
-                    Expanded(child:InkWell(onTap:enabled?()=>resumeProject(row[0]):null,
+                    Expanded(child:ExcludeSemantics(child:InkWell(onTap:open,canRequestFocus:false,
                       child:Padding(padding:const EdgeInsets.fromLTRB(10,8,0,8),
-                        child:Text(name,style:theme.textTheme.titleSmall,maxLines:2,overflow:TextOverflow.ellipsis)))),
-                    PopupMenuButton<String>(tooltip:tr('Project options'),enabled:enabled,
+                        child:Text(name,style:theme.textTheme.titleSmall,maxLines:2,overflow:TextOverflow.ellipsis))))),
+                    PopupMenuButton<String>(tooltip:tr('Project options'),enabled:projectEnabled,
                       icon:Icon(Icons.more_vert,color:_secondaryText,size:21),
                       onSelected:(s)=>projectAction(row[0],s),itemBuilder:(_)=>[
+                        PopupMenuItem(value:'name',child:Text(tr('Rename'))),
+                        PopupMenuItem(value:'album',child:Text(tr('Set album'))),
                         PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
+                        const PopupMenuDivider(),
                         PopupMenuItem(value:'delete',child:Text(tr('Delete')))]),
                   ]),
                 ])));
-            })),
+            }),
+          ],
         ],
         if(proEdit&&looksBank.isNotEmpty)...[
           const SizedBox(height:10),
@@ -274,7 +335,16 @@ extension _Workbench on _StudioState {
         ],
         const SizedBox(height:10),
         Text(tr(homeShelf==0?'Projects are saved on this device.':'Photos are saved on this device.'),style:theme.textTheme.bodySmall),
-      ]);
+    ];
+    return ListView(key:const ValueKey('home-dashboard'),
+      padding:EdgeInsets.fromLTRB(inset,12,inset,18),children:splitLayout?[
+        Row(key:const ValueKey('home-landscape-layout'),
+          crossAxisAlignment:CrossAxisAlignment.start,children:[
+            SizedBox(width:railWidth,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:creation)),
+            const SizedBox(width:16),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:library)),
+          ]),
+      ]:[...creation,const SizedBox(height:14),...library]);
   });
 
 }

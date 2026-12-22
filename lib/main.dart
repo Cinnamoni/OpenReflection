@@ -225,7 +225,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Uint8List? completedThumbnail,savedProjectThumbnail;
   int thumbnailGeneration=-1;
   List projects=[];
+  bool projectsLoading=true,projectsFailed=false;
+  int projectRefreshEpoch=0;
+  final projectPreviews=_ProjectPreviews();
   int homeShelf=0, savedShelfVersion=0;
+  final homeBookmarks=List.generate(3,(_)=>_HomeShelfBookmark());
   Map looksBank={};
   Map tags={};
   final history=<Map<String,num>>[];
@@ -729,7 +733,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
       compactSendSummary(openingTransfer||busy||picking?null:editSendSummary),
       if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
-      if(busy||picking)const LinearProgressIndicator(minHeight:3),
+      if((busy||picking)&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:3),
       const SizedBox(height:8),
       Row(children:[
         sendShortcut('Replace',Icons.image_outlined,ready&&!openingTransfer?pick:null),
@@ -1231,7 +1235,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           IconButton(tooltip:tr('Settings'),
             icon:const Icon(Icons.settings_outlined),onPressed:busy||picking||catalog.isEmpty||returningHome?null:studio),
         titleSpacing:0,
-        title:editing?autoButton():values.isNotEmpty?Text(tr('Send photo')):GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
+        title:editing?autoButton():values.isNotEmpty?Text(tr('Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
+          child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
+            child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48),
+              child:const Align(alignment:AlignmentDirectional.centerStart,
+                child:Text('OpenReflection',maxLines:1,overflow:TextOverflow.ellipsis,
+                  style:TextStyle(fontWeight:FontWeight.w600)))))),
         actions:editing?[
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),
             onPressed:returningHome||openingTransfer?null:()=>step(true),icon:const Icon(Icons.redo_outlined)),
@@ -1256,7 +1265,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         Padding(padding:EdgeInsets.fromLTRB(editing?6:16,6,editing?6:16,16),
           child:editing?AbsorbPointer(absorbing:returningHome||openingTransfer,child:editorCanvas()):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:dashboard(context)),
-            if(busy||picking)const LinearProgressIndicator(minHeight:3),
+            if((busy||picking)&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:3),
             if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
           ])))));
 }
