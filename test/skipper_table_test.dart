@@ -88,4 +88,31 @@ void main(){
     catalog['animeCameraImport']=false;
     expect(sceneRecipe(names.first,catalog,base)!['Color'],40);
   });
+  test('Violet recipes are opt-in and select distinct stable dithers',(){
+    const names=['Violet Fidelity','Neon Balance','Neon Pop'];
+    final catalog=<String,dynamic>{
+      'Color':['Off','Standard','Skipper','Imported'],
+      'Profile':['Default','Anime','Skipper Balanced','Skipper Stronger Fills',
+        'Skipper Stock Approx','Skipper Night Portrait',...names],
+      'Dither':['Profile default','Official','Skipper Balanced','Skipper Stronger Fills',
+        'ErrorDiffusion Approx','Skipper Night Portrait',...names],
+      'animeCameraImport':true,
+    };
+    final base=editorDefaults(3)..addAll({'zoom':2,'@x0':17,'Strength':50,'Sharpening':1,'PC-98':1});
+    for(var i=0;i<names.length;i++){
+      final edit=sceneRecipe(names[i],catalog,base)!;
+      expect(edit['Profile'],6+i);
+      expect(edit['Dither'],6+i);
+      expect(edit['Color'],3);
+      expect(edit['Strength'],100);
+      for(final k in ['PC-98','Smart strength','Edge damping','Sharpening','Sharpness','Adaptive sharpening']){
+        expect(edit[k],0,reason:k);
+      }
+      expect(edit['zoom'],2);
+      expect(edit['@x0'],17);
+      expect(sceneRecipe(names[i],catalog,{...base,'Color':0})!['Color'],2);
+    }
+    expect(skipperAutoDrafts(catalog,base).map((e)=>e['Dither']),[2,3,4,1]);
+    expect(base['Strength'],50);
+  });
 }

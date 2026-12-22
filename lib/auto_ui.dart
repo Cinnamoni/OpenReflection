@@ -60,7 +60,7 @@ List<Map<String,num>> skipperAutoDrafts(Map catalog,Map<String,num> base){
   }
   final drafts=<Map<String,num>>[];
   for(final name in _skipperMethods.keys){
-    if(name==_skipperNightPortrait)continue; // opt-in skin correction, never an unsolicited Auto draft
+    if(name==_skipperNightPortrait||_neonProfiles.contains(name))continue; // opt-in corrections, never unsolicited Auto drafts
     final recipe=sceneRecipe(name,catalog,base);
     if(recipe!=null)drafts.add(recipe);
   }
