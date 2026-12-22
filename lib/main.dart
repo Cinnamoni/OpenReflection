@@ -19,6 +19,8 @@ part 'polish.dart';
 part 'lab.dart';
 part 'navigation.dart';
 part 'beginner.dart';
+part 'help.dart';
+part 'help_documents.dart';
 part 'catalog_names.dart';
 part 'sharing.dart';
 part 'organise.dart';

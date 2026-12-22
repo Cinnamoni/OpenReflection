@@ -3,6 +3,17 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  ..._helpTranslations,
+  'Illustrated beginner guides':'Illustrerte guider for nybegynnere',
+  'Step by step':'Trinn for trinn',
+  'Good to know':'Godt å vite',
+  'Important':'Viktig',
+  'Illustrations are examples, not actual panel output.':'Illustrasjonene er eksempler, ikke faktiske resultater på rammen.',
+  'Next guide':'Neste guide',
+  'Previous guide':'Forrige guide',
+  'All help guides':'Alle hjelpeguider',
+  'Search help':'Søk i hjelpen',
+  'No matching help guides':'Ingen samsvarende hjelpeguider',
   'Options':'Valg',
   'Color table':'Fargetabell',
   'Colour and dithering':'Farge og rastrering',

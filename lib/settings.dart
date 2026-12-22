@@ -33,6 +33,7 @@ class _WorkspaceState extends State<Workspace>{
   int get chartPage=>professionalCalibration&&firstCalibrationSheet!=null?1:0;
   _SettingsCategory? category;
   final searchController=TextEditingController();
+  final helpSearchController=TextEditingController();
   final searchFocus=FocusNode();
   final targetKey=GlobalKey();
   String query='';
@@ -43,7 +44,7 @@ class _WorkspaceState extends State<Workspace>{
     searchFocus.addListener(searchChanged);initialLoad();
   }
   void searchChanged(){if(mounted)setState((){});}
-  @override void dispose(){searchFocus.dispose();searchController.dispose();super.dispose();}
+  @override void dispose(){searchFocus.dispose();searchController.dispose();helpSearchController.dispose();super.dispose();}
   void openHit(_SettingsHit hit){
     searchFocus.unfocus();
     if(hit.page==_SettingsCategory.updates){
@@ -52,7 +53,7 @@ class _WorkspaceState extends State<Workspace>{
     _settingsRecent.removeWhere((r)=>r.page==hit.page&&r.label==hit.label);
     _settingsRecent.insert(0,hit);
     if(_settingsRecent.length>5)_settingsRecent.removeLast();
-    setState((){category=hit.page;target=null;});
+    setState((){category=hit.page;target=null;helpSearchController.clear();});
     if(hit.group.isNotEmpty){
       setState(()=>target=hit);
       WidgetsBinding.instance.addPostFrameCallback((_){
@@ -269,8 +270,8 @@ class _WorkspaceState extends State<Workspace>{
     subtitle:Text([tr(hit.page.title),if(hit.group.isNotEmpty)tr(hit.group)].join(' · ')),
     trailing:const Icon(Icons.chevron_right),onTap:()=>openHit(hit));
 
-  Widget row(IconData icon,String label,VoidCallback? action,{String? detail})=>
-    ListTile(leading:Icon(icon),title:Text(tr(label)),
+  Widget row(IconData icon,String label,VoidCallback? action,{String? detail,Key? key})=>
+    ListTile(key:key,leading:Icon(icon),title:Text(tr(label)),
       subtitle:detail==null?null:Text(tr(detail)),
       enabled:action!=null&&!loading,
       trailing:Icon(Icons.chevron_right,color:_secondaryText,size:22),onTap:loading?null:action);
@@ -299,7 +300,7 @@ class _WorkspaceState extends State<Workspace>{
       categoryTile(_SettingsCategory.reading,tr('EPUB, CBZ or PDF')),
     ]),
     section('Support',[
-      categoryTile(_SettingsCategory.help,tr('Getting started')),
+      categoryTile(_SettingsCategory.help,tr('Illustrated beginner guides')),
       categoryTile(_SettingsCategory.updates,tr('Check for updates')),
     ]),
   ];
@@ -525,10 +526,33 @@ class _WorkspaceState extends State<Workspace>{
           ]),
         ];
       case _SettingsCategory.help:
+        final showSearch=category==_SettingsCategory.help;
+        final helpQuery=showSearch?helpSearchController.text.trim():'';
+        final filtered=helpQuery.isNotEmpty;
+        bool matches(_HelpGuide guide)=>!filtered||guide.matches(helpQuery);
+        final count=_helpGroups.expand((group)=>group.guides).where(matches).length;
         return [
-          section('Guides',[
+          if(showSearch)Padding(padding:const EdgeInsets.only(bottom:14),child:TextField(
+            key:const ValueKey('help-search'),controller:helpSearchController,
+            onTapOutside:(_)=>FocusManager.instance.primaryFocus?.unfocus(),
+            decoration:InputDecoration(prefixIcon:const Icon(Icons.search),
+              hintText:tr('Search help'),suffixIcon:filtered?IconButton(tooltip:tr('Clear search'),
+                onPressed:()=>setState(helpSearchController.clear),icon:const Icon(Icons.close)):null,
+              filled:true,fillColor:surface,border:OutlineInputBorder(borderRadius:_cardRadius,borderSide:BorderSide.none)),
+            onChanged:(_)=>setState(()=>target=null))),
+          if(!filtered)section('Guides',[
             row(Icons.school_outlined,'Getting started',()=>playTour(context)),
-          ]),
+          ],description:'Illustrated beginner guides'),
+          if(filtered&&count==0)Padding(padding:const EdgeInsets.all(20),
+            child:Text(tr('No matching help guides'),textAlign:TextAlign.center)),
+          for(final guideGroup in _helpGroups)
+            section(guideGroup.title.en,[
+              for(int i=0;i<guideGroup.guides.length;i++)
+                if(matches(guideGroup.guides[i]))
+                  row(guideGroup.guides[i].icon,guideGroup.guides[i].title.en,
+                    (){FocusManager.instance.primaryFocus?.unfocus();openPage<void>(context,_HelpDocumentPage(guideGroup,i));},
+                    detail:guideGroup.guides[i].summary.en,key:ValueKey('help-guide-${guideGroup.guides[i].id}')),
+            ]),
         ];
       case _SettingsCategory.updates:
         return [section('Software updates',[row(Icons.system_update_outlined,'Check for updates',()=>openPage(context,const SoftwareUpdates()))])];
@@ -536,7 +560,7 @@ class _WorkspaceState extends State<Workspace>{
   }
 
   void backToIndex(){
-    if(!loading&&category!=null)setState((){category=null;target=null;query='';searchController.clear();});
+    if(!loading&&category!=null)setState((){category=null;target=null;query='';searchController.clear();helpSearchController.clear();});
   }
 
   @override Widget build(BuildContext context){
