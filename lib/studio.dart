@@ -156,10 +156,9 @@ class _LibraryGridState extends State<LibraryGrid>{
         widget.onListLoaded?.call(result);
       }
     }catch(_){
-      if(mounted){
-        setState(()=>listFailed=true);
-        if(files!=null)notice(context,tr('Could not load photos'));
-      }
+      // Retain the last successful index, but keep the error and retry on
+      // screen rather than relying on a short-lived notification.
+      if(mounted)setState(()=>listFailed=true);
     }finally{if(mounted)setState(()=>refreshing=false);}
   }
   void changed(){
@@ -219,7 +218,7 @@ class _LibraryGridState extends State<LibraryGrid>{
       appBar:AppBar(title:Text(tr(widget.stars?'Favourites':'Sent photos')),actions:[
         IconButton(tooltip:tr('Refresh photos'),onPressed:enabled?load:null,icon:const Icon(Icons.refresh_rounded)),
       ]),
-      body:data==null?listFailed?
+      body:data==null||(data.isEmpty&&(listFailed||refreshing))?listFailed?
         status(Icons.error_outline,'Could not load photos','Please try again.',retry:true):
         const Center(child:CircularProgressIndicator()):
         data.isEmpty?status(widget.stars?Icons.favorite_border:Icons.history_outlined,
@@ -250,6 +249,17 @@ class _LibraryGridState extends State<LibraryGrid>{
                 label:Text(tr(oldestFirst?'Oldest first':'Newest first')))),
             ])),
             if(refreshing)const LinearProgressIndicator(minHeight:2),
+            if(listFailed)Semantics(key:const ValueKey('saved-library-refresh-error'),liveRegion:true,
+              child:Container(margin:const EdgeInsets.only(bottom:8),
+                padding:const EdgeInsets.symmetric(horizontal:10,vertical:4),
+                decoration:BoxDecoration(color:surface,border:Border.all(color:_hairline),borderRadius:_panelRadius),
+                child:Row(children:[
+                  Icon(Icons.error_outline,color:Theme.of(context).colorScheme.error,size:20),
+                  const SizedBox(width:8),
+                  Expanded(flex:2,child:Text(tr('Could not load photos'),
+                    style:Theme.of(context).textTheme.bodyMedium)),
+                  Flexible(child:TextButton(onPressed:enabled?load:null,child:Text(tr('Retry')))),
+                ]))),
             Expanded(child:GridView.builder(
               key:const ValueKey('saved-library-grid'),controller:scroll,
               padding:const EdgeInsets.only(bottom:16),itemCount:ordered.length,

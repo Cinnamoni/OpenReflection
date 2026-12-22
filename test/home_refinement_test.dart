@@ -1435,4 +1435,58 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 
+  for(final code in ['en','fr','ar']){
+    testWidgets('Saved library failed refresh keeps photos and persistent retry: $code',(tester)async{
+      var names=['old.e13','keep.e13'];
+      size(tester,const Size(320,780),scale:1.8);
+      mock(code:code,savedNames:(_)=>List.of(names),failListCall:3);
+      app.main();await tester.pumpAndSettle();
+      final fav=find.byKey(const ValueKey('home-favourites'));
+      final scroll=find.descendant(of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first;
+      if(fav.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(fav,120,scrollable:scroll);
+      await tester.ensureVisible(fav);await tester.pumpAndSettle();
+      await tester.tap(fav);await tester.pumpAndSettle();
+      final all=find.text(app.tr('View all'));
+      if(all.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(all,120,scrollable:scroll);
+      await tester.ensureVisible(all);await tester.pumpAndSettle();await tester.tap(all);await tester.pumpAndSettle();
+      final keep=find.byKey(const ValueKey('saved-library-photo-keep.e13'));
+      expect(keep,findsOneWidget);
+      await tester.tap(find.byTooltip(app.tr('Refresh photos')));await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds:10));await tester.pumpAndSettle();
+      final error=find.byKey(const ValueKey('saved-library-refresh-error'));
+      expect(error,findsOneWidget);
+      expect(find.text(app.tr('Could not load photos')),findsOneWidget);
+      expect(find.byKey(const ValueKey('saved-library-photo-old.e13')).hitTestable(),findsOneWidget);
+      final grid=find.byKey(const ValueKey('saved-library-grid'));
+      expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,2);
+      expect(tester.getSize(grid).height,greaterThan(100));
+      names=['new.e13','keep.e13'];
+      await tester.tap(find.descendant(of:error,matching:find.text(app.tr('Retry'))));await tester.pumpAndSettle();
+      expect(error,findsNothing);
+      expect(find.byKey(const ValueKey('saved-library-photo-new.e13')),findsOneWidget);
+      expect(calls.where((c)=>c.method=='thumb'&&c.arguments['name']=='keep.e13').length,1);
+      await tester.tap(find.byType(BackButton));await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-saved-photo-new.e13')),findsOneWidget);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('A failed empty-library refresh is not reported as an empty collection',(tester)async{
+    var names=<String>[];
+    size(tester,const Size(390,844));mock(savedNames:(_)=>List.of(names),failListCall:3);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    expect(find.text('No favourites yet'),findsOneWidget);
+    await tester.tap(find.byTooltip('Refresh photos'));await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds:10));await tester.pumpAndSettle();
+    expect(find.text('Could not load photos'),findsOneWidget);
+    expect(find.text('No favourites yet'),findsNothing);
+    names=['new.e13'];
+    await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('saved-library-photo-new.e13')),findsOneWidget);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-saved-photo-new.e13')),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
 }
