@@ -30,6 +30,7 @@ Each picture needs a new tap. NFC finds the frame; Bluetooth sends the image. Yo
 
 - **Choose the look new photos start with.** On 2.62 or later, open **Settings → Editor & rendering → Default profile**. New installs start with **Skipper Balanced**; changing the default won’t affect saved projects.
 - **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Illustration** (called **Skipper Anime** before 2.63).
+- **Return to a saved project.** Tap **Home** in the editor, then open **Library → Recent**. Choose **Continue editing** to resume your latest project or **Manage** to find another.
 - **Try another format.** Select **Create collage** on the home screen, or open a book from Settings to send a single page.
 - **Go further when you need to.** Use **Tools → Switch to Pro Edit** for more controls. You don’t need to import a colour table or calibrate your camera to send your first photo.
 
