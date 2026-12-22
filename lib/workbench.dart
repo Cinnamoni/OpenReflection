@@ -243,11 +243,20 @@ extension _Workbench on _StudioState {
       // after navigating home. The source and current edit were saved first.
       invalidate();
       projectSaveTimer?.cancel();
+      final sourceEpoch=original!=null&&original!.length>3?original![3] as int:null;
       setState((){project='';values={};history.clear();future.clear();reference=null;referenceSettings=null;
-        original=null;texture=null;proof=null;ideas=[];miniatures.clear();editing=false;homeShelf=0;
+        original=null;texture=null;proof=null;ideas=[];miniatures.clear();optionCache.clear();editing=false;homeShelf=0;
+        completedThumbnail=null;savedProjectThumbnail=null;savedProjectKey=null;savedProjectState=null;
+        thumbnailGeneration=-1;
         // Review, Lab and export routes can add saved images while editing.
         savedShelfVersion++;
         busy=false;failed=false;dragging=false;gpu=false;});
+      // The saved project is authoritative; no reason to retain its decoded
+      // image, native proof buffers or editor textures while browsing Home.
+      if(sourceEpoch!=null)try{
+        await bridge.invokeMethod<bool>('releaseSource',sourceEpoch);
+      }on PlatformException{/* Older hosts can keep their working source. */}
+      on MissingPluginException{/* Compatible with an older native bridge. */}
       await refreshProjects();await load();
     }finally{if(mounted)setState(()=>returningHome=false);}
   }
