@@ -10,6 +10,9 @@ final class PreviewScheduler {
     static final int ADJUST=0, PROOF=1, SCORE=2, TILE=3, PROJECT=4;
     private final PriorityQueue<Job> queue=new PriorityQueue<>(
         Comparator.comparingInt((Job j)->j.priority).thenComparingLong(j->j.order));
+    // Cleanup is not a preview request: it must survive cancelAll and execute
+    // before the next job, never concurrently with the lane's active buffers.
+    private final ArrayDeque<Runnable> maintenance=new ArrayDeque<>();
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private Job active;
     private boolean draining,closed;
@@ -33,6 +36,11 @@ final class PreviewScheduler {
         queue.add(new Job(priority,sequence++,channel,task,discard));
         if(!draining){draining=true;worker.execute(this::drain);}
     }
+    synchronized void maintain(Runnable task){
+        if(closed)return;
+        maintenance.add(task);
+        if(!draining){draining=true;worker.execute(this::drain);}
+    }
     synchronized void cancelAll(){cancelMatching(key->true);}
     synchronized void cancelPrefix(String prefix){cancelMatching(key->key!=null&&key.startsWith(prefix));}
     private void cancelMatching(Predicate<String> matches){
@@ -47,10 +55,13 @@ final class PreviewScheduler {
     private void drain(){
         while(true){
             Job job;
+            Runnable cleanup;
             synchronized(this){
-                job=queue.poll();active=job;
-                if(job==null){draining=false;return;}
+                cleanup=maintenance.poll();
+                job=cleanup==null?queue.poll():null;active=job;
+                if(job==null&&cleanup==null){draining=false;return;}
             }
+            if(cleanup!=null){cleanup.run();continue;}
             // Every queued job either executes once or completes via discard.
             try{
                 if(job.cancelled)job.discard.run();
