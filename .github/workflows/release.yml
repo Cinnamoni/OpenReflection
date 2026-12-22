@@ -28,6 +28,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: bash scripts/test-java.sh
+        env:
+          OR_JAVA_TEST_WORKERS: ${{ github.event_name == 'pull_request' && '2' || '1' }}
 
   flutter-tests:
     runs-on: ubuntu-24.04
@@ -78,7 +80,7 @@ jobs:
           OR_VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           set -euo pipefail
-          flutter build apk --no-pub --release --no-shrink --target-platform android-arm64 --verbose
+          flutter build apk --no-pub --release --no-shrink --target-platform android-arm64
           cp build/app/outputs/flutter-apk/app-release.apk candidate.apk
           cmp <(unzip -p candidate.apk org/openreflection/handoff/skipper.bin) android/app/src/main/resources/org/openreflection/handoff/skipper.bin
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
