@@ -30,11 +30,13 @@ Each picture needs a new tap. NFC finds the frame; Bluetooth sends the image. Yo
 
 - **Choose the look new photos start with.** On 2.62 or later, open **Settings → Editor & rendering → Default profile**. New installs start with **Skipper Balanced**; changing the default won’t affect saved projects.
 - **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Illustration** (called **Skipper Anime** before 2.63).
-- **Return to a saved project.** Tap **Home** in the editor, then open **Library → Recent**. Tap a project to reopen it, or choose **Continue editing** for the latest one. In **Manage**, version 2.68 or later shows your 24 most recent projects first. Tap **View all** for older projects; they aren’t deleted.
+- **Return to a saved project.** Tap **Home** in the editor, then open **Library → Recent**. Tap a project to reopen it, or choose **Continue editing** for the latest one. In **Manage**, version 2.68 or later shows your 24 most recent projects first. Tap **View all** to see older saved projects.
 - **Keep a project easy to find.** On 2.71 or later, open a project’s **⋮** menu in **Recent** and choose **Favourite**. Use the **Favourites** filter in **Manage** to find starred projects.
 - **Try another format.** Select **Create collage** on the home screen, or open a book from Settings to send a single page.
 - **Already use the Reflection Frame app?** Turn on **Settings → Reflection Frame support**. If OpenReflection recognises the installed app’s colour table, try **Profile → Reflection Original**. See [Use Reflection Frame calibrations](#use-reflection-frame-calibrations).
 - **Go further when you need to.** Use **Tools → Switch to Pro Edit** for more controls. You don’t need to import a colour table or calibrate your camera to send your first photo.
+
+**Optional storage limit (2.72 or later):** **Settings → Photo library → Auto-delete old projects** is off by default. If you set a limit, saving a new project can permanently delete the oldest non-favourite projects above that limit. Favourites don’t count toward the limit. Original photos and sent copies aren’t touched by this setting.
 
 ## Troubleshooting
 
