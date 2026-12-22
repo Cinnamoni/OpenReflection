@@ -495,7 +495,7 @@ class _WorkspaceState extends State<Workspace>{
           section('Photos',[
             for(final star in [true,false])
               row(star?Icons.favorite_border:Icons.history_outlined,
-                star?'Favourites':'Sent photos',()=>openPage(context,LibraryGrid(star))),
+                star?'Favourites':'Sent photos',()=>openPage(context,LibraryGrid(star,otherDevice:settings['hardware']=='other'))),
           ]),
           section('Storage',[
             toggle('keep','Keep sent photos',Icons.save_outlined,

@@ -12,7 +12,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
+  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
     calls.clear();
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -23,7 +23,7 @@ void main(){
           for(int i=2;i<count;i++)'p$i':{'name':'Illustration ${i+1}',
             if(olderTags&&i==count-1)'album':'Archived artwork',
             if(olderTags&&i==count-1)'star':true}})};
-      if(call.method=='settings')return {'presets':'{}','hardware':'skipper','appearance':mode};
+      if(call.method=='settings')return {'presets':'{}','hardware':hardware,'appearance':mode};
       if(call.method=='projects'){
         projectLists++;
         if(projectLists==failProjectListCall){
@@ -1200,6 +1200,47 @@ void main(){
     expect(find.text('No favourites yet'),findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('home-sent')));await tester.pumpAndSettle();
     expect(find.text('No sent photos yet'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  for(final hasHistory in [false,true]){
+    testWidgets('Other mode explains Sent without hiding direct transfer history (history: $hasHistory)',(tester)async{
+      size(tester,const Size(390,844));mock(hardware:'other',saved:hasHistory,savedCount:20);
+      app.main();await tester.pumpAndSettle();
+      final fav=find.byKey(const ValueKey('home-favourites'));
+      final sent=find.byKey(const ValueKey('home-sent'));
+      final note=find.byKey(const ValueKey('home-direct-sent-only'));
+      final detail=find.text('Shared images are not added to Sent. Save a prepared photo to Favourites for quick access.');
+      await tester.tap(fav);await tester.pumpAndSettle();
+      expect(note,findsNothing);
+      await tester.tap(sent);await tester.pumpAndSettle();
+      expect(note,findsOneWidget);
+      expect(detail,hasHistory?findsNothing:findsOneWidget);
+      expect(find.text('Photos sent to your frame appear here.'),findsNothing);
+      await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('library-direct-sent-only')),hasHistory?findsOneWidget:findsNothing);
+      if(hasHistory){
+        expect(find.text('20 photos'),findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('saved-library-photo-s0.e13')));await tester.pumpAndSettle();
+        expect(find.text('Share image'),findsOneWidget);
+        expect(calls.where((c)=>c.method=='send'||c.method=='sharePhoto'),isEmpty);
+      }else expect(detail,findsOneWidget);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Other Sent guidance fits narrow Bokmål layout at large text',(tester)async{
+    size(tester,const Size(320,700),scale:1.8);mock(hardware:'other',nb:true,savedCount:20);
+    app.main();await tester.pumpAndSettle();
+    final tab=find.byKey(const ValueKey('home-sent'));
+    final scrollable=find.descendant(of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first;
+    if(tab.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(tab,120,scrollable:scrollable);
+    await tester.ensureVisible(tab);await tester.pumpAndSettle();await tester.tap(tab);await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-direct-sent-only')),findsOneWidget);
+    final view=find.text('Vis alle');
+    if(view.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(view,120,scrollable:scrollable);
+    await tester.ensureVisible(view);await tester.pumpAndSettle();await tester.tap(view);await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('library-direct-sent-only')),findsOneWidget);
+    expect(find.text('Kun direkte sendinger'),findsOneWidget);
+    expect(find.byKey(const ValueKey('saved-library-grid')),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
   for(final mode in ['Dark','Light','OLED']){

@@ -630,6 +630,8 @@ const _nb=<String,String>{
   'No sent photos yet':'Ingen sendte bilder ennå','Saved photo':'Lagret bilde',
   'Save a favourite from a photo preview.':'Lagre en favoritt fra forhåndsvisningen.',
   'Photos sent to your frame appear here.':'Bilder sendt til rammen vises her.',
+  'Direct sends only':'Kun direkte sendinger',
+  'Shared images are not added to Sent. Save a prepared photo to Favourites for quick access.':'Delte bilder legges ikke til i Sendte. Lagre et klargjort bilde i Favoritter for rask tilgang.',
   'Refresh photos':'Oppdater bilder','photo':'bilde','photos':'bilder',
   'Newest first':'Nyeste først','Oldest first':'Eldste først','Photo options':'Bildevalg',
   'Delete this saved photo?':'Slette dette lagrede bildet?',

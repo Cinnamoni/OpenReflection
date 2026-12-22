@@ -329,16 +329,19 @@ class _HomeSavedCache {
   void forgetThumbnail(String name){previews.remove(name);ready.remove(name);}
 }
 
+const _otherSentOnly='Direct sends only';
+const _otherSentEmpty='Shared images are not added to Sent. Save a prepared photo to Favourites for quick access.';
+
 /// Saved-photo shelf loads only when selected. The complete collection remains
 /// available through View all, with the same review and send workflow.
 class _HomeSavedPhotos extends StatefulWidget {
-  final bool stars,enabled;
+  final bool stars,enabled,otherDevice;
   final double tileWidth;
   final ValueChanged<String> onPhoto;
   final _HomeShelfBookmark bookmark;
   final _HomeSavedCache cache;
   final int revision;
-  const _HomeSavedPhotos({super.key,required this.stars,required this.tileWidth,required this.enabled,
+  const _HomeSavedPhotos({super.key,required this.stars,required this.otherDevice,required this.tileWidth,required this.enabled,
     required this.onPhoto,required this.bookmark,required this.cache,required this.revision});
   @override State<_HomeSavedPhotos> createState()=>_HomeSavedPhotosState();
 }
@@ -360,7 +363,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
     final files=(state.connectionState==ConnectionState.done?state.data:widget.cache.resolved)??[];
     if(files.isEmpty){widget.bookmark.reset();return _HomeLibraryMessage(icon:widget.stars?Icons.favorite_border:Icons.history_outlined,
       title:widget.stars?'No favourites yet':'No sent photos yet',
-      detail:widget.stars?'Save a favourite from a photo preview.':'Photos sent to your frame appear here.');}
+      detail:widget.stars?'Save a favourite from a photo preview.':widget.otherDevice?_otherSentEmpty:'Photos sent to your frame appear here.');}
     final decodeWidth=(widget.tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     return _HomeArtworkShelf(
         storageId:'saved-${widget.stars}',bookmark:widget.bookmark,ids:files,

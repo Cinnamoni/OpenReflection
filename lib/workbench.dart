@@ -313,12 +313,14 @@ extension _Workbench on _StudioState {
       Text(tr('Library'),style:theme.textTheme.titleLarge),
       if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
         key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
+      if(homeShelf==2&&hardware=='other')Text(tr(_otherSentOnly),
+        key:const ValueKey('home-direct-sent-only'),style:theme.textTheme.bodySmall),
     ]);
     final Widget? libraryAction=homeShelf==0?
       projects.isEmpty?null:TextButton(onPressed:projectEnabled?manage:null,child:Text(tr('Manage'))):
       TextButton(onPressed:enabled?()async{
         final cache=homeSavedCaches[homeShelf-1],revision=savedShelfVersion;
-        await openPage<void>(context,LibraryGrid(homeShelf==1,
+        await openPage<void>(context,LibraryGrid(homeShelf==1,otherDevice:hardware=='other',
           warmPreviews:()=>cache.warmPreviews(revision),
           onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
       }:null,child:Text(tr('View all')));
@@ -335,7 +337,7 @@ extension _Workbench on _StudioState {
         const SizedBox(height:10),
         if(homeShelf!=0)
           _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion'),
-            stars:homeShelf==1,tileWidth:tileWidth,enabled:enabled,bookmark:homeBookmarks[homeShelf],
+            stars:homeShelf==1,otherDevice:hardware=='other',tileWidth:tileWidth,enabled:enabled,bookmark:homeBookmarks[homeShelf],
             cache:homeSavedCaches[homeShelf-1],revision:savedShelfVersion,
             onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))
         else...[
