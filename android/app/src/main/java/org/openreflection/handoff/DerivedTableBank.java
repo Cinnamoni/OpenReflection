@@ -4,18 +4,16 @@ package org.openreflection.handoff;
 import java.util.Arrays;
 
 /** All derivative slots refer to exactly one calibration snapshot.
- * OFFICIAL > MY_FRAME > STANDARD; standalone tables keep their own identity.
+ * MY_FRAME > SKIPPER; standalone tables keep their own identity.
  * Only materialize a requested grid (Adaptive needs five sibling grids).
  */
 final class DerivedTableBank {
-    static final int OFFICIAL=16, MY_FRAME=39;
+    static final int MY_FRAME=39;
     final Panel base;
     final String baseName;
     private final int[] samples;
-    private OpenInk legacyCorrection;
-    synchronized boolean matches(int[] measured,Panel official,Panel imported){
+    synchronized boolean matches(int[] measured,Panel imported){
         return Arrays.equals(samples,validSamples(measured)?measured:null)
-            &&current.panels[SpectraLooks.slot(OFFICIAL)]==official
             &&current.panels[SpectraLooks.slot(35)]==imported;
     }
     private PanelBank current;
@@ -27,34 +25,25 @@ final class DerivedTableBank {
         return true;
     }
 
-    static String baseName(boolean official,boolean measured){
-        return official?"Official":measured?SpectraLooks.MY_FRAME:"Standard";
+    static String baseName(boolean measured){
+        return measured?SpectraLooks.MY_FRAME:Skipper.NAME;
     }
 
     static String baseName(Panel[] panels){
-        return baseName(panels[SpectraLooks.slot(OFFICIAL)]!=null,
-            panels[SpectraLooks.slot(MY_FRAME)]!=null);
+        return baseName(panels[SpectraLooks.slot(MY_FRAME)]!=null);
     }
 
-    DerivedTableBank(int[] measured,Panel official,Panel imported){
+    DerivedTableBank(int[] measured,Panel imported){
         samples=validSamples(measured)?measured.clone():null;
-        Panel standard=Prism.base();
-        Panel camera=samples==null?null:standard.cameraTable(samples);
-        base=official!=null?official:camera!=null?camera:standard;
-        baseName=baseName(official!=null,camera!=null);
+        Panel skipper=Skipper.table();
+        Panel camera=samples==null?null:Prism.base().cameraTable(samples);
+        base=camera!=null?camera:skipper;
+        baseName=baseName(camera!=null);
         Panel[] slots=new Panel[SpectraLooks.names.length+9];
-        slots[0]=standard;
-        slots[SpectraLooks.slot(OFFICIAL)]=official;
-        if(official!=null)slots[SpectraLooks.slot(33)]=official.enhancedOfficial();
+        slots[0]=skipper; // legacy native slot; Flutter exposes only ID 40
         slots[SpectraLooks.slot(35)]=imported;
         slots[SpectraLooks.slot(MY_FRAME)]=camera;
         current=new PanelBank(slots);
-    }
-
-    private OpenInk legacyCorrection(){
-        if(samples==null||Arrays.equals(samples,Studio.PAPER))return null;
-        if(legacyCorrection==null)legacyCorrection=new OpenInk(samples);
-        return legacyCorrection;
     }
 
     private void fill(Panel[] slots,int i){
@@ -64,12 +53,7 @@ final class DerivedTableBank {
             Panel[] family=Arrays.copyOf(slots,6);
             family[0]=base;
             slots[i]=Panel.adaptive(family);
-        }else if(i>=1&&i<=13)slots[i]=base.derive(i);
-        else if(i==14)slots[i]=slots[0].lazyStyle(14,legacyCorrection());
-        else if(i==SpectraLooks.STANDARD_PLUS)slots[i]=Panel.standardPlus(legacyCorrection());
-        else if(i==SpectraLooks.slot(34))slots[i]=Dke133.TABLE;
-        else if(i==SpectraLooks.slot(37))slots[i]=CommunityPalettes.painter();
-        else if(i==SpectraLooks.slot(38))slots[i]=CommunityPalettes.esp32();
+        }else if(i>=1&&i<=14)slots[i]=base.derive(i);
         else if(i==SpectraLooks.slot(Skipper.ID))slots[i]=Skipper.table();
     }
 

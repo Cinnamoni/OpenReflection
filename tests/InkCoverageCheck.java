@@ -25,7 +25,8 @@ class InkCoverageCheck {
         throw new AssertionError("Non-ink output");
     }
     static void calibrated(){
-        Panel[] bank=OpenInk.tables(null);
+        // Keep the original coverage benchmark on its reference calibration.
+        Panel[] bank={Prism.base()};
         int[] samples={0xff41cfff,0xffb575b1,0xffecd16f,0xff5b6f84,0xffc696be,0xff508240,0xfff5c9aa,0xffee4444};
         int[] patch=new int[19200];
         for(int mode:new int[]{0,1,2,3,4,9,11,12,13,17,18,20,25,34,38,39,40,41,42,Look.REGIONAL,Look.ORDERED}){

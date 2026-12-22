@@ -51,8 +51,7 @@ public class Main extends Activity {
  private volatile Panel[] profiles=new Panel[Main.labels.length];
  static final String[] labels=SpectraLooks.labels();
  private void loadProfile(){
-  Panel official=CalibrationPreferences.read(this).getBoolean("officialSupport",false)?InstalledFrame.load(this):null;
-  Panel[] next=OpenInk.tables(calibrated?paper:null,official);
+  Panel[] next=OpenInk.tables(calibrated?paper:null);
   profiles=next;
   panel=next[0];
  }
@@ -1970,6 +1969,7 @@ public class Main extends Activity {
    else line(options,"Choose a texture to adjust its strength",14).setGravity(Gravity.CENTER);
   }else if(tab==5){
    for(int i=-1;i<profiles.length;i++){
+    if(i>=0&&profiles[i]==null)continue;
     State opt=state.copy();opt.selectTable(i);
     boolean available=i<0||profiles[i]!=null;
     card(cards,i<0?"OFF":SpectraLooks.label(i,profiles),opt,state.calibration==i,batch,group,px,crop,second);

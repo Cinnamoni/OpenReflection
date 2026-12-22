@@ -13,6 +13,8 @@ The public repository began with Alpha 15. Its original implementation remains i
 
 The official APK was unavailable for a side-by-side audit. A code rewrite cannot establish the legal basis of historical decompilation or certify every contribution. Maintain a record of independently obtained measurements, test conditions and permissions. Revisit any disputed material before redistributing it.
 
-## Optional installed-app calibration
+## Phase 1 calibration cleanup
 
-The earlier OpenReflection compatibility record for Reflection Frame 1.5.5 identifies the six-colour Default v2 asset and its SHA-256 fingerprint. InstalledFrame uses Android package visibility and PackageManager resources to read that single data file locally. The repository contains a format adapter, fingerprint and synthetic tests. It contains no vendor table or executable code from that package. The dependency audit pins the adapter and manifest. Presets store an index only. No claim of official affiliation or exact renderer parity is made.
+The earlier optional installed-app adapter, manufacturer table interpolation, and built-in third-party calibration generation were removed from the active source tree. Skipper's independent measured LUT is retained byte-for-byte. Internal Prism reference math used for calibration and rendering regression tests remains; it is not a selectable colour table. Generic LUT import/export remains available for data users are entitled to use.
+
+This cleanup does not rewrite Git history or establish the legal status of older transport work or releases.

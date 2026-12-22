@@ -12,7 +12,7 @@ void main(){
     expect(colour['Tone and colour'],['Table brightness 40','Saturation']);
     expect(colour['Advanced colour']!.take(2),['OLED lift','Mixer']);
     expect(app.editorOptionControls('Color','Adaptive',color:0)['Tone and colour'],['Saturation']);
-    expect(app.editorOptionControls('Color','Adaptive',color:32)['Tone and colour'],['Table brightness 32','Saturation']);
+    expect(app.editorOptionControls('Color','Adaptive',color:32)['Tone and colour'],['Saturation']);
   });
 
   test('Dithering controls follow capabilities and their switches',(){

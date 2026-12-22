@@ -7,14 +7,6 @@ final class Prism {
 
     static Panel base(){return Holder.TABLE;}
 
-    static Panel[] append(Panel[] local,Panel official){
-        // Reserve both Official slots, even on a fresh install.
-        Panel[] all=java.util.Arrays.copyOf(local,local.length+2);
-        all[local.length]=official;
-        if(official!=null)all[local.length+1]=official.enhancedOfficial();
-        return all;
-    }
-
     // Ease into channel limits so saturated gradients retain their shading.
     private static int channel(int value,double offset){
         if(offset==0)return value;

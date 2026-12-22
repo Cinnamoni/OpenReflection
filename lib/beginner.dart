@@ -1,11 +1,8 @@
 part of 'main.dart';
 
 const _colourGuides={
-  'Paperlesspaper DKE 13.3':'DKE 13.3 camera measurements published by Paperlesspaper.',
-  'PhotoPainter':'Match six primary inks using PhotoPainter’s weighted colour and brightness formula.',
-  'My Frame':'Camera measurements applied to Prism 6. Change measurements in Settings.',
+  'My Frame':'Personal camera measurements. Change measurements in Settings.',
   'Skipper':'Independent Skipper camera calibration with smoother gradients and preserved midtone detail.',
-  'ESP32 Spectra E6':'Use the six BMP colours from shi-314 with local dithering.',
   'Skin Natural':'Soften red and yellow casts while preserving skin detail.',
   'Amber Light':'Enrich gold and orange in warm midtones.',
   'Leaf Green':'Separate yellow greens from deep forest greens.',
@@ -16,8 +13,6 @@ const _colourGuides={
   'Reduced':'Match base colours to nearby mixes of up to three inks.',
   'Adaptive':'Blend six styles across the image using local colour, light and detail.',
   'Imported':'Use your local Spectra 6 .bin colour table.',
-  'Standard+':'Open up shadows, retain dark colours and smooth gradients.',
-  'Standard':'Original Prism 6 colours with deep shadows and rich reds.',
   'Portrait Soft':'Gentle contrast for warm, natural skin tones.',
   'Landscape':'Stronger greens and blues for foliage, sea and sky.',
   'Cel Colour':'Bold reds, pinks and violets for illustrated artwork.',

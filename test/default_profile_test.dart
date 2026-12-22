@@ -6,10 +6,10 @@ import 'package:openreflection_flutter/main.dart' as app;
 
 Map<String,dynamic> catalog(){
   final colors=List<String>.filled(41,'');
-  colors[0]='Off';colors[1]='Standard';colors[16]='Official';colors[40]='Skipper';
-  return {'Profile':['Default','Anime','Cel Shade','Skipper Balanced','Official','Retired'],
+  colors[0]='Off';colors[40]='Skipper';
+  return {'Profile':['Default','Anime','Cel Shade','Skipper Balanced','',''],
     'Color':colors,'Dither':['Profile default','Skipper Balanced','Official'],
-    'defaultColor':1,'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+    'defaultColor':40,'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
     'full':[1]};
 }
 
@@ -18,7 +18,7 @@ void main(){
     final c=catalog();
     final profile=app.preferredOpeningProfile({});
     expect(profile,'Skipper Balanced');
-    final base=app.editorDefaults(1);
+    final base=app.editorDefaults(40);
     final edit=app.openingPhotoDefaults(c,profile);
     expect(edit,app.sceneRecipe(profile,c,base));
     expect(edit['Profile'],3);
@@ -33,16 +33,16 @@ void main(){
   test('Explicit choices are by name and startup colour overrides remain compatible',(){
     final c=catalog();
     expect(app.preferredOpeningProfile({'calibrationOff':true}),'Default');
-    expect(app.preferredOpeningProfile({'startOfficial':true,'officialAvailable':true}),'Default');
+    expect(app.preferredOpeningProfile({'startOfficial':true,'officialAvailable':true}),'Skipper Balanced');
     expect(app.preferredOpeningProfile({'startOfficial':true,'officialAvailable':false}),'Skipper Balanced');
     expect(app.preferredOpeningProfile({'defaultProfile':'Anime','calibrationOff':true}),'Anime');
-    expect(app.openingPhotoDefaults(c,'Default'),app.editorDefaults(1));
+    expect(app.openingPhotoDefaults(c,'Default'),app.editorDefaults(40));
     final anime=app.openingPhotoDefaults(c,'Anime');
     expect(anime['Profile'],1);
     expect(anime['Dither'],0);
     expect(anime['Strength'],85);
     expect(app.openingPhotoDefaults(c,'Cel Shade')['Strength'],100);
-    c['Profile']=['Default','Cel Shade','Anime','Skipper Balanced','Official'];
+    c['Profile']=['Default','Cel Shade','Anime','Skipper Balanced',''];
     expect(app.openingPhotoDefaults(c,'Anime')['Profile'],2);
     c['defaultColor']=0;
     expect(app.openingPhotoDefaults(c,'Default')['Color'],0);
@@ -50,23 +50,23 @@ void main(){
   });
   test('Unavailable recipes fall back without modifying the saved preference',(){
     final c=catalog();
-    expect(app.openingProfileChoices(c),['Default','Official','Anime','Skipper Balanced','Cel Shade']);
+    expect(app.openingProfileChoices(c),['Default','Anime','Skipper Balanced','Cel Shade']);
     c['Dither']=['Profile default','Official'];
     expect(app.openingProfileChoices(c),isNot(contains('Skipper Balanced')));
-    expect(app.openingPhotoDefaults(c,'Skipper Balanced'),app.editorDefaults(1));
+    expect(app.openingPhotoDefaults(c,'Skipper Balanced'),app.editorDefaults(40));
     (c['Color'] as List)[16]='';
     expect(app.openingProfileChoices(c),isNot(contains('Official')));
-    expect(app.openingPhotoDefaults(c,'Official'),app.editorDefaults(1));
-    expect(app.openingPhotoDefaults(c,'Retired'),app.editorDefaults(1));
-    expect(app.openingPhotoDefaults(c,'Unknown'),app.editorDefaults(1));
-    expect(app.preferredOpeningProfile({'defaultProfile':'Official'}),'Official');
+    expect(app.openingPhotoDefaults(c,'Official'),app.editorDefaults(40));
+    expect(app.openingPhotoDefaults(c,'Retired'),app.editorDefaults(40));
+    expect(app.openingPhotoDefaults(c,'Unknown'),app.editorDefaults(40));
+    expect(app.preferredOpeningProfile({'defaultProfile':'Official'}),'Skipper Balanced');
   });
   test('An explicitly supplied saved look overrides startup without inheriting its recipe',(){
     final c=catalog();
-    final look=<String,num>{'Color':1,'Brightness':12,'Profile':1,'Dither':0};
+    final look=<String,num>{'Color':40,'Brightness':12,'Profile':1,'Dither':0};
     final edit=app.openingPhotoDefaults(c,'Skipper Balanced',look:look);
-    expect(edit,{...app.editorDefaults(1),...look});
-    expect(edit['Edge damping'],app.editorDefaults(1)['Edge damping']);
+    expect(edit,{...app.editorDefaults(40),...look});
+    expect(edit['Edge damping'],app.editorDefaults(40)['Edge damping']);
     expect(look.length,4);
   });
   testWidgets('Choose and persist a default profile without changing the current edit',(tester)async{

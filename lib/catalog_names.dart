@@ -4,15 +4,11 @@ part of 'main.dart';
 const _catalogNames={
   'Profile':{
     'Default':'Classic',
-    'Standard+':'Prism Enhanced',
-    'Paperless':'Paperless DKE',
-    'Official':'Reflection Original',
     'Anime':'Anime Classic',
     'Skipper Anime':'Skipper Illustration',
     'Skipper Balanced':'Skipper Balanced',
     'Skipper Stronger Fills':'Skipper Textured',
     'Skipper Night Portrait':'Skipper Night Portrait',
-    'Skipper Stock Approx':'Skipper Fast',
     'Cel Shade':'Cel Animation',
     'People':'Portrait',
     'Nature':'Landscape',
@@ -27,16 +23,9 @@ const _catalogNames={
   },
   'Color':{
     'Off':'Uncalibrated',
-    'Standard':'Prism 6',
-    'Standard+':'Prism 6 Plus',
     'Skipper':'Skipper Calibrated',
     'My Frame':'My Calibration',
     'Imported':'Imported LUT',
-    'Official':'Reflection Default v2',
-    'Enhanced Official':'Reflection Trilinear',
-    'Paperlesspaper DKE 13.3':'DKE 13.3 · Paperless',
-    'PhotoPainter':'PhotoPainter RGB',
-    'ESP32 Spectra E6':'Spectra E6 · ESP32',
     'Portrait Soft':'Warm Portrait',
     'Landscape':'Natural Vivid',
     'Cel Colour':'Illustration Vivid',
@@ -126,11 +115,10 @@ bool optionMatches(String category,String name,String query){
   return words.every(searchable.contains);
 }
 
-// DerivedTableBank only inherits the active base for these slots. Skin Natural,
-// Standard+ and independent camera/community tables have their own base.
+// Creative tables inherit Skipper or the active personal calibration.
 const _derivedColours={'Portrait Soft','Landscape','Cel Colour','Pastel Wash',
   'Night Glow','Adaptive','Reduced','Amber Light','Leaf Green','Petal Pink',
-  'Shadow Detail','Neon Contrast','Poster Colour'};
+  'Shadow Detail','Neon Contrast','Poster Colour','Skin Natural'};
 
 String optionDescription(String category,String name,{String? derivativeBase}){
   final note=_optionNote(category,name);

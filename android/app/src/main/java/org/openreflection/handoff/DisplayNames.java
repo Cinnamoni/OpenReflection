@@ -7,15 +7,11 @@ final class DisplayNames {
     static String label(int tab,String name){
         if(tab==1)switch(name){
             case "Default":return "Classic";
-            case "Standard+":return "Prism Enhanced";
-            case "Paperless":return "Paperless DKE";
-            case "Official":return "Reflection Original";
             case "Anime":return "Anime Classic";
             case "Skipper Anime":return "Skipper Illustration";
             case "Skipper Balanced":return "Skipper Balanced";
             case "Skipper Stronger Fills":return "Skipper Textured";
             case "Skipper Night Portrait":return "Skipper Night Portrait";
-            case "Skipper Stock Approx":return "Skipper Fast";
             case "Cel Shade":return "Cel Animation";
             case "People":return "Portrait";
             case "Nature":return "Landscape";
@@ -30,16 +26,9 @@ final class DisplayNames {
         }
         if(tab==5)switch(name){
             case "Off":return "Uncalibrated";
-            case "Standard":return "Prism 6";
-            case "Standard+":return "Prism 6 Plus";
             case "Skipper":return "Skipper Calibrated";
             case "My Frame":return "My Calibration";
             case "Imported":return "Imported LUT";
-            case "Official":return "Reflection Default v2";
-            case "Enhanced Official":return "Reflection Trilinear";
-            case "Paperlesspaper DKE 13.3":return "DKE 13.3 · Paperless";
-            case "PhotoPainter":return "PhotoPainter RGB";
-            case "ESP32 Spectra E6":return "Spectra E6 · ESP32";
             case "Portrait Soft":return "Warm Portrait";
             case "Landscape":return "Natural Vivid";
             case "Cel Colour":return "Illustration Vivid";

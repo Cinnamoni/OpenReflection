@@ -57,7 +57,7 @@ final class SmartImage {
         boolean illustration=!mono&&chroma>18&&flat>.44&&edges>.012;
         boolean shaded=gradient>.16||(!lines&&flat>.60&&hi-lo>55);
         Profile profile=Profile.STANDARD;
-        String color="Standard",reason="Balanced tones";
+        String color="Skipper",reason="Balanced tones";
         if(white>.59&&edges>.018&&gray>.78){
             profile=Profile.DOCUMENT;reason="High contrast on light paper";
         }else if(mono&&lines){
@@ -102,7 +102,7 @@ final class SmartImage {
             }
             m.put("profile",name);
             m.put("text",text);
-            m.put("color",k==0?color:k==1?"Pastel Wash":mono?"Standard":"Cel Colour");
+            m.put("color",k==0?color:k==1?"Pastel Wash":mono?"Skipper":"Cel Colour");
             m.put("gradient",!text&&shaded);
             m.put("illustration",illustration);
             m.put("violet",purple>.055);

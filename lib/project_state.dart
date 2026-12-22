@@ -1,9 +1,12 @@
 part of 'main.dart';
 
-// Keep retired local styles separate from the optional Official slot.
+// Retired catalogue slots are deliberately empty; all calibrated legacy
+// selections resolve to the independent Skipper table, never to Off.
+const _retiredProfiles={'Standard+','Official','Paperless','Skipper Stock Approx','Skipper Fast','Reflection Original','Prism Enhanced','Paperless DKE'};
 int _colourId(int id,List names){
   if(id>=0&&id<names.length&&names[id]!='')return id;
-  if(names.length>17&&names[1]=='Standard'&&((id>=2&&id<=15)||id==17||id==36))return 1;
+  final skipper=names.indexOf('Skipper');
+  if(skipper>0&&id>0)return skipper;
   return 0;
 }
 
@@ -21,7 +24,7 @@ Map<String,num> restoreEdit(Map source,Map<String,num> base,Map catalog){
     final names=catalog[mono?'Mono':key] as List?;
     final i=out[key]!.toInt();
     if(key=='Color'&&names!=null){out[key]=_colourId(i,names);continue;}
-    out[key]=names!=null&&i>=0&&i<names.length&&names[i]!=''?i:0;
+    out[key]=key=='Profile'?availableProfile(i,catalog):names!=null&&i>=0&&i<names.length&&names[i]!=''?i:0;
   }
   for(final entry in {...adjustments,...details,...pro}.entries){
     final value=out[entry.key];
@@ -33,6 +36,7 @@ Map<String,num> restoreEdit(Map source,Map<String,num> base,Map catalog){
 // Empty catalogue slots represent retired algorithms in saved presets.
 Map<String,num> migrateLook(Map input,Map catalog){
   final result=Map<String,num>.from(input)..remove('Viewing distance');
+  result.removeWhere((key,_)=>isTableBrightness(key)&&!tableLevels.containsKey(key));
   final colour=result['Color']?.toInt();
   final colours=catalog['Color'] as List;
   if(colour!=null)result['Color']=_colourId(colour,colours);
@@ -49,26 +53,25 @@ Map<String,num> editorDefaults(int colour)=>{
     'Profile':0,'Color':colour,'Dither':0,'Texture':0,
     'light':0,'distanceSim':0,'Filter':0,'rotation':0,'flip':0,'fill':0,'zoom':1,'x':0,'y':0,'paper':0,
     for(final e in {...adjustments,...details,...pro}.entries)e.key:e.value.last,
-    if(colour!=16)...{'Saturation':105,'Contrast':102,'Sharpness':0,'Adaptive sharpening':5,'Clarity':3},
+    'Saturation':105,'Contrast':102,'Sharpness':0,'Adaptive sharpening':5,'Clarity':3,
   };
 
 // Use names for the persistent preference; catalogue indices belong to edits.
 String preferredOpeningProfile(Map? preferences){
   final saved=preferences?['defaultProfile'];
-  if(saved is String&&saved.isNotEmpty)return saved;
+  if(saved is String&&saved.isNotEmpty)return _retiredProfiles.contains(saved)?_skipperBalanced:saved;
   // Respect explicit startup colour choices from earlier versions until a
   // default profile has been selected.
-  if(preferences?['calibrationOff']==true||
-      (preferences?['officialAvailable']==true&&preferences?['startOfficial']==true))return 'Default';
+  if(preferences?['calibrationOff']==true)return 'Default';
   return _skipperBalanced;
 }
 
 bool _needsRecipe(String name)=>_sceneRecipes.containsKey(name)||
-    name=='Official'||name=='Paperless'||name==_skipperAnime||_skipperMethods.containsKey(name);
+    name==_skipperAnime||_skipperMethods.containsKey(name);
 
 List<String> openingProfileChoices(Map catalog){
   final profiles=catalog['Profile'] as List? ?? const [];
-  final base=editorDefaults(catalog['defaultColor'] as int? ?? 1);
+  final base=editorDefaults(catalog['defaultColor'] as int? ?? 40);
   return [
     for(final id in _profileIds(profiles))
       if(!_needsRecipe(profiles[id])||
@@ -90,6 +93,7 @@ Map<String,num> openingPhotoDefaults(Map catalog,String profile,{Map<String,num>
   final base=editorDefaults(catalog['defaultColor'] as int);
   // Explicit saved looks must not inherit settings from the new-photo profile.
   if(look!=null)return {...base,...migrateLook(look,catalog)};
+  if(_retiredProfiles.contains(profile))profile=_skipperBalanced;
   if(profile=='Default'||!openingProfileChoices(catalog).contains(profile))return base;
   return profileEdit((catalog['Profile'] as List).indexOf(profile),catalog,base);
 }
@@ -97,15 +101,7 @@ Map<String,num> openingPhotoDefaults(Map catalog,String profile,{Map<String,num>
 int availableProfile(num? value,Map catalog){
   final names=catalog['Profile'] as List?;
   final id=value?.toInt()??0;
-  return names!=null&&id>=0&&id<names.length&&names[id]!=''?id:0;
-}
-
-Map<String,num>? officialDefaults(Map catalog){
-  final index=(catalog['Color'] as List).indexOf('Official');
-  final method=(catalog['Dither'] as List?)?.indexOf('Official')??-1;
-  final profile=(catalog['Profile'] as List?)?.indexOf('Official')??-1;
-  return index>0?{...editorDefaults(index),'Profile':profile>0?profile:0,
-    'Dither':method>0?method:0,'Strength':100,'Edges':0,'Smart strength':0,'Lanczos3':1,
-    tableBrightnessKey(index):0,'Saturation':100,'Contrast':100,
-    'Sharpness':0,'Adaptive sharpening':0,'Clarity':0}:null;
+  if(names!=null&&id>=0&&id<names.length&&names[id]!=''&&!_retiredProfiles.contains(names[id]))return id;
+  final balanced=names?.indexOf(_skipperBalanced)??-1;
+  return balanced>0?balanced:0;
 }

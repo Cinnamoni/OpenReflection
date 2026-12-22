@@ -100,9 +100,6 @@ final class Panel {
   exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;cameraExport=base.cameraExport;
   data=dense;sparse=null;gain=base.gain;neutralGuard=base.neutralGuard;styles=family;mappedInput=base.mappedInput;
  }
- Panel enhancedOfficial(){
-  return new Panel(data,neutralGuard,null,true,false,false,false,sparse);
- }
  private Panel(byte[] data){this(data,false);}
  final Panel[] styles;
  private Panel(byte[] data,boolean guard){this(data,guard,null);}

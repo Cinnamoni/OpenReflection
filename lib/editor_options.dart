@@ -45,7 +45,7 @@ Map<String,List<String>> editorOptionControls(String group,String method,{
 // Reuse the preset resolver instead of introducing a second set of defaults.
 // This is a comparison/reset reference only; it never changes the current edit.
 Map<String,num> editorProfileReference(Map catalog,Map<String,num> edit){
-  final base=editorDefaults(catalog['defaultColor'] as int? ?? 1);
+  final base=editorDefaults(catalog['defaultColor'] as int? ?? 40);
   final id=availableProfile(edit['Profile'],catalog);
   if(id==0)return base;
   // The compatible imported-camera exception is already part of sceneRecipe.
@@ -257,14 +257,6 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         if(entry.key.startsWith('Advanced')||entry.key=='More adjustments')disclosure(entry.key,entry.value,base)
         else ...[sectionTitle(entry.key),for(final key in entry.value)control(key,base)],
       ],
-      if(group=='Looks'&&officialDefaults(editor.catalog)!=null)ListTile(contentPadding:EdgeInsets.zero,
-        title:Text(tr('Reflection Original')),
-        subtitle:Text(tr('Reset all edits and framing. Uses the verified table with OpenReflection rendering.')),
-        trailing:const Icon(Icons.chevron_right),onTap:()async{
-          finishDrag();final preset=officialDefaults(editor.catalog);if(preset==null)return;
-          editor.remember();editor.values=preset;editor.tab='Color';editor.render(immediate:true);
-          selectGroup('Color');
-        }),
     ];
     final tabs=Row(children:[
       for(final name in _optionPanelGroups)Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),

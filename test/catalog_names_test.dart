@@ -28,7 +28,7 @@ void main(){
       final native=java.split("if(tab==${categories[category]})switch(name){\n")[1].split('        }')[0];
       final names=RegExp(r"'([^']+)':'([^']+)'").allMatches(section);
       final seen=<String>{};
-      expect(names.length,greaterThanOrEqualTo(category=='Profile'?20:category=='Color'?25:45));
+      expect(names.length,greaterThanOrEqualTo(category=='Profile'?16:category=='Color'?17:45));
       for(final match in names){
         final old=match[1]!,label=match[2]!;
         expect(seen.add(label),isTrue,reason:'Unique $category display names');
@@ -50,11 +50,11 @@ void main(){
     final previous=app.norwegian;
     app.norwegian=false;
     addTearDown(()=>app.norwegian=previous);
-    expect(app.optionDescription('Color','Adaptive',derivativeBase:'Official'),endsWith('Based on Reflection Default v2'));
+    expect(app.optionDescription('Color','Adaptive',derivativeBase:'Skipper'),endsWith('Based on Skipper Calibrated'));
     expect(app.optionDescription('Color','Reduced',derivativeBase:'My Frame'),endsWith('Based on My Calibration'));
-    expect(app.optionDescription('Color','Landscape',derivativeBase:'Standard'),endsWith('Based on Prism 6'));
-    for(final standalone in ['Standard','Standard+','Skipper','My Frame','Skin Natural','Official','Enhanced Official','Imported','PhotoPainter','ESP32 Spectra E6','Paperlesspaper DKE 13.3','Off']){
-      expect(app.optionDescription('Color',standalone,derivativeBase:'Official'),isNot(contains('Based on')));
+    expect(app.optionDescription('Color','Landscape',derivativeBase:'Skipper'),endsWith('Based on Skipper Calibrated'));
+    for(final standalone in ['Skipper','My Frame','Imported','Off']){
+      expect(app.optionDescription('Color',standalone,derivativeBase:'Skipper'),isNot(contains('Based on')));
     }
     app.norwegian=true;
     expect(app.optionName('Dither','Skipper Balanced',false),'Hybriddiffusjon');
@@ -66,7 +66,6 @@ void main(){
   test('Profile grouping does not change renderer keys',(){
     expect(app.collectionFor('Profile','Skipper Balanced'),'Everyday');
     expect(app.collectionFor('Profile','Skipper Anime'),'Skipper');
-    expect(app.collectionFor('Profile','Paperless'),'External calibrations');
     expect(app.collectionFor('Profile','Cel Shade'),'Illustration');
     expect(app.collectionFor('Profile','Nature'),'Photography');
     final c={'Profile':['Default','Anime','Skipper Balanced'],

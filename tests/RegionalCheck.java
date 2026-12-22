@@ -186,7 +186,7 @@ public class RegionalCheck {
   }
  }
  static void warmthChecks(){
-  Panel plus=OpenInk.tables(null)[SpectraLooks.STANDARD_PLUS].brightness(-5);
+  Panel plus=Panel.standardPlus(null).brightness(-5);
   int beige=plus.mapped(0xffdbbe90);
   assert (beige&255)>130&&(beige&255)<=135;
   assert (beige>>>8)==0xffd1b0;
@@ -201,7 +201,7 @@ public class RegionalCheck {
  }
  static void redChecks(){
   warmthChecks();
-  Panel plus=OpenInk.tables(null)[SpectraLooks.STANDARD_PLUS].brightness(-5);
+  Panel plus=Panel.standardPlus(null).brightness(-5);
   for(int c:new int[]{0xffed2036,0xffd92440,0xffb42032,0xffff0000}){
    int r=c>>16&255,g=c>>8&255,b=c&255;
    assert Prism.violetWeight(r,g,b)==0;
@@ -253,7 +253,7 @@ public class RegionalCheck {
   }
  }
  static void portraitChecks(){
-  Panel plus=OpenInk.tables(null)[SpectraLooks.STANDARD_PLUS].brightness(-5);
+  Panel plus=Panel.standardPlus(null).brightness(-5);
   int skin=plus.mapped(0xffddb1b2),cool=plus.mapped(0xff475a6d);
   assert (skin>>16&255)>(skin>>8&255)+45;
   assert (cool&255)-(cool>>16&255)<34;
@@ -363,6 +363,7 @@ public class RegionalCheck {
   Random ran=new Random(123);
   for(int i=0;i<pixels.length;i++)pixels[i]=ran.nextInt()|0xff000000;
   for(int slot=0;slot<tables.length;slot++){
+    if(tables[slot]==null)continue;
     v.selectTable(slot);
     int[] src=pixels.clone();
     byte[] once=v.renderColor(src,tables,Studio.PAPER);

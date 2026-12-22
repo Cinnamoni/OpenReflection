@@ -8,7 +8,13 @@ Map<String,int> portableLook(Map input,Map catalog){
   for(final key in ['Profile','Color','Dither','Texture','Filter']){
     final names=catalog[key=='Dither'&&catalog['Profile'][result['Profile']]=='Manga'?'Mono':key] as List;
     final n=input[key];
-    if(key=='Color'&&n is int&&_colourId(n,names)==1){result[key]=1;continue;}
+    if(key=='Color'&&n is int&&n>=0&&n<names.length&&names[n]==''){
+      final migrated=_colourId(n,names);
+      if(migrated>0){result[key]=migrated;continue;}
+    }
+    if(key=='Profile'&&n is int&&n>=0&&n<names.length&&(names[n]==''||_retiredProfiles.contains(names[n]))){
+      result[key]=availableProfile(n,catalog);continue;
+    }
     if(key=='Dither'&&n is int&&n>=0&&n<names.length&&names[n]==''){
       result[key]=0;continue;
     }

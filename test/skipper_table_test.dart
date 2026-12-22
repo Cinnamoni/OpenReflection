@@ -60,7 +60,7 @@ void main(){
   test('The Skipper shortcuts select their renderer and reproduce lab controls',(){
     final colours=List<String>.filled(41,'');
     colours[0]='Off';colours[35]='Imported';colours[40]='Skipper';
-    const names=['Skipper Balanced','Skipper Stronger Fills','Skipper Stock Approx','Skipper Night Portrait'];
+    const names=['Skipper Balanced','Skipper Stronger Fills','Skipper Night Portrait'];
     final catalog=<String,dynamic>{
       'Color':colours,'Profile':['Default','Skipper Anime',...names],
       'Dither':['Profile default','Adaptive','ErrorDiffusion Approx',...names.take(2),names.last],
@@ -73,7 +73,7 @@ void main(){
     for(var i=0;i<names.length;i++){
       final edit=sceneRecipe(names[i],catalog,base)!;
       expect(edit['Profile'],i+2);
-      expect(edit['Dither'],[3,4,2,5][i]);
+      expect(edit['Dither'],[3,4,5][i]);
       expect(edit['Color'],35);
       expect(edit['Strength'],100);
       for(final k in ['PC-98','Smart strength','Edge damping','Sharpening','Sharpness','Adaptive sharpening']){
@@ -93,7 +93,7 @@ void main(){
     final catalog=<String,dynamic>{
       'Color':['Off','Standard','Skipper','Imported'],
       'Profile':['Default','Anime','Skipper Balanced','Skipper Stronger Fills',
-        'Skipper Stock Approx','Skipper Night Portrait',...names],
+        '','Skipper Night Portrait',...names],
       'Dither':['Profile default','Official','Skipper Balanced','Skipper Stronger Fills',
         'ErrorDiffusion Approx','Skipper Night Portrait',...names],
       'animeCameraImport':true,
@@ -112,7 +112,7 @@ void main(){
       expect(edit['@x0'],17);
       expect(sceneRecipe(names[i],catalog,{...base,'Color':0})!['Color'],2);
     }
-    expect(skipperAutoDrafts(catalog,base).map((e)=>e['Dither']),[2,3,4,1]);
+    expect(skipperAutoDrafts(catalog,base).map((e)=>e['Dither']),[2,3,1]);
     expect(base['Strength'],50);
   });
   test('Pastel recipes select their stable modes and remain opt-in',(){
@@ -120,7 +120,7 @@ void main(){
     final catalog=<String,dynamic>{
       'Color':['Off','Standard','Skipper','Imported'],
       'Profile':['Default','Anime','Skipper Balanced','Skipper Stronger Fills',
-        'Skipper Stock Approx','Skipper Night Portrait','Violet Fidelity','Neon Balance','Neon Pop',...names],
+        '','Skipper Night Portrait','Violet Fidelity','Neon Balance','Neon Pop',...names],
       'Dither':['Profile default','Official','Skipper Balanced','Skipper Stronger Fills',
         'ErrorDiffusion Approx','Skipper Night Portrait','Violet Fidelity','Neon Balance','Neon Pop',...names],
       'animeCameraImport':true,
@@ -139,7 +139,7 @@ void main(){
       expect(edit['@x0'],17);
       expect(sceneRecipe(names[i],catalog,{...base,'Color':0})!['Color'],2);
     }
-    expect(skipperAutoDrafts(catalog,base).map((e)=>e['Dither']),[2,3,4,1]);
+    expect(skipperAutoDrafts(catalog,base).map((e)=>e['Dither']),[2,3,1]);
     expect(base['Strength'],50);
   });
 }

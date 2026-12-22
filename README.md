@@ -62,7 +62,7 @@ Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a 
 
 | Style | Try it with | What changes |
 |---|---|---|
-| **Prism 6** | Everyday images | The original Prism 6 colours, with deep shadows and rich reds |
+| **Skipper Calibrated** | Everyday images | Independent camera-calibrated colour table |
 | **Warm Portrait** | Faces and family photos | Softer contrast and gentler skin tones |
 | **Natural Vivid** | Forests, coastline and sky | More separation between dark and light areas and stronger greens and blues |
 | **Illustration Vivid** | Anime and graphic art | Bolder pinks, violets and reds |
@@ -70,7 +70,7 @@ Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a 
 | **Adaptive Blend** | Mixed scenes | Blends the six local styles using neighbourhood colour, brightness and detail |
 | **Night Lift** | City lights and dark illustrations | More visible shadow detail and brighter coloured lights |
 
-Prism 6 is the base colour table for the Classic profile. New photos normally start with Skipper Balanced. Change this in **Settings → Editor & rendering → Default profile**. Your choice is saved for future photos; existing projects and saved looks keep their settings. Older explicit startup colour choices remain active until you select a default profile. Saved looks using retired local table IDs open with Prism 6. Most creative styles inherit the active derivative base in this order: Reflection Default v2, My Calibration, then Prism 6. The picker shows the current base below each derivative. Prism 6 itself stays fixed.
+Skipper Calibrated is the default colour table, and new photos normally start with Skipper Balanced. Change the default profile in **Settings → Editor & rendering → Default profile**. Existing projects retain their numeric settings; retired colour IDs migrate to Skipper, and retired profile IDs migrate to Skipper Balanced. Creative colour tables inherit the active My Calibration when available, otherwise Skipper. The picker shows the current base. Generic LUT imports remain independent.
 
 ### Sharpen line art
 
@@ -88,15 +88,9 @@ For anime or drawn artwork, choose **Kuwahara + Jarvis**. Open the sliders besid
 
 Try **Jarvis–Judice–Ninke** for broad gradients, **Sierra · Serpentine** for fine contours, or **Ostromoukhov · Spectra** for tone-dependent diffusion. The latter interpolates sampled weights from [Ostromoukhov’s variable-coefficient method](https://www.iro.umontreal.ca/~ostrom/publications/pdf/SIGGRAPH01_varcoeffED.pdf) and uses the target luminance to share one kernel across the colour channels. All three use the selected calibration before diffusion and support Manga Mono in black and white.
 
-## Paperless DKE profile
-
-Choose **Profile → Paperless DKE** for the 13.3-inch DKE Spectra 6 calibration. The built-in table uses [six camera-measured solids and 45 mixtures](https://docs.paperlesspaper.de/panels/dke-13-3-inch). The Calibrated Floyd–Steinberg option runs serpentine Floyd–Steinberg with the DKE palette and selectors. No external app or LUT is required.
-
-The preset uses saturation 99, contrast 100, table brightness +1 and full diffusion without sharpening or edge damping. These settings were selected by comparing rendered ink proportions against the measured two-ink recipes. Physical appearance depends on panel and lighting.
-
 ## Skipper Calibrated colour table
 
-**Skipper Calibrated** is a standalone table derived from a real Skipper panel camera calibration, independent of Prism 6, My Calibration, Imported LUT and Reflection Default v2. Select it under **Color calibration → Skipper Calibrated**, start at table brightness 0%, and try **Regional Diffusion** in both Quick and Pro Edit. It uses exact trilinear interpolation, bounded OKLab residual regularisation, soft colour compression, a monotonic neutral curve and a limited simulator-validated correction for pigment averages. The original six ink anchors and all selectors are unchanged. The LUT is not a vendor table or a new pigment model. Physical colour accuracy still depends on panel and light; the simulator is not a fresh physical measurement.
+**Skipper Calibrated** is a standalone table derived from a real Skipper panel camera calibration, independent of My Calibration and Imported LUT. Select it under **Color calibration → Skipper Calibrated**, start at table brightness 0%, and try **Regional Diffusion** in both Quick and Pro Edit. It uses exact trilinear interpolation, bounded OKLab residual regularisation, soft colour compression, a monotonic neutral curve and a limited simulator-validated correction for pigment averages. The original six ink anchors and all selectors are unchanged. The LUT is not a vendor table or a new pigment model. Physical colour accuracy still depends on panel and light; the simulator is not a fresh physical measurement.
 
 The bundled resource is an ordinary OpenReflection camera EI41 snapshot (64³, ORC1 flags 7). To regenerate it from your own original Skipper Pro export, with NumPy and SciPy installed:
 
@@ -113,11 +107,10 @@ The source camera export is not bundled. See `scripts/skipper-metrics.md` for th
 
 Choose **Profile → Skipper Illustration** for Anime Classic processing with Regional Diffusion at strength 100. It selects the built-in Skipper Calibrated colour table, or keeps **Imported LUT** if you already selected a compatible OpenReflection camera LUT. Framing and existing image adjustments are preserved.
 
-Ten more **Profile** shortcuts use Skipper Calibrated (or keep a compatible selected Imported LUT):
+Nine more **Profile** shortcuts use Skipper Calibrated (or keep a compatible selected Imported LUT):
 
 - **Skipper Balanced**: the general-purpose Hybrid Diffusion with light, flat-only dot breakup.
 - **Skipper Textured**: Hybrid Diffusion Plus for stronger dot breakup across broad, flat colours.
-- **Skipper Fast**: the Three-Tap Diffusion renderer, useful for mist and fine detail.
 - **Skipper Night Portrait**: an opt-in Balanced variant that recovers overly red, compressed skin tones in cool night scenes, without changing the calibrated LUT.
 - **Violet Fidelity**: source-hue preserving gamut projection for extreme purple and magenta scenes.
 - **Neon Balance**: blends 60% hue-preserving and 40% nearest perceptual pigment mixtures.
@@ -142,34 +135,17 @@ To export a camera calibration, open **Settings → Camera calibration → Calib
 
 Use **Settings → Colour tables → Import .bin LUT** to reopen the file, then select **Imported LUT** in the editor. Supported for six-, 51- and 96-colour calibrations. The file captures the fitted table, not the raw measurement set, the active profile, or editing controls. Match the table brightness and dithering settings when comparing; importing does not replace My Calibration measurements or change the derivative-table base. A new imported file replaces the previous Imported LUT.
 
-Select **Colour calibration → Imported LUT** to use the table with your chosen dithering method. The table has its own brightness control, initially neutral. **Remove imported LUT** deletes the private copy. Prism Enhanced always uses Prism 6 Plus and Regional Diffusion.
+Select **Colour calibration → Imported LUT** to use the table with your chosen dithering method. The table has its own brightness control, initially neutral. **Remove imported LUT** deletes the private copy.
 
 ## Calibrated Floyd–Steinberg
 
-Choose **Dither → Calibrated Floyd–Steinberg** with any colour table, including Uncalibrated. This runs serpentine Floyd–Steinberg at 100% with edge damping and sharpening disabled. Switching methods restores your previous controls. The standalone method works without the Reflection Frame app. **Profile → Reflection Original** also selects the verified table and requires Reflection Frame support.
+Choose **Dither → Calibrated Floyd–Steinberg** with any colour table, including Uncalibrated. This runs serpentine Floyd–Steinberg at 100% with edge damping and sharpening disabled. Switching methods restores your previous controls. The standalone method works without the Reflection Frame app.
 
 For other methods, use **Sharpening** in the Dither menu to bypass both sharpening sliders. **Edge damping** appears for methods that support it. Both switches retain the slider amounts when turned off.
 
-## Use Reflection Frame calibrations
+## Phase 1 calibration cleanup
 
-Already have [Reflection Frame](https://play.google.com/store/apps/details?id=com.feibi.frame) installed? Turn on **Settings → Reflection Frame support** and return to the editor. This switch is off by default. If it recognises the official app’s Spectra 6 Default v2 colour table, you’ll see **Reflection Default v2** and **Reflection Trilinear** in the editor. Reflection Trilinear blends the eight surrounding RGB targets using trilinear interpolation. It retains the original ink references and selector and has a separate brightness control.
-
-| What you want | Where to tap |
-| --- | --- |
-| Apply the verified table and Calibrated Floyd–Steinberg preset while keeping framing | **Profile → Reflection Original** |
-| Start over with the full Reflection Original preset | **Looks → sliders icon → Reflection Original** |
-| Keep your crop and edits and change only the colour table | **Colours → Reflection Default v2** in Quick Edit, or **Color → Reflection Default v2** in Pro Edit |
-| Smooth gradients while keeping your current dithering method | **Colours → Reflection Trilinear** |
-| Start new photos with Reflection Original | Choose **Reflection Original** under **Settings → Editor & rendering → Default profile**. The startup colour toggles still apply to profiles that use the startup colour table. |
-| Use the manufacturer’s own image processing | **Tools → Open Reflection Frame**, then choose the original photo there |
-
-**The full preset resets your crop and edits.** It centres the whole image, resets rotation and zoom, clears filters and local edits, and restores neutral brightness, contrast and saturation. Tap **Undo** to return to your previous edit.
-
-OpenReflection reads the verified table from the installed app and keeps it in memory. It uses its own resizing and dithering, so the result can differ from the manufacturer’s app. The shortcut opens that app without sharing your picture or edits.
-
-OpenReflection builds each table once and applies one lookup per pixel. Turning Reflection Frame support on or off leaves these colours unchanged. **Uncalibrated** bypasses colour calibration.
-
-**Can’t find Reflection Default v2?** Check that support is on and the installed app has the supported table. Switching support off hides both Reflection tables and the app shortcut, clears **Start with Reflection Default v2** and switches active Reflection table edits to **Uncalibrated**. Saved looks retain their settings for later use.
+Manufacturer-app extraction and built-in third-party calibration tables have been retired. The Skipper LUT and generic camera calibration and LUT import/export are retained. Saved projects using unavailable calibration IDs resolve to Skipper without renumbering surviving IDs; existing explicit dithering and framing settings are preserved. Three-Tap Diffusion and Calibrated Floyd–Steinberg remain independently available.
 
 ## Get more out of the editor
 

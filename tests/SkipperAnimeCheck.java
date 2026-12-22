@@ -90,7 +90,7 @@ final class SkipperAnimeCheck {
         for(int id=nativeCount+1;id<nativeCount+4;id++){
             Look earlier=new Look();
             earlier.selectEditorProfile(id,mode);
-            assert earlier.profile==Profile.STANDARD;
+            assert earlier.profile==Profile.ANIME;
         }
         int colour=SpectraLooks.slot(Skipper.ID);
         Panel[] tables=new Panel[colour+1];tables[colour]=Skipper.table();

@@ -4,26 +4,11 @@ import java.util.*;
 
 /** Synthetic LUTs only: do not include vendor assets or depend on an installed app. */
 final class DerivativeTableCheck {
- static final int[] DERIVATIVES={1,2,3,4,5,6,7,8,9,10,11,12,13};
+ static final int[] DERIVATIVES={1,2,3,4,5,6,7,8,9,10,11,12,13,14};
  static int[] camera(){
   int[] p=Studio.PAPER.clone();
   p[2]-=0x001400;p[3]-=0x160000;p[4]+=0x001200;p[5]-=0x000011;
   return p;
- }
- static Panel officialFixture(){
-  int n=1<<18;
-  byte[] bytes=new byte[50+4*n];
-  // Independent calibrated targets and selectors, using a different ink model.
-  int[] palette={0x080406,0xfbf8f4,0xf7d832,0xe02024,0x38a046,0x285ed4};
-  for(int j=0;j<6;j++)for(int k=0;k<3;k++)bytes[32+j*3+k]=(byte)(palette[j]>>(16-8*k));
-  for(int i=0;i<n;i++){
-   int r=(i>>12)*255/63,g=(i>>6&63)*255/63,b=(i&63)*255/63;
-   int c=Ultra.rgb((int)Math.round(.86*r+.12*g),(int)Math.round(.93*g+.05*b),
-       (int)Math.round(.90*b+.08*r));
-   for(int k=0;k<3;k++)bytes[50+i*3+k]=(byte)(c>>(16-k*8));
-   bytes[50+3*n+i]=(byte)((i*7+i/64)%6);
-  }
-  return Panel.fromEI41(bytes);
  }
  static int span(int c){return Cartoon.spread(c>>16&255,c>>8&255,c&255);}
  static int y(int c){return Quality.luma(c);}
@@ -31,7 +16,7 @@ final class DerivativeTableCheck {
   assert bank.base==parent;
   PanelBank initial=bank.bank(0,false);
   assert initial.panels[1]==null&&initial.panels[6]==null&&initial.panels[7]==null;
-  for(int id:new int[]{13,1,7,2,3,4,5,6,8,9,10,11,12}){
+  for(int id:new int[]{13,1,7,2,3,4,5,6,8,9,10,11,12,14}){
    PanelBank next=bank.bank(id,false);
    Panel table=next.panels[id];
    assert table!=null&&next.generation==initial.generation;
@@ -49,9 +34,8 @@ final class DerivativeTableCheck {
   }
   assert initial.panels[1]==null:"previous snapshots must stay immutable";
   Panel[] all=bank.bank(0,true).panels;
-  assert all[SpectraLooks.slot(34)]==Dke133.TABLE;
-  assert all[SpectraLooks.slot(37)]==CommunityPalettes.painter();
-  assert all[SpectraLooks.slot(38)]==CommunityPalettes.esp32();
+  for(int id:new int[]{1,16,32,33,34,36,37,38})assert all[SpectraLooks.slot(id)]==Skipper.table();
+  for(int slot:new int[]{15,16,17,18,20,21,22})assert all[slot]==null;
   assert initial.generation==bank.bank(0,true).generation;
  }
  static int style(int id,int rgb){return SpectraLooks.style(id,rgb>>16&255,rgb>>8&255,rgb&255);}
@@ -81,38 +65,33 @@ final class DerivativeTableCheck {
  }
  public static void main(String[] args){
   intent();
-  Panel installed=officialFixture();
-  DerivedTableBank standard=new DerivedTableBank(null,null,null);
-  DerivedTableBank measured=new DerivedTableBank(camera(),null,null);
-  DerivedTableBank official=new DerivedTableBank(camera(),installed,null);
-  DerivedTableBank unavailable=new DerivedTableBank(new int[6],null,null);
-  assert unavailable.base==Prism.base();
-  assert standard.baseName.equals("Standard");
+  DerivedTableBank standard=new DerivedTableBank(null,null);
+  DerivedTableBank measured=new DerivedTableBank(camera(),null);
+  DerivedTableBank unavailable=new DerivedTableBank(new int[6],null);
+  assert unavailable.base==Skipper.table();
+  assert standard.baseName.equals("Skipper");
   assert measured.baseName.equals("My Frame");
-  assert official.baseName.equals("Official");
   assert measured.base==measured.bank(SpectraLooks.slot(39),false).panels[SpectraLooks.slot(39)];
-  verify(standard,Prism.base());verify(measured,measured.base);verify(official,installed);
+  verify(standard,Skipper.table());verify(measured,measured.base);
   for(int id:DERIVATIVES){
-   Panel a=standard.bank(id,false).panels[id],b=measured.bank(id,false).panels[id],c=official.bank(id,false).panels[id];
-   int ab=0,bc=0;
+   Panel a=standard.bank(id,false).panels[id],b=measured.bank(id,false).panels[id];
+   int ab=0;
    for(int rgb=0;rgb<0xffffff;rgb+=7919){
     if(a.mapped(rgb)!=b.mapped(rgb))ab++;
-    if(b.mapped(rgb)!=c.mapped(rgb))bc++;
    }
-   assert ab>0&&bc>0:"each derivative must respond to base changes "+id;
+   assert ab>0:"each derivative must respond to base changes "+id;
   }
   Map<String,Integer> key=Map.of("Color",18);
   RasterMemo memo=new RasterMemo(8);
-  PanelBank a=standard.bank(1,false),b=measured.bank(1,false),c=official.bank(1,false);
+  PanelBank a=standard.bank(1,false),b=measured.bank(1,false);
   assert memo.find(key,a.generation)==null;
   memo.save(key,new byte[]{1});
   assert memo.find(key,standard.bank(2,false).generation)!=null;
   assert memo.find(key,b.generation)==null;
   memo.save(key,new byte[]{2});
-  assert memo.find(key,c.generation)==null;
   // Auto and explicit Official dither must keep Adaptive's inherited selector
   // and not apply a second LUT after the local-detail blend.
-  Panel[] slots=official.bank(6,false).panels;
+  Panel[] slots=measured.bank(6,false).panels;
   int[] input=new int[19200];
   for(int i=0;i<input.length;i++)input[i]=0xff000000|(i*56231&0xffffff);
   for(int amount:new int[]{-5,0,5}){
@@ -123,6 +102,6 @@ final class DerivativeTableCheck {
    byte[] expect=map.forMappedTargets().raster(pre.clone(),100,0);
    assert Arrays.equals(expect,v.renderColor(input.clone(),slots,Studio.PAPER));
   }
-  System.out.println("13 derivative intentions, three parent sources, lazy bank, cache and inherited selectors passed");
+  System.out.println("14 derivative intentions, two parent sources, lazy bank, cache and inherited selectors passed");
  }
 }

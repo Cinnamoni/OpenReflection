@@ -25,13 +25,13 @@ class Look {
   }
   void selectEditorProfile(int selected,int dither){
    Profile[] profiles=Profile.values();
-   boolean officialRecipe=selected==profiles.length+2;
+   if(selected==profiles.length+1||selected==profiles.length+2||selected==profiles.length+3||selected==SKIPPER_ANIME_PROFILE+3)selected=SKIPPER_ANIME_PROFILE+1;
    profile=skipperProfile(selected)?Profile.ANIME:
        selected>profiles.length?Profile.STANDARD:profiles[Math.max(0,selected-1)];
    int[] choices=profile==Profile.MANGA?ExtraDither.mono:ExtraDither.colour;
    int id=Serpentine.fromPicker(choices,dither);
    auto=id<0;
-   mode=auto?((selected==0||officialRecipe)?BASE:0):id;
+   mode=auto?((selected==0)?BASE:0):id;
   }
   boolean baselineMode(){return auto&&mode==BASE&&!pc&&profile==Profile.STANDARD;}
   int ev,curve,range;
@@ -242,7 +242,8 @@ class Look {
   // Classic Studio saves new styles above the retired 0..14 range.
   if(s.calibration>=100)s.calibration-=100;
   else if(s.calibration>0&&s.calibration<15&&profiles.length==SpectraLooks.names.length)s.calibration=0;
-  if(s.calibration<0||s.calibration>=profiles.length)s.calibration=-1;
+  if(s.calibration>=profiles.length)s.calibration=0;
+  if(s.calibration<0)s.calibration=-1;
   else if(profiles[s.calibration]==null)s.calibration=profiles[0]==null?-1:0;
   if(s.tablesOff)s.calibration=-1;
   if(s.mode==BASE)s.auto=true;

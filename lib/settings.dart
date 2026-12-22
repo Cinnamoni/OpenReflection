@@ -133,8 +133,7 @@ class _WorkspaceState extends State<Workspace>{
   String get openingProfileDetail{
     final name=preferredOpeningProfile(settings);
     final known=profileCatalog??widget.catalog;
-    final available=name=='Official'?officialAvailable:
-      known.isEmpty||openingProfileChoices(known).contains(name);
+    final available=known.isEmpty||openingProfileChoices(known).contains(name);
     return available?catalogDisplayName('Profile',name):tr('Classic (selected profile unavailable)');
   }
   Future<void> chooseDefaultProfile()async{
@@ -229,8 +228,6 @@ class _WorkspaceState extends State<Workspace>{
 
   bool get advancedEnabled=>settings['advanced']==true;
   bool get measured=>settings['measured']==true;
-  bool get officialEnabled=>settings['officialSupport']==true;
-  bool get officialAvailable=>settings['officialAvailable']==true;
   bool get calibrationOff=>settings['calibrationOff']==true;
   bool get hasEdit=>widget.edit!=null;
   String get calibrationStatus=>tr(measured?
@@ -293,7 +290,7 @@ class _WorkspaceState extends State<Workspace>{
         'Advanced adjustments and legacy tools':'Adjustments and test previews')),
     ]),
     section('Colour & calibration',[
-      categoryTile(_SettingsCategory.tables,tr('Startup, Reflection Frame and imported LUTs')),
+      categoryTile(_SettingsCategory.tables,tr('Startup, calibration and imported LUTs')),
       categoryTile(_SettingsCategory.camera,calibrationStatus),
     ]),
     section('Library & reading',[
@@ -409,24 +406,12 @@ class _WorkspaceState extends State<Workspace>{
           section('Derivative base',[
             ListTile(leading:const Icon(Icons.account_tree_outlined),
               title:Text(catalogDisplayName('Color',settings['derivativeBase'] as String? ??
-                (officialEnabled&&officialAvailable?'Official':measured?'My Frame':'Standard'))),
+                (measured?'My Frame':'Skipper'))),
               subtitle:Text(tr('Creative colour tables inherit the active calibration automatically.'))),
           ]),
           section('Startup',[
             toggle('calibrationOff','Start uncalibrated',Icons.do_not_disturb_on_outlined,
               detail:'Disable calibration for profiles that use the startup colour table.'),
-          ]),
-          section('Reflection Frame',[
-            toggle('officialSupport','Reflection Frame support',Icons.verified_outlined,
-              detail:'Enable supported colour tables from the installed Reflection Frame app.'),
-            if(officialEnabled&&!officialAvailable)
-              ListTile(leading:const Icon(Icons.info_outline),
-                title:Text(tr('Install a compatible Reflection Frame app to use Reflection Default v2.'))),
-            if(officialEnabled&&officialAvailable)
-              toggle('startOfficial','Start with Reflection Default v2',Icons.play_circle_outline,
-                enabled:!calibrationOff,detail:calibrationOff?
-                  'Turn off Start uncalibrated to enable this option.':
-                  'Use Reflection Default v2 for profiles that use the startup colour table.'),
           ]),
           section('Imported LUT',[
             row(Icons.file_open_outlined,'Import .bin LUT',()=>task(()async{
@@ -589,7 +574,7 @@ class _WorkspaceState extends State<Workspace>{
 
 
 // Search is derived from the actual current settings rows; hidden controls
-// (including legacy tools and unavailable Official options) cannot leak in.
+// (including legacy tools and retired options) cannot leak in.
 String _widgetText(Widget? widget)=>widget is Text?widget.data??widget.textSpan?.toPlainText()??'':'';
 String _settingsLabel(Widget item)=>switch(item){
   ListTile tile=>_widgetText(tile.title),
@@ -622,9 +607,6 @@ class _SettingsHit{
       'theme':'appearance dark light oled display',
       'contrast':'accessibility contrast readability',
       'profile':'presets profiles looks',
-      'official':'official manufacturer stock vendor',
-      'reflection frame':'official manufacturer stock vendor',
-      'reflection default v2':'official',
       'my calibration':'my frame',
       'start uncalibrated':'start with calibration off',
       'legacy':'classic old advanced',

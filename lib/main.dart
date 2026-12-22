@@ -40,18 +40,11 @@ part 'editor_options.dart';
 const bridge = MethodChannel('org.openreflection/studio');
 String tableBrightnessKey(int id)=>'Table brightness $id';
 bool isTableBrightness(String key)=>key.startsWith('Table brightness ');
-// Stable colour IDs. Official occupies 16 and local styles start at 18.
+// Stable colour IDs; retired entries are not exposed.
 final tableLevels={
-  tableBrightnessKey(1):const [-15,15,-5],
-  tableBrightnessKey(32):const [-15,15,-5], // Standard+
-  tableBrightnessKey(33):const [-15,15,0], // Enhanced Official
   tableBrightnessKey(35):const [-15,15,0], // Imported
-  tableBrightnessKey(34):const [-15,15,0], // DKE 13.3
-  tableBrightnessKey(37):const [-15,15,0], // PhotoPainter
   tableBrightnessKey(39):const [-15,15,-5], // My Frame
   tableBrightnessKey(40):const [-15,15,0], // Skipper
-  tableBrightnessKey(38):const [-15,15,0], // ESP32 Spectra E6
-  tableBrightnessKey(16):const [-15,15,0],
   for(int id=18;id<=31;id++)tableBrightnessKey(id):const [-15,15,0],
 };
 final adjustments = {
@@ -367,8 +360,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           'Adaptive sharpening':5,'Clarity':3},mode:'Silk',strength:100);
         // Each scene gets one complete first-pass draft, then competes
         // for the same shortlist and final five slots as other candidates.
-        for(final name in [..._sceneRecipes.keys,'Paperless']){
-          if((name=='Standard+'||name=='Paperless')&&values['Color']==0)continue;
+        for(final name in _sceneRecipes.keys){
           final recipe=sceneRecipe(name,catalog,primary);
           if(recipe!=null)addDraft(recipe);
         }
@@ -384,7 +376,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           add(primary,colour:'Reduced',mode:'Serpentine Jarvis');
         }
         add(primary,colour:'Adaptive');
-        add(primary,colour:'Standard',sharpen:0);
+        add(primary,colour:'Skipper',sharpen:0);
         if(analysis['mixed']==true||illustration){
           add(primary,colour:'Adaptive',mode:'Adaptive ordered',smart:true);
         }
