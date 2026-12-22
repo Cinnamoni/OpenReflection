@@ -521,6 +521,7 @@ const _nb=<String,String>{
   'Save calibration profile':'Lagre kalibreringsprofil',
   'Export .orlook':'Eksporter .orlook',
   'Import .orlook':'Importer .orlook',
+  'Favourite project':'Favorittprosjekt',
   'Unfavourite':'Fjern fra favoritter',
   'Favourite':'Legg til i favoritter',
   'Delete selected':'Slett merkede',

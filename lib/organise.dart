@@ -5,20 +5,37 @@ String _projectTitle(List row,Map tags)=>tags[row[0]]?['name']??
 
 String _projectCount(int count)=>'$count ${tr(count==1?'project':'projects')}';
 
-/// The Home carousel and Manage grid use the same metadata dialog and
-/// persistence path. Do not show edits that the platform failed to save.
+/// The caller serialises changes while the platform writes the full tag map.
+Future<void> _saveProjectField(Map tags,String id,String field,Object? value)async{
+  final fields=Map.of(tags[id] as Map? ?? {});
+  if(value==null||value==''){fields.remove(field);}else{fields[field]=value;}
+  final updated=Map.of(tags);
+  if(fields.isEmpty){updated.remove(id);}else{updated[id]=fields;}
+  if(await bridge.invokeMethod<bool>('projectTags',jsonEncode(updated))!=true)
+    throw StateError('Project metadata not saved');
+  if(fields.isEmpty){tags.remove(id);}else{tags[id]=fields;}
+}
+
+/// Home and Manage use the same metadata dialog and persistence path.
 Future<bool> _editProjectMetadata(BuildContext context,Map tags,String id,String field)async{
-  final old=Map.of(tags[id] as Map? ?? {});
   final text=await _nameDialog(context,tr(field=='name'?'Rename project':'Album name · blank to remove'),
-    initial:old[field] as String? ?? '');
+    initial:tags[id]?[field] as String? ?? '');
   if(text==null||!context.mounted)return false;
-  if(text.isEmpty){old.remove(field);}else{old[field]=text;}
-  final updated=Map.of(tags)..[id]=old;
-  final saved=await bridge.invokeMethod('projectTags',jsonEncode(updated));
-  if(saved==false)throw StateError('Project metadata not saved');
-  tags[id]=old;
+  await _saveProjectField(tags,id,field,text);
   return true;
 }
+
+String _projectArtworkLabel(String title,bool starred)=>
+  starred?'$title, ${tr('Favourite project')}':title;
+
+/// Keep favourite status legible without cropping the artwork or adding a
+/// second touch target. The surrounding image button provides the label.
+Widget _projectArtwork(Widget image,bool starred)=>Stack(fit:StackFit.expand,children:[
+  image,
+  if(starred)Positioned(top:6,right:6,child:ExcludeSemantics(child:IgnorePointer(
+    child:DecoratedBox(decoration:BoxDecoration(color:Colors.black87,borderRadius:BorderRadius.circular(20)),
+      child:const Padding(padding:EdgeInsets.all(5),child:Icon(Icons.favorite,color:Colors.white,size:14)))))),
+]);
 
 /// One lazy, bounded thumbnail cache shared by the Home and Manage views.
 /// The index revision prevents old artwork surviving a saved project edit.
@@ -58,26 +75,29 @@ class _ProjectsPageState extends State<_ProjectsPage>{
   String query='',order='Recent';
   String? album;
   static const recentLimit=24;
-  bool favourites=false,showAll=false,removing=false;
+  bool favourites=false,showAll=false,removing=false,savingMetadata=false;
+  bool get locked=>removing||savingMetadata;
   final marked=<String>{};
   final search=TextEditingController();
   bool get filtering=>query.isNotEmpty||favourites||album!=null||order!='Recent';
-  void changeFilter(VoidCallback update){if(!removing)setState((){marked.clear();update();});}
+  void changeFilter(VoidCallback update){if(!locked)setState((){marked.clear();update();});}
   @override void dispose(){search.dispose();super.dispose();}
-  Map info(String id)=>widget.tags.putIfAbsent(id,()=>{});
+  Map info(String id)=>widget.tags[id] as Map? ?? const {};
   int bytes(List row)=>row.length>3?row[3] as int:0;
-  Future<void> persist()async{
-    await bridge.invokeMethod('projectTags',jsonEncode(widget.tags));
-    if(mounted)setState((){});
-  }
   Future<void> edit(String id,String key)async{
+    if(locked)return;
+    setState(()=>savingMetadata=true);
     try{
-      if(await _editProjectMetadata(context,widget.tags,id,key)&&mounted)setState(()=>album=null);
+      if(key=='star'){
+        await _saveProjectField(widget.tags,id,'star',info(id)['star']==true?null:true);
+      }else if(await _editProjectMetadata(context,widget.tags,id,key)&&key=='album'){
+        album=null;
+      }
     }catch(_){if(mounted)notice(context,tr('Could not save project. Please try again.'));}
-
+    finally{if(mounted)setState(()=>savingMetadata=false);}
   }
   Future<void> remove()async{
-    if(removing||marked.isEmpty)return;
+    if(locked||marked.isEmpty)return;
     setState(()=>removing=true);
     try{
       final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
@@ -125,23 +145,23 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     }
     if(order=='Name')rows.sort((a,b)=>_projectTitle(a,widget.tags).compareTo(_projectTitle(b,widget.tags)));
     if(order=='Size')rows.sort((a,b)=>bytes(b).compareTo(bytes(a)));
-    return PopScope(canPop:!removing,child:Scaffold(appBar:AppBar(title:Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
-      actions:[if(marked.isNotEmpty)IconButton(tooltip:tr('Delete selected'),onPressed:removing?null:remove,icon:const Icon(Icons.delete_outline))]),
+    return PopScope(canPop:!locked,child:Scaffold(appBar:AppBar(title:Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
+      actions:[if(marked.isNotEmpty)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline))]),
       body:SafeArea(child:Column(children:[
-        if(removing&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:2),
+        if(locked&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:2),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(
-          controller:search,enabled:!removing,
+          controller:search,enabled:!locked,
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
             suffixIcon:search.text.isEmpty?null:IconButton(tooltip:tr('Clear search'),
-              onPressed:()=>changeFilter((){search.clear();query='';}),icon:const Icon(Icons.close))),
+              onPressed:locked?null:()=>changeFilter((){search.clear();query='';}),icon:const Icon(Icons.close))),
           onChanged:(s)=>changeFilter(()=>query=s.toLowerCase().trim()))),
         SizedBox(height:56,child:ListView(scrollDirection:Axis.horizontal,children:[
-          IconButton(tooltip:tr('Favourites'),onPressed:()=>changeFilter(()=>favourites=!favourites),
+          IconButton(tooltip:tr('Favourites'),onPressed:locked?null:()=>changeFilter(()=>favourites=!favourites),
             icon:Icon(favourites?Icons.favorite:Icons.favorite_border,color:_accentInk)),
           DropdownButton<String>(value:order,items:[for(final k in ['Recent','Name','Size'])DropdownMenuItem(value:k,child:Text(tr(k)))],
-            onChanged:(s)=>changeFilter(()=>order=s??'Recent')),
+            onChanged:locked?null:(s)=>changeFilter(()=>order=s??'Recent')),
           const SizedBox(width:12),
-          for(final a in albums)FilterChip(selected:a==album,label:Text(a),onSelected:(v)=>changeFilter(()=>album=v?a:null))
+          for(final a in albums)FilterChip(selected:a==album,label:Text(a),onSelected:locked?null:(v)=>changeFilter(()=>album=v?a:null))
         ])),
         Padding(padding:const EdgeInsets.fromLTRB(16,3,16,10),
           child:Align(alignment:Alignment.centerLeft,child:Wrap(
@@ -153,7 +173,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                 style:Theme.of(context).textTheme.bodySmall)
               else if(widget.rows.length>recentLimit)TextButton(
                 key:const ValueKey('manage-projects-scope'),
-                onPressed:()=>changeFilter(()=>showAll=!showAll),
+                onPressed:locked?null:()=>changeFilter(()=>showAll=!showAll),
                 child:Text(tr(showAll?'Recent projects':'View all'))),
             ]))),
         Expanded(child:rows.isEmpty?Center(child:Text(tr('No matching projects'))):
@@ -175,17 +195,17 @@ class _ProjectsPageState extends State<_ProjectsPage>{
               itemCount:rows.length,itemBuilder:(_,i){
                 final row=rows[i];final String id=row[0];final fields=info(id);
                 final selected=marked.contains(id);
-                void select(){if(!removing)setState((){if(!marked.remove(id))marked.add(id);});}
-                void open(){if(removing)return;if(marked.isNotEmpty){select();}else{Navigator.pop(context,id);}}
+                void select(){if(!locked)setState((){if(!marked.remove(id))marked.add(id);});}
+                void open(){if(locked)return;if(marked.isNotEmpty){select();}else{Navigator.pop(context,id);}}
                 return Material(key:ValueKey('manage-project-$id'),color:surface,
                   shape:RoundedRectangleBorder(borderRadius:_panelRadius,
                     side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
                   clipBehavior:Clip.antiAlias,
                   child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                    Expanded(child:InkWell(onTap:open,onLongPress:select,
-                      child:Semantics(selected:selected,button:true,label:_projectTitle(row,widget.tags),
-                        child:ColoredBox(color:_interactive,child:widget.previews.image(row,decodeWidth))))),
-                    InkWell(onTap:open,onLongPress:select,child:Padding(
+                    Expanded(child:InkWell(onTap:locked?null:open,onLongPress:locked?null:select,
+                      child:Semantics(selected:selected,button:true,label:_projectArtworkLabel(_projectTitle(row,widget.tags),fields['star']==true),
+                        child:ColoredBox(color:_interactive,child:_projectArtwork(widget.previews.image(row,decodeWidth),fields['star']==true))))),
+                    InkWell(onTap:locked?null:open,onLongPress:locked?null:select,child:Padding(
                       padding:const EdgeInsets.fromLTRB(6,5,6,0),
                       child:Text(_projectTitle(row,widget.tags),
                         style:Theme.of(context).textTheme.titleSmall,
@@ -196,11 +216,10 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                         child:Text('${fields["album"]??tr("Unfiled")} · ${(bytes(row)/1048576).toStringAsFixed(1)} MB',
                           style:Theme.of(context).textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis)):
                         const SizedBox.shrink()),
-                      if(selected)IconButton(tooltip:tr('Deselect'),onPressed:select,
+                      if(selected)IconButton(tooltip:tr('Deselect'),onPressed:locked?null:select,
                         icon:Icon(Icons.check_circle,color:_accentInk))
-                      else PopupMenuButton<String>(tooltip:tr('Project options'),enabled:!removing,onSelected:(s)async{
+                      else PopupMenuButton<String>(tooltip:tr('Project options'),enabled:!locked,onSelected:(s)async{
                         if(s=='select'){select();return;}
-                        if(s=='star'){fields['star']=fields['star']!=true;await persist();return;}
                         await edit(id,s);
                       },itemBuilder:(_)=>[
                         PopupMenuItem(value:'name',child:Text(tr('Rename'))),
