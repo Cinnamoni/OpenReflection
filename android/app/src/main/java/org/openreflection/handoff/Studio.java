@@ -20,7 +20,11 @@ final class Studio {
   return unpack(raw,palette);
  }
  static int[] unpack(byte[] raw,int[] palette){
-  int[] colors=new int[16],out=new int[2*raw.length];
+  return unpack(raw,palette,new int[2*raw.length]);
+ }
+ static int[] unpack(byte[] raw,int[] palette,int[] out){
+  if(out.length!=2*raw.length)throw new IllegalArgumentException();
+  int[] colors=new int[16];
   for(int i=0;i<6;i++)colors[Photo.codes[i]]=palette[i];
   RenderWorkers.ranges(raw.length,2L*raw.length,(start,end)->decode(raw,colors,out,start,end));
   return out;

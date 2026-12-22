@@ -53,23 +53,25 @@ final class RegionalDetail {
     // Pool connected near-flat cel interiors. Bound drift from the starting
     // colour so a long gradient cannot collapse into a single flat fill.
     static void cells(int[] src,int w){
-        boolean[] seen=new boolean[src.length];
-        int[] queue=new int[src.length];
+        java.util.BitSet seen=new java.util.BitSet(src.length);
+        int[] queue=new int[Math.min(4096,src.length)];
         int[] offsets={-1,1,-w,w};
         for(int start=0;start<src.length;start++){
             if(start%w==0)FrameTools.checkpoint(start/w);
-            if(seen[start])continue;
+            if(seen.get(start))continue;
             int n=1,r=0,g=0,b=0,c=src[start];
-            seen[start]=true;queue[0]=start;
+            seen.set(start);queue[0]=start;
             for(int j=0;j<n;j++){
                 if((j&16383)==0)FrameTools.checkpoint(0);
                 int i=queue[j],t=src[i];
                 r+=t>>16&255;g+=t>>8&255;b+=t&255;
                 for(int d:offsets){
                     int k=i+d;
-                    if(k<0||k>=src.length||seen[k]||d==1&&k%w==0||d==-1&&i%w==0)continue;
+                    if(k<0||k>=src.length||seen.get(k)||d==1&&k%w==0||d==-1&&i%w==0)continue;
                     if(gap(c,src[k])<=4&&gap(t,src[k])<=3){
-                        seen[k]=true;queue[n++]=k;
+                        seen.set(k);
+                        if(n==queue.length)queue=java.util.Arrays.copyOf(queue,Math.min(src.length,2*n));
+                        queue[n++]=k;
                     }
                 }
             }
@@ -81,14 +83,14 @@ final class RegionalDetail {
 
     // A swap changes only windows containing exactly one of the two samples.
     // Score paired square windows ending/starting at the seam. Preserve ink counts.
-    static void balance(int[] p,int[] src,byte[] raw,int w,int max,boolean[] locked){
+    static void balance(int[] p,int[] src,byte[] raw,int w,int max,java.util.BitSet locked){
         int h=p.length/w;
         for(int y=max;y<h-max;y++){
             FrameTools.checkpoint(y);
             for(int x=max+((y*3)&3);x<w-max;x+=4){
                 int i=y*w+x,step=((x/4+y)&1)==0?1:w,across=step==1?w:1;
                 int j=i+step,delta=Quality.luma(p[j])-Quality.luma(p[i]);
-                if(locked!=null&&(locked[i]||locked[j]))continue;
+                if(locked!=null&&(locked.get(i)||locked.get(j)))continue;
                 if(Math.abs(delta)<32||gap(src[i],src[j])>2)continue;
                 if(gap(src[i],src[i-step])>8||gap(src[j],src[j+step])>8)continue;
                 if(gap(src[i],src[i-across])>8||gap(src[i],src[i+across])>8

@@ -10,6 +10,22 @@ final class PreviewCache {
     String geometry,preparedKey;
     int[] pixels,prepared;
     boolean hit;
+    // Serial lane ownership. Processing ends before unpack overwrites this buffer.
+    private volatile java.lang.ref.SoftReference<int[]> scratch;
+    int[] work(int size){
+        java.lang.ref.SoftReference<int[]> ref=scratch;
+        int[] buffer=ref==null?null:ref.get();
+        if(buffer==null||buffer.length!=size){
+            buffer=new int[size];scratch=new java.lang.ref.SoftReference<>(buffer);
+        }
+        return buffer;
+    }
+    int[] copy(int[] source){
+        int[] dest=work(source.length);
+        System.arraycopy(source,0,dest,0,source.length);
+        return dest;
+    }
+    void releaseScratch(){scratch=null;}
     String key(Main.State v,boolean correct,int[] paper){
         return Arrays.asList(v.profile,v.pc,v.filter,v.sat,v.contrast,v.bright,
             Arrays.toString(v.bands),Arrays.toString(v.mixer),v.sharp,v.clarity,v.texture,v.textureAmount,

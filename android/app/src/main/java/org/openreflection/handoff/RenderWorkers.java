@@ -9,6 +9,8 @@ import java.util.function.*;
 /** Only independent ranges may use this bounded shared pool. Diffusion remains serial. */
 final class RenderWorkers {
     private static final int WORKERS=Math.min(3,Math.max(0,Runtime.getRuntime().availableProcessors()-1));
+    private static volatile int allowed=WORKERS;
+    static void budget(boolean low){allowed=low?Math.min(1,WORKERS):WORKERS;}
     private static final ExecutorService POOL=Executors.newFixedThreadPool(Math.max(1,WORKERS),job->{
         Thread thread=new Thread(job,"openreflection-render");thread.setDaemon(true);return thread;
     });
@@ -20,7 +22,7 @@ final class RenderWorkers {
         });
     }
     static void ranges(int count,long work,Range range){
-        int parts=work>=240000&&INSIDE.get()==null?Math.min(count,WORKERS+1):1;
+        int parts=work>=240000&&INSIDE.get()==null?Math.min(count,allowed+1):1;
         if(parts<=1){FrameTools.checkpoint(0);range.run(0,count);return;}
         BooleanSupplier parent=FrameTools.superseded.get();
         AtomicBoolean abort=new AtomicBoolean();

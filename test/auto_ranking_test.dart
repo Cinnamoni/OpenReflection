@@ -3,6 +3,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Fast screening is bounded, unique and keeps reserved candidates',(){
+    final ids=app.autoScreenIds(130,40,[0,3,97]);
+    expect(ids.length,40);
+    expect(ids.toSet().length,40);
+    expect(ids,containsAll([0,3,97]));
+    expect(ids.last,greaterThan(120));
+    expect(app.autoScreenIds(3,40,[0]),[0,1,2]);
+  });
   test('Auto locks retain table brightness, mode namespace and framing',(){
     final original={...app.editorDefaults(1),'Profile':3,'Dither':4,'Brightness':9,'zoom':2};
     final draft={...app.editorDefaults(2),'Profile':8,'Dither':7,'Brightness':20,'Saturation':135,'zoom':1};

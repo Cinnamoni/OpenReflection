@@ -233,7 +233,7 @@ final class Regional {
         // Use the mapped input before RegionalDetail modifies contrast.
         // Both paths scan in the same direction and write the same packed row.
         Render.Diffusion shadows=regional?new Render.Diffusion(w,h,1,strength,0,true):null;
-        boolean[] locked=regional&&strength>=70&&w>=600?new boolean[p.length]:null;
+        java.util.BitSet locked=regional&&strength>=70&&w>=600?new java.util.BitSet(p.length):null;
         int[] src=p.clone();
         if(gradients)RegionalDetail.gradients(p,src,w);
         else if(adaptive||ordered&&!mono&&strength>0){
@@ -258,7 +258,7 @@ final class Regional {
                 boolean dampPixel=damp&&!shadow;
                 if(shadows!=null&&shadow){
                     shadows.pixel(p,raw,x,y,dir);
-                    if(locked!=null)locked[i]=true;
+                    if(locked!=null)locked.set(i);
                     continue;
                 }
                 int a=Quality.luma(src[x==0?i:i-1]),b=Quality.luma(src[x==w-1?i:i+1]);

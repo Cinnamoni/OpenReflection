@@ -17,7 +17,7 @@ extension _Workbench on _StudioState {
     final key=ideaKey;
     try{
       final rows=await bridge.invokeListMethod<dynamic>('smartImage');
-      if(!mounted||ticket!=generation||rows==null||rows.length<3)return;
+      if(!canSuggest||ticket!=generation||rows==null||rows.length<3)return;
       final presets=<_Edit>[];
       for(final index in [0,2,1]){
         final row=rows[index] as Map;
@@ -37,11 +37,11 @@ extension _Workbench on _StudioState {
       double high=double.negativeInfinity;
       int winner=-1;
       for(int i=0;i<presets.length;i++){
-        if(!mounted||generation!=ticket)return;
-        final score=await bridge.invokeMethod<num>('scorePreview',presets[i]);
+        if(!canSuggest||generation!=ticket)return;
+        final score=await bridge.invokeMethod<num>('scorePreview',{...presets[i],'previewChannel':'ideas'});
         if(score!=null&&score.isFinite&&score>high){winner=i;high=score.toDouble();}
       }
-      if(mounted&&generation==ticket)setState((){suggested=winner;ideasFor=key;});
+      if(canSuggest&&generation==ticket)setState((){suggested=winner;ideasFor=key;});
     }on PlatformException{/* Auto is still available for a manual retry. */}
   }
   Future<Uint8List?> thumbnail(_Edit edit)async{
@@ -75,7 +75,9 @@ extension _Workbench on _StudioState {
       return;
     }
     final id=project,epoch=original![3],key='$id/$epoch';
-    final state=jsonEncode({'edit':values,'past':history,'future':future,'pin':referenceSettings,'split':split});
+    // Reuse identical history fragments. Capture values before awaiting prior writes.
+    final state='{"edit":${encodeEdit(values)},"past":[${history.map(encodeEdit).join(',')}],'
+        '"future":[${future.map(encodeEdit).join(',')}],"pin":${jsonEncode(referenceSettings)},"split":${jsonEncode(split)}}';
     final thumb=thumbnailGeneration==generation?completedThumbnail:null;
     // Snapshot synchronously and serialize writes; a later flush waits for
     // all earlier writes before replacing the native source.

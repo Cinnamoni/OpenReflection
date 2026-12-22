@@ -151,7 +151,21 @@ public final class FlutterHome extends TransferHost {
     private int sampledPage=-1;
     private int scanWidth,scanHeight;
     private Main.State lastLook;
-    private int[] resized;
+    private String approvedGeometry;
+    // A cached proof can be displayed without reconstructing the original crop.
+    // Materialise it only for the tools that read pre-dither pixels.
+    private int[] resized(){
+        if(lastLook==null||source==null||ready!=revision)throw new IllegalStateException("Wait for the preview");
+        if(!approvedGeometry.equals(finalCache.geometry)){
+            Bitmap canvas=lastLook.lanczos?null:Bitmap.createBitmap(1200,1600,Bitmap.Config.ARGB_8888);
+            try{finalCache.update(approvedGeometry,Main.resize(lastLook,source,canvas,canvas==null?null:new Canvas(canvas)));}
+            finally{if(canvas!=null)canvas.recycle();}
+        }
+        return finalCache.pixels;
+    }
+    private String analysisGeometry;
+    private boolean analysisAdvanced;
+    private List<Map<String,Object>> analysis;
     private Object sheet(MethodCall m){
         Panel[] tables=bank(0,true).panels;
         Main.State v=lastLook.copy();
@@ -167,7 +181,7 @@ public final class FlutterHome extends TransferHost {
             int index=i%2==0?first:second;
             v.selectTable(index);v.auto=modes[i]<0;v.mode=Math.max(0,modes[i]);
             Bitmap canvas=Bitmap.createBitmap(1200,1600,Bitmap.Config.ARGB_8888);
-            byte[] sample=Main.process(v,source,resized.clone(),canvas,new Canvas(canvas),-1,()->0,
+            byte[] sample=Main.process(v,source,resized().clone(),canvas,new Canvas(canvas),-1,()->0,
                 prefs().getBoolean("measured",false),paper,tables);
             LabSheet.place(raw,sample,i,x,y);
             Main.stamp(raw,i,(index<0?"Off":SpectraLooks.label(index,tables))+" / "+(v.auto?"Profile":Main.modeName(v.mode)));
@@ -347,7 +361,7 @@ public final class FlutterHome extends TransferHost {
         }
         case "projectTags":prefs().edit().putString("projectTags",(String)m.arguments).apply();return true;
         case "renderReport":{
-            RenderReport report=new RenderReport(resized,target(false));
+            RenderReport report=new RenderReport(resized(),target(false));
             Bitmap heat=Bitmap.createBitmap(report.heat,300,400,Bitmap.Config.ARGB_8888);
             ByteArrayOutputStream png=new ByteArrayOutputStream();
             heat.compress(Bitmap.CompressFormat.PNG,100,png);heat.recycle();
@@ -372,13 +386,21 @@ public final class FlutterHome extends TransferHost {
         case "manual":return manual(m);
         case "releaseScan":scanPixels=null;sampled=null;sampledPage=-1;return true;
         case "sheet":return sheet(m);
+        case "refreshBudget":return refreshBudget();
+        case "setRenderBudget":{
+            if(!Arrays.asList("Power saving","Balanced","Performance").contains(m.arguments))throw new IllegalArgumentException();
+            prefs().edit().putString("renderBudget",(String)m.arguments).apply();
+            refreshBudget();return true;
+        }
         case "setAutoPreferences":{
+            String speed=m.argument("speed");
+            if(!Arrays.asList("Fast","Balanced","Thorough").contains(speed))throw new IllegalArgumentException();
             String preference=m.argument("preference");
             List<String> locks=m.argument("locks");
             if(!Arrays.asList("Balanced","Smooth","Detailed","Colourful","Natural","Night","Illustration").contains(preference)||
                 locks==null||!Arrays.asList("Color","Dither","Brightness","Saturation","Framing").containsAll(locks))
                 throw new IllegalArgumentException("Invalid Auto preferences");
-            return prefs().edit().putString("autoPreference",preference)
+            return prefs().edit().putString("autoPreference",preference).putString("autoSpeed",speed)
                 .putStringSet("autoLocks",new HashSet<>(locks)).commit();
         }
         case "setAppearance":{
@@ -395,6 +417,9 @@ public final class FlutterHome extends TransferHost {
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
             opts.put("measurementCount",CalibrationPreferences.count(prefs()));
             opts.put("appearance",prefs().getString("appearance","Dark"));
+            opts.put("constrained",refreshBudget());
+            opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
+            opts.put("autoSpeed",prefs().getString("autoSpeed","Thorough"));
             opts.put("autoPreference",prefs().getString("autoPreference","Balanced"));
             opts.put("autoLocks",new ArrayList<>(prefs().getStringSet("autoLocks",Collections.singleton("Framing"))));
             opts.put("hardware",prefs().getString("hardware",""));
@@ -527,7 +552,7 @@ public final class FlutterHome extends TransferHost {
                 if(v==null||ready!=revision)return -1;
                 int x=val(call,"x"),y=val(call,"y");
                 if(x<v.mat||y<v.mat||x>=1200-v.mat||y>=1600-v.mat)return -1;
-                int c=resized[y*1200+x];
+                int c=resized()[y*1200+x];
                 c=Colour.tune(Render.adjust(Pixel.filter(Studio.correct(c,v.wr,v.wg,v.wb,v.lightCurve),v.filter),
                     v.sat,v.contrast,v.bright),v.bands);
                 return HueMixer.band(c);
@@ -536,8 +561,12 @@ public final class FlutterHome extends TransferHost {
                 Main.State v=lastLook;
                 if(v==null||source==null||ready!=revision)throw new IllegalStateException("Wait for the photo preview.");
                 float w=v.width(source)*v.scale/2,h=v.height(source)*v.scale/2;
-                return SmartImage.suggest(resized,Math.max(v.mat,Math.round(v.x-w)),Math.max(v.mat,Math.round(v.y-h)),
-                    Math.min(1200-v.mat,Math.round(v.x+w)),Math.min(1600-v.mat,Math.round(v.y+h)),prefs().getBoolean("advanced",false));
+                boolean advanced=prefs().getBoolean("advanced",false);
+                if(analysis!=null&&advanced==analysisAdvanced&&approvedGeometry.equals(analysisGeometry))return analysis;
+                analysis=SmartImage.suggest(resized(),Math.max(v.mat,Math.round(v.x-w)),Math.max(v.mat,Math.round(v.y-h)),
+                    Math.min(1200-v.mat,Math.round(v.x+w)),Math.min(1600-v.mat,Math.round(v.y+h)),advanced);
+                analysisGeometry=approvedGeometry;analysisAdvanced=advanced;
+                return analysis;
             });break;
             case "optionShelf":
                 prefs().edit().putString("optionShelf",(String)call.arguments).apply();
@@ -574,6 +603,7 @@ public final class FlutterHome extends TransferHost {
                     b.compress(Bitmap.CompressFormat.PNG,100,buf);b.recycle();return buf.toByteArray();
                 });break;
             case "invalidate":revision++;optionWorker.cancelAll();drafts.cancelAll();result.success(null);break;
+            case "cancelIdeas":optionWorker.cancelPrefix("ideas");result.success(null);break;
             case "closeOptions":optionEpoch++;optionWorker.cancelAll();result.success(null);break;
             case "closeProofTextures":{
                 String prefix="proof/"+(String)call.arguments+"/";
@@ -757,6 +787,15 @@ public final class FlutterHome extends TransferHost {
         catch(CancellationException cancelled){return null;}
         finally{FrameTools.superseded.remove();}
     }
+    // The option scheduler serializes all Auto requests. Never retain bitmaps.
+    private final Map<List<?>,Object> scores=Collections.synchronizedMap(
+        new LinkedHashMap<List<?>,Object>(128,.75f,true){
+            @Override protected boolean removeEldestEntry(Map.Entry<List<?>,Object> e){return size()>160;}
+        });
+    private Object rememberScore(List<?> key,Object result){
+        if(key!=null&&!constrained)scores.put(key,result);
+        return result;
+    }
     private Object computePreview(MethodCall m,int ticket,int width,Bitmap input,boolean option,PreviewSurface proofSurface){
         long start=System.nanoTime();
         if(ticket!=revision)return null;
@@ -817,31 +856,6 @@ public final class FlutterHome extends TransferHost {
         int slot=full?3:width==600?2:1;
         String key=Arrays.asList(sourceEpoch,input.getGenerationId(),width,v.rot,v.flip,v.scale,v.x,v.y,v.mat,v.lanczos).toString();
         boolean reused=key.equals(cache.geometry);
-        if(!reused){
-            Bitmap canvas=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
-            Canvas c=new Canvas(canvas);
-            int[] next;
-            try{
-                if(full)next=Main.resize(v,input,canvas,c);
-                else{
-                    c.scale(width/1200f,width/1200f);
-                    v.paint(c,input);
-                    next=new int[width*height];
-                    canvas.getPixels(next,0,width,0,0,width,height);
-                }
-            }finally{canvas.recycle();}
-            cache.update(key,next);
-        }
-        if(!full){
-            float ratio=width/1200f;
-            v.x*=ratio;v.y*=ratio;v.scale*=ratio;
-            v.mat=2*Math.round(v.mat*ratio/2);
-            v.patternSize=Math.max(4,Math.round(v.patternSize*ratio));
-        }
-        if(ticket!=revision)return null;
-        long scaled=System.nanoTime();
-        cache.hit=false;
-
         Map<Object,Object> settings=new HashMap<>((Map<?,?>)m.arguments);
         // Display-only choices never alter the six-pigment raster.
         settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("autoDetails");settings.remove("autoNative");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
@@ -865,10 +879,43 @@ public final class FlutterHome extends TransferHost {
         boolean shadowProof=option&&m.method.equals("shadowProof")&&!Boolean.FALSE.equals(m.argument("shadowOverlay"));
         Map<Object,Object> memoryKey=new HashMap<>(settings);
         memoryKey.put("sourceGeometry",key);
+        List<?> scoreKey=null;
+        if(option&&m.method.equals("scorePreview")&&Boolean.TRUE.equals(m.argument("autoMetrics"))&&!constrained){
+            scoreKey=Arrays.asList(snapshot.generation,memoryKey,m.argument("autoScene"),m.argument("autoDetails"),
+                nativeAuto,m.argument("light"),m.argument("distanceSim"),ringlet(),Arrays.toString(inks));
+            Object known=scores.get(scoreKey);
+            if(known!=null)return known;
+        }
         byte[] raw=cache.memo.find(memoryKey,snapshot.generation);
         if(gamutWarning||shadowProof)raw=null;
         else if(raw==null&&disk!=null)raw=disk.load();
         boolean cached=raw!=null;
+        if(!reused&&(!cached||m.method.equals("scorePreview"))){
+            // Lanczos reads directly from the source and never paints a canvas.
+            Bitmap canvas=full&&v.lanczos?null:Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+            Canvas c=canvas==null?null:new Canvas(canvas);
+            int[] next;
+            try{
+                if(full)next=Main.resize(v,input,canvas,c);
+                else{
+                    c.scale(width/1200f,width/1200f);
+                    v.paint(c,input);
+                    next=new int[width*height];
+                    canvas.getPixels(next,0,width,0,0,width,height);
+                }
+            }finally{if(canvas!=null)canvas.recycle();}
+            cache.update(key,next);
+        }
+        if(!full){
+            float ratio=width/1200f;
+            v.x*=ratio;v.y*=ratio;v.scale*=ratio;
+            v.mat=2*Math.round(v.mat*ratio/2);
+            v.patternSize=Math.max(4,Math.round(v.patternSize*ratio));
+        }
+        if(ticket!=revision)return null;
+        long scaled=System.nanoTime();
+        cache.hit=false;
+
         byte[] shadowMask=null;
         if(!cached){
             if(shadowProof&&(!v.supportsShadowInspection()))throw new IllegalArgumentException("Choose Adaptive with dithering enabled");
@@ -890,7 +937,7 @@ public final class FlutterHome extends TransferHost {
             int right=Math.min(width-v.mat,Math.round(v.x+halfW)),bottom=Math.min(height-v.mat,Math.round(v.y+halfH));
             if(nativeAuto){
                 double[] risk=AutoArtifacts.measure(cache.pixels,raw,inks,width,left,top,right,bottom);
-                return Arrays.asList(risk[0],risk[1],risk[2],risk[3]);
+                return rememberScore(scoreKey,Arrays.asList(risk[0],risk[1],risk[2],risk[3]));
             }
             if(Boolean.TRUE.equals(m.argument("autoMetrics"))){
                 double[] metrics=ProofScore.autoMetrics(cache.pixels,raw,inks,width,left,top,right,bottom,
@@ -898,15 +945,15 @@ public final class FlutterHome extends TransferHost {
                 if(Boolean.TRUE.equals(m.argument("autoDetails"))){
                     List<Double> details=new ArrayList<>();
                     for(double metric:metrics)details.add(metric);
-                    return details;
+                    return rememberScore(scoreKey,details);
                 }
-                return Arrays.asList(metrics[0],metrics[1],metrics[2]);
+                return rememberScore(scoreKey,Arrays.asList(metrics[0],metrics[1],metrics[2]));
             }
             return ProofScore.score(cache.pixels,Studio.unpack(raw,Photo.palette),width,left,top,right,bottom);
         }
         boolean simulate=val(m,"paper")==1;
         long processed=System.nanoTime();
-        int[] display=Studio.unpack(raw,simulate?inks:Photo.palette);
+        int[] display=Studio.unpack(raw,simulate?inks:Photo.palette,cache.work(width*height));
         if(simulate)LocalEdits.simulate(display,width,lamp,distanceSim,ringlet());
         if(shadowProof){
             if(shadowMask==null)throw new IllegalStateException("Shadow inspection unavailable");
@@ -960,11 +1007,13 @@ public final class FlutterHome extends TransferHost {
         if(ticket!=revision)return null;
         if(full){
             if(raw.length!=Studio.SIZE)throw new IllegalStateException("Invalid final size");
-            lastLook=v;resized=cache.pixels;
+            lastLook=v;approvedGeometry=key;
             paperProof=simulate;proofLight=lamp;proofDistance=distanceSim;approved=raw;ready=ticket;
         }
+        if(full&&android.os.SystemClock.elapsedRealtime()>=nextBudgetCheck)refreshBudget();
+        output.put("constrained",constrained);
         output.put("width",width);
-        output.put("resize",reused?"cached":((scaled-start)/1000000)+" ms");
+        output.put("resize",reused||cached&&!m.method.equals("scorePreview")?"cached":((scaled-start)/1000000)+" ms");
         output.put("prepared",cache.hit);
         output.put("cached",cached);
         output.put("processing",(processed-scaled)/1000000);
@@ -987,24 +1036,47 @@ public final class FlutterHome extends TransferHost {
     private void replaceSource(Bitmap next){
         revision++;optionEpoch++;optionWorker.cancelAll();sourceEpoch++;
         source=next;approved=null;ready=-1;hasSourceTexture=false;
-        drafts.cancelAll();lastLook=null;resized=null;
+        drafts.cancelAll();scores.clear();lastLook=null;approvedGeometry=null;analysis=null;
         if(surfaces[0]!=null)try{
             float factor=Math.min(1,1600f/Math.max(next.getWidth(),next.getHeight()));
             surfaces[0].draw(next,Math.max(1,Math.round(factor*next.getWidth())),Math.max(1,Math.round(factor*next.getHeight())));
             hasSourceTexture=true;
         }catch(RuntimeException unavailable){hasSourceTexture=false;}
     }
+    private volatile boolean constrained,memoryPressure;
+    private long nextBudgetCheck;
+    private boolean refreshBudget(){
+        android.os.PowerManager power=getSystemService(android.os.PowerManager.class);
+        boolean low=memoryPressure||getSystemService(android.app.ActivityManager.class).isLowRamDevice()
+            ||power.isPowerSaveMode()||power.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_MODERATE
+            ||"Power saving".equals(prefs().getString("renderBudget","Balanced"));
+        if(low!=constrained){
+            constrained=low;RenderWorkers.budget(low);
+            for(PreviewCache cache:previewCaches()){
+                if(low)cache.memo.trim(false);else cache.memo.restoreBudget();
+            }
+        }
+        nextBudgetCheck=android.os.SystemClock.elapsedRealtime()+5000;
+        return low;
+    }
     private PreviewCache[] previewCaches(){
         return new PreviewCache[]{finalCache,quickCache,mediumCache,smallCache,labCache,optionCache,tileCache,screenCache};
     }
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
+        if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW){
+            scores.clear();memoryPressure=true;constrained=true;RenderWorkers.budget(true);
+        }
         if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
-            for(PreviewCache cache:previewCaches())cache.memo.trim(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);
+            for(PreviewCache cache:previewCaches()){cache.releaseScratch();cache.memo.trim(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);}
     }
     @Override protected void onResume(){
         super.onResume();
-        for(PreviewCache cache:previewCaches())cache.memo.restoreBudget();
+        memoryPressure=false;
+        worker.execute(()->{
+            for(PreviewCache cache:previewCaches())cache.memo.restoreBudget();
+            constrained=false;RenderWorkers.budget(false);refreshBudget();
+        });
     }
     @Override protected void onDestroy(){
         revision++;optionEpoch++;optionWorker.close();drafts.close();

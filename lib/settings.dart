@@ -302,6 +302,18 @@ class _WorkspaceState extends State<Workspace>{
               title:Text(tr('Six-way test sheet')),
               subtitle:Text(tr('Open a photo to create a test sheet.')),enabled:false),
           ]),
+          section('Performance',[
+            for(final mode in renderBudgets)RadioListTile<String>(
+              title:Text(tr(mode)),value:mode,groupValue:settings['renderBudget'] as String? ?? 'Balanced',
+              subtitle:Text(tr(switch(mode){
+                'Power saving'=>'Smaller drafts and no background suggestions',
+                'Performance'=>'Larger previews when device conditions allow',
+                _=>'Adjust preview size to rendering speed',
+              })),
+              onChanged:loading?null:(value)=>task(()async{
+                if(value!=null){await bridge.invokeMethod('setRenderBudget',value);await load();}
+              })),
+          ]),
         ];
       case _SettingsCategory.tables:
         return [
@@ -492,6 +504,7 @@ String _settingsLabel(Widget item)=>switch(item){
   ListTile tile=>_widgetText(tile.title),
   SwitchListTile tile=>_widgetText(tile.title),
   RadioListTile<bool> tile=>_widgetText(tile.title),
+  RadioListTile<String> tile=>_widgetText(tile.title),
   _=>'',
 };
 String _settingsSubtitle(Widget item)=>switch(item){

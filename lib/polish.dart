@@ -3,6 +3,16 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Power saving':'Strømsparing',
+  'Performance':'Ytelse',
+  'Thorough':'Grundig',
+  'Search depth':'Søkedybde',
+  'Fast':'Rask',
+  'Balanced':'Balansert',
+  'Smaller drafts and no background suggestions':'Mindre forhåndsvisninger uten bakgrunnsforslag',
+  'Larger previews when device conditions allow':'Større forhåndsvisninger når enheten tillater det',
+  'Adjust preview size to rendering speed':'Tilpass forhåndsvisningen til gjengivelseshastigheten',
+
   'Could not save preferences':'Kunne ikke lagre innstillinger',
   'Auto preferences':'Auto-innstillinger',
   'Optimise for':'Optimaliser for',

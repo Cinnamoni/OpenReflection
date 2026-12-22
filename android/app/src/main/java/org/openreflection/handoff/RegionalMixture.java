@@ -145,7 +145,7 @@ final class RegionalMixture {
     void apply(int[] pixels,byte[] raw,int strength,boolean smart,boolean anime){
         if(eligible==0)return;
         byte[] candidate=new byte[src.length];
-        java.util.Arrays.fill(candidate,(byte)-1);
+        // Only eligible locations are read in the second pass.
         for(int yy=0;yy<h;yy++){
             FrameTools.checkpoint(yy);
             int dir=(yy&1)==0?1:-1;
@@ -172,7 +172,7 @@ final class RegionalMixture {
             small.prepare(yy,raw);large.prepare(yy,raw);
             int dir=(yy&1)==0?1:-1;
             for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
-                int i=yy*w+x,preferred=candidate[i];
+                int i=yy*w+x;if(mask[i]==0)continue;int preferred=candidate[i];
                 if(preferred<0)continue;
                 int old=Vision.ink(raw,i),win=old;
                 java.util.Arrays.fill(local,0);
