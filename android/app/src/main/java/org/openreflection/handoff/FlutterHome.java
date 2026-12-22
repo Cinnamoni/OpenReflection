@@ -21,6 +21,7 @@ public final class FlutterHome extends TransferHost {
     }
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final SavedThumbnailQueue savedThumbnails = new SavedThumbnailQueue(worker);
     private DerivedTableBank tables;
     private volatile Bitmap source;
     private byte[] approved;
@@ -42,14 +43,17 @@ public final class FlutterHome extends TransferHost {
             "org.openreflection/studio").setMethodCallHandler(this::call);
     }
     private void submit(MethodChannel.Result result, Callable<Object> work) {
-        worker.execute(() -> {
+        worker.execute(studioTask(result,work));
+    }
+    private Runnable studioTask(MethodChannel.Result result, Callable<Object> work) {
+        return () -> {
             try {
                 Object value = work.call();
                 runOnUiThread(() -> result.success(value));
             } catch(Exception | OutOfMemoryError e) {
                 runOnUiThread(() -> result.error("studio",e.toString(),null));
             }
-        });
+        };
     }
     private List<String> modes(int[] ids) {
         List<String> names = new ArrayList<>();
@@ -802,6 +806,8 @@ public final class FlutterHome extends TransferHost {
             }
             case "studio":
                 startActivity(new Intent(this,Main.class));result.success(null);break;
+            case "thumb":savedThumbnails.offer(studioTask(result,()->action(call)),
+                ()->runOnUiThread(()->result.error("studio","Thumbnail queue closed",null)));break;
             case "sharePhoto":sharePhoto(call,result);break;
             case "send":
                 if(otherDevice()){result.error("hardware","Share this image with another app",null);return;}
@@ -1291,6 +1297,7 @@ public final class FlutterHome extends TransferHost {
         });
     }
     @Override protected void onDestroy(){
+        savedThumbnails.close();
         revision++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();
         optionWorker.maintain(()->releaseOptionBuffers(true));
         drafts.maintain(()->releaseDraftBuffers(true));
