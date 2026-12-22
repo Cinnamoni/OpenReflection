@@ -908,7 +908,7 @@
     "NFC finds the frame": "NFC 寻找相框",
     "Wait for the tap prompt. Hold the back of the phone against the NFC corner of the frame. Move away from the corner when the app tells you to, but remain nearby.": "等待触碰提示。将手机背面贴靠相框的 NFC 角落。应用提示时移开手机，但仍保持在相框附近。",
     "Bluetooth transfers data": "蓝牙传输数据",
-    "Do not repeatedly tap while the frame is connecting or receiving. The progress around the preview shows how much is confirmed. Stop cancels the current transfer; Retry starts another attempt.": "相框连接或接收期间请勿反复触碰。预览周围的进度显示已确认的数据比例。“停止”取消当前传输；“重试”开始新一次尝试。",
+    "Do not repeatedly tap while the frame is connecting or receiving. The animated light follows estimated transfer time; the percentage is based on confirmed data. Stop cancels the current transfer; Retry starts another attempt.": "相框连接或接收期间请勿反复触碰。动画光带根据预计传输时间移动；百分比以已确认的数据为准。“停止”取消当前传输；“重试”开始新一次尝试。",
     "Wait for the physical display": "等待实体面板",
     "When the app reports that the frame is refreshing, the data has been accepted, but the physical ink still needs time. Wait for the refresh before sending again. Every new image needs a new NFC tap.": "应用报告相框正在刷新时，表示数据已被接受，但实体电子墨水仍需要时间。等待刷新后再发送。每张新图像都需要重新触碰 NFC。",
     "The phone preview and progress graphics are not a guarantee that the physical panel has finished refreshing.": "手机预览和进度图形并不能保证实体面板已完成刷新。",

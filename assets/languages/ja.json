@@ -908,7 +908,7 @@
     "NFC finds the frame": "NFC でフレームを検出",
     "Wait for the tap prompt. Hold the back of the phone against the NFC corner of the frame. Move away from the corner when the app tells you to, but remain nearby.": "タッチする指示が出るまで待ちます。スマートフォンの背面をフレームの NFC の角にかざします。アプリから指示されたら角から離しますが、フレームの近くにいてください。",
     "Bluetooth transfers data": "Bluetooth でデータを送信",
-    "Do not repeatedly tap while the frame is connecting or receiving. The progress around the preview shows how much is confirmed. Stop cancels the current transfer; Retry starts another attempt.": "フレームが接続中または受信中に繰り返しタッチしないでください。プレビューの周囲の進行状況は確認済みの量を示します。「停止」は現在の送信を中止し、「再試行」は新たな送信を始めます。",
+    "Do not repeatedly tap while the frame is connecting or receiving. The animated light follows estimated transfer time; the percentage is based on confirmed data. Stop cancels the current transfer; Retry starts another attempt.": "フレームが接続中または受信中に繰り返しタッチしないでください。アニメーションの光は推定送信時間に沿って進み、パーセント表示は確認済みデータに基づきます。「停止」は現在の送信を中止し、「再試行」は新たな送信を始めます。",
     "Wait for the physical display": "実際の画面の更新を待つ",
     "When the app reports that the frame is refreshing, the data has been accepted, but the physical ink still needs time. Wait for the refresh before sending again. Every new image needs a new NFC tap.": "アプリがフレームの更新中と表示した時点でデータは受理されていますが、物理的な顔料の更新にはまだ時間が必要です。更新が完了してから再送信してください。新しい画像ごとに NFC でタッチし直します。",
     "The phone preview and progress graphics are not a guarantee that the physical panel has finished refreshing.": "スマートフォンのプレビューや進行状況だけでは、実際のパネルの更新が完了したとは限りません。",

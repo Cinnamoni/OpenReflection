@@ -344,5 +344,98 @@ void main() {
     expect(visuals.progress.value,closeTo(.46,.001));
   });
 
+  test('Edge advances at uniform speed across sparse work reports and frame rates',(){
+    for(final cadence in [const Duration(milliseconds:100),const Duration(milliseconds:20),const Duration(milliseconds:10)]){
+      final timeline=app.SteadyEdgeTimeline()..revise(const Duration(seconds:30));
+      final steps=3000000~/cadence.inMicroseconds;
+      for(var batch=0;batch<9;batch++){
+        for(var f=0;f<steps;f++){
+          final before=timeline.position;
+          timeline.advance(cadence);
+          expect(timeline.position-before,closeTo(cadence.inMicroseconds/30e6,1e-8));
+        }
+        final before=timeline.position,velocity=timeline.velocity;
+        timeline.revise(Duration(seconds:30-(batch+1)*3));
+        expect(timeline.position,before,reason:'Work reports do not reposition the edge.');
+        expect(timeline.velocity,velocity,reason:'No per-report speed restart.');
+      }
+      expect(timeline.position,closeTo(.9,1e-7));
+    }
+  });
+
+  test('ETA correction eases speed; only confirmed completion fills the perimeter',(){
+    final timeline=app.SteadyEdgeTimeline()..revise(const Duration(seconds:30));
+    timeline.advance(const Duration(seconds:5));
+    final before=timeline.position,velocity=timeline.velocity;
+    timeline.revise(const Duration(seconds:55));
+    expect(timeline.position,before);expect(timeline.velocity,velocity);
+    timeline.advance(const Duration(milliseconds:16));
+    expect(timeline.velocity,lessThan(velocity));
+    expect(timeline.velocity,greaterThan(velocity*.95));
+    final position=timeline.position;
+    timeline.advance(const Duration(seconds:60));
+    expect(timeline.position,greaterThan(position));
+    expect(timeline.position,lessThan(1));
+    timeline.advance(const Duration(seconds:60));
+    expect(timeline.position,app.SteadyEdgeTimeline.pendingCap);
+    timeline.finish();
+    final terminalStart=timeline.position;
+    timeline.advance(const Duration(milliseconds:100));
+    expect(timeline.position,greaterThan(terminalStart));
+    expect(timeline.position,lessThan(1));
+    timeline.advance(const Duration(seconds:1));expect(timeline.position,1);
+  });
+
+  test('Auto whole-operation time plan learns widths and counts from completed work',(){
+    final plan=app.AutoDurationPlan()..start({150:100,300:24,600:12,1200:8});
+    final initial=plan.remaining();
+    plan.beginStage(150,100);
+    for(var n=0;n<15;n++)plan.observe(const Duration(milliseconds:20));
+    expect(plan.remaining().inMilliseconds,lessThan(initial.inMilliseconds));
+    plan.beginStage(300,24);
+    plan.observe(const Duration(milliseconds:120));
+    plan.beginStage(600,9);
+    plan.observe(const Duration(milliseconds:450));
+    plan.beginStage(1200,8);
+    plan.observe(const Duration(milliseconds:2000));
+    expect(plan.remaining(),const Duration(seconds:14));
+    for(var i=0;i<7;i++)plan.observe(const Duration(seconds:2));
+    expect(plan.remaining(),Duration.zero);
+    plan.start({150:100,300:24,600:9,1200:8});
+    expect(plan.remaining(),const Duration(milliseconds:24930));
+  });
+
+  testWidgets('Estimated Auto edge continues between reports and finishes only on success',(tester)async{
+    var active=true,finishing=false;
+    var fraction=.0;
+    Duration? remaining=const Duration(seconds:30);
+    late StateSetter update;
+    late app.AutoProgressVisuals visuals;
+    var finishes=0;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:StatefulBuilder(builder:(_,setState){
+      update=setState;
+      return app.AutoProgressMotion(active:active,run:1,fraction:fraction,conserve:false,
+        stage:600,estimatedRemaining:remaining,finishing:finishing,onFinish:()=>finishes++,
+        builder:(_,v){visuals=v;return v.percentage(key:const ValueKey('confirmed'));}
+      );
+    }))));
+    await tester.pump();await tester.pump(const Duration(seconds:3));
+    final edge=visuals.estimatedEdge!;
+    expect(edge.value,closeTo(.1,.001));
+    expect(visuals.progress.value,0);
+    update((){fraction=.24;remaining=const Duration(seconds:27);});await tester.pump();
+    expect(visuals.estimatedEdge,same(edge));expect(edge.value,closeTo(.1,.001));
+    await tester.pump(const Duration(seconds:3));
+    expect(edge.value,closeTo(.2,.001));
+    expect(visuals.progress.value,closeTo(.24,.001));
+    await tester.pump(const Duration(seconds:50));
+    expect(edge.value,lessThan(1));expect(finishes,0);
+    update((){active=false;finishing=true;fraction=1;remaining=Duration.zero;});
+    await tester.pump();await tester.pump(const Duration(seconds:1));await tester.pump();
+    expect(edge.value,1);expect(finishes,1);
+    update(()=>finishing=false);await tester.pumpAndSettle();
+    expect(visuals.estimatedEdge,isNull);
+  });
+
 }
 

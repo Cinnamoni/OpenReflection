@@ -91,6 +91,9 @@ class _ReviewState extends State<Review>
   final clock = Stopwatch();
   final cadenceClock=Stopwatch();
   final cadence=OperationCadence();
+  late final _SteadyEdge edge=_SteadyEdge(this);
+  int edgeReported=-1;
+  TransferPhase? edgePhase;
   final outlineGeometry=_OperationOutlineGeometry();
   int cadencePercent=-1;
   Duration? expectedInterval;
@@ -205,6 +208,25 @@ class _ReviewState extends State<Review>
             ? Curves.linear
             : Curves.easeOutSine);
     revealTarget = target;
+    // A single estimated perimeter clock spans all confirmed-data batches.
+    // The textual percentage, diagnostics and acceptance remain authoritative.
+    final currentPhase=phase;
+    if(!animate){
+      edge.reset(target);
+    }else if(currentPhase==TransferPhase.sending){
+      if(!edge.started||edgeReported!=percent||edgePhase!=currentPhase){
+        final measured=percent>=0&&cadence.samples>=1
+          ?cadence.estimate((100-percent).toDouble()):null;
+        edge.revise((measured??const Duration(seconds:28))+const Duration(seconds:2));
+      }
+    }else if(currentPhase==TransferPhase.confirming){
+      if(!edge.started||edgePhase!=currentPhase)edge.revise(const Duration(seconds:2));
+    }else if(currentPhase==TransferPhase.accepted){
+      if(edge.started)edge.finish();else edge.reset(1);
+    }else{
+      edge.reset(target);
+    }
+    edgeReported=percent;edgePhase=currentPhase;
   }
 
   double revealTarget = 0;
@@ -289,6 +311,7 @@ class _ReviewState extends State<Review>
     cadenceClock.stop();
     reveal.dispose();
     flow.dispose();
+    edge.dispose();
     viewer.dispose();
     super.dispose();
   }
@@ -299,7 +322,7 @@ class _ReviewState extends State<Review>
     final id = ++epoch;
     if (action == 'send') {
       resetEstimate();
-      resetCadence();
+      resetCadence();edge.reset();edgeReported=-1;edgePhase=null;
       reveal.value = 0;
       revealTarget = 0;
       viewer.value = Matrix4.identity();
@@ -701,7 +724,10 @@ class _ReviewState extends State<Review>
                       phase, reveal, flow,
                       locked && !highContrast ? accent : statusColor,
                       locked && !highContrast ? accent.withAlpha(42) : _hairline,
-                      animate,inset:21.5,geometry:outlineGeometry),
+                      animate,inset:21.5,geometry:outlineGeometry,
+                      estimatedProgress:animate&&edge.started&&
+                        (phase==TransferPhase.sending||phase==TransferPhase.confirming||
+                          phase==TransferPhase.accepted)?edge.animation:null),
                   content: dockContent(),
                   action: transferAction()))));
 }
@@ -845,13 +871,15 @@ class TransferOutlinePainter extends CustomPainter {
   final bool animate;
   final double inset;
   final _OperationOutlineGeometry geometry;
+  final Animation<double>? estimatedProgress;
   TransferOutlinePainter(this.phase,this.progress,this.flow,this.color,
-      this.track,this.animate,{this.inset=1.5,_OperationOutlineGeometry? geometry})
+      this.track,this.animate,{this.inset=1.5,_OperationOutlineGeometry? geometry,
+        this.estimatedProgress})
       : geometry=geometry??_OperationOutlineGeometry(),
         super(
-            repaint: phase == TransferPhase.confirming && animate
+            repaint: estimatedProgress??(phase == TransferPhase.confirming && animate
                 ? Listenable.merge([progress, flow])
-                : progress);
+                : progress));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -861,10 +889,12 @@ class TransferOutlinePainter extends CustomPainter {
       TransferPhase.accepted,
       TransferPhase.failed
     ].contains(phase)) return;
-    _paintOperationOutline(canvas,size,geometry:geometry,progress:progress.value,
+    _paintOperationOutline(canvas,size,geometry:geometry,
+        progress:estimatedProgress?.value??progress.value,
         flow: flow.value, color: color, track: track,
-        complete: phase == TransferPhase.accepted,
-        sweep: phase == TransferPhase.confirming,
+        complete: phase == TransferPhase.accepted&&
+          (estimatedProgress==null||estimatedProgress!.value>=1),
+        sweep: phase == TransferPhase.confirming&&estimatedProgress==null,
         animate: animate, inset: inset,
         highlight: phase == TransferPhase.sending ||
             phase == TransferPhase.confirming);
@@ -873,6 +903,7 @@ class TransferOutlinePainter extends CustomPainter {
   @override
   bool shouldRepaint(TransferOutlinePainter old) =>
       phase != old.phase ||
+      estimatedProgress!=old.estimatedProgress||
       progress != old.progress ||
       flow != old.flow ||
       color != old.color ||

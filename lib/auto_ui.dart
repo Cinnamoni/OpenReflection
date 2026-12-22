@@ -229,7 +229,7 @@ extension _AutoUI on _StudioState {
   void cancelAuto(){
     if(!analysing)return;
     autoProgressTimer?.cancel();
-    setState((){autoRun++;analysing=false;});
+    setState((){autoRun++;analysing=false;autoVisualFinishing=false;});
     bridge.invokeMethod<void>('closeOptions');
   }
 
@@ -301,7 +301,7 @@ extension _AutoUI on _StudioState {
           Expanded(child:Semantics(liveRegion:true,child:Text(busy?tr('Applying best result'):'$profile · ${results.score(i)}',
             maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600)))),
           TextButton(onPressed:busy?null:()=>compareAuto(results),child:Text(tr('Compare'))),
-          IconButton(tooltip:tr('Dismiss suggestions'),onPressed:()=>setState(()=>autoResults=null),
+          IconButton(tooltip:tr('Dismiss suggestions'),onPressed:()=>setState((){autoResults=null;autoVisualFinishing=false;}),
             icon:const Icon(Icons.close_outlined,size:19)),
         ]))));
   }
