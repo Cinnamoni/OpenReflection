@@ -31,6 +31,7 @@ const _firstFinishes=['Profile default','Adaptive','Adaptive ordered',
 // Quick and Pro Edit share one set of names. Keep the old signature for callers.
 String optionName(String category,String name,bool pro)=>catalogDisplayName(category,name);
 int finishRank(String name,int index){
+  if(experimentalDithers.contains(name))return 6000+index;
   final n=_firstFinishes.indexOf(name);
   if(n>=0)return n;
   final group=const ['Error diffusion','Ordered','Other','Artistic'].indexOf(_family(name));

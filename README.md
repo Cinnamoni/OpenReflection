@@ -182,6 +182,10 @@ For more control, open **Tools** (three dots) and select **Switch to Pro Edit**.
 - The new sheet is packed directly into pigment codes and uses spatially distributed neutral references, linear-light region sampling and a bounded local illumination correction. Camera readings are estimates, not certified colourimeter measurements. The Classic Studio can use the Standard sheet; the two-sheet flow is in the main Settings.
 - **Manage** lets you search and organise projects. Uninstalling the app or clearing its storage removes local projects. Export any looks you want to keep before reinstalling.
 
+### Experimental dithering
+
+The Dither picker contains an Experimental collection: Riemersma, Heckbert, Burkes, Sierra-2, Arithmetic ADD, Arithmetic XOR, Interleaved Gradient Noise, Dot Diffusion, Direct Search and TPDF. These opt-in six-pigment adaptations use the selected colour table and do not change opening profiles or the automatic candidate list. Direct Search is a bounded toggle-only adaptation of iterative halftone search; TPDF is a color experiment inspired by audio dithering. Results vary with calibration and are not tuned or verified on physical panels.
+
 ### Performance
 
 - **Settings → Editor & rendering → Performance** controls draft size and background work. Power saving limits workers, cache size and speculative suggestions. Balanced adapts to rendering latency. Performance favours larger settled previews. Battery saver, low RAM and thermal pressure can limit all three modes. Final output remains 1200 × 1600.

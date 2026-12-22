@@ -55,6 +55,7 @@ public final class FlutterHome extends TransferHost {
         names.add(Main.modeName(Silk.MODE));
         names.add("Official");
         if(ids==ExtraDither.colour){names.add(SkipperHybrid.BALANCED_NAME);names.add(SkipperHybrid.STRONGER_NAME);}
+        Collections.addAll(names,ExperimentalDither.names);
         return names;
     }
     private Panel official;

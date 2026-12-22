@@ -118,6 +118,8 @@ class Look {
     applyTable(pixels,map);
     return profile==Profile.MANGA?ScreenTone.raster(pixels,5,0,true):Render.raster(pixels,5,0,0,true);
    }
+   if(!auto&&ExperimentalDither.valid(mode))
+    return ExperimentalDither.raster(pixels,map,mode,strength,edges(),profile==Profile.MANGA,smartStrength);
    if(!auto&&SkipperHybrid.valid(mode)){
     if((calibration==SpectraLooks.slot(35)||calibration==SpectraLooks.slot(Skipper.ID))
         &&map!=null&&map.hasCameraInkCoordinates())

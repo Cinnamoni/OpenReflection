@@ -140,6 +140,16 @@ String optionDescription(String category,String name,{String? derivativeBase}){
 }
 
 const _ditherDetails={
+  'Riemersma':'Experimental · Hilbert-curve diffusion with a weighted history of recent errors.',
+  'Heckbert':'Experimental · Three-neighbour raster-scan diffusion.',
+  'Burkes':'Experimental · Wide seven-neighbour two-row diffusion.',
+  'Sierra-2':'Experimental · Two-row Sierra diffusion, distinct from the full three-row version.',
+  'Arithmetic ADD':'Experimental · Arithmetic coordinate screen adapted to six pigment proportions.',
+  'Arithmetic XOR':'Experimental · Bitwise coordinate screen adapted to six pigment proportions.',
+  'Interleaved Gradient Noise':'Experimental · Fast spatial rank screen inspired by real-time graphics.',
+  'Dot Diffusion':'Experimental · Class-matrix traversal and forward-neighbour diffusion.',
+  'Direct Search':'Experimental · Iterative six-ink refinement of locally perceived colour error; slower.',
+  'TPDF':'Experimental · Triangular noise inspired by audio dithering; may strongly change colours.',
   'Adaptive':'Local colour mixtures and detail-aware diffusion. Unrestricted serpentine diffusion in deep shadows.',
   'Adaptive ordered':'One ordered screen with local strength and detail adjustment.',
   'Adaptive Gradients':'Blends nearby similar colours before diffusion for smooth gradients.',

@@ -16,6 +16,9 @@ final class Serpentine {
   all[all.length-2]=Look.GRADIENTS;
   all[all.length-1]=Silk.MODE;
   for(int i=0;i<names.length;i++)all[order.length+i]=FIRST+i;
+  int old=all.length;
+  all=java.util.Arrays.copyOf(all,old+ExperimentalDither.names.length);
+  for(int j=0;j<ExperimentalDither.names.length;j++)all[old+j]=ExperimentalDither.FIRST+j;
   return all;
  }
  // The two regional options and a retired ID precede these new Flutter options.
@@ -34,6 +37,8 @@ final class Serpentine {
    if(n==9+names.length)return SkipperHybrid.BALANCED;
    if(n==10+names.length)return SkipperHybrid.STRONGER;
   }
+  int experimental=n-(names.length+(choices==ExtraDither.colour?11:9));
+  if(experimental>=0&&experimental<ExperimentalDither.names.length)return ExperimentalDither.FIRST+experimental;
   return n>=3&&n<3+names.length?FIRST+n-3:-1;
  }
  static boolean valid(int mode){return mode>=FIRST&&mode<FIRST+names.length;}
