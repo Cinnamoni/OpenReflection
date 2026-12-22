@@ -17,6 +17,10 @@ class _ProjectsPageState extends State<_ProjectsPage>{
   static const recentLimit=24;
   bool favourites=false,showAll=false;
   final marked=<String>{};
+  final search=TextEditingController();
+  bool get filtering=>query.isNotEmpty||favourites||album!=null||order!='Recent';
+  void changeFilter(VoidCallback update)=>setState((){marked.clear();update();});
+  @override void dispose(){search.dispose();super.dispose();}
   Map info(String id)=>widget.tags.putIfAbsent(id,()=>{});
   int bytes(List row)=>row.length>3?row[3] as int:0;
   Future<void> persist()async{
@@ -50,9 +54,14 @@ class _ProjectsPageState extends State<_ProjectsPage>{
       total+=bytes(row);
     }
     final recent=List<List>.from(widget.rows)..sort((a,b)=>(b[1] as int).compareTo(a[1] as int));
-    for(final row in showAll?recent:recent.take(recentLimit)){
+    // Discover albums across the entire library. Search and filters must
+    // never hide older projects merely because they are outside Recent.
+    for(final row in recent){
       final fields=info(row[0]);
-      if(fields['album']!=null)albums.add(fields['album']);
+      if(fields['album'] is String)albums.add(fields['album'] as String);
+    }
+    for(final row in showAll||filtering?recent:recent.take(recentLimit)){
+      final fields=info(row[0]);
       if(favourites&&fields['star']!=true||album!=null&&fields['album']!=album)continue;
       if(!'${_projectTitle(row,widget.tags)} ${fields["album"]??""}'.toLowerCase().contains(query))continue;
       rows.add(row);
@@ -63,15 +72,18 @@ class _ProjectsPageState extends State<_ProjectsPage>{
       actions:[if(marked.isNotEmpty)IconButton(tooltip:tr('Delete selected'),onPressed:remove,icon:const Icon(Icons.delete_outline))]),
       body:SafeArea(child:Column(children:[
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(
-          decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums')),
-          onChanged:(s)=>setState(()=>query=s.toLowerCase().trim()))),
+          controller:search,
+          decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
+            suffixIcon:search.text.isEmpty?null:IconButton(tooltip:tr('Clear search'),
+              onPressed:()=>changeFilter((){search.clear();query='';}),icon:const Icon(Icons.close))),
+          onChanged:(s)=>changeFilter(()=>query=s.toLowerCase().trim()))),
         SizedBox(height:56,child:ListView(scrollDirection:Axis.horizontal,children:[
-          IconButton(tooltip:tr('Favourites'),onPressed:()=>setState(()=>favourites=!favourites),
+          IconButton(tooltip:tr('Favourites'),onPressed:()=>changeFilter(()=>favourites=!favourites),
             icon:Icon(favourites?Icons.favorite:Icons.favorite_border,color:_accentInk)),
           DropdownButton<String>(value:order,items:[for(final k in ['Recent','Name','Size'])DropdownMenuItem(value:k,child:Text(tr(k)))],
-            onChanged:(s)=>setState(()=>order=s??'Recent')),
+            onChanged:(s)=>changeFilter(()=>order=s??'Recent')),
           const SizedBox(width:12),
-          for(final a in albums)FilterChip(selected:a==album,label:Text(a),onSelected:(v)=>setState(()=>album=v?a:null))
+          for(final a in albums)FilterChip(selected:a==album,label:Text(a),onSelected:(v)=>changeFilter(()=>album=v?a:null))
         ])),
         Padding(padding:const EdgeInsets.fromLTRB(16,3,16,10),
           child:Align(alignment:Alignment.centerLeft,child:Wrap(
@@ -79,18 +91,24 @@ class _ProjectsPageState extends State<_ProjectsPage>{
               Text(rows.length==widget.rows.length?_projectCount(rows.length):
                 '${rows.length} / ${_projectCount(widget.rows.length)}',
                 style:Theme.of(context).textTheme.bodySmall),
-              if(widget.rows.length>recentLimit)TextButton(
+              if(filtering)Text(tr('All projects'),key:const ValueKey('manage-filter-scope'),
+                style:Theme.of(context).textTheme.bodySmall)
+              else if(widget.rows.length>recentLimit)TextButton(
                 key:const ValueKey('manage-projects-scope'),
-                onPressed:()=>setState((){showAll=!showAll;marked.clear();album=null;}),
+                onPressed:()=>changeFilter(()=>showAll=!showAll),
                 child:Text(tr(showAll?'Recent projects':'View all'))),
             ]))),
         Expanded(child:rows.isEmpty?Center(child:Text(tr('No matching projects'))):
           LayoutBuilder(builder:(ctx,box){
             final scale=MediaQuery.textScalerOf(context).scale(16)/16;
             final width=math.max(1.0,box.maxWidth-32);
-            const columns=4;
             const gap=8.0;
+            // Preserve the requested four columns in normal phone layouts;
+            // give titles and touch targets extra room at large text sizes.
+            final minimum=math.max(64.0,64*scale);
+            final columns=math.max(1,math.min(4,((width+gap)/(minimum+gap)).floor()));
             final tileWidth=(width-gap*(columns-1))/columns;
+            final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
             final footer=62+20*scale;
             return GridView.builder(key:const ValueKey('manage-project-grid'),
               padding:const EdgeInsets.fromLTRB(16,0,16,16),
@@ -109,7 +127,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                     Expanded(child:InkWell(onTap:open,onLongPress:select,
                       child:Semantics(selected:selected,button:true,label:_projectTitle(row,widget.tags),
                         child:ColoredBox(color:_interactive,child:thumb is Uint8List?
-                          Image.memory(thumb,fit:BoxFit.contain,cacheWidth:360,
+                          Image.memory(thumb,fit:BoxFit.contain,cacheWidth:decodeWidth,
                             errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined))):
                           const Center(child:Icon(Icons.photo_outlined)))))),
                     InkWell(onTap:open,onLongPress:select,child:Padding(

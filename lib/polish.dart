@@ -524,7 +524,7 @@ const _nb=<String,String>{
   'Unfiled':'Uten album',
   'Size':'Størrelse',
   'Name':'Navn',
-  'Search photos and albums':'Søk i bilder og album',
+  'Search photos and albums':'Søk i bilder og album','All projects':'Alle prosjekter',
   'Projects':'Prosjekter','project':'prosjekt','projects':'prosjekter',
   'No matching projects':'Ingen samsvarende prosjekter','Deselect':'Fjern valg',
   'This removes saved edits and working copies. Gallery photos stay unchanged.':'Lagrede endringer og arbeidskopier slettes. Bildene i galleriet endres ikke.',

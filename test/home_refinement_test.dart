@@ -11,14 +11,16 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false}){
     calls.clear();
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
       if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,
         'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
         'projectTags':jsonEncode({'a':{'name':'Sunflower study'},'b':{'name':'Pastel kimono'},
-          for(int i=2;i<count;i++)'p$i':{'name':'Illustration ${i+1}'}})};
+          for(int i=2;i<count;i++)'p$i':{'name':'Illustration ${i+1}',
+            if(olderTags&&i==count-1)'album':'Archived artwork',
+            if(olderTags&&i==count-1)'star':true}})};
       if(call.method=='settings')return {'presets':'{}','hardware':'skipper','appearance':mode};
       if(call.method=='projects')return recent?[['a',1700000000000,png],['b',1699990000000,png],
         for(int i=2;i<count;i++)['p$i',1699990000000-i*100000,png]]:[];
@@ -106,8 +108,8 @@ void main(){
     expect(find.byTooltip('Delete selected'),findsNothing);
     expect(tester.takeException(),isNull);
   });
-  testWidgets('Manage limits Recent to 24 and preserves access to older projects',(tester)async{
-    size(tester,const Size(320,780),scale:1.8);mock(count:30);app.main();await tester.pumpAndSettle();
+  testWidgets('Manage searches all projects and expands to fit large text',(tester)async{
+    size(tester,const Size(320,780),scale:1.8);mock(count:30,olderTags:true);app.main();await tester.pumpAndSettle();
     final manage=find.text('Manage');
     if(manage.evaluate().isEmpty)await tester.scrollUntilVisible(manage,120,scrollable:find.descendant(
       of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
@@ -117,11 +119,24 @@ void main(){
     final scope=find.byKey(const ValueKey('manage-projects-scope'));
     expect(find.text('24 / 30 projects'),findsOneWidget);
     expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,24);
-    expect((tester.widget<GridView>(grid).gridDelegate as SliverGridDelegateWithFixedCrossAxisCount).crossAxisCount,4);
+    expect((tester.widget<GridView>(grid).gridDelegate as SliverGridDelegateWithFixedCrossAxisCount).crossAxisCount,2);
     await tester.enterText(find.byType(TextField),'Illustration 30');await tester.pumpAndSettle();
-    expect(find.text('No matching projects'),findsOneWidget);
-    await tester.tap(scope);await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('manage-project-p29')),findsOneWidget);
+    expect(find.text('All projects'),findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));await tester.pumpAndSettle();
+    expect(find.text('24 / 30 projects'),findsOneWidget);
+    // A favourite and an album which exist only outside the recent 24
+    // must remain discoverable without flipping the scope manually.
+    await tester.tap(find.byTooltip('Favourites'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('manage-project-p29')),findsOneWidget);
+    await tester.tap(find.byTooltip('Favourites'));await tester.pumpAndSettle();
+    final archive=find.widgetWithText(FilterChip,'Archived artwork');
+    await tester.ensureVisible(archive);await tester.pumpAndSettle();
+    await tester.tap(archive.hitTestable());await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('manage-project-p29')),findsOneWidget);
+    await tester.tap(archive);await tester.pumpAndSettle();
+    await tester.tap(scope);await tester.pumpAndSettle();
+    expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,30);
     expect(calls.where((call)=>call.method=='removeProject'),isEmpty);
     expect(tester.takeException(),isNull);
   });
