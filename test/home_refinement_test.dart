@@ -764,6 +764,93 @@ void main(){
     expect(tester.widget<Text>(range).data,'3–4 / 20');
     expect(tester.takeException(),isNull);
   });
+  testWidgets('Warm saved tabs reuse lists and loaded preview bytes without a loading flash',(tester)async{
+    size(tester,const Size(390,844));mock(savedCount:20);app.main();await tester.pumpAndSettle();
+    final fav=find.byKey(const ValueKey('home-favourites'));
+    final sent=find.byKey(const ValueKey('home-sent'));
+    final gallery=find.byKey(const ValueKey('home-saved-gallery'));
+    await tester.tap(fav);await tester.pumpAndSettle();
+    await tester.tap(sent);await tester.pumpAndSettle();
+    final reads=calls.where((c)=>c.method=='thumb').length;
+    expect(calls.where((c)=>c.method=='list').length,2);
+    for(int i=0;i<5;i++){
+      for(final tab in [fav,sent]){
+        await tester.tap(tab);await tester.pump();
+        expect(gallery,findsOneWidget);
+        expect(find.byKey(const ValueKey('home-saved-loading')),findsNothing);
+        expect(find.descendant(of:gallery,matching:find.byIcon(Icons.hourglass_empty_rounded)),findsNothing);
+        await tester.pumpAndSettle();
+      }
+    }
+    expect(calls.where((c)=>c.method=='list').length,2);
+    expect(calls.where((c)=>c.method=='thumb').length,reads);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Home warm thumbnail cache remains bounded after browsing an 89-photo shelf',(tester)async{
+    size(tester,const Size(390,844));mock(savedCount:89);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    final gallery=find.byKey(const ValueKey('home-saved-gallery'));
+    final position=tester.state<ScrollableState>(find.descendant(of:gallery,matching:find.byType(Scrollable))).position;
+    final step=position.viewportDimension*2.5;
+    int firstReads()=>calls.where((c)=>c.method=='thumb'&&c.arguments['name']=='f0.e13').length;
+    expect(firstReads(),1);
+    for(int i=1;i<=8;i++){
+      position.jumpTo((i*step).clamp(0.0,position.maxScrollExtent).toDouble());
+      await tester.pumpAndSettle();
+    }
+    expect(calls.where((c)=>c.method=='thumb').length,greaterThan(24));
+    position.jumpTo(0);await tester.pumpAndSettle();
+    expect(firstReads(),2,reason:'Old thumbnail bytes were evicted rather than kept for the full collection.');
+    expect(calls.where((c)=>c.method=='list').length,1);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Saved-tab cache shares an in-flight request and retries a failed list on return',(tester)async{
+    size(tester,const Size(390,844));mock(failListCall:1,savedCount:20);app.main();await tester.pumpAndSettle();
+    final fav=find.byKey(const ValueKey('home-favourites'));
+    final recent=find.byKey(const ValueKey('home-recent'));
+    await tester.tap(fav);await tester.pumpAndSettle();
+    expect(find.text('Could not load photos'),findsOneWidget);
+    await tester.tap(recent);await tester.pumpAndSettle();
+    await tester.tap(fav);await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-saved-gallery')),findsOneWidget);
+    expect(calls.where((c)=>c.method=='list').length,2);
+    final response=Completer<List<String>>();
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    mock(savedResponse:response);app.main();await tester.pumpAndSettle();
+    await tester.tap(fav);await tester.pump();
+    await tester.tap(recent);await tester.pumpAndSettle();
+    await tester.tap(fav);await tester.pump();
+    expect(calls.where((c)=>c.method=='list').length,1);
+    response.complete(['a.e13','b.e13']);await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-saved-gallery')),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Home revalidates cached saved collections after library mutations and leaving editor',(tester)async{
+    size(tester,const Size(390,844));mock(savedCount:20,removeSucceeds:true);app.main();await tester.pumpAndSettle();
+    final fav=find.byKey(const ValueKey('home-favourites'));
+    final sent=find.byKey(const ValueKey('home-sent'));
+    final recent=find.byKey(const ValueKey('home-recent'));
+    int lists(bool stars)=>calls.where((c)=>c.method=='list'&&c.arguments==stars).length;
+    await tester.tap(fav);await tester.pumpAndSettle();
+    await tester.tap(sent);await tester.pumpAndSettle();
+    await tester.tap(fav);await tester.pumpAndSettle();
+    expect(lists(true),1);expect(lists(false),1);
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('saved-library-options-f0.e13')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-saved-photo-f0.e13')),findsNothing);
+    expect(lists(true),3);
+    await tester.tap(sent);await tester.pumpAndSettle();
+    expect(lists(false),2);
+    await tester.tap(recent);await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Home'));await tester.pumpAndSettle();
+    await tester.tap(fav);await tester.pumpAndSettle();
+    expect(lists(true),4);expect(find.byKey(const ValueKey('home-saved-photo-f0.e13')),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
   for(final throws in [false,true]){
     testWidgets('A late saved photo read failure is retryable without reloading the shelf (throws: $throws)',(tester)async{
       size(tester,const Size(390,844));mock(savedCount:30,failedSavedReads:1,throwSavedRead:throws);

@@ -245,6 +245,8 @@ extension _Workbench on _StudioState {
       projectSaveTimer?.cancel();
       setState((){project='';values={};history.clear();future.clear();reference=null;referenceSettings=null;
         original=null;texture=null;proof=null;ideas=[];miniatures.clear();editing=false;homeShelf=0;
+        // Review, Lab and export routes can add saved images while editing.
+        savedShelfVersion++;
         busy=false;failed=false;dragging=false;gpu=false;});
       await refreshProjects();await load();
     }finally{if(mounted)setState(()=>returningHome=false);}
@@ -332,6 +334,7 @@ extension _Workbench on _StudioState {
         if(homeShelf!=0)
           _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion'),
             stars:homeShelf==1,tileWidth:tileWidth,enabled:enabled,bookmark:homeBookmarks[homeShelf],
+            cache:homeSavedCaches[homeShelf-1],revision:savedShelfVersion,
             onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))
         else...[
           if(projectsFailed)_HomeLibraryMessage(
