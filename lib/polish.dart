@@ -3,6 +3,7 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Experimental':'Eksperimentell',
   'Startup, Reflection Frame and imported LUTs':'Oppstart, Reflection Frame og importerte LUT-er',
   'Reflection Frame support':'Støtte for Reflection Frame',
   'Install a compatible Reflection Frame app to use Reflection Default v2.':'Installer en kompatibel Reflection Frame-app for å bruke Reflection Default v2.',

@@ -62,7 +62,7 @@ public class Main extends Activity {
   Look.frameDefault(s,panel!=null);
   return s;
  }
- static String modeName(int mode){return mode==Look.REGIONAL?"Adaptive":mode==Look.ORDERED?"Adaptive ordered":mode==Look.OFFICIAL?"Official":mode==Silk.MODE?"Silk":mode==Look.GRADIENTS?"Adaptive Gradients":Fractal.valid(mode)?Fractal.names[mode-Fractal.ADAPTIVE]:mode==Fingerprint.MODE?Fingerprint.NAME:Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
+ static String modeName(int mode){return ExperimentalDither.valid(mode)?ExperimentalDither.name(mode):mode==Look.REGIONAL?"Adaptive":mode==Look.ORDERED?"Adaptive ordered":mode==Look.OFFICIAL?"Official":mode==Silk.MODE?"Silk":mode==Look.GRADIENTS?"Adaptive Gradients":Fractal.valid(mode)?Fractal.names[mode-Fractal.ADAPTIVE]:mode==Fingerprint.MODE?Fingerprint.NAME:Serpentine.valid(mode)?Serpentine.names[mode-Serpentine.FIRST]:mode==Tetrahedral.MODE?"Tetrahedral":Geometry.valid(mode)?Geometry.names[mode-35]:PrintDither.valid(mode)?PrintDither.names[mode-25]:ExtraDither.valid(mode)?ExtraDither.names[mode-20]:mode==Pure.MODE?"Pure 6":mode==17?"Dot Tone":mode==18?"Bayer 16 × 16":mode==Look.BASE?"Standard":mode>=11?Paper.names[mode-11]:mode==Colour.LAB?"OKLab":mode>=PANEL?labels[mode-PANEL]:Render.modes[mode];}
  private static class Mark{
   String text;int color;float x,y,size=1;
   Mark copy(){Mark m=new Mark();m.text=text;m.color=color;m.x=x;m.y=y;m.size=size;return m;}
@@ -510,7 +510,7 @@ public class Main extends Activity {
    else {int i=adjustChoice-3;slider(Colour.bands[i],state.bands[i],-100,100,v->state.bands[i]=v);}
   }else{
    if(tab==EditorTabs.DETAIL){
-    boolean edges=!state.pc&&state.profile!=Profile.MANGA&&(Serpentine.valid(state.mode)||state.mode==ExtraDither.GRADIENT||state.mode<4||state.mode>=PANEL&&state.mode<17);
+    boolean edges=!state.pc&&state.profile!=Profile.MANGA&&(ExperimentalDither.valid(state.mode)||Serpentine.valid(state.mode)||state.mode==ExtraDither.GRADIENT||state.mode<4||state.mode>=PANEL&&state.mode<17);
     if(!edges&&detailChoice==2)detailChoice=0;
     choice(r,"Sharpness",0);choice(r,"Adaptive",4);choice(r,"Clarity",1);
     if(edges)choice(r,"Edges",2);

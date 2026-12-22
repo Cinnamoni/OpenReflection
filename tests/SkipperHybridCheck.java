@@ -128,7 +128,7 @@ final class SkipperHybridCheck {
         assert Serpentine.fromPicker(ExtraDither.colour,n+8)==Look.OFFICIAL;
         assert Serpentine.fromPicker(ExtraDither.colour,n+9)==SkipperHybrid.BALANCED;
         assert Serpentine.fromPicker(ExtraDither.colour,n+10)==SkipperHybrid.STRONGER;
-        assert Serpentine.fromPicker(ExtraDither.mono,ExtraDither.mono.length+Serpentine.names.length+9)==-1;
+        assert Serpentine.fromPicker(ExtraDither.mono,ExtraDither.mono.length+Serpentine.names.length+9)==ExperimentalDither.FIRST;
         int approx=0;
         while(ExtraDither.colour[approx]!=PrintDither.APPROX)approx++;
         int anime=Profile.ANIME.ordinal()+1;

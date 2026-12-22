@@ -92,6 +92,14 @@ final class RegionalMixture {
     // inks whose mixture with paper and black reproduces the target. Because
     // mean RGB is fixed, minimizing luma and opponent variance is linear in
     // the fractions. Compare feasible four-ink mixtures; no LUT changes.
+    int rankPick(int c,float rank){
+        if(!solve(c))return -1;
+        int last=0;
+        for(int n=0;n<6;n++)if(fraction[n]>0){
+            last=n;rank-=fraction[n];if(rank<0)return n;
+        }
+        return last;
+    }
     private boolean solve(int c){
         int slot=((c^(c>>>12))*0x9e3779b9)>>>20,offset=slot*6;
         if(cacheKeys[slot]==c){

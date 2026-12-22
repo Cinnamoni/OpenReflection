@@ -4,6 +4,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('All experimental modes occupy their own collection and remain searchable',(){
+    for(final name in app.experimentalDithers){
+      expect(app.collectionFor('Dither',name),'Experimental');
+      expect(app.optionMatches('Dither',name,name),isTrue);
+      expect(app.optionDescription('Dither',name),contains('Experimental'));
+    }
+    expect(app.experimentalDithers.length,10);
+    expect(app.finishRank('Riemersma',0),greaterThan(app.finishRank('Stucki',100)));
+    expect(app.unavailableControl('Smart strength','Riemersma'),isNull);
+    expect(app.unavailableControl('Edges','Burkes'),isNull);
+    expect(app.unavailableControl('Edges','Arithmetic ADD'),isNotNull);
+  });
   test('Classic Studio and Flutter use the same English names for every catalogue key',(){
     final source=File('lib/catalog_names.dart').readAsStringSync();
     final java=File('android/app/src/main/java/org/openreflection/handoff/DisplayNames.java').readAsStringSync();

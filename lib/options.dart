@@ -114,6 +114,9 @@ class _Shelf {
   }
 }
 
+const experimentalDithers=['Riemersma','Heckbert','Burkes','Sierra-2','Arithmetic ADD',
+  'Arithmetic XOR','Interleaved Gradient Noise','Dot Diffusion','Direct Search','TPDF'];
+
 String _family(String name){
   final n=name.toLowerCase();
   if(['adaptive','adaptive ordered','profile default','default'].contains(n))return 'Recommended';
@@ -261,7 +264,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     final profiles=widget.category=='Profile';
     final curated=['Profile','Color','Dither'].contains(widget.category);
     final groups=['All','Favourites','Recent',if(widget.recommendation!=null)'Recommended',
-      if(curated)for(final g in (profiles?['Everyday','Skipper','Photography','Illustration','External calibrations']:['Everyday','Photography','Illustration','Error diffusion','Ordered','Artistic','Technical','Other']))
+      if(curated)for(final g in (profiles?['Everyday','Skipper','Photography','Illustration','External calibrations']:['Everyday','Photography','Illustration','Error diffusion','Ordered','Artistic','Technical','Other','Experimental']))
         if(list.any((name)=>name!=''&&collectionFor(widget.category,name)==g))g];
     bool include(int i){
       final name=list[i] as String;

@@ -9,6 +9,7 @@ String collectionFor(String category,String name){
   }
   if(category=='Color'&&['Cel Colour','Pastel Wash','Poster Colour'].contains(name))return 'Illustration';
   if(category=='Dither'){
+    if(experimentalDithers.contains(name))return 'Experimental';
     if(_family(name)=='Artistic')return 'Artistic';
     if(_firstFinishes.contains(name))return 'Everyday';
     if(RegExp('Lab|RGB|DBS|tetra',caseSensitive:false).hasMatch(name))return 'Technical';
