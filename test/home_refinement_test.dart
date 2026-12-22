@@ -932,6 +932,38 @@ void main(){
     expect(calls.where((c)=>c.method=='list').length,2);
     expect(tester.takeException(),isNull);
   });
+  testWidgets('View all reuses only successful warm thumbnails for the active saved shelf',(tester)async{
+    size(tester,const Size(390,844));mock(savedCount:20);app.main();await tester.pumpAndSettle();
+    for(final stars in [true,false]){
+      await tester.tap(find.byKey(ValueKey(stars?'home-favourites':'home-sent')));await tester.pumpAndSettle();
+      final warm=calls.where((c)=>c.method=='thumb'&&c.arguments['stars']==stars)
+        .map((c)=>c.arguments['name'] as String).toSet();
+      expect(warm.length,greaterThanOrEqualTo(2));
+      calls.clear();
+      await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+      final reads=calls.where((c)=>c.method=='thumb').toList();
+      final duplicated=reads.where((c)=>warm.contains(c.arguments['name'])).length;
+      debugPrint('FULL LIBRARY stars=$stars, warm=${warm.length}, new reads=${reads.length}, duplicate reads=$duplicated');
+      expect(duplicated,0);
+      expect(reads.length,greaterThan(0),reason:'Previously unseen photos are still loaded from the native store.');
+      expect(calls.where((c)=>c.method=='list'&&c.arguments==stars).length,1);
+      expect(find.text('20 photos'),findsOneWidget);
+      expect(tester.takeException(),isNull);
+      await tester.pageBack();await tester.pumpAndSettle();
+    }
+  });
+  testWidgets('View all does not inherit a failed thumbnail from Home',(tester)async{
+    size(tester,const Size(390,844));mock(savedCount:20,failedThumb:'f0.e13',throwThumb:true);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-retry-thumbnail-f0.e13')),findsOneWidget);
+    calls.clear();
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='thumb'&&c.arguments['name']=='f0.e13').length,1);
+    expect(calls.where((c)=>c.method=='thumb'&&c.arguments['name']=='f1.e13'),isEmpty);
+    expect(find.byKey(const ValueKey('library-retry-thumbnail-f0.e13')),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
   testWidgets('Full library is image-first, lazy, and bounded with 89 favourites',(tester)async{
     size(tester,const Size(390,844));mock(savedCount:89);app.main();await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();

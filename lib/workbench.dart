@@ -317,7 +317,9 @@ extension _Workbench on _StudioState {
     final Widget? libraryAction=homeShelf==0?
       projects.isEmpty?null:TextButton(onPressed:projectEnabled?manage:null,child:Text(tr('Manage'))):
       TextButton(onPressed:enabled?()async{
+        final cache=homeSavedCaches[homeShelf-1],revision=savedShelfVersion;
         await openPage<void>(context,LibraryGrid(homeShelf==1,
+          warmPreviews:()=>cache.warmPreviews(revision),
           onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
       }:null,child:Text(tr('View all')));
     final library=<Widget>[
