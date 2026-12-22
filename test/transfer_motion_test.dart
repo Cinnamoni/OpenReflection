@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -42,11 +43,13 @@ void main() {
     expect(phase('Waiting for the frame'), app.TransferPhase.confirming);
     expect(
         phase('Waiting for the frame', busy: false), app.TransferPhase.failed);
+    expect(phase('Transfer stopped', busy: false), app.TransferPhase.stopped);
     expect(phase('Your frame is refreshing.', busy: false, accepted: true),
         app.TransferPhase.accepted);
   });
 
-  test('image reveals only reported data; COMMIT is distinct from acceptance',
+  test(
+      'outline represents only reported data; COMMIT is distinct from acceptance',
       () {
     for (final p in [0, 25, 50, 75, 99]) {
       expect(app.transferRevealTarget(app.TransferPhase.sending, p), p / 100);
@@ -54,6 +57,114 @@ void main() {
     expect(app.transferRevealTarget(app.TransferPhase.tap, -1), 0);
     expect(app.transferRevealTarget(app.TransferPhase.confirming, 99), 1);
     expect(app.transferRevealTarget(app.TransferPhase.accepted, 100), 1);
+  });
+
+  testWidgets(
+      'idle review has no redundant instructions; primary and stop actions are distinct',
+      (tester) async {
+    final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final send = Completer<Map<String, Object>>(),
+        stop = Completer<Map<String, Object>>();
+    int sends = 0, stops = 0;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge, (call) async {
+      if (call.method == 'send') {
+        sends++;
+        return sends == 1
+            ? send.future
+            : state('Tap the NFC corner of your frame', -1);
+      }
+      if (call.method == 'stop') {
+        stops++;
+        return stop.future;
+      }
+      return state('Tap the NFC corner of your frame', -1);
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(app.bridge, null));
+    await tester.pumpWidget(MaterialApp(
+        home: app.Review(png, 'Review photo',
+            hardware: 'skipper', summary: const Text('Image settings'))));
+    await tester.pumpAndSettle();
+    final art = find.byKey(const ValueKey('transfer-artwork'));
+    final rect = tester.getRect(art);
+    final provider = tester.widget<Image>(art).image;
+    expect(find.text('Start sending, then tap the frame.'), findsNothing);
+    expect(find.byKey(const ValueKey('transfer-status')), findsNothing);
+    expect(find.text('Image settings'), findsOneWidget);
+    final primary = find.byKey(const ValueKey('transfer-primary'));
+    final active = find.byKey(const ValueKey('transfer-stop'));
+    expect(tester.widget<FilledButton>(primary).onPressed, isNotNull);
+    await tester.tap(primary);
+    await tester.pump();
+    expect(sends, 1);
+    expect(tester.widget<OutlinedButton>(active).onPressed, isNull);
+    expect(find.descendant(of: active, matching: find.text('Preparing…')),
+        findsOneWidget);
+    send.complete(state('Tap the NFC corner of your frame', -1));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(
+        find.text(
+            'Hold the back of your phone against the NFC mark until it vibrates.'),
+        findsOneWidget);
+    expect(tester.widget<OutlinedButton>(active).onPressed, isNotNull);
+    expect(find.text('Image settings'), findsNothing);
+    expect(tester.getRect(art), rect);
+    expect(tester.widget<Image>(art).image, same(provider));
+    expect(find.byType(ColorFiltered), findsNothing);
+    await tester.tap(active);
+    await tester.pump();
+    expect(stops, 1);
+    expect(find.text('Stopping…'), findsOneWidget);
+    expect(tester.widget<OutlinedButton>(active).onPressed, isNull);
+    stop.complete(state('Transfer stopped', -1, busy: false));
+    await tester.pumpAndSettle();
+    expect(find.text('Transfer stopped'), findsOneWidget);
+    expect(
+        find.text('Check Bluetooth and NFC, then send again with a fresh tap.'),
+        findsNothing);
+    expect(find.text('Send again'), findsOneWidget);
+    expect(tester.getRect(art), rect);
+    expect(tester.widget<Image>(art).image, same(provider));
+    expect(find.byType(ColorFiltered), findsNothing);
+    expect(find.byKey(const ValueKey('transfer-artwork')), findsOneWidget);
+    expect(tester.widget<FilledButton>(primary).onPressed, isNotNull);
+    await tester.tap(primary);
+    await tester.pump();
+    expect(sends, 2);
+    expect(find.text('Stop transfer'), findsOneWidget);
+  });
+
+  testWidgets(
+      'review controls fit a small phone with large text and reduced motion',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,
+        (call) async => state('Tap the NFC corner of your frame', -1));
+    addTearDown(() => messenger.setMockMethodCallHandler(app.bridge, null));
+    await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(1.8),
+                disableAnimations: true),
+            child: child!),
+        home: app.Review(png, 'Review photo', hardware: 'skipper')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('transfer-status')), findsNothing);
+    expect(find.text('Send to Skipper'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('transfer-primary')));
+    await tester.pump();
+    expect(find.text('Stop transfer'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('smoothly retargets acknowledged progress without overshoot',
@@ -68,15 +179,17 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: app.Review(png, 'Review photo', hardware: 'skipper')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Send to frame'));
+    final art = find.byKey(const ValueKey('transfer-artwork'));
+    final artBounds = tester.getRect(art);
+    final dockBounds =
+        tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock')));
+    await tester.tap(find.text('Send to Skipper'));
     await tester.pump();
-    double fraction() =>
-        tester
-            .widget<ClipRect>(find.byKey(const ValueKey('transferReveal')))
-            .clipper!
-            .getClip(const Size(100, 100))
-            .height /
-        100;
+    double fraction() => (tester
+            .widget<CustomPaint>(find.byKey(const ValueKey('transfer-outline')))
+            .painter! as app.TransferOutlinePainter)
+        .progress
+        .value;
     await tester.pump(const Duration(milliseconds: 90));
     final a = fraction();
     expect(a, greaterThan(0));
@@ -95,17 +208,30 @@ void main() {
     await tester.pump();
     expect(fraction(), closeTo(.5, .001));
     expect(find.text('50%'), findsOneWidget);
+    expect(tester.getRect(art), artBounds);
+    expect(tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock'))),
+        dockBounds);
+    expect(find.byType(ColorFiltered), findsNothing);
+    expect(find.text('Done'), findsNothing);
+    current = state('Sending photo', 100);
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump();
+    expect(find.text('100%'), findsNothing);
+    expect(find.text('99%'), findsOneWidget);
     expect(find.text('Done'), findsNothing);
     current = state('Waiting for the frame', 99);
     await tester.pump(const Duration(milliseconds: 180));
     await tester.pump();
-    expect(find.text('Confirming transfer'), findsOneWidget);
+    expect(find.text('Finishing transfer'), findsOneWidget);
     expect(find.text('Done'), findsNothing);
     current =
         state('Your frame is refreshing.', 100, busy: false, accepted: true);
     await tester.pump(const Duration(milliseconds: 180));
     await tester.pumpAndSettle();
     expect(fraction(), 1);
+    expect(tester.getRect(art), artBounds);
+    expect(tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock'))),
+        dockBounds);
     expect(find.text('Done'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -141,7 +267,7 @@ void main() {
                       child: const Text('Open'))))));
       await tester.tap(find.text('Open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Send to frame'));
+      await tester.tap(find.text('Send to Skipper'));
       await tester.pump();
       expect(find.text('Stop transfer'), findsOneWidget);
       expect(find.textContaining('Hold the back'), findsOneWidget);
@@ -152,9 +278,10 @@ void main() {
       }
 
       double fraction() {
-        final clip = tester
-            .widget<ClipRect>(find.byKey(const ValueKey('transferReveal')));
-        return clip.clipper!.getClip(const Size(100, 100)).height / 100;
+        final painter = tester
+            .widget<CustomPaint>(find.byKey(const ValueKey('transfer-outline')))
+            .painter! as app.TransferOutlinePainter;
+        return painter.progress.value;
       }
 
       await poll(state('Sending photo', 25));
@@ -182,7 +309,7 @@ void main() {
       expect(sends, 2);
       expect(fraction(), 0);
       await poll(state('Waiting for the frame', 99));
-      expect(find.text('Confirming transfer'), findsOneWidget);
+      expect(find.text('Finishing transfer'), findsOneWidget);
       expect(find.text('Done'), findsNothing);
       await poll(
           state('Your frame is refreshing.', 100, busy: false, accepted: true));
@@ -190,6 +317,67 @@ void main() {
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
       expect(find.text('Open'), findsOneWidget);
+    });
+  }
+  for (final appearance in ['Light', 'OLED']) {
+    testWidgets('landscape Ringlet auto-send, $appearance, with reduced motion',
+        (tester) async {
+      tester.view.physicalSize = const Size(740, 360);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      app.appearance.value = appearance;
+      addTearDown(() => app.appearance.value = 'Dark');
+      final png = base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+      int sends = 0;
+      var current = state('Tap the NFC corner of your frame', -1);
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app.bridge, (call) async {
+        if (call.method == 'send') sends++;
+        if (call.method == 'settings') return {'hardware': 'ringlet'};
+        return current;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(app.bridge, null));
+      await tester.pumpWidget(MaterialApp(
+          theme: app.studioTheme(
+              appearance == 'Light' ? Brightness.light : Brightness.dark),
+          builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                  disableAnimations: true,
+                  textScaler: const TextScaler.linear(1.4)),
+              child: child!),
+          home: app.Review(png, 'Review photo',
+              hardware: 'ringlet', autoStart: true)));
+      await tester.pump();
+      expect(sends, 1);
+      expect(find.text('Ringlet · 10″'), findsOneWidget);
+      expect(find.text('Stop transfer'), findsOneWidget);
+      final art =
+          tester.getRect(find.byKey(const ValueKey('transfer-artwork')));
+      final dock =
+          tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock')));
+      expect(art.right, lessThan(dock.left));
+      current = state('Sending photo', 42);
+      await tester.pump(const Duration(milliseconds: 180));
+      await tester.pump();
+      expect(find.text('42%'), findsOneWidget);
+      expect(
+          tester.getRect(find.byKey(const ValueKey('transfer-artwork'))), art);
+      current = state('Waiting for the frame', 99);
+      await tester.pump(const Duration(milliseconds: 180));
+      await tester.pump();
+      expect(find.text('Done'), findsNothing);
+      current =
+          state('Your frame is refreshing.', 100, busy: false, accepted: true);
+      await tester.pump(const Duration(milliseconds: 180));
+      await tester.pumpAndSettle();
+      expect(find.text('Done'), findsOneWidget);
+      expect(sends, 1);
+      expect(
+          tester.getRect(find.byKey(const ValueKey('transfer-artwork'))), art);
+      expect(tester.takeException(), isNull);
     });
   }
 }

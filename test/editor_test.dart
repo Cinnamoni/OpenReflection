@@ -291,7 +291,7 @@ void main(){
     await back();
     await open('Frame & transfer');
     expect(find.text('Frame hardware'),findsOneWidget);
-    expect(find.text('Confirm editor sends'),findsOneWidget);
+    expect(find.text('Confirm before sending'),findsOneWidget);
     expect(find.text('Fast Bluetooth transfer'),findsOneWidget);
     expect(find.text('Reflection Frame support'),findsNothing);
     await tapText('Fast Bluetooth transfer');expect(settings['fast'],isFalse);
@@ -444,7 +444,8 @@ void main(){
   testWidgets('Preview before transfer', (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
-    var sent=false;
+    var sent=false,confirmSend=false;
+    var sends=0;
     bool nativeProofs=false;
     final proofRequests=<Map>[];
     final closedProofs=<String>[];
@@ -475,7 +476,8 @@ void main(){
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'book':return book(0);
           case 'page':return book(call.arguments['page']);
-          case 'settings':return {'presets':savedLooks,'hardware':'skipper'};
+          case 'settings':return {'presets':savedLooks,'hardware':'skipper','confirmSend':confirmSend};
+          case 'setting':if(call.arguments['key']=='confirmSend')confirmSend=call.arguments['value']==true;return true;
           case 'presets':savedLooks=call.arguments;return true;
           case 'list':return [];
           case 'sheet':return png;
@@ -504,7 +506,7 @@ void main(){
             return score(65.0,.5);
           case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Standard','Brightness':title=='Contours'?8:4}];
           case 'render':last=call.arguments;finals++;return texture(1200);
-          case 'send':sent=true;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
+          case 'send':sent=true;sends++;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
         }
         return null;
       });
@@ -783,7 +785,7 @@ void main(){
     expect(sent,false);
     await compactControls();
     expect(jsonDecode(shelf)['recent/Dither'],['Atkinson']);
-    await tap('Image settings');
+    await tester.tap(find.byTooltip('Image settings'));await tester.pumpAndSettle();
     expect(find.text('Adaptive sharpening'),findsOneWidget);
     await tap('Adaptive sharpening');
     await tester.tap(find.byTooltip('Adaptive sharpening +1'));
@@ -792,22 +794,35 @@ void main(){
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     await tap('Dithering');
     await tap('Done');
-    await tap('Continue to send');
-    expect(find.text('Image settings'),findsOneWidget);
+    expect(tester.getTopLeft(find.text('Settings')).dy,lessThan(tester.getTopLeft(find.text('Send to Skipper')).dy));
+    expect(find.text('Continue to send'),findsNothing);
+    expect(find.text('Start sending, then tap the frame.'),findsNothing);
     expect(sent,false);
-    await tap('Send to frame');
+    final readyRect=tester.getRect(find.byType(Texture).first);
+    await tap('Send to Skipper');
     expect(sent,true);
+    expect(sends,1);
+    expect(tester.getRect(find.byKey(const ValueKey('transfer-artwork'))),readyRect);
     await tap('Done');
     await tap('Settings');
     Future<void> back()async{
       await tester.pageBack();await tester.pumpAndSettle();
     }
+    await tester.scrollUntilVisible(find.text('Frame & transfer'),180,scrollable:find.byType(Scrollable).first);
+    await tap('Frame & transfer');await tap('Confirm before sending');expect(confirmSend,true);
+    await back();await back();
+    await tap('Review photo'); // Opt-in review must never send automatically.
+    expect(sends,1);
+    expect(find.text('Send to Skipper'),findsOneWidget);
+    await tap('Send to Skipper');expect(sends,2);
+    await tap('Done');
+    await tap('Settings');
     await tester.scrollUntilVisible(find.text('Reading'),180,scrollable:find.byType(Scrollable).first);
     await tap('Reading');
     expect(find.text('Create a layout'),findsNothing);
     await tap('Open book');await tap('Review page');await back();
     expect(find.text('1 of 2'),findsOneWidget);
-    await tap('Review page');await tap('Send to frame');await tap('Done');
+    await tap('Review page');await tester.tap(find.byKey(const ValueKey('transfer-primary')));await tester.pumpAndSettle();await tap('Done');
     expect(find.text('2 of 2'),findsOneWidget);await back();await back();
     await tap('Photo library');await tap('Favourites');
     expect(find.text('No saved photos yet'),findsOneWidget);await back();await back();
@@ -815,7 +830,7 @@ void main(){
     await tap('Editor & rendering');
     await tester.ensureVisible(find.text('Six-way test sheet'));
     await tap('Six-way test sheet');await tap('Build sheet');
-    expect(find.text('Send to frame'),findsOneWidget);
+    expect(find.byKey(const ValueKey('transfer-primary')),findsOneWidget);
     await back();await back();await back();await back();
     await tap('Edit');
     await tester.tap(find.byTooltip('Loupe magnification'));await tester.pumpAndSettle();

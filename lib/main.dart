@@ -655,14 +655,70 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       await saveProject(flush:true);
       final image=await snapshot();
       if(!mounted||image==null||!ready||!editing||ticket!=generation)return;
+      unawaited(precacheImage(MemoryImage(image),context));
       await reviewSettings(image,autoStart:!confirmSend);
     }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
   Future<void> review()async{
-    await saveProject(flush:true);
-    final bytes=await snapshot();
-    if(mounted&&bytes!=null)await reviewSettings(bytes);
+    if(!ready||analysing||openingTransfer)return;
+    final ticket=generation;
+    HapticFeedback.selectionClick();
+    setState(()=>openingTransfer=true);
+    try{
+      await saveProject(flush:true);
+      final bytes=await snapshot();
+      if(!mounted||bytes==null||!ready||editing||ticket!=generation)return;
+      unawaited(precacheImage(MemoryImage(bytes),context));
+      await reviewSettings(bytes,autoStart:!confirmSend,seamless:true);
+    }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
+
+  Future<void> saveReadyPhoto(String action)async{
+    if(!ready||openingTransfer)return;
+    try{
+      if(await bridge.invokeMethod(action,false)==true&&mounted){
+        notice(context,tr(action=='star'?'Saved to Favourites':'PNG exported'));
+      }
+    }catch(e){if(mounted)notice(context,e);}
+  }
+
+  Widget sendShortcut(String label,IconData icon,VoidCallback? action)=>Expanded(
+    child:TextButton(
+      onPressed:action,style:TextButton.styleFrom(
+        backgroundColor:_interactive,shape:const RoundedRectangleBorder(borderRadius:_cardRadius),
+        padding:const EdgeInsets.symmetric(horizontal:2,vertical:5)),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Icon(icon,size:19,color:action==null?_secondaryText:_accentInk),
+        const SizedBox(height:3),
+        Text(tr(label),textAlign:TextAlign.center,
+          style:Theme.of(context).textTheme.labelMedium?.copyWith(fontSize:12)),
+      ])));
+
+  Widget readyToSend(BuildContext context)=>_GalleryTransferStage(
+    hardware:hardware,
+    artwork:preview(),
+    caption:failed?'Preview could not be rendered':busy||picking?'Rendering preview':'Final frame preview',
+    content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+      compactSendSummary(openingTransfer||busy||picking?null:editSendSummary),
+      if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
+      if(busy||picking)const LinearProgressIndicator(minHeight:3),
+      const SizedBox(height:8),
+      Row(children:[
+        sendShortcut('Replace',Icons.image_outlined,ready&&!openingTransfer?pick:null),
+        const SizedBox(width:6),
+        sendShortcut('Edit',Icons.tune_outlined,openingTransfer?null:()=>setState(()=>editing=true)),
+        const SizedBox(width:6),
+        sendShortcut('Settings',Icons.settings_outlined,busy||picking||catalog.isEmpty||openingTransfer?null:studio),
+      ]),
+    ]),
+    action:FilledButton.icon(
+      key:const ValueKey('gallery-send'),
+      onPressed:ready&&!openingTransfer?review:null,
+      style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:const StadiumBorder()),
+      icon:Icon(openingTransfer?Icons.hourglass_top_rounded:Icons.nfc_outlined),
+      label:Text(openingTransfer?tr('Preparing…'):confirmSend?tr('Review photo'):_sendToFrame(hardware),
+        textAlign:TextAlign.center)));
+
   Future<void> pin()async{
     final bytes=reference==null?await snapshot():null;
     if(mounted)setState((){
@@ -1122,16 +1178,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     return editorBody(context);
   }
   Widget editorBody(BuildContext context)=>PopScope(
-    canPop:!editing,onPopInvokedWithResult:(didPop,_){if(!didPop){if(analysing){cancelAuto();}else{saveProject(flush:true);setState(()=>editing=false);}}},
+    canPop:!editing&&!openingTransfer,onPopInvokedWithResult:(didPop,_){if(!didPop&&!openingTransfer){if(analysing){cancelAuto();}else{saveProject(flush:true);setState(()=>editing=false);}}},
     child:Scaffold(
       appBar:AppBar(
         leading:editing?IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo_outlined),
           onPressed:history.isEmpty?null:()=>step(false)):
-          values.isNotEmpty?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),onPressed:ready?home:null):
+          values.isNotEmpty?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.arrow_back),onPressed:ready&&!openingTransfer?home:null):
           IconButton(tooltip:tr('Settings'),
             icon:const Icon(Icons.settings_outlined),onPressed:busy||picking||catalog.isEmpty?null:studio),
         titleSpacing:0,
-        title:editing?autoButton():GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
+        title:editing?autoButton():values.isNotEmpty?Text(tr('Send photo')):GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
         actions:editing?[
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),onPressed:()=>step(true),icon:const Icon(Icons.redo_outlined)),
           IconButton(tooltip:tr('Tools'),onPressed:()=>editorMenu('Tools'),icon:const Icon(Icons.tune_rounded)),
@@ -1140,23 +1196,19 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           final next=!norwegian;
           await bridge.invokeMethod('setting',{'key':'norwegian','value':next});
           if(mounted)setState(()=>norwegian=next);
-        },child:Text(norwegian?'English':'Norsk'))]:null),
-      body:SafeArea(child:Padding(padding:EdgeInsets.fromLTRB(editing?6:16,6,editing?6:16,16),
-        child:editing?editorCanvas():Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Expanded(child:values.isEmpty?dashboard(context):preview()),
-          SizedBox(height:6,child:analysing?LinearProgressIndicator(value:autoWidth==0?null:progress,semanticsLabel:tr("Auto progress")):busy||picking?const LinearProgressIndicator():null),
-          if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
-          if(values.isNotEmpty)...[
-            ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.25),
-              child:SingleChildScrollView(child:sendSummary(editSetting))),
-            Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-              TextButton.icon(onPressed:ready?pick:null,icon:const Icon(Icons.image_outlined),label:Text(tr('Replace'))),
-              TextButton.icon(onPressed:()=>setState(()=>editing=true),icon:const Icon(Icons.tune_outlined),label:Text(tr('Edit'))),
+        },child:Text(norwegian?'English':'Norsk'))]:[
+          PopupMenuButton<String>(enabled:ready&&!openingTransfer,
+            onSelected:saveReadyPhoto,
+            itemBuilder:(_)=>[
+              PopupMenuItem(value:'star',child:Text(tr('Save to Favourites'))),
+              PopupMenuItem(value:'export',child:Text(tr('Export PNG'))),
             ]),
-            FilledButton.icon(onPressed:ready?review:null,
-              icon:const Icon(Icons.nfc_outlined),
-              label:Text(tr('Continue to send'))),
-            TextButton(onPressed:busy||picking||catalog.isEmpty?null:studio,child:Text(tr('Settings'))),
-          ],
-        ])))));
+        ]),
+      body:SafeArea(child:!editing&&values.isNotEmpty?readyToSend(context):
+        Padding(padding:EdgeInsets.fromLTRB(editing?6:16,6,editing?6:16,16),
+          child:editing?editorCanvas():Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Expanded(child:dashboard(context)),
+            if(busy||picking)const LinearProgressIndicator(minHeight:3),
+            if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
+          ])))));
 }

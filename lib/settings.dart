@@ -323,8 +323,8 @@ class _WorkspaceState extends State<Workspace>{
             row(Icons.devices_outlined,'Frame hardware',chooseHardware,detail:_frames[settings['hardware']]),
           ]),
           section('Transfer',[
-            toggle('confirmSend','Confirm editor sends',Icons.check_circle_outline,
-              detail:'Review the image before sending it from the editor.'),
+            toggle('confirmSend','Confirm before sending',Icons.check_circle_outline,
+              detail:'Review the image before sending it to the frame.'),
             toggle('fast','Fast Bluetooth transfer',Icons.bluetooth,
               detail:'Use the faster transfer mode when available.'),
           ]),
