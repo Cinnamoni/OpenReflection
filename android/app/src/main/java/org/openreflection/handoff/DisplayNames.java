@@ -14,6 +14,7 @@ final class DisplayNames {
             case "Skipper Anime":return "Skipper Illustration";
             case "Skipper Balanced":return "Skipper Balanced";
             case "Skipper Stronger Fills":return "Skipper Textured";
+            case "Skipper Night Portrait":return "Skipper Night Portrait";
             case "Skipper Stock Approx":return "Skipper Fast";
             case "Cel Shade":return "Cel Animation";
             case "People":return "Portrait";
@@ -64,6 +65,7 @@ final class DisplayNames {
             case "Gradient":return "Contour Diffusion";
             case "Skipper Balanced":return "Hybrid Diffusion";
             case "Skipper Stronger Fills":return "Hybrid Diffusion Plus";
+            case "Skipper Night Portrait":return "Hybrid Night Portrait";
             case "ErrorDiffusion Approx":return "Three-Tap Diffusion";
             case "Official":return "Calibrated Floyd–Steinberg";
             case "Pure 6":return "Solid Ink Regions";

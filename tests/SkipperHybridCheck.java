@@ -119,15 +119,70 @@ final class SkipperHybridCheck {
         }
         assert coloured>400:"the replacement crushed the shadow to black";
     }
+    static int[] scene(int w,int h,boolean cool){
+        int[] src=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int v=(x+y)%7;
+            src[y*w+x]=cool&&x<w*2/3?Ultra.rgb(19+v,42+v,61+v):
+                Ultra.rgb(57+v,53+v,46+v);
+        }
+        return src;
+    }
+    static void checkGuardedRecovery(Panel panel){
+        for(int w:new int[]{150,300,600,1200}){
+            int h=w*4/3;
+            assert GuardedShadowRecovery.confidence(scene(w,h,false),w)==0;
+            assert GuardedShadowRecovery.confidence(scene(w,h,true),w)==1;
+        }
+        int w=150,h=200;
+        int[] warm=scene(w,h,false),mapped=warm.clone(),pixels=new int[w*h];
+        for(int i=0;i<warm.length;i++)mapped[i]=panel.linearCameraTarget(warm[i]);
+        Arrays.fill(pixels,Photo.palette[4]);
+        byte[] raw=new byte[w*h/2];
+        Arrays.fill(raw,(byte)(Photo.codes[4]*17));
+        byte[] legacy=raw.clone();int[] legacyPixels=pixels.clone();
+        SkipperShadowMix.apply(warm,mapped,legacyPixels,legacy,w,panel);
+        GuardedShadowRecovery.apply(warm,mapped,pixels,raw,w,panel,0);
+        assert Arrays.equals(legacy,raw)&&Arrays.equals(legacyPixels,pixels):"warm recovery changed";
+        int[] cool=scene(w,h,true);
+        int gray=20*w+20,glint=25*w+25,isolated=40*w+40;
+        cool[gray]=0xff373737;cool[glint]=0xffffffff;
+        for(int i=0;i<cool.length;i++)mapped[i]=panel.linearCameraTarget(cool[i]);
+        Arrays.fill(raw,(byte)(Photo.codes[4]*17));Arrays.fill(pixels,Photo.palette[4]);
+        for(int i:new int[]{gray,glint,isolated}){
+            int ink=i==gray?0:1,shift=(1-i%2)*4;
+            raw[i/2]=(byte)((raw[i/2]&~(15<<shift))|(Photo.codes[ink]<<shift));
+            pixels[i]=Photo.palette[ink];
+        }
+        GuardedShadowRecovery.apply(cool,mapped,pixels,raw,w,panel,1);
+        assert Vision.ink(raw,glint)==1:"true glint removed";
+        assert Vision.ink(raw,isolated)!=1:"isolated dark white retained";
+        assert Vision.ink(raw,10*w+10)==4:"genuine blue sky recoloured";
+        for(int i=0;i<cool.length;i++)assert pixels[i]==Photo.palette[Vision.ink(raw,i)];
+        // The optional source-hue correction must not alter the warm fallback.
+        int[] skin=new int[w*h],mt=new int[w*h];Arrays.fill(skin,Ultra.rgb(171,123,105));
+        Arrays.fill(mt,Ultra.rgb(159,82,70));
+        int[] ref=mt.clone();
+        GuardedShadowRecovery.correctSkin(skin,mt,w,0,100);
+        assert Arrays.equals(mt,ref);
+        GuardedShadowRecovery.correctSkin(skin,mt,w,1,100);
+        int sample=100*w+75;
+        assert Quality.luma(mt[sample])>Quality.luma(ref[sample]);
+        assert (mt[sample]>>8&255)>(ref[sample]>>8&255);
+    }
     public static void main(String[] args){
         checkShadowLift();
         checkShadowMix(Skipper.table());
         checkShadowMask();
+        checkGuardedRecovery(Skipper.table());
         int n=ExtraDither.colour.length+Serpentine.names.length;
         int first=Look.SKIPPER_ANIME_PROFILE;
         assert Serpentine.fromPicker(ExtraDither.colour,n+8)==Look.OFFICIAL;
         assert Serpentine.fromPicker(ExtraDither.colour,n+9)==SkipperHybrid.BALANCED;
         assert Serpentine.fromPicker(ExtraDither.colour,n+10)==SkipperHybrid.STRONGER;
+        int night=n+11+ExperimentalDither.names.length;
+        assert Serpentine.fromPicker(ExtraDither.colour,night)==SkipperHybrid.NIGHT_PORTRAIT;
+        assert Serpentine.fromPicker(ExtraDither.mono,ExtraDither.mono.length+Serpentine.names.length+9+ExperimentalDither.names.length)==-1;
         assert Serpentine.fromPicker(ExtraDither.mono,ExtraDither.mono.length+Serpentine.names.length+9)==ExperimentalDither.FIRST;
         int approx=0;
         while(ExtraDither.colour[approx]!=PrintDither.APPROX)approx++;
@@ -138,11 +193,14 @@ final class SkipperHybridCheck {
         byte[] balanced=render(source,first+1,n+9,skipper,slot);
         byte[] strong=render(source,first+2,n+10,skipper,slot);
         byte[] stock=render(source,first+3,approx,skipper,slot);
+        byte[] portrait=render(source,first+4,night,skipper,slot);
+        assert portrait.length==balanced.length;
         assert Arrays.equals(balanced,render(source,first+1,n+9,skipper,slot));
         assert !Arrays.equals(balanced,strong)&&!Arrays.equals(balanced,stock);
         assert Arrays.equals(stock,render(source,anime,approx,skipper,slot));
         Panel other=Prism.base();
         assert Arrays.equals(render(source,first+1,n+9,other,0),render(source,anime,approx,other,0));
+        assert Arrays.equals(render(source,first+4,night,other,0),render(source,anime,approx,other,0));
         checkShadowPixels(source,balanced,glint);
         checkShadowPixels(source,strong,glint);
         assert Vision.ink(balanced,10)==0&&Vision.ink(balanced,20)==1;

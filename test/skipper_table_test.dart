@@ -57,13 +57,13 @@ void main(){
     expect(sceneRecipe('Skipper Anime',catalog,base),isNull);
   });
 
-  test('The three new shortcuts select their renderer and reproduce lab controls',(){
+  test('The Skipper shortcuts select their renderer and reproduce lab controls',(){
     final colours=List<String>.filled(41,'');
     colours[0]='Off';colours[35]='Imported';colours[40]='Skipper';
-    const names=['Skipper Balanced','Skipper Stronger Fills','Skipper Stock Approx'];
+    const names=['Skipper Balanced','Skipper Stronger Fills','Skipper Stock Approx','Skipper Night Portrait'];
     final catalog=<String,dynamic>{
       'Color':colours,'Profile':['Default','Skipper Anime',...names],
-      'Dither':['Profile default','Adaptive','ErrorDiffusion Approx',...names.take(2)],
+      'Dither':['Profile default','Adaptive','ErrorDiffusion Approx',...names.take(2),names.last],
       'animeCameraImport':true,
     };
     final base=editorDefaults(35)..addAll({
@@ -73,7 +73,7 @@ void main(){
     for(var i=0;i<names.length;i++){
       final edit=sceneRecipe(names[i],catalog,base)!;
       expect(edit['Profile'],i+2);
-      expect(edit['Dither'],[3,4,2][i]);
+      expect(edit['Dither'],[3,4,2,5][i]);
       expect(edit['Color'],35);
       expect(edit['Strength'],100);
       for(final k in ['PC-98','Smart strength','Edge damping','Sharpening','Sharpness','Adaptive sharpening']){
