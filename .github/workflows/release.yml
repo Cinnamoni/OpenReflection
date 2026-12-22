@@ -8,7 +8,7 @@ on:
         default: true
   pull_request:
   push:
-    branches: [main, feature/home-screen-refinement]
+    branches: [main]
 permissions:
   contents: read
 concurrency:
