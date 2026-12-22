@@ -78,7 +78,7 @@ jobs:
           OR_VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           set -euo pipefail
-          flutter build apk --no-pub --release --no-shrink --target-platform android-arm64
+          flutter build apk --no-pub --release --no-shrink --target-platform android-arm64 --verbose
           cp build/app/outputs/flutter-apk/app-release.apk candidate.apk
           cmp <(unzip -p candidate.apk org/openreflection/handoff/skipper.bin) android/app/src/main/resources/org/openreflection/handoff/skipper.bin
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
