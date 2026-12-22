@@ -12,9 +12,9 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
     calls.clear();
-    final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0;
+    final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
       if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':nb,
@@ -48,9 +48,22 @@ void main(){
         return jsonEncode({'edit':{...app.editorDefaults(1),'fill':1},'past':[],'future':[],
           if(pinReadFails)'pin':app.editorDefaults(1)});
       }
+      if(call.method=='pick'){
+        photoPicks++;
+        if(photoPicks==1){
+          if(photoPickFailure=='cancel')return false;
+          if(photoPickFailure=='throw')throw PlatformException(code:'photo_picker_failed');
+          if(photoPickFailure=='null')return null;
+        }
+        return true;
+      }
       if(call.method=='source'){
         sourceReads++;
-        if(projectReadFailure=='source'&&sourceReads==1)return [11,0,1000,1];
+        if(sourceReads==1){
+          if(projectReadFailure=='source'||photoSourceFailure=='invalid')return [11,0,1000,1];
+          if(photoSourceFailure=='null')return null;
+          if(photoSourceFailure=='throw')throw PlatformException(code:'photo_source_failed');
+        }
         return [11,800,1000,1];
       }
       if(call.method=='inkProof'&&pinReadFails)throw PlatformException(code:'pin_read_failed');
@@ -274,6 +287,54 @@ void main(){
     await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
     expect(tester.widget<Semantics>(open).properties.enabled,isTrue);
     expect(find.text('Could not load projects'),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Cancelling the Android photo picker leaves Home unchanged and ready',(tester)async{
+    size(tester,const Size(390,844));mock(photoPickFailure:'cancel');app.main();await tester.pumpAndSettle();
+    final choose=find.byKey(const ValueKey('home-choose-photo'));
+    await tester.tap(choose);await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
+    expect(find.text('Could not open photo'),findsNothing);
+    expect(calls.where((c)=>c.method=='source'||c.method=='render'||c.method=='saveProject'),isEmpty);
+    await tester.tap(choose);await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  for(final failure in ['throw','null']){
+    testWidgets('Photo picker failure offers one explicit retry ($failure)',(tester)async{
+      size(tester,const Size(390,844));mock(photoPickFailure:failure);app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-choose-photo')));await tester.pumpAndSettle();
+      expect(find.text('Could not open photo'),findsOneWidget);
+      expect(calls.where((c)=>c.method=='source'||c.method=='render'||c.method=='saveProject'),isEmpty);
+      await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+      expect(find.text('Done'),findsOneWidget);
+      expect(calls.where((c)=>c.method=='pick').length,2);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  for(final failure in ['throw','null','invalid']){
+    testWidgets('Selected photo source can retry without reopening the system picker ($failure)',(tester)async{
+      size(tester,const Size(390,844));mock(photoSourceFailure:failure);app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-choose-photo')));await tester.pumpAndSettle();
+      expect(find.text('Could not open photo'),findsOneWidget);
+      expect(find.text('Try loading the selected image again. Your library has not changed.'),findsOneWidget);
+      expect(calls.where((c)=>c.method=='render'||c.method=='saveProject'),isEmpty);
+      await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+      expect(find.text('Done'),findsOneWidget);
+      expect(calls.where((c)=>c.method=='pick').length,1);
+      expect(calls.where((c)=>c.method=='source').length,2);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Cancel failed source loading and keep existing working projects accessible',(tester)async{
+    size(tester,const Size(390,844));mock(photoSourceFailure:'invalid');app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-choose-photo')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+    expect(find.text('2 projects'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='render'||c.method=='saveProject'),isEmpty);
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='openProject').last.arguments,'a');
     expect(tester.takeException(),isNull);
   });
   for(final failure in ['throw','null','malformed','source']){

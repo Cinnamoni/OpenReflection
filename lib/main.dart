@@ -625,12 +625,28 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }
   }
   Future<void> pick({_Edit? look})async{
+    if(picking||busy||returningHome||catalog.isEmpty)return;
     setState(()=>picking=true);
     try{
-      await saveProject(flush:true);
-      if(!mounted)return;
-      if(await bridge.invokeMethod<bool>('pick')==true&&mounted){
+      if(!await saveProject(flush:true)){
+        if(mounted)notice(context,tr('Could not save project. Please try again.'));
+        return;
+      }
+      while(mounted){
+        bool? picked;
+        try{picked=await bridge.invokeMethod<bool>('pick');}
+        catch(_){
+          if(await _retryPhotoImport('Try choosing the photo again. Your library has not changed.'))continue;
+          return;
+        }
+        // A cancelled system picker is not a failed photo read.
+        if(picked==false||!mounted)return;
+        if(picked==null){
+          if(await _retryPhotoImport('Try choosing the photo again. Your library has not changed.'))continue;
+          return;
+        }
         await newPhoto(look:look);
+        return;
       }
     }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
   }
@@ -657,12 +673,25 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   String draftTime='',finalTime='';
   Uint8List? savedSnapshot;
   Future<void> newPhoto({_Edit? look})async{
-    final input=await bridge.invokeMethod<List>('source');
-    if(!mounted)return;
-    project=DateTime.now().microsecondsSinceEpoch.toString();
-    optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
-    inspectMode=false;inspectionZoom=1;inspectionPan=Offset.zero;original=input;reference=null;referenceSettings=null;values=openingPhotoDefaults(catalog,openingProfile,look:look);history.clear();
-    texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
+    // Photo and collage imports both prepare a source in the native host.
+    // Retry a failed read without requiring another system-picker selection.
+    while(mounted){
+      List input;
+      _Edit edit;
+      try{
+        input=await _readWorkingSource();
+        edit=openingPhotoDefaults(catalog,openingProfile,look:look);
+      }catch(_){
+        if(await _retryPhotoImport('Try loading the selected image again. Your library has not changed.'))continue;
+        return;
+      }
+      if(!mounted)return;
+      project=DateTime.now().microsecondsSinceEpoch.toString();
+      optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
+      inspectMode=false;inspectionZoom=1;inspectionPan=Offset.zero;original=input;reference=null;referenceSettings=null;values=edit;history.clear();
+      texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
+      return;
+    }
   }
   Future<Uint8List?> snapshot()async{
     if(!ready)return null;
