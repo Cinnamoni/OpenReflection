@@ -1,0 +1,299 @@
+part of 'main.dart';
+
+const _optionPanelGroups=['Looks','Color','Dither'];
+const _finishSwitches=['Edge damping','Sharpening','Smart strength','PC-98'];
+
+// Presentation only: order by visible impact, and use the same existing
+// renderer capability checks. The keys and values are the existing edit keys.
+Map<String,List<String>> editorOptionControls(String group,String method,{
+  bool proEdit=false,bool pc=false,bool edgeDamping=false,bool sharpening=false,
+  bool texture=false,int color=0,
+}){
+  bool available(String key)=>unavailableControl(key,method,pc:pc,texture:texture)==null;
+  return switch(group){
+    'Looks'=>{
+      'Refine image':['Brightness','Contrast','Saturation'],
+      'More adjustments':[if(sharpening&&available('Sharpness'))'Sharpness',
+        if(sharpening&&available('Adaptive sharpening'))'Adaptive sharpening','Clarity'],
+      'Other looks':['Saved looks',if(proEdit)...['Filter','Texture',if(texture)'Texture mix']],
+    },
+    'Color'=>{
+      'Tone and colour':[if(color!=0&&tableLevels.containsKey(tableBrightnessKey(color)))tableBrightnessKey(color),'Saturation'],
+      'Advanced colour':['OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
+    },
+    'Dither'=>{
+      'Texture and detail':[
+        if(available('Strength'))'Strength',
+        if(!pc&&method=='Adaptive')'Shadow cutoff',
+        if(!pc&&const ['Silk','Adaptive Gradients'].contains(method))'Softness',
+        if(!pc&&method=='Kuwahara + Jarvis')'Smoothing',
+        if(available('Pattern size'))'Pattern size',
+        if(available('Edge damping'))'Edge damping',
+        if(edgeDamping&&available('Edges'))'Edges',
+        if(available('Sharpening'))'Sharpening',
+        if(sharpening&&available('Sharpness'))'Sharpness',
+        if(sharpening&&available('Adaptive sharpening'))'Adaptive sharpening',
+      ],
+      if(proEdit)'Advanced diffusion':[
+        if(available('Smart strength'))'Smart strength','PC-98',if(pc)'Pixel size',
+      ],
+    },
+    _=>{},
+  };
+}
+
+// Reuse the preset resolver instead of introducing a second set of defaults.
+// This is a comparison/reset reference only; it never changes the current edit.
+Map<String,num> editorProfileReference(Map catalog,Map<String,num> edit){
+  final base=editorDefaults(catalog['defaultColor'] as int? ?? 1);
+  final id=availableProfile(edit['Profile'],catalog);
+  if(id==0)return base;
+  // The compatible imported-camera exception is already part of sceneRecipe.
+  if(catalog['animeCameraImport']==true&&catalog['Color'] is List){
+    final imported=(catalog['Color'] as List).indexOf('Imported');
+    if(imported>0&&edit['Color']==imported)base['Color']=imported;
+  }
+  return profileEdit(id,catalog,base);
+}
+
+extension _EditorOptions on _StudioState{
+  Future<void> editorOptions(String group)async{
+    // The same live editor preview remains behind the sheet. Dedicated tools
+    // close it before opening their existing routes.
+    final selection=await showModalBottomSheet<String>(context:context,
+      isScrollControlled:true,useSafeArea:true,showDragHandle:true,
+      barrierColor:Colors.transparent,backgroundColor:surface,
+      sheetAnimationStyle:_sheetMotion(context),
+      builder:(_)=>_EditorOptionsPanel(owner:this,initial:group));
+    if(!mounted)return;
+    if(dragging)render(); // Also settle an interrupted drag on back/dismiss.
+    switch(selection){
+      case 'Saved looks':await looks();return;
+      case 'Mixer':if(ready)await mixer();else notice(context,tr('Wait for the preview'));return;
+      case 'Compare colours':if(ready)await compareInk();else notice(context,tr('Wait for the preview'));return;
+      case 'Try options live':await browse(audition:true);return;
+      default:return;
+    }
+  }
+}
+
+class _EditorOptionsPanel extends StatefulWidget{
+  final _StudioState owner;
+  final String initial;
+  const _EditorOptionsPanel({required this.owner,required this.initial});
+  @override State<_EditorOptionsPanel> createState()=>_EditorOptionsPanelState();
+}
+
+class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
+  _StudioState get editor=>widget.owner;
+  late String group=widget.initial;
+  final scrolls=<String,ScrollController>{};
+  bool opening=false;
+
+  ScrollController scrollFor(String name)=>scrolls.putIfAbsent(name,(){
+    final controller=ScrollController(initialScrollOffset:editor.optionPanelOffsets[name]??0,keepScrollOffset:false);
+    controller.addListener((){
+      if(controller.hasClients)editor.optionPanelOffsets[name]=math.max(0.0,controller.offset);
+    });
+    return controller;
+  });
+  @override void dispose(){
+    for(final controller in scrolls.values)controller.dispose();
+    super.dispose();
+  }
+
+  void refresh(){if(mounted)setState((){});}
+  void finishDrag(){if(editor.mounted&&editor.dragging)editor.render();}
+  void selectGroup(String next){
+    if(next==group||opening)return;
+    finishDrag();
+    editor.selectSection(next);
+    setState(()=>group=next);
+  }
+  String groupLabel(String key)=>tr(switch(key){'Looks'=>'Profile','Color'=>'Color table',_=>'Dithering'});
+  String selectionKey(String key)=>key=='Looks'?'Profile':key;
+  String selectionLabel(String key)=>tr(switch(key){'Profile'=>'Profile','Color'=>'Color table','Dither'=>'Dithering method',_=>key});
+
+  Future<void> choose(String key)async{
+    if(opening)return;
+    finishDrag();
+    setState(()=>opening=true);
+    editor.setState(()=>editor.tab=key);
+    try{await editor.browse();}
+    finally{if(mounted)setState(()=>opening=false);}
+  }
+  void action(String key){
+    finishDrag();
+    if(key=='Try options live')editor.setState(()=>editor.tab=selectionKey(group));
+    Navigator.pop(context,key);
+  }
+  void change(Map<String,num> delta){
+    finishDrag();
+    if(delta.entries.any((e)=>editor.values[e.key]!=e.value))editor.change(delta);
+    refresh();
+  }
+  int referenceValue(String key,Map<String,num> base){
+    final range=editor.sliders[key]!;
+    return (base[key]??range.last).round().clamp(range.first,range[1]).toInt();
+  }
+  Widget changed(String key,Map<String,num> base)=>editor.values[key]!=base[key]
+    ?Padding(padding:const EdgeInsetsDirectional.only(end:6),child:Tooltip(
+      message:tr('Differs from profile defaults'),child:const _ChangeDot(active:false)))
+    :const SizedBox.shrink();
+  Widget sectionTitle(String label)=>Padding(padding:const EdgeInsets.only(top:14,bottom:4),
+    child:Text(tr(label),style:Theme.of(context).textTheme.labelMedium));
+
+  Widget optionChoice(String key,Map<String,num> base){
+    final name=editor.options(key)[editor.values[key]!.toInt()] as String;
+    final note=optionDescription(key,name,derivativeBase:editor.catalog['derivativeBase'] as String?);
+    return Material(color:_interactive,shape:RoundedRectangleBorder(borderRadius:_cardRadius,
+      side:BorderSide(color:_hairline)),child:ListTile(key:ValueKey('option-choice-$key'),
+      leading:Icon(categories[key],color:_accentInk),
+      title:Text(editor.currentName(key),style:Theme.of(context).textTheme.titleMedium),
+      subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(selectionLabel(key)),if(note.isNotEmpty)Text(note),
+      ]),
+      trailing:Row(mainAxisSize:MainAxisSize.min,children:[changed(key,base),Icon(Icons.expand_more,color:_accentInk)]),
+      onTap:opening?null:()=>choose(key)));
+  }
+
+  Widget component(String key,Map<String,num> base)=>ListTile(
+    key:ValueKey('option-component-$key'),contentPadding:EdgeInsets.zero,
+    leading:Icon(categories[key],color:_accentInk),title:Text(selectionLabel(key)),
+    subtitle:Text(editor.currentName(key)),
+    trailing:Row(mainAxisSize:MainAxisSize.min,children:[changed(key,base),const Icon(Icons.chevron_right)]),
+    onTap:()=>selectGroup(key));
+
+  Widget slider(String key,Map<String,num> base){
+    final range=editor.sliders[key]!,value=editor.values[key]!.round();
+    final initial=referenceValue(key,base),label=editor.sectionName(key);
+    final percent=isTableBrightness(key)||const ['Strength','Softness','Smoothing','Adaptive sharpening',
+      'Texture mix','Saturation','Contrast'].contains(key);
+    String format(int v)=>key=='Edges'&&v==-1?tr('Auto'):'$v${percent?'%':''}';
+    void reset()=>change({key:initial});
+    return Padding(key:ValueKey('option-control-$key'),padding:const EdgeInsets.symmetric(vertical:2),child:Column(children:[
+      Row(children:[
+        Expanded(child:Row(children:[changed(key,base),Flexible(child:Text(label,
+          style:Theme.of(context).textTheme.titleSmall))])),
+        Tooltip(message:'$label · ${tr('Enter value')}',child:GestureDetector(onDoubleTap:reset,
+          child:TextButton(onPressed:()async{
+            finishDrag();await editor.exactValue(key,defaultValue:initial);refresh();
+          },style:TextButton.styleFrom(backgroundColor:_interactive,foregroundColor:_accentInk,
+            shape:const StadiumBorder()),child:Text(format(value))))),
+        IconButton(tooltip:'$label · ${tr('Reset')}',onPressed:value==initial?null:reset,
+          icon:const Icon(Icons.restart_alt_outlined)),
+        IconButton(tooltip:'$label · ${tr('Help')}',onPressed:()=>editor.helpFor(key),
+          icon:const Icon(Icons.info_outline)),
+      ]),
+      Slider(key:ValueKey('option-slider-$key'),min:range.first.toDouble(),max:range[1].toDouble(),
+        divisions:range[1]-range.first,value:value.clamp(range.first,range[1]).toDouble(),
+        semanticFormatterCallback:(v)=>'$label ${format(v.round())}',
+        onChangeStart:(_)=>editor.beginDrag(false),
+        onChanged:(v){
+          final next=v.round();if(next==editor.values[key])return;
+          editor.setState(()=>editor.values[key]=next);
+          editor.draft(editor.interactiveWidth);refresh();
+        },onChangeEnd:(_){finishDrag();refresh();}),
+    ]));
+  }
+
+  Widget toggle(String key,Map<String,num> base){
+    final finish=key=='Edge damping'||key=='Sharpening';
+    final on=finish?editor.finishSwitch(key):editor.values[key]==1;
+    return SwitchListTile(key:ValueKey('option-control-$key'),contentPadding:EdgeInsets.zero,
+      title:Row(children:[changed(key,base),Flexible(child:Text(editor.sectionName(key)))]),
+      value:on,onChanged:(enable)=>change({key:enable?1:0,
+        if(enable&&key=='Sharpening'&&editor.values['Sharpness']==0&&editor.values['Adaptive sharpening']==0)
+          'Adaptive sharpening':5,
+        if(enable&&key=='Edge damping'&&(editor.values['Edges']??-1)<=0)'Edges':70,
+      }));
+  }
+  Widget control(String key,Map<String,num> base){
+    if(key=='Filter'||key=='Texture')return optionChoice(key,base);
+    if(key=='Saved looks'||key=='Mixer')return ListTile(contentPadding:EdgeInsets.zero,
+      title:Text(tr(key)),trailing:const Icon(Icons.chevron_right),onTap:()=>action(key));
+    if(_finishSwitches.contains(key))return toggle(key,base);
+    return slider(key,base);
+  }
+
+  Widget disclosure(String label,List<String> keys,Map<String,num> base){
+    final memory='$group/$label';
+    return Theme(data:Theme.of(context).copyWith(dividerColor:Colors.transparent),
+      child:ExpansionTile(key:ValueKey(memory),tilePadding:EdgeInsets.zero,childrenPadding:EdgeInsets.zero,
+        title:Text(tr(label),style:Theme.of(context).textTheme.titleSmall),
+        initiallyExpanded:editor.optionPanelExpanded[memory]??false,
+        onExpansionChanged:(on)=>editor.optionPanelExpanded[memory]=on,
+        children:[for(final key in keys)control(key,base)]));
+  }
+
+  List<String> resetKeys(Map<String,List<String>> controls){
+    final keys=controls.values.expand((v)=>v).where(editor.sliders.containsKey).toSet();
+    // Also reset dependent amounts when their switches are currently off.
+    if(group=='Dither'){
+      if(keys.contains('Edge damping'))keys.add('Edges');
+      if(keys.contains('Sharpening'))keys.addAll(['Sharpness','Adaptive sharpening']);
+    }
+    return keys.toList();
+  }
+
+  @override Widget build(BuildContext context){
+    final base=editorProfileReference(editor.catalog,editor.values);
+    final groups=editorOptionControls(group,editor.method,proEdit:editor.proEdit,
+      pc:editor.values['PC-98']==1,edgeDamping:editor.finishSwitch('Edge damping'),
+      sharpening:editor.finishSwitch('Sharpening'),texture:editor.values['Texture']!=0,
+      color:editor.values['Color']!.toInt());
+    final reset={for(final key in resetKeys(groups))key:referenceValue(key,base)};
+    final contents=<Widget>[
+      optionChoice(selectionKey(group),base),
+      if(group=='Looks')...[sectionTitle('Colour and dithering'),component('Color',base),component('Dither',base)],
+      if(group=='Color'&&(editor.catalog['Color'] as List).where((n)=>n!='').length>1)ListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Compare colours')),
+        leading:Icon(Icons.compare_outlined,color:_accentInk),trailing:const Icon(Icons.chevron_right),
+        onTap:()=>action('Compare colours')),
+      if(group=='Dither'&&editor.fixedOfficial)Padding(padding:const EdgeInsets.symmetric(vertical:12),
+        child:Text(tr('Calibrated Floyd–Steinberg uses 100% strength without damping or sharpening.'))),
+      if(group=='Dither'&&editor.method=='No Dithering'&&editor.values['PC-98']!=1)
+        Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(tr('Dithering is off'))),
+      for(final entry in groups.entries)if(entry.value.isNotEmpty)...[
+        if(entry.key.startsWith('Advanced')||entry.key=='More adjustments')disclosure(entry.key,entry.value,base)
+        else ...[sectionTitle(entry.key),for(final key in entry.value)control(key,base)],
+      ],
+      if(group=='Looks'&&officialDefaults(editor.catalog)!=null)ListTile(contentPadding:EdgeInsets.zero,
+        title:Text(tr('Reflection Original')),
+        subtitle:Text(tr('Reset all edits and framing. Uses the verified table with OpenReflection rendering.')),
+        trailing:const Icon(Icons.chevron_right),onTap:()async{
+          finishDrag();final preset=officialDefaults(editor.catalog);if(preset==null)return;
+          editor.remember();editor.values=preset;editor.tab='Color';editor.render(immediate:true);
+          selectGroup('Color');
+        }),
+    ];
+    final tabs=Row(children:[
+      for(final name in _optionPanelGroups)Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),
+        child:Semantics(selected:group==name,child:TextButton(key:ValueKey('option-tab-$name'),
+          style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:8),
+            minimumSize:const Size(48,48),shape:RoundedRectangleBorder(borderRadius:_cardRadius),
+            backgroundColor:group==name?_lilacWash:Colors.transparent,
+            foregroundColor:group==name?_accentInk:_primaryText),
+          onPressed:()=>selectGroup(name),child:Text(groupLabel(name),textAlign:TextAlign.center))))),
+    ]);
+    final footer=Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[
+      Expanded(child:OutlinedButton(onPressed:reset.entries.any((e)=>editor.values[e.key]!=e.value)?()=>change(reset):null,
+        child:Text(tr('Reset adjustments'),textAlign:TextAlign.center))),
+      const SizedBox(width:8),Expanded(child:FilledButton(key:const ValueKey('option-done'),
+        onPressed:()=>Navigator.pop(context),child:Text(tr('Done')))),
+    ]));
+    final controller=scrollFor(group);
+    return FractionallySizedBox(heightFactor:MediaQuery.sizeOf(context).height<500 ? 0.92 : 0.69,
+      child:SafeArea(top:false,child:Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),child:LayoutBuilder(
+        builder:(ctx,box){
+          final header=Row(children:[Expanded(child:Text('${groupLabel(group)} · ${tr('Options')}',
+            style:Theme.of(context).textTheme.titleLarge)),IconButton(tooltip:tr('Try options live'),
+              onPressed:()=>action('Try options live'),icon:Icon(Icons.slideshow_outlined,color:_accentInk))]);
+          final compact=box.maxHeight<260||MediaQuery.textScalerOf(ctx).scale(16)>26;
+          final list=ListView(key:ValueKey('option-panel-$group'),controller:controller,
+            children:[if(compact)...[header,tabs],...contents,if(compact)footer]);
+          return compact?list:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            header,tabs,const SizedBox(height:4),Expanded(child:list),Divider(height:1,color:_hairline),footer,
+          ]);
+        }))));
+  }
+}

@@ -3,6 +3,27 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Options':'Valg',
+  'Color table':'Fargetabell',
+  'Colour and dithering':'Farge og rastrering',
+  'Refine image':'Finjuster bildet',
+  'More adjustments':'Flere justeringer',
+  'Other looks':'Andre stiler',
+  'Tone and colour':'Tone og farge',
+  'Advanced colour':'Avanserte fargevalg',
+  'Texture and detail':'Tekstur og detaljer',
+  'Advanced diffusion':'Avansert diffusjon',
+  'Reset adjustments':'Nullstill justeringer',
+  'Differs from profile defaults':'Avviker fra profilens standardverdier',
+  'Selected':'Valgt',
+  'List view':'Listevisning',
+  'Large thumbnails':'Store miniatyrbilder',
+  'Compact thumbnails':'Små miniatyrbilder',
+  'No matching options':'Ingen treff',
+  'No recent choices yet.':'Ingen nylige valg ennå.',
+  'Tap the heart on an option to save it here.':'Trykk på hjertet ved et alternativ for å lagre det her.',
+  'Save your first look to preview it on any photo.':'Lagre din første stil for å prøve den på et hvilket som helst bilde.',
+  'Dithering is off':'Rastrering er av',
   'Project options':'Prosjektvalg',
   'Auto-delete old projects':'Slett gamle prosjekter automatisk',
   'Disabled':'Av',
@@ -719,3 +740,4 @@ String _guide(String name){
     _=>norwegian?'Forstørr for å se prikkmønsteret.':'Zoom in to inspect the pigment pattern before applying.',
   };
 }
+

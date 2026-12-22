@@ -87,7 +87,7 @@ double _linesHeight(BuildContext context,String text,TextStyle style,double widt
 }
 
 extension _Precision on _StudioState {
-  Future<void> exactValue(String key)async{
+  Future<void> exactValue(String key,{int? defaultValue})async{
     final range=sliders[key]!,current=values[key]!.round();
     final form=GlobalKey<FormState>();
     int parsed=current;
@@ -96,7 +96,7 @@ extension _Precision on _StudioState {
       return AlertDialog(scrollable:true,title:Text(sectionName(key)),content:Form(key:form,
         child:TextFormField(autofocus:true,initialValue:'$current',
           keyboardType:TextInputType.numberWithOptions(signed:range.first<0),
-          decoration:InputDecoration(labelText:'${range.first} – ${range[1]}',helperText:'${tr("Default")} · ${range.last}'),
+          decoration:InputDecoration(labelText:'${range.first} – ${range[1]}',helperText:'${tr("Default")} · ${defaultValue??range.last}'),
           onFieldSubmitted:(_)=>apply(),
           validator:(s){
             final n=int.tryParse(s?.trim()??'');
@@ -299,3 +299,4 @@ class _Graduations extends CustomPainter {
   @override bool shouldRepaint(_Graduations old)=>old.value!=value||old.home!=home||
     old.steps!=steps||old.rtl!=rtl||old.contrast!=contrast;
 }
+
