@@ -222,16 +222,17 @@ class _SavedPhotoPreview extends StatelessWidget{
   final VoidCallback? retry;
   final Key retryKey;
   final AlignmentGeometry retryAlignment;
+  final Uint8List? initialBytes;
   const _SavedPhotoPreview({required this.thumbnail,required this.decodeWidth,
-    required this.retry,required this.retryKey,this.retryAlignment=Alignment.bottomRight});
-  @override Widget build(BuildContext context)=>FutureBuilder<Uint8List?>(future:thumbnail,
+    required this.retry,required this.retryKey,this.retryAlignment=Alignment.bottomRight,this.initialBytes});
+  @override Widget build(BuildContext context)=>FutureBuilder<Uint8List?>(future:thumbnail,initialData:initialBytes,
     builder:(_,state){
       Widget unavailable()=>Stack(fit:StackFit.expand,children:[
         const Center(child:Icon(Icons.broken_image_outlined)),
         Align(alignment:retryAlignment,child:IconButton(key:retryKey,
           tooltip:tr('Retry thumbnail'),onPressed:retry,icon:const Icon(Icons.refresh_rounded))),
       ]);
-      if(state.connectionState!=ConnectionState.done)
+      if(state.connectionState!=ConnectionState.done&&initialBytes==null)
         return const Center(child:Icon(Icons.hourglass_empty_rounded));
       final bytes=state.data;
       if(state.hasError||bytes==null||bytes.isEmpty)return unavailable();
@@ -278,6 +279,52 @@ class _HomeShelfLoading extends StatelessWidget{
     })));
 }
 
+/// A pair of small, revision-scoped caches belongs to Home rather than to
+/// its currently mounted tab. Returning to a shelf avoids rereading its list
+/// and artwork; changes to the library invalidate them before they are used.
+class _HomeSavedCache {
+  final bool stars;
+  _HomeSavedCache(this.stars);
+  int _revision=-1;
+  Future<List<String>>? _names;
+  List<String>? resolved;
+  final previews=<String,Future<Uint8List?>>{};
+  final ready=<String,Uint8List>{};
+  void _clear(int revision){
+    _revision=revision;_names=null;resolved=null;previews.clear();ready.clear();
+  }
+  Future<List<String>> load(int revision,{bool refresh=false}){
+    if(_revision!=revision||refresh)_clear(revision);
+    if(_names!=null)return _names!;
+    final request=_read();
+    _names=request;
+    // An old, superseded response must never repopulate a cleared cache.
+    unawaited(request.then<void>((files){
+      if(identical(_names,request))resolved=files;
+    },onError:(Object _,StackTrace __){
+      if(identical(_names,request)){_names=null;resolved=null;}
+    }));
+    return request;
+  }
+  Future<List<String>> _read()async{
+    final result=await bridge.invokeListMethod<String>('list',stars);
+    if(result==null)throw StateError('Missing saved photo list');
+    return List<String>.unmodifiable(result);
+  }
+  Future<Uint8List?> thumbnail(String name){
+    final existing=previews[name];
+    final result=_cachedSavedThumbnail(previews,name,stars,24);
+    if(existing==null){
+      ready.removeWhere((key,_)=>!previews.containsKey(key));
+      unawaited(result.then<void>((bytes){
+        if(identical(previews[name],result)&&bytes!=null&&bytes.isNotEmpty)ready[name]=bytes;
+      },onError:(Object _,StackTrace __){}));
+    }
+    return result;
+  }
+  void forgetThumbnail(String name){previews.remove(name);ready.remove(name);}
+}
+
 /// Saved-photo shelf loads only when selected. The complete collection remains
 /// available through View all, with the same review and send workflow.
 class _HomeSavedPhotos extends StatefulWidget {
@@ -285,31 +332,28 @@ class _HomeSavedPhotos extends StatefulWidget {
   final double tileWidth;
   final ValueChanged<String> onPhoto;
   final _HomeShelfBookmark bookmark;
-  const _HomeSavedPhotos({super.key,required this.stars,required this.tileWidth,required this.enabled,required this.onPhoto,required this.bookmark});
+  final _HomeSavedCache cache;
+  final int revision;
+  const _HomeSavedPhotos({super.key,required this.stars,required this.tileWidth,required this.enabled,
+    required this.onPhoto,required this.bookmark,required this.cache,required this.revision});
   @override State<_HomeSavedPhotos> createState()=>_HomeSavedPhotosState();
 }
 class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
   late Future<List<String>> names;
-  // Bounded LRU of lazy thumbnail requests. Long saved collections do
-  // not allocate previews for every file or retain the complete history.
-  final previews=<String,Future<Uint8List?>>{};
-  Future<Uint8List?> thumbnail(String name)=>_cachedSavedThumbnail(previews,name,widget.stars,24);
-  @override void initState(){super.initState();names=load();}
-  Future<List<String>> load()async{
-    final result=await bridge.invokeListMethod<String>('list',widget.stars);
-    if(result==null)throw StateError('Missing saved photo list');
-    return result;
+  @override void initState(){super.initState();names=widget.cache.load(widget.revision);}
+  @override void didUpdateWidget(covariant _HomeSavedPhotos old){
+    super.didUpdateWidget(old);
+    if(old.cache!=widget.cache||old.revision!=widget.revision)names=widget.cache.load(widget.revision);
   }
-  void refresh()=>setState((){
-    previews.clear();names=load();
-  });
-  @override Widget build(BuildContext context)=>FutureBuilder<List<String>>(future:names,builder:(ctx,state){
-    if(state.connectionState!=ConnectionState.done)
+  void refresh()=>setState(()=>names=widget.cache.load(widget.revision,refresh:true));
+  @override Widget build(BuildContext context)=>FutureBuilder<List<String>>(
+    future:names,initialData:widget.cache.resolved,builder:(ctx,state){
+    if(state.connectionState!=ConnectionState.done&&widget.cache.resolved==null)
       return _HomeShelfLoading(key:const ValueKey('home-saved-loading'),label:'Loading photos',
         tileWidth:widget.tileWidth,height:widget.tileWidth*4/3);
     if(state.hasError)return _HomeLibraryMessage(icon:Icons.error_outline,
       title:'Could not load photos',detail:'Please try again.',retry:refresh);
-    final files=state.data??[];
+    final files=(state.connectionState==ConnectionState.done?state.data:widget.cache.resolved)??[];
     if(files.isEmpty){widget.bookmark.reset();return _HomeLibraryMessage(icon:widget.stars?Icons.favorite_border:Icons.history_outlined,
       title:widget.stars?'No favourites yet':'No sent photos yet',
       detail:widget.stars?'Save a favourite from a photo preview.':'Photos sent to your frame appear here.');}
@@ -328,9 +372,9 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
               onTap:widget.enabled?()=>widget.onPhoto(name):null,
               child:InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
                 excludeFromSemantics:true,
-                child:_SavedPhotoPreview(thumbnail:this.thumbnail(name),decodeWidth:decodeWidth,
+                child:_SavedPhotoPreview(thumbnail:widget.cache.thumbnail(name),decodeWidth:decodeWidth,initialBytes:widget.cache.ready[name],
                   retryKey:ValueKey('home-retry-thumbnail-$name'),
-                  retry:widget.enabled?()=>setState((){previews.remove(name);}):null)))));
+                  retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null)))));
         });
   });
 }

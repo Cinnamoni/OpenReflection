@@ -114,6 +114,22 @@ extension _Workbench on _StudioState {
     await projectSaveTail;
     return saved;
   }
+  Future<List> _readWorkingSource()async{
+    final input=await bridge.invokeMethod<List>('source');
+    if(input==null||input.length<3||input[0] is! int||
+        input[1] is! int||input[2] is! int||input[1]<=0||input[2]<=0)
+      throw StateError('Invalid working image');
+    return input;
+  }
+  Future<bool> _retryPhotoImport(String detail)async{
+    if(!mounted)return false;
+    return await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Could not open photo')),content:Text(tr(detail)),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
+      ]))==true;
+  }
   // Prepare the complete working copy before mutating any editor state.
   // A failed source or edit read must never start a render/autosave.
   Future<({List input,_Edit edit,List<_Edit> past,List<_Edit> redo,
@@ -121,10 +137,7 @@ extension _Workbench on _StudioState {
     final saved=await bridge.invokeMethod<String>('openProject',id);
     if(saved==null||saved.isEmpty)throw StateError('Missing saved project');
     final state=jsonDecode(saved) as Map;
-    final input=await bridge.invokeMethod<List>('source');
-    if(input==null||input.length<3||input[0] is! int||
-        input[1] is! int||input[2] is! int||input[1]<=0||input[2]<=0)
-      throw StateError('Invalid project image');
+    final input=await _readWorkingSource();
     _Edit read(Map data)=>restoreEdit(data,defaults,catalog);
     List<_Edit> snapshots(dynamic rows)=>rows is List?
       rows.whereType<Map>().take(30).map(read).toList():<_Edit>[];
@@ -232,6 +245,8 @@ extension _Workbench on _StudioState {
       projectSaveTimer?.cancel();
       setState((){project='';values={};history.clear();future.clear();reference=null;referenceSettings=null;
         original=null;texture=null;proof=null;ideas=[];miniatures.clear();editing=false;homeShelf=0;
+        // Review, Lab and export routes can add saved images while editing.
+        savedShelfVersion++;
         busy=false;failed=false;dragging=false;gpu=false;});
       await refreshProjects();await load();
     }finally{if(mounted)setState(()=>returningHome=false);}
@@ -319,6 +334,7 @@ extension _Workbench on _StudioState {
         if(homeShelf!=0)
           _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion'),
             stars:homeShelf==1,tileWidth:tileWidth,enabled:enabled,bookmark:homeBookmarks[homeShelf],
+            cache:homeSavedCaches[homeShelf-1],revision:savedShelfVersion,
             onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))
         else...[
           if(projectsFailed)_HomeLibraryMessage(

@@ -615,6 +615,8 @@ const _nb=<String,String>{
   'The photo on your frame will not change.':'Bildet på rammen din endres ikke.',
   'Could not delete photo. Please try again.':'Kunne ikke slette bildet. Prøv igjen.',
   'Could not open photo':'Kunne ikke åpne bildet',
+  'Try choosing the photo again. Your library has not changed.':'Prøv å velge bildet på nytt. Biblioteket er uendret.',
+  'Try loading the selected image again. Your library has not changed.':'Prøv å laste inn valgt bilde på nytt. Biblioteket er uendret.',
   'Could not open project':'Kunne ikke åpne prosjektet',
   'Try opening this saved project again. Your library has not changed.':'Prøv å åpne prosjektet igjen. Biblioteket er uendret.',
   'Try opening this saved photo again.':'Prøv å åpne det lagrede bildet på nytt.',
