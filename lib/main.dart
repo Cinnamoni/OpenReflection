@@ -260,6 +260,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool analysing=false;
   double progress=0;
   int autoRun=0,autoStep=0,autoCount=0,autoWidth=0;
+  Timer? autoProgressTimer;
+  Duration? autoExpectedInterval;
   int autoCompletedRun=-1; // Presentation only: never mark a cancelled or failed run complete.
   _AutoResults? autoResults;
   String autoPreference='Balanced',autoSpeed='Thorough',renderBudget='Balanced';
@@ -281,7 +283,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final fast=autoSpeed=='Fast',balanced=autoSpeed=='Balanced';
     final limited=fast||balanced&&(economy||draftCost>95);
     final preference=autoPreference,locks={...autoLocks},originalSettings={...values};
-    setState((){analysing=true;progress=0;autoWidth=0;autoStep=autoCount=0;});
+    autoProgressTimer?.cancel();
+    setState((){analysing=true;progress=0;autoWidth=0;autoStep=autoCount=0;autoExpectedInterval=null;});
     try{
       final rows=await bridge.invokeListMethod<dynamic>('smartImage');
       if(!mounted||!editing||ticket!=generation||run!=autoRun||rows==null||rows.isEmpty)return;
@@ -439,21 +442,48 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final ranked=<_AutoRank>[];
       final criteria=<int,List<double>>{};
       bool current()=>mounted&&editing&&ticket==generation&&run==autoRun;
+      final cadence=OperationCadence(),stepClock=Stopwatch();
+      void beginStage(int width,int count){
+        autoProgressTimer?.cancel();
+        // Before the first result of a new resolution, approximate its
+        // per-draft cost from the previous width's measured pixel throughput.
+        // Actual timings replace the estimate as soon as the new stage reports.
+        final prior=cadence.estimate(1);
+        final ratio=autoWidth>0?width/autoWidth:1.0;
+        final firstEstimate=prior==null?null:Duration(microseconds:
+          (prior.inMicroseconds*ratio*ratio).clamp(0.0,12e6).round());
+        cadence.reset();
+        setState((){autoWidth=width;autoCount=count;autoStep=0;autoExpectedInterval=firstEstimate;});
+      }
+      void reportStep(int step,double fraction){
+        cadence.observe(stepClock.elapsed);
+        autoExpectedInterval=cadence.estimate(1);
+        autoStep=step;progress=fraction;
+        // Native scoring can complete many small drafts per second. Limit
+        // editor rebuilds while the vsync animation remains independent.
+        if(step==1){setState((){});return;}
+        if(autoProgressTimer?.isActive==true)return;
+        autoProgressTimer=Timer(const Duration(milliseconds:80),(){
+          if(current()&&analysing)setState((){});
+        });
+      }
       Future<void> evaluate(List<int> ids,int width,double start,double share)async{
         ranked.clear();
-        setState((){autoWidth=width;autoCount=ids.length;autoStep=0;});
+        beginStage(width,ids.length);
         for(int i=0;i<ids.length;i++){
           if(!current())return;
           final id=ids[i];
+          stepClock..reset()..start();
           final metrics=await bridge.invokeListMethod<num>('scorePreview',
             {...candidates[id],'previewWidth':width,'autoMetrics':true,'autoScene':autoScene,if(width==600||preference!='Balanced')'autoDetails':true});
+          stepClock.stop();
           if(!current())return;
           if(metrics!=null&&(metrics.length==3||metrics.length==9)&&metrics.every((n)=>n.isFinite)){
             if(metrics.length==9)criteria[id]=metrics.skip(3).map((n)=>n.toDouble()).toList();
             ranked.add((id:id,score:autoPreferenceScore(preference,metrics[0].toDouble(),metrics.skip(3).map((n)=>n.toDouble()).toList(),vivid:metrics[2].toDouble()),smooth:metrics[1].toDouble(),
               vivid:metrics[2].toDouble(),family:family(id)));
           }
-          setState((){autoStep=i+1;progress=start+share*autoStep/ids.length;});
+          reportStep(i+1,start+share*(i+1)/ids.length);
         }
         ranked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
       }
@@ -500,11 +530,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         ...reserved.take(1).where((id)=>ranked.any((r)=>r.id==id)),...ranked.map((r)=>r.id)}
           .take(balanced?6:8).toList();
       final checked=<_AutoRank>[];
-      setState((){autoWidth=1200;autoCount=nativeIds.length;autoStep=0;});
+      beginStage(1200,nativeIds.length);
       for(final id in nativeIds){
         if(!current())return;
+        stepClock..reset()..start();
         final risk=await bridge.invokeListMethod<num>('scorePreview',
           {...candidates[id],'previewWidth':1200,'autoMetrics':true,'autoScene':autoScene,'autoNative':true});
+        stepClock.stop();
         if(!current())return;
         if(risk!=null&&risk.length==4&&risk.every((v)=>v.isFinite)){
           final draft=ranked.firstWhere((r)=>r.id==id);
@@ -513,7 +545,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             smooth:draft.smooth-.10*values[0]-.10*values[1],
             vivid:draft.vivid,family:draft.family));
         }
-        setState((){autoStep++;progress=.70+.30*autoStep/nativeIds.length;});
+        reportStep(autoStep+1,.70+.30*(autoStep+1)/nativeIds.length);
       }
       checked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
       final finalRanks=checked.length==nativeIds.length&&(limited||_autoPicks(checked).length==5||_autoPicks(ranked).length<5)?checked:ranked;
@@ -528,7 +560,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }catch(e){
       if(run==autoRun&&ticket==generation)error(e);
     }finally{
-      if(mounted&&run==autoRun)setState(()=>analysing=false);
+      if(mounted&&run==autoRun){
+        autoProgressTimer?.cancel();
+        setState(()=>analysing=false);
+      }
     }
   }
   Map<String,num> get defaults=>{
@@ -586,7 +621,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }
   }
   @override void dispose(){
-    ideaTimer?.cancel();
+    ideaTimer?.cancel();autoProgressTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();super.dispose();
   }
@@ -1178,7 +1213,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // exactly its original position relative to the artwork.
       if(progressOutline!=null)Positioned.fill(left:-23,right:-23,top:-23,bottom:-23,
         child:IgnorePointer(child:RepaintBoundary(child:CustomPaint(
-          key:const ValueKey('auto-outline'),painter:progressOutline)))),
+          key:const ValueKey('auto-outline'),willChange:true,painter:progressOutline)))),
       ]))));
   }
   Widget tools(){

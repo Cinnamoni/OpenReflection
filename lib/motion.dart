@@ -8,6 +8,29 @@ abstract final class _Motion {
   // while giving bigger batches time to traverse intermediate percentages.
   static const progressMin = 240, progressMax = 1200;
   static const progressPerPercent = 16;
+  static const measuredProgressMax = 12000;
+}
+
+/// Estimates the time for a work unit from observed completions, not from
+/// an assumed device speed. Each Auto phase and each transfer owns a fresh
+/// estimate. A weighted average adapts to thermal and connection changes.
+class OperationCadence {
+  double? _microsecondsPerUnit;
+  int samples = 0;
+  void reset() { _microsecondsPerUnit = null; samples = 0; }
+  void observe(Duration elapsed, {double units = 1}) {
+    if (!units.isFinite || units <= 0 || elapsed.inMicroseconds <= 0) return;
+    final sample = elapsed.inMicroseconds / units;
+    if (!sample.isFinite) return;
+    final prior = _microsecondsPerUnit;
+    _microsecondsPerUnit = prior == null ? sample : .55 * prior + .45 * sample;
+    samples++;
+  }
+  Duration? estimate(double units) {
+    final rate = _microsecondsPerUnit;
+    if (rate == null || !units.isFinite || units < 0) return null;
+    return Duration(microseconds: (rate * units).clamp(0.0, 3600e6).round());
+  }
 }
 
 bool _motionEnabled(BuildContext context) =>
@@ -27,15 +50,21 @@ AnimationStyle _sheetMotion(BuildContext context) => AnimationStyle(
 // rather than starting a new tween at the last reported percentage. Repeated
 // reports must not restart the animation; a correction must stop the old tween.
 void _retargetProgress(AnimationController progress, double target,
-    double previousTarget, {required bool animate, Curve curve = Curves.linear}) {
+    double previousTarget, {required bool animate, Curve curve = Curves.linear,
+      Duration? expectedInterval}) {
   if (!animate || target <= progress.value) {
     if (progress.value != target || progress.isAnimating) progress.value = target;
   } else if (!progress.isAnimating || target != previousTarget) {
     // Use a distance-based duration rather than squeezing every size of jump
     // into 200 ms. Elapsed vsync time makes this independent of refresh rate.
     final distance = target - progress.value;
-    final ms = (distance * 100 * _Motion.progressPerPercent)
+    final fallback = (distance * 100 * _Motion.progressPerPercent)
         .ceil().clamp(_Motion.progressMin, _Motion.progressMax).toInt();
+    // Span the observed interval to the next update. Never extrapolate the
+    // amount of completed work, and never delay native success/cancellation.
+    final measured = ((expectedInterval?.inMicroseconds ?? 0) * .92 / 1000)
+        .ceil().clamp(0, _Motion.measuredProgressMax).toInt();
+    final ms = math.max(fallback, measured);
     progress.animateTo(target, duration: Duration(milliseconds: ms), curve: curve);
   }
 }
@@ -66,14 +95,44 @@ class _OperationPercent extends StatelessWidget {
     final width = measure.width.ceilToDouble();
     measure.dispose();
     return ExcludeSemantics(child: SizedBox(width: width,
-      child: AnimatedBuilder(animation: progress, builder: (_, __) {
-        final percent = (progress.value * 100 + 1e-9).floor()
-            .clamp(0, maximum).toInt();
-        return Text(indeterminate ? '—' : '$percent%', key: textKey,
-          style: style, textAlign: textAlign, maxLines: 1);
-      }),
-    ));
+      child: _OperationPercentValue(progress: progress, maximum: maximum,
+        indeterminate: indeterminate, style: style, textAlign: textAlign, textKey: textKey)));
   }
+}
+
+// The outline can animate at the display refresh rate without laying out the
+// same integer glyphs on every vsync (especially during slow operations).
+class _OperationPercentValue extends StatefulWidget {
+  final Animation<double> progress;
+  final int maximum;
+  final bool indeterminate;
+  final TextStyle? style;
+  final TextAlign textAlign;
+  final Key? textKey;
+  const _OperationPercentValue({required this.progress, required this.maximum,
+    required this.indeterminate, required this.style, required this.textAlign, required this.textKey});
+  @override State<_OperationPercentValue> createState()=>_OperationPercentValueState();
+}
+class _OperationPercentValueState extends State<_OperationPercentValue>{
+  late int value;
+  int get current=>(widget.progress.value*100+1e-9).floor().clamp(0,widget.maximum).toInt();
+  @override void initState(){
+    super.initState();value=current;widget.progress.addListener(update);
+  }
+  void update(){
+    final next=current;
+    if(next!=value&&!widget.indeterminate)setState(()=>value=next);
+  }
+  @override void didUpdateWidget(covariant _OperationPercentValue old){
+    super.didUpdateWidget(old);
+    if(old.progress!=widget.progress){
+      old.progress.removeListener(update);widget.progress.addListener(update);
+    }
+    value=current;
+  }
+  @override void dispose(){widget.progress.removeListener(update);super.dispose();}
+  @override Widget build(BuildContext context)=>Text(widget.indeterminate?'—':'$value%',
+    key:widget.textKey,style:widget.style,textAlign:widget.textAlign,maxLines:1);
 }
 
 // A single-painted bar shared by Auto and Transfer. An unknown total uses a
@@ -158,118 +217,93 @@ class _OperationRoom extends StatelessWidget {
     ]);
 }
 
-// Shared perimeter geometry; the light spill is a presentation-only overlay.
-// No artwork pixels, exported files or native rendering settings are changed.
-void _paintOperationOutline(Canvas canvas, Size size, {
-    required double progress, required double flow,
-    required Color color, required Color track,
-    bool complete = false, bool sweep = false, bool animate = true,
-    bool staticSweep = false, bool highlight = true, double inset = 1.5}) {
-    if (size.shortestSide < 2 * inset + 24) return;
-    final r = (Offset.zero & size).deflate(inset);
-    const radius = 11.0;
-    final path = Path()
-      ..moveTo(r.center.dx, r.top)
-      ..lineTo(r.right - radius, r.top)
-      ..quadraticBezierTo(r.right, r.top, r.right, r.top + radius)
-      ..lineTo(r.right, r.bottom - radius)
-      ..quadraticBezierTo(r.right, r.bottom, r.right - radius, r.bottom)
-      ..lineTo(r.left + radius, r.bottom)
-      ..quadraticBezierTo(r.left, r.bottom, r.left, r.bottom - radius)
-      ..lineTo(r.left, r.top + radius)
-      ..quadraticBezierTo(r.left, r.top, r.left + radius, r.top)
+// Cache the rounded perimeter geometry across animation frames and reports.
+// A segment is extracted once and then reused for each translucent stroke.
+class _OperationOutlineGeometry {
+  Size? size;
+  double? inset;
+  late Path path;
+  late ui.PathMetric metric;
+  void prepare(Size nextSize,double nextInset){
+    if(size==nextSize&&inset==nextInset)return;
+    size=nextSize;inset=nextInset;
+    final r=(Offset.zero&nextSize).deflate(nextInset);
+    const radius=11.0;
+    path=Path()
+      ..moveTo(r.center.dx,r.top)
+      ..lineTo(r.right-radius,r.top)
+      ..quadraticBezierTo(r.right,r.top,r.right,r.top+radius)
+      ..lineTo(r.right,r.bottom-radius)
+      ..quadraticBezierTo(r.right,r.bottom,r.right-radius,r.bottom)
+      ..lineTo(r.left+radius,r.bottom)
+      ..quadraticBezierTo(r.left,r.bottom,r.left,r.bottom-radius)
+      ..lineTo(r.left,r.top+radius)
+      ..quadraticBezierTo(r.left,r.top,r.left+radius,r.top)
       ..close();
-    final metric = path.computeMetrics().first;
-    final pen = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-    final luminous = highlight && !highContrast;
-    if (complete) {
-      canvas.drawPath(path, pen);
-      return;
-    }
+    metric=path.computeMetrics().first;
+  }
+  Path segment(double start,double end){
+    if(start>=metric.length){start-=metric.length;end-=metric.length;}
+    final segment=metric.extractPath(start,math.min(end,metric.length));
+    if(end>metric.length)segment.addPath(metric.extractPath(0,end-metric.length),Offset.zero);
+    return segment;
+  }
+}
 
-    // All distances are in logical pixels along the perimeter. In particular,
-    // the leading accent follows corners and wraps through the top seam.
-    void strokeSegment(double start, double end, Paint paint) {
-      if (end <= start) return;
-      if (start >= metric.length) {
-        start -= metric.length;
-        end -= metric.length;
-      }
-      canvas.drawPath(
-          metric.extractPath(start, math.min(end, metric.length)), paint);
-      if (end > metric.length) {
-        canvas.drawPath(metric.extractPath(0, end - metric.length), paint);
-      }
+// Light spill is presentation-only. A full-resolution Gaussian blur was the
+// expensive part of each frame on high-DPI displays. Instead use a few
+// translucent antialiased strokes on the same path, plus a small radial
+// tip halo. No offscreen blur, saveLayer or repeated full-path extraction.
+void _paintOperationOutline(Canvas canvas,Size size,{
+    required _OperationOutlineGeometry geometry,
+    required double progress,required double flow,
+    required Color color,required Color track,
+    bool complete=false,bool sweep=false,bool animate=true,
+    bool staticSweep=false,bool highlight=true,double inset=1.5}){
+  if(size.shortestSide<2*inset+24)return;
+  geometry.prepare(size,inset);
+  final path=geometry.path,metric=geometry.metric;
+  final pen=Paint()..style=PaintingStyle.stroke..strokeCap=StrokeCap.round;
+  final luminous=highlight&&!highContrast;
+  void stroke(Path segment,double width,Color ink){
+    canvas.drawPath(segment,pen..strokeWidth=width..color=ink);
+  }
+  void glow(Path segment){
+    stroke(segment,15,color.withAlpha(16));
+    stroke(segment,10,color.withAlpha(32));
+    stroke(segment,6,color.withAlpha(72));
+  }
+  if(complete){stroke(path,2.5,color);return;}
+  double start=0,end;
+  if(sweep){
+    if(!animate&&!staticSweep){
+      if(luminous)glow(path);
+      stroke(path,2.5,color);return;
     }
-
-    double start = 0;
-    double end;
-    if (sweep) {
-      if (!animate && !staticSweep) {
-        if (luminous) {
-          canvas.drawPath(path, Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 8
-            ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 4)
-            ..color = color.withAlpha(100));
-        }
-        canvas.drawPath(path, pen);
-        return;
-      }
-      canvas.drawPath(
-          path,
-          Paint()
-            ..color = track
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2);
-      start = (animate ? flow : 0.0) * metric.length;
-      end = start + .22 * metric.length;
-    } else {
-      end = metric.length * progress.clamp(0.0, 1.0);
+    stroke(path,2,track);
+    start=(animate?flow:0.0)*metric.length;
+    end=start+.22*metric.length;
+  }else{
+    end=metric.length*progress.clamp(0.0,1.0);
+  }
+  if(end<=start)return;
+  final segment=geometry.segment(start,end);
+  if(luminous){
+    glow(segment);
+    final tip=metric.getTangentForOffset(end%metric.length)?.position;
+    if(tip!=null){
+      const radius=20.0;
+      canvas.drawCircle(tip,radius,Paint()..shader=ui.Gradient.radial(tip,radius,
+        const [Color(0x8835bfff),Color(0x3035bfff),Color(0x0035bfff)],const [0,.36,1]));
     }
-    if (end <= start) return;
-    const neon = Color(0xff35bfff);
-    if (luminous) {
-      // Soft reflected light along the already completed line. One small
-      // blurred stroke and a radial head halo keep the glow inexpensive.
-      strokeSegment(start, end, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 9
-        ..color = color.withAlpha(125)
-        ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 4.5));
-      final tip = metric.getTangentForOffset(end % metric.length)?.position;
-      if (tip != null) {
-        const radius = 20.0;
-        canvas.drawCircle(tip, radius, Paint()
-          ..shader = ui.Gradient.radial(tip, radius,
-            const [Color(0x9935bfff), Color(0x3835bfff), Color(0x0035bfff)],
-            const [0, .36, 1]));
-      }
-      // A faint inner halo creates the impression of light washing over
-      // the edge of the canvas without a filter on the artwork.
-      strokeSegment(start, end, Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 5.5
-        ..color = color.withAlpha(80));
-    }
-    if (luminous) pen.strokeWidth = 2.8;
-    strokeSegment(start, end, pen);
-    if (!luminous) return;
-
-    // A short, brighter blue filament fades into the luminous line.
-    final head = math.min(32.0, end - start);
-    for (var i = 0; i < 8; i++) {
-      final t = (i + 1) / 8;
-      pen.color = Color.lerp(color, neon, .77 * t * t)!;
-      strokeSegment(end - head * (1 - i / 8), end, pen);
-    }
-
+  }
+  stroke(segment,luminous?2.8:2.5,color);
+  if(!luminous)return;
+  const neon=Color(0xff35bfff);
+  final head=math.min(32.0,end-start);
+  // Two compact highlights replace eight separately extracted strokes.
+  stroke(geometry.segment(end-head,end),2.8,Color.lerp(color,neon,.4)!);
+  stroke(geometry.segment(end-math.min(11.0,head),end),2.8,Color.lerp(color,neon,.88)!);
 }
 
 // A single keyed fade never crossfades overlapping labels or shifts the image.
@@ -341,8 +375,9 @@ class _Check extends CustomPainter {
 class AutoProgressVisuals {
   final Animation<double> progress, flow;
   final bool animate, indeterminate;
-  const AutoProgressVisuals(this.progress, this.flow, this.animate,
-      this.indeterminate);
+  final _OperationOutlineGeometry? _geometry;
+  const AutoProgressVisuals(this.progress,this.flow,this.animate,this.indeterminate,
+    [this._geometry]);
 
   Widget bar({required String label, String? value, Key? key}) =>
       Semantics(key: key, label: label, value: value,
@@ -357,18 +392,20 @@ class AutoProgressVisuals {
   CustomPainter outline({double inset = 1.5}) => _AutoOutlinePainter(
       progress, flow, highContrast ? _accentInk : accent,
       highContrast ? _hairline : accent.withAlpha(42),
-      indeterminate, animate, inset);
+      indeterminate, animate, inset, _geometry??_OperationOutlineGeometry());
 }
 
 class AutoProgressMotion extends StatefulWidget {
   final bool active, conserve;
   final int run;
+  final int? stage;
   // Null is initial analysis, for which no numeric total is available.
   final double? fraction;
+  final Duration? expectedInterval;
   final Widget Function(BuildContext, AutoProgressVisuals) builder;
   const AutoProgressMotion({required this.active, required this.run,
     required this.fraction, required this.conserve, required this.builder,
-    super.key});
+    this.expectedInterval,this.stage,super.key});
 
   @override
   State<AutoProgressMotion> createState() => _AutoProgressMotionState();
@@ -381,6 +418,7 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
       duration: const Duration(milliseconds: _Motion.flow));
   bool foreground = true, motionEnabled = true;
   double revealTarget = 0;
+  final outlineGeometry=_OperationOutlineGeometry();
   bool get animate => foreground && motionEnabled && !widget.conserve;
 
   @override
@@ -407,10 +445,12 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
       revealTarget = 0;
       flow.value = 0;
     }
-    sync();
+    // A new resolution has a different expected cadence. The portion of the
+    // preceding confirmed update still in flight can bridge its first step.
+    sync(retime:oldWidget.stage!=widget.stage);
   }
 
-  void sync() {
+  void sync({bool retime=false}) {
     final unknown = widget.active && widget.fraction == null;
     if (animate && unknown) {
       if (!flow.isAnimating) flow.repeat();
@@ -419,8 +459,9 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
     }
     final target = widget.active
         ? (widget.fraction ?? 0.0).clamp(0.0, 1.0).toDouble() : 0.0;
-    _retargetProgress(reveal, target, revealTarget,
-        animate: animate && widget.active && !unknown);
+    _retargetProgress(reveal,target,retime?-1:revealTarget,
+        animate: animate && widget.active && !unknown,
+        expectedInterval:widget.expectedInterval);
     revealTarget = target;
   }
 
@@ -443,7 +484,7 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
 
   @override
   Widget build(BuildContext context) => widget.builder(context,
-      AutoProgressVisuals(reveal, flow, animate, widget.fraction == null));
+      AutoProgressVisuals(reveal,flow,animate,widget.fraction==null,outlineGeometry));
 }
 
 class _AutoOutlinePainter extends CustomPainter {
@@ -451,13 +492,14 @@ class _AutoOutlinePainter extends CustomPainter {
   final Color color, track;
   final bool sweep, animate;
   final double inset;
-  _AutoOutlinePainter(this.progress, this.flow, this.color, this.track,
-      this.sweep, this.animate, this.inset)
+  final _OperationOutlineGeometry geometry;
+  _AutoOutlinePainter(this.progress,this.flow,this.color,this.track,
+      this.sweep,this.animate,this.inset,this.geometry)
       : super(repaint: sweep && animate ? flow : progress);
 
   @override
   void paint(Canvas canvas, Size size) => _paintOperationOutline(canvas, size,
-      progress: progress.value, flow: flow.value, color: color, track: track,
+      geometry:geometry,progress: progress.value, flow: flow.value, color: color, track: track,
       sweep: sweep, animate: animate, staticSweep: true, inset: inset);
 
   @override

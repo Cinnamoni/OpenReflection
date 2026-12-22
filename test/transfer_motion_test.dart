@@ -14,6 +14,13 @@ Map<String, Object> state(String text, int percent,
       'log': 'technical detail: $text'
     };
 
+class _OutlineCanvas implements Canvas{
+  int paths=0,circles=0,blurred=0;
+  @override void drawPath(Path path,Paint paint){paths++;if(paint.maskFilter!=null)blurred++;}
+  @override void drawCircle(Offset center,double radius,Paint paint){circles++;if(paint.maskFilter!=null)blurred++;}
+  @override dynamic noSuchMethod(Invocation invocation)=>super.noSuchMethod(invocation);
+}
+
 void main() {
   test('connection states are consolidated without hiding unknown messages',
       () {
@@ -455,5 +462,22 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  test('Neon outline reuses bounded segments without a full-frame blur',(){
+    for(final phase in [app.TransferPhase.sending,app.TransferPhase.confirming]){
+      final progress=AlwaysStoppedAnimation<double>(.62);
+      final flow=AlwaysStoppedAnimation<double>(.95); // wrap the top seam
+      final painter=app.TransferOutlinePainter(phase,progress,flow,
+        Colors.deepPurpleAccent,Colors.black,true);
+      for(final size in [const Size(390,520),const Size(393,524)]){
+        final canvas=_OutlineCanvas();
+        painter.paint(canvas,size);
+        expect(canvas.paths,lessThanOrEqualTo(7));
+        expect(canvas.paths,greaterThanOrEqualTo(5));
+        expect(canvas.circles,1);
+        expect(canvas.blurred,0);
+      }
+    }
+  });
+
 }
 

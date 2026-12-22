@@ -83,7 +83,8 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
     ]));
 
   Widget editorCanvas()=>AutoProgressMotion(active:analysing,run:autoRun,
-    fraction:autoWidth==0?null:progress,conserve:economy,
+    fraction:autoWidth==0||progress==0?null:progress,conserve:economy,
+    expectedInterval:autoExpectedInterval,stage:autoWidth,
     builder:(ctx,motion)=>LayoutBuilder(builder:(ctx,box){
     final available=box.maxHeight;
     final status=autoPanelHeight(ctx);
