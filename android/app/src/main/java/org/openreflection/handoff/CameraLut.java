@@ -47,6 +47,6 @@ final class CameraLut {
         name=name.replaceAll("[^\\p{L}\\p{N}._ -]","_").trim();
         if(name.length()>70)name=name.substring(0,70);
         if(name.isEmpty()||name.matches("[. _-]+"))name="Calibration";
-        return "OpenReflection-"+("ringlet".equals(hardware)?"Ringlet":"Skipper")+"-"+name+".bin";
+        return "OpenReflection-"+("other".equals(hardware)?"Other":"ringlet".equals(hardware)?"Ringlet":"Skipper")+"-"+name+".bin";
     }
 }

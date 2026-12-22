@@ -217,7 +217,7 @@ extension _SendSummary on _StudioState {
 
   Future<void> reviewSettings(Uint8List image,{bool autoStart=false,bool seamless=false})async{
     String? target;
-    final page=Review(image,'Review photo',extra:false,autoStart:autoStart,
+    final page=Review(image,'Review photo',extra:false,autoStart:autoStart&&hardware!='other',
       hardware:hardware,conserveMotion:economy,
       summary:compactSendSummary(()async{
         final key=await selectSendSetting();

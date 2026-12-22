@@ -25,7 +25,7 @@ Widget group(List<Widget> items)=>Padding(padding:const EdgeInsets.only(bottom:1
   child:Material(borderRadius:_panelRadius,
     clipBehavior:Clip.antiAlias,child:Column(children:items)));
 
-const _frames={'skipper':'Skipper · 13.3″','ringlet':'Ringlet · 10″'};
+const _frames={'skipper':'Skipper · 13.3″','ringlet':'Ringlet · 10″','other':'Other'};
 
 class _FramePicker extends StatefulWidget{
   final String? current;
@@ -62,7 +62,7 @@ class _FramePickerState extends State<_FramePicker>{
         child:ListView(shrinkWrap:true,padding:const EdgeInsets.all(22),children:[
           Text(tr('Choose your frame'),style:theme.textTheme.headlineSmall),
           const SizedBox(height:8),
-          Text(tr('Select the screen size. You can change it later in Settings.')),
+          Text(tr('Choose a supported frame or share to another app. You can change it later in Settings.')),
           const SizedBox(height:20),
           for(final frame in _frames.entries)Padding(padding:const EdgeInsets.only(bottom:12),
             child:Material(
@@ -73,12 +73,12 @@ class _FramePickerState extends State<_FramePicker>{
               child:RadioListTile<String>(
                 value:frame.key,groupValue:selected,controlAffinity:ListTileControlAffinity.trailing,
                 onChanged:saving?null:(value)=>setState(()=>selected=value),
-                secondary:SizedBox(width:36,child:Center(child:Container(
+                secondary:SizedBox(width:36,child:Center(child:frame.key=='other'?Icon(Icons.share_outlined,color:_accentInk):Container(
                   width:frame.key=='skipper'?30:23,height:frame.key=='skipper'?40:30,
                   decoration:BoxDecoration(borderRadius:BorderRadius.circular(3),
                     border:Border.all(width:3,color:theme.colorScheme.onSurface))))),
-                title:Text(frame.value),subtitle:Text(frame.key=='skipper'?'150 ppi':'200 ppi')))),
-          Text('Spectra 6  ·  1200 × 1600',style:theme.textTheme.bodySmall),
+                title:Text(tr(frame.value)),subtitle:Text(frame.key=='other'?tr('Share through another app'):frame.key=='skipper'?'150 ppi':'200 ppi')))),
+          Text(selected=='other'?tr('Prepared PNG · 1200 × 1600'):'Spectra 6  ·  1200 × 1600',style:theme.textTheme.bodySmall),
           if(selected=='ringlet')Padding(padding:const EdgeInsets.only(top:10),
             child:Text(tr('Ringlet transfers have not been verified on a physical frame.'))),
           const SizedBox(height:24),

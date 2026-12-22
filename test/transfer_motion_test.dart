@@ -167,6 +167,64 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Review shares the prepared image explicitly without starting or recording a transfer',(tester) async {
+    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final messages=<String>[];
+    final share=Completer<bool>();
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      messages.add(call.method);
+      if(call.method=='sharePhoto'){
+        expect(call.arguments,false);return share.future;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    var changes=0;
+    await tester.pumpWidget(MaterialApp(home:app.Review(png,'Review photo',
+      hardware:'skipper',extra:false,onLibraryChanged:()=>changes++)));
+    await tester.pumpAndSettle();
+    final primary=find.byKey(const ValueKey('transfer-primary'));
+    final shareButton=find.byKey(const ValueKey('transfer-share'));
+    expect(shareButton,findsOneWidget);
+    await tester.tap(shareButton);await tester.pump();
+    expect(messages,['sharePhoto']);
+    expect(tester.widget<FilledButton>(primary).onPressed,isNull);
+    share.complete(true);await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(primary).onPressed,isNotNull);
+    expect(find.text('Send to Skipper'),findsOneWidget);
+    expect(find.text('Photo sent'),findsNothing);
+    expect(changes,0);
+    expect(tester.takeException(),isNull);
+  });
+
+  for(final hardware in <String?>['other',null]){
+    testWidgets('Other mode shares only after a tap even with autoStart (hardware: $hardware)',(tester)async{
+      final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+      final calls=<String>[];
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        calls.add(call.method);
+        if(call.method=='settings')return {'hardware':'other'};
+        if(call.method=='sharePhoto'){expect(call.arguments,true);return true;}
+        return null;
+      });
+      addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+      await tester.pumpWidget(MaterialApp(home:app.Review(png,'Review photo',
+        hardware:hardware,autoStart:true)));
+      await tester.pumpAndSettle();
+      expect(find.text('Share image'),findsOneWidget);
+      expect(find.byKey(const ValueKey('transfer-share')),findsNothing);
+      expect(calls,isNot(contains('send')));expect(calls,isNot(contains('sharePhoto')));
+      await tester.tap(find.byKey(const ValueKey('transfer-primary')));await tester.pumpAndSettle();
+      expect(calls.where((m)=>m=='sharePhoto').length,1);
+      expect(calls,isNot(contains('send')));
+      expect(find.text('Share image'),findsOneWidget);
+      expect(find.text('Done'),findsNothing);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
   testWidgets('smoothly retargets acknowledged progress without overshoot',
       (tester) async {
     final png = base64Decode(
