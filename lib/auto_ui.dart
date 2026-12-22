@@ -244,7 +244,7 @@ extension _AutoUI on _StudioState {
       style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
       child:Row(mainAxisSize:MainAxisSize.min,children:[
         if(wide)...[const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
-        const Flexible(child:Text('Auto',maxLines:1)),
+        Flexible(child:Text(tr('Auto'),maxLines:1)),
       ]));
   });
 

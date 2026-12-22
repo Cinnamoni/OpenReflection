@@ -181,7 +181,7 @@ class _WorkspaceState extends State<Workspace>{
   }
 
   String get projectLimitDetail=>projectLimit==0?tr('Disabled'):
-    norwegian?'Behold $projectLimit prosjekter + favoritter':'Keep $projectLimit projects + favourites';
+    trFormat('Keep {count} projects + favourites',{'count':projectLimit});
 
   Future<void> chooseProjectLimit()async{
     final form=GlobalKey<FormState>();
@@ -626,9 +626,9 @@ class _SettingsHit{
   const _SettingsHit(this.page,this.group,this.label,this.detail);
   bool matches(String query){
     String normal(String s)=>s.toLowerCase().replaceAll('colour','color')
-      .replaceAll(RegExp(r'[^a-z0-9æøåé]+'),' ');
+      .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}]+',unicode:true),' ');
     final value=normal('$label ${tr(label)} $detail $group ${tr(group)} ${page.title} ${tr(page.title)} '
-      '${_nb.entries.where((e)=>e.value==label||e.value==detail).map((e)=>e.key).join(' ')}');
+      '${sourceKeysFor(label).join(' ')} ${sourceKeysFor(detail).join(' ')}');
     // Add synonyms only to applicable rows, not whole categories.
     final aliases={
       'lut':'lut color table calibration bin',

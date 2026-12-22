@@ -98,7 +98,7 @@ const _formerDitherNames={'Profile default':'Automatic','Adaptive':'Detailed',
 
 String catalogDisplayName(String category,String name){
   final label=_catalogNames[category]?[name];
-  return label==null?name:tr(label);
+  return tr(label??name);
 }
 
 bool optionMatches(String category,String name,String query){

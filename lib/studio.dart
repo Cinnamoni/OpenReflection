@@ -304,9 +304,9 @@ class _ReaderState extends State<Reader>{
   Future<void> jump()async{
     int? at;
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text('Page 1–${data['count']}'),
+      title:Text(trFormat('Page {first}–{last}',{'first':1,'last':data['count']})),
       content:TextField(keyboardType:TextInputType.number,autofocus:true,onChanged:(s)=>at=int.tryParse(s)),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Go'))]));
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Go')))]));
     if(ok==true&&at!=null)await page(at!-1);
   }
   @override Widget build(BuildContext context){
@@ -322,10 +322,10 @@ class _ReaderState extends State<Reader>{
           for(final k in ['mono','manga'])CheckedPopupMenuItem(value:k,checked:data[k],
             child:Text(k=='mono'?'Monochrome':'Manga')),
           if(data['type']=='EPUB')...[
-            const PopupMenuItem(value:'size+',child:Text('Larger text')),
-            const PopupMenuItem(value:'size-',child:Text('Smaller text'))],
-          const PopupMenuItem(value:'margin+',child:Text('Wider margins')),
-          const PopupMenuItem(value:'margin-',child:Text('Narrower margins')),
+            PopupMenuItem(value:'size+',child:Text(tr('Larger text'))),
+            PopupMenuItem(value:'size-',child:Text(tr('Smaller text')))],
+          PopupMenuItem(value:'margin+',child:Text(tr('Wider margins'))),
+          PopupMenuItem(value:'margin-',child:Text(tr('Narrower margins'))),
         ])]),
       body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -339,7 +339,7 @@ class _ReaderState extends State<Reader>{
           FilledButton(onPressed:loading?null:()async{
             final sent=await openPage<bool>(context,Review(data['preview'],'Page ${n+1}'));
             if(sent==true&&mounted)await page(n+1);
-          },child:const Text('Review page')),
+          },child:Text(tr('Review page'))),
         ])))));
   }
 }
@@ -409,13 +409,14 @@ class _ChartReviewState extends State<ChartReview>{
     final points=(report['points'] as Float64List?)??Float64List(0);
     final scores=(report['confidence'] as Int32List?)??Int32List(0);
     final quality=(report['quality'] as Int32List?)??Int32List(0);
-    final status=working?'Checking…':!correctPage&&report.containsKey('page')?
-      'Wrong sheet. Send and photograph ${widget.requiredPage==1?'sheet 2':'sheet 1'} instead.':
-      (report['message'] as String?) ??
-      (direct?'Tap the ${names[math.min(taps.length,names.length-1)]} square in the first row':
-        'Tap the centre of the ${names[math.min(taps.length,names.length-1)]} ring');
-    return Scaffold(appBar:AppBar(title:const Text('Check colours'),actions:[
-        if(widget.edit!=null)TextButton(onPressed:canApply?compare:null,child:const Text('Preview photo')),
+    final name=tr(names[math.min(taps.length,names.length-1)]);
+    final status=working?tr('Checking…'):!correctPage&&report.containsKey('page')?
+      trFormat('Wrong sheet. Send and photograph {sheet} instead.',{'sheet':tr(widget.requiredPage==1?'sheet 2':'sheet 1')}):
+      (report['message'] is String?tr(report['message'] as String):null) ??
+      (direct?trFormat('Tap the {color} square in the first row',{'color':name}):
+        trFormat('Tap the centre of the {ring} ring',{'ring':name}));
+    return Scaffold(appBar:AppBar(title:Text(tr('Check colours')),actions:[
+        if(widget.edit!=null)TextButton(onPressed:canApply?compare:null,child:Text(tr('Preview photo'))),
       ]),body:SafeArea(
       child:Padding(padding:const EdgeInsets.all(_inset),child:Column(children:[
         Expanded(child:Center(child:AspectRatio(aspectRatio:widget.data['ratio'],
@@ -437,14 +438,14 @@ class _ChartReviewState extends State<ChartReview>{
         if(quality.length==4)_CalibrationQuality(quality,scores)
         else if(valid)_PanelReport(colors!),
         Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-          TextButton(onPressed:working?null:()=>reset(false),child:const Text('4 rings')),
-          if(!fullRequired)TextButton(onPressed:working?null:()=>reset(true),child:const Text('6 inks')),
+          TextButton(onPressed:working?null:()=>reset(false),child:Text(tr('4 rings'))),
+          if(!fullRequired)TextButton(onPressed:working?null:()=>reset(true),child:Text(tr('6 inks'))),
           IconButton(onPressed:working||taps.isEmpty?null:()=>setState((){taps.removeLast();clearReport();}),
             icon:const Icon(Icons.undo_outlined)),
         ]),
         FilledButton(onPressed:canApply?()=>Navigator.pop(context,true):null,
-          child:Text(widget.requiredPage==0?'Accept sheet 1 and continue':widget.requiredPage==1?
-            'Apply Professional calibration':'Apply calibration')),
+          child:Text(tr(widget.requiredPage==0?'Accept sheet 1 and continue':widget.requiredPage==1?
+            'Apply Professional calibration':'Apply calibration'))),
       ]))));
   }
 }
@@ -458,15 +459,15 @@ class _CalibrationQuality extends StatelessWidget {
       for(int i=row*2;i<row*2+2;i++)Expanded(child:Padding(
         padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text('${labels[i]} · ${quality[i]}/100',style:Theme.of(context).textTheme.labelSmall),
+          Text('${tr(labels[i])} · ${quality[i]}/100',style:Theme.of(context).textTheme.labelSmall),
           LinearProgressIndicator(value:quality[i]/100,
             color:quality[i]<55?Colors.orange:null),
         ]))),
     ]),
     TextButton(onPressed:()=>showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('Patch confidence'),
+      title:Text(tr('Patch confidence')),
       content:SizedBox(width:320,child:SingleChildScrollView(child:Column(children:[
-        const Text('Heuristic camera consistency scores, not absolute colour accuracy. Orange cells may need a retake.'),
+        Text(tr('Heuristic camera consistency scores, not absolute colour accuracy. Orange cells may need a retake.')),
         for(int y=0;y<10;y++)Row(children:[
           for(int x=0;x<6;x++)Expanded(child:Padding(padding:const EdgeInsets.all(2),
             child:Container(padding:const EdgeInsets.symmetric(vertical:5),
@@ -474,8 +475,8 @@ class _CalibrationQuality extends StatelessWidget {
               child:Text('${scores[y*6+x]}',textAlign:TextAlign.center)))),
         ]),
       ]))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Done'))],
-    )),child:const Text('View patch confidence')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Done')))],
+    )),child:Text(tr('View patch confidence'))),
   ]);
 }
 
@@ -487,7 +488,7 @@ class _CameraComparison extends StatefulWidget{
 class _CameraComparisonState extends State<_CameraComparison>{
   double split=.5;
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('Compare colour tables')),
+    appBar:AppBar(title:Text(tr('Compare colour tables'))),
     body:SafeArea(child:Column(children:[
       Text('${catalogDisplayName('Color','Standard')}   /   ${catalogDisplayName('Color','My Frame')}',textAlign:TextAlign.center),
       Expanded(child:Center(child:AspectRatio(aspectRatio:3/4,child:LayoutBuilder(
@@ -502,8 +503,8 @@ class _CameraComparisonState extends State<_CameraComparison>{
       )))),
       Slider(value:split,onChanged:(v)=>setState(()=>split=v),
         semanticFormatterCallback:(v)=>'${(100*v).round()} percent Skipper Calibrated'),
-      const Text('Both previews simulate the photographed inks.',textAlign:TextAlign.center),
-      FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Apply calibration')),
+      Text(tr('Both previews simulate the photographed inks.'),textAlign:TextAlign.center),
+      FilledButton(onPressed:()=>Navigator.pop(context,true),child:Text(tr('Apply calibration'))),
     ])),
   );
 }
@@ -525,9 +526,9 @@ class _CropSheetState extends State<CropSheet>{
     finally{if(mounted)setState(()=>busy=false);}
   }
   @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(
-    appBar:AppBar(title:const Text('Test sheet')),body:SafeArea(child:Padding(
+    appBar:AppBar(title:Text(tr('Test sheet'))),body:SafeArea(child:Padding(
       padding:const EdgeInsets.all(_inset),child:Column(children:[
-        const Text('Drag to compare the same crop across six rendering settings.'),
+        Text(tr('Drag to compare the same crop across six rendering settings.')),
         Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
           final scale=box.maxWidth/1200;
           void move(Offset p)=>setState((){
@@ -541,7 +542,7 @@ class _CropSheetState extends State<CropSheet>{
                   boxShadow:const [BoxShadow(color:Colors.black54,spreadRadius:500,blurStyle:BlurStyle.outer)]))),
             ]));
         })))),
-        FilledButton(onPressed:busy?null:buildSheet,child:Text(busy?'Rendering six tiles…':'Build sheet')),
+        FilledButton(onPressed:busy?null:buildSheet,child:Text(tr(busy?'Rendering six tiles…':'Build sheet'))),
       ])))));
 }
 
@@ -551,10 +552,10 @@ const _framing={'x','y','zoom','flip','rotation','fill','paper','light','distanc
 Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit)async{
     String name='';
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('Save current look'),content:TextField(autofocus:true,maxLength:40,
-        onChanged:(v)=>name=v.trim(),decoration:const InputDecoration(hintText:'Preset name')),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Cancel')),
-        TextButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Save'))]));
+      title:Text(tr('Save current look')),content:TextField(autofocus:true,maxLength:40,
+        onChanged:(v)=>name=v.trim(),decoration:InputDecoration(hintText:tr('Preset name'))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]));
     if(ok!=true||name.isEmpty)return false;
     if(presets.containsKey(name))throw Exception('Choose a different name');
     final look={...edit}..removeWhere((key,_)=>_framing.contains(key)||key.startsWith('@'));
@@ -568,7 +569,7 @@ Future<String?> _nameDialog(BuildContext context,String title,{String initial=''
     title:Text(title),content:TextFormField(initialValue:initial,autofocus:true,maxLength:48,
       onChanged:(v)=>name=v,onFieldSubmitted:(v)=>Navigator.pop(ctx,v.trim())),
     actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-      FilledButton(onPressed:()=>Navigator.pop(ctx,name.trim()),child:const Text('Save'))]));
+      FilledButton(onPressed:()=>Navigator.pop(ctx,name.trim()),child:Text(tr('Save')))]));
 }
 
 class _PanelReport extends StatelessWidget{
@@ -590,7 +591,7 @@ class _PanelReport extends StatelessWidget{
     final span=channel(samples[1],8)-channel(samples[0],8);
     final score=(100-(samples.length==6?25:residual/135)-math.max(0,135-span)*.4).round().clamp(0,100);
     return Column(children:[
-      Text('Estimated consistency $score/100 · Measured above reference',textAlign:TextAlign.center),
+      Text(trFormat('Estimated consistency {score}/100 · Measured above reference',{'score':score}),textAlign:TextAlign.center),
       Row(children:[for(final c in reference)Expanded(child:Container(height:15,color:Color(c)))])
     ]);
   }

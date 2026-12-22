@@ -140,6 +140,7 @@ public final class FlutterHome extends TransferHost {
         out.put("advanced",prefs().getBoolean("advanced",false));
         out.put("optionShelf",prefs().getString("optionShelf","{}"));
         out.put("norwegian",prefs().getBoolean("norwegian",false));
+        out.put("languageCode",prefs().getString("languageCode",prefs().getBoolean("norwegian",false)?"nb":"en"));
         out.put("showTour",!prefs().getBoolean("tourSeen",false));
         out.put("projectTags",prefs().getString("projectTags","{}"));
         out.put("defaultColor",prefs().getBoolean("calibrationOff",false)?0:Skipper.ID);
@@ -532,9 +533,17 @@ public final class FlutterHome extends TransferHost {
             if(samples!=null&&samples.length()!=51)throw new IllegalArgumentException("Invalid calibration samples");
             return prefs().edit().putString(draftKey,draft.toString()).commit();
         }
+        case "setLanguage":{
+            if(!(m.arguments instanceof String))throw new IllegalArgumentException("Invalid language");
+            String language=(String)m.arguments;
+            if(!language.matches("[a-z]{2,3}(?:-[A-Za-z]{2,4})?"))throw new IllegalArgumentException("Invalid language");
+            return prefs().edit().putString("languageCode",language).putBoolean("norwegian","nb".equals(language)).commit();
+        }
         case "setting":
             String key=m.argument("key");
             if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","highContrast","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
+            if("norwegian".equals(key))return prefs().edit().putBoolean(key,m.argument("value"))
+                .putString("languageCode",Boolean.TRUE.equals(m.argument("value"))?"nb":"en").commit();
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(CalibrationSheet.chart(m.arguments==null?0:((Number)m.arguments).intValue()));

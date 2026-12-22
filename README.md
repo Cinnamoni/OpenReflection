@@ -13,7 +13,7 @@ OpenReflection is a free, open-source Android app for sending photos, artwork an
 
 1. On your phone, open the [latest release](https://github.com/Cinnamoni/OpenReflection/releases/latest) and download the **ARM64 APK** under **Assets**. You don’t need the source ZIP.
 2. Open the APK and follow Android’s prompts. Turn on **NFC** and **Bluetooth**.
-3. Open OpenReflection and pick your frame model. You can change it later in Settings. Tap **Norsk** on the home screen for Norwegian controls.
+3. Open OpenReflection and pick your frame model. You can change it later in Settings. Tap the globe icon on Home to choose your app language (English, Bokmål, 简体中文, हिन्दी, Español, العربية, Français, 日本語 or Tiếng Việt).
 
 Already installed? Open **Settings → Software updates**, then tap **Check for updates**. If there’s a new release, tap **Download update**, then **Install update** and confirm in Android. A normal update keeps your projects and calibrations. If Android refuses the update, don’t uninstall to get around it; see the [signing and upgrade notes](docs/signing.md).
 
@@ -218,7 +218,7 @@ The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. Local bui
 
 The [Flutter editor](lib/) calls the [Android implementation](android/app/src/main/java/org/openreflection/handoff/) for rendering and transfers. The [Flutter tests](test/) simulate the Android connection. The [Java tests](tests/) use synthetic images and protocol fixtures. Physical frame comparisons are still needed to judge colour accuracy.
 
-[Transfer design](docs/transfer.md) · [Interoperability](INTEROPERABILITY.md) · [Provenance](PROVENANCE.md) · [Contributing](CONTRIBUTING.md)
+[Transfer design](docs/transfer.md) · [Interoperability](INTEROPERABILITY.md) · [Provenance](PROVENANCE.md) · [Contributing](CONTRIBUTING.md) · [Language packs](docs/localization.md)
 
 </details>
 

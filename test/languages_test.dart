@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {await app.loadLanguagePacks();});
+  tearDown(()=>app.selectAppLanguage('en'));
+  const languages=['en','nb','zh','hi','es','ar','fr','ja','vi'];
+  test('Independent bundled language packs are discovered, with consistent keys and placeholders',(){
+    final byCode={for(final p in app.availableLanguages)p.code:p};
+    expect(byCode.keys,containsAll(languages));
+    final english=byCode['en']!;
+    expect(english.strings.length,greaterThanOrEqualTo(1376));
+    final placeholder=RegExp(r'\{[a-zA-Z][a-zA-Z0-9_]*\}');
+    List<String> marks(String text)=>placeholder.allMatches(text).map((m)=>m[0]!).toList()..sort();
+    for(final code in languages){
+      final pack=byCode[code]!;
+      expect(pack.strings.keys,containsAll(english.strings.keys),reason:code);
+      for(final entry in pack.strings.entries){
+        expect(entry.value.trim(),isNotEmpty,reason:'$code: ${entry.key}');
+        expect(marks(entry.value),marks(entry.key),reason:'$code: ${entry.key}');
+      }
+      app.selectAppLanguage(code);
+      expect(app.currentLanguage.code,code);
+      expect(app.currentLanguage.rtl,code=='ar');
+      if(code!='en')expect(app.tr('Choose photo'),isNot('Choose photo'),reason:code);
+      expect(app.tr('Unknown label without a pack entry'),'Unknown label without a pack entry');
+      expect(app.trFormat('Delete {count} projects?',{'count':12}),contains('12'));
+    }
+    expect(app.savedAppLanguage({'norwegian':true}),'nb');
+    expect(app.savedAppLanguage({'norwegian':false}),'en');
+    expect(app.savedAppLanguage({'languageCode':'ja','norwegian':true}),'ja');
+    expect(app.AppLanguage.fromJson({'code':'pt-BR','name':'Português','rtl':false,'strings':{'Save':'Salvar'}}).locale.countryCode,'BR');
+    expect(()=>app.AppLanguage.fromJson({'code':'../evil','name':'bad','rtl':false,'strings':{}}),throwsFormatException);
+  });
+
+  for(final code in languages){
+    testWidgets('Home opens using the saved language and correct direction: $code',(tester)async{
+      tester.view.physicalSize=const Size(393,851);tester.view.devicePixelRatio=1;
+      addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
+          'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+          'languageCode':code};
+        if(call.method=='settings')return {'hardware':'skipper','presets':'{}','appearance':'Dark'};
+        if(call.method=='projects')return [];
+        return null;
+      });
+      addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+      app.main();await tester.pumpAndSettle();
+      expect(app.currentLanguage.code,code);
+      final choose=find.text(app.tr('Choose photo'));
+      expect(choose,findsOneWidget);
+      expect(Directionality.of(tester.element(choose)),code=='ar'?TextDirection.rtl:TextDirection.ltr);
+      final globe=find.byKey(const ValueKey('home-language'));
+      await tester.tap(globe);await tester.pumpAndSettle();
+      final selected=find.widgetWithText(ListTile,app.currentLanguage.name);
+      if(selected.evaluate().isEmpty){
+        await tester.scrollUntilVisible(selected,130,scrollable:find.descendant(of:find.byType(BottomSheet),matching:find.byType(Scrollable)).first);
+      }
+      expect(tester.widget<ListTile>(selected).selected,isTrue);
+      expect(tester.takeException(),isNull);
+    });
+  }
+}

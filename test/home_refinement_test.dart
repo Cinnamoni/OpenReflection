@@ -9,24 +9,26 @@ import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {await app.loadLanguagePacks();});
+  TestWidgetsFlutterBinding.ensureInitialized();
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
   void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
     calls.clear();
-    var currentNb=nb;
+    var currentCode=nb?'nb':'en';
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
-      if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':currentNb,
+      if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':currentCode=='nb','languageCode':currentCode,
         'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
         'projectTags':jsonEncode({'a':{'name':'Sunflower study'},'b':{'name':'Pastel kimono'},
           for(int i=2;i<count;i++)'p$i':{'name':'Illustration ${i+1}',
             if(olderTags&&i==count-1)'album':'Archived artwork',
             if(olderTags&&i==count-1)'star':true}})};
       if(call.method=='settings')return {'presets':'{}','hardware':hardware,'appearance':mode};
-      if(call.method=='setting'&&call.arguments['key']=='norwegian'){
-        if(languageSaveSucceeds)currentNb=call.arguments['value'] as bool;
+      if(call.method=='setLanguage'){
+        if(languageSaveSucceeds)currentCode=call.arguments as String;
         return languageSaveSucceeds;
       }
       if(call.method=='projects'){
@@ -1202,7 +1204,7 @@ void main(){
   testWidgets('Home language globe opens an explicit picker and saves the chosen language',(tester)async{
     size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
     final globe=find.byKey(const ValueKey('home-language'));
-    final writes=()=>calls.where((c)=>c.method=='setting'&&c.arguments['key']=='norwegian');
+    final writes=()=>calls.where((c)=>c.method=='setLanguage');
     expect(find.byTooltip('Language: English'),findsOneWidget);
     expect(find.text('Norsk'),findsNothing);
     await tester.tap(globe);await tester.pumpAndSettle();
@@ -1215,7 +1217,7 @@ void main(){
     expect(writes(),isEmpty);
     await tester.tap(globe);await tester.pumpAndSettle();
     await tester.tap(nb);await tester.pumpAndSettle();
-    expect(writes().length,1);expect(writes().last.arguments['value'],true);
+    expect(writes().length,1);expect(writes().last.arguments,'nb');
     expect(find.text('Velg bilde'),findsOneWidget);
     expect(find.byTooltip('Språk: Norsk (Bokmål)'),findsOneWidget);
     // Reopening the app reads the setting from the native catalogue.

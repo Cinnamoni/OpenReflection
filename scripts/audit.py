@@ -2,6 +2,7 @@
 """Fail closed on changes to reviewed direct dependencies and unexpected payloads."""
 import fnmatch
 import hashlib
+import json
 from pathlib import Path
 import re
 import subprocess
@@ -20,6 +21,29 @@ for row in Path('scripts/reviewed.sha256').read_text().splitlines():
     hashcode, name = row.split(maxsplit=1)
     require(digest(name) == hashcode, 'Review dependency or licence change in ' + name)
     reviewed[name] = hashcode
+
+# JSON is allowed only for reviewed, text-only language-pack assets. Other
+# JSON payloads remain forbidden, as do binary data and possible credentials.
+language_path = re.compile(r'assets/languages/([a-z]{2,3}(?:-[A-Za-z]{2,4})?)\.json')
+def unique_pairs(pairs):
+    out = {}
+    for key, value in pairs:
+        require(key not in out, 'Duplicate language key ' + key)
+        out[key] = value
+    return out
+
+def validate_language(name, source, code):
+    require(len(source.encode('utf-8')) <= 1024 * 1024, 'Language pack too large ' + name)
+    pack = json.loads(source, object_pairs_hook=unique_pairs)
+    require(isinstance(pack, dict) and set(pack) == {'code', 'name', 'rtl', 'strings'}, 'Invalid language schema ' + name)
+    require(pack['code'] == code and isinstance(pack['name'], str) and bool(pack['name'].strip())
+            and isinstance(pack['rtl'], bool) and isinstance(pack['strings'], dict), 'Invalid language metadata ' + name)
+    for key, value in pack['strings'].items():
+        require(isinstance(key, str) and bool(key.strip()) and isinstance(value, str) and bool(value.strip()),
+                'Invalid translated string in ' + name)
+        placeholders = r'\{[A-Za-z][A-Za-z0-9_]*\}'
+        require(sorted(re.findall(placeholders, key)) == sorted(re.findall(placeholders, value)),
+                'Changed placeholders in ' + name + ': ' + key)
 
 tracked = subprocess.check_output(['git','ls-files','-z']).decode().strip('\0').split('\0')
 exceptions = {'LICENSE', 'THIRD_PARTY.txt', 'docs/Apache-2.0.txt', 'LICENSES/GPL-3.0-only.txt',
@@ -40,11 +64,14 @@ for name in tracked:
         continue
     if p.suffix in {'.gradle','.kts','.properties','.yaml','.lock'}:
         require(name in reviewed, 'Unreviewed dependency file ' + name)
+    language = language_path.fullmatch(name)
     require(p.suffix in {'.java','.xml','.dart','.gradle','.sh','.py','.properties','.md','.yaml',
-                         '.yml','.toml','.sha256','.bat'} or name in {'.gitignore','android/gradlew','docs/Gradle-NOTICE.txt'},
+                         '.yml','.toml','.sha256','.bat'} or name in {'.gitignore','android/gradlew','docs/Gradle-NOTICE.txt'} or language is not None,
             'Unexpected asset ' + name)
     source = p.read_text()
     require('\0' not in source, 'Binary data ' + name)
+    if language is not None:
+        validate_language(name, source, language.group(1))
     for header in re.findall(r'(?m)^\s*(?://|#) SPDX-License-Identifier: (\S+)', source):
         require(header in ids, 'Conflicting SPDX header ' + name)
     require(not re.search(r'-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[a-zA-Z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|AKIA[A-Z0-9]{16}',source),

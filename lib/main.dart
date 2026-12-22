@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals,mapEquals;
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 part 'studio.dart';
 part 'settings.dart';
@@ -16,6 +17,7 @@ part 'proof.dart';
 part 'workbench.dart';
 part 'local.dart';
 part 'polish.dart';
+part 'languages.dart';
 part 'lab.dart';
 part 'navigation.dart';
 part 'beginner.dart';
@@ -73,12 +75,18 @@ final contrastMode=ValueNotifier<bool>(false);
 bool get highContrast=>contrastMode.value;
 void main() => runApp(ValueListenableBuilder<bool>(valueListenable:contrastMode,
   builder:(_,contrast,child)=>ValueListenableBuilder<String>(valueListenable:appearance,
-  builder:(_,mode,child)=>MaterialApp(
+  builder:(_,mode,child)=>ValueListenableBuilder<String>(valueListenable:appLanguageCode,
+  builder:(_,language,child)=>MaterialApp(
   debugShowCheckedModeBanner:false,
   theme:studioTheme(mode=='Light'?Brightness.light:Brightness.dark),
   themeAnimationDuration:Duration.zero,
+  locale:widgetLocale,
+  supportedLocales:widgetLocales,
+  localizationsDelegates:GlobalMaterialLocalizations.delegates,
+  builder:(_,child)=>Directionality(textDirection:currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr,child:child??const SizedBox.shrink()),
   home:const Studio(),
-))));
+)))));
+
 
 class Studio extends StatefulWidget {
   const Studio({super.key});
@@ -588,14 +596,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   Future<void> load()async{
     try{
+      final languageLoad=_languagePacksLoaded?null:loadLanguagePacks();
       final data=await bridge.invokeMethod<Map>('catalog');
       final prefs=await bridge.invokeMethod<Map>('settings');
+      if(languageLoad!=null)await languageLoad;
       if(!mounted)return;
       _readAppearance(prefs);
       final model=prefs?['hardware'];
       if(!_frames.containsKey(model)){
         setState((){
-          norwegian=data?['norwegian']==true;
+          selectAppLanguage(savedAppLanguage(data));
           hardware='';
         });
         return;
@@ -605,7 +615,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         contrastMode.value=prefs?['highContrast']==true;
         looksBank=jsonDecode(prefs?['presets']??'{}');
         tags=jsonDecode(data?['projectTags']??'{}');
-        catalog=data!;norwegian=catalog["norwegian"]==true;shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
+        catalog=data!;selectAppLanguage(savedAppLanguage(catalog));shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
         for(final edit in [values,...history,...future,if(referenceSettings!=null)referenceSettings!]){
           if(edit['Profile']!=null)edit['Profile']=availableProfile(edit['Profile'],catalog);
           if(edit['Color']!=null)edit['Color']=_colourId(edit['Color']!.toInt(),catalog['Color']);
@@ -821,9 +831,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   void timing(){
     showDialog(context:context,builder:(ctx)=>AlertDialog(
-      title:const Text('Preview timing'),
-      content:Text('Last completed requests, including queue time. Screen refresh is excluded.\n\nDraft\n${draftTime.isEmpty?"—":draftTime}\n\nFinal\n${finalTime.isEmpty?"—":finalTime}'),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('Close'))]));
+      title:Text(tr('Preview timing')),
+      content:Text('${tr('Last completed requests, including queue time. Screen refresh is excluded.')}\n\n${tr('Draft')}\n${draftTime.isEmpty?"—":draftTime}\n\n${tr('Final')}\n${finalTime.isEmpty?"—":finalTime}'),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
   }
   String metrics(Map m,Stopwatch sw)=>'${m["width"]} px wide · ${sw.elapsedMilliseconds} ms\nResize ${m["resize"]} · ${m["cached"]==true?"cached raster":m["prepared"]==true?"reused adjustments":"new adjustments"}\nProcessing ${m["processing"]} ms · Output ${m["display"]} ms';
   void displayResult(dynamic result){
@@ -958,7 +968,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(choice<0){
         if(await saveLook(context,saved,base)&&mounted){
           ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(
-            const SnackBar(content:Text('Look saved')));
+            SnackBar(content:Text(tr('Look saved'))));
         }
       }else if(choice!=selected){
         change(candidate(choice));
@@ -1260,23 +1270,24 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(changingLanguage||returningHome||picking)return;
     setState(()=>changingLanguage=true);
     try{
-      final next=await showModalBottomSheet<bool>(context:context,
+      final next=await showModalBottomSheet<String>(context:context,
         sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
         showDragHandle:true,backgroundColor:surface,builder:(ctx)=>SafeArea(
+          child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
           child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(_inset,0,_inset,16),children:[
             Text(tr('Choose language'),style:Theme.of(ctx).textTheme.titleLarge),
             const SizedBox(height:8),
-            for(final nb in [false,true])ListTile(
-              selected:nb==norwegian,contentPadding:EdgeInsets.zero,
-              leading:Icon(nb==norwegian?Icons.radio_button_checked:Icons.radio_button_unchecked),
-              title:Text(nb?'Norsk (Bokmål)':'English'),
-              subtitle:nb==norwegian?Text(tr('Current language')):null,
-              onTap:()=>Navigator.pop(ctx,nb)),
-          ])));
-      if(!mounted||next==null||next==norwegian)return;
-      if(await bridge.invokeMethod<bool>('setting',{'key':'norwegian','value':next})!=true)
+            for(final language in availableLanguages)ListTile(
+              selected:language.code==currentLanguage.code,contentPadding:EdgeInsets.zero,
+              leading:Icon(language.code==currentLanguage.code?Icons.radio_button_checked:Icons.radio_button_unchecked),
+              title:Text(language.name,textDirection:language.rtl?TextDirection.rtl:TextDirection.ltr),
+              subtitle:language.code==currentLanguage.code?Text(tr('Current language')):null,
+              onTap:()=>Navigator.pop(ctx,language.code)),
+          ]))));
+      if(!mounted||next==null||next==currentLanguage.code)return;
+      if(await bridge.invokeMethod<bool>('setLanguage',next)!=true)
         throw StateError('Could not save language');
-      if(mounted)setState(()=>norwegian=next);
+      if(mounted)setState(()=>selectAppLanguage(next));
     }catch(_){
       if(mounted)notice(context,tr('Could not save language. Try again.'));
     }finally{if(mounted)setState(()=>changingLanguage=false);}
@@ -1315,7 +1326,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               onPressed:ready&&!analysing&&!openingTransfer?(){saveProject(flush:true);setState(()=>editing=false);}:null)
           else TextButton(onPressed:ready&&!analysing&&!openingTransfer?(){saveProject(flush:true);setState(()=>editing=false);}:null,child:Text(tr('Done'))),
         ]:values.isEmpty?[IconButton(key:const ValueKey('home-language'),
-          tooltip:'${tr("Language")}: ${norwegian?"Norsk (Bokmål)":"English"}',
+          tooltip:'${tr("Language")}: ${currentLanguage.name}',
           icon:const Icon(Icons.language_rounded),
           onPressed:returningHome||picking||changingLanguage?null:chooseLanguage)]:[
           PopupMenuButton<String>(enabled:ready&&!openingTransfer,

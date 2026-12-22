@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {await app.loadLanguagePacks();});
   test('random Adjust variants stay in range and preserve the original selection',(){
     final base=app.editorDefaults(1)..addAll({'Brightness':60,'Contrast':40,'Strength':85,
       '@count':1,'@tool':0,'@x0':123,'@y0':70,'@brightness':12,'@contrast':0,

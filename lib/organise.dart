@@ -143,7 +143,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     setState(()=>removing=true);
     try{
       final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-        title:Text(norwegian?'Slette ${marked.length} prosjekter?':'Delete ${marked.length} projects?'),content:Text(tr('This removes saved edits and working copies. Gallery photos stay unchanged.')),
+        title:Text(trFormat('Delete {count} projects?',{'count':marked.length})),content:Text(tr('This removes saved edits and working copies. Gallery photos stay unchanged.')),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]));
       if(yes!=true||!mounted)return;
@@ -192,7 +192,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     },child:Scaffold(appBar:AppBar(
       leading:selecting?IconButton(key:const ValueKey('manage-clear-selection'),
         tooltip:tr('Clear selection'),onPressed:locked?null:clearSelection,icon:const Icon(Icons.close_rounded)):null,
-      title:selecting?Text(norwegian?'${marked.length} valgt':'${marked.length} selected',
+      title:selecting?Text(trFormat('{count} selected',{'count':marked.length}),
         key:const ValueKey('manage-selected-count')):
         Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
       actions:[if(selecting)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline))]),

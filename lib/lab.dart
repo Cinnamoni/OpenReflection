@@ -50,10 +50,10 @@ class _LabState extends State<_Lab>{
   }
   @override Widget build(BuildContext context){
     final config=configs[active];
-    return Scaffold(appBar:AppBar(title:const Text('Lab'),actions:[
-      IconButton(tooltip:'Reset zoom',onPressed:()=>setState((){zoom=1;pan=Offset.zero;}),icon:const Icon(Icons.zoom_out_map)),
-      TextButton(onPressed:images.contains(null)?null:sheet,child:const Text('Test sheet')),
-      TextButton(onPressed:images[active]==null?null:()=>Navigator.pop(context,config),child:Text('Use ${"ABCD"[active]}')),
+    return Scaffold(appBar:AppBar(title:Text(tr('Lab')),actions:[
+      IconButton(tooltip:tr('Reset zoom'),onPressed:()=>setState((){zoom=1;pan=Offset.zero;}),icon:const Icon(Icons.zoom_out_map)),
+      TextButton(onPressed:images.contains(null)?null:sheet,child:Text(tr('Test sheet'))),
+      TextButton(onPressed:images[active]==null?null:()=>Navigator.pop(context,config),child:Text(trFormat('Use {panel}',{'panel':"ABCD"[active]}))),
     ]),body:SafeArea(child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
         final w=box.maxWidth/2,h=box.maxHeight/2;
@@ -77,7 +77,7 @@ class _LabState extends State<_Lab>{
             ])))
           ]);
       })))),
-      const Text('Tap a panel to edit · Pinch or double-tap to inspect',textAlign:TextAlign.center),
+      Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
       for(final key in ['Profile','Color','Dither'])Padding(padding:const EdgeInsets.symmetric(horizontal:14),
         child:DropdownButton<int>(isExpanded:true,value:ids(key,config).contains(config[key])?config[key]!.toInt():null,
           hint:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[config[key]!.toInt()])}'),
@@ -118,15 +118,15 @@ extension _Inspection on _StudioState{
       await showModalBottomSheet<void>(context:context,showDragHandle:true,useSafeArea:true,isScrollControlled:true,
         builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text('Rendering diagnostics',style:Theme.of(context).textTheme.titleLarge),
+            Text(tr('Rendering diagnostics'),style:Theme.of(context).textTheme.titleLarge),
             Center(child:Image.memory(data['image'],height:250,filterQuality:FilterQuality.none)),
-            Text('Source crop · Pink outside gamut ${percent(data["outside"])}'),
-            Text('Blue near black ${percent(data["black"])} · Yellow near white ${percent(data["white"])}'),
+            Text(trFormat('Source crop · Pink outside gamut {percent}',{'percent':percent(data['outside'])})),
+            Text(trFormat('Blue near black {black} · Yellow near white {white}',{'black':percent(data['black']),'white':percent(data['white'])})),
             const Divider(),
-            Text('Neighbouring dots that differ · ${(100*data["changes"]/3837200).toStringAsFixed(1)}%'),
-            Text('Mean weighted OKLab error · ${data["error"].toStringAsFixed(3)} (4×4 patches)'),
+            Text(trFormat('Neighbouring dots that differ · {percent}',{'percent':'${(100*data['changes']/3837200).toStringAsFixed(1)}%'})),
+            Text(trFormat('Mean weighted OKLab error · {error} (4×4 patches)',{'error':data['error'].toStringAsFixed(3)})),
             const SizedBox(height:8),
-            for(int i=0;i<6;i++)Row(children:[SizedBox(width:65,child:Text(names[i])),
+            for(int i=0;i<6;i++)Row(children:[SizedBox(width:65,child:Text(tr(names[i]))),
               Expanded(child:LinearProgressIndicator(value:data['counts'][i]/1920000)),
               SizedBox(width:64,child:Text(percent(data['counts'][i]),textAlign:TextAlign.end))]),
             const Divider(),Text(finalTime),

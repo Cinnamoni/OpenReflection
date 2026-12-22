@@ -41,22 +41,25 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
     private volatile Run current;
     private int surfaceWidth,surfaceHeight;
     private Config config;
+    private NativeLanguage language;
 
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
+        language=NativeLanguage.load(this);
         expectedPage=getIntent().getIntExtra("chartPage",-1);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         setResult(RESULT_CANCELED);
         LinearLayout column=new LinearLayout(this);
         column.setOrientation(LinearLayout.VERTICAL);
+        column.setLayoutDirection(language.rtl?View.LAYOUT_DIRECTION_RTL:View.LAYOUT_DIRECTION_LTR);
         column.setBackgroundColor(0xff0b0b0e);
         column.setPadding(dp(16),dp(8),dp(16),dp(12));
         LinearLayout header=new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
         TextView title=new TextView(this);
-        title.setText("Calibration camera");title.setTextSize(20);title.setTextColor(Color.WHITE);
+        title.setText(language.text("Calibration camera"));title.setTextSize(20);title.setTextColor(Color.WHITE);
         header.addView(title,new LinearLayout.LayoutParams(0,dp(48),1));
-        Button cancel=new Button(this);cancel.setText("Cancel");
+        Button cancel=new Button(this);cancel.setText(language.text("Cancel"));
         cancel.setOnClickListener(v->cancel());header.addView(cancel);
         column.addView(header);
         frame=new FrameLayout(this);
@@ -67,14 +70,14 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
         frame.addView(preview,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));
         frame.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->fitPreview());
         status=new TextView(this);
-        status.setText("Opening camera…");status.setTextColor(Color.WHITE);status.setTextSize(16);
+        status.setText(language.text("Opening camera…"));status.setTextColor(Color.WHITE);status.setTextSize(16);
         status.setGravity(Gravity.CENTER);status.setMinHeight(dp(60));
         column.addView(status,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout controls=new LinearLayout(this);
         controls.setGravity(Gravity.CENTER_VERTICAL);
-        auto=new Switch(this);auto.setText("Auto capture");auto.setChecked(true);
+        auto=new Switch(this);auto.setText(language.text("Auto capture"));auto.setChecked(true);
         controls.addView(auto,new LinearLayout.LayoutParams(0,-2,1));
-        shutter=new Button(this);shutter.setText("Capture manually");shutter.setEnabled(false);
+        shutter=new Button(this);shutter.setText(language.text("Capture manually"));shutter.setEnabled(false);
         shutter.setOnClickListener(v->{Run r=current;if(r!=null)r.capture();});
         controls.addView(shutter);
         column.addView(controls);
@@ -88,7 +91,7 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
 
     private int dp(int value){return Math.round(getResources().getDisplayMetrics().density*value);}
     private void showSearching(){
-        status.setText(automatic?"Keep all four chart rings visible. Avoid glare.":"Capture when the four rings are visible.");
+        status.setText(language.text(automatic?"Keep all four chart rings visible. Avoid glare.":"Capture when the four rings are visible."));
     }
 
     @Override protected void onResume(){
@@ -147,7 +150,7 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
         if(surfaceWidth!=config.preview.getWidth()||surfaceHeight!=config.preview.getHeight()
                 ||!preview.getHolder().getSurface().isValid())return;
         Run r=new Run(config,preview.getHolder().getSurface());
-        current=r;status.setText("Opening camera…");
+        current=r;status.setText(language.text("Opening camera…"));
         try{r.open();}catch(Exception e){fail("Could not start camera. Choose a chart photo instead.");}
     }
     private void stop(){
@@ -159,7 +162,7 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
     @Override public void onBackPressed(){cancel();}
     private void fail(String message){
         if(ending||isFinishing())return;
-        ending=true;stop();Toast.makeText(this,message,Toast.LENGTH_LONG).show();finish();
+        ending=true;stop();Toast.makeText(this,language.text(message),Toast.LENGTH_LONG).show();finish();
     }
     private void complete(Run r,File temp){
         if(!r.live()){temp.delete();return;}
@@ -276,7 +279,7 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
                             if(withAnalysis)showSearching();
                             else {
                                 auto.setChecked(false);
-                                status.setText("Automatic detection unavailable. Keep all four rings visible and capture manually.");
+                                status.setText(language.text("Automatic detection unavailable. Keep all four rings visible and capture manually."));
                             }
                         }catch(Exception e){
                             value.close();
@@ -339,14 +342,14 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
             main.post(()->{
                 if(!live()||!ready||capturing||!automatic||!analysisAvailable)return;
                 if(SystemClock.elapsedRealtime()-observed>1600){gate.reset();showSearching();return;}
-                if(wrongSheet){gate.reset();status.setText(expectedPage==1?"Wrong chart. Send Professional sheet 2.":"Wrong chart. Send sheet 1.");return;}
-                if(poorChart){gate.reset();status.setText("Chart detected. Move closer and avoid reflections or uneven light.");return;}
+                if(wrongSheet){gate.reset();status.setText(language.text(expectedPage==1?"Wrong chart. Send Professional sheet 2.":"Wrong chart. Send sheet 1."));return;}
+                if(poorChart){gate.reset();status.setText(language.text("Chart detected. Move closer and avoid reflections or uneven light."));return;}
                 AutoChartCapture.State state=gate.observe(corners,w,h,cameraReady&&settled,observed);
                 switch(state){
                     case SEARCHING:showSearching();break;
-                    case FRAME:status.setText("Move closer. Keep all four rings inside the image.");break;
-                    case SETTLING:status.setText("Four rings detected. Waiting for focus and exposure…");break;
-                    case HOLD_STEADY:status.setText("Four rings detected. Hold steady…");break;
+                    case FRAME:status.setText(language.text("Move closer. Keep all four rings inside the image."));break;
+                    case SETTLING:status.setText(language.text("Four rings detected. Waiting for focus and exposure…"));break;
+                    case HOLD_STEADY:status.setText(language.text("Four rings detected. Hold steady…"));break;
                     case READY:capture();break;
                 }
             });
@@ -354,7 +357,7 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
         void capture(){
             if(!live()||!ready||capturing)return;
             capturing=true;gate.reset();shutter.setEnabled(false);auto.setEnabled(false);
-            status.setText("Capturing chart…");
+            status.setText(language.text("Capturing chart…"));
             try{
                 CaptureRequest.Builder request=camera.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
                 request.addTarget(jpeg.getSurface());controls(request);
