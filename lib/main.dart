@@ -32,6 +32,7 @@ part 'project_state.dart';
 part 'audition.dart';
 part 'calibration_wizard.dart';
 part 'updates.dart';
+part 'inspection.dart';
 const bridge = MethodChannel('org.openreflection/studio');
 String tableBrightnessKey(int id)=>'Table brightness $id';
 bool isTableBrightness(String key)=>key.startsWith('Table brightness ');
@@ -204,10 +205,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   double progress=0;
   int autoRun=0,autoStep=0,autoCount=0,autoWidth=0;
   _AutoResults? autoResults;
+  String autoPreference='Balanced';
+  Set<String> autoLocks={'Framing'};
   Future<void> smartAuto()async{
     if(!ready||analysing)return;
     final ticket=generation;
     final run=++autoRun;
+    final preference=autoPreference,locks={...autoLocks},originalSettings={...values};
     setState((){analysing=true;progress=0;autoWidth=0;autoStep=autoCount=0;});
     try{
       final rows=await bridge.invokeListMethod<dynamic>('smartImage');
@@ -232,6 +236,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final seen=<String>{};
       final reserved=<int>[];
       void addDraft(Map<String,num> draft,{bool reserve=false}){
+        draft=autoLockedDraft(draft,originalSettings,locks);
         if(!seen.add(autoDraftKey(draft)))return;
         if(reserve)reserved.add(candidates.length);
         candidates.add(draft);
@@ -242,7 +247,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final illustration=analysis['illustration']==true||analysis['profile']=='Anime';
       final mono=analysis['mono']==true||analysis['profile']=='Manga';
       final text=mono||analysis['text']==true;
-      final autoScene=analysis['color']=='Night Glow'?'night':
+      final autoScene=preference=='Night'?'night':preference=='Illustration'?'illustration':analysis['color']=='Night Glow'?'night':
           analysis['profile']=='Seascape'?'seascape':
           illustration||analysis['profile']=='Cel Shade'||analysis['profile']=='Manga'?'illustration':'general';
       final violet=analysis['violet']==true;
@@ -350,6 +355,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         add(base,mode:'Atkinson',strength:95);
       }
       add(rich);
+      if(!locks.contains('Framing')){
+        for(final fill in [0,1]){
+          addDraft({...primary,'fill':fill,'zoom':1,'x':0,'y':0});
+        }
+      }
       String family(int id){
         final v=candidates[id];
         final modes=catalog[profiles[v['Profile']!.toInt()]=='Manga'?'Mono':'Dither'] as List;
@@ -368,11 +378,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(!current())return;
           final id=ids[i];
           final metrics=await bridge.invokeListMethod<num>('scorePreview',
-            {...candidates[id],'previewWidth':width,'autoMetrics':true,'autoScene':autoScene,if(width==600)'autoDetails':true});
+            {...candidates[id],'previewWidth':width,'autoMetrics':true,'autoScene':autoScene,if(width==600||preference!='Balanced')'autoDetails':true});
           if(!current())return;
           if(metrics!=null&&(metrics.length==3||metrics.length==9)&&metrics.every((n)=>n.isFinite)){
             if(metrics.length==9)criteria[id]=metrics.skip(3).map((n)=>n.toDouble()).toList();
-            ranked.add((id:id,score:metrics[0].toDouble(),smooth:metrics[1].toDouble(),
+            ranked.add((id:id,score:autoPreferenceScore(preference,metrics[0].toDouble(),metrics.skip(3).map((n)=>n.toDouble()).toList(),vivid:metrics[2].toDouble()),smooth:metrics[1].toDouble(),
               vivid:metrics[2].toDouble(),family:family(id)));
           }
           setState((){autoStep=i+1;progress=start+share*autoStep/ids.length;});
@@ -401,10 +411,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // Compare the winning combination with a gentler ink mix and an
       // alternative detail setting, keeping every other parameter fixed.
       final winner=candidates[finalists.first];
-      for(final variant in [
+      for(final unbound in [
         if(!text){...winner,'Strength':winner['Strength']! >= 95 ? 88 : 100},
         {...winner,'Adaptive sharpening':winner['Adaptive sharpening']! >= 20 ? 0 : 30},
       ]){
+        final variant=autoLockedDraft(unbound,originalSettings,locks);
         if(seen.add(autoDraftKey(variant))){
           finalists.add(candidates.length);
           candidates.add(variant);
@@ -436,11 +447,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         setState((){autoStep++;progress=.70+.30*autoStep/nativeIds.length;});
       }
       checked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
-      final best=checked.length==nativeIds.length&&_autoPicks(checked).length==5
-          ?_autoPicks(checked):_autoPicks(ranked);
-      if(best.length!=5)throw StateError('Could not render all five suggestions. Try Auto again.');
+      final finalRanks=checked.length==nativeIds.length&&(_autoPicks(checked).length==5||_autoPicks(ranked).length<5)?checked:ranked;
+      final diverse=_autoPicks(finalRanks);
+      final best=diverse.length==5?diverse:finalRanks.take(5).toList();
+      if(best.isEmpty)throw StateError('Could not render suggestions. Try Auto again.');
+      final labels=diverse.length==5?_autoLabels:['Best score',for(var i=1;i<best.length;i++)'Alternative ${i+1}'];
       final choices=[for(final rank in best)candidates[rank.id]];
-      final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,criteria:[for(final r in best)criteria[r.id]??const <double>[]]);
+      final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels);
       change(choices.first);
       autoResults=results;folded=false;
     }catch(e){
@@ -525,6 +538,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }
         proEdit=prefs?['proEdit']??advanced;
         confirmSend=prefs?['confirmSend']==true;
+        final preference=prefs?['autoPreference'];
+        if(autoPreferences.contains(preference))autoPreference=preference as String;
+        final locks=prefs?['autoLocks'];
+        if(locks is List)autoLocks=locks.whereType<String>().where(autoLockKeys.contains).toSet();
         if(!sliders.containsKey(adjust))adjust='Brightness';
       });
       await maybeTour();
@@ -628,28 +645,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool comparingInk=false;
   Future<void> compareInk()async{
     if(!ready||comparingInk)return;
-    final names=catalog['Color'] as List;
-    final older=names.indexOf('Standard');
-    final current=values['Color']!.toInt();
-    final newer=current!=older&&current>0?current:names.indexOf('Cel Colour');
-    if(older<0||newer<0)return;
+    final names=(catalog['Color'] as List).cast<String>();
     final ticket=generation;
-    final settings={...values};
-    setState(()=>comparingInk=true);
-    try{
-      Future<Uint8List?> sample(int id)async{
-        if(settings['Color']==id)return snapshot();
-        return bridge.invokeMethod<Uint8List>('inkProof',{...settings,'Color':id});
-      }
-      final a=await sample(older);
-      if(!mounted||ticket!=generation||!editing)return;
-      final b=await sample(newer);
-      if(!mounted||ticket!=generation||!editing)return;
-      if(a==null||b==null)throw StateError('Could not prepare both colour previews.');
-      final choice=await openPage<int>(context,_ProofPair(a,b,names[older],names[newer],allowSwap:false));
-      if(mounted&&ticket==generation&&choice!=null)change({'Color':choice==0?older:newer});
-    }catch(e){if(mounted)error(e);}
-    finally{if(mounted)setState(()=>comparingInk=false);}
+    final chosen=await openPage<int>(context,ColourComparison(names:names,settings:{...values}));
+    if(mounted&&ticket==generation&&chosen!=null&&chosen!=values['Color'])change({'Color':chosen});
   }
   Future<void> mixer()async{
     final result=await openPage<Map<String,num>>(context,_Mixer({...values}));
@@ -1016,7 +1015,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     return ListTile(shape:RoundedRectangleBorder(borderRadius:_cardRadius),
       tileColor:_interactive,onTap:browse,onLongPress:()=>helpFor(tab),leading:Icon(categories[tab],color:_accentInk),
       title:Text(currentName(tab),maxLines:2,overflow:TextOverflow.ellipsis),
-      trailing:tab=='Color'&&(catalog['Color'] as List).contains('Cel Colour')
+      trailing:tab=='Color'&&(catalog['Color'] as List).where((v)=>v!='').length>1
         ?IconButton(tooltip:tr('Compare colours'),onPressed:ready&&!comparingInk?compareInk:null,
             icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.compare_outlined))
         :Icon(Icons.expand_more,color:_accentInk));

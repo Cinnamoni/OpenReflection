@@ -247,12 +247,14 @@ final class Regional {
         byte[] raw=new byte[p.length/2];
         float[] row=new float[(w+2)*3],next=row.clone();
         int[] rgb=new int[3],coverage=new int[6];
+        byte[] inspection=ShadowInspection.current();
         for(int y=0;y<h;y++){
             FrameTools.checkpoint(y);
             int dir=(y&1)==0?1:-1;
             for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=src[i],l=Quality.luma(c);
                 boolean shadow=shadowControls&&Quality.luma(p[i])<cutoff;
+                if(inspection!=null)inspection[i]=ShadowInspection.classify(p[i],cutoff,shadows!=null&&shadow);
                 boolean dampPixel=damp&&!shadow;
                 if(shadows!=null&&shadow){
                     shadows.pixel(p,raw,x,y,dir);

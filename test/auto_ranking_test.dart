@@ -3,6 +3,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Auto locks retain table brightness, mode namespace and framing',(){
+    final original={...app.editorDefaults(1),'Profile':3,'Dither':4,'Brightness':9,'zoom':2};
+    final draft={...app.editorDefaults(2),'Profile':8,'Dither':7,'Brightness':20,'Saturation':135,'zoom':1};
+    final locked=app.autoLockedDraft(draft,original,{'Color','Dither','Brightness','Framing'});
+    for(final key in ['Color','Profile','Dither','PC-98','Brightness','zoom',app.tableBrightnessKey(1)]){
+      expect(locked[key],original[key]);
+    }
+    expect(locked['Saturation'],135);
+    expect(draft['Color'],2);
+    expect(app.autoPreferenceScore('Balanced',72,[1,1,1,1,1,1]),72);
+    final smooth=[.6,.9,.2,.6,.95,.8];
+    final detailed=[.6,.4,.95,.6,.2,.8];
+    expect(app.autoPreferenceScore('Smooth',72,smooth),greaterThan(app.autoPreferenceScore('Smooth',72,detailed)));
+    expect(app.autoPreferenceScore('Detailed',72,smooth),lessThan(app.autoPreferenceScore('Detailed',72,detailed)));
+  });
+
   test('Skipper drafts compare four methods on the same compatible color table',(){
     final catalog=<String,dynamic>{
       'Color':['Off','Standard','Skipper','Imported'],

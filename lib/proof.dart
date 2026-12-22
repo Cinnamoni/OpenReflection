@@ -35,13 +35,13 @@ class _ProofTextures {
 class _ProofPair extends StatefulWidget{
   final _ProofFrame a,b;
   final String first,second;
-  final bool allowSwap;
+  final bool allowSwap,showLabels,selectionEnabled;
   final Widget? header;
   final Widget? details;
   final ValueChanged<int>? onSelect;
-  _ProofPair(Uint8List a,Uint8List b,this.first,this.second,{this.allowSwap=true,this.header,this.details,this.onSelect}):
+  _ProofPair(Uint8List a,Uint8List b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect}):
     a=_ProofFrame.bytes(a),b=_ProofFrame.bytes(b);
-  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.header,this.details,this.onSelect});
+  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect});
   @override State<_ProofPair> createState()=>_ProofPairState();
 }
 
@@ -98,10 +98,10 @@ class _ProofPairState extends State<_ProofPair>{
       if(widget.details!=null)widget.details!,
       Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Row(children:[
         for(int i=0;i<2;i++)Expanded(child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
-          Text(i==0?widget.first:widget.second,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center),
-          const SizedBox(height:6),
+          if(widget.showLabels)...[Text(i==0?widget.first:widget.second,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center),
+          const SizedBox(height:6)],
           SizedBox(width:double.infinity,child:FilledButton.tonal(
-            onPressed:()=>widget.onSelect!=null?widget.onSelect!(i):Navigator.pop(context,i),child:Text(tr(i==0?'Use A':'Use B')))),
+            onPressed:!widget.selectionEnabled?null:()=>widget.onSelect!=null?widget.onSelect!(i):Navigator.pop(context,i),child:Text(tr(i==0?'Use A':'Use B')))),
         ]))),
       ])),
       if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const Icon(Icons.swap_horiz),

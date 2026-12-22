@@ -67,26 +67,35 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
     final enabled=!busy&&!requesting&&!unavailable;
     final checked=(data['lastChecked'] as int?)??0;
     final when=checked>0?DateTime.fromMillisecondsSinceEpoch(checked).toLocal():null;
-    return Scaffold(appBar:AppBar(title:Text(tr('Software updates'))),body:SafeArea(
-      child:ListView(padding:const EdgeInsets.all(16),children:[
-        Card(child:Column(children:[
-          SwitchListTile(title:Text(tr('Automatic update checks')),
+    final updateAvailable=data['version']!=null&&data['supported']!=false&&!unavailable;
+    return Scaffold(appBar:AppBar(title:Text(tr('Software updates'))),
+      bottomNavigationBar:_SettingsActions([
+        if(updateAvailable)
+          FilledButton.icon(onPressed:enabled?()=>action(data['phase']=='ready'?'install':'download'):null,
+            icon:Icon(data['phase']=='ready'?Icons.system_update_alt:Icons.download),
+            label:Text(tr(data['phase']=='ready'?'Install update':'Download update')))
+        else FilledButton.icon(onPressed:busy||requesting?null:()=>action('check',true),
+          icon:const Icon(Icons.refresh),label:Text(tr('Check for updates'))),
+      ]),
+      body:SafeArea(bottom:false,child:ListView(padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:[
+        _SettingsGroup('Updates',[
+          SwitchListTile(secondary:const Icon(Icons.update),title:Text(tr('Automatic update checks')),
             subtitle:Text(tr('Check GitHub daily when the app is opened.')),
             value:data['automatic']==true,
             onChanged:data.isEmpty||requesting||unavailable?null:(value)=>action('automatic',value)),
-          const Divider(height:1),
           ListTile(leading:const Icon(Icons.info_outline),title:Text(tr('Installed version')),
             trailing:Text(data['installed']?.toString()??'—')),
-          if(when!=null)ListTile(title:Text(tr('Last successful check')),
+          if(when!=null)ListTile(leading:const Icon(Icons.schedule),title:Text(tr('Last successful check')),
             subtitle:Text('${MaterialLocalizations.of(context).formatMediumDate(when)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(when))}')),
-          Padding(padding:const EdgeInsets.all(12),child:FilledButton.tonalIcon(
-            onPressed:busy||requesting?null:()=>action('check',true),
-            icon:const Icon(Icons.refresh),label:Text(tr('Check for updates'))))
-        ])),
-        const SizedBox(height:12),
-        if(unavailable)Text(tr('Update service unavailable. Try again.'))
-        else if(data.isNotEmpty||requesting)Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(
-          crossAxisAlignment:CrossAxisAlignment.start,children:[
+          if(updateAvailable)ListTile(leading:const Icon(Icons.refresh),title:Text(tr('Check for updates')),
+            enabled:!busy&&!requesting,onTap:busy||requesting?null:()=>action('check',true)),
+        ]),
+        if(unavailable)_SettingsGroup('Status',[
+          ListTile(leading:const Icon(Icons.error_outline),title:Text(tr('Update service unavailable. Try again.'))),
+        ])
+        else if(data.isNotEmpty||requesting)_SettingsGroup('Status',[
+          Padding(padding:const EdgeInsets.all(_inset),child:Column(
+            crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Text(statusText,style:Theme.of(context).textTheme.titleMedium),
             if(pending=='check'||pending=='install'||data['phase']=='checking'||data['phase']=='verifying')const Padding(
               padding:EdgeInsets.only(top:12),child:LinearProgressIndicator()),
@@ -97,19 +106,16 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
                 const SizedBox(height:8),LinearProgressIndicator(value:progress),
                 Text('${megabytes(received)} / ${megabytes(size)}'),
               ],
-              if(data['supported']==false)Text(tr('This release requires an ARM64 Android device.'))
-              else if(data['phase']=='ready')FilledButton.icon(
-                onPressed:enabled?()=>action('install'):null,
-                icon:const Icon(Icons.system_update_alt),label:Text(tr('Install update')))
-              else FilledButton.icon(onPressed:enabled?()=>action('download'):null,
-                icon:const Icon(Icons.download),label:Text(tr('Download update'))),
-              Text(tr('Android will ask you to confirm installation. Your app data is kept.')),
-              const SizedBox(height:16),
-              Text(tr('Release notes'),style:Theme.of(context).textTheme.titleSmall),
               const SizedBox(height:8),
-              SelectableText((data['notes'] as String?)?.isNotEmpty==true?data['notes'] as String:tr('No release notes provided')),
+              Text(tr(data['supported']==false?'This release requires an ARM64 Android device.':
+                'Android will ask you to confirm installation. Your app data is kept.')),
             ]
-          ]))),
+          ])),
+        ]),
+        if(!unavailable&&data['version']!=null)_SettingsGroup('Release notes',[
+          Padding(padding:const EdgeInsets.all(_inset),
+            child:SelectableText((data['notes'] as String?)?.isNotEmpty==true?data['notes'] as String:tr('No release notes provided'))),
+        ]),
       ])));
   }
 }

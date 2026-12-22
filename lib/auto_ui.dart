@@ -82,6 +82,44 @@ double autoNativeScore(double base,List<double> risk){
   return (base-penalty).clamp(0,100).toDouble();
 }
 
+const autoPreferences=['Balanced','Smooth','Detailed','Colourful','Natural','Night','Illustration'];
+const autoLockKeys=['Color','Dither','Brightness','Saturation','Framing'];
+
+// Lock the profile with the dither: profile defaults and monochrome indices
+// do not mean the same thing across different profiles.
+Map<String,num> autoLockedDraft(Map<String,num> draft,Map<String,num> original,Set<String> locks){
+  final out={...draft};
+  for(final key in locks){
+    final keys=key=='Dither'?['Dither','Profile','PC-98']:
+      key=='Framing'?_framing:key=='Color'?['Color']: [key];
+    for(final k in keys){if(original.containsKey(k))out[k]=original[k]!;}
+  }
+  if(locks.contains('Color')){
+    final key=tableBrightnessKey(original['Color']!.toInt());
+    if(original.containsKey(key))out[key]=original[key]!;
+  }
+  return out;
+}
+
+double autoPreferenceScore(String preference,double base,List<double> criteria,{double vivid=0}){
+  if(preference=='Balanced'||criteria.length!=6||criteria.any((v)=>!v.isFinite))return base;
+  // Colour, gradients, detail, contrast, smoothness, neutral accuracy.
+  final weights=switch(preference){
+    'Smooth'=>[1,3,1,1,5,2],
+    'Detailed'=>[2,1,5,3,1,1],
+    'Colourful'=>[5,1,1,3,1,1],
+    'Natural'=>[4,2,1,1,2,5],
+    'Night'=>[2,4,1,4,3,2],
+    'Illustration'=>[3,3,4,2,4,1],
+    _=>[1,1,1,1,1,1],
+  };
+  final weighted=List.generate(6,(i)=>criteria[i].clamp(0,1)*weights[i]).reduce((a,b)=>a+b);
+  final weightedScore=.55*base+.45*100*weighted/weights.reduce((a,b)=>a+b);
+  // Chroma from the simulated output is normalised by ProofScore.
+  if(preference=='Colourful')return .85*weightedScore+.15*100*vivid.clamp(0,1);
+  return weightedScore;
+}
+
 typedef _AutoRank=({int id,double score,double smooth,double vivid,String family});
 const _autoLabels=['Best score','Error diffusion','Ordered','Smoothest','Most vivid'];
 
@@ -132,12 +170,42 @@ class _AutoResults {
   final List<double> scores;
   final int drafts,checks;
   final List<List<double>> criteria;
+  final List<String> labels;
   int selected=0;
-  _AutoResults(this.choices,this.scores,this.drafts,this.checks,{required this.criteria});
+  _AutoResults(this.choices,this.scores,this.drafts,this.checks,{required this.criteria,this.labels=_autoLabels});
   String score(int i)=>'${scores[i].toStringAsFixed(1)}/100';
 }
 
 extension _AutoUI on _StudioState {
+  Future<void> configureAuto()async{
+    var preference=autoPreference;
+    final locks={...autoLocks};
+    final accepted=await showModalBottomSheet<bool>(context:context,useSafeArea:true,isScrollControlled:true,
+      builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:SingleChildScrollView(
+        padding:const EdgeInsets.all(_inset),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(tr('Auto preferences'),style:Theme.of(ctx).textTheme.titleLarge),
+          const SizedBox(height:12),
+          DropdownButtonFormField<String>(value:preference,isExpanded:true,
+            decoration:InputDecoration(labelText:tr('Optimise for'),border:const OutlineInputBorder()),
+            items:[for(final name in autoPreferences)DropdownMenuItem(value:name,child:Text(tr(name)))],
+            onChanged:(v){if(v!=null)update(()=>preference=v);}),
+          const SizedBox(height:12),
+          Text(tr('Keep these settings'),style:Theme.of(ctx).textTheme.titleMedium),
+          for(final key in autoLockKeys)CheckboxListTile(
+            title:Text(tr(key=='Color'?'Colour table':key=='Dither'?'Dithering and profile':key)),
+            value:locks.contains(key),onChanged:(v)=>update((){if(v==true){locks.add(key);}else{locks.remove(key);}})),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save preferences'))),
+          OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        ])))));
+    if(accepted==true&&mounted){
+      try{
+        if(await bridge.invokeMethod<bool>('setAutoPreferences',{'preference':preference,'locks':locks.toList()})!=true)
+          throw StateError(tr('Could not save preferences'));
+        if(mounted)setState((){autoPreference=preference;autoLocks=locks;});
+      }catch(e){error(e);}
+    }
+  }
+
   void cancelAuto(){
     if(!analysing)return;
     setState((){autoRun++;analysing=false;});
@@ -171,7 +239,7 @@ extension _AutoUI on _StudioState {
 
   Widget autoBanner(_AutoResults results){
     final i=results.selected;
-    final profile=tr(_autoLabels[i]);
+    final profile=tr(results.labels[i]);
     return Material(color:highContrast?surface:_interactive,
       shape:RoundedRectangleBorder(borderRadius:_cardRadius,
         side:BorderSide(color:highContrast?_primaryText:_accentInk.withAlpha(95))),
@@ -208,7 +276,7 @@ extension _AutoUI on _StudioState {
             const SizedBox(height:6),
             Text(tr('Auto screens small drafts, checks a diverse shortlist, then ranks detailed previews using scene-adaptive colour, gradients, detail, contrast, grain and neutral accuracy. Tap to zoom.'),
               style:Theme.of(ctx).textTheme.bodyMedium),
-            OutlinedButton.icon(onPressed:()async{
+            if(results.choices.length>1)OutlinedButton.icon(onPressed:()async{
               final selected=await openPage<int>(ctx,_AutoWorkspace(results,catalog,proEdit));
               if(ctx.mounted&&selected!=null)Navigator.pop(ctx,selected);
             },icon:const Icon(Icons.compare_outlined),label:Text(tr('Compare any two'))),
@@ -256,7 +324,7 @@ extension _AutoUI on _StudioState {
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Wrap(spacing:6,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
                 Text(results.score(i),style:TextStyle(color:_accentInk,fontSize:16,fontWeight:FontWeight.w700)),
-                Text(tr(_autoLabels[i]),style:TextStyle(fontSize:13,color:_accentInk)),
+                Text(tr(results.labels[i]),style:TextStyle(fontSize:13,color:_accentInk)),
               ]),
               const SizedBox(height:4),
               Text(profile,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
@@ -311,7 +379,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
     return future;
   }
   void refresh(){pair=Future.wait([proof('a',a),proof('b',b)]);}
-  String label(int id)=>'${tr(_autoLabels[id])} · ${widget.results.score(id)}';
+  String label(int id)=>'${tr(widget.results.labels[id])} · ${widget.results.score(id)}';
   Widget selector(bool first)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),
     child:DropdownButtonFormField<int>(isExpanded:true,value:first?a:b,
       decoration:InputDecoration(labelText:first?'A':'B',isDense:true,border:const OutlineInputBorder()),

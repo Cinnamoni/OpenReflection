@@ -76,6 +76,7 @@ class Look {
   }
   int oled;boolean smartStrength;
   int shadowCutoff=Regional.DEFAULT_CUTOFF;
+  boolean supportsShadowInspection(){return !pc&&!auto&&mode==REGIONAL&&profile!=Profile.MANGA&&strength>0;}
   int sharpeningCutoff(){return !pc&&!auto&&mode==REGIONAL?Regional.cutoff(shadowCutoff):0;}
   void resetDither(){
    softness=35;smoothing=InkWash.DEFAULT;auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
