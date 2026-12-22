@@ -4,6 +4,7 @@ bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
   'Project options':'Prosjektvalg',
+  'Long press for timing diagnostics':'Hold inne for tidsdiagnostikk',
   'New projects appear here after editing.':'Nye prosjekter vises her etter redigering.',
 
   'Experimental':'Eksperimentell',

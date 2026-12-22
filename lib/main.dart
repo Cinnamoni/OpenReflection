@@ -1232,7 +1232,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           IconButton(tooltip:tr('Settings'),
             icon:const Icon(Icons.settings_outlined),onPressed:busy||picking||catalog.isEmpty||returningHome?null:studio),
         titleSpacing:0,
-        title:editing?autoButton():values.isNotEmpty?Text(tr('Send photo')):GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
+        title:editing?autoButton():values.isNotEmpty?Text(tr('Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
+          child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
+            child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48),
+              child:const Align(alignment:AlignmentDirectional.centerStart,
+                child:Text('OpenReflection',maxLines:1,overflow:TextOverflow.ellipsis,
+                  style:TextStyle(fontWeight:FontWeight.w600)))))),
         actions:editing?[
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),
             onPressed:returningHome||openingTransfer?null:()=>step(true),icon:const Icon(Icons.redo_outlined)),

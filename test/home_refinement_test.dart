@@ -72,6 +72,28 @@ void main(){
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   }
+  for(final mode in ['Dark','Light','OLED']){
+  testWidgets('Home tap, label and contrast guidelines: $mode',(tester)async{
+    final semantics=tester.ensureSemantics();
+    try{
+    size(tester,const Size(390,844));mock(mode:mode,count:20,savedCount:20);app.main();await tester.pumpAndSettle();
+    await expectLater(tester,meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester,meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester,meetsGuideline(textContrastGuideline));
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await expectLater(tester,meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester,meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester,meetsGuideline(textContrastGuideline));
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    await expectLater(tester,meetsGuideline(androidTapTargetGuideline));
+    await expectLater(tester,meetsGuideline(labeledTapTargetGuideline));
+    await expectLater(tester,meetsGuideline(textContrastGuideline));
+    await tester.pageBack();await tester.pumpAndSettle();
+    await tester.longPress(find.text('OpenReflection'));await tester.pumpAndSettle();
+    expect(find.text('Preview timing'),findsOneWidget);
+    }finally{semantics.dispose();}
+  });
+  }
   testWidgets('Existing creation actions and two complete image cards are preserved',(tester)async{
     size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
     expect(find.text('Create'),findsOneWidget);expect(find.text('Choose photo'),findsOneWidget);
