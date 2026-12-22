@@ -15,7 +15,7 @@ OpenReflection is a free, open-source Android app for sending photos, artwork an
 2. Open the APK and follow Android’s prompts. Turn on **NFC** and **Bluetooth**.
 3. Open OpenReflection and pick your frame model. You can change it later in Settings. Tap **Norsk** on the home screen for Norwegian controls.
 
-Already installed? Search Settings for **Software updates** to check for a newer release. A normal update keeps your projects and calibrations. If Android refuses the update, don’t uninstall to get around it; see the [signing and upgrade notes](docs/signing.md).
+Already installed? Open **Settings → Software updates**, then tap **Check for updates**. If there’s a new release, tap **Download update**, then **Install update** and confirm in Android. A normal update keeps your projects and calibrations. If Android refuses the update, don’t uninstall to get around it; see the [signing and upgrade notes](docs/signing.md).
 
 ## Send your first photo
 
