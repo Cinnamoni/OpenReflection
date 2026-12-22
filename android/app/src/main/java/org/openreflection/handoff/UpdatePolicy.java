@@ -4,6 +4,7 @@ package org.openreflection.handoff;
 import java.net.URI;
 
 final class UpdatePolicy {
+    static final String API="https://api.github.com/repos/Cinnamoni/OpenReflection/";
     static final String REPO="https://github.com/Cinnamoni/OpenReflection/releases/download/";
     static final long DAY=86400000L, MAX_APK=150L*1024*1024;
     static int code(String tag){
@@ -16,6 +17,26 @@ final class UpdatePolicy {
     static boolean validAsset(String tag,String name,String url,long size,String digest){
         return code(tag)>0&&asset(tag).equals(name)&&url.equals(REPO+tag+"/"+name)
             &&size>0&&size<=MAX_APK&&(digest.isEmpty()||digest.matches("sha256:[0-9a-fA-F]{64}"));
+    }
+    static String checkError(int status){
+        if(status==200)return "";
+        if(status==404)return "releaseUnavailable";
+        if(status==401)return "authenticationFailed";
+        return "checkFailed";
+    }
+    static boolean checkFailure(String error){
+        return "checkFailed".equals(error)||"releaseUnavailable".equals(error)
+            ||"authenticationFailed".equals(error)||"credentialsFailed".equals(error);
+    }
+    static boolean validCredential(String value){
+        return value!=null&&value.matches("github_pat_[A-Za-z0-9_]{20,240}");
+    }
+    static URI assetApi(long id){
+        if(id<=0)throw new IllegalArgumentException("Invalid asset ID");
+        return URI.create(API+"releases/assets/"+id);
+    }
+    static boolean authorizeAsset(URI request,URI expected){
+        return expected!=null&&request.equals(expected);
     }
     static boolean downloadHost(URI uri){
         String host=uri.getHost();

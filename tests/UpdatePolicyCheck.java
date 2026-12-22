@@ -8,6 +8,23 @@ final class UpdatePolicyCheck {
         assert UpdatePolicy.code("v10.00")==1000;
         for(String bad:new String[]{"v2.1","v2.10-beta","v0.01","v02.01","v99999999.99","2.10","v2.100","v2.10/"})
             assert UpdatePolicy.code(bad)==-1:bad;
+        assert UpdatePolicy.checkError(200).isEmpty();
+        assert UpdatePolicy.checkError(404).equals("releaseUnavailable");
+        assert UpdatePolicy.checkError(401).equals("authenticationFailed");
+        assert UpdatePolicy.checkError(403).equals("checkFailed");
+        assert UpdatePolicy.checkFailure("releaseUnavailable");
+        assert !UpdatePolicy.checkFailure("downloadFailed");
+        assert UpdatePolicy.validCredential("github_pat_"+"a".repeat(64));
+        assert !UpdatePolicy.validCredential("ghp_"+"a".repeat(64));
+        assert !UpdatePolicy.validCredential("github_pat_short");
+        assert UpdatePolicy.assetApi(123).toString().equals(UpdatePolicy.API+"releases/assets/123");
+        assert !UpdatePolicy.downloadHost(UpdatePolicy.assetApi(123));
+        URI privateAsset=UpdatePolicy.assetApi(123);
+        assert UpdatePolicy.authorizeAsset(privateAsset,privateAsset);
+        assert !UpdatePolicy.authorizeAsset(UpdatePolicy.assetApi(456),privateAsset);
+        assert !UpdatePolicy.authorizeAsset(URI.create("https://release-assets.githubusercontent.com/asset"),privateAsset);
+        assert !UpdatePolicy.authorizeAsset(URI.create("https://api.github.com.evil.com/repos/Cinnamoni/OpenReflection/releases/assets/123"),privateAsset);
+        assert !UpdatePolicy.authorizeAsset(privateAsset,null);
         assert UpdatePolicy.due(1000,0);
         assert UpdatePolicy.due(1000,2000);
         assert !UpdatePolicy.due(2000,1000);

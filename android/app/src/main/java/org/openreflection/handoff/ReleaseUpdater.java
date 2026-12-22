@@ -17,7 +17,7 @@ import java.util.concurrent.*;
 
 /** Single app-scoped worker, completely independent of the rendering executors. */
 final class ReleaseUpdater {
-    private static final String API="https://api.github.com/repos/Cinnamoni/OpenReflection/releases/latest";
+    private static final String API=UpdatePolicy.API+"releases/latest";
     private static ReleaseUpdater instance;
     static synchronized ReleaseUpdater get(Context context){
         if(instance==null)instance=new ReleaseUpdater(context.getApplicationContext());
@@ -25,6 +25,7 @@ final class ReleaseUpdater {
     }
     private final Context app;
     private final SharedPreferences prefs;
+    private final ReleaseCredentials credentials;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final PackageInfo installed;
     private String phase="idle",error="";
@@ -34,6 +35,9 @@ final class ReleaseUpdater {
     private ReleaseUpdater(Context app){
         this.app=app;
         prefs=app.getSharedPreferences("release_updates",Context.MODE_PRIVATE);
+        credentials=new ReleaseCredentials(prefs);
+        error=prefs.getString("lastCheckError","");
+        if(UpdatePolicy.checkFailure(error))phase="error";
         try{installed=app.getPackageManager().getPackageInfo(app.getPackageName(),PackageManager.GET_SIGNING_CERTIFICATES);}
         catch(PackageManager.NameNotFoundException impossible){throw new IllegalStateException(impossible);}
         try{release=parse(new JSONObject(prefs.getString("release","{}")));}
@@ -42,12 +46,13 @@ final class ReleaseUpdater {
     private synchronized Map<String,Object> status(){
         Map<String,Object> out=new HashMap<>();
         out.put("automatic",prefs.getBoolean("automatic",true));
+        out.put("authenticated",credentials.exists());
         out.put("installed",installed.versionName);
         out.put("phase",phase);out.put("error",error);
         out.put("lastChecked",prefs.getLong("lastSuccess",0));
         out.put("downloaded",downloaded);
         out.put("supported",Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a"));
-        if(release!=null){
+        if(release!=null&&!UpdatePolicy.checkFailure(error)){
             out.put("version",release.optString("tag").substring(1));
             out.put("notes",release.optString("notes"));
             out.put("size",release.optLong("size"));
@@ -61,11 +66,24 @@ final class ReleaseUpdater {
             case "automatic":
                 prefs.edit().putBoolean("automatic",Boolean.TRUE.equals(call.arguments)).apply();
                 result.success(status());break;
+            case "credentials":setCredentials(call.arguments,result);break;
             case "check":check(activity,Boolean.TRUE.equals(call.arguments),result);break;
             case "download":download();result.success(status());break;
             case "install":install(activity,result);break;
             default:result.notImplemented();
         }
+    }
+    private synchronized void setCredentials(Object arg,MethodChannel.Result result){
+        if(busy()){result.success(status());return;}
+        try{
+            if(arg==null)credentials.clear();
+            else if(arg instanceof String)credentials.save(((String)arg).trim());
+            else throw new IllegalArgumentException("Invalid credential");
+            // Do not reuse a cached release after switching authorization.
+            release=null;ready=null;downloaded=0;phase="idle";error="";
+            prefs.edit().remove("release").remove("lastSuccess").remove("lastAttempt").remove("lastCheckError").apply();
+        }catch(Exception e){failCheck("credentialsFailed");}
+        result.success(status());
     }
     private synchronized void check(Activity activity,boolean manual,MethodChannel.Result result){
         long now=System.currentTimeMillis();
@@ -76,36 +94,38 @@ final class ReleaseUpdater {
         phase="checking";error="";
         worker.execute(()->{
             try{
+                String access;
+                try{access=credentials.read();}
+                catch(Exception e){failCheck("credentialsFailed");return;}
                 HttpURLConnection c=connection(URI.create(API));
                 JSONObject raw;
                 try{
                     c.setRequestProperty("Accept","application/vnd.github+json");
                     c.setRequestProperty("X-GitHub-Api-Version","2022-11-28");
-                    int response=c.getResponseCode();
-                    if(response==404)raw=new JSONObject();
-                    else{
-                        if(response!=200)throw new IOException("HTTP "+response);
-                        try(InputStream in=c.getInputStream()){
-                            raw=new JSONObject(new String(readBounded(in,512*1024),java.nio.charset.StandardCharsets.UTF_8));
-                        }
+                    if(access!=null)c.setRequestProperty("Authorization","Bearer "+access);
+                    String problem=UpdatePolicy.checkError(c.getResponseCode());
+                    if(!problem.isEmpty()){failCheck(problem);return;}
+                    try(InputStream in=c.getInputStream()){
+                        raw=new JSONObject(new String(readBounded(in,512*1024),java.nio.charset.StandardCharsets.UTF_8));
                     }
                 }finally{c.disconnect();}
                 JSONObject next=fromGithub(raw);
+                if(access!=null&&next!=null&&next.optLong("assetId")<=0)throw new IOException("Missing release asset ID");
                 synchronized(this){
                     if(!sameRelease(release,next))ready=null;
                     release=next;downloaded=ready==null?0:ready.length();
                     phase=ready==null?"idle":"ready";
                     prefs.edit().putString("release",next==null?"{}":next.toString())
-                        .putLong("lastSuccess",System.currentTimeMillis()).apply();
+                        .putLong("lastSuccess",System.currentTimeMillis()).remove("lastCheckError").apply();
                 }
-            }catch(Exception e){fail("checkFailed");}
-            activity.runOnUiThread(()->result.success(status()));
+            }catch(Exception e){failCheck("checkFailed");}
+            finally{activity.runOnUiThread(()->result.success(status()));}
         });
     }
     private JSONObject fromGithub(JSONObject raw)throws JSONException,IOException{
-        if(!raw.has("tag_name"))return null;
+        if(!raw.has("tag_name"))throw new IOException("Missing release version");
         String tag=raw.optString("tag_name");
-        if(raw.optBoolean("draft")||raw.optBoolean("prerelease"))return null;
+        if(raw.optBoolean("draft")||raw.optBoolean("prerelease"))throw new IOException("No stable release");
         if(UpdatePolicy.code(tag)<0)throw new IOException("Invalid release version");
         if(UpdatePolicy.code(tag)<=installed.getLongVersionCode())return null;
         JSONArray assets=raw.optJSONArray("assets");
@@ -114,6 +134,7 @@ final class ReleaseUpdater {
             if(a==null||!UpdatePolicy.asset(tag).equals(a.optString("name")))continue;
             JSONObject p=new JSONObject();
             p.put("tag",tag);p.put("name",a.optString("name"));p.put("url",a.optString("browser_download_url"));
+            p.put("assetId",a.optLong("id"));
             p.put("size",a.optLong("size",-1));p.put("digest",a.isNull("digest")?"":a.optString("digest"));
             String notes=raw.isNull("body")?"":raw.optString("body");
             p.put("notes",notes.substring(0,Math.min(24000,notes.length())));
@@ -140,12 +161,16 @@ final class ReleaseUpdater {
     private static HttpURLConnection connection(URI uri)throws IOException{
         HttpURLConnection c=(HttpURLConnection)uri.toURL().openConnection();
         c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(20000);
+        c.setUseCaches(false);c.setRequestProperty("Cache-Control","no-cache");
         c.setRequestProperty("User-Agent","OpenReflection-Updater");return c;
     }
     private synchronized void fail(String why){phase="error";error=why;}
+    private synchronized void failCheck(String why){
+        fail(why);prefs.edit().putString("lastCheckError",why).apply();
+    }
     static File directory(Context c){return new File(c.getCacheDir(),"release-updates");}
     private synchronized void download(){
-        if(busy()||release==null||!Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a"))return;
+        if(busy()||release==null||UpdatePolicy.checkFailure(error)||!Arrays.asList(Build.SUPPORTED_ABIS).contains("arm64-v8a"))return;
         JSONObject next=release;phase="downloading";downloaded=0;error="";ready=null;
         worker.execute(()->{
             File dir=directory(app),tmp=new File(dir,next.optString("name")+".part"),apk=new File(dir,next.optString("name"));
@@ -158,13 +183,25 @@ final class ReleaseUpdater {
                 File[] old=dir.listFiles();
                 if(old!=null)for(File f:old)if(!f.equals(apk)&&f.getName().matches("OpenReflection-[0-9]+\\.[0-9]{2}-arm64\\.apk(?:\\.part)?"))f.delete();
                 // Bound redirects, file size and network time; never accept data from arbitrary hosts.
-                URI uri=URI.create(next.optString("url"));
+                String access;
+                try{access=credentials.read();}
+                catch(Exception e){failCheck("credentialsFailed");return;}
+                URI authenticated=access==null?null:UpdatePolicy.assetApi(next.optLong("assetId"));
+                URI uri=authenticated==null?URI.create(next.optString("url")):authenticated;
                 boolean done=false;
                 for(int hops=0;hops<6&&!done;hops++){
-                    if(!UpdatePolicy.downloadHost(uri))throw new IOException("Untrusted redirect");
+                    // The credential is sent only to the exact trusted GitHub asset API, never to a redirect.
+                    boolean api=UpdatePolicy.authorizeAsset(uri,authenticated);
+                    if(!api&&!UpdatePolicy.downloadHost(uri))throw new IOException("Untrusted redirect");
                     HttpURLConnection c=connection(uri);
                     try{
+                        if(api){
+                            c.setRequestProperty("Accept","application/octet-stream");
+                            c.setRequestProperty("X-GitHub-Api-Version","2022-11-28");
+                            c.setRequestProperty("Authorization","Bearer "+access);
+                        }
                         int response=c.getResponseCode();
+                        if(api&&(response==401||response==404)){failCheck(UpdatePolicy.checkError(response));return;}
                         if(response==301||response==302||response==303||response==307||response==308){
                             String location=c.getHeaderField("Location");
                             if(location==null)throw new IOException("Missing redirect");
@@ -219,7 +256,7 @@ final class ReleaseUpdater {
         }catch(Exception e){return false;}
     }
     private synchronized void install(Activity activity,MethodChannel.Result result){
-        if(busy()||ready==null||release==null){result.success(status());return;}
+        if(busy()||ready==null||release==null||UpdatePolicy.checkFailure(error)){result.success(status());return;}
         if(!app.getPackageManager().canRequestPackageInstalls()){
             try{activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+app.getPackageName())));
                 error="permissionRequired";}
