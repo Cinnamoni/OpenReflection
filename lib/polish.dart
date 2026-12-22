@@ -596,7 +596,7 @@ const _nb=<String,String>{
   'No sent photos yet':'Ingen sendte bilder ennå','Saved photo':'Lagret bilde',
   'Save a favourite from a photo preview.':'Lagre en favoritt fra forhåndsvisningen.',
   'Photos sent to your frame appear here.':'Bilder sendt til rammen vises her.',
-  'Could not load photos':'Kunne ikke laste inn bilder','Please try again.':'Prøv igjen.',
+  'Loading photos':'Laster inn bilder','Could not load photos':'Kunne ikke laste inn bilder','Please try again.':'Prøv igjen.',
   'Recent projects':'Nylige prosjekter','Previous projects':'Forrige prosjekter','Next projects':'Neste prosjekter','Previous photos':'Forrige bilder','Next photos':'Neste bilder','Create collage':'Lag kollasj','Frame tools':'Rammeverktøy',
   'Calibration and diagnostics':'Kalibrering og diagnostikk','Favourite looks':'Favorittstiler',
   'Projects are saved on this device.':'Prosjektene lagres på denne enheten.',

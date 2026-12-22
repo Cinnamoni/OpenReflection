@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:convert';
+import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +12,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false}){
     calls.clear();
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
@@ -24,6 +25,8 @@ void main(){
       if(call.method=='settings')return {'presets':'{}','hardware':'skipper','appearance':mode};
       if(call.method=='projects')return recent?[['a',1700000000000,png],['b',1699990000000,png],
         for(int i=2;i<count;i++)['p$i',1699990000000-i*100000,png]]:[];
+      if(call.method=='projectTags'&&failTagWrite)throw PlatformException(code:'write_failed');
+      if(call.method=='list'&&savedResponse!=null)return savedResponse.future;
       if(call.method=='list')return !saved?<String>[]:savedCount==2?
         (call.arguments==true?['a.e13','b.e13']:['c.e13','d.e13']):
         [for(int i=0;i<savedCount;i++)'${call.arguments==true?'f':'s'}$i.e13'];
@@ -245,6 +248,46 @@ void main(){
     await tester.tap(fav);await tester.pumpAndSettle();
     expect(position().pixels,closeTo(favOffset,1));
     expect(tester.widget<Text>(range).data,'3–4 / 20');
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Recent project menus edit title and album without opening Manage',(tester)async{
+    size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
+    final gallery=find.byKey(const ValueKey('home-project-gallery'));
+    final menu=find.descendant(of:gallery,matching:find.byTooltip('Project options')).first;
+    await tester.tap(menu);await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename'));await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField),'New sunflower');await tester.tap(find.text('Save'));await tester.pumpAndSettle();
+    expect(find.text('New sunflower'),findsOneWidget);
+    var tags=jsonDecode(calls.where((c)=>c.method=='projectTags').last.arguments as String);
+    expect(tags['a']['name'],'New sunflower');expect(tags['b']['name'],'Pastel kimono');
+    await tester.tap(menu);await tester.pumpAndSettle();
+    await tester.tap(find.text('Set album'));await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField),'Landscape studies');await tester.tap(find.text('Save'));await tester.pumpAndSettle();
+    tags=jsonDecode(calls.where((c)=>c.method=='projectTags').last.arguments as String);
+    expect(tags['a']['album'],'Landscape studies');
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    expect(find.widgetWithText(FilterChip,'Landscape studies'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='removeProject'||c.method=='copyProject'),isEmpty);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Failed project rename retains the existing name',(tester)async{
+    size(tester,const Size(390,844));mock(failTagWrite:true);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Project options').first);await tester.pumpAndSettle();
+    await tester.tap(find.text('Rename'));await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField),'Unsaved rename');await tester.tap(find.text('Save'));await tester.pumpAndSettle();
+    expect(find.text('Sunflower study'),findsOneWidget);expect(find.text('Unsaved rename'),findsNothing);
+    expect(find.text('Could not save project. Please try again.'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Saved shelves reserve artwork area while loading',(tester)async{
+    final response=Completer<List<String>>();
+    size(tester,const Size(390,844));mock(savedResponse:response);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pump();
+    final loading=find.byKey(const ValueKey('home-saved-loading'));
+    expect(loading,findsOneWidget);final reserved=tester.getSize(loading);
+    response.complete(['a.e13','b.e13']);await tester.pumpAndSettle();
+    final gallery=find.byKey(const ValueKey('home-saved-gallery'));
+    expect(gallery,findsOneWidget);expect(tester.getSize(gallery).height,reserved.height);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Empty saved collections show useful guidance',(tester)async{

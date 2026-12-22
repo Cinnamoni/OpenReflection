@@ -195,7 +195,22 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
       ]));
   @override Widget build(BuildContext context)=>FutureBuilder<List<String>>(future:names,builder:(ctx,state){
     if(state.connectionState!=ConnectionState.done)
-      return const Padding(padding:EdgeInsets.symmetric(vertical:32),child:Center(child:CircularProgressIndicator()));
+      return Semantics(label:tr('Loading photos'),excludeSemantics:true,
+        child:SizedBox(key:const ValueKey('home-saved-loading'),height:widget.tileWidth*4/3,
+          child:LayoutBuilder(builder:(ctx,box){
+            final width=math.min(widget.tileWidth,box.maxWidth);
+            final cards=math.max(1,((box.maxWidth+10)/(width+10)).floor());
+            return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              for(int index=0;index<cards;index++)...[
+                if(index!=0)const SizedBox(width:10),
+                Container(width:width,decoration:BoxDecoration(color:surface,
+                  borderRadius:_panelRadius,border:Border.all(color:_hairline)),
+                  child:Center(child:index==0?
+                    const SizedBox.square(dimension:22,child:CircularProgressIndicator(strokeWidth:2)):
+                    Icon(Icons.photo_outlined,color:Theme.of(context).colorScheme.onSurfaceVariant))),
+              ],
+            ]);
+          })));
     if(state.hasError)return message(Icons.error_outline,'Could not load photos','Please try again.',retry:refresh);
     final files=state.data??[];
     if(files.isEmpty)return message(widget.stars?Icons.favorite_border:Icons.history_outlined,

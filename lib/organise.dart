@@ -5,6 +5,21 @@ String _projectTitle(List row,Map tags)=>tags[row[0]]?['name']??
 
 String _projectCount(int count)=>'$count ${tr(count==1?'project':'projects')}';
 
+/// The Home carousel and Manage grid use the same metadata dialog and
+/// persistence path. Do not show edits that the platform failed to save.
+Future<bool> _editProjectMetadata(BuildContext context,Map tags,String id,String field)async{
+  final old=Map.of(tags[id] as Map? ?? {});
+  final text=await _nameDialog(context,tr(field=='name'?'Rename project':'Album name · blank to remove'),
+    initial:old[field] as String? ?? '');
+  if(text==null||!context.mounted)return false;
+  if(text.isEmpty){old.remove(field);}else{old[field]=text;}
+  final updated=Map.of(tags)..[id]=old;
+  final saved=await bridge.invokeMethod('projectTags',jsonEncode(updated));
+  if(saved==false)throw StateError('Project metadata not saved');
+  tags[id]=old;
+  return true;
+}
+
 class _ProjectsPage extends StatefulWidget{
   final List rows;
   final Map tags;
@@ -28,11 +43,10 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     if(mounted)setState((){});
   }
   Future<void> edit(String id,String key)async{
-    final text=await _nameDialog(context,tr(key=='name'?'Rename project':'Album name · blank to remove'),
-      initial:info(id)[key]??'');
-    if(text==null)return;
-    if(text.isEmpty){info(id).remove(key);}else{info(id)[key]=text;}
-    album=null;await persist();
+    try{
+      if(await _editProjectMetadata(context,widget.tags,id,key)&&mounted)setState(()=>album=null);
+    }catch(_){if(mounted)notice(context,tr('Could not save project. Please try again.'));}
+
   }
   Future<void> remove()async{
     final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(

@@ -138,10 +138,19 @@ extension _Workbench on _StudioState {
       if(ok!=true)return;
     }
     try{
+      if(action=='name'||action=='album'){
+        if(await _editProjectMetadata(context,tags,id,action)&&mounted)setState((){});
+        return;
+      }
       if(action=='delete'){await bridge.invokeMethod('removeProject',id);tags.remove(id);await bridge.invokeMethod('projectTags',jsonEncode(tags));}
-      else{await bridge.invokeMethod('copyProject',{'id':id,'next':DateTime.now().microsecondsSinceEpoch.toString()});}
+      else if(action=='copy'){await bridge.invokeMethod('copyProject',{'id':id,'next':DateTime.now().microsecondsSinceEpoch.toString()});}
+      else{return;}
       await refreshProjects();
-    }catch(e){error(e);}
+    }catch(e){
+      if(!mounted)return;
+      if(action=='name'||action=='album')notice(context,tr('Could not save project. Please try again.'));
+      else error(e);
+    }
   }
   Future<void> home()async{
     if(returningHome||openingTransfer||picking||values.isEmpty)return;
@@ -266,7 +275,10 @@ extension _Workbench on _StudioState {
                     PopupMenuButton<String>(tooltip:tr('Project options'),enabled:enabled,
                       icon:Icon(Icons.more_vert,color:_secondaryText,size:21),
                       onSelected:(s)=>projectAction(row[0],s),itemBuilder:(_)=>[
+                        PopupMenuItem(value:'name',child:Text(tr('Rename'))),
+                        PopupMenuItem(value:'album',child:Text(tr('Set album'))),
                         PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
+                        const PopupMenuDivider(),
                         PopupMenuItem(value:'delete',child:Text(tr('Delete')))]),
                   ]),
                 ])));
