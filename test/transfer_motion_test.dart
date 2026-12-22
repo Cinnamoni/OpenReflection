@@ -14,6 +14,13 @@ Map<String, Object> state(String text, int percent,
       'log': 'technical detail: $text'
     };
 
+class _OutlineCanvas implements Canvas{
+  int paths=0,circles=0,blurred=0;
+  @override void drawPath(Path path,Paint paint){paths++;if(paint.maskFilter!=null)blurred++;}
+  @override void drawCircle(Offset center,double radius,Paint paint){circles++;if(paint.maskFilter!=null)blurred++;}
+  @override dynamic noSuchMethod(Invocation invocation)=>super.noSuchMethod(invocation);
+}
+
 void main() {
   test('connection states are consolidated without hiding unknown messages',
       () {
@@ -455,5 +462,54 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  test('Neon outline reuses bounded segments without a full-frame blur',(){
+    for(final phase in [app.TransferPhase.sending,app.TransferPhase.confirming]){
+      final progress=AlwaysStoppedAnimation<double>(.62);
+      final flow=AlwaysStoppedAnimation<double>(.95); // wrap the top seam
+      final painter=app.TransferOutlinePainter(phase,progress,flow,
+        Colors.deepPurpleAccent,Colors.black,true);
+      for(final size in [const Size(390,520),const Size(393,524)]){
+        final canvas=_OutlineCanvas();
+        painter.paint(canvas,size);
+        expect(canvas.paths,lessThanOrEqualTo(7));
+        expect(canvas.paths,greaterThanOrEqualTo(5));
+        expect(canvas.circles,1);
+        expect(canvas.blurred,0);
+      }
+    }
+  });
+
+  testWidgets('Transfer edge keeps its own continuous clock through acknowledgements and commit',(tester)async{
+    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    var current=state('Sending photo',10);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async=>current);
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    await tester.pumpWidget(MaterialApp(home:app.Review(png,'Review photo',hardware:'skipper')));
+    await tester.pumpAndSettle();await tester.tap(find.text('Send to Skipper'));await tester.pump();
+    app.TransferOutlinePainter painter()=>tester.widget<CustomPaint>(find.byKey(const ValueKey('transfer-outline'))).painter! as app.TransferOutlinePainter;
+    final edge=painter().estimatedProgress!;
+    await tester.pump(const Duration(milliseconds:90));
+    final a=edge.value;
+    expect(a,greaterThan(0));
+    current=state('Sending photo',40);
+    await tester.pump(const Duration(milliseconds:90));await tester.pump();
+    final b=edge.value;
+    expect(painter().estimatedProgress,same(edge));
+    expect(b,greaterThan(a));
+    expect(b,lessThan(.1),reason:'A 30-point report must not teleport the edge.');
+    await tester.pump(const Duration(milliseconds:90));
+    expect(edge.value,greaterThan(b));
+    current=state('Waiting for the frame',99);
+    await tester.pump(const Duration(milliseconds:180));await tester.pump();
+    expect(painter().estimatedProgress,same(edge));
+    expect(edge.value,lessThan(1));
+    expect(find.text('Finishing transfer'),findsOneWidget);
+    current=state('Your frame is refreshing.',100,busy:false,accepted:true);
+    await tester.pump(const Duration(milliseconds:180));await tester.pumpAndSettle();
+    expect(edge.value,1);expect(find.text('Done'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
 }
 

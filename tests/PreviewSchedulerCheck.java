@@ -40,7 +40,19 @@ public final class PreviewSchedulerCheck {
         scheduler.submit(PreviewScheduler.TILE,null,stop->{throw new AssertionError("Invalidated tile ran");},discard);
         scheduler.cancelAll();
         assert dropped.get()==3;
-        release2.countDown();await(done2);
+        CountDownLatch cleaned=new CountDownLatch(1),newJob=new CountDownLatch(1);
+        scheduler.maintain(()->{
+            assert done2.getCount()==0:"Maintenance overlapped an active preview";
+            cleaned.countDown();
+        });
+        // Another invalidation may cancel jobs, never the lane cleanup.
+        scheduler.cancelAll();
+        scheduler.submit(PreviewScheduler.ADJUST,null,stop->{
+            assert cleaned.getCount()==0:"New preview started before cleanup";
+            newJob.countDown();
+        },discard);
+        assert cleaned.getCount()==1;
+        release2.countDown();await(done2);await(cleaned);await(newJob);
         scheduler.close();
         scheduler.submit(PreviewScheduler.PROOF,null,stop->{throw new AssertionError("Closed scheduler ran");},discard);
         assert dropped.get()==4;

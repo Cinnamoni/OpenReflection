@@ -4,40 +4,96 @@ package org.openreflection.handoff;
 /** Native-raster checks on source-selected windows, independent of draft rendering order. */
 final class AutoArtifacts {
     private static final int TILE=48, STEP=4, CELLS=TILE/STEP;
+    /** Source-only tile statistics, in the same traversal order as scoring. */
+    static final class Prepared {
+        final int[] source;
+        final int width,left,top,right,bottom;
+        final boolean[] interiors;
+        final short[] sums,greens;
+        final byte[] lows,highs;
+        final int[] shadows;
+        Prepared(int[] source,int w,int left,int top,int right,int bottom){
+            this.source=source;width=w;
+            this.left=Math.max(0,left);this.top=Math.max(0,top);
+            this.right=Math.min(w,right);this.bottom=Math.min(source.length/w,bottom);
+            int tiles=Math.max(0,(this.right-this.left)/TILE)*Math.max(0,(this.bottom-this.top)/TILE);
+            int cells=tiles*CELLS*CELLS;
+            sums=new short[cells];greens=new short[cells];lows=new byte[cells];highs=new byte[cells];
+            shadows=new int[tiles];
+            interiors=SkipperHybrid.shadowInterior(source,w);
+            int cell=0,tile=0;
+            for(int y=this.top;y+TILE<=this.bottom;y+=TILE){
+                FrameTools.checkpoint(y-this.top);
+                for(int x=this.left;x+TILE<=this.right;x+=TILE){
+                    for(int j=0;j<CELLS;j++)for(int i=0;i<CELLS;i++){
+                        int ay=0,au=0,low=255,high=0;
+                        for(int dy=0;dy<STEP;dy++)for(int dx=0;dx<STEP;dx++){
+                            int xx=x+i*STEP+dx,yy=y+j*STEP+dy,at=yy*w+xx;
+                            int c=source[at],l=Quality.luma(c);
+                            ay+=l;au+=green(c);low=Math.min(low,l);high=Math.max(high,l);
+                            if(interiors[at]){
+                                if(xx>=this.left+3&&xx<this.right-3&&yy>=this.top+3&&yy<this.bottom-3)shadows[tile]++;
+                                else interiors[at]=false;
+                            }
+                        }
+                        sums[cell]=(short)ay;greens[cell]=(short)au;lows[cell]=(byte)low;highs[cell]=(byte)high;cell++;
+                    }
+                    tile++;
+                }
+            }
+            FrameTools.checkpoint(0);
+        }
+        boolean matches(int[] pixels,int w,int l,int t,int r,int b){
+            return source==pixels&&width==w&&left==Math.max(0,l)&&top==Math.max(0,t)
+                &&right==Math.min(w,r)&&bottom==Math.min(pixels.length/w,b);
+        }
+    }
     static double[] measure(int[] source,byte[] raster,int[] paper,int w,int left,int top,int right,int bottom){
         int h=source.length/w;
-        left=Math.max(0,left);top=Math.max(0,top);
-        right=Math.min(w,right);bottom=Math.min(h,bottom);
+        return measure(source,raster,paper,w,Math.max(0,left),Math.max(0,top),Math.min(w,right),Math.min(h,bottom),null);
+    }
+    static double[] measure(Prepared prepared,byte[] raster,int[] paper){
+        return measure(prepared.source,raster,paper,prepared.width,prepared.left,prepared.top,prepared.right,prepared.bottom,prepared);
+    }
+    private static double[] measure(int[] source,byte[] raster,int[] paper,int w,int left,int top,int right,int bottom,Prepared prepared){
         double[] py=new double[6],pu=new double[6];
         double black=Quality.luma(paper[0]),span=Math.max(1,Quality.luma(paper[1])-black);
         for(int i=0;i<6;i++){
             py[i]=255*(Quality.luma(paper[i])-black)/span;
             pu[i]=green(paper[i]);
         }
-        boolean[] interiors=SkipperHybrid.shadowInterior(source,w);
+        boolean[] interiors=prepared==null?SkipperHybrid.shadowInterior(source,w):prepared.interiors;
+        int cell=0,tile=0;
         Top shadow=new Top(),bands=new Top(),detail=new Top(),crush=new Top();
         double[] a=new double[CELLS*CELLS],b=new double[a.length],v=new double[a.length];
         for(int y=top;y+TILE<=bottom;y+=TILE){
             FrameTools.checkpoint(y-top);
             for(int x=left;x+TILE<=right;x+=TILE){
-                int shadowN=0,spots=0,blackN=0,blackLost=0;
+                int shadowN=prepared==null?0:prepared.shadows[tile++],spots=0,blackN=0,blackLost=0;
                 double lo=255,hi=0,maxEdge=0,support=0,lost=0;
                 for(int j=0;j<CELLS;j++)for(int i=0;i<CELLS;i++){
                     int k=j*CELLS+i,ay=0,au=0,low=255,high=0,blacks=0;
+                    if(prepared!=null){
+                        ay=prepared.sums[cell];au=prepared.greens[cell];
+                        low=prepared.lows[cell]&255;high=prepared.highs[cell]&255;cell++;
+                    }
                     double by=0,bu=0;
                     for(int dy=0;dy<STEP;dy++)for(int dx=0;dx<STEP;dx++){
                         int at=(y+j*STEP+dy)*w+x+i*STEP+dx;
-                        int c=source[at],l=Quality.luma(c),n=Vision.ink(raster,at);
-                        ay+=l;au+=green(c);by+=py[n];bu+=pu[n];
-                        low=Math.min(low,l);high=Math.max(high,l);
+                        int n=Vision.ink(raster,at);
+                        by+=py[n];bu+=pu[n];
                         // As with rendering, don't call paper white in grayscale
                         // or next to a real highlight a defect.
-                        if(interiors[at]&&x+i*STEP+dx>=left+3&&x+i*STEP+dx<right-3
-                            &&y+j*STEP+dy>=top+3&&y+j*STEP+dy<bottom-3){
-                            shadowN++;
-                            if(n==1&&Vision.ink(raster,at-1)!=1&&Vision.ink(raster,at+1)!=1
-                                &&Vision.ink(raster,at-w)!=1&&Vision.ink(raster,at+w)!=1)spots++;
+                        boolean interior=interiors[at];
+                        if(prepared==null){
+                            int c=source[at],l=Quality.luma(c);
+                            ay+=l;au+=green(c);low=Math.min(low,l);high=Math.max(high,l);
+                            interior=interior&&x+i*STEP+dx>=left+3&&x+i*STEP+dx<right-3
+                                &&y+j*STEP+dy>=top+3&&y+j*STEP+dy<bottom-3;
+                            if(interior)shadowN++;
                         }
+                        if(n==1&&interior&&Vision.ink(raster,at-1)!=1&&Vision.ink(raster,at+1)!=1
+                            &&Vision.ink(raster,at-w)!=1&&Vision.ink(raster,at+w)!=1)spots++;
                         if(n==0)blacks++;
                     }
                     a[k]=ay/16.;b[k]=by/16.;v[k]=(bu-au)/16.;

@@ -12,7 +12,60 @@ final class ProofScore {
         return metrics(source,proof,width,left,top,right,bottom)[0];
     }
     static double[] metrics(int[] source,int[] proof,int width,int left,int top,int right,int bottom){
-        return compare(source,proof,null,PanelFidelity.Scene.GENERAL,width,left,top,right,bottom);
+        return compare(source,proof,null,PanelFidelity.Scene.GENERAL,width,left,top,right,bottom,null);
+    }
+
+    /** Source-only crop measurements and a lane-owned exact RGB conversion memo. */
+    static final class Prepared {
+        final int[] source;
+        final int width,left,top,right,bottom,cols;
+        final byte[] luma;
+        final double[][] lab;
+        // Quantized six-ink cell averages recur across drafts. Cache only exact
+        // RGB keys; a collision replaces the entry, never approximates a colour.
+        private final int[] labKeys=new int[4096];
+        private final double[][] labValues=new double[labKeys.length][];
+        double[] lab(int rgb){
+            int key=rgb&0xffffff;
+            int at=(key*0x9e3779b9)>>>20;
+            double[] value=labValues[at];
+            if(value==null||labKeys[at]!=key){
+                value=Colour.lab(rgb);labKeys[at]=key;labValues[at]=value;
+            }
+            return value;
+        }
+        Prepared(int[] source,int width,int left,int top,int right,int bottom){
+            this.source=source;this.width=width;
+            this.left=Math.max(0,left);this.top=Math.max(0,top);
+            this.right=Math.min(width,right);this.bottom=Math.min(source.length/width,bottom);
+            if(this.right<=this.left||this.bottom<=this.top)throw new IllegalArgumentException("No visible image");
+            cols=(this.right-this.left+3)/4;
+            luma=new byte[source.length];
+            lab=new double[cols*((this.bottom-this.top+3)/4)][];
+            for(int y=this.top;y<this.bottom;y++){
+                FrameTools.checkpoint(y-this.top);
+                for(int x=this.left;x<this.right;x++){
+                    int i=y*width+x;luma[i]=(byte)Quality.luma(source[i]);
+                }
+            }
+            for(int y=this.top;y<this.bottom;y+=4){
+                FrameTools.checkpoint(y-this.top);
+                for(int x=this.left;x<this.right;x+=4){
+                    int r=0,g=0,b=0,n=0;
+                    for(int j=y;j<Math.min(y+4,this.bottom);j++)
+                    for(int i=x;i<Math.min(x+4,this.right);i++){
+                        int c=source[j*width+i];r+=c>>16&255;g+=c>>8&255;b+=c&255;n++;
+                    }
+                    lab[((y-this.top)/4)*cols+(x-this.left)/4]=Colour.lab(Ultra.rgb(r/n,g/n,b/n));
+                }
+            }
+            FrameTools.checkpoint(0);
+        }
+        boolean matches(int[] pixels,int w,int l,int t,int r,int b){
+            return source==pixels&&width==w&&left==Math.max(0,l)&&top==Math.max(0,t)
+                &&right==Math.min(w,r)&&bottom==Math.min(pixels.length/w,b);
+        }
+        int luma(int index){return luma[index]&255;}
     }
 
     // Keep the structural and grain assessment on the raw dots. Compare the
@@ -23,13 +76,29 @@ final class ProofScore {
     }
     static double[] autoMetrics(int[] source,byte[] raw,int[] inks,int width,
             int left,int top,int right,int bottom,int lamp,int distance,boolean ringlet,PanelFidelity.Scene scene){
-        int[] display=Studio.unpack(raw,inks);
+        return autoMetrics(source,raw,inks,width,left,top,right,bottom,lamp,distance,ringlet,scene,new int[source.length]);
+    }
+    // One-shot/low-memory path needs no retained source analysis.
+    static double[] autoMetrics(int[] source,byte[] raw,int[] inks,int width,
+            int left,int top,int right,int bottom,int lamp,int distance,boolean ringlet,PanelFidelity.Scene scene,int[] display){
+        Studio.unpack(raw,inks,display);
         LocalEdits.simulate(display,width,lamp,distance,ringlet);
-        return compare(source,Studio.unpack(raw,Photo.palette),display,scene,width,left,top,right,bottom);
+        return compare(source,Studio.unpack(raw,Photo.palette),display,scene,width,left,top,right,bottom,null);
+    }
+    static double[] autoMetrics(Prepared source,byte[] raw,int[] inks,int lamp,int distance,
+            boolean ringlet,PanelFidelity.Scene scene,int[] display){
+        Studio.unpack(raw,inks,display);
+        LocalEdits.simulate(display,source.width,lamp,distance,ringlet);
+        return compare(source.source,Studio.unpack(raw,Photo.palette),display,scene,source.width,
+            source.left,source.top,source.right,source.bottom,source);
+    }
+
+    private static int luma(int[] source,Prepared prepared,int i){
+        return prepared==null?Quality.luma(source[i]):prepared.luma(i);
     }
 
     private static double[] compare(int[] source,int[] proof,int[] display,PanelFidelity.Scene scene,int width,
-            int left,int top,int right,int bottom){
+            int left,int top,int right,int bottom,Prepared prepared){
         double panelError=0,chroma=0,missing=0;
         int height=source.length/width;
         left=Math.max(0,left);top=Math.max(0,top);
@@ -59,25 +128,31 @@ final class ProofScore {
                         int r=a>>16&255,g=a>>8&255,z=a&255;
                         int R=b>>16&255,G=b>>8&255,Z=b&255;
                         ar+=r;ag+=g;az+=z;br+=R;bg+=G;bz+=Z;count++;
+                        int l=prepared==null?Quality.luma(a):prepared.luma(k);
                         if(display!=null){
                             int ink=display[k];
-                            int diff=Quality.luma(ink)-Quality.luma(a);
+                            int diff=Quality.luma(ink)-l;
                             sum+=diff;squares+=diff*diff;
                             pr+=ink>>16&255;pg+=ink>>8&255;pb+=ink&255;
                         }
                         noise+=(r-R)*(r-R)+(g-G)*(g-G)+(z-Z)*(z-Z);
-                        int l=Quality.luma(a);
                         if(panel!=null){
-                            if(u>left)panel.edgeAt(l,source,display,k,k-1);
-                            if(v>top)panel.edgeAt(l,source,display,k,k-width);
+                            if(u>left){
+                                int contrast=l-luma(source,prepared,k-1);
+                                if(Math.abs(contrast)>=24)panel.edge(contrast,Quality.luma(display[k])-Quality.luma(display[k-1]));
+                            }
+                            if(v>top){
+                                int contrast=l-luma(source,prepared,k-width);
+                                if(Math.abs(contrast)>=24)panel.edge(contrast,Quality.luma(display[k])-Quality.luma(display[k-width]));
+                            }
                         }
                         low=Math.min(low,l);high=Math.max(high,l);
                         if(R==255&&G==255&&Z==255)white++;
                         if(Cartoon.spread(R,G,Z)>120)colour++;
                         if((l<76||l>226)&&u>left&&u+1<right&&v>top&&v+1<bottom){
                             int sign=l<76?1:-1;
-                            int dx=Math.min(sign*(Quality.luma(source[k-1])-l),sign*(Quality.luma(source[k+1])-l));
-                            int dy=Math.min(sign*(Quality.luma(source[k-width])-l),sign*(Quality.luma(source[k+width])-l));
+                            int dx=Math.min(sign*(luma(source,prepared,k-1)-l),sign*(luma(source,prepared,k+1)-l));
+                            int dy=Math.min(sign*(luma(source,prepared,k-width)-l),sign*(luma(source,prepared,k+width)-l));
                             if(Math.max(dx,dy)>60){
                                 features++;
                                 damage+=Math.abs(l-Quality.luma(b))/255.;
@@ -90,13 +165,13 @@ final class ProofScore {
                     double proofRange=(Math.max(br,Math.max(bg,bz))-Math.min(br,Math.min(bg,bz)))/(255.0*count);
                     chroma+=count*proofRange;
                     missing+=count*Math.max(0,sourceRange-proofRange);
-                    double[] original=Colour.lab(a);
-                    error+=count*Math.sqrt(Perceptual.distance(original,Colour.lab(b)));
+                    double[] original=prepared==null?Colour.lab(a):prepared.lab[((j-top)/4)*cols+(i-left)/4];
+                    error+=count*Math.sqrt(Perceptual.distance(original,prepared==null?Colour.lab(b):prepared.lab(b)));
                     if(display!=null){
                         // Average over the same 4x4 cells so a pigment dot is
                         // compared as part of its visible colour mixture.
                         int print=Ultra.rgb(pr/count,pg/count,pb/count);
-                        double[] simulated=Colour.lab(print);
+                        double[] simulated=prepared==null?Colour.lab(print):prepared.lab(print);
                         if(high-low<=14)panel.flatNoise(count,squares/(double)count-Math.pow(sum/(double)count,2));
                         panel.saturation(original,simulated,count);
                         double distance=Math.sqrt(Perceptual.distance(original,simulated));
