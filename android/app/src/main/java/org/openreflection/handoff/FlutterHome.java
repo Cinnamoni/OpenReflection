@@ -1050,7 +1050,7 @@ public final class FlutterHome extends TransferHost {
     // Created and released on the platform thread, separate from editor surfaces.
     private final Map<String,PreviewSurface> proofSurfaces=new HashMap<>();
     private final PreviewCache labCache=new PreviewCache();
-    private final PreviewCache optionCache=new PreviewCache(),tileCache=new PreviewCache(),screenCache=new PreviewCache();
+    private final PreviewCache optionCache=new PreviewCache(4200000,96),tileCache=new PreviewCache(2880000,128),screenCache=new PreviewCache(2880000,96);
     private final PreviewScheduler drafts=new PreviewScheduler();
     private final PreviewSurface[] surfaces=new PreviewSurface[4];
     private final PreviewCache finalCache=new PreviewCache(7680000),quickCache=new PreviewCache(1440000);

@@ -65,7 +65,7 @@ final class DerivedTableBank {
             family[0]=base;
             slots[i]=Panel.adaptive(family);
         }else if(i>=1&&i<=13)slots[i]=base.derive(i);
-        else if(i==14)slots[i]=slots[0].style(14,legacyCorrection());
+        else if(i==14)slots[i]=slots[0].lazyStyle(14,legacyCorrection());
         else if(i==SpectraLooks.STANDARD_PLUS)slots[i]=Panel.standardPlus(legacyCorrection());
         else if(i==SpectraLooks.slot(34))slots[i]=Dke133.TABLE;
         else if(i==SpectraLooks.slot(37))slots[i]=CommunityPalettes.painter();

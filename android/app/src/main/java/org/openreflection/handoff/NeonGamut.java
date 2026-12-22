@@ -91,21 +91,52 @@ final class NeonGamut {
         }
     }
     private static final class Sample {
-        final double[] v;final float[] f;
-        Sample(double[] v,float[] f){this.v=v;this.f=f;}
+        final double[] v;final float[] f;final int order;double[] bounds;
+        Sample(double[] v,float[] f,int order){this.v=v;this.f=f;this.order=order;}
     }
     private static final class Best {double distance=Double.POSITIVE_INFINITY;Sample sample;}
     /** Median kd-tree on the same 1/60 K/W/R/B mixture grid used by the lab. */
+    // Stable recursive sort ties were ordered by earlier ancestor axes,
+    // then insertion order. Make those keys explicit and select only
+    // the median, producing the identical kd-tree without sorting every level.
+    private static int compare(Sample a,Sample b,int depth){
+        for(int d=0;d<=Math.min(depth,2);d++){
+            int axis=(depth-d)%3,c=Double.compare(a.v[axis],b.v[axis]);if(c!=0)return c;
+        }
+        return Integer.compare(a.order,b.order);
+    }
+    private static void select(Sample[] p,int l,int r,int k,int depth){
+        while(l<r){
+            Sample pivot=p[(l+r)>>>1];int i=l,j=r;
+            while(i<=j){
+                while(compare(p[i],pivot,depth)<0)i++;
+                while(compare(p[j],pivot,depth)>0)j--;
+                if(i<=j){Sample t=p[i];p[i++]=p[j];p[j--]=t;}
+            }
+            if(k<=j)r=j;else if(k>=i)l=i;else return;
+        }
+    }
     private static void partition(Sample[] p,int l,int r,int depth){
         if(l>=r)return;
         FrameTools.checkpoint(depth==0?0:depth);
-        int axis=depth%3,mid=(l+r)>>>1;
-        Arrays.sort(p,l,r+1,Comparator.comparingDouble(s->s.v[axis]));
+        int mid=(l+r)>>>1;select(p,l,r,mid,depth);
         partition(p,l,mid-1,depth+1);partition(p,mid+1,r,depth+1);
+        // Prune out-of-gamut queries using subtree bounds. Coarse nodes
+        // only keep boxes, limiting memory and preserving tie order.
+        if(r-l>=31){
+            double[] box={Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,Double.POSITIVE_INFINITY,
+                Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY};
+            for(int i=l;i<=r;i++)for(int k=0;k<3;k++){box[k]=Math.min(box[k],p[i].v[k]);box[k+3]=Math.max(box[k+3],p[i].v[k]);}
+            p[mid].bounds=box;
+        }
     }
     private static void nearest(Sample[] s,int l,int r,int depth,double[] v,Best best){
         if(l>r)return;
         int mid=(l+r)>>>1,axis=depth%3;Sample p=s[mid];
+        if(p.bounds!=null){
+            double d=0;for(int k=0;k<3;k++){double e=v[k]<p.bounds[k]?p.bounds[k]-v[k]:v[k]>p.bounds[k+3]?v[k]-p.bounds[k+3]:0;d+=e*e;}
+            if(d>best.distance+1e-15)return;
+        }
         double a=p.v[0]-v[0],b=p.v[1]-v[1],c=p.v[2]-v[2],sq=a*a+b*b+c*c;
         if(sq<best.distance){best.distance=sq;best.sample=p;}
         double gap=v[axis]-p.v[axis];
@@ -118,9 +149,9 @@ final class NeonGamut {
     static final class Model {
         final int[] palette;final double[][] inks=new double[6][3];
         final List<Plane> planes=new ArrayList<>();final List<Tet> tets=new ArrayList<>();
-        final float[][] cusp=new float[161][360];final double[] centre=new double[3];
+        final AtomicReferenceArray<float[]> cusp=new AtomicReferenceArray<>(360);final double[] centre=new double[3];
         final AtomicReferenceArray<Recipe> recipes=new AtomicReferenceArray<>(1<<18);
-        final Sample[] grid;final boolean usable;
+        private volatile Sample[] grid;final boolean usable;
         Model(int[] palette){
             this.palette=palette;
             for(int i=0;i<6;i++)for(int c=0;c<3;c++){inks[i][c]=RGB[palette[3*i+c]];centre[c]+=inks[i][c]/6;}
@@ -142,13 +173,20 @@ final class NeonGamut {
                 Tet t=new Tet(new int[]{i,j,k,n},inks);if(t.inv!=null)tets.add(t);
             }
             usable=!tets.isEmpty()&&planes.size()>=4;
-            if(!usable){grid=new Sample[0];return;}
-            double[] out=new double[3],cs=new double[360],sn=new double[360];
-            for(int h=0;h<360;h++){cs[h]=Math.cos(h*Math.PI/180);sn[h]=Math.sin(h*Math.PI/180);}
+        }
+        private float[] column(int h){
+            float[] column=cusp.get(h);if(column!=null)return column;
+            column=new float[161];double cos=Math.cos(h*Math.PI/180),sin=Math.sin(h*Math.PI/180);
+            double[] out=new double[3];
             for(int l=0;l<=160;l++){
                 FrameTools.checkpoint(l);
-                for(int h=0;h<360;h++)cusp[l][h]=(float)maxChroma(level(l),cs[h],sn[h],.45,15,out);
+                column[l]=(float)maxChroma(level(l),cos,sin,.45,15,out);
             }
+            if(cusp.compareAndSet(h,null,column))return column;
+            return cusp.get(h);
+        }
+        private synchronized Sample[] grid(){
+            if(grid!=null)return grid;
             ArrayList<Sample> list=new ArrayList<>();
             for(int a=0;a<=60;a++){
                 FrameTools.checkpoint(a);
@@ -157,10 +195,10 @@ final class NeonGamut {
                     lab((a*inks[0][0]+b*inks[1][0]+c*inks[3][0]+d*inks[4][0])/60,
                         (a*inks[0][1]+b*inks[1][1]+c*inks[3][1]+d*inks[4][1])/60,
                         (a*inks[0][2]+b*inks[1][2]+c*inks[3][2]+d*inks[4][2])/60,v);
-                    list.add(new Sample(v,f));
+                    list.add(new Sample(v,f,list.size()));
                 }
             }
-            grid=list.toArray(new Sample[0]);partition(grid,0,grid.length-1,0);
+            Sample[] built=list.toArray(new Sample[0]);partition(built,0,built.length-1,0);grid=built;return built;
         }
         private static double level(int index){return .00001+.99998*index/160.;}
         private boolean inside(double[] v){for(Plane p:planes)if(p.at(v)>1e-9)return false;return true;}
@@ -176,8 +214,9 @@ final class NeonGamut {
             double[] v=new double[3];rgb(L,q[1],q[2],v);double dstL=L;
             if(!preserveLightness&&!inside(v)){
                 double best=Double.POSITIVE_INFINITY;
+                float[] lower=column(h),upper=column((h+1)%360);
                 for(int i=0;i<=160;i++){
-                    double l=level(i),cap=cusp[i][h]*(1-f)+cusp[i][(h+1)%360]*f;
+                    double l=level(i),cap=lower[i]*(1-f)+upper[i]*f;
                     double dl=L-l,dc=Math.max(C-cap,0),limit=Math.max(Math.abs(dl)-.16,0);
                     double loss=dl*dl+1.65*dc*dc+80*limit*limit;
                     if(loss<best){best=loss;dstL=l;}
@@ -188,36 +227,20 @@ final class NeonGamut {
             for(int i=0;i<3;i++)v[i]=v[i]*(1-1e-7)+centre[i]*1e-7;
             float[] hue=new float[6];
             for(Tet t:tets)if(t.weights(v,hue))return hue;
-            Best closest=new Best();nearest(grid,0,grid.length-1,0,q,closest);
+            Sample[] samples=grid();Best closest=new Best();nearest(samples,0,samples.length-1,0,q,closest);
             return closest.sample.f.clone();
         }
-        private Recipe compute(int key){
-            double[] q=new double[3],v=new double[3];
-            lab(linear(((key>>12)*4+1.5)/255),linear(((key>>6&63)*4+1.5)/255),linear(((key&63)*4+1.5)/255),q);
-            double L=q[0],C=Math.hypot(q[1],q[2]),angle=Math.atan2(q[2],q[1]),cos=Math.cos(angle),sin=Math.sin(angle);
-            double degrees=(angle*180/Math.PI+360)%360;int h=(int)degrees;double f=degrees-h;
-            rgb(L,q[1],q[2],v);double dstL=L;
-            if(!inside(v)){
-                double best=Double.POSITIVE_INFINITY;
-                for(int i=0;i<=160;i++){
-                    double l=level(i),cap=cusp[i][h]*(1-f)+cusp[i][(h+1)%360]*f;
-                    double dl=L-l,dc=Math.max(C-cap,0),limit=Math.max(Math.abs(dl)-.16,0);
-                    double loss=dl*dl+1.65*dc*dc+80*limit*limit;
-                    if(loss<best){best=loss;dstL=l;}
-                }
+        Recipe recipe(int key,boolean needNear){
+            for(;;){
+                Recipe prev=recipes.get(key);
+                if(prev!=null&&(!needNear||prev.near!=null))return prev;
+                double[] q=new double[3];
+                lab(linear(((key>>12)*4+1.5)/255),linear(((key>>6&63)*4+1.5)/255),linear(((key&63)*4+1.5)/255),q);
+                float[] hue=prev==null?project(q,false):prev.hue,near=null;
+                if(needNear){Sample[] samples=grid();Best closest=new Best();nearest(samples,0,samples.length-1,0,q,closest);near=closest.sample.f;}
+                Recipe next=new Recipe(hue,near);
+                if(recipes.compareAndSet(key,prev,next))return next;
             }
-            double chroma=maxChroma(dstL,cos,sin,C,16,v)*.998;
-            rgb(dstL,chroma*cos,chroma*sin,v);
-            for(int i=0;i<3;i++)v[i]=v[i]*(1-1e-7)+centre[i]*1e-7;
-            float[] hue=new float[6];boolean found=false;
-            for(Tet t:tets)if(t.weights(v,hue)){found=true;break;}
-            Best nearest=new Best();nearest(grid,0,grid.length-1,0,q,nearest);
-            if(!found)hue=nearest.sample.f;
-            return new Recipe(hue,nearest.sample.f);
-        }
-        Recipe recipe(int key){
-            Recipe r=recipes.get(key);if(r!=null)return r;
-            r=compute(key);if(recipes.compareAndSet(key,null,r))return r;return recipes.get(key);
         }
     }
     // Reuse just one palette model; a changed imported LUT with identical ink
@@ -248,8 +271,8 @@ final class NeonGamut {
                     // activation mask still describes the original edited source.
                     int adjusted=panel.compensate(c);
                     int key=((adjusted>>18&63)<<12)|((adjusted>>10&63)<<6)|(adjusted>>2&63);
-                    Recipe mix=m.recipe(key);
-                    for(int j=0;j<6;j++)p[j]=fade*(float)(mix.hue[j]*(1-chromaMix)+mix.near[j]*chromaMix);
+                    Recipe mix=m.recipe(key,chromaMix!=0);
+                    for(int j=0;j<6;j++)p[j]=fade*(float)(mix.hue[j]*(1-chromaMix)+(mix.near==null?0:mix.near[j])*chromaMix);
                 }
                 p[original]+=1-fade;
                 int win=original;float best=-100;

@@ -1146,24 +1146,18 @@ public class Main extends Activity {
     if(cache!=null&&key.equals(cache.preparedKey)){
       cache.hit=true;p=cache.copy(cache.prepared);
     }else{
-    if(cache!=null)p=cache.copy(p);
-
     int top=Math.max(0,Math.round(v.y-h)),bottom=Math.min(height,Math.round(v.y+h));
     int left=Math.max(0,Math.round(v.x-w)),right=Math.min(width,Math.round(v.x+w));
-    int[] target=p;
-    RenderWorkers.rows(Math.max(0,right-left),Math.max(0,bottom-top),row->{
-     int y=top+row;
-     for(int x=left;x<right;x++){
-      int i=y*width+x;
-      int filtered=Pixel.filter(Studio.correct(target[i],v.wr,v.wg,v.wb,v.lightCurve),v.filter);
-      target[i]=Colour.tune(Render.adjust(filtered,guard?Silk.saturation(filtered,v.sat):v.sat,v.contrast,v.bright),v.bands);
-      if(v.mixer!=null)target[i]=HueMixer.apply(target[i],v.mixer);
-     }
-    });
+    String commonKey=cache==null?null:CommonPreparation.key(v,guard);
+    int[] shared=cache==null?null:cache.common.find(commonKey);
+    if(shared!=null){p=cache.copy(shared);}
+    else{
+      if(cache!=null)p=cache.copy(p);
+      CommonPreparation.apply(p,v,width,left,top,right,bottom,guard);
+      if(ticket>=0&&ticket!=current.getAsInt())return null;
+      if(cache!=null)cache.common.save(commonKey,p);
+    }
     if(ticket>=0&&ticket!=current.getAsInt())return null;
-    Paper.tone(p,v,Studio.PAPER);
-    if(guard)Silk.smooth(p,width,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),
-        Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)),false);
     selected.prepare(p,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)),guard?Silk.detail(v.sharp):v.sharp,guard?Silk.detail(v.clarity):v.clarity,v.sharpeningCutoff());
     if(ticket>=0&&ticket!=current.getAsInt())return null;
     Texture.apply(p,v,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)));
@@ -1183,7 +1177,7 @@ public class Main extends Activity {
     matWhite(p,v.mat,width);
     if(canvas!=null)canvas.recycle();
     if(ticket>=0&&ticket!=current.getAsInt())return null;
-    byte[] packed=v.pc?Render.raster(p,5,v.strength,v.edge):v.renderColor(p,profiles,Studio.PAPER);
+    byte[] packed=v.pc?Render.raster(p,5,v.strength,v.edge):cache==null?v.renderColor(p,profiles,Studio.PAPER):cache.skipper.render(v,p,profiles,Studio.PAPER);
     if(v.mat>0)for(int y=0;y<height;y++){
      if(y<v.mat||y>=height-v.mat)Arrays.fill(packed,y*stride,(y+1)*stride,(byte)17);
      else{Arrays.fill(packed,y*stride,y*stride+v.mat/2,(byte)17);Arrays.fill(packed,(y+1)*stride-v.mat/2,(y+1)*stride,(byte)17);}

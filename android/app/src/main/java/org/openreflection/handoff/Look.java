@@ -95,11 +95,13 @@ class Look {
   }
   void preparePC(int[] pixels,Panel[] panels){
    Quality.adaptive(pixels,adaptiveSharp);
-   applyTable(pixels,renderingTable(panels));
+   Panel map=renderingTable(panels);
+   applyTable(pixels,map==null?null:map.prepareForRaster(pixels.length));
    Pixel.pc(pixels,block,strength);
   }
   byte[] renderColor(int[] pixels,Panel[] panels,int[] paper){
    Panel map=renderingTable(panels);
+   if(map!=null)map=map.prepareForRaster(pixels.length);
    if(pc){
     preparePC(pixels,panels);
     return Render.raster(pixels,5,strength,edge);

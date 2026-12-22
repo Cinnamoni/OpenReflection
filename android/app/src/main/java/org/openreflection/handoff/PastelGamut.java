@@ -38,15 +38,32 @@ final class PastelGamut {
             ramp((.999-Math.min(r,Math.min(g,b))/255.)/.075);
     }
     private static final class Sample {
-        final double[] point;final float[] weights;
-        Sample(double[] p,float[] w){point=p;weights=w;}
+        final double[] point;final float[] weights;final int order;
+        Sample(double[] p,float[] w,int order){point=p;weights=w;this.order=order;}
     }
     private static final class Best {double cost=Double.POSITIVE_INFINITY;Sample sample;}
+    private static int compare(Sample a,Sample b,int depth,int dim){
+        for(int d=0;d<=Math.min(depth,dim-1);d++){
+            int axis=(depth-d)%dim,c=Double.compare(a.point[axis],b.point[axis]);if(c!=0)return c;
+        }
+        return Integer.compare(a.order,b.order);
+    }
+    private static void select(Sample[] a,int lo,int hi,int k,int depth,int dim){
+        while(lo<hi){
+            Sample pivot=a[(lo+hi)>>>1];int i=lo,j=hi;
+            while(i<=j){
+                while(compare(a[i],pivot,depth,dim)<0)i++;
+                while(compare(a[j],pivot,depth,dim)>0)j--;
+                if(i<=j){Sample tmp=a[i];a[i++]=a[j];a[j--]=tmp;}
+            }
+            if(k<=j)hi=j;else if(k>=i)lo=i;else return;
+        }
+    }
     private static void tree(Sample[] a,int lo,int hi,int depth,int dim){
         if(lo>=hi)return;
-        int axis=depth%dim,mid=(lo+hi)>>>1;
+        int mid=(lo+hi)>>>1;
         if(depth==0)FrameTools.checkpoint(0);
-        Arrays.sort(a,lo,hi+1,Comparator.comparingDouble(s->s.point[axis]));
+        select(a,lo,hi,mid,depth,dim);
         tree(a,lo,mid-1,depth+1,dim);tree(a,mid+1,hi,depth+1,dim);
     }
     private static void nearest(Sample[] a,int lo,int hi,int depth,int dim,double[] q,Best best){
@@ -70,17 +87,16 @@ final class PastelGamut {
     private static final class Model {
         final NeonGamut.Model core;
         final double[][] solidLab=new double[6][3];
-        final Sample[] nearestGrid,robustGrid;
+        private volatile Sample[] nearestGrid,robustGrid;
         final AtomicReferenceArray<Recipe> cached=new AtomicReferenceArray<>(1<<18);
         Model(NeonGamut.Model core){
             this.core=core;
             for(int i=0;i<6;i++)NeonGamut.lab(core.inks[i][0],core.inks[i][1],core.inks[i][2],solidLab[i]);
-            if(!core.usable){nearestGrid=robustGrid=new Sample[0];return;}
-            ArrayList<Sample> first=new ArrayList<>(),second=new ArrayList<>();
+        }
+        private synchronized Sample[] grid(boolean robust){
+            Sample[] ready=robust?robustGrid:nearestGrid;if(ready!=null)return ready;
+            ArrayList<Sample> list=new ArrayList<>();
             double[] ga=new double[3],li=new double[3],fa=new double[5],fb=new double[5];
-            // A 1/20 six-pigment simplex. Robust distance to both linear
-            // and arithmetic RGB mixtures is exactly a six-dimensional
-            // Euclidean distance after the weighted-centroid transform.
             for(int a=0;a<=20;a++){
                 FrameTools.checkpoint(a);
                 for(int b=0;b<=20-a;b++)for(int c=0;c<=20-a-b;c++)for(int d=0;d<=20-a-b-c;d++)
@@ -91,20 +107,18 @@ final class PastelGamut {
                         int[] counts={a,b,c,d,e,f};
                         for(int i=0;i<6;i++)for(int k=0;k<3;k++){
                             li[k]+=core.inks[i][k]*counts[i]/20;
-                            ga[k]+=(core.palette[3*i+k]/255.)*counts[i]/20;
+                            if(robust)ga[k]+=(core.palette[3*i+k]/255.)*counts[i]/20;
                         }
                         NeonGamut.lab(li[0],li[1],li[2],v);
-                        first.add(new Sample(v,w));
+                        if(!robust){list.add(new Sample(v,w,list.size()));continue;}
                         double[] q=new double[3];NeonGamut.lab(NeonGamut.linear(ga[0]),NeonGamut.linear(ga[1]),NeonGamut.linear(ga[2]),q);
                         feature(v,fa);feature(q,fb);double[] point=new double[6];double d2=0;
                         for(int i=0;i<5;i++){point[i]=.8*fa[i]+.2*fb[i];double z=fa[i]-fb[i];d2+=z*z;}
-                        point[5]=.4*Math.sqrt(d2);
-                        second.add(new Sample(point,w));
+                        point[5]=.4*Math.sqrt(d2);list.add(new Sample(point,w,list.size()));
                     }
             }
-            nearestGrid=first.toArray(new Sample[0]);robustGrid=second.toArray(new Sample[0]);
-            tree(nearestGrid,0,nearestGrid.length-1,0,3);
-            tree(robustGrid,0,robustGrid.length-1,0,6);
+            Sample[] built=list.toArray(new Sample[0]);tree(built,0,built.length-1,0,robust?6:3);
+            if(robust)robustGrid=built;else nearestGrid=built;return built;
         }
         /** Keep the same colour mean, selecting a lower-variance feasible
          * tetrahedron that discourages isolated dark ink in pale tones. */
@@ -126,19 +140,32 @@ final class PastelGamut {
             }
             return result;
         }
-        Recipe recipe(int key){
-            Recipe found=cached.get(key);if(found!=null)return found;
-            double[] q=new double[3];
-            NeonGamut.lab(NeonGamut.linear(((key>>12)*4+1.5)/255),NeonGamut.linear(((key>>6&63)*4+1.5)/255),NeonGamut.linear(((key&63)*4+1.5)/255),q);
-            float[] fidelity=paper(core.project(q,false),q[0]);
-            float[] same=core.project(q,true);Best close=new Best();nearest(nearestGrid,0,nearestGrid.length-1,0,3,q,close);
-            for(int i=0;i<6;i++)same[i]=.75f*same[i]+.25f*close.sample.weights[i];
-            float[] balance=paper(same,q[0]);double[] r=new double[6];feature(q,r);
-            Best robust=new Best();nearest(robustGrid,0,robustGrid.length-1,0,6,r,robust);
-            float[] silk=new float[6];for(int i=0;i<6;i++)silk[i]=.5f*(balance[i]+robust.sample.weights[i]);
-            Recipe v=new Recipe(fidelity,balance,silk);
-            if(cached.compareAndSet(key,null,v))return v;return cached.get(key);
+        Recipe recipe(int key,int mode){
+            for(;;){
+                Recipe old=cached.get(key);
+                if(old!=null&&old.at(mode)!=null)return old;
+                double[] q=new double[3];
+                NeonGamut.lab(NeonGamut.linear(((key>>12)*4+1.5)/255),NeonGamut.linear(((key>>6&63)*4+1.5)/255),NeonGamut.linear(((key&63)*4+1.5)/255),q);
+                float[] fidelity=old==null?null:old.fidelity,balance=old==null?null:old.balance,silk=old==null?null:old.silk;
+                if(mode==FIDELITY)fidelity=paper(core.project(q,false),q[0]);
+                else{
+                    if(balance==null){
+                        float[] same=core.project(q,true);Best close=new Best();Sample[] samples=grid(false);
+                        nearest(samples,0,samples.length-1,0,3,q,close);
+                        for(int i=0;i<6;i++)same[i]=.75f*same[i]+.25f*close.sample.weights[i];
+                        balance=paper(same,q[0]);
+                    }
+                    if(mode==SILK){
+                        double[] r=new double[6];feature(q,r);Best robust=new Best();Sample[] samples=grid(true);
+                        nearest(samples,0,samples.length-1,0,6,r,robust);
+                        silk=new float[6];for(int i=0;i<6;i++)silk[i]=.5f*(balance[i]+robust.sample.weights[i]);
+                    }
+                }
+                Recipe v=new Recipe(fidelity,balance,silk);
+                if(cached.compareAndSet(key,old,v))return v;
+            }
         }
+
     }
     private static volatile Model cache;
     private static synchronized Model model(Panel panel){
@@ -150,7 +177,7 @@ final class PastelGamut {
         float fade=(float)(mask(c)*power);Arrays.fill(p,off,off+6,0);
         if(fade>1e-6){
             int adjusted=panel.compensate(c),key=((adjusted>>18&63)<<12)|((adjusted>>10&63)<<6)|(adjusted>>2&63);
-            float[] w=model.recipe(key).at(mode);for(int j=0;j<6;j++)p[off+j]=fade*w[j];
+            float[] w=model.recipe(key,mode).at(mode);for(int j=0;j<6;j++)p[off+j]=fade*w[j];
         }
         p[off+base]+=1-fade;
     }

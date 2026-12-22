@@ -1,11 +1,47 @@
 package org.openreflection.handoff;
 final class Panel {
  private final byte[] data;
+ private final SparseGrid sparse;
+ /** Lazily cache exact parent-referred grid values for picker previews. */
+ private static final class SparseGrid {
+  private final java.util.function.IntUnaryOperator compute;
+  private volatile java.util.concurrent.atomic.AtomicIntegerArray values;
+  private volatile byte[] dense;
+  SparseGrid(java.util.function.IntUnaryOperator compute){this.compute=compute;}
+  int get(int i){
+   byte[] grid=dense;if(grid!=null)return read(grid,i);
+   java.util.concurrent.atomic.AtomicIntegerArray a=values;
+   if(a==null){synchronized(this){
+    grid=dense;if(grid!=null)return read(grid,i);
+    if(values==null)values=new java.util.concurrent.atomic.AtomicIntegerArray(262144);a=values;
+   }}
+   int c=a.get(i);if(c!=0)return c;
+   c=compute.applyAsInt(i)|0xff000000;
+   a.compareAndSet(i,0,c);return a.get(i);
+  }
+  // Use a dense, packed grid for a real raster. Construct it outside the
+  // synchronized block to avoid deadlocking independent range workers.
+  private static int read(byte[] data,int i){
+   int p=MAP+3*i;return 0xff000000|(data[p]&255)<<16|(data[p+1]&255)<<8|(data[p+2]&255);
+  }
+  byte[] promote(byte[] original){
+   byte[] have=dense;if(have!=null)return have;
+   byte[] next=original.clone();
+   RenderWorkers.ranges(262144,262144,(start,end)->{
+    for(int i=start;i<end;i++){
+     if((i&4095)==0)FrameTools.checkpoint(0);
+     int c=get(i),pos=MAP+3*i;
+     next[pos]=(byte)(c>>16);next[pos+1]=(byte)(c>>8);next[pos+2]=(byte)c;
+    }
+   });
+   synchronized(this){if(dense==null){dense=next;values=null;}return dense;}
+  }
+ }
  private final float[] gain;
  private final boolean interpolate,exact,identityTargets,cameraExport;
  // Share the ink model and colour grid. Only the 256 luma gains vary per edit.
  private Panel(Panel base,int amount){
-  exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;cameraExport=base.cameraExport;data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
+  exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;cameraExport=base.cameraExport;data=base.data;sparse=base.sparse;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
   gain=Gains.values[amount+15];
  }
  private static final class Gains {
@@ -50,8 +86,22 @@ final class Panel {
  static Panel measuredGrid(byte[] data){return new Panel(data,true,null,true);}
  static Panel interpolatedGrid(byte[] data){return new Panel(data,false,null,true);}
  boolean usesVerifiedGrid(){return interpolate&&!neutralGuard;}
+ // Native renderers get the original dense byte-grid implementation
+ // (same interpolation/selector arithmetic, no per-pixel cache indirection).
+ private volatile Panel denseView;
+ Panel prepareForRaster(int pixels){
+  if(sparse==null||pixels<1000000)return this;
+  Panel view=denseView;if(view!=null)return view;
+  byte[] dense=sparse.promote(data);Panel[] family=styles;
+  if(family!=null){family=family.clone();family[0]=family[0].prepareForRaster(pixels);}
+  view=new Panel(this,dense,family);denseView=view;return view;
+ }
+ private Panel(Panel base,byte[] dense,Panel[] family){
+  exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;cameraExport=base.cameraExport;
+  data=dense;sparse=null;gain=base.gain;neutralGuard=base.neutralGuard;styles=family;mappedInput=base.mappedInput;
+ }
  Panel enhancedOfficial(){
-  return new Panel(data,neutralGuard,null,true);
+  return new Panel(data,neutralGuard,null,true,false,false,false,sparse);
  }
  private Panel(byte[] data){this(data,false);}
  final Panel[] styles;
@@ -88,7 +138,7 @@ final class Panel {
     digest.update((byte)(neutralGuard?1:0));digest.update((byte)(interpolate?1:0));
     digest.update((byte)(exact?1:0));digest.update((byte)(identityTargets?1:0));
     StringBuilder hex=new StringBuilder(64);
-    for(byte value:digest.digest(data)){
+    for(byte value:digest.digest(materializedData())){
      int n=value&255;hex.append(Character.forDigit(n>>>4,16));hex.append(Character.forDigit(n&15,16));
     }
     contentIdentity=identity=hex.toString();
@@ -105,24 +155,31 @@ final class Panel {
   this(data,guard,styles,interpolate,exact,identityTargets,false);
  }
  private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate,boolean exact,boolean identityTargets,boolean cameraExport){
+  this(data,guard,styles,interpolate,exact,identityTargets,cameraExport,null);
+ }
+ private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate,boolean exact,boolean identityTargets,boolean cameraExport,SparseGrid sparse){
   this.exact=exact;this.identityTargets=identityTargets;this.cameraExport=cameraExport;
   this.interpolate=interpolate;
-  gain=null;this.data=data;neutralGuard=guard;this.styles=styles;mappedInput=false;
+  gain=null;this.data=data;this.sparse=sparse;neutralGuard=guard;this.styles=styles;mappedInput=false;
+ }
+ private byte[] materializedData(){
+  if(sparse==null)return data;
+  byte[] dense=sparse.dense;if(dense!=null)return dense;
+  byte[] out=data.clone();
+  for(int i=0;i<262144;i++){
+   int c=node(i),pos=MAP+3*i;out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
+  }
+  return out;
  }
  static Panel adaptive(Panel[] slots){
   Panel[] styles=java.util.Arrays.copyOf(slots,6);
   // A uniform-field fallback for single-colour probes and direct table users.
-  byte[] out=styles[0].data.clone();
-  double[] weights=new double[6];
-  for(int i=0;i<262144;i++){
+  ThreadLocal<double[]> weights=ThreadLocal.withInitial(()->new double[6]);
+  SparseGrid grid=new SparseGrid(i->{
    int r=(i>>12)*255/63,g=(i>>6&63)*255/63,b=(i&63)*255/63;
-   // Use the exact parent node. Rounded node coordinates need not coincide
-   // with the coarse lookup bins (Standard and Official use 6-bit indexing).
-   int c=AdaptiveColour.mixNode(styles,i,r,g,b,weights);
-   int pos=MAP+3*i;
-   out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
-  }
-  return new Panel(out,true,styles,styles[0].interpolate,styles[0].exact);
+   return AdaptiveColour.mixNode(styles,i,r,g,b,weights.get());
+  });
+  return new Panel(styles[0].data,true,styles,styles[0].interpolate,styles[0].exact,false,false,grid);
  }
  // Retain Standard's ink decisions and sampling mode. Only correct RGB targets.
  Panel cameraTable(int[] samples){
@@ -131,25 +188,35 @@ final class Panel {
    if(((samples[1]>>>s)&255)-((samples[0]>>>s)&255)<40)
     throw new IllegalArgumentException("Retake the chart in even light");
   OpenInk fit=new OpenInk(samples);
-  byte[] out=data.clone();
+  byte[] parent=materializedData(),out=parent.clone();
   for(int p=MAP;p<INDEX;p+=3){
-   int c=fit.target(data[p]&255,data[p+1]&255,data[p+2]&255);
+   int c=fit.target(parent[p]&255,parent[p+1]&255,parent[p+2]&255);
    out[p]=(byte)(c>>16);out[p+1]=(byte)(c>>8);out[p+2]=(byte)c;
   }
   return new Panel(out,neutralGuard,null,interpolate,exact);
  }
  // Derivatives retain the parent's palette, selectors and sampling policy.
  // The calibration has already been applied to the parent's RGB nodes.
- Panel derive(int id){return style(id,null);}
+ Panel derive(int id){return lazyStyle(id,null);}
+ Panel lazyStyle(int id,OpenInk correction){
+  SparseGrid grid=new SparseGrid(i->{
+   int c=node(i);c=SpectraLooks.style(id,c>>16&255,c>>8&255,c&255);
+   if(correction!=null)c=correction.target(c>>16&255,c>>8&255,c&255);
+   if(id==7)c=Balanced.map(c);
+   return c;
+  });
+  return new Panel(data,true,null,interpolate,exact,false,false,grid);
+ }
  int node(int i){
+  if(sparse!=null)return sparse.get(i);
   int pos=MAP+3*i;
   return 0xff000000|(data[pos]&255)<<16|(data[pos+1]&255)<<8|(data[pos+2]&255);
  }
  // Legacy Skin Natural still accepts its old optional correction.
  Panel style(int id,OpenInk correction){
-  byte[] out=data.clone();
+  byte[] parent=materializedData(),out=parent.clone();
   for(int pos=MAP;pos<INDEX;pos+=3){
-   int c=SpectraLooks.style(id,data[pos]&255,data[pos+1]&255,data[pos+2]&255);
+   int c=SpectraLooks.style(id,parent[pos]&255,parent[pos+1]&255,parent[pos+2]&255);
    if(correction!=null)c=correction.target(c>>16&255,c>>8&255,c&255);
    if(id==7)c=Balanced.map(c);
    out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
@@ -161,7 +228,7 @@ final class Panel {
  // AdaptiveColour already produced the targets. Reuse only the ink model.
  private final boolean mappedInput;
  private Panel(Panel base){
-  exact=false;interpolate=false;identityTargets=false;cameraExport=false;gain=null;data=base.data;neutralGuard=true;styles=null;mappedInput=true;
+  exact=false;interpolate=false;identityTargets=false;cameraExport=false;gain=null;data=base.data;sparse=null;neutralGuard=true;styles=null;mappedInput=true;
  }
  private static class IdentityGrid {static final Panel table=new Panel(Prism.base());}
  static Panel mappedTargets(){return IdentityGrid.table;}
@@ -170,15 +237,25 @@ final class Panel {
  static Panel prism(){return prism(false,null);}
  static Panel standardPlus(OpenInk correction){return prism(true,correction);}
  private static Panel prism(boolean plus,OpenInk correction){
-  // Reuse only the six local ink anchors and quantizer. Replace every RGB target.
-  byte[] out=dawn().data.clone();
-  for(int i=0;i<262144;i++){
+  // The ubiquitous Standard base pays once at startup. Keep it dense to
+  // avoid a sparse access cost on every warm editor render.
+  if(!plus){
+   byte[] out=dawn().data.clone();
+   for(int i=0;i<262144;i++){
+    int c=Prism.target((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63,false);
+    if(correction!=null)c=correction.target(c>>16&255,c>>8&255,c&255);
+    int pos=MAP+3*i;out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
+   }
+   return new Panel(out,true,null,false);
+  }
+  // The Dawn palette and selectors stay identical; compute the exact
+  // original target only at the requested source grid node.
+  SparseGrid grid=new SparseGrid(i->{
    int c=Prism.target((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63,plus);
    if(correction!=null)c=correction.target(c>>16&255,c>>8&255,c&255);
-   int pos=MAP+i*3;
-   out[pos]=(byte)(c>>16);out[pos+1]=(byte)(c>>8);out[pos+2]=(byte)c;
-  }
-  return new Panel(out,true,null,plus);
+   return c;
+  });
+  return new Panel(dawn().data,true,null,plus,false,false,false,grid);
  }
  private static Panel buildDawn(){
   byte[] out=new byte[INDEX+262144];
@@ -247,8 +324,40 @@ final class Panel {
   long b=packedNode(p+192)*zl+packedNode(p+195)*zh;
   return a*yl+b*yh;
  }
+ private static long packedRGB(int c){return ((long)(c>>16&255)<<32)|((long)(c>>8&255)<<16)|(c&255);}
+ private long sparsePlane(int i,int yl,int yh,int zl,int zh){
+  long a=packedRGB(node(i))*zl+packedRGB(node(i+1))*zh;
+  long b=packedRGB(node(i+64))*zl+packedRGB(node(i+65))*zh;
+  return a*yl+b*yh;
+ }
+ private static float sparseLine(int a,int b,int shift,float t){
+  int x=a>>shift&255;return x+((b>>shift&255)-x)*t;
+ }
+ private int sparseTrilinear(int c,boolean integer){
+  int r=c>>16&255,g=c>>8&255,b=c&255,i=Axis.lower[r]*4096+Axis.lower[g]*64+Axis.lower[b];
+  if(integer){
+   int den=Axis.width[r]*Axis.width[g]*Axis.width[b],half=den/2;
+   long sum=sparsePlane(i,Axis.low[g],Axis.offset[g],Axis.low[b],Axis.offset[b])*Axis.low[r]
+       +sparsePlane(i+4096,Axis.low[g],Axis.offset[g],Axis.low[b],Axis.offset[b])*Axis.offset[r];
+   int rr=(int)(sum>>>32)+half,gg=(int)(sum>>>16&65535)+half,bb=(int)(sum&65535)+half;
+   return 0xff000000|(rr/den)<<16|(gg/den)<<8|bb/den;
+  }
+  float x=Axis.fraction[r],y=Axis.fraction[g],z=Axis.fraction[b];
+  int a=node(i),bb=node(i+1),cc=node(i+64),d=node(i+65);
+  int e=node(i+4096),f=node(i+4097),h=node(i+4160),j=node(i+4161);
+  int rgb=0xff000000;
+  for(int k=0;k<3;k++){
+   int sh=16-8*k;
+   float u=sparseLine(a,bb,sh,z),v=sparseLine(e,f,sh,z);
+   u=u+(sparseLine(cc,d,sh,z)-u)*y;
+   v=v+(sparseLine(h,j,sh,z)-v)*y;
+   rgb|=Math.round(u+(v-u)*x)<<sh;
+  }
+  return rgb;
+ }
  private int trilinear(int c){return trilinear(c,exact);}
  private int trilinear(int c,boolean integer){
+  if(sparse!=null)return sparseTrilinear(c,integer);
   int r=c>>16&255,g=c>>8&255,b=c&255;
   int pos=MAP+Axis.red[r]+Axis.green[g]+Axis.blue[b];
   if(integer){
@@ -290,17 +399,20 @@ final class Panel {
   if(mappedInput)return c;
   if(identityTargets)return compensate(c|0xff000000);
   if(interpolate)return compensate(trilinear(c));
-  int pos=MAP+3*index(c);
-  return compensate(0xff000000|(data[pos]&255)<<16|(data[pos+1]&255)<<8|(data[pos+2]&255));
+  return compensate(node(index(c)));
  }
- int target(int c,int k){if(interpolate||gain!=null)return mapped(c)>>(16-8*k)&255;return mappedInput?(c>>(16-8*k)&255):data[MAP+3*index(c)+k]&255;}
+ int target(int c,int k){if(interpolate||gain!=null)return mapped(c)>>(16-8*k)&255;return mappedInput?(c>>(16-8*k)&255):node(index(c))>>(16-8*k)&255;}
  int choose(int key){return data[INDEX+key];}
  int component(int n,int k){return data[3*n+k]&255;}
  // Diffuse in calibrated colour space. Keep the preview and E13 wire codes in Photo order.
  byte[] raster(int[] pixels,int strength,int edge){
+  Panel ready=prepareForRaster(pixels.length);
+  if(ready!=this)return ready.raster(pixels,strength,edge);
   return diffuse(pixels,strength,edge,FrameTools.width(pixels),mappedInput,false);
  }
  byte[] monoFloyd(int[] pixels){
+  Panel ready=prepareForRaster(pixels.length);
+  if(ready!=this)return ready.monoFloyd(pixels);
   return diffuse(pixels,100,0,FrameTools.width(pixels),mappedInput,true);
  }
  byte[] uniformPatch(int[] pixels){
