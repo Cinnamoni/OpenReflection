@@ -87,4 +87,53 @@ void main(){
     expect(calls,isNot(contains('install')));
     expect(tester.takeException(),isNull);
   });
+  testWidgets('A private or inaccessible release does not report up to date or allow stale downloads',(tester)async{
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls=<String>[];
+    messenger.setMockMethodCallHandler(app.updateBridge,(call)async{
+      calls.add(call.method);
+      return {'automatic':true,'installed':'2.73','phase':'error','error':'releaseUnavailable',
+        'lastChecked':123456,'version':'2.74','size':1000000,'notes':'Stale cached release'};
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.updateBridge,null));
+    await tester.pumpWidget(const MaterialApp(home:app.SoftwareUpdates()));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('GitHub releases are inaccessible'),findsOneWidget);
+    expect(find.text('You are up to date'),findsNothing);
+    expect(find.text('Download update'),findsNothing);
+    expect(find.text('Stale cached release'),findsNothing);
+    await tester.tap(find.byKey(primary));await tester.pumpAndSettle();
+    expect(calls,contains('check'));
+    expect(calls,isNot(contains('download')));
+  });
+
+  testWidgets('Private access token is entered masked and checked explicitly without displaying token',(tester)async{
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final credential='github_pat_'+List.filled(60,'a').join();
+    bool connected=false;
+    final calls=<String>[];
+    messenger.setMockMethodCallHandler(app.updateBridge,(call)async{
+      calls.add(call.method);
+      if(call.method=='credentials'){
+        connected=call.arguments!=null;
+        if(connected)expect(call.arguments,credential);
+      }
+      return {'automatic':true,'installed':'2.73','phase':'idle','authenticated':connected};
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.updateBridge,null));
+    await tester.pumpWidget(const MaterialApp(home:app.SoftwareUpdates()));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Set up private release access'));
+    await tester.tap(find.text('Set up private release access'));await tester.pumpAndSettle();
+    final field=find.byKey(const ValueKey('updates-credential-input'));
+    expect(tester.widget<TextField>(field).obscureText,isTrue);
+    await tester.enterText(field,credential);
+    await tester.tap(find.text('Save'));await tester.pumpAndSettle();
+    expect(connected,isTrue);expect(calls,containsAllInOrder(['credentials','check']));
+    expect(find.text(credential),findsNothing);
+    final remove=find.text('Remove GitHub access');
+    await tester.ensureVisible(remove);await tester.tap(remove);await tester.pumpAndSettle();
+    expect(connected,isFalse);expect(tester.takeException(),isNull);
+  });
+
 }

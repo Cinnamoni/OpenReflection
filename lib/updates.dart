@@ -40,11 +40,21 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
       await refresh(method,arg);
     }finally{if(mounted)setState((){requesting=false;pending=null;});}
   }
+  bool get checkFailed=>['checkFailed','releaseUnavailable','authenticationFailed','credentialsFailed'].contains(data['error']);
+  Future<void> editCredentials()async{
+    final value=await showDialog<String>(context:context,builder:(_)=>const _UpdateCredentialDialog());
+    if(!mounted||value==null||value.isEmpty)return;
+    await action('credentials',value);
+    if(mounted&&data['authenticated']==true&&!checkFailed)await action('check',true);
+  }
   String get statusText{
     if(pending=='check')return tr('Checking for updates…');
     if(pending=='install')return tr('Verifying update…');
     switch(data['error']){
       case 'checkFailed':return tr('Could not check for updates. Try again.');
+      case 'releaseUnavailable':return tr('GitHub releases are inaccessible. The repository may be private. Add read-only GitHub access or check in your browser.');
+      case 'authenticationFailed':return tr('GitHub access was rejected. Check or replace your read-only access token.');
+      case 'credentialsFailed':return tr('Could not save or read GitHub access. Enter a valid fine-grained token or remove access.');
       case 'downloadFailed':return tr('Download failed. Try again.');
       case 'verificationFailed':return tr('Update verification failed. Installation blocked.');
       case 'permissionRequired':return tr('Allow installs from OpenReflection in Android settings, then return and tap Install update.');
@@ -67,7 +77,7 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
     final canCheck=!busy&&!requesting;
     final checked=(data['lastChecked'] as int?)??0;
     final when=checked>0?DateTime.fromMillisecondsSinceEpoch(checked).toLocal():null;
-    final updateAvailable=data['version']!=null&&data['supported']!=false&&!unavailable;
+    final updateAvailable=data['version']!=null&&data['supported']!=false&&!unavailable&&!checkFailed;
     final ready=data['phase']=='ready';
     final VoidCallback? check=canCheck?()=>action('check',true):null;
     final checkLabel=Text(tr('Check for updates'),textAlign:TextAlign.center);
@@ -98,7 +108,7 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
             Text(statusText,style:Theme.of(context).textTheme.titleMedium),
             if(pending=='check'||pending=='install'||data['phase']=='checking'||data['phase']=='verifying')const Padding(
               padding:EdgeInsets.only(top:12),child:LinearProgressIndicator()),
-            if(data['version']!=null)...[
+            if(data['version']!=null&&!checkFailed)...[
               const SizedBox(height:12),
               Text('OpenReflection ${data['version']} · ${megabytes(size)}'),
               if(data['phase']=='downloading')...[
@@ -122,10 +132,40 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
           if(when!=null)ListTile(leading:const Icon(Icons.schedule),title:Text(tr('Last successful check')),
             subtitle:Text('${MaterialLocalizations.of(context).formatMediumDate(when)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(when))}')),
         ]),
-        if(!unavailable&&data['version']!=null)_SettingsGroup('Release notes',[
+        if(!unavailable&&!checkFailed&&data['version']!=null)_SettingsGroup('Release notes',[
           Padding(padding:const EdgeInsets.all(_inset),
             child:SelectableText((data['notes'] as String?)?.isNotEmpty==true?data['notes'] as String:tr('No release notes provided'))),
         ]),
+        _SettingsGroup('Read-only GitHub access',[
+          ListTile(leading:const Icon(Icons.lock_outline),title:Text(tr(data['authenticated']==true?'Private release access token saved':'Set up private release access')),
+            subtitle:Text(tr('Optional for private GitHub releases. No token is sent with image transfers.')),
+            trailing:const Icon(Icons.chevron_right),onTap:canCheck&&!unavailable?editCredentials:null),
+          if(data['authenticated']==true)ListTile(leading:const Icon(Icons.link_off),title:Text(tr('Remove GitHub access')),
+            onTap:canCheck&&!unavailable?()=>action('credentials'):null),
+        ]),
       ])));
   }
+}
+
+
+class _UpdateCredentialDialog extends StatefulWidget{
+  const _UpdateCredentialDialog();
+  @override State<_UpdateCredentialDialog> createState()=>_UpdateCredentialDialogState();
+}
+class _UpdateCredentialDialogState extends State<_UpdateCredentialDialog>{
+  final controller=TextEditingController();
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>AlertDialog(
+    title:Text(tr('Read-only GitHub access')),
+    content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Text(tr('For a private repository, create a fine-grained GitHub token restricted to Cinnamoni/OpenReflection with Contents: Read-only. The token is encrypted on this phone.')),
+      const SizedBox(height:12),
+      TextField(key:const ValueKey('updates-credential-input'),controller:controller,
+        obscureText:true,autocorrect:false,enableSuggestions:false,enableIMEPersonalizedLearning:false,
+        decoration:InputDecoration(labelText:tr('GitHub access token'))),
+    ])),
+    actions:[
+      TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel'))),
+      FilledButton(onPressed:()=>Navigator.pop(context,controller.text.trim()),child:Text(tr('Save'))),
+    ]);
 }
