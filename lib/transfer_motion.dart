@@ -192,7 +192,8 @@ class _ReviewState extends State<Review>
         (phase == TransferPhase.failed || phase == TransferPhase.stopped)
             ? math.max(revealTarget, confirmed)
             : confirmed;
-    _retargetProgress(reveal, target, revealTarget, animate: animate,
+    _retargetProgress(reveal, target, revealTarget,
+        animate: animate && phase != TransferPhase.failed && phase != TransferPhase.stopped,
         curve: phase == TransferPhase.sending
             ? Curves.linear
             : Curves.easeOutSine);
@@ -462,13 +463,14 @@ class _ReviewState extends State<Review>
               Semantics(
                   label: tr('Transfer progress'),
                   value: '$visiblePercent%',
-                  child: ExcludeSemantics(
-                      child: Text('$visiblePercent%',
-                          style: theme.headlineSmall?.copyWith(
-                              fontSize: 30,
-                              fontFeatures: const [
-                                ui.FontFeature.tabularFigures()
-                              ])))),
+                  child: _OperationPercent(
+                      progress: reveal, maximum: 99, textAlign: TextAlign.start,
+                      textKey: const ValueKey('transfer-percent'),
+                      style: theme.headlineSmall?.copyWith(
+                          fontSize: 30,
+                          fontFeatures: const [
+                            ui.FontFeature.tabularFigures()
+                          ]))),
               if (eta != null && phase == TransferPhase.sending) ...[
                 const SizedBox(width: 12),
                 Expanded(

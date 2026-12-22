@@ -250,21 +250,30 @@ void main() {
             .painter! as app.TransferOutlinePainter)
         .progress
         .value;
+    final counter = find.byKey(const ValueKey('transfer-percent'));
+    int displayed() => int.parse(tester.widget<Text>(counter).data!.replaceAll('%', ''));
+    expect(displayed(), 0);
+    final counterWidth = tester.getSize(counter).width;
     await tester.pump(const Duration(milliseconds: 90));
     final a = fraction();
     expect(a, greaterThan(0));
     expect(a, lessThan(.20));
+    expect(displayed(), (a * 100 + 1e-9).floor());
+    expect(displayed(), lessThan(20));
     current = state('Sending photo', 50);
     await tester.pump(const Duration(milliseconds: 90));
     await tester.pump();
     final b = fraction();
     expect(b, greaterThanOrEqualTo(a));
     expect(b, lessThanOrEqualTo(.20));
+    expect(displayed(), (b * 100 + 1e-9).floor());
     await tester.pump(const Duration(milliseconds: 90));
     final c = fraction();
     expect(c, greaterThan(b));
     expect(c, lessThan(.50));
-    await tester.pump(const Duration(milliseconds: 180));
+    expect(displayed(), (c * 100 + 1e-9).floor());
+    expect(tester.getSize(counter).width, counterWidth);
+    await tester.pump(const Duration(milliseconds: 800));
     await tester.pump();
     expect(fraction(), closeTo(.5, .001));
     expect(tester.widget<AnimatedOpacity>(room).opacity, 1);
@@ -276,6 +285,10 @@ void main() {
     expect(find.text('Done'), findsNothing);
     current = state('Sending photo', 100);
     await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump();
+    expect(find.text('100%'), findsNothing);
+    expect(displayed(), lessThan(99));
+    await tester.pump(const Duration(milliseconds: 900));
     await tester.pump();
     expect(find.text('100%'), findsNothing);
     expect(find.text('99%'), findsOneWidget);
@@ -355,7 +368,7 @@ void main() {
       } else {
         expect(fraction(), closeTo(.25, .001));
       }
-      await tester.pump(const Duration(milliseconds: 120));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(fraction(), closeTo(.25, .001));
       await poll(state('Sending photo', 25));
       expect(fraction(), closeTo(.25, .001));

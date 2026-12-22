@@ -22,6 +22,7 @@ void main() {
               if (active) v.bar(key: const ValueKey('bar'), label: 'Auto progress',
                   value: fraction == null ? 'Analysing colours' :
                       '${(fraction! * 100).floor()}%'),
+              if (active) v.percentage(key: const ValueKey('percent')),
               if (active) SizedBox(width: 100, height: 130, child: CustomPaint(
                   key: const ValueKey('outline'), painter: v.outline())),
             ]);
@@ -30,6 +31,10 @@ void main() {
     )));
     expect(visuals.indeterminate, isTrue);
     expect(visuals.progress.value, 0);
+    final percentKey = find.byKey(const ValueKey('percent'));
+    String displayed() => tester.widget<Text>(percentKey).data!;
+    expect(displayed(), '—');
+    final percentWidth = tester.getSize(percentKey).width;
     expect(tester.getSize(find.byKey(const ValueKey('bar'))).height, 5);
     try {
       expect(find.bySemanticsLabel('Auto progress'), findsOneWidget);
@@ -46,16 +51,22 @@ void main() {
     update(() => fraction = .24);
     await tester.pump();
     expect(visuals.indeterminate, isFalse);
+    expect(displayed(), '0%');
+    expect(tester.widget<Semantics>(find.byKey(const ValueKey('bar')))
+        .properties.value, '24%');
     final stoppedFlow = visuals.flow.value;
     await tester.pump(const Duration(milliseconds: 80));
     final a = visuals.progress.value;
     expect(a, greaterThan(0));
     expect(a, lessThan(.24));
-    // A repeated status update must not restart the 200 ms motion.
+    expect(displayed(), '${(a * 100 + 1e-9).floor()}%');
+    expect(tester.getSize(percentKey).width, percentWidth);
+    // A repeated status update must not restart the 384 ms motion.
     update(() {});
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pump(const Duration(milliseconds: 320));
     expect(visuals.progress.value, closeTo(.24, .001));
+    expect(displayed(), '24%');
     expect(visuals.flow.value, stoppedFlow);
 
     update(() => fraction = .46);
@@ -66,8 +77,9 @@ void main() {
     expect(b, lessThan(.46));
     update(() => fraction = .7);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 800));
     expect(visuals.progress.value, closeTo(.7, .001));
+    expect(displayed(), '70%');
 
     // Cancelling during interpolation removes both visuals immediately.
     update(() => fraction = .9);
@@ -128,12 +140,66 @@ void main() {
       expect(visuals.progress.value, closeTo(expectedProgress, .001));
       expect(visuals.progress.value, greaterThan(0));
       expect(visuals.progress.value, lessThan(.8));
-      for (final us in cadence) {
-        await tester.pump(Duration(microseconds: us));
-      }
+      await tester.pump(const Duration(milliseconds: 1100));
       expect(visuals.progress.value, closeTo(.8, .001));
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  testWidgets('large progress reports traverse intermediate percentages',
+      (tester) async {
+    double? fraction = 0;
+    late StateSetter update;
+    late app.AutoProgressVisuals visuals;
+    var conserve = false;
+    var builds = 0;
+    await tester.pumpWidget(MaterialApp(home: Scaffold(
+      body: StatefulBuilder(builder: (_, setState) {
+        update = setState;
+        return app.AutoProgressMotion(active: true, run: 1,
+          fraction: fraction, conserve: conserve, builder: (_, v) {
+            visuals = v;
+            builds++;
+            return v.percentage(key: const ValueKey('percent'));
+          });
+      }),
+    )));
+    int displayed() => int.parse(tester.widget<Text>(
+        find.byKey(const ValueKey('percent'))).data!.replaceAll('%', ''));
+    update(() => fraction = .6);
+    await tester.pump();
+    expect(displayed(), 0);
+    final initialBuilds = builds;
+    final intermediate = <int>{};
+    var previous = 0;
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final value = displayed();
+      expect(value, greaterThanOrEqualTo(previous));
+      expect(value, lessThanOrEqualTo(60));
+      expect(value - previous, lessThanOrEqualTo(2));
+      expect(value, (visuals.progress.value * 100 + 1e-9).floor());
+      intermediate.add(value);
+      previous = value;
+    }
+    expect(intermediate.length, greaterThan(40));
+    expect(displayed(), 60);
+    expect(builds, initialBuilds);
+
+    // A report that corrects the target to the current animated fraction
+    // must cancel the old animation rather than continue toward 90%.
+    update(() => fraction = .9);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    final correction = visuals.progress.value;
+    update(() => fraction = correction);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(visuals.progress.value, correction);
+    update(() { conserve = true; fraction = .95; });
+    await tester.pump();
+    expect(displayed(), 95);
+    expect(visuals.progress.value, .95);
   });
 
   for (final setting in ['reduced motion', 'power saving', 'ticker disabled']) {
