@@ -11,11 +11,11 @@ OpenReflection is a free, open-source Android app for sending photos, artwork an
 - **Phone:** ARM64 Android 12 or later, with NFC and Bluetooth Low Energy. There is no iPhone version.
 - **Frame:** 13.3-inch Reflection Frame Skipper. The 10-inch Ringlet option is experimental; transfers have not been verified on a physical Ringlet.
 
-1. On your phone, open the [latest release](https://github.com/Cinnamoni/OpenReflection/releases/latest) and download the **ARM64 APK** under **Assets**. You don’t need the source ZIP.
+1. On your phone, open the [latest release](https://github.com/Cinnamoni/OpenReflection/releases/latest) and download the **ARM64 APK** under **Assets**. If the repository is private, sign in to a GitHub account that has access. You don’t need the source ZIP.
 2. Open the APK and follow Android’s prompts. Turn on **NFC** and **Bluetooth**.
-3. Open OpenReflection and pick your frame model. You can change it later in Settings. Tap the globe icon on Home to choose your app language (English, Bokmål, 简体中文, हिन्दी, Español, العربية, Français, 日本語 or Tiếng Việt).
+3. Open OpenReflection and pick your frame model. You can change it later in Settings. Use the language control on Home to change the app language.
 
-Already installed? Open **Settings → Software updates**, then tap **Check for updates**. If there’s a new release, tap **Download update**, then **Install update** and confirm in Android. A normal update keeps your projects and calibrations. If Android refuses the update, don’t uninstall to get around it; see the [signing and upgrade notes](docs/signing.md).
+Already installed? Open **Settings → Software updates**, then tap **Check for updates**. If there’s a new release, tap **Download update**, then **Install update** and confirm in Android. For private releases, use **Read-only GitHub access** in **Software updates** on 2.75 or later, or sign in to the repository in GitHub and install the matching signed ARM64 APK over your existing app. A normal update keeps your projects and calibrations. If Android refuses the update, don’t uninstall to get around it; see the [signing and upgrade notes](docs/signing.md).
 
 ## Send your first photo
 
@@ -24,7 +24,9 @@ Already installed? Open **Settings → Software updates**, then tap **Check for 
 3. Tap **Send**, allow **Nearby devices** if asked, and confirm with **Send to frame** if a review appears.
 4. Hold the back of your phone against the frame’s NFC corner. Once it detects the frame, move the phone away from the corner but keep it nearby until sending finishes. When the app says **Your frame is refreshing**, wait for the frame to finish before sending another photo.
 
-Each picture needs a new tap. NFC finds the frame; Bluetooth sends the image. Your original photo stays unchanged.
+Each frame transfer needs a new tap. NFC finds the frame; Bluetooth sends the image. Your original photo stays unchanged.
+
+On 2.76 or later, choose **Other device** as the frame model to export instead. In the review screen, tap **Share image** and use Android’s share sheet to send the prepared PNG to another app. OpenReflection does not transfer it directly to another device.
 
 ## What to try next
 
@@ -195,7 +197,7 @@ The Dither picker contains an Experimental collection: Riemersma, Heckbert, Burk
 
 ### Software updates
 
-Open **Settings → Software updates** to check for stable GitHub releases, read release notes and download the ARM64 APK. Automatic checks are enabled by default and occur at most once per day when the app is opened or resumed. They can be switched off; manual checks remain available. No account or access token is needed. Download and installation require user action. The updater verifies the release version code, package name, current signing certificate, download length and any SHA-256 digest supplied by GitHub. Android validates the APK during its normal installation confirmation. The update installs over the existing app and keeps its data. A differently signed build is refused; do not uninstall the app to bypass this check.
+Open **Settings → Software updates** to check for stable GitHub releases, read release notes and download the ARM64 APK. Automatic checks are enabled by default and occur at most once per day when the app is opened or resumed. They can be switched off; manual checks remain available. Public release checks need no account or token. For private releases, set up **Read-only GitHub access** on your phone, or download the matching signed ARM64 APK from Releases while signed into an account with access. Download and installation require user action. The updater verifies the release version code, package name, current signing certificate, download length and any SHA-256 digest supplied by GitHub. Android validates the APK during its normal installation confirmation. The update installs over the existing app and keeps its data. A differently signed build is refused; do not uninstall the app to bypass this check.
 
 </details>
 
