@@ -143,7 +143,7 @@ class _CrystalFlight extends CustomPainter {
           ..rotateY((side == 0 ? 1.0 : -1.0) * fold)).storage);
       } else {
         // Small butterflies need only a planar wingbeat at this scale.
-        canvas.scale(math.cos(fold).clamp(.40,1.0).toDouble(),1);
+        canvas.scale(math.cos(fold).clamp(.25,1.0).toDouble(),1);
       }
       canvas.drawPicture(_wings[side]);
       canvas.restore();
@@ -215,12 +215,13 @@ class _CrystalFlight extends CustomPainter {
       final flight=Curves.easeInOutCubic.transform(_phase(elapsed,590,heroEnd-110));
       final morph=Curves.easeInCubic.transform(_phase(elapsed,heroEnd-110,heroEnd));
       final aim=tile(order.first).center;
+      final cycle=elapsed*StartupMosaicTimeline.heroWingHertz*2*math.pi/1000;
       final p=Offset.lerp(Offset.lerp(origin,rest,approach)!,aim,flight)!+
-        Offset(unit*.48*math.sin(math.pi*flight),-unit*.07*math.sin(math.pi*approach));
+        Offset(unit*.48*math.sin(math.pi*flight),
+          -unit*.07*math.sin(math.pi*approach)+unit*.018*math.sin(cycle)*(1-morph));
       final width=(unit*(.66+.34*approach)*(1-flight)+tileSize*1.4*flight)*(1-morph);
-      final wings=(.85*math.sin(math.pi*approach).abs()*
-        (.5-.5*math.cos(elapsed*.022)))+(.85*math.sin(math.pi*flight)*
-        (.5-.5*math.cos(elapsed*.032)));
+      final wings=StartupMosaicTimeline.wingFoldAt(elapsed,StartupMosaicTimeline.heroWingHertz,
+        amplitude:1.28)*(1-.35*morph);
       _butterfly(canvas,p,width,.16*(1-approach)+.26*math.sin(2*math.pi*flight),
         wings,hero:true);
     }
@@ -231,8 +232,7 @@ class _CrystalFlight extends CustomPainter {
       final arrival=StartupMosaicTimeline.arrivalAt(seq);
       final depart=StartupMosaicTimeline.departureAt(seq);
       if(elapsed<depart||elapsed>=arrival) continue;
-      final u=_phase(elapsed,depart,arrival);
-      final flight=Curves.easeInOutSine.transform(u);
+      final flight=Curves.easeInOutSine.transform(_phase(elapsed,depart,arrival));
       final morph=Curves.easeInCubic.transform(_phase(elapsed,arrival-110,arrival));
       final side=seq.isEven ? -1.0 : 1.0;
       final target=tile(order[seq]).center;
@@ -241,12 +241,15 @@ class _CrystalFlight extends CustomPainter {
       final start=Offset(side<0?math.max(tileSize*.65,r.left-spread):
         math.min(size.width-tileSize*.65,r.right+spread),
         target.dy+unit*(.40*(variation-.50)+.23));
+      final age=elapsed-depart;
+      final hz=StartupMosaicTimeline.swarmWingHertz(seq);
+      final cycle=age*hz*2*math.pi/1000+seq*.75;
       final pos=Offset.lerp(start,target,flight)!+
         Offset(side*unit*.11*math.sin(math.pi*flight),
-          -unit*.20*math.sin(math.pi*flight));
+          -unit*.20*math.sin(math.pi*flight)+tileSize*.10*math.sin(cycle)*(1-flight));
       final width=tileSize*(1.60-.34*flight)*(1-morph);
-      final fold=.85*(.5-.5*math.cos((elapsed-depart)*.034+seq*.75))*
-        math.sin(math.pi*math.min(1.0,u+.20));
+      final fold=StartupMosaicTimeline.wingFoldAt(age,hz,phase:seq*.75,
+        amplitude:1.34);
       _butterfly(canvas,pos,width,side*.32*(1-flight),fold);
     }
 
@@ -274,6 +277,10 @@ class _CrystalFlight extends CustomPainter {
 /// visibility. No secondary timers or particles survive the startup route.
 abstract final class StartupMosaicTimeline {
   static const duration=Duration(milliseconds:3900);
+  static const heroWingHertz=8.5;
+  static double swarmWingHertz(int seq)=>9.0+(seq%5)*.5;
+  static double wingFoldAt(double millis,double hz,{double phase=0,double amplitude=1.28})=>
+    amplitude*(.5-.5*math.cos(millis*hz*2*math.pi/1000+phase));
   static const columns=8,rows=10,pixelCount=columns*rows;
   static const firstPixelAt=1360.0;
   static const firstSwarmArrival=2020.0,lastPixelAt=3120.0;

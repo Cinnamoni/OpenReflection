@@ -64,12 +64,33 @@ void main() {
       final at = app.StartupMosaicTimeline.arrivalAt(i);
       expect(at, greaterThan(app.StartupMosaicTimeline.arrivalAt(i - 1)));
       expect(app.StartupMosaicTimeline.settledPixelsAt(at - .01), i);
-      expect(app.StartupMosaicTimeline.settledPixelsAt(at),i+1);
+      expect(app.StartupMosaicTimeline.settledPixelsAt(at), i + 1);
       expect(app.StartupMosaicTimeline.wordmarkOpacityAt(at - .01), 0);
     }
     expect(app.StartupMosaicTimeline.settledPixelsAt(3120), timeline.length);
     expect(app.StartupMosaicTimeline.wordmarkOpacityAt(3120), 0);
     expect(app.StartupMosaicTimeline.wordmarkOpacityAt(3340), 1);
+  });
+  test('Wingbeats are rapid, smooth, bounded and differ across the swarm', () {
+    const hero = app.StartupMosaicTimeline.heroWingHertz;
+    expect(hero, greaterThanOrEqualTo(8.0));
+    expect(app.StartupMosaicTimeline.wingFoldAt(0, hero), closeTo(0, 1e-9));
+    expect(app.StartupMosaicTimeline.wingFoldAt(500 / hero, hero),
+        closeTo(1.28, 1e-9));
+    expect(app.StartupMosaicTimeline.wingFoldAt(1000 / hero, hero),
+        closeTo(0, 1e-9));
+    final frequencies =
+        List.generate(20, app.StartupMosaicTimeline.swarmWingHertz);
+    expect(frequencies.toSet().length, 5);
+    expect(frequencies.every((hz) => hz >= 9 && hz <= 11), isTrue);
+    for (final hz in frequencies) {
+      for (var ms = 0; ms < 1000; ms += 5) {
+        expect(
+            app.StartupMosaicTimeline.wingFoldAt(ms.toDouble(), hz,
+                amplitude: 1.34),
+            inInclusiveRange(0, 1.34));
+      }
+    }
   });
   testWidgets('Cold launch stays visible through fly in, hover and landing',
       (tester) async {
