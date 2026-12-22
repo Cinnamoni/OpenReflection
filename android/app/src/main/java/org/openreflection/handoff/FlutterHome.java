@@ -409,6 +409,13 @@ public final class FlutterHome extends TransferHost {
             prefs().edit().putString("appearance",theme).apply();
             return true;
         }
+        case "setDefaultProfile":{
+            if(!(m.arguments instanceof String))throw new IllegalArgumentException("Select a profile");
+            String name=(String)m.arguments;
+            if(name.isEmpty()||!((List<?>)((Map<?,?>)catalog()).get("Profile")).contains(name))
+                throw new IllegalArgumentException("Profile unavailable");
+            return prefs().edit().putString("defaultProfile",name).commit();
+        }
         case "setHardware":return selectHardware((String)m.arguments);
         case "removePlus":return changePlus(null,true);
         case "settings":
@@ -417,6 +424,7 @@ public final class FlutterHome extends TransferHost {
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
             opts.put("measurementCount",CalibrationPreferences.count(prefs()));
             opts.put("appearance",prefs().getString("appearance","Dark"));
+            opts.put("defaultProfile",prefs().getString("defaultProfile",null));
             opts.put("constrained",refreshBudget());
             opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
             opts.put("autoSpeed",prefs().getString("autoSpeed","Thorough"));

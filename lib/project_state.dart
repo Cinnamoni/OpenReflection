@@ -52,6 +52,48 @@ Map<String,num> editorDefaults(int colour)=>{
     if(colour!=16)...{'Saturation':105,'Contrast':102,'Sharpness':0,'Adaptive sharpening':5,'Clarity':3},
   };
 
+// Use names for the persistent preference; catalogue indices belong to edits.
+String preferredOpeningProfile(Map? preferences){
+  final saved=preferences?['defaultProfile'];
+  if(saved is String&&saved.isNotEmpty)return saved;
+  // Respect explicit startup colour choices from earlier versions until a
+  // default profile has been selected.
+  if(preferences?['calibrationOff']==true||
+      (preferences?['officialAvailable']==true&&preferences?['startOfficial']==true))return 'Default';
+  return _skipperBalanced;
+}
+
+bool _needsRecipe(String name)=>_sceneRecipes.containsKey(name)||
+    name=='Official'||name=='Paperless'||name==_skipperAnime||_skipperMethods.containsKey(name);
+
+List<String> openingProfileChoices(Map catalog){
+  final profiles=catalog['Profile'] as List? ?? const [];
+  final base=editorDefaults(catalog['defaultColor'] as int? ?? 1);
+  return [
+    for(final id in _profileIds(profiles))
+      if(!_needsRecipe(profiles[id])||
+          (catalog['Color'] is List&&catalog['Dither'] is List&&
+            sceneRecipe(profiles[id],catalog,base)!=null))profiles[id] as String,
+  ];
+}
+
+// Share the manual profile picker recipe and native-profile overrides.
+Map<String,num> profileEdit(int id,Map catalog,Map<String,num> base){
+  final name=catalog['Profile'][id] as String;
+  final recipe=sceneRecipe(name,catalog,base);
+  return recipe??{...base,'Profile':id,'Dither':0,
+    if(catalog['full']?.contains(id)==true)'Strength':85,
+    if(name=='Cel Shade')'Strength':100};
+}
+
+Map<String,num> openingPhotoDefaults(Map catalog,String profile,{Map<String,num>? look}){
+  final base=editorDefaults(catalog['defaultColor'] as int);
+  // Explicit saved looks must not inherit settings from the new-photo profile.
+  if(look!=null)return {...base,...migrateLook(look,catalog)};
+  if(profile=='Default'||!openingProfileChoices(catalog).contains(profile))return base;
+  return profileEdit((catalog['Profile'] as List).indexOf(profile),catalog,base);
+}
+
 int availableProfile(num? value,Map catalog){
   final names=catalog['Profile'] as List?;
   final id=value?.toInt()??0;

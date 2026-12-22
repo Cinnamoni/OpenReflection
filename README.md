@@ -58,7 +58,7 @@ Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a 
 | **Adaptive** | Mixed scenes | Blends the six local styles using neighbourhood colour, brightness and detail |
 | **Night Glow** | City lights and dark illustrations | More visible shadow detail and brighter coloured lights |
 
-Standard is the default. Saved looks using Prism 6 or a retired local table open with Standard. The five new styles use Standard as their starting point and incorporate optional camera correction. Standard itself stays fixed.
+Standard is the base colour table for the Default profile. New photos normally start with Skipper Balanced. Change this in **Settings → Editor & rendering → Default profile**. Your choice is saved for future photos; existing projects and saved looks keep their settings. Older explicit startup colour choices remain active until you select a default profile. Saved looks using Prism 6 or a retired local table open with Standard. The five new styles use Standard as their starting point and incorporate optional camera correction. Standard itself stays fixed.
 
 ### Sharpen line art
 
@@ -137,7 +137,7 @@ Already have [Reflection Frame](https://play.google.com/store/apps/details?id=co
 | Start over with the full Official preset | **Looks → sliders icon → Official** |
 | Keep your crop and edits and change only the colour table | **Colours → Official** in Quick Edit, or **Color → Official** in Pro Edit |
 | Smooth gradients while keeping your current dithering method | **Colours → Enhanced Official** |
-| Start new photos with Official | Turn off **Settings → Start with calibration Off**, then enable **Start with Official** |
+| Start new photos with Official | Choose **Official** under **Settings → Editor & rendering → Default profile**. The startup colour toggles still apply to profiles that use the startup colour table. |
 | Use the manufacturer’s own image processing | **Tools → Open Reflection Frame**, then choose the original photo there |
 
 **The full preset resets your crop and edits.** It centres the whole image, resets rotation and zoom, clears filters and local edits, and restores neutral brightness, contrast and saturation. Tap **Undo** to return to your previous edit.
