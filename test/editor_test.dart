@@ -377,7 +377,7 @@ void main(){
     Map? saved;
     final writes=<Map>[];
     int thumbnailRenders=0;
-    int directSends=0;bool pro=false;
+    int directSends=0;bool pro=false,rejectSave=false;
     Map last={};
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
@@ -393,7 +393,7 @@ void main(){
         case 'render':last=call.arguments;return {'texture':33,'thumb':png};
         case 'smartImage':return List.generate(3,(i)=>{'profile':'Anime','color':'Off'});
         case 'optionPreview':thumbnailRenders++;return png;
-        case 'saveProject':saved=call.arguments;writes.add(saved!);return true;
+        case 'saveProject':if(rejectSave)return false;saved=call.arguments;writes.add(saved!);return true;
         case 'projects':return [if(saved!=null)[saved!['id'],1000000000000,png]];
         case 'openProject':return saved!['state'];
       }
@@ -425,11 +425,16 @@ void main(){
     expect(find.text('Smart strength'),findsOneWidget);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await press(find.byTooltip('Undo'));expect(last['fill'],0);
-    await press(find.text('Done'));
-    final afterDone=writes.length;
+    // Home is available directly in the editor, without pressing Done.
+    expect(find.byTooltip('Home'),findsOneWidget);
+    expect(find.byTooltip('Undo'),findsOneWidget);
+    expect(find.text('Done'),findsOneWidget);
+    await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
+    final afterEdit=writes.length;
     expect(jsonDecode(saved!['state'])['edit']['fill'],0);
     await press(find.byTooltip('Home'));
-    expect(writes.length,afterDone,reason:'An unchanged exit does not rewrite the project');
+    expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
+    expect(writes.length,afterEdit,reason:'An unchanged exit does not rewrite the project');
     await press(find.text('Continue editing'));
     expect(last['fill'],0);
     await press(find.byTooltip('Redo'));
@@ -440,6 +445,20 @@ void main(){
     expect(directSends,1);
     await press(find.text('Done').last);
     expect(directSends,1);
+    // If the native source cannot be saved, stay in the editor rather than discard edits.
+    rejectSave=true;
+    await press(find.byTooltip('Undo'));expect(last['fill'],0);
+    await press(find.byTooltip('Home'));
+    expect(find.byKey(const ValueKey('home-dashboard')),findsNothing);
+    expect(find.text('Could not save project. Please try again.'),findsOneWidget);
+    expect(find.byTooltip('Undo'),findsOneWidget);
+    rejectSave=false;
+    await press(find.byTooltip('Home'));
+    expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
+    expect(jsonDecode(saved!['state'])['edit']['fill'],0);
+    await press(find.text('Continue editing'));
+    expect(last['fill'],0);
+    await press(find.byTooltip('Redo'));expect(last['fill'],1);
   });
   testWidgets('Preview before transfer', (tester) async {
     tester.view.physicalSize=const Size(360,740);
