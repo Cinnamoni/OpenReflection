@@ -9,6 +9,10 @@ tests=(LaunchAnimationGateCheck UpdatePolicyCheck SerpentineCheck SmartImageChec
 files=()
 for test in "${tests[@]}"; do files+=("tests/$test.java"); done
 files+=(tests/LocalEditsReference.java)
-java -m jdk.compiler/com.sun.tools.javac.Main -sourcepath "$src" -d "$out" "${files[@]}"
-for test in "${tests[@]}"; do java -ea -cp "$out:android/app/src/main/resources" "$pkg.$test"; done
+TIMEFORMAT="[java-ci] compile: %3R s"
+time java -m jdk.compiler/com.sun.tools.javac.Main -sourcepath "$src" -d "$out" "${files[@]}"
+for test in "${tests[@]}"; do
+  TIMEFORMAT="[java-ci] $test: %3R s"
+  time java -ea -cp "$out:android/app/src/main/resources" "$pkg.$test"
+done
 
