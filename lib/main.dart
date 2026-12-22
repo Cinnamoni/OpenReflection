@@ -6,7 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals,mapEquals;
 import 'package:flutter/services.dart';
-import 'package:flutter/scheduler.dart' show Ticker, TickerProvider;
+import 'package:flutter/scheduler.dart' show Ticker, TickerProvider, SchedulerBinding;
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 part 'studio.dart';
@@ -581,7 +581,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels);
       change(choices.first);
       autoResults=results;autoCompletedRun=run;folded=false;
-      autoVisualFinishing=_motionEnabled(context)&&!economy;
+      autoVisualFinishing=_motionEnabled(context);
     }catch(e){
       if(run==autoRun&&ticket==generation)error(e);
     }finally{
@@ -900,7 +900,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   void timing(){
     showDialog(context:context,builder:(ctx)=>AlertDialog(
       title:Text(tr('Preview timing')),
-      content:Text('${tr('Last completed requests, including queue time. Screen refresh is excluded.')}\n\n${tr('Draft')}\n${draftTime.isEmpty?"—":draftTime}\n\n${tr('Final')}\n${finalTime.isEmpty?"—":finalTime}'),
+      content:SingleChildScrollView(child:SelectableText('${tr('Last completed requests, including queue time. Screen refresh is excluded.')}\n\n${tr('Draft')}\n${draftTime.isEmpty?"—":draftTime}\n\n${tr('Final')}\n${finalTime.isEmpty?"—":finalTime}'
+        '${_lastAutoFrames.isEmpty?"":"\n\n${tr('Auto progress')}\n$_lastAutoFrames"}'
+        '${_lastTransferFrames.isEmpty?"":"\n\n${tr('Transfer progress')}\n$_lastTransferFrames"}')),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
   }
   String metrics(Map m,Stopwatch sw)=>'${m["width"]} px wide · ${sw.elapsedMilliseconds} ms\nResize ${m["resize"]} · ${m["cached"]==true?"cached raster":m["prepared"]==true?"reused adjustments":"new adjustments"}\nProcessing ${m["processing"]} ms · Output ${m["display"]} ms';
@@ -1141,7 +1143,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       tween:Tween(begin:.96,end:1),curve:Curves.easeOutCubic,
       builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
       child:Center(child:AspectRatio(aspectRatio:.75,child:Stack(
-        fit:StackFit.expand,clipBehavior:Clip.none,children:[DecoratedBox(
+        fit:StackFit.expand,clipBehavior:Clip.none,children:[RepaintBoundary(child:DecoratedBox(
       decoration:const BoxDecoration(boxShadow:[
         BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
       child:LayoutBuilder(builder:(_,box){
@@ -1241,7 +1243,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 child:Icon(Icons.visibility_outlined,color:Colors.white,size:21))))),
           if(editing&&lensPoint!=null)loupe(box.biggest),
       ]));
-    })),
+    }))),
       // Reserve paint bounds for the light spill while keeping the line in
       // exactly its original position relative to the artwork.
       if(progressOutline!=null)Positioned.fill(left:-23,right:-23,top:-23,bottom:-23,

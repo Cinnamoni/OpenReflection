@@ -95,6 +95,7 @@ class _ReviewState extends State<Review>
   int edgeReported=-1;
   TransferPhase? edgePhase;
   final outlineGeometry=_OperationOutlineGeometry();
+  final frameProbe=_OperationFrameProbe((s)=>_lastTransferFrames=s);
   int cadencePercent=-1;
   Duration? expectedInterval;
   int firstPercent = 0, estimatePercent = -1;
@@ -112,7 +113,8 @@ class _ReviewState extends State<Review>
       attempted: attempted,
       text: label);
   bool get otherDevice => hardware == 'other';
-  bool get animate => foreground && motionEnabled && !conserve;
+  bool get progressMotion => foreground && motionEnabled;
+  bool get animate => progressMotion && !conserve;
   bool get moving =>
       phase == TransferPhase.tap ||
       phase == TransferPhase.detected ||
@@ -188,6 +190,7 @@ class _ReviewState extends State<Review>
   }
 
   void syncMotion() {
+    frameProbe.sync(locked&&progressMotion,View.of(context).display.refreshRate,lightweight:conserve);
     if (animate && moving) {
       if (!flow.isAnimating) flow.repeat();
     } else {
@@ -202,7 +205,7 @@ class _ReviewState extends State<Review>
             ? math.max(revealTarget, confirmed)
             : confirmed;
     _retargetProgress(reveal, target, revealTarget,
-        animate: animate && phase != TransferPhase.failed && phase != TransferPhase.stopped,
+        animate: progressMotion && phase != TransferPhase.failed && phase != TransferPhase.stopped,
         expectedInterval:phase==TransferPhase.sending?expectedInterval:null,
         curve: phase == TransferPhase.sending
             ? Curves.linear
@@ -211,7 +214,7 @@ class _ReviewState extends State<Review>
     // A single estimated perimeter clock spans all confirmed-data batches.
     // The textual percentage, diagnostics and acceptance remain authoritative.
     final currentPhase=phase;
-    if(!animate){
+    if(!progressMotion){
       edge.reset(target);
     }else if(currentPhase==TransferPhase.sending){
       if(!edge.started||edgeReported!=percent||edgePhase!=currentPhase){
@@ -307,6 +310,7 @@ class _ReviewState extends State<Review>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
+    frameProbe.stop();
     clock.stop();
     cadenceClock.stop();
     reveal.dispose();
@@ -699,7 +703,7 @@ class _ReviewState extends State<Review>
                             builder: (_) => SafeArea(
                                 child: SingleChildScrollView(
                                     padding: const EdgeInsets.all(20),
-                                    child: SelectableText(log))));
+                                    child: SelectableText(_lastTransferFrames.isEmpty?log:'$log\n\n$_lastTransferFrames'))));
                       },
                       itemBuilder: (_) => [
                             PopupMenuItem(
@@ -724,8 +728,8 @@ class _ReviewState extends State<Review>
                       phase, reveal, flow,
                       locked && !highContrast ? accent : statusColor,
                       locked && !highContrast ? accent.withAlpha(42) : _hairline,
-                      animate,inset:21.5,geometry:outlineGeometry,
-                      estimatedProgress:animate&&edge.started&&
+                      progressMotion,inset:21.5,geometry:outlineGeometry,lightweight:conserve,
+                      estimatedProgress:progressMotion&&edge.started&&
                         (phase==TransferPhase.sending||phase==TransferPhase.confirming||
                           phase==TransferPhase.accepted)?edge.animation:null),
                   content: dockContent(),
@@ -868,13 +872,13 @@ class TransferOutlinePainter extends CustomPainter {
   final TransferPhase phase;
   final Animation<double> progress, flow;
   final Color color, track;
-  final bool animate;
+  final bool animate,lightweight;
   final double inset;
   final _OperationOutlineGeometry geometry;
   final Animation<double>? estimatedProgress;
   TransferOutlinePainter(this.phase,this.progress,this.flow,this.color,
       this.track,this.animate,{this.inset=1.5,_OperationOutlineGeometry? geometry,
-        this.estimatedProgress})
+        this.estimatedProgress,this.lightweight=false})
       : geometry=geometry??_OperationOutlineGeometry(),
         super(
             repaint: estimatedProgress??(phase == TransferPhase.confirming && animate
@@ -895,7 +899,7 @@ class TransferOutlinePainter extends CustomPainter {
         complete: phase == TransferPhase.accepted&&
           (estimatedProgress==null||estimatedProgress!.value>=1),
         sweep: phase == TransferPhase.confirming&&estimatedProgress==null,
-        animate: animate, inset: inset,
+        animate: animate, inset: inset, lightweight:lightweight,
         highlight: phase == TransferPhase.sending ||
             phase == TransferPhase.confirming);
   }
@@ -908,7 +912,7 @@ class TransferOutlinePainter extends CustomPainter {
       flow != old.flow ||
       color != old.color ||
       track != old.track ||
-      animate != old.animate || inset != old.inset;
+      animate != old.animate || inset != old.inset||lightweight!=old.lightweight;
 }
 
 class _ConfirmationPulse extends CustomPainter {

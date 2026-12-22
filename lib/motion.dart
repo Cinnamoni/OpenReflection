@@ -183,6 +183,69 @@ class _SteadyEdge {
   void dispose(){_ticker.dispose();animation.dispose();}
 }
 
+// FrameTiming is sampled by Flutter itself, not inferred from the progress
+// callback cadence. Keep only aggregate counters in memory and never trigger
+// an editor rebuild from the timing callback. These diagnostics distinguish
+// UI-thread starvation, slow GPU raster work, and an ETA issue on real phones.
+class OperationFrameStats {
+  final double refreshRate;
+  bool lightweight;
+  int samples=0,lateBuild=0,lateRaster=0,lateVsync=0;
+  int maxBuild=0,maxRaster=0,maxVsync=0;
+  OperationFrameStats(double hz,{required this.lightweight})
+      : refreshRate=hz.isFinite&&hz>0?hz:60;
+  void observe(ui.FrameTiming timing){
+    final budget=1e6/refreshRate;
+    final build=timing.buildDuration.inMicroseconds,
+      raster=timing.rasterDuration.inMicroseconds,
+      vsync=timing.vsyncOverhead.inMicroseconds;
+    samples++;
+    if(build>budget)lateBuild++;
+    if(raster>budget)lateRaster++;
+    if(vsync>budget)lateVsync++;
+    maxBuild=math.max(maxBuild,build);
+    maxRaster=math.max(maxRaster,raster);
+    maxVsync=math.max(maxVsync,vsync);
+  }
+  String get summary {
+    String ms(int us)=>(us/1000).toStringAsFixed(1);
+    return '${refreshRate.toStringAsFixed(0)} Hz · ${lightweight?"lightweight":"full"} · $samples sampled frames'
+        '\nUI > budget: $lateBuild · max ${ms(maxBuild)} ms'
+        '\nRaster > budget: $lateRaster · max ${ms(maxRaster)} ms'
+        '\nVsync delay > budget: $lateVsync · max ${ms(maxVsync)} ms';
+  }
+}
+
+String _lastAutoFrames='',_lastTransferFrames='';
+class _OperationFrameProbe {
+  final void Function(String) report;
+  OperationFrameStats? _stats;
+  int _from=0;
+  _OperationFrameProbe(this.report);
+  void sync(bool active,double hz,{required bool lightweight}){
+    if(!active){stop();return;}
+    if(_stats!=null){_stats!.lightweight|=lightweight;return;}
+    report('');
+    _stats=OperationFrameStats(hz,lightweight:lightweight);
+    // Timing callbacks are delivered in batches. Do not count earlier frames
+    // from outside this operation (including entering a previous screen).
+    _from=SchedulerBinding.instance.currentSystemFrameTimeStamp.inMicroseconds;
+    SchedulerBinding.instance.addTimingsCallback(_receive);
+  }
+  void _receive(List<ui.FrameTiming> timings){
+    final stats=_stats;if(stats==null)return;
+    for(final timing in timings){
+      if(timing.timestampInMicroseconds(ui.FramePhase.vsyncStart)>=_from)stats.observe(timing);
+    }
+    if(stats.samples>0)report(stats.summary);
+  }
+  void stop(){
+    if(_stats==null)return;
+    SchedulerBinding.instance.removeTimingsCallback(_receive);
+    _stats=null;
+  }
+}
+
 bool _motionEnabled(BuildContext context) =>
     !MediaQuery.disableAnimationsOf(context) &&
     !MediaQuery.of(context).accessibleNavigation &&
@@ -409,7 +472,7 @@ void _paintOperationOutline(Canvas canvas,Size size,{
     required double progress,required double flow,
     required Color color,required Color track,
     bool complete=false,bool sweep=false,bool animate=true,
-    bool staticSweep=false,bool highlight=true,double inset=1.5}){
+    bool staticSweep=false,bool highlight=true,bool lightweight=false,double inset=1.5}){
   if(size.shortestSide<2*inset+24)return;
   geometry.prepare(size,inset);
   final path=geometry.path,metric=geometry.metric;
@@ -419,9 +482,9 @@ void _paintOperationOutline(Canvas canvas,Size size,{
     canvas.drawPath(segment,pen..strokeWidth=width..color=ink);
   }
   void glow(Path segment){
-    stroke(segment,15,color.withAlpha(16));
-    stroke(segment,10,color.withAlpha(32));
-    stroke(segment,6,color.withAlpha(72));
+    // The broad strokes were costly on high-density screens. While the
+    // renderer is budget-constrained, keep only the localized leading halo.
+    if(!lightweight)stroke(segment,9,color.withAlpha(48));
   }
   if(complete){stroke(path,2.5,color);return;}
   double start=0,end;
@@ -451,9 +514,9 @@ void _paintOperationOutline(Canvas canvas,Size size,{
   if(!luminous)return;
   const neon=Color(0xff35bfff);
   final head=math.min(32.0,end-start);
-  // Two compact highlights replace eight separately extracted strokes.
-  stroke(geometry.segment(end-head,end),2.8,Color.lerp(color,neon,.4)!);
-  stroke(geometry.segment(end-math.min(11.0,head),end),2.8,Color.lerp(color,neon,.88)!);
+  // One small highlight gives a visible leading edge without repainting
+  // multiple long translucent paths over the underlying artwork.
+  stroke(geometry.segment(end-math.min(22.0,head),end),2.8,Color.lerp(color,neon,.78)!);
 }
 
 // A single keyed fade never crossfades overlapping labels or shifts the image.
@@ -525,16 +588,18 @@ class _Check extends CustomPainter {
 class AutoProgressVisuals {
   final Animation<double> progress, flow;
   final bool animate, indeterminate;
+  final bool progressMotion, lightweight;
   final _OperationOutlineGeometry? _geometry;
   final Animation<double>? estimatedEdge;
   const AutoProgressVisuals(this.progress,this.flow,this.animate,this.indeterminate,
-    [this._geometry,this.estimatedEdge]);
+    [this._geometry,this.estimatedEdge,bool? progressMotion,this.lightweight=false])
+    : progressMotion=progressMotion??animate;
 
   Widget bar({required String label, String? value, Key? key}) =>
       Semantics(key: key, label: label, value: value,
           child: _OperationProgressBar(progress: progress, flow: flow,
               color: _accentInk, track: _hairline,
-              sweep: indeterminate, animate: animate));
+              sweep: indeterminate, animate: indeterminate?animate:progressMotion));
 
   Widget percentage({TextStyle? style, Key? key}) => _OperationPercent(
       progress: progress, indeterminate: indeterminate, textKey: key,
@@ -543,7 +608,8 @@ class AutoProgressVisuals {
   CustomPainter outline({double inset = 1.5}) => _AutoOutlinePainter(
       estimatedEdge??progress, flow, highContrast ? _accentInk : accent,
       highContrast ? _hairline : accent.withAlpha(42),
-      indeterminate&&estimatedEdge==null, animate, inset, _geometry??_OperationOutlineGeometry());
+      indeterminate&&estimatedEdge==null, indeterminate&&estimatedEdge==null?animate:progressMotion, inset,
+      _geometry??_OperationOutlineGeometry(),lightweight);
 }
 
 class AutoProgressMotion extends StatefulWidget {
@@ -573,8 +639,12 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
   bool foreground = true, motionEnabled = true;
   double revealTarget = 0;
   final outlineGeometry=_OperationOutlineGeometry();
+  final frameProbe=_OperationFrameProbe((s)=>_lastAutoFrames=s);
   late final _SteadyEdge edge=_SteadyEdge(this,onFinished:notifyFinish);
-  bool get animate => foreground && motionEnabled && !widget.conserve;
+  // Thermal/RAM/power budgets limit decorative effects, not the essential
+  // progress clock. Only accessibility, lifecycle or TickerMode suppress it.
+  bool get progressMotion => foreground && motionEnabled;
+  bool get animate => progressMotion && !widget.conserve;
 
   @override
   void initState() {
@@ -618,6 +688,8 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
   }
 
   void sync({bool retime=false,bool reviseEdge=true}) {
+    frameProbe.sync((widget.active||widget.finishing)&&progressMotion,
+      View.of(context).display.refreshRate,lightweight:widget.conserve);
     final unknown = widget.active && widget.fraction == null;
     if (animate && unknown) {
       if (!flow.isAnimating) flow.repeat();
@@ -627,14 +699,14 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
     final target = widget.active
         ? (widget.fraction ?? 0.0).clamp(0.0, 1.0).toDouble() : 0.0;
     _retargetProgress(reveal,target,retime?-1:revealTarget,
-        animate: animate && widget.active && !unknown,
+        animate: progressMotion && widget.active && !unknown,
         expectedInterval:widget.expectedInterval);
     revealTarget = target;
     if(widget.finishing){
-      if(animate&&edge.started)edge.finish();
+      if(progressMotion&&edge.started)edge.finish();
       else{edge.reset(1);notifyFinish();}
     }else if(widget.active&&widget.estimatedRemaining!=null){
-      if(!animate)edge.reset(target);
+      if(!progressMotion)edge.reset(target);
       else if(!edge.started||reviseEdge)edge.revise(widget.estimatedRemaining!);
     }else if(!widget.active)edge.reset();
   }
@@ -651,6 +723,7 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    frameProbe.stop();
     reveal.dispose();
     flow.dispose();
     edge.dispose();
@@ -660,30 +733,30 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
   @override
   Widget build(BuildContext context) => widget.builder(context,
       AutoProgressVisuals(reveal,flow,animate,widget.fraction==null,outlineGeometry,
-        (widget.active||widget.finishing)&&widget.estimatedRemaining!=null&&animate?
-          edge.animation:null));
+        (widget.active||widget.finishing)&&widget.estimatedRemaining!=null&&progressMotion?
+          edge.animation:null,progressMotion,widget.conserve));
 }
 
 class _AutoOutlinePainter extends CustomPainter {
   final Animation<double> progress, flow;
   final Color color, track;
-  final bool sweep, animate;
+  final bool sweep, animate,lightweight;
   final double inset;
   final _OperationOutlineGeometry geometry;
   _AutoOutlinePainter(this.progress,this.flow,this.color,this.track,
-      this.sweep,this.animate,this.inset,this.geometry)
+      this.sweep,this.animate,this.inset,this.geometry,this.lightweight)
       : super(repaint: sweep && animate ? flow : progress);
 
   @override
   void paint(Canvas canvas, Size size) => _paintOperationOutline(canvas, size,
       geometry:geometry,progress: progress.value, flow: flow.value, color: color, track: track,
-      sweep: sweep, animate: animate, staticSweep: true, inset: inset);
+      sweep: sweep, animate: animate, staticSweep: true, inset: inset,lightweight:lightweight);
 
   @override
   bool shouldRepaint(_AutoOutlinePainter old) =>
       progress != old.progress || flow != old.flow || color != old.color ||
       track != old.track || sweep != old.sweep || animate != old.animate ||
-      inset != old.inset;
+      inset != old.inset||lightweight!=old.lightweight;
 }
 
 

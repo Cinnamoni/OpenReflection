@@ -471,23 +471,29 @@ void main() {
       for(final size in [const Size(390,520),const Size(393,524)]){
         final canvas=_OutlineCanvas();
         painter.paint(canvas,size);
-        expect(canvas.paths,lessThanOrEqualTo(7));
-        expect(canvas.paths,greaterThanOrEqualTo(5));
+        expect(canvas.paths,phase==app.TransferPhase.sending?3:4);
         expect(canvas.circles,1);
         expect(canvas.blurred,0);
+        final light=_OutlineCanvas();
+        app.TransferOutlinePainter(phase,progress,flow,Colors.deepPurpleAccent,
+          Colors.black,true,lightweight:true).paint(light,size);
+        expect(light.paths,canvas.paths-1);
+        expect(light.circles,1);expect(light.blurred,0);
       }
     }
   });
 
-  testWidgets('Transfer edge keeps its own continuous clock through acknowledgements and commit',(tester)async{
+  for(final conserve in [false,true]){
+  testWidgets('Transfer edge keeps its own continuous clock through acknowledgements and commit (conserve=$conserve)',(tester)async{
     final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
     var current=state('Sending photo',10);
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async=>current);
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
-    await tester.pumpWidget(MaterialApp(home:app.Review(png,'Review photo',hardware:'skipper')));
+    await tester.pumpWidget(MaterialApp(home:app.Review(png,'Review photo',hardware:'skipper',conserveMotion:conserve)));
     await tester.pumpAndSettle();await tester.tap(find.text('Send to Skipper'));await tester.pump();
     app.TransferOutlinePainter painter()=>tester.widget<CustomPaint>(find.byKey(const ValueKey('transfer-outline'))).painter! as app.TransferOutlinePainter;
+    expect(painter().lightweight,conserve);
     final edge=painter().estimatedProgress!;
     await tester.pump(const Duration(milliseconds:90));
     final a=edge.value;
@@ -498,7 +504,12 @@ void main() {
     expect(painter().estimatedProgress,same(edge));
     expect(b,greaterThan(a));
     expect(b,lessThan(.1),reason:'A 30-point report must not teleport the edge.');
-    await tester.pump(const Duration(milliseconds:90));
+    for(var i=0;i<10;i++){
+      final previous=edge.value;
+      await tester.pump(const Duration(microseconds:8333));
+      expect(edge.value,greaterThan(previous));
+      expect(edge.value-previous,lessThan(.001));
+    }
     expect(edge.value,greaterThan(b));
     current=state('Waiting for the frame',99);
     await tester.pump(const Duration(milliseconds:180));await tester.pump();
@@ -511,5 +522,6 @@ void main() {
     expect(tester.takeException(),isNull);
   });
 
+  }
 }
 

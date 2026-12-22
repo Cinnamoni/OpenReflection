@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -198,11 +199,15 @@ void main() {
     expect(visuals.progress.value, correction);
     update(() { conserve = true; fraction = .95; });
     await tester.pump();
+    expect(visuals.animate,isFalse);
+    expect(visuals.progressMotion,isTrue);
+    expect(visuals.progress.value,correction);
+    await tester.pump(const Duration(milliseconds:600));
     expect(displayed(), 95);
     expect(visuals.progress.value, .95);
   });
 
-  for (final setting in ['reduced motion', 'power saving', 'ticker disabled']) {
+  for (final setting in ['reduced motion', 'ticker disabled']) {
     testWidgets('Auto uses static progress with $setting', (tester) async {
       double? fraction;
       late StateSetter update;
@@ -214,7 +219,7 @@ void main() {
             child: StatefulBuilder(builder: (context, setState) {
               update = setState;
               return app.AutoProgressMotion(active: true, run: 1,
-                fraction: fraction, conserve: setting == 'power saving',
+                fraction: fraction, conserve: false,
                 builder: (context, v) {
                   visuals = v;
                   return v.bar(label: 'Auto progress');
@@ -435,6 +440,55 @@ void main() {
     expect(edge.value,1);expect(finishes,1);
     update(()=>finishing=false);await tester.pumpAndSettle();
     expect(visuals.estimatedEdge,isNull);
+  });
+
+  testWidgets('Auto keeps the same edge clock through thermal and power-budget changes at 120 Hz',(tester)async{
+    var conserve=false;
+    var fraction=.0;
+    late StateSetter update;
+    late app.AutoProgressVisuals visuals;
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:StatefulBuilder(builder:(_,setState){
+      update=setState;
+      return app.AutoProgressMotion(active:true,run:1,fraction:fraction,
+        conserve:conserve,stage:600,estimatedRemaining:const Duration(seconds:30),
+        builder:(_,v){visuals=v;return v.percentage();}
+      );
+    }))));
+    await tester.pump();
+    final edge=visuals.estimatedEdge!;
+    await tester.pump(const Duration(seconds:3));
+    final start=edge.value;
+    update((){conserve=true;fraction=.46;});
+    await tester.pump();
+    expect(visuals.animate,isFalse);
+    expect(visuals.progressMotion,isTrue);
+    expect(visuals.lightweight,isTrue);
+    expect(visuals.estimatedEdge,same(edge));expect(edge.value,start);
+    // 120 Hz frame intervals, not 9 discrete native work updates.
+    for(var i=0;i<120;i++){
+      final before=edge.value;
+      await tester.pump(const Duration(microseconds:8333));
+      expect(edge.value,greaterThan(before));
+      expect(edge.value-before,lessThan(.001));
+    }
+    expect(edge.value,greaterThan(start+.02));
+    update(()=>conserve=false);await tester.pump();
+    expect(visuals.estimatedEdge,same(edge));
+    expect(visuals.animate,isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('Timing diagnostics use the actual display refresh budget',(){
+    final stats=app.OperationFrameStats(120,lightweight:true);
+    stats.observe(ui.FrameTiming(vsyncStart:1000,buildStart:2000,buildFinish:12000,
+      rasterStart:12000,rasterFinish:16000,rasterFinishWallTime:16000));
+    stats.observe(ui.FrameTiming(vsyncStart:20000,buildStart:30000,buildFinish:33000,
+      rasterStart:33000,rasterFinish:44000,rasterFinishWallTime:44000));
+    expect(stats.samples,2);
+    expect(stats.lateBuild,1);expect(stats.lateRaster,1);expect(stats.lateVsync,1);
+    expect(stats.maxBuild,10000);expect(stats.maxRaster,11000);
+    expect(stats.summary,contains('120 Hz'));
+    expect(stats.summary,contains('lightweight'));
   });
 
 }
