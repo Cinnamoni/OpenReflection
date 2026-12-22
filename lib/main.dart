@@ -36,6 +36,7 @@ part 'audition.dart';
 part 'calibration_wizard.dart';
 part 'updates.dart';
 part 'inspection.dart';
+part 'editor_options.dart';
 const bridge = MethodChannel('org.openreflection/studio');
 String tableBrightnessKey(int id)=>'Table brightness $id';
 bool isTableBrightness(String key)=>key.startsWith('Table brightness ');
@@ -139,6 +140,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   String openingProfile=_skipperBalanced;
   bool advanced=false,proEdit=false,confirmSend=false,openingTransfer=false;
   String sliderSection='Adjust';
+  // Session-only UI preferences; never part of an edit or renderer request.
+  final optionPanelOffsets=<String,double>{};
+  final optionPanelExpanded=<String,bool>{};
   Map<String,List<int>> get sliders=>{...adjustments,...details,'OLED lift':pro['OLED lift']!,if(proEdit||advanced)...pro};
   Future<void> studio({String? destination})async{
     await saveProject(flush:true);
@@ -1275,3 +1279,4 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
           ])))));
 }
+

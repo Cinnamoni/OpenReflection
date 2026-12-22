@@ -156,7 +156,12 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   String label(int id)=>optionName(widget.category,widget.names[id],widget.pro);
   String note(int id)=>optionDescription(widget.category,widget.names[id],derivativeBase:widget.derivativeBase);
   String query='';
-  bool compactTiles=false;
+  static final _viewPreferences=<String,int>{};
+  late int view=_viewPreferences[widget.category]??
+    (const ['Profile','Color','Dither'].contains(widget.category)?0:1);
+  bool get listTiles=>view==0;
+  bool get compactTiles=>view==2;
+  final search=TextEditingController();
   final cache=<int,Uint8List>{};
   final visible=<int,int>{};
   final queue=<int>[];
@@ -167,6 +172,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
 
   @override void dispose(){
     schedule?.cancel();
+    search.dispose();
     scroll.dispose();
     bridge.invokeMethod<void>('closeOptions');
     super.dispose();
@@ -290,6 +296,10 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     int rank(int id){
       final name=list[id] as String;
       if(group=='Recent')return recent.indexOf(name);
+      if(group=='All'&&curated){
+        if(id==widget.selected)return -30000;
+        if(id==widget.recommendation)return -20000;
+      }
       if(starred(id))return -10000+stars.indexOf(name);
       if(profiles)return _profiles.indexOf(name);
       if(widget.category=='Dither')return finishRank(name,id);
@@ -312,16 +322,26 @@ class _OptionBrowserState extends State<_OptionBrowser>{
           Expanded(child:Text(tr(title),style:Theme.of(context).textTheme.titleLarge)),
           if(widget.allowAudition)IconButton(tooltip:tr('Try options live'),
             icon:const Icon(Icons.slideshow_outlined),onPressed:()=>Navigator.pop(context,-2)),
-          IconButton(tooltip:tr('Thumbnail size'),icon:Icon(compactTiles?Icons.grid_view_outlined:Icons.apps),
-            onPressed:()=>setState(()=>compactTiles=!compactTiles)),
+          PopupMenuButton<int>(tooltip:tr('Thumbnail size'),initialValue:view,
+            icon:Icon(listTiles?Icons.view_list_outlined:compactTiles?Icons.grid_view_outlined:Icons.apps),
+            onSelected:(next){
+              if(scroll.hasClients)scroll.jumpTo(0);
+              setState((){view=next;_viewPreferences[widget.category]=next;});
+            },itemBuilder:(_)=>[
+              PopupMenuItem(value:0,child:Text(tr('List view'))),
+              PopupMenuItem(value:1,child:Text(tr('Large thumbnails'))),
+              PopupMenuItem(value:2,child:Text(tr('Compact thumbnails'))),
+            ]),
         ]),
         if(looks)TextButton.icon(onPressed:()=>Navigator.pop(context,-1),
           icon:const Icon(Icons.add_circle_outline),label:const Text('Save current look')),
         if(!compact&&list.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),
           child:Align(alignment:Alignment.centerLeft,child:Text(tr('Tap to apply · Hold to enlarge'),
             style:Theme.of(context).textTheme.bodySmall))),
-        if(list.length>9||personal)Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(
+        if(list.length>9||personal)Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(controller:search,
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),hintText:tr('Search options'),
+            suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const Icon(Icons.clear),
+              onPressed:(){search.clear();if(scroll.hasClients)scroll.jumpTo(0);setState(()=>query='');}),
             filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
           onChanged:(s){
@@ -335,9 +355,14 @@ class _OptionBrowserState extends State<_OptionBrowser>{
               selectedColor:_accentInk,labelStyle:TextStyle(color:group==g?_onAccent:_primaryText),
               onSelected:(_)=>filter(g)))])),
         Expanded(child:ids.isEmpty?Center(child:Padding(padding:const EdgeInsets.all(16),
-          child:Text(looks&&list.isEmpty?'Save your first look to preview it on any photo.':
-            query.isNotEmpty?'No matching options':group=='Favourites'?'Tap the heart on an option to save it here.':'No recent choices yet.',
+          child:Text(tr(looks&&list.isEmpty?'Save your first look to preview it on any photo.':
+            query.isNotEmpty?'No matching options':group=='Favourites'?'Tap the heart on an option to save it here.':'No recent choices yet.'),
             textAlign:TextAlign.center))):
+          listTiles?ListView.separated(key:const ValueKey('option-list'),controller:scroll,
+            padding:const EdgeInsets.fromLTRB(12,8,12,24),
+            keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,cacheExtent:100,
+            itemCount:ids.length,separatorBuilder:(_,__)=>const SizedBox(height:8),
+            itemBuilder:(_,i){final id=ids[i];return _OptionTile(key:ValueKey(id),owner:this,id:id);}) :
           LayoutBuilder(builder:(_,box){
             final scale=MediaQuery.textScalerOf(context).scale(13)/13;
             final visual=const ['Profile','Color','Dither'].contains(widget.category);
@@ -377,6 +402,26 @@ class _OptionTileState extends State<_OptionTile>{
     final bytes=sheet.cache[id];
     final name=sheet.label(id);
     final note=sheet.compactTiles?'':sheet.note(id);
+    if(sheet.listTiles)return Semantics(selected:selected,button:true,
+      child:Material(color:selected?_lilacWash:highContrast?surface:_interactive,
+        shape:RoundedRectangleBorder(borderRadius:_cardRadius,
+          side:BorderSide(color:selected?_accentInk:_hairline,width:selected||highContrast?2:1)),
+        clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),
+          child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[
+            SizedBox(width:72,height:96,child:ClipRRect(borderRadius:BorderRadius.circular(10),
+              child:bytes!=null?Image.memory(bytes,fit:BoxFit.fill,filterQuality:FilterQuality.low,excludeFromSemantics:true):
+                sheet.failed.contains(id)?const Center(child:Icon(Icons.broken_image_outlined)):const _LoadingTile())),
+            const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(name,style:_cardTitle.copyWith(color:selected?_accentInk:_primaryText)),
+              if(selected||sheet.widget.recommendation==id)Padding(padding:const EdgeInsets.only(top:3),
+                child:Text(tr(selected?'Selected':'Recommended'),style:TextStyle(color:_accentInk,fontSize:13))),
+              if(note.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),
+                child:Text(note,style:_cardDetail.copyWith(color:_secondaryText))),
+            ])),
+            if(sheet.personal)IconButton(tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
+              onPressed:(){if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();sheet.toggle(id);},
+              icon:Icon(sheet.starred(id)?Icons.favorite:Icons.favorite_border,color:_accentInk)),
+          ])))));
     return Semantics(selected:selected,button:true,
       child:Material(clipBehavior:Clip.antiAlias,color:selected?_lilacWash:highContrast?surface:_interactive,
         shape:RoundedRectangleBorder(borderRadius:_cardRadius,
@@ -417,3 +462,4 @@ class _OptionTileState extends State<_OptionTile>{
           ]))));
   }
 }
+

@@ -418,11 +418,9 @@ void main(){
     expect(pro,isTrue);expect(last,beforeMode);
     await press(find.text('Dither'));await press(find.byTooltip('Dither options'));
     expect(find.text('Viewing distance'),findsNothing);
-    // The damping and sharpening switches can push this row below the fold.
-    await tester.scrollUntilVisible(find.text('Smart strength'),120,
-      scrollable:find.descendant(of:find.byType(BottomSheet),matching:find.byType(Scrollable)).last);
-    await tester.pumpAndSettle();
-    expect(find.text('Smart strength'),findsOneWidget);
+    // Automatic has no adjustable smart strength; unsupported controls are hidden.
+    expect(find.text('Smart strength'),findsNothing);
+    expect(find.byKey(const ValueKey('option-slider-Strength')),findsOneWidget);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await press(find.byTooltip('Undo'));expect(last['fill'],0);
     // Home is available directly in the editor, without pressing Done.
@@ -540,6 +538,15 @@ void main(){
     Future<void> options(String name)async{
       await tester.tap(find.byTooltip('$name options'));await tester.pumpAndSettle();
     }
+    Future<void> panelTap(String text,String group)async{
+      final list=find.byKey(ValueKey('option-panel-$group'));
+      final item=find.text(text);
+      if(item.hitTestable().evaluate().isEmpty){
+        await tester.scrollUntilVisible(item,180,scrollable:find.descendant(of:list,matching:find.byType(Scrollable)).first);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(item.last);await tester.pumpAndSettle();
+    }
     expect(find.byKey(const ValueKey('home-choose-photo')),findsOneWidget);
     expect(find.byKey(const ValueKey('home-create-collage')),findsOneWidget);
     expect(find.text('No recent projects'),findsOneWidget);
@@ -598,7 +605,27 @@ void main(){
     await compactControls();
     thumbs.clear();await tap('Profile');await options('Profile');
     expect(find.text('Ideas'),findsNothing);
-    await tap('Image type');
+    // Profile, colour and dithering options share a single sheet. Switching
+    // between them alone does not mutate the current edit or render a proof.
+    final beforePanel=Map.of(last),beforePanelFinals=finals;
+    await tester.tap(find.byKey(const ValueKey('option-tab-Color')));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('option-choice-Color')),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('option-tab-Dither')));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('option-choice-Dither')),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('option-tab-Looks')));await tester.pumpAndSettle();
+    expect(last,beforePanel);expect(finals,beforePanelFinals);
+    final inlineBrightness=find.byKey(const ValueKey('option-slider-Brightness'));
+    await tester.scrollUntilVisible(inlineBrightness,160,
+      scrollable:find.descendant(of:find.byKey(const ValueKey('option-panel-Looks')),matching:find.byType(Scrollable)).first);
+    await tester.drag(inlineBrightness,const Offset(35,0));await tester.pumpAndSettle();
+    expect(last['Brightness'],isNot(beforePanel['Brightness']));
+    expect({...last,'Brightness':beforePanel['Brightness']},beforePanel);
+    await tester.ensureVisible(find.byTooltip('Brightness · Reset'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Brightness · Reset'));await tester.pumpAndSettle();
+    expect(last,beforePanel);
+    await tester.scrollUntilVisible(find.byKey(const ValueKey('option-choice-Profile')),-180,
+      scrollable:find.descendant(of:find.byKey(const ValueKey('option-panel-Looks')),matching:find.byType(Scrollable)).first);
+    await tester.tap(find.byKey(const ValueKey('option-choice-Profile')));await tester.pumpAndSettle();
     final beforeBrowse=finals;
     expect(thumbs.isNotEmpty,true);
     expect(thumbs.length,lessThan(25));
@@ -612,6 +639,7 @@ void main(){
     await tap('Back');
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(finals,beforeBrowse);expect(last['Profile'],0);
+    await tester.tap(find.byKey(const ValueKey('option-done')));await tester.pumpAndSettle();
     final old=Map.of(last);
     // Live audition is temporary and uses the same native option-preview recipe.
     await tap('Classic');
@@ -623,7 +651,7 @@ void main(){
     await tap('Cancel');
     expect(last,old);expect(finals,beforeBrowse);
     nativeProofs=true;
-    await options('Profile');await tap('Try options live');await tap('Anime Classic');
+    await options('Profile');await tester.tap(find.byTooltip('Try options live'));await tester.pumpAndSettle();await tap('Anime Classic');
     expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==901),findsOneWidget);
     final auditionSession=proofRequests.last['proofSession'];
     await tap('Apply');
@@ -657,7 +685,7 @@ void main(){
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await compactControls();
     expect(jsonDecode(shelf)['stars/Profile'],isEmpty);
-    await options('Profile');await tap('Saved looks');
+    await options('Profile');await panelTap('Saved looks','Looks');
     expect(find.textContaining('Save your first'),findsOneWidget);
     await tap('Save current look');
     await tester.enterText(find.byType(TextField),'My look');
@@ -667,7 +695,7 @@ void main(){
     expect(bank['My look'].containsKey('fill'),false);
     bank['Legacy']={...bank['My look'],'Profile':1,'Brightness':13,'fill':0,'Border':50};
     savedLooks=jsonEncode(bank);
-    await options('Profile');await tap('Saved looks');
+    await options('Profile');await panelTap('Saved looks','Looks');
     expect(thumbs.last['previewWidth'],120);
     await tester.longPress(find.text('Legacy'));await tester.pumpAndSettle();
     expect(thumbs.last['previewWidth'],600);
@@ -683,7 +711,7 @@ void main(){
     await tester.tap(find.byTooltip('Redo'));await tester.pumpAndSettle();
     expect(last['Brightness'],13);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
-    await options('Profile');await tap('Saved looks');await tap('Legacy');
+    await options('Profile');await panelTap('Saved looks','Looks');await tap('Legacy');
     expect(last['Profile'],1);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last,old);
@@ -899,9 +927,8 @@ void main(){
     await tap('Atkinson');await tap('Regional Diffusion');
     expect(last['Dither'],2);
     await tap('Regional Diffusion');
-    if(find.text('Adaptive Screen').evaluate().isEmpty){
-      await tester.drag(find.byType(GridView),const Offset(0,-260));
-      await tester.pumpAndSettle();
+    if(find.text('Adaptive Screen').hitTestable().evaluate().isEmpty){
+      await tester.enterText(find.byType(TextField),'Adaptive Screen');await tester.pumpAndSettle();
     }
     await tap('Adaptive Screen');
     expect(last['Dither'],3);expect(last['PC-98'],0);
@@ -912,7 +939,8 @@ void main(){
     await tester.tap(find.byTooltip('Tools'));await tester.pumpAndSettle();
     await tap('Switch to Pro Edit');
     await tap('Color');await options('Color');
-    await tap('Mixer');
+    await panelTap('Advanced colour','Color');
+    await panelTap('Mixer','Color');
     await tester.tap(find.byType(Image).last);await tester.pumpAndSettle();
     expect(find.text('Magenta'),findsOneWidget);
     await tester.drag(find.byType(Slider).first,const Offset(48,0));await tester.pumpAndSettle();
@@ -1055,3 +1083,4 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 }
+

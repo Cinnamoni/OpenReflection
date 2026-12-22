@@ -74,6 +74,10 @@ extension _Navigation on _StudioState {
   }
 
   Future<void> editorMenu(String group)async{
+    if(const ['Looks','Color','Dither'].contains(group)){
+      await editorOptions(group);
+      return;
+    }
     final general=group=='Tools';
     final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,sheetAnimationStyle:_sheetMotion(context),
@@ -223,3 +227,4 @@ extension _Navigation on _StudioState {
       ]),]))));
   });
 }
+
