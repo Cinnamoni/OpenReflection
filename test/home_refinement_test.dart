@@ -14,7 +14,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
+  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,bool saveProjectSucceeds=true,String? photoPickFailure,String? photoSourceFailure}){
     calls.clear();
     var currentCode=code??(nb?'nb':'en');
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
@@ -76,7 +76,8 @@ void main(){
       if(call.method=='inkProof'&&pinReadFails)throw PlatformException(code:'pin_read_failed');
       if(call.method=='draft')return {'texture':22};
       if(call.method=='render')return {'texture':33,'thumb':png};
-      if(call.method=='saveProject')return true;
+      if(call.method=='saveProject')return saveProjectSucceeds;
+      if(call.method=='releaseSource')return true;
       if(call.method=='removeProject'){
         final ok=removeProjectSucceeds&&call.arguments!=rejectProjectDelete;
         if(ok)deletedProjects.add(call.arguments as String);
@@ -382,6 +383,29 @@ void main(){
     await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
     final save=calls.where((c)=>c.method=='saveProject').last.arguments as Map;
     expect(jsonDecode(save['state'])['pin'],isNotNull);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Home releases only the saved working source and can reopen it',(tester)async{
+    size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
+    expect(PaintingBinding.instance.imageCache.maximumSizeBytes,32*1024*1024);
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Home'));await tester.pumpAndSettle();
+    final released=calls.indexWhere((c)=>c.method=='releaseSource');
+    expect(released,greaterThan(calls.indexWhere((c)=>c.method=='saveProject')));
+    expect(calls[released].arguments,1);
+    expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Home does not release the source when saving fails',(tester)async{
+    size(tester,const Size(390,844));mock(saveProjectSucceeds:false);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Home'));await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='releaseSource'),isEmpty);
+    expect(find.text('Done'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
   testWidgets('A confirmed project deletion stays removed even when refresh fails',(tester)async{

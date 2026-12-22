@@ -8,8 +8,12 @@ final class PreviewCache {
     final CommonPrepMemo common=new CommonPrepMemo();
     final SkipperFallbackMemo skipper=new SkipperFallbackMemo();
     PreviewCache(){this(2880000);}
-    PreviewCache(int budget){memo=new RasterMemo(budget);}
-    PreviewCache(int budget,int entries){memo=new RasterMemo(budget,entries);}
+    PreviewCache(int budget){this(budget,16);}
+    PreviewCache(int budget,int entries){this(budget,entries,true);}
+    final boolean keepPrepared;
+    PreviewCache(int budget,int entries,boolean keepPrepared){
+        memo=new RasterMemo(budget,entries);this.keepPrepared=keepPrepared;
+    }
     String geometry,preparedKey;
     int[] pixels,prepared;
     boolean hit;
@@ -30,7 +34,13 @@ final class PreviewCache {
     }
     final AutoSourceMemo auto=new AutoSourceMemo();
     void releaseScratch(){scratch=null;common.clear();skipper.clear();auto.clear();}
-    String key(Main.State v,boolean correct,int[] paper){
+    // Only the owning lane may drop crop/prepared arrays. Memory callbacks
+    // and session changes enqueue this operation after any active render.
+    void discardBuffers(){
+        geometry=null;pixels=null;preparedKey=null;prepared=null;hit=false;releaseScratch();
+    }
+    void forgetSource(){discardBuffers();memo.clear();}
+    String key(Look v,boolean correct,int[] paper){
         return Arrays.asList(v.profile,v.pc,v.filter,v.sat,v.contrast,v.bright,
             Arrays.toString(v.bands),Arrays.toString(v.mixer),v.sharp,v.clarity,v.texture,v.textureAmount,
             v.ev,v.curve,v.range,v.wr,v.wg,v.wb,v.lightCurve,correct,Arrays.toString(paper)).toString();

@@ -436,7 +436,7 @@ public final class FlutterHome extends TransferHost {
         case "projects":return new Projects(getFilesDir()).list(!Boolean.TRUE.equals(m.arguments));
         case "projectThumb":return new Projects(getFilesDir()).thumbnail((String)m.arguments);
         case "saveProject":{
-            if(val(m,"epoch")!=sourceEpoch)return false;
+            if(source==null||val(m,"epoch")!=sourceEpoch)return false;
             Projects projects=new Projects(getFilesDir());
             String id=m.argument("id");
             boolean added=!projects.file(id,".json").exists();
@@ -701,9 +701,21 @@ public final class FlutterHome extends TransferHost {
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),721);
                 } catch(Exception e){picker=null;result.error("picker",e.toString(),null);}
                 break;
-            case "source":
-                if(source==null){result.success(null);break;}
-                result.success(Arrays.asList(hasSourceTexture?surfaces[0].id():-1L,source.getWidth(),source.getHeight(),sourceEpoch));break;
+            case "source":{
+                Bitmap input=source;
+                if(input==null){result.success(null);break;}
+                result.success(Arrays.asList(hasSourceTexture?surfaces[0].id():-1L,input.getWidth(),input.getHeight(),sourceEpoch));break;
+            }
+            case "releaseSource":{
+                int epoch=((Number)call.arguments).intValue();
+                worker.execute(()->{
+                    boolean released=releaseEditorSource(epoch);
+                    runOnUiThread(()->{
+                        if(released&&source==null&&!isDestroyed())resetEditorSurfaces();
+                        result.success(released);
+                    });
+                });break;
+            }
             case "snapshot":
                 submit(result,()->{
                     byte[] bytes=target(false);
@@ -716,7 +728,15 @@ public final class FlutterHome extends TransferHost {
                 });break;
             case "invalidate":revision++;optionWorker.cancelAll();drafts.cancelAll();result.success(null);break;
             case "cancelIdeas":optionWorker.cancelPrefix("ideas");result.success(null);break;
-            case "closeOptions":optionEpoch++;optionWorker.cancelAll();result.success(null);break;
+            case "closeOptions":
+                optionEpoch++;optionWorker.cancelAll();
+                optionWorker.maintain(()->{
+                    releaseOptionBuffers(false);
+                    // Full-size proof rasters are cheap to reconstruct compared
+                    // with retaining the entire native Auto/lab working set.
+                    labCache.memo.clear();
+                });
+                result.success(null);break;
             case "closeProofTextures":{
                 String prefix="proof/"+(String)call.arguments+"/";
                 optionWorker.cancelPrefix(prefix);
@@ -899,7 +919,12 @@ public final class FlutterHome extends TransferHost {
         FrameTools.superseded.set(()->ticket!=revision);
         try{return computePreview(m,ticket,width,input,false,null);}
         catch(CancellationException cancelled){return null;}
-        finally{FrameTools.superseded.remove();}
+        finally{
+            FrameTools.superseded.remove();
+            // Native final rendering is infrequent; don't leave a second
+            // 7.68 MB working raster behind once the texture is published.
+            if(width==1200)finalCache.releaseScratch();
+        }
     }
     // The option scheduler serializes all Auto requests. Never retain bitmaps.
     private final Map<List<?>,Object> scores=Collections.synchronizedMap(
@@ -1102,9 +1127,11 @@ public final class FlutterHome extends TransferHost {
                 return bytes.toByteArray();
             }
             try{
-                if(surfaces[slot]==null)throw new IllegalStateException();
-                surfaces[slot].draw(proof,width,height);
-                output.put("texture",surfaces[slot].id());
+                PreviewSurface surface=surfaces[slot];
+                if(ticket!=revision)return null;
+                if(surface==null)throw new IllegalStateException();
+                surface.draw(proof,width,height);
+                output.put("texture",surface.id());
             }catch(RuntimeException unavailable){
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
                 proof.compress(Bitmap.CompressFormat.PNG,100,bytes);
@@ -1143,25 +1170,78 @@ public final class FlutterHome extends TransferHost {
     private io.flutter.view.TextureRegistry textureRegistry;
     // Created and released on the platform thread, separate from editor surfaces.
     private final Map<String,PreviewSurface> proofSurfaces=new HashMap<>();
-    private final PreviewCache labCache=new PreviewCache();
-    private final PreviewCache optionCache=new PreviewCache(4200000,96),tileCache=new PreviewCache(2880000,128),screenCache=new PreviewCache(2880000,96);
+    private final PreviewCache labCache=new PreviewCache(1920000,2);
+    private final PreviewCache optionCache=new PreviewCache(1440000,48),
+        tileCache=new PreviewCache(960000,96),screenCache=new PreviewCache(960000,64);
     private final PreviewScheduler drafts=new PreviewScheduler();
     private final PreviewSurface[] surfaces=new PreviewSurface[4];
-    private final PreviewCache finalCache=new PreviewCache(7680000),quickCache=new PreviewCache(1440000);
+    // Keep only two packed native proofs and the unedited crop. Avoid a
+    // separate native prepared copy; option lanes still memoize preparation.
+    private final PreviewCache finalCache=new PreviewCache(1920000,2,false),
+        quickCache=new PreviewCache(720000,3);
     private volatile boolean hasSourceTexture;
     private volatile int sourceEpoch;
-    private final PreviewCache mediumCache=new PreviewCache(),smallCache=new PreviewCache();
+    private final PreviewCache mediumCache=new PreviewCache(360000,6),smallCache=new PreviewCache(115200,12);
+    private void releaseOptionBuffers(boolean newSource){
+        for(PreviewCache cache:new PreviewCache[]{labCache,optionCache,tileCache,screenCache}){
+            if(newSource)cache.forgetSource();else cache.discardBuffers();
+        }
+    }
+    private void releaseDraftBuffers(boolean newSource){
+        for(PreviewCache cache:new PreviewCache[]{quickCache,mediumCache,smallCache}){
+            if(newSource)cache.forgetSource();else cache.discardBuffers();
+        }
+    }
     private void replaceSource(Bitmap next){
         revision++;optionEpoch++;optionWorker.cancelAll();sourceEpoch++;
         source=next;approved=null;ready=-1;hasSourceTexture=false;
         drafts.cancelAll();scores.clear();lastLook=null;approvedGeometry=null;analysis=null;
-        for(PreviewCache cache:previewCaches())cache.auto.clear();
+        // replaceSource runs on the final worker. The other two lanes may
+        // still be finishing a cancelled request that owns the old arrays.
+        finalCache.forgetSource();
+        drafts.maintain(()->releaseDraftBuffers(true));
+        optionWorker.maintain(()->releaseOptionBuffers(true));
         if(surfaces[0]!=null)try{
             float factor=Math.min(1,1600f/Math.max(next.getWidth(),next.getHeight()));
             surfaces[0].draw(next,Math.max(1,Math.round(factor*next.getWidth())),Math.max(1,Math.round(factor*next.getHeight())));
             hasSourceTexture=true;
         }catch(RuntimeException unavailable){hasSourceTexture=false;}
     }
+    // Called on the final worker only, after the Dart editor has flushed its
+    // project. A delayed release must never discard a newly opened source.
+    private boolean releaseEditorSource(int epoch){
+        if(epoch!=sourceEpoch)return false;
+        revision++;sourceEpoch++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();
+        source=null;hasSourceTexture=false;approved=null;ready=-1;
+        lastLook=null;approvedGeometry=null;analysis=null;scores.clear();auxiliary=null;
+        finalCache.forgetSource();
+        discardDerivedTables();
+        drafts.maintain(()->releaseDraftBuffers(true));
+        optionWorker.maintain(()->{
+            releaseOptionBuffers(true);
+            for(int i=0;i<4;i++)lab.set(i,null);
+        });
+        // Active jobs have their own Bitmap references. Let the runtime free
+        // the old source after they finish instead of recycling it in use.
+        return true;
+    }
+    // SurfaceTexture buffers are graphics memory, independent of Java arrays.
+    // Release them on the platform thread and recreate empty texture entries.
+    private void resetEditorSurfaces(){
+        for(PreviewSurface old:proofSurfaces.values())closePreview(old);
+        proofSurfaces.clear();
+        for(int i=0;i<surfaces.length;i++){
+            PreviewSurface old=surfaces[i];surfaces[i]=null;
+            closePreview(old);
+            if(textureRegistry!=null)try{surfaces[i]=new PreviewSurface(textureRegistry);}
+            catch(RuntimeException unavailable){/* PNG fallback */}
+        }
+    }
+    private static void closePreview(PreviewSurface surface){
+        if(surface!=null)try{surface.close();}
+        catch(RuntimeException unavailable){/* Engine may already be detached. */}
+    }
+    private synchronized void discardDerivedTables(){tables=null;}
     private volatile boolean constrained,memoryPressure;
     private long nextBudgetCheck;
     private boolean refreshBudget(){
@@ -1183,11 +1263,24 @@ public final class FlutterHome extends TransferHost {
     }
     @Override public void onTrimMemory(int level){
         super.onTrimMemory(level);
-        if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW){
-            scores.clear();memoryPressure=true;constrained=true;RenderWorkers.budget(true);
-        }
         if(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
-            for(PreviewCache cache:previewCaches()){cache.releaseScratch();cache.memo.trim(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);}
+            trimPreviews(level>=android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);
+    }
+    @Override public void onLowMemory(){
+        super.onLowMemory();
+        trimPreviews(true);
+    }
+    private void trimPreviews(boolean severe){
+        scores.clear();memoryPressure=true;constrained=true;RenderWorkers.budget(true);
+        // Packed-raster caches are synchronized and can be trimmed immediately.
+        for(PreviewCache cache:previewCaches())cache.memo.trim(severe);
+        // Crop/working arrays must instead be released by their owning lane.
+        if(!worker.isShutdown())worker.execute(()->{
+            finalCache.discardBuffers();
+            if(severe)discardDerivedTables();
+        });
+        drafts.maintain(()->releaseDraftBuffers(false));
+        optionWorker.maintain(()->releaseOptionBuffers(false));
     }
     @Override protected void onResume(){
         super.onResume();
@@ -1198,8 +1291,11 @@ public final class FlutterHome extends TransferHost {
         });
     }
     @Override protected void onDestroy(){
-        revision++;optionEpoch++;optionWorker.close();drafts.close();
-        worker.execute(()->{if(book!=null)book.close();});worker.shutdown();
+        revision++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();
+        optionWorker.maintain(()->releaseOptionBuffers(true));
+        drafts.maintain(()->releaseDraftBuffers(true));
+        optionWorker.close();drafts.close();
+        worker.execute(()->{source=null;approved=null;finalCache.forgetSource();if(book!=null)book.close();});worker.shutdown();
         for(PreviewSurface s:proofSurfaces.values())s.close();
         proofSurfaces.clear();
         for(PreviewSurface s:surfaces)if(s!=null)s.close();
