@@ -17,8 +17,9 @@ class _ColourComparisonState extends State<ColourComparison>{
   List<int> get available=>[for(int i=0;i<widget.names.length;i++)if(widget.names[i].isNotEmpty)i];
   @override void initState(){
     super.initState();
-    final standard=widget.names.indexOf('Standard'),current=widget.settings['Color']!.toInt();
-    a=standard>=0?standard:available.first;
+    final standard=widget.names.indexOf('Standard'),skipper=widget.names.indexOf('Skipper');
+    final current=widget.settings['Color']!.toInt();
+    a=standard>=0?standard:skipper>=0?skipper:available.first;
     final cel=widget.names.indexOf('Cel Colour');
     b=available.contains(current)&&current!=a?current:cel>=0&&cel!=a?cel:available.firstWhere((id)=>id!=a,orElse:()=>a);
     refresh();
