@@ -129,7 +129,7 @@ class _CrystalFlight extends CustomPainter {
       ((t-start)/(end-start)).clamp(0.0,1.0).toDouble();
 
   void _butterfly(Canvas canvas, Offset position, double width,
-      double angle, double fold, {bool hero = false}) {
+      double angle, double fold, {bool hero = false, double bias = 0}) {
     if (width < .5) return;
     canvas.save();
     canvas.translate(position.dx, position.dy);
@@ -137,18 +137,28 @@ class _CrystalFlight extends CustomPainter {
     canvas.scale(width / 956);
     for (var side = 0; side < 2; side++) {
       canvas.save();
+      final individualFold=(fold+(side==0?bias:-bias)).clamp(0.0,1.42).toDouble();
       if (hero) {
         canvas.transform((Matrix4.identity()
           ..setEntry(3,2,.00048)
-          ..rotateY((side == 0 ? 1.0 : -1.0) * fold)).storage);
+          ..rotateY((side == 0 ? 1.0 : -1.0) * individualFold)).storage);
       } else {
         // Small butterflies need only a planar wingbeat at this scale.
-        canvas.scale(math.cos(fold).clamp(.25,1.0).toDouble(),1);
+        canvas.scale(math.cos(individualFold).clamp(.20,1.0).toDouble(),1);
       }
       canvas.drawPicture(_wings[side]);
       canvas.restore();
     }
     canvas.restore();
+  }
+
+  Offset _curve(Offset a,Offset b,Offset c,Offset d,double t){
+    final v=1-t;
+    return a*(v*v*v)+b*(3*v*v*t)+c*(3*v*t*t)+d*(t*t*t);
+  }
+  Offset _tangent(Offset a,Offset b,Offset c,Offset d,double t){
+    final v=1-t;
+    return (b-a)*(3*v*v)+(c-b)*(6*v*t)+(d-c)*(3*t*t);
   }
 
   @override void paint(Canvas canvas, Size size) {
@@ -215,42 +225,72 @@ class _CrystalFlight extends CustomPainter {
       final flight=Curves.easeInOutCubic.transform(_phase(elapsed,590,heroEnd-110));
       final morph=Curves.easeInCubic.transform(_phase(elapsed,heroEnd-110,heroEnd));
       final aim=tile(order.first).center;
-      final cycle=elapsed*StartupMosaicTimeline.heroWingHertz*2*math.pi/1000;
-      final p=Offset.lerp(Offset.lerp(origin,rest,approach)!,aim,flight)!+
-        Offset(unit*.48*math.sin(math.pi*flight),
-          -unit*.07*math.sin(math.pi*approach)+unit*.018*math.sin(cycle)*(1-morph));
+      // The hero climbs in a loose S, briefly banks, then homes in on
+      // the first pixel. Wingbeat, rise and roll have different phases.
+      final cycle=elapsed*StartupMosaicTimeline.heroWingHertz*2*math.pi/1000+
+        .28*math.sin(elapsed*.013);
+      final inbound=_curve(origin,origin+Offset(-unit*.08,-unit*.40),
+        rest+Offset(unit*.20,unit*.12),rest,approach);
+      final landing=_curve(rest,rest+Offset(unit*.57,-unit*.04),
+        aim+Offset(unit*.25,unit*.28),aim,flight);
+      final drift=unit*.024*(1-morph);
+      final p=(flight==0?inbound:landing)+Offset(drift*math.sin(elapsed*.014),
+        drift*math.sin(cycle)*.68);
       final width=(unit*(.66+.34*approach)*(1-flight)+tileSize*1.4*flight)*(1-morph);
-      final wings=StartupMosaicTimeline.wingFoldAt(elapsed,StartupMosaicTimeline.heroWingHertz,
-        amplitude:1.28)*(1-.35*morph);
-      _butterfly(canvas,p,width,.16*(1-approach)+.26*math.sin(2*math.pi*flight),
-        wings,hero:true);
+      final wings=1.28*(.5-.5*math.cos(cycle))*(1-.35*morph);
+      _butterfly(canvas,p,width,-.10+.32*math.sin(elapsed*.006)*(1-morph),
+        wings,hero:true,bias:.13*math.sin(elapsed*.016));
     }
 
-    // Stagger the small flights in serpentine row order, like a print pass.
-    // Deterministic paths arrive from alternating sides and do not jitter.
+    // Individual flights originate all around the frame. Irregular
+    // arrivals and a shuffled grid eliminate the artificial print-row wave.
+    // Seeded parameters are fixed for the lifetime of the timeline, rather
+    // than sampled per paint, so each butterfly has a continuous path.
     for (var seq=1;seq<order.length;seq++) {
+      final plan=StartupMosaicTimeline.planAt(seq);
       final arrival=StartupMosaicTimeline.arrivalAt(seq);
       final depart=StartupMosaicTimeline.departureAt(seq);
       if(elapsed<depart||elapsed>=arrival) continue;
-      final flight=Curves.easeInOutSine.transform(_phase(elapsed,depart,arrival));
+      final u=_phase(elapsed,depart,arrival);
+      final flight=u+(Curves.easeInOutSine.transform(u)-u)*plan.ease;
       final morph=Curves.easeInCubic.transform(_phase(elapsed,arrival-110,arrival));
-      final side=seq.isEven ? -1.0 : 1.0;
       final target=tile(order[seq]).center;
-      final variation=((seq*47)%101)/100;
-      final spread=unit*(.23+.23*variation);
-      final start=Offset(side<0?math.max(tileSize*.65,r.left-spread):
-        math.min(size.width-tileSize*.65,r.right+spread),
-        target.dy+unit*(.40*(variation-.50)+.23));
+      final radial=Offset(math.cos(plan.angle),math.sin(plan.angle));
+      // Start well outside the panel, but inside the viewport on different
+      // sized phones; radial radius follows the physical frame aspect.
+      final margin=tileSize*.8;
+      final dx=radial.dx,dy=radial.dy;
+      final screenX=dx.abs()<.0001?double.infinity:
+        (dx>0?size.width-destination.dx-margin:destination.dx-margin)/dx.abs();
+      final screenY=dy.abs()<.0001?double.infinity:
+        (dy>0?size.height-destination.dy-margin:destination.dy-margin)/dy.abs();
+      final limit=math.max(0.0,math.min(unit*1.55,math.min(screenX,screenY)));
+      final edge=math.min(dx.abs()<.0001?double.infinity:r.width*.5/dx.abs(),
+        dy.abs()<.0001?double.infinity:r.height*.5/dy.abs());
+      final near=math.min(limit,edge+tileSize*1.40);
+      final start=destination+radial*(near+(limit-near)*plan.radius);
+      final delta=target-start;
+      final normal=delta.distance<.001?Offset.zero:Offset(-delta.dy,delta.dx)/delta.distance;
+      final c1=start+delta*.24+normal*(unit*plan.bendA);
+      final c2=start+delta*.70+normal*(unit*plan.bendB);
+      final tangent=_tangent(start,c1,c2,target,flight);
       final age=elapsed-depart;
-      final hz=StartupMosaicTimeline.swarmWingHertz(seq);
-      final cycle=age*hz*2*math.pi/1000+seq*.75;
-      final pos=Offset.lerp(start,target,flight)!+
-        Offset(side*unit*.11*math.sin(math.pi*flight),
-          -unit*.20*math.sin(math.pi*flight)+tileSize*.10*math.sin(cycle)*(1-flight));
-      final width=tileSize*(1.60-.34*flight)*(1-morph);
-      final fold=StartupMosaicTimeline.wingFoldAt(age,hz,phase:seq*.75,
-        amplitude:1.34);
-      _butterfly(canvas,pos,width,side*.32*(1-flight),fold);
+      final phase=age*plan.hz*2*math.pi/1000+plan.phase+
+        .32*math.sin(age*.013+plan.phase);
+      // A little continuous drift and asynchronous vertical flutter ride on
+      // each cubic trajectory; the envelope goes to zero at the exact pixel.
+      final envelope=math.sin(math.pi*flight);
+      final pos=_curve(start,c1,c2,target,flight)+normal*
+        (unit*plan.wander*math.sin(flight*math.pi*3+plan.phase)*envelope)+
+        Offset(0,tileSize*.09*math.sin(phase)*envelope);
+      final emergence=.42+.58*Curves.easeOutCubic.transform(_phase(age,0,100));
+      final width=tileSize*plan.size*emergence*(1-.22*flight)*(1-morph);
+      final fold=plan.amplitude*(.5-.5*math.cos(phase));
+      // The open butterfly silhouette points upwards. Follow its own
+      // velocity tangent and add an independent small banking oscillation.
+      final angle=math.atan2(tangent.dy,tangent.dx)+math.pi/2+
+        .20*math.sin(age*.012+plan.phase)*envelope;
+      _butterfly(canvas,pos,width,angle,fold,bias:.12*math.sin(phase*.63+plan.phase));
     }
 
     final brand=StartupMosaicTimeline.wordmarkOpacityAt(elapsed);
@@ -276,25 +316,62 @@ class _CrystalFlight extends CustomPainter {
 /// One timeline drives all flight arrivals, pixel counts, and wordmark
 /// visibility. No secondary timers or particles survive the startup route.
 abstract final class StartupMosaicTimeline {
-  static const duration=Duration(milliseconds:3900);
+  static const duration=Duration(milliseconds:4200);
   static const heroWingHertz=8.5;
-  static double swarmWingHertz(int seq)=>9.0+(seq%5)*.5;
+  static double swarmWingHertz(int seq)=>planAt(seq).hz;
   static double wingFoldAt(double millis,double hz,{double phase=0,double amplitude=1.28})=>
     amplitude*(.5-.5*math.cos(millis*hz*2*math.pi/1000+phase));
   static const columns=8,rows=10,pixelCount=columns*rows;
   static const firstPixelAt=1360.0;
-  static const firstSwarmArrival=2020.0,lastPixelAt=3120.0;
+  static const firstSwarmArrival=2140.0,lastPixelAt=3380.0;
   static const _firstCell=4*columns+3;
-  static final pixelOrder=List<int>.unmodifiable([
-    _firstCell,
-    for(var y=0;y<rows;y++)
-      for(var x=0;x<columns;x++)
-        if(y*columns+(y.isEven?x:columns-1-x)!=_firstCell)
-          y*columns+(y.isEven?x:columns-1-x),
-  ]);
-  static double arrivalAt(int seq)=>seq==0?firstPixelAt:
-    firstSwarmArrival+(lastPixelAt-firstSwarmArrival)*(seq-1)/(pixelCount-2);
-  static double departureAt(int seq)=>seq==0?0:arrivalAt(seq)-(360+(seq*53)%81);
+  static final pixelOrder=_shuffledPixels();
+  static List<int> _shuffledPixels() {
+    final cells=[for(var i=0;i<pixelCount;i++)if(i!=_firstCell)i];
+    cells.shuffle(math.Random(0x6c13));
+    return List<int>.unmodifiable([_firstCell,...cells]);
+  }
+
+  // Spread arrival times with unequal, bounded gaps. There is always exactly
+  // one first landing and every grid destination is visited only once.
+  static final _arrivals=_arrivalTimes();
+  static List<double> _arrivalTimes() {
+    final rng=math.Random(0xca71);
+    final gaps=List.generate(pixelCount-2,(_)=>.35+1.65*rng.nextDouble());
+    final total=gaps.fold(0.0,(sum,v)=>sum+v);
+    var acc=0.0;
+    final times=[firstPixelAt,firstSwarmArrival];
+    for(var i=0;i<gaps.length;i++){
+      acc+=gaps[i];
+      times.add(i==gaps.length-1?lastPixelAt:
+        firstSwarmArrival+(lastPixelAt-firstSwarmArrival)*acc/total);
+    }
+    return List<double>.unmodifiable(times);
+  }
+
+  static final _plans=_flightPlans();
+  static List<StartupButterflyFlight> _flightPlans(){
+    final rng=math.Random(0xbb47);
+    return List.unmodifiable(List.generate(pixelCount-1,(_){
+      final side=rng.nextBool()?1.0:-1.0;
+      return StartupButterflyFlight(
+        angle:rng.nextDouble()*math.pi*2,
+        radius:.35+.65*rng.nextDouble(),
+        bendA:side*(.13+.36*rng.nextDouble()),
+        bendB:(rng.nextBool()?side:-side)*(.06+.25*rng.nextDouble()),
+        wander:.018+.032*rng.nextDouble(),
+        ease:.35+.60*rng.nextDouble(),
+        hz:8.8+2.4*rng.nextDouble(),
+        phase:rng.nextDouble()*math.pi*2,
+        amplitude:1.19+.19*rng.nextDouble(),
+        size:1.15+.64*rng.nextDouble(),
+        duration:430+210*rng.nextDouble());
+    }));
+  }
+  static StartupButterflyFlight planAt(int seq)=>_plans[seq-1];
+  static double arrivalAt(int seq)=>_arrivals[seq];
+  static double departureAt(int seq)=>seq==0?0:
+    math.max(firstPixelAt+170,arrivalAt(seq)-planAt(seq).duration);
   static int settledPixelsAt(double elapsed) {
     var low=0,high=pixelCount;
     while(low<high){
@@ -307,4 +384,13 @@ abstract final class StartupMosaicTimeline {
     if(settledPixelsAt(elapsed)<pixelCount)return 0;
     return Curves.easeOutCubic.transform(((elapsed-lastPixelAt)/220).clamp(0.0,1.0).toDouble());
   }
+}
+
+/// Fixed, independently seeded properties for a small crystal butterfly.
+class StartupButterflyFlight {
+  final double angle,radius,bendA,bendB,wander,ease,hz,phase,amplitude,size,duration;
+  const StartupButterflyFlight({required this.angle,required this.radius,
+    required this.bendA,required this.bendB,required this.wander,required this.ease,
+    required this.hz,required this.phase,required this.amplitude,required this.size,
+    required this.duration});
 }

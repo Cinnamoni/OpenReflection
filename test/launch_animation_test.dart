@@ -67,9 +67,18 @@ void main() {
       expect(app.StartupMosaicTimeline.settledPixelsAt(at), i + 1);
       expect(app.StartupMosaicTimeline.wordmarkOpacityAt(at - .01), 0);
     }
-    expect(app.StartupMosaicTimeline.settledPixelsAt(3120), timeline.length);
-    expect(app.StartupMosaicTimeline.wordmarkOpacityAt(3120), 0);
-    expect(app.StartupMosaicTimeline.wordmarkOpacityAt(3340), 1);
+    expect(
+        app.StartupMosaicTimeline.settledPixelsAt(
+            app.StartupMosaicTimeline.lastPixelAt),
+        timeline.length);
+    expect(
+        app.StartupMosaicTimeline.wordmarkOpacityAt(
+            app.StartupMosaicTimeline.lastPixelAt),
+        0);
+    expect(
+        app.StartupMosaicTimeline.wordmarkOpacityAt(
+            app.StartupMosaicTimeline.lastPixelAt + 220),
+        1);
   });
   test('Wingbeats are rapid, smooth, bounded and differ across the swarm', () {
     const hero = app.StartupMosaicTimeline.heroWingHertz;
@@ -79,10 +88,10 @@ void main() {
         closeTo(1.28, 1e-9));
     expect(app.StartupMosaicTimeline.wingFoldAt(1000 / hero, hero),
         closeTo(0, 1e-9));
-    final frequencies =
-        List.generate(20, app.StartupMosaicTimeline.swarmWingHertz);
-    expect(frequencies.toSet().length, 5);
-    expect(frequencies.every((hz) => hz >= 9 && hz <= 11), isTrue);
+    final frequencies = List.generate(
+        20, (i) => app.StartupMosaicTimeline.swarmWingHertz(i + 1));
+    expect(frequencies.toSet().length, greaterThan(15));
+    expect(frequencies.every((hz) => hz >= 8.8 && hz <= 11.2), isTrue);
     for (final hz in frequencies) {
       for (var ms = 0; ms < 1000; ms += 5) {
         expect(
@@ -91,6 +100,34 @@ void main() {
             inInclusiveRange(0, 1.34));
       }
     }
+  });
+  test(
+      'Organic flights use all directions, irregular arrivals and shuffled cells',
+      () {
+    const timeline = app.StartupMosaicTimeline.pixelCount;
+    final angles = <int>{};
+    final gaps = <int>{};
+    final cells = app.StartupMosaicTimeline.pixelOrder;
+    var nonAdjacent = 0;
+    for (var seq = 1; seq < timeline; seq++) {
+      final plan = app.StartupMosaicTimeline.planAt(seq);
+      angles.add((plan.angle / (3.141592653589793 / 2)).floor());
+      final arrival = app.StartupMosaicTimeline.arrivalAt(seq);
+      final depart = app.StartupMosaicTimeline.departureAt(seq);
+      expect(depart,
+          greaterThanOrEqualTo(app.StartupMosaicTimeline.firstPixelAt + 170));
+      expect(arrival - depart, inInclusiveRange(400, 640.01));
+      expect(plan.bendA.abs(), greaterThan(.12));
+      expect(plan.phase, inInclusiveRange(0, 6.284));
+      if (seq > 1) {
+        gaps.add(
+            (arrival - app.StartupMosaicTimeline.arrivalAt(seq - 1)).round());
+        if ((cells[seq] - cells[seq - 1]).abs() > 1) nonAdjacent++;
+      }
+    }
+    expect(angles.length, 4);
+    expect(gaps.length, greaterThan(8));
+    expect(nonAdjacent, greaterThan(60));
   });
   testWidgets('Cold launch stays visible through fly in, hover and landing',
       (tester) async {
@@ -107,7 +144,7 @@ void main() {
     expect(flight, findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1100));
     expect(flight, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(flight, findsNothing);
     expect(find.byKey(const ValueKey('home-dashboard')), findsOneWidget);
@@ -165,7 +202,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
     expect(flight, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 3300));
+    await tester.pump(const Duration(milliseconds: 3600));
     await tester.pumpAndSettle();
     expect(flight, findsNothing);
   });
