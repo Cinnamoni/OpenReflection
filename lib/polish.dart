@@ -620,6 +620,8 @@ const _nb=<String,String>{
   'The photo on your frame will not change.':'Bildet på rammen din endres ikke.',
   'Could not delete photo. Please try again.':'Kunne ikke slette bildet. Prøv igjen.',
   'Could not open photo':'Kunne ikke åpne bildet',
+  'Could not open project':'Kunne ikke åpne prosjektet',
+  'Try opening this saved project again. Your library has not changed.':'Prøv å åpne prosjektet igjen. Biblioteket er uendret.',
   'Try opening this saved photo again.':'Prøv å åpne det lagrede bildet på nytt.',
   'Retry thumbnail':'Last inn miniatyrbildet på nytt',
   'Loading photos':'Laster inn bilder','Could not load photos':'Kunne ikke laste inn bilder','Please try again.':'Prøv igjen.',

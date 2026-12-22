@@ -12,9 +12,9 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false}){
     calls.clear();
-    final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0;
+    final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
       if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':nb,
@@ -38,6 +38,25 @@ void main(){
           for(int i=2;i<count;i++)row('p$i',1699990000000-i*100000)]:<List>[];
         return result.where((row)=>!deletedProjects.contains(row[0])).toList();
       }
+      if(call.method=='openProject'){
+        projectOpens++;
+        if(projectOpens==1){
+          if(projectReadFailure=='throw')throw PlatformException(code:'project_read_failed');
+          if(projectReadFailure=='null')return null;
+          if(projectReadFailure=='malformed')return '{"edit":null}';
+        }
+        return jsonEncode({'edit':{...app.editorDefaults(1),'fill':1},'past':[],'future':[],
+          if(pinReadFails)'pin':app.editorDefaults(1)});
+      }
+      if(call.method=='source'){
+        sourceReads++;
+        if(projectReadFailure=='source'&&sourceReads==1)return [11,0,1000,1];
+        return [11,800,1000,1];
+      }
+      if(call.method=='inkProof'&&pinReadFails)throw PlatformException(code:'pin_read_failed');
+      if(call.method=='draft')return {'texture':22};
+      if(call.method=='render')return {'texture':33,'thumb':png};
+      if(call.method=='saveProject')return true;
       if(call.method=='removeProject'){
         final ok=removeProjectSucceeds&&call.arguments!=rejectProjectDelete;
         if(ok)deletedProjects.add(call.arguments as String);
@@ -255,6 +274,45 @@ void main(){
     await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
     expect(tester.widget<Semantics>(open).properties.enabled,isTrue);
     expect(find.text('Could not load projects'),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+  for(final failure in ['throw','null','malformed','source']){
+    testWidgets('Failed project opening can be retried without starting the editor ($failure)',(tester)async{
+      size(tester,const Size(390,844));mock(projectReadFailure:failure);
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+      expect(find.text('Could not open project'),findsOneWidget);
+      expect(calls.where((c)=>c.method=='render'||c.method=='saveProject'),isEmpty);
+      await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-dashboard')),findsNothing);
+      expect(find.text('Done'),findsOneWidget);
+      expect(calls.where((c)=>c.method=='openProject').map((c)=>c.arguments).toList(),['a','a']);
+      expect((calls.where((c)=>c.method=='render').last.arguments as Map)['fill'],1);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Cancel a failed project read and open another project instead',(tester)async{
+    size(tester,const Size(390,844));mock(projectReadFailure:'throw');
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+    expect(find.text('2 projects'),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
+    expect(calls.where((c)=>c.method=='render'||c.method=='saveProject'),isEmpty);
+    await tester.tap(find.byKey(const ValueKey('home-open-project-b')));await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='openProject').map((c)=>c.arguments).toList(),['a','b']);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Unavailable optional A/B image keeps project and pin metadata intact',(tester)async{
+    size(tester,const Size(390,844));mock(pinReadFails:true);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+    expect(find.text('Could not open project'),findsNothing);
+    await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
+    final save=calls.where((c)=>c.method=='saveProject').last.arguments as Map;
+    expect(jsonDecode(save['state'])['pin'],isNotNull);
     expect(tester.takeException(),isNull);
   });
   testWidgets('A confirmed project deletion stays removed even when refresh fails',(tester)async{
