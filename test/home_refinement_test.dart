@@ -11,7 +11,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2}){
     calls.clear();
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
@@ -24,7 +24,9 @@ void main(){
       if(call.method=='settings')return {'presets':'{}','hardware':'skipper','appearance':mode};
       if(call.method=='projects')return recent?[['a',1700000000000,png],['b',1699990000000,png],
         for(int i=2;i<count;i++)['p$i',1699990000000-i*100000,png]]:[];
-      if(call.method=='list')return saved?(call.arguments==true?['a.e13','b.e13']:['c.e13','d.e13']):<String>[];
+      if(call.method=='list')return !saved?<String>[]:savedCount==2?
+        (call.arguments==true?['a.e13','b.e13']:['c.e13','d.e13']):
+        [for(int i=0;i<savedCount;i++)'${call.arguments==true?'f':'s'}$i.e13'];
       if(call.method=='thumb'||call.method=='saved')return png;
       return null;
     });
@@ -210,6 +212,39 @@ void main(){
     await tester.tap(recent);await tester.pumpAndSettle();
     expect(find.text('Continue editing'),findsOneWidget);
     expect(find.byKey(const ValueKey('home-project-gallery')),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Long saved shelves are lazy, complete and remember their own positions',(tester)async{
+    size(tester,const Size(390,844));mock(savedCount:20);app.main();await tester.pumpAndSettle();
+    expect(calls.where((call)=>call.method=='list'),isEmpty);
+    final fav=find.byKey(const ValueKey('home-favourites'));
+    final sent=find.byKey(const ValueKey('home-sent'));
+    final range=find.byKey(const ValueKey('home-saved-range'));
+    final next=find.byKey(const ValueKey('home-saved-next'));
+    final gallery=find.byKey(const ValueKey('home-saved-gallery'));
+    ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(of:gallery,matching:find.byType(Scrollable))).position;
+    await tester.tap(fav);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'1–2 / 20');
+    final firstThumbs=calls.where((call)=>call.method=='thumb').length;
+    expect(firstThumbs,greaterThanOrEqualTo(2));expect(firstThumbs,lessThan(20));
+    await tester.tap(next);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'3–4 / 20');
+    final favOffset=position().pixels;
+    await tester.tap(sent);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'1–2 / 20');
+    position().jumpTo(position().maxScrollExtent);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'19–20 / 20');
+    expect(tester.widget<IconButton>(next).onPressed,isNull);
+    final last=find.byKey(const ValueKey('home-saved-photo-s19.e13'));
+    expect(last.hitTestable(),findsOneWidget);
+    expect(calls.where((call)=>call.method=='thumb'&&call.arguments['name']=='s19.e13'),isNotEmpty);
+    await tester.tap(last);await tester.pumpAndSettle();
+    expect(calls.where((call)=>call.method=='saved').last.arguments,{'name':'s19.e13','stars':false});
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'19–20 / 20');
+    await tester.tap(fav);await tester.pumpAndSettle();
+    expect(position().pixels,closeTo(favOffset,1));
+    expect(tester.widget<Text>(range).data,'3–4 / 20');
     expect(tester.takeException(),isNull);
   });
   testWidgets('Empty saved collections show useful guidance',(tester)async{

@@ -62,18 +62,18 @@ extension _Gallery on _StudioState {
 
 /// The artwork shelf remains swipeable. A compact range and page buttons
 /// below it make longer histories discoverable without taking space above art.
-class _HomeRecentShelf extends StatefulWidget {
+class _HomeArtworkShelf extends StatefulWidget {
   final String storageId;
   final int count;
   final double tileWidth,height;
-  final bool enabled;
+  final bool enabled,projects;
   final IndexedWidgetBuilder itemBuilder;
-  const _HomeRecentShelf({super.key,required this.storageId,required this.count,
-    required this.tileWidth,required this.height,required this.enabled,required this.itemBuilder});
-  @override State<_HomeRecentShelf> createState()=>_HomeRecentShelfState();
+  const _HomeArtworkShelf({super.key,required this.storageId,required this.count,
+    required this.tileWidth,required this.height,required this.enabled,required this.itemBuilder,this.projects=true});
+  @override State<_HomeArtworkShelf> createState()=>_HomeArtworkShelfState();
 }
 
-class _HomeRecentShelfState extends State<_HomeRecentShelf> {
+class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   static const gap=10.0;
   late final ScrollController scroll;
   @override void initState(){
@@ -96,9 +96,9 @@ class _HomeRecentShelfState extends State<_HomeRecentShelf> {
     final stride=widget.tileWidth+gap;
     final maxOffset=math.max(0.0,widget.count*stride-gap-box.maxWidth);
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      SizedBox(key:const ValueKey('home-project-gallery'),height:widget.height,
+      SizedBox(key:ValueKey(widget.projects?'home-project-gallery':'home-saved-gallery'),height:widget.height,
         child:ListView.separated(
-          key:PageStorageKey('home-recent-scroll-${widget.storageId}'),
+          key:PageStorageKey('home-artwork-scroll-${widget.storageId}'),
           controller:scroll,scrollDirection:Axis.horizontal,
           itemCount:widget.count,separatorBuilder:(_,i)=>const SizedBox(width:gap),
           itemBuilder:widget.itemBuilder)),
@@ -107,15 +107,17 @@ class _HomeRecentShelfState extends State<_HomeRecentShelf> {
           scroll.offset.clamp(0.0,maxOffset).toDouble():0.0;
         // Include partially visible images; a tiny floating-point difference
         // at an exact boundary should not count a completely hidden image.
-        final first=((offset+.01)/stride).floor().clamp(0,widget.count-1)+1;
+        final first=((offset+gap+.01)/stride).floor().clamp(0,widget.count-1)+1;
         final last=((offset+box.maxWidth-.01)/stride).ceil().clamp(first,widget.count);
         return Row(children:[
           Expanded(child:Text('$first–$last / ${widget.count}',
-            key:const ValueKey('home-recent-range'),style:Theme.of(context).textTheme.bodySmall)),
-          IconButton(key:const ValueKey('home-recent-previous'),tooltip:tr('Previous projects'),
+            key:ValueKey(widget.projects?'home-recent-range':'home-saved-range'),style:Theme.of(context).textTheme.bodySmall)),
+          IconButton(key:ValueKey(widget.projects?'home-recent-previous':'home-saved-previous'),
+            tooltip:tr(widget.projects?'Previous projects':'Previous photos'),
             onPressed:widget.enabled&&offset>.5?()=>advance(-1):null,
             icon:const Icon(Icons.chevron_left_rounded)),
-          IconButton(key:const ValueKey('home-recent-next'),tooltip:tr('Next projects'),
+          IconButton(key:ValueKey(widget.projects?'home-recent-next':'home-saved-next'),
+            tooltip:tr(widget.projects?'Next projects':'Next photos'),
             onPressed:widget.enabled&&offset<maxOffset-.5?()=>advance(1):null,
             icon:const Icon(Icons.chevron_right_rounded)),
         ]);
@@ -163,7 +165,16 @@ class _HomeSavedPhotos extends StatefulWidget {
 }
 class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
   late Future<List<String>> names;
+  // Bounded LRU of lazy thumbnail requests. Long saved collections do
+  // not allocate previews for every file or retain the complete history.
   final previews=<String,Future<Uint8List?>>{};
+  Future<Uint8List?> thumbnail(String name){
+    final cached=previews.remove(name);
+    final result=cached??bridge.invokeMethod<Uint8List>('thumb',args(name));
+    previews[name]=result;
+    while(previews.length>24){previews.remove(previews.keys.first);}
+    return result;
+  }
   @override void initState(){super.initState();names=load();}
   Future<List<String>> load()async=>
     (await bridge.invokeListMethod<String>('list',widget.stars))??[];
@@ -190,22 +201,23 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
     if(files.isEmpty)return message(widget.stars?Icons.favorite_border:Icons.history_outlined,
       widget.stars?'No favourites yet':'No sent photos yet',
       widget.stars?'Save a favourite from a photo preview.':'Photos sent to your frame appear here.');
-    return SizedBox(height:widget.tileWidth*4/3,child:ListView.separated(
-        key:const ValueKey('home-saved-gallery'),scrollDirection:Axis.horizontal,
-        itemCount:math.min(12,files.length),separatorBuilder:(_,i)=>const SizedBox(width:10),
+    final decodeWidth=(widget.tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
+    return _HomeArtworkShelf(
+        storageId:'saved-${widget.stars}-${files.first}-${files.length}',
+        projects:false,enabled:widget.enabled,count:files.length,
+        tileWidth:widget.tileWidth,height:widget.tileWidth*4/3,
         itemBuilder:(_,i){
           final name=files[i];
-          return SizedBox(width:widget.tileWidth,child:Material(color:surface,
+          return SizedBox(key:ValueKey('home-saved-photo-$name'),width:widget.tileWidth,child:Material(color:surface,
             shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
             clipBehavior:Clip.antiAlias,
             child:InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
               child:Semantics(label:tr('Saved photo')+' ${i+1}',
-                child:FutureBuilder<Uint8List?>(future:previews.putIfAbsent(name,()=>
-                  bridge.invokeMethod<Uint8List>('thumb',args(name))),
+                child:FutureBuilder<Uint8List?>(future:this.thumbnail(name),
                   builder:(_,thumbnail)=>thumbnail.hasData?
-                    Image.memory(thumbnail.data!,fit:BoxFit.contain,
+                    Image.memory(thumbnail.data!,fit:BoxFit.contain,cacheWidth:decodeWidth,
                       errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined))):
                     Center(child:Icon(thumbnail.hasError?Icons.broken_image_outlined:Icons.photo_outlined)))))));
-        }));
+        });
   });
 }

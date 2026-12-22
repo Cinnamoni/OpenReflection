@@ -241,9 +241,9 @@ extension _Workbench on _StudioState {
               icon:const Icon(Icons.play_circle_outline,size:20),
               label:Text(tr('Continue editing')))),
           const SizedBox(height:4),
-          _HomeRecentShelf(
+          _HomeArtworkShelf(
             key:ValueKey('recent-shelf-${projects.first[0]}-${projects.first[1]}'),
-            storageId:'${projects.first[0]}-${projects.first[1]}',
+            storageId:'recent-${projects.first[0]}-${projects.first[1]}',
             count:projects.length,tileWidth:tileWidth,height:tileWidth*4/3+footerHeight,
             enabled:enabled,itemBuilder:(ctx,i){
               final row=projects[i] as List;
