@@ -562,6 +562,8 @@ class _ReviewState extends State<Review>
   Widget build(BuildContext context) => PopScope(
       canPop: !locked,
       child: Scaffold(
+          backgroundColor: locked && !done && !_light && !highContrast
+              ? const Color(0xff050609) : null,
           appBar: AppBar(
               automaticallyImplyLeading: !locked,
               title: Text(done
@@ -602,8 +604,13 @@ class _ReviewState extends State<Review>
               child: _GalleryTransferStage(
                   hardware: hardware,
                   artwork: artwork(),
+                  spotlight: locked && !done,
+                  animateSpotlight: animate,
                   outline: TransferOutlinePainter(
-                      phase, reveal, flow, statusColor, _hairline, animate),
+                      phase, reveal, flow,
+                      locked && !highContrast ? accent : statusColor,
+                      locked && !highContrast ? accent.withAlpha(42) : _hairline,
+                      animate, inset: 21.5),
                   content: dockContent(),
                   action: transferAction()))));
 }
@@ -626,6 +633,7 @@ class _GalleryTransferStage extends StatelessWidget {
   final String? hardware;
   final Widget artwork, content, action;
   final CustomPainter? outline;
+  final bool spotlight, animateSpotlight;
   final String caption;
   const _GalleryTransferStage(
       {required this.hardware,
@@ -633,6 +641,8 @@ class _GalleryTransferStage extends StatelessWidget {
       required this.content,
       required this.action,
       this.outline,
+      this.spotlight = false,
+      this.animateSpotlight = true,
       this.caption = 'Final frame preview'});
 
   Widget frame(BuildContext context) => Column(children: [
@@ -656,15 +666,19 @@ class _GalleryTransferStage extends StatelessWidget {
                     ])))),
         const SizedBox(height: 12),
         Expanded(
-            child: Center(
+            child: _OperationRoom(active: spotlight, animate: animateSpotlight,
+              child: Center(
                 child: AspectRatio(
                     aspectRatio: .75,
-                    child: Stack(fit: StackFit.expand, children: [
+                    child: Stack(fit: StackFit.expand,
+                      clipBehavior: Clip.none, children: [
                       DecoratedBox(
                           decoration: BoxDecoration(
-                              color: surface,
+                              color: spotlight && !highContrast
+                                  ? const Color(0xff171923) : surface,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: _hairline))),
+                              border: Border.all(color: spotlight && !highContrast
+                                  ? accent.withAlpha(44) : _hairline))),
                       Padding(
                           padding: const EdgeInsets.all(7),
                           child: Center(
@@ -672,13 +686,13 @@ class _GalleryTransferStage extends StatelessWidget {
                                   aspectRatio: .75,
                                   child: ClipRect(child: artwork)))),
                       if (outline != null)
-                        Positioned.fill(
+                        Positioned.fill(left: -20, right: -20, top: -20, bottom: -20,
                             child: IgnorePointer(
                                 child: RepaintBoundary(
                                     child: CustomPaint(
                                         key: const ValueKey('transfer-outline'),
                                         painter: outline)))),
-                    ])))),
+                    ]))))),
         const SizedBox(height: 8),
         Text(tr(caption),
             style: Theme.of(context).textTheme.bodySmall,
@@ -730,15 +744,16 @@ class _GalleryTransferStage extends StatelessWidget {
       }));
 }
 
-/// The picture is never masked or recoloured: only this thin outside edge
-/// follows acknowledged bytes. The indeterminate sweep denotes COMMIT.
+/// The luminous outside edge follows acknowledged bytes, and the small
+/// light spill is only visual. The indeterminate sweep denotes COMMIT.
 class TransferOutlinePainter extends CustomPainter {
   final TransferPhase phase;
   final Animation<double> progress, flow;
   final Color color, track;
   final bool animate;
+  final double inset;
   TransferOutlinePainter(this.phase, this.progress, this.flow, this.color,
-      this.track, this.animate)
+      this.track, this.animate, {this.inset = 1.5})
       : super(
             repaint: phase == TransferPhase.confirming && animate
                 ? Listenable.merge([progress, flow])
@@ -756,7 +771,7 @@ class TransferOutlinePainter extends CustomPainter {
         flow: flow.value, color: color, track: track,
         complete: phase == TransferPhase.accepted,
         sweep: phase == TransferPhase.confirming,
-        animate: animate,
+        animate: animate, inset: inset,
         highlight: phase == TransferPhase.sending ||
             phase == TransferPhase.confirming);
   }
@@ -768,7 +783,7 @@ class TransferOutlinePainter extends CustomPainter {
       flow != old.flow ||
       color != old.color ||
       track != old.track ||
-      animate != old.animate;
+      animate != old.animate || inset != old.inset;
 }
 
 class _ConfirmationPulse extends CustomPainter {
@@ -867,4 +882,5 @@ class _ConnectionGuide extends CustomPainter {
       background != old.background ||
       animate != old.animate;
 }
+
 

@@ -1131,7 +1131,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(editing&&lensPoint!=null)loupe(box.biggest),
       ]));
     })),
-      if(progressOutline!=null)Positioned.fill(left:-3,right:-3,top:-3,bottom:-3,
+      // Reserve paint bounds for the light spill while keeping the line in
+      // exactly its original position relative to the artwork.
+      if(progressOutline!=null)Positioned.fill(left:-23,right:-23,top:-23,bottom:-23,
         child:IgnorePointer(child:RepaintBoundary(child:CustomPaint(
           key:const ValueKey('auto-outline'),painter:progressOutline)))),
       ]))));
@@ -1224,6 +1226,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Widget editorBody(BuildContext context)=>PopScope(
     canPop:!editing&&!openingTransfer&&!returningHome,onPopInvokedWithResult:(didPop,_){if(!didPop&&!openingTransfer&&!returningHome){if(analysing){cancelAuto();}else{saveProject(flush:true);setState(()=>editing=false);}}},
     child:Scaffold(
+      backgroundColor:editing&&analysing&&!_light&&!highContrast
+          ?const Color(0xff050609):null,
       appBar:AppBar(
         leadingWidth:editing?96:null,
         leading:editing?Row(children:[
@@ -1271,4 +1275,5 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
           ])))));
 }
+
 

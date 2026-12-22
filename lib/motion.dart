@@ -89,14 +89,42 @@ class _OperationBarPainter extends CustomPainter {
       track != old.track || sweep != old.sweep || animate != old.animate;
 }
 
-// Shared perimeter geometry. Only the edge is painted; the image is not
-// masked, filtered or re-rendered to show progress.
+// Dim only the presentation stage, behind the artwork. The surrounding
+// controls keep their theme and contrast, including in Light mode.
+class _OperationRoom extends StatelessWidget {
+  final bool active, animate;
+  final Widget child;
+  const _OperationRoom({required this.active, required this.animate,
+    required this.child});
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand, clipBehavior: Clip.none, children: [
+      Positioned.fill(child: IgnorePointer(child: AnimatedOpacity(
+        key: const ValueKey('operation-room'),
+        opacity: active && !highContrast ? 1 : 0,
+        duration: animate ? const Duration(milliseconds: _Motion.emphasis)
+            : Duration.zero,
+        curve: Curves.easeInOutSine,
+        child: const DecoratedBox(decoration: BoxDecoration(
+          borderRadius: BorderRadius.all(Radius.circular(14)),
+          gradient: RadialGradient(
+            colors: [Color(0xff141724), Color(0xff080a10), Color(0xff030408)],
+            stops: [0, .57, 1], radius: .85),
+        )),
+      ))),
+      child,
+    ]);
+}
+
+// Shared perimeter geometry; the light spill is a presentation-only overlay.
+// No artwork pixels, exported files or native rendering settings are changed.
 void _paintOperationOutline(Canvas canvas, Size size, {
     required double progress, required double flow,
     required Color color, required Color track,
     bool complete = false, bool sweep = false, bool animate = true,
     bool staticSweep = false, bool highlight = true, double inset = 1.5}) {
-    if (size.shortestSide < 26) return;
+    if (size.shortestSide < 2 * inset + 24) return;
     final r = (Offset.zero & size).deflate(inset);
     const radius = 11.0;
     final path = Path()
@@ -116,6 +144,7 @@ void _paintOperationOutline(Canvas canvas, Size size, {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
+    final luminous = highlight && !highContrast;
     if (complete) {
       canvas.drawPath(path, pen);
       return;
@@ -140,6 +169,13 @@ void _paintOperationOutline(Canvas canvas, Size size, {
     double end;
     if (sweep) {
       if (!animate && !staticSweep) {
+        if (luminous) {
+          canvas.drawPath(path, Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 8
+            ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 4)
+            ..color = color.withAlpha(100));
+        }
         canvas.drawPath(path, pen);
         return;
       }
@@ -154,16 +190,42 @@ void _paintOperationOutline(Canvas canvas, Size size, {
     } else {
       end = metric.length * progress.clamp(0.0, 1.0);
     }
-    strokeSegment(start, end, pen);
-    if (!highlight || highContrast || end <= start) return;
-
-    // A short tint fades into the existing accent rather than adding a heavy
-    // blur, changing the artwork, or painting beyond acknowledged progress.
+    if (end <= start) return;
     const neon = Color(0xff35bfff);
+    if (luminous) {
+      // Soft reflected light along the already completed line. One small
+      // blurred stroke and a radial head halo keep the glow inexpensive.
+      strokeSegment(start, end, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 9
+        ..color = color.withAlpha(125)
+        ..maskFilter = const ui.MaskFilter.blur(ui.BlurStyle.normal, 4.5));
+      final tip = metric.getTangentForOffset(end % metric.length)?.position;
+      if (tip != null) {
+        const radius = 20.0;
+        canvas.drawCircle(tip, radius, Paint()
+          ..shader = ui.Gradient.radial(tip, radius,
+            const [Color(0x9935bfff), Color(0x3835bfff), Color(0x0035bfff)],
+            const [0, .36, 1]));
+      }
+      // A faint inner halo creates the impression of light washing over
+      // the edge of the canvas without a filter on the artwork.
+      strokeSegment(start, end, Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 5.5
+        ..color = color.withAlpha(80));
+    }
+    if (luminous) pen.strokeWidth = 2.8;
+    strokeSegment(start, end, pen);
+    if (!luminous) return;
+
+    // A short, brighter blue filament fades into the luminous line.
     final head = math.min(32.0, end - start);
     for (var i = 0; i < 8; i++) {
       final t = (i + 1) / 8;
-      pen.color = Color.lerp(color, neon, .70 * t * t)!;
+      pen.color = Color.lerp(color, neon, .77 * t * t)!;
       strokeSegment(end - head * (1 - i / 8), end, pen);
     }
 
@@ -247,8 +309,10 @@ class AutoProgressVisuals {
               color: _accentInk, track: _hairline,
               sweep: indeterminate, animate: animate));
 
-  CustomPainter outline() => _AutoOutlinePainter(progress, flow,
-      _accentInk, _hairline, indeterminate, animate);
+  CustomPainter outline({double inset = 1.5}) => _AutoOutlinePainter(
+      progress, flow, highContrast ? _accentInk : accent,
+      highContrast ? _hairline : accent.withAlpha(42),
+      indeterminate, animate, inset);
 }
 
 class AutoProgressMotion extends StatefulWidget {
@@ -341,18 +405,21 @@ class _AutoOutlinePainter extends CustomPainter {
   final Animation<double> progress, flow;
   final Color color, track;
   final bool sweep, animate;
+  final double inset;
   _AutoOutlinePainter(this.progress, this.flow, this.color, this.track,
-      this.sweep, this.animate)
+      this.sweep, this.animate, this.inset)
       : super(repaint: sweep && animate ? flow : progress);
 
   @override
   void paint(Canvas canvas, Size size) => _paintOperationOutline(canvas, size,
       progress: progress.value, flow: flow.value, color: color, track: track,
-      sweep: sweep, animate: animate, staticSweep: true);
+      sweep: sweep, animate: animate, staticSweep: true, inset: inset);
 
   @override
   bool shouldRepaint(_AutoOutlinePainter old) =>
       progress != old.progress || flow != old.flow || color != old.color ||
-      track != old.track || sweep != old.sweep || animate != old.animate;
+      track != old.track || sweep != old.sweep || animate != old.animate ||
+      inset != old.inset;
 }
+
 
