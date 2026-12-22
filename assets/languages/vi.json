@@ -3,6 +3,7 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Back to top": "Về đầu danh sách",
     "Illustrated beginner guides": "Hướng dẫn minh họa cho người mới",
     "Step by step": "Từng bước",
     "Good to know": "Điều cần biết",

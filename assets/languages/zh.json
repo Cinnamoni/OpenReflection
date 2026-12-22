@@ -3,6 +3,7 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Back to top": "返回顶部",
     "Illustrated beginner guides": "图解入门指南",
     "Step by step": "分步说明",
     "Good to know": "实用提示",

@@ -3,6 +3,7 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Back to top": "العودة إلى الأعلى",
     "Illustrated beginner guides": "أدلة مصوّرة للمبتدئين",
     "Step by step": "خطوة بخطوة",
     "Good to know": "معلومات مفيدة",

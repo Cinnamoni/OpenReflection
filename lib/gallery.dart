@@ -60,6 +60,22 @@ extension _Gallery on _StudioState {
   }
 }
 
+/// The library toolbar offers a fast way back to the first visible row.
+/// Use a jump rather than animating past dozens of lazy-loaded thumbnails.
+class _LibraryBackToTop extends StatelessWidget {
+  final ScrollController scroll;
+  final bool enabled;
+  const _LibraryBackToTop({required this.scroll,required this.enabled,super.key});
+  @override Widget build(BuildContext context)=>AnimatedBuilder(
+    animation:scroll,builder:(ctx,_){
+      if(!scroll.hasClients||!scroll.position.hasContentDimensions||
+        scroll.offset<math.max(1.0,scroll.position.viewportDimension))return const SizedBox.shrink();
+      return IconButton(
+        tooltip:tr('Back to top'),onPressed:enabled?(){if(scroll.hasClients)scroll.jumpTo(0);}:null,
+        icon:const Icon(Icons.vertical_align_top_rounded));
+    });
+}
+
 /// A shelf remembers artwork identity and the fraction of one stride, not
 /// physical pixels. The three Home tabs each own one small bookmark.
 class _HomeShelfBookmark {

@@ -108,8 +108,17 @@ class _ProjectsPageState extends State<_ProjectsPage>{
   bool get canFilter=>!locked&&!selecting;
   final search=TextEditingController();
   final filterScroll=ScrollController();
+  final gridScroll=ScrollController(keepScrollOffset:false);
   bool get filtering=>query.isNotEmpty||favourites||album!=null||order!='Recent';
-  void changeFilter(VoidCallback update){if(canFilter)setState(update);}
+  void changeFilter(VoidCallback update){
+    if(!canFilter)return;
+    final before=(query,order,album,favourites,showAll);
+    setState(update);
+    // A different query, order or scope is a new result set. Do not
+    // keep the old deep scroll offset and hide the first relevant result.
+    if(before!=(query,order,album,favourites,showAll)&&gridScroll.hasClients)
+      gridScroll.jumpTo(0);
+  }
   void clearSelection(){if(!locked&&selecting)setState(marked.clear);}
   void toggleSelection(String id){
     if(locked)return;
@@ -119,11 +128,11 @@ class _ProjectsPageState extends State<_ProjectsPage>{
   void clearFilters(){
     if(!canFilter)return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState((){search.clear();query='';order='Recent';album=null;favourites=false;});
+    changeFilter((){search.clear();query='';order='Recent';album=null;favourites=false;});
     // Restore the previously chosen Recent/All scope, not just the query.
     if(filterScroll.hasClients)filterScroll.jumpTo(0);
   }
-  @override void dispose(){search.dispose();filterScroll.dispose();super.dispose();}
+  @override void dispose(){search.dispose();filterScroll.dispose();gridScroll.dispose();super.dispose();}
   Map info(String id)=>widget.tags[id] as Map? ?? const {};
   int bytes(List row)=>row.length>3?row[3] as int:0;
   Future<void> edit(String id,String key)async{
@@ -195,7 +204,8 @@ class _ProjectsPageState extends State<_ProjectsPage>{
       title:selecting?Text(trFormat('{count} selected',{'count':marked.length}),
         key:const ValueKey('manage-selected-count')):
         Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
-      actions:[if(selecting)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline))]),
+      actions:[if(selecting)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline))
+        else if(rows.isNotEmpty)_LibraryBackToTop(key:const ValueKey('manage-back-to-top'),scroll:gridScroll,enabled:!locked)]),
       body:SafeArea(child:Column(children:[
         if(locked&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:2),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(
@@ -272,7 +282,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
             final columns=math.max(1,math.min(4,((width+gap)/(minimum+gap)).floor()));
             final tileWidth=(width-gap*(columns-1))/columns;
             final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
-            return GridView.builder(key:const ValueKey('manage-project-grid'),
+            return GridView.builder(key:const ValueKey('manage-project-grid'),controller:gridScroll,
               padding:const EdgeInsets.fromLTRB(16,0,16,16),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
                 crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:math.max(100.0,tileWidth*4/3)),

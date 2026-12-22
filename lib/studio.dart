@@ -216,6 +216,7 @@ class _LibraryGridState extends State<LibraryGrid>{
     final enabled=!loading&&!refreshing;
     return Scaffold(
       appBar:AppBar(title:Text(tr(widget.stars?'Favourites':'Sent photos')),actions:[
+        if(data?.isNotEmpty==true)_LibraryBackToTop(key:const ValueKey('saved-back-to-top'),scroll:scroll,enabled:enabled),
         IconButton(tooltip:tr('Refresh photos'),onPressed:enabled?load:null,icon:const Icon(Icons.refresh_rounded)),
       ]),
       body:data==null||(data.isEmpty&&(listFailed||refreshing))?listFailed?
