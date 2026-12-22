@@ -298,7 +298,17 @@ extension _Workbench on _StudioState {
     final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     Future<void> manage()async{
       final id=await openPage<String>(context,_ProjectsPage(projects,tags,projectPreviews));
-      if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);
+      if(!mounted)return;
+      if(id!=null){
+        // Manage already holds the selected ID. Re-indexing every saved
+        // project here delays the editor and disables Home unnecessarily.
+        // A successful open refreshes the library on the next return home.
+        await resumeProject(id);
+        if(!mounted||editing)return;
+      }
+      // Back without opening, or a cancelled/failed open: reconcile the
+      // authoritative index now, retaining the existing retry behavior.
+      await refreshProjects();
     }
     final resume=Align(alignment:AlignmentDirectional.centerStart,
       child:TextButton.icon(

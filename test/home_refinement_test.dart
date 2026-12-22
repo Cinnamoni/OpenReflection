@@ -1742,4 +1742,41 @@ void main(){
     });
   }
 
+  testWidgets('Manage opens a searched project before re-reading library index',(tester)async{
+    size(tester,const Size(393,851));mock(count:90,lazyProjects:true);app.main();await tester.pumpAndSettle();
+    int lists()=>calls.where((c)=>c.method=='projects').length;
+    expect(lists(),1);
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),'Illustration 90');await tester.pumpAndSettle();
+    final tile=find.byKey(const ValueKey('manage-project-p89'));
+    final artwork=find.descendant(of:tile,matching:find.byType(Image));
+    await tester.tap(artwork);await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='openProject').map((c)=>c.arguments),['p89']);
+    expect(lists(),1,reason:'Do not scan 90 project records on the critical path into the editor.');
+    await tester.tap(find.byTooltip('Home'));await tester.pumpAndSettle();
+    expect(lists(),2,reason:'Refresh on return after the edit instead.');
+    expect(find.text('90 projects'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Manage opening failure refreshes only after cancelled retry',(tester)async{
+    size(tester,const Size(393,851));mock(count:20,projectReadFailure:'throw',failProjectListCall:2);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    final tile=find.byKey(const ValueKey('manage-project-a'));
+    await tester.tap(find.descendant(of:tile,matching:find.byType(Image)));await tester.pumpAndSettle();
+    expect(find.text('Could not open project'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='projects').length,1,
+      reason:'Opening the selected project is the first native operation.');
+    await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='projects').length,2);
+    expect(find.text('Could not load projects'),findsOneWidget);
+    await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+    expect(find.text('20 projects'),findsOneWidget);
+    expect(tester.widget<Semantics>(find.byKey(const ValueKey('home-open-project-a'))).properties.enabled,isTrue);
+    expect(calls.where((c)=>['removeProject','saveProject'].contains(c.method)),isEmpty);
+    expect(tester.takeException(),isNull);
+  });
+
 }
