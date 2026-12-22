@@ -177,26 +177,64 @@ extension _SendSummary on _StudioState {
     if(!sliders.containsKey(key))browse();
   }
 
-  Widget sendSummary(ValueChanged<String> select){
-    const choices=['Profile','Color','Dither'];
-    return ExpansionTile(title:Text(tr('Image settings')),
-      subtitle:Text(choices.map(currentName).join(' · ')),
-      children:[
-        for(final key in [...choices,if(reason('Strength')==null)'Strength',
+  Future<String?> selectSendSetting() => showModalBottomSheet<String>(
+    context: context, showDragHandle: true, useSafeArea: true,
+    sheetAnimationStyle: _sheetMotion(context),
+    builder: (ctx) => SafeArea(child: SingleChildScrollView(
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        for(final key in ['Profile','Color','Dither',if(reason('Strength')==null)'Strength',
           if(commands('Dither').contains('Shadow cutoff'))'Shadow cutoff',
-          if(commands('Dither').contains('Softness'))'Softness',if(commands('Dither').contains('Smoothing'))'Smoothing',if(reason('Adaptive sharpening')==null)'Adaptive sharpening'])
-          ListTile(title:Text(tr(key=='Color'?'Colours':key=='Dither'?'Dithering':key)),subtitle:Text(choices.contains(key)?currentName(key):key=='Shadow cutoff'?'${values[key]!.round()} / 255':'${values[key]!.round()}%',
-            style:TextStyle(color:_accentInk)),trailing:const Icon(Icons.chevron_right),
-            onTap:()=>select(key)),
-      ]);
+          if(commands('Dither').contains('Softness'))'Softness',
+          if(commands('Dither').contains('Smoothing'))'Smoothing',
+          if(reason('Adaptive sharpening')==null)'Adaptive sharpening'])
+          ListTile(title:Text(tr(key=='Color'?'Colours':key=='Dither'?'Dithering':key)),
+            subtitle:Text(['Profile','Color','Dither'].contains(key)?currentName(key):
+              key=='Shadow cutoff'?'${values[key]!.round()} / 255':'${values[key]!.round()}%',
+              style:TextStyle(color:_accentInk)),trailing:const Icon(Icons.chevron_right),
+            onTap:()=>Navigator.pop(ctx,key)),
+      ]))));
+
+  Widget compactSendSummary(VoidCallback? select) => Tooltip(
+    message:tr('Image settings'),
+    child: InkWell(
+      onTap:select, borderRadius:_cardRadius,
+      child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),
+        child:Row(children:[
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(currentName('Profile'),style:Theme.of(context).textTheme.titleMedium,
+              maxLines:2,overflow:TextOverflow.ellipsis),
+            const SizedBox(height:3),
+            Text('${currentName("Color")} · ${currentName("Dither")}',
+              style:Theme.of(context).textTheme.bodySmall,maxLines:2,overflow:TextOverflow.ellipsis),
+          ])),
+          Icon(Icons.expand_more,color:_secondaryText),
+        ]))));
+
+  Future<void> editSendSummary()async{
+    final key=await selectSendSetting();
+    if(mounted&&key!=null)editSetting(key);
   }
 
-  Future<void> reviewSettings(Uint8List image,{bool autoStart=false})async{
+  Future<void> reviewSettings(Uint8List image,{bool autoStart=false,bool seamless=false})async{
     String? target;
-    await openPage<bool>(context,Review(image,'Review photo',extra:false,autoStart:autoStart,hardware:hardware,conserveMotion:economy,
-      summary:sendSummary((key){target=key;Navigator.of(context).pop(false);})));
+    final page=Review(image,'Review photo',extra:false,autoStart:autoStart,
+      hardware:hardware,conserveMotion:economy,
+      summary:compactSendSummary(()async{
+        final key=await selectSendSetting();
+        if(mounted&&key!=null){target=key;Navigator.of(context).pop(false);}
+      }));
+    if(seamless){
+      // Ready and transfer share the same artwork rectangle. No route slide
+      // or artificial delay before calling the native send method.
+      await Navigator.of(context).push<bool>(PageRouteBuilder<bool>(
+        transitionDuration:Duration.zero,reverseTransitionDuration:Duration.zero,
+        pageBuilder:(_,__,___)=>page));
+    }else{
+      await openPage<bool>(context,page);
+    }
     if(mounted&&target!=null)editSetting(target!);
   }
+
 }
 
 
