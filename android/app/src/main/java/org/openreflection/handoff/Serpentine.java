@@ -42,6 +42,8 @@ final class Serpentine {
   if(choices==ExtraDither.colour&&experimental==ExperimentalDither.names.length)return SkipperHybrid.NIGHT_PORTRAIT;
   if(choices==ExtraDither.colour&&experimental>ExperimentalDither.names.length&&experimental<=ExperimentalDither.names.length+NeonGamut.names.length)
    return NeonGamut.FIDELITY+experimental-ExperimentalDither.names.length-1;
+  if(choices==ExtraDither.colour&&experimental>ExperimentalDither.names.length+NeonGamut.names.length&&experimental<=ExperimentalDither.names.length+NeonGamut.names.length+PastelGamut.names.length)
+   return PastelGamut.FIDELITY+experimental-ExperimentalDither.names.length-NeonGamut.names.length-1;
   return n>=3&&n<3+names.length?FIRST+n-3:-1;
  }
  static boolean valid(int mode){return mode>=FIRST&&mode<FIRST+names.length;}

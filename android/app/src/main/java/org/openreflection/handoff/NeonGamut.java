@@ -14,11 +14,11 @@ final class NeonGamut {
     static boolean valid(int mode){return mode>=FIDELITY&&mode<=POP;}
     static String name(int mode){return names[mode-FIDELITY];}
     private static double clamp(double x){return Math.max(0,Math.min(1,x));}
-    private static double ramp(double x){double t=clamp(x);return t*t*(3-2*t);}
-    private static double linear(double x){return x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4);}
-    private static final double[] RGB=new double[256];
+    static double ramp(double x){double t=clamp(x);return t*t*(3-2*t);}
+    static double linear(double x){return x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4);}
+    static final double[] RGB=new double[256];
     static {for(int i=0;i<256;i++)RGB[i]=linear(i/255.);}
-    private static void lab(double r,double g,double b,double[] o){
+    static void lab(double r,double g,double b,double[] o){
         double l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b);
         double m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b);
         double s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
@@ -26,7 +26,7 @@ final class NeonGamut {
         o[1]=1.9779984951*l-2.4285922050*m+.4505937099*s;
         o[2]=.0259040371*l+.7827717662*m-.8086757660*s;
     }
-    private static void rgb(double L,double A,double B,double[] o){
+    static void rgb(double L,double A,double B,double[] o){
         double l=L+.3963377774*A+.2158037573*B,m=L-.1055613458*A-.0638541728*B,s=L-.0894841775*A-1.2914855480*B;
         l=l*l*l;m=m*m*m;s=s*s*s;
         o[0]=4.0767416621*l-3.3077115913*m+.2309699292*s;
@@ -65,7 +65,7 @@ final class NeonGamut {
         Plane(double a,double b,double c,double d){x=a;y=b;z=c;this.d=d;}
         double at(double[] a){return x*a[0]+y*a[1]+z*a[2]+d;}
     }
-    private static final class Tet {
+    static final class Tet {
         final int[] ids;final double[][] inv;final double[] origin;
         Tet(int[] ids,double[][] p){
             this.ids=ids;origin=p[ids[3]];
@@ -169,6 +169,28 @@ final class NeonGamut {
             for(int i=0;i<steps;i++){double mid=(low+high)*.5;rgb(L,mid*cos,mid*sin,out);if(inside(out))low=mid;else high=mid;}
             return low;
         }
+        /** Project source OKLab into the same calibrated hull as Neon. */
+        float[] project(double[] q,boolean preserveLightness){
+            double L=q[0],C=Math.hypot(q[1],q[2]),angle=Math.atan2(q[2],q[1]),cos=Math.cos(angle),sin=Math.sin(angle);
+            double degrees=(angle*180/Math.PI+360)%360;int h=(int)degrees;double f=degrees-h;
+            double[] v=new double[3];rgb(L,q[1],q[2],v);double dstL=L;
+            if(!preserveLightness&&!inside(v)){
+                double best=Double.POSITIVE_INFINITY;
+                for(int i=0;i<=160;i++){
+                    double l=level(i),cap=cusp[i][h]*(1-f)+cusp[i][(h+1)%360]*f;
+                    double dl=L-l,dc=Math.max(C-cap,0),limit=Math.max(Math.abs(dl)-.16,0);
+                    double loss=dl*dl+1.65*dc*dc+80*limit*limit;
+                    if(loss<best){best=loss;dstL=l;}
+                }
+            }
+            double chroma=maxChroma(dstL,cos,sin,C,16,v)*.998;
+            rgb(dstL,chroma*cos,chroma*sin,v);
+            for(int i=0;i<3;i++)v[i]=v[i]*(1-1e-7)+centre[i]*1e-7;
+            float[] hue=new float[6];
+            for(Tet t:tets)if(t.weights(v,hue))return hue;
+            Best closest=new Best();nearest(grid,0,grid.length-1,0,q,closest);
+            return closest.sample.f.clone();
+        }
         private Recipe compute(int key){
             double[] q=new double[3],v=new double[3];
             lab(linear(((key>>12)*4+1.5)/255),linear(((key>>6&63)*4+1.5)/255),linear(((key&63)*4+1.5)/255),q);
@@ -201,7 +223,7 @@ final class NeonGamut {
     // Reuse just one palette model; a changed imported LUT with identical ink
     // coordinates shares the model, but never shares the original raster.
     private static volatile Model cached;
-    private static synchronized Model model(Panel p){
+    static synchronized Model model(Panel p){
         int[] palette=new int[18];
         for(int i=0;i<6;i++)for(int c=0;c<3;c++)palette[3*i+c]=p.component(i,c);
         if(cached==null||!Arrays.equals(cached.palette,palette))cached=new Model(palette);

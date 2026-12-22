@@ -21,7 +21,7 @@ class Look {
   // Recipe IDs are appended after the native profiles; never reorder them.
   static final int SKIPPER_ANIME_PROFILE=Profile.values().length+4;
   static boolean skipperProfile(int selected){
-   return selected>=SKIPPER_ANIME_PROFILE&&selected<=SKIPPER_ANIME_PROFILE+7;
+   return selected>=SKIPPER_ANIME_PROFILE&&selected<=SKIPPER_ANIME_PROFILE+10;
   }
   void selectEditorProfile(int selected,int dither){
    Profile[] profiles=Profile.values();

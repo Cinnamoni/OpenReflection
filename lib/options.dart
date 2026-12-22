@@ -7,6 +7,7 @@ const _skipperStronger='Skipper Stronger Fills';
 const _skipperApprox='Skipper Stock Approx';
 const _skipperNightPortrait='Skipper Night Portrait';
 const _neonProfiles=['Violet Fidelity','Neon Balance','Neon Pop'];
+const _pastelProfiles=['Pastel Fidelity','Pastel Balance','Pastel Silk'];
 const _skipperMethods={
   _skipperBalanced:_skipperBalanced,
   _skipperStronger:_skipperStronger,
@@ -15,8 +16,11 @@ const _skipperMethods={
   'Violet Fidelity':'Violet Fidelity',
   'Neon Balance':'Neon Balance',
   'Neon Pop':'Neon Pop',
+  'Pastel Fidelity':'Pastel Fidelity',
+  'Pastel Balance':'Pastel Balance',
+  'Pastel Silk':'Pastel Silk',
 };
-const _profiles=['Default','Standard+','Paperless','Official','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,_skipperApprox,_skipperNightPortrait,..._neonProfiles,'Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default','Standard+','Paperless','Official','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,_skipperApprox,_skipperNightPortrait,..._neonProfiles,..._pastelProfiles,'Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
