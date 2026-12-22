@@ -54,6 +54,7 @@ void main(){
     final menus=find.descendant(of:gallery,matching:find.byTooltip('Project options'));
     expect(menus,findsNWidgets(2));expect(tester.getTopLeft(menus.first).dy,greaterThanOrEqualTo(left.bottom-4));
     expect(find.text('Sunflower study'),findsOneWidget);expect(find.text('Pastel kimono'),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-recent-range')),findsNothing);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Compact creation actions expose more artwork without reducing tap targets',(tester)async{
@@ -123,6 +124,32 @@ void main(){
     expect(find.byTooltip('Delete selected'),findsOneWidget);
     await tester.tap(find.byTooltip('Deselect'));await tester.pumpAndSettle();
     expect(find.byTooltip('Delete selected'),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Long Recent shelf supports page navigation and remembers its place',(tester)async{
+    size(tester,const Size(390,844));mock(count:20);app.main();await tester.pumpAndSettle();
+    final range=find.byKey(const ValueKey('home-recent-range'));
+    final next=find.byKey(const ValueKey('home-recent-next'));
+    final previous=find.byKey(const ValueKey('home-recent-previous'));
+    final gallery=find.byKey(const ValueKey('home-project-gallery'));
+    ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(of:gallery,matching:find.byType(Scrollable))).position;
+    expect(tester.widget<Text>(range).data,'1–2 / 20');
+    expect(tester.widget<IconButton>(previous).onPressed,isNull);
+    await tester.tap(next);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'3–4 / 20');
+    final offset=position().pixels;
+    expect(offset,greaterThan(0));
+    // Changing collection tabs must not lose the horizontal browse position.
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-recent')));await tester.pumpAndSettle();
+    expect(position().pixels,closeTo(offset,1));
+    expect(tester.widget<Text>(range).data,'3–4 / 20');
+    await tester.tap(previous);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'1–2 / 20');
+    position().jumpTo(position().maxScrollExtent);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'19–20 / 20');
+    expect(tester.widget<IconButton>(next).onPressed,isNull);
+    expect(find.text('Illustration 20'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Manage searches all projects and expands to fit large text',(tester)async{

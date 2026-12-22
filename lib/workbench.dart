@@ -241,10 +241,11 @@ extension _Workbench on _StudioState {
               icon:const Icon(Icons.play_circle_outline,size:20),
               label:Text(tr('Continue editing')))),
           const SizedBox(height:4),
-          SizedBox(height:tileWidth*4/3+footerHeight,child:ListView.separated(
-            key:const ValueKey('home-project-gallery'),scrollDirection:Axis.horizontal,
-            itemCount:projects.length,separatorBuilder:(_,i)=>const SizedBox(width:10),
-            itemBuilder:(ctx,i){
+          _HomeRecentShelf(
+            key:ValueKey('recent-shelf-${projects.first[0]}-${projects.first[1]}'),
+            storageId:'${projects.first[0]}-${projects.first[1]}',
+            count:projects.length,tileWidth:tileWidth,height:tileWidth*4/3+footerHeight,
+            enabled:enabled,itemBuilder:(ctx,i){
               final row=projects[i] as List;
               final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
               final name=tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date);
@@ -269,7 +270,7 @@ extension _Workbench on _StudioState {
                         PopupMenuItem(value:'delete',child:Text(tr('Delete')))]),
                   ]),
                 ])));
-            })),
+            }),
         ],
         if(proEdit&&looksBank.isNotEmpty)...[
           const SizedBox(height:10),

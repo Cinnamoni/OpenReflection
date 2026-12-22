@@ -60,6 +60,70 @@ extension _Gallery on _StudioState {
   }
 }
 
+/// The artwork shelf remains swipeable. A compact range and page buttons
+/// below it make longer histories discoverable without taking space above art.
+class _HomeRecentShelf extends StatefulWidget {
+  final String storageId;
+  final int count;
+  final double tileWidth,height;
+  final bool enabled;
+  final IndexedWidgetBuilder itemBuilder;
+  const _HomeRecentShelf({super.key,required this.storageId,required this.count,
+    required this.tileWidth,required this.height,required this.enabled,required this.itemBuilder});
+  @override State<_HomeRecentShelf> createState()=>_HomeRecentShelfState();
+}
+
+class _HomeRecentShelfState extends State<_HomeRecentShelf> {
+  static const gap=10.0;
+  late final ScrollController scroll;
+  @override void initState(){
+    super.initState();
+    scroll=ScrollController(onAttach:(_){
+      WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)setState((){});});
+    });
+  }
+  @override void dispose(){scroll.dispose();super.dispose();}
+  void advance(int direction){
+    if(!scroll.hasClients||!scroll.position.hasContentDimensions)return;
+    final pos=scroll.position,stride=widget.tileWidth+gap;
+    final page=math.max(1,((pos.viewportDimension+gap)/stride).floor());
+    final target=(pos.pixels+direction*page*stride).clamp(0.0,pos.maxScrollExtent).toDouble();
+    final duration=_motion(context,220);
+    if(duration==Duration.zero)scroll.jumpTo(target);
+    else scroll.animateTo(target,duration:duration,curve:Curves.easeOutCubic);
+  }
+  @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
+    final stride=widget.tileWidth+gap;
+    final maxOffset=math.max(0.0,widget.count*stride-gap-box.maxWidth);
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      SizedBox(key:const ValueKey('home-project-gallery'),height:widget.height,
+        child:ListView.separated(
+          key:PageStorageKey('home-recent-scroll-${widget.storageId}'),
+          controller:scroll,scrollDirection:Axis.horizontal,
+          itemCount:widget.count,separatorBuilder:(_,i)=>const SizedBox(width:gap),
+          itemBuilder:widget.itemBuilder)),
+      if(maxOffset>.5)AnimatedBuilder(animation:scroll,builder:(ctx,_){
+        final offset=scroll.hasClients&&scroll.position.hasContentDimensions?
+          scroll.offset.clamp(0.0,maxOffset).toDouble():0.0;
+        // Include partially visible images; a tiny floating-point difference
+        // at an exact boundary should not count a completely hidden image.
+        final first=((offset+.01)/stride).floor().clamp(0,widget.count-1)+1;
+        final last=((offset+box.maxWidth-.01)/stride).ceil().clamp(first,widget.count);
+        return Row(children:[
+          Expanded(child:Text('$first–$last / ${widget.count}',
+            key:const ValueKey('home-recent-range'),style:Theme.of(context).textTheme.bodySmall)),
+          IconButton(key:const ValueKey('home-recent-previous'),tooltip:tr('Previous projects'),
+            onPressed:widget.enabled&&offset>.5?()=>advance(-1):null,
+            icon:const Icon(Icons.chevron_left_rounded)),
+          IconButton(key:const ValueKey('home-recent-next'),tooltip:tr('Next projects'),
+            onPressed:widget.enabled&&offset<maxOffset-.5?()=>advance(1):null,
+            icon:const Icon(Icons.chevron_right_rounded)),
+        ]);
+      }),
+    ]);
+  });
+}
+
 class _GalleryPreview extends StatefulWidget{
   final _ProofFrame image;
   const _GalleryPreview(this.image);

@@ -597,7 +597,7 @@ const _nb=<String,String>{
   'Save a favourite from a photo preview.':'Lagre en favoritt fra forhåndsvisningen.',
   'Photos sent to your frame appear here.':'Bilder sendt til rammen vises her.',
   'Could not load photos':'Kunne ikke laste inn bilder','Please try again.':'Prøv igjen.',
-  'Recent projects':'Nylige prosjekter','Create collage':'Lag kollasj','Frame tools':'Rammeverktøy',
+  'Recent projects':'Nylige prosjekter','Previous projects':'Forrige prosjekter','Next projects':'Neste prosjekter','Create collage':'Lag kollasj','Frame tools':'Rammeverktøy',
   'Calibration and diagnostics':'Kalibrering og diagnostikk','Favourite looks':'Favorittstiler',
   'Projects are saved on this device.':'Prosjektene lagres på denne enheten.',
   'Duplicate':'Lag kopi','Delete':'Slett','Delete project?':'Slette prosjektet?',
