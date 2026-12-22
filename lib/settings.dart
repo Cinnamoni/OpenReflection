@@ -290,18 +290,6 @@ class _WorkspaceState extends State<Workspace>{
             toggle('advanced','Advanced adjustments',Icons.tune,
               detail:'Show additional editing controls and legacy tools.'),
           ]),
-          section('Performance',[
-            for(final mode in renderBudgets)RadioListTile<String>(
-              title:Text(tr(mode)),value:mode,groupValue:settings['renderBudget'] as String? ?? 'Balanced',
-              subtitle:Text(tr(switch(mode){
-                'Power saving'=>'Smaller drafts and no background suggestions',
-                'Performance'=>'Larger previews when device conditions allow',
-                _=>'Adjust preview size to rendering speed',
-              })),
-              onChanged:loading?null:(value)=>task(()async{
-                if(value!=null){await bridge.invokeMethod('setRenderBudget',value);await load();}
-              })),
-          ]),
           if(advancedEnabled)section('Legacy tools',[
             row(Icons.more_horiz_outlined,'Classic Studio',()=>bridge.invokeMethod('studio'),
               detail:'Legacy presets and specialist tools'),
@@ -313,6 +301,18 @@ class _WorkspaceState extends State<Workspace>{
             else ListTile(leading:const Icon(Icons.grid_view_outlined),
               title:Text(tr('Six-way test sheet')),
               subtitle:Text(tr('Open a photo to create a test sheet.')),enabled:false),
+          ]),
+          section('Performance',[
+            for(final mode in renderBudgets)RadioListTile<String>(
+              title:Text(tr(mode)),value:mode,groupValue:settings['renderBudget'] as String? ?? 'Balanced',
+              subtitle:Text(tr(switch(mode){
+                'Power saving'=>'Smaller drafts and no background suggestions',
+                'Performance'=>'Larger previews when device conditions allow',
+                _=>'Adjust preview size to rendering speed',
+              })),
+              onChanged:loading?null:(value)=>task(()async{
+                if(value!=null){await bridge.invokeMethod('setRenderBudget',value);await load();}
+              })),
           ]),
         ];
       case _SettingsCategory.tables:

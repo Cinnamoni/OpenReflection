@@ -157,9 +157,9 @@ public final class FlutterHome extends TransferHost {
     private int[] resized(){
         if(lastLook==null||source==null||ready!=revision)throw new IllegalStateException("Wait for the preview");
         if(!approvedGeometry.equals(finalCache.geometry)){
-            Bitmap canvas=Bitmap.createBitmap(1200,1600,Bitmap.Config.ARGB_8888);
-            try{finalCache.update(approvedGeometry,Main.resize(lastLook,source,canvas,new Canvas(canvas)));}
-            finally{canvas.recycle();}
+            Bitmap canvas=lastLook.lanczos?null:Bitmap.createBitmap(1200,1600,Bitmap.Config.ARGB_8888);
+            try{finalCache.update(approvedGeometry,Main.resize(lastLook,source,canvas,canvas==null?null:new Canvas(canvas)));}
+            finally{if(canvas!=null)canvas.recycle();}
         }
         return finalCache.pixels;
     }
@@ -891,8 +891,9 @@ public final class FlutterHome extends TransferHost {
         else if(raw==null&&disk!=null)raw=disk.load();
         boolean cached=raw!=null;
         if(!reused&&(!cached||m.method.equals("scorePreview"))){
-            Bitmap canvas=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
-            Canvas c=new Canvas(canvas);
+            // Lanczos reads directly from the source and never paints a canvas.
+            Bitmap canvas=full&&v.lanczos?null:Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+            Canvas c=canvas==null?null:new Canvas(canvas);
             int[] next;
             try{
                 if(full)next=Main.resize(v,input,canvas,c);
@@ -902,7 +903,7 @@ public final class FlutterHome extends TransferHost {
                     next=new int[width*height];
                     canvas.getPixels(next,0,width,0,0,width,height);
                 }
-            }finally{canvas.recycle();}
+            }finally{if(canvas!=null)canvas.recycle();}
             cache.update(key,next);
         }
         if(!full){
