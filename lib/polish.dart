@@ -3,6 +3,9 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Project options':'Prosjektvalg',
+  'New projects appear here after editing.':'Nye prosjekter vises her etter redigering.',
+
   'Experimental':'Eksperimentell',
   'Startup, Reflection Frame and imported LUTs':'Oppstart, Reflection Frame og importerte LUT-er',
   'Reflection Frame support':'Støtte for Reflection Frame',
@@ -512,7 +515,8 @@ const _nb=<String,String>{
   'Size':'Størrelse',
   'Name':'Navn',
   'Search photos and albums':'Søk i bilder og album',
-  'Projects':'Prosjekter',
+  'Projects':'Prosjekter','project':'prosjekt','projects':'prosjekter',
+  'No matching projects':'Ingen samsvarende prosjekter','Deselect':'Fjern valg',
   'This removes saved edits and working copies. Gallery photos stay unchanged.':'Lagrede endringer og arbeidskopier slettes. Bildene i galleriet endres ikke.',
   'Album name · blank to remove':'Albumnavn · la stå tomt for å fjerne',
   'Rename project':'Gi prosjektet nytt navn',
@@ -577,6 +581,11 @@ const _nb=<String,String>{
   'Serpentine Floyd–Steinberg at 100% with the selected colour table. No edge damping or sharpening.':'Floyd–Steinberg i sikksakk med 100 % styrke og valgt fargetabell. Ingen kantdemping eller skarphetsforbedring.',
   'Smart strength':'Smart styrke','Dithering method':'Rastreringsmetode',
   'Your studio':'Ditt studio','Home':'Hjem','Continue editing':'Fortsett å redigere',
+  'Library':'Bibliotek','View all':'Vis alle','Photos are saved on this device.':'Bilder lagres på denne enheten.','No favourites yet':'Ingen favoritter ennå',
+  'No sent photos yet':'Ingen sendte bilder ennå','Saved photo':'Lagret bilde',
+  'Save a favourite from a photo preview.':'Lagre en favoritt fra forhåndsvisningen.',
+  'Photos sent to your frame appear here.':'Bilder sendt til rammen vises her.',
+  'Could not load photos':'Kunne ikke laste inn bilder','Please try again.':'Prøv igjen.',
   'Recent projects':'Nylige prosjekter','Create collage':'Lag kollasj','Frame tools':'Rammeverktøy',
   'Calibration and diagnostics':'Kalibrering og diagnostikk','Favourite looks':'Favorittstiler',
   'Projects are saved on this device.':'Prosjektene lagres på denne enheten.',

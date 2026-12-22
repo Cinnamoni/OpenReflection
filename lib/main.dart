@@ -146,6 +146,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(!mounted)return;
     final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog,initialCategory:destination));
     if(!mounted)return;
+    savedShelfVersion++;
     optionCache.clear();miniatures.clear();ideas=[];suggested=-1;
     await load();
     if(!mounted)return;
@@ -206,6 +207,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Uint8List? completedThumbnail,savedProjectThumbnail;
   int thumbnailGeneration=-1;
   List projects=[];
+  int homeShelf=0, savedShelfVersion=0;
   Map looksBank={};
   Map tags={};
   final history=<Map<String,num>>[];
@@ -1154,7 +1156,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             FilledButton.icon(onPressed:ready?review:null,
               icon:const Icon(Icons.nfc_outlined),
               label:Text(tr('Continue to send'))),
-            TextButton(onPressed:busy||picking||catalog.isEmpty?null:studio,child:Text(tr('Open Studio'))),
+            TextButton(onPressed:busy||picking||catalog.isEmpty?null:studio,child:Text(tr('Settings'))),
           ],
         ])))));
 }

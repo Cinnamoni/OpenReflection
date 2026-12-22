@@ -56,6 +56,60 @@ void main() {
     expect(app.transferRevealTarget(app.TransferPhase.accepted, 100), 1);
   });
 
+  testWidgets('smoothly retargets acknowledged progress without overshoot',
+      (tester) async {
+    final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    var current = state('Sending photo', 20);
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge, (call) async => current);
+    addTearDown(() => messenger.setMockMethodCallHandler(app.bridge, null));
+    await tester.pumpWidget(MaterialApp(
+        home: app.Review(png, 'Review photo', hardware: 'skipper')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send to frame'));
+    await tester.pump();
+    double fraction() =>
+        tester
+            .widget<ClipRect>(find.byKey(const ValueKey('transferReveal')))
+            .clipper!
+            .getClip(const Size(100, 100))
+            .height /
+        100;
+    await tester.pump(const Duration(milliseconds: 90));
+    final a = fraction();
+    expect(a, greaterThan(0));
+    expect(a, lessThan(.20));
+    current = state('Sending photo', 50);
+    await tester.pump(const Duration(milliseconds: 90));
+    await tester.pump();
+    final b = fraction();
+    expect(b, greaterThanOrEqualTo(a));
+    expect(b, lessThanOrEqualTo(.20));
+    await tester.pump(const Duration(milliseconds: 90));
+    final c = fraction();
+    expect(c, greaterThan(b));
+    expect(c, lessThan(.50));
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump();
+    expect(fraction(), closeTo(.5, .001));
+    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('Done'), findsNothing);
+    current = state('Waiting for the frame', 99);
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump();
+    expect(find.text('Confirming transfer'), findsOneWidget);
+    expect(find.text('Done'), findsNothing);
+    current =
+        state('Your frame is refreshing.', 100, busy: false, accepted: true);
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pumpAndSettle();
+    expect(fraction(), 1);
+    expect(find.text('Done'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final reducedMotion in [false, true]) {
     testWidgets(
         'transfer progress, retry and acceptance (reduced motion=$reducedMotion)',
@@ -105,7 +159,14 @@ void main() {
 
       await poll(state('Sending photo', 25));
       expect(fraction(), lessThanOrEqualTo(.25));
-      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pump(const Duration(milliseconds: 120));
+      if (!reducedMotion) {
+        expect(fraction(), greaterThan(0));
+        expect(fraction(), lessThan(.25));
+      } else {
+        expect(fraction(), closeTo(.25, .001));
+      }
+      await tester.pump(const Duration(milliseconds: 120));
       expect(fraction(), closeTo(.25, .001));
       await poll(state('Sending photo', 25));
       expect(fraction(), closeTo(.25, .001));
