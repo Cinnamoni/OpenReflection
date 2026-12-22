@@ -479,5 +479,37 @@ void main() {
     }
   });
 
+  testWidgets('Transfer edge keeps its own continuous clock through acknowledgements and commit',(tester)async{
+    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    var current=state('Sending photo',10);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async=>current);
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    await tester.pumpWidget(MaterialApp(home:app.Review(png,'Review photo',hardware:'skipper')));
+    await tester.pumpAndSettle();await tester.tap(find.text('Send to Skipper'));await tester.pump();
+    app.TransferOutlinePainter painter()=>tester.widget<CustomPaint>(find.byKey(const ValueKey('transfer-outline'))).painter! as app.TransferOutlinePainter;
+    final edge=painter().estimatedProgress!;
+    await tester.pump(const Duration(milliseconds:90));
+    final a=edge.value;
+    expect(a,greaterThan(0));
+    current=state('Sending photo',40);
+    await tester.pump(const Duration(milliseconds:90));await tester.pump();
+    final b=edge.value;
+    expect(painter().estimatedProgress,same(edge));
+    expect(b,greaterThan(a));
+    expect(b,lessThan(.1),reason:'A 30-point report must not teleport the edge.');
+    await tester.pump(const Duration(milliseconds:90));
+    expect(edge.value,greaterThan(b));
+    current=state('Waiting for the frame',99);
+    await tester.pump(const Duration(milliseconds:180));await tester.pump();
+    expect(painter().estimatedProgress,same(edge));
+    expect(edge.value,lessThan(1));
+    expect(find.text('Finishing transfer'),findsOneWidget);
+    current=state('Your frame is refreshing.',100,busy:false,accepted:true);
+    await tester.pump(const Duration(milliseconds:180));await tester.pumpAndSettle();
+    expect(edge.value,1);expect(find.text('Done'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
 }
 

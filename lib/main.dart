@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show listEquals,mapEquals;
 import 'package:flutter/services.dart';
+import 'package:flutter/scheduler.dart' show Ticker, TickerProvider;
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 part 'studio.dart';
@@ -261,7 +262,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   double progress=0;
   int autoRun=0,autoStep=0,autoCount=0,autoWidth=0;
   Timer? autoProgressTimer;
-  Duration? autoExpectedInterval;
+  Duration? autoExpectedInterval,autoEstimatedRemaining;
+  final autoDurationPlan=AutoDurationPlan();
+  bool autoVisualFinishing=false;
   int autoCompletedRun=-1; // Presentation only: never mark a cancelled or failed run complete.
   _AutoResults? autoResults;
   String autoPreference='Balanced',autoSpeed='Thorough',renderBudget='Balanced';
@@ -284,7 +287,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final limited=fast||balanced&&(economy||draftCost>95);
     final preference=autoPreference,locks={...autoLocks},originalSettings={...values};
     autoProgressTimer?.cancel();
-    setState((){analysing=true;progress=0;autoWidth=0;autoStep=autoCount=0;autoExpectedInterval=null;});
+    final plannedCounts={150:limited?40:balanced?72:100,
+      300:limited?12:balanced?18:24,600:limited?6:balanced?10:12,
+      1200:limited?3:balanced?6:8};
+    autoDurationPlan.start(plannedCounts);
+    setState((){
+      analysing=true;autoVisualFinishing=false;progress=0;autoWidth=0;autoStep=autoCount=0;
+      autoExpectedInterval=null;
+      autoEstimatedRemaining=autoDurationPlan.remaining()+const Duration(milliseconds:400);
+    });
     try{
       final rows=await bridge.invokeListMethod<dynamic>('smartImage');
       if(!mounted||!editing||ticket!=generation||run!=autoRun||rows==null||rows.isEmpty)return;
@@ -452,11 +463,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         final ratio=autoWidth>0?width/autoWidth:1.0;
         final firstEstimate=prior==null?null:Duration(microseconds:
           (prior.inMicroseconds*ratio*ratio).clamp(0.0,12e6).round());
-        cadence.reset();
-        setState((){autoWidth=width;autoCount=count;autoStep=0;autoExpectedInterval=firstEstimate;});
+        cadence.reset();autoDurationPlan.beginStage(width,count);
+        setState((){
+          autoWidth=width;autoCount=count;autoStep=0;autoExpectedInterval=firstEstimate;
+          autoEstimatedRemaining=autoDurationPlan.remaining();
+        });
       }
       void reportStep(int step,double fraction){
         cadence.observe(stepClock.elapsed);
+        autoDurationPlan.observe(stepClock.elapsed);
+        autoEstimatedRemaining=autoDurationPlan.remaining();
         autoExpectedInterval=cadence.estimate(1);
         autoStep=step;progress=fraction;
         // Native scoring can complete many small drafts per second. Limit
@@ -557,6 +573,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels);
       change(choices.first);
       autoResults=results;autoCompletedRun=run;folded=false;
+      autoVisualFinishing=_motionEnabled(context)&&!economy;
     }catch(e){
       if(run==autoRun&&ticket==generation)error(e);
     }finally{
@@ -902,7 +919,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   void invalidate(){
     ideaTimer?.cancel();
-    autoResults=null;
+    autoResults=null;autoVisualFinishing=false;
     showOriginal=false;lensPoint=null;lensTicket++;
     snap.stop();
     generation++;timer?.cancel();pendingWidth=null;
