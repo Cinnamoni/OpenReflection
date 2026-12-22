@@ -316,9 +316,9 @@ extension _Workbench on _StudioState {
                 clipBehavior:Clip.antiAlias,
                 child:Stack(fit:StackFit.expand,children:[
                   Semantics(key:ValueKey('home-open-project-${row[0]}'),
-                    label:_projectArtworkLabel(name,starred),button:true,enabled:projectEnabled,excludeSemantics:true,onTap:open,
+                    label:_projectArtworkLabel(name,starred),button:true,enabled:projectEnabled,explicitChildNodes:true,onTap:open,
                     child:InkWell(onTap:open,excludeFromSemantics:true,
-                      child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.image(row,decodeWidth),starred)))),
+                      child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.image(row,decodeWidth,enabled:projectEnabled),starred)))),
                   Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
                     child:PopupMenuButton<String>(tooltip:tr('Project options'),enabled:projectEnabled,
                       icon:_projectActionIcon(Icons.more_vert),

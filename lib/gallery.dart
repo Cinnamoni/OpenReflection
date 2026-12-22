@@ -221,13 +221,14 @@ class _SavedPhotoPreview extends StatelessWidget{
   final int decodeWidth;
   final VoidCallback? retry;
   final Key retryKey;
+  final AlignmentGeometry retryAlignment;
   const _SavedPhotoPreview({required this.thumbnail,required this.decodeWidth,
-    required this.retry,required this.retryKey});
+    required this.retry,required this.retryKey,this.retryAlignment=Alignment.bottomRight});
   @override Widget build(BuildContext context)=>FutureBuilder<Uint8List?>(future:thumbnail,
     builder:(_,state){
       Widget unavailable()=>Stack(fit:StackFit.expand,children:[
         const Center(child:Icon(Icons.broken_image_outlined)),
-        Align(alignment:Alignment.bottomRight,child:IconButton(key:retryKey,
+        Align(alignment:retryAlignment,child:IconButton(key:retryKey,
           tooltip:tr('Retry thumbnail'),onPressed:retry,icon:const Icon(Icons.refresh_rounded))),
       ]);
       if(state.connectionState!=ConnectionState.done)

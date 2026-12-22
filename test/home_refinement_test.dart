@@ -12,7 +12,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete}){
     calls.clear();
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -44,7 +44,11 @@ void main(){
         return ok;
       }
       if(call.method=='projectThumb'){
-        if(call.arguments==failProjectThumb)throw PlatformException(code:'thumb_failed');
+        if(call.arguments==failProjectThumb){
+          if(recoverProjectThumb)failProjectThumb=null;
+          if(nullProjectThumb)return null;
+          throw PlatformException(code:'thumb_failed');
+        }
         return png;
       }
       if(call.method=='projectTags'){
@@ -304,6 +308,35 @@ void main(){
     expect(reads.length,lessThan(30));
     expect(tester.takeException(),isNull);
   });
+  for(final manage in [false,true]){
+    for(final missing in [false,true]){
+      testWidgets('One project thumbnail can retry from either gallery (Manage: $manage, missing: $missing)',(tester)async{
+        size(tester,const Size(390,844));mock(count:2,lazyProjects:true,failProjectThumb:'b',
+          recoverProjectThumb:true,nullProjectThumb:missing);
+        app.main();await tester.pumpAndSettle();
+        int reads(String id)=>calls.where((c)=>c.method=='projectThumb'&&c.arguments==id).length;
+        final retry=find.byKey(const ValueKey('retry-project-thumbnail-b'));
+        expect(retry,findsOneWidget);expect(reads('a'),1);expect(reads('b'),1);
+        if(manage){await tester.tap(find.text('Manage'));await tester.pumpAndSettle();}
+        expect(retry.hitTestable(),findsOneWidget);
+        final semantics=tester.ensureSemantics();
+        try{
+          await expectLater(tester,meetsGuideline(labeledTapTargetGuideline));
+          await expectLater(tester,meetsGuideline(androidTapTargetGuideline));
+        }finally{semantics.dispose();}
+        await tester.tap(retry);await tester.pumpAndSettle();
+        expect(retry,findsNothing);expect(reads('a'),1);expect(reads('b'),2);
+        expect(calls.where((c)=>c.method=='openProject'),isEmpty);
+        if(manage){await tester.pageBack();await tester.pumpAndSettle();}
+        else{
+          await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+          await tester.pageBack();await tester.pumpAndSettle();
+        }
+        expect(retry,findsNothing);expect(reads('b'),2);
+        expect(tester.takeException(),isNull);
+      });
+    }
+  }
   testWidgets('Changed thumbnail revision reloads only the affected project',(tester)async{
     size(tester,const Size(390,844));mock(count:2,lazyProjects:true,changeProjectRevision:true);
     app.main();await tester.pumpAndSettle();
