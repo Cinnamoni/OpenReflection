@@ -183,10 +183,13 @@ extension _Workbench on _StudioState {
     if(picking||busy)return;
     setState(()=>picking=true);
     try{
-      final bytes=await bridge.invokeMethod<Uint8List>('saved',{'name':name,'stars':stars});
-      if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo'));
+      final bytes=await _readSavedPhoto(context,{'name':name,'stars':stars});
+      if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo',
+        onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
     }catch(e){if(mounted)error(e);}
-    finally{if(mounted)setState((){picking=false;savedShelfVersion++;});}
+    // Returning without starring/sending preserves both the shelf and its
+    // cached previews, even after a failed read or a cancelled retry.
+    finally{if(mounted)setState(()=>picking=false);}
   }
   Widget dashboard(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
     final theme=Theme.of(context);

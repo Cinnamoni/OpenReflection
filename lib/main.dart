@@ -729,7 +729,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
       compactSendSummary(openingTransfer||busy||picking?null:editSendSummary),
       if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
-      if(busy||picking)const LinearProgressIndicator(minHeight:3),
+      if((busy||picking)&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:3),
       const SizedBox(height:8),
       Row(children:[
         sendShortcut('Replace',Icons.image_outlined,ready&&!openingTransfer?pick:null),
@@ -1256,7 +1256,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         Padding(padding:EdgeInsets.fromLTRB(editing?6:16,6,editing?6:16,16),
           child:editing?AbsorbPointer(absorbing:returningHome||openingTransfer,child:editorCanvas()):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:dashboard(context)),
-            if(busy||picking)const LinearProgressIndicator(minHeight:3),
+            if((busy||picking)&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:3),
             if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
           ])))));
 }

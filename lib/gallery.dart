@@ -227,14 +227,27 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
             shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
             clipBehavior:Clip.antiAlias,
             child:Semantics(label:tr('Saved photo')+' ${i+1}',button:true,
-              enabled:widget.enabled,excludeSemantics:true,
+              enabled:widget.enabled,explicitChildNodes:true,
               onTap:widget.enabled?()=>widget.onPhoto(name):null,
               child:InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
+                excludeFromSemantics:true,
                 child:FutureBuilder<Uint8List?>(future:this.thumbnail(name),
-                  builder:(_,thumbnail)=>thumbnail.hasData?
-                    Image.memory(thumbnail.data!,fit:BoxFit.contain,cacheWidth:decodeWidth,
-                      errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined))):
-                    Center(child:Icon(thumbnail.hasError?Icons.broken_image_outlined:Icons.photo_outlined)))))));
+                  builder:(_,thumbnail){
+                    Widget unavailable()=>Stack(fit:StackFit.expand,children:[
+                      const Center(child:Icon(Icons.broken_image_outlined)),
+                      Align(alignment:Alignment.bottomRight,child:IconButton(
+                        key:ValueKey('home-retry-thumbnail-$name'),
+                        tooltip:tr('Retry thumbnail'),
+                        onPressed:widget.enabled?()=>setState((){previews.remove(name);}):null,
+                        icon:const Icon(Icons.refresh_rounded))),
+                    ]);
+                    if(thumbnail.connectionState!=ConnectionState.done)
+                      return const Center(child:Icon(Icons.hourglass_empty_rounded));
+                    final bytes=thumbnail.data;
+                    if(thumbnail.hasError||bytes==null||bytes.isEmpty)return unavailable();
+                    return Image.memory(bytes,fit:BoxFit.contain,cacheWidth:decodeWidth,
+                      excludeFromSemantics:true,errorBuilder:(_,__,___)=>unavailable());
+                  })))));
         });
   });
 }

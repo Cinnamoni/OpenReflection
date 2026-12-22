@@ -12,7 +12,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false}){
     calls.clear();
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
@@ -30,6 +30,17 @@ void main(){
       if(call.method=='list')return !saved?<String>[]:savedCount==2?
         (call.arguments==true?['a.e13','b.e13']:['c.e13','d.e13']):
         [for(int i=0;i<savedCount;i++)'${call.arguments==true?'f':'s'}$i.e13'];
+      if(call.method=='saved'&&failedSavedReads>0){
+        failedSavedReads--;
+        if(throwSavedRead)throw PlatformException(code:'read_failed');
+        return null;
+      }
+      if(call.method=='thumb'&&failedThumb!=null&&call.arguments['name']==failedThumb){
+        failedThumb=null;
+        if(throwThumb)throw PlatformException(code:'thumb_failed');
+        return null;
+      }
+      if(call.method=='star')return starSucceeds;
       if(call.method=='thumb'||call.method=='saved')return png;
       return null;
     });
@@ -284,6 +295,87 @@ void main(){
     await tester.tap(fav);await tester.pumpAndSettle();
     expect(position().pixels,closeTo(favOffset,1));
     expect(tester.widget<Text>(range).data,'3–4 / 20');
+    expect(tester.takeException(),isNull);
+  });
+  for(final throws in [false,true]){
+    testWidgets('A late saved photo read failure is retryable without reloading the shelf (throws: $throws)',(tester)async{
+      size(tester,const Size(390,844));mock(savedCount:30,failedSavedReads:1,throwSavedRead:throws);
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-sent')));await tester.pumpAndSettle();
+      final gallery=find.byKey(const ValueKey('home-saved-gallery'));
+      final range=find.byKey(const ValueKey('home-saved-range'));
+      final position=tester.state<ScrollableState>(find.descendant(of:gallery,matching:find.byType(Scrollable))).position;
+      position.jumpTo(position.maxScrollExtent);await tester.pumpAndSettle();
+      expect(tester.widget<Text>(range).data,'29–30 / 30');
+      final photo=find.byKey(const ValueKey('home-saved-photo-s29.e13'));
+      final listCount=calls.where((c)=>c.method=='list').length;
+      final thumbCount=calls.where((c)=>c.method=='thumb').length;
+      await tester.tap(photo);await tester.pumpAndSettle();
+      expect(find.text('Could not open photo'),findsOneWidget);
+      expect(find.byType(app.Review),findsNothing);
+      await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+      expect(find.byType(app.Review),findsOneWidget);
+      expect(calls.where((c)=>c.method=='saved').length,2);
+      await tester.pageBack();await tester.pumpAndSettle();
+      expect(tester.widget<Text>(range).data,'29–30 / 30');
+      expect(calls.where((c)=>c.method=='list').length,listCount);
+      expect(calls.where((c)=>c.method=='thumb').length,thumbCount);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Cancel failed photo read and retry failures in View all',(tester)async{
+    size(tester,const Size(390,844));mock(savedCount:20,failedSavedReads:2);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-saved-photo-f0.e13')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='list').length,1);
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of:find.byType(app.LibraryGrid),matching:find.byType(Image)).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Could not open photo'),findsOneWidget);
+    await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+    expect(find.byType(app.Review),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  for(final throws in [false,true]){
+    testWidgets('Failed thumbnail can retry just that image (throws: $throws)',(tester)async{
+      size(tester,const Size(390,844));mock(savedCount:20,failedThumb:'f0.e13',throwThumb:throws);
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+      final retry=find.byKey(const ValueKey('home-retry-thumbnail-f0.e13'));
+      expect(retry,findsOneWidget);
+      expect(tester.getSize(retry).width,greaterThanOrEqualTo(48));
+      final thumbCount=calls.where((c)=>c.method=='thumb').length;
+      await tester.tap(retry);await tester.pumpAndSettle();
+      expect(retry,findsNothing);
+      expect(calls.where((c)=>c.method=='thumb').length,thumbCount+1);
+      expect(calls.where((c)=>c.method=='saved'),isEmpty);
+      expect(calls.where((c)=>c.method=='list').length,1);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Missing thumbnail does not prevent opening the saved photo',(tester)async{
+    size(tester,const Size(390,844));mock(failedThumb:'a.e13');
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-retry-thumbnail-a.e13')),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('home-saved-photo-a.e13')));await tester.pumpAndSettle();
+    expect(find.byType(app.Review),findsOneWidget);
+    expect(calls.where((c)=>c.method=='saved').last.arguments,{'name':'a.e13','stars':true});
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='list').length,1);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('A successful favourite save refreshes the library',(tester)async{
+    size(tester,const Size(390,844));mock(starSucceeds:true);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-saved-photo-a.e13')));await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of:find.byType(app.Review),matching:find.byType(PopupMenuButton<String>)));
+    await tester.pumpAndSettle();await tester.tap(find.text('Save to Favourites'));await tester.pumpAndSettle();
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='star').length,1);
+    expect(calls.where((c)=>c.method=='list').length,2);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Recent project menus edit title and album without opening Manage',(tester)async{

@@ -62,12 +62,14 @@ class Review extends StatefulWidget {
   final bool extra, autoStart, conserveMotion;
   final String? hardware;
   final Widget? summary;
+  final VoidCallback? onLibraryChanged;
   const Review(this.image, this.title,
       {this.summary,
       this.extra = true,
       this.autoStart = false,
       this.hardware,
       this.conserveMotion = false,
+      this.onLibraryChanged,
       super.key});
   @override
   State<Review> createState() => _ReviewState();
@@ -311,7 +313,10 @@ class _ReviewState extends State<Review>
         });
         syncMotion();
       }
-      if (done && !wasDone) HapticFeedback.mediumImpact();
+      if (done && !wasDone) {
+        widget.onLibraryChanged?.call();
+        HapticFeedback.mediumImpact();
+      }
       if (locked)
         timer = Timer(const Duration(milliseconds: 180), () => run('progress'));
     } catch (e) {
@@ -331,9 +336,11 @@ class _ReviewState extends State<Review>
 
   Future<void> save(String action) async {
     try {
-      if (await bridge.invokeMethod(action, widget.extra) == true && mounted) {
-        notice(
-            context, action == 'star' ? 'Saved to Favourites' : 'PNG exported');
+      if (await bridge.invokeMethod(action, widget.extra) == true) {
+        if (action == 'star') widget.onLibraryChanged?.call();
+        if (mounted) {
+          notice(context, action == 'star' ? 'Saved to Favourites' : 'PNG exported');
+        }
       }
     } catch (e) {
       if (mounted) notice(context, e);

@@ -88,6 +88,27 @@ class _FramePickerState extends State<_FramePicker>{
   }
 }
 
+/// The native library may return null (e.g. an unreadable file) as well as
+/// throwing. Never silently dismiss the tap or interpret failure as deletion.
+Future<Uint8List?> _readSavedPhoto(BuildContext context,Map args)async{
+  while(context.mounted){
+    try{
+      final bytes=await bridge.invokeMethod<Uint8List>('saved',args);
+      if(bytes!=null&&bytes.isNotEmpty)return bytes;
+    }catch(_){/* The same recovery is available for native read exceptions. */}
+    if(!context.mounted)return null;
+    final retry=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Could not open photo')),
+      content:Text(tr('Try opening this saved photo again.')),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
+      ]));
+    if(retry!=true)return null;
+  }
+  return null;
+}
+
 class LibraryGrid extends StatefulWidget{
   final bool stars;
   const LibraryGrid(this.stars,{super.key});
@@ -107,7 +128,7 @@ class _LibraryGridState extends State<LibraryGrid>{
     if(loading)return;
     setState(()=>loading=true);
     try{
-      final bytes=await bridge.invokeMethod<Uint8List>('saved',args);
+      final bytes=await _readSavedPhoto(context,args);
       if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo'));
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>loading=false);}
