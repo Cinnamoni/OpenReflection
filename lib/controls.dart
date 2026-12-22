@@ -48,6 +48,7 @@ String _optionNote(String category,String name){
     'Anime'=>'Bold colours and fine outlines.',
     _skipperBalanced=>'Smooth shading and fewer dot chains; start here.',
     _skipperStronger=>'Stronger dot breakup for broad, flat colours.',
+    _skipperNightPortrait=>'Guarded night shadows with gentle skin-tone recovery.',
     _skipperApprox=>'Three-Tap Diffusion for mist and fine textures.',
     _skipperAnime=>'Regional Diffusion at full strength for smoother Skipper illustration fills and green gradients.',
     'Cel Shade'=>'Smooth fills, crisp lines and bright highlights.',

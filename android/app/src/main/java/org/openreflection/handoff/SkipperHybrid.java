@@ -5,13 +5,14 @@ import java.util.Arrays;
 
 /** Calibrated serpentine diffusion with flat-only ink-choice jitter. */
 final class SkipperHybrid {
-    static final int BALANCED=106,STRONGER=107;
-    static final String BALANCED_NAME="Skipper Balanced",STRONGER_NAME="Skipper Stronger Fills";
+    static final int BALANCED=106,STRONGER=107,NIGHT_PORTRAIT=118;
+    static final String BALANCED_NAME="Skipper Balanced",STRONGER_NAME="Skipper Stronger Fills",NIGHT_NAME="Skipper Night Portrait";
     private static final int SHADOW_LIMIT=64, EXCLUDE_NEARBY=81, RADIUS=3, CHROMA_FLAG=64;
     private static final int[] DX={1,-1,0,1},DY={0,1,1,1};
     private static final float[] FS={7f/16,3f/16,5f/16,1f/16},APPROX={.5f,.25f,.25f,0};
 
-    static boolean valid(int mode){return mode==BALANCED||mode==STRONGER;}
+    static boolean valid(int mode){return mode==BALANCED||mode==STRONGER||mode==NIGHT_PORTRAIT;}
+    static String name(int mode){return mode==NIGHT_PORTRAIT?NIGHT_NAME:mode==STRONGER?STRONGER_NAME:BALANCED_NAME;}
     private static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
 
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff){
@@ -23,6 +24,8 @@ final class SkipperHybrid {
             mapped[i]=panel.linearCameraTarget(source[i]);
             allowance[i]=(byte)RegionalMixture.greenScreenAllowance(source[i]);
         }
+        float scene=strength>=70?GuardedShadowRecovery.confidence(source,w):0;
+        if(mode==NIGHT_PORTRAIT)GuardedShadowRecovery.correctSkin(source,mapped,w,scene,strength);
         boolean[] protect=shadowInterior(source,w);
         SkipperShadowLift.apply(source,mapped,w,strength,protect);
         float[] row=new float[3*(w+2)],next=new float[row.length],rgb=new float[3],error=new float[3];
@@ -86,7 +89,7 @@ final class SkipperHybrid {
             cutoff=Regional.cutoff(cutoff);
             new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
-            SkipperShadowMix.apply(source,mapped,pixels,raw,w,panel);
+            GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,scene);
         }
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;

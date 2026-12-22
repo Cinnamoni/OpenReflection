@@ -39,6 +39,7 @@ final class Serpentine {
   }
   int experimental=n-(names.length+(choices==ExtraDither.colour?11:9));
   if(experimental>=0&&experimental<ExperimentalDither.names.length)return ExperimentalDither.FIRST+experimental;
+  if(choices==ExtraDither.colour&&experimental==ExperimentalDither.names.length)return SkipperHybrid.NIGHT_PORTRAIT;
   return n>=3&&n<3+names.length?FIRST+n-3:-1;
  }
  static boolean valid(int mode){return mode>=FIRST&&mode<FIRST+names.length;}

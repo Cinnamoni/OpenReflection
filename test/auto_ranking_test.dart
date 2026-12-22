@@ -30,8 +30,8 @@ void main(){
   test('Skipper drafts compare four methods on the same compatible color table',(){
     final catalog=<String,dynamic>{
       'Color':['Off','Standard','Skipper','Imported'],
-      'Profile':['Default','Anime','Skipper Balanced','Skipper Stronger Fills','Skipper Stock Approx'],
-      'Dither':['Profile default','Official','Skipper Balanced','Skipper Stronger Fills','ErrorDiffusion Approx'],
+      'Profile':['Default','Anime','Skipper Balanced','Skipper Stronger Fills','Skipper Stock Approx','Skipper Night Portrait'],
+      'Dither':['Profile default','Official','Skipper Balanced','Skipper Stronger Fills','ErrorDiffusion Approx','Skipper Night Portrait'],
       'animeCameraImport':true,
     };
     for(final c in [2,3]){

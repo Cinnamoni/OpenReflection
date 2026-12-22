@@ -108,13 +108,14 @@ The source camera export is not bundled. See `scripts/skipper-metrics.md` for th
 
 Choose **Profile → Skipper Illustration** for Anime Classic processing with Regional Diffusion at strength 100. It selects the built-in Skipper Calibrated colour table, or keeps **Imported LUT** if you already selected a compatible OpenReflection camera LUT. Framing and existing image adjustments are preserved.
 
-Three more **Profile** shortcuts use Skipper Calibrated (or keep a compatible selected Imported LUT):
+Four more **Profile** shortcuts use Skipper Calibrated (or keep a compatible selected Imported LUT):
 
 - **Skipper Balanced**: the general-purpose Hybrid Diffusion with light, flat-only dot breakup.
 - **Skipper Textured**: Hybrid Diffusion Plus for stronger dot breakup across broad, flat colours.
 - **Skipper Fast**: the Three-Tap Diffusion renderer, useful for mist and fine detail.
+- **Skipper Night Portrait**: an opt-in Balanced variant that recovers overly red, compressed skin tones in cool night scenes, without changing the calibrated LUT.
 
-All three start at 100% with Smart strength, edge damping and sharpening off. The two hybrids automatically taper the green-only screen in dark teal based on the source colour; strong green ramps retain the existing screen. The hybrids also avoid paper-white ink inside deep shadows while leaving highlights, their edges, and grayscale interiors eligible. The hybrids can also reopen compressed shadow detail and replace unwanted blue clusters in muted shadows with a feathered, luminance-matched mix. Strong source blues are left alone. Other profiles and saved option IDs are unchanged.
+All four start at 100% with Smart strength, edge damping and sharpening off. The calibrated hybrids automatically taper the green-only screen in dark teal based on the source colour; strong green ramps retain the existing screen. The hybrids also avoid paper-white ink inside deep shadows while leaving highlights, their edges, and grayscale interiors eligible. The hybrids can also reopen compressed shadow detail and replace unwanted blue clusters in muted shadows with a feathered, luminance-matched mix. When a large coherent cool shadow is detected, Guarded Shadow Recovery instead blends five non-white pigment fractions at calibrated luminance, preserves source hue and discourages isolated white dots without removing real glints. Warm scenes retain the original blue-free recovery, including the protected basket-shadow behavior. Night Portrait adds a separate, opt-in skin-tone recovery and is not automatically proposed by Auto. These changes were tested in a simulated panel, not measured on a physical frame. Other profiles and saved option IDs are unchanged.
 
 ## Imported colour table
 

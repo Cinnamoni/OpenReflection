@@ -5,12 +5,14 @@ const _skipperAnime='Skipper Anime';
 const _skipperBalanced='Skipper Balanced';
 const _skipperStronger='Skipper Stronger Fills';
 const _skipperApprox='Skipper Stock Approx';
+const _skipperNightPortrait='Skipper Night Portrait';
 const _skipperMethods={
   _skipperBalanced:_skipperBalanced,
   _skipperStronger:_skipperStronger,
   _skipperApprox:'ErrorDiffusion Approx',
+  _skipperNightPortrait:_skipperNightPortrait,
 };
-const _profiles=['Default','Standard+','Paperless','Official','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,_skipperApprox,'Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default','Standard+','Paperless','Official','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,_skipperApprox,_skipperNightPortrait,'Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.

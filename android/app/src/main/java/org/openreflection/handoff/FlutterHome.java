@@ -56,6 +56,7 @@ public final class FlutterHome extends TransferHost {
         names.add("Official");
         if(ids==ExtraDither.colour){names.add(SkipperHybrid.BALANCED_NAME);names.add(SkipperHybrid.STRONGER_NAME);}
         Collections.addAll(names,ExperimentalDither.names);
+        if(ids==ExtraDither.colour)names.add(SkipperHybrid.NIGHT_NAME); // append, preserve old picker IDs
         return names;
     }
     private Panel official;
@@ -106,6 +107,7 @@ public final class FlutterHome extends TransferHost {
         profiles.add(SkipperHybrid.BALANCED_NAME);
         profiles.add(SkipperHybrid.STRONGER_NAME);
         profiles.add("Skipper Stock Approx");
+        profiles.add(SkipperHybrid.NIGHT_NAME); // appended optional skin recipe
         out.put("full",full);
         colors.add("Off");
         colors.add(Main.labels[0]);
@@ -186,8 +188,7 @@ public final class FlutterHome extends TransferHost {
                 prefs().getBoolean("measured",false),paper,tables);
             LabSheet.place(raw,sample,i,x,y);
             Main.stamp(raw,i,DisplayNames.label(5,index<0?"Off":SpectraLooks.label(index,tables))+" / "+
-                DisplayNames.label(4,v.auto?"Profile default":v.mode==SkipperHybrid.BALANCED?SkipperHybrid.BALANCED_NAME:
-                    v.mode==SkipperHybrid.STRONGER?SkipperHybrid.STRONGER_NAME:Main.modeName(v.mode)));
+                DisplayNames.label(4,v.auto?"Profile default":SkipperHybrid.valid(v.mode)?SkipperHybrid.name(v.mode):Main.modeName(v.mode)));
         }
         return show(raw);
     }
