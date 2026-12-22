@@ -107,6 +107,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
   bool get selecting=>marked.isNotEmpty;
   bool get canFilter=>!locked&&!selecting;
   final search=TextEditingController();
+  final filterScroll=ScrollController();
   bool get filtering=>query.isNotEmpty||favourites||album!=null||order!='Recent';
   void changeFilter(VoidCallback update){if(canFilter)setState(update);}
   void clearSelection(){if(!locked&&selecting)setState(marked.clear);}
@@ -115,7 +116,14 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     if(!selecting)FocusManager.instance.primaryFocus?.unfocus();
     setState((){if(!marked.remove(id))marked.add(id);});
   }
-  @override void dispose(){search.dispose();super.dispose();}
+  void clearFilters(){
+    if(!canFilter)return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState((){search.clear();query='';order='Recent';album=null;favourites=false;});
+    // Restore the previously chosen Recent/All scope, not just the query.
+    if(filterScroll.hasClients)filterScroll.jumpTo(0);
+  }
+  @override void dispose(){search.dispose();filterScroll.dispose();super.dispose();}
   Map info(String id)=>widget.tags[id] as Map? ?? const {};
   int bytes(List row)=>row.length>3?row[3] as int:0;
   Future<void> edit(String id,String key)async{
@@ -196,28 +204,64 @@ class _ProjectsPageState extends State<_ProjectsPage>{
             suffixIcon:search.text.isEmpty?null:IconButton(tooltip:tr('Clear search'),
               onPressed:canFilter?()=>changeFilter((){search.clear();query='';}):null,icon:const Icon(Icons.close))),
           onChanged:(s)=>changeFilter(()=>query=s.toLowerCase().trim()))),
-        SizedBox(height:56,child:ListView(scrollDirection:Axis.horizontal,children:[
-          IconButton(tooltip:tr('Favourites'),onPressed:canFilter?()=>changeFilter(()=>favourites=!favourites):null,
-            icon:Icon(favourites?Icons.favorite:Icons.favorite_border,color:_accentInk)),
-          DropdownButton<String>(value:order,items:[for(final k in ['Recent','Name','Size'])DropdownMenuItem(value:k,child:Text(tr(k)))],
-            onChanged:canFilter?(s)=>changeFilter(()=>order=s??'Recent'):null),
-          const SizedBox(width:12),
-          for(final a in albums)FilterChip(selected:a==album,label:Text(a),onSelected:canFilter?(v)=>changeFilter(()=>album=v?a:null):null)
-        ])),
+        SizedBox(height:56,child:LayoutBuilder(builder:(ctx,box){
+          final controls=<Widget>[
+            Semantics(selected:favourites,child:IconButton(tooltip:tr('Favourites'),
+              onPressed:canFilter?()=>changeFilter(()=>favourites=!favourites):null,
+              icon:Icon(favourites?Icons.favorite:Icons.favorite_border,color:favourites?_accentInk:null))),
+            DropdownButton<String>(value:order,items:[for(final k in ['Recent','Name','Size'])DropdownMenuItem(value:k,child:Text(tr(k)))],
+              onChanged:canFilter?(s)=>changeFilter(()=>order=s??'Recent'):null),
+            const SizedBox(width:12),
+          ];
+          final chips=<Widget>[for(final a in albums)Padding(padding:const EdgeInsets.only(right:6),
+            child:FilterChip(selected:a==album,label:Text(a),
+              onSelected:canFilter?(v)=>changeFilter(()=>album=v?a:null):null))];
+          // On typical phone sizes keep the two core controls in view while
+          // albums scroll. At larger text sizes allow all controls to scroll.
+          final scrollAll=box.maxWidth<340||MediaQuery.textScalerOf(ctx).scale(16)>20.8;
+          if(scrollAll)return ListView(controller:filterScroll,scrollDirection:Axis.horizontal,
+            children:[...controls,...chips]);
+          return Row(children:[...controls,
+            Expanded(child:ListView(controller:filterScroll,scrollDirection:Axis.horizontal,children:chips))]);
+        })),
         Padding(padding:const EdgeInsets.fromLTRB(16,3,16,10),
           child:Align(alignment:Alignment.centerLeft,child:Wrap(
             spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
               Text(rows.length==widget.rows.length?_projectCount(rows.length):
                 '${rows.length} / ${_projectCount(widget.rows.length)}',
                 style:Theme.of(context).textTheme.bodySmall),
-              if(filtering)Text(tr('All projects'),key:const ValueKey('manage-filter-scope'),
-                style:Theme.of(context).textTheme.bodySmall)
-              else if(widget.rows.length>recentLimit)TextButton(
+              if(filtering)...[
+                Text(tr('All projects'),key:const ValueKey('manage-filter-scope'),
+                  style:Theme.of(context).textTheme.bodySmall),
+                if(rows.isNotEmpty)
+                  if(MediaQuery.sizeOf(context).width<340||MediaQuery.textScalerOf(context).scale(16)>20.8)
+                    IconButton(key:const ValueKey('manage-clear-filters'),tooltip:tr('Clear filters'),
+                      onPressed:canFilter?clearFilters:null,icon:const Icon(Icons.filter_alt_off_outlined))
+                  else TextButton.icon(key:const ValueKey('manage-clear-filters'),
+                    onPressed:canFilter?clearFilters:null,icon:const Icon(Icons.filter_alt_off_outlined,size:20),
+                    label:Text(tr('Clear filters'))),
+              ]else if(widget.rows.length>recentLimit)TextButton(
                 key:const ValueKey('manage-projects-scope'),
                 onPressed:canFilter?()=>changeFilter(()=>showAll=!showAll):null,
                 child:Text(tr(showAll?'Recent projects':'View all'))),
             ]))),
-        Expanded(child:rows.isEmpty?Center(child:Text(tr('No matching projects'))):
+        Expanded(child:rows.isEmpty?Center(child:SingleChildScrollView(
+          padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[
+            Icon(widget.rows.isEmpty?Icons.history_outlined:Icons.search_off_rounded,
+              size:34,color:Theme.of(context).colorScheme.onSurfaceVariant),
+            const SizedBox(height:12),
+            Text(tr(widget.rows.isEmpty?'No recent projects':'No matching projects'),
+              style:Theme.of(context).textTheme.titleMedium,textAlign:TextAlign.center),
+            const SizedBox(height:6),
+            Text(tr(widget.rows.isEmpty?'New projects appear here after editing.':'Try another search or clear filters.'),
+              style:Theme.of(context).textTheme.bodySmall,textAlign:TextAlign.center),
+            const SizedBox(height:12),
+            if(widget.rows.isEmpty)TextButton(onPressed:locked?null:()=>Navigator.pop(context),
+              child:Text(tr('Back to Home')))
+            else FilledButton.icon(key:const ValueKey('manage-clear-filters'),
+              onPressed:canFilter?clearFilters:null,icon:const Icon(Icons.filter_alt_off_outlined),
+              label:Text(tr('Clear filters'))),
+          ]))):
           LayoutBuilder(builder:(ctx,box){
             final scale=MediaQuery.textScalerOf(context).scale(16)/16;
             final width=math.max(1.0,box.maxWidth-32);
