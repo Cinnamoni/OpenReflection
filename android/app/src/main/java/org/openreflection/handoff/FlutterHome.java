@@ -228,6 +228,25 @@ public final class FlutterHome extends TransferHost {
     private Object show(byte[] raw){
         byte[] preview=png(raw,false);auxiliary=raw;return preview;
     }
+    // Saved photos are the exact transmitted wire raster, not the source image.
+    // Use the same paper colours as the editor's E Ink preview.
+    private static byte[] savedProofPng(int[] pixels,int width,int height){
+        Bitmap b=Bitmap.createBitmap(pixels,width,height,Bitmap.Config.ARGB_8888);
+        try{
+            ByteArrayOutputStream stream=new ByteArrayOutputStream();
+            if(!b.compress(Bitmap.CompressFormat.PNG,100,stream))throw new IllegalStateException("Could not encode saved preview");
+            return stream.toByteArray();
+        }finally{b.recycle();}
+    }
+    private byte[] savedThumbnail(byte[] raw){
+        return savedProofPng(SavedPanelPreview.thumbnail(raw,paper()),SavedPanelPreview.WIDTH,SavedPanelPreview.HEIGHT);
+    }
+    private Object showSaved(byte[] raw){
+        byte[] preview=savedProofPng(Studio.preview(raw,paper()),Photo.W,Photo.H);
+        // The preview is display-only. Re-sending and sharing still use the original packed raster.
+        auxiliary=raw;
+        return preview;
+    }
     private Object openBook(Uri uri)throws Exception{
         String key="reading."+android.util.Base64.encodeToString(java.security.MessageDigest.getInstance("SHA-256").digest(uri.toString().getBytes("UTF-8")),2);
         if(book!=null){book.close();book=null;}
@@ -541,8 +560,8 @@ public final class FlutterHome extends TransferHost {
             List<String> names=new ArrayList<>();
             for(java.io.File f:Studio.list(dir((boolean)m.arguments)))names.add(f.getName());
             return names;
-        case "thumb":return png(Studio.read(item(m)),true);
-        case "saved":return show(Studio.read(item(m)));
+        case "thumb":return savedThumbnail(Studio.read(item(m)));
+        case "saved":return showSaved(Studio.read(item(m)));
         case "remove":return item(m).delete();
         case "star":Studio.pin(dir(true),target((boolean)m.arguments));return true;
         case "resume":return openBook(Uri.parse(prefs().getString("recentBook","")));
