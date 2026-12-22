@@ -693,6 +693,36 @@ void main(){
     await tester.tap(sort);await tester.pumpAndSettle();
     expect(find.text('Eldste først'),findsOneWidget);expect(tester.takeException(),isNull);
   });
+  testWidgets('Artwork-only menus identify the current project and its album',(tester)async{
+    size(tester,const Size(320,780),scale:1.8);mock(count:20,olderTags:true);
+    app.main();await tester.pumpAndSettle();
+    final gallery=find.byKey(const ValueKey('home-project-gallery'));
+    final menu=find.descendant(of:gallery,matching:find.byTooltip('Project options')).first;
+    if(gallery.evaluate().isEmpty)await tester.scrollUntilVisible(gallery,100,scrollable:find.descendant(
+      of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+    await tester.ensureVisible(menu);await tester.pumpAndSettle();
+    expect(find.text('Sunflower study'),findsNothing);
+    await tester.tap(menu);await tester.pumpAndSettle();
+    final heading=find.byKey(const ValueKey('project-menu-heading'));
+    expect(find.descendant(of:heading,matching:find.text('Sunflower study')),findsOneWidget);
+    final headingItem=find.ancestor(of:heading,matching:find.byType(PopupMenuItem<String>));
+    expect(tester.widget<PopupMenuItem<String>>(headingItem).enabled,isFalse);
+    await tester.tap(heading);await tester.pumpAndSettle();
+    expect(heading,findsOneWidget);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    final manage=find.text('Manage');
+    await tester.ensureVisible(manage);await tester.pumpAndSettle();
+    await tester.tap(manage);await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),'Illustration 20');await tester.pumpAndSettle();
+    final tile=find.byKey(const ValueKey('manage-project-p19'));
+    final options=find.descendant(of:tile,matching:find.byType(PopupMenuButton<String>));
+    expect(find.descendant(of:tile,matching:find.byType(Text)),findsNothing);
+    await tester.tap(options);await tester.pumpAndSettle();
+    expect(find.descendant(of:heading,matching:find.text('Illustration 20')),findsOneWidget);
+    expect(find.descendant(of:heading,matching:find.text('Album: Archived artwork · Favourite project')),findsOneWidget);
+    expect(find.text('Unfavourite'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
   testWidgets('Recent project menus edit title and album without opening Manage',(tester)async{
     size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
     final gallery=find.byKey(const ValueKey('home-project-gallery'));

@@ -42,6 +42,28 @@ Widget _projectActionIcon(IconData icon)=>DecoratedBox(
   decoration:const BoxDecoration(color:Colors.black87,shape:BoxShape.circle),
   child:Padding(padding:const EdgeInsets.all(5),child:Icon(icon,size:18,color:Colors.white)));
 
+/// Captions stay off the artwork. Instead show the name and filing status
+/// when the user opens the action menu for a particular working copy.
+PopupMenuEntry<String> _projectMenuHeading(BuildContext context,String title,Map fields){
+  final theme=Theme.of(context);
+  final details=[
+    if(fields['album'] is String&&(fields['album'] as String).isNotEmpty)
+      '${tr('Album')}: ${fields['album']}',
+    if(fields['star']==true)tr('Favourite project'),
+  ];
+  return PopupMenuItem<String>(enabled:false,
+    child:Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Semantics(header:true,
+      child:Column(key:const ValueKey('project-menu-heading'),
+        crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+          Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:theme.textTheme.titleSmall),
+          if(details.isNotEmpty)...[
+            const SizedBox(height:3),
+            Text(details.join(' · '),maxLines:2,overflow:TextOverflow.ellipsis,
+              style:theme.textTheme.bodySmall),
+          ],
+      ]))));
+}
+
 /// One lazy, bounded thumbnail cache shared by the Home and Manage views.
 /// The index revision prevents old artwork surviving a saved project edit.
 class _ProjectPreviews{
@@ -217,7 +239,9 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                           onSelected:(s)async{
                             if(s=='select'){select();return;}
                             await edit(id,s);
-                          },itemBuilder:(_)=>[
+                          },itemBuilder:(ctx)=>[
+                            _projectMenuHeading(ctx,_projectTitle(row,widget.tags),fields),
+                            const PopupMenuDivider(),
                             PopupMenuItem(value:'name',child:Text(tr('Rename'))),
                             PopupMenuItem(value:'album',child:Text(tr('Set album'))),
                             PopupMenuItem(value:'star',child:Text(tr(fields['star']==true?'Unfavourite':'Favourite'))),

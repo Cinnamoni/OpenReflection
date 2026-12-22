@@ -308,8 +308,7 @@ extension _Workbench on _StudioState {
             tileWidth:tileWidth,height:tileWidth*4/3,
             enabled:projectEnabled,itemBuilder:(ctx,i){
               final row=projects[i] as List;
-              final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
-              final String name=tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date);
+              final String name=_projectTitle(row,tags);
               final starred=tags[row[0]]?['star']==true;
               final VoidCallback? open=projectEnabled?()=>resumeProject(row[0]):null;
               return SizedBox(width:tileWidth,child:Material(color:surface,
@@ -323,7 +322,9 @@ extension _Workbench on _StudioState {
                   Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
                     child:PopupMenuButton<String>(tooltip:tr('Project options'),enabled:projectEnabled,
                       icon:_projectActionIcon(Icons.more_vert),
-                      onSelected:(s)=>projectAction(row[0],s),itemBuilder:(_)=>[
+                      onSelected:(s)=>projectAction(row[0],s),itemBuilder:(ctx)=>[
+                        _projectMenuHeading(ctx,name,tags[row[0]] as Map? ?? const {}),
+                        const PopupMenuDivider(),
                         PopupMenuItem(value:'name',child:Text(tr('Rename'))),
                         PopupMenuItem(value:'album',child:Text(tr('Set album'))),
                         PopupMenuItem(value:'star',child:Text(tr(starred?'Unfavourite':'Favourite'))),
