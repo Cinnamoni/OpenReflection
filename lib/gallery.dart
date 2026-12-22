@@ -76,6 +76,31 @@ class _LibraryBackToTop extends StatelessWidget {
     });
 }
 
+/// A full library grid preserves its first browsed item when its row size or
+/// column count changes (rotation, split screen, accessibility text size).
+/// Normal scrolling, filtering and explicit back-to-top do not use this path.
+class _LibraryGridAnchor {
+  ({int columns,double stride})? _geometry;
+  int _epoch=0;
+  void layout(ScrollController scroll,int columns,double stride){
+    final next=(columns:columns,stride:stride),previous=_geometry;
+    if(previous==next)return;
+    _geometry=next;
+    final epoch=++_epoch;
+    if(previous==null||!scroll.hasClients||!scroll.position.hasContentDimensions)return;
+    final offset=scroll.offset.clamp(0.0,scroll.position.maxScrollExtent).toDouble();
+    if(offset==0)return;
+    final row=offset/previous.stride;
+    final first=row.floor()*previous.columns;
+    final target=(first~/columns+row-row.floor())*stride;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(epoch!=_epoch||!scroll.hasClients||!scroll.position.hasContentDimensions)return;
+      final clamped=target.clamp(0.0,scroll.position.maxScrollExtent).toDouble();
+      if((scroll.offset-clamped).abs()>.01)scroll.jumpTo(clamped);
+    });
+  }
+}
+
 /// A shelf remembers artwork identity and the fraction of one stride, not
 /// physical pixels. The three Home tabs each own one small bookmark.
 class _HomeShelfBookmark {

@@ -123,6 +123,7 @@ class _LibraryGridState extends State<LibraryGrid>{
   final previews=<String,Future<Uint8List?>>{};
   final warmBytes=<String,Uint8List>{};
   final scroll=ScrollController();
+  final gridAnchor=_LibraryGridAnchor();
   @override void initState(){
     super.initState();
     // Seed only successful previews; the list is still read authoritatively.
@@ -235,6 +236,8 @@ class _LibraryGridState extends State<LibraryGrid>{
           final tileWidth=(width-10*(columns-1))/columns;
           final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
           final footerHeight=48+math.max(0.0,MediaQuery.textScalerOf(context).scale(14)-14)*2;
+          final rowHeight=tileWidth*4/3+footerHeight;
+          gridAnchor.layout(scroll,columns,rowHeight+10);
           return Center(child:SizedBox(width:width,child:Column(children:[
             Padding(padding:const EdgeInsets.only(top:6,bottom:6),child:Row(children:[
               Expanded(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -267,7 +270,7 @@ class _LibraryGridState extends State<LibraryGrid>{
               key:const ValueKey('saved-library-grid'),controller:scroll,
               padding:const EdgeInsets.only(bottom:16),itemCount:ordered.length,
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
-                crossAxisSpacing:10,mainAxisSpacing:10,mainAxisExtent:tileWidth*4/3+footerHeight),
+                crossAxisSpacing:10,mainAxisSpacing:10,mainAxisExtent:rowHeight),
               itemBuilder:(_,i){
                 final name=ordered[i],title=label(name,i);
                 final VoidCallback? open=enabled?()=>view(name):null;

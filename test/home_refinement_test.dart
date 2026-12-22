@@ -1815,4 +1815,46 @@ void main(){
     });
   }
 
+  for(final manage in [true,false]){
+    testWidgets('Full library keeps the browsed row during rotation (Manage: $manage)',(tester)async{
+      size(tester,const Size(393,851));mock(count:90,savedCount:90);app.main();await tester.pumpAndSettle();
+      if(manage){
+        await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('manage-projects-scope')));await tester.pumpAndSettle();
+      }else{
+        await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+        await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+      }
+      final grid=find.byKey(ValueKey(manage?'manage-project-grid':'saved-library-grid'));
+      final anchor=find.byKey(ValueKey(manage?'manage-project-p40':'saved-library-photo-f40.e13'));
+      ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(
+        of:grid,matching:find.byType(Scrollable)).first).position;
+      SliverGridDelegateWithFixedCrossAxisCount geometry()=>
+        tester.widget<GridView>(grid).gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      final initial=geometry();
+      final initialStride=initial.mainAxisExtent!+initial.mainAxisSpacing;
+      position().jumpTo((40~/initial.crossAxisCount+.08)*initialStride);
+      await tester.pumpAndSettle();
+      expect(anchor.hitTestable(),findsOneWidget);
+      tester.view.physicalSize=const Size(851,393);
+      await tester.pumpAndSettle();
+      expect(anchor.hitTestable(),findsOneWidget,reason:'Rotation must not jump to an unrelated artwork.');
+      final rotated=geometry();
+      expect(position().pixels,closeTo((40~/rotated.crossAxisCount+.08)*(rotated.mainAxisExtent!+rotated.mainAxisSpacing),1));
+      tester.view.physicalSize=const Size(393,851);
+      await tester.pumpAndSettle();
+      expect(anchor.hitTestable(),findsOneWidget);
+      expect(position().pixels,closeTo((40~/initial.crossAxisCount+.08)*initialStride,1));
+      tester.platformDispatcher.textScaleFactorTestValue=1.8;
+      await tester.pumpAndSettle();
+      final enlarged=geometry();
+      expect(anchor.hitTestable(),findsOneWidget,reason:'Changing text size should also retain the browsed item.');
+      expect(position().pixels,closeTo((40~/enlarged.crossAxisCount+.08)*(enlarged.mainAxisExtent!+enlarged.mainAxisSpacing),1));
+      await tester.tap(find.byTooltip('Back to top'));await tester.pumpAndSettle();
+      expect(position().pixels,0);
+      expect(calls.where((c)=>['openProject','saved','removeProject','remove'].contains(c.method)),isEmpty);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
 }

@@ -173,6 +173,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
   final search=TextEditingController();
   final filterScroll=ScrollController();
   final gridScroll=ScrollController(keepScrollOffset:false);
+  final gridAnchor=_LibraryGridAnchor();
   bool get filtering=>query.isNotEmpty||favourites||album!=null||order!='Recent';
   void changeFilter(VoidCallback update){
     if(!canFilter)return;
@@ -354,10 +355,12 @@ class _ProjectsPageState extends State<_ProjectsPage>{
             final columns=math.max(1,math.min(4,((width+gap)/(minimum+gap)).floor()));
             final tileWidth=(width-gap*(columns-1))/columns;
             final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
+            final rowHeight=math.max(100.0,tileWidth*4/3);
+            gridAnchor.layout(gridScroll,columns,rowHeight+gap);
             return GridView.builder(key:const ValueKey('manage-project-grid'),controller:gridScroll,
               padding:const EdgeInsets.fromLTRB(16,0,16,16),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
-                crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:math.max(100.0,tileWidth*4/3)),
+                crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:rowHeight),
               itemCount:rows.length,itemBuilder:(_,i){
                 final row=rows[i];final String id=row[0];final fields=info(id);
                 final selected=marked.contains(id);
