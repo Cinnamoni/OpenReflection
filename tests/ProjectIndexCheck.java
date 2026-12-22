@@ -44,6 +44,30 @@ public final class ProjectIndexCheck {
             }
             assert index.thumbnail("0000000000001")==null;
             try{index.thumbnail("../secret");throw new AssertionError("Invalid ID accepted");}catch(IllegalArgumentException expected){}
+            // Retention is opt-in, counts only non-favourites, and never
+            // selects the just-saved project (even with an old clock value).
+            String first="0000000000001",last="0000000000089",star="0000000000002";
+            Set<String> favourites=Set.of(star,last);
+            assert index.expired(0,favourites,first).isEmpty();
+            assert index.expired(100,favourites,first).isEmpty();
+            assert index.expired(1,favourites,"0000000009999").isEmpty();
+            List<String> expired=index.expired(5,favourites,first);
+            assert expired.size()==count-favourites.size()-5;
+            assert expired.get(0).equals("0000000000003");
+            assert expired.get(expired.size()-1).equals("0000000000084");
+            assert !expired.contains(first)&&!expired.contains(star)&&!expired.contains(last);
+            List<String> allOtherNonFavourites=index.expired(1,favourites,first);
+            assert allOtherNonFavourites.size()==count-favourites.size()-1;
+            assert !allOtherNonFavourites.contains(first);
+            assert index.expired(1,favourites,last).size()==count-favourites.size()-1;
+            assert index.expired(1,new HashSet<>(Arrays.asList(first,star,last)),first)
+                .size()==count-4;
+            // Equal timestamps have a deterministic order, with the newest
+            // ID kept. Selection itself never touches the project files.
+            assert index.file(first,".json").setLastModified(index.file(last,".json").lastModified());
+            assert index.expired(2,Collections.emptySet(),last).size()==count-2;
+            assert !index.expired(2,Collections.emptySet(),last).contains(first);
+            assert index.list(false).size()==count;
             assert bytes==88L*thumbSize;
             System.out.printf(java.util.Locale.ROOT,"89-project index: eager %d thumbnail bytes, metadata-only 0; warm median timings %.2f/%.2f ms%n",bytes,eager[10]/1e6,metadata[10]/1e6);
         }finally{

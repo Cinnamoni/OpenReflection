@@ -174,6 +174,46 @@ class _WorkspaceState extends State<Workspace>{
       await load();
     });
   }
+  int get projectLimit{
+    final value=settings['projectLimit'];
+    return value is int&&value>0&&value<=10000?value:0;
+  }
+
+  String get projectLimitDetail=>projectLimit==0?tr('Disabled'):
+    norwegian?'Behold $projectLimit prosjekter + favoritter':'Keep $projectLimit projects + favourites';
+
+  Future<void> chooseProjectLimit()async{
+    final form=GlobalKey<FormState>();
+    var input=(projectLimit==0?100:projectLimit).toString();
+    final next=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Auto-delete old projects')),
+      content:SingleChildScrollView(child:Form(key:form,child:Column(
+        mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(tr('After a new project is saved, the oldest projects beyond this limit are permanently deleted. Favourites do not count towards the limit. Original gallery photos and sent photos are never deleted.')),
+        const SizedBox(height:16),
+        TextFormField(key:const ValueKey('project-limit-input'),initialValue:input,
+          decoration:InputDecoration(labelText:tr('Projects to keep')),
+          keyboardType:TextInputType.number,inputFormatters:[FilteringTextInputFormatter.digitsOnly],
+          onChanged:(value)=>input=value,
+          validator:(value){
+            final number=int.tryParse(value??'');
+            return number==null||number<1||number>10000?tr('Enter a number from 1 to 10000'):null;
+          }),
+      ]))),
+      actions:[
+        if(projectLimit>0)TextButton(onPressed:()=>Navigator.pop(ctx,0),child:Text(tr('Turn off'))),
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:(){if(form.currentState!.validate())Navigator.pop(ctx,int.parse(input));},
+          child:Text(tr('Save'))),
+      ]));
+    if(!mounted||next==null||next==projectLimit)return;
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('setProjectLimit',next)!=true)
+        throw StateError(tr('Could not save project limit'));
+      await load();
+    });
+  }
+
   Widget toggle(String key,String title,IconData icon,{String? detail,bool enabled=true})=>SwitchListTile(
     secondary:Icon(icon),title:Text(tr(title)),subtitle:detail==null?null:Text(tr(detail)),
     contentPadding:const EdgeInsets.symmetric(horizontal:_inset,vertical:4),
@@ -468,6 +508,8 @@ class _WorkspaceState extends State<Workspace>{
           section('Storage',[
             toggle('keep','Keep sent photos',Icons.save_outlined,
               detail:'Keep a local copy of images sent to the frame.'),
+            row(Icons.delete_sweep_outlined,'Auto-delete old projects',chooseProjectLimit,
+              detail:projectLimitDetail),
           ]),
         ];
       case _SettingsCategory.looks:

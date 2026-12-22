@@ -17,11 +17,31 @@ final class ProjectIndex {
         File thumb=file(id,".thumb");
         return thumb.exists()?Files.readAllBytes(thumb.toPath()):null;
     }
+    private File[] newestFirst(){
+        File[] files=root.listFiles((dir,name)->name.matches("[0-9]{12,20}\\.json"));
+        if(files==null)return new File[0];
+        Arrays.sort(files,Comparator.comparingLong(File::lastModified)
+            .thenComparing(File::getName).reversed());
+        return files;
+    }
+    // Count only non-favourites. Reserve the just-saved project even if
+    // timestamps tie or the device clock was turned back.
+    List<String> expired(int limit,Set<String> favourites,String saved){
+        List<String> expired=new ArrayList<>();
+        if(limit<=0||!file(saved,".json").isFile())return expired;
+        int remaining=limit-(favourites.contains(saved)?0:1);
+        for(File f:newestFirst()){
+            String id=f.getName().split("\\.")[0];
+            if(id.equals(saved)||favourites.contains(id))continue;
+            if(remaining>0)remaining--;
+            else expired.add(id);
+        }
+        Collections.reverse(expired); // oldest first
+        return expired;
+    }
     List<Object> list(boolean includeThumbnails)throws IOException{
         List<Object> rows=new ArrayList<>();
-        File[] files=root.listFiles((dir,name)->name.matches("[0-9]{12,20}\\.json"));
-        if(files==null)return rows;
-        Arrays.sort(files,Comparator.comparingLong(File::lastModified).reversed());
+        File[] files=newestFirst();
         for(File f:files){
             String id=f.getName().split("\\.")[0];
             File thumb=file(id,".thumb");
