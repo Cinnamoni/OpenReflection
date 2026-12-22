@@ -1489,4 +1489,28 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 
+  testWidgets('Current language stays first after choosing another installed pack',(tester)async{
+    size(tester,const Size(393,851));mock(code:'vi');app.main();await tester.pumpAndSettle();
+    final globe=find.byKey(const ValueKey('home-language'));
+    final vietnamese=find.widgetWithText(ListTile,'Tiếng Việt');
+    final japanese=find.widgetWithText(ListTile,'日本語');
+    await tester.tap(globe);await tester.pumpAndSettle();
+    expect(vietnamese.hitTestable(),findsOneWidget);
+    expect(tester.widget<ListTile>(vietnamese).selected,isTrue);
+    await tester.tap(vietnamese);await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='setLanguage'),isEmpty);
+    await tester.tap(globe);await tester.pumpAndSettle();
+    final sheet=find.byType(BottomSheet);
+    final scroll=find.descendant(of:sheet,matching:find.byType(Scrollable)).first;
+    if(japanese.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(japanese,150,scrollable:scroll);
+    await tester.ensureVisible(japanese);await tester.pumpAndSettle();
+    await tester.tap(japanese);await tester.pumpAndSettle();
+    expect(app.currentLanguage.code,'ja');
+    expect(calls.where((c)=>c.method=='setLanguage').map((c)=>c.arguments),['ja']);
+    await tester.tap(globe);await tester.pumpAndSettle();
+    expect(japanese.hitTestable(),findsOneWidget);
+    expect(tester.widget<ListTile>(find.descendant(of:sheet,matching:find.byType(ListTile)).first).selected,isTrue);
+    expect(tester.takeException(),isNull);
+  });
+
 }

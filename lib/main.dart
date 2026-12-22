@@ -1270,6 +1270,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(changingLanguage||returningHome||picking)return;
     setState(()=>changingLanguage=true);
     try{
+      // Keep the active language at the top, even when the installed list
+      // grows or accessibility text makes most choices scroll off screen.
+      final selected=currentLanguage;
+      final choices=[selected,...availableLanguages.where((p)=>p.code!=selected.code)];
       final next=await showModalBottomSheet<String>(context:context,
         sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
         showDragHandle:true,backgroundColor:surface,builder:(ctx)=>SafeArea(
@@ -1277,7 +1281,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(_inset,0,_inset,16),children:[
             Text(tr('Choose language'),style:Theme.of(ctx).textTheme.titleLarge),
             const SizedBox(height:8),
-            for(final language in availableLanguages)ListTile(
+            for(final language in choices)ListTile(
               selected:language.code==currentLanguage.code,contentPadding:EdgeInsets.zero,
               leading:Icon(language.code==currentLanguage.code?Icons.radio_button_checked:Icons.radio_button_unchecked),
               title:Text(language.name,textDirection:language.rtl?TextDirection.rtl:TextDirection.ltr),
