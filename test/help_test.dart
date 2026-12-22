@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final calls=<MethodCall>[];
+  void mockSettings(){
+    calls.clear();
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      calls.add(call);
+      if(call.method=='settings')return {'hardware':'skipper','presets':'{}','appearance':'Dark'};
+      if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Skipper'],'Dither':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'defaultColor':1};
+      if(call.method=='setting')return true;
+      return null;
+    });
+  }
+  void viewport(WidgetTester tester,Size size,{double scale=1}){
+    tester.view.physicalSize=size;tester.view.devicePixelRatio=1;
+    tester.view.padding=const FakeViewPadding(top:24,bottom:24);
+    tester.platformDispatcher.textScaleFactorTestValue=scale;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+  Future<void> openSettings(WidgetTester tester,{bool nb=false,Brightness brightness=Brightness.dark})async{
+    app.norwegian=nb;mockSettings();
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(brightness),home:const app.Workspace(null,null)));
+    await tester.pumpAndSettle();
+  }
+  Future<void> visibleTap(WidgetTester tester,Finder item,{Finder? scrollable})async{
+    if(item.evaluate().isEmpty)await tester.scrollUntilVisible(item,300,maxScrolls:100,scrollable:scrollable??find.byType(Scrollable).first);
+    await tester.ensureVisible(item);await tester.pumpAndSettle();
+    await tester.tap(item.hitTestable());await tester.pumpAndSettle();
+  }
+  tearDown((){messenger.setMockMethodCallHandler(app.bridge,null);app.norwegian=false;});
+  const docs=[
+    [('first','Send your first photo'),('home','Find your way around Home'),('frame','Fit, Fill and framing'),('transfer','Send and refresh the frame')],
+    [('auto','Auto: choose a good result'),('profiles','Profiles and colour styles'),('colours','Colour tables explained'),('dither','Dithering and smooth gradients'),('adjust','Brightness, contrast and detail'),('compare','Preview, compare and history'),('pro','Quick Edit and advanced tools'),('patterns','Pattern controls and experimental finishes'),('local','Colour mixer and local adjustments'),('lab','Lab, test sheets and diagnostics')],
+    [('projects','Projects, albums and favourites'),('saved','Saved photos: Favourites and Sent'),('looks','Save and reuse looks'),('collage','Build a photo collage'),('reading','Read and send book pages')],
+    [('table_styles','Creative colour table reference'),('calibration','Camera calibration: when and why'),('wizard','Measure a calibration chart'),('lut','Calibration profiles and LUT files')],
+    [('settings','Appearance and performance'),('frameprefs','Frame and transfer settings'),('updates','Updates and protecting your work'),('troubleshoot','Troubleshooting checklist')],
+  ];
+  testWidgets('Help menu contains all 27 illustrated guides; every chapter is readable and navigable',(tester)async{
+    viewport(tester,const Size(393,851));await openSettings(tester);
+    await visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
+    expect(find.widgetWithText(AppBar,'Help'),findsOneWidget);
+    expect(find.text('Getting started'),findsOneWidget);
+    final settingsReads=calls.length;
+    for(final group in docs){
+      await visibleTap(tester,find.text(group.first.$2));
+      for(int i=0;i<group.length;i++){
+        final (id,title)=group[i];
+        final heading=find.byKey(ValueKey('help-title-$id'));
+        final scroll=find.byKey(const ValueKey('help-document-scroll'));
+        expect(heading,findsOneWidget);expect(tester.widget<Text>(heading).data,title);
+        expect(find.text('Illustrations are examples, not actual panel output.'),findsOneWidget);
+        // At least one illustrated panel and ordinary text are in the actual article.
+        expect(find.byKey(const ValueKey('help-visual')),findsOneWidget);
+        final step=find.text('Step by step');
+        if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,150,scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
+        await tester.ensureVisible(step);await tester.pumpAndSettle();
+        expect(tester.takeException(),isNull,reason:id);
+        if(i+1<group.length){
+          await visibleTap(tester,find.byKey(const ValueKey('help-next-guide')),
+            scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
+          final position=tester.state<ScrollableState>(find.descendant(of:scroll,matching:find.byType(Scrollable)).first).position;
+          expect(position.pixels,closeTo(0,0.01));
+        }else{
+          await visibleTap(tester,find.byKey(const ValueKey('help-contents')),
+            scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
+        }
+      }
+    }
+    expect(calls.length,settingsReads,reason:'Reading articles is offline and read-only');
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Help searches full document contents in both languages and restores the category list',(tester)async{
+    viewport(tester,const Size(360,780));await openSettings(tester);
+    await visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
+    final search=find.byKey(const ValueKey('help-search'));
+    await tester.enterText(search,'patch detection');await tester.pumpAndSettle();
+    final wizard=find.byKey(const ValueKey('help-guide-wizard'));
+    expect(wizard,findsOneWidget);expect(find.byKey(const ValueKey('help-guide-first')),findsNothing);
+    await visibleTap(tester,wizard);
+    expect(find.byKey(const ValueKey('help-title-wizard')),findsOneWidget);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(search).controller!.text,'patch detection');
+    await tester.enterText(search,'feltgjenkjenning');await tester.pumpAndSettle();
+    expect(wizard,findsOneWidget);
+    await tester.enterText(search,'xyznonexistent');await tester.pumpAndSettle();
+    expect(find.text('No matching help guides'),findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('help-guide-first')),findsOneWidget);
+    expect(find.text('Getting started'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('All articles fit narrow Bokmål layout at accessibility text size',(tester)async{
+    viewport(tester,const Size(320,780),scale:1.8);
+    await openSettings(tester,nb:true,brightness:Brightness.light);
+    await visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
+    for(final group in docs){
+      await visibleTap(tester,find.byKey(ValueKey('help-guide-${group.first.$1}')));
+      for(int i=0;i<group.length;i++){
+        final scroll=find.byKey(const ValueKey('help-document-scroll'));
+        final heading=find.byKey(ValueKey('help-title-${group[i].$1}'));
+        expect(heading,findsOneWidget);
+        final visual=find.byKey(const ValueKey('help-visual'));
+        if(visual.evaluate().isEmpty)await tester.scrollUntilVisible(visual,150,scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
+        expect(visual,findsOneWidget);
+        expect(tester.takeException(),isNull,reason:group[i].$1);
+        final end=find.byKey(ValueKey(i+1<group.length?'help-next-guide':'help-contents'));
+        await visibleTap(tester,end,scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
+        expect(tester.takeException(),isNull,reason:group[i].$1);
+      }
+    }
+  });
+  testWidgets('Help supports Settings search, Bokmål, narrow displays and large text',(tester)async{
+    viewport(tester,const Size(320,780),scale:1.8);
+    await openSettings(tester,nb:true,brightness:Brightness.light);
+    final search=find.byKey(const ValueKey('settings-search'));
+    await tester.enterText(search,'Mål et kalibreringsark');await tester.pumpAndSettle();
+    final result=find.widgetWithText(ListTile,'Mål et kalibreringsark');
+    expect(result,findsOneWidget);
+    await visibleTap(tester,result);
+    // Settings search highlights the relevant article row inside Help.
+    await visibleTap(tester,find.widgetWithText(ListTile,'Mål et kalibreringsark'));
+    final scroll=find.byKey(const ValueKey('help-document-scroll'));
+    expect(find.byKey(const ValueKey('help-title-wizard')),findsOneWidget);
+    expect(find.text('Mål et kalibreringsark'),findsOneWidget);
+    final semantics=tester.ensureSemantics();
+    try{
+      await expectLater(tester,meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester,meetsGuideline(androidTapTargetGuideline));
+    }finally{semantics.dispose();}
+    final warning=find.text('Ikke fotografer hjelpeillustrasjonen. Bruk det ekte testarket som kalibreringsskjermen lager.');
+    await tester.scrollUntilVisible(warning,220,scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
+    expect(warning,findsOneWidget);expect(tester.takeException(),isNull);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('help-document-scroll')),findsNothing);
+  });
+  testWidgets('Help leaves the original interactive tour available',(tester)async{
+    viewport(tester,const Size(360,780));await openSettings(tester);
+    await visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
+    await visibleTap(tester,find.text('Getting started'));
+    expect(find.byType(app.WelcomeTour),findsOneWidget);
+    await tester.tap(find.text('Skip'));await tester.pumpAndSettle();
+    expect(find.byType(app.WelcomeTour),findsNothing);
+    expect(find.text('Send your first photo'),findsOneWidget);
+  });
+}
