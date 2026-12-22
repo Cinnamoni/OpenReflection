@@ -12,7 +12,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete}){
     calls.clear();
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -47,7 +47,11 @@ void main(){
         if(call.arguments==failProjectThumb)throw PlatformException(code:'thumb_failed');
         return png;
       }
-      if(call.method=='projectTags'&&failTagWrite)throw PlatformException(code:'write_failed');
+      if(call.method=='projectTags'){
+        if(failTagWrite)throw PlatformException(code:'write_failed');
+        if(tagResponse!=null)return tagResponse.future;
+        return tagSucceeds;
+      }
       if(call.method=='list'){
         lists++;if(lists==failListCall)throw PlatformException(code:'list_failed');
         if(savedResponse!=null)return savedResponse.future;
@@ -701,6 +705,66 @@ void main(){
     await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
     expect(find.widgetWithText(FilterChip,'Landscape studies'),findsOneWidget);
     expect(calls.where((c)=>c.method=='removeProject'||c.method=='copyProject'),isEmpty);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Home favourites are visible and shared with Manage filters',(tester)async{
+    size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
+    final artwork=find.byKey(const ValueKey('home-open-project-a'));
+    final gallery=find.byKey(const ValueKey('home-project-gallery'));
+    final menu=find.descendant(of:gallery,matching:find.byTooltip('Project options')).first;
+    expect(tester.widget<Semantics>(artwork).properties.label,'Sunflower study');
+    await tester.tap(menu);await tester.pumpAndSettle();
+    await tester.tap(find.text('Favourite'));await tester.pumpAndSettle();
+    expect(tester.widget<Semantics>(artwork).properties.label,'Sunflower study, Favourite project');
+    expect(find.descendant(of:artwork,matching:find.byIcon(Icons.favorite)),findsOneWidget);
+    final saved=jsonDecode(calls.where((c)=>c.method=='projectTags').last.arguments as String);
+    expect(saved['a']['star'],isTrue);expect(saved['a']['name'],'Sunflower study');expect(saved['b']['name'],'Pastel kimono');
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Favourites'));await tester.pumpAndSettle();
+    final tile=find.byKey(const ValueKey('manage-project-a'));
+    expect(tile,findsOneWidget);expect(find.byKey(const ValueKey('manage-project-b')),findsNothing);
+    expect(find.descendant(of:tile,matching:find.byIcon(Icons.favorite)),findsOneWidget);
+    await tester.tap(find.descendant(of:tile,matching:find.byTooltip('Project options')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Unfavourite'));await tester.pumpAndSettle();
+    expect(tile,findsNothing);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(tester.widget<Semantics>(artwork).properties.label,'Sunflower study');
+    expect(tester.takeException(),isNull);
+  });
+  for(final throws in [false,true]){
+    testWidgets('Failed favourite metadata is not shown or filtered (throws: $throws)',(tester)async{
+      size(tester,const Size(390,844));mock(failTagWrite:throws,tagSucceeds:false);app.main();await tester.pumpAndSettle();
+      final artwork=find.byKey(const ValueKey('home-open-project-a'));
+      await tester.tap(find.byTooltip('Project options').first);await tester.pumpAndSettle();
+      await tester.tap(find.text('Favourite'));await tester.pumpAndSettle();
+      expect(tester.widget<Semantics>(artwork).properties.label,'Sunflower study');
+      expect(find.text('Could not save project. Please try again.'),findsOneWidget);
+      await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+      final tile=find.byKey(const ValueKey('manage-project-a'));
+      await tester.tap(find.descendant(of:tile,matching:find.byTooltip('Project options')));await tester.pumpAndSettle();
+      await tester.tap(find.text('Favourite'));await tester.pumpAndSettle();
+      expect(find.descendant(of:tile,matching:find.byIcon(Icons.favorite)),findsNothing);
+      await tester.tap(find.byTooltip('Favourites'));await tester.pumpAndSettle();
+      expect(find.text('No matching projects'),findsOneWidget);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Manage locks competing metadata actions until acknowledgement',(tester)async{
+    final response=Completer<bool>();
+    size(tester,const Size(390,844));mock(tagResponse:response);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    final tile=find.byKey(const ValueKey('manage-project-a'));
+    final menu=find.descendant(of:tile,matching:find.byType(PopupMenuButton<String>));
+    await tester.tap(menu);await tester.pumpAndSettle();
+    await tester.tap(find.text('Favourite'));
+    await tester.pump(const Duration(milliseconds:300));
+    expect(tester.widget<PopupMenuButton<String>>(menu).enabled,isFalse);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled,isFalse);
+    expect(find.descendant(of:tile,matching:find.byIcon(Icons.favorite)),findsNothing);
+    expect(calls.where((c)=>c.method=='projectTags').length,1);
+    response.complete(true);await tester.pumpAndSettle();
+    expect(tester.widget<PopupMenuButton<String>>(menu).enabled,isTrue);
+    expect(find.descendant(of:tile,matching:find.byIcon(Icons.favorite)),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Failed project rename retains the existing name',(tester)async{

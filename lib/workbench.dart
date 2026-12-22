@@ -140,16 +140,22 @@ extension _Workbench on _StudioState {
     }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
   }
   Future<void> projectAction(String id,String action)async{
-    if(action=='delete'){
-      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    if(picking||busy||projectsLoading||projectsFailed)return;
+    setState(()=>picking=true);
+    try{
+      if(action=='delete'){
+        final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:Text(tr('Delete project?')),content:Text(tr('The photo in your gallery stays unchanged.')),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]));
-      if(ok!=true)return;
-    }
-    try{
+        if(ok!=true||!mounted)return;
+      }
       if(action=='name'||action=='album'){
         if(await _editProjectMetadata(context,tags,id,action)&&mounted)setState((){});
+        return;
+      }
+      if(action=='star'){
+        await _saveProjectField(tags,id,'star',tags[id]?['star']==true?null:true);
         return;
       }
       if(action=='delete'){
@@ -166,10 +172,10 @@ extension _Workbench on _StudioState {
       await refreshProjects();
     }catch(e){
       if(!mounted)return;
-      if(action=='name'||action=='album')notice(context,tr('Could not save project. Please try again.'));
+      if(action=='name'||action=='album'||action=='star')notice(context,tr('Could not save project. Please try again.'));
       else if(action=='delete')notice(context,tr('Could not delete project. Please try again.'));
       else error(e);
-    }
+    }finally{if(mounted)setState(()=>picking=false);}
   }
   Future<void> home()async{
     if(returningHome||openingTransfer||picking||values.isEmpty)return;
@@ -301,15 +307,16 @@ extension _Workbench on _StudioState {
               final row=projects[i] as List;
               final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
               final String name=tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date);
+              final starred=tags[row[0]]?['star']==true;
               final VoidCallback? open=projectEnabled?()=>resumeProject(row[0]):null;
               return SizedBox(width:tileWidth,child:Material(color:surface,
                 shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
                 clipBehavior:Clip.antiAlias,
                 child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                   Expanded(child:Semantics(key:ValueKey('home-open-project-${row[0]}'),
-                    label:name,button:true,enabled:projectEnabled,excludeSemantics:true,onTap:open,
+                    label:_projectArtworkLabel(name,starred),button:true,enabled:projectEnabled,excludeSemantics:true,onTap:open,
                     child:InkWell(onTap:open,
-                      child:ColoredBox(color:_interactive,child:projectPreviews.image(row,decodeWidth))))),
+                      child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.image(row,decodeWidth),starred))))),
                   Row(children:[
                     Expanded(child:ExcludeSemantics(child:InkWell(onTap:open,canRequestFocus:false,
                       child:Padding(padding:const EdgeInsets.fromLTRB(10,8,0,8),
@@ -319,6 +326,7 @@ extension _Workbench on _StudioState {
                       onSelected:(s)=>projectAction(row[0],s),itemBuilder:(_)=>[
                         PopupMenuItem(value:'name',child:Text(tr('Rename'))),
                         PopupMenuItem(value:'album',child:Text(tr('Set album'))),
+                        PopupMenuItem(value:'star',child:Text(tr(starred?'Unfavourite':'Favourite'))),
                         PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
                         const PopupMenuDivider(),
                         PopupMenuItem(value:'delete',child:Text(tr('Delete')))]),
