@@ -12,18 +12,23 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
+  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
     calls.clear();
+    var currentNb=nb;
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
-      if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':nb,
+      if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':currentNb,
         'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
         'projectTags':jsonEncode({'a':{'name':'Sunflower study'},'b':{'name':'Pastel kimono'},
           for(int i=2;i<count;i++)'p$i':{'name':'Illustration ${i+1}',
             if(olderTags&&i==count-1)'album':'Archived artwork',
             if(olderTags&&i==count-1)'star':true}})};
       if(call.method=='settings')return {'presets':'{}','hardware':hardware,'appearance':mode};
+      if(call.method=='setting'&&call.arguments['key']=='norwegian'){
+        if(languageSaveSucceeds)currentNb=call.arguments['value'] as bool;
+        return languageSaveSucceeds;
+      }
       if(call.method=='projects'){
         projectLists++;
         if(projectLists==failProjectListCall){
@@ -1192,6 +1197,47 @@ void main(){
     response.complete(['a.e13','b.e13']);await tester.pumpAndSettle();
     final gallery=find.byKey(const ValueKey('home-saved-gallery'));
     expect(gallery,findsOneWidget);expect(tester.getSize(gallery).height,reserved.height);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Home language globe opens an explicit picker and saves the chosen language',(tester)async{
+    size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
+    final globe=find.byKey(const ValueKey('home-language'));
+    final writes=()=>calls.where((c)=>c.method=='setting'&&c.arguments['key']=='norwegian');
+    expect(find.byTooltip('Language: English'),findsOneWidget);
+    expect(find.text('Norsk'),findsNothing);
+    await tester.tap(globe);await tester.pumpAndSettle();
+    expect(find.text('Choose language'),findsOneWidget);
+    final en=find.widgetWithText(ListTile,'English');
+    final nb=find.widgetWithText(ListTile,'Norsk (Bokmål)');
+    expect(tester.widget<ListTile>(en).selected,isTrue);
+    expect(find.descendant(of:en,matching:find.text('Current language')),findsOneWidget);
+    await tester.tap(en);await tester.pumpAndSettle();
+    expect(writes(),isEmpty);
+    await tester.tap(globe);await tester.pumpAndSettle();
+    await tester.tap(nb);await tester.pumpAndSettle();
+    expect(writes().length,1);expect(writes().last.arguments['value'],true);
+    expect(find.text('Velg bilde'),findsOneWidget);
+    expect(find.byTooltip('Språk: Norsk (Bokmål)'),findsOneWidget);
+    // Reopening the app reads the setting from the native catalogue.
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    app.main();await tester.pumpAndSettle();
+    expect(find.byTooltip('Språk: Norsk (Bokmål)'),findsOneWidget);
+    await tester.tap(globe);await tester.pumpAndSettle();
+    expect(tester.widget<ListTile>(nb).selected,isTrue);
+    expect(find.descendant(of:nb,matching:find.text('Nåværende språk')),findsOneWidget);
+    await tester.tap(en);await tester.pumpAndSettle();
+    expect(find.text('Choose photo'),findsOneWidget);
+    expect(writes().length,2);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Failed language save retains the current language at narrow size and large text',(tester)async{
+    size(tester,const Size(320,700),scale:1.8);mock(languageSaveSucceeds:false);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-language')));await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile,'Norsk (Bokmål)'));await tester.pumpAndSettle();
+    expect(find.byTooltip('Language: English'),findsOneWidget);
+    expect(find.text('Could not save language. Try again.'),findsOneWidget);
+    expect(find.text('Velg bilde'),findsNothing);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Empty saved collections show useful guidance',(tester)async{

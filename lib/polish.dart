@@ -451,6 +451,8 @@ const _nb=<String,String>{
   'Blue skies, turquoise water and white surf.':'Blå himmel, turkist vann og hvitt bølgeskum.',
   'Theme':'Tema','Dark':'Mørkt','Light':'Lyst','Pure black backgrounds':'Helsvart bakgrunn',
   'Could not save theme':'Kunne ikke lagre temaet',
+  'Language':'Språk','Choose language':'Velg språk','Current language':'Nåværende språk',
+  'Could not save language. Try again.':'Kunne ikke lagre språk. Prøv igjen.',
   'Reduced':'Redusert',
   'Match difficult Standard colours to nearby mixes of up to three inks.':'Tilpass vanskelige farger fra Standard til nærliggende blandinger av opptil tre pigmenter.',
   'Continue':'Fortsett','Save':'Lagre','Saving…':'Lagrer…','Retry':'Prøv igjen',
