@@ -413,12 +413,39 @@ extension _Workbench on _StudioState {
 }
 
 /// A single, compact row rather than three independent wrapping chips.
-class _HomeLibraryTabs extends StatelessWidget {
+class _HomeLibraryTabs extends StatefulWidget {
   final int selected;
   final bool enabled,animate;
   final ValueChanged<int> onSelected;
   const _HomeLibraryTabs({required this.selected,required this.enabled,
     required this.animate,required this.onSelected});
+  @override State<_HomeLibraryTabs> createState()=>_HomeLibraryTabsState();
+}
+
+class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
+  final scroll=ScrollController(keepScrollOffset:false);
+  ({int selected,TextDirection direction,double viewport,double start,double width,double track})? layout;
+  @override void dispose(){scroll.dispose();super.dispose();}
+
+  // Preserve deliberate swipes. Only reveal the chosen tab when the selection
+  // or its measured geometry changes (locale, width, text size or orientation).
+  void revealSelection(int selected,TextDirection direction,double viewport,
+      double start,double width,double track){
+    final next=(selected:selected,direction:direction,viewport:viewport,
+      start:start,width:width,track:track);
+    if(layout==next)return;
+    layout=next;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||layout!=next||!scroll.hasClients||!scroll.position.hasContentDimensions)return;
+      final pos=scroll.position;
+      var target=pos.pixels;
+      if(width>viewport||start<target)target=start;
+      else if(start+width>target+viewport)target=start+width-viewport;
+      target=target.clamp(pos.minScrollExtent,pos.maxScrollExtent).toDouble();
+      if((target-pos.pixels).abs()>.01)scroll.jumpTo(target);
+    });
+  }
+
   static const _labels=['Recent','Favourites','Sent'];
   static const _full=['Recent projects','Favourites','Sent photos'];
   static const _keys=['home-recent','home-favourites','home-sent'];
@@ -452,31 +479,35 @@ class _HomeLibraryTabs extends StatelessWidget {
             ?List<double>.filled(3,available/3)
             :minimumWidths.map((w)=>w+math.max(0.0,available-total)/3).toList();
           final trackWidth=widths.fold(0.0,(a,b)=>a+b);
-          final start=widths.take(selected).fold(0.0,(a,b)=>a+b);
+          final start=widths.take(widget.selected).fold(0.0,(a,b)=>a+b);
           final track=SizedBox(width:trackWidth,height:height,
             child:Stack(fit:StackFit.expand,children:[
               AnimatedPositionedDirectional(
-                duration:animate?_motion(context,180):Duration.zero,
-                curve:Curves.easeOutCubic,start:start,width:widths[selected],top:0,bottom:0,
+                duration:widget.animate?_motion(context,180):Duration.zero,
+                curve:Curves.easeOutCubic,start:start,width:widths[widget.selected],top:0,bottom:0,
                 child:DecoratedBox(decoration:BoxDecoration(
                   color:highContrast?_accentInk:_lilacWash,
                   borderRadius:BorderRadius.circular(14)))),
               Row(children:[
                 for(var index=0;index<3;index++) SizedBox(width:widths[index],height:height,
                   child:Semantics(key:ValueKey(_keys[index]),label:tr(_full[index]),
-                    button:true,selected:index==selected,enabled:enabled,
-                    excludeSemantics:true,onTap:enabled?()=>onSelected(index):null,
+                    button:true,selected:index==widget.selected,enabled:widget.enabled,
+                    excludeSemantics:true,onTap:widget.enabled?()=>widget.onSelected(index):null,
                     child:InkWell(
                       borderRadius:BorderRadius.circular(14),
-                      onTap:enabled?()=>onSelected(index):null,
+                      onTap:widget.enabled?()=>widget.onSelected(index):null,
                       child:Center(child:Text(tr(_labels[index]),maxLines:1,
-                        style:style.copyWith(color:index==selected
+                        style:style.copyWith(color:index==widget.selected
                           ?highContrast?_onAccent:_accentInk:_secondaryText)))))),
               ]),
             ]));
-          return trackWidth>available+.01
-            ?SingleChildScrollView(scrollDirection:Axis.horizontal,child:track)
-            :track;
+          if(trackWidth>available+.01){
+            revealSelection(widget.selected,direction,available,start,widths[widget.selected],trackWidth);
+            return SingleChildScrollView(key:const ValueKey('home-library-tab-scroll'),
+              controller:scroll,scrollDirection:Axis.horizontal,child:track);
+          }
+          layout=null;
+          return track;
         })));
   }
 }

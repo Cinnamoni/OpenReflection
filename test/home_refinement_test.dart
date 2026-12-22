@@ -14,9 +14,9 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
+  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
     calls.clear();
-    var currentCode=nb?'nb':'en';
+    var currentCode=code??(nb?'nb':'en');
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
@@ -1311,4 +1311,62 @@ void main(){
       expect(tester.takeException(),isNull);
     });
   }
+  for(final code in ['fr','ar']){
+    testWidgets('Selected Home tab stays visible after accessibility resize: $code',(tester)async{
+      size(tester,const Size(390,844));mock(code:code,count:20,savedCount:20);
+      app.main();await tester.pumpAndSettle();
+      final sent=find.byKey(const ValueKey('home-sent'));
+      await tester.tap(sent);await tester.pumpAndSettle();
+      expect(tester.widget<Semantics>(sent).properties.selected,isTrue);
+      tester.view.physicalSize=const Size(320,780);
+      tester.platformDispatcher.textScaleFactorTestValue=2.1;
+      await tester.pumpAndSettle();
+      final dashboard=find.descendant(of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first;
+      final tabs=find.byKey(const ValueKey('home-library-tabs'));
+      if(tabs.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(tabs,120,scrollable:dashboard);
+      // Vertical scrolling must not incidentally reveal the selected horizontal tab.
+      final frame=tester.getRect(tabs),selected=tester.getRect(sent);
+      expect(selected.left,greaterThanOrEqualTo(frame.left-0.1));
+      expect(selected.right,lessThanOrEqualTo(frame.right+0.1));
+      expect(tester.widget<Semantics>(sent).properties.selected,isTrue);
+      final strip=find.byKey(const ValueKey('home-library-tab-scroll'));
+      final position=tester.state<ScrollableState>(find.descendant(of:strip,matching:find.byType(Scrollable))).position;
+      expect(position.pixels,greaterThan(0));
+      // Deliberately browse back without selecting a tab. An unrelated rebuild
+      // from opening/closing the language picker must not fight the swipe.
+      position.jumpTo(0);await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-language')));await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet),findsOneWidget);
+      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+      expect(position.pixels,closeTo(0,.1));
+      expect(tester.widget<Semantics>(sent).properties.selected,isTrue);
+      final recent=find.byKey(const ValueKey('home-recent'));
+      await tester.tap(recent);await tester.pumpAndSettle();
+      expect(tester.widget<Semantics>(recent).properties.selected,isTrue);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Arabic artwork paging mirrors arrows and preserves shelf position',(tester)async{
+    size(tester,const Size(390,844));mock(code:'ar',count:20,savedCount:20);
+    app.main();await tester.pumpAndSettle();
+    final gallery=find.byKey(const ValueKey('home-project-gallery'));
+    final next=find.byKey(const ValueKey('home-recent-next'));
+    final previous=find.byKey(const ValueKey('home-recent-previous'));
+    final range=find.byKey(const ValueKey('home-recent-range'));
+    ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(of:gallery,matching:find.byType(Scrollable))).position;
+    expect(position().axisDirection,AxisDirection.left);
+    expect(tester.getCenter(next).dx,lessThan(tester.getCenter(previous).dx));
+    expect((tester.widget<IconButton>(next).icon as Icon).icon!.matchTextDirection,isTrue);
+    expect(tester.widget<Text>(range).data,'1–2 / 20');
+    await tester.tap(next);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'3–4 / 20');
+    final offset=position().pixels;
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-recent')));await tester.pumpAndSettle();
+    expect(position().pixels,closeTo(offset,1));
+    await tester.tap(previous);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'1–2 / 20');
+    expect(tester.takeException(),isNull);
+  });
+
 }
