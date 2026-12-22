@@ -322,6 +322,10 @@ class _HomeSavedCache {
     }
     return result;
   }
+  // Only completed, successful thumbnails from the current shelf revision are
+  // portable. Copy the map so the full library has its own eviction policy.
+  Map<String,Uint8List> warmPreviews(int revision)=>_revision==revision?
+    Map<String,Uint8List>.of(ready):const {};
   void forgetThumbnail(String name){previews.remove(name);ready.remove(name);}
 }
 
