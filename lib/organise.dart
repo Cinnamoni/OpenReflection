@@ -14,7 +14,8 @@ class _ProjectsPage extends StatefulWidget{
 class _ProjectsPageState extends State<_ProjectsPage>{
   String query='',order='Recent';
   String? album;
-  bool favourites=false;
+  static const recentLimit=24;
+  bool favourites=false,showAll=false;
   final marked=<String>{};
   Map info(String id)=>widget.tags.putIfAbsent(id,()=>{});
   int bytes(List row)=>row.length>3?row[3] as int:0;
@@ -47,6 +48,9 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     final rows=<List>[];
     for(final row in widget.rows){
       total+=bytes(row);
+    }
+    final recent=List<List>.from(widget.rows)..sort((a,b)=>(b[1] as int).compareTo(a[1] as int));
+    for(final row in showAll?recent:recent.take(recentLimit)){
       final fields=info(row[0]);
       if(fields['album']!=null)albums.add(fields['album']);
       if(favourites&&fields['star']!=true||album!=null&&fields['album']!=album)continue;
@@ -70,21 +74,28 @@ class _ProjectsPageState extends State<_ProjectsPage>{
           for(final a in albums)FilterChip(selected:a==album,label:Text(a),onSelected:(v)=>setState(()=>album=v?a:null))
         ])),
         Padding(padding:const EdgeInsets.fromLTRB(16,3,16,10),
-          child:Align(alignment:Alignment.centerLeft,child:Text(
-            rows.length==widget.rows.length?_projectCount(rows.length):
-              '${rows.length} / ${_projectCount(widget.rows.length)}',
-            style:Theme.of(context).textTheme.bodySmall))),
+          child:Align(alignment:Alignment.centerLeft,child:Wrap(
+            spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
+              Text(rows.length==widget.rows.length?_projectCount(rows.length):
+                '${rows.length} / ${_projectCount(widget.rows.length)}',
+                style:Theme.of(context).textTheme.bodySmall),
+              if(widget.rows.length>recentLimit)TextButton(
+                key:const ValueKey('manage-projects-scope'),
+                onPressed:()=>setState((){showAll=!showAll;marked.clear();album=null;}),
+                child:Text(tr(showAll?'Recent projects':'View all'))),
+            ]))),
         Expanded(child:rows.isEmpty?Center(child:Text(tr('No matching projects'))):
           LayoutBuilder(builder:(ctx,box){
             final scale=MediaQuery.textScalerOf(context).scale(16)/16;
             final width=math.max(1.0,box.maxWidth-32);
-            final columns=math.max(1,math.min(6,(width/(scale>1.5?220:166)).floor()));
-            final tileWidth=(width-10*(columns-1))/columns;
-            final footer=64+math.max(0.0,scale-1)*70;
+            const columns=4;
+            const gap=8.0;
+            final tileWidth=(width-gap*(columns-1))/columns;
+            final footer=62+20*scale;
             return GridView.builder(key:const ValueKey('manage-project-grid'),
               padding:const EdgeInsets.fromLTRB(16,0,16,16),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
-                crossAxisSpacing:10,mainAxisSpacing:10,mainAxisExtent:tileWidth*4/3+footer),
+                crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:tileWidth*4/3+footer),
               itemCount:rows.length,itemBuilder:(_,i){
                 final row=rows[i];final String id=row[0];final fields=info(id);
                 final selected=marked.contains(id),thumb=row.length>2?row[2]:null;
@@ -101,15 +112,17 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                           Image.memory(thumb,fit:BoxFit.contain,cacheWidth:360,
                             errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined))):
                           const Center(child:Icon(Icons.photo_outlined)))))),
+                    InkWell(onTap:open,onLongPress:select,child:Padding(
+                      padding:const EdgeInsets.fromLTRB(6,5,6,0),
+                      child:Text(_projectTitle(row,widget.tags),
+                        style:Theme.of(context).textTheme.titleSmall,
+                        maxLines:1,overflow:TextOverflow.ellipsis))),
                     Row(children:[
-                      Expanded(child:InkWell(onTap:open,onLongPress:select,child:Padding(
-                        padding:const EdgeInsets.fromLTRB(10,7,0,9),
-                        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                          Text(_projectTitle(row,widget.tags),style:Theme.of(context).textTheme.titleSmall,
-                            maxLines:2,overflow:TextOverflow.ellipsis),
-                          Text('${fields["album"]??tr("Unfiled")} · ${(bytes(row)/1048576).toStringAsFixed(1)} MB',
-                            style:Theme.of(context).textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis),
-                        ])))),
+                      Expanded(child:tileWidth>=120?Padding(
+                        padding:const EdgeInsets.only(left:6),
+                        child:Text('${fields["album"]??tr("Unfiled")} · ${(bytes(row)/1048576).toStringAsFixed(1)} MB',
+                          style:Theme.of(context).textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis)):
+                        const SizedBox.shrink()),
                       if(selected)IconButton(tooltip:tr('Deselect'),onPressed:select,
                         icon:Icon(Icons.check_circle,color:_accentInk))
                       else PopupMenuButton<String>(tooltip:tr('Project options'),onSelected:(s)async{

@@ -79,7 +79,7 @@ void main(){
       expect(tester.takeException(),isNull);
     });
   }
-  testWidgets('Twenty projects show count and a manageable two-column grid',(tester)async{
+  testWidgets('Twenty projects show count and a four-column Manage grid',(tester)async{
     size(tester,const Size(390,844));mock(count:20);app.main();await tester.pumpAndSettle();
     expect(find.text('20 projects'),findsOneWidget);
     final carousel=find.descendant(of:find.byKey(const ValueKey('home-project-gallery')),
@@ -93,6 +93,8 @@ void main(){
     final a=find.byKey(const ValueKey('manage-project-a')),b=find.byKey(const ValueKey('manage-project-b'));
     expect(tester.getTopLeft(a).dy,tester.getTopLeft(b).dy);
     expect(tester.getTopLeft(b).dx,greaterThan(tester.getTopLeft(a).dx));
+    expect(tester.getTopLeft(find.byKey(const ValueKey('manage-project-p3'))).dy,tester.getTopLeft(a).dy);
+    expect(tester.getTopLeft(find.byKey(const ValueKey('manage-project-p4'))).dy,greaterThan(tester.getTopLeft(a).dy));
     await tester.enterText(find.byType(TextField),'Illustration 20');await tester.pumpAndSettle();
     expect(find.text('1 / 20 projects'),findsOneWidget);
     expect(find.descendant(of:grid,matching:find.text('Illustration 20')),findsOneWidget);
@@ -102,6 +104,25 @@ void main(){
     expect(find.byTooltip('Delete selected'),findsOneWidget);
     await tester.tap(find.byTooltip('Deselect'));await tester.pumpAndSettle();
     expect(find.byTooltip('Delete selected'),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Manage limits Recent to 24 and preserves access to older projects',(tester)async{
+    size(tester,const Size(320,780),scale:1.8);mock(count:30);app.main();await tester.pumpAndSettle();
+    final manage=find.text('Manage');
+    if(manage.evaluate().isEmpty)await tester.scrollUntilVisible(manage,120,scrollable:find.descendant(
+      of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+    await tester.ensureVisible(manage);await tester.pumpAndSettle();
+    await tester.tap(manage.hitTestable());await tester.pumpAndSettle();
+    final grid=find.byKey(const ValueKey('manage-project-grid'));
+    final scope=find.byKey(const ValueKey('manage-projects-scope'));
+    expect(find.text('24 / 30 projects'),findsOneWidget);
+    expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,24);
+    expect((tester.widget<GridView>(grid).gridDelegate as SliverGridDelegateWithFixedCrossAxisCount).crossAxisCount,4);
+    await tester.enterText(find.byType(TextField),'Illustration 30');await tester.pumpAndSettle();
+    expect(find.text('No matching projects'),findsOneWidget);
+    await tester.tap(scope);await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('manage-project-p29')),findsOneWidget);
+    expect(calls.where((call)=>call.method=='removeProject'),isEmpty);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Library tabs load on demand and open the correct saved photos',(tester)async{
