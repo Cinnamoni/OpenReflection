@@ -161,16 +161,34 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Map<String,num> values={};
   final future=<_Edit>[];
   int suggested=-1;
-  bool didTour=false,launching=true;
+  bool didTour=false,launching=true,launchClaimResolved=false,launchStarted=false;
   late final AnimationController flight;
+  Future<void> claimLaunch()async{
+    // Native Android makes the claim once per cold process, including when
+    // an Activity/engine is recreated while returning to an existing task.
+    Object? allow;
+    try{allow=await bridge.invokeMethod<Object?>('claimLaunchAnimation');}
+    on PlatformException{/* Older hosts allow the Dart startup once. */}
+    on MissingPluginException{/* Older hosts allow the Dart startup once. */}
+    if(!mounted||!launching)return;
+    launchClaimResolved=true;
+    if(allow==false||!_motionEnabled(context)){finishLaunch();return;}
+    startLaunchIfReady();
+  }
+  void startLaunchIfReady(){
+    if(!mounted||!launching||launchStarted||!launchClaimResolved||!foreground)return;
+    if(!_motionEnabled(context)){finishLaunch();return;}
+    launchStarted=true;
+    flight.forward();
+  }
   void finishLaunch(){
     if(!mounted||!launching)return;
     flight.stop();
     setState(()=>launching=false);
-    maybeTour();
+    if(foreground)maybeTour();
   }
   Future<void> maybeTour()async{
-    if(mounted&&!launching&&hardware!=null&&hardware!=''&&catalog['showTour']==true&&values.isEmpty&&!didTour){
+    if(mounted&&foreground&&!launching&&hardware!=null&&hardware!=''&&catalog['showTour']==true&&values.isEmpty&&!didTour){
       didTour=true;
       await playTour(context);
     }
@@ -506,11 +524,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   @override void initState(){
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    flight=AnimationController(vsync:this,duration:const Duration(milliseconds:650));
+    final life=WidgetsBinding.instance.lifecycleState;
+    foreground=life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached;
+    flight=AnimationController(vsync:this,duration:StartupMosaicTimeline.duration)
+      ..addStatusListener((status){if(status==AnimationStatus.completed)finishLaunch();});
     WidgetsBinding.instance.addPostFrameCallback((_){
-      if(!mounted||!launching)return;
-      if(!_motionEnabled(context)){finishLaunch();return;}
-      flight.forward().whenComplete(finishLaunch);
+      if(mounted)unawaited(claimLaunch());
     });
     snap=AnimationController(vsync:this,duration:const Duration(milliseconds:150));
     load().whenComplete(checkAutomaticUpdates);
@@ -538,8 +557,17 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   @override void didChangeAppLifecycleState(AppLifecycleState state){
     foreground=state==AppLifecycleState.resumed;
-    if(foreground){unawaited(refreshBudget());scheduleIdeas();unawaited(checkAutomaticUpdates());}
-    else{ideaTimer?.cancel();bridge.invokeMethod<void>('cancelIdeas');if(launching)finishLaunch();}
+    if(foreground){
+      startLaunchIfReady();
+      if(!launching)unawaited(maybeTour());
+      unawaited(refreshBudget());scheduleIdeas();unawaited(checkAutomaticUpdates());
+    }else{
+      ideaTimer?.cancel();bridge.invokeMethod<void>('cancelIdeas');
+      // 'inactive' can be a transient initial focus change on Android. A
+      // genuinely hidden/paused task skips the intro permanently on return.
+      if(launching&&(state==AppLifecycleState.hidden||state==AppLifecycleState.paused||
+        (state==AppLifecycleState.detached&&(launchStarted||launchClaimResolved))))finishLaunch();
+    }
     if(state==AppLifecycleState.paused||state==AppLifecycleState.inactive){
       saveProject(flush:true);
     }
@@ -1159,15 +1187,25 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     data:Theme.of(context),
     child:Builder(builder:(ctx){
       final page=studioBody(ctx);
-      if(!launching||!_motionEnabled(ctx))return page;
+      if(!launching)return page;
+      if(!_motionEnabled(ctx)){
+        WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)finishLaunch();});
+        return page;
+      }
       return Stack(fit:StackFit.expand,children:[
         ExcludeSemantics(child:page),
-        Semantics(label:tr('Skip'),button:true,child:GestureDetector(
+        Semantics(key:const ValueKey('startup-flight'),label:tr('Skip'),button:true,
+          onTap:finishLaunch,excludeSemantics:true,child:GestureDetector(
           behavior:HitTestBehavior.opaque,onTap:finishLaunch,
           child:FadeTransition(opacity:flight.drive(CurveTween(curve:
-            const Interval(.88,1,curve:Curves.easeOut))).drive(Tween<double>(begin:1,end:0)),
+            const Interval(.93,1,curve:Curves.easeInOut))).drive(Tween<double>(begin:1,end:0)),
             child:ColoredBox(color:const Color(0xff0b0b0e),
-              child:CustomPaint(painter:_CrystalFlight(flight)))))),
+              child:Stack(fit:StackFit.expand,children:[
+                RepaintBoundary(child:CustomPaint(painter:_CrystalFlight(flight))),
+                Align(alignment:Alignment.bottomCenter,child:SafeArea(child:Padding(
+                  padding:const EdgeInsets.only(bottom:20),
+                  child:Text(tr('Skip'),style:const TextStyle(fontSize:14,color:Color(0xffa79caf)))))),
+              ]))))),
       ]);
     }));
   Widget studioBody(BuildContext context){
