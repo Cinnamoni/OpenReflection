@@ -317,7 +317,12 @@ void main(){
     expect(find.text('Start with Reflection Default v2'),findsNothing);
     await tapText('Reflection Frame support');
     expect(settings['officialSupport'],isTrue);
-    expect(find.text('Reflection Default v2'),findsWidgets);
+    // The renamed derivative-base row can scroll offscreen at large text sizes.
+    if(find.text('Reflection Default v2').evaluate().isEmpty){
+      await tester.scrollUntilVisible(find.text('Reflection Default v2'),-160);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Reflection Default v2'),findsOneWidget);
     await tapText('Start with Reflection Default v2');expect(settings['startOfficial'],isTrue);
     await tapText('Start uncalibrated',delta:-160);
     final official=find.widgetWithText(SwitchListTile,'Start with Reflection Default v2');

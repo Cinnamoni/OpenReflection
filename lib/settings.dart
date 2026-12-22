@@ -581,6 +581,10 @@ class _SettingsHit{
       'contrast':'accessibility contrast readability',
       'profile':'presets profiles looks',
       'official':'official manufacturer stock vendor',
+      'reflection frame':'official manufacturer stock vendor',
+      'reflection default v2':'official',
+      'my calibration':'my frame',
+      'start uncalibrated':'start with calibration off',
       'legacy':'classic old advanced',
       'calibration':'calibrate calibrated measurement',
     };
