@@ -12,7 +12,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete}){
     calls.clear();
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -44,7 +44,11 @@ void main(){
         return ok;
       }
       if(call.method=='projectThumb'){
-        if(call.arguments==failProjectThumb)throw PlatformException(code:'thumb_failed');
+        if(call.arguments==failProjectThumb){
+          if(recoverProjectThumb)failProjectThumb=null;
+          if(nullProjectThumb)return null;
+          throw PlatformException(code:'thumb_failed');
+        }
         return png;
       }
       if(call.method=='projectTags'){
@@ -304,6 +308,35 @@ void main(){
     expect(reads.length,lessThan(30));
     expect(tester.takeException(),isNull);
   });
+  for(final manage in [false,true]){
+    for(final missing in [false,true]){
+      testWidgets('One project thumbnail can retry from either gallery (Manage: $manage, missing: $missing)',(tester)async{
+        size(tester,const Size(390,844));mock(count:2,lazyProjects:true,failProjectThumb:'b',
+          recoverProjectThumb:true,nullProjectThumb:missing);
+        app.main();await tester.pumpAndSettle();
+        int reads(String id)=>calls.where((c)=>c.method=='projectThumb'&&c.arguments==id).length;
+        final retry=find.byKey(const ValueKey('retry-project-thumbnail-b'));
+        expect(retry,findsOneWidget);expect(reads('a'),1);expect(reads('b'),1);
+        if(manage){await tester.tap(find.text('Manage'));await tester.pumpAndSettle();}
+        expect(retry.hitTestable(),findsOneWidget);
+        final semantics=tester.ensureSemantics();
+        try{
+          await expectLater(tester,meetsGuideline(labeledTapTargetGuideline));
+          await expectLater(tester,meetsGuideline(androidTapTargetGuideline));
+        }finally{semantics.dispose();}
+        await tester.tap(retry);await tester.pumpAndSettle();
+        expect(retry,findsNothing);expect(reads('a'),1);expect(reads('b'),2);
+        expect(calls.where((c)=>c.method=='openProject'),isEmpty);
+        if(manage){await tester.pageBack();await tester.pumpAndSettle();}
+        else{
+          await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+          await tester.pageBack();await tester.pumpAndSettle();
+        }
+        expect(retry,findsNothing);expect(reads('b'),2);
+        expect(tester.takeException(),isNull);
+      });
+    }
+  }
   testWidgets('Changed thumbnail revision reloads only the affected project',(tester)async{
     size(tester,const Size(390,844));mock(count:2,lazyProjects:true,changeProjectRevision:true);
     app.main();await tester.pumpAndSettle();
@@ -692,6 +725,36 @@ void main(){
     expect(find.text('Nyeste først'),findsOneWidget);
     await tester.tap(sort);await tester.pumpAndSettle();
     expect(find.text('Eldste først'),findsOneWidget);expect(tester.takeException(),isNull);
+  });
+  testWidgets('Artwork-only menus identify the current project and its album',(tester)async{
+    size(tester,const Size(320,780),scale:1.8);mock(count:20,olderTags:true);
+    app.main();await tester.pumpAndSettle();
+    final gallery=find.byKey(const ValueKey('home-project-gallery'));
+    final menu=find.descendant(of:gallery,matching:find.byTooltip('Project options')).first;
+    if(gallery.evaluate().isEmpty)await tester.scrollUntilVisible(gallery,100,scrollable:find.descendant(
+      of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+    await tester.ensureVisible(menu);await tester.pumpAndSettle();
+    expect(find.text('Sunflower study'),findsNothing);
+    await tester.tap(menu);await tester.pumpAndSettle();
+    final heading=find.byKey(const ValueKey('project-menu-heading'));
+    expect(find.descendant(of:heading,matching:find.text('Sunflower study')),findsOneWidget);
+    final headingItem=find.ancestor(of:heading,matching:find.byType(PopupMenuItem<String>));
+    expect(tester.widget<PopupMenuItem<String>>(headingItem).enabled,isFalse);
+    await tester.tap(heading);await tester.pumpAndSettle();
+    expect(heading,findsOneWidget);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    final manage=find.text('Manage');
+    await tester.ensureVisible(manage);await tester.pumpAndSettle();
+    await tester.tap(manage);await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),'Illustration 20');await tester.pumpAndSettle();
+    final tile=find.byKey(const ValueKey('manage-project-p19'));
+    final options=find.descendant(of:tile,matching:find.byType(PopupMenuButton<String>));
+    expect(find.descendant(of:tile,matching:find.byType(Text)),findsNothing);
+    await tester.tap(options);await tester.pumpAndSettle();
+    expect(find.descendant(of:heading,matching:find.text('Illustration 20')),findsOneWidget);
+    expect(find.descendant(of:heading,matching:find.text('Album: Archived artwork · Favourite project')),findsOneWidget);
+    expect(find.text('Unfavourite'),findsOneWidget);
+    expect(tester.takeException(),isNull);
   });
   testWidgets('Recent project menus edit title and album without opening Manage',(tester)async{
     size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();

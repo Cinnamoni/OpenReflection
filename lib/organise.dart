@@ -42,30 +42,51 @@ Widget _projectActionIcon(IconData icon)=>DecoratedBox(
   decoration:const BoxDecoration(color:Colors.black87,shape:BoxShape.circle),
   child:Padding(padding:const EdgeInsets.all(5),child:Icon(icon,size:18,color:Colors.white)));
 
+/// Captions stay off the artwork. Instead show the name and filing status
+/// when the user opens the action menu for a particular working copy.
+PopupMenuEntry<String> _projectMenuHeading(BuildContext context,String title,Map fields){
+  final theme=Theme.of(context);
+  final details=[
+    if(fields['album'] is String&&(fields['album'] as String).isNotEmpty)
+      '${tr('Album')}: ${fields['album']}',
+    if(fields['star']==true)tr('Favourite project'),
+  ];
+  return PopupMenuItem<String>(enabled:false,
+    child:Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Semantics(header:true,
+      child:Column(key:const ValueKey('project-menu-heading'),
+        crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+          Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:theme.textTheme.titleSmall),
+          if(details.isNotEmpty)...[
+            const SizedBox(height:3),
+            Text(details.join(' · '),maxLines:2,overflow:TextOverflow.ellipsis,
+              style:theme.textTheme.bodySmall),
+          ],
+      ]))));
+}
+
 /// One lazy, bounded thumbnail cache shared by the Home and Manage views.
 /// The index revision prevents old artwork surviving a saved project edit.
 class _ProjectPreviews{
   final cache=<String,Future<Uint8List?>>{};
+  String keyFor(List row)=>'${row[0]}/${row[1]}/${row[4]}';
   Future<Uint8List?> load(List row){
-    final key='${row[0]}/${row[1]}/${row[4]}';
+    final key=keyFor(row);
     final cached=cache.remove(key);
     final result=cached??bridge.invokeMethod<Uint8List>('projectThumb',row[0]);
     cache[key]=result;
     while(cache.length>40){cache.remove(cache.keys.first);}
     return result;
   }
-  Widget image(List row,int width){
+  Widget image(List row,int width,{required bool enabled}){
     Widget preview(Uint8List bytes)=>Image.memory(bytes,fit:BoxFit.contain,cacheWidth:width,
-      errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined)));
+      excludeFromSemantics:true,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined)));
     if(row.length>2&&row[2] is Uint8List)return preview(row[2]);
     if(row.length<5||row[4]==0)return const Center(child:Icon(Icons.photo_outlined));
-    return FutureBuilder<Uint8List?>(future:load(row),builder:(_,state){
-      final bytes=state.data;
-      if(state.hasError)return const Center(child:Icon(Icons.broken_image_outlined));
-      if(state.connectionState==ConnectionState.done&&bytes!=null&&bytes.isNotEmpty)return preview(bytes);
-      return Center(child:Icon(state.connectionState==ConnectionState.done?
-        Icons.photo_outlined:Icons.hourglass_empty_rounded));
-    });
+    final key=keyFor(row);
+    return StatefulBuilder(key:ValueKey(key),builder:(_,refresh)=>_SavedPhotoPreview(
+      thumbnail:load(row),decodeWidth:width,retryKey:ValueKey('retry-project-thumbnail-${row[0]}'),
+      retryAlignment:Alignment.topLeft,
+      retry:enabled?()=>refresh((){cache.remove(key);}):null));
   }
 }
 
@@ -206,9 +227,11 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                     side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
                   clipBehavior:Clip.antiAlias,
                   child:Stack(fit:StackFit.expand,children:[
-                    InkWell(onTap:locked?null:open,onLongPress:locked?null:select,
-                      child:Semantics(selected:selected,button:true,label:_projectArtworkLabel(_projectTitle(row,widget.tags),fields['star']==true),
-                        child:ColoredBox(color:_interactive,child:_projectArtwork(widget.previews.image(row,decodeWidth),fields['star']==true)))),
+                    Semantics(selected:selected,button:true,enabled:!locked,explicitChildNodes:true,
+                      label:_projectArtworkLabel(_projectTitle(row,widget.tags),fields['star']==true),
+                      onTap:locked?null:open,onLongPress:locked?null:select,
+                      child:InkWell(excludeFromSemantics:true,onTap:locked?null:open,onLongPress:locked?null:select,
+                        child:ColoredBox(color:_interactive,child:_projectArtwork(widget.previews.image(row,decodeWidth,enabled:!locked),fields['star']==true)))),
                     Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
                       child:selected?IconButton(tooltip:tr('Deselect'),onPressed:locked?null:select,
                         icon:_projectActionIcon(Icons.check_circle)):
@@ -217,7 +240,9 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                           onSelected:(s)async{
                             if(s=='select'){select();return;}
                             await edit(id,s);
-                          },itemBuilder:(_)=>[
+                          },itemBuilder:(ctx)=>[
+                            _projectMenuHeading(ctx,_projectTitle(row,widget.tags),fields),
+                            const PopupMenuDivider(),
                             PopupMenuItem(value:'name',child:Text(tr('Rename'))),
                             PopupMenuItem(value:'album',child:Text(tr('Set album'))),
                             PopupMenuItem(value:'star',child:Text(tr(fields['star']==true?'Unfavourite':'Favourite'))),
