@@ -135,7 +135,8 @@ extension _Precision on _StudioState {
             foregroundColor:_accentInk,backgroundColor:highContrast?surface:_interactive,
             shape:const StadiumBorder(),side:BorderSide(color:_hairline),
             padding:const EdgeInsets.symmetric(horizontal:14)),
-            child:Text(shown,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700))))),
+            child:AnimatedSwitcher(duration:dragging?Duration.zero:_motion(context,_Motion.instant),
+              child:Text(shown,key:ValueKey(shown),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700)))))),
       ])),
       SizedBox(height:48,child:Row(children:[
         IconButton(tooltip:'$label −1',onPressed:value>range.first?()=>set(value-1):null,icon:const Icon(Icons.remove)),
@@ -147,7 +148,7 @@ extension _Precision on _StudioState {
               Directionality.of(ctx)==TextDirection.rtl,highContrast)))),
             SliderTheme(data:SliderTheme.of(ctx).copyWith(
               activeTrackColor:Colors.transparent,inactiveTrackColor:Colors.transparent,
-              thumbShape:const RoundSliderThumbShape(enabledThumbRadius:5,elevation:0,pressedElevation:1),
+              thumbShape:RoundSliderThumbShape(enabledThumbRadius:dragging&&_motionEnabled(ctx)?7:5,elevation:0,pressedElevation:1),
               overlayShape:const RoundSliderOverlayShape(overlayRadius:24),
               thumbColor:_accentInk,overlayColor:_accentInk.withAlpha(36)),child:
             Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
@@ -191,14 +192,12 @@ extension _SendSummary on _StudioState {
 
   Future<void> reviewSettings(Uint8List image,{bool autoStart=false})async{
     String? target;
-    await openPage<bool>(context,Review(image,'Review photo',extra:false,autoStart:autoStart,
+    await openPage<bool>(context,Review(image,'Review photo',extra:false,autoStart:autoStart,hardware:hardware,conserveMotion:economy,
       summary:sendSummary((key){target=key;Navigator.of(context).pop(false);})));
     if(mounted&&target!=null)editSetting(target!);
   }
 }
 
-Duration _motion(BuildContext context,int ms)=>MediaQuery.disableAnimationsOf(context)
-    ?Duration.zero:Duration(milliseconds:ms);
 
 extension _ContextHelp on _StudioState {
   Future<void> helpFor(String field)async{
