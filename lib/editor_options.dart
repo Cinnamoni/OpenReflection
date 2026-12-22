@@ -266,11 +266,15 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
           selectGroup('Color');
         }),
     ];
-    final tabs=SingleChildScrollView(scrollDirection:Axis.horizontal,child:Row(children:[
-      for(final name in _optionPanelGroups)Padding(padding:const EdgeInsetsDirectional.only(end:6),
-        child:ChoiceChip(key:ValueKey('option-tab-$name'),label:Text(groupLabel(name)),showCheckmark:false,
-          selected:group==name,selectedColor:_lilacWash,onSelected:(_)=>selectGroup(name))),
-    ]));
+    final tabs=Row(children:[
+      for(final name in _optionPanelGroups)Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),
+        child:Semantics(selected:group==name,child:TextButton(key:ValueKey('option-tab-$name'),
+          style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:8),
+            minimumSize:const Size(48,48),shape:RoundedRectangleBorder(borderRadius:_cardRadius),
+            backgroundColor:group==name?_lilacWash:Colors.transparent,
+            foregroundColor:group==name?_accentInk:_primaryText),
+          onPressed:()=>selectGroup(name),child:Text(groupLabel(name),textAlign:TextAlign.center))))),
+    ]);
     final footer=Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[
       Expanded(child:OutlinedButton(onPressed:reset.entries.any((e)=>editor.values[e.key]!=e.value)?()=>change(reset):null,
         child:Text(tr('Reset adjustments'),textAlign:TextAlign.center))),
