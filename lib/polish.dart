@@ -449,6 +449,7 @@ const _nb=<String,String>{
   'Change the overall colour and tone before dithering.':'Juster fargene og tonen før rastrering.',
   'Analysing colours':'Analyserer farger','Comparing profiles':'Sammenligner profiler',
   'Testing ink patterns':'Tester blekkmønstre','Refining results':'Finjusterer resultater',
+  'Verifying finalists':'Kontrollerer finalister',
   'Applying best result':'Bruker beste resultat',
   'Auto progress':'Fremdrift for Auto','Reading image':'Analyserer bildet',
   'Scoring drafts':'Vurderer utkast','Checking shortlist':'Sjekker kortlisten','Checking detail':'Sjekker detaljer','Checking full-resolution artifacts':'Sjekker mønstre i full oppløsning',

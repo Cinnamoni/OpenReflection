@@ -82,9 +82,11 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
       ]),
     ]));
 
-  Widget editorCanvas()=>LayoutBuilder(builder:(ctx,box){
+  Widget editorCanvas()=>AutoProgressMotion(active:analysing,run:autoRun,
+    fraction:autoWidth==0?null:progress,conserve:economy,
+    builder:(ctx,motion)=>LayoutBuilder(builder:(ctx,box){
     final available=box.maxHeight;
-    final status=math.max(48.0,MediaQuery.textScalerOf(ctx).scale(14)*2.5);
+    final status=autoPanelHeight(ctx);
     const header=70.0;
     final hasStatus=analysing||autoResults!=null;
     final body=(hasStatus?status:0.0)+controlHeight(ctx)+railHeight(ctx)+4;
@@ -97,18 +99,18 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
     // Grow the image as controls fold away. Extra tools slide over the compact preview.
     final inset=math.min(extent,compact);
     return Stack(children:[
-      AnimatedPositioned(duration:moving?Duration.zero:_motion(ctx,_Motion.normal),
+      AnimatedPositioned(duration:moving||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal),
         curve:Curves.easeOutCubic,left:0,right:0,top:0,bottom:inset,child:Column(children:[
-        Expanded(child:preview()),
+        Expanded(child:preview(progressOutline:analysing?motion.outline():null)),
         if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
-        SizedBox(height:6,child:analysing?TweenAnimationBuilder<double>(
-          duration:_motion(ctx,150),curve:Curves.easeOutCubic,tween:Tween(begin:0.0,end:progress),
-          builder:(_,fraction,child)=>LinearProgressIndicator(
-            value:autoWidth==0?null:fraction,semanticsLabel:tr('Auto progress'))):
+        SizedBox(height:6,child:analysing?Center(child:_OperationFade(
+          key:ValueKey('auto-progress-$autoRun'),animate:motion.animate,
+          child:motion.bar(key:const ValueKey('auto-progress'),label:tr('Auto progress'),
+            value:autoWidth==0?tr('Analysing colours'):'$autoProgressPercent%'))):
           busy||picking?LinearProgressIndicator(value:_motionEnabled(ctx)&&!economy?null:0.0,semanticsLabel:tr('Rendering preview')):null),
       ])),
       Align(alignment:Alignment.bottomCenter,child:AnimatedContainer(
-        duration:moving?Duration.zero:_motion(ctx,_Motion.normal),curve:Curves.easeOutCubic,
+        duration:moving||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal),curve:Curves.easeOutCubic,
         height:extent,clipBehavior:Clip.antiAlias,
         decoration:BoxDecoration(
           color:surface,
@@ -142,13 +144,13 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
                 Expanded(child:drawerHeader()),
               ])))),
           if(visible)Expanded(child:SingleChildScrollView(primary:false,child:Column(children:[
-            if(analysing)autoStatus()
-            else if(autoResults!=null)autoBanner(autoResults!)
+            if(analysing)autoStatus(motion)
+            else if(autoResults!=null)autoBanner(autoResults!,motion)
             else if(drawerLevel==2)summary(),
             tray(),
             if(drawerLevel==2||moving&&extent>compact)expandedTools(),
           ]))),
         ]))),
     ]);
-  });
+  }));
 }

@@ -92,7 +92,7 @@ class _ReviewState extends State<Review>
   double? secondsLeft;
   late final AnimationController reveal = AnimationController(vsync: this);
   late final AnimationController flow = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1600));
+      vsync: this, duration: const Duration(milliseconds: _Motion.flow));
   final viewer = TransformationController();
   late final MemoryImage image = MemoryImage(widget.image);
 
@@ -114,8 +114,6 @@ class _ReviewState extends State<Review>
       phase == TransferPhase.detected ||
       phase == TransferPhase.connecting ||
       phase == TransferPhase.preparingTransfer;
-  Duration duration(int ms) =>
-      animate ? Duration(milliseconds: ms) : Duration.zero;
 
   @override
   void initState() {
@@ -182,16 +180,10 @@ class _ReviewState extends State<Review>
         (phase == TransferPhase.failed || phase == TransferPhase.stopped)
             ? math.max(revealTarget, confirmed)
             : confirmed;
-    if (!animate || target < reveal.value) {
-      reveal.value = target;
-    } else if (target != reveal.value &&
-        (!reveal.isAnimating || target != revealTarget)) {
-      reveal.animateTo(target,
-          duration: duration(200),
-          curve: phase == TransferPhase.sending
-              ? Curves.linear
-              : Curves.easeOutSine);
-    }
+    _retargetProgress(reveal, target, revealTarget, animate: animate,
+        curve: phase == TransferPhase.sending
+            ? Curves.linear
+            : Curves.easeOutSine);
     revealTarget = target;
   }
 
@@ -441,12 +433,8 @@ class _ReviewState extends State<Review>
               ],
             ]),
             const SizedBox(height: 8),
-            RepaintBoundary(
-                child: SizedBox(
-                    height: 5,
-                    child: CustomPaint(
-                        painter:
-                            _TransferBar(reveal, statusColor, _hairline)))),
+            _OperationProgressBar(progress: reveal, color: statusColor,
+                track: _hairline),
             if (phase == TransferPhase.failed && detail != null) ...[
               const SizedBox(height: 6),
               Text(tr(detail), style: theme.bodySmall),
@@ -455,12 +443,7 @@ class _ReviewState extends State<Review>
     } else {
       Widget? icon;
       if (phase == TransferPhase.accepted) {
-        icon = TweenAnimationBuilder<double>(
-            duration: duration(200),
-            tween: Tween(begin: animate ? 0 : 1, end: 1),
-            curve: Curves.easeOutCubic,
-            builder: (_, v, __) => CustomPaint(
-                size: const Size.square(42), painter: _Check(v, statusColor)));
+        icon = _OperationCheck(color: statusColor, animate: animate, size: 42);
       } else if (phase == TransferPhase.confirming ||
           phase == TransferPhase.preparing) {
         icon = SizedBox.square(
@@ -514,14 +497,8 @@ class _ReviewState extends State<Review>
                 style: Theme.of(context).textTheme.titleMedium);
     // Only fade in the new compact status; never crossfade overlapping text,
     // move the artwork, or animate the layout itself.
-    return TweenAnimationBuilder<double>(
-        key: ValueKey(phase),
-        duration: duration(160),
-        tween: Tween(begin: animate ? 0 : 1, end: 1),
-        curve: Curves.easeOutCubic,
-        child: content,
-        builder: (_, opacity, child) =>
-            Opacity(opacity: opacity, child: child));
+    return _OperationFade(key: ValueKey(phase), animate: animate,
+        child: content);
   }
 
   Widget transferAction() {
@@ -750,29 +727,6 @@ class _GalleryTransferStage extends StatelessWidget {
       }));
 }
 
-class _TransferBar extends CustomPainter {
-  final Animation<double> progress;
-  final Color color, track;
-  _TransferBar(this.progress, this.color, this.track)
-      : super(repaint: progress);
-  @override
-  void paint(Canvas canvas, Size size) {
-    final full =
-        RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(3));
-    canvas.drawRRect(full, Paint()..color = track);
-    canvas.save();
-    canvas.clipRRect(full);
-    canvas.drawRect(
-        Rect.fromLTWH(0, 0, size.width * progress.value, size.height),
-        Paint()..color = color);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_TransferBar old) =>
-      progress != old.progress || color != old.color || track != old.track;
-}
-
 /// The picture is never masked or recoloured: only this thin outside edge
 /// follows acknowledged bytes. The indeterminate sweep denotes COMMIT.
 class TransferOutlinePainter extends CustomPainter {
@@ -795,49 +749,11 @@ class TransferOutlinePainter extends CustomPainter {
       TransferPhase.accepted,
       TransferPhase.failed
     ].contains(phase)) return;
-    if (size.shortestSide < 26) return;
-    final r = (Offset.zero & size).deflate(1.5);
-    const radius = 11.0;
-    final path = Path()
-      ..moveTo(r.center.dx, r.top)
-      ..lineTo(r.right - radius, r.top)
-      ..quadraticBezierTo(r.right, r.top, r.right, r.top + radius)
-      ..lineTo(r.right, r.bottom - radius)
-      ..quadraticBezierTo(r.right, r.bottom, r.right - radius, r.bottom)
-      ..lineTo(r.left + radius, r.bottom)
-      ..quadraticBezierTo(r.left, r.bottom, r.left, r.bottom - radius)
-      ..lineTo(r.left, r.top + radius)
-      ..quadraticBezierTo(r.left, r.top, r.left + radius, r.top)
-      ..close();
-    final metric = path.computeMetrics().first;
-    final pen = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-    if (phase == TransferPhase.accepted) {
-      canvas.drawPath(path, pen);
-    } else if (phase == TransferPhase.confirming) {
-      if (!animate) {
-        canvas.drawPath(path, pen);
-        return;
-      }
-      canvas.drawPath(
-          path,
-          Paint()
-            ..color = track
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2);
-      final start = flow.value * metric.length;
-      final end = start + .22 * metric.length;
-      canvas.drawPath(
-          metric.extractPath(start, math.min(end, metric.length)), pen);
-      if (end > metric.length)
-        canvas.drawPath(metric.extractPath(0, end - metric.length), pen);
-    } else if (progress.value > 0) {
-      canvas.drawPath(
-          metric.extractPath(0, metric.length * progress.value), pen);
-    }
+    _paintOperationOutline(canvas, size, progress: progress.value,
+        flow: flow.value, color: color, track: track,
+        complete: phase == TransferPhase.accepted,
+        sweep: phase == TransferPhase.confirming,
+        animate: animate);
   }
 
   @override
@@ -945,32 +861,4 @@ class _ConnectionGuide extends CustomPainter {
       ink != old.ink ||
       background != old.background ||
       animate != old.animate;
-}
-
-class _Check extends CustomPainter {
-  final double fraction;
-  final Color color;
-  const _Check(this.fraction, this.color);
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawCircle(size.center(Offset.zero), size.width / 2,
-        Paint()..color = color.withAlpha(40));
-    final path = Path()
-      ..moveTo(size.width * .25, size.height * .52)
-      ..lineTo(size.width * .43, size.height * .70)
-      ..lineTo(size.width * .76, size.height * .32);
-    final metric = path.computeMetrics().first;
-    canvas.drawPath(
-        metric.extractPath(0, metric.length * fraction),
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round);
-  }
-
-  @override
-  bool shouldRepaint(_Check old) =>
-      fraction != old.fraction || color != old.color;
 }

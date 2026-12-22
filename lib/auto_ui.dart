@@ -248,38 +248,60 @@ extension _AutoUI on _StudioState {
       ]));
   });
 
-  Widget autoStatus(){
-    final stage=tr(autoWidth==0?'Analysing colours':autoWidth==150?'Comparing profiles':autoWidth==300?'Testing ink patterns':'Refining results');
-    return SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(15)*2.5),
-      child:Row(children:[
-        const SizedBox(width:8),
-        Icon(Icons.auto_awesome_outlined,color:_accentInk,size:19),
-        const SizedBox(width:8),
-        Expanded(child:Semantics(liveRegion:true,child:AnimatedSwitcher(duration:economy?Duration.zero:_motion(context,_Motion.fast),
-          child:Text(stage,key:ValueKey(stage),maxLines:2,
-          overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:15,fontWeight:FontWeight.w600))))),
-        if(autoWidth!=0)Text('$autoStep / $autoCount',style:TextStyle(color:_accentInk,fontSize:14)),
-        IconButton(tooltip:tr('Cancel Auto'),onPressed:cancelAuto,icon:const Icon(Icons.close_outlined)),
-      ]));
+  double autoPanelHeight(BuildContext ctx) =>
+      math.max(56.0,MediaQuery.textScalerOf(ctx).scale(15)*3.8);
+
+  int get autoProgressPercent => (progress.clamp(0.0,1.0)*100+1e-9).floor();
+
+  Widget autoStatus(AutoProgressVisuals motion){
+    final stage=tr(autoWidth==0?'Analysing colours':autoWidth==150?'Comparing profiles':
+        autoWidth==300?'Testing ink patterns':autoWidth==600?'Refining results':'Verifying finalists');
+    return SizedBox(height:autoPanelHeight(context),child:Row(children:[
+      const SizedBox(width:8),
+      SizedBox.square(dimension:22,child:Icon(Icons.auto_awesome_outlined,
+          color:_accentInk,size:19)),
+      const SizedBox(width:8),
+      Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,
+        crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Flexible(child:Semantics(liveRegion:true,child:_OperationFade(
+            key:ValueKey(stage),animate:motion.animate,
+            child:Text(stage,maxLines:2,overflow:TextOverflow.ellipsis,
+              style:const TextStyle(fontSize:15,height:1.2,fontWeight:FontWeight.w700))))),
+          if(autoWidth!=0)Text('$autoStep / $autoCount',maxLines:1,
+            overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall?.copyWith(height:1.2)),
+        ])),
+      const SizedBox(width:8),
+      // Announce the actual value from the bar's semantics, not twice.
+      ExcludeSemantics(child:Text(autoWidth==0?'—':'$autoProgressPercent%',
+        key:const ValueKey('auto-percent'),style:TextStyle(color:_accentInk,
+          fontSize:18,fontWeight:FontWeight.w600,
+          fontFeatures:const [ui.FontFeature.tabularFigures()]))),
+      IconButton(tooltip:tr('Cancel Auto'),onPressed:cancelAuto,
+        icon:const Icon(Icons.close_outlined)),
+    ]));
   }
 
-  Widget autoBanner(_AutoResults results){
+  Widget autoBanner(_AutoResults results,AutoProgressVisuals motion){
     final i=results.selected;
     final profile=tr(results.labels[i]);
-    return Material(color:highContrast?surface:_interactive,
+    return _OperationFade(key:ValueKey('auto-results-$autoRun'),animate:motion.animate,
+      child:Material(color:highContrast?surface:_interactive,
       shape:RoundedRectangleBorder(borderRadius:_cardRadius,
         side:BorderSide(color:highContrast?_primaryText:_accentInk.withAlpha(95))),
-      child:SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(14)*2.5),
+      child:SizedBox(height:autoPanelHeight(context),
         child:Row(children:[
           const SizedBox(width:10),
-          Icon(Icons.auto_awesome_outlined,color:_accentInk,size:18),
+          SizedBox.square(dimension:22,child:!busy&&!failed&&autoCompletedRun==autoRun
+            ?_OperationCheck(key:const ValueKey('auto-complete'),color:_accentInk,
+                animate:motion.animate,size:22)
+            :Icon(Icons.auto_awesome_outlined,color:_accentInk,size:18)),
           const SizedBox(width:8),
           Expanded(child:Semantics(liveRegion:true,child:Text(busy?tr('Applying best result'):'$profile · ${results.score(i)}',
             maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600)))),
           TextButton(onPressed:busy?null:()=>compareAuto(results),child:Text(tr('Compare'))),
           IconButton(tooltip:tr('Dismiss suggestions'),onPressed:()=>setState(()=>autoResults=null),
             icon:const Icon(Icons.close_outlined,size:19)),
-        ])));
+        ]))));
   }
 
   Future<void> compareAuto(_AutoResults results)async{

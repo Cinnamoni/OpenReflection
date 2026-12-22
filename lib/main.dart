@@ -251,6 +251,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool analysing=false;
   double progress=0;
   int autoRun=0,autoStep=0,autoCount=0,autoWidth=0;
+  int autoCompletedRun=-1; // Presentation only: never mark a cancelled or failed run complete.
   _AutoResults? autoResults;
   String autoPreference='Balanced',autoSpeed='Thorough',renderBudget='Balanced';
   bool constrained=false;
@@ -515,7 +516,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final choices=[for(final rank in best)candidates[rank.id]];
       final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels);
       change(choices.first);
-      autoResults=results;folded=false;
+      autoResults=results;autoCompletedRun=run;folded=false;
     }catch(e){
       if(run==autoRun&&ticket==generation)error(e);
     }finally{
@@ -1027,12 +1028,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   bool get framing=>editing&&section=='Frame';
   void resetInspection(){inspectionZoom=1;inspectionPan=Offset.zero;}
-  Widget preview(){
+  Widget preview({CustomPainter? progressOutline}){
     if(proof==null&&texture==null&&!gpu)return const Center(child:CircularProgressIndicator());
     return TweenAnimationBuilder<double>(key:ValueKey(project),duration:economy?Duration.zero:_motion(context,200),
       tween:Tween(begin:.96,end:1),curve:Curves.easeOutCubic,
       builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
-      child:Center(child:AspectRatio(aspectRatio:.75,child:DecoratedBox(
+      child:Center(child:AspectRatio(aspectRatio:.75,child:Stack(
+        fit:StackFit.expand,clipBehavior:Clip.none,children:[DecoratedBox(
       decoration:const BoxDecoration(boxShadow:[
         BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
       child:LayoutBuilder(builder:(_,box){
@@ -1132,7 +1134,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 child:Icon(Icons.visibility_outlined,color:Colors.white,size:21))))),
           if(editing&&lensPoint!=null)loupe(box.biggest),
       ]));
-    })))));
+    })),
+      if(progressOutline!=null)Positioned.fill(left:-3,right:-3,top:-3,bottom:-3,
+        child:IgnorePointer(child:RepaintBoundary(child:CustomPaint(
+          key:const ValueKey('auto-outline'),painter:progressOutline)))),
+      ]))));
   }
   Widget tools(){
     const reset={'x':0,'y':0,'zoom':1};
