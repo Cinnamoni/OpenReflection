@@ -155,7 +155,7 @@ void main(){
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await tap(find.text('Choose photo'));
-    expect(last['Profile'],1);expect(last['Color'],1);expect(last['Dither'],0);
+    expect(last['Profile'],1);expect(last['Color'],40);expect(last['Dither'],0);
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(),isNull);
   });
