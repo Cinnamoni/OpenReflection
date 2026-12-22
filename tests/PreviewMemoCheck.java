@@ -11,7 +11,32 @@ final class PreviewMemoCheck {
         }
         Paper.tone(p,v,Studio.PAPER);if(guard)Silk.smooth(p,w,0,0,w,h,false);return p;
     }
+    static void memoryLifecycle(){
+        PreviewCache cache=new PreviewCache(1920000,2,false);
+        assert !cache.keepPrepared;
+        int size=1200*1600;
+        int[] source=new int[size];source[0]=0xff123456;
+        cache.update("first",source);
+        int[] work=cache.copy(source);
+        assert work!=source&&work[0]==source[0];
+        assert cache.work(size)==work;
+        Object bank=new Object();Map<String,String> key=Map.of("geometry","first");
+        byte[] raw=new byte[size/2];
+        cache.memo.find(key,bank);cache.memo.save(key,raw);
+        cache.releaseScratch();
+        assert cache.pixels==source&&cache.work(size)!=work;
+        cache.discardBuffers();
+        assert cache.geometry==null&&cache.pixels==null&&cache.preparedKey==null&&cache.prepared==null;
+        assert cache.memo.find(key,bank)==raw:"A trim may retain its packed raster";
+        cache.update("second",new int[120*160]);
+        cache.prepared=cache.pixels.clone();cache.preparedKey="prepared";
+        cache.forgetSource();
+        assert cache.pixels==null&&cache.prepared==null&&cache.geometry==null;
+        assert cache.memo.find(key,bank)==null:"Old source rasters persisted";
+        assert new PreviewCache().keepPrepared:"Option lanes must keep the prepared proof";
+    }
     public static void main(String[] args){
+        memoryLifecycle();
         Object bank=new Object();RasterMemo m=new RasterMemo(2880000,128);
         for(int j=0;j<63;j++){assert m.find(Map.of("dither",j),bank)==null;m.save(Map.of("dither",j),new byte[9600]);}
         for(int j=0;j<63;j++)assert m.find(Map.of("dither",j),bank)!=null;
