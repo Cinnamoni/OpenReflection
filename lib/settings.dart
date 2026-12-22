@@ -137,13 +137,19 @@ class _WorkspaceState extends State<Workspace>{
       known.isEmpty||openingProfileChoices(known).contains(name);
     return available?name:'Default (selected profile unavailable)';
   }
-  Future<void> chooseDefaultProfile()=>task(()async{
+  Future<void> chooseDefaultProfile()async{
     // Settings can change the availability of optional profiles while open.
-    final latest=await bridge.invokeMethod<Map>('catalog')??widget.catalog;
-    if(!mounted)return;
-    setState(()=>profileCatalog=latest);
-    final choices=openingProfileChoices(latest);
-    if(choices.isEmpty)throw StateError(tr('No profiles available'));
+    List<String>? available;
+    await task(()async{
+      final latest=await bridge.invokeMethod<Map>('catalog')??widget.catalog;
+      if(!mounted)return;
+      setState(()=>profileCatalog=latest);
+      final choices=openingProfileChoices(latest);
+      if(choices.isEmpty)throw StateError(tr('No profiles available'));
+      available=choices;
+    });
+    if(!mounted||available==null)return;
+    final choices=available!;
     final preferred=preferredOpeningProfile(settings);
     final selected=choices.contains(preferred)?preferred:'Default';
     final next=await showModalBottomSheet<String>(context:context,useSafeArea:true,
@@ -162,10 +168,12 @@ class _WorkspaceState extends State<Workspace>{
             onChanged:(value)=>Navigator.pop(ctx,value)),
         ]))));
     if(!mounted||next==null)return;
-    if(await bridge.invokeMethod<bool>('setDefaultProfile',next)!=true)
-      throw StateError(tr('Could not save default profile'));
-    await load();
-  });
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('setDefaultProfile',next)!=true)
+        throw StateError(tr('Could not save default profile'));
+      await load();
+    });
+  }
   Widget toggle(String key,String title,IconData icon,{String? detail,bool enabled=true})=>SwitchListTile(
     secondary:Icon(icon),title:Text(tr(title)),subtitle:detail==null?null:Text(tr(detail)),
     contentPadding:const EdgeInsets.symmetric(horizontal:_inset,vertical:4),
