@@ -22,11 +22,14 @@ AnimationStyle _sheetMotion(BuildContext context) => AnimationStyle(
 // Keep visuals bounded by reported work. A repeated update must not restart
 // an in-flight animation, and disabled motion must snap to the actual target.
 void _retargetProgress(AnimationController progress, double target,
-    double previousTarget, {required bool animate, Curve curve = Curves.linear}) {
+    double previousTarget, {required bool animate, Curve curve = Curves.easeOutSine}) {
   if (!animate || target < progress.value) {
     if (progress.value != target || progress.isAnimating) progress.value = target;
   } else if (target != progress.value &&
       (!progress.isAnimating || target != previousTarget)) {
+    // The controller samples elapsed vsync time, not a per-frame increment.
+    // Retarget from the currently displayed fraction, so dropped or faster
+    // frames change sampling density without changing the motion duration.
     progress.animateTo(target,
         duration: const Duration(milliseconds: _Motion.progress), curve: curve);
   }
@@ -92,7 +95,7 @@ void _paintOperationOutline(Canvas canvas, Size size, {
     required double progress, required double flow,
     required Color color, required Color track,
     bool complete = false, bool sweep = false, bool animate = true,
-    bool staticSweep = false, double inset = 1.5}) {
+    bool staticSweep = false, bool highlight = true, double inset = 1.5}) {
     if (size.shortestSide < 26) return;
     final r = (Offset.zero & size).deflate(inset);
     const radius = 11.0;
@@ -115,7 +118,27 @@ void _paintOperationOutline(Canvas canvas, Size size, {
       ..strokeCap = StrokeCap.round;
     if (complete) {
       canvas.drawPath(path, pen);
-    } else if (sweep) {
+      return;
+    }
+
+    // All distances are in logical pixels along the perimeter. In particular,
+    // the leading accent follows corners and wraps through the top seam.
+    void strokeSegment(double start, double end, Paint paint) {
+      if (end <= start) return;
+      if (start >= metric.length) {
+        start -= metric.length;
+        end -= metric.length;
+      }
+      canvas.drawPath(
+          metric.extractPath(start, math.min(end, metric.length)), paint);
+      if (end > metric.length) {
+        canvas.drawPath(metric.extractPath(0, end - metric.length), paint);
+      }
+    }
+
+    double start = 0;
+    double end;
+    if (sweep) {
       if (!animate && !staticSweep) {
         canvas.drawPath(path, pen);
         return;
@@ -126,16 +149,24 @@ void _paintOperationOutline(Canvas canvas, Size size, {
             ..color = track
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2);
-      final start = (animate ? flow : 0.0) * metric.length;
-      final end = start + .22 * metric.length;
-      canvas.drawPath(
-          metric.extractPath(start, math.min(end, metric.length)), pen);
-      if (end > metric.length)
-        canvas.drawPath(metric.extractPath(0, end - metric.length), pen);
-    } else if (progress > 0) {
-      canvas.drawPath(
-          metric.extractPath(0, metric.length * progress), pen);
+      start = (animate ? flow : 0.0) * metric.length;
+      end = start + .22 * metric.length;
+    } else {
+      end = metric.length * progress.clamp(0.0, 1.0);
     }
+    strokeSegment(start, end, pen);
+    if (!highlight || highContrast || end <= start) return;
+
+    // A short tint fades into the existing accent rather than adding a heavy
+    // blur, changing the artwork, or painting beyond acknowledged progress.
+    const neon = Color(0xff35bfff);
+    final head = math.min(32.0, end - start);
+    for (var i = 0; i < 8; i++) {
+      final t = (i + 1) / 8;
+      pen.color = Color.lerp(color, neon, .70 * t * t)!;
+      strokeSegment(end - head * (1 - i / 8), end, pen);
+    }
+
 }
 
 // A single keyed fade never crossfades overlapping labels or shifts the image.
@@ -324,3 +355,4 @@ class _AutoOutlinePainter extends CustomPainter {
       progress != old.progress || flow != old.flow || color != old.color ||
       track != old.track || sweep != old.sweep || animate != old.animate;
 }
+
