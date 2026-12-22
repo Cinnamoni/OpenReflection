@@ -22,14 +22,14 @@ Already installed? Search Settings for **Software updates** to check for a newer
 1. Tap **Choose photo**. In **Frame**, pick **Fit** to keep the whole picture or **Fill** to cover the screen. Pinch or drag to adjust the crop.
 2. Tap **Auto** for a suggested look, or leave the current look as it is. **E Ink preview** is optional: it shows an estimate and doesn’t change what gets sent.
 3. Tap **Send**, allow **Nearby devices** if asked, and confirm with **Send to frame** if a review appears.
-4. Hold the back of your phone against the frame’s NFC corner. Once it detects the frame, move the phone away from the corner but keep it nearby until sending finishes. Wait for the screen to finish refreshing.
+4. Hold the back of your phone against the frame’s NFC corner. Once it detects the frame, move the phone away from the corner but keep it nearby until sending finishes. When the app says **Your frame is refreshing**, wait for the frame to finish before sending another photo.
 
 Each picture needs a new tap. NFC finds the frame; Bluetooth sends the image. Your original photo stays unchanged.
 
 ## What to try next
 
 - **Choose the look new photos start with.** On 2.62 or later, open **Settings → Editor & rendering → Default profile**. New installs start with **Skipper Balanced**; changing the default won’t affect saved projects.
-- **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Illustration**.
+- **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Illustration** (called **Skipper Anime** before 2.63).
 - **Try another format.** Select **Create collage** on the home screen, or open a book from Settings to send a single page.
 - **Go further when you need to.** Use **Tools → Switch to Pro Edit** for more controls. You don’t need to import a colour table or calibrate your camera to send your first photo.
 
@@ -38,7 +38,7 @@ Each picture needs a new tap. NFC finds the frame; Bluetooth sends the image. Yo
 | Problem | What to try |
 | --- | --- |
 | The phone doesn’t detect the frame | Wait for the tap prompt, check NFC, and move the back of the phone slowly over the frame’s NFC corner. |
-| The tap works but sending stalls | Check Bluetooth and **Nearby devices** permission. Start a new send and tap again. |
+| The tap works but sending stalls | Check Bluetooth and **Nearby devices** permission. Tap **Retry**, then tap the frame again. |
 | The previous photo is still visible | Wait for the transfer and the display refresh to finish. |
 | Android won’t install an update | See [signing and upgrades](docs/signing.md). A different signing key can prevent an in-place update. Uninstalling or clearing app storage can erase local work. |
 
