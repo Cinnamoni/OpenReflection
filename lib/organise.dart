@@ -5,6 +5,70 @@ String _projectTitle(List row,Map tags)=>tags[row[0]]?['name']??
 
 String _projectCount(int count)=>'$count ${tr(count==1?'project':'projects')}';
 
+/// Search local titles/albums with the keyboard the user has available.
+/// These are search aliases only: never change stored display names or
+/// album membership. Preserve non-Latin letters and meaningful vowel signs.
+const _projectAccentGroups=<String,String>{
+  'a':'àáâãäåāăąǎǟǡǻȁȃȧạảấầẩẫậắằẳẵặ',
+  'ae':'æǣǽ',
+  'c':'çćĉċč',
+  'd':'ďđð',
+  'e':'èéêëēĕėęěȅȇẹẻẽếềểễệ',
+  'g':'ĝğġģ',
+  'h':'ĥħ',
+  'i':'ìíîïĩīĭįıǐȉȋịỉ',
+  'j':'ĵ',
+  'k':'ķ',
+  'l':'ĺļľł',
+  'n':'ñńņň',
+  'o':'òóôõöøōŏőǒǫǭǿȍȏȫȭȯȱọỏốồổỗộơớờởỡợ',
+  'oe':'œ',
+  'r':'ŕŗř',
+  's':'śŝşšș',
+  'ss':'ß',
+  't':'ţťțŧ',
+  'u':'ùúûüũūŭůűųǔǖǘǚǜȕȗụủưứừửữự',
+  'w':'ŵẁẃẅ',
+  'y':'ýÿŷỳỵỷỹ',
+  'z':'źżž',
+};
+final _projectSearchAliases=<int,String>{
+  for(final group in _projectAccentGroups.entries)
+    for(final rune in group.value.runes)rune:group.key,
+};
+final _projectLatinCombining=RegExp(r'([a-z])[\u0300-\u036f]+');
+final _projectArabicVowels=RegExp(r'[\u064b-\u0652\u0670]');
+final _projectSearchSeparator=RegExp(r'[^\p{L}\p{M}\p{N}\p{S}]+',unicode:true);
+
+String _projectSearchKey(String text){
+  final folded=StringBuffer();
+  for(final rune in text.toLowerCase().runes){
+    final alias=_projectSearchAliases[rune];
+    if(alias!=null){folded.write(alias);}else{folded.writeCharCode(rune);}
+  }
+  // Strip decomposed Latin accents and optional Arabic vocalization only.
+  // Hindi matras, Japanese dakuten and other meaningful marks stay intact.
+  return folded.toString()
+    .replaceAllMapped(_projectLatinCombining,(m)=>m[1]!)
+    .replaceAll(_projectArabicVowels,'')
+    .replaceAll(_projectSearchSeparator,' ').trim();
+}
+
+class _ProjectSearchQuery {
+  final String raw;
+  final List<String> terms;
+  _ProjectSearchQuery(this.raw):terms=_projectSearchKey(raw).split(' ')
+    .where((s)=>s.isNotEmpty).toList(growable:false);
+  bool matches(String label){
+    if(raw.isEmpty)return true;
+    // Punctuation-only input remains a literal search instead of matching
+    // every row. Symbols such as emoji are retained in the normal key.
+    if(terms.isEmpty)return label.toLowerCase().contains(raw);
+    final key=_projectSearchKey(label);
+    return terms.every(key.contains);
+  }
+}
+
 /// The caller serialises changes while the platform writes the full tag map.
 Future<void> _saveProjectField(Map tags,String id,String field,Object? value)async{
   final fields=Map.of(tags[id] as Map? ?? {});
@@ -188,10 +252,11 @@ class _ProjectsPageState extends State<_ProjectsPage>{
       final fields=info(row[0]);
       if(fields['album'] is String)albums.add(fields['album'] as String);
     }
+    final searchQuery=_ProjectSearchQuery(query);
     for(final row in showAll||filtering?recent:recent.take(recentLimit)){
       final fields=info(row[0]);
       if(favourites&&fields['star']!=true||album!=null&&fields['album']!=album)continue;
-      if(!'${_projectTitle(row,widget.tags)} ${fields["album"]??""}'.toLowerCase().contains(query))continue;
+      if(!searchQuery.matches('${_projectTitle(row,widget.tags)} ${fields["album"]??""}'))continue;
       rows.add(row);
     }
     if(order=='Name')rows.sort((a,b)=>_projectTitle(a,widget.tags).compareTo(_projectTitle(b,widget.tags)));

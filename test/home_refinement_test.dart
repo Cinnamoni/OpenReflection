@@ -14,7 +14,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,bool saveProjectSucceeds=true,String? photoPickFailure,String? photoSourceFailure}){
+  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,bool saveProjectSucceeds=true,String? photoPickFailure,String? photoSourceFailure,Map<String,Map<String,Object>>? customTags}){
     calls.clear();
     var currentCode=code??(nb?'nb':'en');
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
@@ -25,7 +25,7 @@ void main(){
         'projectTags':jsonEncode({'a':{'name':'Sunflower study'},'b':{'name':'Pastel kimono'},
           for(int i=2;i<count;i++)'p$i':{'name':'Illustration ${i+1}',
             if(olderTags&&i==count-1)'album':'Archived artwork',
-            if(olderTags&&i==count-1)'star':true}})};
+            if(olderTags&&i==count-1)'star':true},...?customTags})};
       if(call.method=='settings')return {'presets':'{}','hardware':hardware,'appearance':mode};
       if(call.method=='setLanguage'){
         if(languageSaveSucceeds)currentCode=call.arguments as String;
@@ -1639,6 +1639,59 @@ void main(){
         reason:'Jump directly instead of loading intermediate rows.');
       expect(calls.where((c)=>['saved','remove'].contains(c.method)),isEmpty);
       expect(find.byTooltip(app.tr('Refresh photos')).hitTestable(),findsOneWidget);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
+  for(final code in ['en','ar']){
+    testWidgets('Project search finds multilingual names and albums regardless of accent or term order ($code)',(tester)async{
+      final narrow=code=='ar';
+      size(tester,narrow?const Size(320,780):const Size(393,851),scale:narrow?1.8:1);
+      mock(count:90,code:code,customTags:{
+        'p89':{'name':'Café – Hội An','album':'Kyōto trip'},
+        'p88':{'name':'Ålesund – sjø','album':'Høst'},
+        'p87':{'name':'Đêm mùa hè','album':'Biển xanh'},
+        'p86':{'name':'سَمَاء','album':'رحلة'},
+        'p85':{'name':'桜の夜','album':'京都'},
+        'p84':{'name':'दिन','album':'प्रकृति'},
+        'p83':{'name':'दान','album':'प्रकृति'},
+        'p82':{'name':'蓝色天空','album':'插画'},
+        'p81':{'name':'Paper-cut 🌅','album':'Art'},
+        'p80':{'name':'Café decomposed','album':'Notes'},
+      });
+      app.main();await tester.pumpAndSettle();
+      final manage=find.text(app.tr('Manage'));
+      if(manage.evaluate().isEmpty)await tester.scrollUntilVisible(manage,120,scrollable:find.descendant(
+        of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+      await tester.ensureVisible(manage);await tester.pumpAndSettle();
+      await tester.tap(manage.hitTestable());await tester.pumpAndSettle();
+      final search=find.byType(TextField);
+      final grid=find.byKey(const ValueKey('manage-project-grid'));
+      Future<void> match(String query,String id)async{
+        await tester.enterText(search,query);await tester.pumpAndSettle();
+        expect(grid,findsOneWidget,reason:query);
+        expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,1,reason:query);
+        expect(find.byKey(ValueKey('manage-project-$id')).hitTestable(),findsOneWidget,reason:query);
+      }
+      await match('  kyoto   CAFE Hoi  ','p89');
+      await match('host alesund sjo','p88');
+      await match('bien dem mua','p87');
+      await match('رحلة سماء','p86');
+      await match('京都 桜','p85');
+      await match('प्रकृति दिन','p84');
+      await match('प्रकृति दान','p83');
+      await match('插画 天空','p82');
+      await match('🌅 paper cut','p81');
+      await match('-','p81');
+      await match('decomposed cafe','p80');
+      await match('hội café kyōto','p89');
+      await tester.tap(find.byTooltip(app.tr('Project options')));await tester.pumpAndSettle();
+      expect(find.text('Café – Hội An'),findsOneWidget);
+      expect(find.text(app.tr('Album')+': Kyōto trip'),findsOneWidget);
+      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+      await tester.enterText(search,'kyoto cafe missing');await tester.pumpAndSettle();
+      expect(find.text(app.tr('No matching projects')),findsOneWidget);
+      expect(calls.where((c)=>['projectTags','openProject','removeProject'].contains(c.method)),isEmpty);
       expect(tester.takeException(),isNull);
     });
   }
