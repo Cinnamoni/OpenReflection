@@ -532,6 +532,7 @@ const _nb=<String,String>{
   'Unfavourite':'Fjern fra favoritter',
   'Favourite':'Legg til i favoritter',
   'Delete selected':'Slett merkede',
+  'Clear selection':'Fjern merking',
   'Select for deletion':'Merk for sletting',
   'Set album':'Velg album',
   'Rename':'Gi nytt navn',

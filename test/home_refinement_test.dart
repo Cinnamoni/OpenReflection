@@ -285,9 +285,41 @@ void main(){
     expect(find.byTooltip('Deselect'),findsOneWidget);
     expect(find.text('Could not delete some projects. Please try again.'),findsOneWidget);
     expect(calls.where((c)=>c.method=='removeProject').map((c)=>c.arguments).toList(),['a','b']);
+    expect(find.text('1 selected'),findsOneWidget);
+    await tester.tap(find.byTooltip('Clear selection'));await tester.pumpAndSettle();
     await tester.pageBack();await tester.pumpAndSettle();
     expect(find.text('1 project'),findsOneWidget);
     expect(find.byKey(const ValueKey('home-open-project-b')),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Manage selection mode displays count and exits without losing filters',(tester)async{
+    size(tester,const Size(390,844));mock(count:30);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),'Illustration');await tester.pumpAndSettle();
+    final grid=find.byKey(const ValueKey('manage-project-grid'));
+    Finder tile(String id)=>find.byKey(ValueKey('manage-project-$id'));
+    await tester.longPress(find.descendant(of:tile('p2'),matching:find.byType(Image)));await tester.pumpAndSettle();
+    expect(find.text('1 selected'),findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled,isFalse);
+    expect(find.descendant(of:grid,matching:find.byType(PopupMenuButton<String>)),findsNothing);
+    await tester.tap(find.descendant(of:tile('p3'),matching:find.byTooltip('Select for deletion')));await tester.pumpAndSettle();
+    expect(find.text('2 selected'),findsOneWidget);
+    expect(find.byTooltip('Deselect'),findsNWidgets(2));
+    await tester.tap(find.byTooltip('Delete selected'));await tester.pumpAndSettle();
+    expect(find.text('Delete 2 projects?'),findsOneWidget);
+    await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+    expect(find.text('2 selected'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='removeProject'),isEmpty);
+    // System Back cancels the mode, not the whole gallery or current query.
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    expect(grid,findsOneWidget);expect(find.byKey(const ValueKey('manage-selected-count')),findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,'Illustration');
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled,isTrue);
+    expect(find.text('28 / 30 projects'),findsOneWidget);
+    await tester.longPress(find.descendant(of:tile('p2'),matching:find.byType(Image)));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Clear selection'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('manage-selected-count')),findsNothing);
+    expect(find.descendant(of:grid,matching:find.byType(PopupMenuButton<String>)),findsWidgets);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Metadata-only project index lazily loads and shares thumbnails across Home and Manage',(tester)async{
