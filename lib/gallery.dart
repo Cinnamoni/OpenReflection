@@ -188,6 +188,44 @@ class _SavedPhotoPreview extends StatelessWidget{
     });
 }
 
+/// Shared library status and reserved artwork space on first load.
+class _HomeLibraryMessage extends StatelessWidget{
+  final IconData icon;
+  final String title,detail;
+  final VoidCallback? retry;
+  const _HomeLibraryMessage({super.key,required this.icon,required this.title,required this.detail,this.retry});
+  @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),
+    decoration:BoxDecoration(color:surface,border:Border.all(color:_hairline),borderRadius:_panelRadius),
+    child:Row(children:[
+      Icon(icon,size:24,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(width:12),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(tr(title),style:Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height:3),Text(tr(detail),style:Theme.of(context).textTheme.bodySmall),
+        if(retry!=null)TextButton(onPressed:retry,child:Text(tr('Retry'))),
+      ])),
+    ]));
+}
+class _HomeShelfLoading extends StatelessWidget{
+  final String label;
+  final double tileWidth,height;
+  const _HomeShelfLoading({super.key,required this.label,required this.tileWidth,required this.height});
+  @override Widget build(BuildContext context)=>Semantics(label:tr(label),excludeSemantics:true,
+    child:SizedBox(height:height,child:LayoutBuilder(builder:(ctx,box){
+      final width=math.min(tileWidth,box.maxWidth);
+      final cards=math.max(1,((box.maxWidth+10+.01)/(width+10)).floor());
+      return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        for(int index=0;index<cards;index++)...[
+          if(index!=0)const SizedBox(width:10),
+          Container(width:width,decoration:BoxDecoration(color:surface,
+            borderRadius:_panelRadius,border:Border.all(color:_hairline)),
+            child:Center(child:index==0?
+              const SizedBox.square(dimension:22,child:CircularProgressIndicator(strokeWidth:2)):
+              Icon(Icons.photo_outlined,color:Theme.of(context).colorScheme.onSurfaceVariant))),
+        ],
+      ]);
+    })));
+}
+
 /// Saved-photo shelf loads only when selected. The complete collection remains
 /// available through View all, with the same review and send workflow.
 class _HomeSavedPhotos extends StatefulWidget {
@@ -204,45 +242,24 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
   final previews=<String,Future<Uint8List?>>{};
   Future<Uint8List?> thumbnail(String name)=>_cachedSavedThumbnail(previews,name,widget.stars,24);
   @override void initState(){super.initState();names=load();}
-  Future<List<String>> load()async=>
-    (await bridge.invokeListMethod<String>('list',widget.stars))??[];
+  Future<List<String>> load()async{
+    final result=await bridge.invokeListMethod<String>('list',widget.stars);
+    if(result==null)throw StateError('Missing saved photo list');
+    return result;
+  }
   void refresh()=>setState((){
     previews.clear();names=load();
   });
-  Widget message(IconData icon,String title,String detail,{VoidCallback? retry})=>
-    Container(padding:const EdgeInsets.all(14),
-      decoration:BoxDecoration(color:surface,border:Border.all(color:_hairline),borderRadius:_panelRadius),
-      child:Row(children:[
-        Icon(icon,size:24,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(width:12),
-        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Text(tr(title),style:Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height:3),Text(tr(detail),style:Theme.of(context).textTheme.bodySmall),
-          if(retry!=null)TextButton(onPressed:retry,child:Text(tr('Retry'))),
-        ])),
-      ]));
   @override Widget build(BuildContext context)=>FutureBuilder<List<String>>(future:names,builder:(ctx,state){
     if(state.connectionState!=ConnectionState.done)
-      return Semantics(label:tr('Loading photos'),excludeSemantics:true,
-        child:SizedBox(key:const ValueKey('home-saved-loading'),height:widget.tileWidth*4/3,
-          child:LayoutBuilder(builder:(ctx,box){
-            final width=math.min(widget.tileWidth,box.maxWidth);
-            final cards=math.max(1,((box.maxWidth+10+.01)/(width+10)).floor());
-            return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              for(int index=0;index<cards;index++)...[
-                if(index!=0)const SizedBox(width:10),
-                Container(width:width,decoration:BoxDecoration(color:surface,
-                  borderRadius:_panelRadius,border:Border.all(color:_hairline)),
-                  child:Center(child:index==0?
-                    const SizedBox.square(dimension:22,child:CircularProgressIndicator(strokeWidth:2)):
-                    Icon(Icons.photo_outlined,color:Theme.of(context).colorScheme.onSurfaceVariant))),
-              ],
-            ]);
-          })));
-    if(state.hasError)return message(Icons.error_outline,'Could not load photos','Please try again.',retry:refresh);
+      return _HomeShelfLoading(key:const ValueKey('home-saved-loading'),label:'Loading photos',
+        tileWidth:widget.tileWidth,height:widget.tileWidth*4/3);
+    if(state.hasError)return _HomeLibraryMessage(icon:Icons.error_outline,
+      title:'Could not load photos',detail:'Please try again.',retry:refresh);
     final files=state.data??[];
-    if(files.isEmpty)return message(widget.stars?Icons.favorite_border:Icons.history_outlined,
-      widget.stars?'No favourites yet':'No sent photos yet',
-      widget.stars?'Save a favourite from a photo preview.':'Photos sent to your frame appear here.');
+    if(files.isEmpty)return _HomeLibraryMessage(icon:widget.stars?Icons.favorite_border:Icons.history_outlined,
+      title:widget.stars?'No favourites yet':'No sent photos yet',
+      detail:widget.stars?'Save a favourite from a photo preview.':'Photos sent to your frame appear here.');
     final decodeWidth=(widget.tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     return _HomeArtworkShelf(
         storageId:'saved-${widget.stars}-${files.first}-${files.length}',

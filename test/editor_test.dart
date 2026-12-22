@@ -498,6 +498,7 @@ void main(){
           case 'settings':return {'presets':savedLooks,'hardware':'skipper','confirmSend':confirmSend};
           case 'setting':if(call.arguments['key']=='confirmSend')confirmSend=call.arguments['value']==true;return true;
           case 'presets':savedLooks=call.arguments;return true;
+          case 'projects':return [];
           case 'list':return [];
           case 'sheet':return png;
           case 'pick':return true;

@@ -225,6 +225,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Uint8List? completedThumbnail,savedProjectThumbnail;
   int thumbnailGeneration=-1;
   List projects=[];
+  bool projectsLoading=true,projectsFailed=false;
+  int projectRefreshEpoch=0;
   final projectPreviews=_ProjectPreviews();
   int homeShelf=0, savedShelfVersion=0;
   Map looksBank={};

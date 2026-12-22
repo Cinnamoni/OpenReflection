@@ -58,11 +58,11 @@ class _ProjectsPageState extends State<_ProjectsPage>{
   String query='',order='Recent';
   String? album;
   static const recentLimit=24;
-  bool favourites=false,showAll=false;
+  bool favourites=false,showAll=false,removing=false;
   final marked=<String>{};
   final search=TextEditingController();
   bool get filtering=>query.isNotEmpty||favourites||album!=null||order!='Recent';
-  void changeFilter(VoidCallback update)=>setState((){marked.clear();update();});
+  void changeFilter(VoidCallback update){if(!removing)setState((){marked.clear();update();});}
   @override void dispose(){search.dispose();super.dispose();}
   Map info(String id)=>widget.tags.putIfAbsent(id,()=>{});
   int bytes(List row)=>row.length>3?row[3] as int:0;
@@ -77,16 +77,31 @@ class _ProjectsPageState extends State<_ProjectsPage>{
 
   }
   Future<void> remove()async{
-    final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(norwegian?'Slette ${marked.length} prosjekter?':'Delete ${marked.length} projects?'),content:Text(tr('This removes saved edits and working copies. Gallery photos stay unchanged.')),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]));
-    if(yes!=true)return;
-    for(final id in marked.toList()){
-      await bridge.invokeMethod('removeProject',id);
-      widget.rows.removeWhere((row)=>row[0]==id);widget.tags.remove(id);marked.remove(id);
-    }
-    album=null;await persist();
+    if(removing||marked.isEmpty)return;
+    setState(()=>removing=true);
+    try{
+      final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(norwegian?'Slette ${marked.length} prosjekter?':'Delete ${marked.length} projects?'),content:Text(tr('This removes saved edits and working copies. Gallery photos stay unchanged.')),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]));
+      if(yes!=true||!mounted)return;
+      var deleted=false;
+      for(final id in marked.toList()){
+        try{
+          if(await bridge.invokeMethod<bool>('removeProject',id)!=true)continue;
+          widget.rows.removeWhere((row)=>row[0]==id);widget.tags.remove(id);marked.remove(id);
+          deleted=true;
+        }catch(_){/* Keep unsuccessful removals selected so they can be retried. */}
+      }
+      if(deleted){
+        album=null;
+        try{
+          if(await bridge.invokeMethod('projectTags',jsonEncode(widget.tags))==false)
+            throw StateError('Could not update project labels');
+        }catch(_){if(mounted)notice(context,tr('Projects removed, but their labels could not be updated.'));}
+      }
+      if(marked.isNotEmpty&&mounted)notice(context,tr('Could not delete some projects. Please try again.'));
+    }finally{if(mounted)setState(()=>removing=false);}
   }
   @override Widget build(BuildContext context){
     final albums=<String>{};
@@ -110,11 +125,12 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     }
     if(order=='Name')rows.sort((a,b)=>_projectTitle(a,widget.tags).compareTo(_projectTitle(b,widget.tags)));
     if(order=='Size')rows.sort((a,b)=>bytes(b).compareTo(bytes(a)));
-    return Scaffold(appBar:AppBar(title:Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
-      actions:[if(marked.isNotEmpty)IconButton(tooltip:tr('Delete selected'),onPressed:remove,icon:const Icon(Icons.delete_outline))]),
+    return PopScope(canPop:!removing,child:Scaffold(appBar:AppBar(title:Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
+      actions:[if(marked.isNotEmpty)IconButton(tooltip:tr('Delete selected'),onPressed:removing?null:remove,icon:const Icon(Icons.delete_outline))]),
       body:SafeArea(child:Column(children:[
+        if(removing&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:2),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(
-          controller:search,
+          controller:search,enabled:!removing,
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
             suffixIcon:search.text.isEmpty?null:IconButton(tooltip:tr('Clear search'),
               onPressed:()=>changeFilter((){search.clear();query='';}),icon:const Icon(Icons.close))),
@@ -159,8 +175,8 @@ class _ProjectsPageState extends State<_ProjectsPage>{
               itemCount:rows.length,itemBuilder:(_,i){
                 final row=rows[i];final String id=row[0];final fields=info(id);
                 final selected=marked.contains(id);
-                void select()=>setState((){if(!marked.remove(id))marked.add(id);});
-                void open(){if(marked.isNotEmpty){select();}else{Navigator.pop(context,id);}}
+                void select(){if(!removing)setState((){if(!marked.remove(id))marked.add(id);});}
+                void open(){if(removing)return;if(marked.isNotEmpty){select();}else{Navigator.pop(context,id);}}
                 return Material(key:ValueKey('manage-project-$id'),color:surface,
                   shape:RoundedRectangleBorder(borderRadius:_panelRadius,
                     side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
@@ -182,7 +198,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                         const SizedBox.shrink()),
                       if(selected)IconButton(tooltip:tr('Deselect'),onPressed:select,
                         icon:Icon(Icons.check_circle,color:_accentInk))
-                      else PopupMenuButton<String>(tooltip:tr('Project options'),onSelected:(s)async{
+                      else PopupMenuButton<String>(tooltip:tr('Project options'),enabled:!removing,onSelected:(s)async{
                         if(s=='select'){select();return;}
                         if(s=='star'){fields['star']=fields['star']!=true;await persist();return;}
                         await edit(id,s);
@@ -197,6 +213,6 @@ class _ProjectsPageState extends State<_ProjectsPage>{
               });
           })),
 
-      ])));
+      ]))));
   }
 }

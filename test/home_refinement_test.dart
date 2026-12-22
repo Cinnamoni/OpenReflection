@@ -12,9 +12,9 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool changeProjectRevision=false}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete}){
     calls.clear();
-    final deleted=<String>{};var lists=0,projectLists=0;
+    final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
       if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':nb,
@@ -26,11 +26,22 @@ void main(){
       if(call.method=='settings')return {'presets':'{}','hardware':'skipper','appearance':mode};
       if(call.method=='projects'){
         projectLists++;
+        if(projectLists==failProjectListCall){
+          if(nullProjectList)return null;
+          throw PlatformException(code:'project_list_failed');
+        }
+        if(projectsResponse!=null&&projectLists==1)return projectsResponse.future;
         List row(String id,int stamp)=>lazyProjects?[id,stamp,null,1000,
           stamp+(changeProjectRevision&&projectLists>1&&id=='a'?1:0)]:[id,stamp,png];
         if(lazyProjects)expect(call.arguments,isTrue);
-        return recent?[row('a',1700000000000),row('b',1699990000000),
-          for(int i=2;i<count;i++)row('p$i',1699990000000-i*100000)]:[];
+        final result=recent?[row('a',1700000000000),row('b',1699990000000),
+          for(int i=2;i<count;i++)row('p$i',1699990000000-i*100000)]:<List>[];
+        return result.where((row)=>!deletedProjects.contains(row[0])).toList();
+      }
+      if(call.method=='removeProject'){
+        final ok=removeProjectSucceeds&&call.arguments!=rejectProjectDelete;
+        if(ok)deletedProjects.add(call.arguments as String);
+        return ok;
       }
       if(call.method=='projectThumb'){
         if(call.arguments==failProjectThumb)throw PlatformException(code:'thumb_failed');
@@ -190,6 +201,83 @@ void main(){
     expect(creation.right,lessThan(gallery.left));
     expect(gallery.top,lessThan(250));
     expect(find.byKey(const ValueKey('home-open-project-a')).hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Recent reserves artwork space while the initial index is loading',(tester)async{
+    final response=Completer<List<dynamic>?>();
+    size(tester,const Size(390,844));mock(projectsResponse:response);
+    app.main();await tester.pump();await tester.pump(const Duration(milliseconds:300));
+    final loading=find.byKey(const ValueKey('home-project-loading'));
+    expect(loading,findsOneWidget);expect(find.text('No recent projects'),findsNothing);
+    final height=tester.getSize(loading).height;
+    response.complete([['a',1700000000000,png],['b',1699990000000,png]]);
+    await tester.pumpAndSettle();
+    expect(loading,findsNothing);
+    expect(tester.getSize(find.byKey(const ValueKey('home-project-gallery'))).height,height);
+    expect(tester.takeException(),isNull);
+  });
+  for(final missing in [false,true]){
+    testWidgets('Recent first-read failure is not an empty library (null: $missing)',(tester)async{
+      size(tester,const Size(390,844));mock(failProjectListCall:1,nullProjectList:missing);
+      app.main();await tester.pumpAndSettle();
+      expect(find.text('Could not load projects'),findsOneWidget);
+      expect(find.text('No recent projects'),findsNothing);
+      await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-saved-gallery')),findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('home-recent')));await tester.pumpAndSettle();
+      await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+      expect(find.text('Could not load projects'),findsNothing);
+      expect(find.text('2 projects'),findsOneWidget);
+      expect(calls.where((c)=>c.method=='projects').length,2);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Failed refresh keeps old projects visible but disables edits until retry',(tester)async{
+    size(tester,const Size(390,844));mock(count:20,failProjectListCall:2);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.text('Could not load projects'),findsOneWidget);
+    expect(find.text('20 projects'),findsOneWidget);
+    final open=find.byKey(const ValueKey('home-open-project-a'));
+    expect(tester.widget<Semantics>(open).properties.enabled,isFalse);
+    expect(tester.widget<TextButton>(find.byKey(const ValueKey('home-continue-project'))).onPressed,isNull);
+    await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+    expect(tester.widget<Semantics>(open).properties.enabled,isTrue);
+    expect(find.text('Could not load projects'),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('A confirmed project deletion stays removed even when refresh fails',(tester)async{
+    size(tester,const Size(390,844));mock(failProjectListCall:2,removeProjectSucceeds:true);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Project options').first);await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+    expect(find.text('Could not load projects'),findsOneWidget);
+    expect(find.text('Sunflower study'),findsNothing);
+    expect(find.text('Pastel kimono'),findsOneWidget);
+    await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+    expect(find.text('1 project'),findsOneWidget);
+    expect(find.text('Sunflower study'),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Manage retains failed deletion selections and removes only confirmed projects',(tester)async{
+    size(tester,const Size(390,844));mock(removeProjectSucceeds:true,rejectProjectDelete:'b');
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    Finder image(String id)=>find.descendant(of:find.byKey(ValueKey('manage-project-$id')),matching:find.byType(Image));
+    await tester.longPress(image('a'));await tester.pumpAndSettle();
+    await tester.tap(image('b'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete selected'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('manage-project-a')),findsNothing);
+    expect(find.byKey(const ValueKey('manage-project-b')),findsOneWidget);
+    expect(find.byTooltip('Deselect'),findsOneWidget);
+    expect(find.text('Could not delete some projects. Please try again.'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='removeProject').map((c)=>c.arguments).toList(),['a','b']);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.text('1 project'),findsOneWidget);
+    expect(find.text('Pastel kimono'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Metadata-only project index lazily loads and shares thumbnails across Home and Manage',(tester)async{
