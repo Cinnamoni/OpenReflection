@@ -15,22 +15,24 @@ extension _Gallery on _StudioState {
         shape:RoundedRectangleBorder(borderRadius:_panelRadius,
           side:BorderSide(color:primary&&enabled?scheme.primary.withAlpha(highContrast?255:105):_hairline)),
         clipBehavior:Clip.antiAlias,
-        child:InkWell(onTap:onTap,child:Padding(padding:const EdgeInsets.all(14),
-          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Row(children:[
-              Container(width:40,height:40,alignment:Alignment.center,
+        child:InkWell(onTap:onTap,child:ConstrainedBox(
+          constraints:const BoxConstraints(minHeight:72),
+          child:Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:10),
+            child:Row(children:[
+              Container(width:34,height:34,alignment:Alignment.center,
                 decoration:BoxDecoration(color:primary&&enabled?scheme.primary:_interactive,
-                  borderRadius:BorderRadius.circular(13)),
-                child:Icon(icon,color:primary&&enabled?scheme.onPrimary:foreground,size:24)),
-              const Spacer(),
-              Icon(Icons.arrow_forward_rounded,color:foreground,size:19),
-            ]),
-            const SizedBox(height:11),
-            Text(tr(label),style:theme.titleMedium?.copyWith(
-              color:enabled?scheme.onSurface:scheme.onSurfaceVariant)),
-            const SizedBox(height:4),
-            Text(tr(detail),style:theme.bodySmall),
-          ]))),
+                  borderRadius:BorderRadius.circular(11)),
+                child:Icon(icon,color:primary&&enabled?scheme.onPrimary:foreground,size:22)),
+              const SizedBox(width:8),
+              Expanded(child:Column(mainAxisSize:MainAxisSize.min,
+                crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text(tr(label),style:theme.titleSmall?.copyWith(
+                    color:enabled?scheme.onSurface:scheme.onSurfaceVariant)),
+                  const SizedBox(height:2),
+                  Text(tr(detail),style:theme.bodySmall?.copyWith(fontSize:12)),
+                ])),
+            ])))),
+
       );
     }
     final photo=action(key:'home-choose-photo',label:'Choose photo',detail:'Single photo',
@@ -42,11 +44,11 @@ extension _Gallery on _StudioState {
       final scale=MediaQuery.textScalerOf(context).scale(17)/17;
       if(constraints.maxWidth<300||scale>1.3){
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          photo,const SizedBox(height:12),collage,
+          photo,const SizedBox(height:8),collage,
         ]);
       }
       return IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Expanded(child:photo),const SizedBox(width:12),Expanded(child:collage),
+        Expanded(child:photo),const SizedBox(width:10),Expanded(child:collage),
       ]));
     });
   }

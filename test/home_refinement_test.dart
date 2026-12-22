@@ -56,6 +56,23 @@ void main(){
     expect(find.text('Sunflower study'),findsOneWidget);expect(find.text('Pastel kimono'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
+  testWidgets('Compact creation actions expose more artwork without reducing tap targets',(tester)async{
+    size(tester,const Size(390,844));mock();app.main();await tester.pumpAndSettle();
+    final photo=find.byKey(const ValueKey('home-choose-photo'));
+    final collage=find.byKey(const ValueKey('home-create-collage'));
+    final a=tester.getRect(photo),b=tester.getRect(collage);
+    expect(a.top,b.top);
+    expect(a.height,greaterThanOrEqualTo(48));
+    expect(a.height,lessThanOrEqualTo(104));
+    expect(a.width,greaterThanOrEqualTo(48));expect(b.width,greaterThanOrEqualTo(48));
+    final first=find.descendant(of:find.byKey(const ValueKey('home-project-gallery')),matching:find.byType(Image)).first;
+    expect(tester.getTopLeft(first).dy,lessThan(440));
+    final resume=find.byKey(const ValueKey('home-continue-project'));
+    expect(resume.hitTestable(),findsOneWidget);
+    expect(tester.widget<TextButton>(resume).onPressed,isNotNull);
+    expect(tester.getSize(resume).height,greaterThanOrEqualTo(48));
+    expect(tester.takeException(),isNull);
+  });
   for(final (width,scale,mode) in [(360.0,1.0,'Dark'),(360.0,1.25,'Dark'),(320.0,1.8,'Light'),(390.0,1.0,'OLED')]){
     testWidgets('Library selector is one row at $width / $scale / $mode',(tester)async{
       size(tester,Size(width,780),scale:scale);mock(mode:mode,count:89);app.main();await tester.pumpAndSettle();
@@ -186,7 +203,9 @@ void main(){
       if(collage.evaluate().isEmpty)await tester.scrollUntilVisible(collage,140);
       expect(collage,findsOneWidget);
       final favourites=find.byKey(const ValueKey('home-favourites'));
-      await tester.scrollUntilVisible(favourites,120);await tester.tap(favourites);await tester.pumpAndSettle();
+      if(favourites.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(favourites,120,
+        scrollable:find.descendant(of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+      await tester.tap(favourites);await tester.pumpAndSettle();
       final saved=find.byKey(const ValueKey('home-saved-gallery'));
       await tester.scrollUntilVisible(saved,100,scrollable:find.descendant(
         of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);

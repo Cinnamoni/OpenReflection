@@ -194,12 +194,14 @@ extension _Workbench on _StudioState {
     }
     return ListView(key:const ValueKey('home-dashboard'),
       padding:EdgeInsets.fromLTRB(inset,12,inset,18),children:[
-        Text(tr('Create'),style:theme.textTheme.headlineSmall),
-        if(_frames[hardware]!=null)Padding(padding:const EdgeInsets.only(top:4),
-          child:Text(_frames[hardware]!,style:theme.textTheme.bodySmall)),
-        const SizedBox(height:12),
+        Wrap(spacing:10,runSpacing:3,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          Text(tr('Create'),style:theme.textTheme.titleLarge),
+          if(_frames[hardware]!=null)
+            Text(_frames[hardware]!,style:theme.textTheme.bodySmall),
+        ]),
+        const SizedBox(height:10),
         homeActions(context),
-        const SizedBox(height:18),
+        const SizedBox(height:14),
         Row(children:[Expanded(child:Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
           Text(tr('Library'),style:theme.textTheme.titleLarge),
           if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
@@ -232,10 +234,13 @@ extension _Workbench on _StudioState {
               ])),
             ]))
         else...[
-          Material(color:surface,borderRadius:_panelRadius,clipBehavior:Clip.antiAlias,
-            child:rowTile(Icons.play_circle_outline,tr('Continue editing'),
-              enabled?()=>resumeProject(projects.first[0]):null)),
-          const SizedBox(height:10),
+          Align(alignment:AlignmentDirectional.centerStart,
+            child:TextButton.icon(
+              key:const ValueKey('home-continue-project'),
+              onPressed:enabled?()=>resumeProject(projects.first[0]):null,
+              icon:const Icon(Icons.play_circle_outline,size:20),
+              label:Text(tr('Continue editing')))),
+          const SizedBox(height:4),
           SizedBox(height:tileWidth*4/3+footerHeight,child:ListView.separated(
             key:const ValueKey('home-project-gallery'),scrollDirection:Axis.horizontal,
             itemCount:projects.length,separatorBuilder:(_,i)=>const SizedBox(width:10),
