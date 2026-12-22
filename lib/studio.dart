@@ -110,10 +110,10 @@ Future<Uint8List?> _readSavedPhoto(BuildContext context,Map args)async{
 }
 
 class LibraryGrid extends StatefulWidget{
-  final bool stars;
+  final bool stars,otherDevice;
   final VoidCallback? onLibraryChanged;
   final Map<String,Uint8List> Function()? warmPreviews;
-  const LibraryGrid(this.stars,{this.onLibraryChanged,this.warmPreviews,super.key});
+  const LibraryGrid(this.stars,{this.otherDevice=false,this.onLibraryChanged,this.warmPreviews,super.key});
   @override State<LibraryGrid> createState()=>_LibraryGridState();
 }
 class _LibraryGridState extends State<LibraryGrid>{
@@ -220,7 +220,7 @@ class _LibraryGridState extends State<LibraryGrid>{
         const Center(child:CircularProgressIndicator()):
         data.isEmpty?status(widget.stars?Icons.favorite_border:Icons.history_outlined,
           widget.stars?'No favourites yet':'No sent photos yet',
-          widget.stars?'Save a favourite from a photo preview.':'Photos sent to your frame appear here.'):
+          widget.stars?'Save a favourite from a photo preview.':widget.otherDevice?_otherSentEmpty:'Photos sent to your frame appear here.'):
         LayoutBuilder(builder:(ctx,box){
           final width=math.min(900.0,box.maxWidth-24);
           final scale=MediaQuery.textScalerOf(context).scale(16)/16;
@@ -231,8 +231,12 @@ class _LibraryGridState extends State<LibraryGrid>{
           final footerHeight=48+math.max(0.0,MediaQuery.textScalerOf(context).scale(14)-14)*2;
           return Center(child:SizedBox(width:width,child:Column(children:[
             Padding(padding:const EdgeInsets.only(top:6,bottom:6),child:Row(children:[
-              Expanded(child:Text('${data.length} ${tr(data.length==1?'photo':'photos')}',
-                key:const ValueKey('saved-library-count'),style:Theme.of(context).textTheme.titleSmall)),
+              Expanded(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text('${data.length} ${tr(data.length==1?'photo':'photos')}',
+                  key:const ValueKey('saved-library-count'),style:Theme.of(context).textTheme.titleSmall),
+                if(!widget.stars&&widget.otherDevice)Text(tr(_otherSentOnly),
+                  key:const ValueKey('library-direct-sent-only'),style:Theme.of(context).textTheme.bodySmall),
+              ])),
               if(!widget.stars)Flexible(child:TextButton.icon(
                 key:const ValueKey('saved-library-sort'),onPressed:enabled?(){
                   setState(()=>oldestFirst=!oldestFirst);

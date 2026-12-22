@@ -193,6 +193,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }
   }
   String? hardware;
+  bool changingLanguage=false;
   bool startupFailed=false;
   Timer? ideaTimer;
   bool foreground=true;
@@ -1255,6 +1256,32 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(hardware=='')return _FramePicker(onSaved:load);
     return editorBody(context);
   }
+  Future<void> chooseLanguage()async{
+    if(changingLanguage||returningHome||picking)return;
+    setState(()=>changingLanguage=true);
+    try{
+      final next=await showModalBottomSheet<bool>(context:context,
+        sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
+        showDragHandle:true,backgroundColor:surface,builder:(ctx)=>SafeArea(
+          child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(_inset,0,_inset,16),children:[
+            Text(tr('Choose language'),style:Theme.of(ctx).textTheme.titleLarge),
+            const SizedBox(height:8),
+            for(final nb in [false,true])ListTile(
+              selected:nb==norwegian,contentPadding:EdgeInsets.zero,
+              leading:Icon(nb==norwegian?Icons.radio_button_checked:Icons.radio_button_unchecked),
+              title:Text(nb?'Norsk (Bokmål)':'English'),
+              subtitle:nb==norwegian?Text(tr('Current language')):null,
+              onTap:()=>Navigator.pop(ctx,nb)),
+          ])));
+      if(!mounted||next==null||next==norwegian)return;
+      if(await bridge.invokeMethod<bool>('setting',{'key':'norwegian','value':next})!=true)
+        throw StateError('Could not save language');
+      if(mounted)setState(()=>norwegian=next);
+    }catch(_){
+      if(mounted)notice(context,tr('Could not save language. Try again.'));
+    }finally{if(mounted)setState(()=>changingLanguage=false);}
+  }
+
   Widget editorBody(BuildContext context)=>PopScope(
     canPop:!editing&&!openingTransfer&&!returningHome,onPopInvokedWithResult:(didPop,_){if(!didPop&&!openingTransfer&&!returningHome){if(analysing){cancelAuto();}else{saveProject(flush:true);setState(()=>editing=false);}}},
     child:Scaffold(
@@ -1287,11 +1314,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             IconButton(tooltip:tr('Done'),icon:const Icon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?(){saveProject(flush:true);setState(()=>editing=false);}:null)
           else TextButton(onPressed:ready&&!analysing&&!openingTransfer?(){saveProject(flush:true);setState(()=>editing=false);}:null,child:Text(tr('Done'))),
-        ]:values.isEmpty?[TextButton(onPressed:returningHome?null:()async{
-          final next=!norwegian;
-          await bridge.invokeMethod('setting',{'key':'norwegian','value':next});
-          if(mounted)setState(()=>norwegian=next);
-        },child:Text(norwegian?'English':'Norsk'))]:[
+        ]:values.isEmpty?[IconButton(key:const ValueKey('home-language'),
+          tooltip:'${tr("Language")}: ${norwegian?"Norsk (Bokmål)":"English"}',
+          icon:const Icon(Icons.language_rounded),
+          onPressed:returningHome||picking||changingLanguage?null:chooseLanguage)]:[
           PopupMenuButton<String>(enabled:ready&&!openingTransfer,
             onSelected:saveReadyPhoto,
             itemBuilder:(_)=>[
