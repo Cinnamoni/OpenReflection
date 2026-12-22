@@ -93,6 +93,8 @@ const _nb=<String,String>{
   'Choose Regional Diffusion, Adaptive Screen, Gradient Diffusion or Silk Diffusion':'Velg Regional diffusjon, Adaptivt raster, Gradientdiffusjon eller Silkediffusjon',
   'Choose a geometric, fingerprint or mosaic screen':'Velg geometrisk raster, fingeravtrykk eller mosaikk',
   'Classic (selected profile unavailable)':'Klassisk (valgt profil utilgjengelig)',
+  'Skipper Balanced (selected profile unavailable)':'Skipper Balansert (valgt profil utilgjengelig)',
+  'The selected profile is unavailable. New photos use Skipper Balanced instead.':'Valgt profil er utilgjengelig. Nye bilder bruker Skipper Balansert i stedet.',
   'The selected profile is unavailable. New photos use Classic instead.':'Valgt profil er utilgjengelig. Nye bilder bruker Klassisk i stedet.',
   'Three-Tap Diffusion for mist and fine textures.':'Trenabodiffusjon for tåke og fine teksturer.',
   'Regional Diffusion at full strength for smoother Skipper illustration fills and green gradients.':'Regional diffusjon med full styrke for jevnere illustrasjonsflater og grønne overganger på Skipper.',

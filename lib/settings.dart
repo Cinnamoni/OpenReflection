@@ -134,8 +134,9 @@ class _WorkspaceState extends State<Workspace>{
   String get openingProfileDetail{
     final name=preferredOpeningProfile(settings);
     final known=profileCatalog??widget.catalog;
-    final available=known.isEmpty||openingProfileChoices(known).contains(name);
-    return available?catalogDisplayName('Profile',name):tr('Classic (selected profile unavailable)');
+    final selected=known.isEmpty?name:effectiveOpeningProfile(known,name);
+    return selected==name?catalogDisplayName('Profile',name):
+      selected==_skipperBalanced?tr('Skipper Balanced (selected profile unavailable)'):tr('Classic (selected profile unavailable)');
   }
   Future<void> chooseDefaultProfile()async{
     // Settings can change the availability of optional profiles while open.
@@ -151,7 +152,7 @@ class _WorkspaceState extends State<Workspace>{
     if(!mounted||available==null)return;
     final choices=available!;
     final preferred=preferredOpeningProfile(settings);
-    final selected=choices.contains(preferred)?preferred:'Default';
+    final selected=effectiveOpeningProfile(profileCatalog??widget.catalog,preferred);
     final next=await showModalBottomSheet<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
       isScrollControlled:true,showDragHandle:true,backgroundColor:surface,
       builder:(ctx)=>FractionallySizedBox(heightFactor:.86,child:SafeArea(
@@ -160,7 +161,7 @@ class _WorkspaceState extends State<Workspace>{
           const SizedBox(height:8),
           Text(tr('Used for new photos only. Saved projects and looks keep their own settings.')),
           if(preferred!=selected)Padding(padding:const EdgeInsets.only(top:8),
-            child:Text(tr('The selected profile is unavailable. New photos use Classic instead.'))),
+            child:Text(tr(selected==_skipperBalanced?'The selected profile is unavailable. New photos use Skipper Balanced instead.':'The selected profile is unavailable. New photos use Classic instead.'))),
           const SizedBox(height:8),
           for(final name in choices)RadioListTile<String>(
             title:Text(catalogDisplayName('Profile',name)),value:name,groupValue:selected,

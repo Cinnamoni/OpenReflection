@@ -60,9 +60,8 @@ Map<String,num> editorDefaults(int colour)=>{
 String preferredOpeningProfile(Map? preferences){
   final saved=preferences?['defaultProfile'];
   if(saved is String&&saved.isNotEmpty)return _retiredProfiles.contains(saved)?_skipperBalanced:saved;
-  // Respect explicit startup colour choices from earlier versions until a
-  // default profile has been selected.
-  if(preferences?['calibrationOff']==true)return 'Default';
+  // Legacy calibration toggles must not silently replace the starting profile.
+  // An explicit new-photo profile is still a deliberate user preference.
   return _skipperBalanced;
 }
 
@@ -93,10 +92,21 @@ Map<String,num> openingPhotoDefaults(Map catalog,String profile,{Map<String,num>
   final base=editorDefaults(catalog['defaultColor'] as int);
   // Explicit saved looks must not inherit settings from the new-photo profile.
   if(look!=null)return {...base,...migrateLook(look,catalog)};
-  if(_retiredProfiles.contains(profile))profile=_skipperBalanced;
-  if(profile=='Default'||!openingProfileChoices(catalog).contains(profile))return base;
-  return profileEdit((catalog['Profile'] as List).indexOf(profile),catalog,base);
+  final selected=effectiveOpeningProfile(catalog,profile);
+  if(selected=='Default')return base;
+  return profileEdit((catalog['Profile'] as List).indexOf(selected),catalog,base);
 }
+
+// A missing or retired preferred recipe should use Balanced if supported.
+String effectiveOpeningProfile(Map catalog,String profile){
+  final choices=openingProfileChoices(catalog);
+  if(choices.contains(profile))return profile;
+  return choices.contains(_skipperBalanced)?_skipperBalanced:'Default';
+}
+
+// Keep the neutral defaults separate: those are also used for migration,
+// explicit Classic, section resets and saved looks. Only full Reset uses this.
+Map<String,num> resetPhotoDefaults(Map catalog)=>openingPhotoDefaults(catalog,_skipperBalanced);
 
 int availableProfile(num? value,Map catalog){
   final names=catalog['Profile'] as List?;
