@@ -219,13 +219,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   set folded(bool value){drawerLevel=value?0:1;drawerDrag=null;}
   bool inspectMode=false;
   String tab='Frame',adjust='Brightness';
-  bool editing=false,busy=false,picking=false,failed=false;
+  bool editing=false,busy=false,picking=false,failed=false,returningHome=false;
   Uint8List? proof;
   Timer? timer;
   int generation=0;
   double startZoom=1;
   Offset origin=Offset.zero, anchor=Offset.zero;
-  bool get ready=>!busy&&!failed&&!picking&&(proof!=null||texture!=null);
+  bool get ready=>!busy&&!failed&&!picking&&!returningHome&&(proof!=null||texture!=null);
   bool analysing=false;
   double progress=0;
   int autoRun=0,autoStep=0,autoCount=0,autoWidth=0;
@@ -1178,21 +1178,31 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     return editorBody(context);
   }
   Widget editorBody(BuildContext context)=>PopScope(
-    canPop:!editing&&!openingTransfer,onPopInvokedWithResult:(didPop,_){if(!didPop&&!openingTransfer){if(analysing){cancelAuto();}else{saveProject(flush:true);setState(()=>editing=false);}}},
+    canPop:!editing&&!openingTransfer&&!returningHome,onPopInvokedWithResult:(didPop,_){if(!didPop&&!openingTransfer&&!returningHome){if(analysing){cancelAuto();}else{saveProject(flush:true);setState(()=>editing=false);}}},
     child:Scaffold(
       appBar:AppBar(
-        leading:editing?IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo_outlined),
-          onPressed:history.isEmpty?null:()=>step(false)):
-          values.isNotEmpty?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.arrow_back),onPressed:ready&&!openingTransfer?home:null):
+        leadingWidth:editing?96:null,
+        leading:editing?Row(children:[
+          IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
+            onPressed:returningHome||openingTransfer||picking?null:home),
+          IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo_outlined),
+            onPressed:history.isEmpty||returningHome||openingTransfer?null:()=>step(false)),
+        ]):
+          values.isNotEmpty?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
+            onPressed:returningHome||openingTransfer||picking?null:home):
           IconButton(tooltip:tr('Settings'),
-            icon:const Icon(Icons.settings_outlined),onPressed:busy||picking||catalog.isEmpty?null:studio),
+            icon:const Icon(Icons.settings_outlined),onPressed:busy||picking||catalog.isEmpty||returningHome?null:studio),
         titleSpacing:0,
         title:editing?autoButton():values.isNotEmpty?Text(tr('Send photo')):GestureDetector(onLongPress:timing,child:Text('OpenReflection',style:const TextStyle(fontWeight:FontWeight.w600))),
         actions:editing?[
-          if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),onPressed:()=>step(true),icon:const Icon(Icons.redo_outlined)),
-          IconButton(tooltip:tr('Tools'),onPressed:()=>editorMenu('Tools'),icon:const Icon(Icons.tune_rounded)),
-          TextButton(onPressed:ready&&!analysing?(){saveProject(flush:true);setState(()=>editing=false);}:null,child:Text(tr('Done'))),
-        ]:values.isEmpty?[TextButton(onPressed:()async{
+          if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),
+            onPressed:returningHome||openingTransfer?null:()=>step(true),icon:const Icon(Icons.redo_outlined)),
+          IconButton(tooltip:tr('Tools'),onPressed:returningHome||openingTransfer?null:()=>editorMenu('Tools'),icon:const Icon(Icons.tune_rounded)),
+          if(MediaQuery.sizeOf(context).width<370&&MediaQuery.textScalerOf(context).scale(16)>22)
+            IconButton(tooltip:tr('Done'),icon:const Icon(Icons.check_rounded),
+              onPressed:ready&&!analysing&&!openingTransfer?(){saveProject(flush:true);setState(()=>editing=false);}:null)
+          else TextButton(onPressed:ready&&!analysing&&!openingTransfer?(){saveProject(flush:true);setState(()=>editing=false);}:null,child:Text(tr('Done'))),
+        ]:values.isEmpty?[TextButton(onPressed:returningHome?null:()async{
           final next=!norwegian;
           await bridge.invokeMethod('setting',{'key':'norwegian','value':next});
           if(mounted)setState(()=>norwegian=next);
@@ -1204,9 +1214,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               PopupMenuItem(value:'export',child:Text(tr('Export PNG'))),
             ]),
         ]),
-      body:SafeArea(child:!editing&&values.isNotEmpty?readyToSend(context):
+      body:SafeArea(child:!editing&&values.isNotEmpty?AbsorbPointer(absorbing:returningHome,child:readyToSend(context)):
         Padding(padding:EdgeInsets.fromLTRB(editing?6:16,6,editing?6:16,16),
-          child:editing?editorCanvas():Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          child:editing?AbsorbPointer(absorbing:returningHome||openingTransfer,child:editorCanvas()):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:dashboard(context)),
             if(busy||picking)const LinearProgressIndicator(minHeight:3),
             if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),

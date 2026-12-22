@@ -54,6 +54,31 @@ void main(){
     expect(find.text('Sunflower study'),findsOneWidget);expect(find.text('Pastel kimono'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
+  for(final (width,scale,mode) in [(360.0,1.0,'Dark'),(360.0,1.25,'Dark'),(320.0,1.8,'Light'),(390.0,1.0,'OLED')]){
+    testWidgets('Library selector is one row at $width / $scale / $mode',(tester)async{
+      size(tester,Size(width,780),scale:scale);mock(mode:mode,count:89);app.main();await tester.pumpAndSettle();
+      final recent=find.byKey(const ValueKey('home-recent'));
+      final favourites=find.byKey(const ValueKey('home-favourites'));
+      final sent=find.byKey(const ValueKey('home-sent'));
+      if(!recent.hitTestable().evaluate().isNotEmpty)await tester.scrollUntilVisible(recent,100);
+      final a=tester.getRect(recent),b=tester.getRect(favourites),c=tester.getRect(sent);
+      expect(a.top,b.top);expect(b.top,c.top);expect(a.bottom,b.bottom);expect(b.bottom,c.bottom);
+      expect(a.right,b.left);expect(b.right,c.left);
+      expect(a.height,greaterThanOrEqualTo(48));expect(a.width,greaterThanOrEqualTo(48));
+      expect(b.width,greaterThanOrEqualTo(48));expect(c.width,greaterThanOrEqualTo(48));
+      expect(find.text('Recent'),findsOneWidget);expect(find.text('Sent'),findsOneWidget);
+      expect(tester.widget<Semantics>(recent).properties.label,'Recent projects');
+      expect(tester.widget<Semantics>(sent).properties.label,'Sent photos');
+      expect(tester.widget<Semantics>(recent).properties.selected,isTrue);
+      if(c.right>width) {
+        await tester.ensureVisible(sent);
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(sent);await tester.pumpAndSettle();
+      expect(tester.widget<Semantics>(sent).properties.selected,isTrue);
+      expect(tester.takeException(),isNull);
+    });
+  }
   testWidgets('Twenty projects show count and a manageable two-column grid',(tester)async{
     size(tester,const Size(390,844));mock(count:20);app.main();await tester.pumpAndSettle();
     expect(find.text('20 projects'),findsOneWidget);
@@ -86,7 +111,7 @@ void main(){
     final recent=find.byKey(const ValueKey('home-recent'));
     final sent=find.byKey(const ValueKey('home-sent'));
     await tester.tap(favourite);await tester.pumpAndSettle();
-    expect(tester.widget<ChoiceChip>(favourite).selected,isTrue);
+    expect(tester.widget<Semantics>(favourite).properties.selected,isTrue);
     expect(calls.where((call)=>call.method=='list').last.arguments,isTrue);
     expect(find.text('Continue editing'),findsNothing);
     final gallery=find.byKey(const ValueKey('home-saved-gallery'));
@@ -98,7 +123,7 @@ void main(){
     await tester.pageBack();await tester.pumpAndSettle();
     await tester.tap(sent);await tester.pumpAndSettle();
     expect(calls.where((call)=>call.method=='list').last.arguments,isFalse);
-    expect(tester.widget<ChoiceChip>(sent).selected,isTrue);
+    expect(tester.widget<Semantics>(sent).properties.selected,isTrue);
     await tester.tap(find.text('View all'));await tester.pumpAndSettle();
     expect(tester.widget<app.LibraryGrid>(find.byType(app.LibraryGrid)).stars,isFalse);
     await tester.pageBack();await tester.pumpAndSettle();

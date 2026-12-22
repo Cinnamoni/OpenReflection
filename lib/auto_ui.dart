@@ -233,9 +233,14 @@ extension _AutoUI on _StudioState {
   }
 
   Widget autoButton()=>LayoutBuilder(builder:(ctx,box){
-    final wide=box.maxWidth>=MediaQuery.textScalerOf(ctx).scale(42)+28;
+    final labelWidth=MediaQuery.textScalerOf(ctx).scale(42)+8;
+    final wide=box.maxWidth>=labelWidth+20;
+    if(box.maxWidth<labelWidth)return Tooltip(message:'Auto',child:TextButton(
+      onPressed:ready&&!analysing&&!openingTransfer?smartAuto:null,onLongPress:timing,
+      style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
+      child:const Icon(Icons.auto_awesome_outlined,size:20)));
     return TextButton(
-      onLongPress:timing,onPressed:ready&&!analysing?smartAuto:null,
+      onLongPress:timing,onPressed:ready&&!analysing&&!openingTransfer?smartAuto:null,
       style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
       child:Row(mainAxisSize:MainAxisSize.min,children:[
         if(wide)...[const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],

@@ -63,16 +63,16 @@ extension _Workbench on _StudioState {
   }
   // One debounced write per settled edit. Render completion supplies the
   // thumbnail, so saving never creates a second dither/render request.
-  Future<void> saveProject({bool flush=false})async{
+  Future<bool> saveProject({bool flush=false})async{
     projectSaveTimer?.cancel();
-    if(project.isEmpty||original==null||original!.length<4)return;
+    if(project.isEmpty||original==null||original!.length<4)return true;
     if(!flush){
       projectSaveTimer=Timer(const Duration(milliseconds:320),(){
         if(!mounted)return;
         if(busy||dragging){saveProject();return;}
         saveProject(flush:true);
       });
-      return;
+      return true;
     }
     final id=project,epoch=original![3],key='$id/$epoch';
     // Reuse identical history fragments. Capture values before awaiting prior writes.
@@ -81,14 +81,16 @@ extension _Workbench on _StudioState {
     final thumb=thumbnailGeneration==generation?completedThumbnail:null;
     // Snapshot synchronously and serialize writes; a later flush waits for
     // all earlier writes before replacing the native source.
+    var saved=false;
     projectSaveTail=projectSaveTail.then((_)async{
       final sameProject=savedProjectKey==key;
       final changedThumb=thumb!=null&&(!sameProject||!listEquals(thumb,savedProjectThumbnail));
-      if(sameProject&&savedProjectState==state&&!changedThumb)return;
+      if(sameProject&&savedProjectState==state&&!changedThumb){saved=true;return;}
       try{
         final ok=await bridge.invokeMethod<bool>('saveProject',{
           'id':id,'epoch':epoch,'state':state,'thumb':changedThumb?thumb:null});
         if(ok==true){
+          saved=true;
           if(!sameProject)savedProjectThumbnail=null;
           savedProjectKey=key;savedProjectState=state;
           if(changedThumb)savedProjectThumbnail=thumb;
@@ -96,6 +98,7 @@ extension _Workbench on _StudioState {
       }catch(e){error(e);}
     });
     await projectSaveTail;
+    return saved;
   }
   Future<void> resumeProject(String id)async{
     if(picking)return;
@@ -141,11 +144,24 @@ extension _Workbench on _StudioState {
     }catch(e){error(e);}
   }
   Future<void> home()async{
-    await saveProject(flush:true);
-    if(!mounted)return;
-    setState((){project='';values={};history.clear();future.clear();reference=null;referenceSettings=null;
-      original=null;texture=null;proof=null;ideas=[];miniatures.clear();editing=false;homeShelf=0;});
-    await refreshProjects();await load();
+    if(returningHome||openingTransfer||picking||values.isEmpty)return;
+    setState(()=>returningHome=true);
+    try{
+      if(analysing)cancelAuto();
+      if(!await saveProject(flush:true)){
+        if(mounted)notice(context,tr('Could not save project. Please try again.'));
+        return;
+      }
+      if(!mounted)return;
+      // Do not let an in-flight preview or delayed autosave restore the editor
+      // after navigating home. The source and current edit were saved first.
+      invalidate();
+      projectSaveTimer?.cancel();
+      setState((){project='';values={};history.clear();future.clear();reference=null;referenceSettings=null;
+        original=null;texture=null;proof=null;ideas=[];miniatures.clear();editing=false;homeShelf=0;
+        busy=false;failed=false;dragging=false;gpu=false;});
+      await refreshProjects();await load();
+    }finally{if(mounted)setState(()=>returningHome=false);}
   }
   Future<void> createCollage()async{
     if(picking||busy||catalog.isEmpty)return;
@@ -165,7 +181,7 @@ extension _Workbench on _StudioState {
   }
   Widget dashboard(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
     final theme=Theme.of(context);
-    final enabled=!picking&&!busy&&!catalog.isEmpty;
+    final enabled=!picking&&!busy&&!catalog.isEmpty&&!returningHome;
     final inset=math.max(0.0,(box.maxWidth-700)/2);
     final width=math.min(700.0,box.maxWidth);
     // Fit two complete portrait previews on a phone; keep scrolling for longer
@@ -194,13 +210,10 @@ extension _Workbench on _StudioState {
             await openPage<void>(context,LibraryGrid(homeShelf==1));
             if(mounted)setState(()=>savedShelfVersion++);
           }:null,child:Text(tr('View all')))]),
-        Wrap(spacing:6,runSpacing:0,children:[
-          for(final (index,label) in ['Recent projects','Favourites','Sent photos'].indexed)
-            ChoiceChip(key:ValueKey(['home-recent','home-favourites','home-sent'][index]),
-              label:Text(tr(label)),selected:homeShelf==index,showCheckmark:false,
-              labelPadding:const EdgeInsets.symmetric(horizontal:2),
-              onSelected:enabled?(_)=>setState(()=>homeShelf=index):null),
-        ]),
+        _HomeLibraryTabs(selected:homeShelf,enabled:enabled&&!returningHome,
+          animate:!economy,onSelected:(index){
+            if(homeShelf!=index){HapticFeedback.selectionClick();setState(()=>homeShelf=index);}
+          }),
         const SizedBox(height:10),
         if(homeShelf!=0)
           _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion'),
@@ -264,6 +277,75 @@ extension _Workbench on _StudioState {
       ]);
   });
 
+}
+
+/// A single, compact row rather than three independent wrapping chips.
+class _HomeLibraryTabs extends StatelessWidget {
+  final int selected;
+  final bool enabled,animate;
+  final ValueChanged<int> onSelected;
+  const _HomeLibraryTabs({required this.selected,required this.enabled,
+    required this.animate,required this.onSelected});
+  static const _labels=['Recent','Favourites','Sent'];
+  static const _full=['Recent projects','Favourites','Sent photos'];
+  static const _keys=['home-recent','home-favourites','home-sent'];
+
+  @override
+  Widget build(BuildContext context){
+    final style=Theme.of(context).textTheme.labelMedium!.copyWith(
+      fontWeight:FontWeight.w600,fontSize:14);
+    final scaler=MediaQuery.textScalerOf(context);
+    final direction=Directionality.of(context);
+    return Material(
+      key:const ValueKey('home-library-tabs'),
+      color:surface,borderRadius:BorderRadius.circular(18),clipBehavior:Clip.antiAlias,
+      child:Padding(padding:const EdgeInsets.all(4),
+        child:LayoutBuilder(builder:(ctx,box){
+          final minimumWidths=<double>[];
+          var height=48.0;
+          for(final label in _labels){
+            final measure=TextPainter(text:TextSpan(text:tr(label),style:style),
+              textDirection:direction,textScaler:scaler,maxLines:1)..layout();
+            minimumWidths.add(math.max(48.0,measure.width+16));
+            height=math.max(height,measure.height+20);
+            measure.dispose();
+          }
+          final available=box.maxWidth;
+          final total=minimumWidths.fold(0.0,(a,b)=>a+b);
+          // Equal segments at normal sizes. With enlarged text use measured,
+          // variable widths; scroll horizontally only at extreme accessibility
+          // settings instead of shrinking labels or splitting the bar.
+          final widths=minimumWidths.every((width)=>width<=available/3)
+            ?List<double>.filled(3,available/3)
+            :minimumWidths.map((w)=>w+math.max(0.0,available-total)/3).toList();
+          final trackWidth=widths.fold(0.0,(a,b)=>a+b);
+          final start=widths.take(selected).fold(0.0,(a,b)=>a+b);
+          final track=SizedBox(width:trackWidth,height:height,
+            child:Stack(fit:StackFit.expand,children:[
+              AnimatedPositionedDirectional(
+                duration:animate?_motion(context,180):Duration.zero,
+                curve:Curves.easeOutCubic,start:start,width:widths[selected],top:0,bottom:0,
+                child:DecoratedBox(decoration:BoxDecoration(
+                  color:highContrast?_accentInk:_lilacWash,
+                  borderRadius:BorderRadius.circular(14)))),
+              Row(children:[
+                for(var index=0;index<3;index++) SizedBox(width:widths[index],height:height,
+                  child:Semantics(key:ValueKey(_keys[index]),label:tr(_full[index]),
+                    button:true,selected:index==selected,enabled:enabled,
+                    excludeSemantics:true,onTap:enabled?()=>onSelected(index):null,
+                    child:InkWell(
+                      borderRadius:BorderRadius.circular(14),
+                      onTap:enabled?()=>onSelected(index):null,
+                      child:Center(child:Text(tr(_labels[index]),maxLines:1,
+                        style:style.copyWith(color:index==selected
+                          ?highContrast?_onAccent:_accentInk:_secondaryText)))))),
+              ]),
+            ]));
+          return trackWidth>available+.01
+            ?SingleChildScrollView(scrollDirection:Axis.horizontal,child:track)
+            :track;
+        })));
+  }
 }
 
 extension _EditingTools on _StudioState {
