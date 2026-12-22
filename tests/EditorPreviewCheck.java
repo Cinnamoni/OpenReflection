@@ -29,6 +29,17 @@ final class EditorPreviewCheck {
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int l=x*255/(w-1);source[y*w+x]=0xff000000|l*0x010101;
         }
+        int[] reuse=new int[source.length];
+        byte[] packed=new byte[source.length/2];Arrays.fill(packed,(byte)0x11);
+        assert Studio.unpack(packed,Photo.palette,reuse)==reuse;
+        assert Arrays.equals(reuse,Studio.unpack(packed,Photo.palette));
+        for(int amount=-15;amount<=15;amount+=5){
+            Panel lut=Panel.dawn().brightness(amount);
+            int[] runs=source.clone();Arrays.fill(runs,0,5000,0xff557733);
+            int[] expected=runs.clone();
+            for(int i=0;i<runs.length;i++)expected[i]=lut.mapped(runs[i]);
+            Look.applyTable(runs,lut);assert Arrays.equals(runs,expected);
+        }
         Look look=new Look();Look.frameDefault(look,false);
         look.auto=false;look.mode=Look.REGIONAL;look.strength=100;
         assert look.supportsShadowInspection();

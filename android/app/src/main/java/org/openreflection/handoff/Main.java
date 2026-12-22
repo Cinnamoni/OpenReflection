@@ -1144,9 +1144,9 @@ public class Main extends Activity {
         &&(activeTable==null||!activeTable.usesVerifiedGrid());
     String key=cache==null?null:cache.key(v,false,null)+"|"+selected.ordinal()+"|"+guard+"|"+v.sharpeningCutoff();
     if(cache!=null&&key.equals(cache.preparedKey)){
-      cache.hit=true;p=cache.prepared.clone();
+      cache.hit=true;p=cache.copy(cache.prepared);
     }else{
-    if(cache!=null)p=p.clone();
+    if(cache!=null)p=cache.copy(p);
 
     int top=Math.max(0,Math.round(v.y-h)),bottom=Math.min(height,Math.round(v.y+h));
     int left=Math.max(0,Math.round(v.x-w)),right=Math.min(width,Math.round(v.x+w));
@@ -1167,7 +1167,10 @@ public class Main extends Activity {
     selected.prepare(p,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)),guard?Silk.detail(v.sharp):v.sharp,guard?Silk.detail(v.clarity):v.clarity,v.sharpeningCutoff());
     if(ticket>=0&&ticket!=current.getAsInt())return null;
     Texture.apply(p,v,Math.max(0,Math.round(v.x-w)),Math.max(0,Math.round(v.y-h)),Math.min(width,Math.round(v.x+w)),Math.min(height,Math.round(v.y+h)));
-    if(cache!=null){cache.prepared=p.clone();cache.preparedKey=key;}
+    if(cache!=null){
+      if(cache.prepared==null||cache.prepared.length!=p.length)cache.prepared=new int[p.length];
+      System.arraycopy(p,0,cache.prepared,0,p.length);cache.preparedKey=key;
+    }
     }
     if(v.local!=null)v.local.apply(p,width);
     Reflective.adapt(p,v.oled);

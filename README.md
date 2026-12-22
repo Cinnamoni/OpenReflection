@@ -175,6 +175,12 @@ For more control, open **Tools** (three dots) and select **Switch to Pro Edit**.
 - The new sheet is packed directly into pigment codes and uses spatially distributed neutral references, linear-light region sampling and a bounded local illumination correction. Camera readings are estimates, not certified colourimeter measurements. The Classic Studio can use the Standard sheet; the two-sheet flow is in the main Settings.
 - **Manage** lets you search and organise projects. Uninstalling the app or clearing its storage removes local projects. Export any looks you want to keep before reinstalling.
 
+### Performance
+
+- **Settings → Editor & rendering → Performance** controls draft size and background work. Power saving limits workers, cache size and speculative suggestions. Balanced adapts to rendering latency. Performance favours larger settled previews. Battery saver, low RAM and thermal pressure can limit all three modes. Final output remains 1200 × 1600.
+- **Tools → Auto preferences → Search depth** selects Fast (up to 40 initial drafts, 12 shortlisted, 6 detailed and 3 native), Balanced (up to 72, 18, 10 and 6, reduced under load), or Thorough (original search, default). Smaller searches may choose different edits. Scoring retains native artifact checks.
+- Full screen and the inspection lens reuse the editor texture when available. Pinned images, transfer snapshots and portable files still use independent bytes.
+
 ### Preview and Auto controls
 
 - Use **Tools → Auto preferences** to choose a scoring preference and lock the selected colour table, dithering/profile, brightness, saturation or framing. Framing is locked by default. Unlocking it allows centred Fit and Fill drafts.

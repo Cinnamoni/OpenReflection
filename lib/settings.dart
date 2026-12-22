@@ -290,6 +290,18 @@ class _WorkspaceState extends State<Workspace>{
             toggle('advanced','Advanced adjustments',Icons.tune,
               detail:'Show additional editing controls and legacy tools.'),
           ]),
+          section('Performance',[
+            for(final mode in renderBudgets)RadioListTile<String>(
+              title:Text(tr(mode)),value:mode,groupValue:settings['renderBudget'] as String? ?? 'Balanced',
+              subtitle:Text(tr(switch(mode){
+                'Power saving'=>'Smaller drafts and no background suggestions',
+                'Performance'=>'Larger previews when device conditions allow',
+                _=>'Adjust preview size to rendering speed',
+              })),
+              onChanged:loading?null:(value)=>task(()async{
+                if(value!=null){await bridge.invokeMethod('setRenderBudget',value);await load();}
+              })),
+          ]),
           if(advancedEnabled)section('Legacy tools',[
             row(Icons.more_horiz_outlined,'Classic Studio',()=>bridge.invokeMethod('studio'),
               detail:'Legacy presets and specialist tools'),
@@ -492,6 +504,7 @@ String _settingsLabel(Widget item)=>switch(item){
   ListTile tile=>_widgetText(tile.title),
   SwitchListTile tile=>_widgetText(tile.title),
   RadioListTile<bool> tile=>_widgetText(tile.title),
+  RadioListTile<String> tile=>_widgetText(tile.title),
   _=>'',
 };
 String _settingsSubtitle(Widget item)=>switch(item){

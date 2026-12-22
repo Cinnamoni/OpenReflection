@@ -84,9 +84,12 @@ class Look {
   static void applyTable(int[] pixels,Panel map){
    if(map!=null&&map.styles!=null){AdaptiveColour.apply(pixels,map);return;}
    if(map!=null)RenderWorkers.ranges(pixels.length,pixels.length,(start,end)->{
+    int previous=0,mapped=0;
     for(int i=start;i<end;i++){
      if((i&4095)==0)FrameTools.checkpoint(0);
-     pixels[i]=map.mapped(pixels[i]);
+     int c=pixels[i];
+     if(i==start||c!=previous){previous=c;mapped=map.mapped(c);}
+     pixels[i]=mapped;
     }
    });
   }

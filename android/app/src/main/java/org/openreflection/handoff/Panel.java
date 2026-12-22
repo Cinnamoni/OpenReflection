@@ -6,11 +6,18 @@ final class Panel {
  // Share the ink model and colour grid. Only the 256 luma gains vary per edit.
  private Panel(Panel base,int amount){
   exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;cameraExport=base.cameraExport;data=base.data;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
-  gain=new float[256];
+  gain=Gains.values[amount+15];
+ }
+ private static final class Gains {
+  static final float[][] values=new float[31][256];
+  static {for(int amount=-15;amount<=15;amount++){
+   float[] gain=values[amount+15];
   for(int y=0;y<256;y++){
    double weight=.2+.4*SpectraLooks.ramp(y/48.)+.4*SpectraLooks.ramp((y-48)/48.)
        -.6*SpectraLooks.ramp((y-176)/48.)-.4*SpectraLooks.ramp((y-224)/31.);
    gain[y]=(float)(1+amount*.01*weight);
+  }
+ }
   }
  }
  Panel brightness(int amount){

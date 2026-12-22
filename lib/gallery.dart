@@ -52,15 +52,14 @@ extension _Gallery on _StudioState {
   }
 
   Future<void> fullPreview()async{
-    final ticket=generation;
-    final bytes=await snapshot();
-    if(!mounted||ticket!=generation||!editing||bytes==null)return;
-    await openPage<void>(context,_GalleryPreview(bytes));
+    if(!ready||!editing)return;
+    final frame=editorFrame;
+    if(frame!=null)await openPage<void>(context,_GalleryPreview(frame));
   }
 }
 
 class _GalleryPreview extends StatefulWidget{
-  final Uint8List image;
+  final _ProofFrame image;
   const _GalleryPreview(this.image);
   @override State<_GalleryPreview> createState()=>_GalleryPreviewState();
 }
@@ -72,7 +71,7 @@ class _GalleryPreviewState extends State<_GalleryPreview>{
     body:Stack(fit:StackFit.expand,children:[
       GestureDetector(onTap:()=>setState(()=>controls=!controls),
         child:InteractiveViewer(transformationController:transform,maxScale:10,
-          child:Image.memory(widget.image,fit:BoxFit.contain,filterQuality:FilterQuality.none))),
+          child:Center(child:AspectRatio(aspectRatio:.75,child:widget.image.image())))),
       SafeArea(child:Align(alignment:Alignment.topCenter,child:IgnorePointer(ignoring:!controls,
         child:AnimatedOpacity(opacity:controls?1:0,duration:_motion(context,160),
           child:Padding(padding:const EdgeInsets.all(12),child:Row(

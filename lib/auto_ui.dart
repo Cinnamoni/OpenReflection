@@ -82,6 +82,20 @@ double autoNativeScore(double base,List<double> risk){
   return (base-penalty).clamp(0,100).toDouble();
 }
 
+const autoSpeeds=['Fast','Balanced','Thorough'];
+const renderBudgets=['Power saving','Balanced','Performance'];
+
+// Spread the limited screening budget across the original ordered pool.
+// Always keep the current edit and device-specific reserved candidates.
+List<int> autoScreenIds(int count,int limit,List<int> reserve){
+  if(count<=limit)return List.generate(count,(i)=>i);
+  final selected=reserve.where((i)=>i>=0&&i<count).take(limit).toSet();
+  final rest=[for(int i=0;i<count;i++)if(!selected.contains(i))i];
+  final slots=limit-selected.length;
+  for(int i=0;i<slots;i++)selected.add(rest[i*rest.length~/slots]);
+  return selected.toList()..sort();
+}
+
 const autoPreferences=['Balanced','Smooth','Detailed','Colourful','Natural','Night','Illustration'];
 const autoLockKeys=['Color','Dither','Brightness','Saturation','Framing'];
 
@@ -178,7 +192,7 @@ class _AutoResults {
 
 extension _AutoUI on _StudioState {
   Future<void> configureAuto()async{
-    var preference=autoPreference;
+    var preference=autoPreference,speed=autoSpeed;
     final locks={...autoLocks};
     final accepted=await showModalBottomSheet<bool>(context:context,useSafeArea:true,isScrollControlled:true,
       builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:SingleChildScrollView(
@@ -190,6 +204,11 @@ extension _AutoUI on _StudioState {
             items:[for(final name in autoPreferences)DropdownMenuItem(value:name,child:Text(tr(name)))],
             onChanged:(v){if(v!=null)update(()=>preference=v);}),
           const SizedBox(height:12),
+          DropdownButtonFormField<String>(value:speed,isExpanded:true,
+            decoration:InputDecoration(labelText:tr('Search depth'),border:const OutlineInputBorder()),
+            items:[for(final name in autoSpeeds)DropdownMenuItem(value:name,child:Text(tr(name)))],
+            onChanged:(v){if(v!=null)update(()=>speed=v);}),
+          const SizedBox(height:12),
           Text(tr('Keep these settings'),style:Theme.of(ctx).textTheme.titleMedium),
           for(final key in autoLockKeys)CheckboxListTile(
             title:Text(tr(key=='Color'?'Colour table':key=='Dither'?'Dithering and profile':key)),
@@ -199,9 +218,9 @@ extension _AutoUI on _StudioState {
         ])))));
     if(accepted==true&&mounted){
       try{
-        if(await bridge.invokeMethod<bool>('setAutoPreferences',{'preference':preference,'locks':locks.toList()})!=true)
+        if(await bridge.invokeMethod<bool>('setAutoPreferences',{'preference':preference,'locks':locks.toList(),'speed':speed})!=true)
           throw StateError(tr('Could not save preferences'));
-        if(mounted)setState((){autoPreference=preference;autoLocks=locks;});
+        if(mounted)setState((){autoPreference=preference;autoLocks=locks;autoSpeed=speed;});
       }catch(e){error(e);}
     }
   }

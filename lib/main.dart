@@ -4,7 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals,mapEquals;
 import 'package:flutter/services.dart';
 
 part 'studio.dart';
@@ -172,12 +172,31 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   String? hardware;
   bool startupFailed=false;
+  Timer? ideaTimer;
+  bool foreground=true;
+  bool get canSuggest=>mounted&&foreground&&editing&&ready&&!analysing&&!dragging;
+  void scheduleIdeas(){
+    ideaTimer?.cancel();
+    if(economy||!canSuggest||ideas.isNotEmpty&&ideaKey==ideasFor)return;
+    final ticket=generation;
+    ideaTimer=Timer(const Duration(milliseconds:750),(){
+      if(canSuggest&&ticket==generation)prepareIdeas(ticket);
+    });
+  }
   String ideasFor='';
   List<_Edit> ideas=[];
   final miniatures=<String,Uint8List>{};
   final optionCache=<String,Uint8List>{};
   String project='';
   Timer? projectSaveTimer;
+  final encodedEdits=Expando<({Map<String,num> copy,String json})>();
+  String encodeEdit(Map<String,num> edit){
+    final old=encodedEdits[edit];
+    if(old!=null&&mapEquals(old.copy,edit))return old.json;
+    final json=jsonEncode(edit);
+    encodedEdits[edit]=(copy:{...edit},json:json);
+    return json;
+  }
   Future<void> projectSaveTail=Future.value();
   String? savedProjectKey,savedProjectState;
   Uint8List? completedThumbnail,savedProjectThumbnail;
@@ -205,12 +224,24 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   double progress=0;
   int autoRun=0,autoStep=0,autoCount=0,autoWidth=0;
   _AutoResults? autoResults;
-  String autoPreference='Balanced';
+  String autoPreference='Balanced',autoSpeed='Thorough',renderBudget='Balanced';
+  bool constrained=false;
+  bool get economy=>constrained||renderBudget=='Power saving';
+  Future<void> refreshBudget()async{
+    try{
+      final low=await bridge.invokeMethod<bool>('refreshBudget');
+      if(mounted&&low!=null&&low!=constrained)setState(()=>constrained=low);
+    }on PlatformException{/* Keep the last budget if the device is unavailable. */}
+  }
   Set<String> autoLocks={'Framing'};
   Future<void> smartAuto()async{
     if(!ready||analysing)return;
     final ticket=generation;
+    ideaTimer?.cancel();
+    unawaited(bridge.invokeMethod<void>('cancelIdeas'));
     final run=++autoRun;
+    final fast=autoSpeed=='Fast',balanced=autoSpeed=='Balanced';
+    final limited=fast||balanced&&(economy||draftCost>95);
     final preference=autoPreference,locks={...autoLocks},originalSettings={...values};
     setState((){analysing=true;progress=0;autoWidth=0;autoStep=autoCount=0;});
     try{
@@ -399,14 +430,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       for(int i=0;i<originalCount;i++){
         if(!reserved.contains(i))addDraft(controlledAutoDraft(candidates[i],i,text:text));
       }
-      await evaluate(List.generate(candidates.length,(i)=>i),150,0,.24);
+      final screenLimit=limited?40:balanced?72:candidates.length;
+      await evaluate(autoScreenIds(candidates.length,screenLimit,reserved),150,0,.24);
       if(!current())return;
       final drafts=ranked.length;
-      final shortlist=_autoShortlist(ranked,24,styleKey,reserve:reserved);
+      final shortlist=_autoShortlist(ranked,limited?12:balanced?18:24,styleKey,reserve:reserved);
       if(shortlist.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
       await evaluate(shortlist,300,.24,.22);
       if(!current())return;
-      final finalists=_autoShortlist(ranked,10,styleKey,reserve:reserved.take(1));
+      final finalists=_autoShortlist(ranked,limited?6:balanced?8:10,styleKey,reserve:reserved.take(1));
       if(finalists.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
       // Compare the winning combination with a gentler ink mix and an
       // alternative detail setting, keeping every other parameter fixed.
@@ -416,7 +448,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         {...winner,'Adaptive sharpening':winner['Adaptive sharpening']! >= 20 ? 0 : 30},
       ]){
         final variant=autoLockedDraft(unbound,originalSettings,locks);
-        if(seen.add(autoDraftKey(variant))){
+        if(!limited&&seen.add(autoDraftKey(variant))){
           finalists.add(candidates.length);
           candidates.add(variant);
         }
@@ -427,9 +459,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // Carry the five current suggestions and up to three more fidelity
       // leaders through the same native-raster check. If it is unavailable,
       // retain the complete 600 px ranking rather than comparing mixed scores.
-      final nativeIds={..._autoPicks(ranked).map((r)=>r.id),
+      final nativeIds=limited?ranked.take(3).map((r)=>r.id).toList():{..._autoPicks(ranked).map((r)=>r.id),
         ...reserved.take(1).where((id)=>ranked.any((r)=>r.id==id)),...ranked.map((r)=>r.id)}
-          .take(8).toList();
+          .take(balanced?6:8).toList();
       final checked=<_AutoRank>[];
       setState((){autoWidth=1200;autoCount=nativeIds.length;autoStep=0;});
       for(final id in nativeIds){
@@ -447,7 +479,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         setState((){autoStep++;progress=.70+.30*autoStep/nativeIds.length;});
       }
       checked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
-      final finalRanks=checked.length==nativeIds.length&&(_autoPicks(checked).length==5||_autoPicks(ranked).length<5)?checked:ranked;
+      final finalRanks=checked.length==nativeIds.length&&(limited||_autoPicks(checked).length==5||_autoPicks(ranked).length<5)?checked:ranked;
       final diverse=_autoPicks(finalRanks);
       final best=diverse.length==5?diverse:finalRanks.take(5).toList();
       if(best.isEmpty)throw StateError('Could not render suggestions. Try Auto again.');
@@ -499,12 +531,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     finally{checkingUpdates=false;}
   }
   @override void didChangeAppLifecycleState(AppLifecycleState state){
-    if(state==AppLifecycleState.resumed)unawaited(checkAutomaticUpdates());
+    foreground=state==AppLifecycleState.resumed;
+    if(foreground){unawaited(refreshBudget());scheduleIdeas();unawaited(checkAutomaticUpdates());}
+    else{ideaTimer?.cancel();bridge.invokeMethod<void>('cancelIdeas');}
     if(state==AppLifecycleState.paused||state==AppLifecycleState.inactive){
       saveProject(flush:true);
     }
   }
   @override void dispose(){
+    ideaTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();super.dispose();
   }
@@ -538,6 +573,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }
         proEdit=prefs?['proEdit']??advanced;
         confirmSend=prefs?['confirmSend']==true;
+        if(autoSpeeds.contains(prefs?['autoSpeed']))autoSpeed=prefs!['autoSpeed'] as String;
+        if(renderBudgets.contains(prefs?['renderBudget']))renderBudget=prefs!['renderBudget'] as String;
+        constrained=prefs?['constrained']==true;
         final preference=prefs?['autoPreference'];
         if(autoPreferences.contains(preference))autoPreference=preference as String;
         final locks=prefs?['autoLocks'];
@@ -578,8 +616,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool gpu=false,dragging=false,drafting=false;
   int? pendingWidth;
   double draftCost=60;
-  int get interactiveWidth=>draftCost>95?120:300;
-  int get settledWidth=>draftCost>95?300:600;
+  int get interactiveWidth=>economy||draftCost>95?120:300;
+  int get settledWidth=>economy||renderBudget!='Performance'&&draftCost>95?300:600;
   String draftTime='',finalTime='';
   Uint8List? savedSnapshot;
   Future<void> newPhoto({_Edit? look})async{
@@ -692,6 +730,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     finally{drafting=false;}
   }
   void invalidate(){
+    ideaTimer?.cancel();
     autoResults=null;
     showOriginal=false;lensPoint=null;lensTicket++;
     snap.stop();
@@ -726,11 +765,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(result==null)throw StateError('Preview interrupted');
         if(result is Map){
           finalTime=metrics(result,clock);
+          if(result['constrained'] is bool)constrained=result['constrained'] as bool;
           completedThumbnail=result['thumb'] is Uint8List?result['thumb'] as Uint8List:null;
           thumbnailGeneration=ticket;
         }else{completedThumbnail=null;thumbnailGeneration=-1;}
         setState((){displayResult(result);busy=false;});
-        if(ideas.isEmpty||ideaKey!=ideasFor)prepareIdeas(ticket);
+        scheduleIdeas();
         saveProject();
       }catch(e){
         if(!mounted||ticket!=generation)return;
@@ -841,13 +881,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }on PlatformException catch(e){error(e);}
   }
   Offset? lensPoint;
-  Uint8List? lensImage;
+  _ProofFrame? get editorFrame=>texture!=null?_ProofFrame.texture(texture!):
+      proof==null?null:_ProofFrame.bytes(proof!);
+  _ProofFrame? lensImage;
   int magnification=4,lensTicket=0;
   Future<void> inspectPixel(Offset point,double width)async{
-    final ticket=++lensTicket;
-    setState((){lensPoint=point;lensImage=null;});
-    final bytes=await snapshot();
-    if(mounted&&ticket==lensTicket&&lensPoint!=null)setState(()=>lensImage=reference!=null&&lensPoint!.dx<width*split?reference:bytes);
+    setState((){
+      lensPoint=point;
+      lensImage=reference!=null&&point.dx<width*split?_ProofFrame.bytes(reference!):editorFrame;
+    });
   }
   void hideLens(){
     lensTicket++;
@@ -874,7 +916,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             if(lensImage!=null)Positioned(
               left:radius-(x+.5)*scale,top:radius-(y+.5)*scale,
               width:1200*scale,height:1600*scale,
-              child:Image.memory(lensImage!,fit:BoxFit.fill,filterQuality:FilterQuality.none))
+              child:lensImage!.image())
             else const Center(child:Icon(Icons.zoom_in_outlined,color:accent)),
             Align(alignment:const Alignment(0,.82),child:Chip(
               visualDensity:VisualDensity.compact,label:Text('$magnification×'))),
@@ -922,7 +964,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }:null,
         onLongPressMoveUpdate:editing&&ready&&(inspectMode||!hasTexture)?(d)=>setState((){
           lensPoint=d.localPosition;
-          if(reference!=null)lensImage=d.localPosition.dx<box.maxWidth*split?reference:savedSnapshot??proof;
+          if(reference!=null)lensImage=d.localPosition.dx<box.maxWidth*split?_ProofFrame.bytes(reference!):editorFrame;
         }):null,
         onLongPressEnd:(_)=>endHold(),onLongPressCancel:endHold,
         onScaleStart:editing?(s){
