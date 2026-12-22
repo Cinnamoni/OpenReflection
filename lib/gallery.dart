@@ -60,15 +60,39 @@ extension _Gallery on _StudioState {
   }
 }
 
+/// A shelf remembers artwork identity and the fraction of one stride, not
+/// physical pixels. The three Home tabs each own one small bookmark.
+class _HomeShelfBookmark {
+  String? _generation,_id;
+  double _position=0;
+  void reset(){_generation=null;_id=null;_position=0;}
+  double offset(String generation,List<String> ids,double stride){
+    if(_generation!=generation){reset();_generation=generation;}
+    if(ids.isEmpty||_position==0)return 0;
+    final index=_id==null?-1:ids.indexOf(_id!);
+    final position=index<0?_position:index+(_position-_position.floor());
+    return position.clamp(0.0,ids.length-1.0).toDouble()*stride;
+  }
+  void remember(String generation,List<String> ids,double offset,double stride){
+    if(ids.isEmpty)return;
+    _generation=generation;
+    _position=(offset/stride).clamp(0.0,ids.length-1.0).toDouble();
+    // At the start, stay at the start even if new artwork is inserted.
+    _id=_position==0?null:ids[_position.floor()];
+  }
+}
+
 /// The artwork shelf remains swipeable. A compact range and page buttons
 /// below it make longer histories discoverable without taking space above art.
 class _HomeArtworkShelf extends StatefulWidget {
   final String storageId;
-  final int count;
+  final List<String> ids;
+  final _HomeShelfBookmark bookmark;
+  int get count=>ids.length;
   final double tileWidth,height;
   final bool enabled,projects;
   final IndexedWidgetBuilder itemBuilder;
-  const _HomeArtworkShelf({super.key,required this.storageId,required this.count,
+  const _HomeArtworkShelf({super.key,required this.storageId,required this.ids,required this.bookmark,
     required this.tileWidth,required this.height,required this.enabled,required this.itemBuilder,this.projects=true});
   @override State<_HomeArtworkShelf> createState()=>_HomeArtworkShelfState();
 }
@@ -76,13 +100,40 @@ class _HomeArtworkShelf extends StatefulWidget {
 class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   static const gap=10.0;
   late final ScrollController scroll;
+  bool restoring=true;
+  int restoreEpoch=0;
+  double get stride=>widget.tileWidth+gap;
+  double get savedOffset=>widget.bookmark.offset(widget.storageId,widget.ids,stride);
   @override void initState(){
     super.initState();
-    scroll=ScrollController(onAttach:(_){
-      WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)setState((){});});
+    scroll=ScrollController(initialScrollOffset:savedOffset,keepScrollOffset:false,onAttach:(_){
+      _restore();
+    })..addListener(_remember);
+  }
+  void _remember(){
+    if(restoring||!scroll.hasClients||!scroll.position.hasContentDimensions)return;
+    final pos=scroll.position;
+    widget.bookmark.remember(widget.storageId,widget.ids,
+      pos.pixels.clamp(0.0,pos.maxScrollExtent).toDouble(),stride);
+  }
+  void _restore(){
+    restoring=true;
+    final epoch=++restoreEpoch;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||epoch!=restoreEpoch||!scroll.hasClients||!scroll.position.hasContentDimensions)return;
+      final target=savedOffset.clamp(0.0,scroll.position.maxScrollExtent).toDouble();
+      if((scroll.offset-target).abs()>.01)scroll.jumpTo(target);
+      restoring=false;
+      _remember();
+      setState((){});
     });
   }
-  @override void dispose(){scroll.dispose();super.dispose();}
+  @override void didUpdateWidget(covariant _HomeArtworkShelf old){
+    super.didUpdateWidget(old);
+    if(old.tileWidth!=widget.tileWidth||old.storageId!=widget.storageId||
+      !listEquals(old.ids,widget.ids))_restore();
+  }
+  @override void dispose(){scroll.removeListener(_remember);scroll.dispose();super.dispose();}
   void advance(int direction){
     if(!scroll.hasClients||!scroll.position.hasContentDimensions)return;
     final pos=scroll.position,stride=widget.tileWidth+gap;
@@ -98,7 +149,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
     return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       SizedBox(key:ValueKey(widget.projects?'home-project-gallery':'home-saved-gallery'),height:widget.height,
         child:ListView.separated(
-          key:PageStorageKey('home-artwork-scroll-${widget.storageId}'),
+          key:ValueKey('home-artwork-scroll-${widget.storageId}'),
           controller:scroll,scrollDirection:Axis.horizontal,
           itemCount:widget.count,separatorBuilder:(_,i)=>const SizedBox(width:gap),
           itemBuilder:widget.itemBuilder)),
@@ -232,7 +283,8 @@ class _HomeSavedPhotos extends StatefulWidget {
   final bool stars,enabled;
   final double tileWidth;
   final ValueChanged<String> onPhoto;
-  const _HomeSavedPhotos({super.key,required this.stars,required this.tileWidth,required this.enabled,required this.onPhoto});
+  final _HomeShelfBookmark bookmark;
+  const _HomeSavedPhotos({super.key,required this.stars,required this.tileWidth,required this.enabled,required this.onPhoto,required this.bookmark});
   @override State<_HomeSavedPhotos> createState()=>_HomeSavedPhotosState();
 }
 class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
@@ -257,13 +309,13 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
     if(state.hasError)return _HomeLibraryMessage(icon:Icons.error_outline,
       title:'Could not load photos',detail:'Please try again.',retry:refresh);
     final files=state.data??[];
-    if(files.isEmpty)return _HomeLibraryMessage(icon:widget.stars?Icons.favorite_border:Icons.history_outlined,
+    if(files.isEmpty){widget.bookmark.reset();return _HomeLibraryMessage(icon:widget.stars?Icons.favorite_border:Icons.history_outlined,
       title:widget.stars?'No favourites yet':'No sent photos yet',
-      detail:widget.stars?'Save a favourite from a photo preview.':'Photos sent to your frame appear here.');
+      detail:widget.stars?'Save a favourite from a photo preview.':'Photos sent to your frame appear here.');}
     final decodeWidth=(widget.tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     return _HomeArtworkShelf(
-        storageId:'saved-${widget.stars}-${files.first}-${files.length}',
-        projects:false,enabled:widget.enabled,count:files.length,
+        storageId:'saved-${widget.stars}',bookmark:widget.bookmark,ids:files,
+        projects:false,enabled:widget.enabled,
         tileWidth:widget.tileWidth,height:widget.tileWidth*4/3,
         itemBuilder:(_,i){
           final name=files[i];

@@ -274,7 +274,7 @@ extension _Workbench on _StudioState {
         const SizedBox(height:10),
         if(homeShelf!=0)
           _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion'),
-            stars:homeShelf==1,tileWidth:tileWidth,enabled:enabled,
+            stars:homeShelf==1,tileWidth:tileWidth,enabled:enabled,bookmark:homeBookmarks[homeShelf],
             onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))
         else...[
           if(projectsFailed)_HomeLibraryMessage(
@@ -295,7 +295,8 @@ extension _Workbench on _StudioState {
           _HomeArtworkShelf(
             key:ValueKey('recent-shelf-${projects.first[0]}-${projects.first[1]}'),
             storageId:'recent-${projects.first[0]}-${projects.first[1]}',
-            count:projects.length,tileWidth:tileWidth,height:tileWidth*4/3+footerHeight,
+            ids:[for(final row in projects)row[0] as String],bookmark:homeBookmarks[0],
+            tileWidth:tileWidth,height:tileWidth*4/3+footerHeight,
             enabled:projectEnabled,itemBuilder:(ctx,i){
               final row=projects[i] as List;
               final date=DateTime.fromMillisecondsSinceEpoch(row[1]);

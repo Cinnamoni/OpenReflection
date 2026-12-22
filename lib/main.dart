@@ -229,6 +229,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   int projectRefreshEpoch=0;
   final projectPreviews=_ProjectPreviews();
   int homeShelf=0, savedShelfVersion=0;
+  final homeBookmarks=List.generate(3,(_)=>_HomeShelfBookmark());
   Map looksBank={};
   Map tags={};
   final history=<Map<String,num>>[];

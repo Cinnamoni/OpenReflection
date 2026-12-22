@@ -361,6 +361,56 @@ void main(){
     expect(find.text('Illustration 20'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
+  for(final projects in [true,false]){
+    testWidgets('Home keeps the same artwork across resize and rotation (projects: $projects)',(tester)async{
+      size(tester,const Size(390,844));mock(count:20,savedCount:20);app.main();await tester.pumpAndSettle();
+      if(!projects){await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();}
+      final gallery=find.byKey(ValueKey(projects?'home-project-gallery':'home-saved-gallery'));
+      final range=find.byKey(ValueKey(projects?'home-recent-range':'home-saved-range'));
+      final next=find.byKey(ValueKey(projects?'home-recent-next':'home-saved-next'));
+      for(int i=0;i<3;i++){await tester.tap(next);await tester.pumpAndSettle();}
+      expect(tester.widget<Text>(range).data,'7–8 / 20');
+      final anchor=find.byKey(ValueKey(projects?'home-open-project-p6':'home-saved-photo-f6.e13'));
+      expect(anchor.hitTestable(),findsOneWidget);
+      // The three-column portrait layout keeps the same first artwork.
+      tester.view.physicalSize=const Size(560,844);await tester.pumpAndSettle();
+      expect(tester.widget<Text>(range).data,'7–9 / 20');
+      expect(anchor.hitTestable(),findsOneWidget);
+      // Short landscape remounts the shelf in a two-column layout.
+      tester.view.physicalSize=const Size(844,390);await tester.pumpAndSettle();
+      expect(tester.widget<Text>(range).data,'7–8 / 20');
+      expect(anchor.hitTestable(),findsOneWidget);
+      tester.view.physicalSize=const Size(390,844);await tester.pumpAndSettle();
+      expect(tester.widget<Text>(range).data,'7–8 / 20');
+      expect(anchor.hitTestable(),findsOneWidget);
+      // A fractional horizontal drag is retained, not snapped to a page.
+      final pos=tester.state<ScrollableState>(find.descendant(of:gallery,matching:find.byType(Scrollable))).position;
+      pos.jumpTo(pos.pixels+20);await tester.pumpAndSettle();
+      final offset=pos.pixels;
+      tester.view.physicalSize=const Size(560,844);await tester.pumpAndSettle();
+      tester.view.physicalSize=const Size(390,844);await tester.pumpAndSettle();
+      final resized=tester.state<ScrollableState>(find.descendant(of:gallery,matching:find.byType(Scrollable))).position;
+      expect(resized.pixels,closeTo(offset,.1));
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Deleting a different saved photo does not reset the browsed artwork',(tester)async{
+    size(tester,const Size(390,844));mock(savedCount:20,removeSucceeds:true);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    final next=find.byKey(const ValueKey('home-saved-next'));
+    for(int i=0;i<3;i++){await tester.tap(next);await tester.pumpAndSettle();}
+    final range=find.byKey(const ValueKey('home-saved-range'));
+    final anchor=find.byKey(const ValueKey('home-saved-photo-f6.e13'));
+    expect(tester.widget<Text>(range).data,'7–8 / 20');
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('saved-library-options-f0.e13')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'6–7 / 19');
+    expect(anchor.hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
   testWidgets('Manage searches all projects and expands to fit large text',(tester)async{
     size(tester,const Size(320,780),scale:1.8);mock(count:30,olderTags:true);app.main();await tester.pumpAndSettle();
     final manage=find.text('Manage');
