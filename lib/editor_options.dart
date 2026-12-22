@@ -278,7 +278,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         onPressed:()=>Navigator.pop(context),child:Text(tr('Done')))),
     ]));
     final controller=scrollFor(group);
-    return FractionallySizedBox(heightFactor:MediaQuery.sizeOf(context).height<500?.92:.69,
+    return FractionallySizedBox(heightFactor:MediaQuery.sizeOf(context).height<500 ? 0.92 : 0.69,
       child:SafeArea(top:false,child:Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),child:LayoutBuilder(
         builder:(ctx,box){
           final header=Row(children:[Expanded(child:Text('${groupLabel(group)} · ${tr('Options')}',
