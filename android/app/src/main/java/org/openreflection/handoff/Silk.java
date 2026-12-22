@@ -15,8 +15,8 @@ final class Silk {
     // Suppress colour speckle more strongly than luminance detail.
     static void smooth(int[] p,int w,int left,int top,int right,int bottom,boolean silk){
         int[] src=p.clone();
-        for(int y=top;y<bottom;y++){
-            FrameTools.checkpoint(y-top);
+        RenderWorkers.rows(Math.max(0,right-left),Math.max(0,bottom-top),row->{
+            int y=top+row;
             for(int x=left;x<right;x++){
                 int i=y*w+x,c=src[i];
                 int r=c>>16&255,g=c>>8&255,b=c&255;
@@ -41,7 +41,7 @@ final class Silk {
                 p[i]=Ultra.rgb(r+Math.round((chroma*dr+offset)/sum),
                     g+Math.round((chroma*dg+offset)/sum),b+Math.round((chroma*db+offset)/sum));
             }
-        }
+        });
     }
 
     // Roll off extreme sharpening requests while keeping the low range linear.
