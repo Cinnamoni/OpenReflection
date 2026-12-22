@@ -104,14 +104,30 @@ class _ProjectsPageState extends State<_ProjectsPage>{
   bool favourites=false,showAll=false,removing=false,savingMetadata=false;
   bool get locked=>removing||savingMetadata;
   final marked=<String>{};
+  bool get selecting=>marked.isNotEmpty;
+  bool get canFilter=>!locked&&!selecting;
   final search=TextEditingController();
+  final filterScroll=ScrollController();
   bool get filtering=>query.isNotEmpty||favourites||album!=null||order!='Recent';
-  void changeFilter(VoidCallback update){if(!locked)setState((){marked.clear();update();});}
-  @override void dispose(){search.dispose();super.dispose();}
+  void changeFilter(VoidCallback update){if(canFilter)setState(update);}
+  void clearSelection(){if(!locked&&selecting)setState(marked.clear);}
+  void toggleSelection(String id){
+    if(locked)return;
+    if(!selecting)FocusManager.instance.primaryFocus?.unfocus();
+    setState((){if(!marked.remove(id))marked.add(id);});
+  }
+  void clearFilters(){
+    if(!canFilter)return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState((){search.clear();query='';order='Recent';album=null;favourites=false;});
+    // Restore the previously chosen Recent/All scope, not just the query.
+    if(filterScroll.hasClients)filterScroll.jumpTo(0);
+  }
+  @override void dispose(){search.dispose();filterScroll.dispose();super.dispose();}
   Map info(String id)=>widget.tags[id] as Map? ?? const {};
   int bytes(List row)=>row.length>3?row[3] as int:0;
   Future<void> edit(String id,String key)async{
-    if(locked)return;
+    if(locked||selecting)return;
     setState(()=>savingMetadata=true);
     try{
       if(key=='star'){
@@ -140,7 +156,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
         }catch(_){/* Keep unsuccessful removals selected so they can be retried. */}
       }
       if(deleted){
-        album=null;
+        if(album!=null&&!widget.rows.any((row)=>info(row[0])['album']==album))album=null;
         try{
           if(await bridge.invokeMethod('projectTags',jsonEncode(widget.tags))==false)
             throw StateError('Could not update project labels');
@@ -171,38 +187,81 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     }
     if(order=='Name')rows.sort((a,b)=>_projectTitle(a,widget.tags).compareTo(_projectTitle(b,widget.tags)));
     if(order=='Size')rows.sort((a,b)=>bytes(b).compareTo(bytes(a)));
-    return PopScope(canPop:!locked,child:Scaffold(appBar:AppBar(title:Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
-      actions:[if(marked.isNotEmpty)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline))]),
+    return PopScope(canPop:!locked&&!selecting,onPopInvokedWithResult:(didPop,_){
+      if(!didPop)clearSelection();
+    },child:Scaffold(appBar:AppBar(
+      leading:selecting?IconButton(key:const ValueKey('manage-clear-selection'),
+        tooltip:tr('Clear selection'),onPressed:locked?null:clearSelection,icon:const Icon(Icons.close_rounded)):null,
+      title:selecting?Text(norwegian?'${marked.length} valgt':'${marked.length} selected',
+        key:const ValueKey('manage-selected-count')):
+        Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
+      actions:[if(selecting)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline))]),
       body:SafeArea(child:Column(children:[
         if(locked&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:2),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(
-          controller:search,enabled:!locked,
+          controller:search,enabled:canFilter,
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
             suffixIcon:search.text.isEmpty?null:IconButton(tooltip:tr('Clear search'),
-              onPressed:locked?null:()=>changeFilter((){search.clear();query='';}),icon:const Icon(Icons.close))),
+              onPressed:canFilter?()=>changeFilter((){search.clear();query='';}):null,icon:const Icon(Icons.close))),
           onChanged:(s)=>changeFilter(()=>query=s.toLowerCase().trim()))),
-        SizedBox(height:56,child:ListView(scrollDirection:Axis.horizontal,children:[
-          IconButton(tooltip:tr('Favourites'),onPressed:locked?null:()=>changeFilter(()=>favourites=!favourites),
-            icon:Icon(favourites?Icons.favorite:Icons.favorite_border,color:_accentInk)),
-          DropdownButton<String>(value:order,items:[for(final k in ['Recent','Name','Size'])DropdownMenuItem(value:k,child:Text(tr(k)))],
-            onChanged:locked?null:(s)=>changeFilter(()=>order=s??'Recent')),
-          const SizedBox(width:12),
-          for(final a in albums)FilterChip(selected:a==album,label:Text(a),onSelected:locked?null:(v)=>changeFilter(()=>album=v?a:null))
-        ])),
+        SizedBox(height:56,child:LayoutBuilder(builder:(ctx,box){
+          final controls=<Widget>[
+            Semantics(selected:favourites,child:IconButton(tooltip:tr('Favourites'),
+              onPressed:canFilter?()=>changeFilter(()=>favourites=!favourites):null,
+              icon:Icon(favourites?Icons.favorite:Icons.favorite_border,color:favourites?_accentInk:null))),
+            DropdownButton<String>(value:order,items:[for(final k in ['Recent','Name','Size'])DropdownMenuItem(value:k,child:Text(tr(k)))],
+              onChanged:canFilter?(s)=>changeFilter(()=>order=s??'Recent'):null),
+            const SizedBox(width:12),
+          ];
+          final chips=<Widget>[for(final a in albums)Padding(padding:const EdgeInsets.only(right:6),
+            child:FilterChip(selected:a==album,label:Text(a),
+              onSelected:canFilter?(v)=>changeFilter(()=>album=v?a:null):null))];
+          // On typical phone sizes keep the two core controls in view while
+          // albums scroll. At larger text sizes allow all controls to scroll.
+          final scrollAll=box.maxWidth<340||MediaQuery.textScalerOf(ctx).scale(16)>20.8;
+          if(scrollAll)return ListView(controller:filterScroll,scrollDirection:Axis.horizontal,
+            children:[...controls,...chips]);
+          return Row(children:[...controls,
+            Expanded(child:ListView(controller:filterScroll,scrollDirection:Axis.horizontal,children:chips))]);
+        })),
         Padding(padding:const EdgeInsets.fromLTRB(16,3,16,10),
           child:Align(alignment:Alignment.centerLeft,child:Wrap(
             spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
               Text(rows.length==widget.rows.length?_projectCount(rows.length):
                 '${rows.length} / ${_projectCount(widget.rows.length)}',
                 style:Theme.of(context).textTheme.bodySmall),
-              if(filtering)Text(tr('All projects'),key:const ValueKey('manage-filter-scope'),
-                style:Theme.of(context).textTheme.bodySmall)
-              else if(widget.rows.length>recentLimit)TextButton(
+              if(filtering)...[
+                Text(tr('All projects'),key:const ValueKey('manage-filter-scope'),
+                  style:Theme.of(context).textTheme.bodySmall),
+                if(rows.isNotEmpty)
+                  if(MediaQuery.sizeOf(context).width<340||MediaQuery.textScalerOf(context).scale(16)>20.8)
+                    IconButton(key:const ValueKey('manage-clear-filters'),tooltip:tr('Clear filters'),
+                      onPressed:canFilter?clearFilters:null,icon:const Icon(Icons.filter_alt_off_outlined))
+                  else TextButton.icon(key:const ValueKey('manage-clear-filters'),
+                    onPressed:canFilter?clearFilters:null,icon:const Icon(Icons.filter_alt_off_outlined,size:20),
+                    label:Text(tr('Clear filters'))),
+              ]else if(widget.rows.length>recentLimit)TextButton(
                 key:const ValueKey('manage-projects-scope'),
-                onPressed:locked?null:()=>changeFilter(()=>showAll=!showAll),
+                onPressed:canFilter?()=>changeFilter(()=>showAll=!showAll):null,
                 child:Text(tr(showAll?'Recent projects':'View all'))),
             ]))),
-        Expanded(child:rows.isEmpty?Center(child:Text(tr('No matching projects'))):
+        Expanded(child:rows.isEmpty?Center(child:SingleChildScrollView(
+          padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[
+            Icon(widget.rows.isEmpty?Icons.history_outlined:Icons.search_off_rounded,
+              size:34,color:Theme.of(context).colorScheme.onSurfaceVariant),
+            const SizedBox(height:12),
+            Text(tr(widget.rows.isEmpty?'No recent projects':'No matching projects'),
+              style:Theme.of(context).textTheme.titleMedium,textAlign:TextAlign.center),
+            const SizedBox(height:6),
+            Text(tr(widget.rows.isEmpty?'New projects appear here after editing.':'Try another search or clear filters.'),
+              style:Theme.of(context).textTheme.bodySmall,textAlign:TextAlign.center),
+            const SizedBox(height:12),
+            if(widget.rows.isEmpty)TextButton(onPressed:locked?null:()=>Navigator.pop(context),
+              child:Text(tr('Back to Home')))
+            else FilledButton.icon(key:const ValueKey('manage-clear-filters'),
+              onPressed:canFilter?clearFilters:null,icon:const Icon(Icons.filter_alt_off_outlined),
+              label:Text(tr('Clear filters'))),
+          ]))):
           LayoutBuilder(builder:(ctx,box){
             final scale=MediaQuery.textScalerOf(context).scale(16)/16;
             final width=math.max(1.0,box.maxWidth-32);
@@ -220,7 +279,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
               itemCount:rows.length,itemBuilder:(_,i){
                 final row=rows[i];final String id=row[0];final fields=info(id);
                 final selected=marked.contains(id);
-                void select(){if(!locked)setState((){if(!marked.remove(id))marked.add(id);});}
+                void select()=>toggleSelection(id);
                 void open(){if(locked)return;if(marked.isNotEmpty){select();}else{Navigator.pop(context,id);}}
                 return Material(key:ValueKey('manage-project-$id'),color:surface,
                   shape:RoundedRectangleBorder(borderRadius:_panelRadius,
@@ -233,8 +292,8 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                       child:InkWell(excludeFromSemantics:true,onTap:locked?null:open,onLongPress:locked?null:select,
                         child:ColoredBox(color:_interactive,child:_projectArtwork(widget.previews.image(row,decodeWidth,enabled:!locked),fields['star']==true)))),
                     Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
-                      child:selected?IconButton(tooltip:tr('Deselect'),onPressed:locked?null:select,
-                        icon:_projectActionIcon(Icons.check_circle)):
+                      child:selecting?IconButton(tooltip:tr(selected?'Deselect':'Select for deletion'),onPressed:locked?null:select,
+                        icon:_projectActionIcon(selected?Icons.check_circle:Icons.radio_button_unchecked)):
                         PopupMenuButton<String>(tooltip:tr('Project options'),enabled:!locked,
                           icon:_projectActionIcon(Icons.more_vert),
                           onSelected:(s)async{

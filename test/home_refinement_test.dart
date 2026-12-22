@@ -12,9 +12,9 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false}){
     calls.clear();
-    final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0;
+    final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
       if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':nb,
@@ -38,6 +38,25 @@ void main(){
           for(int i=2;i<count;i++)row('p$i',1699990000000-i*100000)]:<List>[];
         return result.where((row)=>!deletedProjects.contains(row[0])).toList();
       }
+      if(call.method=='openProject'){
+        projectOpens++;
+        if(projectOpens==1){
+          if(projectReadFailure=='throw')throw PlatformException(code:'project_read_failed');
+          if(projectReadFailure=='null')return null;
+          if(projectReadFailure=='malformed')return '{"edit":null}';
+        }
+        return jsonEncode({'edit':{...app.editorDefaults(1),'fill':1},'past':[],'future':[],
+          if(pinReadFails)'pin':app.editorDefaults(1)});
+      }
+      if(call.method=='source'){
+        sourceReads++;
+        if(projectReadFailure=='source'&&sourceReads==1)return [11,0,1000,1];
+        return [11,800,1000,1];
+      }
+      if(call.method=='inkProof'&&pinReadFails)throw PlatformException(code:'pin_read_failed');
+      if(call.method=='draft')return {'texture':22};
+      if(call.method=='render')return {'texture':33,'thumb':png};
+      if(call.method=='saveProject')return true;
       if(call.method=='removeProject'){
         final ok=removeProjectSucceeds&&call.arguments!=rejectProjectDelete;
         if(ok)deletedProjects.add(call.arguments as String);
@@ -257,6 +276,45 @@ void main(){
     expect(find.text('Could not load projects'),findsNothing);
     expect(tester.takeException(),isNull);
   });
+  for(final failure in ['throw','null','malformed','source']){
+    testWidgets('Failed project opening can be retried without starting the editor ($failure)',(tester)async{
+      size(tester,const Size(390,844));mock(projectReadFailure:failure);
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+      expect(find.text('Could not open project'),findsOneWidget);
+      expect(calls.where((c)=>c.method=='render'||c.method=='saveProject'),isEmpty);
+      await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-dashboard')),findsNothing);
+      expect(find.text('Done'),findsOneWidget);
+      expect(calls.where((c)=>c.method=='openProject').map((c)=>c.arguments).toList(),['a','a']);
+      expect((calls.where((c)=>c.method=='render').last.arguments as Map)['fill'],1);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Cancel a failed project read and open another project instead',(tester)async{
+    size(tester,const Size(390,844));mock(projectReadFailure:'throw');
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+    expect(find.text('2 projects'),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
+    expect(calls.where((c)=>c.method=='render'||c.method=='saveProject'),isEmpty);
+    await tester.tap(find.byKey(const ValueKey('home-open-project-b')));await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='openProject').map((c)=>c.arguments).toList(),['a','b']);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Unavailable optional A/B image keeps project and pin metadata intact',(tester)async{
+    size(tester,const Size(390,844));mock(pinReadFails:true);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+    expect(find.text('Could not open project'),findsNothing);
+    await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
+    final save=calls.where((c)=>c.method=='saveProject').last.arguments as Map;
+    expect(jsonDecode(save['state'])['pin'],isNotNull);
+    expect(tester.takeException(),isNull);
+  });
   testWidgets('A confirmed project deletion stays removed even when refresh fails',(tester)async{
     size(tester,const Size(390,844));mock(failProjectListCall:2,removeProjectSucceeds:true);
     app.main();await tester.pumpAndSettle();
@@ -285,9 +343,41 @@ void main(){
     expect(find.byTooltip('Deselect'),findsOneWidget);
     expect(find.text('Could not delete some projects. Please try again.'),findsOneWidget);
     expect(calls.where((c)=>c.method=='removeProject').map((c)=>c.arguments).toList(),['a','b']);
+    expect(find.text('1 selected'),findsOneWidget);
+    await tester.tap(find.byTooltip('Clear selection'));await tester.pumpAndSettle();
     await tester.pageBack();await tester.pumpAndSettle();
     expect(find.text('1 project'),findsOneWidget);
     expect(find.byKey(const ValueKey('home-open-project-b')),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Manage selection mode displays count and exits without losing filters',(tester)async{
+    size(tester,const Size(390,844));mock(count:30);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),'Illustration');await tester.pumpAndSettle();
+    final grid=find.byKey(const ValueKey('manage-project-grid'));
+    Finder tile(String id)=>find.byKey(ValueKey('manage-project-$id'));
+    await tester.longPress(find.descendant(of:tile('p2'),matching:find.byType(Image)));await tester.pumpAndSettle();
+    expect(find.text('1 selected'),findsOneWidget);
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled,isFalse);
+    expect(find.descendant(of:grid,matching:find.byType(PopupMenuButton<String>)),findsNothing);
+    await tester.tap(find.descendant(of:tile('p3'),matching:find.byTooltip('Select for deletion')));await tester.pumpAndSettle();
+    expect(find.text('2 selected'),findsOneWidget);
+    expect(find.byTooltip('Deselect'),findsNWidgets(2));
+    await tester.tap(find.byTooltip('Delete selected'));await tester.pumpAndSettle();
+    expect(find.text('Delete 2 projects?'),findsOneWidget);
+    await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+    expect(find.text('2 selected'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='removeProject'),isEmpty);
+    // System Back cancels the mode, not the whole gallery or current query.
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    expect(grid,findsOneWidget);expect(find.byKey(const ValueKey('manage-selected-count')),findsNothing);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,'Illustration');
+    expect(tester.widget<TextField>(find.byType(TextField)).enabled,isTrue);
+    expect(find.text('28 / 30 projects'),findsOneWidget);
+    await tester.longPress(find.descendant(of:tile('p2'),matching:find.byType(Image)));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Clear selection'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('manage-selected-count')),findsNothing);
+    expect(find.descendant(of:grid,matching:find.byType(PopupMenuButton<String>)),findsWidgets);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Metadata-only project index lazily loads and shares thumbnails across Home and Manage',(tester)async{
@@ -484,6 +574,72 @@ void main(){
     await tester.tap(scope);await tester.pumpAndSettle();
     expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,30);
     expect(calls.where((call)=>call.method=='removeProject'),isEmpty);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Manage clears all filters and restores the original Recent or All scope',(tester)async{
+    size(tester,const Size(390,844));mock(count:30,olderTags:true);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    final grid=find.byKey(const ValueKey('manage-project-grid'));
+    final clear=find.byKey(const ValueKey('manage-clear-filters'));
+    final scope=find.byKey(const ValueKey('manage-projects-scope'));
+    final search=find.byType(TextField);
+    int count()=>tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount!;
+    expect(count(),24);expect(clear,findsNothing);
+    final album=find.widgetWithText(FilterChip,'Archived artwork');
+    await tester.tap(find.byTooltip('Favourites'));await tester.pumpAndSettle();
+    expect(count(),1);
+    await tester.tap(find.byType(DropdownButton<String>));await tester.pumpAndSettle();
+    await tester.tap(find.text('Name').last);await tester.pumpAndSettle();
+    await tester.ensureVisible(album);await tester.tap(album);await tester.pumpAndSettle();
+    expect(find.byTooltip('Favourites').hitTestable(),findsOneWidget);
+    expect(find.byType(DropdownButton<String>).hitTestable(),findsOneWidget);
+    await tester.enterText(search,'Illustration 30');await tester.pumpAndSettle();
+    expect(count(),1);expect(clear.hitTestable(),findsOneWidget);
+    await tester.tap(clear);await tester.pumpAndSettle();
+    expect(count(),24);expect(tester.widget<TextField>(search).controller!.text,isEmpty);
+    expect(tester.widget<DropdownButton<String>>(find.byType(DropdownButton<String>)).value,'Recent');
+    expect(tester.widget<FilterChip>(album).selected,isFalse);
+    expect(clear,findsNothing);
+    await tester.tap(scope);await tester.pumpAndSettle();
+    expect(count(),30);
+    await tester.enterText(search,'no such artwork');await tester.pumpAndSettle();
+    expect(find.text('No matching projects'),findsOneWidget);expect(grid,findsNothing);
+    expect(clear.hitTestable(),findsOneWidget);
+    await tester.tap(clear);await tester.pumpAndSettle();
+    expect(count(),30);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Manage distinguishes an empty project collection from a filtered search',(tester)async{
+    size(tester,const Size(390,844));mock(removeProjectSucceeds:true);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    Finder image(String id)=>find.descendant(of:find.byKey(ValueKey('manage-project-$id')),matching:find.byType(Image));
+    await tester.longPress(image('a'));await tester.pumpAndSettle();
+    await tester.tap(image('b'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete selected'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+    expect(find.text('No recent projects'),findsOneWidget);expect(find.text('No matching projects'),findsNothing);
+    expect(find.byKey(const ValueKey('manage-clear-filters')),findsNothing);
+    await tester.tap(find.text('Back to Home'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
+    expect(find.text('No recent projects'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Filter recovery stays accessible at narrow width and large Bokmål text',(tester)async{
+    size(tester,const Size(320,780),scale:1.8);mock(count:30,nb:true,olderTags:true);
+    app.main();await tester.pumpAndSettle();
+    final manage=find.text('Administrer');
+    if(manage.evaluate().isEmpty)await tester.scrollUntilVisible(manage,120,scrollable:find.descendant(
+      of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+    await tester.ensureVisible(manage);await tester.tap(manage);await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Favoritter'));await tester.pumpAndSettle();
+    final clear=find.byKey(const ValueKey('manage-clear-filters'));
+    expect(clear.hitTestable(),findsOneWidget);
+    expect(tester.getSize(clear).width,greaterThanOrEqualTo(47.99));
+    await tester.tap(clear);await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),'xyz');await tester.pumpAndSettle();
+    expect(find.text('Ingen samsvarende prosjekter'),findsOneWidget);
+    await tester.ensureVisible(clear);await tester.tap(clear);await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('manage-project-grid')),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Library tabs load on demand and open the correct saved photos',(tester)async{

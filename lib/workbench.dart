@@ -114,33 +114,68 @@ extension _Workbench on _StudioState {
     await projectSaveTail;
     return saved;
   }
+  // Prepare the complete working copy before mutating any editor state.
+  // A failed source or edit read must never start a render/autosave.
+  Future<({List input,_Edit edit,List<_Edit> past,List<_Edit> redo,
+      _Edit? pin,Uint8List? reference,double split})> _readProjectForResume(String id)async{
+    final saved=await bridge.invokeMethod<String>('openProject',id);
+    if(saved==null||saved.isEmpty)throw StateError('Missing saved project');
+    final state=jsonDecode(saved) as Map;
+    final input=await bridge.invokeMethod<List>('source');
+    if(input==null||input.length<3||input[0] is! int||
+        input[1] is! int||input[2] is! int||input[1]<=0||input[2]<=0)
+      throw StateError('Invalid project image');
+    _Edit read(Map data)=>restoreEdit(data,defaults,catalog);
+    List<_Edit> snapshots(dynamic rows)=>rows is List?
+      rows.whereType<Map>().take(30).map(read).toList():<_Edit>[];
+    final edit=read(state['edit'] as Map);
+    final past=snapshots(state['past']),redo=snapshots(state['future']);
+    final divider=state['split'] is num?(state['split'] as num).clamp(0,1).toDouble():.5;
+    _Edit? pin;
+    Uint8List? proof;
+    // A failed optional comparison image must not prevent opening the edit.
+    if(mounted&&state['pin'] is Map){
+      try{
+        pin=read(state['pin']);
+        final result=await bridge.invokeMethod<Uint8List>('inkProof',pin);
+        if(result!=null&&result.isNotEmpty)proof=result;
+      }catch(_){/* The saved edit remains usable without the optional A/B preview. */}
+    }
+    return (input:input,edit:edit,past:past,redo:redo,pin:pin,reference:proof,split:divider);
+  }
   Future<void> resumeProject(String id)async{
     if(picking)return;
     setState(()=>picking=true);
     try{
-      await saveProject(flush:true);
-      if(!mounted)return;
-      final state=jsonDecode((await bridge.invokeMethod<String>('openProject',id))!) as Map;
-      final input=await bridge.invokeMethod<List>('source');
-      if(!mounted)return;
-      _Edit read(Map data)=>restoreEdit(data,defaults,catalog);
-      List<_Edit> snapshots(dynamic rows)=>rows is List?
-        rows.whereType<Map>().take(30).map(read).toList():<_Edit>[];
-      final edit=read(state['edit'] as Map);
-      final past=snapshots(state['past']),redo=snapshots(state['future']);
-      optionCache.clear();resetInspection();original=input;project=id;values=edit;
-      history..clear()..addAll(past);
-      future..clear()..addAll(redo);
-      reference=null;referenceSettings=null;ideas=[];miniatures.clear();
-      split=state['split'] is num?(state['split'] as num).clamp(0,1).toDouble():.5;
-      if(state['pin'] is Map){
-        final pin=read(state['pin']);
-        try{reference=await bridge.invokeMethod<Uint8List>('inkProof',pin);}
-        on PlatformException{reference=null;}
-        if(reference!=null)referenceSettings=pin;
+      if(!await saveProject(flush:true)){
+        if(mounted)notice(context,tr('Could not save project. Please try again.'));
+        return;
       }
-      if(!mounted)return;
-      editing=true;folded=false;tab='Frame';texture=null;proof=null;render(immediate:true);
+      while(mounted){
+        ({List input,_Edit edit,List<_Edit> past,List<_Edit> redo,
+          _Edit? pin,Uint8List? reference,double split}) loaded;
+        try{loaded=await _readProjectForResume(id);}
+        catch(_){
+          if(!mounted)return;
+          final retry=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+            title:Text(tr('Could not open project')),
+            content:Text(tr('Try opening this saved project again. Your library has not changed.')),
+            actions:[
+              TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+              FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
+            ]));
+          if(retry!=true)return;
+          continue;
+        }
+        if(!mounted)return;
+        optionCache.clear();resetInspection();original=loaded.input;project=id;values=loaded.edit;
+        history..clear()..addAll(loaded.past);
+        future..clear()..addAll(loaded.redo);
+        reference=loaded.reference;referenceSettings=loaded.pin;ideas=[];miniatures.clear();
+        split=loaded.split;
+        editing=true;folded=false;tab='Frame';texture=null;proof=null;render(immediate:true);
+        return;
+      }
     }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
   }
   Future<void> projectAction(String id,String action)async{
