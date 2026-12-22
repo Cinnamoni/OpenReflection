@@ -151,7 +151,7 @@ extension _Navigation on _StudioState {
       case 'Mixer':await mixer();return;
       case 'Selective':await local();return;
       case 'Reset section':resetSection(group);return;
-      case 'Reset':change(defaults);return;
+      case 'Reset':change(resetPhotoDefaults(catalog));return;
       case 'Profile':case 'Filter':case 'Texture':case 'Color':case 'Dither':
         setState(()=>tab=selection);
         await browse();return;

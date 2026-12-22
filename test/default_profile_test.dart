@@ -30,9 +30,10 @@ void main(){
     expect(edit['Adaptive sharpening'],0);
     expect(base['Profile'],0);
   });
-  test('Explicit choices are by name and startup colour overrides remain compatible',(){
+  test('Explicit choices are by name and legacy colour settings do not override the starting profile',(){
     final c=catalog();
-    expect(app.preferredOpeningProfile({'calibrationOff':true}),'Default');
+    expect(app.preferredOpeningProfile({'calibrationOff':true}),'Skipper Balanced');
+    expect(app.preferredOpeningProfile({'defaultProfile':'Default','calibrationOff':true}),'Default');
     expect(app.preferredOpeningProfile({'startOfficial':true,'officialAvailable':true}),'Skipper Balanced');
     expect(app.preferredOpeningProfile({'startOfficial':true,'officialAvailable':false}),'Skipper Balanced');
     expect(app.preferredOpeningProfile({'defaultProfile':'Anime','calibrationOff':true}),'Anime');
@@ -51,9 +52,12 @@ void main(){
   test('Unavailable recipes fall back without modifying the saved preference',(){
     final c=catalog();
     expect(app.openingProfileChoices(c),['Default','Anime','Skipper Balanced','Cel Shade']);
+    expect(app.openingPhotoDefaults(c,'Unknown'),app.resetPhotoDefaults(c));
+    expect(app.openingPhotoDefaults(c,'Official'),app.resetPhotoDefaults(c));
     c['Dither']=['Profile default','Official'];
     expect(app.openingProfileChoices(c),isNot(contains('Skipper Balanced')));
     expect(app.openingPhotoDefaults(c,'Skipper Balanced'),app.editorDefaults(40));
+    expect(app.resetPhotoDefaults(c),app.editorDefaults(40));
     (c['Color'] as List)[16]='';
     expect(app.openingProfileChoices(c),isNot(contains('Official')));
     expect(app.openingPhotoDefaults(c,'Official'),app.editorDefaults(40));
@@ -156,6 +160,19 @@ void main(){
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await tap(find.text('Choose photo'));
     expect(last['Profile'],1);expect(last['Color'],40);expect(last['Dither'],0);
+    // Full Reset deliberately returns to Balanced, not the current custom
+    // opening choice, while the neutral Classic and saved project defaults stay intact.
+    await tap(find.byTooltip('Tools'));
+    final reset=find.text('Reset');
+    final menu=find.descendant(of:find.byType(BottomSheet),matching:find.byType(Scrollable));
+    if(reset.evaluate().isEmpty)await tester.scrollUntilVisible(reset,180,scrollable:menu.first);
+    await tester.ensureVisible(reset);await tester.pumpAndSettle();
+    await tap(reset);
+    final expected=app.resetPhotoDefaults(c);
+    for(final entry in expected.entries)expect(last[entry.key],entry.value,reason:entry.key);
+    await tap(find.byTooltip('Undo'));
+    expect(last['Profile'],1);expect(last['Dither'],0);
+    expect(preference,'Anime');
     await tester.pumpWidget(const SizedBox.shrink());
     expect(tester.takeException(),isNull);
   });
