@@ -74,52 +74,230 @@ class _CrystalFlight extends CustomPainter {
       path:Path()..addPolygon([for(int i=1;i<points.length;i+=2)
         Offset((points[i]-627).toDouble(),(points[i+1]-695).toDouble())],true))];
 
-  @override void paint(Canvas canvas,Size size){
-    final t=progress.value;
-    double phase(double start,double end)=>((t-start)/(end-start)).clamp(0.0,1.0).toDouble();
-    final arrive=Curves.easeInOutCubic.transform(phase(.10,.49));
-    final flight=Curves.easeInOutCubic.transform(phase(.49,.89));
-    final enter=Curves.easeInCubic.transform(phase(.71,.89));
-    final center=size.center(Offset.zero);
-    final unit=math.min(112.0,size.shortestSide*.29);
-    final destination=center-Offset(0,unit*.88);
-    final reveal=Curves.easeOutCubic.transform(phase(.44,.69));
-    final frame=RRect.fromRectAndRadius(Rect.fromCenter(center:destination,
-      width:unit*.84,height:unit*1.12),Radius.circular(unit*.065));
-    final rim=Paint()..style=PaintingStyle.stroke..strokeWidth=2
-      ..color=accent.withOpacity(reveal);
-    if(reveal>0)canvas.drawRRect(frame,rim);
+  // Cache the two crystal wings as vector pictures. The flock reuses
+  // exactly the same geometry as the hero without reconstructing its paths.
+  static final _wings = [
+    for (final right in [false, true]) _recordWing(right),
+  ];
+  static ui.Picture _recordWing(bool right) {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    for (final face in _faces) {
+      if (face.right == right) canvas.drawPath(face.path, face.paint);
+    }
+    return recorder.endRecording();
+  }
 
-    // A soft climb into the centre, then a banking turn into the frame.
-    final arc=math.sin(math.pi*flight);
-    final position=Offset.lerp(center,destination,flight)!+Offset(
-      unit*(-.82*(1-arrive)+.63*arc),
-      unit*(.63*(1-arrive)-.17*math.sin(math.pi*arrive)-.12*arc));
-    final scale=unit/956*(.72+.28*arrive)*(1-.91*enter);
-    if(enter<1){
+  static final _wordmark = TextPainter(
+    text: const TextSpan(text: 'OpenReflection', style: TextStyle(
+      color: Color(0xfff8f5fc), fontFamily: 'Roboto', fontSize: 24,
+      fontWeight: FontWeight.w600, letterSpacing: -.5)),
+    textDirection: TextDirection.ltr, maxLines: 1)..layout();
+
+  // The completed frame is a deliberate low-resolution portrait of the
+  // crystal butterfly, with a dark lilac paper field rather than blank cells.
+  static const _motif = [
+    '00000000',
+    '60000006',
+    '56000065',
+    '45600654',
+    '34566543',
+    '00366300',
+    '04500540',
+    '56000065',
+    '40000004',
+    '00000000',
+  ];
+  static const _pigments = [
+    Color(0xff34283f), Color(0xff4e3464), Color(0xff633e87),
+    Color(0xff8d58bb), Color(0xffb07ae7), Color(0xffd3aaff),
+    Color(0xfff1d9ff),
+  ];
+  static final _tileColours = [
+    for (var row = 0; row < StartupMosaicTimeline.rows; row++)
+      for (var col = 0; col < StartupMosaicTimeline.columns; col++)
+        _motif[row][col] == '0'
+          ? Color.lerp(const Color(0xff33283f), const Color(0xff493450),
+              .32 + .30 * (row / 9) + .15 * ((row + col) % 2))!
+          : _pigments[int.parse(_motif[row][col])],
+  ];
+  static final _pixelPaint = Paint();
+  static final _rimPaint = Paint()..style = PaintingStyle.stroke
+    ..strokeWidth = 2.3..strokeCap = StrokeCap.round;
+
+  double _phase(double t, double start, double end) =>
+      ((t-start)/(end-start)).clamp(0.0,1.0).toDouble();
+
+  void _butterfly(Canvas canvas, Offset position, double width,
+      double angle, double fold, {bool hero = false}) {
+    if (width < .5) return;
+    canvas.save();
+    canvas.translate(position.dx, position.dy);
+    canvas.rotate(angle);
+    canvas.scale(width / 956);
+    for (var side = 0; side < 2; side++) {
       canvas.save();
-      canvas.translate(position.dx,position.dy);
-      canvas.rotate(.29*(1-arrive)+.48*math.sin(2*math.pi*flight));
-      canvas.scale(scale);
-      final beat=.5-.5*math.cos(t*math.pi*10);
-      final fold=beat*1.14;
-      for(final right in [false,true]){
-        canvas.save();
-        final side=right?1.0:-1.0;
+      if (hero) {
         canvas.transform((Matrix4.identity()
           ..setEntry(3,2,.00048)
-          ..rotateY(-side*fold+.23*arc)).storage);
-        for(final face in _faces){
-          if(face.right==right)canvas.drawPath(face.path,face.paint);
-        }
-        canvas.restore();
+          ..rotateY((side == 0 ? 1.0 : -1.0) * fold)).storage);
+      } else {
+        // Small butterflies need only a planar wingbeat at this scale.
+        canvas.scale(math.cos(fold).clamp(.40,1.0).toDouble(),1);
       }
+      canvas.drawPicture(_wings[side]);
       canvas.restore();
     }
-    if(enter>0){
-      canvas.drawCircle(destination,unit*.27*enter,
-        Paint()..color=accent.withOpacity(.36*math.sin(math.pi*enter)));
+    canvas.restore();
+  }
+
+  @override void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final elapsed = progress.value * StartupMosaicTimeline.duration.inMilliseconds;
+    final center = size.center(Offset.zero);
+    final unit = math.min(172.0,size.shortestSide*.46);
+    final destination = center-Offset(0,unit*.40);
+    final rest = center+Offset(0,unit*.82);
+    final origin = center+Offset(-unit*.55,unit*1.15);
+    final frame = RRect.fromRectAndRadius(Rect.fromCenter(center:destination,
+      width:unit*.98,height:unit*.98*4/3),Radius.circular(unit*.075));
+    final r = frame.outerRect;
+    final grid = r.deflate(5);
+    final tileW = grid.width/StartupMosaicTimeline.columns;
+    final tileH = grid.height/StartupMosaicTimeline.rows;
+    final tileSize = math.min(tileW,tileH);
+    Rect tile(int cell) => Rect.fromLTWH(
+      grid.left+(cell%StartupMosaicTimeline.columns)*tileW,
+      grid.top+(cell~/StartupMosaicTimeline.columns)*tileH,tileW,tileH).deflate(.42);
+    final showFrame = Curves.easeOutCubic.transform(_phase(elapsed, 320, 730));
+    final settled = StartupMosaicTimeline.settledPixelsAt(elapsed);
+    if (showFrame>0) {
+      canvas.drawRRect(frame,Paint()..color=const Color(0xff1c1a23).withOpacity(.92*showFrame));
+      canvas.drawRRect(frame,_rimPaint..color=accent.withOpacity(.22*showFrame));
+      // The bright perimeter records the actual number of landed pixels,
+      // echoing the acknowledged progress of Gallery Transfer.
+      const radius = 11.0;
+      final rad=math.min(radius,frame.tlRadius.x);
+      final outline=Path()..moveTo(r.center.dx,r.top)
+        ..lineTo(r.right-rad,r.top)
+        ..quadraticBezierTo(r.right,r.top,r.right,r.top+rad)
+        ..lineTo(r.right,r.bottom-rad)
+        ..quadraticBezierTo(r.right,r.bottom,r.right-rad,r.bottom)
+        ..lineTo(r.left+rad,r.bottom)
+        ..quadraticBezierTo(r.left,r.bottom,r.left,r.bottom-rad)
+        ..lineTo(r.left,r.top+rad)
+        ..quadraticBezierTo(r.left,r.top,r.left+rad,r.top)..close();
+      if (settled>0) {
+        final metric=outline.computeMetrics().first;
+        canvas.drawPath(metric.extractPath(0,
+          metric.length*settled/StartupMosaicTimeline.pixelCount),_rimPaint..color=accent);
+      }
+    }
+
+    // Every butterfly becomes its own square ink pixel. Rectangles grow
+    // during the final 110 ms of landing, never before their flight.
+    final order=StartupMosaicTimeline.pixelOrder;
+    for (var seq=0;seq<order.length;seq++) {
+      final arrival=StartupMosaicTimeline.arrivalAt(seq);
+      final amount=Curves.easeOutCubic.transform(_phase(elapsed,arrival-110,arrival));
+      if (amount<=0) continue;
+      final rect=tile(order[seq]);
+      final current=Rect.fromCenter(center:rect.center,
+        width:rect.width*amount,height:rect.height*amount);
+      canvas.drawRect(current,_pixelPaint..color=_tileColours[order[seq]]);
+    }
+
+    // The first, full-size butterfly arrives and visibly collapses into a
+    // single bright square before any member of the flock takes off.
+    final heroEnd=StartupMosaicTimeline.firstPixelAt;
+    if(elapsed<heroEnd) {
+      final approach=Curves.easeInOutCubic.transform(_phase(elapsed,0,590));
+      final flight=Curves.easeInOutCubic.transform(_phase(elapsed,590,heroEnd-110));
+      final morph=Curves.easeInCubic.transform(_phase(elapsed,heroEnd-110,heroEnd));
+      final aim=tile(order.first).center;
+      final p=Offset.lerp(Offset.lerp(origin,rest,approach)!,aim,flight)!+
+        Offset(unit*.48*math.sin(math.pi*flight),-unit*.07*math.sin(math.pi*approach));
+      final width=(unit*(.66+.34*approach)*(1-flight)+tileSize*1.4*flight)*(1-morph);
+      final wings=(.85*math.sin(math.pi*approach).abs()*
+        (.5-.5*math.cos(elapsed*.022)))+(.85*math.sin(math.pi*flight)*
+        (.5-.5*math.cos(elapsed*.032)));
+      _butterfly(canvas,p,width,.16*(1-approach)+.26*math.sin(2*math.pi*flight),
+        wings,hero:true);
+    }
+
+    // Stagger the small flights in serpentine row order, like a print pass.
+    // Deterministic paths arrive from alternating sides and do not jitter.
+    for (var seq=1;seq<order.length;seq++) {
+      final arrival=StartupMosaicTimeline.arrivalAt(seq);
+      final depart=StartupMosaicTimeline.departureAt(seq);
+      if(elapsed<depart||elapsed>=arrival) continue;
+      final u=_phase(elapsed,depart,arrival);
+      final flight=Curves.easeInOutSine.transform(u);
+      final morph=Curves.easeInCubic.transform(_phase(elapsed,arrival-110,arrival));
+      final side=seq.isEven ? -1.0 : 1.0;
+      final target=tile(order[seq]).center;
+      final variation=((seq*47)%101)/100;
+      final spread=unit*(.23+.23*variation);
+      final start=Offset(side<0?math.max(tileSize*.65,r.left-spread):
+        math.min(size.width-tileSize*.65,r.right+spread),
+        target.dy+unit*(.40*(variation-.50)+.23));
+      final pos=Offset.lerp(start,target,flight)!+
+        Offset(side*unit*.11*math.sin(math.pi*flight),
+          -unit*.20*math.sin(math.pi*flight));
+      final width=tileSize*(1.60-.34*flight)*(1-morph);
+      final fold=.85*(.5-.5*math.cos((elapsed-depart)*.034+seq*.75))*
+        math.sin(math.pi*math.min(1.0,u+.20));
+      _butterfly(canvas,pos,width,side*.32*(1-flight),fold);
+    }
+
+    final brand=StartupMosaicTimeline.wordmarkOpacityAt(elapsed);
+    if(brand>0) {
+      final wordScale=math.min(1.0,(size.width-32)/_wordmark.width);
+      if(wordScale>0){
+        final offset=Offset(center.dx-_wordmark.width*wordScale/2,
+          frame.bottom+unit*.20);
+        canvas.save();
+        canvas.translate(offset.dx,offset.dy);
+        canvas.scale(wordScale);
+        canvas.saveLayer(Offset.zero&Size(_wordmark.width,_wordmark.height),
+          Paint()..color=Colors.white.withOpacity(brand));
+        _wordmark.paint(canvas,Offset.zero);
+        canvas.restore();
+        canvas.restore();
+      }
     }
   }
   @override bool shouldRepaint(_CrystalFlight old)=>old.progress!=progress;
+}
+
+/// One timeline drives all flight arrivals, pixel counts, and wordmark
+/// visibility. No secondary timers or particles survive the startup route.
+abstract final class StartupMosaicTimeline {
+  static const duration=Duration(milliseconds:3900);
+  static const columns=8,rows=10,pixelCount=columns*rows;
+  static const firstPixelAt=1360.0;
+  static const firstSwarmArrival=2020.0,lastPixelAt=3120.0;
+  static const _firstCell=4*columns+3;
+  static final pixelOrder=List<int>.unmodifiable([
+    _firstCell,
+    for(var y=0;y<rows;y++)
+      for(var x=0;x<columns;x++)
+        if(y*columns+(y.isEven?x:columns-1-x)!=_firstCell)
+          y*columns+(y.isEven?x:columns-1-x),
+  ]);
+  static double arrivalAt(int seq)=>seq==0?firstPixelAt:
+    firstSwarmArrival+(lastPixelAt-firstSwarmArrival)*(seq-1)/(pixelCount-2);
+  static double departureAt(int seq)=>seq==0?0:arrivalAt(seq)-(360+(seq*53)%81);
+  static int settledPixelsAt(double elapsed) {
+    var low=0,high=pixelCount;
+    while(low<high){
+      final mid=(low+high)~/2;
+      if(arrivalAt(mid)<=elapsed){low=mid+1;}else{high=mid;}
+    }
+    return low;
+  }
+  static double wordmarkOpacityAt(double elapsed) {
+    if(settledPixelsAt(elapsed)<pixelCount)return 0;
+    return Curves.easeOutCubic.transform(((elapsed-lastPixelAt)/220).clamp(0.0,1.0).toDouble());
+  }
 }

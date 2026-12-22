@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final flight = find.byKey(const ValueKey('startup-flight'));
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  int claims = 0;
+  FutureOr<Object?> Function()? claim;
+  void mock() {
+    claims = 0;
+    messenger.setMockMethodCallHandler(app.bridge, (call) async {
+      switch (call.method) {
+        case 'claimLaunchAnimation':
+          claims++;
+          return await (claim?.call() ?? (claims == 1));
+        case 'catalog':
+          return {
+            'Profile': ['Default'],
+            'Color': ['Off', 'Standard'],
+            'defaultColor': 1,
+            'Dither': ['Profile default'],
+            'Texture': ['Off'],
+            'Filter': ['Natural'],
+            'Mono': ['Profile default']
+          };
+        case 'settings':
+          return {'hardware': 'skipper', 'presets': '{}', 'appearance': 'Dark'};
+        case 'projects':
+          return [];
+      }
+      return null;
+    });
+  }
+
+  Widget root({bool reducedMotion = false}) => MaterialApp(
+      theme: app.studioTheme(Brightness.dark),
+      builder: (context, child) => MediaQuery(
+          data:
+              MediaQuery.of(context).copyWith(disableAnimations: reducedMotion),
+          child: child!),
+      home: const app.Studio());
+  setUp(() {
+    claim = null;
+    mock();
+  });
+  tearDown(() => messenger.setMockMethodCallHandler(app.bridge, null));
+
+  test('Mosaic has one hero pixel, then all unique cells before the wordmark',
+      () {
+    final timeline = app.StartupMosaicTimeline.pixelOrder;
+    expect(timeline.length, app.StartupMosaicTimeline.pixelCount);
+    expect(timeline.toSet().length, timeline.length);
+    expect(timeline.every((p) => p >= 0 && p < timeline.length), isTrue);
+    expect(app.StartupMosaicTimeline.settledPixelsAt(0), 0);
+    expect(app.StartupMosaicTimeline.settledPixelsAt(1360), 1);
+    expect(app.StartupMosaicTimeline.settledPixelsAt(1550), 1);
+    expect(app.StartupMosaicTimeline.departureAt(1), greaterThan(1360));
+    for (var i = 1; i < timeline.length; i++) {
+      final at = app.StartupMosaicTimeline.arrivalAt(i);
+      expect(at, greaterThan(app.StartupMosaicTimeline.arrivalAt(i - 1)));
+      expect(app.StartupMosaicTimeline.settledPixelsAt(at - .01), i);
+      expect(app.StartupMosaicTimeline.settledPixelsAt(at),i+1);
+      expect(app.StartupMosaicTimeline.wordmarkOpacityAt(at - .01), 0);
+    }
+    expect(app.StartupMosaicTimeline.settledPixelsAt(3120), timeline.length);
+    expect(app.StartupMosaicTimeline.wordmarkOpacityAt(3120), 0);
+    expect(app.StartupMosaicTimeline.wordmarkOpacityAt(3340), 1);
+  });
+  testWidgets('Cold launch stays visible through fly in, hover and landing',
+      (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(root());
+    await tester.pump();
+    expect(claims, 1);
+    expect(flight, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(flight, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(flight, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 850));
+    expect(flight, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1100));
+    expect(flight, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
+    expect(flight, findsNothing);
+    expect(find.byKey(const ValueKey('home-dashboard')), findsOneWidget);
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(flight, findsNothing);
+    expect(claims, 1);
+  });
+
+  testWidgets('Interrupting the intro to switch apps skips it on resume',
+      (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(root());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(flight, findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pump();
+    expect(
+        flight, findsOneWidget); // transient startup focus changes are harmless
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(flight, findsNothing);
+    expect(claims, 1);
+    // Simulate a replacement widget/engine with a native process claim
+    // already consumed; no second animation should play.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump();
+    await tester.pumpWidget(root());
+    await tester.pumpAndSettle();
+    expect(claims, 2);
+    expect(flight, findsNothing);
+  });
+
+  testWidgets('Initial inactive focus defers rather than shortens cold launch',
+      (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await tester.pumpWidget(root());
+    await tester.pump();
+    expect(claims, 1);
+    await tester.pump(const Duration(seconds: 1));
+    expect(flight, findsOneWidget);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(flight, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 3300));
+    await tester.pumpAndSettle();
+    expect(flight, findsNothing);
+  });
+
+  testWidgets('Warm or restored task declines the animation immediately',
+      (tester) async {
+    claim = () => false;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(root());
+    await tester.pumpAndSettle();
+    expect(claims, 1);
+    expect(flight, findsNothing);
+    expect(find.byKey(const ValueKey('home-dashboard')), findsOneWidget);
+  });
+
+  testWidgets('Reduced motion consumes the claim without displaying the intro',
+      (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(root(reducedMotion: true));
+    await tester.pumpAndSettle();
+    expect(claims, 1);
+    expect(flight, findsNothing);
+  });
+
+  testWidgets('Tap skips immediately and foreground return cannot replay',
+      (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(root());
+    await tester.pump();
+    expect(flight, findsOneWidget);
+    await tester.tap(flight);
+    await tester.pumpAndSettle();
+    expect(flight, findsNothing);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(flight, findsNothing);
+    expect(claims, 1);
+  });
+}

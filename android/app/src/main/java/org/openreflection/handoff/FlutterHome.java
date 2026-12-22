@@ -3,6 +3,7 @@ package org.openreflection.handoff;
 import android.content.*;
 import android.graphics.*;
 import android.net.Uri;
+import android.os.Bundle;
 import io.flutter.embedding.android.FlutterActivity;
 import io.flutter.embedding.engine.FlutterEngine;
 import io.flutter.plugin.common.*;
@@ -11,6 +12,14 @@ import java.util.concurrent.*;
 import java.io.ByteArrayOutputStream;
 
 public final class FlutterHome extends TransferHost {
+    private static final LaunchAnimationGate STARTUP = new LaunchAnimationGate();
+    private boolean restoredActivity;
+
+    @Override protected void onCreate(Bundle savedInstanceState) {
+        restoredActivity = savedInstanceState != null;
+        super.onCreate(savedInstanceState);
+    }
+
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private DerivedTableBank tables;
     private volatile Bitmap source;
@@ -559,6 +568,7 @@ public final class FlutterHome extends TransferHost {
     }
     private void call(MethodCall call,MethodChannel.Result result) {
         switch(call.method) {
+            case "claimLaunchAnimation":result.success(STARTUP.claim(restoredActivity));break;
             case "sampleHue": submit(result,()->{
                 Main.State v=lastLook;
                 if(v==null||ready!=revision)return -1;
