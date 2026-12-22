@@ -109,8 +109,10 @@ void main(){
   testWidgets('Manage limits Recent to 24 and preserves access to older projects',(tester)async{
     size(tester,const Size(320,780),scale:1.8);mock(count:30);app.main();await tester.pumpAndSettle();
     final manage=find.text('Manage');
-    if(manage.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(manage,100);
-    await tester.tap(manage);await tester.pumpAndSettle();
+    if(manage.evaluate().isEmpty)await tester.scrollUntilVisible(manage,120,scrollable:find.descendant(
+      of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+    await tester.ensureVisible(manage);await tester.pumpAndSettle();
+    await tester.tap(manage.hitTestable());await tester.pumpAndSettle();
     final grid=find.byKey(const ValueKey('manage-project-grid'));
     final scope=find.byKey(const ValueKey('manage-projects-scope'));
     expect(find.text('24 / 30 projects'),findsOneWidget);
