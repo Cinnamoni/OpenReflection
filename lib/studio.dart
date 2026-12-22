@@ -203,7 +203,9 @@ class _LibraryGridState extends State<LibraryGrid>{
     }
     return '${tr('Saved photo')} ${index+1}';
   }
-  Widget status(IconData icon,String title,String detail,{bool retry=false})=>Center(child:Padding(
+  // Centre short messages as before, but let them scroll in split-screen,
+  // landscape or accessibility text sizes so the retry never falls off-screen.
+  Widget status(IconData icon,String title,String detail,{bool retry=false})=>Center(child:SingleChildScrollView(
     padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
       Icon(icon,size:32,color:_secondaryText),const SizedBox(height:12),
       Text(tr(title),style:Theme.of(context).textTheme.titleMedium,textAlign:TextAlign.center),

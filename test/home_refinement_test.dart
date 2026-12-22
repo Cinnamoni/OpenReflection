@@ -1779,4 +1779,40 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 
+  for(final code in ['en','ar','ja']){
+    testWidgets('Saved library status remains readable in compact windows ($code)',(tester)async{
+      var names=<String>[];
+      size(tester,const Size(393,851),scale:1);
+      mock(code:code,hardware:'other',savedNames:(_)=>List.of(names),failListCall:3);
+      app.main();await tester.pumpAndSettle();
+      final sent=find.byKey(const ValueKey('home-sent'));
+      await tester.ensureVisible(sent);await tester.tap(sent);await tester.pumpAndSettle();
+      final all=find.text(app.tr('View all'));
+      await tester.ensureVisible(all);await tester.tap(all.hitTestable());await tester.pumpAndSettle();
+      expect(find.text(app.tr('No sent photos yet')),findsOneWidget);
+      // A phone in split-screen or a compact landscape window.
+      tester.view.physicalSize=code=='ja'?const Size(851,275):const Size(393,265);
+      tester.platformDispatcher.textScaleFactorTestValue=2.2;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(),isNull,reason:'The empty-library explanation must not overflow.');
+      final detail=find.text(app.tr('Shared images are not added to Sent. Save a prepared photo to Favourites for quick access.'));
+      expect(detail,findsOneWidget);
+      await tester.ensureVisible(detail);await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(app.tr('Refresh photos')));await tester.pumpAndSettle();
+      expect(find.text(app.tr('Could not load photos')),findsOneWidget);
+      expect(tester.takeException(),isNull,reason:'The retry action must be accessible at large text sizes.');
+      final retry=find.text(app.tr('Retry'));
+      await tester.ensureVisible(retry);await tester.pumpAndSettle();
+      expect(retry.hitTestable(),findsOneWidget);
+      names=['new.e13'];
+      await tester.tap(retry);
+      tester.view.physicalSize=const Size(393,851);
+      tester.platformDispatcher.textScaleFactorTestValue=1;
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('saved-library-photo-new.e13')),findsOneWidget);
+      expect(calls.where((c)=>c.method=='saved'||c.method=='remove'),isEmpty);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
 }
