@@ -3,6 +3,7 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Back to top": "Til toppen",
     "Illustrated beginner guides": "Illustrerte guider for nybegynnere",
     "Step by step": "Trinn for trinn",
     "Good to know": "Godt å vite",

@@ -123,6 +123,7 @@ class _LibraryGridState extends State<LibraryGrid>{
   final previews=<String,Future<Uint8List?>>{};
   final warmBytes=<String,Uint8List>{};
   final scroll=ScrollController();
+  final gridAnchor=_LibraryGridAnchor();
   @override void initState(){
     super.initState();
     // Seed only successful previews; the list is still read authoritatively.
@@ -156,10 +157,9 @@ class _LibraryGridState extends State<LibraryGrid>{
         widget.onListLoaded?.call(result);
       }
     }catch(_){
-      if(mounted){
-        setState(()=>listFailed=true);
-        if(files!=null)notice(context,tr('Could not load photos'));
-      }
+      // Retain the last successful index, but keep the error and retry on
+      // screen rather than relying on a short-lived notification.
+      if(mounted)setState(()=>listFailed=true);
     }finally{if(mounted)setState(()=>refreshing=false);}
   }
   void changed(){
@@ -204,7 +204,9 @@ class _LibraryGridState extends State<LibraryGrid>{
     }
     return '${tr('Saved photo')} ${index+1}';
   }
-  Widget status(IconData icon,String title,String detail,{bool retry=false})=>Center(child:Padding(
+  // Centre short messages as before, but let them scroll in split-screen,
+  // landscape or accessibility text sizes so the retry never falls off-screen.
+  Widget status(IconData icon,String title,String detail,{bool retry=false})=>Center(child:SingleChildScrollView(
     padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
       Icon(icon,size:32,color:_secondaryText),const SizedBox(height:12),
       Text(tr(title),style:Theme.of(context).textTheme.titleMedium,textAlign:TextAlign.center),
@@ -217,9 +219,10 @@ class _LibraryGridState extends State<LibraryGrid>{
     final enabled=!loading&&!refreshing;
     return Scaffold(
       appBar:AppBar(title:Text(tr(widget.stars?'Favourites':'Sent photos')),actions:[
+        if(data?.isNotEmpty==true)_LibraryBackToTop(key:const ValueKey('saved-back-to-top'),scroll:scroll,enabled:enabled),
         IconButton(tooltip:tr('Refresh photos'),onPressed:enabled?load:null,icon:const Icon(Icons.refresh_rounded)),
       ]),
-      body:data==null?listFailed?
+      body:data==null||(data.isEmpty&&(listFailed||refreshing))?listFailed?
         status(Icons.error_outline,'Could not load photos','Please try again.',retry:true):
         const Center(child:CircularProgressIndicator()):
         data.isEmpty?status(widget.stars?Icons.favorite_border:Icons.history_outlined,
@@ -233,6 +236,8 @@ class _LibraryGridState extends State<LibraryGrid>{
           final tileWidth=(width-10*(columns-1))/columns;
           final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
           final footerHeight=48+math.max(0.0,MediaQuery.textScalerOf(context).scale(14)-14)*2;
+          final rowHeight=tileWidth*4/3+footerHeight;
+          gridAnchor.layout(scroll,columns,rowHeight+10);
           return Center(child:SizedBox(width:width,child:Column(children:[
             Padding(padding:const EdgeInsets.only(top:6,bottom:6),child:Row(children:[
               Expanded(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -250,11 +255,22 @@ class _LibraryGridState extends State<LibraryGrid>{
                 label:Text(tr(oldestFirst?'Oldest first':'Newest first')))),
             ])),
             if(refreshing)const LinearProgressIndicator(minHeight:2),
+            if(listFailed)Semantics(key:const ValueKey('saved-library-refresh-error'),liveRegion:true,
+              child:Container(margin:const EdgeInsets.only(bottom:8),
+                padding:const EdgeInsets.symmetric(horizontal:10,vertical:4),
+                decoration:BoxDecoration(color:surface,border:Border.all(color:_hairline),borderRadius:_panelRadius),
+                child:Row(children:[
+                  Icon(Icons.error_outline,color:Theme.of(context).colorScheme.error,size:20),
+                  const SizedBox(width:8),
+                  Expanded(flex:2,child:Text(tr('Could not load photos'),
+                    style:Theme.of(context).textTheme.bodyMedium)),
+                  Flexible(child:TextButton(onPressed:enabled?load:null,child:Text(tr('Retry')))),
+                ]))),
             Expanded(child:GridView.builder(
               key:const ValueKey('saved-library-grid'),controller:scroll,
               padding:const EdgeInsets.only(bottom:16),itemCount:ordered.length,
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
-                crossAxisSpacing:10,mainAxisSpacing:10,mainAxisExtent:tileWidth*4/3+footerHeight),
+                crossAxisSpacing:10,mainAxisSpacing:10,mainAxisExtent:rowHeight),
               itemBuilder:(_,i){
                 final name=ordered[i],title=label(name,i);
                 final VoidCallback? open=enabled?()=>view(name):null;

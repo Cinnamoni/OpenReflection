@@ -39,9 +39,13 @@ void main(){
   });
 
   for(final code in languages){
-    testWidgets('Home opens using the saved language and correct direction: $code',(tester)async{
-      tester.view.physicalSize=const Size(393,851);tester.view.devicePixelRatio=1;
+    for(final largeText in [false,true]){
+    testWidgets('Home shows current language immediately: $code / large text $largeText',(tester)async{
+      tester.view.physicalSize=largeText?const Size(320,700):const Size(393,851);
+      tester.view.devicePixelRatio=1;
+      if(largeText)tester.platformDispatcher.textScaleFactorTestValue=1.8;
       addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(app.bridge,(call)async{
         if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
@@ -60,11 +64,12 @@ void main(){
       final globe=find.byKey(const ValueKey('home-language'));
       await tester.tap(globe);await tester.pumpAndSettle();
       final selected=find.widgetWithText(ListTile,app.currentLanguage.name);
-      if(selected.evaluate().isEmpty){
-        await tester.scrollUntilVisible(selected,130,scrollable:find.descendant(of:find.byType(BottomSheet),matching:find.byType(Scrollable)).first);
-      }
+      expect(selected.hitTestable(),findsOneWidget,reason:'Current language must be visible without scrolling');
+      final tiles=find.descendant(of:find.byType(BottomSheet),matching:find.byType(ListTile));
+      expect(tester.widget<ListTile>(tiles.first).selected,isTrue);
       expect(tester.widget<ListTile>(selected).selected,isTrue);
       expect(tester.takeException(),isNull);
     });
+    }
   }
 }

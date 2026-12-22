@@ -3,6 +3,7 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Back to top": "先頭に戻る",
     "Illustrated beginner guides": "図解付き初心者ガイド",
     "Step by step": "手順",
     "Good to know": "知っておくと便利",

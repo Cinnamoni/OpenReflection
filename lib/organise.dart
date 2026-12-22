@@ -5,6 +5,70 @@ String _projectTitle(List row,Map tags)=>tags[row[0]]?['name']??
 
 String _projectCount(int count)=>'$count ${tr(count==1?'project':'projects')}';
 
+/// Search local titles/albums with the keyboard the user has available.
+/// These are search aliases only: never change stored display names or
+/// album membership. Preserve non-Latin letters and meaningful vowel signs.
+const _projectAccentGroups=<String,String>{
+  'a':'àáâãäåāăąǎǟǡǻȁȃȧạảấầẩẫậắằẳẵặ',
+  'ae':'æǣǽ',
+  'c':'çćĉċč',
+  'd':'ďđð',
+  'e':'èéêëēĕėęěȅȇẹẻẽếềểễệ',
+  'g':'ĝğġģ',
+  'h':'ĥħ',
+  'i':'ìíîïĩīĭįıǐȉȋịỉ',
+  'j':'ĵ',
+  'k':'ķ',
+  'l':'ĺļľł',
+  'n':'ñńņň',
+  'o':'òóôõöøōŏőǒǫǭǿȍȏȫȭȯȱọỏốồổỗộơớờởỡợ',
+  'oe':'œ',
+  'r':'ŕŗř',
+  's':'śŝşšș',
+  'ss':'ß',
+  't':'ţťțŧ',
+  'u':'ùúûüũūŭůűųǔǖǘǚǜȕȗụủưứừửữự',
+  'w':'ŵẁẃẅ',
+  'y':'ýÿŷỳỵỷỹ',
+  'z':'źżž',
+};
+final _projectSearchAliases=<int,String>{
+  for(final group in _projectAccentGroups.entries)
+    for(final rune in group.value.runes)rune:group.key,
+};
+final _projectLatinCombining=RegExp(r'([a-z])[\u0300-\u036f]+');
+final _projectArabicVowels=RegExp(r'[\u064b-\u0652\u0670]');
+final _projectSearchSeparator=RegExp(r'[^\p{L}\p{M}\p{N}\p{S}]+',unicode:true);
+
+String _projectSearchKey(String text){
+  final folded=StringBuffer();
+  for(final rune in text.toLowerCase().runes){
+    final alias=_projectSearchAliases[rune];
+    if(alias!=null){folded.write(alias);}else{folded.writeCharCode(rune);}
+  }
+  // Strip decomposed Latin accents and optional Arabic vocalization only.
+  // Hindi matras, Japanese dakuten and other meaningful marks stay intact.
+  return folded.toString()
+    .replaceAllMapped(_projectLatinCombining,(m)=>m[1]!)
+    .replaceAll(_projectArabicVowels,'')
+    .replaceAll(_projectSearchSeparator,' ').trim();
+}
+
+class _ProjectSearchQuery {
+  final String raw;
+  final List<String> terms;
+  _ProjectSearchQuery(this.raw):terms=_projectSearchKey(raw).split(' ')
+    .where((s)=>s.isNotEmpty).toList(growable:false);
+  bool matches(String label){
+    if(raw.isEmpty)return true;
+    // Punctuation-only input remains a literal search instead of matching
+    // every row. Symbols such as emoji are retained in the normal key.
+    if(terms.isEmpty)return label.toLowerCase().contains(raw);
+    final key=_projectSearchKey(label);
+    return terms.every(key.contains);
+  }
+}
+
 /// The caller serialises changes while the platform writes the full tag map.
 Future<void> _saveProjectField(Map tags,String id,String field,Object? value)async{
   final fields=Map.of(tags[id] as Map? ?? {});
@@ -108,8 +172,18 @@ class _ProjectsPageState extends State<_ProjectsPage>{
   bool get canFilter=>!locked&&!selecting;
   final search=TextEditingController();
   final filterScroll=ScrollController();
+  final gridScroll=ScrollController(keepScrollOffset:false);
+  final gridAnchor=_LibraryGridAnchor();
   bool get filtering=>query.isNotEmpty||favourites||album!=null||order!='Recent';
-  void changeFilter(VoidCallback update){if(canFilter)setState(update);}
+  void changeFilter(VoidCallback update){
+    if(!canFilter)return;
+    final before=(query,order,album,favourites,showAll);
+    setState(update);
+    // A different query, order or scope is a new result set. Do not
+    // keep the old deep scroll offset and hide the first relevant result.
+    if(before!=(query,order,album,favourites,showAll)&&gridScroll.hasClients)
+      gridScroll.jumpTo(0);
+  }
   void clearSelection(){if(!locked&&selecting)setState(marked.clear);}
   void toggleSelection(String id){
     if(locked)return;
@@ -119,11 +193,11 @@ class _ProjectsPageState extends State<_ProjectsPage>{
   void clearFilters(){
     if(!canFilter)return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState((){search.clear();query='';order='Recent';album=null;favourites=false;});
+    changeFilter((){search.clear();query='';order='Recent';album=null;favourites=false;});
     // Restore the previously chosen Recent/All scope, not just the query.
     if(filterScroll.hasClients)filterScroll.jumpTo(0);
   }
-  @override void dispose(){search.dispose();filterScroll.dispose();super.dispose();}
+  @override void dispose(){search.dispose();filterScroll.dispose();gridScroll.dispose();super.dispose();}
   Map info(String id)=>widget.tags[id] as Map? ?? const {};
   int bytes(List row)=>row.length>3?row[3] as int:0;
   Future<void> edit(String id,String key)async{
@@ -179,10 +253,11 @@ class _ProjectsPageState extends State<_ProjectsPage>{
       final fields=info(row[0]);
       if(fields['album'] is String)albums.add(fields['album'] as String);
     }
+    final searchQuery=_ProjectSearchQuery(query);
     for(final row in showAll||filtering?recent:recent.take(recentLimit)){
       final fields=info(row[0]);
       if(favourites&&fields['star']!=true||album!=null&&fields['album']!=album)continue;
-      if(!'${_projectTitle(row,widget.tags)} ${fields["album"]??""}'.toLowerCase().contains(query))continue;
+      if(!searchQuery.matches('${_projectTitle(row,widget.tags)} ${fields["album"]??""}'))continue;
       rows.add(row);
     }
     if(order=='Name')rows.sort((a,b)=>_projectTitle(a,widget.tags).compareTo(_projectTitle(b,widget.tags)));
@@ -195,7 +270,8 @@ class _ProjectsPageState extends State<_ProjectsPage>{
       title:selecting?Text(trFormat('{count} selected',{'count':marked.length}),
         key:const ValueKey('manage-selected-count')):
         Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
-      actions:[if(selecting)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline))]),
+      actions:[if(selecting)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline))
+        else if(rows.isNotEmpty)_LibraryBackToTop(key:const ValueKey('manage-back-to-top'),scroll:gridScroll,enabled:!locked)]),
       body:SafeArea(child:Column(children:[
         if(locked&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:2),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(
@@ -213,9 +289,16 @@ class _ProjectsPageState extends State<_ProjectsPage>{
               onChanged:canFilter?(s)=>changeFilter(()=>order=s??'Recent'):null),
             const SizedBox(width:12),
           ];
-          final chips=<Widget>[for(final a in albums)Padding(padding:const EdgeInsets.only(right:6),
-            child:FilterChip(selected:a==album,label:Text(a),
-              onSelected:canFilter?(v)=>changeFilter(()=>album=v?a:null):null))];
+          // User-named albums may be much wider than the viewport.
+          // Keep the entire chip tappable, preserving the full name in
+          // semantics and on long press rather than hiding adjacent filters.
+          final chipWidth=math.min(230.0,box.maxWidth*.60);
+          final chips=<Widget>[for(final a in albums)Padding(padding:const EdgeInsetsDirectional.only(end:6),
+            child:ConstrainedBox(constraints:BoxConstraints(maxWidth:chipWidth),
+              child:Tooltip(message:a,excludeFromSemantics:true,
+                child:FilterChip(selected:a==album,
+                  label:Text(a,maxLines:1,overflow:TextOverflow.ellipsis),
+                  onSelected:canFilter?(v)=>changeFilter(()=>album=v?a:null):null))))];
           // On typical phone sizes keep the two core controls in view while
           // albums scroll. At larger text sizes allow all controls to scroll.
           final scrollAll=box.maxWidth<340||MediaQuery.textScalerOf(ctx).scale(16)>20.8;
@@ -272,10 +355,12 @@ class _ProjectsPageState extends State<_ProjectsPage>{
             final columns=math.max(1,math.min(4,((width+gap)/(minimum+gap)).floor()));
             final tileWidth=(width-gap*(columns-1))/columns;
             final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
-            return GridView.builder(key:const ValueKey('manage-project-grid'),
+            final rowHeight=math.max(100.0,tileWidth*4/3);
+            gridAnchor.layout(gridScroll,columns,rowHeight+gap);
+            return GridView.builder(key:const ValueKey('manage-project-grid'),controller:gridScroll,
               padding:const EdgeInsets.fromLTRB(16,0,16,16),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
-                crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:math.max(100.0,tileWidth*4/3)),
+                crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:rowHeight),
               itemCount:rows.length,itemBuilder:(_,i){
                 final row=rows[i];final String id=row[0];final fields=info(id);
                 final selected=marked.contains(id);

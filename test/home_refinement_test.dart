@@ -14,7 +14,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,bool saveProjectSucceeds=true,String? photoPickFailure,String? photoSourceFailure}){
+  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,bool saveProjectSucceeds=true,String? photoPickFailure,String? photoSourceFailure,Map<String,Map<String,Object>>? customTags}){
     calls.clear();
     var currentCode=code??(nb?'nb':'en');
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
@@ -25,7 +25,7 @@ void main(){
         'projectTags':jsonEncode({'a':{'name':'Sunflower study'},'b':{'name':'Pastel kimono'},
           for(int i=2;i<count;i++)'p$i':{'name':'Illustration ${i+1}',
             if(olderTags&&i==count-1)'album':'Archived artwork',
-            if(olderTags&&i==count-1)'star':true}})};
+            if(olderTags&&i==count-1)'star':true},...?customTags})};
       if(call.method=='settings')return {'presets':'{}','hardware':hardware,'appearance':mode};
       if(call.method=='setLanguage'){
         if(languageSaveSucceeds)currentCode=call.arguments as String;
@@ -1458,5 +1458,403 @@ void main(){
     expect(reads,2);
     expect(tester.takeException(),isNull);
   });
+
+  for(final code in ['en','fr','ar']){
+    testWidgets('Saved library failed refresh keeps photos and persistent retry: $code',(tester)async{
+      var names=['old.e13','keep.e13'];
+      size(tester,const Size(320,780),scale:1.8);
+      mock(code:code,savedNames:(_)=>List.of(names),failListCall:3);
+      app.main();await tester.pumpAndSettle();
+      final fav=find.byKey(const ValueKey('home-favourites'));
+      final scroll=find.descendant(of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first;
+      if(fav.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(fav,120,scrollable:scroll);
+      await tester.ensureVisible(fav);await tester.pumpAndSettle();
+      await tester.tap(fav);await tester.pumpAndSettle();
+      final all=find.text(app.tr('View all'));
+      if(all.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(all,120,scrollable:scroll);
+      await tester.ensureVisible(all);await tester.pumpAndSettle();await tester.tap(all);await tester.pumpAndSettle();
+      final keep=find.byKey(const ValueKey('saved-library-photo-keep.e13'));
+      expect(keep,findsOneWidget);
+      await tester.tap(find.byTooltip(app.tr('Refresh photos')));await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds:10));await tester.pumpAndSettle();
+      final error=find.byKey(const ValueKey('saved-library-refresh-error'));
+      expect(error,findsOneWidget);
+      expect(find.text(app.tr('Could not load photos')),findsOneWidget);
+      expect(find.byKey(const ValueKey('saved-library-photo-old.e13')).hitTestable(),findsOneWidget);
+      final grid=find.byKey(const ValueKey('saved-library-grid'));
+      expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,2);
+      expect(tester.getSize(grid).height,greaterThan(100));
+      names=['new.e13','keep.e13'];
+      await tester.tap(find.descendant(of:error,matching:find.text(app.tr('Retry'))));await tester.pumpAndSettle();
+      expect(error,findsNothing);
+      expect(find.byKey(const ValueKey('saved-library-photo-new.e13')),findsOneWidget);
+      expect(calls.where((c)=>c.method=='thumb'&&c.arguments['name']=='keep.e13').length,1);
+      await tester.tap(find.byType(BackButton));await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-saved-photo-new.e13')),findsOneWidget);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('A failed empty-library refresh is not reported as an empty collection',(tester)async{
+    var names=<String>[];
+    size(tester,const Size(390,844));mock(savedNames:(_)=>List.of(names),failListCall:3);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    expect(find.text('No favourites yet'),findsOneWidget);
+    await tester.tap(find.byTooltip('Refresh photos'));await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds:10));await tester.pumpAndSettle();
+    expect(find.text('Could not load photos'),findsOneWidget);
+    expect(find.text('No favourites yet'),findsNothing);
+    names=['new.e13'];
+    await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('saved-library-photo-new.e13')),findsOneWidget);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-saved-photo-new.e13')),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Current language stays first after choosing another installed pack',(tester)async{
+    size(tester,const Size(393,851));mock(code:'vi');app.main();await tester.pumpAndSettle();
+    final globe=find.byKey(const ValueKey('home-language'));
+    final vietnamese=find.widgetWithText(ListTile,'Tiếng Việt');
+    final japanese=find.widgetWithText(ListTile,'日本語');
+    await tester.tap(globe);await tester.pumpAndSettle();
+    expect(vietnamese.hitTestable(),findsOneWidget);
+    expect(tester.widget<ListTile>(vietnamese).selected,isTrue);
+    await tester.tap(vietnamese);await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='setLanguage'),isEmpty);
+    await tester.tap(globe);await tester.pumpAndSettle();
+    final sheet=find.byType(BottomSheet);
+    final scroll=find.descendant(of:sheet,matching:find.byType(Scrollable)).first;
+    if(japanese.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(japanese,150,scrollable:scroll);
+    await tester.ensureVisible(japanese);await tester.pumpAndSettle();
+    await tester.tap(japanese);await tester.pumpAndSettle();
+    expect(app.currentLanguage.code,'ja');
+    expect(calls.where((c)=>c.method=='setLanguage').map((c)=>c.arguments),['ja']);
+    await tester.tap(globe);await tester.pumpAndSettle();
+    expect(japanese.hitTestable(),findsOneWidget);
+    expect(tester.widget<ListTile>(find.descendant(of:sheet,matching:find.byType(ListTile)).first).selected,isTrue);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Language selection after releasing editor memory can reopen the saved project',(tester)async{
+    size(tester,const Size(393,851));mock(code:'vi');app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(app.tr('Home')));await tester.pumpAndSettle();
+    final released=calls.indexWhere((c)=>c.method=='releaseSource');
+    expect(released,greaterThan(calls.indexWhere((c)=>c.method=='saveProject')));
+    expect(calls[released].arguments,1);
+    final globe=find.byKey(const ValueKey('home-language'));
+    await tester.tap(globe);await tester.pumpAndSettle();
+    expect(find.widgetWithText(ListTile,'Tiếng Việt').hitTestable(),findsOneWidget);
+    final japanese=find.widgetWithText(ListTile,'日本語');
+    final scroll=find.descendant(of:find.byType(BottomSheet),matching:find.byType(Scrollable)).first;
+    if(japanese.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(japanese,150,scrollable:scroll);
+    await tester.ensureVisible(japanese);await tester.pumpAndSettle();
+    await tester.tap(japanese);await tester.pumpAndSettle();
+    expect(app.currentLanguage.code,'ja');
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    expect(find.text(app.tr('Done')),findsOneWidget);
+    expect(calls.where((c)=>c.method=='openProject').length,2);
+    expect(calls.where((c)=>c.method=='releaseSource').length,1);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Long project search starts at the first matching artwork',(tester)async{
+    size(tester,const Size(390,844));mock(count:90);app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    final grid=find.byKey(const ValueKey('manage-project-grid'));
+    await tester.tap(find.byKey(const ValueKey('manage-projects-scope')));await tester.pumpAndSettle();
+    ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(
+      of:grid,matching:find.byType(Scrollable)).first).position;
+    position().jumpTo(position().maxScrollExtent*.70);await tester.pumpAndSettle();
+    expect(position().pixels,greaterThan(500));
+    await tester.enterText(find.byType(TextField),'Illustration');await tester.pumpAndSettle();
+    expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,88);
+    expect(position().pixels,0,reason:'Search must expose the first match, not retain the old deep offset.');
+    expect(find.byKey(const ValueKey('manage-project-p2')).hitTestable(),findsOneWidget);
+  });
+
+  for(final code in ['en','ar']){
+    testWidgets('Large Manage grid has quick return and resets sorting/search ($code)',(tester)async{
+      final narrow=code=='ar';
+      size(tester,narrow?const Size(320,780):const Size(393,851),scale:narrow?1.8:1);
+      mock(count:90,code:code);app.main();await tester.pumpAndSettle();
+      final manage=find.text(app.tr('Manage'));
+      if(manage.evaluate().isEmpty)await tester.scrollUntilVisible(manage,120,scrollable:find.descendant(
+        of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+      await tester.ensureVisible(manage);await tester.pumpAndSettle();
+      await tester.tap(manage.hitTestable());await tester.pumpAndSettle();
+      final grid=find.byKey(const ValueKey('manage-project-grid'));
+      final scope=find.byKey(const ValueKey('manage-projects-scope'));
+      final top=find.byTooltip(app.tr('Back to top'));
+      ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(
+        of:grid,matching:find.byType(Scrollable)).first).position;
+      Future<void> deep()async{
+        position().jumpTo(position().maxScrollExtent*.8);await tester.pumpAndSettle();
+        expect(position().pixels,greaterThan(position().viewportDimension));
+        expect(top.hitTestable(),findsOneWidget);
+      }
+      expect(top,findsNothing);
+      await tester.tap(scope);await tester.pumpAndSettle();
+      await deep();await tester.tap(top);await tester.pumpAndSettle();
+      expect(position().pixels,0);expect(top,findsNothing);
+      expect(find.byKey(const ValueKey('manage-project-a')).hitTestable(),findsOneWidget);
+      await deep();
+      await tester.enterText(find.byType(TextField),'Illustration');await tester.pumpAndSettle();
+      expect(position().pixels,0);expect(find.byKey(const ValueKey('manage-project-p2')).hitTestable(),findsOneWidget);
+      await deep();
+      final sort=find.byType(DropdownButton<String>);
+      await tester.ensureVisible(sort);await tester.tap(sort.hitTestable());await tester.pumpAndSettle();
+      await tester.tap(find.text(app.tr('Name')).last);await tester.pumpAndSettle();
+      expect(position().pixels,0);expect(top,findsNothing);
+      await deep();
+      await tester.tap(find.byKey(const ValueKey('manage-clear-filters')).hitTestable());await tester.pumpAndSettle();
+      expect(position().pixels,0);expect(top,findsNothing);
+      expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,90);
+      expect(calls.where((c)=>['removeProject','openProject'].contains(c.method)),isEmpty);
+      expect(tester.takeException(),isNull);
+    });
+    testWidgets('Large saved photo grid jumps to the top without opening a photo ($code)',(tester)async{
+      final narrow=code=='ar';
+      size(tester,narrow?const Size(320,780):const Size(393,851),scale:narrow?1.8:1);
+      mock(code:code,savedCount:90);app.main();await tester.pumpAndSettle();
+      final tab=find.byKey(ValueKey(narrow?'home-sent':'home-favourites'));
+      await tester.ensureVisible(tab);await tester.pumpAndSettle();await tester.tap(tab);await tester.pumpAndSettle();
+      final all=find.text(app.tr('View all'));
+      await tester.ensureVisible(all);await tester.pumpAndSettle();await tester.tap(all.hitTestable());await tester.pumpAndSettle();
+      final grid=find.byKey(const ValueKey('saved-library-grid'));
+      final top=find.byTooltip(app.tr('Back to top'));
+      final first=find.byKey(ValueKey('saved-library-photo-${narrow?"s":"f"}0.e13'));
+      ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(
+        of:grid,matching:find.byType(Scrollable)).first).position;
+      expect(top,findsNothing);
+      position().jumpTo(position().maxScrollExtent*.85);await tester.pumpAndSettle();
+      expect(top.hitTestable(),findsOneWidget);
+      final reads=calls.where((c)=>c.method=='thumb').length;
+      await tester.tap(top);await tester.pumpAndSettle();
+      expect(position().pixels,0);expect(top,findsNothing);expect(first.hitTestable(),findsOneWidget);
+      expect(calls.where((c)=>c.method=='thumb').length-reads,lessThanOrEqualTo(16),
+        reason:'Jump directly instead of loading intermediate rows.');
+      expect(calls.where((c)=>['saved','remove'].contains(c.method)),isEmpty);
+      expect(find.byTooltip(app.tr('Refresh photos')).hitTestable(),findsOneWidget);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
+  for(final code in ['en','ar']){
+    testWidgets('Project search finds multilingual names and albums regardless of accent or term order ($code)',(tester)async{
+      final narrow=code=='ar';
+      size(tester,narrow?const Size(320,780):const Size(393,851),scale:narrow?1.8:1);
+      mock(count:90,code:code,customTags:{
+        'p89':{'name':'Café – Hội An','album':'Kyōto trip'},
+        'p88':{'name':'Ålesund – sjø','album':'Høst'},
+        'p87':{'name':'Đêm mùa hè','album':'Biển xanh'},
+        'p86':{'name':'سَمَاء','album':'رحلة'},
+        'p85':{'name':'桜の夜','album':'京都'},
+        'p84':{'name':'दिन','album':'प्रकृति'},
+        'p83':{'name':'दान','album':'प्रकृति'},
+        'p82':{'name':'蓝色天空','album':'插画'},
+        'p81':{'name':'Paper-cut 🌅','album':'Art'},
+        'p80':{'name':'Café decomposed','album':'Notes'},
+      });
+      app.main();await tester.pumpAndSettle();
+      final manage=find.text(app.tr('Manage'));
+      if(manage.evaluate().isEmpty)await tester.scrollUntilVisible(manage,120,scrollable:find.descendant(
+        of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+      await tester.ensureVisible(manage);await tester.pumpAndSettle();
+      await tester.tap(manage.hitTestable());await tester.pumpAndSettle();
+      final search=find.byType(TextField);
+      final grid=find.byKey(const ValueKey('manage-project-grid'));
+      Future<void> match(String query,String id)async{
+        await tester.enterText(search,query);await tester.pumpAndSettle();
+        expect(grid,findsOneWidget,reason:query);
+        expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,1,reason:query);
+        expect(find.byKey(ValueKey('manage-project-$id')).hitTestable(),findsOneWidget,reason:query);
+      }
+      await match('  kyoto   CAFE Hoi  ','p89');
+      await match('host alesund sjo','p88');
+      await match('bien dem mua','p87');
+      await match('رحلة سماء','p86');
+      await match('京都 桜','p85');
+      await match('प्रकृति दिन','p84');
+      await match('प्रकृति दान','p83');
+      await match('插画 天空','p82');
+      await match('🌅 paper cut','p81');
+      await match('-','p81');
+      await match('decomposed cafe','p80');
+      await match('hội café kyōto','p89');
+      await tester.tap(find.byTooltip(app.tr('Project options')));await tester.pumpAndSettle();
+      expect(find.text('Café – Hội An'),findsOneWidget);
+      expect(find.text(app.tr('Album')+': Kyōto trip'),findsOneWidget);
+      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+      await tester.enterText(search,'kyoto cafe missing');await tester.pumpAndSettle();
+      expect(find.text(app.tr('No matching projects')),findsOneWidget);
+      expect(calls.where((c)=>['projectTags','openProject','removeProject'].contains(c.method)),isEmpty);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
+  for(final code in ['en','ar','ja']){
+    testWidgets('Long album names leave other filters reachable ($code)',(tester)async{
+      final narrow=code!='en';
+      final width=narrow?320.0:393.0;
+      final name=code=='ar'?'رحلة طويلة إلى مدينة جميلة بين الجبال والبحر والحدائق والزهور':
+        code=='ja'?'京都の旅行で撮影した美しい景色と庭園と花のイラスト作品':
+        'Illustrations from the long summer journey through mountains and seaside gardens';
+      const short='Art';
+      size(tester,Size(width,narrow?780:851),scale:narrow?1.8:1);
+      mock(count:90,code:code,customTags:{
+        'a':{'name':'Sunflower study','album':name},
+        'b':{'name':'Pastel kimono','album':short},
+      });
+      app.main();await tester.pumpAndSettle();
+      final manage=find.text(app.tr('Manage'));
+      await tester.ensureVisible(manage);await tester.pumpAndSettle();
+      await tester.tap(manage.hitTestable());await tester.pumpAndSettle();
+      final longChip=find.widgetWithText(FilterChip,name);
+      final shortChip=find.widgetWithText(FilterChip,short);
+      final grid=find.byKey(const ValueKey('manage-project-grid'));
+      expect(longChip,findsOneWidget);
+      expect(tester.getSize(longChip).width,lessThanOrEqualTo(width*.67),
+        reason:'One album must not consume the entire horizontal strip.');
+      await tester.ensureVisible(longChip);await tester.pumpAndSettle();
+      expect(longChip.hitTestable(),findsOneWidget);
+      expect(find.byTooltip(name),findsOneWidget);
+      await tester.longPress(longChip);await tester.pumpAndSettle();
+      expect(find.text(name),findsNWidgets(2),reason:'Long press reveals the complete album name.');
+      expect(tester.widget<FilterChip>(longChip).selected,isFalse);
+      await tester.pump(const Duration(seconds:2));await tester.pumpAndSettle();
+      await tester.tap(longChip);await tester.pumpAndSettle();
+      expect(tester.widget<FilterChip>(longChip).selected,isTrue);
+      expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,1);
+      expect(find.byKey(const ValueKey('manage-project-a')).hitTestable(),findsOneWidget);
+      if(shortChip.evaluate().isEmpty)await tester.scrollUntilVisible(shortChip,100,
+        scrollable:find.descendant(of:find.byType(ListView),matching:find.byType(Scrollable)).first);
+      await tester.ensureVisible(shortChip);await tester.pumpAndSettle();
+      await tester.tap(shortChip.hitTestable());await tester.pumpAndSettle();
+      expect(tester.widget<FilterChip>(shortChip).selected,isTrue);
+      expect(find.byKey(const ValueKey('manage-project-b')).hitTestable(),findsOneWidget);
+      expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,1);
+      expect(calls.where((c)=>['projectTags','openProject','removeProject'].contains(c.method)),isEmpty);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
+  testWidgets('Manage opens a searched project before re-reading library index',(tester)async{
+    size(tester,const Size(393,851));mock(count:90,lazyProjects:true);app.main();await tester.pumpAndSettle();
+    int lists()=>calls.where((c)=>c.method=='projects').length;
+    expect(lists(),1);
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),'Illustration 90');await tester.pumpAndSettle();
+    final tile=find.byKey(const ValueKey('manage-project-p89'));
+    final artwork=find.descendant(of:tile,matching:find.byType(Image));
+    await tester.tap(artwork);await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='openProject').map((c)=>c.arguments),['p89']);
+    expect(lists(),1,reason:'Do not scan 90 project records on the critical path into the editor.');
+    await tester.tap(find.byTooltip('Home'));await tester.pumpAndSettle();
+    expect(lists(),2,reason:'Refresh on return after the edit instead.');
+    expect(find.text('90 projects'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Manage opening failure refreshes only after cancelled retry',(tester)async{
+    size(tester,const Size(393,851));mock(count:20,projectReadFailure:'throw',failProjectListCall:2);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    final tile=find.byKey(const ValueKey('manage-project-a'));
+    await tester.tap(find.descendant(of:tile,matching:find.byType(Image)));await tester.pumpAndSettle();
+    expect(find.text('Could not open project'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='projects').length,1,
+      reason:'Opening the selected project is the first native operation.');
+    await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='projects').length,2);
+    expect(find.text('Could not load projects'),findsOneWidget);
+    await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+    expect(find.text('20 projects'),findsOneWidget);
+    expect(tester.widget<Semantics>(find.byKey(const ValueKey('home-open-project-a'))).properties.enabled,isTrue);
+    expect(calls.where((c)=>['removeProject','saveProject'].contains(c.method)),isEmpty);
+    expect(tester.takeException(),isNull);
+  });
+
+  for(final code in ['en','ar','ja']){
+    testWidgets('Saved library status remains readable in compact windows ($code)',(tester)async{
+      var names=<String>[];
+      size(tester,const Size(393,851),scale:1);
+      mock(code:code,hardware:'other',savedNames:(_)=>List.of(names),failListCall:3);
+      app.main();await tester.pumpAndSettle();
+      final sent=find.byKey(const ValueKey('home-sent'));
+      await tester.ensureVisible(sent);await tester.tap(sent);await tester.pumpAndSettle();
+      final all=find.text(app.tr('View all'));
+      await tester.ensureVisible(all);await tester.tap(all.hitTestable());await tester.pumpAndSettle();
+      expect(find.text(app.tr('No sent photos yet')),findsOneWidget);
+      // A phone in split-screen or a compact landscape window.
+      tester.view.physicalSize=code=='ja'?const Size(851,275):const Size(393,265);
+      tester.platformDispatcher.textScaleFactorTestValue=2.2;
+      await tester.pumpAndSettle();
+      expect(tester.takeException(),isNull,reason:'The empty-library explanation must not overflow.');
+      final detail=find.text(app.tr('Shared images are not added to Sent. Save a prepared photo to Favourites for quick access.'));
+      expect(detail,findsOneWidget);
+      await tester.ensureVisible(detail);await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip(app.tr('Refresh photos')));await tester.pumpAndSettle();
+      expect(find.text(app.tr('Could not load photos')),findsOneWidget);
+      expect(tester.takeException(),isNull,reason:'The retry action must be accessible at large text sizes.');
+      final retry=find.text(app.tr('Retry'));
+      await tester.ensureVisible(retry);await tester.pumpAndSettle();
+      expect(retry.hitTestable(),findsOneWidget);
+      names=['new.e13'];
+      await tester.tap(retry);
+      tester.view.physicalSize=const Size(393,851);
+      tester.platformDispatcher.textScaleFactorTestValue=1;
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('saved-library-photo-new.e13')),findsOneWidget);
+      expect(calls.where((c)=>c.method=='saved'||c.method=='remove'),isEmpty);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
+  for(final manage in [true,false]){
+    testWidgets('Full library keeps the browsed row during rotation (Manage: $manage)',(tester)async{
+      size(tester,const Size(393,851));mock(count:90,savedCount:90);app.main();await tester.pumpAndSettle();
+      if(manage){
+        await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('manage-projects-scope')));await tester.pumpAndSettle();
+      }else{
+        await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+        await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+      }
+      final grid=find.byKey(ValueKey(manage?'manage-project-grid':'saved-library-grid'));
+      final anchor=find.byKey(ValueKey(manage?'manage-project-p40':'saved-library-photo-f40.e13'));
+      ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(
+        of:grid,matching:find.byType(Scrollable)).first).position;
+      SliverGridDelegateWithFixedCrossAxisCount geometry()=>
+        tester.widget<GridView>(grid).gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      final initial=geometry();
+      final initialStride=initial.mainAxisExtent!+initial.mainAxisSpacing;
+      position().jumpTo((40~/initial.crossAxisCount+.08)*initialStride);
+      await tester.pumpAndSettle();
+      expect(anchor.hitTestable(),findsOneWidget);
+      tester.view.physicalSize=const Size(851,393);
+      await tester.pumpAndSettle();
+      expect(anchor.hitTestable(),findsOneWidget,reason:'Rotation must not jump to an unrelated artwork.');
+      final rotated=geometry();
+      expect(position().pixels,closeTo((40~/rotated.crossAxisCount+.08)*(rotated.mainAxisExtent!+rotated.mainAxisSpacing),1));
+      tester.view.physicalSize=const Size(393,851);
+      await tester.pumpAndSettle();
+      expect(anchor.hitTestable(),findsOneWidget);
+      expect(position().pixels,closeTo((40~/initial.crossAxisCount+.08)*initialStride,1));
+      tester.platformDispatcher.textScaleFactorTestValue=1.8;
+      await tester.pumpAndSettle();
+      final enlarged=geometry();
+      expect(anchor.hitTestable(),findsOneWidget,reason:'Changing text size should also retain the browsed item.');
+      expect(position().pixels,closeTo((40~/enlarged.crossAxisCount+.08)*(enlarged.mainAxisExtent!+enlarged.mainAxisSpacing),1));
+      await tester.tap(find.byTooltip('Back to top'));await tester.pumpAndSettle();
+      expect(position().pixels,0);
+      expect(calls.where((c)=>['openProject','saved','removeProject','remove'].contains(c.method)),isEmpty);
+      expect(tester.takeException(),isNull);
+    });
+  }
 
 }

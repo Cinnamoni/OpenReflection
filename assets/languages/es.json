@@ -3,6 +3,7 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Back to top": "Volver arriba",
     "Illustrated beginner guides": "Guías ilustradas para principiantes",
     "Step by step": "Paso a paso",
     "Good to know": "Conviene saber",
