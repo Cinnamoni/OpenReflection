@@ -705,6 +705,8 @@ void main(){
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last,old);
     debugPrint('Looks save, thumbnail, inspection, apply, crop, undo passed');
+    final autoRoom=find.byKey(const ValueKey('operation-room'));
+    expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,0);
     pauseAuto=true;
     await tester.tap(find.text('Auto'));
     await tester.pump();
@@ -712,6 +714,7 @@ void main(){
     expect(find.text('Comparing profiles'),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-progress')),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-outline')),findsOneWidget);
+    expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,1);
     expect(find.byKey(const ValueKey('auto-percent')),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
     await tester.tap(find.byTooltip('Cancel Auto'));
@@ -722,6 +725,7 @@ void main(){
     expect(find.text('Compare'),findsNothing);
     expect(find.byKey(const ValueKey('auto-progress')),findsNothing);
     expect(find.byKey(const ValueKey('auto-outline')),findsNothing);
+    expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,0);
     expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
     scored.clear();
     await tap('Auto');
@@ -1072,4 +1076,5 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 }
+
 

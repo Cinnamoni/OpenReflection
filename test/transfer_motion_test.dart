@@ -181,6 +181,8 @@ void main() {
     await tester.pumpAndSettle();
     final art = find.byKey(const ValueKey('transfer-artwork'));
     final artBounds = tester.getRect(art);
+    final room = find.byKey(const ValueKey('operation-room'));
+    expect(tester.widget<AnimatedOpacity>(room).opacity, 0);
     final dockBounds =
         tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock')));
     await tester.tap(find.text('Send to Skipper'));
@@ -207,6 +209,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 180));
     await tester.pump();
     expect(fraction(), closeTo(.5, .001));
+    expect(tester.widget<AnimatedOpacity>(room).opacity, 1);
     expect(find.text('50%'), findsOneWidget);
     expect(tester.getRect(art), artBounds);
     expect(tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock'))),
@@ -229,6 +232,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 180));
     await tester.pumpAndSettle();
     expect(fraction(), 1);
+    expect(tester.widget<AnimatedOpacity>(room).opacity, 0);
     expect(tester.getRect(art), artBounds);
     expect(tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock'))),
         dockBounds);
@@ -381,3 +385,4 @@ void main() {
     });
   }
 }
+

@@ -86,6 +86,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('progress and sweep match elapsed time at different FPS',
+      (tester) async {
+    // Each cadence totals exactly 100 ms, including irregular dropped frames.
+    const cadences = <List<int>>[
+      [33333, 33333, 33334], // 30 FPS
+      [16667, 16667, 16666, 16667, 16667, 16666], // 60 FPS
+      [8333, 8333, 8334, 8333, 8333, 8334,
+       8333, 8333, 8334, 8333, 8333, 8334], // 120 FPS
+      [9000, 37000, 4000, 50000], // irregular
+    ];
+    double? expectedProgress, expectedFlow;
+    for (final cadence in cadences) {
+      double? fraction;
+      late StateSetter update;
+      late app.AutoProgressVisuals visuals;
+      await tester.pumpWidget(MaterialApp(home: Scaffold(
+        body: StatefulBuilder(builder: (context, setState) {
+          update = setState;
+          return app.AutoProgressMotion(active: true, run: 1,
+            fraction: fraction, conserve: false, builder: (_, v) {
+              visuals = v;
+              return const SizedBox.shrink();
+            });
+        }),
+      )));
+      await tester.pump();
+      for (final us in cadence) {
+        await tester.pump(Duration(microseconds: us));
+      }
+      expectedFlow ??= visuals.flow.value;
+      expect(visuals.flow.value, closeTo(expectedFlow, .001));
+      expect(visuals.flow.value, closeTo(.0625, .001));
+
+      update(() => fraction = .8);
+      await tester.pump();
+      for (final us in cadence) {
+        await tester.pump(Duration(microseconds: us));
+      }
+      expectedProgress ??= visuals.progress.value;
+      expect(visuals.progress.value, closeTo(expectedProgress, .001));
+      expect(visuals.progress.value, greaterThan(0));
+      expect(visuals.progress.value, lessThan(.8));
+      for (final us in cadence) {
+        await tester.pump(Duration(microseconds: us));
+      }
+      expect(visuals.progress.value, closeTo(.8, .001));
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   for (final setting in ['reduced motion', 'power saving', 'ticker disabled']) {
     testWidgets('Auto uses static progress with $setting', (tester) async {
       double? fraction;
@@ -158,3 +208,4 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+
