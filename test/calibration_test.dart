@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {await app.loadLanguagePacks();});
   testWidgets('Professional calibration accepts two matching full sheets before installation',(tester) async {
     tester.view.physicalSize=const Size(390,844);
     tester.view.devicePixelRatio=1;

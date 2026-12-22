@@ -2,9 +2,10 @@
 part of 'main.dart';
 
 class _HelpText {
-  final String en,nb;
-  const _HelpText(this.en,this.nb);
-  String get current=>norwegian?nb:en;
+  final String en;
+  const _HelpText(this.en);
+  String get current=>tr(en);
+  Iterable<String> get searchable=>translationsOf(en);
 }
 class _HelpPanel {
   final _HelpText label;
@@ -16,6 +17,8 @@ class _HelpStep {
   final _HelpText title,body;
   const _HelpStep(this.title,this.body);
 }
+// All installed languages remain searchable; normalise each immutable guide once.
+final _helpSearchIndex=<String,String>{};
 class _HelpGuide {
   final String id;
   final _HelpText title,summary,tip;
@@ -26,14 +29,12 @@ class _HelpGuide {
   const _HelpGuide(this.id,this.title,this.summary,this.icon,this.panels,this.steps,this.tip,
     {this.warning=false});
   bool matches(String query){
-    String normal(String s)=>s.toLowerCase().replaceAll('colour','color')
-      .replaceAll(RegExp(r'[^a-z0-9æøåé]+'),' ').trim();
-    final text=normal([
-      title.en,title.nb,summary.en,summary.nb,tip.en,tip.nb,
-      for(final step in steps)...[step.title.en,step.title.nb,step.body.en,step.body.nb],
-      for(final panel in panels)...[panel.label.en,panel.label.nb],
-    ].join(' '));
-    return normal(query).split(RegExp(r'\s+')).every(text.contains);
+    final text=_helpSearchIndex.putIfAbsent(id,()=>normalizedLanguageSearch([
+      ...title.searchable,...summary.searchable,...tip.searchable,
+      for(final step in steps)...[...step.title.searchable,...step.body.searchable],
+      for(final panel in panels)...panel.label.searchable,
+    ].join(' ')));
+    return normalizedLanguageSearch(query).split(RegExp(r'\s+')).every(text.contains);
   }
 }
 class _HelpGroup {

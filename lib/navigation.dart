@@ -173,7 +173,7 @@ extension _Navigation on _StudioState {
 
   Widget sectionBar()=>LayoutBuilder(builder:(ctx,box){
     final labelHeight=MediaQuery.textScalerOf(ctx).scale(14);
-    final wide=box.maxWidth<335||labelHeight>14.5||norwegian;
+    final wide=box.maxWidth<335||labelHeight>14.5||currentLanguage.code!='en';
     double width(String key){
       if(wide)return math.max(94.0,labelHeight*6.4);
       if(proEdit)return box.maxWidth/5;

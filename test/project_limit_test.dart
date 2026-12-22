@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {await app.loadLanguagePacks();});
   testWidgets('Project retention is opt-in, validated and persisted without deleting on change',(tester)async{
     tester.view.physicalSize=const Size(390,844);
     tester.view.devicePixelRatio=1;

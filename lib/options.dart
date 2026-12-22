@@ -210,7 +210,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             future:image,builder:(_,snapshot){
               final bytes=snapshot.data??cache[id];
               if(bytes==null&&snapshot.connectionState==ConnectionState.done){
-                return const Center(child:Text('Preview unavailable'));
+                return Center(child:Text(tr('Preview unavailable')));
               }
               return Stack(fit:StackFit.expand,children:[
                 if(bytes!=null)InteractiveViewer(maxScale:8,child:Image.memory(bytes,
@@ -221,8 +221,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             }))),
           const SizedBox(height:14),
           Row(children:[
-            Expanded(child:TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Back'))),
-            Expanded(child:FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('Apply'))),
+            Expanded(child:TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Back')))),
+            Expanded(child:FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply')))),
           ]),
         ]))));
     inspecting=false;
@@ -241,7 +241,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     try{
       await widget.shelf!.save();
     }on PlatformException{
-      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Could not save favourites')));
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('Could not save favourites'))));
     }
   }
   void filter(String value){
@@ -305,7 +305,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             ]),
         ]),
         if(looks)TextButton.icon(onPressed:()=>Navigator.pop(context,-1),
-          icon:const Icon(Icons.add_circle_outline),label:const Text('Save current look')),
+          icon:const Icon(Icons.add_circle_outline),label:Text(tr('Save current look'))),
         if(!compact&&list.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),
           child:Align(alignment:Alignment.centerLeft,child:Text(tr('Tap to apply · Hold to enlarge'),
             style:Theme.of(context).textTheme.bodySmall))),

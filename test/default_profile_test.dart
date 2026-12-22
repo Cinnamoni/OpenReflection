@@ -14,6 +14,8 @@ Map<String,dynamic> catalog(){
 }
 
 void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {await app.loadLanguagePacks();});
   test('Fresh images use the complete Skipper Balanced recipe',(){
     final c=catalog();
     final profile=app.preferredOpeningProfile({});

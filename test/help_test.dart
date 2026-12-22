@@ -6,6 +6,8 @@ import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {await app.loadLanguagePacks();});
+  TestWidgetsFlutterBinding.ensureInitialized();
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final calls=<MethodCall>[];
   void mockSettings(){
@@ -95,6 +97,21 @@ void main(){
     expect(troubleshoot,findsOneWidget);expect(wizard,findsNothing);
     await tester.enterText(search,'laste inn valgt bilde på nytt');await tester.pumpAndSettle();
     expect(troubleshoot,findsOneWidget);
+    await tester.enterText(search,'fine-grained GitHub token');await tester.pumpAndSettle();
+    final updates=find.byKey(const ValueKey('help-guide-updates'));
+    expect(updates,findsOneWidget);expect(troubleshoot,findsNothing);
+    await tester.enterText(search,'finmasket GitHub-token');await tester.pumpAndSettle();
+    expect(updates,findsOneWidget);
+    await tester.enterText(search,'blends the pigment dots');await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('help-guide-saved')),findsOneWidget);
+    // Search uses Unicode text, so non-Latin queries must not become empty or match everything.
+    app.selectAppLanguage('zh');
+    await tester.enterText(search,app.tr('Updates and protecting your work'));await tester.pumpAndSettle();
+    expect(updates,findsOneWidget);expect(find.byKey(const ValueKey('help-guide-first')),findsNothing);
+    app.selectAppLanguage('ar');
+    await tester.enterText(search,app.tr('Dithering and smooth gradients'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('help-guide-dither')),findsOneWidget);
+    app.selectAppLanguage('en');
     await tester.enterText(search,'xyznonexistent');await tester.pumpAndSettle();
     expect(find.text('No matching help guides'),findsOneWidget);
     await tester.tap(find.byTooltip('Clear search'));await tester.pumpAndSettle();

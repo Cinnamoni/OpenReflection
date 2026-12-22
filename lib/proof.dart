@@ -52,7 +52,7 @@ class _ProofPairState extends State<_ProofPair>{
     scale:zoom,child:frame.image()));
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:Text(tr('Compare')),actions:[
-      IconButton(tooltip:'Reset zoom',onPressed:()=>setState((){pan=Offset.zero;zoom=1;split=.5;}),
+      IconButton(tooltip:tr('Reset zoom'),onPressed:()=>setState((){pan=Offset.zero;zoom=1;split=.5;}),
         icon:const Icon(Icons.zoom_out_map))]),
     body:SafeArea(child:Column(children:[
       if(widget.header!=null)widget.header!,
@@ -94,7 +94,7 @@ class _ProofPairState extends State<_ProofPair>{
         ]));
       })))),
       Padding(padding:const EdgeInsets.symmetric(vertical:8),
-        child:Text('Drag to compare · Pinch to zoom · Double-tap for 1:1',textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
+        child:Text(tr('Drag to compare · Pinch to zoom · Double-tap for 1:1'),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
       if(widget.details!=null)widget.details!,
       Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Row(children:[
         for(int i=0;i<2;i++)Expanded(child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
@@ -158,37 +158,37 @@ class _MixerState extends State<_Mixer>{
     final key='mix${band*3+axis}';
     final value=(edit[key]??0).toDouble(),limit=axis==0?60.0:100.0;
     return SizedBox(height:44,child:Row(children:[
-      SizedBox(width:94,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(name))),
+      SizedBox(width:94,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(tr(name)))),
       Expanded(child:Slider(value:value,min:-limit,max:limit,label:value.round().toString(),
         onChanged:(v)=>setState((){edit[key]=v.round();refresh();}))),
       SizedBox(width:40,child:Text("${value.round()}${axis==0?'°':''}",textAlign:TextAlign.end)),
     ]));
   }
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:const Text('Mixer'),actions:[
-      TextButton(onPressed:()=>Navigator.pop(context,edit),child:const Text('Apply'))]),
+    appBar:AppBar(title:Text(tr('Mixer')),actions:[
+      TextButton(onPressed:()=>Navigator.pop(context,edit),child:Text(tr('Apply')))]),
     body:SafeArea(child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box)=>
         GestureDetector(onTapUp:(s)=>sample(s.localPosition,box.biggest),
-          child:failed?TextButton(onPressed:()=>setState(refresh),child:const Text('Retry preview')):
+          child:failed?TextButton(onPressed:()=>setState(refresh),child:Text(tr('Retry preview'))):
             image==null?const Center(child:CircularProgressIndicator()):
               Image.memory(image!,fit:BoxFit.fill,gaplessPlayback:true)))))),
       SizedBox(height:3,child:loading?const LinearProgressIndicator():null),
       ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.49),
         child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(14,4,14,8),child:Column(children:[
-          Text(warn?'Pink stripes show estimated out-of-gamut colours':'Tap the photo to select a colour',
+          Text(tr(warn?'Pink stripes show estimated out-of-gamut colours':'Tap the photo to select a colour'),
             textAlign:TextAlign.center,style:TextStyle(fontSize:13,color:_secondaryText)),
           SizedBox(height:54,child:ListView.builder(controller:scroll,scrollDirection:Axis.horizontal,
             itemExtent:56,itemCount:labels.length,itemBuilder:(_,i)=>Semantics(selected:i==band,
-              child:IconButton(tooltip:labels[i],onPressed:()=>setState(()=>band=i),
+              child:IconButton(tooltip:tr(labels[i]),onPressed:()=>setState(()=>band=i),
                 icon:CircleAvatar(radius:17,backgroundColor:Color(colors[i]),
                   child:i==band?const Icon(Icons.check,color:Colors.black):null))))),
           Row(children:[
             Expanded(child:Text(labels[band],style:const TextStyle(fontWeight:FontWeight.bold))),
-            IconButton(tooltip:'Reset colour',icon:const Icon(Icons.restart_alt),onPressed:()=>setState((){
+            IconButton(tooltip:tr('Reset colour'),icon:const Icon(Icons.restart_alt),onPressed:()=>setState((){
               for(int k=0;k<3;k++)edit['mix${3*band+k}']=0;refresh();
             })),
-            const Text('Gamut'),Switch(value:warn,onChanged:(v)=>setState((){warn=v;refresh();})),
+            Text(tr('Gamut')),Switch(value:warn,onChanged:(v)=>setState((){warn=v;refresh();})),
           ]),
           for(int k=0;k<3;k++)slider(k),
         ]))),

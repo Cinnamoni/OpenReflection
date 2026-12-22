@@ -6,6 +6,7 @@ import 'package:openreflection_flutter/main.dart' as app;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {await app.loadLanguagePacks();});
   final flight = find.byKey(const ValueKey('startup-flight'));
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;

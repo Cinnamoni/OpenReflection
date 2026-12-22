@@ -266,7 +266,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
   Future<void> prune()=>bridge.invokeMethod<void>('collageKeep',[for(final photo in model.photos)photo.id]);
   Future<void> pick(String mode)async{
     if(busy)return;
-    update((){busy=true;status='Opening photos…';});
+    update((){busy=true;status=tr('Opening photos…');});
     final fresh=<_Photo>[];
     try{
       final items=await bridge.invokeMethod<List>('photos',mode!='Replace');
@@ -309,13 +309,13 @@ class _LayoutEditorState extends State<LayoutEditor>{
   }
   Future<void> finish()async{
     if(busy||current==null)return;
-    update((){busy=true;status='Preparing collage…';});
+    update((){busy=true;status=tr('Preparing collage…');});
     final full=<ui.Image>[];
     try{
       final frames=model.frames;
       for(int i=0;i<frames.length;i++){
         final p=model.photos[i],rect=frames[i].photo,src=p.crop(rect);
-        update(()=>status='Preparing photo ${i+1} of ${frames.length}');
+        update(()=>status=trFormat('Preparing photo {current} of {total}',{'current':i+1,'total':frames.length}));
         final bytes=await bridge.invokeMethod<Uint8List>('collageCrop',{
           'id':p.id,'scale':p.scale(rect),'left':src.left,'right':src.right,'top':src.top,'bottom':src.bottom,
         });
@@ -415,44 +415,44 @@ class _LayoutEditorState extends State<LayoutEditor>{
   ]);
   Widget cropTools(){
     final p=current;
-    if(p==null)return Center(child:TextButton(onPressed:()=>pick('New'),child:const Text('Choose 2–12 photos')));
+    if(p==null)return Center(child:TextButton(onPressed:()=>pick('New'),child:Text(tr('Choose 2–12 photos'))));
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
       Row(children:[
-        IconButton(tooltip:'Previous position',onPressed:()=>reorder(-1),icon:const Icon(Icons.arrow_back)),
+        IconButton(tooltip:tr('Previous position'),onPressed:()=>reorder(-1),icon:const Icon(Icons.arrow_back)),
         Text('${selected+1} / ${model.count}'),
-        IconButton(tooltip:'Next position',onPressed:()=>reorder(1),icon:const Icon(Icons.arrow_forward)),
+        IconButton(tooltip:tr('Next position'),onPressed:()=>reorder(1),icon:const Icon(Icons.arrow_forward)),
         const Spacer(),
-        IconButton(tooltip:'Replace photo',onPressed:()=>pick('Replace'),icon:const Icon(Icons.swap_horiz)),
-        IconButton(tooltip:'Remove photo',onPressed:model.count>2?remove:null,icon:const Icon(Icons.remove_circle_outline)),
+        IconButton(tooltip:tr('Replace photo'),onPressed:()=>pick('Replace'),icon:const Icon(Icons.swap_horiz)),
+        IconButton(tooltip:tr('Remove photo'),onPressed:model.count>2?remove:null,icon:const Icon(Icons.remove_circle_outline)),
       ]),
       Row(children:[
         const SizedBox(width:12),const Icon(Icons.zoom_in,size:21),
         Expanded(child:Slider(value:p.zoom,min:1,max:5,onChanged:(v)=>update((){
           p.zoom=v;p.focus=p.crop(model.frames[selected].photo).center;
         }))),
-        TextButton(onPressed:()=>update(p.reset),child:const Text('Reset')),
+        TextButton(onPressed:()=>update(p.reset),child:Text(tr('Reset'))),
       ]),
     ]);
   }
   @override Widget build(BuildContext context){
     final empty=current==null;
     return PopScope(canPop:!busy,child:Scaffold(
-      appBar:AppBar(title:const Text('Collage'),actions:[
+      appBar:AppBar(title:Text(tr('Collage')),actions:[
         if(!empty)PopupMenuButton<String>(enabled:!busy,icon:const Icon(Icons.add_photo_alternate_outlined),
           onSelected:pick,itemBuilder:(_)=>[
-            if(model.count<12)const PopupMenuItem(value:'Add',child:Text('Add photos')),
-            const PopupMenuItem(value:'New',child:Text('Replace all photos')),
+            if(model.count<12)PopupMenuItem(value:'Add',child:Text(tr('Add photos'))),
+            PopupMenuItem(value:'New',child:Text(tr('Replace all photos'))),
           ]),
       ]),
       body:SafeArea(child:AbsorbPointer(absorbing:busy,child:Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),
         child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:board()),
           SizedBox(height:46,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-            Flexible(child:Text(busy?status:empty?'Sample layout · Choose photos to begin':
-              'Drag to frame · Pinch to zoom',textAlign:TextAlign.center,
+            Flexible(child:Text(busy?status:tr(empty?'Sample layout · Choose photos to begin':
+              'Drag to frame · Pinch to zoom'),textAlign:TextAlign.center,
               style:TextStyle(fontSize:13,color:_secondaryText))),
             if(model.style>=8)TextButton.icon(icon:const Icon(Icons.shuffle,size:18),
-              onPressed:()=>update(()=>model.seed++),label:const Text('Shuffle')),
+              onPressed:()=>update(()=>model.seed++),label:Text(tr('Shuffle'))),
           ])),
           Material(color:surface,borderRadius:BorderRadius.circular(24),clipBehavior:Clip.antiAlias,
             child:Column(children:[
@@ -463,7 +463,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
                   child:SizedBox(height:62,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
                     Icon([Icons.dashboard_outlined,Icons.crop,Icons.space_bar,Icons.palette_outlined][i],
                       color:i==tab?_accentInk:_secondaryText,size:21),
-                    const SizedBox(height:3),Text(['Layout','Photo','Spacing','Paper'][i],
+                    const SizedBox(height:3),Text(tr(['Layout','Photo','Spacing','Paper'][i]),
                       style:TextStyle(color:i==tab?_accentInk:_secondaryText,fontSize:13)),
                   ])))),
               ]),
@@ -471,7 +471,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
           const SizedBox(height:10),
           FilledButton.icon(icon:Icon(empty?Icons.collections_outlined:Icons.arrow_forward),
             onPressed:busy?null:empty?()=>pick('New'):finish,
-            label:Text(empty?'Choose 2–12 photos':'Open in editor')),
+            label:Text(tr(empty?'Choose 2–12 photos':'Open in editor'))),
         ]))))));
   }
 }

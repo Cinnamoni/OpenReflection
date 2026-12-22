@@ -11,7 +11,7 @@
 <uses-feature android:name="android.hardware.camera" android:required="false"/>
 <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
 <uses-feature android:name="android.hardware.bluetooth_le" android:required="true"/>
-<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:label="OpenReflection" android:theme="@style/StudioTheme">
+<application android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher" android:allowBackup="false" android:supportsRtl="true" android:label="OpenReflection" android:theme="@style/StudioTheme">
 <provider android:name="org.openreflection.handoff.Capture" android:authorities="org.openreflection.hybrid.capture" android:exported="false" android:grantUriPermissions="true"/>
 <provider android:name="org.openreflection.handoff.UpdateApkProvider" android:authorities="org.openreflection.hybrid.updates" android:exported="false" android:grantUriPermissions="true"/>
 <provider android:name="org.openreflection.handoff.ShareImageProvider" android:authorities="org.openreflection.hybrid.share" android:exported="false" android:grantUriPermissions="true"/>

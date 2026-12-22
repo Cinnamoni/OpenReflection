@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {await app.loadLanguagePacks();});
   test('All experimental modes occupy their own collection and remain searchable',(){
     for(final name in app.experimentalDithers){
       expect(app.collectionFor('Dither',name),'Experimental');
