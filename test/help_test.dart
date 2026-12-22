@@ -90,6 +90,11 @@ void main(){
     expect(tester.widget<TextField>(search).controller!.text,'patch detection');
     await tester.enterText(search,'feltgjenkjenning');await tester.pumpAndSettle();
     expect(wizard,findsOneWidget);
+    await tester.enterText(search,'loading the selected image again');await tester.pumpAndSettle();
+    final troubleshoot=find.byKey(const ValueKey('help-guide-troubleshoot'));
+    expect(troubleshoot,findsOneWidget);expect(wizard,findsNothing);
+    await tester.enterText(search,'laste inn valgt bilde på nytt');await tester.pumpAndSettle();
+    expect(troubleshoot,findsOneWidget);
     await tester.enterText(search,'xyznonexistent');await tester.pumpAndSettle();
     expect(find.text('No matching help guides'),findsOneWidget);
     await tester.tap(find.byTooltip('Clear search'));await tester.pumpAndSettle();
