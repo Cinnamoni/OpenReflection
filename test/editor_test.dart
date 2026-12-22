@@ -470,7 +470,7 @@ void main(){
     final closedProofs=<String>[];
     final scored=<Map>[];
     final pausedScore=Completer<double>();
-    bool pauseAuto=false;
+    bool pauseAuto=false,failAutoRender=false;
     var savedLooks='{}',shelf='{}';
     Map last={};
     int finals=0;
@@ -525,7 +525,7 @@ void main(){
             if(risky)return score(m['previewWidth']==300?98.4:95.0,.99);
             return score(65.0,.5);
           case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Standard','Brightness':title=='Contours'?8:4}];
-          case 'render':last=call.arguments;finals++;return texture(1200);
+          case 'render':last=call.arguments;finals++;return failAutoRender?null:texture(1200);
           case 'send':sent=true;sends++;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
         }
         return null;
@@ -793,6 +793,19 @@ void main(){
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last,old);
     expect(sent,false);
+    failAutoRender=true;
+    await tap('Auto');
+    await tester.pump(const Duration(seconds:2));
+    await tester.pumpAndSettle();
+    expect(find.text('Retry preview'),findsOneWidget);
+    expect(find.text('Compare'),findsOneWidget);
+    expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
+    failAutoRender=false;
+    await tester.tap(find.byTooltip('Undo'));
+    await tester.pumpAndSettle();
+    expect(last,old);
+    await tester.pump(const Duration(seconds:5));
+    await tester.pumpAndSettle();
     debugPrint('Auto, alternatives and undo passed');
     for(final text in ['Classic','Anime Classic','Colours','Uncalibrated','Prism 6']){
       await tap(text);

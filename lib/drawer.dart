@@ -106,7 +106,7 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
         SizedBox(height:6,child:analysing?Center(child:_OperationFade(
           key:ValueKey('auto-progress-$autoRun'),animate:motion.animate,
           child:motion.bar(key:const ValueKey('auto-progress'),label:tr('Auto progress'),
-            value:autoWidth==0?tr('Analysing colours'):'${(progress.clamp(0.0,1.0)*100).floor()}%'))):
+            value:autoWidth==0?tr('Analysing colours'):'$autoProgressPercent%'))):
           busy||picking?LinearProgressIndicator(value:_motionEnabled(ctx)&&!economy?null:0.0,semanticsLabel:tr('Rendering preview')):null),
       ])),
       Align(alignment:Alignment.bottomCenter,child:AnimatedContainer(

@@ -251,10 +251,11 @@ extension _AutoUI on _StudioState {
   double autoPanelHeight(BuildContext ctx) =>
       math.max(56.0,MediaQuery.textScalerOf(ctx).scale(15)*3.8);
 
+  int get autoProgressPercent => (progress.clamp(0.0,1.0)*100+1e-9).floor();
+
   Widget autoStatus(AutoProgressVisuals motion){
     final stage=tr(autoWidth==0?'Analysing colours':autoWidth==150?'Comparing profiles':
         autoWidth==300?'Testing ink patterns':autoWidth==600?'Refining results':'Verifying finalists');
-    final percent=(progress.clamp(0.0,1.0)*100).floor();
     return SizedBox(height:autoPanelHeight(context),child:Row(children:[
       const SizedBox(width:8),
       SizedBox.square(dimension:22,child:Icon(Icons.auto_awesome_outlined,
@@ -262,16 +263,16 @@ extension _AutoUI on _StudioState {
       const SizedBox(width:8),
       Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,
         crossAxisAlignment:CrossAxisAlignment.start,children:[
-          Semantics(liveRegion:true,child:_OperationFade(
+          Flexible(child:Semantics(liveRegion:true,child:_OperationFade(
             key:ValueKey(stage),animate:motion.animate,
             child:Text(stage,maxLines:2,overflow:TextOverflow.ellipsis,
-              style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700)))),
+              style:const TextStyle(fontSize:15,height:1.2,fontWeight:FontWeight.w700))))),
           if(autoWidth!=0)Text('$autoStep / $autoCount',maxLines:1,
-            overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall),
+            overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall?.copyWith(height:1.2)),
         ])),
       const SizedBox(width:8),
       // Announce the actual value from the bar's semantics, not twice.
-      ExcludeSemantics(child:Text(autoWidth==0?'—':'$percent%',
+      ExcludeSemantics(child:Text(autoWidth==0?'—':'$autoProgressPercent%',
         key:const ValueKey('auto-percent'),style:TextStyle(color:_accentInk,
           fontSize:18,fontWeight:FontWeight.w600,
           fontFeatures:const [ui.FontFeature.tabularFigures()]))),
@@ -290,7 +291,7 @@ extension _AutoUI on _StudioState {
       child:SizedBox(height:autoPanelHeight(context),
         child:Row(children:[
           const SizedBox(width:10),
-          SizedBox.square(dimension:22,child:!busy&&autoCompletedRun==autoRun
+          SizedBox.square(dimension:22,child:!busy&&!failed&&autoCompletedRun==autoRun
             ?_OperationCheck(key:const ValueKey('auto-complete'),color:_accentInk,
                 animate:motion.animate,size:22)
             :Icon(Icons.auto_awesome_outlined,color:_accentInk,size:18)),

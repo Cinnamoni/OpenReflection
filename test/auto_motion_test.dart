@@ -11,7 +11,6 @@ void main() {
     late app.AutoProgressVisuals visuals;
     var builds = 0;
     final semantics = tester.ensureSemantics();
-    addTearDown(semantics.dispose);
     await tester.pumpWidget(MaterialApp(home: Scaffold(
       body: StatefulBuilder(builder: (context, setState) {
         update = setState;
@@ -32,7 +31,11 @@ void main() {
     expect(visuals.indeterminate, isTrue);
     expect(visuals.progress.value, 0);
     expect(tester.getSize(find.byKey(const ValueKey('bar'))).height, 5);
-    expect(find.bySemanticsLabel('Auto progress'), findsOneWidget);
+    try {
+      expect(find.bySemanticsLabel('Auto progress'), findsOneWidget);
+    } finally {
+      semantics.dispose();
+    }
     final initialBuilds = builds;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
