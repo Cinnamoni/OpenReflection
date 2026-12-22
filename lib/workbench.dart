@@ -322,6 +322,9 @@ extension _Workbench on _StudioState {
         final cache=homeSavedCaches[homeShelf-1],revision=savedShelfVersion;
         await openPage<void>(context,LibraryGrid(homeShelf==1,otherDevice:hardware=='other',
           warmPreviews:()=>cache.warmPreviews(revision),
+          onListLoaded:(files){
+            if(mounted&&savedShelfVersion==revision&&cache.reconcile(revision,files))setState((){});
+          },
           onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
       }:null,child:Text(tr('View all')));
     final library=<Widget>[
@@ -336,7 +339,7 @@ extension _Workbench on _StudioState {
           }),
         const SizedBox(height:10),
         if(homeShelf!=0)
-          _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion'),
+          _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion-${homeSavedCaches[homeShelf-1].indexVersion}'),
             stars:homeShelf==1,otherDevice:hardware=='other',tileWidth:tileWidth,enabled:enabled,bookmark:homeBookmarks[homeShelf],
             cache:homeSavedCaches[homeShelf-1],revision:savedShelfVersion,
             onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))

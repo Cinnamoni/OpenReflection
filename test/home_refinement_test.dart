@@ -14,7 +14,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
+  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
     calls.clear();
     var currentCode=code??(nb?'nb':'en');
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
@@ -98,6 +98,7 @@ void main(){
       if(call.method=='list'){
         lists++;if(lists==failListCall)throw PlatformException(code:'list_failed');
         if(savedResponse!=null)return savedResponse.future;
+        if(savedNames!=null)return savedNames(call.arguments==true);
         final files=!saved?<String>[]:savedCount==2?
           (call.arguments==true?['a.e13','b.e13']:['c.e13','d.e13']):
           [for(int i=0;i<savedCount;i++)'${call.arguments==true?'f':'s'}$i.e13'];
@@ -1366,6 +1367,71 @@ void main(){
     expect(position().pixels,closeTo(offset,1));
     await tester.tap(previous);await tester.pumpAndSettle();
     expect(tester.widget<Text>(range).data,'1–2 / 20');
+    expect(tester.takeException(),isNull);
+  });
+
+  for(final stars in [true,false]){
+    for(final duringRefresh in [false,true]){
+      testWidgets('Home receives current saved index without duplicate reads: $stars/$duringRefresh',(tester)async{
+        var names=['old.e13','keep.e13','third.e13'];
+        size(tester,const Size(390,844));
+        mock(savedNames:(_)=>List.of(names));app.main();await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(stars?'home-favourites':'home-sent')));await tester.pumpAndSettle();
+        final old=find.byKey(const ValueKey('home-saved-photo-old.e13'));
+        final fresh=find.byKey(const ValueKey('home-saved-photo-new.e13'));
+        final keep=find.byKey(const ValueKey('home-saved-photo-keep.e13'));
+        expect(old,findsOneWidget);
+        expect(keep,findsOneWidget);
+        if(!duringRefresh)names=['new.e13','keep.e13','third.e13'];
+        await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+        if(duringRefresh){
+          expect(find.byKey(const ValueKey('saved-library-photo-old.e13')),findsOneWidget);
+          names=['new.e13','keep.e13','third.e13'];
+          await tester.tap(find.byTooltip('Refresh photos'));await tester.pumpAndSettle();
+        }
+        expect(find.byKey(const ValueKey('saved-library-photo-new.e13')),findsOneWidget);
+        expect(find.byKey(const ValueKey('saved-library-photo-old.e13')),findsNothing);
+        final lists=calls.where((c)=>c.method=='list').length;
+        await tester.pageBack();await tester.pumpAndSettle();
+        expect(fresh,findsOneWidget);
+        expect(old,findsNothing);
+        expect(keep,findsOneWidget);
+        expect(calls.where((c)=>c.method=='list').length,lists);
+        expect(calls.where((c)=>c.method=='thumb'&&c.arguments['name']=='keep.e13').length,1);
+        expect(tester.takeException(),isNull);
+      });
+    }
+  }
+  testWidgets('Full library refresh to empty clears old Home photos',(tester)async{
+    var names=['old.e13','keep.e13'];
+    size(tester,const Size(390,844));mock(savedNames:(_)=>List.of(names));
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    names=[];
+    await tester.tap(find.byTooltip('Refresh photos'));await tester.pumpAndSettle();
+    expect(find.text('No favourites yet'),findsOneWidget);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.text('No favourites yet'),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-saved-photo-old.e13')),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Late Home list cannot overwrite a newer full library snapshot',(tester)async{
+    final older=Completer<List<String>>();
+    var reads=0;
+    size(tester,const Size(390,844));
+    mock(savedNames:(_)=>++reads==1?older.future:['new.e13','keep.e13']);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pump();
+    expect(find.byKey(const ValueKey('home-saved-loading')),findsOneWidget);
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('saved-library-photo-new.e13')),findsOneWidget);
+    older.complete(['old.e13','keep.e13']);await tester.pumpAndSettle();
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-saved-photo-new.e13')),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-saved-photo-old.e13')),findsNothing);
+    expect(reads,2);
     expect(tester.takeException(),isNull);
   });
 

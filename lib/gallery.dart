@@ -286,6 +286,7 @@ class _HomeSavedCache {
   final bool stars;
   _HomeSavedCache(this.stars);
   int _revision=-1;
+  int indexVersion=0;
   Future<List<String>>? _names;
   List<String>? resolved;
   final previews=<String,Future<Uint8List?>>{};
@@ -305,6 +306,19 @@ class _HomeSavedCache {
       if(identical(_names,request)){_names=null;resolved=null;}
     }));
     return request;
+  }
+  // The full library already fetched an authoritative index. Adopt it rather
+  // than re-reading native storage or showing stale artwork on returning Home.
+  // Keep successful cached thumbnails for names still present, and let any
+  // superseded request finish without overwriting this newer snapshot.
+  bool reconcile(int revision,List<String> files){
+    if(_revision!=revision||listEquals(resolved,files))return false;
+    final snapshot=List<String>.unmodifiable(files),names=files.toSet();
+    previews.removeWhere((name,_)=>!names.contains(name));
+    ready.removeWhere((name,_)=>!names.contains(name));
+    resolved=snapshot;_names=Future<List<String>>.value(snapshot);
+    indexVersion++;
+    return true;
   }
   Future<List<String>> _read()async{
     final result=await bridge.invokeListMethod<String>('list',stars);

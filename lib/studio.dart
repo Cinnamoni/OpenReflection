@@ -113,7 +113,8 @@ class LibraryGrid extends StatefulWidget{
   final bool stars,otherDevice;
   final VoidCallback? onLibraryChanged;
   final Map<String,Uint8List> Function()? warmPreviews;
-  const LibraryGrid(this.stars,{this.otherDevice=false,this.onLibraryChanged,this.warmPreviews,super.key});
+  final ValueChanged<List<String>>? onListLoaded;
+  const LibraryGrid(this.stars,{this.otherDevice=false,this.onLibraryChanged,this.warmPreviews,this.onListLoaded,super.key});
   @override State<LibraryGrid> createState()=>_LibraryGridState();
 }
 class _LibraryGridState extends State<LibraryGrid>{
@@ -146,11 +147,14 @@ class _LibraryGridState extends State<LibraryGrid>{
     try{
       final result=await bridge.invokeListMethod<String>('list',widget.stars);
       if(result==null)throw StateError('Missing library list');
-      if(mounted)setState((){
-        files=List<String>.of(result);final names=result.toSet();
-        previews.removeWhere((name,_)=>!names.contains(name));
-        warmBytes.removeWhere((name,_)=>!names.contains(name));
-      });
+      if(mounted){
+        setState((){
+          files=List<String>.of(result);final names=result.toSet();
+          previews.removeWhere((name,_)=>!names.contains(name));
+          warmBytes.removeWhere((name,_)=>!names.contains(name));
+        });
+        widget.onListLoaded?.call(result);
+      }
     }catch(_){
       if(mounted){
         setState(()=>listFailed=true);
