@@ -29,6 +29,22 @@ jobs:
           java-version: '17'
       - run: bash scripts/test-java.sh
 
+  flutter-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/audit.py
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
+        with:
+          flutter-version: '3.24.5'
+          cache: true
+          pub-cache: true
+      - run: flutter pub get
+      - run: flutter test --no-pub
+
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -55,7 +71,6 @@ jobs:
           cache: true
           pub-cache: true
       - run: flutter pub get
-      - run: flutter test
       - name: Build and verify Android version
         env:
           GRADLE_OPTS: -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
@@ -63,7 +78,7 @@ jobs:
           OR_VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           set -euo pipefail
-          flutter build apk --release --no-shrink --target-platform android-arm64
+          flutter build apk --no-pub --release --no-shrink --target-platform android-arm64
           cp build/app/outputs/flutter-apk/app-release.apk candidate.apk
           cmp <(unzip -p candidate.apk org/openreflection/handoff/skipper.bin) android/app/src/main/resources/org/openreflection/handoff/skipper.bin
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
@@ -81,7 +96,7 @@ jobs:
             NOTICE.md
             THIRD_PARTY.txt
   sign:
-    needs: [build, java-tests]
+    needs: [build, java-tests, flutter-tests]
     if: github.repository == 'Cinnamoni/OpenReflection' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     env:
@@ -136,7 +151,7 @@ jobs:
             signature.txt
             SHA256SUMS
   publish:
-    needs: [build, java-tests, sign]
+    needs: [build, java-tests, flutter-tests, sign]
     if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
