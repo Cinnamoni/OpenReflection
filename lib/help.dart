@@ -156,16 +156,26 @@ class _HelpVisual extends StatelessWidget{
           panels.length==3&&box.maxWidth>=315&&scale<=1.15?3:2;
         const gap=8.0;
         final width=(box.maxWidth-gap*(columns-1))/columns;
-        return Wrap(spacing:gap,runSpacing:gap,children:[
-          for(final panel in panels)Container(width:width,padding:const EdgeInsets.all(9),
-            decoration:BoxDecoration(color:surface,borderRadius:_panelRadius,border:Border.all(color:_hairline)),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              ExcludeSemantics(child:SizedBox(height:columns==1?118:108,
-                child:panel.art=='icon'?Center(child:Icon(panel.icon,color:_accentInk,size:44)):
-                  CustomPaint(painter:_HelpArt(panel.art,Theme.of(context).colorScheme)))),
-              const SizedBox(height:8),
-              Text(panel.label.current,textAlign:TextAlign.center,style:text.titleSmall),
+        Widget card(_HelpPanel panel)=>Container(padding:const EdgeInsets.all(9),
+          decoration:BoxDecoration(color:surface,borderRadius:_panelRadius,border:Border.all(color:_hairline)),
+          child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            ExcludeSemantics(child:SizedBox(height:columns==1?118:108,
+              child:panel.art=='icon'?Center(child:Icon(panel.icon,color:_accentInk,size:44)):
+                CustomPaint(painter:_HelpArt(panel.art,Theme.of(context).colorScheme)))),
+            const SizedBox(height:8),
+            Text(panel.label.current,textAlign:TextAlign.center,style:text.titleSmall),
+          ]));
+        return Column(children:[
+          for(int start=0;start<panels.length;start+=columns)...[
+            if(start>0)const SizedBox(height:gap),
+            if(columns==1)SizedBox(width:width,child:card(panels[start]))
+            else IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              for(int col=0;col<columns;col++)...[
+                if(col>0)const SizedBox(width:gap),
+                SizedBox(width:width,child:start+col<panels.length?card(panels[start+col]):null),
+              ],
             ])),
+          ],
         ]);
       }),
       const SizedBox(height:7),
