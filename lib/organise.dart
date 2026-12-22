@@ -37,6 +37,11 @@ Widget _projectArtwork(Widget image,bool starred)=>Stack(fit:StackFit.expand,chi
       child:const Padding(padding:EdgeInsets.all(5),child:Icon(Icons.favorite,color:Colors.white,size:14)))))),
 ]);
 
+/// Compact, high-contrast control on artwork, with a separate 48dp touch target.
+Widget _projectActionIcon(IconData icon)=>DecoratedBox(
+  decoration:const BoxDecoration(color:Colors.black87,shape:BoxShape.circle),
+  child:Padding(padding:const EdgeInsets.all(5),child:Icon(icon,size:18,color:Colors.white)));
+
 /// One lazy, bounded thumbnail cache shared by the Home and Manage views.
 /// The index revision prevents old artwork surviving a saved project edit.
 class _ProjectPreviews{
@@ -182,16 +187,15 @@ class _ProjectsPageState extends State<_ProjectsPage>{
             final width=math.max(1.0,box.maxWidth-32);
             const gap=8.0;
             // Preserve the requested four columns in normal phone layouts;
-            // give titles and touch targets extra room at large text sizes.
+            // give touch targets extra room at large text sizes.
             final minimum=math.max(64.0,64*scale);
             final columns=math.max(1,math.min(4,((width+gap)/(minimum+gap)).floor()));
             final tileWidth=(width-gap*(columns-1))/columns;
             final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
-            final footer=62+20*scale;
             return GridView.builder(key:const ValueKey('manage-project-grid'),
               padding:const EdgeInsets.fromLTRB(16,0,16,16),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
-                crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:tileWidth*4/3+footer),
+                crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:math.max(100.0,tileWidth*4/3)),
               itemCount:rows.length,itemBuilder:(_,i){
                 final row=rows[i];final String id=row[0];final fields=info(id);
                 final selected=marked.contains(id);
@@ -201,33 +205,24 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                   shape:RoundedRectangleBorder(borderRadius:_panelRadius,
                     side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
                   clipBehavior:Clip.antiAlias,
-                  child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                    Expanded(child:InkWell(onTap:locked?null:open,onLongPress:locked?null:select,
+                  child:Stack(fit:StackFit.expand,children:[
+                    InkWell(onTap:locked?null:open,onLongPress:locked?null:select,
                       child:Semantics(selected:selected,button:true,label:_projectArtworkLabel(_projectTitle(row,widget.tags),fields['star']==true),
-                        child:ColoredBox(color:_interactive,child:_projectArtwork(widget.previews.image(row,decodeWidth),fields['star']==true))))),
-                    InkWell(onTap:locked?null:open,onLongPress:locked?null:select,child:Padding(
-                      padding:const EdgeInsets.fromLTRB(6,5,6,0),
-                      child:Text(_projectTitle(row,widget.tags),
-                        style:Theme.of(context).textTheme.titleSmall,
-                        maxLines:1,overflow:TextOverflow.ellipsis))),
-                    Row(children:[
-                      Expanded(child:tileWidth>=120?Padding(
-                        padding:const EdgeInsets.only(left:6),
-                        child:Text('${fields["album"]??tr("Unfiled")} · ${(bytes(row)/1048576).toStringAsFixed(1)} MB',
-                          style:Theme.of(context).textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis)):
-                        const SizedBox.shrink()),
-                      if(selected)IconButton(tooltip:tr('Deselect'),onPressed:locked?null:select,
-                        icon:Icon(Icons.check_circle,color:_accentInk))
-                      else PopupMenuButton<String>(tooltip:tr('Project options'),enabled:!locked,onSelected:(s)async{
-                        if(s=='select'){select();return;}
-                        await edit(id,s);
-                      },itemBuilder:(_)=>[
-                        PopupMenuItem(value:'name',child:Text(tr('Rename'))),
-                        PopupMenuItem(value:'album',child:Text(tr('Set album'))),
-                        PopupMenuItem(value:'star',child:Text(tr(fields['star']==true?'Unfavourite':'Favourite'))),
-                        PopupMenuItem(value:'select',child:Text(tr('Select for deletion'))),
-                      ]),
-                    ]),
+                        child:ColoredBox(color:_interactive,child:_projectArtwork(widget.previews.image(row,decodeWidth),fields['star']==true)))),
+                    Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
+                      child:selected?IconButton(tooltip:tr('Deselect'),onPressed:locked?null:select,
+                        icon:_projectActionIcon(Icons.check_circle)):
+                        PopupMenuButton<String>(tooltip:tr('Project options'),enabled:!locked,
+                          icon:_projectActionIcon(Icons.more_vert),
+                          onSelected:(s)async{
+                            if(s=='select'){select();return;}
+                            await edit(id,s);
+                          },itemBuilder:(_)=>[
+                            PopupMenuItem(value:'name',child:Text(tr('Rename'))),
+                            PopupMenuItem(value:'album',child:Text(tr('Set album'))),
+                            PopupMenuItem(value:'star',child:Text(tr(fields['star']==true?'Unfavourite':'Favourite'))),
+                            PopupMenuItem(value:'select',child:Text(tr('Select for deletion'))),
+                          ]))),
                   ]));
               });
           })),

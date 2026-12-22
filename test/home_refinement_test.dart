@@ -122,10 +122,12 @@ void main(){
     }
     final left=tester.getRect(images.first),right=tester.getRect(images.last);
     expect(left.left,lessThan(right.left));expect(right.right,lessThanOrEqualTo(390));
-    // Popup menus are below artworks, not opaque overlays on the images.
-    final menus=find.descendant(of:gallery,matching:find.byTooltip('Project options'));
-    expect(menus,findsNWidgets(2));expect(tester.getTopLeft(menus.first).dy,greaterThanOrEqualTo(left.bottom-4));
-    expect(find.text('Sunflower study'),findsOneWidget);expect(find.text('Pastel kimono'),findsOneWidget);
+    // The small menu is over the artwork, with a full-sized hit target.
+    final menus=find.descendant(of:gallery,matching:find.byType(PopupMenuButton<String>));
+    expect(menus,findsNWidgets(2));
+    expect(tester.getRect(menus.first).bottom,closeTo(left.bottom,1));
+    expect(tester.getSize(menus.first).height,greaterThanOrEqualTo(48));
+    expect(find.text('Sunflower study'),findsNothing);expect(find.text('Pastel kimono'),findsNothing);
     expect(find.byKey(const ValueKey('home-recent-range')),findsNothing);
     expect(tester.takeException(),isNull);
   });
@@ -258,11 +260,11 @@ void main(){
     await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
     await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
     expect(find.text('Could not load projects'),findsOneWidget);
-    expect(find.text('Sunflower study'),findsNothing);
-    expect(find.text('Pastel kimono'),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-open-project-a')),findsNothing);
+    expect(find.byKey(const ValueKey('home-open-project-b')),findsOneWidget);
     await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
     expect(find.text('1 project'),findsOneWidget);
-    expect(find.text('Sunflower study'),findsNothing);
+    expect(find.byKey(const ValueKey('home-open-project-a')),findsNothing);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Manage retains failed deletion selections and removes only confirmed projects',(tester)async{
@@ -281,7 +283,7 @@ void main(){
     expect(calls.where((c)=>c.method=='removeProject').map((c)=>c.arguments).toList(),['a','b']);
     await tester.pageBack();await tester.pumpAndSettle();
     expect(find.text('1 project'),findsOneWidget);
-    expect(find.text('Pastel kimono'),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-open-project-b')),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Metadata-only project index lazily loads and shares thumbnails across Home and Manage',(tester)async{
@@ -319,18 +321,22 @@ void main(){
       matching:find.byType(Scrollable));
     final position=tester.state<ScrollableState>(carousel).position;
     position.jumpTo(position.maxScrollExtent);await tester.pumpAndSettle();
-    expect(find.text('Illustration 20'),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-open-project-p19')),findsOneWidget);
     await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
     final grid=find.byKey(const ValueKey('manage-project-grid'));
     expect(grid,findsOneWidget);expect(find.text('20 projects'),findsOneWidget);
     final a=find.byKey(const ValueKey('manage-project-a')),b=find.byKey(const ValueKey('manage-project-b'));
     expect(tester.getTopLeft(a).dy,tester.getTopLeft(b).dy);
+    expect(find.descendant(of:a,matching:find.byType(Text)),findsNothing);
+    expect(tester.getSize(a).height,closeTo(tester.getSize(a).width*4/3,.1));
+    final menu=find.descendant(of:a,matching:find.byType(PopupMenuButton<String>));
+    expect(tester.getSize(menu).height,greaterThanOrEqualTo(48));
     expect(tester.getTopLeft(b).dx,greaterThan(tester.getTopLeft(a).dx));
     expect(tester.getTopLeft(find.byKey(const ValueKey('manage-project-p3'))).dy,tester.getTopLeft(a).dy);
     expect(tester.getTopLeft(find.byKey(const ValueKey('manage-project-p4'))).dy,greaterThan(tester.getTopLeft(a).dy));
     await tester.enterText(find.byType(TextField),'Illustration 20');await tester.pumpAndSettle();
     expect(find.text('1 / 20 projects'),findsOneWidget);
-    expect(find.descendant(of:grid,matching:find.text('Illustration 20')),findsOneWidget);
+    expect(find.descendant(of:grid,matching:find.text('Illustration 20')),findsNothing);
     final tile=find.byKey(const ValueKey('manage-project-p19'));
     final picture=find.descendant(of:tile,matching:find.byType(Image));
     await tester.longPress(picture);await tester.pumpAndSettle();
@@ -362,7 +368,7 @@ void main(){
     position().jumpTo(position().maxScrollExtent);await tester.pumpAndSettle();
     expect(tester.widget<Text>(range).data,'19–20 / 20');
     expect(tester.widget<IconButton>(next).onPressed,isNull);
-    expect(find.text('Illustration 20'),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-open-project-p19')),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
   for(final projects in [true,false]){
@@ -694,7 +700,8 @@ void main(){
     await tester.tap(menu);await tester.pumpAndSettle();
     await tester.tap(find.text('Rename'));await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField),'New sunflower');await tester.tap(find.text('Save'));await tester.pumpAndSettle();
-    expect(find.text('New sunflower'),findsOneWidget);
+    expect(tester.widget<Semantics>(find.byKey(const ValueKey('home-open-project-a'))).properties.label,'New sunflower');
+    expect(find.text('New sunflower'),findsNothing);
     var tags=jsonDecode(calls.where((c)=>c.method=='projectTags').last.arguments as String);
     expect(tags['a']['name'],'New sunflower');expect(tags['b']['name'],'Pastel kimono');
     await tester.tap(menu);await tester.pumpAndSettle();
@@ -772,7 +779,8 @@ void main(){
     await tester.tap(find.byTooltip('Project options').first);await tester.pumpAndSettle();
     await tester.tap(find.text('Rename'));await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField),'Unsaved rename');await tester.tap(find.text('Save'));await tester.pumpAndSettle();
-    expect(find.text('Sunflower study'),findsOneWidget);expect(find.text('Unsaved rename'),findsNothing);
+    expect(tester.widget<Semantics>(find.byKey(const ValueKey('home-open-project-a'))).properties.label,'Sunflower study');
+    expect(find.text('Unsaved rename'),findsNothing);
     expect(find.text('Could not save project. Please try again.'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });

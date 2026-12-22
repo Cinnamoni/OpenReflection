@@ -51,5 +51,8 @@ final class Projects {
     List<Object> list(boolean includeThumbnails)throws IOException{
         return index.list(includeThumbnails);
     }
+    List<String> expired(int limit,Set<String> favourites,String saved){
+        return index.expired(limit,favourites,saved);
+    }
     byte[] thumbnail(String id)throws IOException{return index.thumbnail(id);}
 }

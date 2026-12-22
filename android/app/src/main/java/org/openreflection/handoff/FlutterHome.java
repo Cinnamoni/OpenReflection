@@ -362,6 +362,40 @@ public final class FlutterHome extends TransferHost {
         resetTables();
         return stored;
     }
+    // Run on the same worker as saves, copies and tag edits, only after a
+    // new working copy has been successfully written. No gallery/sent files
+    // are involved. A cleanup error must not turn a successful save into a failure.
+    private void pruneProjects(Projects projects,String saved){
+        try{
+            int limit=prefs().getInt("projectLimit",0);
+            if(limit<=0||limit>10000)return;
+            org.json.JSONObject tags=new org.json.JSONObject(prefs().getString("projectTags","{}"));
+            Set<String> favourites=new HashSet<>();
+            for(Iterator<String> keys=tags.keys();keys.hasNext();){
+                String id=keys.next();
+                org.json.JSONObject fields=tags.getJSONObject(id);
+                if(fields.has("star")&&!(fields.get("star") instanceof Boolean))
+                    throw new IllegalStateException("Invalid favourite metadata");
+                if(fields.optBoolean("star",false))favourites.add(id);
+            }
+            boolean changed=false;
+            for(String id:projects.expired(limit,favourites,saved)){
+                projects.delete(id);
+                if(projects.file(id,".json").exists()){
+                    android.util.Log.w("OpenReflection","Could not remove old project "+id);
+                    continue;
+                }
+                FileMemo.remove(getCacheDir(),id);
+                tags.remove(id);
+                changed=true;
+            }
+            if(changed&&!prefs().edit().putString("projectTags",tags.toString()).commit())
+                android.util.Log.w("OpenReflection","Could not persist project cleanup metadata");
+        }catch(Exception e){
+            android.util.Log.w("OpenReflection","Automatic project cleanup incomplete",e);
+        }
+    }
+
     private Object action(MethodCall m)throws Exception{
         switch(m.method){
         case "clearLab":for(int k=0;k<4;k++)lab.set(k,null);return true;
@@ -390,9 +424,20 @@ public final class FlutterHome extends TransferHost {
         case "projectThumb":return new Projects(getFilesDir()).thumbnail((String)m.arguments);
         case "saveProject":{
             if(val(m,"epoch")!=sourceEpoch)return false;
-            new Projects(getFilesDir()).save(m.argument("id"),source,m.argument("state"),m.argument("thumb"));return true;
+            Projects projects=new Projects(getFilesDir());
+            String id=m.argument("id");
+            boolean added=!projects.file(id,".json").exists();
+            projects.save(id,source,m.argument("state"),m.argument("thumb"));
+            if(added)pruneProjects(projects,id);
+            return true;
         }
-        case "copyProject":new Projects(getFilesDir()).copy(m.argument("id"),m.argument("next"));return true;
+        case "copyProject":{
+            Projects projects=new Projects(getFilesDir());
+            String next=m.argument("next");
+            projects.copy(m.argument("id"),next);
+            pruneProjects(projects,next);
+            return true;
+        }
         case "removeProject":new Projects(getFilesDir()).delete((String)m.arguments);FileMemo.remove(getCacheDir(),(String)m.arguments);return true;
         case "openProject":{
             Projects projects=new Projects(getFilesDir());
@@ -432,6 +477,12 @@ public final class FlutterHome extends TransferHost {
                 throw new IllegalArgumentException("Profile unavailable");
             return prefs().edit().putString("defaultProfile",name).commit();
         }
+        case "setProjectLimit":{
+            if(!(m.arguments instanceof Integer))throw new IllegalArgumentException("Invalid project limit");
+            int limit=(Integer)m.arguments;
+            if(limit<0||limit>10000)throw new IllegalArgumentException("Invalid project limit");
+            return prefs().edit().putInt("projectLimit",limit).commit();
+        }
         case "setHardware":return selectHardware((String)m.arguments);
         case "removePlus":return changePlus(null,true);
         case "settings":
@@ -441,6 +492,7 @@ public final class FlutterHome extends TransferHost {
             opts.put("measurementCount",CalibrationPreferences.count(prefs()));
             opts.put("appearance",prefs().getString("appearance","Dark"));
             opts.put("defaultProfile",prefs().getString("defaultProfile",null));
+            opts.put("projectLimit",prefs().getInt("projectLimit",0));
             opts.put("constrained",refreshBudget());
             opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
             opts.put("autoSpeed",prefs().getString("autoSpeed","Thorough"));

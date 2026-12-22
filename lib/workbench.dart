@@ -62,7 +62,11 @@ extension _Workbench on _StudioState {
     try{
       final rows=await bridge.invokeListMethod<dynamic>('projects',true);
       if(rows==null)throw StateError('Missing project index');
-      if(mounted&&request==projectRefreshEpoch)setState(()=>projects=List<dynamic>.of(rows));
+      if(mounted&&request==projectRefreshEpoch)setState((){
+        projects=List<dynamic>.of(rows);
+        final ids=rows.map((row)=>row[0]).toSet();
+        tags.removeWhere((id,_)=>!ids.contains(id));
+      });
     }catch(_){
       // A failed index read is not an empty library. Retain any prior rows
       // and give the user an explicit retry instead of a transient error.
@@ -233,7 +237,6 @@ extension _Workbench on _StudioState {
     final columns=libraryWidth>=650?4:libraryWidth>=510?3:libraryWidth>=260?2:1;
     final tileWidth=(libraryWidth-10*(columns-1))/columns;
     final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
-    final footerHeight=48+math.max(0.0,MediaQuery.textScalerOf(context).scale(15)-15)*2;
     Future<void> manage()async{
       final id=await openPage<String>(context,_ProjectsPage(projects,tags,projectPreviews));
       if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);
@@ -290,7 +293,7 @@ extension _Workbench on _StudioState {
             retry:projectsLoading?null:refreshProjects),
           if(projectsLoading&&projects.isEmpty)
             _HomeShelfLoading(key:const ValueKey('home-project-loading'),label:'Loading projects',
-              tileWidth:tileWidth,height:tileWidth*4/3+footerHeight)
+              tileWidth:tileWidth,height:tileWidth*4/3)
           else if(projects.isEmpty&&!projectsFailed)
             const _HomeLibraryMessage(icon:Icons.history_outlined,title:'No recent projects',
               detail:'New projects appear here after editing.')
@@ -302,7 +305,7 @@ extension _Workbench on _StudioState {
             key:ValueKey('recent-shelf-${projects.first[0]}-${projects.first[1]}'),
             storageId:'recent-${projects.first[0]}-${projects.first[1]}',
             ids:[for(final row in projects)row[0] as String],bookmark:homeBookmarks[0],
-            tileWidth:tileWidth,height:tileWidth*4/3+footerHeight,
+            tileWidth:tileWidth,height:tileWidth*4/3,
             enabled:projectEnabled,itemBuilder:(ctx,i){
               final row=projects[i] as List;
               final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
@@ -312,25 +315,21 @@ extension _Workbench on _StudioState {
               return SizedBox(width:tileWidth,child:Material(color:surface,
                 shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
                 clipBehavior:Clip.antiAlias,
-                child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                  Expanded(child:Semantics(key:ValueKey('home-open-project-${row[0]}'),
+                child:Stack(fit:StackFit.expand,children:[
+                  Semantics(key:ValueKey('home-open-project-${row[0]}'),
                     label:_projectArtworkLabel(name,starred),button:true,enabled:projectEnabled,excludeSemantics:true,onTap:open,
-                    child:InkWell(onTap:open,
-                      child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.image(row,decodeWidth),starred))))),
-                  Row(children:[
-                    Expanded(child:ExcludeSemantics(child:InkWell(onTap:open,canRequestFocus:false,
-                      child:Padding(padding:const EdgeInsets.fromLTRB(10,8,0,8),
-                        child:Text(name,style:theme.textTheme.titleSmall,maxLines:2,overflow:TextOverflow.ellipsis))))),
-                    PopupMenuButton<String>(tooltip:tr('Project options'),enabled:projectEnabled,
-                      icon:Icon(Icons.more_vert,color:_secondaryText,size:21),
+                    child:InkWell(onTap:open,excludeFromSemantics:true,
+                      child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.image(row,decodeWidth),starred)))),
+                  Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
+                    child:PopupMenuButton<String>(tooltip:tr('Project options'),enabled:projectEnabled,
+                      icon:_projectActionIcon(Icons.more_vert),
                       onSelected:(s)=>projectAction(row[0],s),itemBuilder:(_)=>[
                         PopupMenuItem(value:'name',child:Text(tr('Rename'))),
                         PopupMenuItem(value:'album',child:Text(tr('Set album'))),
                         PopupMenuItem(value:'star',child:Text(tr(starred?'Unfavourite':'Favourite'))),
                         PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
                         const PopupMenuDivider(),
-                        PopupMenuItem(value:'delete',child:Text(tr('Delete')))]),
-                  ]),
+                        PopupMenuItem(value:'delete',child:Text(tr('Delete')))]))),
                 ])));
             }),
           ],

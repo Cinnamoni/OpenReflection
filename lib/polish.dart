@@ -4,6 +4,12 @@ bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
   'Project options':'Prosjektvalg',
+  'Auto-delete old projects':'Slett gamle prosjekter automatisk',
+  'Disabled':'Av',
+  'Projects to keep':'Prosjekter å beholde',
+  'After a new project is saved, the oldest projects beyond this limit are permanently deleted. Favourites do not count towards the limit. Original gallery photos and sent photos are never deleted.':'Når et nytt prosjekt lagres, slettes de eldste prosjektene over grensen permanent. Favoritter teller ikke med. Originalbilder i galleriet og sendte bilder slettes aldri.',
+  'Enter a number from 1 to 10000':'Skriv inn et tall fra 1 til 10000',
+  'Could not save project limit':'Kunne ikke lagre prosjektgrensen',
   'Long press for timing diagnostics':'Hold inne for tidsdiagnostikk',
   'New projects appear here after editing.':'Nye prosjekter vises her etter redigering.',
 
