@@ -90,6 +90,7 @@ final class SkipperHybrid {
             new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,scene);
+            NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,scene);
         }
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
