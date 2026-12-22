@@ -28,13 +28,14 @@ final class PreviewCache {
         System.arraycopy(source,0,dest,0,source.length);
         return dest;
     }
-    void releaseScratch(){scratch=null;common.clear();skipper.clear();}
+    final AutoSourceMemo auto=new AutoSourceMemo();
+    void releaseScratch(){scratch=null;common.clear();skipper.clear();auto.clear();}
     String key(Main.State v,boolean correct,int[] paper){
         return Arrays.asList(v.profile,v.pc,v.filter,v.sat,v.contrast,v.bright,
             Arrays.toString(v.bands),Arrays.toString(v.mixer),v.sharp,v.clarity,v.texture,v.textureAmount,
             v.ev,v.curve,v.range,v.wr,v.wg,v.wb,v.lightCurve,correct,Arrays.toString(paper)).toString();
     }
     void update(String key,int[] next){
-        geometry=key;pixels=next;prepared=null;preparedKey=null;common.clear();skipper.clear();
+        geometry=key;pixels=next;prepared=null;preparedKey=null;common.clear();skipper.clear();auto.clear();
     }
 }

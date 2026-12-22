@@ -1049,12 +1049,17 @@ public final class FlutterHome extends TransferHost {
             int left=Math.max(v.mat,Math.round(v.x-halfW)),top=Math.max(v.mat,Math.round(v.y-halfH));
             int right=Math.min(width-v.mat,Math.round(v.x+halfW)),bottom=Math.min(height-v.mat,Math.round(v.y+halfH));
             if(nativeAuto){
-                double[] risk=AutoArtifacts.measure(cache.pixels,raw,inks,width,left,top,right,bottom);
+                double[] risk=constrained?AutoArtifacts.measure(cache.pixels,raw,inks,width,left,top,right,bottom):
+                    AutoArtifacts.measure(cache.auto.artifacts(cache.pixels,width,left,top,right,bottom),raw,inks);
                 return rememberScore(scoreKey,Arrays.asList(risk[0],risk[1],risk[2],risk[3]));
             }
             if(Boolean.TRUE.equals(m.argument("autoMetrics"))){
-                double[] metrics=ProofScore.autoMetrics(cache.pixels,raw,inks,width,left,top,right,bottom,
-                    lamp,distanceSim,ringlet(),PanelFidelity.Scene.from(m.argument("autoScene")));
+                PanelFidelity.Scene scene=PanelFidelity.Scene.from(m.argument("autoScene"));
+                int[] display=cache.work(width*height);
+                double[] metrics=constrained?ProofScore.autoMetrics(cache.pixels,raw,inks,width,left,top,right,bottom,
+                    lamp,distanceSim,ringlet(),scene,display):
+                    ProofScore.autoMetrics(cache.auto.proof(cache.pixels,width,left,top,right,bottom),raw,inks,
+                        lamp,distanceSim,ringlet(),scene,display);
                 if(Boolean.TRUE.equals(m.argument("autoDetails"))){
                     List<Double> details=new ArrayList<>();
                     for(double metric:metrics)details.add(metric);
@@ -1150,6 +1155,7 @@ public final class FlutterHome extends TransferHost {
         revision++;optionEpoch++;optionWorker.cancelAll();sourceEpoch++;
         source=next;approved=null;ready=-1;hasSourceTexture=false;
         drafts.cancelAll();scores.clear();lastLook=null;approvedGeometry=null;analysis=null;
+        for(PreviewCache cache:previewCaches())cache.auto.clear();
         if(surfaces[0]!=null)try{
             float factor=Math.min(1,1600f/Math.max(next.getWidth(),next.getHeight()));
             surfaces[0].draw(next,Math.max(1,Math.round(factor*next.getWidth())),Math.max(1,Math.round(factor*next.getHeight())));
@@ -1166,7 +1172,7 @@ public final class FlutterHome extends TransferHost {
         if(low!=constrained){
             constrained=low;RenderWorkers.budget(low);
             for(PreviewCache cache:previewCaches()){
-                if(low)cache.memo.trim(false);else cache.memo.restoreBudget();
+                if(low){cache.memo.trim(false);cache.auto.clear();}else cache.memo.restoreBudget();
             }
         }
         nextBudgetCheck=android.os.SystemClock.elapsedRealtime()+5000;
