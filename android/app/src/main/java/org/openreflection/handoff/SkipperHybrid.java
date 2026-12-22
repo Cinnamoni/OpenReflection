@@ -11,8 +11,8 @@ final class SkipperHybrid {
     private static final int[] DX={1,-1,0,1},DY={0,1,1,1};
     private static final float[] FS={7f/16,3f/16,5f/16,1f/16},APPROX={.5f,.25f,.25f,0};
 
-    static boolean valid(int mode){return mode==BALANCED||mode==STRONGER||mode==NIGHT_PORTRAIT;}
-    static String name(int mode){return mode==NIGHT_PORTRAIT?NIGHT_NAME:mode==STRONGER?STRONGER_NAME:BALANCED_NAME;}
+    static boolean valid(int mode){return mode==BALANCED||mode==STRONGER||mode==NIGHT_PORTRAIT||NeonGamut.valid(mode);}
+    static String name(int mode){return NeonGamut.valid(mode)?NeonGamut.name(mode):mode==NIGHT_PORTRAIT?NIGHT_NAME:mode==STRONGER?STRONGER_NAME:BALANCED_NAME;}
     private static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
 
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff){
@@ -92,6 +92,7 @@ final class SkipperHybrid {
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,scene);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,scene);
         }
+        if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
     }

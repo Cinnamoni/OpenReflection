@@ -65,7 +65,7 @@ public final class FlutterHome extends TransferHost {
         names.add("Official");
         if(ids==ExtraDither.colour){names.add(SkipperHybrid.BALANCED_NAME);names.add(SkipperHybrid.STRONGER_NAME);}
         Collections.addAll(names,ExperimentalDither.names);
-        if(ids==ExtraDither.colour)names.add(SkipperHybrid.NIGHT_NAME); // append, preserve old picker IDs
+        if(ids==ExtraDither.colour){names.add(SkipperHybrid.NIGHT_NAME);Collections.addAll(names,NeonGamut.names);} // append, preserve old picker IDs
         return names;
     }
     private Panel official;
@@ -117,6 +117,7 @@ public final class FlutterHome extends TransferHost {
         profiles.add(SkipperHybrid.STRONGER_NAME);
         profiles.add("Skipper Stock Approx");
         profiles.add(SkipperHybrid.NIGHT_NAME); // appended optional skin recipe
+        Collections.addAll(profiles,NeonGamut.names);
         out.put("full",full);
         colors.add("Off");
         colors.add(Main.labels[0]);
