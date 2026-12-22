@@ -19,6 +19,7 @@ part 'polish.dart';
 part 'lab.dart';
 part 'navigation.dart';
 part 'beginner.dart';
+part 'catalog_names.dart';
 part 'sharing.dart';
 part 'organise.dart';
 
@@ -667,7 +668,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   String describe(Map<String,num> v){
     final name=catalog['Profile'][v['Profile']];
     final dither=catalog[name=='Manga'?'Mono':'Dither'][v['Dither']];
-    return [name,optionName('Color',catalog['Color'][v['Color']],proEdit),
+    return [optionName('Profile',name,proEdit),optionName('Color',catalog['Color'][v['Color']],proEdit),
       optionName('Dither',dither,proEdit)].join(' · ');
   }
   Future<void> compare()async{
@@ -855,7 +856,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       return {...baseline,key:id,if(key=='Dither')'PC-98':0};
     }
     final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,
-      shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true);
+      shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true,
+      derivativeBase:catalog['derivativeBase'] as String?);
     int? choice;
     if(!audition){
       ModalRoute<dynamic>? route;

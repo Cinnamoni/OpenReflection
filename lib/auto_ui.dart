@@ -346,8 +346,8 @@ extension _AutoUI on _StudioState {
                 Text(tr(results.labels[i]),style:TextStyle(fontSize:13,color:_accentInk)),
               ]),
               const SizedBox(height:4),
-              Text(profile,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
-              Text('$colour · $caption',style:Theme.of(ctx).textTheme.bodyMedium),
+              Text(catalogDisplayName('Profile',profile),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
+              Text('${catalogDisplayName('Color',colour)} · $caption',style:Theme.of(ctx).textTheme.bodyMedium),
               const SizedBox(height:6),
               Text('${tr("Saturation")} ${edit["Saturation"]}% · ${tr("Strength")} ${edit["Strength"]}%',
                 style:TextStyle(fontSize:13,color:_primaryText)),
@@ -448,7 +448,8 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   String _description(int id){
     final e=widget.results.choices[id],c=widget.catalog;
     final profile=c['Profile'][e['Profile']];
-    return '$profile · ${c['Color'][e['Color']]} · ${c[profile=='Manga'?'Mono':'Dither'][e['Dither']]}';
+    return [catalogDisplayName('Profile',profile),catalogDisplayName('Color',c['Color'][e['Color']]),
+      catalogDisplayName('Dither',c[profile=='Manga'?'Mono':'Dither'][e['Dither']])].join(' · ');
   }
   @override Widget build(BuildContext context)=>FutureBuilder<List<_ProofFrame?>>(
     future:pair,builder:(_,snapshot){

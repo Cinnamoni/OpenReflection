@@ -135,7 +135,7 @@ class _WorkspaceState extends State<Workspace>{
     final known=profileCatalog??widget.catalog;
     final available=name=='Official'?officialAvailable:
       known.isEmpty||openingProfileChoices(known).contains(name);
-    return available?name:'Default (selected profile unavailable)';
+    return available?catalogDisplayName('Profile',name):tr('Classic (selected profile unavailable)');
   }
   Future<void> chooseDefaultProfile()async{
     // Settings can change the availability of optional profiles while open.
@@ -160,10 +160,10 @@ class _WorkspaceState extends State<Workspace>{
           const SizedBox(height:8),
           Text(tr('Used for new photos only. Saved projects and looks keep their own settings.')),
           if(preferred!=selected)Padding(padding:const EdgeInsets.only(top:8),
-            child:Text(tr('The selected profile is unavailable. New photos use Default instead.'))),
+            child:Text(tr('The selected profile is unavailable. New photos use Classic instead.'))),
           const SizedBox(height:8),
           for(final name in choices)RadioListTile<String>(
-            title:Text(tr(name)),value:name,groupValue:selected,
+            title:Text(catalogDisplayName('Profile',name)),value:name,groupValue:selected,
             contentPadding:EdgeInsets.zero,
             onChanged:(value)=>Navigator.pop(ctx,value)),
         ]))));
@@ -253,7 +253,7 @@ class _WorkspaceState extends State<Workspace>{
         'Advanced adjustments and legacy tools':'Adjustments and test previews')),
     ]),
     section('Colour & calibration',[
-      categoryTile(_SettingsCategory.tables,tr('Startup, Official and imported LUTs')),
+      categoryTile(_SettingsCategory.tables,tr('Startup, Reflection Frame and imported LUTs')),
       categoryTile(_SettingsCategory.camera,calibrationStatus),
     ]),
     section('Library & reading',[
@@ -368,25 +368,25 @@ class _WorkspaceState extends State<Workspace>{
         return [
           section('Derivative base',[
             ListTile(leading:const Icon(Icons.account_tree_outlined),
-              title:Text(tr(settings['derivativeBase'] as String? ??
+              title:Text(catalogDisplayName('Color',settings['derivativeBase'] as String? ??
                 (officialEnabled&&officialAvailable?'Official':measured?'My Frame':'Standard'))),
               subtitle:Text(tr('Creative colour tables inherit the active calibration automatically.'))),
           ]),
           section('Startup',[
-            toggle('calibrationOff','Start with calibration Off',Icons.do_not_disturb_on_outlined,
+            toggle('calibrationOff','Start uncalibrated',Icons.do_not_disturb_on_outlined,
               detail:'Disable calibration for profiles that use the startup colour table.'),
           ]),
-          section('Official',[
-            toggle('officialSupport','Official support',Icons.verified_outlined,
+          section('Reflection Frame',[
+            toggle('officialSupport','Reflection Frame support',Icons.verified_outlined,
               detail:'Enable supported colour tables from the installed Reflection Frame app.'),
             if(officialEnabled&&!officialAvailable)
               ListTile(leading:const Icon(Icons.info_outline),
-                title:Text(tr('Install a compatible Reflection Frame app to use Official.'))),
+                title:Text(tr('Install a compatible Reflection Frame app to use Reflection Default v2.'))),
             if(officialEnabled&&officialAvailable)
-              toggle('startOfficial','Start with Official',Icons.play_circle_outline,
+              toggle('startOfficial','Start with Reflection Default v2',Icons.play_circle_outline,
                 enabled:!calibrationOff,detail:calibrationOff?
-                  'Turn off Start with calibration Off to enable this option.':
-                  'Use Official for profiles that use the startup colour table.'),
+                  'Turn off Start uncalibrated to enable this option.':
+                  'Use Reflection Default v2 for profiles that use the startup colour table.'),
           ]),
           section('Imported LUT',[
             row(Icons.file_open_outlined,'Import .bin LUT',()=>task(()async{
@@ -402,9 +402,9 @@ class _WorkspaceState extends State<Workspace>{
         return [
           section('Calibration status',[
             ListTile(leading:Icon(measured?Icons.check_circle_outline:Icons.color_lens_outlined),
-              title:Text(calibrationStatus),subtitle:Text(tr('Camera measurements are used by My Frame.'))),
+              title:Text(calibrationStatus),subtitle:Text(tr('Camera measurements are used by My Calibration.'))),
             if(measured&&hasEdit)
-              row(Icons.photo_outlined,'Use My Frame on this photo',()=>Navigator.pop(context,'myFrame')),
+              row(Icons.photo_outlined,'Use My Calibration on this photo',()=>Navigator.pop(context,'myFrame')),
           ]),
           section('Guided calibration',[
             row(Icons.auto_awesome_outlined,
@@ -581,6 +581,10 @@ class _SettingsHit{
       'contrast':'accessibility contrast readability',
       'profile':'presets profiles looks',
       'official':'official manufacturer stock vendor',
+      'reflection frame':'official manufacturer stock vendor',
+      'reflection default v2':'official',
+      'my calibration':'my frame',
+      'start uncalibrated':'start with calibration off',
       'legacy':'classic old advanced',
       'calibration':'calibrate calibrated measurement',
     };

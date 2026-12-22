@@ -4,15 +4,15 @@ const _sections=['Frame','Looks','Color','Dither','Adjust'];
 
 String? unavailableControl(String key,String method,{bool pc=false,bool texture=false}){
   if(!pc&&method=='Official'&&const ['Strength','Edges','Edge damping','Sharpening','Sharpness','Adaptive sharpening','Smart strength'].contains(key)){
-    return 'Official uses 100% strength without damping or sharpening.';
+    return 'Calibrated Floyd–Steinberg uses 100% strength without damping or sharpening.';
   }
   switch(key){
     case 'Texture mix':return texture?null:'Select a texture first';
     case 'Pixel size':return pc?null:'Enable PC-98 first';
     case 'Smart strength':return !pc&&const ['Adaptive','Adaptive ordered','Adaptive Gradients','Silk'].contains(method)
-        ?null:'Choose Adaptive, Adaptive ordered, Adaptive Gradients or Silk';
+        ?null:'Choose Regional Diffusion, Adaptive Screen, Gradient Diffusion or Silk Diffusion';
     case 'Pattern size':return !pc&&const ['Honeycomb','Sakura','Star Tone','Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method)
-        ?null:'Choose Honeycomb, Star Tone, Sakura, Fingerprint or a fractal pattern';
+        ?null:'Choose a geometric, fingerprint or mosaic screen';
     case 'Edge damping':
     case 'Edges':
       if(pc)return 'Turn off PC-98 first';
@@ -85,7 +85,7 @@ extension _Navigation on _StudioState {
             final help=reason(key);
             if(key=='Edge damping'||key=='Sharpening'){
               return SwitchListTile(title:Text(tr(key)),value:finishSwitch(key),
-                subtitle:fixedOfficial&&key=='Sharpening'?Text(tr('Official uses 100% strength without damping or sharpening.')):null,
+                subtitle:fixedOfficial&&key=='Sharpening'?Text(tr('Calibrated Floyd–Steinberg uses 100% strength without damping or sharpening.')):null,
                 onChanged:fixedOfficial?null:(_)=>Navigator.pop(ctx,key));
             }
             final disabled=(key=='Send'&&(!ready||analysing||openingTransfer))||help!=null||(!ready&&const ['Official','Open Reflection Frame','Lab','History','Mixer','Selective','Report','Shadow inspection'].contains(key));
@@ -94,7 +94,7 @@ extension _Navigation on _StudioState {
                 key=='Open Reflection Frame'?'Choose the original photo there to use the manufacturer’s renderer.':
                 key=='Report'?'Rendering diagnostics':null);
             final label=isTableBrightness(key)?'Table brightness':key=='Edit mode'?(proEdit?'Pro Edit':'Quick Edit'):key=='Color'?'Color calibration':
-              key=='Dither'?'Dithering method':key;
+              key=='Dither'?'Dithering method':key=='Official'?'Reflection Original':key;
             final changed=modified(key);
             final active=key==tab||tab=='Adjust'&&key==adjust;
             return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:ListTile(

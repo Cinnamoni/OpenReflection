@@ -24,7 +24,7 @@ void main(){
     await tester.tap(find.text('Open comparison'));await tester.pumpAndSettle();
     expect(calls.map((m)=>m['Color']),[1,2]);
     await tester.tap(find.byKey(const ValueKey('colour-a')));await tester.pumpAndSettle();
-    await tester.tap(find.text('Skipper').hitTestable().last);await tester.pumpAndSettle();
+    await tester.tap(find.text('Skipper Calibrated').hitTestable().last);await tester.pumpAndSettle();
     expect(calls.last['Color'],3);
     expect(calls.last['proofSlot'],'a');
     expect(calls.every((m)=>m['Brightness']==8&&m['Dither']==2),isTrue);

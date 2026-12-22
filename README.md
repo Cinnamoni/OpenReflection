@@ -29,7 +29,7 @@ Each picture needs a new tap. NFC finds the frame; Bluetooth sends the image. Yo
 ## What to try next
 
 - **Choose the look new photos start with.** On 2.62 or later, open **Settings → Editor & rendering → Default profile**. New installs start with **Skipper Balanced**; changing the default won’t affect saved projects.
-- **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Anime**.
+- **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Illustration**.
 - **Try another format.** Select **Create collage** on the home screen, or open a book from Settings to send a single page.
 - **Go further when you need to.** Use **Tools → Switch to Pro Edit** for more controls. You don’t need to import a colour table or calibrate your camera to send your first photo.
 
@@ -51,19 +51,21 @@ Still stuck? [Report a problem](https://github.com/Cinnamoni/OpenReflection/issu
 
 ## Choose a colour style
 
-Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a description. Select **Off** to bypass colour calibration.
+Profiles, colour tables and dithering methods have distinct names in both Quick and Pro Edit. Search using the current or previous labels. Existing saved projects, looks and favourites keep their original identifiers.
+
+Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a description. Select **Uncalibrated** to bypass colour calibration.
 
 | Style | Try it with | What changes |
 |---|---|---|
-| **Standard** | Everyday images | The original Prism 6 colours, with deep shadows and rich reds |
-| **Portrait Soft** | Faces and family photos | Softer contrast and gentler skin tones |
-| **Landscape** | Forests, coastline and sky | More separation between dark and light areas and stronger greens and blues |
-| **Cel Colour** | Anime and graphic art | Bolder pinks, violets and reds |
-| **Pastel Wash** | Watercolours and soft illustrations | Lighter midtones and muted colours |
-| **Adaptive** | Mixed scenes | Blends the six local styles using neighbourhood colour, brightness and detail |
-| **Night Glow** | City lights and dark illustrations | More visible shadow detail and brighter coloured lights |
+| **Prism 6** | Everyday images | The original Prism 6 colours, with deep shadows and rich reds |
+| **Warm Portrait** | Faces and family photos | Softer contrast and gentler skin tones |
+| **Natural Vivid** | Forests, coastline and sky | More separation between dark and light areas and stronger greens and blues |
+| **Illustration Vivid** | Anime and graphic art | Bolder pinks, violets and reds |
+| **Soft Pastel** | Watercolours and soft illustrations | Lighter midtones and muted colours |
+| **Adaptive Blend** | Mixed scenes | Blends the six local styles using neighbourhood colour, brightness and detail |
+| **Night Lift** | City lights and dark illustrations | More visible shadow detail and brighter coloured lights |
 
-Standard is the base colour table for the Default profile. New photos normally start with Skipper Balanced. Change this in **Settings → Editor & rendering → Default profile**. Your choice is saved for future photos; existing projects and saved looks keep their settings. Older explicit startup colour choices remain active until you select a default profile. Saved looks using Prism 6 or a retired local table open with Standard. The five new styles use Standard as their starting point and incorporate optional camera correction. Standard itself stays fixed.
+Prism 6 is the base colour table for the Classic profile. New photos normally start with Skipper Balanced. Change this in **Settings → Editor & rendering → Default profile**. Your choice is saved for future photos; existing projects and saved looks keep their settings. Older explicit startup colour choices remain active until you select a default profile. Saved looks using retired local table IDs open with Prism 6. Most creative styles inherit the active derivative base in this order: Reflection Default v2, My Calibration, then Prism 6. The picker shows the current base below each derivative. Prism 6 itself stays fixed.
 
 ### Sharpen line art
 
@@ -71,25 +73,25 @@ In **Adjust**, choose **Adaptive sharpening**. Start around 40 for soft outlines
 
 ### Fingerprint
 
-Choose **Image finish → Fingerprint** (or **Dither → Fingerprint** in Pro Edit). Use **Pattern size** in the sliders menu to change ridge spacing. Try 16 for flowing loops or 24 for a bolder print. Midtones show the pattern most clearly. It works in colour and monochrome.
+Choose **Image finish → Fingerprint Ridges** (or **Dither → Fingerprint Ridges** in Pro Edit). Use **Pattern size** in the sliders menu to change ridge spacing. Try 16 for flowing loops or 24 for a bolder print. Midtones show the pattern most clearly. It works in colour and monochrome.
 
 ### Adjust dithering while you edit
 
 Open **Image finish** (Quick Edit) or **Dither** (Pro Edit). Tap the method name to choose a pattern. Drag the percentage slider to see a fast preview. Release it for the full-resolution result. Double-tap the percentage to restore 100%. At 0% the editor uses solid inks.
 
-For anime or drawn artwork, choose **Kuwahara + Jarvis**. Open the sliders beside the method and choose **Smoothing**. Start at 65% for light texture, lower it for fine pencil strokes, or set it to zero for ordinary Serpentine Jarvis. Smoothing happens before colour calibration. The strength slider separately controls how much dithering is applied.
+For anime or drawn artwork, choose **Kuwahara + Jarvis**. Open the sliders beside the method and choose **Smoothing**. Start at 65% for light texture, lower it for fine pencil strokes, or set it to zero for ordinary Jarvis–Judice–Ninke. Smoothing happens before colour calibration. The strength slider separately controls how much dithering is applied.
 
-Try **Serpentine Jarvis** for broad gradients, **Serpentine Sierra** for fine contours, or **Spectra Ostromoukhov** for tone-dependent diffusion. The latter interpolates sampled weights from [Ostromoukhov’s variable-coefficient method](https://www.iro.umontreal.ca/~ostrom/publications/pdf/SIGGRAPH01_varcoeffED.pdf) and uses the target luminance to share one kernel across the colour channels. All three use the selected calibration before diffusion and support Manga in black and white.
+Try **Jarvis–Judice–Ninke** for broad gradients, **Sierra · Serpentine** for fine contours, or **Ostromoukhov · Spectra** for tone-dependent diffusion. The latter interpolates sampled weights from [Ostromoukhov’s variable-coefficient method](https://www.iro.umontreal.ca/~ostrom/publications/pdf/SIGGRAPH01_varcoeffED.pdf) and uses the target luminance to share one kernel across the colour channels. All three use the selected calibration before diffusion and support Manga Mono in black and white.
 
-## Paperless profile
+## Paperless DKE profile
 
-Choose **Profile → Paperless** for the 13.3-inch DKE Spectra 6 calibration. The built-in table uses [six camera-measured solids and 45 mixtures](https://docs.paperlesspaper.de/panels/dke-13-3-inch). The Official dithering option runs serpentine Floyd–Steinberg with the DKE palette and selectors. No external app or LUT is required.
+Choose **Profile → Paperless DKE** for the 13.3-inch DKE Spectra 6 calibration. The built-in table uses [six camera-measured solids and 45 mixtures](https://docs.paperlesspaper.de/panels/dke-13-3-inch). The Calibrated Floyd–Steinberg option runs serpentine Floyd–Steinberg with the DKE palette and selectors. No external app or LUT is required.
 
 The preset uses saturation 99, contrast 100, table brightness +1 and full diffusion without sharpening or edge damping. These settings were selected by comparing rendered ink proportions against the measured two-ink recipes. Physical appearance depends on panel and lighting.
 
-## Skipper colour table
+## Skipper Calibrated colour table
 
-**Skipper** is a standalone table derived from a real Skipper panel camera calibration, independent of Standard, My Frame, Imported and Official. Select it under **Color calibration → Skipper**, start at table brightness 0%, and try **Adaptive** dithering (**Detailed** in Quick Edit). It uses exact trilinear interpolation, bounded OKLab residual regularisation, soft colour compression, a monotonic neutral curve and a limited simulator-validated correction for pigment averages. The original six ink anchors and all selectors are unchanged. The LUT is not a vendor table or a new pigment model. Physical colour accuracy still depends on panel and light; the simulator is not a fresh physical measurement.
+**Skipper Calibrated** is a standalone table derived from a real Skipper panel camera calibration, independent of Prism 6, My Calibration, Imported LUT and Reflection Default v2. Select it under **Color calibration → Skipper Calibrated**, start at table brightness 0%, and try **Regional Diffusion** in both Quick and Pro Edit. It uses exact trilinear interpolation, bounded OKLab residual regularisation, soft colour compression, a monotonic neutral curve and a limited simulator-validated correction for pigment averages. The original six ink anchors and all selectors are unchanged. The LUT is not a vendor table or a new pigment model. Physical colour accuracy still depends on panel and light; the simulator is not a fresh physical measurement.
 
 The bundled resource is an ordinary OpenReflection camera EI41 snapshot (64³, ORC1 flags 7). To regenerate it from your own original Skipper Pro export, with NumPy and SciPy installed:
 
@@ -102,15 +104,15 @@ python3 scripts/generate-skipper.py OpenReflection-Skipper-Pro.bin "$out/standar
 
 The source camera export is not bundled. See `scripts/skipper-metrics.md` for the original generation's numerical checks and simulator results.
 
-## Skipper Anime
+## Skipper Illustration
 
-Choose **Profile → Skipper Anime** for Anime processing with Adaptive dithering at strength 100. It selects the built-in Skipper colour table, or keeps **Imported** if you already selected a compatible OpenReflection camera LUT. Framing and existing image adjustments are preserved.
+Choose **Profile → Skipper Illustration** for Anime Classic processing with Regional Diffusion at strength 100. It selects the built-in Skipper Calibrated colour table, or keeps **Imported LUT** if you already selected a compatible OpenReflection camera LUT. Framing and existing image adjustments are preserved.
 
-Three more **Profile** shortcuts use Skipper (or keep a compatible selected Imported table):
+Three more **Profile** shortcuts use Skipper Calibrated (or keep a compatible selected Imported LUT):
 
-- **Skipper Balanced**: the general-purpose hybrid with light, flat-only dot breakup.
-- **Skipper Stronger Fills**: stronger dot breakup for broad, flat colours.
-- **Skipper Stock Approx**: the existing ErrorDiffusion Approx renderer, useful for mist and fine detail.
+- **Skipper Balanced**: the general-purpose Hybrid Diffusion with light, flat-only dot breakup.
+- **Skipper Textured**: Hybrid Diffusion Plus for stronger dot breakup across broad, flat colours.
+- **Skipper Fast**: the Three-Tap Diffusion renderer, useful for mist and fine detail.
 
 All three start at 100% with Smart strength, edge damping and sharpening off. The two hybrids automatically taper the green-only screen in dark teal based on the source colour; strong green ramps retain the existing screen. The hybrids also avoid paper-white ink inside deep shadows while leaving highlights, their edges, and grayscale interiors eligible. The hybrids can also reopen compressed shadow detail and replace unwanted blue clusters in muted shadows with a feathered, luminance-matched mix. Strong source blues are left alone. Other profiles and saved option IDs are unchanged.
 
@@ -120,38 +122,38 @@ In Settings, choose **Import .bin LUT** and select a Spectra 6 EI41 v1 binary ta
 
 The app validates the file before replacing the active table and saves it privately outside Android backups. Import again to replace it. You do not need an external file to use a built-in colour table.
 
-To export a camera calibration, open **Settings → Camera calibration → Calibration profiles → Export active LUT (.bin)**, or select **Export LUT (.bin)** from the menu of a saved calibration profile (it does not need to be active). The Android file picker lets you choose a location/name. The file is a 1,048,626-byte EI41 v1 snapshot of the generated **My Frame** LUT, including the six-pigment palette, 64³ colour targets and selectors. The two normally reserved header words carry an OpenReflection marker and sampling flags so reimport preserves the LUT mapping and neutral-guard policy rather than forcing interpolation. Ordinary third-party EI41 imports are unchanged. Other readers that require zero reserved words may not accept this extension.
+To export a camera calibration, open **Settings → Camera calibration → Calibration profiles → Export active LUT (.bin)**, or select **Export LUT (.bin)** from the menu of a saved calibration profile (it does not need to be active). The Android file picker lets you choose a location/name. The file is a 1,048,626-byte EI41 v1 snapshot of the generated **My Calibration** LUT, including the six-pigment palette, 64³ colour targets and selectors. The two normally reserved header words carry an OpenReflection marker and sampling flags so reimport preserves the LUT mapping and neutral-guard policy rather than forcing interpolation. Ordinary third-party EI41 imports are unchanged. Other readers that require zero reserved words may not accept this extension.
 
-Use **Settings → Colour tables → Import .bin LUT** to reopen the file, then select **Imported** in the editor. Supported for six-, 51- and 96-colour calibrations. The file captures the fitted table, not the raw measurement set, the active profile, or editing controls. Match the table brightness and dithering settings when comparing; importing does not replace My Frame measurements or change the derivative-table base. A new imported file replaces the previous Imported table.
+Use **Settings → Colour tables → Import .bin LUT** to reopen the file, then select **Imported LUT** in the editor. Supported for six-, 51- and 96-colour calibrations. The file captures the fitted table, not the raw measurement set, the active profile, or editing controls. Match the table brightness and dithering settings when comparing; importing does not replace My Calibration measurements or change the derivative-table base. A new imported file replaces the previous Imported LUT.
 
-Select **Colour calibration → Imported** to use the table with your chosen dithering method. The table has its own brightness control, initially neutral. **Remove imported LUT** deletes the private copy. Standard+ always uses the built-in table and its profile retains Adaptive.
+Select **Colour calibration → Imported LUT** to use the table with your chosen dithering method. The table has its own brightness control, initially neutral. **Remove imported LUT** deletes the private copy. Prism Enhanced always uses Prism 6 Plus and Regional Diffusion.
 
-## Official dithering
+## Calibrated Floyd–Steinberg
 
-Choose **Dither → Official** with any colour table, including Off. This runs serpentine Floyd–Steinberg at 100% with edge damping and sharpening disabled. Switching methods restores your previous controls. The standalone method works without the Reflection Frame app. **Profile → Official** also selects the verified table and requires Official support.
+Choose **Dither → Calibrated Floyd–Steinberg** with any colour table, including Uncalibrated. This runs serpentine Floyd–Steinberg at 100% with edge damping and sharpening disabled. Switching methods restores your previous controls. The standalone method works without the Reflection Frame app. **Profile → Reflection Original** also selects the verified table and requires Reflection Frame support.
 
 For other methods, use **Sharpening** in the Dither menu to bypass both sharpening sliders. **Edge damping** appears for methods that support it. Both switches retain the slider amounts when turned off.
 
-## Use Official settings
+## Use Reflection Frame calibrations
 
-Already have [Reflection Frame](https://play.google.com/store/apps/details?id=com.feibi.frame) installed? Turn on **Settings → Official support** and return to the editor. This switch is off by default. If it recognises the official app’s Spectra 6 Default v2 colour table, you’ll see **Official** and **Enhanced Official** in the editor. Enhanced Official blends the eight surrounding RGB targets using trilinear interpolation. It retains the original ink references and selector and has a separate brightness control.
+Already have [Reflection Frame](https://play.google.com/store/apps/details?id=com.feibi.frame) installed? Turn on **Settings → Reflection Frame support** and return to the editor. This switch is off by default. If it recognises the official app’s Spectra 6 Default v2 colour table, you’ll see **Reflection Default v2** and **Reflection Trilinear** in the editor. Reflection Trilinear blends the eight surrounding RGB targets using trilinear interpolation. It retains the original ink references and selector and has a separate brightness control.
 
 | What you want | Where to tap |
 | --- | --- |
-| Apply the verified table and Official dithering preset while keeping framing | **Profile → Official** |
-| Start over with the full Official preset | **Looks → sliders icon → Official** |
-| Keep your crop and edits and change only the colour table | **Colours → Official** in Quick Edit, or **Color → Official** in Pro Edit |
-| Smooth gradients while keeping your current dithering method | **Colours → Enhanced Official** |
-| Start new photos with Official | Choose **Official** under **Settings → Editor & rendering → Default profile**. The startup colour toggles still apply to profiles that use the startup colour table. |
+| Apply the verified table and Calibrated Floyd–Steinberg preset while keeping framing | **Profile → Reflection Original** |
+| Start over with the full Reflection Original preset | **Looks → sliders icon → Reflection Original** |
+| Keep your crop and edits and change only the colour table | **Colours → Reflection Default v2** in Quick Edit, or **Color → Reflection Default v2** in Pro Edit |
+| Smooth gradients while keeping your current dithering method | **Colours → Reflection Trilinear** |
+| Start new photos with Reflection Original | Choose **Reflection Original** under **Settings → Editor & rendering → Default profile**. The startup colour toggles still apply to profiles that use the startup colour table. |
 | Use the manufacturer’s own image processing | **Tools → Open Reflection Frame**, then choose the original photo there |
 
 **The full preset resets your crop and edits.** It centres the whole image, resets rotation and zoom, clears filters and local edits, and restores neutral brightness, contrast and saturation. Tap **Undo** to return to your previous edit.
 
 OpenReflection reads the verified table from the installed app and keeps it in memory. It uses its own resizing and dithering, so the result can differ from the manufacturer’s app. The shortcut opens that app without sharing your picture or edits.
 
-OpenReflection builds each table once and applies one lookup per pixel. Turning Official support on or off leaves these colours unchanged. **Off** bypasses colour calibration.
+OpenReflection builds each table once and applies one lookup per pixel. Turning Reflection Frame support on or off leaves these colours unchanged. **Uncalibrated** bypasses colour calibration.
 
-**Can’t find Official?** Check that support is on and the installed app has the supported table. Switching support off hides both Official tables and the app shortcut, clears **Start with Official** and switches active Official edits to **Off**. Saved looks retain their settings for later use.
+**Can’t find Reflection Default v2?** Check that support is on and the installed app has the supported table. Switching support off hides both Reflection tables and the app shortcut, clears **Start with Reflection Default v2** and switches active Reflection table edits to **Uncalibrated**. Saved looks retain their settings for later use.
 
 ## Get more out of the editor
 
@@ -159,9 +161,9 @@ The frame has six inks — black, white, red, yellow, blue and green. It creates
 
 | If you want to… | Try this |
 | --- | --- |
-| Smooth out gradients | Start with **Image finish → Clean**. In Pro Edit this is **Adaptive ordered**. |
-| Keep outlines crisp | Try **Detailed**, called **Adaptive** in Pro Edit. Below Shadow cutoff (64/255 by default), edge damping and sharpening are disabled. |
-| Bring out pinks and purples | Pair **Cel Shade** with **Cel Colour**. |
+| Smooth out gradients | Start with **Image finish → Adaptive Screen**. |
+| Keep outlines crisp | Try **Regional Diffusion**. Below Shadow cutoff (64/255 by default), edge damping and sharpening are disabled. |
+| Bring out pinks and purples | Pair **Cel Animation** with **Illustration Vivid**. |
 | Compare two versions | Tap **Pin A**, make a change, then tap **A/B** and drag the divider. |
 | Check the original | Hold the eye button. Release it to see your edits again. |
 | Save or reuse a look | Open **Looks → sliders icon → Saved looks**. Save the current look or tap a saved thumbnail to apply it. |
@@ -190,7 +192,7 @@ For more control, open **Tools** (three dots) and select **Switch to Pro Edit**.
 
 - Use **Tools → Auto preferences** to choose a scoring preference and lock the selected colour table, dithering/profile, brightness, saturation or framing. Framing is locked by default. Unlocking it allows centred Fit and Fill drafts.
 - **Compare colours** lets you choose either table independently and inspect the same crop, adjustments and dithering. Only the chosen table is applied to the editor.
-- With Advanced adjustments enabled and Adaptive selected on a colour image, **Tools → Shadow inspection** shows the actual regional fallback in a 600-pixel preview. Blue denotes shadow fallback, yellow denotes pixels just above the threshold, and green denotes normal Adaptive processing. Optional red marks mapped black/white endpoints; these are indicators, not a physical clipping measurement. The inspection is temporary and never changes the transfer raster.
+- With Advanced adjustments enabled and Regional Diffusion selected on a colour image, **Tools → Shadow inspection** shows the actual regional fallback in a 600-pixel preview. Blue denotes shadow fallback, yellow denotes pixels just above the threshold, and green denotes normal Regional Diffusion processing. Optional red marks mapped black/white endpoints; these are indicators, not a physical clipping measurement. The inspection is temporary and never changes the transfer raster.
 - Recent completed rasters are kept within a bounded per-render-lane cache and evicted on memory pressure. Returning to a previous crop can reuse its six-pigment raster.
 
 ### Software updates
@@ -218,7 +220,7 @@ The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. Local bui
 
 The [Flutter editor](lib/) calls the [Android implementation](android/app/src/main/java/org/openreflection/handoff/) for rendering and transfers. The [Flutter tests](test/) simulate the Android connection. The [Java tests](tests/) use synthetic images and protocol fixtures. Physical frame comparisons are still needed to judge colour accuracy.
 
-The Official preset uses Lanczos3 resizing, the verified 64³ RGB transform, six ink references and the ink selection table. OpenReflection uses serpentine Floyd–Steinberg at full strength with edge damping, sharpening and clarity boosts disabled. These are compatibility choices. The manufacturer’s exact processing settings are unverified.
+The Reflection Original preset uses Lanczos3 resizing, the verified 64³ RGB transform, six ink references and the ink selection table. OpenReflection uses serpentine Floyd–Steinberg at full strength with edge damping, sharpening and clarity boosts disabled. These are compatibility choices. The manufacturer’s exact processing settings are unverified.
 
 [Transfer design](docs/transfer.md) · [Interoperability](INTEROPERABILITY.md) · [Provenance](PROVENANCE.md) · [Contributing](CONTRIBUTING.md)
 

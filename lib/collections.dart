@@ -1,6 +1,12 @@
 part of 'main.dart';
 
 String collectionFor(String category,String name){
+  if(category=='Profile'){
+    if(const ['Default','Standard+','Skipper Balanced'].contains(name))return 'Everyday';
+    if(name.startsWith('Skipper '))return 'Skipper';
+    if(const ['Official','Paperless'].contains(name))return 'External calibrations';
+    if(const ['Anime','Cel Shade','Manga','Graphic Art'].contains(name))return 'Illustration';
+  }
   if(category=='Color'&&['Cel Colour','Pastel Wash','Poster Colour'].contains(name))return 'Illustration';
   if(category=='Dither'){
     if(_family(name)=='Artistic')return 'Artistic';

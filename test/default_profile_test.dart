@@ -104,14 +104,14 @@ void main(){
     await tester.tap(find.text('Default profile'));await tester.pumpAndSettle();
     final selected=find.widgetWithText(RadioListTile<String>,'Skipper Balanced');
     expect(tester.widget<RadioListTile<String>>(selected).groupValue,'Skipper Balanced');
-    await tester.tap(find.widgetWithText(RadioListTile<String>,'Anime'));await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(RadioListTile<String>,'Anime Classic'));await tester.pumpAndSettle();
     expect(preference,'Anime');
     expect(writes,1);
-    expect(find.text('Anime'),findsOneWidget);
+    expect(find.text('Anime Classic'),findsOneWidget);
     expect(current,before);
     await tester.pumpWidget(const SizedBox.shrink());
     await open();
-    expect(find.text('Anime'),findsOneWidget);
+    expect(find.text('Anime Classic'),findsOneWidget);
     expect(app.openingPhotoDefaults(c,app.preferredOpeningProfile({'defaultProfile':preference}))['Profile'],1);
     await tester.tap(find.text('Default profile'));await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
@@ -151,7 +151,7 @@ void main(){
     await tap(find.byTooltip('Settings'));
     await tap(find.text('Editor & rendering'));
     await tap(find.text('Default profile'));
-    await tap(find.widgetWithText(RadioListTile<String>,'Anime'));
+    await tap(find.widgetWithText(RadioListTile<String>,'Anime Classic'));
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await tap(find.text('Choose photo'));
