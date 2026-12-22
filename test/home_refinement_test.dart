@@ -14,9 +14,9 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
+  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,String? photoPickFailure,String? photoSourceFailure}){
     calls.clear();
-    var currentCode=nb?'nb':'en';
+    var currentCode=code??(nb?'nb':'en');
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
@@ -98,6 +98,7 @@ void main(){
       if(call.method=='list'){
         lists++;if(lists==failListCall)throw PlatformException(code:'list_failed');
         if(savedResponse!=null)return savedResponse.future;
+        if(savedNames!=null)return savedNames(call.arguments==true);
         final files=!saved?<String>[]:savedCount==2?
           (call.arguments==true?['a.e13','b.e13']:['c.e13','d.e13']):
           [for(int i=0;i<savedCount;i++)'${call.arguments==true?'f':'s'}$i.e13'];
@@ -1311,4 +1312,127 @@ void main(){
       expect(tester.takeException(),isNull);
     });
   }
+  for(final code in ['fr','ar']){
+    testWidgets('Selected Home tab stays visible after accessibility resize: $code',(tester)async{
+      size(tester,const Size(390,844));mock(code:code,count:20,savedCount:20);
+      app.main();await tester.pumpAndSettle();
+      final sent=find.byKey(const ValueKey('home-sent'));
+      await tester.tap(sent);await tester.pumpAndSettle();
+      expect(tester.widget<Semantics>(sent).properties.selected,isTrue);
+      tester.view.physicalSize=const Size(320,780);
+      tester.platformDispatcher.textScaleFactorTestValue=2.1;
+      await tester.pumpAndSettle();
+      final dashboard=find.descendant(of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first;
+      final tabs=find.byKey(const ValueKey('home-library-tabs'));
+      if(tabs.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(tabs,120,scrollable:dashboard);
+      // Vertical scrolling must not incidentally reveal the selected horizontal tab.
+      final frame=tester.getRect(tabs),selected=tester.getRect(sent);
+      expect(selected.left,greaterThanOrEqualTo(frame.left-0.1));
+      expect(selected.right,lessThanOrEqualTo(frame.right+0.1));
+      expect(tester.widget<Semantics>(sent).properties.selected,isTrue);
+      final strip=find.byKey(const ValueKey('home-library-tab-scroll'));
+      final position=tester.state<ScrollableState>(find.descendant(of:strip,matching:find.byType(Scrollable))).position;
+      expect(position.pixels,greaterThan(0));
+      // Deliberately browse back without selecting a tab. An unrelated rebuild
+      // from opening/closing the language picker must not fight the swipe.
+      position.jumpTo(0);await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-language')));await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet),findsOneWidget);
+      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+      expect(position.pixels,closeTo(0,.1));
+      expect(tester.widget<Semantics>(sent).properties.selected,isTrue);
+      final recent=find.byKey(const ValueKey('home-recent'));
+      await tester.tap(recent);await tester.pumpAndSettle();
+      expect(tester.widget<Semantics>(recent).properties.selected,isTrue);
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Arabic artwork paging mirrors arrows and preserves shelf position',(tester)async{
+    size(tester,const Size(390,844));mock(code:'ar',count:20,savedCount:20);
+    app.main();await tester.pumpAndSettle();
+    final gallery=find.byKey(const ValueKey('home-project-gallery'));
+    final next=find.byKey(const ValueKey('home-recent-next'));
+    final previous=find.byKey(const ValueKey('home-recent-previous'));
+    final range=find.byKey(const ValueKey('home-recent-range'));
+    ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(of:gallery,matching:find.byType(Scrollable))).position;
+    expect(position().axisDirection,AxisDirection.left);
+    expect(tester.getCenter(next).dx,lessThan(tester.getCenter(previous).dx));
+    expect((tester.widget<IconButton>(next).icon as Icon).icon!.matchTextDirection,isTrue);
+    expect(tester.widget<Text>(range).data,'1–2 / 20');
+    await tester.tap(next);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'3–4 / 20');
+    final offset=position().pixels;
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-recent')));await tester.pumpAndSettle();
+    expect(position().pixels,closeTo(offset,1));
+    await tester.tap(previous);await tester.pumpAndSettle();
+    expect(tester.widget<Text>(range).data,'1–2 / 20');
+    expect(tester.takeException(),isNull);
+  });
+
+  for(final stars in [true,false]){
+    for(final duringRefresh in [false,true]){
+      testWidgets('Home receives current saved index without duplicate reads: $stars/$duringRefresh',(tester)async{
+        var names=['old.e13','keep.e13','third.e13'];
+        size(tester,const Size(390,844));
+        mock(savedNames:(_)=>List.of(names));app.main();await tester.pumpAndSettle();
+        await tester.tap(find.byKey(ValueKey(stars?'home-favourites':'home-sent')));await tester.pumpAndSettle();
+        final old=find.byKey(const ValueKey('home-saved-photo-old.e13'));
+        final fresh=find.byKey(const ValueKey('home-saved-photo-new.e13'));
+        final keep=find.byKey(const ValueKey('home-saved-photo-keep.e13'));
+        expect(old,findsOneWidget);
+        expect(keep,findsOneWidget);
+        if(!duringRefresh)names=['new.e13','keep.e13','third.e13'];
+        await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+        if(duringRefresh){
+          expect(find.byKey(const ValueKey('saved-library-photo-old.e13')),findsOneWidget);
+          names=['new.e13','keep.e13','third.e13'];
+          await tester.tap(find.byTooltip('Refresh photos'));await tester.pumpAndSettle();
+        }
+        expect(find.byKey(const ValueKey('saved-library-photo-new.e13')),findsOneWidget);
+        expect(find.byKey(const ValueKey('saved-library-photo-old.e13')),findsNothing);
+        final lists=calls.where((c)=>c.method=='list').length;
+        await tester.pageBack();await tester.pumpAndSettle();
+        expect(fresh,findsOneWidget);
+        expect(old,findsNothing);
+        expect(keep,findsOneWidget);
+        expect(calls.where((c)=>c.method=='list').length,lists);
+        expect(calls.where((c)=>c.method=='thumb'&&c.arguments['name']=='keep.e13').length,1);
+        expect(tester.takeException(),isNull);
+      });
+    }
+  }
+  testWidgets('Full library refresh to empty clears old Home photos',(tester)async{
+    var names=['old.e13','keep.e13'];
+    size(tester,const Size(390,844));mock(savedNames:(_)=>List.of(names));
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    names=[];
+    await tester.tap(find.byTooltip('Refresh photos'));await tester.pumpAndSettle();
+    expect(find.text('No favourites yet'),findsOneWidget);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.text('No favourites yet'),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-saved-photo-old.e13')),findsNothing);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Late Home list cannot overwrite a newer full library snapshot',(tester)async{
+    final older=Completer<List<String>>();
+    var reads=0;
+    size(tester,const Size(390,844));
+    mock(savedNames:(_)=>++reads==1?older.future:['new.e13','keep.e13']);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pump();
+    expect(find.byKey(const ValueKey('home-saved-loading')),findsOneWidget);
+    await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('saved-library-photo-new.e13')),findsOneWidget);
+    older.complete(['old.e13','keep.e13']);await tester.pumpAndSettle();
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-saved-photo-new.e13')),findsOneWidget);
+    expect(find.byKey(const ValueKey('home-saved-photo-old.e13')),findsNothing);
+    expect(reads,2);
+    expect(tester.takeException(),isNull);
+  });
+
 }
