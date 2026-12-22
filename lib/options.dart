@@ -134,12 +134,14 @@ class _OptionBrowser extends StatefulWidget {
   final Map<String,Uint8List>? shared;
   final int? recommendation;
   final bool allowAudition;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false});
+  final String? derivativeBase;
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.derivativeBase});
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
 class _OptionBrowserState extends State<_OptionBrowser>{
   String label(int id)=>optionName(widget.category,widget.names[id],widget.pro);
+  String note(int id)=>optionDescription(widget.category,widget.names[id],derivativeBase:widget.derivativeBase);
   String query='';
   bool compactTiles=false;
   final cache=<int,Uint8List>{};
@@ -209,14 +211,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
           Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
-          if(widget.category=='Profile'&&_optionNote('Profile',widget.names[id]).isNotEmpty)
-            Text(_optionNote('Profile',widget.names[id]),textAlign:TextAlign.center),
-          if(widget.category=='Color'&&_colourGuides.containsKey(widget.names[id]))
-            Padding(padding:const EdgeInsets.only(top:8),child:Text(
-              tr(_colourGuides[widget.names[id]]!),
-              textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
-          if(widget.category=='Dither')Padding(padding:const EdgeInsets.only(top:8),
-            child:Text(_guide(widget.names[id]),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
+          if(note(id).isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(
+            note(id),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
           const SizedBox(height:12),
           Flexible(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<Uint8List?>(
             future:image,builder:(_,snapshot){
@@ -263,14 +259,14 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   @override Widget build(BuildContext context){
     final list=widget.names;
     final profiles=widget.category=='Profile';
-    final curated=['Color','Dither'].contains(widget.category);
+    final curated=['Profile','Color','Dither'].contains(widget.category);
     final groups=['All','Favourites','Recent',if(widget.recommendation!=null)'Recommended',
-      if(curated)for(final g in ['Everyday','Photography','Illustration','Error diffusion','Ordered','Artistic','Technical','Other'])
+      if(curated)for(final g in (profiles?['Everyday','Skipper','Photography','Illustration','External calibrations']:['Everyday','Photography','Illustration','Error diffusion','Ordered','Artistic','Technical','Other']))
         if(list.any((name)=>name!=''&&collectionFor(widget.category,name)==g))g];
     bool include(int i){
       final name=list[i] as String;
       if(name.isEmpty)return false;
-      if(![name,label(i),optionName(widget.category,name,false)].any((s)=>s.toLowerCase().contains(query)))return false;
+      if(!optionMatches(widget.category,name,query))return false;
       if(group=='Favourites')return starred(i);
       if(group=='Recent')return recent.contains(name);
       if(group=='Recommended')return widget.recommendation==i;
@@ -311,7 +307,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         if(!compact&&list.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),
           child:Align(alignment:Alignment.centerLeft,child:Text(tr('Tap to apply · Hold to enlarge'),
             style:Theme.of(context).textTheme.bodySmall))),
-        if(!profiles&&(list.length>9||personal))Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(
+        if(list.length>9||personal)Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),hintText:tr('Search options'),
             filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
@@ -336,9 +332,9 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             final w=(box.maxWidth-24-(n-1)*8)/n;
             double caption=0;
             for(final id in ids){
-              final note=visual&&!compactTiles?_optionNote(widget.category,list[id]):'';
+              final detail=visual&&!compactTiles?note(id):'';
               caption=math.max(caption,_linesHeight(context,label(id),_cardTitle,w-26)+
-                _linesHeight(context,note,_cardDetail,w-26));
+                _linesHeight(context,detail,_cardDetail,w-26));
             }
             return GridView.builder(controller:scroll,
               keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
@@ -367,7 +363,7 @@ class _OptionTileState extends State<_OptionTile>{
     final selected=sheet.widget.selected==id;
     final bytes=sheet.cache[id];
     final name=sheet.label(id);
-    final note=sheet.compactTiles?'':_optionNote(sheet.widget.category,sheet.widget.names[id]);
+    final note=sheet.compactTiles?'':sheet.note(id);
     return Semantics(selected:selected,button:true,
       child:Material(clipBehavior:Clip.antiAlias,color:selected?_lilacWash:highContrast?surface:_interactive,
         shape:RoundedRectangleBorder(borderRadius:_cardRadius,

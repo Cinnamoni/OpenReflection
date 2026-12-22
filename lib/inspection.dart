@@ -36,7 +36,7 @@ class _ColourComparisonState extends State<ColourComparison>{
     key:ValueKey(first?'colour-a':'colour-b'),isExpanded:true,value:first?a:b,
     decoration:InputDecoration(labelText:first?'A':'B',border:const OutlineInputBorder(),isDense:true),
     items:[for(final id in available)DropdownMenuItem(value:id,
-      child:Text(tr(widget.names[id]),maxLines:1,overflow:TextOverflow.ellipsis))],
+      child:Text(catalogDisplayName('Color',widget.names[id]),maxLines:1,overflow:TextOverflow.ellipsis))],
     onChanged:(id){if(id!=null)setState((){if(first){a=id;}else{b=id;}refresh();});}));
   Widget header(bool loading)=>Padding(padding:const EdgeInsets.fromLTRB(12,4,12,8),child:Column(children:[
     Row(children:[selector(true),const SizedBox(width:8),selector(false)]),
@@ -47,7 +47,7 @@ class _ColourComparisonState extends State<ColourComparison>{
       final frames=snapshot.data;
       final loading=snapshot.connectionState!=ConnectionState.done;
       if(frames!=null&&frames.every((f)=>f!=null)){
-        return _ProofPair.frames(frames[0]!,frames[1]!,widget.names[a],widget.names[b],
+        return _ProofPair.frames(frames[0]!,frames[1]!,catalogDisplayName('Color',widget.names[a]),catalogDisplayName('Color',widget.names[b]),
           allowSwap:false,showLabels:false,selectionEnabled:!loading,header:header(loading),
           onSelect:(i)=>Navigator.pop(context,i==0?a:b));
       }
@@ -106,7 +106,7 @@ class _ShadowInspectorState extends State<ShadowInspector>{
             Wrap(spacing:12,runSpacing:6,children:[
               legend(const Color(0xff3286ff),'Shadow fallback'),
               legend(const Color(0xffffce36),'Just above cutoff'),
-              legend(const Color(0xff35c979),'Adaptive'),
+              legend(const Color(0xff35c979),catalogDisplayName('Dither','Adaptive')),
               if(endpoints)legend(const Color(0xffef4444),'Black/white endpoints'),
             ]),
             CheckboxListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Mark black/white endpoints')),value:endpoints,

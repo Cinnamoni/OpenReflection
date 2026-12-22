@@ -1,0 +1,182 @@
+part of 'main.dart';
+
+// Display labels only. Catalogue names remain the stable bridge, recipe and preference keys.
+const _catalogNames={
+  'Profile':{
+    'Default':'Classic',
+    'Standard+':'Prism Enhanced',
+    'Paperless':'Paperless DKE',
+    'Official':'Reflection Original',
+    'Anime':'Anime Classic',
+    'Skipper Anime':'Skipper Illustration',
+    'Skipper Balanced':'Skipper Balanced',
+    'Skipper Stronger Fills':'Skipper Textured',
+    'Skipper Stock Approx':'Skipper Fast',
+    'Cel Shade':'Cel Animation',
+    'People':'Portrait',
+    'Nature':'Landscape',
+    'Seascape':'Ocean',
+    'Manga':'Manga Mono',
+    'Golden Hour':'Golden Hour',
+    'Woodland':'Forest',
+    'Blossom':'Floral',
+    'Backlight':'Shadow Recovery',
+    'City Lights':'Neon Night',
+    'Graphic Art':'Graphic Poster',
+  },
+  'Color':{
+    'Off':'Uncalibrated',
+    'Standard':'Prism 6',
+    'Standard+':'Prism 6 Plus',
+    'Skipper':'Skipper Calibrated',
+    'My Frame':'My Calibration',
+    'Imported':'Imported LUT',
+    'Official':'Reflection Default v2',
+    'Enhanced Official':'Reflection Trilinear',
+    'Paperlesspaper DKE 13.3':'DKE 13.3 · Paperless',
+    'PhotoPainter':'PhotoPainter RGB',
+    'ESP32 Spectra E6':'Spectra E6 · ESP32',
+    'Portrait Soft':'Warm Portrait',
+    'Landscape':'Natural Vivid',
+    'Cel Colour':'Illustration Vivid',
+    'Pastel Wash':'Soft Pastel',
+    'Night Glow':'Night Lift',
+    'Adaptive':'Adaptive Blend',
+    'Reduced':'Three-Ink Mix',
+    'Amber Light':'Amber Boost',
+    'Leaf Green':'Foliage Boost',
+    'Petal Pink':'Pink & Violet',
+    'Shadow Detail':'Shadow Lift',
+    'Neon Contrast':'Neon Contrast',
+    'Poster Colour':'Poster Contrast',
+    'Skin Natural':'Skin Correction',
+  },
+  'Dither':{
+    'Profile default':'Automatic',
+    'Adaptive':'Regional Diffusion',
+    'Adaptive ordered':'Adaptive Screen',
+    'Adaptive Gradients':'Gradient Diffusion',
+    'Silk':'Silk Diffusion',
+    'Gradient':'Contour Diffusion',
+    'Skipper Balanced':'Hybrid Diffusion',
+    'Skipper Stronger Fills':'Hybrid Diffusion Plus',
+    'ErrorDiffusion Approx':'Three-Tap Diffusion',
+    'Official':'Calibrated Floyd–Steinberg',
+    'Pure 6':'Solid Ink Regions',
+    'No Dithering':'Nearest Ink',
+    'Floyd–Steinberg':'Floyd–Steinberg',
+    'Serpentine Floyd–Steinberg':'Floyd–Steinberg · Serpentine',
+    'Atkinson':'Atkinson',
+    'Stucki':'Stucki',
+    'Serpentine Jarvis':'Jarvis–Judice–Ninke',
+    'Serpentine Sierra':'Sierra · Serpentine',
+    'Spectra Ostromoukhov':'Ostromoukhov · Spectra',
+    'Kuwahara + Jarvis':'Kuwahara + Jarvis',
+    'Sierra-3 RGB':'Sierra · RGB',
+    'Sierra-3 Lab':'Sierra · CIELAB',
+    'Sierra-3 Chroma':'Sierra · Chroma Weighted',
+    'OKLab':'OKLab Diffusion',
+    'Bayer 4 × 4':'Bayer 4 × 4',
+    'Bayer 8 × 8':'Bayer 8 × 8',
+    'Bayer 16 × 16':'Bayer 16 × 16',
+    'Bayer Rotated':'Bayer 45°',
+    'Tetrahedral':'Tetrahedral Screen',
+    'Checkerboard 50%':'Checkerboard 50/50',
+    'Fractal Adaptive':'Adaptive Mosaic',
+    'Fractal Miniature':'Miniature Mosaic',
+    'Halftone':'Newspaper Halftone',
+    'Dot Tone':'Clustered Dots',
+    'Stippling':'Stipple Screen',
+    'Rosette':'Rosette Screen',
+    'Diagonal':'Diagonal Engraving',
+    'Triple + WHITE 70/20/10':'White Tri-Mix',
+    'Triple + BLACK 70/20/10':'Black Tri-Mix',
+    'Clustered 3 colors (WHITE)':'Three-Ink Clusters',
+    'CoarseFine (dens 30)':'Dual-Scale Screen',
+    'Honeycomb':'Honeycomb',
+    'Star Tone':'Star Screen',
+    'Sakura':'Sakura Screen',
+    'Fingerprint':'Fingerprint Ridges',
+    'Truchet':'Truchet Tiles',
+    'Pocket 1-bit':'Retro 1-Bit',
+  },
+};
+// Previous Quick Edit labels and older catalogue names remain searchable.
+const _formerDitherNames={'Profile default':'Automatic','Adaptive':'Detailed',
+  'Adaptive ordered':'Clean','No Dithering':'Solid colours'};
+
+String catalogDisplayName(String category,String name){
+  final label=_catalogNames[category]?[name];
+  return label==null?name:tr(label);
+}
+
+bool optionMatches(String category,String name,String query){
+  final label=_catalogNames[category]?[name]??name;
+  final aliases=[name,label,catalogDisplayName(category,name),
+    if(category=='Dither')...[
+      if(_formerDitherNames.containsKey(name))_formerDitherNames[name]!,
+      if(name=='Adaptive')'Adaptive regional',
+    ],
+    if(category=='Color'&&name=='Reduced')'Balanced',
+  ];
+  final words=query.toLowerCase().trim().split(RegExp(r'\s+'));
+  final searchable=aliases.join(' ').toLowerCase();
+  return words.every(searchable.contains);
+}
+
+// DerivedTableBank only inherits the active base for these slots. Skin Natural,
+// Standard+ and independent camera/community tables have their own base.
+const _derivedColours={'Portrait Soft','Landscape','Cel Colour','Pastel Wash',
+  'Night Glow','Adaptive','Reduced','Amber Light','Leaf Green','Petal Pink',
+  'Shadow Detail','Neon Contrast','Poster Colour'};
+
+String optionDescription(String category,String name,{String? derivativeBase}){
+  final note=_optionNote(category,name);
+  if(category=='Color'&&_derivedColours.contains(name)&&derivativeBase!=null&&derivativeBase.isNotEmpty){
+    final origin=tr('Based on {table}').replaceAll('{table}',catalogDisplayName('Color',derivativeBase));
+    return note.isEmpty?origin:'$note\n$origin';
+  }
+  return note;
+}
+
+const _ditherDetails={
+  'Adaptive':'Local colour mixtures and detail-aware diffusion. Unrestricted serpentine diffusion in deep shadows.',
+  'Adaptive ordered':'One ordered screen with local strength and detail adjustment.',
+  'Adaptive Gradients':'Blends nearby similar colours before diffusion for smooth gradients.',
+  'Silk':'Smooths colour noise before gradient diffusion.',
+  'Gradient':'Guides error along contours rather than across them.',
+  'Skipper Balanced':'Calibrated hybrid diffusion with light flat-area dot breakup. Requires Skipper or a compatible imported camera LUT.',
+  'Skipper Stronger Fills':'Calibrated hybrid diffusion with stronger flat-area dot breakup. Requires Skipper or a compatible imported camera LUT.',
+  'ErrorDiffusion Approx':'Fast serpentine diffusion with three neighbours weighted 2:1:1.',
+  'Pure 6':'One solid pigment per connected fill.',
+  'Floyd–Steinberg':'Classic four-neighbour error diffusion.',
+  'Serpentine Floyd–Steinberg':'Four-neighbour diffusion, reversing direction on alternating rows.',
+  'Atkinson':'Six-neighbour diffusion for crisp, high-contrast patterns.',
+  'Stucki':'Wide error diffusion across twelve neighbours.',
+  'Serpentine Jarvis':'Serpentine · 12 neighbours for soft gradients.',
+  'Serpentine Sierra':'Serpentine · 10 neighbours with contour protection.',
+  'Sierra-3 RGB':'Three-row diffusion with RGB colour distance.',
+  'Sierra-3 Lab':'Three-row diffusion with CIELAB colour distance.',
+  'Sierra-3 Chroma':'Three-row diffusion with extra weight on chroma.',
+  'OKLab':'Perceptual ink matching in OKLab with error diffusion.',
+  'Bayer 4 × 4':'Repeating 4 × 4 ordered threshold matrix.',
+  'Bayer 8 × 8':'Repeating 8 × 8 ordered threshold matrix.',
+  'Bayer 16 × 16':'Fine 16 × 16 ordered threshold pattern.',
+  'Bayer Rotated':'A 4 × 4 screen turned through 45 degrees.',
+  'Tetrahedral':'Tetrahedral ink separation with ordered coverage.',
+  'Checkerboard 50%':'Alternates two inks evenly at full strength.',
+  'Halftone':'Round newspaper dots on an angled screen.',
+  'Dot Tone':'Clusters ink into small printed dots.',
+  'Stippling':'Irregular ink points grow denser in darker areas.',
+  'Rosette':'Overlapping circular screens like a print rosette.',
+  'Diagonal':'Engraved lines angled across the image.',
+  'Triple + WHITE 70/20/10':'70% primary ink, 20% secondary ink and 10% white.',
+  'Triple + BLACK 70/20/10':'70% primary ink, 20% secondary ink and 10% black.',
+  'Clustered 3 colors (WHITE)':'Groups two inks and white into variable-size spots.',
+  'CoarseFine (dens 30)':'Mixes 30% coarse screening with fine detail.',
+  'Honeycomb':'Staggered hexagonal dots.',
+  'Star Tone':'Repeating five-pointed stars.',
+  'Sakura':'Five rounded cherry blossom petals.',
+  'Truchet':'Interlocking quarter-circle tiles with curved shading.',
+  'Pocket 1-bit':'Chunky black-and-white pixels with 4 × 4 shading.',
+};

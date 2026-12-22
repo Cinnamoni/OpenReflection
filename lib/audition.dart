@@ -53,7 +53,7 @@ class _AuditionState extends State<_Audition>{
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
       useSafeArea:true,showDragHandle:true,builder:(ctx){route=ModalRoute.of(ctx);return _OptionBrowser(
         browser.category,browser.names,selected,browser.settings,
-        shelf:browser.shelf,pro:browser.pro,shared:browser.shared,recommendation:browser.recommendation);});
+        shelf:browser.shelf,pro:browser.pro,shared:browser.shared,recommendation:browser.recommendation,derivativeBase:browser.derivativeBase);});
     await route?.completed;
     if(!mounted)return;
     setState((){thumbs.clear();if(choice!=null&&choice>=0)selected=choice;

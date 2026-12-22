@@ -72,12 +72,12 @@ void main(){
     expect(saved['Dither'],1);
     expect(app.unavailableControl('Edges','Kuwahara + Jarvis'),isNull);
   });
-  test('Quick labels preserve Pro names and finish priority',(){
-    expect(app.optionName('Color','Standard',false),'Standard');
-    expect(app.optionName('Color','Standard',true),'Standard');
-    expect(app.optionName('Dither','Adaptive ordered',false),'Clean');
-    expect(app.optionName('Dither','Adaptive',true),'Adaptive');
-    expect(app.optionName('Dither','Adaptive',false),'Detailed');
+  test('Quick and Pro use the same display names and preserve finish priority',(){
+    expect(app.optionName('Color','Standard',false),'Prism 6');
+    expect(app.optionName('Color','Standard',true),'Prism 6');
+    expect(app.optionName('Dither','Adaptive ordered',false),'Adaptive Screen');
+    expect(app.optionName('Dither','Adaptive',true),'Regional Diffusion');
+    expect(app.optionName('Dither','Adaptive',false),'Regional Diffusion');
     expect(app.unavailableControl('Smart strength','Adaptive'),isNull);
     const order=['Profile default','Adaptive','Adaptive ordered',
       'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16'];
@@ -276,7 +276,7 @@ void main(){
     }
     await tapText('Open settings');
     expect(find.widgetWithText(AppBar,'Settings'),findsOneWidget);
-    expect(find.text('Official support'),findsNothing);
+    expect(find.text('Reflection Frame support'),findsNothing);
     final search=find.byKey(const ValueKey('settings-search'));
     await tester.enterText(search,'BLE');await tester.pumpAndSettle();
     expect(find.text('Fast Bluetooth transfer'),findsOneWidget);
@@ -293,7 +293,7 @@ void main(){
     expect(find.text('Frame hardware'),findsOneWidget);
     expect(find.text('Confirm editor sends'),findsOneWidget);
     expect(find.text('Fast Bluetooth transfer'),findsOneWidget);
-    expect(find.text('Official support'),findsNothing);
+    expect(find.text('Reflection Frame support'),findsNothing);
     await tapText('Fast Bluetooth transfer');expect(settings['fast'],isFalse);
     await back();
     await open('Editor & rendering');
@@ -313,14 +313,14 @@ void main(){
     await back();
     await open('Colour tables');
     expect(find.text('Derivative base'),findsOneWidget);
-    expect(find.text('My Frame'),findsOneWidget);
-    expect(find.text('Start with Official'),findsNothing);
-    await tapText('Official support');
+    expect(find.text('My Calibration'),findsOneWidget);
+    expect(find.text('Start with Reflection Default v2'),findsNothing);
+    await tapText('Reflection Frame support');
     expect(settings['officialSupport'],isTrue);
-    expect(find.text('Official'),findsWidgets);
-    await tapText('Start with Official');expect(settings['startOfficial'],isTrue);
-    await tapText('Start with calibration Off',delta:-160);
-    final official=find.widgetWithText(SwitchListTile,'Start with Official');
+    expect(find.text('Reflection Default v2'),findsWidgets);
+    await tapText('Start with Reflection Default v2');expect(settings['startOfficial'],isTrue);
+    await tapText('Start uncalibrated',delta:-160);
+    final official=find.widgetWithText(SwitchListTile,'Start with Reflection Default v2');
     if(official.evaluate().isEmpty)await tester.scrollUntilVisible(official,160);
     expect(tester.widget<SwitchListTile>(official).onChanged,isNull);
     await tester.scrollUntilVisible(find.text('Remove imported LUT'),160);
@@ -330,7 +330,7 @@ void main(){
     await back();
     await open('Camera calibration');
     expect(find.text('51 measured colours'),findsOneWidget);
-    expect(find.text('Use My Frame on this photo'),findsNothing);
+    expect(find.text('Use My Calibration on this photo'),findsNothing);
     await tester.scrollUntilVisible(find.text('Save calibration profile'),160);
     expect(find.text('Save calibration profile'),findsOneWidget);
     await tester.scrollUntilVisible(find.text('Reset camera calibration'),160);
@@ -358,7 +358,7 @@ void main(){
     photo=true;
     await tapText('Open settings');
     await open('Camera calibration');
-    await tapText('Use My Frame on this photo');
+    await tapText('Use My Calibration on this photo');
     expect(result,'myFrame');
     await tapText('Open settings');
     await open('Saved looks');
@@ -576,26 +576,27 @@ void main(){
     expect(thumbs.isNotEmpty,true);
     expect(thumbs.length,lessThan(25));
     expect(thumbs.every((m)=>m['fill']==1&&m['previewWidth']==120),true);
-    expect(find.byType(TextField),findsNothing);
+    expect(find.byType(TextField),findsOneWidget);
     expect(thumbs.every((m)=>[0,1,2,4,5,10,24,25,26,27,28,29,30].contains(m['Profile'])),isTrue);
-    expect(find.text('Anime'),findsOneWidget);
-    await tester.longPress(find.text('Anime'));await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField),'Anime');await tester.pumpAndSettle();
+    expect(find.text('Anime Classic'),findsOneWidget);
+    await tester.longPress(find.text('Anime Classic'));await tester.pumpAndSettle();
     expect(thumbs.last['previewWidth'],600);expect(thumbs.last['Profile'],1);
     await tap('Back');
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(finals,beforeBrowse);expect(last['Profile'],0);
     final old=Map.of(last);
     // Live audition is temporary and uses the same native option-preview recipe.
-    await tap('Default');
+    await tap('Classic');
     await tester.tap(find.byTooltip('Try options live'));await tester.pumpAndSettle();
-    await tap('Anime');
+    await tap('Anime Classic');
     expect(last,old);expect(finals,beforeBrowse);
     await tester.tap(find.byTooltip('Full catalogue'));await tester.pumpAndSettle();
-    await tap('Default');
+    await tap('Classic');
     await tap('Cancel');
     expect(last,old);expect(finals,beforeBrowse);
     nativeProofs=true;
-    await options('Profile');await tap('Try options live');await tap('Anime');
+    await options('Profile');await tap('Try options live');await tap('Anime Classic');
     expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==901),findsOneWidget);
     final auditionSession=proofRequests.last['proofSession'];
     await tap('Apply');
@@ -613,19 +614,19 @@ void main(){
     expect(last,old);expect(finals,beforeInspect);
     await tester.tap(find.byTooltip('Reset inspection zoom'));await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Hide controls'));await tester.pumpAndSettle();
-    expect(find.byTooltip('Image type · Default'),findsNothing);
+    expect(find.byTooltip('Image type · Classic'),findsNothing);
     await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
     await expandControls();
-    await tester.tap(find.byTooltip('Image type · Default'));await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Favourite Anime'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Image type · Classic'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Favourite Anime Classic'));await tester.pumpAndSettle();
     expect(jsonDecode(shelf)['stars/Profile'],['Anime']);
     await tap('Favourites');
-    expect(find.text('Manga'),findsNothing);
+    expect(find.text('Manga Mono'),findsNothing);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(last,old);
-    await tap('Default');
-    expect(find.byTooltip('Remove Anime from favourites'),findsOneWidget);
-    await tester.tap(find.byTooltip('Remove Anime from favourites'));await tester.pumpAndSettle();
+    await tap('Classic');
+    expect(find.byTooltip('Remove Anime Classic from favourites'),findsOneWidget);
+    await tester.tap(find.byTooltip('Remove Anime Classic from favourites'));await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await compactControls();
     expect(jsonDecode(shelf)['stars/Profile'],isEmpty);
@@ -756,7 +757,7 @@ void main(){
     expect(last,old);
     expect(sent,false);
     debugPrint('Auto, alternatives and undo passed');
-    for(final text in ['Default','Anime','Colours','Off','Standard']){
+    for(final text in ['Classic','Anime Classic','Colours','Uncalibrated','Prism 6']){
       await tap(text);
     }
     await tester.tap(find.byTooltip('Compare colours'));
@@ -766,8 +767,8 @@ void main(){
     expect(find.text('Swap and edit A'),findsNothing);
     await tap('Use B');
     expect(last['Color'],2);
-    await tap('Cel Colour');
-    await tap('Standard');
+    await tap('Illustration Vivid');
+    await tap('Prism 6');
     await expandControls();
     await tester.tap(find.byTooltip('Image finish · Automatic'));
     await tester.pumpAndSettle();
@@ -832,14 +833,14 @@ void main(){
     expect(last['Strength'],lessThan(startStrength));
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last['Strength'],startStrength);
-    await tap('Atkinson');await tap('Detailed');
+    await tap('Atkinson');await tap('Regional Diffusion');
     expect(last['Dither'],2);
-    await tap('Detailed');
-    if(find.text('Clean').evaluate().isEmpty){
+    await tap('Regional Diffusion');
+    if(find.text('Adaptive Screen').evaluate().isEmpty){
       await tester.drag(find.byType(GridView),const Offset(0,-260));
       await tester.pumpAndSettle();
     }
-    await tap('Clean');
+    await tap('Adaptive Screen');
     expect(last['Dither'],3);expect(last['PC-98'],0);
     await tester.tap(find.byTooltip('Undo'));await tester.pumpAndSettle();
     expect(last['Dither'],2);

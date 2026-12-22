@@ -80,9 +80,9 @@ class _LabState extends State<_Lab>{
       const Text('Tap a panel to edit · Pinch or double-tap to inspect',textAlign:TextAlign.center),
       for(final key in ['Profile','Color','Dither'])Padding(padding:const EdgeInsets.symmetric(horizontal:14),
         child:DropdownButton<int>(isExpanded:true,value:ids(key,config).contains(config[key])?config[key]!.toInt():null,
-          hint:Text('${tr(key)} · ${options(key,config)[config[key]!.toInt()]}'),
+          hint:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[config[key]!.toInt()])}'),
           items:[for(final id in ids(key,config))
-            DropdownMenuItem<int>(value:id,child:Text('${tr(key)} · ${options(key,config)[id]}',overflow:TextOverflow.ellipsis))],
+            DropdownMenuItem<int>(value:id,child:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[id])}',overflow:TextOverflow.ellipsis))],
           onChanged:(index){
             if(index==null)return;
             setState((){

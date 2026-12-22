@@ -1,9 +1,10 @@
 part of 'main.dart';
 
 const _colourGuides={
+  'Paperlesspaper DKE 13.3':'DKE 13.3 camera measurements published by Paperlesspaper.',
   'PhotoPainter':'Match six primary inks using PhotoPainter’s weighted colour and brightness formula.',
-  'My Frame':'Correct Standard using the active camera calibration. Change measurements in Settings.',
-  'Skipper':'Camera-calibrated Skipper colours with smoother gradients and preserved midtone detail. Try Adaptive regional.',
+  'My Frame':'Camera measurements applied to Prism 6. Change measurements in Settings.',
+  'Skipper':'Independent Skipper camera calibration with smoother gradients and preserved midtone detail.',
   'ESP32 Spectra E6':'Use the six BMP colours from shi-314 with local dithering.',
   'Skin Natural':'Soften red and yellow casts while preserving skin detail.',
   'Amber Light':'Enrich gold and orange in warm midtones.',
@@ -12,7 +13,7 @@ const _colourGuides={
   'Shadow Detail':'Lift dark midtones while holding bright highlights.',
   'Neon Contrast':'Strengthen bright colours above a deep black point.',
   'Poster Colour':'Intensify saturated fills and separate light from dark.',
-  'Reduced':'Match difficult Standard colours to nearby mixes of up to three inks.',
+  'Reduced':'Match base colours to nearby mixes of up to three inks.',
   'Adaptive':'Blend six styles across the image using local colour, light and detail.',
   'Imported':'Use your local Spectra 6 .bin colour table.',
   'Standard+':'Open up shadows, retain dark colours and smooth gradients.',
@@ -23,17 +24,12 @@ const _colourGuides={
   'Pastel Wash':'Light midtones and muted colours for watercolours.',
   'Night Glow':'Lift shadow detail and preserve neon colours.',
 };
-const _finishNames={'Profile default':'Automatic',
-  'Adaptive':'Detailed','Adaptive ordered':'Clean','No Dithering':'Solid colours'};
 const _simpleTitles={'Profile':'Image type','Color':'Colours','Dither':'Image finish','OLED lift':'Brighten dark artwork','Strength':'Pattern intensity','Clarity':'Detail contrast'};
 const _firstFinishes=['Profile default','Adaptive','Adaptive ordered',
   'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16','Adaptive Gradients','Silk'];
 
-String optionName(String category,String name,bool pro){
-  if(pro)return name;
-  final names=category=='Dither'?_finishNames:null;
-  final alias=names?[name];return alias==null?name:tr(alias);
-}
+// Quick and Pro Edit share one set of names. Keep the old signature for callers.
+String optionName(String category,String name,bool pro)=>catalogDisplayName(category,name);
 int finishRank(String name,int index){
   final n=_firstFinishes.indexOf(name);
   if(n>=0)return n;

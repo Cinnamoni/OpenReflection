@@ -184,7 +184,9 @@ public final class FlutterHome extends TransferHost {
             byte[] sample=Main.process(v,source,resized().clone(),canvas,new Canvas(canvas),-1,()->0,
                 prefs().getBoolean("measured",false),paper,tables);
             LabSheet.place(raw,sample,i,x,y);
-            Main.stamp(raw,i,(index<0?"Off":SpectraLooks.label(index,tables))+" / "+(v.auto?"Profile":Main.modeName(v.mode)));
+            Main.stamp(raw,i,DisplayNames.label(5,index<0?"Off":SpectraLooks.label(index,tables))+" / "+
+                DisplayNames.label(4,v.auto?"Profile default":v.mode==SkipperHybrid.BALANCED?SkipperHybrid.BALANCED_NAME:
+                    v.mode==SkipperHybrid.STRONGER?SkipperHybrid.STRONGER_NAME:Main.modeName(v.mode)));
         }
         return show(raw);
     }

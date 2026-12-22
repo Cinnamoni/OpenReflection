@@ -495,7 +495,7 @@ class _CameraComparisonState extends State<_CameraComparison>{
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:const Text('Compare colour tables')),
     body:SafeArea(child:Column(children:[
-      const Text('Standard   /   My Frame',textAlign:TextAlign.center),
+      Text('${catalogDisplayName('Color','Standard')}   /   ${catalogDisplayName('Color','My Frame')}',textAlign:TextAlign.center),
       Expanded(child:Center(child:AspectRatio(aspectRatio:3/4,child:LayoutBuilder(
         builder:(_,box)=>GestureDetector(
           onHorizontalDragUpdate:(d)=>setState(()=>split=(d.localPosition.dx/box.maxWidth).clamp(0.0,1.0).toDouble()),
@@ -507,7 +507,7 @@ class _CameraComparisonState extends State<_CameraComparison>{
         ),
       )))),
       Slider(value:split,onChanged:(v)=>setState(()=>split=v),
-        semanticFormatterCallback:(v)=>'${(100*v).round()} percent Standard'),
+        semanticFormatterCallback:(v)=>'${(100*v).round()} percent Prism 6'),
       const Text('Both previews simulate the photographed inks.',textAlign:TextAlign.center),
       FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Apply calibration')),
     ])),

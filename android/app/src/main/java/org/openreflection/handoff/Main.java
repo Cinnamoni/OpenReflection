@@ -468,13 +468,13 @@ public class Main extends Activity {
   return baseSummary(v)+(v.texture==0?"":" · "+Texture.names[v.texture]+" "+v.textureAmount+"%");
  }
  private String baseSummary(State v){
-  String color=v.calibration<0?" · Tables OFF":" · "+SpectraLooks.label(v.calibration,profiles);
+  String color=" · "+DisplayNames.label(5,v.calibration<0?"OFF":SpectraLooks.label(v.calibration,profiles));
   if(v.pc)return "PC-98   ·   "+(1200/v.block)+" × "+(1600/v.block)+color;
-  if(v.pocket())return v.profile.title+" · Pocket 1-bit · Monochrome"+color;
-  if(v.baselineMode())return (isDefault(v)?"Default":"Custom")+color+(v.filter==0?"":" · "+Pixel.filters[v.filter]);
-  if(v.profile==Profile.MANGA)return "Manga · "+(!v.auto&&(v.mode==5||v.mode>=17)?modeName(v.mode):"Black and white")+color;
-  String method=(v.auto?"Profile":modeName(v.mode))+color;
-  return v.profile.title+"   ·   "+method+(v.filter==0?"":"   ·   "+Pixel.filters[v.filter]);
+  if(v.pocket())return DisplayNames.label(1,v.profile.title)+" · "+DisplayNames.label(4,"Pocket 1-bit")+" · Monochrome"+color;
+  if(v.baselineMode())return (isDefault(v)?DisplayNames.label(1,"Default"):"Custom")+color+(v.filter==0?"":" · "+Pixel.filters[v.filter]);
+  if(v.profile==Profile.MANGA)return DisplayNames.label(1,"Manga")+" · "+(!v.auto&&(v.mode==5||v.mode>=17)?DisplayNames.label(4,modeName(v.mode)):"Black and white")+color;
+  String method=DisplayNames.label(4,v.auto?"Profile":modeName(v.mode))+color;
+  return DisplayNames.label(1,v.profile.title)+"   ·   "+method+(v.filter==0?"":"   ·   "+Pixel.filters[v.filter]);
  }
  private Button linkStyle(Button b){
   b.setBackground(surface(Color.TRANSPARENT,20));b.setTextColor(ACC);b.setTextSize(16);
@@ -698,7 +698,7 @@ public class Main extends Activity {
   LinearLayout page=new LinearLayout(this);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(BG);
   page.setPadding(dp(14),dp(8),dp(14),dp(12));
   line(page,"Rendering test sheet",22);
-  line(page,"Drag to pick a 592 × 480 crop. All six tiles use "+state.profile.title+" at actual frame resolution.",14);
+  line(page,"Drag to pick a 592 × 480 crop. All six tiles use "+DisplayNames.label(1,state.profile.title)+" at actual frame resolution.",14);
   SampleArea area=new SampleArea(proof);page.addView(area,new LinearLayout.LayoutParams(-1,0,1));
   int first=state.calibration<0||profiles[0]==null?-1:0,second=state.calibration>=3?state.calibration:first<0?-1:profiles[2]!=null?2:profiles[1]!=null?1:-1;
   int[] modes={-1,-1,9,9,12,13};
@@ -706,8 +706,8 @@ public class Main extends Activity {
   int[] tables={first,second,first,second,first,second};
   String[] labels=new String[6];
   for(int i=0;i<6;i++){
-   String color=tables[i]<0?"Off":SpectraLooks.label(tables[i],profiles);
-   labels[i]=color+" / "+(modes[i]==-1?"Profile":modes[i]==1?"Serpentine":modeName(modes[i]));
+   String color=DisplayNames.label(5,tables[i]<0?"Off":SpectraLooks.label(tables[i],profiles));
+   labels[i]=color+" / "+DisplayNames.label(4,modes[i]==-1?"Profile":modes[i]==1?"Serpentine":modeName(modes[i]));
    if(i%2==1)line(page,labels[i-1]+"    |    "+labels[i],12).setGravity(Gravity.CENTER);
   }
 
@@ -1370,7 +1370,7 @@ public class Main extends Activity {
  }
  private void restoreDefault(){
   change(()->look(state,encodeLook(defaults())));
-  toast(state.tablesOff?"Default · Tables OFF":panel==null?"Default · Frame table unavailable":"Default · Standard restored");
+  toast(state.tablesOff?"Classic · Uncalibrated":panel==null?"Classic · Frame table unavailable":"Classic · Prism 6 restored");
  }
  private void presets(){
   if(dirty||before==null){toast("Wait for the preview");return;}
@@ -1860,7 +1860,8 @@ public class Main extends Activity {
   for(int i=0;i<items.size();i++){
    View item=items.get(i);
    boolean selected=item.isSelected();
-   String name=item instanceof Button?((Button)item).getText().toString():item.getContentDescription().toString();
+   String name=item instanceof Button?((Button)item).getText().toString():item.getTag() instanceof String?(String)item.getTag():item.getContentDescription().toString();
+   String display=DisplayNames.label(tab,name);
 
    LinearLayout tile=new LinearLayout(this);tile.setOrientation(LinearLayout.VERTICAL);int inset=dp(columns==3?5:9);tile.setPadding(inset,inset,inset,dp(8));
    android.graphics.drawable.GradientDrawable bg=shape(selected?0xff352944:CELL,18);
@@ -1873,12 +1874,12 @@ public class Main extends Activity {
     large.setImageDrawable(originalIcon.getDrawable()==null?null:originalIcon.getDrawable().getConstantState()==null?null:originalIcon.getDrawable().getConstantState().newDrawable(getResources()));
     tile.addView(large,-1,dp(Math.min(180,(Math.min(620,cfg.screenWidthDp)-36)/columns*4/3)));originalIcon.setTag(large);bound.add(originalIcon);
    }
-   TextView title=line(tile,(selected?"✓  ":"")+name,17);title.setTextColor(selected?ACC:INK);title.setTypeface(Typeface.DEFAULT_BOLD);
+   TextView title=line(tile,(selected?"✓  ":"")+display,17);title.setTextColor(selected?ACC:INK);title.setTypeface(Typeface.DEFAULT_BOLD);
    if(library){title.setGravity(Gravity.CENTER);title.setLayoutParams(new LinearLayout.LayoutParams(-1,scaled(56)));title.setPadding(0,dp(2),0,0);fitLabel(title,3,15);}
    String desc=item.isEnabled()?OptionGuide.description(tab,name):"Preparing calibration…";
    if(!desc.isEmpty()&&(!library||columns<3||!item.isEnabled())){TextView note=line(tile,desc,15);note.setPadding(0,0,0,0);}
-   keywords.add(Picker.clean(name+" "+desc+" "+Picker.group(tab,name)));
-   tile.setContentDescription(name+". "+desc);tile.setSelected(selected);tile.setFocusable(true);
+   keywords.add(Picker.clean(name+" "+display+" "+desc+" "+Picker.group(tab,name)));
+   tile.setContentDescription(display+". "+desc);tile.setSelected(selected);tile.setFocusable(true);
    tile.setOnClickListener(v->{d.dismiss();item.performClick();});
    tile.setEnabled(item.isEnabled());if(!item.isEnabled())tile.setAlpha(.66f);
   }
@@ -1905,7 +1906,7 @@ public class Main extends Activity {
      pair.addView(tile);
      if(library){
       TextView label=(TextView)((ViewGroup)tile).getChildAt(items.get(i) instanceof LinearLayout?1:0);
-      label.setText((tile.isSelected()?"✓  ":"")+(pin?"★  ":"")+titles.get(i));
+      label.setText((tile.isSelected()?"✓  ":"")+(pin?"★  ":"")+DisplayNames.label(currentTab,titles.get(i)));
      }
     }
     if(count==0)line(grid,"No matches. Try another name or category.",16);
@@ -2013,13 +2014,13 @@ public class Main extends Activity {
    if(state.wash())slider("Smoothing",state.smoothing,0,100,v->state.smoothing=v);
    if(state.geometric()&&sizeRuler)slider("Size (px)",state.patternSize,4,32,v->state.patternSize=v);
    else if(state.mode!=5||state.pc)slider(strengthTitle(),state.strength,0,100,v->state.strength=v);
-   else line(options,"No Dithering · Solid inks only",12);
+   else line(options,DisplayNames.label(4,"No Dithering")+" · Solid inks only",12);
   }
   // Sort the completed set so per-card availability and click handlers stay attached.
   ArrayList<View> sorted=new ArrayList<>();
   for(int i=0;i<cards.getChildCount();i++)sorted.add(cards.getChildAt(i));
   Comparator<String> rank=ChoiceOrder.byUse(tab,usage);
-  sorted.sort((a,b)->rank.compare(a.getContentDescription().toString(),b.getContentDescription().toString()));
+  sorted.sort((a,b)->rank.compare((String)a.getTag(),(String)b.getTag()));
   cards.removeAllViews();
   for(View v:sorted){cards.addView(v);if(v.isSelected()&&(tab!=4||!state.auto))focusOption(cards,v);}
  }
@@ -2028,7 +2029,8 @@ public class Main extends Activity {
  }
  private void card(LinearLayout list,String name,State choice,boolean selected,int batch,String group,int[] input,Bitmap crop,boolean compact,boolean resetLook){
   LinearLayout box=new LinearLayout(this);box.setOrientation(LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER);
-  int width=scaled(name.length()>16?184:name.length()>11?148:122);
+  String display=DisplayNames.label(tab,name);
+  int width=scaled(display.length()>16?184:display.length()>11?148:122);
   LinearLayout.LayoutParams cardSlot=new LinearLayout.LayoutParams(width,-1);
   cardSlot.setMargins(dp(3),0,dp(3),0);list.addView(box,cardSlot);
   box.setBackground(controlFace(selected?0xff423451:0xff23232b,selected?ACC:0xff55555f,16));
@@ -2036,10 +2038,10 @@ public class Main extends Activity {
   icon.setBackground(shape(selected?ACC:0xff53535c,13));icon.setClipToOutline(true);
   int rim=dp(selected?3:1);icon.setPadding(rim,rim,rim,rim);icon.setCropToPadding(true);
   box.addView(icon,dp(compact?58:76),dp(compact?50:98));
-  TextView label=new TextView(this);label.setText((selected?"✓ ":"")+name);
+  TextView label=new TextView(this);label.setText((selected?"✓ ":"")+display);
   label.setTypeface(Typeface.create("sans-serif-medium",0));label.setGravity(Gravity.CENTER);
   label.setTextColor(selected?ACC:INK);label.setPadding(dp(4),0,dp(4),0);fitLabel(label,2,15);
-  box.addView(label,-1,scaled(46));box.setSelected(selected);box.setContentDescription(name);box.setFocusable(true);
+  box.addView(label,-1,scaled(46));box.setSelected(selected);box.setTag(name);box.setContentDescription(display);box.setFocusable(true);
 
   String key=group+encodeLook(choice);
   Bitmap hit=thumbnails.get(key);icon.setImageBitmap(hit==null?crop:hit);

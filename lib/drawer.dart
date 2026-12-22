@@ -5,8 +5,8 @@ double railHeight(BuildContext context)=>math.max(highContrast?88.0:80.0,
 
 String settingTip(String key)=>switch(key){
       'Frame'=>'Fit keeps the whole image. Fill crops the edges. Drag to reframe.',
-      'Profile'=>'Start with Default. Try Anime for line art or People for portraits.',
-      'Color'=>'Start with Standard. Compare skin tones and reds before sending.',
+      'Profile'=>'Try Anime Classic for line art or Portrait for people.',
+      'Color'=>'Try Prism 6 or Skipper Calibrated. Compare skin tones and reds before sending.',
       'Dither'=>'Start with Automatic. Zoom in to judge grain in smooth areas.',
       'Table brightness'=>'Adjust midtones for this color table. Use 0% for the original colors. Black and white stay fixed.',
       'Shadow cutoff'=>'Below this brightness, disable edge damping and sharpening. Colour images use serpentine Floyd–Steinberg at the selected strength.',

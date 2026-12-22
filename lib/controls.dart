@@ -13,10 +13,11 @@ double controlHeight(BuildContext context)=>math.max(100.0,58+MediaQuery.textSca
 String _optionNote(String category,String name){
   if(category=='Color')return tr(_colourGuides[name]??(switch(name){
     'Off'=>'Bypass colour calibration.',
-    'Enhanced Official'=>'Smooth gradients with trilinear interpolation of the verified Official colour table.',
+    'Enhanced Official'=>'Trilinear interpolation of Reflection Default v2.',
     'Official'=>'Use the verified Reflection Frame table.',
     _=>'Use the selected colour table.',
   }));
+  if(category=='Dither'&&_ditherDetails.containsKey(name))return tr(_ditherDetails[name]!);
   if(category=='Dither')return switch(name){
     'Official'=>tr('Serpentine Floyd–Steinberg at 100% with the selected colour table. No edge damping or sharpening.'),
     'Profile default'=>tr('Uses the image profile’s finish.'),
@@ -41,14 +42,14 @@ String _optionNote(String category,String name){
   };
   if(category=='Profile')return tr(switch(name){
     'Default'=>'Balanced starting point.',
-    'Official'=>'Verified Official table with full-strength serpentine Floyd–Steinberg and no edge damping.',
+    'Official'=>'Reflection Default v2 with full-strength serpentine Floyd–Steinberg and no edge damping.',
     'Paperless'=>'Measured DKE 13.3 colours with full-strength serpentine diffusion.',
-    'Standard+'=>'Standard+ colours with the matching dithering preset.',
+    'Standard+'=>'Prism 6 Plus with Regional Diffusion.',
     'Anime'=>'Bold colours and fine outlines.',
     _skipperBalanced=>'Smooth shading and fewer dot chains; start here.',
     _skipperStronger=>'Stronger dot breakup for broad, flat colours.',
-    _skipperApprox=>'Stock error diffusion for mist and fine textures.',
-    _skipperAnime=>'Adaptive at full strength for smoother Skipper anime fills and green gradients.',
+    _skipperApprox=>'Three-Tap Diffusion for mist and fine textures.',
+    _skipperAnime=>'Regional Diffusion at full strength for smoother Skipper illustration fills and green gradients.',
     'Cel Shade'=>'Smooth fills, crisp lines and bright highlights.',
     'Manga'=>'High contrast line art.',
     'Nature'=>'Foliage, water and sky.',
