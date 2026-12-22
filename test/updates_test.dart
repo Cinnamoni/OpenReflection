@@ -4,6 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  const primary=ValueKey('updates-primary');
+  const secondary=ValueKey('updates-check');
+
   testWidgets('Update settings checks, downloads and installs only on explicit action',(tester)async{
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     bool automatic=true;
@@ -33,5 +36,55 @@ void main(){
     expect(calls,isNot(contains('install')));
     await tester.tap(find.text('Install update'));await tester.pumpAndSettle();
     expect(calls.where((x)=>x=='install').length,1);
+  });
+
+  testWidgets('Update actions stay aligned and usable on a narrow screen with large text',(tester)async{
+    tester.view.physicalSize=const Size(320,568);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls=<String>[];
+    final phases=['idle','downloading','ready'];
+    var state=0;
+    messenger.setMockMethodCallHandler(app.updateBridge,(call)async{
+      calls.add(call.method);
+      return {'automatic':true,'installed':'2.62','version':'2.63','supported':true,
+        'size':10485760,'downloaded':state==2?10485760:5242880,'phase':phases[state],
+        'notes':List.filled(10,'A long release note for a small display.').join('\n')};
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.updateBridge,null));
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.light),
+      builder:(context,child)=>MediaQuery(
+        data:MediaQuery.of(context).copyWith(textScaler:const TextScaler.linear(2)),
+        child:child!),home:const app.SoftwareUpdates()));
+    await tester.pumpAndSettle();
+
+    final check=find.byKey(secondary),main=find.byKey(primary);
+    final checkRect=tester.getRect(check),mainRect=tester.getRect(main);
+    expect(find.text('Check for updates'),findsOneWidget);
+    expect(tester.widget(check),isA<OutlinedButton>());
+    expect(tester.widget(main),isA<FilledButton>());
+    expect(checkRect.left,mainRect.left);
+    expect(checkRect.right,mainRect.right);
+    expect(checkRect.height,greaterThanOrEqualTo(48));
+    expect(mainRect.height,greaterThanOrEqualTo(48));
+    expect(mainRect.top-checkRect.bottom,greaterThanOrEqualTo(8));
+    expect(tester.takeException(),isNull);
+
+    await tester.tap(check);await tester.pumpAndSettle();
+    expect(calls.where((x)=>x=='check').length,1);
+    state=1;
+    await tester.tap(main);await tester.pump();
+    expect(tester.widget<OutlinedButton>(check).onPressed,isNull);
+    expect(tester.widget<FilledButton>(main).onPressed,isNull);
+    state=2;
+    await tester.pump(const Duration(milliseconds:350));
+    await tester.pumpAndSettle();
+    expect(find.text('Install update'),findsOneWidget);
+    expect(tester.widget<FilledButton>(main).onPressed,isNotNull);
+    expect(calls.where((x)=>x=='download').length,1);
+    expect(calls,isNot(contains('install')));
+    expect(tester.takeException(),isNull);
   });
 }
