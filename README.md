@@ -1,6 +1,6 @@
 # OpenReflection
 
-OpenReflection is a free, open-source Android app for sending photos, artwork and book pages to a Reflection Frame. Crop and preview your picture on your phone, then tap the frame to send it. Local photos can be edited and sent offline; the manufacturer’s app is optional.
+OpenReflection is a free, open-source Android app for sending photos, artwork and book pages to a Reflection Frame. Crop and preview your picture on your phone, then tap the frame to send it. Local photos can be edited and sent offline. You don’t need the manufacturer’s app.
 
 [**Download for Android**](https://github.com/Cinnamoni/OpenReflection/releases/latest) · [Send your first photo](#send-your-first-photo) · [Troubleshooting](#troubleshooting) · [Release notes](https://github.com/Cinnamoni/OpenReflection/releases)
 
@@ -33,7 +33,7 @@ Each picture needs a new tap. NFC finds the frame; Bluetooth sends the image. Yo
 - **Return to a saved project.** Tap **Home** in the editor, then open **Library → Recent**. Tap a project to reopen it, or choose **Continue editing** for the latest one. In **Manage**, version 2.68 or later shows your 24 most recent projects first. Tap **View all** to see older saved projects.
 - **Keep a project easy to find.** On 2.71 or later, open a project’s **⋮** menu in **Recent** and choose **Favourite**. Use the **Favourites** filter in **Manage** to find starred projects.
 - **Try another format.** Select **Create collage** on the home screen, or open a book from Settings to send a single page.
-- **Already use the Reflection Frame app?** Turn on **Settings → Reflection Frame support**. If OpenReflection recognises the installed app’s colour table, try **Profile → Reflection Original**. See [Use Reflection Frame calibrations](#use-reflection-frame-calibrations).
+- **Upgrading to 2.73 or later?** OpenReflection no longer reads colour tables from the manufacturer’s app. Saved projects that used a retired colour table or preset can still open: retired tables switch to **Skipper Calibrated**, and retired profiles switch to **Skipper Balanced**. The preview may look different.
 - **Go further when you need to.** Use **Tools → Switch to Pro Edit** for more controls. You don’t need to import a colour table or calibrate your camera to send your first photo.
 
 **Optional storage limit (2.72 or later):** **Settings → Photo library → Auto-delete old projects** is off by default. If you set a limit, saving a new project can permanently delete the oldest non-favourite projects above that limit. Favourites don’t count toward the limit. Original photos and sent copies aren’t touched by this setting.
@@ -215,8 +215,6 @@ flutter build apk --release --no-shrink --target-platform android-arm64
 The APK is written to `build/app/outputs/flutter-apk/app-release.apk`. Local builds use a debug key unless release signing is configured. See [signing and upgrades](docs/signing.md).
 
 The [Flutter editor](lib/) calls the [Android implementation](android/app/src/main/java/org/openreflection/handoff/) for rendering and transfers. The [Flutter tests](test/) simulate the Android connection. The [Java tests](tests/) use synthetic images and protocol fixtures. Physical frame comparisons are still needed to judge colour accuracy.
-
-The Reflection Original preset uses Lanczos3 resizing, the verified 64³ RGB transform, six ink references and the ink selection table. OpenReflection uses serpentine Floyd–Steinberg at full strength with edge damping, sharpening and clarity boosts disabled. These are compatibility choices. The manufacturer’s exact processing settings are unverified.
 
 [Transfer design](docs/transfer.md) · [Interoperability](INTEROPERABILITY.md) · [Provenance](PROVENANCE.md) · [Contributing](CONTRIBUTING.md)
 
