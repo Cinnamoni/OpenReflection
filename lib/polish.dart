@@ -81,7 +81,6 @@ const _nb=<String,String>{
   'Chunky black-and-white pixels with 4 × 4 shading.':'Store svart-hvite piksler med 4 × 4-skyggelegging.',
   'Choose Regional Diffusion, Adaptive Screen, Gradient Diffusion or Silk Diffusion':'Velg Regional diffusjon, Adaptivt raster, Gradientdiffusjon eller Silkediffusjon',
   'Choose a geometric, fingerprint or mosaic screen':'Velg geometrisk raster, fingeravtrykk eller mosaikk',
-  'Calibrated Floyd–Steinberg uses 100% strength without damping or sharpening.':'Kalibrert Floyd–Steinberg bruker 100 % styrke uten demping eller skarphetsforbedring.',
   'Classic (selected profile unavailable)':'Klassisk (valgt profil utilgjengelig)',
   'The selected profile is unavailable. New photos use Classic instead.':'Valgt profil er utilgjengelig. Nye bilder bruker Klassisk i stedet.',
   'Three-Tap Diffusion for mist and fine textures.':'Trenabodiffusjon for tåke og fine teksturer.',
