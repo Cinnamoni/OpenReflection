@@ -123,7 +123,7 @@ void main(){
     final left=tester.getRect(images.first),right=tester.getRect(images.last);
     expect(left.left,lessThan(right.left));expect(right.right,lessThanOrEqualTo(390));
     // The small menu is over the artwork, with a full-sized hit target.
-    final menus=find.descendant(of:gallery,matching:find.byTooltip('Project options'));
+    final menus=find.descendant(of:gallery,matching:find.byType(PopupMenuButton<String>));
     expect(menus,findsNWidgets(2));
     expect(tester.getRect(menus.first).bottom,closeTo(left.bottom,1));
     expect(tester.getSize(menus.first).height,greaterThanOrEqualTo(48));
@@ -329,7 +329,7 @@ void main(){
     expect(tester.getTopLeft(a).dy,tester.getTopLeft(b).dy);
     expect(find.descendant(of:a,matching:find.byType(Text)),findsNothing);
     expect(tester.getSize(a).height,closeTo(tester.getSize(a).width*4/3,.1));
-    final menu=find.descendant(of:a,matching:find.byTooltip('Project options'));
+    final menu=find.descendant(of:a,matching:find.byType(PopupMenuButton<String>));
     expect(tester.getSize(menu).height,greaterThanOrEqualTo(48));
     expect(tester.getTopLeft(b).dx,greaterThan(tester.getTopLeft(a).dx));
     expect(tester.getTopLeft(find.byKey(const ValueKey('manage-project-p3'))).dy,tester.getTopLeft(a).dy);
