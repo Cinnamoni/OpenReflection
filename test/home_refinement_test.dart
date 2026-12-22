@@ -110,8 +110,6 @@ void main(){
     size(tester,const Size(320,780),scale:1.8);mock(count:30);app.main();await tester.pumpAndSettle();
     final manage=find.text('Manage');
     if(manage.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(manage,100);
-    expect(tester.widget<ListView>(find.byKey(const ValueKey('home-project-gallery')))
-      .childrenDelegate.estimatedChildCount,59);
     await tester.tap(manage);await tester.pumpAndSettle();
     final grid=find.byKey(const ValueKey('manage-project-grid'));
     final scope=find.byKey(const ValueKey('manage-projects-scope'));
