@@ -1,48 +1,52 @@
 # OpenReflection
 
-**Turn photos, illustrations and book pages into pictures for your Reflection Frame.** OpenReflection is a free, open-source Android app. Choose a picture, preview how it will look on six-colour E Ink, then tap your phone against the frame to send it.
+OpenReflection is a free, open-source Android app for sending photos, artwork and book pages to a Reflection Frame. Crop and preview your picture on your phone, then tap the frame to send it. Local photos can be edited and sent offline; the manufacturer’s app is optional.
 
-[**Download the Android app**](https://github.com/Cinnamoni/OpenReflection/releases/latest) · [Send your first photo](#send-your-first-photo) · [Use Official settings](#use-official-settings) · [What’s new](CHANGELOG.md)
+[**Download for Android**](https://github.com/Cinnamoni/OpenReflection/releases/latest) · [Send your first photo](#send-your-first-photo) · [Troubleshooting](#troubleshooting) · [Release notes](https://github.com/Cinnamoni/OpenReflection/releases)
 
 [![Android build](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml/badge.svg)](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml)
 
-Your images are processed on your phone. You can edit and send local photos offline. **The official Reflection Frame app is optional.** To use its default colour table, install a compatible version and turn on **Settings → Official support**.
-
-> This guide covers the 2.00 code on GitHub. The latest published APK may have fewer features. Check the version on the [Releases page](https://github.com/Cinnamoni/OpenReflection/releases).
-
-## What you can do
-
-- **Get a quick recommendation.** Compare Natural, Vibrant and Smooth previews of your photo, or let **Auto** pick settings for you.
-- **Make the picture fit.** Keep the entire image, fill the frame, or pinch and drag to choose the crop.
-- **Choose a look for the subject.** Choose **Default** for a balanced starting point, **People** for portraits, **Nature** for outdoor photos, **Anime** for illustrations, **Cel Shade** for smooth fills and sharp outlines, or **Manga** for black-and-white artwork. Older projects and saved looks still use their original profiles.
-- **See the difference.** Compare edits side by side, magnify fine details and switch on an optional E Ink preview.
-- **Create a collage.** Arrange 2–12 photos in a grid, an asymmetric layout or a collection of instant prints. Drag each photo inside its space to reframe it.
-- **Display a book page.** Open an EPUB, CBZ or PDF and send a page to the frame.
-- **Keep your favourite edits.** Resume a project, undo changes or save a look to reuse on another picture. Your original gallery photo stays unchanged.
-
 ## Install on Android
 
-You’ll need a **13.3-inch Skipper or 10-inch Ringlet** with a 1200 × 1600 Spectra 6 display and an **ARM64 Android phone running Android 12 or later** with NFC and Bluetooth Low Energy. Ringlet transfers are experimental and have not been verified on physical hardware. There is no iPhone version.
+- **Phone:** ARM64 Android 12 or later, with NFC and Bluetooth Low Energy. There is no iPhone version.
+- **Frame:** 13.3-inch Reflection Frame Skipper. The 10-inch Ringlet option is experimental; transfers have not been verified on a physical Ringlet.
 
-On first launch choose the screen size. Change it later under **Settings → Frame hardware**. Both models use the same image dimensions. The selected model controls viewing-distance simulation and camera calibration. Existing measurements stay with Skipper. Tap the matching frame to send via NFC. The choice does not pair a specific serial number.
+1. On your phone, open the [latest release](https://github.com/Cinnamoni/OpenReflection/releases/latest) and download the **ARM64 APK** under **Assets**. You don’t need the source ZIP.
+2. Open the APK and follow Android’s prompts. Turn on **NFC** and **Bluetooth**.
+3. Open OpenReflection and pick your frame model. You can change it later in Settings. Tap **Norsk** on the home screen for Norwegian controls.
 
-1. On your phone, open the [latest release](https://github.com/Cinnamoni/OpenReflection/releases/latest).
-2. Under **Assets**, download the file ending in **.apk**. The ZIP files contain source code.
-3. Open the APK and follow Android’s installation prompts.
-4. Turn on **NFC** and **Bluetooth**, then open OpenReflection.
-
-You can replay the introduction from **Settings → Getting started**. Tap **Norsk** on the home screen for Norwegian controls.
+Already installed? Search Settings for **Software updates** to check for a newer release. A normal update keeps your projects and calibrations. If Android refuses the update, don’t uninstall to get around it; see the [signing and upgrade notes](docs/signing.md).
 
 ## Send your first photo
 
-1. Tap **Choose photo** and select a picture.
-2. Open **Frame**. Choose **Fit** to show the whole picture or **Fill** to cover the screen. Pinch to zoom and drag to reposition.
-3. Tap **Auto** to apply a recommendation. If you prefer to choose, open **Looks** and tap a preview. The star marks a suggestion.
-4. Turn on **E Ink preview** to estimate the result. This switch only changes the preview.
-5. Tap **Send**. Allow **Nearby devices** access if Android asks. If you see a review screen, tap **Send to frame**.
-6. Hold the back of your phone against the frame’s NFC corner until the app detects it. Move the phone away from the corner and keep it nearby until the transfer finishes.
+1. Tap **Choose photo**. In **Frame**, pick **Fit** to keep the whole picture or **Fill** to cover the screen. Pinch or drag to adjust the crop.
+2. Tap **Auto** for a suggested look, or leave the current look as it is. **E Ink preview** is optional: it shows an estimate and doesn’t change what gets sent.
+3. Tap **Send**, allow **Nearby devices** if asked, and confirm with **Send to frame** if a review appears.
+4. Hold the back of your phone against the frame’s NFC corner. Once it detects the frame, move the phone away from the corner but keep it nearby until sending finishes. Wait for the screen to finish refreshing.
 
-**Each new picture needs a fresh tap.** NFC identifies the frame. Bluetooth transfers the image. The display may take a little longer to refresh after the phone says **Photo sent**.
+Each picture needs a new tap. NFC finds the frame; Bluetooth sends the image. Your original photo stays unchanged.
+
+## What to try next
+
+- **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Anime**.
+- **Try another format.** Select **Create collage** on the home screen, or open a book from Settings to send a single page.
+- **Go further when you need to.** Use **Tools → Switch to Pro Edit** for more controls. You don’t need to import a colour table or calibrate your camera to send your first photo.
+
+## Troubleshooting
+
+| Problem | What to try |
+| --- | --- |
+| The phone doesn’t detect the frame | Wait for the tap prompt, check NFC, and move the back of the phone slowly over the frame’s NFC corner. |
+| The tap works but sending stalls | Check Bluetooth and **Nearby devices** permission. Start a new send and tap again. |
+| The previous photo is still visible | Wait for the transfer and the display refresh to finish. |
+| Android won’t install an update | See [signing and upgrades](docs/signing.md). A different signing key can prevent an in-place update. Uninstalling or clearing app storage can erase local work. |
+
+Still stuck? [Report a problem](https://github.com/Cinnamoni/OpenReflection/issues/new/choose) with your phone model, Android and app versions, and the last message you saw. Leave out personal photos and device identifiers.
+
+## Advanced guide
+
+<details>
+<summary>Colour tables, dithering, calibration and editor settings</summary>
 
 ## Choose a colour style
 
@@ -84,7 +88,7 @@ The preset uses saturation 99, contrast 100, table brightness +1 and full diffus
 
 ## Skipper colour table
 
-**Skipper** is a standalone table derived from a real Skipper panel camera calibration, independent of Standard, My Frame, Imported and Official. Select it under **Color calibration → Skipper**, start at table brightness 0%, and try **Adaptive regional** dithering. It uses exact trilinear interpolation, bounded OKLab residual regularisation, soft colour compression, a monotonic neutral curve and a limited simulator-validated correction for pigment averages. The original six ink anchors and all selectors are unchanged. The LUT is not a vendor table or a new pigment model. Physical colour accuracy still depends on panel and light; the simulator is not a fresh physical measurement.
+**Skipper** is a standalone table derived from a real Skipper panel camera calibration, independent of Standard, My Frame, Imported and Official. Select it under **Color calibration → Skipper**, start at table brightness 0%, and try **Adaptive** dithering (**Detailed** in Quick Edit). It uses exact trilinear interpolation, bounded OKLab residual regularisation, soft colour compression, a monotonic neutral curve and a limited simulator-validated correction for pigment averages. The original six ink anchors and all selectors are unchanged. The LUT is not a vendor table or a new pigment model. Physical colour accuracy still depends on panel and light; the simulator is not a fresh physical measurement.
 
 The bundled resource is an ordinary OpenReflection camera EI41 snapshot (64³, ORC1 flags 7). To regenerate it from your own original Skipper Pro export, with NumPy and SciPy installed:
 
@@ -113,7 +117,7 @@ All three start at 100% with Smart strength, edge damping and sharpening off. Th
 
 In Settings, choose **Import .bin LUT** and select a Spectra 6 EI41 v1 binary table (1,048,626 bytes). The format contains a 32-byte header, six RGB inks, 64³ RGB targets and 64³ ink selectors. OpenReflection interpolates the targets trilinearly. Other binary formats and previous packed tables are unsupported.
 
-The app validates the file before replacing the active table and saves it privately outside Android backups. Import again to replace it. No LUT file is bundled.
+The app validates the file before replacing the active table and saves it privately outside Android backups. Import again to replace it. You do not need an external file to use a built-in colour table.
 
 To export a camera calibration, open **Settings → Camera calibration → Calibration profiles → Export active LUT (.bin)**, or select **Export LUT (.bin)** from the menu of a saved calibration profile (it does not need to be active). The Android file picker lets you choose a location/name. The file is a 1,048,626-byte EI41 v1 snapshot of the generated **My Frame** LUT, including the six-pigment palette, 64³ colour targets and selectors. The two normally reserved header words carry an OpenReflection marker and sampling flags so reimport preserves the LUT mapping and neutral-guard policy rather than forcing interpolation. Ordinary third-party EI41 imports are unchanged. Other readers that require zero reserved words may not accept this extension.
 
@@ -171,7 +175,7 @@ For more control, open **Tools** (three dots) and select **Switch to Pro Edit**.
 - **Settings → Camera calibration → Start calibration wizard** guides you through Standard or Professional measurement and saving. Resume an unfinished session on the same frame type. Manual calibration remains available.
 - **Settings → Camera calibration** offers Standard (one V2 sheet, 60 patches, 51 saved colours) and Professional (two V2 sheets, 120 patches, 96 saved colours, including 45 three-pigment mixtures).
 - Review and send sheet 1, wait for the display to finish refreshing, then photograph it in diffuse light with all four coded rings visible. The review shows measured swatches, sampling locations and heuristic quality scores; retake if lighting, clipping or patch consistency is poor.
-- In Professional mode, accept the first sheet, send sheet 2 and repeat in the same lighting. The active calibration is not changed until both sheets are accepted and their neutral endpoints and ink colours agree. Incomplete Professional sessions are not persisted when leaving Settings. Existing six- and 51-colour profiles are still supported.
+- In Professional mode, accept the first sheet, send sheet 2 and repeat in the same lighting. The active calibration is not changed until both sheets are accepted and their neutral endpoints and ink colours agree. In **Manual calibration mode**, unfinished Professional sessions are discarded when you leave Settings. Use the wizard to pause and resume later. Existing six- and 51-colour profiles are still supported.
 - The new sheet is packed directly into pigment codes and uses spatially distributed neutral references, linear-light region sampling and a bounded local illumination correction. Camera readings are estimates, not certified colourimeter measurements. The Classic Studio can use the Standard sheet; the two-sheet flow is in the main Settings.
 - **Manage** lets you search and organise projects. Uninstalling the app or clearing its storage removes local projects. Export any looks you want to keep before reinstalling.
 
@@ -188,16 +192,11 @@ For more control, open **Tools** (three dots) and select **Switch to Pro Edit**.
 - With Advanced adjustments enabled and Adaptive selected on a colour image, **Tools → Shadow inspection** shows the actual regional fallback in a 600-pixel preview. Blue denotes shadow fallback, yellow denotes pixels just above the threshold, and green denotes normal Adaptive processing. Optional red marks mapped black/white endpoints; these are indicators, not a physical clipping measurement. The inspection is temporary and never changes the transfer raster.
 - Recent completed rasters are kept within a bounded per-render-lane cache and evicted on memory pressure. Returning to a previous crop can reuse its six-pigment raster.
 
-## Troubleshooting
+### Software updates
 
-| Problem | What to try |
-| --- | --- |
-| The phone doesn’t detect the frame | Wait for the tap prompt. Check NFC is on and slowly move the back of the phone over the NFC corner. |
-| The tap works but sending stalls | Check Bluetooth and the **Nearby devices** permission. Start a new send and tap again. |
-| The previous picture is still visible | Wait for the transfer and the frame’s refresh to finish before sending another picture. |
-| Android won’t install an update | Check the [signing and upgrade notes](docs/signing.md). Version 1.00 used a different signing key. Back up your work before uninstalling. |
+Open **Settings → Software updates** to check for stable GitHub releases, read release notes and download the ARM64 APK. Automatic checks are enabled by default and occur at most once per day when the app is opened or resumed. They can be switched off; manual checks remain available. No account or access token is needed. Download and installation require user action. The updater verifies the release version code, package name, current signing certificate, download length and any SHA-256 digest supplied by GitHub. Android validates the APK during its normal installation confirmation. The update installs over the existing app and keeps its data. A differently signed build is refused; do not uninstall the app to bypass this check.
 
-Still stuck? [Report a problem](https://github.com/Cinnamoni/OpenReflection/issues/new/choose) with your phone model, Android version, app version and the last message you saw. Leave out personal photos and device identifiers.
+</details>
 
 ## For developers
 
@@ -227,7 +226,3 @@ The Official preset uses Lanczos3 resizing, the verified 64³ RGB transform, six
 ## Licence
 
 OpenReflection is an independent project unaffiliated with the frame manufacturer. It is licensed under [GPL-3.0-only](LICENSE). See the [third-party licences](THIRD_PARTY.txt), [Gradle Wrapper notice](docs/Gradle-NOTICE.txt) and [project notices](NOTICE.md).
-
-### Software updates
-
-Open **Settings → Software updates** to check for stable GitHub releases, read release notes and download the ARM64 APK. Automatic checks are enabled by default and occur at most once per day when the app is opened or resumed. They can be switched off; manual checks remain available. No account or access token is needed. Download and installation require user action. The updater verifies the release version code, package name, current signing certificate, download length and any SHA-256 digest supplied by GitHub. Android validates the APK during its normal installation confirmation. The update installs over the existing app and keeps its data. A differently signed build is refused; do not uninstall the app to bypass this check.
