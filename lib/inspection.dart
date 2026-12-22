@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: GPL-3.0-only
+part of 'main.dart';
+
+/// Each side is independently selectable. Texture requests are isolated from
+/// the approved editor raster, and only the chosen table ID is returned.
+class ColourComparison extends StatefulWidget {
+  final List<String> names;
+  final Map<String,num> settings;
+  const ColourComparison({super.key,required this.names,required this.settings});
+  @override State<ColourComparison> createState()=>_ColourComparisonState();
+}
+class _ColourComparisonState extends State<ColourComparison>{
+  final textures=_ProofTextures();
+  late int a,b;
+  late Future<List<_ProofFrame?>> pair;
+  final slots=<String,({int id,Future<_ProofFrame?> future})>{};
+  List<int> get available=>[for(int i=0;i<widget.names.length;i++)if(widget.names[i].isNotEmpty)i];
+  @override void initState(){
+    super.initState();
+    final standard=widget.names.indexOf('Standard'),current=widget.settings['Color']!.toInt();
+    a=standard>=0?standard:available.first;
+    final cel=widget.names.indexOf('Cel Colour');
+    b=available.contains(current)&&current!=a?current:cel>=0&&cel!=a?cel:available.firstWhere((id)=>id!=a,orElse:()=>a);
+    refresh();
+  }
+  @override void dispose(){textures.close();super.dispose();}
+  Future<_ProofFrame?> proof(String slot,int id){
+    final existing=slots[slot];
+    if(existing!=null&&existing.id==id)return existing.future;
+    final future=textures.request('inkProof',slot,{...widget.settings,'Color':id});
+    slots[slot]=(id:id,future:future);
+    return future;
+  }
+  void refresh(){pair=Future.wait([proof('a',a),proof('b',b)]);}
+  Widget selector(bool first)=>Expanded(child:DropdownButtonFormField<int>(
+    key:ValueKey(first?'colour-a':'colour-b'),isExpanded:true,value:first?a:b,
+    decoration:InputDecoration(labelText:first?'A':'B',border:const OutlineInputBorder(),isDense:true),
+    items:[for(final id in available)DropdownMenuItem(value:id,
+      child:Text(tr(widget.names[id]),maxLines:1,overflow:TextOverflow.ellipsis))],
+    onChanged:(id){if(id!=null)setState((){if(first){a=id;}else{b=id;}refresh();});}));
+  Widget header(bool loading)=>Padding(padding:const EdgeInsets.fromLTRB(12,4,12,8),child:Column(children:[
+    Row(children:[selector(true),const SizedBox(width:8),selector(false)]),
+    if(loading)const Padding(padding:EdgeInsets.only(top:6),child:LinearProgressIndicator()),
+  ]));
+  @override Widget build(BuildContext context)=>FutureBuilder<List<_ProofFrame?>>(
+    future:pair,builder:(ctx,snapshot){
+      final frames=snapshot.data;
+      final loading=snapshot.connectionState!=ConnectionState.done;
+      if(frames!=null&&frames.every((f)=>f!=null)){
+        return _ProofPair.frames(frames[0]!,frames[1]!,widget.names[a],widget.names[b],
+          allowSwap:false,showLabels:false,selectionEnabled:!loading,header:header(loading),
+          onSelect:(i)=>Navigator.pop(context,i==0?a:b));
+      }
+      return Scaffold(appBar:AppBar(title:Text(tr('Compare colours'))),body:SafeArea(child:Column(children:[
+        header(loading),Expanded(child:Center(child:loading?const CircularProgressIndicator():
+          TextButton.icon(onPressed:()=>setState((){slots.clear();refresh();}),
+            icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))))),
+      ])));
+    });
+}
+
+class ShadowInspector extends StatefulWidget{
+  final Map<String,num> settings;
+  const ShadowInspector({super.key,required this.settings});
+  @override State<ShadowInspector> createState()=>_ShadowInspectorState();
+}
+class _ShadowInspectorState extends State<ShadowInspector>{
+  final textures=_ProofTextures();
+  late double cutoff;
+  bool overlay=true,endpoints=false;
+  late Future<_ProofFrame?> image;
+  Timer? debounce;
+  @override void initState(){super.initState();cutoff=widget.settings['Shadow cutoff']!.toDouble();refresh();}
+  @override void dispose(){debounce?.cancel();textures.close();super.dispose();}
+  void refresh(){
+    image=textures.request('shadowProof','audition',
+      {...widget.settings,'Shadow cutoff':cutoff.round(),'shadowEndpoints':endpoints,'shadowOverlay':overlay});
+  }
+  void schedule(double value){
+    debounce?.cancel();
+    setState(()=>cutoff=value);
+    debounce=Timer(const Duration(milliseconds:90),(){if(mounted)setState(refresh);});
+  }
+  Widget legend(Color colour,String label)=>Row(mainAxisSize:MainAxisSize.min,children:[
+    Container(width:12,height:12,decoration:BoxDecoration(color:colour,shape:BoxShape.circle)),
+    const SizedBox(width:5),Text(tr(label)),
+  ]);
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:Text(tr('Shadow inspection'))),
+    body:SafeArea(child:Column(children:[
+      Expanded(child:FutureBuilder<_ProofFrame?>(future:image,builder:(_,snapshot){
+        if(snapshot.data!=null)return Stack(fit:StackFit.expand,children:[
+          Center(child:AspectRatio(aspectRatio:.75,child:InteractiveViewer(maxScale:8,child:snapshot.data!.image()))),
+          if(snapshot.connectionState!=ConnectionState.done)const Align(alignment:Alignment.topCenter,child:LinearProgressIndicator()),
+        ]);
+        return Center(child:snapshot.connectionState!=ConnectionState.done?const CircularProgressIndicator():
+          TextButton.icon(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))));
+      })),
+      ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.43),
+        child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(16,8,16,12),child:Column(children:[
+          Row(children:[Expanded(child:Text(tr('Shadow cutoff'))),Text('${cutoff.round()} / 255')]),
+          Slider(value:cutoff,min:16,max:128,divisions:112,onChanged:schedule),
+          SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Show diagnostic overlay')),value:overlay,
+            onChanged:(v)=>setState((){debounce?.cancel();overlay=v;refresh();})),
+          if(overlay)...[
+            Wrap(spacing:12,runSpacing:6,children:[
+              legend(const Color(0xff3286ff),'Shadow fallback'),
+              legend(const Color(0xffffce36),'Just above cutoff'),
+              legend(const Color(0xff35c979),'Adaptive'),
+              if(endpoints)legend(const Color(0xffef4444),'Black/white endpoints'),
+            ]),
+            CheckboxListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Mark black/white endpoints')),value:endpoints,
+              onChanged:(v)=>setState((){debounce?.cancel();endpoints=v==true;refresh();})),
+          ],
+          SizedBox(width:double.infinity,child:FilledButton(
+            onPressed:()=>Navigator.pop(context),child:Text(tr('Done')))),
+        ]))),
+    ])));
+}

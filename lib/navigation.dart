@@ -75,7 +75,7 @@ extension _Navigation on _StudioState {
 
   Future<void> editorMenu(String group)async{
     final general=group=='Tools';
-    final items=general?['Edit mode','Send','History',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
+    final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
       useSafeArea:true,backgroundColor:surface,builder:(ctx)=>SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
@@ -88,7 +88,7 @@ extension _Navigation on _StudioState {
                 subtitle:fixedOfficial&&key=='Sharpening'?Text(tr('Official uses 100% strength without damping or sharpening.')):null,
                 onChanged:fixedOfficial?null:(_)=>Navigator.pop(ctx,key));
             }
-            final disabled=(key=='Send'&&(!ready||analysing||openingTransfer))||help!=null||(!ready&&const ['Official','Open Reflection Frame','Lab','History','Mixer','Selective','Report'].contains(key));
+            final disabled=(key=='Send'&&(!ready||analysing||openingTransfer))||help!=null||(!ready&&const ['Official','Open Reflection Frame','Lab','History','Mixer','Selective','Report','Shadow inspection'].contains(key));
             final detail=help??(key=='Edit mode'?(proEdit?'Switch to Quick Edit':'Switch to Pro Edit'):
                 key=='Official'?'Reset all edits and framing. Uses the verified table with OpenReflection rendering.':
                 key=='Open Reflection Frame'?'Choose the original photo there to use the manufacturer’s renderer.':
@@ -153,6 +153,9 @@ extension _Navigation on _StudioState {
       case 'Lab':await laboratory();return;
       case 'History':await timeline();return;
       case 'Simulation':await simulation();return;
+      case 'Auto preferences':await configureAuto();return;
+      case 'Shadow inspection':
+        await openPage<void>(context,ShadowInspector(settings:{...values}));return;
       case 'Report':await report();return;
       case 'Saved looks':await looks();return;
       case 'Try options live':

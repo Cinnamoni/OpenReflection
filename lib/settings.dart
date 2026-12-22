@@ -109,7 +109,7 @@ class _WorkspaceState extends State<Workspace>{
   });
   Future<void> chooseTheme()async{
     final next=await showModalBottomSheet<String>(context:context,useSafeArea:true,
-      builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(16,0,16,20),children:[
+      builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),children:[
         Text(tr('Theme'),style:Theme.of(ctx).textTheme.titleLarge),
         const SizedBox(height:12),
         for(final mode in _appearances)ListTile(
@@ -131,9 +131,9 @@ class _WorkspaceState extends State<Workspace>{
   }
   Widget toggle(String key,String title,IconData icon,{String? detail,bool enabled=true})=>SwitchListTile(
     secondary:Icon(icon),title:Text(tr(title)),subtitle:detail==null?null:Text(tr(detail)),
-    contentPadding:const EdgeInsets.symmetric(horizontal:_inset,vertical:3),
+    contentPadding:const EdgeInsets.symmetric(horizontal:_inset,vertical:4),
     value:settings[key]==true,
-    onChanged:enabled?(v)=>task(()async{
+    onChanged:enabled&&!loading?(v)=>task(()async{
       await bridge.invokeMethod('setting',{'key':key,'value':v});
       await load();
     }):null);
@@ -180,7 +180,7 @@ class _WorkspaceState extends State<Workspace>{
     }
     final hits=available.where((h)=>h.matches(query)).toList();
     return [if(hits.isEmpty)Padding(padding:const EdgeInsets.all(20),child:Text(tr('No matching settings')))
-      else for(final hit in hits)hitRow(hit)];
+      else section('Search results',[for(final hit in hits)hitRow(hit)])];
   }
   Widget hitRow(_SettingsHit hit)=>ListTile(
     leading:Icon(hit.page.icon),title:Text(tr(hit.label)),
@@ -188,13 +188,14 @@ class _WorkspaceState extends State<Workspace>{
     trailing:const Icon(Icons.chevron_right),onTap:()=>openHit(hit));
 
   Widget row(IconData icon,String label,VoidCallback? action,{String? detail})=>
-    rowTile(icon,label,action,detail:detail==null?null:tr(detail));
+    ListTile(leading:Icon(icon),title:Text(tr(label)),
+      subtitle:detail==null?null:Text(tr(detail)),
+      enabled:action!=null&&!loading,
+      trailing:Icon(Icons.chevron_right,color:_secondaryText,size:22),onTap:loading?null:action);
 
   Widget categoryTile(_SettingsCategory page,String detail)=>ListTile(
     key:ValueKey('settings-category-${page.name}'),
-    leading:Container(width:40,height:40,decoration:BoxDecoration(
-      color:_lilacWash,borderRadius:BorderRadius.circular(12)),
-      alignment:Alignment.center,child:Icon(page.icon,color:_accentInk,size:22)),
+    leading:Icon(page.icon,color:_accentInk,size:24),
     title:Text(tr(page.title)),subtitle:Text(detail),
     trailing:Icon(Icons.chevron_right,color:_secondaryText,size:22),
     onTap:()=>openHit(_SettingsHit(page,'',page.title,'')));
@@ -457,8 +458,8 @@ class _WorkspaceState extends State<Workspace>{
       canPop:!loading&&page==null,
       onPopInvokedWithResult:(didPop,result){if(!didPop&&!loading)backToIndex();},
       child:Scaffold(
-        appBar:AppBar(title:Text(tr(page?.title??'Settings')),
-          leading:page!=null?BackButton(onPressed:backToIndex):null),
+        appBar:AppBar(title:Text(tr(page?.title??'Settings'),maxLines:1,overflow:TextOverflow.ellipsis),
+          leading:page!=null?BackButton(onPressed:waiting?null:backToIndex):null),
         body:SafeArea(child:Column(children:[
           if(waiting)const LinearProgressIndicator(),
           Expanded(child:AbsorbPointer(absorbing:waiting,
@@ -468,15 +469,15 @@ class _WorkspaceState extends State<Workspace>{
                 TextButton(onPressed:()=>task(load),child:Text(tr('Retry'))),
               ])):
               page==null?ListView(key:const PageStorageKey('settings-index'),
-                padding:const EdgeInsets.fromLTRB(_inset,8,_inset,8),children:[
+                padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:[
                   searchBox(),if(query.isNotEmpty||searchFocus.hasFocus)...searchResults(),
                   if(query.isEmpty&&!searchFocus.hasFocus)...index(),
                 ]):target!=null?SingleChildScrollView(
                   key:ValueKey('settings-target-${target!.label}'),
-                  padding:const EdgeInsets.fromLTRB(_inset,8,_inset,8),
+                  padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),
                   child:Column(children:detail(page))):
                 ListView(key:PageStorageKey('settings-${page.name}'),
-                  padding:const EdgeInsets.fromLTRB(_inset,8,_inset,8),children:detail(page)),
+                  padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:detail(page)),
           )),
         ])),
       ));
@@ -530,8 +531,8 @@ class _SettingsGroup extends StatelessWidget{
   final List<Widget> items;
   final String? description;
   final _SettingsHit? target;
-  final GlobalKey anchor;
-  const _SettingsGroup(this.title,this.items,{this.description,this.target,required this.anchor});
+  final GlobalKey? anchor;
+  const _SettingsGroup(this.title,this.items,{this.description,this.target,this.anchor});
   @override Widget build(BuildContext context){
     if(items.isEmpty)return const SizedBox.shrink();
     final theme=Theme.of(context).textTheme;
@@ -544,12 +545,27 @@ class _SettingsGroup extends StatelessWidget{
           child:Text(tr(description!),style:theme.bodySmall)),
         Material(color:surface,shape:RoundedRectangleBorder(borderRadius:_panelRadius,
           side:BorderSide(color:_hairline)),clipBehavior:Clip.antiAlias,
-          child:Column(children:[
+          child:ListTileTheme(
+            minLeadingWidth:24,horizontalTitleGap:12,
+            contentPadding:const EdgeInsets.symmetric(horizontal:_inset,vertical:4),
+            dense:false,iconColor:_accentInk,
+            child:Column(children:[
             for(int i=0;i<items.length;i++)...[
-              if(i!=0)Divider(height:1,thickness:1,indent:_inset,endIndent:_inset,color:_hairline),
+              if(i!=0)Divider(height:1,thickness:1,indent:52,endIndent:_inset,color:_hairline),
               if(selected(items[i]))ColoredBox(key:anchor,color:_lilacWash,child:items[i])else items[i],
             ],
-          ])),
+          ]))),
       ]));
   }
+}
+
+class _SettingsActions extends StatelessWidget {
+  final List<Widget> children;
+  const _SettingsActions(this.children);
+  @override Widget build(BuildContext context)=>Material(
+    color:surface,child:SafeArea(top:false,child:Container(
+      decoration:BoxDecoration(border:Border(top:BorderSide(color:_hairline))),
+      padding:const EdgeInsets.fromLTRB(_inset,8,_inset,8),
+      child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,
+        children:children))));
 }

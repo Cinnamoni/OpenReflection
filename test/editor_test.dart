@@ -761,7 +761,8 @@ void main(){
     }
     await tester.tap(find.byTooltip('Compare colours'));
     await tester.pumpAndSettle();
-    expect(find.text('Standard'),findsOneWidget);
+    expect(find.byKey(const ValueKey('colour-a')),findsOneWidget);
+    expect(find.byKey(const ValueKey('colour-b')),findsOneWidget);
     expect(find.text('Swap and edit A'),findsNothing);
     await tap('Use B');
     expect(last['Color'],2);

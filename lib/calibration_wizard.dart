@@ -100,7 +100,6 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
   List<Widget> captureActions(int page)=>[
     Text(tr('Wait until the frame has fully refreshed. Keep all four rings visible and avoid glare.')),
     const SizedBox(height:12),
-    action('Photograph chart',Icons.photo_camera_outlined,()=>capture(page,'camera'),primary:true),
     action('Choose chart photo',Icons.photo_library_outlined,()=>capture(page,'sample')),
     action('Transfer chart again',Icons.nfc,()=>transfer(page)),
   ];
@@ -113,7 +112,13 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
     return PopScope(canPop:!busy,child:Scaffold(
       appBar:AppBar(title:Text(tr('Camera calibration')),actions:[
         IconButton(tooltip:tr('Restart calibration'),onPressed:busy?null:()=>run(restart),icon:const Icon(Icons.restart_alt))]),
-      body:SafeArea(child:Column(children:[
+      bottomNavigationBar:_SettingsActions([
+        if(step==0)action('Continue',Icons.arrow_forward,()=>advance(1),primary:true)
+        else if(step==1||step==3)action('Review calibration chart',Icons.grid_on,()=>transfer(step==1?0:1),primary:true)
+        else if(step==2||step==4)action('Photograph chart',Icons.photo_camera_outlined,()=>capture(step==2?0:1,'camera'),primary:true)
+        else if(step==6)action('Save calibration profile',Icons.bookmark_add_outlined,()=>finish(save:true),primary:true),
+      ]),
+      body:SafeArea(bottom:false,child:Column(children:[
         if(busy)const LinearProgressIndicator(),
         Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
           Text(_frames[widget.hardware]??widget.hardware,style:theme.bodySmall),
@@ -124,17 +129,15 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
           const SizedBox(height:16),
           if(step==0)...[
             Text(tr('Use even diffuse light, avoid reflections and keep the same lighting for both sheets.')),
-            RadioListTile<bool>(value:false,groupValue:professional,title:Text(tr('Standard')),
+            _SettingsGroup('Manual calibration mode',[RadioListTile<bool>(value:false,groupValue:professional,title:Text(tr('Standard')),
               subtitle:Text(tr('One sheet · 51 measured colours')),onChanged:busy?null:(v)=>setState(()=>professional=false)),
             RadioListTile<bool>(value:true,groupValue:professional,title:Text(tr('Professional')),
-              subtitle:Text(tr('Two sheets · 96 measured colours')),onChanged:busy?null:(v)=>setState(()=>professional=true)),
-            action('Continue',Icons.arrow_forward,()=>advance(1),primary:true),
+              subtitle:Text(tr('Two sheets · 96 measured colours')),onChanged:busy?null:(v)=>setState(()=>professional=true)),]),
           ],
           if(step==1||step==3)...[
             Text(tr(step==3?'Sheet 1 accepted. Keep the same lighting for sheet 2. Your active calibration is unchanged.':
               'Send the calibration chart to the frame.')),
             const SizedBox(height:8),
-            action('Review calibration chart',Icons.grid_on,()=>transfer(step==1?0:1),primary:true),
             action('Chart is already displayed',Icons.check,()=>advance(step==1?2:4)),
           ],
           if(step==2||step==4)...captureActions(step==2?0:1),
@@ -142,7 +145,6 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
             Icon(Icons.check_circle_outline,color:_accentInk,size:48),
             Text(tr(professional?'Professional calibration applied':'Standard calibration applied'),style:theme.titleMedium),
             const SizedBox(height:12),
-            action('Save calibration profile',Icons.bookmark_add_outlined,()=>finish(save:true),primary:true),
             action('Finish without saving a profile',Icons.done,()=>finish()),
           ],
           if(step>0&&step<5)Padding(padding:const EdgeInsets.only(top:16),child:Text(tr('You can leave and resume this session later.'),

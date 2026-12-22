@@ -3,6 +3,25 @@ part of 'main.dart';
 bool norwegian=false;
 String tr(String text)=>norwegian?(_nb[text]??text):text;
 const _nb=<String,String>{
+  'Could not save preferences':'Kunne ikke lagre innstillinger',
+  'Auto preferences':'Auto-innstillinger',
+  'Optimise for':'Optimaliser for',
+  'Keep these settings':'Behold disse innstillingene',
+  'Dithering and profile':'Rastrering og profil',
+  'Save preferences':'Lagre innstillinger',
+  'Shadow inspection':'Skyggeinspeksjon',
+  'Show diagnostic overlay':'Vis diagnoseoverlegg',
+  'Shadow fallback':'Skygge-reserve',
+  'Just above cutoff':'Rett over terskelen',
+  'Black/white endpoints':'Svart/hvitt-endepunkter',
+  'Mark black/white endpoints':'Marker svart/hvitt-endepunkter',
+  'Colour table':'Fargetabell',
+  'Framing':'Beskjæring',
+  'Colourful':'Fargerik',
+  'Night':'Natt',
+  'Updates':'Oppdateringer',
+  'Status':'Status',
+
   'Software updates':'Programvareoppdateringer',
   'Automatic update checks':'Automatisk oppdateringssjekk',
   'Check GitHub daily when the app is opened.':'Sjekk GitHub daglig når appen åpnes.',
