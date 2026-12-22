@@ -193,16 +193,29 @@ extension _Workbench on _StudioState {
     final enabled=!picking&&!busy&&!catalog.isEmpty&&!returningHome;
     final inset=math.max(0.0,(box.maxWidth-700)/2);
     final width=math.min(700.0,box.maxWidth);
-    // Fit two complete portrait previews on a phone; keep scrolling for longer
-    // histories and avoid enormous thumbnails on landscape/tablet screens.
-    final tileWidth=math.min(190.0,math.max(126.0,(width-10)/2));
+    // On short, wide screens keep creation controls beside the artwork,
+    // rather than making users scroll past them to reach the library.
+    final splitLayout=width>=620&&box.maxHeight<520&&
+      MediaQuery.textScalerOf(context).scale(16)<=20.8;
+    final railWidth=math.min(224.0,width*.34);
+    final libraryWidth=splitLayout?width-railWidth-16:width;
+    // Always fit complete portrait cards; avoid a clipped third/fourth
+    // picture at wider sizes and overflow at very narrow sizes.
+    final columns=libraryWidth>=650?4:libraryWidth>=510?3:libraryWidth>=260?2:1;
+    final tileWidth=(libraryWidth-10*(columns-1))/columns;
+    final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     final footerHeight=48+math.max(0.0,MediaQuery.textScalerOf(context).scale(15)-15)*2;
     Future<void> manage()async{
       final id=await openPage<String>(context,_ProjectsPage(projects,tags));
       if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);
     }
-    return ListView(key:const ValueKey('home-dashboard'),
-      padding:EdgeInsets.fromLTRB(inset,12,inset,18),children:[
+    final resume=Align(alignment:AlignmentDirectional.centerStart,
+      child:TextButton.icon(
+        key:const ValueKey('home-continue-project'),
+        onPressed:enabled?()=>resumeProject(projects.first[0]):null,
+        icon:const Icon(Icons.play_circle_outline,size:20),
+        label:Text(tr('Continue editing'))));
+    final creation=<Widget>[
         Wrap(spacing:10,runSpacing:3,crossAxisAlignment:WrapCrossAlignment.center,children:[
           Text(tr('Create'),style:theme.textTheme.titleLarge),
           if(_frames[hardware]!=null)
@@ -210,7 +223,11 @@ extension _Workbench on _StudioState {
         ]),
         const SizedBox(height:10),
         homeActions(context),
-        const SizedBox(height:14),
+        if(splitLayout&&homeShelf==0&&projects.isNotEmpty)...[
+          const SizedBox(height:8),resume,
+        ],
+    ];
+    final library=<Widget>[
         Row(children:[Expanded(child:Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
           Text(tr('Library'),style:theme.textTheme.titleLarge),
           if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
@@ -243,13 +260,7 @@ extension _Workbench on _StudioState {
               ])),
             ]))
         else...[
-          Align(alignment:AlignmentDirectional.centerStart,
-            child:TextButton.icon(
-              key:const ValueKey('home-continue-project'),
-              onPressed:enabled?()=>resumeProject(projects.first[0]):null,
-              icon:const Icon(Icons.play_circle_outline,size:20),
-              label:Text(tr('Continue editing')))),
-          const SizedBox(height:4),
+          if(!splitLayout)...[resume,const SizedBox(height:4)],
           _HomeArtworkShelf(
             key:ValueKey('recent-shelf-${projects.first[0]}-${projects.first[1]}'),
             storageId:'recent-${projects.first[0]}-${projects.first[1]}',
@@ -257,21 +268,24 @@ extension _Workbench on _StudioState {
             enabled:enabled,itemBuilder:(ctx,i){
               final row=projects[i] as List;
               final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
-              final name=tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date);
+              final String name=tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date);
+              final VoidCallback? open=enabled?()=>resumeProject(row[0]):null;
               final thumb=row.length>2?row[2]:null;
               return SizedBox(width:tileWidth,child:Material(color:surface,
                 shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
                 clipBehavior:Clip.antiAlias,
                 child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                  Expanded(child:InkWell(onTap:enabled?()=>resumeProject(row[0]):null,
-                    child:ColoredBox(color:_interactive,child:thumb is Uint8List?
-                      Image.memory(thumb,fit:BoxFit.contain,cacheWidth:360,
-                        errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.photo_outlined))):
-                      const Center(child:Icon(Icons.photo_outlined))))),
+                  Expanded(child:Semantics(key:ValueKey('home-open-project-${row[0]}'),
+                    label:name,button:true,enabled:enabled,excludeSemantics:true,onTap:open,
+                    child:InkWell(onTap:open,
+                      child:ColoredBox(color:_interactive,child:thumb is Uint8List?
+                        Image.memory(thumb,fit:BoxFit.contain,cacheWidth:decodeWidth,
+                          errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.photo_outlined))):
+                        const Center(child:Icon(Icons.photo_outlined)))))),
                   Row(children:[
-                    Expanded(child:InkWell(onTap:enabled?()=>resumeProject(row[0]):null,
+                    Expanded(child:ExcludeSemantics(child:InkWell(onTap:open,canRequestFocus:false,
                       child:Padding(padding:const EdgeInsets.fromLTRB(10,8,0,8),
-                        child:Text(name,style:theme.textTheme.titleSmall,maxLines:2,overflow:TextOverflow.ellipsis)))),
+                        child:Text(name,style:theme.textTheme.titleSmall,maxLines:2,overflow:TextOverflow.ellipsis))))),
                     PopupMenuButton<String>(tooltip:tr('Project options'),enabled:enabled,
                       icon:Icon(Icons.more_vert,color:_secondaryText,size:21),
                       onSelected:(s)=>projectAction(row[0],s),itemBuilder:(_)=>[
@@ -292,7 +306,16 @@ extension _Workbench on _StudioState {
         ],
         const SizedBox(height:10),
         Text(tr(homeShelf==0?'Projects are saved on this device.':'Photos are saved on this device.'),style:theme.textTheme.bodySmall),
-      ]);
+    ];
+    return ListView(key:const ValueKey('home-dashboard'),
+      padding:EdgeInsets.fromLTRB(inset,12,inset,18),children:splitLayout?[
+        Row(key:const ValueKey('home-landscape-layout'),
+          crossAxisAlignment:CrossAxisAlignment.start,children:[
+            SizedBox(width:railWidth,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:creation)),
+            const SizedBox(width:16),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:library)),
+          ]),
+      ]:[...creation,const SizedBox(height:14),...library]);
   });
 
 }

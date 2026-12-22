@@ -86,7 +86,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   void advance(int direction){
     if(!scroll.hasClients||!scroll.position.hasContentDimensions)return;
     final pos=scroll.position,stride=widget.tileWidth+gap;
-    final page=math.max(1,((pos.viewportDimension+gap)/stride).floor());
+    final page=math.max(1,((pos.viewportDimension+gap+.01)/stride).floor());
     final target=(pos.pixels+direction*page*stride).clamp(0.0,pos.maxScrollExtent).toDouble();
     final duration=_motion(context,220);
     if(duration==Duration.zero)scroll.jumpTo(target);
@@ -199,7 +199,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
         child:SizedBox(key:const ValueKey('home-saved-loading'),height:widget.tileWidth*4/3,
           child:LayoutBuilder(builder:(ctx,box){
             final width=math.min(widget.tileWidth,box.maxWidth);
-            final cards=math.max(1,((box.maxWidth+10)/(width+10)).floor());
+            final cards=math.max(1,((box.maxWidth+10+.01)/(width+10)).floor());
             return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
               for(int index=0;index<cards;index++)...[
                 if(index!=0)const SizedBox(width:10),
@@ -226,8 +226,10 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
           return SizedBox(key:ValueKey('home-saved-photo-$name'),width:widget.tileWidth,child:Material(color:surface,
             shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
             clipBehavior:Clip.antiAlias,
-            child:InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
-              child:Semantics(label:tr('Saved photo')+' ${i+1}',
+            child:Semantics(label:tr('Saved photo')+' ${i+1}',button:true,
+              enabled:widget.enabled,excludeSemantics:true,
+              onTap:widget.enabled?()=>widget.onPhoto(name):null,
+              child:InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
                 child:FutureBuilder<Uint8List?>(future:this.thumbnail(name),
                   builder:(_,thumbnail)=>thumbnail.hasData?
                     Image.memory(thumbnail.data!,fit:BoxFit.contain,cacheWidth:decodeWidth,

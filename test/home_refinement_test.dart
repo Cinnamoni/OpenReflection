@@ -104,6 +104,42 @@ void main(){
       expect(tester.takeException(),isNull);
     });
   }
+  for(final (viewport,columns) in [(const Size(280,700),1),(const Size(360,800),2),
+      (const Size(600,900),3),(const Size(800,1024),4)]){
+    testWidgets('Complete artwork cards at ${viewport.width} logical pixels',(tester)async{
+      size(tester,viewport);mock(count:20,savedCount:20);app.main();await tester.pumpAndSettle();
+      final gallery=find.byKey(const ValueKey('home-project-gallery'));
+      final range=find.byKey(const ValueKey('home-recent-range'));
+      expect(tester.widget<Text>(range).data,'1–$columns / 20');
+      final bounds=tester.getRect(gallery);
+      final first=find.byKey(const ValueKey('home-open-project-a'));
+      final last=find.byKey(ValueKey('home-open-project-${columns==1?'a':columns==2?'b':'p${columns-1}'}'));
+      expect(tester.getRect(first).left,closeTo(bounds.left,.1));
+      expect(tester.getRect(last).right,closeTo(bounds.right,.1));
+      final label=tester.widget<Semantics>(first).properties;
+      expect(label.label,'Sunflower study');expect(label.button,isTrue);expect(label.onTap,isNotNull);
+      await tester.ensureVisible(find.byKey(const ValueKey('home-recent-next')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-recent-next')));await tester.pumpAndSettle();
+      expect(tester.widget<Text>(range).data,'${columns+1}–${columns*2} / 20');
+      final favourite=find.byKey(const ValueKey('home-favourites'));
+      await tester.ensureVisible(favourite);await tester.pumpAndSettle();
+      await tester.tap(favourite);await tester.pumpAndSettle();
+      final savedRange=find.byKey(const ValueKey('home-saved-range'));
+      expect(tester.widget<Text>(savedRange).data,'1–$columns / 20');
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Landscape puts creation beside artwork and leaves first image visible',(tester)async{
+    size(tester,const Size(844,390));mock(count:20);app.main();await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-landscape-layout')),findsOneWidget);
+    final creation=tester.getRect(find.byKey(const ValueKey('home-choose-photo')));
+    final gallery=tester.getRect(find.byKey(const ValueKey('home-project-gallery')));
+    expect(creation.right,lessThan(gallery.left));
+    expect(gallery.top,lessThan(250));
+    expect(find.byKey(const ValueKey('home-open-project-a')).hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
   testWidgets('Twenty projects show count and a four-column Manage grid',(tester)async{
     size(tester,const Size(390,844));mock(count:20);app.main();await tester.pumpAndSettle();
     expect(find.text('20 projects'),findsOneWidget);
