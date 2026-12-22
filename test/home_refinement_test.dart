@@ -12,9 +12,9 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false}){
+  void mock({String mode='Dark',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,bool failTagWrite=false,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool changeProjectRevision=false}){
     calls.clear();
-    final deleted=<String>{};var lists=0;
+    final deleted=<String>{};var lists=0,projectLists=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
       if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':nb,
@@ -24,8 +24,18 @@ void main(){
             if(olderTags&&i==count-1)'album':'Archived artwork',
             if(olderTags&&i==count-1)'star':true}})};
       if(call.method=='settings')return {'presets':'{}','hardware':'skipper','appearance':mode};
-      if(call.method=='projects')return recent?[['a',1700000000000,png],['b',1699990000000,png],
-        for(int i=2;i<count;i++)['p$i',1699990000000-i*100000,png]]:[];
+      if(call.method=='projects'){
+        projectLists++;
+        List row(String id,int stamp)=>lazyProjects?[id,stamp,null,1000,
+          stamp+(changeProjectRevision&&projectLists>1&&id=='a'?1:0)]:[id,stamp,png];
+        if(lazyProjects)expect(call.arguments,isTrue);
+        return recent?[row('a',1700000000000),row('b',1699990000000),
+          for(int i=2;i<count;i++)row('p$i',1699990000000-i*100000)]:[];
+      }
+      if(call.method=='projectThumb'){
+        if(call.arguments==failProjectThumb)throw PlatformException(code:'thumb_failed');
+        return png;
+      }
       if(call.method=='projectTags'&&failTagWrite)throw PlatformException(code:'write_failed');
       if(call.method=='list'){
         lists++;if(lists==failListCall)throw PlatformException(code:'list_failed');
@@ -158,6 +168,34 @@ void main(){
     expect(creation.right,lessThan(gallery.left));
     expect(gallery.top,lessThan(250));
     expect(find.byKey(const ValueKey('home-open-project-a')).hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Metadata-only project index lazily loads and shares thumbnails across Home and Manage',(tester)async{
+    size(tester,const Size(390,844));mock(count:89,lazyProjects:true,failProjectThumb:'b');
+    app.main();await tester.pumpAndSettle();
+    expect(find.text('89 projects'),findsOneWidget);
+    final reads=calls.where((c)=>c.method=='projectThumb');
+    expect(reads.length,greaterThanOrEqualTo(2));expect(reads.length,lessThan(10));
+    expect(find.byIcon(Icons.broken_image_outlined),findsOneWidget);
+    final firstReads=reads.where((c)=>c.arguments=='a').length;
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    expect(reads.where((c)=>c.arguments=='a').length,firstReads);
+    await tester.enterText(find.byType(TextField),'Illustration 89');await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('manage-project-p88')),findsOneWidget);
+    expect(reads.where((c)=>c.arguments=='p88').length,1);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(reads.where((c)=>c.arguments=='a').length,firstReads);
+    expect(reads.length,lessThan(30));
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Changed thumbnail revision reloads only the affected project',(tester)async{
+    size(tester,const Size(390,844));mock(count:2,lazyProjects:true,changeProjectRevision:true);
+    app.main();await tester.pumpAndSettle();
+    int reads(String id)=>calls.where((c)=>c.method=='projectThumb'&&c.arguments==id).length;
+    expect(reads('a'),1);expect(reads('b'),1);
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(reads('a'),2);expect(reads('b'),1);
     expect(tester.takeException(),isNull);
   });
   testWidgets('Twenty projects show count and a four-column Manage grid',(tester)async{

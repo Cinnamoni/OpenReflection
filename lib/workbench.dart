@@ -57,7 +57,7 @@ extension _Workbench on _StudioState {
   }
   Future<void> refreshProjects()async{
     try{
-      final rows=await bridge.invokeListMethod<dynamic>('projects');
+      final rows=await bridge.invokeListMethod<dynamic>('projects',true);
       if(mounted)setState(()=>projects=rows??[]);
     }on PlatformException catch(e){error(e);}
   }
@@ -209,7 +209,7 @@ extension _Workbench on _StudioState {
     final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     final footerHeight=48+math.max(0.0,MediaQuery.textScalerOf(context).scale(15)-15)*2;
     Future<void> manage()async{
-      final id=await openPage<String>(context,_ProjectsPage(projects,tags));
+      final id=await openPage<String>(context,_ProjectsPage(projects,tags,projectPreviews));
       if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);
     }
     final resume=Align(alignment:AlignmentDirectional.centerStart,
@@ -279,7 +279,6 @@ extension _Workbench on _StudioState {
               final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
               final String name=tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date);
               final VoidCallback? open=enabled?()=>resumeProject(row[0]):null;
-              final thumb=row.length>2?row[2]:null;
               return SizedBox(width:tileWidth,child:Material(color:surface,
                 shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
                 clipBehavior:Clip.antiAlias,
@@ -287,10 +286,7 @@ extension _Workbench on _StudioState {
                   Expanded(child:Semantics(key:ValueKey('home-open-project-${row[0]}'),
                     label:name,button:true,enabled:enabled,excludeSemantics:true,onTap:open,
                     child:InkWell(onTap:open,
-                      child:ColoredBox(color:_interactive,child:thumb is Uint8List?
-                        Image.memory(thumb,fit:BoxFit.contain,cacheWidth:decodeWidth,
-                          errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.photo_outlined))):
-                        const Center(child:Icon(Icons.photo_outlined)))))),
+                      child:ColoredBox(color:_interactive,child:projectPreviews.image(row,decodeWidth))))),
                   Row(children:[
                     Expanded(child:ExcludeSemantics(child:InkWell(onTap:open,canRequestFocus:false,
                       child:Padding(padding:const EdgeInsets.fromLTRB(10,8,0,8),

@@ -386,7 +386,8 @@ public final class FlutterHome extends TransferHost {
             data.put("white",report.clippedWhite);data.put("changes",report.changes);
             data.put("error",report.mean);return data;
         }
-        case "projects":return new Projects(getFilesDir()).list();
+        case "projects":return new Projects(getFilesDir()).list(!Boolean.TRUE.equals(m.arguments));
+        case "projectThumb":return new Projects(getFilesDir()).thumbnail((String)m.arguments);
         case "saveProject":{
             if(val(m,"epoch")!=sourceEpoch)return false;
             new Projects(getFilesDir()).save(m.argument("id"),source,m.argument("state"),m.argument("thumb"));return true;

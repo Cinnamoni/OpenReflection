@@ -20,10 +20,38 @@ Future<bool> _editProjectMetadata(BuildContext context,Map tags,String id,String
   return true;
 }
 
+/// One lazy, bounded thumbnail cache shared by the Home and Manage views.
+/// The index revision prevents old artwork surviving a saved project edit.
+class _ProjectPreviews{
+  final cache=<String,Future<Uint8List?>>{};
+  Future<Uint8List?> load(List row){
+    final key='${row[0]}/${row[1]}/${row[4]}';
+    final cached=cache.remove(key);
+    final result=cached??bridge.invokeMethod<Uint8List>('projectThumb',row[0]);
+    cache[key]=result;
+    while(cache.length>40){cache.remove(cache.keys.first);}
+    return result;
+  }
+  Widget image(List row,int width){
+    Widget preview(Uint8List bytes)=>Image.memory(bytes,fit:BoxFit.contain,cacheWidth:width,
+      errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined)));
+    if(row.length>2&&row[2] is Uint8List)return preview(row[2]);
+    if(row.length<5||row[4]==0)return const Center(child:Icon(Icons.photo_outlined));
+    return FutureBuilder<Uint8List?>(future:load(row),builder:(_,state){
+      final bytes=state.data;
+      if(state.hasError)return const Center(child:Icon(Icons.broken_image_outlined));
+      if(state.connectionState==ConnectionState.done&&bytes!=null&&bytes.isNotEmpty)return preview(bytes);
+      return Center(child:Icon(state.connectionState==ConnectionState.done?
+        Icons.photo_outlined:Icons.hourglass_empty_rounded));
+    });
+  }
+}
+
 class _ProjectsPage extends StatefulWidget{
   final List rows;
   final Map tags;
-  const _ProjectsPage(this.rows,this.tags);
+  final _ProjectPreviews previews;
+  const _ProjectsPage(this.rows,this.tags,this.previews);
   @override State<_ProjectsPage> createState()=>_ProjectsPageState();
 }
 class _ProjectsPageState extends State<_ProjectsPage>{
@@ -130,7 +158,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                 crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:tileWidth*4/3+footer),
               itemCount:rows.length,itemBuilder:(_,i){
                 final row=rows[i];final String id=row[0];final fields=info(id);
-                final selected=marked.contains(id),thumb=row.length>2?row[2]:null;
+                final selected=marked.contains(id);
                 void select()=>setState((){if(!marked.remove(id))marked.add(id);});
                 void open(){if(marked.isNotEmpty){select();}else{Navigator.pop(context,id);}}
                 return Material(key:ValueKey('manage-project-$id'),color:surface,
@@ -140,10 +168,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                   child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                     Expanded(child:InkWell(onTap:open,onLongPress:select,
                       child:Semantics(selected:selected,button:true,label:_projectTitle(row,widget.tags),
-                        child:ColoredBox(color:_interactive,child:thumb is Uint8List?
-                          Image.memory(thumb,fit:BoxFit.contain,cacheWidth:decodeWidth,
-                            errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined))):
-                          const Center(child:Icon(Icons.photo_outlined)))))),
+                        child:ColoredBox(color:_interactive,child:widget.previews.image(row,decodeWidth))))),
                     InkWell(onTap:open,onLongPress:select,child:Padding(
                       padding:const EdgeInsets.fromLTRB(6,5,6,0),
                       child:Text(_projectTitle(row,widget.tags),
