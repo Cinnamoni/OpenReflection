@@ -29,7 +29,8 @@ final class AnimeRegionalCheck {
         Panel[] tables=OpenInk.tables(null);
         int[] small=new int[120*160];
         for(int i=0;i<small.length;i++)small[i]=src[i*37];
-        for(int slot=0;slot<tables.length;slot++){
+        for(int slot=1;slot<tables.length;slot++){
+            if(tables[slot]==null)continue; // Skipper camera path tested in SkipperAnimeCheck
             look.selectTable(slot);
             int[] expected=small.clone();
             Look.applyTable(expected,tables[slot]);

@@ -8,7 +8,7 @@ class InstalledTableCheck {
         try {
             Panel p=PlusPack.install(dir,new java.io.ByteArrayInputStream(data));
             assert p.usesVerifiedGrid();
-            assert SpectraLooks.slot(32)==SpectraLooks.STANDARD_PLUS;
+            assert SpectraLooks.slot(32)==SpectraLooks.slot(Skipper.ID);
             assert SpectraLooks.slot(35)==SpectraLooks.names.length+3;
             int[] order={0,1,2,3,5,4};
             for(int n=0;n<262144;n++){
@@ -61,13 +61,11 @@ class InstalledTableCheck {
         }
         Look settings=new Look();
         Look.frameDefault(settings,true);
-        Panel[] local=OpenInk.tables(null);
-        Panel[] bank=Prism.append(local,table);
-        int slot=SpectraLooks.slot(33);
-        assert Prism.append(local,null)[slot]==null;
-        assert bank[SpectraLooks.slot(16)]==table;
+        Panel[] bank=new DerivedTableBank(null,table.importedGrid()).bank(0,true).panels;
+        int slot=SpectraLooks.slot(35);
+        assert bank[SpectraLooks.slot(16)]==Skipper.table();
         Panel enhanced=bank[slot];
-        assert SpectraLooks.label(slot,bank).equals("Enhanced Official");
+        assert SpectraLooks.label(slot,bank).equals("Imported");
         for(int i=0;i<6;i++)for(int j=0;j<3;j++)
             assert enhanced.component(i,j)==table.component(i,j);
         for(int i=0;i<n;i++){
@@ -79,7 +77,7 @@ class InstalledTableCheck {
         byte[] ramp=bytes.clone();
         for(int i=0;i<n;i++)for(int j=0;j<3;j++)
             ramp[50+3*i+j]=(byte)(((i>>(12-6*j))&63)*255/63);
-        Panel original=Panel.fromEI41(ramp),smoothRamp=original.enhancedOfficial();
+        Panel original=Panel.fromEI41(ramp),smoothRamp=original.importedGrid();
         int levels=0,previous=-1;
         for(int i=0;i<256;i++){
             int rgb=Ultra.rgb(i,255-i,(i*73)&255);
@@ -93,16 +91,14 @@ class InstalledTableCheck {
         // Only the far corner is lit. Its weight at the midpoint is 1/8.
         Arrays.fill(ramp,50,50+3*n,(byte)0);
         ramp[50+3*(4096+64+1)]=(byte)240;
-        assert Panel.fromEI41(ramp).enhancedOfficial().mapped(0xff020202)==0xff1e0000;
-        settings.selectEditorProfile(Profile.values().length+1,0);
-        assert !settings.baselineMode();
-        settings.selectEditorProfile(Profile.values().length+2,0);
-        settings.selectTable(SpectraLooks.slot(16));
-        assert settings.baselineMode()&&settings.selectedTable(bank)==table;
+        assert Panel.fromEI41(ramp).importedGrid().mapped(0xff020202)==0xff1e0000;
+        settings.selectEditorProfile(0,0);
+        settings.selectTable(slot);
+        assert settings.baselineMode()&&settings.selectedTable(bank)==enhanced;
         assert settings.strength==100&&settings.edges()==0;
         int[] pixels=new int[120*160];
         for(int i=0;i<pixels.length;i++)pixels[i]=0xff000000|(i*78233&0xffffff);
-        assert Arrays.equals(table.raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
+        assert Arrays.equals(enhanced.raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
         int picker=ExtraDither.colour.length+8+Serpentine.names.length;
         settings.selectEditorProfile(0,picker);
         assert settings.officialDither();
@@ -111,7 +107,7 @@ class InstalledTableCheck {
         settings.finishControls(1,true);
         assert settings.strength==100&&settings.sharp==0&&settings.adaptiveSharp==0;
         assert settings.edges()==0&&!settings.smartStrength;
-        assert Arrays.equals(table.raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
+        assert Arrays.equals(enhanced.raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
         settings.selectTable(slot);
         assert Arrays.equals(enhanced.raster(pixels.clone(),100,0),settings.renderColor(pixels.clone(),bank,Studio.PAPER));
         settings.selectTable(-1);

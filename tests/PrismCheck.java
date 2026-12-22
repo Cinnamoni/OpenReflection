@@ -38,14 +38,8 @@ class PrismCheck {
         }
     }
     public static void main(String[] args){
-        Panel[] local=OpenInk.tables(null);
-        brightness(local);
-        Panel[] offline=Prism.append(local,null),online=Prism.append(local,local[2]);
-        int id=0;
-        assert offline[local.length]==null&&online[local.length]==local[2];
-        Panel prism=offline[id];
-        assert prism==online[id];
-        for(int i=0;i<local.length;i++)assert offline[i]==local[i];
+        Panel prism=Prism.base();
+        brightness(new Panel[]{prism,Skipper.table()});
         for(int i=0;i<256;i++){
             int grey=prism.mapped(0xff000000|i*65793);
             assert Cartoon.spread(grey>>16&255,grey>>8&255,grey&255)==0;

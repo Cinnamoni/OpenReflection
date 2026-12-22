@@ -5,17 +5,13 @@ import java.util.Arrays;
 /** Reference-relative calibration. All target transforms are baked before rendering. */
 final class OpenInk {
     private static int[] last;
-    private static Panel lastOfficial;
     private static Panel[] bank;
 
-    static Panel[] tables(int[] samples){return tables(samples,null);}
-
-    static synchronized Panel[] tables(int[] samples,Panel official) {
+    static synchronized Panel[] tables(int[] samples) {
         if(!DerivedTableBank.validSamples(samples))samples=null;
-        if(bank!=null&&Arrays.equals(last,samples)&&lastOfficial==official)return bank.clone();
-        Panel[] slots=new DerivedTableBank(samples,official,null).localTables();
+        if(bank!=null&&Arrays.equals(last,samples))return bank.clone();
+        Panel[] slots=new DerivedTableBank(samples,null).localTables();
         last=samples==null?null:samples.clone();
-        lastOfficial=official;
         bank=slots;
         return slots.clone();
     }

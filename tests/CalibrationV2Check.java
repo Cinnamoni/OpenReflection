@@ -72,7 +72,7 @@ final class CalibrationV2Check {
         boolean gridDiffers=false;
         for(int i=0;i<262144;i+=443)gridDiffers|=measured.node(i)!=altered.node(i);
         assert gridDiffers;
-        DerivedTableBank bank=new DerivedTableBank(merged,null,null);
+        DerivedTableBank bank=new DerivedTableBank(merged,null);
         assert bank.baseName.equals("My Frame");
         assert bank.bank(1,false).panels[1].node(80000)==bank.base.derive(1).node(80000);
         System.out.println("V2 chart IDs, 120 patches, 96 recipes, rotation, lighting, glare and Professional model passed");

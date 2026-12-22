@@ -4,10 +4,10 @@ package org.openreflection.handoff;
 final class SpectraLooks {
  static final String MY_FRAME="My Frame";
  static final int STANDARD_PLUS=15;
- static final String[] names={"Standard","Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Reduced",
-  "Amber Light","Leaf Green","Petal Pink","Shadow Detail","Neon Contrast","Poster Colour","Skin Natural","Standard+"};
+ static final String[] names={Skipper.NAME,"Portrait Soft","Landscape","Cel Colour","Pastel Wash","Night Glow","Adaptive","Reduced",
+  "Amber Light","Leaf Green","Petal Pink","Shadow Detail","Neon Contrast","Poster Colour","Skin Natural",""};
  static final String[] hints={
-  "Original Prism 6 rendering with rich reds and deep shadows.",
+  "Independent Skipper calibration.",
   "Gentle contrast and warm, natural skin tones.",
   "Clearer blues and greens with deeper landscape contrast.",
   "Bold reds, pinks and violets for illustrated artwork.",
@@ -22,34 +22,26 @@ final class SpectraLooks {
   "Strengthen bright colours above a deep black point.",
   "Intensify saturated fills and separate light from dark.",
   "Soften red and yellow casts while preserving skin detail.",
-  "Open up shadows, retain dark colours and smooth gradients."};
+  ""};
  static String[] labels(){return names.clone();}
  static String label(int i,Panel[] slots){
-  if(i==names.length)return "Official";
-  if(i==names.length+1)return "Enhanced Official";
-  if(i==names.length+2)return Dke133.NAME;
+  if(i==names.length||i==names.length+1||i==names.length+2)return "";
   if(i==names.length+4)return ""; // Retired slot
-  if(i==names.length+5)return CommunityPalettes.PAINTER_NAME;
-  if(i==names.length+6)return CommunityPalettes.ESP32_NAME;
+  if(i==names.length+5||i==names.length+6)return "";
   if(i==names.length+3)return "Imported";
   if(i==names.length+7)return MY_FRAME;
   if(i==names.length+8)return Skipper.NAME;
   return names[i];
  }
  static double ramp(double x){return x<=0?0:x>=1?1:x*x*(3-2*x);}
- // Flutter IDs 2..15 and 17 are retired. Keep Official at 16.
+ // Retired Flutter IDs migrate to Skipper; never shift surviving IDs.
  static int slot(int id){
-  if(id==16)return names.length;
-  if(id==33)return names.length+1;
-  if(id==34)return names.length+2;
+  if((id>=1&&id<=17)||id==32||id==33||id==34||id==36||id==37||id==38)return names.length+8;
   if(id==35)return names.length+3;
-  if(id==36)return 0; // Restore old projects with Standard
-  if(id==37)return names.length+5;
   if(id==39)return names.length+7;
   if(id==Skipper.ID)return names.length+8;
-  if(id==38)return names.length+6;
   if(id>=18&&id<17+names.length)return id-17;
-  return id>0&&id<=17?0:-1;
+  return -1;
  }
  // Feather across pink, peach and brown hues and reject saturated primaries.
  static double skinMask(int r,int g,int b){

@@ -13,8 +13,6 @@ double controlHeight(BuildContext context)=>math.max(100.0,58+MediaQuery.textSca
 String _optionNote(String category,String name){
   if(category=='Color')return tr(_colourGuides[name]??(switch(name){
     'Off'=>'Bypass colour calibration.',
-    'Enhanced Official'=>'Trilinear interpolation of Reflection Default v2.',
-    'Official'=>'Use the verified Reflection Frame table.',
     _=>'Use the selected colour table.',
   }));
   if(category=='Dither'&&_ditherDetails.containsKey(name))return tr(_ditherDetails[name]!);
@@ -42,9 +40,6 @@ String _optionNote(String category,String name){
   };
   if(category=='Profile')return tr(switch(name){
     'Default'=>'Balanced starting point.',
-    'Official'=>'Reflection Default v2 with full-strength serpentine Floyd–Steinberg and no edge damping.',
-    'Paperless'=>'Measured DKE 13.3 colours with full-strength serpentine diffusion.',
-    'Standard+'=>'Prism 6 Plus with Regional Diffusion.',
     'Anime'=>'Bold colours and fine outlines.',
     _skipperBalanced=>'Smooth shading and fewer dot chains; start here.',
     _skipperStronger=>'Stronger dot breakup for broad, flat colours.',
@@ -55,7 +50,6 @@ String _optionNote(String category,String name){
     'Pastel Fidelity'=>'Preserve pale pink, lavender and cyan hues within the panel gamut.',
     'Pastel Balance'=>'Balance soft colour accuracy and delicate shading.',
     'Pastel Silk'=>'Disperse ink in small microtiles for smooth, high-key gradients.',
-    _skipperApprox=>'Three-Tap Diffusion for mist and fine textures.',
     _skipperAnime=>'Regional Diffusion at full strength for smoother Skipper illustration fills and green gradients.',
     'Cel Shade'=>'Smooth fills, crisp lines and bright highlights.',
     'Manga'=>'High contrast line art.',

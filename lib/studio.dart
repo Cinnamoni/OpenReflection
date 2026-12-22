@@ -479,7 +479,7 @@ class _CameraComparisonState extends State<_CameraComparison>{
         ),
       )))),
       Slider(value:split,onChanged:(v)=>setState(()=>split=v),
-        semanticFormatterCallback:(v)=>'${(100*v).round()} percent Prism 6'),
+        semanticFormatterCallback:(v)=>'${(100*v).round()} percent Skipper Calibrated'),
       const Text('Both previews simulate the photographed inks.',textAlign:TextAlign.center),
       FilledButton(onPressed:()=>Navigator.pop(context,true),child:const Text('Apply calibration')),
     ])),

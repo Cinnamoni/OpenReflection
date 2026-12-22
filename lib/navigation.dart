@@ -53,7 +53,7 @@ extension _Navigation on _StudioState {
 
   List<String> commands(String group)=>switch(group){
     'Frame'=>['Border','Lanczos3'],
-    'Looks'=>['Profile',if(officialDefaults(catalog)!=null)'Official','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
+    'Looks'=>['Profile','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
     'Color'=>['Color',if(values['Color']!=0)tableBrightnessKey(values['Color']!.toInt()),'Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
     'Dither'=>['Dither',if(reason('Edge damping')==null||fixedOfficial)'Edge damping','Sharpening',if((method=='Silk'||method=='Adaptive Gradients')&&values['PC-98']!=1)'Softness',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(method=='Adaptive'&&values['PC-98']!=1)'Shadow cutoff',if(!proEdit&&values['PC-98']!=1&&const ['Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method))'Pattern size',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
     'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity',
@@ -79,7 +79,7 @@ extension _Navigation on _StudioState {
       return;
     }
     final general=group=='Tools';
-    final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(catalog['frameLauncher']==true)'Open Reflection Frame',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
+    final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,sheetAnimationStyle:_sheetMotion(context),
       useSafeArea:true,backgroundColor:surface,builder:(ctx)=>SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
@@ -92,13 +92,11 @@ extension _Navigation on _StudioState {
                 subtitle:fixedOfficial&&key=='Sharpening'?Text(tr('Calibrated Floyd–Steinberg uses 100% strength without damping or sharpening.')):null,
                 onChanged:fixedOfficial?null:(_)=>Navigator.pop(ctx,key));
             }
-            final disabled=(key=='Send'&&(!ready||analysing||openingTransfer))||help!=null||(!ready&&const ['Official','Open Reflection Frame','Lab','History','Mixer','Selective','Report','Shadow inspection'].contains(key));
+            final disabled=(key=='Send'&&(!ready||analysing||openingTransfer))||help!=null||(!ready&&const ['Lab','History','Mixer','Selective','Report','Shadow inspection'].contains(key));
             final detail=help??(key=='Edit mode'?(proEdit?'Switch to Quick Edit':'Switch to Pro Edit'):
-                key=='Official'?'Reset all edits and framing. Uses the verified table with OpenReflection rendering.':
-                key=='Open Reflection Frame'?'Choose the original photo there to use the manufacturer’s renderer.':
                 key=='Report'?'Rendering diagnostics':null);
             final label=isTableBrightness(key)?'Table brightness':key=='Edit mode'?(proEdit?'Pro Edit':'Quick Edit'):key=='Color'?'Color calibration':
-              key=='Dither'?'Dithering method':key=='Official'?'Reflection Original':key;
+              key=='Dither'?'Dithering method':key;
             final changed=modified(key);
             final active=key==tab||tab=='Adjust'&&key==adjust;
             return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:ListTile(
@@ -107,7 +105,6 @@ extension _Navigation on _StudioState {
               tileColor:disabled?_primaryText.withAlpha(20):_interactive,enabled:!disabled,
               leading:Icon(categories[key]??(switch(key){
                 'Send'=>Icons.nfc_outlined,'Edit mode'=>Icons.tune_outlined,'Saved looks'=>Icons.bookmarks_outlined,
-                'Official'=>Icons.photo_filter_outlined,'Open Reflection Frame'=>Icons.open_in_new_outlined,
                 'Reset'=>Icons.restart_alt_outlined,_=>Icons.linear_scale_outlined,
               }),color:disabled?_secondaryText:_accentInk),
               title:Text(!proEdit&&_simpleTitles.containsKey(key)?sectionName(key):tr(label)),subtitle:detail==null?(disabled?Text(tr('Wait for the preview')):null):Text(tr(detail)),
@@ -138,20 +135,6 @@ extension _Navigation on _StudioState {
               tab='Adjust';sliderSection='Adjust';adjust='Brightness';
             }
           });
-        }catch(e){error(e);}
-        return;
-      case 'Official':
-        final preset=officialDefaults(catalog);
-        if(preset!=null){
-          remember();
-          values=preset;
-          tab='Color';
-          render(immediate:true);
-        }
-        return;
-      case 'Open Reflection Frame':
-        try{
-          if(await bridge.invokeMethod<bool>('openFrame')!=true&&mounted)notice(context,tr('Reflection Frame is unavailable.'));
         }catch(e){error(e);}
         return;
       case 'Lab':await laboratory();return;

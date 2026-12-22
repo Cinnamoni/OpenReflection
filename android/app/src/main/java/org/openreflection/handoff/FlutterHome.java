@@ -68,7 +68,6 @@ public final class FlutterHome extends TransferHost {
         if(ids==ExtraDither.colour){names.add(SkipperHybrid.NIGHT_NAME);Collections.addAll(names,NeonGamut.names);Collections.addAll(names,PastelGamut.names);} // append, preserve old picker IDs
         return names;
     }
-    private Panel official;
     private volatile Panel privatePlus;
     private synchronized boolean changePlus(java.io.InputStream input,boolean remove)throws java.io.IOException{
         if(remove)PlusPack.remove(getNoBackupFilesDir());
@@ -84,22 +83,17 @@ public final class FlutterHome extends TransferHost {
     // not invalidate existing previews; a changed calibration always does.
     private synchronized PanelBank bank(int slot,boolean sheet){
         if(tables==null)tables=new DerivedTableBank(
-            prefs().getBoolean("measured",false)?paper():null,official,privatePlus);
+            prefs().getBoolean("measured",false)?paper():null,privatePlus);
         return tables.bank(slot,sheet);
     }
     private String derivativeBase(){
-        return DerivedTableBank.baseName(official!=null,
+        return DerivedTableBank.baseName(
             prefs().getBoolean("measured",false)&&DerivedTableBank.validSamples(paper()));
     }
     private synchronized Object catalog() {
         privatePlus=PlusPack.load(getNoBackupFilesDir());
-        boolean enabled=prefs().getBoolean("officialSupport",false);
-        Panel installed=enabled?InstalledFrame.load(this):null;
-        // InstalledFrame accepts one verified asset hash. Reuse its immutable
-        // object on ordinary catalogue refreshes, but discard it if unavailable.
-        if(official==null||installed==null)official=installed;
         int[] measured=prefs().getBoolean("measured",false)?paper():null;
-        if(tables!=null&&!tables.matches(measured,official,privatePlus))resetTables();
+        if(tables!=null&&!tables.matches(measured,privatePlus))resetTables();
         Map<String,Object> out = new HashMap<>();
         List<String> profiles = new ArrayList<>(), colors = new ArrayList<>();
         profiles.add("Default");
@@ -109,32 +103,31 @@ public final class FlutterHome extends TransferHost {
             profiles.add(p.title);
         }
         // Append a recipe ID without shifting saved profile ordinals.
-        profiles.add("Standard+");
-        profiles.add(official==null?"":"Official");
-        profiles.add("Paperless"); // Append to preserve saved profile IDs.
+        profiles.add(""); // retired ID
+        profiles.add(""); // retired ID
+        profiles.add(""); // Append to preserve saved profile IDs.
         profiles.add("Skipper Anime"); // Look.SKIPPER_ANIME_PROFILE
         profiles.add(SkipperHybrid.BALANCED_NAME);
         profiles.add(SkipperHybrid.STRONGER_NAME);
-        profiles.add("Skipper Stock Approx");
+        profiles.add(""); // retired ID
         profiles.add(SkipperHybrid.NIGHT_NAME); // appended optional skin recipe
         Collections.addAll(profiles,NeonGamut.names);
         Collections.addAll(profiles,PastelGamut.names);
         out.put("full",full);
         colors.add("Off");
-        colors.add(Main.labels[0]);
+        colors.add(""); // retired ID 1
         while(colors.size()<16)colors.add("");
-        colors.add(official==null?"":"Official");
+        colors.add("");
         colors.add("");
         for(int i=1;i<Main.labels.length;i++)colors.add(Main.labels[i]);
-        colors.add(official==null?"":"Enhanced Official"); // Stable colour ID 33
-        colors.add(Dke133.NAME); // 34
+        colors.add(""); // Stable colour ID 33
+        colors.add(""); // 34
         colors.add(privatePlus==null?"":"Imported"); // 35
         colors.add(""); // 36: retired; preserve subsequent IDs
-        colors.add(CommunityPalettes.PAINTER_NAME); // 37
-        colors.add(CommunityPalettes.ESP32_NAME); // 38
+        colors.add(""); // 37
+        colors.add(""); // 38
         colors.add(prefs().getBoolean("measured",false)?SpectraLooks.MY_FRAME:""); // 39
         colors.add(Skipper.NAME); // 40: independent camera-calibrated table
-        out.put("frameLauncher",enabled&&InstalledFrame.launcher(this)!=null);
         out.put("Profile",profiles);
         out.put("Color",colors);
         out.put("privatePlus",privatePlus!=null);
@@ -149,8 +142,7 @@ public final class FlutterHome extends TransferHost {
         out.put("norwegian",prefs().getBoolean("norwegian",false));
         out.put("showTour",!prefs().getBoolean("tourSeen",false));
         out.put("projectTags",prefs().getString("projectTags","{}"));
-        boolean startOfficial=official!=null&&prefs().getBoolean("startOfficial",false);
-        out.put("defaultColor",prefs().getBoolean("calibrationOff",false)?0:startOfficial?colors.indexOf("Official"):1);
+        out.put("defaultColor",prefs().getBoolean("calibrationOff",false)?0:Skipper.ID);
         return out;
     }
     private SharedPreferences prefs(){return CalibrationPreferences.read(this);}
@@ -487,7 +479,7 @@ public final class FlutterHome extends TransferHost {
         case "removePlus":return changePlus(null,true);
         case "settings":
             Map<String,Object> opts=new HashMap<>();
-            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","officialSupport","startOfficial","highContrast","confirmSend"})
+            for(String k:new String[]{"fast","keep","measured","mix51","advanced","calibrationOff","highContrast","confirmSend"})
                 opts.put(k,prefs().getBoolean(k,k.equals("fast")||k.equals("keep")));
             opts.put("measurementCount",CalibrationPreferences.count(prefs()));
             opts.put("appearance",prefs().getString("appearance","Dark"));
@@ -501,7 +493,6 @@ public final class FlutterHome extends TransferHost {
             opts.put("hardware",prefs().getString("hardware",""));
             opts.put("calibrationDraft",prefs().getString("calibrationDraft."+opts.get("hardware"),""));
             opts.put("privatePlus",privatePlus!=null);
-            opts.put("officialAvailable",official!=null);
             opts.put("derivativeBase",derivativeBase());
             List<String> banks=new ArrayList<>();
             for(String name:prefs().getAll().keySet())if(name.startsWith(panelPrefix()))banks.add(name.substring(panelPrefix().length()));
@@ -523,13 +514,7 @@ public final class FlutterHome extends TransferHost {
         }
         case "setting":
             String key=m.argument("key");
-            if(!Arrays.asList("fast","keep","advanced","calibrationOff","officialSupport","startOfficial","norwegian","highContrast","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
-            if(key.equals("officialSupport")){
-                boolean on=Boolean.TRUE.equals(m.argument("value"));
-                prefs().edit().putBoolean(key,on).putBoolean("startOfficial",false).apply();
-                catalog();
-                return true;
-            }
+            if(!Arrays.asList("fast","keep","advanced","calibrationOff","norwegian","highContrast","confirmSend","proEdit","tourSeen").contains(key))throw new IllegalArgumentException();
             prefs().edit().putBoolean(key,m.argument("value")).apply();return true;
         case "presets":prefs().edit().putString("flutterPresets",(String)m.arguments).apply();return true;
         case "chart":return show(CalibrationSheet.chart(m.arguments==null?0:((Number)m.arguments).intValue()));
@@ -648,15 +633,6 @@ public final class FlutterHome extends TransferHost {
             case "optionShelf":
                 prefs().edit().putString("optionShelf",(String)call.arguments).apply();
                 result.success(null);break;
-            case "openFrame":
-                try{
-                    if(!prefs().getBoolean("officialSupport",false))throw new IllegalStateException();
-                    Intent launch=InstalledFrame.launcher(this);
-                    if(launch==null)throw new IllegalStateException();
-                    startActivity(launch);
-                    result.success(true);
-                }catch(RuntimeException unavailable){result.success(false);}
-                break;
             case "catalog": submit(result,this::catalog); break;
             case "pick":
                 if(picker!=null){result.error("busy","Picker already open",null);return;}
@@ -883,7 +859,7 @@ public final class FlutterHome extends TransferHost {
         Panel[] bank=snapshot.panels;
         if(chart!=null&&val(m,"Color")==39){
             bank=bank.clone();
-            bank[SpectraLooks.slot(39)]=bank[0].cameraTable(chart);
+            bank[SpectraLooks.slot(39)]=Prism.base().cameraTable(chart);
         }
         Look.frameDefault(v,bank[0]!=null);
         if(m.hasArgument("@count"))v.local=new LocalEdits((Map<?,?>)m.arguments);
@@ -901,8 +877,8 @@ public final class FlutterHome extends TransferHost {
         int colourId=val(m,"Color");
         v.selectTable(SpectraLooks.slot(colourId));
         String brightnessKey="Table brightness "+colourId;
-        v.tableBrightness=m.hasArgument(brightnessKey)?val(m,brightnessKey):(v.calibration==0||v.calibration==SpectraLooks.STANDARD_PLUS?-5:0);
-        if(v.calibration>=Main.labels.length&&v.selectedTable(bank)==null)v.selectTable(-1);
+        v.tableBrightness=m.hasArgument(brightnessKey)?val(m,brightnessKey):(colourId==39?-5:0);
+        if(v.calibration>=Main.labels.length&&v.selectedTable(bank)==null)v.selectTable(0);
         v.filter=val(m,"Filter");v.texture=val(m,"Texture");
         v.sat=val(m,"Saturation");v.bright=val(m,"Brightness");
         v.contrast=val(m,"Contrast");v.sharp=val(m,"Sharpness");
@@ -939,14 +915,13 @@ public final class FlutterHome extends TransferHost {
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");
         settings.remove("proofSession");settings.remove("proofSlot");settings.remove("previewChannel");settings.remove("previewPriority");settings.remove("shadowEndpoints");settings.remove("shadowOverlay");
 
-        settings.put("prismRevision",19);
+        settings.put("prismRevision",20);
         settings.put("privatePlus",privatePlus!=null);
         if(v.calibration==SpectraLooks.slot(35)&&bank[SpectraLooks.slot(35)]!=null)
             settings.put("importedLutIdentity",bank[SpectraLooks.slot(35)].contentIdentity());
         if(v.calibration==SpectraLooks.slot(Skipper.ID)&&bank[v.calibration]!=null)
             settings.put("skipperLutIdentity",bank[v.calibration].contentIdentity());
         // Include the runtime base and resolved slot before hashing thumbnails.
-        // Official can appear/disappear without changing camera measurements.
         settings.put("derivativeBase",DerivedTableBank.baseName(bank));
         settings.put("resolvedColor",v.calibration);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?

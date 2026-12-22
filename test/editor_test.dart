@@ -73,8 +73,8 @@ void main(){
     expect(app.unavailableControl('Edges','Kuwahara + Jarvis'),isNull);
   });
   test('Quick and Pro use the same display names and preserve finish priority',(){
-    expect(app.optionName('Color','Standard',false),'Prism 6');
-    expect(app.optionName('Color','Standard',true),'Prism 6');
+    expect(app.optionName('Color','Skipper',false),'Skipper Calibrated');
+    expect(app.optionName('Color','Skipper',true),'Skipper Calibrated');
     expect(app.optionName('Dither','Adaptive ordered',false),'Adaptive Screen');
     expect(app.optionName('Dither','Adaptive',true),'Regional Diffusion');
     expect(app.optionName('Dither','Adaptive',false),'Regional Diffusion');
@@ -315,19 +315,8 @@ void main(){
     expect(find.text('Derivative base'),findsOneWidget);
     expect(find.text('My Calibration'),findsOneWidget);
     expect(find.text('Start with Reflection Default v2'),findsNothing);
-    await tapText('Reflection Frame support');
-    expect(settings['officialSupport'],isTrue);
-    // The renamed derivative-base row can scroll offscreen at large text sizes.
-    if(find.text('Reflection Default v2').evaluate().isEmpty){
-      await tester.scrollUntilVisible(find.text('Reflection Default v2'),-160);
-      await tester.pumpAndSettle();
-    }
-    expect(find.text('Reflection Default v2'),findsOneWidget);
-    await tapText('Start with Reflection Default v2');expect(settings['startOfficial'],isTrue);
+    expect(find.text('Reflection Frame support'),findsNothing);
     await tapText('Start uncalibrated',delta:-160);
-    final official=find.widgetWithText(SwitchListTile,'Start with Reflection Default v2');
-    if(official.evaluate().isEmpty)await tester.scrollUntilVisible(official,160);
-    expect(tester.widget<SwitchListTile>(official).onChanged,isNull);
     await tester.scrollUntilVisible(find.text('Remove imported LUT'),160);
     expect(find.text('Import .bin LUT'),findsOneWidget);
     expect(find.text('Remove imported LUT'),findsOneWidget);
@@ -359,7 +348,7 @@ void main(){
     expect(find.text('Classic Studio'),findsNothing);
     await back();await back();
     expect(find.text('Open settings'),findsOneWidget);
-    expect(changes,containsAll(['fast','advanced','officialSupport','startOfficial','calibrationOff']));
+    expect(changes,containsAll(['fast','advanced','calibrationOff']));
     photo=true;
     await tapText('Open settings');
     await open('Camera calibration');
@@ -487,7 +476,7 @@ void main(){
         switch(call.method){
           case 'optionShelf':shelf=call.arguments as String;return null;
           case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'],'defaultColor':0,
-            'Color':['Off','Standard','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive','Adaptive ordered','',
+            'Color':['Off','Skipper','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive','Adaptive ordered','',
               'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
               'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients','Silk'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
@@ -522,7 +511,7 @@ void main(){
             // The middle-resolution shortlist picks a different winner. Only the final pass should decide.
             if(risky)return score(m['previewWidth']==300?98.4:95.0,.99);
             return score(65.0,.5);
-          case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Standard','Brightness':title=='Contours'?8:4}];
+          case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Skipper','Brightness':title=='Contours'?8:4}];
           case 'render':last=call.arguments;finals++;return failAutoRender?null:texture(1200);
           case 'send':sent=true;sends++;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
         }
@@ -835,7 +824,7 @@ void main(){
     await tester.pump(const Duration(seconds:5));
     await tester.pumpAndSettle();
     debugPrint('Auto, alternatives and undo passed');
-    for(final text in ['Classic','Anime Classic','Colours','Uncalibrated','Prism 6']){
+    for(final text in ['Classic','Anime Classic','Colours','Uncalibrated','Skipper Calibrated']){
       await tap(text);
     }
     await tester.tap(find.byTooltip('Compare colours'));
@@ -846,7 +835,7 @@ void main(){
     await tap('Use B');
     expect(last['Color'],2);
     await tap('Illustration Vivid');
-    await tap('Prism 6');
+    await tap('Skipper Calibrated');
     await expandControls();
     await tester.tap(find.byTooltip('Image finish · Automatic'));
     await tester.pumpAndSettle();

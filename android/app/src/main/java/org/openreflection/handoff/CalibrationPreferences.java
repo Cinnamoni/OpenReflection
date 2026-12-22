@@ -17,6 +17,8 @@ final class CalibrationPreferences {
             boolean off = prefs.getBoolean("calibrationOff", prefs.getBoolean(old, false));
             prefs.edit().putBoolean("calibrationOff", off).remove(old).apply();
         }
+        if(prefs.contains("officialSupport")||prefs.contains("startOfficial"))
+            prefs.edit().remove("officialSupport").remove("startOfficial").apply();
         return prefs;
     }
 }

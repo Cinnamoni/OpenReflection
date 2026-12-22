@@ -66,7 +66,7 @@ List<Map<String,num>> skipperAutoDrafts(Map catalog,Map<String,num> base){
   }
   final official=(catalog['Dither'] as List).indexOf('Official');
   if(drafts.isNotEmpty&&official>0){
-    // Reuse native Anime, not the Official profile, which changes the LUT.
+    // Reuse native Anime with calibrated Floyd–Steinberg.
     final anime=(catalog['Profile'] as List).indexOf('Anime');
     if(anime>0)drafts.add({...drafts.first,'Profile':anime,'Dither':official});
   }

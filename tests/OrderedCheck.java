@@ -25,6 +25,7 @@ class OrderedCheck {
   Panel[] tables=OpenInk.tables(null);
   Look v=new Look();v.auto=false;v.mode=Look.ORDERED;v.strength=100;
   for(int k=0;k<tables.length;k++){
+   if(tables[k]==null)continue;
    v.selectTable(k);
    byte[] actual=v.renderColor(p.clone(),tables,Studio.PAPER);
    int[] mapped=p.clone();

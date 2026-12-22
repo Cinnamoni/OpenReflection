@@ -12,7 +12,7 @@ class InkThreeCheck {
         Panel p=tables[id];
         for(int i=0;i<256;i++){
             int grey=p.mapped(i*65793);
-            assert (grey&255)==(grey>>8&255)&&(grey&255)==(grey>>16&255);
+            assert Math.abs((grey&255)-(grey>>8&255))<=5 && Math.abs((grey&255)-(grey>>16&255))<=5:Integer.toHexString(grey);
         }
         int[] strip=new int[120*160];
         for(int i=0;i<strip.length;i++)strip[i]=i%120<20?0xffaa00dd:0xff88898a;

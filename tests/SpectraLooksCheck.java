@@ -1,62 +1,10 @@
 package org.openreflection.handoff;
 import java.util.*;
 class SpectraLooksCheck {
- static void warmReference(){
-  // Standard+ and Official pigment means, measured in normalized panel RGB.
-  int[][] pairs={{42,31,24,41,22,12},{60,42,28,55,29,16},
-      {193,143,131,207,147,134},{216,162,147,227,166,145},
-      {244,216,171,246,213,156}};
-  for(int[] v:pairs){
-   int c=Ultra.rgb(v[0],v[1],v[2]),fixed=Prism.warmBalance(c);
-   int before=0,after=0;
-   for(int k=0;k<3;k++){
-    before+=Math.abs(v[k]-v[k+3]);
-    after+=Math.abs((fixed>>(16-8*k)&255)-v[k+3]);
-   }
-   assert after<before:Arrays.toString(v);
-  }
-  for(int c:new int[]{-1,0xff000000,0xff999999,0xff479eef,0xffb469ba,0xfff8d940,0xffed2036})
-   assert Prism.warmBalance(c)==c;
- }
- static void standardPlus(Panel[] slots){
-  warmReference();
-  assert SpectraLooks.slot(32)==SpectraLooks.STANDARD_PLUS;
-  Panel grid=slots[SpectraLooks.STANDARD_PLUS];
-  Panel plus=grid.brightness(-5),base=slots[0].brightness(-5);
-  int last=-1,levels=0,original=0,prev=-1;
-  for(int i=0;i<256;i++){
-   int c=Ultra.rgb(i,i,i),a=plus.mapped(c),b=base.mapped(c)&255;
-   int y=a&255;
-   assert y>=last:"grey reversal at "+i;
-   assert Math.abs((a>>16&255)-y)<=1&&Math.abs((a>>8&255)-y)<=1;
-   if(i<96){
-    if(y!=last)levels++;
-    if(b!=prev)original++;
-   }
-   if(i>=16&&i<=80)assert y>b;
-   last=y;prev=b;
-  }
-  assert levels>=original*2;
-  for(int c:new int[]{0xff182448,0xff362046,0xff18391e,0xff482e18,0xff493530}){
-   int a=plus.mapped(c),b=base.mapped(c);
-   assert Cartoon.spread(a>>16&255,a>>8&255,a&255)>Cartoon.spread(b>>16&255,b>>8&255,b&255);
-  }
-  // Check the uneven grid intervals, including the final cell at white.
-  for(int i=0;i<64;i++){
-   int r=i*255/63,g=(63-i)*255/63,b=(i*13%64)*255/63;
-   int c=Ultra.rgb(r,g,b);
-   assert grid.mapped(c)==Prism.target(r,g,b,true);
-   for(int k=0;k<3;k++)assert grid.target(c,k)==(grid.mapped(c)>>(16-8*k)&255);
-  }
- }
  public static void main(String[] args)throws Exception{
   Panel[] slots=OpenInk.tables(null);
-  standardPlus(slots);
   assert SpectraLooks.slot(24)==7&&SpectraLooks.slot(23)==6;
-  assert SpectraLooks.slot(16)==slots.length;
-  assert SpectraLooks.slot(36)==0;
-  assert SpectraLooks.slot(37)==slots.length+5;
-  assert SpectraLooks.slot(38)==slots.length+6;
+  for(int id:new int[]{1,16,32,33,34,36,37,38})assert SpectraLooks.slot(id)==SpectraLooks.slot(Skipper.ID);
   assert SpectraLooks.slot(39)==slots.length+7;
   for(int ink:Photo.palette)assert Balanced.map(ink)==ink;
   for(int i=0;i<256;i++){
@@ -66,8 +14,8 @@ class SpectraLooksCheck {
   for(int rgb:new int[]{0x00ffff,0xff00ff,0x8000ff,0x20e0cf,0xceadff,0xff69b4,
       0xff8800,0x99ff00,0x8b4513,0xffdad0,0xffc396,0x808080}){
    int source=0xff000000|rgb,base=slots[0].mapped(source),mapped=slots[7].mapped(source);
-   assert mapped==Balanced.map(base);
-   assert Math.abs((mapped>>16&255)-(mapped>>8&255))+(mapped&255)<=256;
+   // Exact parent-node mapping is checked in DerivativeTableCheck.
+   assert (mapped>>>24)==255;
    if(rgb==0x00ffff||rgb==0xff00ff)assert mapped!=base;
   }
   Set<Integer> fingerprints=new HashSet<>();
@@ -76,6 +24,7 @@ class SpectraLooksCheck {
   int runs=0;
   for(int i=0;i<slots.length;i++){
    Panel p=slots[i];
+   if(p==null)continue;
    assert p.mapped(-1)==slots[3].mapped(-1)&&p.mapped(0xff000000)==slots[3].mapped(0xff000000);
    int hash=0;
    for(int n=0;n<262144;n++){
@@ -96,6 +45,10 @@ class SpectraLooksCheck {
     if(v.wash()){
      InkWash.filter(once,v.smoothing);
      v.mode=Serpentine.FIRST;
+    }
+    if(ExperimentalDither.valid(mode)){
+     assert Arrays.equals(on,ExperimentalDither.raster(input.clone(),p,mode,v.strength,v.edges(),mono,v.smartStrength)):i+" experimental "+mode;
+     runs++;continue;
     }
     Look.applyTable(once,p);
     v.selectTable(-1);

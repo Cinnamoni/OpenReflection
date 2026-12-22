@@ -27,16 +27,16 @@ void main(){
     expect(app.autoPreferenceScore('Detailed',72,smooth),lessThan(app.autoPreferenceScore('Detailed',72,detailed)));
   });
 
-  test('Skipper drafts compare four methods on the same compatible color table',(){
+  test('Skipper drafts compare surviving methods on the same compatible color table',(){
     final catalog=<String,dynamic>{
       'Color':['Off','Standard','Skipper','Imported'],
-      'Profile':['Default','Anime','Skipper Balanced','Skipper Stronger Fills','Skipper Stock Approx','Skipper Night Portrait'],
+      'Profile':['Default','Anime','Skipper Balanced','Skipper Stronger Fills','','Skipper Night Portrait'],
       'Dither':['Profile default','Official','Skipper Balanced','Skipper Stronger Fills','ErrorDiffusion Approx','Skipper Night Portrait'],
       'animeCameraImport':true,
     };
     for(final c in [2,3]){
       final drafts=app.skipperAutoDrafts(catalog,{...app.editorDefaults(c),'zoom':2,'@x0':18});
-      expect(drafts.map((e)=>e['Dither']),[2,3,4,1]);
+      expect(drafts.map((e)=>e['Dither']),[2,3,1]);
       expect(drafts.last['Profile'],1);
       for(final recipe in drafts){
         expect(recipe['Color'],c);

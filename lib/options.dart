@@ -4,14 +4,12 @@ part of 'main.dart';
 const _skipperAnime='Skipper Anime';
 const _skipperBalanced='Skipper Balanced';
 const _skipperStronger='Skipper Stronger Fills';
-const _skipperApprox='Skipper Stock Approx';
 const _skipperNightPortrait='Skipper Night Portrait';
 const _neonProfiles=['Violet Fidelity','Neon Balance','Neon Pop'];
 const _pastelProfiles=['Pastel Fidelity','Pastel Balance','Pastel Silk'];
 const _skipperMethods={
   _skipperBalanced:_skipperBalanced,
   _skipperStronger:_skipperStronger,
-  _skipperApprox:'ErrorDiffusion Approx',
   _skipperNightPortrait:_skipperNightPortrait,
   'Violet Fidelity':'Violet Fidelity',
   'Neon Balance':'Neon Balance',
@@ -20,13 +18,11 @@ const _skipperMethods={
   'Pastel Balance':'Pastel Balance',
   'Pastel Silk':'Pastel Silk',
 };
-const _profiles=['Default','Standard+','Paperless','Official','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,_skipperApprox,_skipperNightPortrait,..._neonProfiles,..._pastelProfiles,'Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,_skipperNightPortrait,..._neonProfiles,..._pastelProfiles,'Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
 const _sceneRecipes={
-  'Standard+':(colour:'Standard+',mode:'Adaptive',saturation:100,contrast:100,brightness:0,
-    sharpness:0,clarity:0,strength:100,edges:70,adaptive:0),
   'Golden Hour':(colour:'Amber Light',mode:'Serpentine Jarvis',saturation:110,contrast:105,brightness:2,
     sharpness:10,clarity:12,strength:100,edges:48,adaptive:12),
   'Woodland':(colour:'Leaf Green',mode:'Adaptive',saturation:114,contrast:108,brightness:1,
@@ -56,41 +52,17 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
         'Edge damping':0,'Sharpening':0,'Sharpness':0,'Adaptive sharpening':0,
       }};
   }
-  if(name=='Official'||name=='Paperless'){
-    Map<String,num>? preset;
-    if(name=='Paperless'){
-      final color=(catalog['Color'] as List).indexOf('Paperlesspaper DKE 13.3');
-      final profile=(catalog['Profile'] as List).indexOf(name);
-      // This diffusion mode uses the selected table's inks and selectors.
-      final mode=(catalog['Dither'] as List).indexOf('Official');
-      if(color<1||profile<1||mode<1)return null;
-      preset={...editorDefaults(color),'Profile':profile,'Dither':mode,
-        'Saturation':99,'Contrast':100,'Brightness':0,tableBrightnessKey(color):1,
-        'Edges':0,'Strength':100,'Smart strength':0,'Clarity':0,
-        'Sharpness':0,'Adaptive sharpening':0,'Lanczos3':1};
-    }else{
-      preset=officialDefaults(catalog);
-    }
-    if(preset==null||preset['Profile']==0)return null;
-    // Keep the crop and independent brightness settings for other tables.
-    return {...preset,
-      for(final entry in base.entries)
-        if((name=='Paperless'&&entry.key.startsWith('@'))||const ['rotation','flip','fill','zoom','x','y','paper','Border'].contains(entry.key)||
-            (isTableBrightness(entry.key)&&entry.key!=tableBrightnessKey(preset['Color']!.toInt())))
-          entry.key:entry.value};
-  }
   final recipe=_sceneRecipes[name];
   if(recipe==null)return null;
   final profile=(catalog['Profile'] as List).indexOf(name);
-  final colour=base['Color']==0&&name!='Standard+'?0:(catalog['Color'] as List).indexOf(recipe.colour);
+  final colour=base['Color']==0?0:(catalog['Color'] as List).indexOf(recipe.colour);
   final mode=(catalog['Dither'] as List).indexOf(recipe.mode);
   if(profile<0||colour<0||mode<0)return null;
   return {...base,'Profile':profile,'Color':colour,'Dither':mode,'PC-98':0,
     'Saturation':recipe.saturation,'Contrast':recipe.contrast,'Brightness':recipe.brightness,
     'Sharpness':recipe.sharpness,'Clarity':recipe.clarity,'Strength':recipe.strength,
     'Edges':recipe.edges,'Adaptive sharpening':recipe.adaptive,
-    // Lower diffusion on flat warm tones overuses yellow with Standard+.
-    'Smart strength':name!='Standard+'&&(recipe.mode=='Adaptive'||recipe.mode.startsWith('Adaptive '))?1:0};
+    'Smart strength':(recipe.mode=='Adaptive'||recipe.mode.startsWith('Adaptive '))?1:0};
 }
 List<int> _profileIds(List names)=>[
   for(final name in _profiles)if(names.contains(name))names.indexOf(name),
@@ -109,7 +81,8 @@ class _Shelf {
             final key=e.key as String;
             entries[key]=(e.value as List).whereType<String>().map((n)=>
                 key.endsWith('/Dither')&&n=='Adaptive regional'?'Adaptive':
-                n=='Prism 6'?'Standard':n=='Balanced'?'Reduced':n).toSet().toList();
+                key.endsWith('/Color')&&const ['Prism 6','Standard','Standard+','Official','Enhanced Official','Paperlesspaper DKE 13.3','PhotoPainter','ESP32 Spectra E6'].contains(n)?'Skipper':
+                key.endsWith('/Profile')&&_retiredProfiles.contains(n)?_skipperBalanced:n=='Balanced'?'Reduced':n).toSet().toList();
           }
         }
       }
@@ -303,9 +276,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       if(starred(id))return -10000+stars.indexOf(name);
       if(profiles)return _profiles.indexOf(name);
       if(widget.category=='Dither')return finishRank(name,id);
-      if(widget.category=='Color'&&name=='Official')return -4;
-      if(widget.category=='Color'&&name=='Enhanced Official')return -3;
-      if(widget.category=='Color'&&name=='Standard')return -2;
+      if(widget.category=='Color'&&name=='Skipper')return -2;
       if(widget.category=='Color'&&name=='Adaptive')return -1;
       return id*2;
     }

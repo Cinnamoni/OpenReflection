@@ -55,11 +55,10 @@ final class SkipperCheck {
         int slot=SpectraLooks.slot(Skipper.ID);
         assert slot==SpectraLooks.names.length+8&&SpectraLooks.slot(39)==slot-1;
         assert SpectraLooks.slot(35)==SpectraLooks.names.length+3;
-        Panel official=DerivativeTableCheck.officialFixture(),imported=Panel.dawn();
+        Panel imported=Panel.dawn();
         for(DerivedTableBank bank:new DerivedTableBank[]{
-                new DerivedTableBank(null,null,null),
-                new DerivedTableBank(DerivativeTableCheck.camera(),null,imported),
-                new DerivedTableBank(DerivativeTableCheck.camera(),official,imported)}){
+                new DerivedTableBank(null,null),
+                new DerivedTableBank(DerivativeTableCheck.camera(),imported)}){
             Panel parent=bank.base;
             PanelBank initial=bank.bank(0,false);
             assert initial.panels[slot]==null;
@@ -67,10 +66,10 @@ final class SkipperCheck {
             assert next.panels[slot]==skipper;
             assert SpectraLooks.label(slot,next.panels).equals("Skipper");
             assert bank.base==parent&&next.generation==initial.generation;
-            assert next.panels[0]==standard;
+            assert next.panels[0]==skipper;
             assert bank.bank(6,false).panels[6].styles[0]==parent;
         }
-        Panel[] tables=new DerivedTableBank(null,null,null).bank(slot,false).panels;
+        Panel[] tables=new DerivedTableBank(null,null).bank(slot,false).panels;
         for(Profile profile:new Profile[]{Profile.STANDARD,Profile.ANIME,Profile.MANGA}){
             int[] input=new int[120*160];
             for(int i=0;i<input.length;i++){
