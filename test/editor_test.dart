@@ -798,7 +798,7 @@ void main(){
     await tap('Send to frame');
     expect(sent,true);
     await tap('Done');
-    await tap('Open Studio');
+    await tap('Settings');
     Future<void> back()async{
       await tester.pageBack();await tester.pumpAndSettle();
     }

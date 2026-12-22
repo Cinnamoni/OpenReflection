@@ -3,6 +3,8 @@ part of 'main.dart';
 String _projectTitle(List row,Map tags)=>tags[row[0]]?['name']??
   '${tr('Photo')} ${DateTime.fromMillisecondsSinceEpoch(row[1]).toString().substring(0,16)}';
 
+String _projectCount(int count)=>'$count ${tr(count==1?'project':'projects')}';
+
 class _ProjectsPage extends StatefulWidget{
   final List rows;
   final Map tags;
@@ -67,25 +69,64 @@ class _ProjectsPageState extends State<_ProjectsPage>{
           const SizedBox(width:12),
           for(final a in albums)FilterChip(selected:a==album,label:Text(a),onSelected:(v)=>setState(()=>album=v?a:null))
         ])),
-        Expanded(child:ListView.builder(itemCount:rows.length,itemBuilder:(_,i){
-          final row=rows[i];final String id=row[0];final fields=info(id);
-          void select()=>setState((){if(!marked.remove(id))marked.add(id);});
-          return ListTile(leading:marked.contains(id)?Icon(Icons.check_circle,color:_accentInk):
-            row[2]==null?const Icon(Icons.photo_outlined):Image.memory(row[2],width:42,fit:BoxFit.cover),
-            title:Text(_projectTitle(row,widget.tags),overflow:TextOverflow.ellipsis),
-            subtitle:Text('${fields["album"]??tr("Unfiled")} · ${(bytes(row)/1048576).toStringAsFixed(1)} MB'),
-            onLongPress:select,onTap:marked.isNotEmpty?select:()=>Navigator.pop(context,id),
-            trailing:PopupMenuButton<String>(onSelected:(s)async{
-              if(s=='select'){select();return;}
-              if(s=='star'){fields['star']=fields['star']!=true;await persist();return;}
-              await edit(id,s);
-            },itemBuilder:(_)=>[
-              PopupMenuItem(value:'name',child:Text(tr('Rename'))),
-              PopupMenuItem(value:'album',child:Text(tr('Set album'))),
-              PopupMenuItem(value:'star',child:Text(tr(fields['star']==true?'Unfavourite':'Favourite'))),
-              PopupMenuItem(value:'select',child:Text(tr('Select for deletion'))),
-            ]));
-        }))
+        Padding(padding:const EdgeInsets.fromLTRB(16,3,16,10),
+          child:Align(alignment:Alignment.centerLeft,child:Text(
+            rows.length==widget.rows.length?_projectCount(rows.length):
+              '${rows.length} / ${_projectCount(widget.rows.length)}',
+            style:Theme.of(context).textTheme.bodySmall))),
+        Expanded(child:rows.isEmpty?Center(child:Text(tr('No matching projects'))):
+          LayoutBuilder(builder:(ctx,box){
+            final scale=MediaQuery.textScalerOf(context).scale(16)/16;
+            final width=math.max(1.0,box.maxWidth-32);
+            final columns=math.max(1,math.min(6,(width/(scale>1.5?220:166)).floor()));
+            final tileWidth=(width-10*(columns-1))/columns;
+            final footer=64+math.max(0.0,scale-1)*70;
+            return GridView.builder(key:const ValueKey('manage-project-grid'),
+              padding:const EdgeInsets.fromLTRB(16,0,16,16),
+              gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
+                crossAxisSpacing:10,mainAxisSpacing:10,mainAxisExtent:tileWidth*4/3+footer),
+              itemCount:rows.length,itemBuilder:(_,i){
+                final row=rows[i];final String id=row[0];final fields=info(id);
+                final selected=marked.contains(id),thumb=row.length>2?row[2]:null;
+                void select()=>setState((){if(!marked.remove(id))marked.add(id);});
+                void open(){if(marked.isNotEmpty){select();}else{Navigator.pop(context,id);}}
+                return Material(key:ValueKey('manage-project-$id'),color:surface,
+                  shape:RoundedRectangleBorder(borderRadius:_panelRadius,
+                    side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
+                  clipBehavior:Clip.antiAlias,
+                  child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                    Expanded(child:InkWell(onTap:open,onLongPress:select,
+                      child:Semantics(selected:selected,button:true,label:_projectTitle(row,widget.tags),
+                        child:ColoredBox(color:_interactive,child:thumb is Uint8List?
+                          Image.memory(thumb,fit:BoxFit.contain,cacheWidth:360,
+                            errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined))):
+                          const Center(child:Icon(Icons.photo_outlined)))))),
+                    Row(children:[
+                      Expanded(child:InkWell(onTap:open,onLongPress:select,child:Padding(
+                        padding:const EdgeInsets.fromLTRB(10,7,0,9),
+                        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                          Text(_projectTitle(row,widget.tags),style:Theme.of(context).textTheme.titleSmall,
+                            maxLines:2,overflow:TextOverflow.ellipsis),
+                          Text('${fields["album"]??tr("Unfiled")} · ${(bytes(row)/1048576).toStringAsFixed(1)} MB',
+                            style:Theme.of(context).textTheme.bodySmall,maxLines:1,overflow:TextOverflow.ellipsis),
+                        ])))),
+                      if(selected)IconButton(tooltip:tr('Deselect'),onPressed:select,
+                        icon:Icon(Icons.check_circle,color:_accentInk))
+                      else PopupMenuButton<String>(tooltip:tr('Project options'),onSelected:(s)async{
+                        if(s=='select'){select();return;}
+                        if(s=='star'){fields['star']=fields['star']!=true;await persist();return;}
+                        await edit(id,s);
+                      },itemBuilder:(_)=>[
+                        PopupMenuItem(value:'name',child:Text(tr('Rename'))),
+                        PopupMenuItem(value:'album',child:Text(tr('Set album'))),
+                        PopupMenuItem(value:'star',child:Text(tr(fields['star']==true?'Unfavourite':'Favourite'))),
+                        PopupMenuItem(value:'select',child:Text(tr('Select for deletion'))),
+                      ]),
+                    ]),
+                  ]));
+              });
+          })),
+
       ])));
   }
 }

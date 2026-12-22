@@ -144,7 +144,7 @@ extension _Workbench on _StudioState {
     await saveProject(flush:true);
     if(!mounted)return;
     setState((){project='';values={};history.clear();future.clear();reference=null;referenceSettings=null;
-      original=null;texture=null;proof=null;ideas=[];miniatures.clear();editing=false;});
+      original=null;texture=null;proof=null;ideas=[];miniatures.clear();editing=false;homeShelf=0;});
     await refreshProjects();await load();
   }
   Future<void> createCollage()async{
@@ -154,58 +154,116 @@ extension _Workbench on _StudioState {
       if(await openPage<bool>(context,const LayoutEditor())==true&&mounted)await newPhoto();
     }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
   }
-  Widget dashboard(BuildContext context)=>ListView(padding:const EdgeInsets.symmetric(vertical:16),children:[
-    Text(tr('Create'),style:Theme.of(context).textTheme.headlineSmall),
-    if(_frames[hardware]!=null)Padding(padding:const EdgeInsets.only(top:4),
-      child:Text(_frames[hardware]!,style:Theme.of(context).textTheme.bodySmall)),
-    const SizedBox(height:16),
-    homeActions(context),
-    const SizedBox(height:24),
-    Row(children:[Expanded(child:Text(tr('Recent projects'),style:Theme.of(context).textTheme.titleLarge)),
-      if(projects.isNotEmpty)TextButton(onPressed:picking?null:()async{
-        final id=await openPage<String>(context,_ProjectsPage(projects,tags));
-        if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);
-      },child:Text(tr('Manage')))]),
-    const SizedBox(height:12),
-    if(projects.isEmpty)
-      Container(padding:const EdgeInsets.all(16),
-        decoration:BoxDecoration(color:surface,border:Border.all(color:_hairline),borderRadius:_panelRadius),
-        child:Row(children:[
-          Icon(Icons.history_outlined,color:_secondaryText,size:26),
-          const SizedBox(width:12),
-          Expanded(child:Text(tr('No recent projects'),style:Theme.of(context).textTheme.bodyMedium)),
-        ]))
-    else...[
-      group([rowTile(Icons.play_circle_outline,tr('Continue editing'),
-        picking?null:()=>resumeProject(projects.first[0]))]),
-      const SizedBox(height:12),
-      SizedBox(height:238+MediaQuery.textScalerOf(context).scale(14),child:ListView.separated(scrollDirection:Axis.horizontal,
-        itemCount:projects.length,separatorBuilder:(_,i)=>const SizedBox(width:12),
-        itemBuilder:(ctx,i){
-          final row=projects[i] as List;
-          final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
-          return SizedBox(width:158,child:Material(color:Theme.of(context).colorScheme.surface,borderRadius:_panelRadius,
-            clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>resumeProject(row[0]),child:Column(children:[
-              Expanded(child:Stack(fit:StackFit.expand,children:[
-                if(row[2]!=null)Image.memory(row[2],fit:BoxFit.cover)else const Icon(Icons.photo_outlined),
-                Positioned(right:3,top:3,child:Material(shape:const CircleBorder(),color:Colors.black54,
-                  child:PopupMenuButton<String>(onSelected:(s)=>projectAction(row[0],s),itemBuilder:(_)=>[
-                    PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
-                    PopupMenuItem(value:'delete',child:Text(tr('Delete')))]))),
+  Future<void> openSavedPhoto(bool stars,String name)async{
+    if(picking||busy)return;
+    setState(()=>picking=true);
+    try{
+      final bytes=await bridge.invokeMethod<Uint8List>('saved',{'name':name,'stars':stars});
+      if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo'));
+    }catch(e){if(mounted)error(e);}
+    finally{if(mounted)setState((){picking=false;savedShelfVersion++;});}
+  }
+  Widget dashboard(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
+    final theme=Theme.of(context);
+    final enabled=!picking&&!busy&&!catalog.isEmpty;
+    final inset=math.max(0.0,(box.maxWidth-700)/2);
+    final width=math.min(700.0,box.maxWidth);
+    // Fit two complete portrait previews on a phone; keep scrolling for longer
+    // histories and avoid enormous thumbnails on landscape/tablet screens.
+    final tileWidth=math.min(190.0,math.max(126.0,(width-10)/2));
+    final footerHeight=48+math.max(0.0,MediaQuery.textScalerOf(context).scale(15)-15)*2;
+    Future<void> manage()async{
+      final id=await openPage<String>(context,_ProjectsPage(projects,tags));
+      if(!mounted)return;await refreshProjects();if(mounted&&id!=null)await resumeProject(id);
+    }
+    return ListView(key:const ValueKey('home-dashboard'),
+      padding:EdgeInsets.fromLTRB(inset,12,inset,18),children:[
+        Text(tr('Create'),style:theme.textTheme.headlineSmall),
+        if(_frames[hardware]!=null)Padding(padding:const EdgeInsets.only(top:4),
+          child:Text(_frames[hardware]!,style:theme.textTheme.bodySmall)),
+        const SizedBox(height:12),
+        homeActions(context),
+        const SizedBox(height:18),
+        Row(children:[Expanded(child:Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          Text(tr('Library'),style:theme.textTheme.titleLarge),
+          if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
+            key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
+        ])),
+          if(homeShelf==0&&projects.isNotEmpty)TextButton(onPressed:enabled?manage:null,child:Text(tr('Manage'))),
+          if(homeShelf!=0)TextButton(onPressed:enabled?()async{
+            await openPage<void>(context,LibraryGrid(homeShelf==1));
+            if(mounted)setState(()=>savedShelfVersion++);
+          }:null,child:Text(tr('View all')))]),
+        Wrap(spacing:6,runSpacing:0,children:[
+          for(final (index,label) in ['Recent projects','Favourites','Sent photos'].indexed)
+            ChoiceChip(key:ValueKey(['home-recent','home-favourites','home-sent'][index]),
+              label:Text(tr(label)),selected:homeShelf==index,showCheckmark:false,
+              labelPadding:const EdgeInsets.symmetric(horizontal:2),
+              onSelected:enabled?(_)=>setState(()=>homeShelf=index):null),
+        ]),
+        const SizedBox(height:10),
+        if(homeShelf!=0)
+          _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion'),
+            stars:homeShelf==1,tileWidth:tileWidth,enabled:enabled,
+            onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))
+        else if(projects.isEmpty)
+          Container(padding:const EdgeInsets.all(14),
+            decoration:BoxDecoration(color:surface,border:Border.all(color:_hairline),borderRadius:_panelRadius),
+            child:Row(children:[
+              Icon(Icons.history_outlined,color:_secondaryText,size:24),
+              const SizedBox(width:12),
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(tr('No recent projects'),style:theme.textTheme.titleSmall),
+                const SizedBox(height:3),
+                Text(tr('New projects appear here after editing.'),style:theme.textTheme.bodySmall),
               ])),
-              Padding(padding:const EdgeInsets.all(12),child:Text(tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date),
-                style:Theme.of(ctx).textTheme.titleSmall,maxLines:1,overflow:TextOverflow.ellipsis)),
-            ]))));
-        })),
-    ],
-    const SizedBox(height:18),
-    if(proEdit&&looksBank.isNotEmpty)...[
-      Text(tr('Favourite looks'),style:Theme.of(context).textTheme.titleMedium),
-      Wrap(spacing:8,children:[for(final name in looksBank.keys)ActionChip(label:Text(name),
-        onPressed:()=>pick(look:Map<String,num>.from(looksBank[name])))])
-    ],
-    Text(tr('Projects are saved on this device.'),style:TextStyle(color:Theme.of(context).colorScheme.onSurfaceVariant)),
-  ]);
+            ]))
+        else...[
+          Material(color:surface,borderRadius:_panelRadius,clipBehavior:Clip.antiAlias,
+            child:rowTile(Icons.play_circle_outline,tr('Continue editing'),
+              enabled?()=>resumeProject(projects.first[0]):null)),
+          const SizedBox(height:10),
+          SizedBox(height:tileWidth*4/3+footerHeight,child:ListView.separated(
+            key:const ValueKey('home-project-gallery'),scrollDirection:Axis.horizontal,
+            itemCount:projects.length,separatorBuilder:(_,i)=>const SizedBox(width:10),
+            itemBuilder:(ctx,i){
+              final row=projects[i] as List;
+              final date=DateTime.fromMillisecondsSinceEpoch(row[1]);
+              final name=tags[row[0]]?['name']??MaterialLocalizations.of(context).formatShortDate(date);
+              final thumb=row.length>2?row[2]:null;
+              return SizedBox(width:tileWidth,child:Material(color:surface,
+                shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
+                clipBehavior:Clip.antiAlias,
+                child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  Expanded(child:InkWell(onTap:enabled?()=>resumeProject(row[0]):null,
+                    child:ColoredBox(color:_interactive,child:thumb is Uint8List?
+                      Image.memory(thumb,fit:BoxFit.contain,cacheWidth:360,
+                        errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.photo_outlined))):
+                      const Center(child:Icon(Icons.photo_outlined))))),
+                  Row(children:[
+                    Expanded(child:InkWell(onTap:enabled?()=>resumeProject(row[0]):null,
+                      child:Padding(padding:const EdgeInsets.fromLTRB(10,8,0,8),
+                        child:Text(name,style:theme.textTheme.titleSmall,maxLines:2,overflow:TextOverflow.ellipsis)))),
+                    PopupMenuButton<String>(tooltip:tr('Project options'),enabled:enabled,
+                      icon:Icon(Icons.more_vert,color:_secondaryText,size:21),
+                      onSelected:(s)=>projectAction(row[0],s),itemBuilder:(_)=>[
+                        PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
+                        PopupMenuItem(value:'delete',child:Text(tr('Delete')))]),
+                  ]),
+                ])));
+            })),
+        ],
+        if(proEdit&&looksBank.isNotEmpty)...[
+          const SizedBox(height:10),
+          Text(tr('Favourite looks'),style:theme.textTheme.titleMedium),
+          Wrap(spacing:8,children:[for(final name in looksBank.keys)ActionChip(label:Text(name),
+            onPressed:enabled?()=>pick(look:Map<String,num>.from(looksBank[name])):null)])
+        ],
+        const SizedBox(height:10),
+        Text(tr(homeShelf==0?'Projects are saved on this device.':'Photos are saved on this device.'),style:theme.textTheme.bodySmall),
+      ]);
+  });
+
 }
 
 extension _EditingTools on _StudioState {

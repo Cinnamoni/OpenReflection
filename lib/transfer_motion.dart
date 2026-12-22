@@ -86,7 +86,7 @@ class _ReviewState extends State<Review>
   double? secondsLeft;
   late final AnimationController reveal = AnimationController(vsync: this);
   late final AnimationController flow = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 900));
+      vsync: this, duration: const Duration(milliseconds: 1500));
   final viewer = TransformationController();
   late final MemoryImage image = MemoryImage(widget.image);
 
@@ -169,17 +169,22 @@ class _ReviewState extends State<Review>
     } else {
       flow.stop();
     }
-    if (phase == TransferPhase.failed) {
-      reveal.stop();
-      return;
-    }
-    final target = attempted ? transferRevealTarget(phase, percent) : 0.0;
+    final confirmed = attempted ? transferRevealTarget(phase, percent) : 0.0;
+    // Only approach confirmed data, never extrapolate. Span slightly more than
+    // the polling interval so consecutive acknowledgements form one motion.
+    // A terminal failure retains the last acknowledged extent.
+    final target = phase == TransferPhase.failed
+        ? math.max(revealTarget, confirmed)
+        : confirmed;
     if (!animate || target < reveal.value) {
       reveal.value = target;
     } else if (target != reveal.value &&
         (!reveal.isAnimating || target != revealTarget)) {
       reveal.animateTo(target,
-          duration: duration(_Motion.fast), curve: Curves.easeOutCubic);
+          duration: duration(240),
+          curve: phase == TransferPhase.sending
+              ? Curves.linear
+              : Curves.easeOutSine);
     }
     revealTarget = target;
   }
@@ -276,19 +281,33 @@ class _ReviewState extends State<Review>
       final state = (await bridge.invokeMethod<Map>(action, widget.extra))!;
       if (!mounted || id != epoch) return;
       final wasDone = done;
-      setState(() {
-        locked = state['busy'] == true;
-        preparing = false;
-        stopping = false;
-        done = state['accepted'] == true;
-        label = state['text'] as String;
-        log = state['log'] as String;
-        // Terminal errors use -1; retain the last confirmed progress instead.
-        final reported = state['percent'] as int;
-        if (reported >= 0) percent = reported.clamp(0, 100).toInt();
-        updateEstimate();
-      });
-      syncMotion();
+      final nextBusy = state['busy'] == true,
+          nextDone = state['accepted'] == true;
+      final nextLabel = state['text'] as String,
+          nextLog = state['log'] as String;
+      final reported = state['percent'] as int;
+      // Terminal errors use -1; retain the last confirmed progress instead.
+      final nextPercent =
+          reported >= 0 ? reported.clamp(0, 100).toInt() : percent;
+      if (preparing ||
+          stopping ||
+          locked != nextBusy ||
+          done != nextDone ||
+          label != nextLabel ||
+          log != nextLog ||
+          percent != nextPercent) {
+        setState(() {
+          locked = nextBusy;
+          preparing = false;
+          stopping = false;
+          done = nextDone;
+          label = nextLabel;
+          log = nextLog;
+          percent = nextPercent;
+          updateEstimate();
+        });
+        syncMotion();
+      }
       if (done && !wasDone) HapticFeedback.mediumImpact();
       if (locked)
         timer = Timer(const Duration(milliseconds: 180), () => run('progress'));
@@ -353,35 +372,31 @@ class _ReviewState extends State<Review>
                     child: SizedBox(
                         width: 154,
                         child: RepaintBoundary(
-                            child: CustomPaint(
-                                size: const Size(154, 78),
-                                painter: _ConnectionGuide(
-                                    flow,
-                                    phase,
-                                    _accentInk,
-                                    _secondaryText,
-                                    surface,
-                                    animate)))))),
+                            child: AnimatedSwitcher(
+                                duration: duration(220),
+                                child: CustomPaint(
+                                    key: ValueKey(phase),
+                                    size: const Size(154, 78),
+                                    painter: _ConnectionGuide(
+                                        flow,
+                                        phase,
+                                        _accentInk,
+                                        _secondaryText,
+                                        surface,
+                                        animate))))))),
           if (hasProgress) ...[
             Row(children: [
               Semantics(
                   label: tr('Transfer progress'),
                   value: '$percent%',
                   child: ExcludeSemantics(
-                      child: AnimatedSwitcher(
-                          duration: duration(_Motion.fast),
-                          transitionBuilder: (child, a) => FadeTransition(
-                              opacity: a,
-                              child: SlideTransition(
-                                  position: Tween(
-                                          begin: const Offset(0, .2),
-                                          end: Offset.zero)
-                                      .animate(a),
-                                  child: child)),
-                          child: Text('$percent%',
-                              key: ValueKey(percent),
-                              style:
-                                  Theme.of(context).textTheme.headlineSmall)))),
+                      child: Text('$percent%',
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
+                              ?.copyWith(fontFeatures: const [
+                            ui.FontFeature.tabularFigures()
+                          ])))),
               if (eta != null && phase == TransferPhase.sending)
                 Expanded(
                     child: Text(' · ${tr("About")} $eta',
@@ -389,17 +404,15 @@ class _ReviewState extends State<Review>
             ]),
             const SizedBox(height: 8),
             RepaintBoundary(
-                child: AnimatedBuilder(
-                    animation: Listenable.merge([reveal, flow]),
-                    builder: (_, __) => SizedBox(
-                        height: 5,
-                        child: CustomPaint(
-                            painter: _TransferBar(
-                                reveal.value,
-                                flow.value,
-                                statusColor,
-                                _hairline,
-                                animate && phase == TransferPhase.sending))))),
+                child: SizedBox(
+                    height: 5,
+                    child: CustomPaint(
+                        painter: _TransferBar(
+                            reveal,
+                            flow,
+                            statusColor,
+                            _hairline,
+                            animate && phase == TransferPhase.sending)))),
             const SizedBox(height: 12),
           ],
           Row(children: [
@@ -451,64 +464,58 @@ class _ReviewState extends State<Review>
   }
 
   Widget artwork() {
+    // Decode once, retain the two picture layers, and animate only their
+    // clipping mask and the tiny paint overlay. No per-vsync widget/layout work.
     final photo = RepaintBoundary(
         child: Image(
             image: image,
             fit: BoxFit.fill,
             filterQuality: FilterQuality.none,
             semanticLabel: tr('Rendered preview')));
-    final framed = AnimatedBuilder(
-        animation: reveal,
-        child: photo,
-        builder: (_, child) {
-          return CustomPaint(
-              foregroundPainter:
-                  _FrameHighlight(phase, flow, _accentInk, animate),
-              child: Stack(fit: StackFit.expand, children: [
-                if (!attempted || reveal.value >= 1)
-                  child!
-                else ...[
-                  ColorFiltered(
-                      colorFilter: const ColorFilter.matrix([
-                        .50,
-                        .21,
-                        .07,
-                        0,
-                        32,
-                        .15,
-                        .56,
-                        .07,
-                        0,
-                        32,
-                        .15,
-                        .21,
-                        .42,
-                        0,
-                        32,
-                        0,
-                        0,
-                        0,
-                        1,
-                        0,
-                      ]),
-                      child: Image(
-                          image: image,
-                          fit: BoxFit.fill,
-                          filterQuality: FilterQuality.none,
-                          excludeFromSemantics: true)),
-                  ClipRect(
-                      key: const ValueKey("transferReveal"),
-                      clipper: _RevealClip(reveal.value),
-                      child: child),
-                  if (phase == TransferPhase.sending &&
-                      reveal.value > 0 &&
-                      reveal.value < 1)
-                    Align(
-                        alignment: Alignment(0, 2 * reveal.value - 1),
-                        child: Container(height: 2, color: _accentInk)),
-                ],
-              ]));
-        });
+    final framed = Stack(fit: StackFit.expand, children: [
+      if (attempted) ...[
+        RepaintBoundary(
+            child: ColorFiltered(
+                colorFilter: const ColorFilter.matrix([
+                  .50,
+                  .21,
+                  .07,
+                  0,
+                  32,
+                  .15,
+                  .56,
+                  .07,
+                  0,
+                  32,
+                  .15,
+                  .21,
+                  .42,
+                  0,
+                  32,
+                  0,
+                  0,
+                  0,
+                  1,
+                  0,
+                ]),
+                child: Image(
+                    image: image,
+                    fit: BoxFit.fill,
+                    filterQuality: FilterQuality.none,
+                    excludeFromSemantics: true))),
+        ClipRect(
+            key: const ValueKey('transferReveal'),
+            clipper: _RevealClip(reveal),
+            child: photo),
+        Positioned.fill(
+            child: IgnorePointer(
+                child: RepaintBoundary(
+                    child: CustomPaint(
+                        painter: _FrameHighlight(
+                            phase, reveal, flow, _accentInk, animate))))),
+      ] else
+        photo,
+    ]);
     return InteractiveViewer(
         transformationController: viewer,
         maxScale: 10,
@@ -539,6 +546,26 @@ class _ReviewState extends State<Review>
                                   ]
                                 : []),
                         child: RepaintBoundary(child: framed))))));
+  }
+
+  Widget transferStatusPanel() {
+    final panel = ConstrainedBox(
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .38),
+        child: SingleChildScrollView(
+            child: Column(children: [
+          if (!attempted && widget.summary != null) widget.summary!,
+          status(),
+        ])));
+    // Flutter 3.24's RenderAnimatedSize cannot safely animate with a zero
+    // duration during layout; bypass it entirely for reduced-motion modes.
+    return animate
+        ? AnimatedSize(
+            duration: duration(240),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.bottomCenter,
+            child: panel)
+        : panel;
   }
 
   @override
@@ -588,16 +615,7 @@ class _ReviewState extends State<Review>
                       children: [
                         Expanded(child: artwork()),
                         const SizedBox(height: 12),
-                        ConstrainedBox(
-                            constraints: BoxConstraints(
-                                maxHeight:
-                                    MediaQuery.sizeOf(context).height * .38),
-                            child: SingleChildScrollView(
-                                child: Column(children: [
-                              if (!attempted && widget.summary != null)
-                                widget.summary!,
-                              status(),
-                            ]))),
+                        transferStatusPanel(),
                         const SizedBox(height: 12),
                         FilledButton.icon(
                             icon: Icon(done
@@ -623,21 +641,22 @@ class _ReviewState extends State<Review>
 }
 
 class _RevealClip extends CustomClipper<Rect> {
-  final double fraction;
-  const _RevealClip(this.fraction);
+  final Animation<double> progress;
+  _RevealClip(this.progress) : super(reclip: progress);
   @override
   Rect getClip(Size size) =>
-      Rect.fromLTWH(0, 0, size.width, size.height * fraction);
+      Rect.fromLTWH(0, 0, size.width, size.height * progress.value);
   @override
-  bool shouldReclip(_RevealClip old) => fraction != old.fraction;
+  bool shouldReclip(_RevealClip old) => progress != old.progress;
 }
 
 class _TransferBar extends CustomPainter {
-  final double progress, flow;
+  final Animation<double> progress, flow;
   final Color color, track;
   final bool highlight;
-  const _TransferBar(
-      this.progress, this.flow, this.color, this.track, this.highlight);
+  _TransferBar(this.progress, this.flow, this.color, this.track, this.highlight)
+      : super(
+            repaint: highlight ? Listenable.merge([progress, flow]) : progress);
   @override
   void paint(Canvas canvas, Size size) {
     final bounds = Offset.zero & size;
@@ -645,12 +664,12 @@ class _TransferBar extends CustomPainter {
     canvas.drawRRect(full, Paint()..color = track);
     canvas.save();
     canvas.clipRRect(full);
-    final width = size.width * progress;
+    final width = size.width * progress.value;
     canvas.drawRect(
         Rect.fromLTWH(0, 0, width, size.height), Paint()..color = color);
     if (highlight && width > 1) {
       canvas.clipRect(Rect.fromLTWH(0, 0, width, size.height));
-      final x = width * flow;
+      final x = (width + 36) * flow.value - 18;
       canvas.drawRect(
           Rect.fromLTWH(x - 18, 0, 36, size.height),
           Paint()
@@ -679,13 +698,28 @@ class _TransferBar extends CustomPainter {
 
 class _FrameHighlight extends CustomPainter {
   final TransferPhase phase;
-  final Animation<double> flow;
+  final Animation<double> reveal, flow;
   final Color color;
   final bool animate;
-  _FrameHighlight(this.phase, this.flow, this.color, this.animate)
-      : super(repaint: flow);
+  _FrameHighlight(this.phase, this.reveal, this.flow, this.color, this.animate)
+      : super(
+            repaint: phase == TransferPhase.confirming && animate
+                ? Listenable.merge([reveal, flow])
+                : reveal);
   @override
   void paint(Canvas canvas, Size size) {
+    if (phase == TransferPhase.sending &&
+        reveal.value > 0 &&
+        reveal.value < 1) {
+      final y = size.height * reveal.value;
+      canvas.drawLine(
+          Offset(0, y),
+          Offset(size.width, y),
+          Paint()
+            ..color = color
+            ..strokeWidth = 2);
+      return;
+    }
     if (phase != TransferPhase.confirming && phase != TransferPhase.accepted)
       return;
     final outline = RRect.fromRectAndRadius(
@@ -713,6 +747,7 @@ class _FrameHighlight extends CustomPainter {
   @override
   bool shouldRepaint(_FrameHighlight old) =>
       phase != old.phase ||
+      reveal != old.reveal ||
       flow != old.flow ||
       color != old.color ||
       animate != old.animate;
@@ -732,7 +767,7 @@ class _ConnectionGuide extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final tap = phase == TransferPhase.tap;
     final t = animate ? flow.value : .5;
-    final approach = Curves.easeInOut.transform(1 - (2 * t - 1).abs());
+    final approach = .5 - .5 * math.cos(2 * math.pi * t);
     final frame = RRect.fromRectAndRadius(
         const Rect.fromLTWH(15, 5, 52, 68), const Radius.circular(6));
     final stroke = Paint()
@@ -749,7 +784,8 @@ class _ConnectionGuide extends CustomPainter {
             contact,
             5 + wave * 12,
             Paint()
-              ..color = accentColor.withOpacity(1 - wave)
+              ..color =
+                  accentColor.withOpacity(math.sin(wave * math.pi) * (1 - wave))
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.5);
       }
@@ -771,12 +807,8 @@ class _ConnectionGuide extends CustomPainter {
         final step = (t + i / 3) % 1;
         final p =
             Offset.lerp(Offset(phoneX - 5, 43), const Offset(69, 43), step)!;
-        canvas.drawCircle(
-            p,
-            2.5,
-            Paint()
-              ..color =
-                  accentColor.withOpacity(.4 + .6 * math.sin(step * math.pi)));
+        canvas.drawCircle(p, 2.5,
+            Paint()..color = accentColor.withOpacity(math.sin(step * math.pi)));
       }
     }
   }

@@ -15,17 +15,17 @@ extension _Gallery on _StudioState {
         shape:RoundedRectangleBorder(borderRadius:_panelRadius,
           side:BorderSide(color:primary&&enabled?scheme.primary.withAlpha(highContrast?255:105):_hairline)),
         clipBehavior:Clip.antiAlias,
-        child:InkWell(onTap:onTap,child:Padding(padding:const EdgeInsets.all(16),
+        child:InkWell(onTap:onTap,child:Padding(padding:const EdgeInsets.all(14),
           child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Row(children:[
-              Container(width:44,height:44,alignment:Alignment.center,
+              Container(width:40,height:40,alignment:Alignment.center,
                 decoration:BoxDecoration(color:primary&&enabled?scheme.primary:_interactive,
                   borderRadius:BorderRadius.circular(13)),
-                child:Icon(icon,color:primary&&enabled?scheme.onPrimary:foreground,size:26)),
+                child:Icon(icon,color:primary&&enabled?scheme.onPrimary:foreground,size:24)),
               const Spacer(),
               Icon(Icons.arrow_forward_rounded,color:foreground,size:19),
             ]),
-            const SizedBox(height:18),
+            const SizedBox(height:11),
             Text(tr(label),style:theme.titleMedium?.copyWith(
               color:enabled?scheme.onSurface:scheme.onSurfaceVariant)),
             const SizedBox(height:4),
@@ -83,4 +83,63 @@ class _GalleryPreviewState extends State<_GalleryPreview>{
                 icon:const Icon(Icons.fit_screen_outlined)),
             ])))))),
     ]));
+}
+
+
+/// Saved-photo shelf loads only when selected. The complete collection remains
+/// available through View all, with the same review and send workflow.
+class _HomeSavedPhotos extends StatefulWidget {
+  final bool stars,enabled;
+  final double tileWidth;
+  final ValueChanged<String> onPhoto;
+  const _HomeSavedPhotos({super.key,required this.stars,required this.tileWidth,required this.enabled,required this.onPhoto});
+  @override State<_HomeSavedPhotos> createState()=>_HomeSavedPhotosState();
+}
+class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
+  late Future<List<String>> names;
+  final previews=<String,Future<Uint8List?>>{};
+  @override void initState(){super.initState();names=load();}
+  Future<List<String>> load()async=>
+    (await bridge.invokeListMethod<String>('list',widget.stars))??[];
+  Map<String,dynamic> args(String name)=>{'name':name,'stars':widget.stars};
+  void refresh()=>setState((){
+    previews.clear();names=load();
+  });
+  Widget message(IconData icon,String title,String detail,{VoidCallback? retry})=>
+    Container(padding:const EdgeInsets.all(14),
+      decoration:BoxDecoration(color:surface,border:Border.all(color:_hairline),borderRadius:_panelRadius),
+      child:Row(children:[
+        Icon(icon,size:24,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(width:12),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(tr(title),style:Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height:3),Text(tr(detail),style:Theme.of(context).textTheme.bodySmall),
+          if(retry!=null)TextButton(onPressed:retry,child:Text(tr('Retry'))),
+        ])),
+      ]));
+  @override Widget build(BuildContext context)=>FutureBuilder<List<String>>(future:names,builder:(ctx,state){
+    if(state.connectionState!=ConnectionState.done)
+      return const Padding(padding:EdgeInsets.symmetric(vertical:32),child:Center(child:CircularProgressIndicator()));
+    if(state.hasError)return message(Icons.error_outline,'Could not load photos','Please try again.',retry:refresh);
+    final files=state.data??[];
+    if(files.isEmpty)return message(widget.stars?Icons.favorite_border:Icons.history_outlined,
+      widget.stars?'No favourites yet':'No sent photos yet',
+      widget.stars?'Save a favourite from a photo preview.':'Photos sent to your frame appear here.');
+    return SizedBox(height:widget.tileWidth*4/3,child:ListView.separated(
+        key:const ValueKey('home-saved-gallery'),scrollDirection:Axis.horizontal,
+        itemCount:math.min(12,files.length),separatorBuilder:(_,i)=>const SizedBox(width:10),
+        itemBuilder:(_,i){
+          final name=files[i];
+          return SizedBox(width:widget.tileWidth,child:Material(color:surface,
+            shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
+            clipBehavior:Clip.antiAlias,
+            child:InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
+              child:Semantics(label:tr('Saved photo')+' ${i+1}',
+                child:FutureBuilder<Uint8List?>(future:previews.putIfAbsent(name,()=>
+                  bridge.invokeMethod<Uint8List>('thumb',args(name))),
+                  builder:(_,thumbnail)=>thumbnail.hasData?
+                    Image.memory(thumbnail.data!,fit:BoxFit.contain,
+                      errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined))):
+                    Center(child:Icon(thumbnail.hasError?Icons.broken_image_outlined:Icons.photo_outlined)))))));
+        }));
+  });
 }
