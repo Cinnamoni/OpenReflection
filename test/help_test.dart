@@ -172,4 +172,45 @@ void main(){
     expect(find.byType(app.WelcomeTour),findsNothing);
     expect(find.text('Send your first photo'),findsOneWidget);
   });
+  for(final code in ['en','nb','zh','hi','es','ar','fr','ja','vi']){
+    testWidgets('Animation timing help is searchable and readable ($code)',(tester)async{
+      viewport(tester,const Size(320,780),scale:1.8);
+      app.selectAppLanguage(code);mockSettings();
+      final language=app.currentLanguage;
+      expect(language.code,code);
+      final direction=language.rtl?TextDirection.rtl:TextDirection.ltr;
+      await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+        builder:(_,child)=>Directionality(textDirection:direction,child:child!),
+        home:const app.Workspace(null,null)));
+      await tester.pumpAndSettle();
+      await visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
+      final search=find.byKey(const ValueKey('help-search'));
+      final article=find.byKey(const ValueKey('help-guide-troubleshoot'));
+      const title="Progress animation looks uneven";
+      const body="The illuminated edge follows an estimated time and can pause near the end while the app waits for completion. The percentage is based on completed work. If motion is choppy during the run, long-press Auto after it finishes or the OpenReflection title on Home to open Preview timing. After a direct send, open the three-dot menu › Transfer diagnostics. If available, share the timing report and describe when the stutter occurs.";
+      final reads=calls.length;
+      expect(search,findsOneWidget,reason:language.code);
+      expect(language.strings.containsKey(title),isTrue,reason:language.code);
+      expect(language.strings.containsKey(body),isTrue,reason:language.code);
+      final heading=app.tr(title),detail=app.tr(body);
+      expect(detail,contains(app.tr('Preview timing')));
+      expect(detail,contains(app.tr('Transfer diagnostics')));
+      await tester.enterText(search,heading);await tester.pumpAndSettle();
+      expect(article,findsOneWidget,reason:language.code);
+      await visibleTap(tester,article);
+      final step=find.text(heading);
+      final scroll=find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first;
+      if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,200,scrollable:scroll,maxScrolls:100);
+      await tester.ensureVisible(step);await tester.pumpAndSettle();
+      expect(step,findsOneWidget);
+      expect(Directionality.of(tester.element(step)),direction);
+      final text=find.text(detail);
+      if(text.evaluate().isEmpty)await tester.scrollUntilVisible(text,200,scrollable:scroll,maxScrolls:100);
+      await tester.ensureVisible(text);await tester.pumpAndSettle();
+      expect(text,findsOneWidget);
+      expect(tester.takeException(),isNull,reason:language.code);
+      expect(calls.length,reads,reason:'Help stays local and read-only');
+    });
+  }
+
 }
