@@ -2133,4 +2133,73 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 
+  for(final fail in [false,true]){
+    testWidgets('Manage bulk favourites add mixed selection atomically ($fail)',(tester)async{
+      size(tester,const Size(393,851));mock(count:6,tagSucceeds:!fail,customTags:{
+        'a':{'name':'Sunflower study','album':'Old','star':true},
+        'b':{'name':'Pastel kimono','album':'Other'},
+        'p2':{'name':'Illustration 3','album':'Old'},
+      });
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+      Finder art(String id)=>find.descendant(of:find.byKey(ValueKey('manage-project-$id')),matching:find.byType(Image));
+      await tester.longPress(art('a'));await tester.pumpAndSettle();
+      await tester.tap(art('b'));await tester.pumpAndSettle();
+      final action=find.byKey(const ValueKey('manage-set-selected-favourites'));
+      expect(find.descendant(of:action,matching:find.text('Favourite')),findsOneWidget);
+      await tester.tap(action);await tester.pumpAndSettle();
+      final writes=calls.where((c)=>c.method=='projectTags').toList();
+      expect(writes.length,1);final tags=jsonDecode(writes.single.arguments as String);
+      expect(tags['a'],{'name':'Sunflower study','album':'Old','star':true});
+      expect(tags['b'],{'name':'Pastel kimono','album':'Other','star':true});
+      expect(tags['p2'],{'name':'Illustration 3','album':'Old'});
+      if(fail){
+        expect(find.text('2 selected'),findsOneWidget);
+        expect(find.text('Could not save project. Please try again.'),findsOneWidget);
+      }else{
+        expect(find.byKey(const ValueKey('manage-selected-count')),findsNothing);
+        await tester.longPress(art('a'));await tester.pumpAndSettle();
+        await tester.tap(art('b'));await tester.pumpAndSettle();
+        expect(find.descendant(of:action,matching:find.text('Unfavourite')),findsOneWidget);
+        await tester.tap(action);await tester.pumpAndSettle();
+        final updated=jsonDecode(calls.where((c)=>c.method=='projectTags').last.arguments as String);
+        expect(updated['a'],{'name':'Sunflower study','album':'Old'});
+        expect(updated['b'],{'name':'Pastel kimono','album':'Other'});
+        expect(updated['p2'],{'name':'Illustration 3','album':'Old'});
+      }
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Bulk favourite is accessible in narrow large text Manage',(tester)async{
+    size(tester,const Size(320,780),scale:1.8);mock(count:30);
+    app.main();await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Manage'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage').hitTestable());await tester.pumpAndSettle();
+    final artwork=find.descendant(of:find.byKey(const ValueKey('manage-project-a')),matching:find.byType(Image));
+    await tester.ensureVisible(artwork);await tester.longPress(artwork);await tester.pumpAndSettle();
+    final action=find.byKey(const ValueKey('manage-set-selected-favourites'));
+    expect(action.hitTestable(),findsOneWidget);
+    await tester.tap(action);await tester.pumpAndSettle();
+    expect(jsonDecode(calls.where((c)=>c.method=='projectTags').single.arguments as String)['a']['star'],isTrue);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Long Bokmål bulk favourite labels remain reachable with large text',(tester)async{
+    size(tester,const Size(320,780),scale:1.8);mock(count:30,nb:true,customTags:{
+      'a':{'name':'Sunflower study','star':true},
+    });
+    app.main();await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Administrer'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Administrer').hitTestable());await tester.pumpAndSettle();
+    final artwork=find.descendant(of:find.byKey(const ValueKey('manage-project-a')),matching:find.byType(Image));
+    await tester.ensureVisible(artwork);await tester.longPress(artwork);await tester.pumpAndSettle();
+    final action=find.byKey(const ValueKey('manage-set-selected-favourites'));
+    expect(action.hitTestable(),findsOneWidget);
+    expect(find.descendant(of:action,matching:find.text('Fjern fra favoritter')),findsOneWidget);
+    await tester.tap(action);await tester.pumpAndSettle();
+    final tags=jsonDecode(calls.where((c)=>c.method=='projectTags').single.arguments as String);
+    expect(tags['a'],{'name':'Sunflower study'});
+    expect(tester.takeException(),isNull);
+  });
+
 }

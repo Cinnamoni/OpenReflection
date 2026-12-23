@@ -320,6 +320,32 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     }catch(_){if(mounted)notice(context,tr('Could not save project. Please try again.'));}
     finally{if(mounted)setState(()=>savingMetadata=false);}
   }
+  // A mixed selection is add-only; the remove action appears only when
+  // every selected project is already a favourite. Persist the complete
+  // selection once without touching albums, titles or unselected projects.
+  bool get allSelectedFavourites=>marked.isNotEmpty&&marked.every((id)=>info(id)['star']==true);
+  Future<void> setSelectedFavourites()async{
+    if(locked||marked.isEmpty)return;
+    final selected=marked.toList(growable:false);
+    final add=!allSelectedFavourites;
+    setState(()=>savingMetadata=true);
+    try{
+      final updated=Map.of(widget.tags);
+      for(final id in selected){
+        final fields=Map.of(info(id));
+        if(add){fields['star']=true;}else{fields.remove('star');}
+        if(fields.isEmpty){updated.remove(id);}else{updated[id]=fields;}
+      }
+      if(await bridge.invokeMethod<bool>('projectTags',jsonEncode(updated))!=true)
+        throw StateError('Project metadata not saved');
+      for(final id in selected){
+        if(updated.containsKey(id)){widget.tags[id]=updated[id];}
+        else{widget.tags.remove(id);}
+      }
+      marked.clear();
+    }catch(_){if(mounted)notice(context,tr('Could not save project. Please try again.'));}
+    finally{if(mounted)setState(()=>savingMetadata=false);}
+  }
   Future<void> remove()async{
     if(locked||marked.isEmpty)return;
     setState(()=>removing=true);
@@ -435,9 +461,15 @@ class _ProjectsPageState extends State<_ProjectsPage>{
               Text(rows.length==widget.rows.length?_projectCount(rows.length):
                 '${rows.length} / ${_projectCount(widget.rows.length)}',
                 style:Theme.of(context).textTheme.bodySmall),
-              if(selecting)TextButton.icon(key:const ValueKey('manage-set-selected-album'),
-                onPressed:locked?null:setSelectedAlbum,icon:const Icon(Icons.drive_file_move_outlined),
-                label:Text(tr('Set album'))),
+              if(selecting)...[
+                TextButton.icon(key:const ValueKey('manage-set-selected-album'),
+                  onPressed:locked?null:setSelectedAlbum,icon:const Icon(Icons.drive_file_move_outlined),
+                  label:Text(tr('Set album'))),
+                TextButton.icon(key:const ValueKey('manage-set-selected-favourites'),
+                  onPressed:locked?null:setSelectedFavourites,
+                  icon:Icon(allSelectedFavourites?Icons.favorite_border:Icons.favorite),
+                  label:Text(tr(allSelectedFavourites?'Unfavourite':'Favourite'))),
+              ],
               if(filtering)...[
                 Text(tr('All projects'),key:const ValueKey('manage-filter-scope'),
                   style:Theme.of(context).textTheme.bodySmall),
