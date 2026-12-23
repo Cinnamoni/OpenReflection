@@ -4,14 +4,26 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0, cyanSea=0, warmPortrait=0, leafShade=0, goldDay=0, blueDay=0, deep50=0, fireOrange=0, fireRed=0,amberGold=0,sapphire=0,warmCharcoal=0,below55=0,darkNeutral=0,spaceBlue=0,crimson=0,brightGold=0,blossom=0,mintWater=0,lilacFlower=0,highKey=0,warmOrange=0,warmDark=0,clothBlue=0,backlitBlue=0,backlitRose=0,backlitWarm=0,forestLeaf=0,forestTeal=0,forestOlive=0,sunriseSky=0,sunriseViolet=0,sunriseNavy=0,solarGold=0,solarRose=0,solarNavy=0,snowBlue=0,snowNeutral=0,snowSun=0,rainViolet=0,rainCyan=0,rainNavy=0,rainPink=0,mutedViolet=0,mutedNeutral=0,mutedWarm=0,celSky=0,celField=0,celWhite=0,celForest=0,desertSky=0,desertGold=0,desertMauve=0,desertOrange=0,desertDeep=0,prismBlue=0,prismViolet=0,prismCyan=0,prismWarm=0,prismBright=0,coatNeutral=0,coatGold=0,coatSkin=0;
-        for(int y=top;y<bottom;y+=step){
+        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0, cyanSea=0, warmPortrait=0, leafShade=0, goldDay=0, blueDay=0, deep50=0, fireOrange=0, fireRed=0,amberGold=0,sapphire=0,warmCharcoal=0,below55=0,darkNeutral=0,spaceBlue=0,crimson=0,brightGold=0,blossom=0,mintWater=0,lilacFlower=0,highKey=0,warmOrange=0,warmDark=0,clothBlue=0,backlitBlue=0,backlitRose=0,backlitWarm=0,forestLeaf=0,forestTeal=0,forestOlive=0,sunriseSky=0,sunriseViolet=0,sunriseNavy=0,solarGold=0,solarRose=0,solarNavy=0,snowBlue=0,snowNeutral=0,snowSun=0,rainViolet=0,rainCyan=0,rainNavy=0,rainPink=0,mutedViolet=0,mutedNeutral=0,mutedWarm=0,celSky=0,celField=0,celWhite=0,celForest=0,desertSky=0,desertGold=0,desertMauve=0,desertOrange=0,desertDeep=0,prismBlue=0,prismViolet=0,prismCyan=0,prismWarm=0,prismBright=0,coatNeutral=0,coatGold=0,coatSkin=0,festivalViolet=0,festivalCyan=0,festivalDarkViolet=0,festivalNavy=0,festivalWarm=0;
+        for(int y=top,row=0;y<bottom;y+=step,row++){
             FrameTools.checkpoint(y);
-            for(int x=left;x<right;x+=step){
-                int s=source[y*w+x],r=s>>16&255,g=s>>8&255,b=s&255,l=Quality.luma(s),span=Cartoon.spread(r,g,b);
+            int ySpan=Math.min(step,bottom-y),xPhase=row%step,yPhase=(2*row)%ySpan;
+            for(int x=left,col=0;x<right;x+=step,col++){
+                // Stratify each sample cell across checker phases instead of
+                // always selecting its upper left pixel. Preserve the sample
+                // budget and cover all horizontal/vertical phases over the crop.
+                int sx=x+(right-x>=step?xPhase:(row+col)%(right-x)),sy=y+yPhase;
+                if(++xPhase==step)xPhase=0;
+                if(++yPhase==ySpan)yPhase=0;
+                int s=source[sy*w+sx],r=s>>16&255,g=s>>8&255,b=s&255,l=Quality.luma(s),span=Cartoon.spread(r,g,b);
                 total++;
+                if(r-g>10&&b-g>15&&l>45&&l<220)festivalViolet++;
+                if(g-r>15&&b-r>20&&l>90)festivalCyan++;
+                if(r-g>6&&b-g>12&&l<65)festivalDarkViolet++;
+                if(b-r>20&&b-g>15&&l<90)festivalNavy++;
+                if(r-g>10&&r-b>8&&l>95&&l<230)festivalWarm++;
                 if(l>15&&l<100&&span<26)coatNeutral++;
                 if(r-b>15&&g-b>12&&l>145&&l<250&&r-g<55)coatGold++;
                 if(r-g>8&&r-g<55&&g-b>-4&&g-b<30&&l>120&&l<235)coatSkin++;
@@ -181,10 +193,13 @@ final class SageScene {
         if(desertSky*100L>=15L*total&&desertGold*100L>=25L*total&&desertMauve*100L>=5L*total&&desertOrange*100L>=9L*total&&desertDeep*100L<10L*total&&bright*100L>=22L*total)return DESERT_LIGHT;
         // Prismatic violet and blue with cyan accents and bright glints,
         // distinct from predominantly dark neon, underwater and pastel scenes.
-        if(prismBlue*100L>=35L*total&&prismViolet*100L>=18L*total&&prismCyan*100L>=15L*total&&prismWarm*100L<10L*total&&deep50*100L>=10L*total&&deep50*100L<28L*total&&prismBright*100L>=4L*total&&prismBright*100L<20L*total)return SPECTRAL_PRISM;
+        if(prismBlue*100L>=35L*total&&prismViolet*1000L>=185L*total&&prismCyan*100L>=15L*total&&prismWarm*100L<10L*total&&deep50*100L>=10L*total&&deep50*100L<28L*total&&prismBright*100L>=4L*total&&prismBright*100L<20L*total)return SPECTRAL_PRISM;
         // Bright golden apparel and skin beside broad near-neutral dark
         // hair and fabric, rather than sage or low-key portrait lighting.
         if(coatNeutral*100L>=28L*total&&coatGold*100L>=22L*total&&coatSkin*100L>=8L*total&&below55*100L>=5L*total&&below55*100L<27L*total&&bright*100L>=20L*total)return GOLD_CHARCOAL;
+        // Luminous cyan and violet in a mid-key image with intact warm
+        // skin, deep violet hair and dark blue shadows.
+        if(festivalViolet*100L>=40L*total&&festivalCyan*100L>=8L*total&&festivalDarkViolet*100L>=4L*total&&festivalNavy*100L>=7L*total&&bright*100L>=9L*total&&bright*100L<55L*total&&festivalWarm*100L>=10L*total)return FESTIVAL_VIOLET;
         return NONE;
     }
     private SageScene(){}
