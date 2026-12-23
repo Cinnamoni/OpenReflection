@@ -700,7 +700,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     ideaTimer?.cancel();autoProgressTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     SchedulerBinding.instance.removeTimingsCallback(trackPreviewFrames);
-    previewMotion.dispose();
+    previewMotion.dispose();sliderMotion.dispose();
     projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();super.dispose();
   }
   void error(Object e){
@@ -1018,7 +1018,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(!mounted||data==null||ticket!=generation||!busy)continue;
         draftTime=metrics(data,clock);
         if(data['cached']!=true)previewBudget.observeDraft(n,clock.elapsedMilliseconds);
-        if(!dragging||!gpu)setState(()=>displayResult(data));
+        if(!dragging||!gpu){
+          if(proof!=null||texture!=null||gpu)updatePreview(()=>displayResult(data));
+          else setState(()=>displayResult(data));
+        }
       }
     }catch(_){/* The full proof still runs if a draft is unavailable. */}
     finally{drafting=false;}
@@ -1168,7 +1171,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       await shelf.used(key,list[choice]);
     }on PlatformException catch(e){error(e);}
   }
-  final previewMotion=ValueNotifier<int>(0);
+  final previewMotion=ValueNotifier<int>(0),sliderMotion=ValueNotifier<int>(0);
   void updatePreview(VoidCallback update){
     if(!mounted)return;
     update();previewMotion.value++;

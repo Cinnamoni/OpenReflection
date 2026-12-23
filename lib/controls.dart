@@ -104,7 +104,9 @@ extension _Precision on _StudioState {
     if(mounted&&answer!=null&&answer!=current)change({key:answer});
   }
 
-  Widget precision(String key,{bool finish=false}){
+  Widget precision(String key,{bool finish=false})=>ValueListenableBuilder<int>(
+    valueListenable:sliderMotion,builder:(_,__,___)=>precisionControl(key,finish:finish));
+  Widget precisionControl(String key,{bool finish=false}){
     final range=sliders[key]!,value=values[key]!.round();
     final title=finish?currentName('Dither'):sectionName(key);
     final label=sectionName(key);
@@ -118,7 +120,8 @@ extension _Precision on _StudioState {
             (next-range.first)~/20!=(was-range.first)~/20))HapticFeedback.selectionClick();
       if(!drag){change({key:next});return;}
       if(!dragging)beginDrag(['Brightness','Contrast','Saturation'].contains(key));
-      setState(()=>values[key]=next);
+      updatePreview(()=>values[key]=next);
+      sliderMotion.value++;
       draft(interactiveWidth);
     }
     void reset()=>set(range.last);
