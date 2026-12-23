@@ -715,3 +715,23 @@ phases with the same sample count. A narrow spectral-violet confidence
 margin prevents the previous near-threshold false trigger. Positive and
 negative synthetic fixtures cover five image sizes, both orientations
 and four cyclic shifts. The independent LUT remains unchanged.
+
+## Warm ivory paper art
+
+For illustrations with a dominant light ivory field and smaller warm
+figures and deep cool details, Balanced uses standard preparation,
+normal calibrated hybrid diffusion for the illustration, a feathered
+shadow/teal target correction, and a local yellow/paper fractional
+serpentine diffusion on pale ivory interiors. This prevents competing
+blue, green or black ink in the broad warm paper without changing the
+underlying scene or pigment selectors. The mask fades into fine edges
+and genuine highlights; the independent LUT is unchanged.
+
+On a watercolor key-art simulation, composite fidelity increased from
+71.54 to 74.54 (Official + vendor 73.05), smoothness from 72.98 to
+77.58 (Official + vendor 74.79), and deep paper-white dots from 70 to
+zero. In the selected ivory mask, unwanted blue dots fell from 51,774
+to 651 and green dots from 12,528 to 333; mean lightness L* rose from
+83.3 to 87.0 (Official 83.7), and the cyan/teal hue error fell from
+38.1° to 0.5° (Official 45.4°). These are native 1200 × 1600 simulated
+paper results, not physical measurements.

@@ -231,6 +231,18 @@ final class SkipperHybrid {
                 float d=14*dark,v=8*violet,k=-5*cyan,f=4*gold,hp=30*light,z=8*skin;
                 mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-v-k+f+hp+.2f*z)),Render.clip(Math.round(G-d-v+k+f+hp+z)),Render.clip(Math.round(B-d+2*v-.4f*k+2*f+hp+z)));
             }
+            // Warm paper artwork: recover shadow depth and separate cool
+            // pigments while leaving the warm midtone recipe intact.
+            if(sageScene==SageScene.PARCHMENT_ART){
+                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+                int R=t>>16&255,G=t>>8&255,B=t&255;
+                float y=Quality.luma(c),power=strength/100f;
+                float d=16*ramp((y-5)/12f)*ramp((145-y)/36f)*power;
+                float teal=6*ramp((g-r-4)/14f)*ramp((b-r-4)/16f)*ramp((y-24)/25f)*ramp((170-y)/35f)*power;
+                float high=12*ramp((y-170)/35f)*ramp((250-y)/20f)*power;
+                float n=16*ramp((b-r-5)/16f)*ramp((b-g-5)/16f)*ramp((y-5)/14f)*ramp((100-y)/30f)*power;
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-.5f*teal+high-.25f*n)),Render.clip(Math.round(G-d-teal+high-.5f*n)),Render.clip(Math.round(B-d+teal+high+n)));
+            }
             // Preserve luminous glints and skin detail, deepen cool shadows,
             // then use local opponent mixtures for violet and cyan.
             if(sageScene==SageScene.FESTIVAL_VIOLET){
@@ -329,14 +341,14 @@ final class SkipperHybrid {
                 GuardedShadowRecovery.portraitScene(source,w)))
             GuardedShadowRecovery.correctSkin(source,mapped,w,scene,strength);
         boolean[] protect=shadowInterior(source,w);
-        if(sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.DESERT_LIGHT||sageScene==SageScene.SPECTRAL_PRISM||sageScene==SageScene.GOLD_CHARCOAL||sageScene==SageScene.FESTIVAL_VIOLET){
+        if(sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.DESERT_LIGHT||sageScene==SageScene.SPECTRAL_PRISM||sageScene==SageScene.GOLD_CHARCOAL||sageScene==SageScene.FESTIVAL_VIOLET||sageScene==SageScene.PARCHMENT_ART){
             // Saturated dark water is not a white glint. Keep genuine
             // highlights or their immediate neighbourhood eligible.
             for(int y=1;y<h-1;y++){
                 FrameTools.checkpoint(y);
                 for(int x=1;x<w-1;x++){
                     int i=y*w+x,c=source[i];
-                    if(Quality.luma(c)>=80||SpectraRange.neutral(c)&&sageScene!=SageScene.GOLD_CHARCOAL&&sageScene!=SageScene.FESTIVAL_VIOLET)continue;
+                    if(Quality.luma(c)>=80||SpectraRange.neutral(c)&&sageScene!=SageScene.GOLD_CHARCOAL&&sageScene!=SageScene.FESTIVAL_VIOLET&&sageScene!=SageScene.PARCHMENT_ART)continue;
                     int hi=0;
                     for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)
                         hi=Math.max(hi,Quality.luma(source[i+dy*w+dx]));
@@ -344,7 +356,7 @@ final class SkipperHybrid {
                 }
             }
         }
-        if(sageScene!=SageScene.GOLD_CHARCOAL&&sageScene!=SageScene.FESTIVAL_VIOLET)SkipperShadowLift.apply(source,mapped,w,strength,protect,sageScene==SageScene.ROSE_LIGHT);
+        if(sageScene!=SageScene.GOLD_CHARCOAL&&sageScene!=SageScene.FESTIVAL_VIOLET&&sageScene!=SageScene.PARCHMENT_ART)SkipperShadowLift.apply(source,mapped,w,strength,protect,sageScene==SageScene.ROSE_LIGHT);
         float[] row=new float[3*(w+2)],next=new float[row.length],rgb=new float[3],error=new float[3];
         float power=strength/100f;
         int amplitude=mode==STRONGER?25:14;
@@ -436,7 +448,7 @@ final class SkipperHybrid {
             if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK||sageScene==SageScene.PASTEL_LANDSCAPE))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
-            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BLOSSOM_GARDEN||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.DESERT_LIGHT||sageScene==SageScene.SPECTRAL_PRISM||sageScene==SageScene.FESTIVAL_VIOLET)?1:scene;
+            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BLOSSOM_GARDEN||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.DESERT_LIGHT||sageScene==SageScene.SPECTRAL_PRISM||sageScene==SageScene.FESTIVAL_VIOLET||sageScene==SageScene.PARCHMENT_ART)?1:scene;
             if(sageScene==SageScene.GOLD_CHARCOAL)CharcoalCoat.apply(source,pixels,raw,w,strength);
             else {
                 GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
@@ -448,6 +460,7 @@ final class SkipperHybrid {
         else if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.SPECTRAL_PRISM)NeonGamut.mixedViolet(source,pixels,raw,w,panel,strength);
         if(sageScene==SageScene.FESTIVAL_VIOLET)FestivalInk.apply(source,pixels,raw,w,strength);
+        if(sageScene==SageScene.PARCHMENT_ART)IvoryPaper.apply(source,pixels,raw,w,strength);
         if(PastelGamut.valid(mode))PastelGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(diffusedLight)DiffusedLight.apply(source,pixels,raw,w,strength,false,true);
         if(sageScene==SageScene.WARM_LIGHT)DiffusedLight.apply(source,pixels,raw,w,strength,true);

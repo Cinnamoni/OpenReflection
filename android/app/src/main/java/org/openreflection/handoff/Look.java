@@ -22,7 +22,7 @@ class Look {
        table!=null&&table.hasCameraInkCoordinates()?SageScene.classify(source,FrameTools.width(source),left,top,right,bottom):SageScene.NONE;
   }
   Profile preparationProfile(){
-   return dualNeon||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.DESERT_LIGHT||sageScene==SageScene.GOLD_CHARCOAL||sageScene==SageScene.FESTIVAL_VIOLET)||pc||(wash()&&profile==Profile.KUWAHARA)?Profile.STANDARD:profile;
+   return dualNeon||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.DESERT_LIGHT||sageScene==SageScene.GOLD_CHARCOAL||sageScene==SageScene.FESTIVAL_VIOLET||sageScene==SageScene.PARCHMENT_ART)||pc||(wash()&&profile==Profile.KUWAHARA)?Profile.STANDARD:profile;
   }
   boolean geometric(){return !pc&&!auto&&(Geometry.valid(mode)||mode==Fingerprint.MODE||Fractal.valid(mode));}
   // Encoded Default variant keeps the panel baseline independent of optional
