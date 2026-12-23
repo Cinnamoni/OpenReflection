@@ -40,8 +40,13 @@ final class SkipperHybrid {
             if(diffusedLight&&Quality.luma(source[i])>=247&&
                 Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
             mapped[i]=panel.linearCameraTarget(source[i]);
-            if(mutedDaylight)mapped[i]=MutedDaylight.correct(source[i],mapped[i],strength);
-            allowance[i]=(byte)RegionalMixture.greenScreenAllowance(source[i]);
+            // A spotlight can illuminate sage midtones as well as charcoal.
+            // Retain the calibrated sage recovery and fade only the local
+            // green screen, not the rest of the scene's ink handling.
+            if(mutedDaylight||diffusedLight)mapped[i]=MutedDaylight.correct(source[i],mapped[i],strength);
+            int greenAllowance=RegionalMixture.greenScreenAllowance(source[i]);
+            if(diffusedLight)greenAllowance=Math.round(greenAllowance*(1-MutedDaylight.sageMask(source[i])));
+            allowance[i]=(byte)greenAllowance;
         }
         float scene=strength>=70?GuardedShadowRecovery.confidence(source,w):0;
         // Balanced now includes the Night Portrait correction. Specialised

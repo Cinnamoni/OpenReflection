@@ -10,7 +10,8 @@ final class DiffusedLightCheck {
             double d=Math.abs(x-w/2.)/(w*.5);
             int l=13+(int)(76*Math.max(0,1-d*2.8)*(1-y/(float)h));
             int c=kind==1?Ultra.rgb(l+12,l,l-5):kind==2?Ultra.rgb(l+115,l+120,l+124):Ultra.rgb(l-3,l+2,l+5);
-            if(kind!=3&&y>h*.91&&x>w*.2&&x<w*.8)c=0xffeeeeee;
+            if(kind!=3&&y>h*.91&&x>w*.2&&x<w*.8)c=0xfffcfcfc;
+            if(kind==0&&y>h*.35&&y<h*.45&&x>w*.42&&x<w*.58)c=Ultra.rgb(127,145,120);
             p[y*w+x]=c;
         }
         return p;
@@ -39,6 +40,13 @@ final class DiffusedLightCheck {
         }
         assert white==0:"bright paper in dim beam: "+white;
         assert nonBlack>0:"shadow gradient crushed";
+        long sum=0;int count=0;
+        for(int y=145;y<175;y++)for(int x=130;x<170;x++){
+            sum+=Quality.luma(Studio.PAPER[Vision.ink(raw,y*w+x)]);count++;
+        }
+        assert sum/(float)count>120:"sage midtones remained muddy";
+        for(int y=375;y<390;y++)for(int x=90;x<210;x++)
+            assert Vision.ink(raw,y*w+x)==1:"white rim was not retained";
         int[] repeat=src.clone();look.preparationProfile().prepare(repeat,0,0,w,h,0,0);
         assert Arrays.equals(raw,look.renderColor(repeat,tables,Studio.PAPER));
         int[] memoInput=src.clone();look.preparationProfile().prepare(memoInput,0,0,w,h,0,0);
