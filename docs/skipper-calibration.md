@@ -1039,3 +1039,30 @@ wine Lab errors improve 18.02 → 13.50, 19.15 → 8.27 and
 17.74 → 10.10. These are simulated paper-palette comparisons,
 not physical panel measurements. No private illustrations or vendor
 LUT entries are included in the implementation.
+
+### Cool night scenes with warm local illumination
+
+A low-key illustration with dominant navy shadows, warm red/brown
+material and golden illumination benefits from a more restrained
+near-black target. The phase-stratified palette gate requires broad
+low-luminance and navy populations, sufficient warm and gold colors,
+and little bright or green content. Existing specialized scene routes
+have priority. The local correction moves cool dark targets halfway
+toward the independently calibrated black ink, with a continuous
+luminance and hue mask; it avoids indiscriminate blue suppression.
+Separate bounded red-shadow depth and gold-highlight lift retain
+texture and warm light. Ordinary calibrated serpentine diffusion
+replaces the approximate blend and green screen in this family;
+protected dark regions retain the paper guard.
+
+Three independently composed illustrations (lantern-lit autumn
+interior, forest campfire, and fireworks against a navy sky) improve
+simulated fidelity and smoothness relative to their prior Balanced
+renders, with deep-shadow paper dots reduced from 13 to zero.
+The initial three-image mean fidelity improves 66.48 to 67.16
+(Official + vendor 66.20); mean smoothness improves 72.69 to 73.94
+(Official 72.92). A prior dusk scene additionally improves fidelity
+68.64 to 68.70 and smoothness 69.93 to 71.58, while a neutral
+gold-lit scene without navy shadows remains on the previous route.
+This correction is based on source color distribution, never file
+identity. The panel previews are simulations, not physical measurements.
