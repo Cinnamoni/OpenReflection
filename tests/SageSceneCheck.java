@@ -184,9 +184,53 @@ final class SageSceneCheck {
                 for(int neg=1;neg<=2;neg++)assert SageScene.classify(starFamilyFixture(w,variation,phase,horizontal,neg),w,0,0,w,h)!=SageScene.TEAL_STARFIELD:"star family negative "+neg;
             }
     }
+    private static int[] warmPortraitFixture(int w,int variant,int phase,boolean horizontal,int negative){
+        int h=w*4/3;int[] p=new int[w*h];int sageBands=variant==2?1:4,greenBands=variant==2?4:1;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int size=horizontal?h:w,axis=horizontal?y:x,band=(axis+phase)%size*20/size,d=(x+y)%3;
+            int sage=Ultra.rgb(112+variant*17+d,126+variant*17+d,108+variant*17+d);
+            int green=Ultra.rgb(24+d,42+d,29+d),skin=Ultra.rgb(205+d,164+d,151+d);
+            int black=Ultra.rgb(20+d,20+d,22+d),light=0xfff3f1e8;
+            if(negative==1){sage=Ultra.rgb(130+d,130+d,130+d);green=black;}
+            if(negative==2){sage=Ultra.rgb(40+d,195+d,60+d);green=Ultra.rgb(13+d,85+d,20+d);}
+            if(negative==3)skin=Ultra.rgb(160+d,160+d,160+d);
+            if(negative==4)light=Ultra.rgb(165+d,165+d,165+d);
+            if(negative==5){sage=Ultra.rgb(105+d,131+d,129+d);green=Ultra.rgb(26+d,42+d,75+d);}
+            p[y*w+x]=band<sageBands?sage:band<sageBands+greenBands?green:band<10?skin:
+                band<15?black:band<18?light:0xff878787;
+        }return p;
+    }
+    private static void warmPortraitChecks(){
+        for(int w:new int[]{120,150,300,600,1200})for(int v=0;v<3;v++)
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                assert SageHairInk.matchesWarm(warmPortraitFixture(w,v,phase,horizontal,0),w):"warm sage family positive "+v;
+                for(int neg=1;neg<=5;neg++)assert !SageHairInk.matchesWarm(warmPortraitFixture(w,v,phase,horizontal,neg),w):"warm sage negative "+neg;
+            }
+        assert WarmSageDarkInk.mask(0xff182a1d)>0.9f;
+        assert WarmSageDarkInk.mask(0xff302e30)==0&&WarmSageDarkInk.mask(0xff24335f)==0&&
+            WarmSageDarkInk.mask(0xffc8a890)==0&&WarmSageDarkInk.mask(0xff22a644)==0:"unrelated pigments";
+        int w=120,h=160;int[] source=new int[w*h],pixels=new int[source.length];byte[] raw=new byte[source.length/2];
+        Arrays.fill(source,0xff18251b);Arrays.fill(pixels,Photo.palette[0]);
+        for(int i=0;i<source.length;i++)if(i%w>=w/2)source[i]=0xff263d2a;
+        for(int i=0;i<source.length;i++)raw[i/2]|=(byte)(Photo.codes[0]<<((1-i%2)*4));
+        WarmSageDarkInk.apply(source,pixels,raw,w,100);
+        int dark=0,light=0;
+        for(int i=0;i<source.length;i++){int ink=Vision.ink(raw,i);assert pixels[i]==Photo.palette[ink]&&ink!=1:"dark mixture packing";
+            if(ink==5){if(i%w<w/2)dark++;else light++;}}
+        assert light>dark&&dark>0:"preserve shadow relief";
+        int corner=source.length-1,glint=w+1;source[glint+1]=0xffffffff;
+        for(int i:new int[]{corner,glint}){int shift=(1-i%2)*4;raw[i/2]=(byte)((raw[i/2]&~(15<<shift))|(Photo.codes[1]<<shift));pixels[i]=Photo.palette[1];}
+        WarmSageDarkInk.guard(source,pixels,raw,w);
+        assert Vision.ink(raw,corner)==0&&Vision.ink(raw,glint)==1:"remove isolated edge dot, preserve adjacent true glint";
+        int[] s=warmPortraitFixture(w,0,0,false,0);Panel table=Skipper.table();
+        byte[] disabled=SkipperHybrid.raster(s.clone(),table,SkipperHybrid.BALANCED,100,Regional.DEFAULT_CUTOFF,false,true,false,SageScene.NONE,false);
+        byte[] enabled=SkipperHybrid.raster(s.clone(),table,SkipperHybrid.BALANCED,100,Regional.DEFAULT_CUTOFF,false,true,false,SageScene.NONE,true);
+        assert !Arrays.equals(disabled,enabled):"warm palette route not used";
+    }
     public static void main(String[] args)throws Exception{
         sageFamilyChecks();
         starFamilyChecks();
+        warmPortraitChecks();
         for(int w:new int[]{120,150,300,600,1200})for(boolean horiz:new boolean[]{false,true})
             for(int shift=0;shift<4;shift++)for(int end:new int[]{832,864,900})
                 assert SageScene.classify(phaseFixture(w,end,shift,horiz),w,0,0,w,w*4/3)==
@@ -399,6 +443,6 @@ final class SageSceneCheck {
         int c=0xff202e40,mapped=panel.linearCameraTarget(c),corrected=NavyDusk.correct(c,mapped,panel,100,0);
         assert corrected!=mapped&&((corrected&255)-(corrected>>16&255))>((mapped&255)-(mapped>>16&255));
         assert NavyDusk.correct(c,mapped,panel,0,10)==mapped;
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise and solar ember and snow watercolor and rainy hydrangea and muted armour and cel green landscape desert light spectral prism, gold charcoal, festival violet, parchment, dual-light room, winter crimson, sky crew, sage portrait and teal starfield families; phase-invariant spectral fixtures, memo, packing and override tests passed");
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise and solar ember and snow watercolor and rainy hydrangea and muted armour and cel green landscape desert light spectral prism, gold charcoal, festival violet, parchment, dual-light room, winter crimson, sky crew, sage portrait, warm sage and teal starfield families; phase-invariant spectral fixtures, memo, packing and override tests passed");
     }
 }

@@ -21,6 +21,7 @@ final class SkipperHybrid {
     }
     private static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
 
+    private static final float WARM_LIGHT=4f,WARM_GREEN=3f,WARM_YELLOW=3f;
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff){
         return raster(source,panel,mode,strength,cutoff,false);
     }
@@ -44,6 +45,11 @@ final class SkipperHybrid {
             mode!=STRONGER&&mode!=NIGHT_PORTRAIT&&MutedDaylight.matches(source,w)&&
             (mode==BALANCED||NeonGamut.valid(mode)&&NeonGamut.confidence(source,w)==0||
                 PastelGamut.valid(mode)&&PastelGamut.confidence(source,w)==0);
+        boolean warmSage=allowSageHair&&builtInSkipper&&!dualNeon&&!diffusedLight&&strength>=70&&
+            SageHairInk.acceptsScene(sageScene)&&
+            (mode==BALANCED||NeonGamut.valid(mode)&&NeonGamut.confidence(source,w)==0||
+                PastelGamut.valid(mode)&&PastelGamut.confidence(source,w)==0)&&
+            !SageHairInk.matches(source,w)&&SageHairInk.matchesWarm(source,w);
         int[] mapped=new int[source.length],pixels=new int[source.length];
         byte[] allowance=new byte[source.length],raw=new byte[source.length/2];
         for(int i=0;i<source.length;i++){
@@ -360,6 +366,15 @@ final class SkipperHybrid {
             // recomputed from the new target, avoiding a double full lift.
             if(mutedDaylight||diffusedLight||sageScene==SageScene.CHARCOAL)
                 mapped[i]=MutedDaylight.correct(source[i],mapped[i],Math.round(strength*.50f));
+            // Bounded, source-referred tone correction before the calibrated
+            // diffuser. Unlike the cool fractional recipe it keeps the warm
+            // ink balance required by olive-sage under amber illumination.
+            float warmMask=warmSage?SageHairInk.localMask(source[i]):0;
+            if(warmMask>0){
+                int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+(WARM_LIGHT-.5f*WARM_GREEN+.5f*WARM_YELLOW)*warmMask)),
+                    Render.clip(Math.round(G+(WARM_LIGHT+WARM_GREEN)*warmMask)),Render.clip(Math.round(B+(WARM_LIGHT-WARM_YELLOW)*warmMask)));
+            }
             int greenAllowance=RegionalMixture.greenScreenAllowance(source[i]);
             if(diffusedLight||sageScene!=SageScene.NONE)greenAllowance=Math.round(greenAllowance*(1-MutedDaylight.sageMask(source[i])));
             // In mixed warm/cool scenes, teal silk should use diffusion,
@@ -370,6 +385,7 @@ final class SkipperHybrid {
             }
             if(builtInSkipper&&strength>=70&&mode!=STRONGER)
                 greenAllowance=Math.round(greenAllowance*(1-sageLocal(source[i])));
+            if(warmMask>0)greenAllowance=Math.round(greenAllowance*(1-warmMask));
             allowance[i]=(byte)greenAllowance;
         }
         float scene=strength>=70?GuardedShadowRecovery.confidence(source,w):0;
@@ -441,6 +457,7 @@ final class SkipperHybrid {
                         float sky=ramp((sg-sr-3)/12f)*ramp((sb-sg-4)/12f)*ramp((sl-105)/25f)*ramp((230-sl)/25f);
                         jitter=(Regional.GrayNoise.at(x+17,y+31)-.5f)*20*sky*ramp((16-span)/12f)*ramp((18-centre)/12f);
                     }
+                    if(warmSage)jitter*=1-SageHairInk.localMask(s);
                     if(jitter!=0){
                         key=0;
                         for(int k=0;k<3;k++)key=(key<<6)|(Render.clip((int)(rgb[k]+jitter*(sageScene==SageScene.CEL_GREEN_LANDSCAPE?(k==0?1:k==2?-1:0):1)))>>2);
@@ -467,6 +484,7 @@ final class SkipperHybrid {
                 for(int k=0;k<3;k++)error[k]=rgb[k]-panel.component(ink,k);
                 blend+=(1-blend)*mintMask;
                 if(sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.GOLD_CHARCOAL||sageScene==SageScene.FESTIVAL_VIOLET||sageScene==SageScene.DUAL_LIGHT_ROOM||sageScene==SageScene.WINTER_CRIMSON||sageScene==SageScene.SKY_CREW||sageScene==SageScene.TEAL_STARFIELD)blend=0;
+                if(warmSage)blend*=1-SageHairInk.localMask(s);
                 float base=1-blend;
                 for(int n=0;n<4;n++){
                     int dx=dir*DX[n],dy=DY[n];
@@ -524,6 +542,7 @@ final class SkipperHybrid {
             (mode==BALANCED||NeonGamut.valid(mode)&&NeonGamut.confidence(source,w)==0||
                 PastelGamut.valid(mode)&&PastelGamut.confidence(source,w)==0)&&SageHairInk.matches(source,w))
             SageHairInk.apply(source,pixels,raw,w,strength);
+        if(warmSage){WarmSageDarkInk.apply(source,pixels,raw,w,strength);WarmSageDarkInk.guard(source,pixels,raw,w);}
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
     }
