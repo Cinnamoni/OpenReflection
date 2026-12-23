@@ -1857,4 +1857,39 @@ void main(){
     });
   }
 
+  for(final stars in [true,false]){
+    testWidgets('Saved collection refresh keeps the browsed photo when entries change ($stars)',(tester)async{
+      var names=[for(int i=0;i<90;i++)'photo$i.e13'];
+      size(tester,const Size(393,851));mock(savedNames:(_)=>List.of(names),removeSucceeds:true);
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(stars?'home-favourites':'home-sent')));await tester.pumpAndSettle();
+      await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+      final grid=find.byKey(const ValueKey('saved-library-grid'));
+      ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(of:grid,matching:find.byType(Scrollable)).first).position;
+      final geom=tester.widget<GridView>(grid).gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      final stride=geom.mainAxisExtent!+geom.mainAxisSpacing;
+      final anchor=find.byKey(const ValueKey('saved-library-photo-photo40.e13'));
+      final refresh=find.byTooltip('Refresh photos');
+      position().jumpTo((40~/geom.crossAxisCount+.10)*stride);await tester.pumpAndSettle();
+      expect(anchor.hitTestable(),findsOneWidget);
+      names=[for(int i=0;i<10;i++)'fresh$i.e13',...names];
+      await tester.tap(refresh);await tester.pumpAndSettle();
+      expect(anchor.hitTestable(),findsOneWidget,reason:'New entries should not push the browsed photo out of view.');
+      expect(position().pixels,closeTo((50~/geom.crossAxisCount+.10)*stride,1));
+      names=names.where((n)=>!n.startsWith('fresh')&&n!='photo40.e13').toList();
+      await tester.tap(refresh);await tester.pumpAndSettle();
+      expect(anchor,findsNothing);
+      final next=find.byKey(const ValueKey('saved-library-photo-photo41.e13'));
+      expect(next.hitTestable(),findsOneWidget,reason:'Use the nearest surviving artwork if the anchor was removed.');
+      expect(position().pixels,closeTo((40~/geom.crossAxisCount+.10)*stride,1));
+      await tester.tap(find.byTooltip('Back to top'));await tester.pumpAndSettle();
+      names=['latest.e13',...names];
+      await tester.tap(refresh);await tester.pumpAndSettle();
+      expect(position().pixels,0,reason:'At the top, show newly inserted photos.');
+      expect(find.byKey(const ValueKey('saved-library-photo-latest.e13')).hitTestable(),findsOneWidget);
+      expect(calls.where((c)=>['saved','remove'].contains(c.method)),isEmpty);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
 }
