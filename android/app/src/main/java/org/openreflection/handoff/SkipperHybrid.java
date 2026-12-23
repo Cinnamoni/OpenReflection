@@ -19,13 +19,21 @@ final class SkipperHybrid {
         return raster(source,panel,mode,strength,cutoff,false);
     }
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon){
+        return raster(source,panel,mode,strength,cutoff,dualNeon,false);
+    }
+    static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper){
         if(dualNeon)DualNeon.tone(source,strength);
         int w=FrameTools.width(source),h=source.length/w;
+        boolean mutedDaylight=builtInSkipper&&!dualNeon&&strength>=70&&
+            mode!=STRONGER&&mode!=NIGHT_PORTRAIT&&MutedDaylight.matches(source,w)&&
+            (mode==BALANCED||NeonGamut.valid(mode)&&NeonGamut.confidence(source,w)==0||
+                PastelGamut.valid(mode)&&PastelGamut.confidence(source,w)==0);
         int[] mapped=new int[source.length],pixels=new int[source.length];
         byte[] allowance=new byte[source.length],raw=new byte[source.length/2];
         for(int i=0;i<source.length;i++){
             if((i&4095)==0)FrameTools.checkpoint(0);
             mapped[i]=panel.linearCameraTarget(source[i]);
+            if(mutedDaylight)mapped[i]=MutedDaylight.correct(source[i],mapped[i],strength);
             allowance[i]=(byte)RegionalMixture.greenScreenAllowance(source[i]);
         }
         float scene=strength>=70?GuardedShadowRecovery.confidence(source,w):0;
@@ -98,10 +106,14 @@ final class SkipperHybrid {
         }
         if(strength>=70){
             cutoff=Regional.cutoff(cutoff);
-            new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
+            // Muted daylight scenes looked smoother with ordinary diffusion
+            // rather than the ordered green-screen pass. Do not remove it
+            // from other scenes or the stronger-fill mode.
+            if(!mutedDaylight)new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
-            GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,scene);
-            NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,scene);
+            float shadowScene=mutedDaylight?1:scene;
+            GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
+            NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
         }
         if(dualNeon)DualNeon.apply(source,pixels,raw,w,strength,panel);
         else if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);

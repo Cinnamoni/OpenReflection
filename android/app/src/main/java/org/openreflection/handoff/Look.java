@@ -133,7 +133,7 @@ class Look {
    if(!auto&&SkipperHybrid.valid(mode)){
     if((calibration==SpectraLooks.slot(35)||calibration==SpectraLooks.slot(Skipper.ID))
         &&map!=null&&map.hasCameraInkCoordinates())
-     return SkipperHybrid.raster(pixels,map,mode,strength,shadowCutoff,dualNeon);
+     return SkipperHybrid.raster(pixels,map,mode,strength,shadowCutoff,dualNeon,calibration==SpectraLooks.slot(Skipper.ID));
     // A saved look can outlive its imported LUT. Never assume another
     // table uses the same ink coordinates.
     applyTable(pixels,map);
