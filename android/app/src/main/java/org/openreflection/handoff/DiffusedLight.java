@@ -25,14 +25,27 @@ final class DiffusedLight {
     }
 
     static void apply(int[] source,int[] pixels,byte[] raw,int w,int strength){
+        apply(source,pixels,raw,w,strength,false,false);
+    }
+    static void apply(int[] source,int[] pixels,byte[] raw,int w,int strength,boolean warm){
+        apply(source,pixels,raw,w,strength,warm,false);
+    }
+    static void apply(int[] source,int[] pixels,byte[] raw,int w,int strength,boolean warm,boolean coolHighlights){
         int h=source.length/w,reach=Math.max(1,Math.round(w*3/1200f));
+        final float paperLimit=.02f;
         float[] row=new float[6*(w+2)],next=new float[row.length],p=new float[6];
         for(int y=0;y<h;y++){
             FrameTools.checkpoint(y);int dir=(y&1)==0?1:-1;
             for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,s=source[i],r=s>>16&255,g=s>>8&255,b=s&255,l=Quality.luma(s);
                 int spread=Cartoon.spread(r,g,b);
-                float fade=ramp((l-2)/7f)*ramp((138-l)/26f)*ramp((43-spread)/17f)*ramp((Math.min(g,b)-r+5)/8f);
+                // Bright cool fabric under a rim light can use a very small
+                // paper fraction, but the dim beam cannot. Feather by the
+                // source blue lead and lightness, not a frame position.
+                float hem=coolHighlights?ramp((l-76)/24f)*ramp((170-l)/30f)
+                    *ramp((b-g-2)/8f)*ramp((g-r-4)/13f)*ramp((70-spread)/25f):0;
+                float fade=ramp((l-2)/7f)*ramp(((warm?105:138)-l)/(warm?24f:26f))*ramp((warm?70-spread:43-spread)/(warm?28f:17f))*ramp((warm?Math.min(r-g,g-b)+5:Math.min(g,b)-r+5)/8f);
+                fade=Math.max(fade,hem);
                 if(x>=reach&&x<w-reach&&y>=reach&&y<h-reach){
                     int gap=Math.max(Math.max(Cartoon.distance(s,source[i-reach]),Cartoon.distance(s,source[i+reach])),
                             Math.max(Cartoon.distance(s,source[i-reach*w]),Cartoon.distance(s,source[i+reach*w])));
@@ -42,8 +55,8 @@ final class DiffusedLight {
                 if(fade<=.0001f)continue;
                 // A gentler source-referred tone response starts above panel
                 // black and increases continuously instead of clipping at 23.
-                float yTarget=.52f*Math.max(0,l-7);
-                float U=(g-r)*.55f,V=(b-r)*.55f;
+                float yTarget=(warm?.53f:.52f+.16f*hem)*Math.max(0,l-7);
+                float U=(g-r)*(.55f+.12f*hem),V=(b-r)*(.55f+.26f*hem);
                 // B (64,88,128) and G (64,112,72) versus K (48,48,48).
                 // Solve their opponent differences, adding a neutral
                 // mixture of R/G/B only for the remaining luminance.
@@ -51,12 +64,22 @@ final class DiffusedLight {
                 float green=Math.max(0,(64*U-24*V)/2880f);
                 float base=36.7f*blue+50.9f*green;
                 float leftover=Math.max(0,yTarget-base);
-                float neutral=Math.max(0,Math.min(1-blue-green,leftover/43f));
+                float paper=Math.min(Math.max(0,leftover/176f),paperLimit*hem);
+                leftover-=176*paper;
+                float neutral=Math.max(0,Math.min(1-blue-green-paper,leftover/43f));
                 float red=neutral*.24324f;blue+=neutral*.37838f;green+=neutral*.37838f;
                 // Reduce any infeasible totals while preserving proportions.
-                float sum=red+blue+green;
-                if(sum>1){red/=sum;blue/=sum;green/=sum;sum=1;}
-                Arrays.fill(p,0);p[0]=(1-sum)*fade;p[3]=red*fade;p[4]=blue*fade;p[5]=green*fade;
+                float yellow=0;
+                if(warm){
+                    yellow=Math.max(0,(g-b)*.55f/128f);
+                    red=Math.max(0,((r-g)*.55f-32*yellow)/112f);
+                    float yy=142.5f*yellow+39.6f*red;
+                    float n=Math.max(0,Math.min(1-red-yellow,(yTarget-yy)/43f));
+                    red+=n*.24324f;blue=n*.37838f;green=n*.37838f;
+                }
+                float sum=red+blue+green+yellow+paper;
+                if(sum>1){red/=sum;blue/=sum;green/=sum;yellow/=sum;paper/=sum;sum=1;}
+                Arrays.fill(p,0);p[0]=(1-sum)*fade;p[1]=paper*fade;p[2]=yellow*fade;p[3]=red*fade;p[4]=blue*fade;p[5]=green*fade;
                 p[Vision.ink(raw,i)]+=1-fade;
                 int q=6*(x+1),win=0;float best=-100;
                 for(int j=0;j<6;j++){

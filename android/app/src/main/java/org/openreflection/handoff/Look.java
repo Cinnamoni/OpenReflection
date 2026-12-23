@@ -5,7 +5,9 @@ class Look {
   int adaptiveSharp=0,patternSize=16,smoothing=InkWash.DEFAULT;
   boolean wash(){return !pc&&!auto&&mode==Serpentine.WASH;}
   private boolean dualNeon, diffusedLight;
+  private int sageScene;
   boolean diffusedLightActive(){return diffusedLight;}
+  boolean sageSceneActive(){return sageScene!=SageScene.NONE;}
   boolean neonAdaptiveActive(){return dualNeon;}
   void configureNeonScene(int[] source,int left,int top,int right,int bottom,Panel[] panels){
    Panel table=selectedTable(panels);
@@ -15,9 +17,12 @@ class Look {
    diffusedLight=!dualNeon&&!auto&&!pc&&profile==Profile.ANIME&&strength>=70&&
        mode==SkipperHybrid.BALANCED&&tableBrightness==0&&calibration==SpectraLooks.slot(Skipper.ID)&&
        table!=null&&table.hasCameraInkCoordinates()&&DiffusedLight.matches(source,FrameTools.width(source),left,top,right,bottom);
+   sageScene=!dualNeon&&!diffusedLight&&!auto&&!pc&&profile==Profile.ANIME&&strength>=70&&
+       mode==SkipperHybrid.BALANCED&&tableBrightness==0&&calibration==SpectraLooks.slot(Skipper.ID)&&
+       table!=null&&table.hasCameraInkCoordinates()?SageScene.classify(source,FrameTools.width(source),left,top,right,bottom):SageScene.NONE;
   }
   Profile preparationProfile(){
-   return dualNeon||diffusedLight||pc||(wash()&&profile==Profile.KUWAHARA)?Profile.STANDARD:profile;
+   return dualNeon||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL)||pc||(wash()&&profile==Profile.KUWAHARA)?Profile.STANDARD:profile;
   }
   boolean geometric(){return !pc&&!auto&&(Geometry.valid(mode)||mode==Fingerprint.MODE||Fractal.valid(mode));}
   // Encoded Default variant keeps the panel baseline independent of optional
@@ -25,7 +30,7 @@ class Look {
   static final int BASE=15;
   int texture,textureAmount=55;
   static void frameDefault(Look s,boolean available){
-   s.dualNeon=false;s.diffusedLight=false;s.softness=35;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
+   s.dualNeon=false;s.diffusedLight=false;s.sageScene=SageScene.NONE;s.softness=35;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
    s.profile=Profile.STANDARD;s.auto=true;s.mode=BASE;s.calibration=available&&!s.tablesOff?0:-1;
    s.filter=0;s.sat=s.contrast=s.strength=100;s.bright=s.sharp=s.clarity=s.edge=0;
    s.wr=s.wg=s.wb=0;s.block=4;s.portraitEdge=42;s.landscapeEdge=72;s.cartoonEdge=90;s.pc=s.lightCurve=false;s.lanczos=true;s.bands=new int[8];s.basic();
@@ -137,7 +142,7 @@ class Look {
    if(!auto&&SkipperHybrid.valid(mode)){
     if((calibration==SpectraLooks.slot(35)||calibration==SpectraLooks.slot(Skipper.ID))
         &&map!=null&&map.hasCameraInkCoordinates())
-     return SkipperHybrid.raster(pixels,map,mode,strength,shadowCutoff,dualNeon,calibration==SpectraLooks.slot(Skipper.ID),diffusedLight);
+     return SkipperHybrid.raster(pixels,map,mode,strength,shadowCutoff,dualNeon,calibration==SpectraLooks.slot(Skipper.ID),diffusedLight,sageScene);
     // A saved look can outlive its imported LUT. Never assume another
     // table uses the same ink coordinates.
     applyTable(pixels,map);

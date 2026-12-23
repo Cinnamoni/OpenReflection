@@ -56,6 +56,15 @@ final class DiffusedLightCheck {
         look.mode=SkipperHybrid.BALANCED;look.tableBrightness=10;
         look.configureNeonScene(src,0,0,w,h,tables);assert !look.diffusedLightActive();
         look.tableBrightness=0;look.configureNeonScene(fixture(w,1),0,0,w,h,tables);assert !look.diffusedLightActive();
+        // Synthetic blue-grey fabric patch: no paper in the dark region,
+        // and the cooler lifted midtone keeps its pigment packing.
+        int[] cloth=new int[w*h];Arrays.fill(cloth,Ultra.rgb(15,23,26));
+        for(int y=100;y<200;y++)for(int x=100;x<200;x++)cloth[y*w+x]=Ultra.rgb(80,104,114);
+        int[] px=cloth.clone();
+        byte[] ink=SkipperHybrid.raster(px,Panel.mappedTargets(),SkipperHybrid.BALANCED,100,Regional.DEFAULT_CUTOFF);
+        DiffusedLight.apply(cloth,px,ink,w,100,false,true);
+        for(int i=0;i<px.length;i++)assert px[i]==Photo.palette[Vision.ink(ink,i)];
+        for(int y=10;y<80;y++)for(int x=10;x<w-10;x++)assert Vision.ink(ink,y*w+x)!=1;
         System.out.println("Diffused light: scene guards, neutral feather, no shadow paper, deterministic packing and memo passed");
     }
 }
