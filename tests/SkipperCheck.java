@@ -23,6 +23,39 @@ final class SkipperCheck {
         }
         return Ultra.rgb((sum[0]+den/2)/den,(sum[1]+den/2)/den,(sum[2]+den/2)/den);
     }
+    // Independently specified colour patches. The appearance correction must
+    // improve pink without converting ordinary blush, neutrals or true red.
+    static void checkSkinAndRose(Panel skipper){
+        final int w=300,h=400,slot=SpectraLooks.slot(Skipper.ID);
+        int[] colors={Ultra.rgb(236,192,197),Ultra.rgb(237,174,174),
+            Ultra.rgb(240,145,206),0xffff0000,Ultra.rgb(64,43,34),0xff808080};
+        int[] source=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)source[y*w+x]=colors[3*(y/200)+x/100];
+        Panel[] bank=new Panel[slot+1];bank[slot]=skipper;
+        for(int mode:new int[]{SkipperHybrid.BALANCED,Look.OFFICIAL,Look.REGIONAL}){
+            Look look=new Look();Look.frameDefault(look,true);
+            look.mode=mode;look.auto=false;look.profile=Profile.ANIME;
+            look.selectTable(slot);look.finishControls(0,false);
+            int[] pixels=source.clone();
+            byte[] raw=look.renderColor(pixels,bank,Studio.PAPER);
+            double[][] mean=new double[6][3];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                if(x%100<15||x%100>=85||y%200<15||y%200>=185)continue;
+                int i=y*w+x,ink=Vision.ink(raw,i),c=Studio.PAPER[ink],q=3*(y/200)+x/100;
+                assert pixels[i]==Photo.palette[ink];
+                if(q==3)assert ink==3:"true red turned into another pigment";
+                for(int k=0;k<3;k++)mean[q][k]+=(c>>(16-k*8)&255)/(70.*170.);
+            }
+            assert mean[0][1]>=160:"pale skin remains too dark/red";
+            assert mean[0][0]-mean[0][1]<42:"excess red in pale skin";
+            assert mean[0][1]-mean[1][1]>10:"blush and skin lost luminance separation";
+            assert mean[1][0]-mean[1][1]>mean[0][0]-mean[0][1]+9:"blush warmth flattened";
+            assert mean[2][2]-mean[2][1]>6:"rose is still orange-red";
+            assert mean[2][0]-mean[2][2]<30:"rose is dominated by red ink";
+            assert Math.abs(mean[5][0]-mean[5][1])<2&&Math.abs(mean[5][1]-mean[5][2])<2:
+                "neutral tone coloured";
+        }
+    }
     public static void main(String[] args)throws Exception{
         Panel standard=Prism.base(),skipper=Skipper.table();
         assert skipper==Skipper.table()&&skipper!=standard;
@@ -89,6 +122,7 @@ final class SkipperCheck {
             Panel[] importedSlots=tables.clone();importedSlots[slot]=importedTable;
             assert Arrays.equals(a,look.renderColor(input.clone(),importedSlots,Studio.PAPER));
         }
-        System.out.println("Skipper: all 262144 nodes and selectors, 100000 interpolated inputs, monotone greys, independent banks, brightness and Regional import equivalence passed");
+        checkSkinAndRose(skipper);
+        System.out.println("Skipper: all 262144 nodes and selectors, 100000 interpolated inputs, monotone greys, independent banks, brightness, Regional import equivalence, pale skin, blush, rose and true red passed");
     }
 }
