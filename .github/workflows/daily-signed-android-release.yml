@@ -1,0 +1,49 @@
+name: Request daily signed Android release
+on:
+  schedule:
+    - cron: '15 18 * * *'
+      timezone: Europe/Oslo
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: daily-signed-android-dispatch
+  cancel-in-progress: false
+
+jobs:
+  request-release:
+    if: github.repository == 'Cinnamoni/OpenReflection' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Dispatch the existing tested and signed release workflow
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          head=$(gh api "$api/commits/main" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo 'Main moved before dispatch; leave this run without publishing.'
+            exit 0
+          fi
+          tag=$(gh api "$api/releases/latest" --jq .tag_name)
+          [[ "$tag" =~ ^v[1-9][0-9]*\.[0-9]{2}$ ]]
+          last=$(gh api "$api/commits/$tag" --jq .sha)
+          if [[ "$last" == "$head" ]]; then
+            echo "$tag already publishes this exact main commit."
+            exit 0
+          fi
+          for status in queued in_progress pending waiting requested; do
+            active=$(gh api --method GET "$api/actions/workflows/release.yml/runs" \
+              -f branch=main -f event=workflow_dispatch -f status="$status" \
+              -f per_page=1 --jq .total_count)
+            if [[ "$active" != 0 ]]; then
+              echo 'A manual release workflow is already active for main.'
+              exit 0
+            fi
+          done
+          gh workflow run release.yml --repo "$GITHUB_REPOSITORY" --ref main -f publish=true
