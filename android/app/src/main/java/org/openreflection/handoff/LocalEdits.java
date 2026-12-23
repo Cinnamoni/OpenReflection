@@ -48,6 +48,22 @@ final class LocalEdits {
         }
     }
 
+    // The proof has only six unique inks. Applying lighting once to the
+    // palette avoids a full-frame colour pass and preserves exact rounding.
+    static int[] lightPalette(int[] colors,int lamp){
+        if(lamp==0)return colors;
+        float r=1,g=1,b=1;
+        if(lamp==1){g=.91f;b=.76f;}
+        if(lamp==2){r=.87f;g=.95f;}
+        if(lamp==3){r=.62f;g=.59f;b=.55f;}
+        int[] lit=colors.clone();
+        for(int i=0;i<lit.length;i++){
+            int c=lit[i];
+            lit[i]=Ultra.rgb(Math.round((c>>16&255)*r),Math.round((c>>8&255)*g),Math.round((c&255)*b));
+        }
+        return lit;
+    }
+
     // Only the displayed copy passes through this function.
     static void simulate(int[] display,int w,int lamp,int distance){
         simulate(display,w,lamp,distance,false);

@@ -30,6 +30,7 @@ public final class FlutterHome extends TransferHost {
     private MethodChannel.Result picker;
     private volatile int revision;
     private int ready = -1;
+    private volatile int displayEpoch;
 
     @Override public void configureFlutterEngine(FlutterEngine engine) {
         super.configureFlutterEngine(engine);
@@ -730,7 +731,22 @@ public final class FlutterHome extends TransferHost {
                     ByteArrayOutputStream buf=new ByteArrayOutputStream();
                     b.compress(Bitmap.CompressFormat.PNG,100,buf);b.recycle();return buf.toByteArray();
                 });break;
-            case "invalidate":revision++;optionWorker.cancelAll();drafts.cancelAll();result.success(null);break;
+            case "invalidate":revision++;displayEpoch++;optionWorker.cancelAll();drafts.cancelAll();result.success(null);break;
+            case "refreshProof":{
+                // Display-only edits reuse the approved six-ink raster. They must
+                // never rerun Skipper, change the transfer bytes, or touch LUTs.
+                int ticket=revision,epoch=++displayEpoch;
+                int simulate=val(call,"paper"),lamp=val(call,"light"),distance=val(call,"distanceSim");
+                worker.execute(()->{
+                    try{
+                        Object frame=refreshProof(ticket,epoch,simulate==1,lamp,distance);
+                        runOnUiThread(()->result.success(frame));
+                    }catch(Exception|OutOfMemoryError error){
+                        runOnUiThread(()->result.error("preview",error.toString(),null));
+                    }
+                });
+                break;
+            }
             case "cancelIdeas":optionWorker.cancelPrefix("ideas");result.success(null);break;
             case "closeOptions":
                 optionEpoch++;optionWorker.cancelAll();
@@ -921,6 +937,46 @@ public final class FlutterHome extends TransferHost {
         });
     }
     private int val(MethodCall m,String key){return ((Number)m.argument(key)).intValue();}
+    private Object refreshProof(int ticket,int epoch,boolean simulate,int lamp,int distance){
+        if(ticket!=revision||epoch!=displayEpoch||ready!=revision||approved==null)return null;
+        byte[] raw=approved;
+        int[] palette=simulate?paper():Photo.palette;
+        int[] display=Studio.unpack(raw,simulate?LocalEdits.lightPalette(palette,lamp):palette,
+            finalCache.work(Photo.W*Photo.H));
+        if(simulate&&distance!=0)LocalEdits.simulate(display,Photo.W,0,distance,ringlet());
+        if(ticket!=revision||epoch!=displayEpoch)return null;
+        Bitmap frame=Bitmap.createBitmap(display,Photo.W,Photo.H,Bitmap.Config.ARGB_8888);
+        Map<String,Object> output=new HashMap<>();
+        try{
+            PreviewSurface surface=surfaces[3];
+            if(surface!=null){
+                try{surface.draw(frame,Photo.W,Photo.H);output.put("texture",surface.id());}
+                catch(RuntimeException unavailable){/* PNG fallback below. */}
+            }
+            if(!output.containsKey("texture")){
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                if(!frame.compress(Bitmap.CompressFormat.PNG,100,bytes))return null;
+                output.put("bytes",bytes.toByteArray());
+            }
+            Bitmap thumb=null;
+            try{
+                thumb=Bitmap.createScaledBitmap(frame,120,160,true);
+                ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                if(thumb.compress(Bitmap.CompressFormat.PNG,100,bytes))output.put("thumb",bytes.toByteArray());
+            }catch(RuntimeException|OutOfMemoryError ignored){
+                // The approved preview is still valid without a thumbnail.
+            }finally{if(thumb!=null&&thumb!=frame)thumb.recycle();}
+        }finally{frame.recycle();}
+        if(ticket!=revision||epoch!=displayEpoch)return null;
+        paperProof=simulate;proofLight=lamp;proofDistance=distance;
+        output.put("width",Photo.W);
+        output.put("resize","cached");
+        output.put("prepared",true);
+        output.put("cached",true);
+        output.put("processing",0);
+        output.put("display",0);
+        return output;
+    }
     private Object render(MethodCall m,int ticket,int width,Bitmap input) {
         FrameTools.superseded.set(()->ticket!=revision);
         try{return computePreview(m,ticket,width,input,false,null);}
@@ -1111,8 +1167,9 @@ public final class FlutterHome extends TransferHost {
         }
         boolean simulate=val(m,"paper")==1;
         long processed=System.nanoTime();
-        int[] display=Studio.unpack(raw,simulate?inks:Photo.palette,cache.work(width*height));
-        if(simulate)LocalEdits.simulate(display,width,lamp,distanceSim,ringlet());
+        int[] palette=simulate?LocalEdits.lightPalette(inks,lamp):Photo.palette;
+        int[] display=Studio.unpack(raw,palette,cache.work(width*height));
+        if(simulate&&distanceSim!=0)LocalEdits.simulate(display,width,0,distanceSim,ringlet());
         if(shadowProof){
             if(shadowMask==null)throw new IllegalStateException("Shadow inspection unavailable");
             ShadowInspection.overlay(display,shadowMask,width,v.mat,Boolean.TRUE.equals(m.argument("shadowEndpoints")));
@@ -1208,7 +1265,7 @@ public final class FlutterHome extends TransferHost {
         }
     }
     private void replaceSource(Bitmap next){
-        revision++;optionEpoch++;optionWorker.cancelAll();sourceEpoch++;
+        revision++;displayEpoch++;optionEpoch++;optionWorker.cancelAll();sourceEpoch++;
         source=next;approved=null;ready=-1;hasSourceTexture=false;
         drafts.cancelAll();scores.clear();lastLook=null;approvedGeometry=null;analysis=null;
         // replaceSource runs on the final worker. The other two lanes may
@@ -1226,7 +1283,7 @@ public final class FlutterHome extends TransferHost {
     // project. A delayed release must never discard a newly opened source.
     private boolean releaseEditorSource(int epoch){
         if(epoch!=sourceEpoch)return false;
-        revision++;sourceEpoch++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();
+        revision++;displayEpoch++;sourceEpoch++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();
         source=null;hasSourceTexture=false;approved=null;ready=-1;
         lastLook=null;approvedGeometry=null;analysis=null;scores.clear();auxiliary=null;
         finalCache.forgetSource();
@@ -1307,7 +1364,7 @@ public final class FlutterHome extends TransferHost {
     }
     @Override protected void onDestroy(){
         savedThumbnails.close();
-        revision++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();
+        revision++;displayEpoch++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();
         optionWorker.maintain(()->releaseOptionBuffers(true));
         drafts.maintain(()->releaseDraftBuffers(true));
         optionWorker.close();drafts.close();

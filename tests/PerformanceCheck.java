@@ -30,6 +30,9 @@ final class PerformanceCheck {
                         int[] now=Studio.unpack(raw,inks);
                         LocalEdits.simulate(now,w,lamp,distance,ringlet);
                         check(Arrays.equals(old,now),"Legacy proof mismatch");
+                        int[] fast=Studio.unpack(raw,LocalEdits.lightPalette(inks,lamp));
+                        if(distance!=0)LocalEdits.simulate(fast,w,0,distance,ringlet);
+                        check(Arrays.equals(old,fast),"Palette-lit proof mismatch at "+w+" lamp "+lamp+" distance "+distance);
                     }
                 }
             }
