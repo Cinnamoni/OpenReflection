@@ -479,3 +479,19 @@ its small coarse residual rises 0.473 to 0.553 but remains below the
 vendor 0.576. Preserve earlier specialized palettes. Results are simulated,
 not physical-panel measurements; source artwork and vendor LUT remain
 outside the repository.
+
+### Muted warm material and cast shadows
+
+Moderately bright gold and brown surfaces together with low-chroma cast
+shadows can use the warm-gold mixed diffuser instead of olive screening.
+This extends the existing gold-charcoal route only within a complementary
+muted palette envelope and adds a late fallback for other unclassified
+scenes. Four native orientations across three independent compositions
+improve fidelity and smoothness; deep-white specks decrease 361 to zero.
+On the two street orientations, blurred Lab error decreases 8.263 to
+5.486 and 8.692 to 4.794, with nearly unchanged coarse residual
+(1.303 to 1.321 and 1.295 to 1.280). On a pastel railway, Lab error
+decreases 10.223 to 6.433 and coarse residual decreases 1.285 to 1.068.
+Maintain prior scene precedence for other palettes. These are simulations
+of the reflective paper palette, not physical-panel measurements.
+External artwork and vendor LUT remain outside the repository.
