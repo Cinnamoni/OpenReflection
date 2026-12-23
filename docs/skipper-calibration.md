@@ -37,3 +37,26 @@ including five separate earlier illustration regressions. These are image-space
 simulations, not physical colourimeter measurements. The desktop Java check
 also measures synthetic pale skin, blush, rose, true red and grey patches
 through Skipper Balanced, Official and Adaptive selection.
+
+## Crimson knit and warm midtone revision
+
+The next bounded RGB-target correction improves textured muted crimson and
+warm cream/skin midtones from comparisons of independently rendered images,
+without reading or copying vendor LUT nodes. The exact preceding reviewed
+resource is the sole input to `scripts/tune-skipper-crimson.py`, which reproduces
+the new binary. 49,422 target nodes (18.85%) change by at most 12 RGB codes;
+mean absolute channel change is 0.908 codes. The header, six ink anchors,
+all selectors and exact neutral nodes are identical. Interpolation, genuine
+primary red, neutral ramps and the earlier skin/blush/rose checks are retained.
+
+The separate crimson texture post-pass is retired: correcting the target LUT
+before the existing diffusion preserves the knit and folds. On the private
+red-knit test crop the mean difference from the Official paper simulation
+decreases from 4.70 to 3.08 RGB codes; high-pass luminance detail correlation
+with the source is 0.880 (previous Balanced 0.861, Official 0.828). Local
+simulated pigment grain is 40.27 codes vs 43.56 for Official. These are
+software measurements, not physical calibration. The nine earlier visual
+regressions were re-rendered; overall score changes range from -0.058 to +0.167,
+and the spotlight beam still has zero white dots in deep shadows.
+
+- New reviewed Skipper SHA-256: `2c6885028b229b8fe15fed419bfe480b01a20e07028f6d293c5be92873ca0b2a`

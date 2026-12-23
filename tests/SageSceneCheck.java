@@ -51,18 +51,6 @@ final class SageSceneCheck {
             look.tableBrightness=0;look.mode=SkipperHybrid.STRONGER;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.mode=SkipperHybrid.BALANCED;
         }
-        // The crimson pass preserves non-crimson pixels exactly and
-        // introduces no illegal ink codes into the selected red fabric.
-        int[] reds=fixture(w,SageScene.PALE_SAGE),prior=reds.clone();
-        byte[] before=SkipperHybrid.raster(prior,tables[slot],SkipperHybrid.BALANCED,100,Regional.DEFAULT_CUTOFF);
-        int[] result=prior.clone();byte[] after=before.clone();
-        Crimson.apply(reds,result,after,w,100);
-        assert !Arrays.equals(before,after);
-        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-            int i=y*w+x;
-            assert result[i]==Photo.palette[Vision.ink(after,i)];
-            if(x<w*11/20||x>=w*16/20)assert Vision.ink(before,i)==Vision.ink(after,i);
-        }
         System.out.println("Sage scene guards, warm/charcoal shadows, pale scene, memo, packing and override tests passed");
     }
 }
