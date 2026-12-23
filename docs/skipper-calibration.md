@@ -214,19 +214,22 @@ green/blue correction in a high-luminance low-chroma cyan corridor
 selector bytes and calibrated anchors.
 
 A scene with broad deep and medium blue, pale cyan illumination and sparse
-white glints can use a local black/blue pigment pair in genuinely blue
-shadows. Feather eligibility spatially and diffuse the actual quantization
-residual; do not limit violet/pink skin, edges with bright highlights or
-ordinary scenes to the pair. Do not add the ordered green screen to this
-scene. A further five-code local cyan lift is applied only to this scene;
-a stronger shared correction failed the existing flat-sky streak test. In the native 1200 × 1600 software proof, Balanced's composite score
-improves 62.82 → 63.42 (Official + vendor 65.16) and smoothness increases
-73.02 → 74.97 (Official 71.86). Source-relative CIELAB error in deep navy
-decreases 11.08 → 9.59, blue midtones 10.02 → 8.97, and pale cyan hair
-7.23 → 6.62. In dark navy, competing green ink dots fall 57,585 → 16,938;
-paper-white dots under source luma 64 fall 8 → 1, without suppressing actual
-highlights. Stronger global desaturation was rejected because the simulated
-blue was less faithful to the input. This remains a software proof, not a
-physical panel measurement.
+white glints gently projects genuinely blue shadows toward a lightness-
+matched mixture of the calibrated blue and black pigments. All six inks
+remain available in the diffuser, and dark interiors are protected from
+paper-white dots without clipping adjacent real glints. Forced two-ink
+choices were rejected after inspection because the displaced colour error
+could create reddish contours. The ordered green screen is off in this
+scene. Another bounded five-code local cyan lift applies only here; a
+stronger global correction failed the existing flat-sky streak test.
+
+In a native 1200 × 1600 software proof, the composite score improves
+62.82 → 63.35 (Official + vendor 65.16); smoothness increases 73.02 → 73.71
+(Official 71.86). Source-relative CIELAB error in deep navy decreases
+11.08 → 9.97, blue midtones 10.02 → 9.00 and cyan hair 7.23 → 6.61.
+Competing green ink dots in dark navy fall 57,585 → 31,091; paper-white
+dots under source luma 64 fall 8 → 0. Stronger desaturation was rejected
+because it was less faithful to the source blue. This remains a software
+proof, not a physical panel measurement.
 
 - New reviewed SHA-256: `a438216ba7e6f15abbf52bf8a4780a51e7d814994416a5c6164eb4e02513950f`

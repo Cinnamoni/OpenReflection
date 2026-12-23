@@ -62,12 +62,12 @@ final class SageSceneCheck {
                 assert nonBlack>0:"shadow crushed";
             }
             if(mode==SageScene.DEEP_OCEAN){
-                int black=0,blueInk=0,other=0;
+                int black=0,blueInk=0,other=0,white=0;
                 for(int y=20;y<h-20;y++)for(int x=20;x<w/4;x++){
                     int ink=Vision.ink(raw,y*w+x);
-                    if(ink==0)black++;else if(ink==4)blueInk++;else other++;
+                    if(ink==0)black++;else if(ink==4)blueInk++;else{other++;if(ink==1)white++;}
                 }
-                assert black>0&&blueInk>0&&other==0:"deep blue pair must preserve both tones: "+other;
+                assert black>0&&blueInk>0&&white==0&&other*10<black+blueInk:"deep blue projection must preserve tones without competing dots: "+other;
             }
             look.tableBrightness=10;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.tableBrightness=0;look.mode=SkipperHybrid.STRONGER;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();

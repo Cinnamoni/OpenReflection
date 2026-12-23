@@ -63,6 +63,18 @@ final class SkipperHybrid {
                 int extra=Math.round(5*m);
                 if(extra>0)mapped[i]=Ultra.rgb(R,Render.clip(G+extra),Render.clip(B+extra));
             }
+            if(sageScene==SageScene.DEEP_OCEAN){
+                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
+                int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
+                float l=Quality.luma(c),Y=(54*R+183*G+19*B)/256f;
+                float mask=ramp((b-r-20)/24f)*ramp((b-g-8)/17f)*ramp((g-r+3)/12f)*ramp((l-5)/16f)*ramp((90-l)/25f);
+                float anchorL=(54*panel.component(4,0)+183*panel.component(4,1)+19*panel.component(4,2))/256f;
+                float f=Math.max(0,Math.min(1,Y/Math.max(1,anchorL)));
+                float m=.65f*mask*strength/100;
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+(panel.component(4,0)*f-R)*m)),
+                    Render.clip(Math.round(G+(panel.component(4,1)*f-G)*m)),
+                    Render.clip(Math.round(B+(panel.component(4,2)*f-B)*m)));
+            }
             if(sageScene==SageScene.NAVY_DUSK){
                 int x=i%w,y=i/w,l=Quality.luma(source[i]);
                 float relief=0;
@@ -100,6 +112,21 @@ final class SkipperHybrid {
                 GuardedShadowRecovery.portraitScene(source,w)))
             GuardedShadowRecovery.correctSkin(source,mapped,w,scene,strength);
         boolean[] protect=shadowInterior(source,w);
+        if(sageScene==SageScene.DEEP_OCEAN){
+            // Saturated dark water is not a white glint. Keep genuine
+            // highlights or their immediate neighbourhood eligible.
+            for(int y=1;y<h-1;y++){
+                FrameTools.checkpoint(y);
+                for(int x=1;x<w-1;x++){
+                    int i=y*w+x,c=source[i];
+                    if(Quality.luma(c)>=80||SpectraRange.neutral(c))continue;
+                    int hi=0;
+                    for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)
+                        hi=Math.max(hi,Quality.luma(source[i+dy*w+dx]));
+                    if(hi<115)protect[i]=true;
+                }
+            }
+        }
         SkipperShadowLift.apply(source,mapped,w,strength,protect,sageScene==SageScene.ROSE_LIGHT);
         float[] row=new float[3*(w+2)],next=new float[row.length],rgb=new float[3],error=new float[3];
         float power=strength/100f;
@@ -129,19 +156,6 @@ final class SkipperHybrid {
                     }
                 }
                 int ink=panel.choose(key);
-                // In strongly blue underwater shadows the black/blue pair
-                // preserves the desired hue without isolated red/green dots.
-                // Feather the local eligibility, not the RGB source or
-                // quantization residual; violet and highlight edges remain
-                // free to use all six pigments.
-                if(sageScene==SageScene.DEEP_OCEAN){
-                    int sr=s>>16&255,sg=s>>8&255,sb=s&255,sl=Quality.luma(s);
-                    float mask=ramp((sb-sr-20)/22f)*ramp((sb-sg-8)/15f)*ramp((sg-sr+3)/12f)*ramp((100-sl)/30f);
-                    if(mask*power>Regional.GrayNoise.at(x+13,y+47)){
-                        float black=inkDistance(panel,rgb,0),blue=inkDistance(panel,rgb,4);
-                        ink=blue<black?4:0;
-                    }
-                }
                 if(SpectraRange.neutral(s)){
                     float light=(54*rgb[0]+183*rgb[1]+19*rgb[2])/256f;
                     if((s&0xffffff)==0)light=0;
@@ -230,11 +244,6 @@ final class SkipperHybrid {
         int r=c>>16&255,g=c>>8&255,b=c&255;
         int spread=Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b));
         return (Quality.luma(c)>=EXCLUDE_NEARBY?1:0)+(spread>2?CHROMA_FLAG:0);
-    }
-
-    private static float inkDistance(Panel panel,float[] rgb,int ink){
-        float r=rgb[0]-panel.component(ink,0),g=rgb[1]-panel.component(ink,1),b=rgb[2]-panel.component(ink,2);
-        return r*r+g*g+b*b;
     }
 
     // If white was the calibrated choice, pick the closest non-white ink
