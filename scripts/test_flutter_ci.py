@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: GPL-3.0-only
+import unittest
+from pathlib import Path
+from run_flutter_tests import Results, partition
+
+
+class FlutterCiTests(unittest.TestCase):
+    def test_partition_is_complete_deterministic_and_includes_new_tests(self):
+        files = ['test/help_test.dart', 'test/editor_test.dart', 'test/new_test.dart',
+                 'test/home_refinement_test.dart', 'test/nested/newer_test.dart']
+        first = partition(files, 3)
+        self.assertEqual(first, partition(list(reversed(files)), 3))
+        self.assertCountEqual([f for shard in first for f in shard], files)
+        self.assertTrue(all(first))
+
+    def test_invalid_partition(self):
+        for files, count in [(['a', 'a'], 2), (['a'], 2), (['a'], 0)]:
+            with self.subTest(files=files, count=count), self.assertRaises(ValueError):
+                partition(files, count)
+
+    def test_json_protocol_requires_every_regression_to_pass(self):
+        path = 'test/a_test.dart'
+        report = Results(Path.cwd(), [path])
+        report.event({'type': 'suite', 'suite': {'id': 1, 'path': path}})
+        for i, name in enumerate(['loading', 'original', 'future']):
+            report.event({'type': 'testStart', 'time': 1,
+                          'test': {'id': i, 'suiteID': 1, 'name': name}})
+            report.event({'type': 'testDone', 'time': 5, 'testID': i,
+                          'result': 'success', 'hidden': i == 0, 'skipped': False})
+        report.event({'type': 'done', 'success': True})
+        self.assertFalse(report.problems({path: ['original']}))
+        self.assertTrue(report.problems({path: ['original', 'missing']}))
+        self.assertEqual(sum(report.completed.values()), 2)
+
+    def test_skipped_and_failed_regressions_cannot_pass(self):
+        path = 'test/a_test.dart'
+        for result, skipped in [('success', True), ('failure', False)]:
+            report = Results(Path.cwd(), [path])
+            report.event({'type': 'suite', 'suite': {'id': 1, 'path': path}})
+            report.event({'type': 'testStart', 'time': 0,
+                          'test': {'id': 2, 'suiteID': 1, 'name': 'original'}})
+            report.event({'type': 'testDone', 'time': 5, 'testID': 2,
+                          'result': result, 'hidden': False, 'skipped': skipped})
+            report.event({'type': 'done', 'success': True})
+            self.assertTrue(report.problems({path: ['original']}))
+
+
+if __name__ == '__main__':
+    unittest.main()

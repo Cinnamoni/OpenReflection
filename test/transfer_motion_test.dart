@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'support/image_fixture.dart';
 import 'motion_frames.dart';
 
 Map<String, Object> state(String text, int percent,
@@ -63,8 +64,7 @@ void main() {
   testWidgets(
       'idle review has no redundant instructions; primary and stop actions are distinct',
       (tester) async {
-    final png = base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final png = onePixelPng();
     final send = Completer<Map<String, Object>>(),
         stop = Completer<Map<String, Object>>();
     int sends = 0, stops = 0;
@@ -145,8 +145,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final png = base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final png = onePixelPng();
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,
@@ -169,7 +168,7 @@ void main() {
   });
 
   testWidgets('Review shares the prepared image explicitly without starting or recording a transfer',(tester) async {
-    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final png=onePixelPng();
     final messages=<String>[];
     final share=Completer<bool>();
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -201,7 +200,7 @@ void main() {
 
   for(final hardware in <String?>['other',null]){
     testWidgets('Other mode shares only after a tap even with autoStart (hardware: $hardware)',(tester)async{
-      final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+      final png=onePixelPng();
       final calls=<String>[];
       final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -228,8 +227,7 @@ void main() {
 
   testWidgets('smoothly retargets acknowledged progress without overshoot',
       (tester) async {
-    final png = base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final png = onePixelPng();
     var current = state('Sending photo', 20);
     final messenger =
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -313,8 +311,7 @@ void main() {
     testWidgets(
         'transfer progress, retry and acceptance (reduced motion=$reducedMotion)',
         (tester) async {
-      final png = base64Decode(
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+      final png = onePixelPng();
       var current = state('Tap the NFC corner of your frame', -1);
       var sends = 0;
       final messenger =
@@ -397,8 +394,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       app.appearance.value = appearance;
       addTearDown(() => app.appearance.value = 'Dark');
-      final png = base64Decode(
-          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+      final png = onePixelPng();
       int sends = 0;
       var current = state('Tap the NFC corner of your frame', -1);
       final messenger =
@@ -451,7 +447,7 @@ void main() {
   }
   for(final conserve in [false,true]){
   testWidgets('Transfer cues NFC then traces the visible frame and glows after acceptance (conserve=$conserve)',(tester)async{
-    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final png=onePixelPng();
     var current=state('Tap the NFC corner of your frame',0);
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async=>current);
