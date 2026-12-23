@@ -413,3 +413,19 @@ one score in isolation. Existing deep sage and selected strong
 high-key or established muted-neutral renders are preserved where
 a convincing improvement was not established. These are simulated
 paper palette measurements, not physical-panel measurements.
+
+### Complementary gold and cyan daylight
+
+Extend the existing warm-gold ensemble diffuser only as a late fallback for
+mixed pale daylight, gold and warm material, with distinct blue and cyan
+populations. The thresholds use palette proportions, not subject, position,
+filename or artwork metadata. Bright mixed costumes and subdued interior
+material are both represented. Three independent illustrations (four native
+orientations) improve composite fidelity, and deep-shadow white pixels fall
+from 345 to zero in the four simulated renders; a dark festival lighting
+control remains on its established route. Native before/after blurred Lab
+error improves from 10.006 to 8.216 and 9.667 to 7.761 for the two orientations
+of the brightest scene, with strict flat-region coarse residual decreasing
+from 2.207 to 2.032 and 2.227 to 2.095. These are simulated paper-palette
+results; the vendor LUT and all external illustrations remain outside the
+repository.
