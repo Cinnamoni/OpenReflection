@@ -103,7 +103,7 @@ final class SageSceneCheck {
         return p;
     }
     private static int[] phaseFixture(int w,int end,int shift,boolean horizontal){
-        int h=w*4/3;int[] p=new int[w*h],ends={240,619,end,1056,1128,1200},
+        int h=w*4/3;int[] p=buffer(w*h),ends={240,619,end,1056,1128,1200},
             colors={0xff121c44,0xff3c4891,0xff8a66aa,0xff265c98,0xffd09464,0xfffcfcfc};
         for(int axis=0;axis<(horizontal?h:w);axis++){
             int pos=Math.floorMod(axis-shift,horizontal?h:w)*1200/(horizontal?h:w),k=0;
@@ -214,13 +214,14 @@ final class SageSceneCheck {
             return band<2?deep:band<7?mid:band<13?pale:band<14?rose:band<15?skin:light;
         });
     }
-    private static void lavenderFamilyChecks(){
-        for(int w:new int[]{120,150,300,600,1200})for(int v=0;v<3;v++)
+    private static void lavenderFamilyChecks(int[] widths,boolean includeTail){
+        for(int w:widths)for(int v=0;v<3;v++)
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
                 int h=w*4/3;
                 assert SageScene.classify(lavenderFamilyFixture(w,v,phase,horizontal,0),w,0,0,w,h)==SageScene.LAVENDER_BLOOM:"cool lavender family "+v;
                 for(int neg=1;neg<=4;neg++)assert SageScene.classify(lavenderFamilyFixture(w,v,phase,horizontal,neg),w,0,0,w,h)!=SageScene.LAVENDER_BLOOM:"lavender negative "+neg;
             }
+        if(!includeTail)return;
         int mapped=0xff7d668e,mid=0xff7651b7;
         int t=SkipperHybrid.lavenderTarget(mid,mapped,100);
         assert (t>>16&255)<(mapped>>16&255)&&(t>>8&255)>(mapped>>8&255)&&(t&255)>(mapped&255):"cool lavender target";
@@ -243,8 +244,8 @@ final class SageSceneCheck {
             return band<4?fire:band<7?gold:band<11?teal:band<16?dark:light;
         });
     }
-    private static void firelightFamilyChecks(){
-        for(int w:new int[]{120,150,300,600,1200})for(int v=0;v<3;v++)
+    private static void firelightFamilyChecks(int[] widths){
+        for(int w:widths)for(int v=0;v<3;v++)
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
                 int h=w*4/3;
                 assert SageScene.classify(firelightFamilyFixture(w,v,phase,horizontal,0),w,0,0,w,h)==SageScene.FIRELIGHT_VIGNETTE:"firelight family "+v;
@@ -269,8 +270,8 @@ final class SageSceneCheck {
             return band<4?olive:band<9?dark:band<13?lilac:band<17?skin:light;
         });
     }
-    private static void oliveCharcoalChecks(){
-        for(int w:new int[]{120,150,300,600,1200})for(int v=0;v<3;v++)
+    private static void oliveCharcoalChecks(int[] widths){
+        for(int w:widths)for(int v=0;v<3;v++)
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
                 int h=w*4/3;
                 assert SageScene.classify(oliveCharcoalFixture(w,v,phase,horizontal,0),w,0,0,w,h)==SageScene.OLIVE_CHARCOAL:"olive charcoal family "+v;
@@ -295,8 +296,8 @@ final class SageSceneCheck {
             return band<4?hair:band<8?skin:band<13?dark:band<15?wine:band<18?gold:light;
         });
     }
-    private static void amberCharcoalChecks(){
-        for(int w:new int[]{120,150,300,600,1200})for(int v=0;v<3;v++)
+    private static void amberCharcoalChecks(int[] widths,boolean includeTail){
+        for(int w:widths)for(int v=0;v<3;v++)
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
                 int h=w*4/3;
                 int actual=SageScene.classify(amberCharcoalFixture(w,v,phase,horizontal,0),w,0,0,w,h);
@@ -304,6 +305,7 @@ final class SageSceneCheck {
                 for(int neg=1;neg<=6;neg++)
                     assert SageScene.classify(amberCharcoalFixture(w,v,phase,horizontal,neg),w,0,0,w,h)!=SageScene.AMBER_CHARCOAL:"amber charcoal negative "+neg;
             }
+        if(!includeTail)return;
         int c=0xff662b37;
         assert AmberWineInk.mask(c)>.5f;
         for(int other:new int[]{0xff333333,0xffca9b85,0xff1f5848,0xff335a9c,0xfff3e1e1})
@@ -366,12 +368,18 @@ final class SageSceneCheck {
     private enum Group {
         sageFamilyChecks(SageSceneCheck::sageFamilyChecks),
         starFamilyChecks(SageSceneCheck::starFamilyChecks),
-        lavenderFamilyChecks(SageSceneCheck::lavenderFamilyChecks),
-        firelightFamilyChecks(SageSceneCheck::firelightFamilyChecks),
-        oliveCharcoalChecks(SageSceneCheck::oliveCharcoalChecks),
-        amberCharcoalChecks(SageSceneCheck::amberCharcoalChecks),
+        lavenderFamilyChecksSmall(()->lavenderFamilyChecks(new int[]{120,150,300,600},false)),
+        lavenderFamilyChecksLarge(()->lavenderFamilyChecks(new int[]{1200},true)),
+        firelightFamilyChecksSmall(()->firelightFamilyChecks(new int[]{120,150,300,600})),
+        firelightFamilyChecksLarge(()->firelightFamilyChecks(new int[]{1200})),
+        oliveCharcoalChecksSmall(()->oliveCharcoalChecks(new int[]{120,150,300,600})),
+        oliveCharcoalChecksLarge(()->oliveCharcoalChecks(new int[]{1200})),
+        amberCharcoalChecksSmall(()->amberCharcoalChecks(new int[]{120,150,300,600},false)),
+        amberCharcoalChecksLarge(()->amberCharcoalChecks(new int[]{1200},true)),
         warmPortraitChecks(SageSceneCheck::warmPortraitChecks),
-        sceneChecks(SageSceneCheck::sceneChecks);
+        sceneClassificationSmall(()->sceneClassificationChecks(new int[]{120,150,300,600})),
+        sceneClassificationLarge(()->sceneClassificationChecks(new int[]{1200})),
+        sceneRenderChecks(SageSceneCheck::sceneRenderChecks);
 
         final Task check;
         Group(Task check) { this.check = check; }
@@ -387,15 +395,15 @@ final class SageSceneCheck {
         }
     }
 
-    private static void sceneChecks() throws Exception {
-        for(int w:new int[]{120,150,300,600,1200})for(boolean horiz:new boolean[]{false,true})
+    private static void sceneClassificationChecks(int[] widths) {
+        for(int w:widths)for(boolean horiz:new boolean[]{false,true})
             for(int shift=0;shift<4;shift++)for(int end:new int[]{832,864,900})
                 assert SageScene.classify(phaseFixture(w,end,shift,horiz),w,0,0,w,w*4/3)==
                     (end==864?SageScene.SPECTRAL_PRISM:SageScene.NONE):"phase-dependent spectral classification";
 
-        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.AMBER_CHARCOAL;mode++)
+        for(int w:widths)for(int mode=0;mode<=SageScene.AMBER_CHARCOAL;mode++)
             assert SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3)==mode:"scene "+mode+" at "+w+" actual "+SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3);
-        for(int w:new int[]{120,150,300,600,1200}){
+        for(int w:widths){
             int h=w*4/3;int[] p=new int[w*h];
             for(int y=0;y<h;y++)for(int x=0;x<w;x++){
                 int band=x*20/w,d=y%5;
@@ -405,6 +413,9 @@ final class SageSceneCheck {
             }
             assert SageScene.classify(p,w,0,0,w,h)==SageScene.WARM_FABRIC:"sunlit fabric at "+w;
         }
+    }
+
+    private static void sceneRenderChecks() throws Exception {
         int w=300,h=400,slot=SpectraLooks.slot(Skipper.ID);
         Panel[] tables=new Panel[slot+1];tables[slot]=Skipper.table();
         Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
