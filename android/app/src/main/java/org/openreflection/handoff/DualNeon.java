@@ -117,12 +117,18 @@ final class DualNeon {
     }
     private static int hash(int x,int y,int k){int z=x*374761393+y*668265263+k*(int)2246822519L;z=(z^(z>>>13))*1274126177;return z^(z>>>16);}
     static void apply(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel){
+        apply(source,pixels,raw,w,strength,panel,false);
+    }
+    static void applyCyan(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel){
+        apply(source,pixels,raw,w,strength,panel,true);
+    }
+    private static void apply(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel,boolean cyanOnly){
         int h=source.length/w;float[] row=new float[(w+2)*6],next=new float[row.length],p=new float[6];
         for(int y=0;y<h;y++){
             FrameTools.checkpoint(y);int dir=(y&1)==0?1:-1;
             for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,c=source[i],base=Vision.ink(raw,i),q=(x+1)*6;
-                float cyan=mask(c,false),magenta=mask(c,true),fade=Math.max(cyan,magenta)*strength/100f;
+                float cyan=mask(c,false),magenta=cyanOnly?0:mask(c,true),fade=Math.max(cyan,magenta)*strength/100f;
                 Arrays.fill(p,0);
                 if(fade>0){
                     boolean mag=magenta>cyan;int[] ids=mag?MAGENTA:CYAN;
