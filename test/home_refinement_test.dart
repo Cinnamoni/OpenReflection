@@ -1948,4 +1948,57 @@ void main(){
     expect(position().pixels,closeTo((40~/geom.crossAxisCount+.1)*stride,1));
     expect(tester.takeException(),isNull);
   });
+  testWidgets('Manage bulk selection respects the current listed scope',(tester)async{
+    size(tester,const Size(393,851));mock(count:90,removeProjectSucceeds:true,customTags:{
+      'a':{'name':'Sunflower study','album':'Trip'},
+      for(var i=80;i<90;i++)'p$i':{'name':'Illustration ${i+1}','album':'Trip'},
+    });
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    final grid=find.byKey(const ValueKey('manage-project-grid'));
+    Finder image(String id)=>find.descendant(of:find.byKey(ValueKey('manage-project-$id')),matching:find.byType(Image));
+    final all=find.byTooltip('Select all listed projects');
+    expect(all,findsNothing);
+    await tester.longPress(image('a'));await tester.pumpAndSettle();
+    await tester.tap(all);await tester.pumpAndSettle();
+    expect(find.text('24 selected'),findsOneWidget);
+    expect(tester.widget<IconButton>(find.byKey(const ValueKey('manage-select-listed'))).onPressed,isNull);
+    expect(calls.where((c)=>c.method=='removeProject'),isEmpty);
+    await tester.tap(find.byTooltip('Delete selected'));await tester.pumpAndSettle();
+    expect(find.text('Delete 24 projects?'),findsOneWidget);
+    await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='removeProject'),isEmpty);
+    await tester.tap(find.byTooltip('Clear selection'));await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilterChip,'Trip'));await tester.pumpAndSettle();
+    expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,11);
+    await tester.longPress(image('a'));await tester.pumpAndSettle();
+    await tester.tap(all);await tester.pumpAndSettle();
+    expect(find.text('11 selected'),findsOneWidget);
+    await tester.tap(find.byTooltip('Delete selected'));await tester.pumpAndSettle();
+    expect(find.text('Delete 11 projects?'),findsOneWidget);
+    await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='removeProject').map((c)=>c.arguments).toSet(),
+      {'a',for(var i=80;i<90;i++)'p$i'});
+    expect(find.text('24 / 79 projects'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Manage bulk selection is accessible on a narrow large-text phone',(tester)async{
+    size(tester,const Size(320,780),scale:1.8);mock(count:30);
+    app.main();await tester.pumpAndSettle();
+    final manage=find.text('Manage');
+    await tester.ensureVisible(manage);await tester.pumpAndSettle();
+    await tester.tap(manage.hitTestable());await tester.pumpAndSettle();
+    final artwork=find.descendant(of:find.byKey(const ValueKey('manage-project-a')),matching:find.byType(Image));
+    await tester.ensureVisible(artwork);await tester.longPress(artwork);await tester.pumpAndSettle();
+    final all=find.byTooltip('Select all listed projects');
+    expect(all.hitTestable(),findsOneWidget);
+    expect(tester.getSize(find.byKey(const ValueKey('manage-select-listed'))).shortestSide,greaterThanOrEqualTo(48));
+    await tester.tap(all);await tester.pumpAndSettle();
+    expect(find.text('24 selected'),findsOneWidget);
+    expect(find.byTooltip('Clear selection').hitTestable(),findsOneWidget);
+    expect(find.byTooltip('Delete selected').hitTestable(),findsOneWidget);
+    expect(calls.where((c)=>c.method=='removeProject'),isEmpty);
+    expect(tester.takeException(),isNull);
+  });
 }

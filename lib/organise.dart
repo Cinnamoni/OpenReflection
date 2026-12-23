@@ -285,10 +285,19 @@ class _ProjectsPageState extends State<_ProjectsPage>{
       leading:selecting?IconButton(key:const ValueKey('manage-clear-selection'),
         tooltip:tr('Clear selection'),onPressed:locked?null:clearSelection,icon:const Icon(Icons.close_rounded)):null,
       title:selecting?Text(trFormat('{count} selected',{'count':marked.length}),
-        key:const ValueKey('manage-selected-count')):
+        key:const ValueKey('manage-selected-count'),maxLines:1,overflow:TextOverflow.ellipsis):
         Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
-      actions:[if(selecting)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline))
-        else if(rows.isNotEmpty)_LibraryBackToTop(key:const ValueKey('manage-back-to-top'),scroll:gridScroll,enabled:!locked)]),
+      actions:[if(selecting)...[
+        // Filters are locked in selection mode, so this adds exactly the
+        // currently listed scope (Recent, All, or the filtered results).
+        // The separate Delete action still asks for the exact count.
+        IconButton(key:const ValueKey('manage-select-listed'),
+          tooltip:tr('Select all listed projects'),
+          onPressed:locked||rows.every((row)=>marked.contains(row[0]))?null:
+            ()=>setState(()=>marked.addAll(rows.map((row)=>row[0] as String))),
+          icon:const Icon(Icons.select_all_rounded)),
+        IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline)),
+        ]else if(rows.isNotEmpty)_LibraryBackToTop(key:const ValueKey('manage-back-to-top'),scroll:gridScroll,enabled:!locked)]),
       body:SafeArea(child:Column(children:[
         if(locked&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:2),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(
