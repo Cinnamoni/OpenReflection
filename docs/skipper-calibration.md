@@ -688,3 +688,30 @@ Stronger relief or adjacent-ink penalties reduced smoothness, so use
 the bounded compromise. No bundled LUT, selector or vendor entries
 were changed. This remains a software proof, not a physical color
 measurement.
+
+## Luminous violet textiles and cyan trails
+
+Skipper Balanced keeps the familiar six inks for mixed mid-key scenes
+with luminous violet and cyan, warm skin, dark violet hair and blue
+shadows. The local source-referred opponent mixture uses the independent
+paper-preview red/blue and green/blue anchors; black and paper preserve
+tonal variation. Fractional serpentine diffusion feathers into ordinary
+calibrated diffusion. Cool shadows retain black and colour instead of
+white points, while fine garment lines and warm facial regions keep
+their calibrated edge and ink treatment. No new profile or vendor LUT
+entries are added.
+
+The software simulation of a festival portrait improved composite
+fidelity from 64.77 to 67.11 (Official + vendor 64.99) and smoothness
+from 67.40 to 68.60 (Official 67.36). The selected violet textile, pink
+light and cyan light hue errors fell from 25.7°, 52.1° and 33.0° to
+1.6°, 2.4° and 7.2° respectively; deep paper-white dots fell from 16 to
+zero. The six-ink gamut still cannot reproduce emissive magenta or cyan
+at their original saturation. Values describe simulated ink patterns,
+not physical panel readings.
+
+Classifier sampling now stratifies horizontal and vertical subpixel
+phases with the same sample count. A narrow spectral-violet confidence
+margin prevents the previous near-threshold false trigger. Positive and
+negative synthetic fixtures cover five image sizes, both orientations
+and four cyclic shifts. The independent LUT remains unchanged.
