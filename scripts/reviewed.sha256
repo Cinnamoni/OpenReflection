@@ -18,4 +18,4 @@ f4d918873344526edbda0bd9ab656e1a5b054736629dc878d13d935225e54291  android/app/sr
 76df8dd5b3ce9416c09604a9380c146888c9c8f6eefea3aaf6bdb324a710fb55  android/app/src/main/java/org/openreflection/handoff/ReleaseUpdater.java
 40e1c15cf05912de0f3b3d5bb60eebe27b6cb8b795b66e84a0f5583f6f26a38b  android/app/src/main/java/org/openreflection/handoff/UpdatePolicy.java
 491f7dc7f7097f9aafecfab4be5e7b024739dd220ec03470ded6212a8ccd4158  android/app/src/main/java/org/openreflection/handoff/ReleaseCredentials.java
-61f69f76d945a975c141bb3e82247c710131dcbe852363ce5ee91d26da874ae3  android/app/src/main/resources/org/openreflection/handoff/skipper.bin
+56c74fbc4816d0ad4dc0d2e74f4ec5d0f5e358ce5a254170bdc13066e457cb7e  android/app/src/main/resources/org/openreflection/handoff/skipper.bin

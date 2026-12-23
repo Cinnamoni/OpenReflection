@@ -434,3 +434,31 @@ were also inspected at viewing distance, with no visible shadow loss.
 These are software proof measurements, not a physical panel reading.
 
 - Reviewed SHA-256: `61f69f76d945a975c141bb3e82247c710131dcbe852363ce5ee91d26da874ae3`
+
+### Dark forest canopy and wildflower texture refinement
+
+The wildflower-forest scene gate requires extensive olive and green
+leaves, dark blue-green canopy, deep shadows and bright highlights,
+after all earlier scene gates. In this high-detail scene the ordered
+green screen and flat-only jitter are bypassed, using serpentine
+Floyd–Steinberg diffusion instead. Feathered source masks deepen
+cool forest shadows and expand leaf tonal separation around the
+midtones, preserving the blue and pink flowers and pale petals.
+Dark paper protection and cool-shadow recovery keep the shade clean.
+
+The independent `scripts/tune-skipper-forest-canopy.py` changes 3,728
+dark green target grid nodes by at most four code values, with
+smooth bounds preserving neutral nodes, pigment anchors, header
+and selectors. It is distinct from the brighter sage correction.
+
+Native software proof composite 64.65 → 68.79 (Official 67.79);
+smoothness 70.26 → 72.43 (Official 72.73). In dark source pixels
+(luma <65), white dots fall 79 → 0 and green dots 224,105 → 125,104.
+The source's cool canopy hue and green leaf detail are retained rather
+than turning the forest indiscriminately brown, as in the reference
+proof. All 42 previous native composite scores remain within −0.081
+to +0.225, and no earlier scene classification changes. The lowest
+scoring prior portrait was visually inspected without loss of detail.
+This is a software simulation, not a physical panel reading.
+
+- Reviewed SHA-256: `56c74fbc4816d0ad4dc0d2e74f4ec5d0f5e358ce5a254170bdc13066e457cb7e`
