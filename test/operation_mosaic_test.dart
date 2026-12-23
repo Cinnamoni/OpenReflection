@@ -27,6 +27,88 @@ Future<Uint8List> pixels(WidgetTester tester, Key key) async =>
     }))!;
 
 void main() {
+  test('Auto tile flip eases out without changing its stagger or end', () {
+    expect(app.MosaicPlan.flip(0, 0), 0);
+    expect(app.MosaicPlan.flip(0, 155), closeTo(.875, 1e-9));
+    expect(app.MosaicPlan.flip(0, 310), 1);
+    expect(app.MosaicPlan.flip(99, 324), 0);
+    expect(app.MosaicPlan.flip(99, 634), 1);
+  });
+
+  testWidgets('Auto eases toward confirmed progress and retargets without jumping',
+      (tester) async {
+    late StateSetter update;
+    late Animation<double> progress;
+    var target = 0.0;
+    var run = 1;
+    var active = true, reduced = false;
+    await tester.pumpWidget(MaterialApp(home: StatefulBuilder(
+      builder: (context, setState) {
+        update = setState;
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
+          child: app.AutoProgressMotion(active: active, run: run,
+            fraction: target, conserve: false,
+            expectedInterval: const Duration(milliseconds: 480),
+            builder: (context, motion) {
+              progress = motion.progress;
+              return motion.bar(label: 'Auto progress');
+            }));
+      },
+    )));
+    update(() => target = .2);
+    await tester.pump();
+    await pumpMotion(tester, 120);
+    final first = progress.value;
+    expect(first, closeTo(.2 * (1 - .75 * .75 * .75), .002));
+    await pumpMotion(tester, 120);
+    final midpoint = progress.value;
+    expect(midpoint, closeTo(.175, .002));
+    expect(midpoint - first, lessThan(first));
+    await pumpMotion(tester, 120);
+    expect(progress.value - midpoint, lessThan(midpoint - first));
+
+    final before = progress.value;
+    update(() => target = .4);
+    await tester.pump();
+    expect(progress.value, closeTo(before, .002));
+    for (var i = 0; i < 12; i++) {
+      final previous = progress.value;
+      await pumpMotion(tester, 40);
+      expect(progress.value, inInclusiveRange(previous, .4));
+    }
+    expect(progress.value, closeTo(.4, .001));
+    // Native Auto reports can arrive in uneven bursts, then hold.
+    for (final event in [(fraction: .45, frames: 2),
+                         (fraction: .52, frames: 6),
+                         (fraction: .54, frames: 1),
+                         (fraction: .58, frames: 3)]) {
+      final start = progress.value;
+      update(() => target = event.fraction);
+      await tester.pump();
+      expect(progress.value, closeTo(start, .002));
+      for (var frame = 0; frame < event.frames; frame++) {
+        final prior = progress.value;
+        await pumpMotion(tester, 40);
+        expect(progress.value, inInclusiveRange(prior, target));
+      }
+    }
+    await pumpMotion(tester, 600);
+    expect(progress.value, closeTo(.58, .001));
+    await pumpMotion(tester, 1000);
+    expect(progress.value, closeTo(.58, .001));
+    update(() {reduced = true; target = .6;});
+    await tester.pump();
+    expect(progress.value, .6);
+    update(() {active = false;});
+    await tester.pump();
+    expect(progress.value, 0);
+    update(() {reduced = false; active = true; run++; target = 0;});
+    await tester.pump();
+    expect(progress.value, 0);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('One reported percent has visible flight frames before landing',
       (tester) async {
     const shot = ValueKey('mosaic-visual-test');
@@ -169,3 +251,4 @@ void main() {
     expect(finished, 1);
   });
 }
+

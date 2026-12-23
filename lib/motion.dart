@@ -150,18 +150,19 @@ class _SweepClock {
   }
 }
 
-// One persistent ticker per bar. Integrate a trapezoidal velocity profile
-// with short ramps and a steady middle. Retargeting keeps the instantaneous
-// velocity, including when the next batch arrives during either ramp.
+// One persistent ticker per bar. Transfer preserves its trapezoidal velocity
+// profile; Auto uses a cubic ease-out from the last displayed position to
+// each confirmed target. Neither predicts unreported progress.
 class _ConfirmedProgress {
   final AnimationController animation;
+  final bool easeOut;
   late final Ticker _ticker;
   Duration _last = Duration.zero;
   int _elapsed = 0, _duration = 1;
   double _from = 0, _target = 0, _speed = 0, _entry = 0, _cruise = 0;
   double _ramp = 0;
 
-  _ConfirmedProgress(TickerProvider vsync)
+  _ConfirmedProgress(TickerProvider vsync, {this.easeOut = false})
       : animation = AnimationController(vsync: vsync) {
     _ticker = vsync.createTicker(_tick);
   }
@@ -209,6 +210,12 @@ class _ConfirmedProgress {
       return;
     }
     final t = _elapsed.toDouble();
+    if (easeOut) {
+      final remaining = 1 - t / _duration;
+      final value = _target - (_target - _from) * remaining * remaining * remaining;
+      animation.value = value.clamp(animation.value, _target).toDouble();
+      return;
+    }
     final left = _duration - t;
     double value;
     if (t < _ramp) {
@@ -485,7 +492,7 @@ class AutoProgressMotion extends StatefulWidget {
 
 class _AutoProgressMotionState extends State<AutoProgressMotion>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  late final reveal = _ConfirmedProgress(this);
+  late final reveal = _ConfirmedProgress(this, easeOut: true);
   late final sweepClock = _SweepClock(this);
   Animation<double> get flow => sweepClock.animation;
   bool foreground = true, motionEnabled = true;
@@ -556,3 +563,4 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
       AutoProgressVisuals(reveal.animation,flow,animate,widget.fraction==null,
           progressMotion,widget.conserve));
 }
+

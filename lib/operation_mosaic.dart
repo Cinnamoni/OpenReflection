@@ -17,8 +17,12 @@ abstract final class MosaicPlan {
   }
 
   // A diagonal wave, with a short overlap between neighbouring flips.
-  static double flip(int cell, double ms) =>
-      ((ms - (cell % 10 + cell ~/ 10) * 18) / 310).clamp(0.0, 1.0).toDouble();
+  static double flip(int cell, double ms) {
+    final t = ((ms - (cell % 10 + cell ~/ 10) * 18) / 310)
+        .clamp(0.0, 1.0).toDouble();
+    final remaining = 1 - t;
+    return 1 - remaining * remaining * remaining;
+  }
   static const flipEnd = 634.0;
   static const end = 1050.0;
 }
@@ -268,7 +272,7 @@ class MosaicTilePainter extends CustomPainter {
       if (scene.reveal >= 0) {
         // Open the reverse face directly onto the live texture or Image.
         // No GPU readback, extra image decode or 100 separate image widgets.
-        final angle = math.pi * Curves.easeInOutSine.transform(t);
+        final angle = math.pi * t;
         final width = math.cos(angle);
         if (width < 0) {
           final gap = rect.width * (1 + width) / 2;
@@ -422,7 +426,9 @@ class MosaicFlightPainter extends CustomPainter {
     final outside = target + dir * distance;
     final a = target + (dir * .27 + normal * plan.bendA) * distance;
     final b = target + (dir * .72 + normal * plan.bendB) * distance;
-    final u = leaving ? t * (.6 + .4 * t) : (1 - t) * (1 - .55 * t);
+    // Arrivals decelerate to a gentle stop at the tile; departures still
+    // accelerate out of the frame after a successful reveal.
+    final u = leaving ? t * (.6 + .4 * t) : (1 - t) * (1 - t);
     final tangent = _CrystalFlight._tangent(target, a, b, outside, u);
     final point = _CrystalFlight._curve(target, a, b, outside, u) +
         normal *
@@ -442,3 +448,4 @@ class MosaicFlightPainter extends CustomPainter {
       flightRegion != null || old.flightRegion != flightRegion ||
       old.scene != scene || old.anchor != anchor || old.flightCanvas != flightCanvas;
 }
+
