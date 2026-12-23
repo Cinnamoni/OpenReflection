@@ -758,3 +758,28 @@ from 16.4° to 0.1° and unwanted deep green dots from 83,466 to 8,340.
 Intended blue detail remains visible: original saturated blue still
 exceeds the six-ink gamut. These are native software simulations, not
 physical panel measurements.
+
+## Crimson winter fabric, warm blush and neutral folds
+
+A source gate distinguishes scenes containing crimson clothing, warm
+backgrounds, pale violet/pink and broad dark neutral fabric. Balanced
+keeps Anime preparation, uses calibrated serpentine diffusion with
+source-local shadow and highlight control, and bypasses the broad green
+screen and generic shadow lift for this route. This prevents muddy
+olive patches while retaining the red fabric recipe. A feathered
+violet fraction restores hair hue and a bounded light-warm blush
+adjustment preserves facial contrast; the final shadow guard prevents
+paper-white from returning after the fractional pass. The shared
+independent Skipper LUT is unchanged.
+
+In a winter portrait simulation, composite fidelity rose from 69.17
+to 70.98 (Official + vendor 69.87), smoothness from 70.42 to 72.65
+(Official 70.00), and deep paper-white dots fell from 35 to zero.
+The selected skirt hue error fell from 45.5° to 0.2° (Official 17.1°);
+green dots in that mask fell from 47,785 to 16,761 and mean L* from
+29.8 to 25.1 (source 17.1, Official 28.5). Hair hue error fell from
+24.0° to 12.0° (Official 20.6°), skin hue from 10.0° to 6.1°, and
+skin/blush separation retained source-like contrast (sampled ΔE 18.95
+vs source 18.58, old 18.73, Official 19.19). The sweater retains red
+hue accuracy (3.5° vs Official 6.7°). These are native simulated ink
+patterns, not physical panel measurements.
