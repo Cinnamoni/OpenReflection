@@ -50,6 +50,19 @@ final class SkipperHybrid {
             if((diffusedLight||sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL)&&Quality.luma(source[i])>=247&&
                 Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
             mapped[i]=panel.linearCameraTarget(source[i]);
+            // Extend the modest shared cyan correction only in the
+            // diagnosed underwater scene. A globally stronger lift
+            // was rejected by the flat-sky streak regression.
+            if(sageScene==SageScene.DEEP_OCEAN){
+                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
+                float y=(54*r+183*g+19*b)/256f;
+                int span=Cartoon.spread(r,g,b);
+                float m=ramp((g-r-4)/12f)*ramp((b-r-8)/15f)*ramp((35-(b-g))/16f)
+                    *ramp((y-132)/25f)*ramp((255-y)/19f)*ramp((105-span)/30f)*strength/100f;
+                int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
+                int extra=Math.round(5*m);
+                if(extra>0)mapped[i]=Ultra.rgb(R,Render.clip(G+extra),Render.clip(B+extra));
+            }
             if(sageScene==SageScene.NAVY_DUSK){
                 int x=i%w,y=i/w,l=Quality.luma(source[i]);
                 float relief=0;
@@ -116,6 +129,19 @@ final class SkipperHybrid {
                     }
                 }
                 int ink=panel.choose(key);
+                // In strongly blue underwater shadows the black/blue pair
+                // preserves the desired hue without isolated red/green dots.
+                // Feather the local eligibility, not the RGB source or
+                // quantization residual; violet and highlight edges remain
+                // free to use all six pigments.
+                if(sageScene==SageScene.DEEP_OCEAN){
+                    int sr=s>>16&255,sg=s>>8&255,sb=s&255,sl=Quality.luma(s);
+                    float mask=ramp((sb-sr-20)/22f)*ramp((sb-sg-8)/15f)*ramp((sg-sr+3)/12f)*ramp((100-sl)/30f);
+                    if(mask*power>Regional.GrayNoise.at(x+13,y+47)){
+                        float black=inkDistance(panel,rgb,0),blue=inkDistance(panel,rgb,4);
+                        ink=blue<black?4:0;
+                    }
+                }
                 if(SpectraRange.neutral(s)){
                     float light=(54*rgb[0]+183*rgb[1]+19*rgb[2])/256f;
                     if((s&0xffffff)==0)light=0;
@@ -150,12 +176,13 @@ final class SkipperHybrid {
             // Muted daylight scenes looked smoother with ordinary diffusion
             // rather than the ordered green-screen pass. Do not remove it
             // from ordinary scenes or the stronger-fill mode. A broad sage
-            // scene, golden city or violet starlight illustration uses diffusion alone
+            // scene, golden city, underwater or violet starlight illustration
+            // uses diffusion alone
             // to avoid mottling and olive patches.
             if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK||sageScene==SageScene.PASTEL_LANDSCAPE))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
-            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY)?1:scene;
+            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN)?1:scene;
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
         }
@@ -203,6 +230,11 @@ final class SkipperHybrid {
         int r=c>>16&255,g=c>>8&255,b=c&255;
         int spread=Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b));
         return (Quality.luma(c)>=EXCLUDE_NEARBY?1:0)+(spread>2?CHROMA_FLAG:0);
+    }
+
+    private static float inkDistance(Panel panel,float[] rgb,int ink){
+        float r=rgb[0]-panel.component(ink,0),g=rgb[1]-panel.component(ink,1),b=rgb[2]-panel.component(ink,2);
+        return r*r+g*g+b*b;
     }
 
     // If white was the calibrated choice, pick the closest non-white ink
