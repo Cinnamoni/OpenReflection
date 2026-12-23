@@ -432,7 +432,7 @@ final class SageScene {
             if(lowKeyBlue*100L>=30L*total&&lowKeyTeal*100L>=25L*total&&
                 neutralVignette*100L>=14L*total&&nightBright*100L>=5L*total&&
                 nightBright*100L<20L*total&&crewViolet*100L>=4L*total&&
-                nightWarm*100L<5L*total)return blueNeutralLight()?MUTED_NEUTRAL:COOL_SPECTRAL;
+                nightWarm*100L<5L*total)return blueNeutralLight()&&paleNeutral*100L>=22L*total?MUTED_NEUTRAL:COOL_SPECTRAL;
             // Gold-dominant warm lighting with real deep neutral folds and red
             // accents. Protect muted olive/sage material; broad gold surfaces need spectral
             // targets and preservation of warm reflected light.
