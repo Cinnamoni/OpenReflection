@@ -12,7 +12,9 @@ final class SageSceneCheck {
             int sage=Ultra.rgb(124+d,139+d,119+d);
             int pale=Ultra.rgb(177+d,188+d,171+d);
             int white=0xfffcfcfc;
-            if(mode==SageScene.TEAL_STARFIELD)
+            if(mode==SageScene.LAVENDER_BLOOM)
+                p[y*w+x]=band<2?Ultra.rgb(39+d,26+d,69+d):band<7?Ultra.rgb(124+d,86+d,184+d):band<13?Ultra.rgb(195+d,169+d,220+d):band<14?Ultra.rgb(162+d,111+d,140+d):band<15?Ultra.rgb(206+d,167+d,145+d):white;
+            else if(mode==SageScene.TEAL_STARFIELD)
                 p[y*w+x]=band<7?Ultra.rgb(18+d,18+d,20+d):band<13?Ultra.rgb(32+d,52+d,61+d):band<17?Ultra.rgb(65+d,145+d,168+d):band<19?Ultra.rgb(40+d,95+d,130+d):white;
             else if(mode==SageScene.SKY_CREW)
                 p[y*w+x]=band<5?Ultra.rgb(60+d,120+d,190+d):band<8?Ultra.rgb(128+d,92+d,154+d):band<10?Ultra.rgb(204+d,146+d,169+d):band<13?Ultra.rgb(215+d,166+d,135+d):band<17?Ultra.rgb(34+d,57+d,99+d):band<18?Ultra.rgb(35+d,31+d,33+d):white;
@@ -184,6 +186,35 @@ final class SageSceneCheck {
                 for(int neg=1;neg<=2;neg++)assert SageScene.classify(starFamilyFixture(w,variation,phase,horizontal,neg),w,0,0,w,h)!=SageScene.TEAL_STARFIELD:"star family negative "+neg;
             }
     }
+    private static int[] lavenderFamilyFixture(int w,int v,int phase,boolean horizontal,int negative){
+        int h=w*4/3;int[] p=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int size=horizontal?h:w,axis=horizontal?y:x,band=(axis+phase)%size*20/size,d=(x+y)%3;
+            int deep=Ultra.rgb(35+d,24+d,65+d),mid=Ultra.rgb(112+v*10+d,76+v*12+d,170+v*8+d);
+            int pale=Ultra.rgb(191+v*5+d,160+v*9+d,222+v*5+d),rose=Ultra.rgb(160+d,110+d,140+d);
+            int skin=Ultra.rgb(206+d,167+d,145+d),light=0xfff8f8f8;
+            if(negative==1){mid=Ultra.rgb(190+d,111+d,132+d);pale=Ultra.rgb(221+d,168+d,195+d);}
+            if(negative==2){mid=Ultra.rgb(120+d,120+d,120+d);pale=Ultra.rgb(180+d,180+d,180+d);}
+            if(negative==3)light=0xff909090;
+            if(negative==4)mid=Ultra.rgb(194+d,112+d,61+d);
+            if(negative==4)pale=Ultra.rgb(218+d,181+d,125+d);
+            p[y*w+x]=band<2?deep:band<7?mid:band<13?pale:band<14?rose:band<15?skin:light;
+        }return p;
+    }
+    private static void lavenderFamilyChecks(){
+        for(int w:new int[]{120,150,300,600,1200})for(int v=0;v<3;v++)
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                int h=w*4/3;
+                assert SageScene.classify(lavenderFamilyFixture(w,v,phase,horizontal,0),w,0,0,w,h)==SageScene.LAVENDER_BLOOM:"cool lavender family "+v;
+                for(int neg=1;neg<=4;neg++)assert SageScene.classify(lavenderFamilyFixture(w,v,phase,horizontal,neg),w,0,0,w,h)!=SageScene.LAVENDER_BLOOM:"lavender negative "+neg;
+            }
+        int mapped=0xff7d668e,mid=0xff7651b7;
+        int t=SkipperHybrid.lavenderTarget(mid,mapped,100);
+        assert (t>>16&255)<(mapped>>16&255)&&(t>>8&255)>(mapped>>8&255)&&(t&255)>(mapped&255):"cool lavender target";
+        assert SkipperHybrid.lavenderTarget(mid,mapped,0)==mapped:"zero strength";
+        for(int c:new int[]{0xff808080,0xffbe6894,0xff897e60,0xff438344,0xffffffff,0xff000000})
+            assert SkipperHybrid.lavenderTarget(c,mapped,100)==mapped:"unrelated midtone or endpoint";
+    }
     private static int[] warmPortraitFixture(int w,int variant,int phase,boolean horizontal,int negative){
         int h=w*4/3;int[] p=new int[w*h];int sageBands=variant==2?1:4,greenBands=variant==2?4:1;
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
@@ -230,13 +261,14 @@ final class SageSceneCheck {
     public static void main(String[] args)throws Exception{
         sageFamilyChecks();
         starFamilyChecks();
+        lavenderFamilyChecks();
         warmPortraitChecks();
         for(int w:new int[]{120,150,300,600,1200})for(boolean horiz:new boolean[]{false,true})
             for(int shift=0;shift<4;shift++)for(int end:new int[]{832,864,900})
                 assert SageScene.classify(phaseFixture(w,end,shift,horiz),w,0,0,w,w*4/3)==
                     (end==864?SageScene.SPECTRAL_PRISM:SageScene.NONE):"phase-dependent spectral classification";
 
-        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.TEAL_STARFIELD;mode++)
+        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.LAVENDER_BLOOM;mode++)
             assert SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3)==mode:"scene "+mode+" at "+w+" actual "+SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3);
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;int[] p=new int[w*h];
@@ -253,7 +285,7 @@ final class SageSceneCheck {
         Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
         look.mode=SkipperHybrid.BALANCED;look.selectTable(slot);look.finishControls(0,false);
         SkipperFallbackMemo memo=new SkipperFallbackMemo();
-        for(int mode=1;mode<=SageScene.TEAL_STARFIELD;mode++){
+        for(int mode=1;mode<=SageScene.LAVENDER_BLOOM;mode++){
             int[] src=fixture(w,mode),p=src.clone();
             look.configureNeonScene(src,0,0,w,h,tables);
             assert look.sageSceneActive()&&!look.diffusedLightActive();
@@ -431,6 +463,16 @@ final class SageSceneCheck {
                 }
                 assert darkWhite==0&&coloured>0&&glints>0:"star family shadow and glint";
             }
+            if(mode==SageScene.LAVENDER_BLOOM){
+                int darkWhite=0,black=0,blue=0,paper=0;
+                for(int y=20;y<h-20;y++)for(int x=6;x<w-6;x++){
+                    int ink=Vision.ink(raw,y*w+x);
+                    if(x<w/10-4){if(ink==1)darkWhite++;if(ink==0)black++;}
+                    if(x>w/10+4&&x<w*7/20-4&&ink==4)blue++;
+                    if(x>w*15/20+4&&ink==1)paper++;
+                }
+                assert darkWhite==0&&black>0&&blue>0&&paper>0:"lavender shadows, violet detail and source white";
+            }
             look.tableBrightness=10;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.tableBrightness=0;look.mode=SkipperHybrid.STRONGER;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.mode=SkipperHybrid.BALANCED;
@@ -443,6 +485,6 @@ final class SageSceneCheck {
         int c=0xff202e40,mapped=panel.linearCameraTarget(c),corrected=NavyDusk.correct(c,mapped,panel,100,0);
         assert corrected!=mapped&&((corrected&255)-(corrected>>16&255))>((mapped&255)-(mapped>>16&255));
         assert NavyDusk.correct(c,mapped,panel,0,10)==mapped;
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise and solar ember and snow watercolor and rainy hydrangea and muted armour and cel green landscape desert light spectral prism, gold charcoal, festival violet, parchment, dual-light room, winter crimson, sky crew, sage portrait, warm sage and teal starfield families; phase-invariant spectral fixtures, memo, packing and override tests passed");
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise and solar ember and snow watercolor and rainy hydrangea and muted armour and cel green landscape desert light spectral prism, gold charcoal, festival violet, parchment, dual-light room, winter crimson, sky crew, sage portrait, warm sage, teal starfield and cool lavender families; phase-invariant spectral fixtures, memo, packing and override tests passed");
     }
 }
