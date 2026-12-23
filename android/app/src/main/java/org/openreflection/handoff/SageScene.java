@@ -516,7 +516,18 @@ final class SageScene {
             if(neutralCoolTextile()||violetWarmLowKey())return MUTED_NEUTRAL;
             if(brightSagePortrait())return BRIGHT_SAGE_MATERIAL;
             if(warmPortraitGold())return WARM_GOLD_ENSEMBLE;
+            if(complementaryDaylightMaterial())return WARM_GOLD_ENSEMBLE;
             return NONE;
+        }
+        // Warm-gold and rose material under pale daylight with independent
+        // blue and cyan accents. Reuse the warm-gold target for complementary
+        // cloth and skin, while leaving night, foliage and neutral scenes alone.
+        private boolean complementaryDaylightMaterial(){
+            return nightBright*100L>=12L*total&&nightDark*100L<24L*total&&
+                paleNeutral*100L>=10L*total&&spectralBlue*100L>=9L*total&&
+                spectralCyan*100L>=6L*total&&spectralGold*100L>=13L*total&&
+                nightWarm*100L>=25L*total&&mutedWarmSurface*100L>=35L*total&&
+                forestGreenMid*100L<6L*total;
         }
         private boolean mutedWarmTwilight(){
             return mutedBroad*100L>=65L*total&&mutedMid*100L>=30L*total&&
