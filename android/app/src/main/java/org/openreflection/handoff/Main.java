@@ -1167,7 +1167,7 @@ public class Main extends Activity {
       System.arraycopy(p,0,cache.prepared,0,p.length);cache.preparedKey=key;
     }
     }
-    if(v.local!=null)v.local.apply(p,width);
+    if(v.local!=null)v.local.apply(p,width,cache==null?null:cache.localMask);
     Reflective.adapt(p,v.oled);
     if(v.pc)v.preparePC(p,profiles);
     if(!v.marks.isEmpty()){

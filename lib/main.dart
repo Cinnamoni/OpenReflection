@@ -10,6 +10,7 @@ import 'package:flutter/scheduler.dart' show Ticker, TickerProvider, SchedulerBi
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'editor_change.dart';
+import 'editor_render_budget.dart';
 
 part 'studio.dart';
 part 'settings.dart';
@@ -138,7 +139,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     void move(){
       final t=Curves.easeOutCubic.transform(snap.value);
       final pos=Offset.lerp(from,target.position,t)!;
-      setState(()=>values.addAll({'x':pos.dx,'y':pos.dy,'zoom':previous+(target.zoom-previous)*t}));
+      updatePreview(()=>values.addAll({'x':pos.dx,'y':pos.dy,'zoom':previous+(target.zoom-previous)*t}));
     }
     snap.addListener(move);
     try{
@@ -245,6 +246,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   String? savedProjectKey,savedProjectState;
   Uint8List? completedThumbnail,savedProjectThumbnail;
   int thumbnailGeneration=-1;
+  int? thumbnailToken;
   List projects=[];
   bool projectsLoading=true,projectsFailed=false;
   int projectRefreshEpoch=0;
@@ -480,8 +482,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           autoWidth=width;autoCount=count;autoStep=0;autoExpectedInterval=firstEstimate;
         });
       }
-      void reportStep(int step,double fraction){
-        cadence.observe(stepClock.elapsed);
+      void reportStep(int step,double fraction,{Duration? elapsed}){
+        cadence.observe(elapsed??stepClock.elapsed);
         autoExpectedInterval=cadence.estimate(1);
         autoStep=step;progress=fraction;
         // Native scoring can complete many small drafts per second. Limit
@@ -492,23 +494,55 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(current()&&analysing)setState((){});
         });
       }
+      bool batchSupported=true;
+      int batchSize(int width)=>!batchSupported?1:width==150?8:width==300?4:2;
+      Map<String,dynamic> scoreArgs(int id,int width)=>{...candidates[id],
+        'previewWidth':width,'autoMetrics':true,'autoScene':autoScene,
+        if(width==1200)'autoNative':true,
+        if(width!=1200&&(width==600||preference!='Balanced'))'autoDetails':true};
+      Future<List<List<num>?>> scoreBatch(List<int> ids,int width)async{
+        if(batchSupported&&ids.length>1){
+          try{
+            final rows=await bridge.invokeListMethod<dynamic>('scorePreviewBatch',{
+              'previewWidth':width,'candidates':[for(final id in ids)scoreArgs(id,width)],
+            });
+            if(rows!=null&&rows.length==ids.length){
+              return [for(final row in rows)row is List&&row.every((n)=>n is num)?row.cast<num>():null];
+            }
+            if(!current())return [];
+          }on MissingPluginException{/* Older native hosts use individual scores. */}
+          on PlatformException{/* A failed batch can be retried individually. */}
+          batchSupported=false;
+        }
+        final results=<List<num>?>[];
+        for(final id in ids){
+          if(!current())return [];
+          results.add(await bridge.invokeListMethod<num>('scorePreview',scoreArgs(id,width)));
+        }
+        return results;
+      }
       Future<void> evaluate(List<int> ids,int width,double start,double share)async{
         ranked.clear();
         beginStage(width,ids.length);
-        for(int i=0;i<ids.length;i++){
+        for(int i=0;i<ids.length;){
           if(!current())return;
-          final id=ids[i];
+          final batch=ids.sublist(i,math.min(ids.length,i+batchSize(width)));
           stepClock..reset()..start();
-          final metrics=await bridge.invokeListMethod<num>('scorePreview',
-            {...candidates[id],'previewWidth':width,'autoMetrics':true,'autoScene':autoScene,if(width==600||preference!='Balanced')'autoDetails':true});
+          final rows=await scoreBatch(batch,width);
           stepClock.stop();
           if(!current())return;
-          if(metrics!=null&&(metrics.length==3||metrics.length==9)&&metrics.every((n)=>n.isFinite)){
-            if(metrics.length==9)criteria[id]=metrics.skip(3).map((n)=>n.toDouble()).toList();
-            ranked.add((id:id,score:autoPreferenceScore(preference,metrics[0].toDouble(),metrics.skip(3).map((n)=>n.toDouble()).toList(),vivid:metrics[2].toDouble()),smooth:metrics[1].toDouble(),
-              vivid:metrics[2].toDouble(),family:family(id)));
+          if(rows.length!=batch.length)throw StateError('Incomplete Auto scoring batch');
+          final elapsed=Duration(microseconds:stepClock.elapsedMicroseconds~/batch.length);
+          for(int j=0;j<batch.length;j++){
+            final id=batch[j],metrics=rows[j];
+            if(metrics!=null&&(metrics.length==3||metrics.length==9)&&metrics.every((n)=>n.isFinite)){
+              if(metrics.length==9)criteria[id]=metrics.skip(3).map((n)=>n.toDouble()).toList();
+              ranked.add((id:id,score:autoPreferenceScore(preference,metrics[0].toDouble(),metrics.skip(3).map((n)=>n.toDouble()).toList(),vivid:metrics[2].toDouble()),smooth:metrics[1].toDouble(),
+                vivid:metrics[2].toDouble(),family:family(id)));
+            }
+            reportStep(i+j+1,start+share*(i+j+1)/ids.length,elapsed:elapsed);
           }
-          reportStep(i+1,start+share*(i+1)/ids.length);
+          i+=batch.length;
         }
         ranked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
       }
@@ -556,21 +590,28 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           .take(balanced?6:8).toList();
       final checked=<_AutoRank>[];
       beginStage(1200,nativeIds.length);
-      for(final id in nativeIds){
+      for(int i=0;i<nativeIds.length;){
         if(!current())return;
+        final batch=nativeIds.sublist(i,math.min(nativeIds.length,i+batchSize(1200)));
         stepClock..reset()..start();
-        final risk=await bridge.invokeListMethod<num>('scorePreview',
-          {...candidates[id],'previewWidth':1200,'autoMetrics':true,'autoScene':autoScene,'autoNative':true});
+        final rows=await scoreBatch(batch,1200);
         stepClock.stop();
         if(!current())return;
-        if(risk!=null&&risk.length==4&&risk.every((v)=>v.isFinite)){
-          final draft=ranked.firstWhere((r)=>r.id==id);
-          final values=risk.map((v)=>v.toDouble()).toList();
-          checked.add((id:id,score:autoNativeScore(draft.score,values),
-            smooth:draft.smooth-.10*values[0]-.10*values[1],
-            vivid:draft.vivid,family:draft.family));
+        if(rows.length!=batch.length)throw StateError('Incomplete Auto fidelity batch');
+        final elapsed=Duration(microseconds:stepClock.elapsedMicroseconds~/batch.length);
+        for(int j=0;j<batch.length;j++){
+          final id=batch[j],risk=rows[j];
+          if(risk!=null&&risk.length==4&&risk.every((v)=>v.isFinite)){
+            final draft=ranked.firstWhere((r)=>r.id==id);
+            final values=risk.map((v)=>v.toDouble()).toList();
+            checked.add((id:id,score:autoNativeScore(draft.score,values),
+              smooth:draft.smooth-.10*values[0]-.10*values[1],
+              vivid:draft.vivid,family:draft.family));
+          }
+          final step=i+j+1;
+          reportStep(step,.70+.30*step/nativeIds.length,elapsed:elapsed);
         }
-        reportStep(autoStep+1,.70+.30*(autoStep+1)/nativeIds.length);
+        i+=batch.length;
       }
       checked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
       final finalRanks=checked.length==nativeIds.length&&(limited||_autoPicks(checked).length==5||_autoPicks(ranked).length<5)?checked:ranked;
@@ -598,6 +639,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   @override void initState(){
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    SchedulerBinding.instance.addTimingsCallback(trackPreviewFrames);
     final life=WidgetsBinding.instance.lifecycleState;
     foreground=life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached;
     flight=AnimationController(vsync:this,duration:StartupMosaicTimeline.duration)
@@ -657,6 +699,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   @override void dispose(){
     ideaTimer?.cancel();autoProgressTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
+    SchedulerBinding.instance.removeTimingsCallback(trackPreviewFrames);
+    previewMotion.dispose();sliderMotion.dispose();
     projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();super.dispose();
   }
   void error(Object e){
@@ -738,12 +782,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(history.length>=30)history.removeAt(0);
     history.add({...values});
   }
+  bool displayRefreshActive=false;
   static const _displayOnlySettings={'paper','light','distanceSim'};
   void change(Map<String,num> delta){
     final next=resolveEditorChange(values,delta,()=>defaults.length);
     if(next==null)return;
     if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
-    final displayOnly=delta.isNotEmpty&&delta.keys.every(_displayOnlySettings.contains)&&ready;
+    final displayOnly=delta.isNotEmpty&&delta.keys.every(_displayOnlySettings.contains)&&(ready||displayRefreshActive)&&!picking&&!returningHome;
     remember();
     values=next;
     if(displayOnly){refreshDisplay();return;}
@@ -755,14 +800,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final ticket=++generation;
     timer?.cancel();
     ideaTimer?.cancel();
+    unawaited(bridge.invokeMethod<void>('cancelIdeas'));
     pendingWidth=null;
     savedSnapshot=null;
-    setState((){busy=true;failed=false;});
+    setState((){busy=true;failed=false;displayRefreshActive=true;});
     final clock=Stopwatch()..start();
     try{
       final result=await bridge.invokeMethod<Map>('refreshProof',{
         'paper':values['paper'],'light':values['light'],
-        'distanceSim':values['distanceSim'],
+        'distanceSim':values['distanceSim'],'deferThumbnail':true,
       });
       if(!mounted||ticket!=generation)return;
       if(result==null){
@@ -770,13 +816,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         return;
       }
       finalTime=metrics(result,clock);
-      if(result['thumb'] is Uint8List){
-        completedThumbnail=result['thumb'] as Uint8List;
-        thumbnailGeneration=ticket;
-      }else{
-        completedThumbnail=null;thumbnailGeneration=-1;
-      }
-      setState((){displayResult(result);busy=false;});
+      acceptThumbnail(result,ticket);
+      setState((){displayResult(result);busy=false;displayRefreshActive=false;});
       scheduleIdeas();
       saveProject();
     }catch(_){
@@ -787,9 +828,19 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   List? original;
   bool gpu=false,dragging=false,drafting=false;
   int? pendingWidth;
-  double draftCost=60;
-  int get interactiveWidth=>economy||draftCost>95?120:300;
-  int get settledWidth=>economy||renderBudget!='Performance'&&draftCost>95?300:600;
+  final previewBudget=EditorRenderBudget();
+  double get draftCost=>previewBudget.cost;
+  int get interactiveWidth=>previewBudget.interactive(economy:economy,performance:renderBudget=='Performance');
+  int get settledWidth=>previewBudget.settled(economy:economy,performance:renderBudget=='Performance');
+  void trackPreviewFrames(List<ui.FrameTiming> frames){
+    if(!mounted||!editing||!foreground||(!dragging&&!busy))return;
+    for(final frame in frames)previewBudget.observeFrame(frame.buildDuration,frame.rasterDuration);
+  }
+  void acceptThumbnail(Map? result,int ticket){
+    completedThumbnail=result?['thumb'] is Uint8List?result!['thumb'] as Uint8List:null;
+    thumbnailToken=result?['thumbToken'] is int?result!['thumbToken'] as int:null;
+    thumbnailGeneration=completedThumbnail!=null||thumbnailToken!=null?ticket:-1;
+  }
   String draftTime='',finalTime='';
   Uint8List? savedSnapshot;
   Future<void> newPhoto({_Edit? look})async{
@@ -953,6 +1004,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   // Keep only the latest pending draft. Continuous sliders may display the
   // preceding low-resolution sample while the next one is being computed.
   Future<void> draft(int width)async{
+    // A live GPU gesture does not need a CPU draft it will never display.
+    if(dragging&&gpu)return;
     pendingWidth=width;
     if(drafting)return;
     drafting=true;
@@ -964,11 +1017,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         final data=await bridge.invokeMethod<Map>('draft',{...values,'previewWidth':n});
         if(!mounted||data==null||ticket!=generation||!busy)continue;
         draftTime=metrics(data,clock);
-        if(data['cached']!=true){
-          final estimate=clock.elapsedMilliseconds*90000/(n*n);
-          draftCost=.65*draftCost+.35*estimate.clamp(5,400).toDouble();
+        if(data['cached']!=true)previewBudget.observeDraft(n,clock.elapsedMilliseconds);
+        if(!dragging||!gpu){
+          if(proof!=null||texture!=null||gpu)updatePreview(()=>displayResult(data));
+          else setState(()=>displayResult(data));
         }
-        if(!dragging||!gpu)setState(()=>displayResult(data));
       }
     }catch(_){/* The full proof still runs if a draft is unavailable. */}
     finally{drafting=false;}
@@ -979,11 +1032,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     showOriginal=false;lensPoint=null;lensTicket++;
     snap.stop();
     generation++;timer?.cancel();pendingWidth=null;
-    busy=true;failed=false;savedSnapshot=null;
+    busy=true;failed=false;savedSnapshot=null;displayRefreshActive=false;
     bridge.invokeMethod<void>('invalidate');
   }
   void beginDrag(bool showSource){
     remember();invalidate();
+    previewBudget.resetFramePressure();
     setState((){dragging=true;gpu=showSource&&hasTexture;});
   }
   int historyMotion=0;
@@ -1006,15 +1060,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     timer=Timer(Duration(milliseconds:cached!=null?0:draftCost>95?120:65),()async{
       final clock=Stopwatch()..start();
       try{
-        final result=await bridge.invokeMethod('render',{...values});
+        final result=await bridge.invokeMethod('render',{...values,'deferThumbnail':true});
         if(!mounted||ticket!=generation)return;
         if(result==null)throw StateError('Preview interrupted');
         if(result is Map){
           finalTime=metrics(result,clock);
           if(result['constrained'] is bool)constrained=result['constrained'] as bool;
-          completedThumbnail=result['thumb'] is Uint8List?result['thumb'] as Uint8List:null;
-          thumbnailGeneration=ticket;
-        }else{completedThumbnail=null;thumbnailGeneration=-1;}
+          acceptThumbnail(result,ticket);
+        }else{acceptThumbnail(null,ticket);}
         setState((){displayResult(result);busy=false;});
         scheduleIdeas();
         saveProject();
@@ -1118,20 +1171,25 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       await shelf.used(key,list[choice]);
     }on PlatformException catch(e){error(e);}
   }
+  final previewMotion=ValueNotifier<int>(0),sliderMotion=ValueNotifier<int>(0);
+  void updatePreview(VoidCallback update){
+    if(!mounted)return;
+    update();previewMotion.value++;
+  }
   Offset? lensPoint;
   _ProofFrame? get editorFrame=>texture!=null?_ProofFrame.texture(texture!):
       proof==null?null:_ProofFrame.bytes(proof!);
   _ProofFrame? lensImage;
   int magnification=4,lensTicket=0;
   Future<void> inspectPixel(Offset point,double width)async{
-    setState((){
+    updatePreview((){
       lensPoint=point;
       lensImage=reference!=null&&point.dx<width*split?_ProofFrame.bytes(reference!):editorFrame;
     });
   }
   void hideLens(){
     lensTicket++;
-    if(mounted&&lensPoint!=null)setState((){lensPoint=null;lensImage=null;});
+    if(mounted&&lensPoint!=null)updatePreview((){lensPoint=null;lensImage=null;});
   }
   Widget loupe(Size size){
     final point=lensPoint!;
@@ -1162,7 +1220,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     ]));
   }
   void endHold(){
-    if(showOriginal)setState(()=>showOriginal=false);
+    if(showOriginal)updatePreview(()=>showOriginal=false);
     hideLens();
   }
   // Inspection is viewport state, deliberately absent from values and undo.
@@ -1184,7 +1242,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         fit:StackFit.expand,clipBehavior:Clip.none,children:[RepaintBoundary(child:DecoratedBox(
       decoration:const BoxDecoration(boxShadow:[
         BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
-      child:LayoutBuilder(builder:(_,box){
+      child:ValueListenableBuilder<int>(valueListenable:previewMotion,builder:(_,__,___)=>LayoutBuilder(builder:(_,box){
       final factor=1200/box.maxWidth;
       final size=box.biggest,centre=Offset(size.width/2,size.height/2);
       final inspect=editing&&!framing;
@@ -1193,7 +1251,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       return ClipRect(child:Stack(fit:StackFit.expand,children:[
         GestureDetector(
         onDoubleTapDown:inspect?(d)=>inspectionTap=d.localPosition:null,
-        onDoubleTap:inspect?()=>setState((){
+        onDoubleTap:inspect?()=>updatePreview((){
           final native=(1200/(size.width*MediaQuery.devicePixelRatioOf(context))).clamp(1.0,10.0).toDouble();
           final next=(inspectionZoom-native).abs()<.01?1.0:native;
           final offset=inspectionTap-centre;
@@ -1202,9 +1260,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }):null,
         onLongPressStart:editing&&ready?(d){
           if(inspectMode||!hasTexture){inspectPixel(d.localPosition,box.maxWidth);}
-          else{setState(()=>showOriginal=true);}
+          else{updatePreview(()=>showOriginal=true);}
         }:null,
-        onLongPressMoveUpdate:editing&&ready&&(inspectMode||!hasTexture)?(d)=>setState((){
+        onLongPressMoveUpdate:editing&&ready&&(inspectMode||!hasTexture)?(d)=>updatePreview((){
           lensPoint=d.localPosition;
           if(reference!=null)lensImage=d.localPosition.dx<box.maxWidth*split?_ProofFrame.bytes(reference!):editorFrame;
         }):null,
@@ -1221,7 +1279,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }:null,
         onScaleUpdate:editing?(s){
           if(inspect){
-            setState((){
+            updatePreview((){
               inspectionZoom=(inspectionStart*s.scale).clamp(1.0,10.0).toDouble();
               inspectionPan=inspectionClamp(s.localFocalPoint-centre-inspectionAnchor*inspectionZoom,size,inspectionZoom);
             });
@@ -1230,7 +1288,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           final zoom=(startZoom*s.scale).clamp(.3,6.0);
           final offset=s.localFocalPoint*factor-const Offset(600,800)-(anchor-origin)*(zoom/startZoom);
           values.addAll({'zoom':zoom,'x':offset.dx.clamp(-1200,1200),'y':offset.dy.clamp(-1600,1600)});
-          setState((){});
+          updatePreview((){});
         }:null,
         onScaleEnd:framing?(_)=>releaseFrame():null,
         child:Stack(fit:StackFit.expand,children:[
@@ -1254,7 +1312,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(framing&&showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:const _CompositionGrid()))),
         ])),
           if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:tr('Reset inspection zoom'),
-            onPressed:()=>setState(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
+            onPressed:()=>updatePreview(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const Icon(Icons.fit_screen_outlined))),
           if(editing&&reference==null)Positioned(right:4,top:4,child:IconButton(
             tooltip:tr('Full screen'),onPressed:ready?fullPreview:null,
@@ -1262,7 +1320,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             icon:const Icon(Icons.fullscreen_outlined))),
           if(editing&&reference!=null)...[
             Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:GestureDetector(
-              behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d)=>setState((){
+              behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d)=>updatePreview((){
                 split=(split+d.delta.dx/box.maxWidth).clamp(.04,.96);
                 saveProject();
               }),child:Stack(alignment:Alignment.center,children:[
@@ -1274,14 +1332,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           ],
           if(editing&&hasTexture)Positioned(top:5,left:5,child:Tooltip(message:tr('Hold for original'),
             triggerMode:TooltipTriggerMode.manual,child:Listener(
-              onPointerDown:(_)=>setState(()=>showOriginal=true),
-              onPointerUp:(_)=>setState(()=>showOriginal=false),
-              onPointerCancel:(_)=>setState(()=>showOriginal=false),
+              onPointerDown:(_)=>updatePreview(()=>showOriginal=true),
+              onPointerUp:(_)=>updatePreview(()=>showOriginal=false),
+              onPointerCancel:(_)=>updatePreview(()=>showOriginal=false),
               child:const CircleAvatar(radius:22,backgroundColor:Colors.black54,
                 child:Icon(Icons.visibility_outlined,color:Colors.white,size:21))))),
           if(editing&&lensPoint!=null)loupe(box.biggest),
       ]));
-    }))),
+    })))),
       if(frameLight!=null)frameLight,
       ]))));
   }
