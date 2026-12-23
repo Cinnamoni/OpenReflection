@@ -75,6 +75,16 @@ final class SkipperHybrid {
                     Render.clip(Math.round(G+(panel.component(4,1)*f-G)*m)),
                     Render.clip(Math.round(B+(panel.component(4,2)*f-B)*m)));
             }
+            // Small, hue-limited correction toward turquoise in medium
+            // blue-green water; avoid changing foam and warm skin.
+            if(sageScene==SageScene.COASTAL_PORTRAIT){
+                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
+                float y=(54*r+183*g+19*b)/256f;
+                float m=ramp((g-r-38)/18f)*ramp((b-g-6)/10f)*ramp((32-(b-g))/14f)
+                    *ramp((y-100)/22f)*ramp((195-y)/25f)*strength/100f;
+                int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-1*m)),Render.clip(Math.round(G+6*m)),Render.clip(Math.round(B-4*m)));
+            }
             if(sageScene==SageScene.NAVY_DUSK){
                 int x=i%w,y=i/w,l=Quality.luma(source[i]);
                 float relief=0;
@@ -136,6 +146,13 @@ final class SkipperHybrid {
             int dir=(y&1)==0?1:-1;
             for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=3*(x+1),t=mapped[i],s=source[i],key=0;
+                // Feather locally so warm skin and other detailed colours
+                // retain normal error diffusion.
+                float mintMask=0;
+                if(sageScene==SageScene.MINT_FILL){
+                    int sr=s>>16&255,sg=s>>8&255,sb=s&255,sl=Quality.luma(s);
+                    mintMask=ramp((sg-sr-2)/8f)*ramp((sb-sr+4)/12f)*ramp((65-Cartoon.spread(sr,sg,sb))/20f)*ramp((sl-75)/30f)*ramp((240-sl)/20f);
+                }
                 int l=Quality.luma(t),green=(t>>8&255)-Math.max(t>>16&255,t&255);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-k*8)&255)+row[q+k]));
@@ -150,6 +167,7 @@ final class SkipperHybrid {
                     jitter=(Regional.GrayNoise.at(x+17,y+31)-.5f)*amplitude
                         *ramp((11-span)/8f)*ramp((14-centre)/9f)*ramp((l-44)/26f)
                         *ramp((236-l)/25f)*ramp((10-green)/7f);
+                    if(mintMask>0)jitter*=1-mintMask;
                     if(jitter!=0){
                         key=0;
                         for(int k=0;k<3;k++)key=(key<<6)|(Render.clip((int)(rgb[k]+jitter))>>2);
@@ -174,6 +192,7 @@ final class SkipperHybrid {
                 }
                 // Diffuse the unperturbed residual; jitter only chooses the ink.
                 for(int k=0;k<3;k++)error[k]=rgb[k]-panel.component(ink,k);
+                blend+=(1-blend)*mintMask;
                 float base=1-blend;
                 for(int n=0;n<4;n++){
                     int dx=dir*DX[n],dy=DY[n];
@@ -196,7 +215,7 @@ final class SkipperHybrid {
             if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK||sageScene==SageScene.PASTEL_LANDSCAPE))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
-            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN)?1:scene;
+            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT)?1:scene;
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
         }

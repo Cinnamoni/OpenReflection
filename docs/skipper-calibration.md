@@ -233,3 +233,36 @@ because it was less faithful to the source blue. This remains a software
 proof, not a physical panel measurement.
 
 - New reviewed SHA-256: `a438216ba7e6f15abbf52bf8a4780a51e7d814994416a5c6164eb4e02513950f`
+
+## Spring daylight, pale mint and coastal artwork
+
+The independently calibrated grid now uses one bounded, smooth correction
+for three disjoint colour corridors: pale pink highlights, warm skin/brown
+hair midtones and blue-green daylight. The reproducible
+`scripts/tune-skipper-spring-daylight.py` generator changes 46,494 targets
+(17.74%), at most 18 channel codes. All six pigment anchors, selector bytes
+and the neutral interpolation corridor remain unchanged. It does not use
+vendor LUT data.
+
+Five source-evidence gates address common illumination/texture cases:
+broad pale-mint fills, blue daylight, coastal portraits, warm-gold
+daylight with foliage and pink pastel portraits. They avoid the ordered
+green screen where it was introducing colour patches; the mint case
+also feathers the quieter approximate diffusion kernel and reduced
+ink-choice jitter only in low-chroma mint tones. Coastal midtones get a
+small hue-limited turquoise correction. Cold/neutral shadow recovery
+replaces warm wicker recovery in the other four cases.
+
+Seven native 1200 × 1600 illustration proofs showed improvements in
+composite score: pastel group portrait 71.47 → 72.06, pale-flower portrait
+70.00 → 70.09, blue daylight dress 65.20 → 66.45, mint dress 70.57 → 71.93,
+sage portrait against black 69.47 → 69.82, sunflower scene 65.91 → 67.36,
+coastal portrait 66.97 → 67.78. The mint dress smoothness improves
+63.22 → 66.23 (Official 64.38). Source-relative skin colour error in the
+sunflower illumination decreases 10.72 → approximately 8.24; blue dress
+colour error decreases 11.07 → 8.81. Strong global red/blue shift and
+strong local green correction were rejected after crop inspection because
+they worsened source colour or overshot teal. The calibrated table remains
+independent, and physical-panel testing is separate.
+
+- New reviewed SHA-256: `0519ff34052dec2b37b63b2ed3911c911613fc1894d9c4774a0ede82b0c4c45d`

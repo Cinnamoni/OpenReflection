@@ -12,7 +12,17 @@ final class SageSceneCheck {
             int sage=Ultra.rgb(124+d,139+d,119+d);
             int pale=Ultra.rgb(177+d,188+d,171+d);
             int white=0xfffcfcfc;
-            if(mode==SageScene.DEEP_OCEAN)
+            if(mode==SageScene.MINT_FILL)
+                p[y*w+x]=band<13?Ultra.rgb(155+d,182+d,175+d):band<17?Ultra.rgb(113+d,150+d,145+d):Ultra.rgb(200+d,166+d,150+d);
+            else if(mode==SageScene.BLUE_DAYLIGHT)
+                p[y*w+x]=band<12?Ultra.rgb(50+d,107+d,158+d):band<16?Ultra.rgb(90+d,145+d,195+d):band<19?white:Ultra.rgb(190+d,158+d,146+d);
+            else if(mode==SageScene.COASTAL_PORTRAIT)
+                p[y*w+x]=band<11?Ultra.rgb(130+d,195+d,205+d):band<16?Ultra.rgb(205+d,167+d,151+d):band<19?white:Ultra.rgb(175+d,50+d,45+d);
+            else if(mode==SageScene.SUNFLOWER_DAYLIGHT)
+                p[y*w+x]=band<4?Ultra.rgb(220+d,175+d,50+d):band<7?Ultra.rgb(60+d,100+d,55+d):band<12?Ultra.rgb(205+d,166+d,150+d):band<15?Ultra.rgb(70+d,110+d,170+d):white;
+            else if(mode==SageScene.PASTEL_PORTRAIT)
+                p[y*w+x]=band<7?Ultra.rgb(234+d,193+d,223+d):band<12?Ultra.rgb(210+d,174+d,159+d):band<16?Ultra.rgb(158+d,145+d,204+d):white;
+            else if(mode==SageScene.DEEP_OCEAN)
                 p[y*w+x]=band<7?Ultra.rgb(15+d,32+d,86+d):band<13?Ultra.rgb(39+d,80+d,154+d):band<17?Ultra.rgb(149+d,188+d,208+d):band<18?white:Ultra.rgb(74+d,48+d,99+d);
             else if(mode==SageScene.GOLDEN_CITY)
                 p[y*w+x]=band<4?Ultra.rgb(200+d,151+d,56+d):band<8?Ultra.rgb(100+d,148+d,183+d):band<12?Ultra.rgb(65+d,60+d,32+d):band<17?Ultra.rgb(46+d,40+d,30+d):Ultra.rgb(165+d,91+d,61+d);
@@ -36,24 +46,24 @@ final class SageSceneCheck {
         return p;
     }
     public static void main(String[] args)throws Exception{
-        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.DEEP_OCEAN;mode++)
+        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.PASTEL_PORTRAIT;mode++)
             assert SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3)==mode:"scene "+mode+" at "+w;
         int w=300,h=400,slot=SpectraLooks.slot(Skipper.ID);
         Panel[] tables=new Panel[slot+1];tables[slot]=Skipper.table();
         Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
         look.mode=SkipperHybrid.BALANCED;look.selectTable(slot);look.finishControls(0,false);
         SkipperFallbackMemo memo=new SkipperFallbackMemo();
-        for(int mode=1;mode<=SageScene.DEEP_OCEAN;mode++){
+        for(int mode=1;mode<=SageScene.PASTEL_PORTRAIT;mode++){
             int[] src=fixture(w,mode),p=src.clone();
             look.configureNeonScene(src,0,0,w,h,tables);
             assert look.sageSceneActive()&&!look.diffusedLightActive();
-            assert look.preparationProfile()==((mode==SageScene.PALE_SAGE||mode==SageScene.MIXED_LIGHT||mode==SageScene.ROSE_LIGHT||mode==SageScene.NAVY_DUSK||mode==SageScene.PASTEL_LANDSCAPE||mode==SageScene.STARLIGHT||mode==SageScene.GOLDEN_CITY||mode==SageScene.DEEP_OCEAN)?Profile.ANIME:Profile.STANDARD);
+            assert look.preparationProfile()==((mode==SageScene.PALE_SAGE||mode==SageScene.MIXED_LIGHT||mode==SageScene.ROSE_LIGHT||mode==SageScene.NAVY_DUSK||mode==SageScene.PASTEL_LANDSCAPE||mode==SageScene.STARLIGHT||mode==SageScene.GOLDEN_CITY||mode==SageScene.DEEP_OCEAN||mode>=SageScene.MINT_FILL)?Profile.ANIME:Profile.STANDARD);
             look.preparationProfile().prepare(p,0,0,w,h,0,0);
             int[] repeat=p.clone();
             byte[] raw=look.renderColor(p,tables,Studio.PAPER);
             assert Arrays.equals(raw,memo.render(look,repeat,tables,Studio.PAPER));
             for(int i=0;i<p.length;i++)assert p[i]==Photo.palette[Vision.ink(raw,i)];
-            if(mode!=SageScene.PALE_SAGE&&mode!=SageScene.ROSE_LIGHT&&mode!=SageScene.PASTEL_LANDSCAPE&&mode!=SageScene.GOLDEN_CITY&&mode!=SageScene.DEEP_OCEAN){
+            if(mode!=SageScene.PALE_SAGE&&mode!=SageScene.ROSE_LIGHT&&mode!=SageScene.PASTEL_LANDSCAPE&&mode!=SageScene.GOLDEN_CITY&&mode!=SageScene.DEEP_OCEAN&&mode<SageScene.MINT_FILL){
                 int white=0,nonBlack=0;
                 for(int y=20;y<h-20;y++)for(int x=20;x<(w/2);x++){
                     int ink=Vision.ink(raw,y*w+x);if(ink==1)white++;if(ink!=0)nonBlack++;
@@ -81,6 +91,6 @@ final class SageSceneCheck {
         int c=0xff202e40,mapped=panel.linearCameraTarget(c),corrected=NavyDusk.correct(c,mapped,panel,100,0);
         assert corrected!=mapped&&((corrected&255)-(corrected>>16&255))>((mapped&255)-(mapped>>16&255));
         assert NavyDusk.correct(c,mapped,panel,0,10)==mapped;
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city and deep-ocean scenes, memo, packing and override tests passed");
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower and pastel portrait scenes, memo, packing and override tests passed");
     }
 }
