@@ -73,7 +73,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: 2
+          fetch-tags: true
       - run: python3 scripts/audit.py
       - id: version
         run: python3 scripts/version.py
@@ -81,21 +82,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Detect README-only main pushes
-        id: readme_only
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+      - run: python3 scripts/test_android_ci.py
+      - name: Determine Gradle cache policy
+        id: cache_policy
         env:
           BEFORE: ${{ github.event.before }}
-        run: |
-          set -euo pipefail
-          if [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$BEFORE" HEAD; then
-            if changed=$(git diff --name-only --no-renames "$BEFORE" HEAD --) && [[ "$changed" == README.md ]]; then
-              echo 'value=true' >> "$GITHUB_OUTPUT"
-            fi
-          fi
+        run: python3 scripts/android_ci.py
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
         with:
-          cache-read-only: ${{ github.ref != 'refs/heads/main' || steps.readme_only.outputs.value == 'true' }}
+          cache-read-only: ${{ steps.cache_policy.outputs.read_only }}
+          cache-cleanup: ${{ steps.cache_policy.outputs.cleanup }}
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: '3.24.5'
@@ -109,7 +105,9 @@ jobs:
           OR_VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           set -euo pipefail
+          started=$SECONDS
           flutter build apk --no-pub --release --no-shrink --target-platform android-arm64
+          compiled=$SECONDS
           cp build/app/outputs/flutter-apk/app-release.apk candidate.apk
           cmp <(unzip -p candidate.apk org/openreflection/handoff/skipper.bin) android/app/src/main/resources/org/openreflection/handoff/skipper.bin
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
@@ -117,9 +115,22 @@ jobs:
           grep -F "versionName='$OR_VERSION_NAME'" "$RUNNER_TEMP/app.txt"
           grep -F "versionCode='$OR_VERSION_CODE'" "$RUNNER_TEMP/app.txt"
           git archive --format=zip --prefix="OpenReflection-$OR_VERSION_NAME/" HEAD > source.zip
+          {
+            echo '## Android build'
+            echo "- Flutter and Gradle: $((compiled-started))s"
+            echo "- APK verification and source archive: $((SECONDS-compiled))s"
+            echo "- APK bytes: $(stat -c %s candidate.apk)"
+            echo "- Gradle cache read-only: ${{ steps.cache_policy.outputs.read_only }}"
+            echo "- Gradle cache restored: ${GRADLE_BUILD_ACTION_CACHE_RESTORED:-unknown}"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if (( SECONDS-started > 60 )); then
+            echo "::notice::Android compilation and verification exceeded 60 seconds"
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: candidate
+          compression-level: 0
+          if-no-files-found: error
           path: |
             candidate.apk
             source.zip
