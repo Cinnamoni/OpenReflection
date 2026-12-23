@@ -114,6 +114,7 @@ class _OperationMosaicState extends State<OperationMosaic>
   void dispose() {
     widget.progress.removeListener(syncProgress);
     ticker.dispose();
+    scene.faces.dispose();
     scene.dispose();
     super.dispose();
   }
@@ -134,6 +135,9 @@ class _OperationMosaicState extends State<OperationMosaic>
 }
 
 class _MosaicScene extends ChangeNotifier {
+  // Wingbeats only repaint the flight overlay. The grid redraws on
+  // landings and during the flip, then stays transparent through the glow.
+  final faces = ValueNotifier<int>(0);
   double value = 0, elapsed = 0;
   int target = 0;
   final starts = List<double>.filled(100, 0);
@@ -156,7 +160,9 @@ class _MosaicScene extends ChangeNotifier {
 
   void advanceTo(double next) {
     if (next <= value) return;
+    final before = landed;
     value = (next - target).abs() < 1e-9 ? target.toDouble() : next;
+    if (landed != before) faces.value++;
     notifyListeners();
   }
 
@@ -169,18 +175,21 @@ class _MosaicScene extends ChangeNotifier {
   }
 
   void step(double ms) {
+    final before = landed;
+    final previous = reveal;
     elapsed += ms;
     if (finishing) {
       final t = ((elapsed - _finishAt!) / _duration).clamp(0.0, 1.0).toDouble();
       value = _from + (100 - _from) * Curves.easeInOutSine.transform(t);
     }
+    if (before != landed || (reveal >= 0 && previous < 924)) faces.value++;
     notifyListeners();
   }
 }
 
 class MosaicTilePainter extends CustomPainter {
   final _MosaicScene scene;
-  MosaicTilePainter._(this.scene) : super(repaint: scene);
+  MosaicTilePainter._(this.scene) : super(repaint: scene.faces);
   int get tiles => scene.landed;
   double get revealMillis => scene.reveal;
   static const paper = Color(0xff151222);
@@ -268,7 +277,7 @@ class _MosaicFlight extends CustomPainter {
       // Departures start inside the frame. Only the portion beyond its
       // silhouette is visible, including partially occluded wing tips.
       canvas.save();
-      canvas.clipRect(frame.inflate(3), clipOp: ClipOp.difference);
+      canvas.clipRect(frame.inflate(3), clipOp: ui.ClipOp.difference);
       for (var i = 0; i < (scene.lightweight ? 8 : 18); i++) {
         final t = (ms - 620 - i * 26) / 730;
         if (t >= 0 && t < 1) {
