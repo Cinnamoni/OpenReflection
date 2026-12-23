@@ -14,17 +14,14 @@ and saturated genuinely red colours are protected; colours not supported
 by the samples retain the existing target. Pink still has the physical six-ink
 gamut limitations of Spectra 6.
 
-## Reproducing this revision
+## Reviewed calibration revisions
 
-The prior independent Skipper table was generated with
-`scripts/generate-skipper.py`. Given that exact base revision, run:
-
-```sh
-python3 scripts/apply-skipper-rose.py prior-skipper.bin updated-skipper.bin
-```
-
-The compressed signed target delta is in `scripts/skipper-rose-delta.gz`.
-The script verifies the exact input and output SHA-256 hashes:
+The prior independent table was generated with `scripts/generate-skipper.py`.
+The new target correction was fitted against rendered patch averages and
+regularized with localized, feathered hue and luminance gates. Training images
+and intermediate calibration artifacts remain private. The corrected table is
+the single reviewed bundled binary LUT; the repository audit pins its exact
+checksum.
 
 - Prior Skipper: `8296833add00e824f4abe63a15bbd8311c9aa5bf47082907febba7108562f32c`
 - Corrected Skipper: `9967798e663a4819f6a5a4932c69dbc662bf1cfc4c9f5bf73b0e8931a2915d71`
