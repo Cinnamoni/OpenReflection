@@ -736,13 +736,51 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(history.length>=30)history.removeAt(0);
     history.add({...values});
   }
+  static const _displayOnlySettings={'paper','light','distanceSim'};
   void change(Map<String,num> delta){
+    if(delta.entries.every((entry)=>values[entry.key]==entry.value))return;
     if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
+    final displayOnly=delta.isNotEmpty&&delta.keys.every(_displayOnlySettings.contains)&&ready;
     remember();
     if(delta.containsKey('mix26')&&!delta.containsKey('@count')&&delta.length>=defaults.length){
       values.removeWhere((k,_)=>k.startsWith('@'));
     }
-    values.addAll(delta);render(immediate:tab=='Frame');
+    values.addAll(delta);
+    if(displayOnly){refreshDisplay();return;}
+    render(immediate:tab=='Frame');
+  }
+  // The approved six-ink frame already contains the expensive Skipper result.
+  // Viewing distance and paper lighting only change how that frame is shown.
+  Future<void> refreshDisplay()async{
+    final ticket=++generation;
+    timer?.cancel();
+    ideaTimer?.cancel();
+    pendingWidth=null;
+    savedSnapshot=null;
+    setState((){busy=true;failed=false;});
+    final clock=Stopwatch()..start();
+    try{
+      final result=await bridge.invokeMethod<Map>('refreshProof',{
+        'paper':values['paper'],'light':values['light'],
+        'distanceSim':values['distanceSim'],
+      });
+      if(!mounted||ticket!=generation)return;
+      if(result==null){
+        render();
+        return;
+      }
+      finalTime=metrics(result,clock);
+      if(result['thumb'] is Uint8List){
+        completedThumbnail=result['thumb'] as Uint8List;
+        thumbnailGeneration=ticket;
+      }else{
+        completedThumbnail=null;thumbnailGeneration=-1;
+      }
+      setState((){displayResult(result);busy=false;});
+      saveProject();
+    }catch(_){
+      if(mounted&&ticket==generation)render();
+    }
   }
   int? texture;
   List? original;
