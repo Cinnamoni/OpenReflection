@@ -16,6 +16,10 @@ final class SkipperHybrid {
     private static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
 
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff){
+        return raster(source,panel,mode,strength,cutoff,false);
+    }
+    static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon){
+        if(dualNeon)DualNeon.tone(source,strength);
         int w=FrameTools.width(source),h=source.length/w;
         int[] mapped=new int[source.length],pixels=new int[source.length];
         byte[] allowance=new byte[source.length],raw=new byte[source.length/2];
@@ -92,7 +96,8 @@ final class SkipperHybrid {
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,scene);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,scene);
         }
-        if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);
+        if(dualNeon)DualNeon.apply(source,pixels,raw,w,strength,panel);
+        else if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(PastelGamut.valid(mode))PastelGamut.apply(source,pixels,raw,w,panel,mode,strength);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;

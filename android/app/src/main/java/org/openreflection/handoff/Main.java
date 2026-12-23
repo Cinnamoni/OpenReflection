@@ -1136,6 +1136,9 @@ public class Main extends Activity {
  static byte[] process(State v,Bitmap input,int[] p,Bitmap canvas,Canvas c,int ticket,java.util.function.IntSupplier current,boolean calibrated,int[] paper,Panel[] profiles,PreviewCache cache){
     int width=FrameTools.width(p),height=p.length/width,stride=width/2;
     float w=v.width(input)*v.scale/2,h=v.height(input)*v.scale/2;
+    int top=Math.max(0,Math.round(v.y-h)),bottom=Math.min(height,Math.round(v.y+h));
+    int left=Math.max(0,Math.round(v.x-w)),right=Math.min(width,Math.round(v.x+w));
+    v.configureNeonScene(p,left,top,right,bottom,profiles);
     Profile selected=v.preparationProfile();
     // Camera response is encoded once in the selected LUT. Off uses reference inks.
     Panel activeTable=v.selectedTable(profiles);
@@ -1145,8 +1148,7 @@ public class Main extends Activity {
     if(cache!=null&&key.equals(cache.preparedKey)){
       cache.hit=true;p=cache.copy(cache.prepared);
     }else{
-    int top=Math.max(0,Math.round(v.y-h)),bottom=Math.min(height,Math.round(v.y+h));
-    int left=Math.max(0,Math.round(v.x-w)),right=Math.min(width,Math.round(v.x+w));
+
     String commonKey=cache==null?null:CommonPreparation.key(v,guard);
     int[] shared=cache==null?null:cache.common.find(commonKey);
     if(shared!=null){p=cache.copy(shared);}
@@ -2058,6 +2060,7 @@ public class Main extends Activity {
   miniWorker.execute(()->{
    if(batch!=generation)return;
    int[] p=input.clone();
+   choice.configureNeonScene(p,0,0,120,160,profiles);
    for(int i=0;i<p.length;i++)p[i]=Colour.tune(Render.adjust(Pixel.filter(Studio.correct(p[i],choice.wr,choice.wg,choice.wb,choice.lightCurve),choice.filter),choice.sat,choice.contrast,choice.bright),choice.bands);
    Profile style=choice.preparationProfile();
    Paper.tone(p,choice,Studio.PAPER);

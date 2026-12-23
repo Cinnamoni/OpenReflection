@@ -396,7 +396,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         // for the same shortlist and final five slots as other candidates.
         for(final name in _sceneRecipes.keys){
           final recipe=sceneRecipe(name,catalog,primary);
-          if(recipe!=null)addDraft(recipe);
+          // Keep the old city-light technique as an Auto-only Classic draft,
+          // without offering a second named Neon profile.
+          if(recipe!=null){
+            if(name=='City Lights')recipe['Profile']=profiles.indexOf('Default');
+            if(recipe['Profile']!>=0)addDraft(recipe);
+          }
         }
         if(analysis['skinNatural']==true&&values['Color']!=0){
           final portrait=<String,num>{...primary,'Saturation':102,'Contrast':101,

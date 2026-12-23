@@ -45,7 +45,7 @@ String _optionNote(String category,String name){
     _skipperStronger=>'Stronger dot breakup for broad, flat colours.',
     _skipperNightPortrait=>'Guarded night shadows with gentle skin-tone recovery.',
     'Violet Fidelity'=>'Preserve violet and magenta hues within the Skipper ink gamut.',
-    'Neon Balance'=>'Balance violet hue fidelity and luminous contrast.',
+    'Neon Balance'=>'Adapts dark cyan and magenta scenes, and balances violet hue and contrast in saturated artwork.',
     'Neon Pop'=>'Prioritize overall colour and contrast in highly saturated violet scenes.',
     'Pastel Fidelity'=>'Preserve pale pink, lavender and cyan hues within the panel gamut.',
     'Pastel Balance'=>'Balance soft colour accuracy and delicate shading.',

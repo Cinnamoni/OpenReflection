@@ -20,8 +20,7 @@ class _AuditionState extends State<_Audition>{
   @override void initState(){
     super.initState();
     selected=browser.selected;
-    final available=browser.category=='Profile'?_profileIds(browser.names):
-      [for(int i=0;i<browser.names.length;i++)if(browser.names[i]!='')i];
+    final available=catalogOptionIds(browser.category,browser.names);
     final stars=browser.shelf?.read('stars/${browser.category}')??[];
     final recents=browser.shelf?.read('recent/${browser.category}')??[];
     ids=<int>{selected,for(final n in [...stars,...recents])

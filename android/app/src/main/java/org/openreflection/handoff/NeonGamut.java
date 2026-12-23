@@ -258,7 +258,7 @@ final class NeonGamut {
     static void apply(int[] source,int[] pixels,byte[] raw,int w,Panel panel,int mode,int strength){
         double scene=confidence(source,w);if(scene==0||strength<=0)return;
         Model m=model(panel);if(!m.usable)return;
-        int h=source.length/w;double chromaMix=mode==FIDELITY?0:mode==BALANCE?.4:.8;
+        int h=source.length/w;
         float[] row=new float[(w+2)*6],next=new float[row.length],p=new float[6];double[] scratch=new double[3];
         for(int y=0;y<h;y++){
             FrameTools.checkpoint(y);int dir=(y&1)==0?1:-1;
@@ -271,6 +271,9 @@ final class NeonGamut {
                     // activation mask still describes the original edited source.
                     int adjusted=panel.compensate(c);
                     int key=((adjusted>>18&63)<<12)|((adjusted>>10&63)<<6)|(adjusted>>2&63);
+                    int r=c>>16&255,g=c>>8&255,b=c&255;
+                    double spread=(Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b)))/255.;
+                    double chromaMix=mode==FIDELITY?0:mode==POP?.8:.12+.28*(1-ramp((spread-.3)/.5));
                     Recipe mix=m.recipe(key,chromaMix!=0);
                     for(int j=0;j<6;j++)p[j]=fade*(float)(mix.hue[j]*(1-chromaMix)+(mix.near==null?0:mix.near[j])*chromaMix);
                 }
