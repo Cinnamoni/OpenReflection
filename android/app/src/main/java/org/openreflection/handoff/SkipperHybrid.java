@@ -157,7 +157,7 @@ final class SkipperHybrid {
             }
             // A local violet lift retains the contrast of purple snow
             // and dark silhouettes without changing ordinary storm scenes.
-            if(sageScene==SageScene.FIRE_DUSK){
+            if(sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.SOLAR_EMBERS){
                 int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
                 float y=(54*r+183*g+19*b)/256f;
                 int span=Cartoon.spread(r,g,b),t=mapped[i];
@@ -165,6 +165,18 @@ final class SkipperHybrid {
                 float m=ramp((r-g-3)/12f)*ramp((b-g-8)/16f)*ramp((y-24)/22f)
                     *ramp((135-y)/30f)*ramp((135-span)/30f)*strength/100f;
                 mapped[i]=Ultra.rgb(Render.clip(Math.round((t>>16&255)+3*m-2*orange)),Render.clip(Math.round((t>>8&255)+3*m+9*orange)),Render.clip(Math.round((t&255)+9*m+3*orange)));
+            }
+            // Flame-lit illustration: keep stars and gold glints brilliant
+            // while separating cool navy and violet from orange light.
+            if(sageScene==SageScene.SOLAR_EMBERS){
+                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
+                int R=t>>16&255,G=t>>8&255,B=t&255;
+                float y=Quality.luma(c),power=strength/100f;
+                float violet=ramp((r-g-1)/14f)*ramp((b-g-3)/15f)*ramp((y-6)/13f)*ramp((125-y)/30f)*power;
+                float navy=ramp((b-r-6)/15f)*ramp((b-g-6)/15f)*ramp((y-8)/15f)*ramp((110-y)/30f)*power;
+                float gold=ramp((r-g-6)/18f)*ramp((g-b-12)/18f)*ramp((y-125)/27f)*ramp((247-y)/22f)*power;
+                float rose=ramp((r-g-12)/20f)*ramp((b-g-3)/12f)*ramp((y-90)/25f)*ramp((210-y)/27f)*power;
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-13*violet-6*navy+4*gold+2*rose)),Render.clip(Math.round(G-15*violet-8*navy+9*gold-3*rose)),Render.clip(Math.round(B-13*violet-5*navy+4*gold+5*rose)));
             }
             if(sageScene==SageScene.NAVY_DUSK){
                 int x=i%w,y=i/w,l=Quality.luma(source[i]);
@@ -203,7 +215,7 @@ final class SkipperHybrid {
                 GuardedShadowRecovery.portraitScene(source,w)))
             GuardedShadowRecovery.correctSkin(source,mapped,w,scene,strength);
         boolean[] protect=shadowInterior(source,w);
-        if(sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE){
+        if(sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS){
             // Saturated dark water is not a white glint. Keep genuine
             // highlights or their immediate neighbourhood eligible.
             for(int y=1;y<h-1;y++){
@@ -303,12 +315,12 @@ final class SkipperHybrid {
             if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK||sageScene==SageScene.PASTEL_LANDSCAPE))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
-            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BLOSSOM_GARDEN||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE)?1:scene;
+            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BLOSSOM_GARDEN||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS)?1:scene;
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
         }
         if(dualNeon)DualNeon.apply(source,pixels,raw,w,strength,panel);
-        else if(sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.CRIMSON_SPACE)DualNeon.applyCyan(source,pixels,raw,w,strength,panel);
+        else if(sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.SOLAR_EMBERS)DualNeon.applyCyan(source,pixels,raw,w,strength,panel);
         else if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(PastelGamut.valid(mode))PastelGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(diffusedLight)DiffusedLight.apply(source,pixels,raw,w,strength,false,true);

@@ -12,7 +12,9 @@ final class SageSceneCheck {
             int sage=Ultra.rgb(124+d,139+d,119+d);
             int pale=Ultra.rgb(177+d,188+d,171+d);
             int white=0xfffcfcfc;
-            if(mode==SageScene.COOL_SUNRISE)
+            if(mode==SageScene.SOLAR_EMBERS)
+                p[y*w+x]=band<4?Ultra.rgb(217+d,120+d,68+d):band<7?Ultra.rgb(240+d,190+d,76+d):band<11?Ultra.rgb(65+d,36+d,86+d):band<14?Ultra.rgb(43+d,55+d,105+d):band<17?Ultra.rgb(177+d,80+d,117+d):Ultra.rgb(32+d,15+d,47+d);
+            else if(mode==SageScene.COOL_SUNRISE)
                 p[y*w+x]=band<7?Ultra.rgb(115+d,157+d,185+d):band<11?Ultra.rgb(131+d,99+d,130+d):band<14?Ultra.rgb(40+d,53+d,83+d):band<18?white:Ultra.rgb(185+d,140+d,188+d);
             else if(mode==SageScene.WILDFLOWER_FOREST)
                 p[y*w+x]=band<5?Ultra.rgb(24+d,49+d,39+d):band<15?Ultra.rgb(83+d,119+d,42+d):band<18?Ultra.rgb(126+d,159+d,89+d):white;
@@ -64,7 +66,7 @@ final class SageSceneCheck {
         return p;
     }
     public static void main(String[] args)throws Exception{
-        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.COOL_SUNRISE;mode++)
+        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.SOLAR_EMBERS;mode++)
             assert SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3)==mode:"scene "+mode+" at "+w;
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;int[] p=new int[w*h];
@@ -81,7 +83,7 @@ final class SageSceneCheck {
         Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
         look.mode=SkipperHybrid.BALANCED;look.selectTable(slot);look.finishControls(0,false);
         SkipperFallbackMemo memo=new SkipperFallbackMemo();
-        for(int mode=1;mode<=SageScene.COOL_SUNRISE;mode++){
+        for(int mode=1;mode<=SageScene.SOLAR_EMBERS;mode++){
             int[] src=fixture(w,mode),p=src.clone();
             look.configureNeonScene(src,0,0,w,h,tables);
             assert look.sageSceneActive()&&!look.diffusedLightActive();
@@ -149,6 +151,13 @@ final class SageSceneCheck {
                 }
                 assert white==0&&black>0&&blue>0:"navy garment must retain shadow detail without paper";
             }
+            if(mode==SageScene.SOLAR_EMBERS){
+                int white=0,black=0,blue=0;
+                for(int y=20;y<h-20;y++)for(int x=w*7/20+4;x<w*11/20-4;x++){
+                    int ink=Vision.ink(raw,y*w+x);if(ink==1)white++;if(ink==0)black++;if(ink==4)blue++;
+                }
+                assert white==0&&black>0&&blue>0:"solar violet shadows must retain chroma and black without paper";
+            }
             look.tableBrightness=10;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.tableBrightness=0;look.mode=SkipperHybrid.STRONGER;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.mode=SkipperHybrid.BALANCED;
@@ -161,6 +170,6 @@ final class SageSceneCheck {
         int c=0xff202e40,mapped=panel.linearCameraTarget(c),corrected=NavyDusk.correct(c,mapped,panel,100,0);
         assert corrected!=mapped&&((corrected&255)-(corrected>>16&255))>((mapped&255)-(mapped>>16&255));
         assert NavyDusk.correct(c,mapped,panel,0,10)==mapped;
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise scenes, memo, packing and override tests passed");
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise and solar ember scenes, memo, packing and override tests passed");
     }
 }

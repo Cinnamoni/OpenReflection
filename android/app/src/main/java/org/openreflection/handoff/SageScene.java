@@ -4,14 +4,17 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0, cyanSea=0, warmPortrait=0, leafShade=0, goldDay=0, blueDay=0, deep50=0, fireOrange=0, fireRed=0,amberGold=0,sapphire=0,warmCharcoal=0,below55=0,darkNeutral=0,spaceBlue=0,crimson=0,brightGold=0,blossom=0,mintWater=0,lilacFlower=0,highKey=0,warmOrange=0,warmDark=0,clothBlue=0,backlitBlue=0,backlitRose=0,backlitWarm=0,forestLeaf=0,forestTeal=0,forestOlive=0,sunriseSky=0,sunriseViolet=0,sunriseNavy=0;
+        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0, cyanSea=0, warmPortrait=0, leafShade=0, goldDay=0, blueDay=0, deep50=0, fireOrange=0, fireRed=0,amberGold=0,sapphire=0,warmCharcoal=0,below55=0,darkNeutral=0,spaceBlue=0,crimson=0,brightGold=0,blossom=0,mintWater=0,lilacFlower=0,highKey=0,warmOrange=0,warmDark=0,clothBlue=0,backlitBlue=0,backlitRose=0,backlitWarm=0,forestLeaf=0,forestTeal=0,forestOlive=0,sunriseSky=0,sunriseViolet=0,sunriseNavy=0,solarGold=0,solarRose=0,solarNavy=0;
         for(int y=top;y<bottom;y+=step){
             FrameTools.checkpoint(y);
             for(int x=left;x<right;x+=step){
                 int s=source[y*w+x],r=s>>16&255,g=s>>8&255,b=s&255,l=Quality.luma(s),span=Cartoon.spread(r,g,b);
                 total++;
+                if(r-g>10&&g-b>20&&l>160)solarGold++;
+                if(r-g>20&&b-g>5&&l>75&&l<185)solarRose++;
+                if(b-r>12&&b-g>10&&l>17&&l<100)solarNavy++;
                 if(l>100&&l<230&&b-r>15&&b-g>8&&g-r>4)sunriseSky++;
                 if(r-g>2&&b-g>5&&l>50&&l<175)sunriseViolet++;
                 if(b-r>12&&b-g>10&&l>17&&l<100)sunriseNavy++;
@@ -78,7 +81,11 @@ final class SageScene {
         if(total==0)return NONE;
         // Fiery sunset with substantial violet shadows and cool accents.
         // Exclude ordinary golden daylight and neon/violet portraits.
-        if(fireOrange*100L>=8L*total&&fireRed*100L>=25L*total&&purpleShadow*100L>=20L*total&&coolMid*100L>=10L*total&&deep50*100L>=15L*total)return FIRE_DUSK;
+        if(fireOrange*100L>=8L*total&&fireRed*100L>=25L*total&&purpleShadow*100L>=20L*total&&coolMid*100L>=10L*total&&deep50*100L>=15L*total){
+            // Saturated fire and gold glints with broad rose and navy detail.
+            if(solarGold*100L>=10L*total&&solarRose*100L>=8L*total&&solarNavy*100L>=8L*total)return SOLAR_EMBERS;
+            return FIRE_DUSK;
+        }
         // A broad low-contrast mint fill may contain little paper-white.
         if(pale*100L>=30L*total&&sage*100L>=35L*total&&bright*100L<16L*total)return MINT_FILL;
         // Wide blue fields in daylight, or ocean foam beside warm skin,
