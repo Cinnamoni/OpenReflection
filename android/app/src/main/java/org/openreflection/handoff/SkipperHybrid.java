@@ -55,6 +55,8 @@ final class SkipperHybrid {
         boolean brightSageMaterial=sageScene==SageScene.BRIGHT_SAGE_MATERIAL;
         boolean darkBlueAccent=sageScene==SageScene.DARK_BLUE_ACCENT;
         boolean cyanSkyCity=sageScene==SageScene.CYAN_SKY_CITY;
+        boolean warmGoldEnsemble=sageScene==SageScene.WARM_GOLD_ENSEMBLE;
+        if(warmGoldEnsemble)sageScene=SageScene.WARM_GOLD;
         if(brightSageMaterial||sageScene==SageScene.WARM_NEUTRAL_MATERIAL)sageScene=SageScene.MUTED_NEUTRAL;
         if(darkBlueAccent||cyanSkyCity)sageScene=SageScene.SPECTRAL_PRISM;
         if(sageScene==SageScene.MUTED_SAGE_MATERIAL)sageScene=SageScene.MUTED_NEUTRAL;
@@ -120,9 +122,10 @@ final class SkipperHybrid {
                 if((diffusedLight||mapScene==SageScene.WARM_LIGHT||mapScene==SageScene.CHARCOAL)&&Quality.luma(source[i])>=247&&
                     Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
                 mapped[i]=panel.linearCameraTarget(source[i]);
-                int originalTarget=brightSageMaterial?mapped[i]:0;
+                int originalTarget=brightSageMaterial||warmGoldEnsemble?mapped[i]:0;
                 sceneTargets.apply(i);
                 if(brightSageMaterial)retainSageTarget(source[i],originalTarget,mapped,i);
+                if(warmGoldEnsemble)retainMixedLightTarget(source[i],originalTarget,mapped,i);
                 if(magentaNight)correctMagentaNight(source,mapped,i,strength);
 
                 // The shared Skipper grid now includes muted-sage tone recovery.
@@ -325,6 +328,21 @@ final class SkipperHybrid {
         if(magentaGlow)DualNeon.applyRichMagenta(source,pixels,raw,w,strength,panel);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
+    }
+
+    /** Feather back the existing calibrated target in cool low-chroma
+     * highlights and strongly golden illumination. Keep the mixed-light
+     * shadow and material recovery without coarse highlight clustering. */
+    private static void retainMixedLightTarget(int c,int original,int[] mapped,int i){
+        int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);
+        float cool=.5f*ramp((55-span)/20f)*ramp((b-r+7)/18f)*ramp((l-75)/30f)*ramp((245-l)/25f);
+        float gold=.75f*ramp((r-g-6)/18f)*ramp((g-b-10)/20f)*ramp((l-130)/30f)*ramp((250-l)/20f);
+        float m=Math.max(cool,gold);
+        if(m<=0)return;
+        int v=mapped[i];
+        mapped[i]=Ultra.rgb(Render.clip(Math.round((v>>16&255)*(1-m)+(original>>16&255)*m)),
+            Render.clip(Math.round((v>>8&255)*(1-m)+(original>>8&255)*m)),
+            Render.clip(Math.round((v&255)*(1-m)+(original&255)*m)));
     }
 
     /** Retain the original calibrated target in locally muted sage,
