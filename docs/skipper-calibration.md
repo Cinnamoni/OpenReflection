@@ -735,3 +735,26 @@ to 651 and green dots from 12,528 to 333; mean lightness L* rose from
 83.3 to 87.0 (Official 83.7), and the cyan/teal hue error fell from
 38.1° to 0.5° (Official 45.4°). These are native 1200 × 1600 simulated
 paper results, not physical measurements.
+
+## Mixed daylight and blue-lit shadows
+
+A source gate identifies images containing both bright neutral surfaces
+and green foliage, a broad low-light blue region, and warm wood. Balanced
+retains Anime preparation, applies calibrated serpentine error diffusion,
+feathers independent target corrections by source hue and luminance,
+then uses a local navy/cyan fractional ink pass. Deep blue uses black,
+red and blue fractions with conservative source-neighbour relief rather
+than paper-white; cyan light uses green/blue fractions plus paper and
+black to preserve hue and lightness. The masks follow the local source
+rather than a fixed image position or a global nighttime treatment.
+The shared independent LUT is unchanged.
+
+On a day/night room simulation, composite fidelity rose from 66.76 to
+69.26 (Official + vendor 67.85), smoothness from 70.93 to 75.39
+(Official 71.02), and deep white dots fell from two to zero. The daylight
+green hue error fell from 9.7° to 5.2° and the illuminated window from
+10.2° to 2.2° (Official 5.9° and 0.6°); deep blue-gray hue error fell
+from 16.4° to 0.1° and unwanted deep green dots from 83,466 to 8,340.
+Intended blue detail remains visible: original saturated blue still
+exceeds the six-ink gamut. These are native software simulations, not
+physical panel measurements.
