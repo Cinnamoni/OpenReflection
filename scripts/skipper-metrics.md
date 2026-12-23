@@ -178,3 +178,23 @@ method were 12,012 of 16,196 (74%); after restructuring, 332 of 4,688
 (7%). This indicates the dominant bottleneck moved from interpreted
 hybrid dispatch to actual rendering work. These are desktop JVM timings,
 not physical Samsung or Android runtime measurements.
+
+### Deep magenta and luminous pink night
+Two late palette routes retain red-led magenta in dark scenery and
+distinguish actual bright glows from flat dusk. The shared source-referred
+opponent correction leaves true red, blue, neutral and earlier scene
+families untouched. For a small population of real highlights, apply a
+feathered perceptual red/blue pigment recipe with a separate lazy cache,
+using existing paper anchors; never introduce white into deep shadows.
+On three independent all-ages compositions, fidelity rose
+65.38→66.02, 66.44→67.52 and 61.30→63.19; smoothness
+74.03→73.10, 72.35→75.03 and 71.44→79.83 (Official 68.98, 70.45,
+65.54). Dark white counts 0, 14, 1162 became zero. Blurred Lab
+16.459, 22.155 and 24.745 fell to 15.764, 20.356 and 20.880.
+Glow hue error 20.8°, 27.8° and 28.5° fell to 13.8°, 19.5°
+and 23.6°. Primary coarse/fine luminance residual ratio 0.085→0.077,
+with coarse amplitude 1.401→1.440; the two controls' coarse amplitude
+1.411→1.267 and 1.477→1.272. This is a trade-off against source's
+out-of-gamut high chroma, not a claim of exact physical magenta.
+Pure red, predominantly deep violet, and blue twilight controls remain
+on their existing routes. All results are simulated Spectra 6.

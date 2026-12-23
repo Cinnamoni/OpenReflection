@@ -107,9 +107,21 @@ final class DualNeon {
             Best best=new Best();nearest(0,points.length-1,0,target,best);
             cache.compareAndSet(key,0,best.counts);return best.counts;
         }
+        int richMagentaRecipe(int key){
+            AtomicIntegerArray values=RichMagentaCache.VALUES;
+            int packed=values.get(key);if(packed!=0)return packed;
+            double[] target=features(lab((key>>12)*255/63,(key>>6&63)*255/63,(key&63)*255/63),0,true,lo,hi);
+            // Preserve more source chroma in emissive magenta, with the
+            // same perceptual hue/variance metric and independent anchors.
+            target[1]*=.72/.48;target[2]*=.72/.48;
+            Best best=new Best();nearest(0,points.length-1,0,target,best);
+            values.compareAndSet(key,0,best.counts);return best.counts;
+        }
+
     }
     private static class CyanGrid {static final Grid GRID=new Grid(CYAN);}
     private static class MagentaGrid {static final Grid GRID=new Grid(MAGENTA);}
+    private static class RichMagentaCache {static final AtomicIntegerArray VALUES=new AtomicIntegerArray(1<<18);}
     private static float mask(int c,boolean magenta){
         int r=c>>16&255,g=c>>8&255,b=c&255,lo=magenta?g:r,a=magenta?r:g;
         int min=Math.min(a,b),max=Math.max(a,b);
@@ -122,17 +134,27 @@ final class DualNeon {
     static void applyCyan(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel){
         apply(source,pixels,raw,w,strength,panel,true);
     }
+    static void applyRichMagenta(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel){
+        apply(source,pixels,raw,w,strength,panel,false,true);
+    }
     private static void apply(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel,boolean cyanOnly){
+        apply(source,pixels,raw,w,strength,panel,cyanOnly,false);
+    }
+    private static void apply(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel,boolean cyanOnly,boolean rich){
         int h=source.length/w;float[] row=new float[(w+2)*6],next=new float[row.length],p=new float[6];
         for(int y=0;y<h;y++){
             FrameTools.checkpoint(y);int dir=(y&1)==0?1:-1;
             for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,c=source[i],base=Vision.ink(raw,i),q=(x+1)*6;
-                float cyan=mask(c,false),magenta=cyanOnly?0:mask(c,true),fade=Math.max(cyan,magenta)*strength/100f;
+                float cyan=rich?0:mask(c,false),magenta=cyanOnly?0:mask(c,true);
+                // Never insert white into a deep magenta shadow.
+                if(rich)magenta*=ramp((Quality.luma(c)-65)/28f);
+                float fade=Math.max(cyan,magenta)*strength/100f;
                 Arrays.fill(p,0);
                 if(fade>0){
                     boolean mag=magenta>cyan;int[] ids=mag?MAGENTA:CYAN;
-                    int counts=(mag?MagentaGrid.GRID:CyanGrid.GRID).recipe(Panel.index(panel.compensate(c)));
+                    int key=Panel.index(panel.compensate(c));
+                    int counts=rich?MagentaGrid.GRID.richMagentaRecipe(key):(mag?MagentaGrid.GRID:CyanGrid.GRID).recipe(key);
                     for(int j=0;j<4;j++)p[ids[j]]=fade*(counts>>(j*6)&63)/32f;
                 }
                 p[base]+=1-fade;

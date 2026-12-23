@@ -4,7 +4,7 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43,GOLDEN_SHADOW=44,SPECTRAL_GOLD=45,COOL_LOW_KEY=46,MUTED_NEUTRAL=47,LUMINOUS_GOLD=48,LOW_KEY_VIOLET=49,PASTEL_ROSE=50,COOL_SPECTRAL=51,WARM_GOLD=52;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43,GOLDEN_SHADOW=44,SPECTRAL_GOLD=45,COOL_LOW_KEY=46,MUTED_NEUTRAL=47,LUMINOUS_GOLD=48,LOW_KEY_VIOLET=49,PASTEL_ROSE=50,COOL_SPECTRAL=51,WARM_GOLD=52,MAGENTA_NIGHT=53,MAGENTA_GLOW=54;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
         int step=Math.max(1,Math.round(w*4/1200f));
         PaletteCounts counts=new PaletteCounts();
@@ -49,7 +49,7 @@ final class SageScene {
         int officeNeutral,amberPortraitWarm,amberPortraitRed,amberPortraitCharcoal,amberPortraitDark,amberPortraitNeutral,amberPortraitBright,amberPortraitCool;
         int nightDark,nightNavy,nightWarm,nightGold,nightGreen,nightBright,forestShadeNeutral,forestChromatic;
         int forestGreenMid,silverPalette,paleNeutral,warmGold,spectralBlue,spectralCyan,spectralGold,lowKeyBlue;
-        int lowKeyTeal,mutedBroad,mutedMid,mutedEarth,mutedWarmSurface,lowKeyRoseViolet,litRose;
+        int lowKeyTeal,mutedBroad,mutedMid,mutedEarth,mutedWarmSurface,lowKeyRoseViolet,litRose,deepVioletNight;
         void accept(int r,int g,int b,int l,int span){
             total++;
             sample0(r,g,b,l,span);
@@ -61,6 +61,7 @@ final class SageScene {
         private void sample0(int r,int g,int b,int l,int span){
             if(r-g>9&&b-g>0&&r-b>4&&l>125&&l<240)litRose++;
             if(r-g>10&&b-g>10&&l>35&&l<145)lowKeyRoseViolet++;
+            if(l<65&&r-g>8&&b-g>10&&Math.abs(r-b)<25)deepVioletNight++;
             if(span<35)mutedBroad++;
             if(span<35&&l>65&&l<200)mutedMid++;
             if(r-g>5&&g-b>3&&l>45&&l<180)mutedEarth++;
@@ -390,6 +391,15 @@ final class SageScene {
                 lightVignette*100L>=6L*total&&nightDark*100L>=8L*total&&
                 forestGreenMid*100L<4L*total&&crewViolet*100L<5L*total)return MUTED_NEUTRAL;
             if(luminousGold)return LUMINOUS_GOLD;
+            // Strong red-led magenta night scenes have a different gamut
+            // limit from blue-violet shadows or truly red scenery. A small
+            // bright-glow population distinguishes luminous windows from
+            // dark flat-color dusk, whose fine diffusion should stay intact.
+            if(crewViolet*100L>=55L*total&&lowKeyRoseViolet*100L>=55L*total&&
+                nightDark*100L>=35L*total&&nightBright*100L<8L*total&&
+                lowKeyBlue*100L<15L*total&&deepVioletNight*100L<35L*total&&
+                spectralGold*100L<3L*total&&forestGreenMid*100L<4L*total)
+                return nightBright*200L>=total?MAGENTA_GLOW:MAGENTA_NIGHT;
             // Dim rose-violet atmospheres over broadly neutral shadows and warm
             // reflected surfaces benefit from mixed-light diffusion, not the
             // default green mixture. Keep earlier specialised routes intact.
