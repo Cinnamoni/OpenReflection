@@ -518,7 +518,18 @@ final class SageScene {
             if(warmPortraitGold())return WARM_GOLD_ENSEMBLE;
             if(complementaryDaylightMaterial())return WARM_GOLD_ENSEMBLE;
             if(warmOliveSky())return PASTEL_ROSE;
+            if(paleBlueRedMaterial())return COOL_LOW_KEY;
             return NONE;
+        }
+        // High-key blue/cyan material with warm crimson/rose accents and
+        // intermediate cool shadows: preserve the fine teal-starfield diffusion
+        // target rather than ordering the green screen across the pale fabric.
+        // Strong gold illumination and deep night scenes retain earlier routes.
+        private boolean paleBlueRedMaterial(){
+            return spectralGold*100L<5L*total&&spectralBlue*100L>=28L*total&&
+                spectralCyan*100L>=18L*total&&nightWarm*100L>=15L*total&&
+                paleNeutral*100L>=20L*total&&nightBright*100L>=27L*total&&
+                nightDark*100L<23L*total&&lowKeyBlue*100L>=12L*total;
         }
         // Sunset light with genuinely warm orange, gold, blue/cyan sky and
         // olive/green material. Reuse the rose-light diffuser to retain the

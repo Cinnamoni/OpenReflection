@@ -445,3 +445,19 @@ blurred-Lab error improves 12.883 to 12.226, 12.237 to 11.361, and 14.560
 to 12.315 respectively. Existing specialized scenes and unrelated controls
 retain precedence. Source artwork and vendor LUT are not in the repository;
 these are simulated paper-palette measurements, not physical measurements.
+
+### Pale blue material with crimson and rose accents
+
+The existing cool-target diffuser is also suitable for the otherwise
+unclassified high-key blue/cyan family with warm crimson/rose areas,
+pale highlights and cool intermediate shadows. It avoids coarse ordered
+green artifacts without applying warm-gold corrections to blue textiles.
+Two independently composed illustrations improve fidelity (68.944 to
+69.641 and 67.737 to 69.734); native deep-white pixels decline 104 to 10.
+Strict flat-region coarse residual is reduced 1.844 to 1.719 and
+2.687 to 2.347 respectively, while whole blurred Lab error decreases
+14.088 to 13.394 and 15.475 to 14.855. High chroma blue remains limited
+by the physical six-ink gamut. Established portrait, floral and
+watercolor routes retain priority. These are simulated paper-palette
+measurements, not physical-panel results; external illustrations and
+vendor LUT remain outside the repository.
