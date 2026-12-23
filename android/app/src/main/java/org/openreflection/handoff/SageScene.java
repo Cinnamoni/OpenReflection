@@ -482,7 +482,7 @@ final class SageScene {
             return sage*100L>=15L*total&&forestGreenMid*100L>=18L*total&&
                 nightBright*100L>=20L*total&&nightBright*100L<35L*total&&
                 mutedBroad*100L>=70L*total&&nightDark*100L<30L*total&&
-                amberPortraitWarm*100L<20L*total&&lightVignette*100L>=10L*total;
+                amberPortraitWarm*100L<20L*total&&lightVignette*100L>=10L*total&&red*100L<15L*total;
         }
     }
 
