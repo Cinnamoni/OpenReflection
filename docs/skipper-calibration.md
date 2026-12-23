@@ -900,3 +900,35 @@ errors stay within the previous range. The correction uses no source
 identifiers, composition or file-specific positions; synthetic family
 and negative fixtures plus the native corpus protect previous results.
 This is simulated panel output, not a physical measurement.
+
+### Cool lavender and wisteria
+
+Blue-violet midtones and pale lavender can be rendered noticeably too
+red by the shared Skipper mapping. The new family gate requires
+substantial blue-dominant violet, bright pale lavender and a material
+highlight population; rose-dominant violet retains the existing route.
+It is evaluated after the established scene families, using the same
+phase-stratified source sampling. This recognizes a color/luminance
+family, not an image identity, object or location.
+
+Within the family, the calibrated target moves slightly from red
+toward blue and green on a feathered blue-violet mask, with the
+strongest correction on midtones and a smaller one on light lavender.
+Ordinary Anime preparation is retained, as are source white/black
+endpoints. A bounded highlight lift and shadow compression keep
+separation without paper specks. Calibrated serpentine Floyd–Steinberg
+replaces the approximate blend; the regional green screen and
+generic warm shadow lift are disabled for this cool family.
+Direct red/blue fractional rescreening was rejected because it
+increased grain and reduced fidelity.
+
+Three independent full-resolution simulations (wisteria portrait,
+wisteria tree and purple-haired portrait) improve composite fidelity
+62.58 → 63.15, 69.26 → 70.07 and 72.40 → 73.32, against
+Official + vendor 63.46, 68.79 and 72.90. Smoothness improves
+73.01 → 73.12, 72.28 → 72.68 and 70.39 → 71.20; measured deep
+paper dots fall from 8, 4 and 76 to zero. Source-mask mid-violet hue
+error falls 29° → 12°, 27° → 9° and 16° → 1°. The six-pigment panel
+still cannot reproduce the original saturated violets; these are
+simulated paper-palette comparisons, not physical measurements.
+Two independent rose-heavy controls retain their established routes.
