@@ -117,6 +117,7 @@ extension _Precision on _StudioState {
           (next==range.last||(was-range.last)*(next-range.last)<0||
             (next-range.first)~/20!=(was-range.first)~/20))HapticFeedback.selectionClick();
       if(!drag){change({key:next});return;}
+      if(!dragging)beginDrag(['Brightness','Contrast','Saturation'].contains(key));
       setState(()=>values[key]=next);
       draft(interactiveWidth);
     }
@@ -155,8 +156,7 @@ extension _Precision on _StudioState {
             Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
               min:range.first.toDouble(),max:range[1].toDouble(),value:value.toDouble(),
               semanticFormatterCallback:(v)=>'$label ${v.round()}${percent?"%":""}',
-              onChangeStart:(_)=>beginDrag(['Brightness','Contrast','Saturation'].contains(key)),
-              onChangeEnd:(_)=>render(),onChanged:(v)=>set(v.round(),drag:true))),
+              onChangeEnd:(_){if(dragging)render();},onChanged:(v)=>set(v.round(),drag:true))),
           ]);
         }))),
         IconButton(tooltip:'$label +1',onPressed:value<range[1]?()=>set(value+1):null,icon:const Icon(Icons.add)),
@@ -293,4 +293,5 @@ class _Graduations extends CustomPainter {
   @override bool shouldRepaint(_Graduations old)=>old.value!=value||old.home!=home||
     old.steps!=steps||old.rtl!=rtl||old.contrast!=contrast;
 }
+
 

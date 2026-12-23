@@ -653,6 +653,17 @@ void main(){
     final inlineBrightness=find.byKey(const ValueKey('option-slider-Brightness'));
     await tester.scrollUntilVisible(inlineBrightness,160,
       scrollable:find.descendant(of:find.byKey(const ValueKey('option-panel-Looks')),matching:find.byType(Scrollable)).first);
+    // An unchanged slider interaction must not invalidate or rerender the proof.
+    final untouchedInline=tester.widget<Slider>(inlineBrightness);
+    final noOpInlineFinals=finals,noOpInlineDrafts=drafts.length;
+    untouchedInline.onChangeStart?.call(untouchedInline.value);
+    untouchedInline.onChanged?.call(untouchedInline.value);
+    untouchedInline.onChangeEnd?.call(untouchedInline.value);
+    await tester.pumpAndSettle();
+    print('No-op inline slider: final renders=${finals-noOpInlineFinals}, drafts=${drafts.length-noOpInlineDrafts}');
+    expect(finals,noOpInlineFinals);
+    expect(drafts.length,noOpInlineDrafts);
+    expect(last,beforePanel);
     await tester.drag(inlineBrightness,const Offset(35,0));await tester.pumpAndSettle();
     expect(last['Brightness'],isNot(beforePanel['Brightness']));
     expect({...last,'Brightness':beforePanel['Brightness']},beforePanel);
@@ -979,6 +990,15 @@ void main(){
     expect(liveStrength,findsOneWidget);
     expect(SliderTheme.of(tester.element(liveStrength)).activeTrackColor,Colors.transparent);
     final startStrength=last['Strength'];
+    final untouchedStrength=tester.widget<Slider>(liveStrength);
+    final noOpStrengthFinals=finals,noOpStrengthDrafts=drafts.length;
+    untouchedStrength.onChangeStart?.call(untouchedStrength.value);
+    untouchedStrength.onChanged?.call(untouchedStrength.value);
+    untouchedStrength.onChangeEnd?.call(untouchedStrength.value);
+    await tester.pumpAndSettle();
+    print('No-op strength slider: final renders=${finals-noOpStrengthFinals}, drafts=${drafts.length-noOpStrengthDrafts}');
+    expect(finals,noOpStrengthFinals);
+    expect(drafts.length,noOpStrengthDrafts);
     final draftCount=drafts.length;
     await tester.drag(liveStrength,const Offset(-35,0));
     await tester.pumpAndSettle();
@@ -1145,5 +1165,6 @@ void main(){
     expect(tester.takeException(),isNull);
   });
 }
+
 
 

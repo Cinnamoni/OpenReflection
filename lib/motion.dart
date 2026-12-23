@@ -150,18 +150,20 @@ class _SweepClock {
   }
 }
 
-// One persistent ticker per bar. Integrate a trapezoidal velocity profile
-// with short ramps and a steady middle. Retargeting keeps the instantaneous
-// velocity, including when the next batch arrives during either ramp.
+// One persistent ticker per bar. Transfer preserves its trapezoidal velocity
+// profile; Auto uses a longer cubic ease-out at the end of each confirmed
+// segment. Both retain instantaneous velocity when retargeted. Neither
+// predicts unreported progress.
 class _ConfirmedProgress {
   final AnimationController animation;
+  final bool easeOut;
   late final Ticker _ticker;
   Duration _last = Duration.zero;
   int _elapsed = 0, _duration = 1;
   double _from = 0, _target = 0, _speed = 0, _entry = 0, _cruise = 0;
-  double _ramp = 0;
+  double _ramp = 0, _brake = 0;
 
-  _ConfirmedProgress(TickerProvider vsync)
+  _ConfirmedProgress(TickerProvider vsync, {this.easeOut = false})
       : animation = AnimationController(vsync: vsync) {
     _ticker = vsync.createTicker(_tick);
   }
@@ -194,7 +196,12 @@ class _ConfirmedProgress {
     // slower stage leaves too little distance to brake at the previous rate.
     _ramp = math.min(80000.0, _duration * .2);
     if (_entry > 0) _ramp = math.min(_ramp, distance / _entry);
-    _cruise = (distance - _entry * _ramp / 2) / (_duration - _ramp);
+    _brake = easeOut ? _duration * .45 : _ramp;
+    // Integrate the entry ramp, cruise and braking tail to reach exactly
+    // the confirmed target at the original deadline. A cubic remaining
+    // distance has a quadratic velocity and smooth deceleration to rest.
+    _cruise = (distance - _entry * _ramp / 2) /
+        (easeOut ? _duration - _ramp / 2 - _brake * 2 / 3 : _duration - _ramp);
     if (!_ticker.isActive) {
       _last = Duration.zero;
       _ticker.start();
@@ -214,9 +221,10 @@ class _ConfirmedProgress {
     if (t < _ramp) {
       _speed = _entry + (_cruise - _entry) * t / _ramp;
       value = _from + (_entry + _speed) * t / 2;
-    } else if (left < _ramp) {
-      _speed = _cruise * left / _ramp;
-      value = _target - _speed * left / 2;
+    } else if (left < _brake) {
+      final remaining = left / _brake;
+      _speed = easeOut ? _cruise * remaining * remaining : _cruise * left / _ramp;
+      value = _target - _speed * left / (easeOut ? 3 : 2);
     } else {
       _speed = _cruise;
       value = _from + _entry * _ramp / 2 + _cruise * (t - _ramp / 2);
@@ -485,7 +493,7 @@ class AutoProgressMotion extends StatefulWidget {
 
 class _AutoProgressMotionState extends State<AutoProgressMotion>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  late final reveal = _ConfirmedProgress(this);
+  late final reveal = _ConfirmedProgress(this, easeOut: true);
   late final sweepClock = _SweepClock(this);
   Animation<double> get flow => sweepClock.animation;
   bool foreground = true, motionEnabled = true;
@@ -556,3 +564,4 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
       AutoProgressVisuals(reveal.animation,flow,animate,widget.fraction==null,
           progressMotion,widget.conserve));
 }
+

@@ -188,9 +188,9 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
       Slider(key:ValueKey('option-slider-$key'),min:range.first.toDouble(),max:range[1].toDouble(),
         divisions:range[1]-range.first,value:value.clamp(range.first,range[1]).toDouble(),
         semanticFormatterCallback:(v)=>'$label ${format(v.round())}',
-        onChangeStart:(_)=>editor.beginDrag(false),
         onChanged:(v){
           final next=v.round();if(next==editor.values[key])return;
+          if(!editor.dragging)editor.beginDrag(false);
           editor.setState(()=>editor.values[key]=next);
           editor.draft(editor.interactiveWidth);refresh();
         },onChangeEnd:(_){finishDrag();refresh();}),
@@ -289,3 +289,4 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         }))));
   }
 }
+
