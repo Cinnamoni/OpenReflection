@@ -279,7 +279,7 @@ final class SkipperHybrid {
                 float teal=6*ramp((g-r-4)/14f)*ramp((b-r-4)/16f)*ramp((y-24)/25f)*ramp((170-y)/35f)*power;
                 float high=12*ramp((y-170)/35f)*ramp((250-y)/20f)*power;
                 float n=16*ramp((b-r-5)/16f)*ramp((b-g-5)/16f)*ramp((y-5)/14f)*ramp((100-y)/30f)*power;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-.5f*teal+high)),Render.clip(Math.round(G-d-teal+high)),Render.clip(Math.round(B-d+teal+high+n)));
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-.5f*teal+high-.25f*n)),Render.clip(Math.round(G-d-teal+high-.5f*n)),Render.clip(Math.round(B-d+teal+high+n)));
             }
             // Preserve luminous glints and skin detail, deepen cool shadows,
             // then use local opponent mixtures for violet and cyan.
