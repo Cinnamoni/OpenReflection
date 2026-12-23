@@ -1001,3 +1001,41 @@ the full palette combination retain their prior routes; earlier
 basket and night portrait controls also retain theirs. Results are
 simulated paper-palette comparisons rather than physical panel
 measurements.
+
+### Amber portraits and burgundy textiles
+
+Warm indoor portrait illustrations with substantial reddish-brown
+midtones, dark neutral charcoal and warm highlights require a cooler
+shadow policy than the generic warm shadow lift. A broad palette gate
+also requires little cool and olive material, preserving the existing
+sage, night, winter and olive-charcoal families. All tests are based
+on sampled source colors and local luminance, never on image identity
+or composition positions.
+
+The calibrated target darkens neutral charcoal, gently deepens warm
+brown midtones and separately lifts golden, pale lilac and natural skin
+highlights. Pure calibrated serpentine Floyd–Steinberg replaces the
+approximate blend and broad green screen; the generic warm shadow lift
+is disabled and the protected-shadow paper guard remains active. A
+phase-stratified high-key neutral statistic continuously reduces the
+shadow compression and wine re-screening for predominantly pale
+illustrations, preserving delicate red accents and shadow detail.
+
+Burgundy is outside the Spectra 6 pigment gamut. A bounded
+source-referred red/black/blue fraction preserves the wine color's
+opponent hue, with very little blue and no white in deep shadows.
+The dark transition retains part of the calibrated residual so that
+deep velvet does not become a flat black patch. Tests of pure red/black
+mixtures, stronger shadow depth, red hue shifts and different gold
+corrections were rejected in favor of this family-wide balance.
+
+Seven private supplied illustrations across different characters and
+warm-light compositions improve average simulated fidelity from
+70.38 to 72.85 (Official + vendor 71.52) and average smoothness from
+68.49 to 71.85 (Official 69.61). All seven individual scores improve
+and exceed Official + vendor, and measured deep-shadow paper dots
+fall from 84 to zero. In three particularly wine-heavy scenes masked
+wine Lab errors improve 18.02 → 13.50, 19.15 → 8.27 and
+17.74 → 10.10. These are simulated paper-palette comparisons,
+not physical panel measurements. No private illustrations or vendor
+LUT entries are included in the implementation.
