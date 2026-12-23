@@ -54,7 +54,8 @@ final class SkipperHybrid {
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene,boolean allowSageHair){
         boolean mutedNeutral=sageScene==SageScene.MUTED_NEUTRAL;
         if(mutedNeutral)sageScene=SageScene.DUAL_LIGHT_ROOM;
-        boolean spectralGold=sageScene==SageScene.SPECTRAL_GOLD;
+        boolean luminousGold=sageScene==SageScene.LUMINOUS_GOLD;
+        boolean spectralGold=sageScene==SageScene.SPECTRAL_GOLD||luminousGold;
         if(spectralGold)sageScene=SageScene.DUAL_LIGHT_ROOM;
         boolean detailedCharcoal=sageScene==SageScene.GOLDEN_SHADOW;
         if(detailedCharcoal)sageScene=SageScene.AMBER_CHARCOAL;
@@ -626,7 +627,7 @@ final class SkipperHybrid {
         if(sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.SPECTRAL_PRISM)NeonGamut.mixedViolet(source,pixels,raw,w,panel,strength);
         if(sageScene==SageScene.FESTIVAL_VIOLET)FestivalInk.apply(source,pixels,raw,w,strength);
         if(sageScene==SageScene.PARCHMENT_ART)IvoryPaper.apply(source,pixels,raw,w,strength);
-        if(sageScene==SageScene.DUAL_LIGHT_ROOM&&!mutedNeutral)NightRoomInk.apply(source,pixels,raw,w,strength);
+        if(sageScene==SageScene.DUAL_LIGHT_ROOM&&!mutedNeutral&&!luminousGold)NightRoomInk.apply(source,pixels,raw,w,strength);
         if(sageScene==SageScene.WINTER_CRIMSON)FestivalInk.apply(source,pixels,raw,w,Math.round(strength*.7f));
         if(sageScene==SageScene.AMBER_CHARCOAL)AmberWineInk.apply(source,pixels,raw,w,strength,1-amberHighKey);
         if(sageScene==SageScene.TEAL_STARFIELD)NightSkyInk.apply(source,pixels,raw,w,strength);

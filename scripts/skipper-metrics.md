@@ -71,3 +71,18 @@ In two independent 1200×1600 simulated scenes, fidelity improved
 18→0; coat seams and blue-gray pavement retained their hue separation.
 Seven unrelated or already-specialized control images retained their
 existing output. The shared LUT asset and profile controls are unchanged.
+
+### Luminous warm/cool and gold surfaces
+Bright character lighting with warm peach and gold, blue accents, pale
+highlights and a small but non-zero dark trim population benefits from
+the spectral-gold targets without the stronger navy/cyan fractional
+postpass. The narrower gate retains specialized routes and avoids
+changing bright, almost shadow-free scenes.
+
+The festival key art's simulated fidelity improved 73.93→74.30 and
+smoothness 72.84→73.16, with effectively unchanged blurred Lab error and
+zero paper specks in dark regions. The independent golden-armour portrait
+improved 70.33→71.06 fidelity and 70.78→72.56 smoothness, with eight
+dark-region paper specks reduced to zero and blurred Lab error 10.74→8.81.
+Official vendor scores were 72.58/71.58 and 70.56/71.17 respectively.
+Four other control illustrations retained their existing packed output.
