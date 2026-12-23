@@ -16,6 +16,21 @@ class PixelCheck{
    seen.add(Arrays.hashCode(packed));
   }
   assert seen.size()==4;
+  int gallery=Arrays.asList(Pixel.filters).indexOf("Gallery");
+  assert gallery==10;
+  int previous=0;
+  for(int i=0;i<256;i++){
+   int source=0xff000000|i*0x010101;
+   int c=Pixel.filter(source,gallery);
+   int r=c>>16&255,g=c>>8&255,b=c&255;
+   assert r>g&&g>b;
+   assert Pixel.lum(c)>=previous;
+   previous=Pixel.lum(c);
+   assert Pixel.filter(source,0)==source;
+  }
+  assert Pixel.filter(0xffffffff,gallery)==0xfffef6e5;
+  assert Pixel.filter(0xff000000,gallery)==0xff060504;
+  assert (Pixel.filter(0xff2040c0,gallery)&255)>140;
   Set<Integer> filterHashes=new HashSet<>();
   for(int n=0;n<Pixel.filters.length;n++){
    int hash=0;

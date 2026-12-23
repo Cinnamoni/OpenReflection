@@ -39,6 +39,7 @@ final class OptionGuide {
    case "Noir":return "Monochrome contrast.";
    case "Sepia":return "Warm vintage browns.";
    case "Pop":return "Bold colour and contrast.";
+   case "Gallery":return "Warm ivory highlights and muted colours like an aged canvas.";
    case "Twilight":return "Cool evening tones.";
    case "Ink":return "Emphasise graphic detail.";
    case "PC-98":return "Retro pixel art in a limited palette.";

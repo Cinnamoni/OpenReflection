@@ -113,6 +113,7 @@ Choose **Profile → Skipper Illustration** for Anime Classic processing with Re
 
 On 2.83 or later, these **Profile** shortcuts use Skipper Calibrated or keep a compatible selected Imported LUT:
 
+- **Gallery** is a filter. Start with Skipper Balanced, then choose **Pro Edit → Looks → Filter → Gallery** for softer colours and warm ivory highlights. Select **Natural** to remove the tint.
 - **Skipper Balanced**: start here for most photos. It adapts to dark cyan and magenta scenes and can recover skin tones and shadows in cool night portraits.
 - **Skipper Textured**: adds more texture across large, flat areas of colour.
 - **Neon**: try it for artwork with intense purples, pinks or neon lighting.

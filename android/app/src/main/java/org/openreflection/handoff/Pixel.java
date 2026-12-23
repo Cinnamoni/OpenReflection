@@ -1,6 +1,6 @@
 package org.openreflection.handoff;
 final class Pixel {
- static final String[] filters={"Natural","Vivid","Amber","Cool","Pastel","Noir","Sepia","Pop","Twilight","Ink"};
+ static final String[] filters={"Natural","Vivid","Amber","Cool","Pastel","Noir","Sepia","Pop","Twilight","Ink","Gallery"};
  static int filter(int c,int f){
   int r=c>>16&255,g=c>>8&255,b=c&255,l=(54*r+183*g+19*b)>>8;
   switch(f){
@@ -13,6 +13,14 @@ final class Pixel {
    case 7:r=(r+32)/64*64;g=(g+32)/64*64;b=(b+32)/64*64;break;
    case 8:r=r*9/10+24;g=g*4/5;b=b*9/10+47;break;
    case 9:r=g=b=l>137?255:0;break;
+   case 10:
+    // Aged canvas: blend towards grey and compress each channel into a
+    // warm range. A shallow midtone curve keeps the highlights distinct.
+    int mid=(l*(255-l)+1024)>>11;
+    r=6+((215*r+34*l+128)>>8)+mid;
+    g=5+((209*g+33*l+128)>>8)+mid/2;
+    b=4+((195*b+31*l+128)>>8)-mid/2;
+    break;
   }
   return 0xff000000|Render.clip(r)<<16|Render.clip(g)<<8|Render.clip(b);
  }
