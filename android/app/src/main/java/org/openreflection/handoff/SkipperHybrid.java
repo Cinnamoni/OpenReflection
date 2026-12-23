@@ -25,6 +25,9 @@ final class SkipperHybrid {
         return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,false);
     }
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight){
+        return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,diffusedLight,SageScene.NONE);
+    }
+    static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene){
         if(dualNeon)DualNeon.tone(source,strength);
         int w=FrameTools.width(source),h=source.length/w;
         boolean mutedDaylight=builtInSkipper&&!dualNeon&&strength>=70&&
@@ -37,15 +40,15 @@ final class SkipperHybrid {
             if((i&4095)==0)FrameTools.checkpoint(0);
             // The regular Anime pass locks nearly-white highlights. Keep
             // that behaviour while bypassing its dark clipping for beams.
-            if(diffusedLight&&Quality.luma(source[i])>=247&&
+            if((diffusedLight||sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL)&&Quality.luma(source[i])>=247&&
                 Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
             mapped[i]=panel.linearCameraTarget(source[i]);
-            // A spotlight can illuminate sage midtones as well as charcoal.
+            // A spotlight or lamp can illuminate sage midtones as well as charcoal.
             // Retain the calibrated sage recovery and fade only the local
             // green screen, not the rest of the scene's ink handling.
-            if(mutedDaylight||diffusedLight)mapped[i]=MutedDaylight.correct(source[i],mapped[i],strength);
+            if(mutedDaylight||diffusedLight||sageScene!=SageScene.NONE)mapped[i]=MutedDaylight.correct(source[i],mapped[i],strength);
             int greenAllowance=RegionalMixture.greenScreenAllowance(source[i]);
-            if(diffusedLight)greenAllowance=Math.round(greenAllowance*(1-MutedDaylight.sageMask(source[i])));
+            if(diffusedLight||sageScene!=SageScene.NONE)greenAllowance=Math.round(greenAllowance*(1-MutedDaylight.sageMask(source[i])));
             allowance[i]=(byte)greenAllowance;
         }
         float scene=strength>=70?GuardedShadowRecovery.confidence(source,w):0;
@@ -120,17 +123,22 @@ final class SkipperHybrid {
             cutoff=Regional.cutoff(cutoff);
             // Muted daylight scenes looked smoother with ordinary diffusion
             // rather than the ordered green-screen pass. Do not remove it
-            // from other scenes or the stronger-fill mode.
-            if(!mutedDaylight)new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
+            // from ordinary scenes or the stronger-fill mode. A broad sage
+            // scene uses diffusion alone to avoid mottling and olive patches.
+            if(!mutedDaylight&&sageScene==SageScene.NONE)new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
-            float shadowScene=mutedDaylight?1:scene;
+            // Keep cool and neutral garment shadows out of the warm blue-free mix.
+            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL)?1:scene;
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
         }
         if(dualNeon)DualNeon.apply(source,pixels,raw,w,strength,panel);
         else if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(PastelGamut.valid(mode))PastelGamut.apply(source,pixels,raw,w,panel,mode,strength);
-        if(diffusedLight)DiffusedLight.apply(source,pixels,raw,w,strength);
+        if(diffusedLight)DiffusedLight.apply(source,pixels,raw,w,strength,false,true);
+        if(sageScene==SageScene.WARM_LIGHT)DiffusedLight.apply(source,pixels,raw,w,strength,true);
+        if(sageScene==SageScene.CHARCOAL)DiffusedLight.apply(source,pixels,raw,w,strength);
+        if(sageScene==SageScene.PALE_SAGE)Crimson.apply(source,pixels,raw,w,strength);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
     }
