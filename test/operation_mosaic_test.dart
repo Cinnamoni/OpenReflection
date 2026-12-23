@@ -60,11 +60,13 @@ void main() {
     await tester.pump();
     await pumpMotion(tester, 120);
     final first = progress.value;
-    expect(first, closeTo(.2 * (1 - .75 * .75 * .75), .002));
+    expect(first, closeTo(.054054, .002));
     await pumpMotion(tester, 120);
     final midpoint = progress.value;
-    expect(midpoint, closeTo(.175, .002));
-    expect(midpoint - first, lessThan(first));
+    expect(midpoint, closeTo(.135135, .002));
+    // A short acceleration ramp avoids an abrupt start; a long cubic
+    // braking tail then decelerates smoothly toward the confirmed value.
+    expect(midpoint, greaterThan(first));
     await pumpMotion(tester, 120);
     expect(progress.value - midpoint, lessThan(midpoint - first));
 
