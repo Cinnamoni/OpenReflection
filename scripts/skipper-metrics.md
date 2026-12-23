@@ -280,3 +280,22 @@ coarse error fell 2.933 → 2.399 and 3.057 → 2.929, and was stable
 relaxed to ensure sufficient samples; the metric is a simulated
 multiscale error, not a physical panel measurement. Portrait crops keep
 their established selection when their palette already qualifies.
+
+
+### Cool blue tonal fields and pale surfaces
+
+When blue hues dominate both the middle and dark tonal ranges, with a
+substantial pale-blue population and limited warm or green material,
+reuse the existing calibrated sky diffuser. The wider palette envelope
+is considered only for ordinary blue daylight or otherwise unclassified
+images; more specific ocean, neon, and other scene routes retain precedence.
+This is not a snow/subject detector and uses no spatial coordinates.
+
+Three independent winter illustrations improve blurred Lab error at native
+1200×1600: snowy streets 11.840 → 8.449 (landscape framing 10.062 → 6.366),
+moonlit railway 13.593 → 10.470, and snowy road 14.704 → 12.729. Flat-area
+low-frequency residual error falls 1.579 → 1.471 (landscape 1.707 → 1.399),
+1.281 → 0.918, and 3.161 → 3.095, respectively. Whole-image coarse residual
+falls 29%, 28%, and 34% (landscape 31%). Dark-source white pixels fall to
+zero in all three. Simulated palette benchmarks only; no physical panel
+measurements or third-party LUT data are embedded.
