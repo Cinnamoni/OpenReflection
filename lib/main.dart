@@ -12,7 +12,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 part 'studio.dart';
 part 'settings.dart';
 part 'launch.dart';
-part 'operation_mosaic.dart';
+part 'neon_frame.dart';
 part 'collage.dart';
 part 'options.dart';
 part 'proof.dart';
@@ -1134,7 +1134,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   bool get framing=>editing&&section=='Frame';
   void resetInspection(){inspectionZoom=1;inspectionPan=Offset.zero;}
-  Widget preview({Widget? mosaic}){
+  Widget preview({Widget? frameLight}){
     if(proof==null&&texture==null&&!gpu)return const Center(child:CircularProgressIndicator());
     return TweenAnimationBuilder<double>(key:ValueKey(project),duration:economy?Duration.zero:_motion(context,200),
       tween:Tween(begin:.96,end:1),curve:Curves.easeOutCubic,
@@ -1241,7 +1241,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(editing&&lensPoint!=null)loupe(box.biggest),
       ]));
     }))),
-      if(mosaic!=null)Positioned.fill(child:mosaic),
+      if(frameLight!=null)frameLight,
       ]))));
   }
   Widget tools(){
