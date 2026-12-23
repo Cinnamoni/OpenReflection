@@ -44,9 +44,23 @@ final class MutedDaylightCheck {
             assert Arrays.equals(expected,memo.render(look,src.clone(),bank,Studio.PAPER));
         }
         look.mode=SkipperHybrid.BALANCED;
-        int[] warm=fixture(w,1);
+        // A mixed warm scene may now contain locally protected sage, even
+        // when MutedDaylight.matches is false. Its warm-only counterpart
+        // must still use the exact old shadow path.
+        int[] mixed=fixture(w,1),warm=mixed.clone();
+        for(int i=0;i<warm.length;i++){
+            int band=(i%w)*10/w,delta=(i/w)%9;
+            if(band>=3&&band<5)warm[i]=Ultra.rgb(136+delta,112+delta,95+delta);
+            if(band>=5&&band<9)warm[i]=Ultra.rgb(190+delta,185+delta,180+delta);
+            assert SkipperHybrid.sageLocal(warm[i])==0&&SkipperShadowMix.sageShield(warm[i])==0;
+        }
         assert Arrays.equals(look.renderColor(warm.clone(),bank,Studio.PAPER),
             SkipperHybrid.raster(warm.clone(),panel,SkipperHybrid.BALANCED,100,Regional.DEFAULT_CUTOFF));
+        assert !Arrays.equals(look.renderColor(mixed.clone(),bank,Studio.PAPER),
+            SkipperHybrid.raster(mixed.clone(),panel,SkipperHybrid.BALANCED,100,Regional.DEFAULT_CUTOFF));
+        assert SkipperHybrid.sageLocal(Ultra.rgb(120,130,110))>.95f;
+        assert SkipperShadowMix.sageShield(Ultra.rgb(120,130,110))>.95f;
+        assert SkipperHybrid.sageLocal(0xff00ff00)==0;
         Panel imported=CameraLut.imported(panel.exportCameraLut());
         int imp=SpectraLooks.slot(35);bank[imp]=imported;look.selectTable(imp);
         assert Arrays.equals(look.renderColor(src.clone(),bank,Studio.PAPER),

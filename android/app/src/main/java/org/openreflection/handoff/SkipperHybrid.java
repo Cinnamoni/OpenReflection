@@ -13,6 +13,12 @@ final class SkipperHybrid {
 
     static boolean valid(int mode){return mode==BALANCED||mode==STRONGER||mode==NIGHT_PORTRAIT||NeonGamut.valid(mode)||PastelGamut.valid(mode);}
     static String name(int mode){return PastelGamut.valid(mode)?PastelGamut.name(mode):NeonGamut.valid(mode)?NeonGamut.name(mode):mode==NIGHT_PORTRAIT?NIGHT_NAME:mode==STRONGER?STRONGER_NAME:BALANCED_NAME;}
+    // Local source-based protection for low-chroma sage fills, regardless
+    // of scene classification. Strong greens retain the ordered screen.
+    static float sageLocal(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);
+        return ramp((g-r-1)/4f)*ramp((g-b-1)/5f)*ramp((64-span)/25f)*ramp((l-68)/35f)*ramp((238-l)/26f);
+    }
     private static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
 
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff){
@@ -43,12 +49,16 @@ final class SkipperHybrid {
             if((diffusedLight||sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL)&&Quality.luma(source[i])>=247&&
                 Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
             mapped[i]=panel.linearCameraTarget(source[i]);
-            // A spotlight or lamp can illuminate sage midtones as well as charcoal.
-            // Retain the calibrated sage recovery and fade only the local
-            // green screen, not the rest of the scene's ink handling.
-            if(mutedDaylight||diffusedLight||sageScene!=SageScene.NONE)mapped[i]=MutedDaylight.correct(source[i],mapped[i],strength);
+            // The shared Skipper grid now includes muted-sage tone recovery.
+            // Retain only half of the residual scene-specific lift in the
+            // already validated daylight/spotlight/charcoal cases. It is
+            // recomputed from the new target, avoiding a double full lift.
+            if(mutedDaylight||diffusedLight||sageScene==SageScene.CHARCOAL)
+                mapped[i]=MutedDaylight.correct(source[i],mapped[i],Math.round(strength*.50f));
             int greenAllowance=RegionalMixture.greenScreenAllowance(source[i]);
             if(diffusedLight||sageScene!=SageScene.NONE)greenAllowance=Math.round(greenAllowance*(1-MutedDaylight.sageMask(source[i])));
+            if(builtInSkipper&&strength>=70&&mode!=STRONGER)
+                greenAllowance=Math.round(greenAllowance*(1-sageLocal(source[i])));
             allowance[i]=(byte)greenAllowance;
         }
         float scene=strength>=70?GuardedShadowRecovery.confidence(source,w):0;
@@ -129,7 +139,7 @@ final class SkipperHybrid {
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
             float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL)?1:scene;
-            GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
+            GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
         }
         if(dualNeon)DualNeon.apply(source,pixels,raw,w,strength,panel);
