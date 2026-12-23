@@ -52,6 +52,9 @@ final class SkipperHybrid {
         return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,diffusedLight,sageScene,false);
     }
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene,boolean allowSageHair){
+        if(sageScene==SageScene.MUTED_SAGE_MATERIAL)sageScene=SageScene.MUTED_NEUTRAL;
+        if(sageScene==SageScene.TEAL_WARM_MATERIAL)sageScene=SageScene.DUAL_LIGHT_ROOM;
+        if(sageScene==SageScene.GOLD_SAGE_MATERIAL)sageScene=SageScene.SUNFLOWER_DAYLIGHT;
         if(sageScene==SageScene.COOL_SPECTRAL)sageScene=SageScene.SPECTRAL_PRISM;
         boolean pastelRose=sageScene==SageScene.PASTEL_ROSE;
         if(pastelRose)sageScene=SageScene.DUAL_LIGHT_ROOM;

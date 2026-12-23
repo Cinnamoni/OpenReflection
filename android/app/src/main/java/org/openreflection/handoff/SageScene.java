@@ -4,7 +4,7 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43,GOLDEN_SHADOW=44,SPECTRAL_GOLD=45,COOL_LOW_KEY=46,MUTED_NEUTRAL=47,LUMINOUS_GOLD=48,LOW_KEY_VIOLET=49,PASTEL_ROSE=50,COOL_SPECTRAL=51,WARM_GOLD=52,MAGENTA_NIGHT=53,MAGENTA_GLOW=54;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43,GOLDEN_SHADOW=44,SPECTRAL_GOLD=45,COOL_LOW_KEY=46,MUTED_NEUTRAL=47,LUMINOUS_GOLD=48,LOW_KEY_VIOLET=49,PASTEL_ROSE=50,COOL_SPECTRAL=51,WARM_GOLD=52,MAGENTA_NIGHT=53,MAGENTA_GLOW=54,MUTED_SAGE_MATERIAL=55,TEAL_WARM_MATERIAL=56,GOLD_SAGE_MATERIAL=57;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
         int step=Math.max(1,Math.round(w*4/1200f));
         PaletteCounts counts=new PaletteCounts();
@@ -432,6 +432,27 @@ final class SageScene {
                 nightBright*100L<35L*total&&neutralVignette*100L>=5L*total&&
                 forestGreenMid*100L<10L*total&&lowKeyBlue*100L<10L*total&&
                 officeOlive*100L<13L*total)return WARM_GOLD;
+            // Mid-key muted sage and cream/blue garments: use neutral mixed
+            // diffusion instead of default local green screening. Keep the
+            // established warm-fabric and high-key foliage routes ahead.
+            if(mutedBroad*100L>=70L*total&&mutedMid*100L>=40L*total&&
+                sage*100L>=10L*total&&nightBright*100L>=8L*total&&nightBright*100L<20L*total&&
+                mutedWarmSurface*100L>=8L*total&&nightDark*100L>=15L*total&&nightDark*100L<40L*total)
+                return MUTED_SAGE_MATERIAL;
+            // Deep teal cloth with warm illuminated surfaces; the neutral
+            // mixed-light kernel removes olive contamination without crushing
+            // folds. Exclude predominantly blue, violet and gold palettes.
+            if(mutedBroad*100L>=55L*total&&mutedMid*100L<18L*total&&mutedWarmSurface*100L>=20L*total&&
+                nightDark*100L>=35L*total&&nightDark*100L<60L*total&&lowKeyTeal*100L>=15L*total&&
+                lowKeyBlue*100L<5L*total&&crewViolet*100L<5L*total&&spectralGold*100L<6L*total&&
+                nightBright*100L>=5L*total&&nightBright*100L<16L*total)
+                return TEAL_WARM_MATERIAL;
+            // Yellow fabric and muted sage under strong sunlight. Preserve
+            // source yellow with the existing warm daylight targets rather
+            // than adding muted olive or warm orange to the folds.
+            if(spectralGold*100L>=18L*total&&sage*100L>=8L*total&&mutedWarmSurface*100L>=40L*total&&
+                nightBright*100L>=15L*total&&nightDark*100L<15L*total&&lowKeyBlue*100L<5L*total)
+                return GOLD_SAGE_MATERIAL;
             return NONE;
         }
     }

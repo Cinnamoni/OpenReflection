@@ -198,3 +198,21 @@ with coarse amplitude 1.401→1.440; the two controls' coarse amplitude
 out-of-gamut high chroma, not a claim of exact physical magenta.
 Pure red, predominantly deep violet, and blue twilight controls remain
 on their existing routes. All results are simulated Spectra 6.
+
+
+### Muted material fallback routing
+
+Three late, source-palette-only gates reuse existing calibrated routes for
+mid-key sage and cream/blue material, dark teal with warm highlights, and
+yellow material alongside sage in daylight. Earlier scene gates retain
+precedence. No image identifier, coordinate template, or vendor LUT is used.
+
+Native 1200×1600 simulated comparisons on different illustrative material
+and lighting combinations selected muted-neutral diffusion for sage,
+mixed-light diffusion for dark teal, and sunflower-daylight for yellow.
+Representative whole-image blurred Lab error (lower is better):
+sage/cream 8.105 to 4.722, teal 11.979 to 9.022, yellow 14.535 to 13.956.
+Dark white dots fell to zero on the selected sage/teal/yellow cases except
+one dot on the first yellow example (previously 24). Coarse spatial error
+also fell, including sage/cream 1.930 to 1.188 and yellow 1.696 to 1.223.
+Actual panel appearance depends on ambient light and pigment response.
