@@ -105,3 +105,25 @@ pixels drop from 3 to 0. Overall simulated score rises 66.92 to 67.69
 These are software paper simulations, not measured panel output.
 
 - New reviewed SHA-256: `eadd4ec8217d9357c1982be40654be7a3543db37ce086b3cb7e734c88bd3ca84`
+
+## Rose-lit midtone revision
+
+The shared independent table now has a bounded copper, rose, mauve and
+muted-violet midtone adjustment. The reproducible
+`scripts/tune-skipper-rose-light.py` generator uses only the previously
+reviewed Skipper resource; it changes 10,666 target nodes (4.07%), at most
+19 codes per channel. Six pigment anchors, header, selectors and the
+neutral interpolation corridor remain unchanged. The changes fade out in
+bright pastels, strong blues and deep shadows to protect previous work.
+
+Built-in Skipper Balanced recognises broad copper/rose/violet/gold lighting,
+reuses the existing source-aware shadow recovery, and selectively feathers
+shadow lift on real pink midtones. It retains the existing white-speck
+protection. In a sunset illustration, simulated score rises 65.62 to 67.87
+(Official + vendor 68.53); selected hair, pink fabric and mauve facial
+skin source-relative colour errors fall 29%, 45% and 31%, respectively.
+Deep-shadow white pixels fall from 1 to 0. The sky retains more violet
+than Official. These are native software simulations, not measured panel
+output. No vendor LUT or private reference images are distributed.
+
+- New reviewed SHA-256: `2ac4dbd3ec878682a66a317c822816f21bce8cae0655c6b3ad6295532872cb57`
