@@ -468,6 +468,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final criteria=<int,List<double>>{};
       bool current()=>mounted&&editing&&ticket==generation&&run==autoRun;
       final cadence=OperationCadence(),stepClock=Stopwatch();
+      bool batchSupported=true;
+      int batchSize(int width)=>!batchSupported?1:width==150?8:width==300?4:2;
+      int replyUnits(int width,int remaining)=>math.max(1,math.min(remaining,batchSize(width)));
       void beginStage(int width,int count){
         autoProgressTimer?.cancel();
         // Before the first result of a new resolution, approximate its
@@ -476,15 +479,17 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         final prior=cadence.estimate(1);
         final ratio=autoWidth>0?width/autoWidth:1.0;
         final firstEstimate=prior==null?null:Duration(microseconds:
-          (prior.inMicroseconds*ratio*ratio).clamp(0.0,12e6).round());
+          (prior.inMicroseconds*ratio*ratio*replyUnits(width,count)).clamp(0.0,12e6).round());
         cadence.reset();
         setState((){
           autoWidth=width;autoCount=count;autoStep=0;autoExpectedInterval=firstEstimate;
         });
       }
-      void reportStep(int step,double fraction,{Duration? elapsed}){
+      void reportStep(int step,double fraction,{Duration? elapsed,required int nextReplyUnits}){
         cadence.observe(elapsed??stepClock.elapsed);
-        autoExpectedInterval=cadence.estimate(1);
+        // Progress is reported in replies, not individual native scores.
+        // Animate only the confirmed extent over the next reply interval.
+        autoExpectedInterval=cadence.estimate(nextReplyUnits.toDouble());
         autoStep=step;progress=fraction;
         // Native scoring can complete many small drafts per second. Limit
         // editor rebuilds while the vsync animation remains independent.
@@ -494,8 +499,6 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(current()&&analysing)setState((){});
         });
       }
-      bool batchSupported=true;
-      int batchSize(int width)=>!batchSupported?1:width==150?8:width==300?4:2;
       Map<String,dynamic> scoreArgs(int id,int width)=>{...candidates[id],
         'previewWidth':width,'autoMetrics':true,'autoScene':autoScene,
         if(width==1200)'autoNative':true,
@@ -540,7 +543,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               ranked.add((id:id,score:autoPreferenceScore(preference,metrics[0].toDouble(),metrics.skip(3).map((n)=>n.toDouble()).toList(),vivid:metrics[2].toDouble()),smooth:metrics[1].toDouble(),
                 vivid:metrics[2].toDouble(),family:family(id)));
             }
-            reportStep(i+j+1,start+share*(i+j+1)/ids.length,elapsed:elapsed);
+            reportStep(i+j+1,start+share*(i+j+1)/ids.length,elapsed:elapsed,
+                nextReplyUnits:replyUnits(width,ids.length-i-batch.length));
           }
           i+=batch.length;
         }
@@ -609,7 +613,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               vivid:draft.vivid,family:draft.family));
           }
           final step=i+j+1;
-          reportStep(step,.70+.30*step/nativeIds.length,elapsed:elapsed);
+          reportStep(step,.70+.30*step/nativeIds.length,elapsed:elapsed,
+              nextReplyUnits:replyUnits(1200,nativeIds.length-i-batch.length));
         }
         i+=batch.length;
       }
