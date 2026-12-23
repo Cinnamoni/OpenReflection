@@ -932,3 +932,35 @@ error falls 29° → 12°, 27° → 9° and 16° → 1°. The six-pigment panel
 still cannot reproduce the original saturated violets; these are
 simulated paper-palette comparisons, not physical measurements.
 Two independent rose-heavy controls retain their established routes.
+
+### Firelight and gold vignettes
+
+A warm/cool chiaroscuro family combines substantial orange fire, teal,
+deep neutral shadows, light neutral accents and bright golden highlights.
+The gold population separates these illustrations from ordinary night
+portraits, so existing night and sage families keep their routes.
+The phase-stratified palette gate is evaluated after established families,
+with no image identity, location or object-specific conditions.
+
+The independent calibrated target deepens dark tones by a bounded
+source-luminance correction, lifts the luminous highlights and
+uses a feathered cyan/teal opponent correction. Ordinary Anime
+preparation and the calibrated serpentine Floyd–Steinberg residual are
+retained. The broad green screen and generic warm shadow lift are
+disabled; the protected-shadow paper guard remains active. A separate
+red bias was tested, then removed: it increased skin error, while the
+unmodified warm hue had better fidelity on all three independent
+illustrations. No vendor LUT entries are used.
+
+Three independent native simulated illustrations improve composite
+fidelity 72.81 → 75.39, 70.07 → 71.82 and 69.96 → 73.33
+(Official + vendor 74.34, 70.93 and 71.41). Smoothness rises
+78.42 → 79.99, 71.06 → 73.15 and 67.27 → 69.92.
+Deep paper dots fall from 115, 12 and 1 to 1, 0 and 0.
+In the near-neutral deep-shadow mask, Lab error falls
+12.66 → 7.95, 11.62 → 7.13 and 15.03 → 8.55.
+Masked warm skin error is 4.26, 4.37 and 4.57,
+versus Official + vendor 7.83, 7.33 and 7.58. Two independent
+controls that lack the full palette family retain their existing
+routes. These are simulated paper-palette comparisons, not
+physical measurements.
