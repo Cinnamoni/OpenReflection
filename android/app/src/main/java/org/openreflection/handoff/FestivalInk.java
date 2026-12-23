@@ -13,6 +13,9 @@ final class FestivalInk {
         }
     }
     static void apply(int[] source,int[] pixels,byte[] raw,int w,int strength){
+        apply(source,pixels,raw,w,strength,true);
+    }
+    static void apply(int[] source,int[] pixels,byte[] raw,int w,int strength,boolean includeCyan){
         if(strength<=0)return;
         int h=source.length/w;
         float[] row=new float[6*(w+2)],next=new float[row.length],p=new float[6];
@@ -29,7 +32,7 @@ final class FestivalInk {
                 int i=y*w+x,c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),base=Vision.ink(raw,i),q=6*(x+1);
                 float u=r-g,v=b-g;
                 float fade=ramp((u-5)/20f)*ramp((v-8)/20f)*ramp((245-l)/25f)*ramp((l-30)/30f)*strength/100f;
-                float cyan=ramp((g-r-12)/22f)*ramp((b-r-16)/22f)*ramp((l-45)/30f)*ramp((250-l)/24f)*strength/100f;
+                float cyan=includeCyan?ramp((g-r-12)/22f)*ramp((b-r-16)/22f)*ramp((l-45)/30f)*ramp((250-l)/24f)*strength/100f:0;
                 boolean cool=cyan>fade;
                 if(cool)fade=cyan;
                 if(fade<=.00001f)continue;

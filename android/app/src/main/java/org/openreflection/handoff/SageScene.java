@@ -4,9 +4,9 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0, cyanSea=0, warmPortrait=0, leafShade=0, goldDay=0, blueDay=0, deep50=0, fireOrange=0, fireRed=0,amberGold=0,sapphire=0,warmCharcoal=0,below55=0,darkNeutral=0,spaceBlue=0,crimson=0,brightGold=0,blossom=0,mintWater=0,lilacFlower=0,highKey=0,warmOrange=0,warmDark=0,clothBlue=0,backlitBlue=0,backlitRose=0,backlitWarm=0,forestLeaf=0,forestTeal=0,forestOlive=0,sunriseSky=0,sunriseViolet=0,sunriseNavy=0,solarGold=0,solarRose=0,solarNavy=0,snowBlue=0,snowNeutral=0,snowSun=0,rainViolet=0,rainCyan=0,rainNavy=0,rainPink=0,mutedViolet=0,mutedNeutral=0,mutedWarm=0,celSky=0,celField=0,celWhite=0,celForest=0,desertSky=0,desertGold=0,desertMauve=0,desertOrange=0,desertDeep=0,prismBlue=0,prismViolet=0,prismCyan=0,prismWarm=0,prismBright=0,coatNeutral=0,coatGold=0,coatSkin=0,festivalViolet=0,festivalCyan=0,festivalDarkViolet=0,festivalNavy=0,festivalWarm=0,ivory=0,parchWarm=0,parchDark=0,parchBlue=0,roomGreen=0,roomBright=0,roomBlue=0,roomDark=0,roomCyan=0,roomWood=0,winterRed=0,winterWarm=0,winterPink=0,winterDarkNeutral=0;
+        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0, cyanSea=0, warmPortrait=0, leafShade=0, goldDay=0, blueDay=0, deep50=0, fireOrange=0, fireRed=0,amberGold=0,sapphire=0,warmCharcoal=0,below55=0,darkNeutral=0,spaceBlue=0,crimson=0,brightGold=0,blossom=0,mintWater=0,lilacFlower=0,highKey=0,warmOrange=0,warmDark=0,clothBlue=0,backlitBlue=0,backlitRose=0,backlitWarm=0,forestLeaf=0,forestTeal=0,forestOlive=0,sunriseSky=0,sunriseViolet=0,sunriseNavy=0,solarGold=0,solarRose=0,solarNavy=0,snowBlue=0,snowNeutral=0,snowSun=0,rainViolet=0,rainCyan=0,rainNavy=0,rainPink=0,mutedViolet=0,mutedNeutral=0,mutedWarm=0,celSky=0,celField=0,celWhite=0,celForest=0,desertSky=0,desertGold=0,desertMauve=0,desertOrange=0,desertDeep=0,prismBlue=0,prismViolet=0,prismCyan=0,prismWarm=0,prismBright=0,coatNeutral=0,coatGold=0,coatSkin=0,festivalViolet=0,festivalCyan=0,festivalDarkViolet=0,festivalNavy=0,festivalWarm=0,ivory=0,parchWarm=0,parchDark=0,parchBlue=0,roomGreen=0,roomBright=0,roomBlue=0,roomDark=0,roomCyan=0,roomWood=0,winterRed=0,winterWarm=0,winterPink=0,winterDarkNeutral=0,crewSky=0,crewViolet=0,crewPink=0,crewWarm=0,crewNavy=0,crewDark=0;
         for(int y=top,row=0;y<bottom;y+=step,row++){
             FrameTools.checkpoint(y);
             int ySpan=Math.min(step,bottom-y),xPhase=row%step,yPhase=(2*row)%ySpan;
@@ -19,6 +19,12 @@ final class SageScene {
                 if(++yPhase==ySpan)yPhase=0;
                 int s=source[sy*w+sx],r=s>>16&255,g=s>>8&255,b=s&255,l=Quality.luma(s),span=Cartoon.spread(r,g,b);
                 total++;
+                if(b-r>25&&b-g>10&&g-r>5&&l>80&&l<210)crewSky++;
+                if(r-g>4&&b-g>10&&l>35&&l<200)crewViolet++;
+                if(r-g>15&&b-g>0&&l>110&&l<230)crewPink++;
+                if(r-g>10&&g-b>6&&l>95&&l<230)crewWarm++;
+                if(b-r>12&&b-g>10&&l<95)crewNavy++;
+                if(l<65)crewDark++;
                 if(r-g>30&&r-b>28&&l>60&&l<180)winterRed++;
                 if(r-g>15&&g-b>6&&l>75&&l<225)winterWarm++;
                 if(r-g>8&&b-g>5&&l>100&&l<220)winterPink++;
@@ -220,6 +226,7 @@ final class SageScene {
         if(roomGreen*100L>=6L*total&&roomBright*100L>=18L*total&&roomBlue*100L>=20L*total&&roomDark*100L>=30L*total&&roomDark*100L<65L*total&&roomCyan*100L>=2L*total&&roomWood*100L>=7L*total)return DUAL_LIGHT_ROOM;
         // Crimson clothes, pale violet, warm highlights and broad dark neutral fabric.
         if(winterRed*100L>=28L*total&&winterWarm*100L>=25L*total&&winterPink*100L>=3L*total&&winterDarkNeutral*100L>=22L*total&&below55*100L>=15L*total&&bright*100L>=8L*total)return WINTER_CRIMSON;
+        if(crewSky*100L>=16L*total&&crewViolet*100L>=10L*total&&crewPink*100L>=5L*total&&crewWarm*100L>=9L*total&&crewNavy*100L>=10L*total&&crewDark*100L>=12L*total&&bright*100L>=6L*total)return SKY_CREW;
         return NONE;
     }
     private SageScene(){}
