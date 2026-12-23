@@ -19,7 +19,7 @@ java = ["java", "-ea"]
 # HotSpot normally interprets methods that exceed its JIT size limit.
 # C1 compiles the large classifier quickly in short-lived correctness tests.
 # Keep throughput/latency benchmarks and other checks on the default JVM.
-fast_checks = {"SageSceneCheck", "NightLanternCheck", "PortraitPaletteCheck", "ForestMistCheck", "SpectralGoldCheck"}
+fast_checks = {"SageSceneCheck", "NightLanternCheck", "PortraitPaletteCheck", "ForestMistCheck", "SpectralGoldCheck", "CoolLowKeyCheck"}
 fast_flags = ["-XX:-DontCompileHugeMethods", "-XX:TieredStopAtLevel=1"]
 if os.environ.get("JAVA_TEST_FAST_CLASSIFY", "1") == "0":
     fast_flags = []
@@ -51,6 +51,7 @@ historical = {
     "PortraitPaletteCheck": 97,
     "ForestMistCheck": 48,
     "SpectralGoldCheck": 48,
+    "CoolLowKeyCheck": 48,
     "SageSceneCheck.starFamilyChecks": 78,
     "PastelGamutCheck": 24,
     "NeonGamutCheck": 19,
@@ -87,6 +88,7 @@ fast_historical = {
     "PortraitPaletteCheck": 17,
     "ForestMistCheck": 5,
     "SpectralGoldCheck": 5,
+    "CoolLowKeyCheck": 5,
     "SageSceneCheck.amberCharcoalChecks": 16,
     "NightLanternCheck": 16,
     "SpectraLooksCheck": 16,
