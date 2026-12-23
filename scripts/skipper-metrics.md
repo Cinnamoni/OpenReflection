@@ -130,3 +130,21 @@ from 8, 13 and 21 to zero. Blurred Lab error fell from 9.01, 14.31 and
 Preserve the current muted-neutral route for fine-grain satin folds:
 its coarse error is already lower than Official despite stronger fine grain.
 These are simulated Spectra 6 results, not measurements of a physical panel.
+
+### Warm gold illumination
+A late palette fallback detects broad warm gold, true neutral shadows,
+and illuminated mids without extensive muted sage/olive or cool light.
+It reuses spectral gold targets with an additional small source-referred
+yellow correction on warm mid/high tones, not a global LUT replacement.
+True neutral paper and red fabric are protected by hue/lightness ramps.
+On three independent all-ages compositions, fidelity/smoothness increased
+70.95/71.45 to 75.05/73.79, 70.17/70.21 to 72.85/73.18, and
+71.05/69.20 to 73.94/72.79; dark white counts 35, 28 and 4 fell to zero.
+Blurred Lab error 11.75, 10.27 and 12.32 fell to 9.16, 6.01 and 10.12.
+Gold-region error 11.77, 9.01 and 10.20 fell to 8.84, 6.43 and 7.87.
+Coarse luminance residual was effectively unchanged on the primary
+(1.424 to 1.426), improved 1.269 to 1.189 on warm interior, and increased
+2.411 to 3.035 on the textured festival image's sparse flat mask (0.56%
+of the crop); visual checks and large improvements in tone/dark recovery
+favor the new route. Tested additional flat-region jitter had no
+consistent benefit. All values are native Spectra 6 simulations.
