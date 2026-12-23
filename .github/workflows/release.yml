@@ -15,7 +15,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
   group: android-${{ github.event_name }}-${{ github.ref }}
 jobs:
-  java-tests:
+  java-test-shards:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -28,6 +32,21 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: bash scripts/test-java.sh
+        env:
+          JAVA_TEST_SHARD_COUNT: '2'
+          JAVA_TEST_SHARD_INDEX: ${{ matrix.shard }}
+
+  # Keep the existing required check and release dependency stable.
+  java-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs: java-test-shards
+    if: ${{ always() }}
+    steps:
+      - name: Require all Java test shards to pass
+        env:
+          SHARDS_RESULT: ${{ needs.java-test-shards.result }}
+        run: test "$SHARDS_RESULT" = success
 
   flutter-tests:
     runs-on: ubuntu-24.04

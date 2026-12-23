@@ -11,6 +11,10 @@ started = monotonic()
 classpath, package, *files = sys.argv[1:]
 cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
 workers = int(os.environ.get("JAVA_TEST_WORKERS", min(4, cpus)))
+shard_count = int(os.environ.get("JAVA_TEST_SHARD_COUNT", "1"))
+shard_index = int(os.environ.get("JAVA_TEST_SHARD_INDEX", "0"))
+if workers < 1 or shard_count < 1 or not 0 <= shard_index < shard_count:
+    sys.exit("Invalid Java worker count or shard configuration")
 java = ["java", "-ea"]
 # HotSpot normally interprets methods that exceed its JIT size limit.
 # C1 compiles the large classifier quickly in short-lived correctness tests.
@@ -115,10 +119,24 @@ fast_historical = {
 }
 
 def cost(task):
-    weights = fast_historical if fast_flags else historical
+    weights = fast_historical if fast_flags or shard_count > 1 else historical
     return weights.get(".".join(task), 5)
 
-tasks.sort(key=cost, reverse=True)
+# Deterministic longest-processing-time partition. Each shard independently
+# discovers the same complete task list and uses the same weights and ties.
+tasks.sort(key=lambda task: (-cost(task), task))
+if len(set(tasks)) != len(tasks):
+    sys.exit("Duplicate Java test tasks")
+partitions = [[] for _ in range(shard_count)]
+loads = [0] * shard_count
+for task in tasks:
+    index = min(range(shard_count), key=lambda i: (loads[i], i))
+    partitions[index].append(task)
+    loads[index] += cost(task)
+total_tasks = len(tasks)
+tasks = partitions[shard_index]
+print(f"[java-ci] shard {shard_index + 1}/{shard_count}: {len(tasks)}/{total_tasks} tasks "
+      f"(estimated totals: {loads})", flush=True)
 
 
 def run(task):
@@ -146,17 +164,19 @@ with ThreadPoolExecutor(max_workers=workers) as pool:
 
 elapsed = monotonic() - started
 print(f"[java-ci] test wall time: {elapsed:.3f} s")
-if elapsed > 110:
-    print("[java-ci] Performance target: test phase exceeded 110 seconds", flush=True)
+target = 100 if shard_count > 1 else 110
+if elapsed > target:
+    print(f"[java-ci] Performance target: test phase exceeded {target} seconds", flush=True)
 summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
 if summary_path:
     with open(summary_path, "a", encoding="utf-8") as summary:
         summary.write(f"## Java regression tests\n\n"
                       f"- {len(tasks) - len(failed)}/{len(tasks)} tasks passed "
                       f"across {len(files)} test entry points\n"
+                      f"- Shard: {shard_index + 1}/{shard_count} ({len(tasks)}/{total_tasks} total tasks)\n"
                       f"- Workers: {workers}\n"
-                      f"- Test phase: {elapsed:.1f}s (target: 110s, "
-                      f"{'met' if elapsed <= 110 else 'exceeded'})\n"
+                      f"- Test phase: {elapsed:.1f}s (target: {target}s, "
+                      f"{'met' if elapsed <= target else 'exceeded'})\n"
                       f"- Classifier JVM: {' '.join(fast_flags) or 'default'}\n\n"
                       "| Slowest tasks | Seconds | Status |\n|---|---:|---|\n")
         for name, seconds, status in sorted(timings, key=lambda x: -x[1])[:10]:
