@@ -765,9 +765,23 @@ void main(){
     expect(find.byKey(const ValueKey('auto-progress')),findsOneWidget);
     expect(find.byType(app.OperationMosaic),findsOneWidget);
     final panel=find.byKey(const ValueKey('editor-controls-panel'));
-    final frame=tester.getRect(find.byType(Texture).first);
-    expect(frame.height,greaterThan(90));
-    expect(frame.bottom,lessThanOrEqualTo(tester.getTopLeft(panel).dy));
+    final flightPaint=find.byWidgetPredicate((w)=>w is CustomPaint&&w.painter is app.MosaicFlightPainter);
+    final mosaic=tester.state(find.byType(app.OperationMosaic));
+    void expectPanelClear(){
+      final frame=tester.getRect(find.byType(Texture).first);
+      final overlay=tester.getRect(flightPaint);
+      final flight=tester.widget<CustomPaint>(flightPaint).painter! as app.MosaicFlightPainter;
+      final clip=flight.paintBounds(overlay.size)!;
+      expect(frame.height,greaterThan(90));
+      expect(frame.bottom,lessThanOrEqualTo(tester.getTopLeft(panel).dy));
+      expect(clip.bottom+overlay.top,lessThanOrEqualTo(tester.getTopLeft(panel).dy));
+    }
+    expectPanelClear();
+    await tester.drag(handle,const Offset(0,130));
+    await tester.pump(const Duration(milliseconds:50));
+    expectPanelClear();
+    expect(tester.state(find.byType(app.OperationMosaic)),same(mosaic));
+    expect(find.byKey(const ValueKey('auto-progress')),findsOneWidget);
     expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,1);
     expect(find.byKey(const ValueKey('auto-percent')),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
@@ -781,8 +795,6 @@ void main(){
     expect(find.byType(app.OperationMosaic),findsNothing);
     expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,0);
     expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
-    await tester.drag(handle,const Offset(0,130));
-    await tester.pumpAndSettle();
     scored.clear();
     await tap('Auto');
     await tester.pump(const Duration(seconds:15));
