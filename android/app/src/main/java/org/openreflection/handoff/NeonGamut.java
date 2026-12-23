@@ -256,7 +256,13 @@ final class NeonGamut {
         int z=x*374761393+y*668265263+k*(int)2246822519L;z=(z^(z>>>13))*1274126177;return z^(z>>>16);
     }
     static void apply(int[] source,int[] pixels,byte[] raw,int w,Panel panel,int mode,int strength){
-        double scene=confidence(source,w);if(scene==0||strength<=0)return;
+        apply(source,pixels,raw,w,panel,mode,strength,confidence(source,w),false);
+    }
+    static void mixedViolet(int[] source,int[] pixels,byte[] raw,int w,Panel panel,int strength){
+        apply(source,pixels,raw,w,panel,FIDELITY,strength,0.4,true);
+    }
+    private static void apply(int[] source,int[] pixels,byte[] raw,int w,Panel panel,int mode,int strength,double scene,boolean violetOnly){
+        if(scene==0||strength<=0)return;
         Model m=model(panel);if(!m.usable)return;
         int h=source.length/w;
         float[] row=new float[(w+2)*6],next=new float[row.length],p=new float[6];double[] scratch=new double[3];
@@ -265,6 +271,10 @@ final class NeonGamut {
             for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,c=source[i],at=(x+1)*6,original=Vision.ink(raw,i);
                 float fade=(float)(mask(c,scratch)*scene*clamp(strength/100.));
+                if(violetOnly){
+                    int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+                    fade*=ramp((b-r-4)/25.)*ramp((r-g-2)/15.)*ramp((b-g-9)/20.)*ramp((l-65)/25.)*ramp((237-l)/25.);
+                }
                 Arrays.fill(p,0);
                 if(fade>1e-6){
                     // Honor the independent table-brightness adjustment, while the
