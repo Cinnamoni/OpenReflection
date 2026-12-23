@@ -4,7 +4,7 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43,GOLDEN_SHADOW=44,SPECTRAL_GOLD=45,COOL_LOW_KEY=46,MUTED_NEUTRAL=47,LUMINOUS_GOLD=48,LOW_KEY_VIOLET=49,PASTEL_ROSE=50,COOL_SPECTRAL=51,WARM_GOLD=52,MAGENTA_NIGHT=53,MAGENTA_GLOW=54,MUTED_SAGE_MATERIAL=55,TEAL_WARM_MATERIAL=56,GOLD_SAGE_MATERIAL=57,BRIGHT_SAGE_MATERIAL=58,WARM_NEUTRAL_MATERIAL=59,DARK_BLUE_ACCENT=60,CYAN_SKY_CITY=61,WARM_GOLD_ENSEMBLE=62;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43,GOLDEN_SHADOW=44,SPECTRAL_GOLD=45,COOL_LOW_KEY=46,MUTED_NEUTRAL=47,LUMINOUS_GOLD=48,LOW_KEY_VIOLET=49,PASTEL_ROSE=50,COOL_SPECTRAL=51,WARM_GOLD=52,MAGENTA_NIGHT=53,MAGENTA_GLOW=54,MUTED_SAGE_MATERIAL=55,TEAL_WARM_MATERIAL=56,GOLD_SAGE_MATERIAL=57,BRIGHT_SAGE_MATERIAL=58,WARM_NEUTRAL_MATERIAL=59,DARK_BLUE_ACCENT=60,CYAN_SKY_CITY=61,WARM_GOLD_ENSEMBLE=62,VIVID_WARM_CHARCOAL=63,VIVID_WARM=64;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
         int step=Math.max(1,Math.round(w*4/1200f));
         PaletteCounts counts=new PaletteCounts();
@@ -49,7 +49,7 @@ final class SageScene {
         int officeNeutral,amberPortraitWarm,amberPortraitRed,amberPortraitCharcoal,amberPortraitDark,amberPortraitNeutral,amberPortraitBright,amberPortraitCool;
         int nightDark,nightNavy,nightWarm,nightGold,nightGreen,nightBright,forestShadeNeutral,forestChromatic;
         int forestGreenMid,silverPalette,paleNeutral,warmGold,spectralBlue,spectralCyan,spectralGold,lowKeyBlue;
-        int lowKeyTeal,mutedBroad,mutedMid,mutedEarth,mutedWarmSurface,lowKeyRoseViolet,litRose,deepVioletNight;
+        int vividWarm,lowKeyTeal,mutedBroad,mutedMid,mutedEarth,mutedWarmSurface,lowKeyRoseViolet,litRose,deepVioletNight;
         void accept(int r,int g,int b,int l,int span){
             total++;
             sample0(r,g,b,l,span);
@@ -62,6 +62,7 @@ final class SageScene {
             if(r-g>9&&b-g>0&&r-b>4&&l>125&&l<240)litRose++;
             if(r-g>10&&b-g>10&&l>35&&l<145)lowKeyRoseViolet++;
             if(l<65&&r-g>8&&b-g>10&&Math.abs(r-b)<25)deepVioletNight++;
+            if(r>=g-8&&g>=b-5&&r-b>130)vividWarm++;
             if(span<35)mutedBroad++;
             if(span<35&&l>65&&l<200)mutedMid++;
             if(r-g>5&&g-b>3&&l>45&&l<180)mutedEarth++;
@@ -375,7 +376,8 @@ final class SageScene {
             if(amberPortraitWarm*100L>=14L*total&&amberPortraitRed*100L>=12L*total&&
                 amberPortraitCharcoal*100L>=16L*total&&amberPortraitDark*100L>=18L*total&&
                 amberPortraitNeutral*100L>=11L*total&&amberPortraitBright*100L>=5L*total&&
-                amberPortraitCool*100L<3L*total&&officeOlive*1000L<35L*total&&sage*100L<3L*total)return AMBER_CHARCOAL;
+                amberPortraitCool*100L<3L*total&&officeOlive*1000L<35L*total&&sage*100L<3L*total)
+                return vividWarmRange()?VIVID_WARM_CHARCOAL:AMBER_CHARCOAL;
             // Pale cool silver, warm skin, and substantial dark neutral material.
             if(silverPalette*1000L>=55L*total&&paleNeutral*100L>=18L*total&&
                 amberPortraitWarm*100L>=20L*total&&amberPortraitDark*100L>=10L*total&&
@@ -492,7 +494,13 @@ final class SageScene {
             // surfaces: keep their tonal separation and avoid muddy teal/grey.
             // Reuse the calibrated sky diffuser only after more specific routes.
             if(coolBlueTonalRange())return SKY_CREW;
+            if(vividWarmRange())return VIVID_WARM;
             return NONE;
+        }
+        private boolean vividWarmRange(){
+            return vividWarm*100L>=20L*total&&fireRed*100L>=35L*total&&fireOrange*100L>=20L*total&&
+                spectralGold*100L>=12L*total&&nightDark*100L>=12L*total&&nightWarm*100L>=55L*total&&
+                mutedBroad*100L>=1L*total&&lowKeyBlue*100L<5L*total&&forestGreenMid*100L<5L*total;
         }
         private boolean coolBlueTonalRange(){
             return spectralBlue*100L>=70L*total&&crewSky*100L>=30L*total&&

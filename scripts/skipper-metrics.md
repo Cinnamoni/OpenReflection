@@ -299,3 +299,23 @@ low-frequency residual error falls 1.579 → 1.471 (landscape 1.707 → 1.399),
 falls 29%, 28%, and 34% (landscape 31%). Dark-source white pixels fall to
 zero in all three. Simulated palette benchmarks only; no physical panel
 measurements or third-party LUT data are embedded.
+
+
+### Vivid warm highlights and red-orange shadow detail
+
+Highly saturated red-orange and gold scenes with a meaningful shadow
+body and a smaller low-chroma population benefit from a modest local
+target correction, rather than replacing the calibrated diffusion or
+directly forcing red/yellow ink. The classifier extends only the ordinary
+and amber-charcoal routes; prior specialized selections retain priority.
+Red, gold and dark warm masks are continuous and strength-aware, leaving
+neutral and blue source tones unchanged.
+
+In three independent autumn/warm-light illustrations, blurred Lab error
+fell 19.223 → 18.102, 16.251 → 15.026, and 24.102 → 22.487; flat-area
+coarse residual was stable 2.961 → 2.959 or decreased 5.925 → 5.758 and
+1.850 → 1.646. Whole-image coarse error decreased in all three. Dark-area
+white counts remain 0, decline 188 → 126, and decline 1 → 0. In the
+scarlet woodland the strict flat sample is small (3,267 pixels), so the
+whole-image coarse measure is also reported. These are simulated
+reflective-palette comparisons, not physical measurements.
