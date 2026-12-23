@@ -33,156 +33,6 @@ class OperationCadence {
   }
 }
 
-// The illuminated perimeter is an estimated time-line, not a sequence of
-// progress tweens. Re-estimation changes velocity smoothly without resetting
-// position. Only actual completion allows the final 1.5% to fill.
-class SteadyEdgeTimeline {
-  static const pendingCap=.985;
-  double position=0,velocity=0,elapsed=0;
-  double? _deadline;
-  double? _finishStart;
-  double _finishPosition=0,_finishVelocity=0,_finishDuration=0;
-  bool get finishing=>_finishStart!=null;
-  bool get atPendingCap=>position>=pendingCap-.000001;
-  bool get started=>_deadline!=null||finishing;
-
-  void reset([double value=0]){
-    position=value.clamp(0.0,1.0).toDouble();velocity=0;elapsed=0;
-    _deadline=null;_finishStart=null;
-  }
-  void revise(Duration remaining){
-    if(finishing)return;
-    final seconds=(remaining.inMicroseconds/1e6).clamp(.4,3600.0).toDouble();
-    final deadline=elapsed+seconds;
-    final old=_deadline;
-    // Absorb minor estimation jitter without changing the sweep speed.
-    if(old==null||(deadline-old).abs()>math.max(.45,seconds*.08)){
-      _deadline=deadline;
-    }
-    if(old==null)velocity=((1-position)/seconds).clamp(0.0,.6).toDouble();
-  }
-  void finish(){
-    if(finishing||position>=1)return;
-    _finishStart=elapsed;
-    _finishPosition=position;
-    _finishVelocity=velocity;
-    // Do not hold back the native result: the final visual sweep is short.
-    _finishDuration=((1-position)/math.max(velocity,.12)).clamp(.24,.8).toDouble();
-  }
-  double advance(Duration delta){
-    final dt=delta.inMicroseconds/1e6;
-    if(dt<=0||!started)return position;
-    final before=elapsed;elapsed+=dt;
-    if(finishing){
-      final t=((elapsed-_finishStart!)/_finishDuration).clamp(0.0,1.0).toDouble();
-      final distance=1-_finishPosition;
-      // Monotone cubic Hermite: preserve entry speed where possible and
-      // smoothly settle to zero velocity at the actual completion.
-      final slope=(_finishVelocity*_finishDuration/math.max(distance,1e-9)).clamp(0.0,3.0);
-      final q=t*t*(3-2*t)+slope*t*(1-t)*(1-t);
-      position=math.max(position,_finishPosition+distance*q).clamp(0.0,1.0).toDouble();
-      if(t>=1){position=1;velocity=0;}
-      return position;
-    }
-    if(atPendingCap){position=pendingCap;velocity=0;return position;}
-    final seconds=math.max(.4,_deadline!-before);
-    // If the deadline slips, adapt speed on a 1.3-second time constant
-    // instead of restarting a new animation at each reported work unit.
-    final desired=math.min(((1-position)/seconds).clamp(0.0,.6),
-      (pendingCap-position)/.32).toDouble();
-    const tau=1.3;
-    final decay=math.exp(-dt/tau);
-    final distance=desired*dt+(velocity-desired)*tau*(1-decay);
-    velocity=desired+(velocity-desired)*decay;
-    position=math.min(pendingCap,position+math.max(0,distance));
-    if(atPendingCap){position=pendingCap;velocity=0;}
-    return position;
-  }
-}
-
-/// Estimate the remaining whole Auto operation from the planned number of
-/// drafts at each resolution. Timings learned on this device survive the
-/// next Auto run in the editor, and new measurements update them.
-class AutoDurationPlan {
-  static const defaultsMs={150:40.0,300:160.0,600:640.0,1200:2560.0};
-  final _learned=<int,OperationCadence>{};
-  final _counts=<int,int>{};
-  int _stage=150,_complete=0;
-  void start(Map<int,int> counts){_counts..clear()..addAll(counts);_stage=150;_complete=0;}
-  void beginStage(int width,int count){_stage=width;_counts[width]=count;_complete=0;}
-  void observe(Duration elapsed){
-    _learned.putIfAbsent(_stage,OperationCadence.new).observe(elapsed);
-    _complete++;
-  }
-  double _unitMs(int width){
-    final exact=_learned[width]?.estimate(1);
-    if(exact!=null)return math.max(2.0,exact.inMicroseconds/1000);
-    final seed=defaultsMs[width]??500.0;
-    // Blend the conservative default with the nearest measured resolution.
-    // Candidate costs vary, so a small draft is not a precise native cost.
-    final keys=_learned.keys.where((k)=>_learned[k]?.estimate(1)!=null).toList()
-      ..sort((a,b)=>(math.log(a/width).abs()).compareTo(math.log(b/width).abs()));
-    if(keys.isEmpty)return seed;
-    final k=keys.first,observed=_learned[k]!,rate=observed.estimate(1)!.inMicroseconds/1000;
-    final priorWeight=.55-.30*math.min(1.0,observed.samples/8);
-    return priorWeight*seed+(1-priorWeight)*(rate*math.pow(width/k,2)).clamp(seed*.12,seed*5);
-  }
-  Duration remaining(){
-    var ms=0.0;
-    for(final entry in _counts.entries){
-      if(entry.key<_stage)continue;
-      final n=entry.key==_stage?math.max(0,entry.value-_complete):entry.value;
-      ms+=n*_unitMs(entry.key);
-    }
-    return Duration(milliseconds:ms.clamp(0.0,3600e3).round());
-  }
-}
-
-// One vsync clock per visual operation, independent of native percentage
-// updates. It only invalidates the perimeter's paint boundary.
-class _SteadyEdge {
-  final SteadyEdgeTimeline timeline=SteadyEdgeTimeline();
-  late final AnimationController animation;
-  late final Ticker _ticker;
-  final VoidCallback? onFinished;
-  Duration? _last;
-  bool _notified=false;
-  _SteadyEdge(TickerProvider vsync,{this.onFinished}){
-    animation=AnimationController(vsync:vsync);
-    _ticker=vsync.createTicker(_tick);
-  }
-  bool get started=>timeline.started;
-  void _tick(Duration now){
-    final prior=_last??Duration.zero;_last=now;
-    final value=timeline.advance(_visualStep(now-prior));
-    if(value!=animation.value)animation.value=value;
-    if(value>=1){
-      _stop();
-      if(!_notified){_notified=true;onFinished?.call();}
-    }else if(timeline.atPendingCap&&!timeline.finishing){
-      _stop();
-    }
-  }
-  void _stop(){_ticker.stop();_last=null;}
-  void _ensureTicker(){
-    if(!_ticker.isActive){_last=Duration.zero;_ticker.start();}
-  }
-  void revise(Duration remaining){
-    timeline.revise(remaining);
-    if(!timeline.atPendingCap&&!timeline.finishing)_ensureTicker();
-  }
-  void finish(){
-    if(animation.value>=1)return;
-    timeline.finish();_ensureTicker();
-  }
-  void reset([double value=0]){
-    _stop();timeline.reset(value);
-    if(animation.value!=timeline.position)animation.value=timeline.position;
-    _notified=false;
-  }
-  void dispose(){_ticker.dispose();animation.dispose();}
-}
-
 // FrameTiming is sampled by Flutter itself, not inferred from the progress
 // callback cadence. Keep only aggregate counters in memory and never trigger
 // an editor rebuild from the timing callback. These diagnostics distinguish
@@ -268,7 +118,7 @@ Duration _visualStep(Duration delta) {
 }
 
 // Connection, confirmation and indeterminate sweeps use the same stall
-// policy as the progress bar and perimeter. Pausing preserves the phase.
+// policy as the progress bar. Pausing preserves the phase.
 class _SweepClock {
   final AnimationController animation;
   late final Ticker _ticker;
@@ -380,7 +230,7 @@ class _ConfirmedProgress {
   }
 }
 
-// This label listens to the same animation as the bar and perimeter. Only
+// This label listens to the same animation as the bar. Only
 // its small subtree rebuilds on a tick; the editor/artwork stays untouched.
 // Semantics are supplied separately by the caller using the real reported
 // percentage, not by the animated text.
@@ -532,95 +382,6 @@ class _OperationRoom extends StatelessWidget {
     ]);
 }
 
-// Cache the rounded perimeter geometry across animation frames and reports.
-// A segment is extracted once and then reused for each translucent stroke.
-class _OperationOutlineGeometry {
-  Size? size;
-  double? inset;
-  late Path path;
-  late ui.PathMetric metric;
-  void prepare(Size nextSize,double nextInset){
-    if(size==nextSize&&inset==nextInset)return;
-    size=nextSize;inset=nextInset;
-    final r=(Offset.zero&nextSize).deflate(nextInset);
-    const radius=11.0;
-    path=Path()
-      ..moveTo(r.center.dx,r.top)
-      ..lineTo(r.right-radius,r.top)
-      ..quadraticBezierTo(r.right,r.top,r.right,r.top+radius)
-      ..lineTo(r.right,r.bottom-radius)
-      ..quadraticBezierTo(r.right,r.bottom,r.right-radius,r.bottom)
-      ..lineTo(r.left+radius,r.bottom)
-      ..quadraticBezierTo(r.left,r.bottom,r.left,r.bottom-radius)
-      ..lineTo(r.left,r.top+radius)
-      ..quadraticBezierTo(r.left,r.top,r.left+radius,r.top)
-      ..close();
-    metric=path.computeMetrics().first;
-  }
-  Path segment(double start,double end){
-    if(start>=metric.length){start-=metric.length;end-=metric.length;}
-    final segment=metric.extractPath(start,math.min(end,metric.length));
-    if(end>metric.length)segment.addPath(metric.extractPath(0,end-metric.length),Offset.zero);
-    return segment;
-  }
-}
-
-// Light spill is presentation-only. A full-resolution Gaussian blur was the
-// expensive part of each frame on high-DPI displays. Instead use a few
-// translucent antialiased strokes on the same path, plus a small radial
-// tip halo. No offscreen blur, saveLayer or repeated full-path extraction.
-void _paintOperationOutline(Canvas canvas,Size size,{
-    required _OperationOutlineGeometry geometry,
-    required double progress,required double flow,
-    required Color color,required Color track,
-    bool complete=false,bool sweep=false,bool animate=true,
-    bool staticSweep=false,bool highlight=true,bool lightweight=false,double inset=1.5}){
-  if(size.shortestSide<2*inset+24)return;
-  geometry.prepare(size,inset);
-  final path=geometry.path,metric=geometry.metric;
-  final pen=Paint()..style=PaintingStyle.stroke..strokeCap=StrokeCap.round;
-  final luminous=highlight&&!highContrast;
-  void stroke(Path segment,double width,Color ink){
-    canvas.drawPath(segment,pen..strokeWidth=width..color=ink);
-  }
-  void glow(Path segment){
-    // The broad strokes were costly on high-density screens. While the
-    // renderer is budget-constrained, keep only the localized leading halo.
-    if(!lightweight)stroke(segment,9,color.withAlpha(48));
-  }
-  if(complete){stroke(path,2.5,color);return;}
-  double start=0,end;
-  if(sweep){
-    if(!animate&&!staticSweep){
-      if(luminous)glow(path);
-      stroke(path,2.5,color);return;
-    }
-    stroke(path,2,track);
-    start=(animate?flow:0.0)*metric.length;
-    end=start+.22*metric.length;
-  }else{
-    end=metric.length*progress.clamp(0.0,1.0);
-  }
-  if(end<=start)return;
-  final segment=geometry.segment(start,end);
-  if(luminous){
-    glow(segment);
-    final tip=metric.getTangentForOffset(end%metric.length)?.position;
-    if(tip!=null){
-      const radius=20.0;
-      canvas.drawCircle(tip,radius,Paint()..shader=ui.Gradient.radial(tip,radius,
-        const [Color(0x8835bfff),Color(0x3035bfff),Color(0x0035bfff)],const [0,.36,1]));
-    }
-  }
-  stroke(segment,luminous?2.8:2.5,color);
-  if(!luminous)return;
-  const neon=Color(0xff35bfff);
-  final head=math.min(32.0,end-start);
-  // One small highlight gives a visible leading edge without repainting
-  // multiple long translucent paths over the underlying artwork.
-  stroke(geometry.segment(end-math.min(22.0,head),end),2.8,Color.lerp(color,neon,.78)!);
-}
-
 // A single keyed fade never crossfades overlapping labels or shifts the image.
 class _OperationFade extends StatelessWidget {
   final bool animate;
@@ -691,11 +452,8 @@ class AutoProgressVisuals {
   final Animation<double> progress, flow;
   final bool animate, indeterminate;
   final bool progressMotion, lightweight;
-  final _OperationOutlineGeometry? _geometry;
-  final Animation<double>? estimatedEdge;
   const AutoProgressVisuals(this.progress,this.flow,this.animate,this.indeterminate,
-    [this._geometry,this.estimatedEdge,bool? progressMotion,this.lightweight=false])
-    : progressMotion=progressMotion??animate;
+      this.progressMotion,this.lightweight);
 
   Widget bar({required String label, String? value, Key? key}) =>
       Semantics(key: key, label: label, value: value,
@@ -707,11 +465,6 @@ class AutoProgressVisuals {
       progress: progress, indeterminate: indeterminate, textKey: key,
       style: style);
 
-  CustomPainter outline({double inset = 1.5}) => _AutoOutlinePainter(
-      estimatedEdge??progress, flow, highContrast ? _accentInk : accent,
-      highContrast ? _hairline : accent.withAlpha(42),
-      indeterminate&&estimatedEdge==null, indeterminate&&estimatedEdge==null?animate:progressMotion, inset,
-      _geometry??_OperationOutlineGeometry(),lightweight);
 }
 
 class AutoProgressMotion extends StatefulWidget {
@@ -720,14 +473,11 @@ class AutoProgressMotion extends StatefulWidget {
   final int? stage;
   // Null is initial analysis, for which no numeric total is available.
   final double? fraction;
-  final Duration? expectedInterval,estimatedRemaining;
-  final bool finishing;
-  final VoidCallback? onFinish;
+  final Duration? expectedInterval;
   final Widget Function(BuildContext, AutoProgressVisuals) builder;
   const AutoProgressMotion({required this.active, required this.run,
     required this.fraction, required this.conserve, required this.builder,
-    this.expectedInterval,this.stage,this.estimatedRemaining,this.finishing=false,
-    this.onFinish,super.key});
+    this.expectedInterval,this.stage,super.key});
 
   @override
   State<AutoProgressMotion> createState() => _AutoProgressMotionState();
@@ -739,9 +489,7 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
   late final sweepClock = _SweepClock(this);
   Animation<double> get flow => sweepClock.animation;
   bool foreground = true, motionEnabled = true;
-  final outlineGeometry=_OperationOutlineGeometry();
   final frameProbe=_OperationFrameProbe((s)=>_lastAutoFrames=s);
-  late final _SteadyEdge edge=_SteadyEdge(this,onFinished:notifyFinish);
   // Thermal/RAM/power budgets limit decorative effects, not the essential
   // progress clock. Only accessibility, lifecycle or TickerMode suppress it.
   bool get progressMotion => foreground && motionEnabled;
@@ -766,29 +514,15 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
   @override
   void didUpdateWidget(AutoProgressMotion oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.run != widget.run || (oldWidget.active && !widget.active&&!widget.finishing) ||
-        (oldWidget.finishing&&!widget.finishing&&!widget.active)) {
+    if (oldWidget.run != widget.run || (oldWidget.active && !widget.active)) {
       reveal.reset();
       sweepClock.animation.value = 0;
-      edge.reset();
     }
-    // A new resolution has a different expected cadence. The portion of the
-    // preceding confirmed update still in flight can bridge its first step.
-    sync(retime:oldWidget.stage!=widget.stage,
-      reviseEdge:oldWidget.estimatedRemaining!=widget.estimatedRemaining||
-        oldWidget.fraction!=widget.fraction||oldWidget.stage!=widget.stage||
-        oldWidget.run!=widget.run);
+    sync(retime:oldWidget.stage!=widget.stage);
   }
 
-  void notifyFinish(){
-    final run=widget.run;
-    WidgetsBinding.instance.addPostFrameCallback((_){
-      if(mounted&&widget.finishing&&widget.run==run)widget.onFinish?.call();
-    });
-  }
-
-  void sync({bool retime=false,bool reviseEdge=true}) {
-    frameProbe.sync((widget.active||widget.finishing)&&progressMotion,
+  void sync({bool retime=false}) {
+    frameProbe.sync(widget.active&&progressMotion,
       View.of(context).display.refreshRate,lightweight:widget.conserve);
     final unknown = widget.active && widget.fraction == null;
     sweepClock.sync(animate && unknown);
@@ -797,13 +531,6 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
     reveal.follow(target, retime: retime,
         animate: progressMotion && widget.active && !unknown,
         expectedInterval:widget.expectedInterval);
-    if(widget.finishing){
-      if(progressMotion&&edge.started)edge.finish();
-      else{edge.reset(1);notifyFinish();}
-    }else if(widget.active&&widget.estimatedRemaining!=null){
-      if(!progressMotion)edge.reset(target);
-      else if(!edge.started||reviseEdge)edge.revise(widget.estimatedRemaining!);
-    }else if(!widget.active)edge.reset();
   }
 
   @override
@@ -821,37 +548,11 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
     frameProbe.stop();
     reveal.dispose();
     sweepClock.dispose();
-    edge.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => widget.builder(context,
-      AutoProgressVisuals(reveal.animation,flow,animate,widget.fraction==null,outlineGeometry,
-        (widget.active||widget.finishing)&&widget.estimatedRemaining!=null&&progressMotion?
-          edge.animation:null,progressMotion,widget.conserve));
+      AutoProgressVisuals(reveal.animation,flow,animate,widget.fraction==null,
+          progressMotion,widget.conserve));
 }
-
-class _AutoOutlinePainter extends CustomPainter {
-  final Animation<double> progress, flow;
-  final Color color, track;
-  final bool sweep, animate,lightweight;
-  final double inset;
-  final _OperationOutlineGeometry geometry;
-  _AutoOutlinePainter(this.progress,this.flow,this.color,this.track,
-      this.sweep,this.animate,this.inset,this.geometry,this.lightweight)
-      : super(repaint: sweep && animate ? flow : progress);
-
-  @override
-  void paint(Canvas canvas, Size size) => _paintOperationOutline(canvas, size,
-      geometry:geometry,progress: progress.value, flow: flow.value, color: color, track: track,
-      sweep: sweep, animate: animate, staticSweep: true, inset: inset,lightweight:lightweight);
-
-  @override
-  bool shouldRepaint(_AutoOutlinePainter old) =>
-      progress != old.progress || flow != old.flow || color != old.color ||
-      track != old.track || sweep != old.sweep || animate != old.animate ||
-      inset != old.inset||lightweight!=old.lightweight;
-}
-
-

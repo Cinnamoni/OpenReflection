@@ -15,13 +15,6 @@ Map<String, Object> state(String text, int percent,
       'log': 'technical detail: $text'
     };
 
-class _OutlineCanvas implements Canvas{
-  int paths=0,circles=0,blurred=0;
-  @override void drawPath(Path path,Paint paint){paths++;if(paint.maskFilter!=null)blurred++;}
-  @override void drawCircle(Offset center,double radius,Paint paint){circles++;if(paint.maskFilter!=null)blurred++;}
-  @override dynamic noSuchMethod(Invocation invocation)=>super.noSuchMethod(invocation);
-}
-
 void main() {
   test('connection states are consolidated without hiding unknown messages',
       () {
@@ -57,7 +50,7 @@ void main() {
   });
 
   test(
-      'outline represents only reported data; COMMIT is distinct from acceptance',
+      'bar represents only reported data; COMMIT is distinct from acceptance',
       () {
     for (final p in [0, 25, 50, 75, 99]) {
       expect(app.transferRevealTarget(app.TransferPhase.sending, p), p / 100);
@@ -253,11 +246,8 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock')));
     await tester.tap(find.text('Send to Skipper'));
     await tester.pump();
-    double fraction() => (tester
-            .widget<CustomPaint>(find.byKey(const ValueKey('transfer-outline')))
-            .painter! as app.TransferOutlinePainter)
-        .progress
-        .value;
+    double fraction() => tester.widget<app.OperationMosaic>(
+        find.byType(app.OperationMosaic)).progress.value;
     final counter = find.byKey(const ValueKey('transfer-percent'));
     int displayed() => int.parse(tester.widget<Text>(counter).data!.replaceAll('%', ''));
     expect(displayed(), 0);
@@ -360,12 +350,8 @@ void main() {
         await tester.pump();
       }
 
-      double fraction() {
-        final painter = tester
-            .widget<CustomPaint>(find.byKey(const ValueKey('transfer-outline')))
-            .painter! as app.TransferOutlinePainter;
-        return painter.progress.value;
-      }
+      double fraction() => tester.widget<app.OperationMosaic>(
+          find.byType(app.OperationMosaic)).progress.value;
 
       await poll(state('Sending photo', 25));
       expect(fraction(), lessThanOrEqualTo(.25));
@@ -463,29 +449,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
-  test('Neon outline reuses bounded segments without a full-frame blur',(){
-    for(final phase in [app.TransferPhase.sending,app.TransferPhase.confirming]){
-      final progress=AlwaysStoppedAnimation<double>(.62);
-      final flow=AlwaysStoppedAnimation<double>(.95); // wrap the top seam
-      final painter=app.TransferOutlinePainter(phase,progress,flow,
-        Colors.deepPurpleAccent,Colors.black,true);
-      for(final size in [const Size(390,520),const Size(393,524)]){
-        final canvas=_OutlineCanvas();
-        painter.paint(canvas,size);
-        expect(canvas.paths,phase==app.TransferPhase.sending?3:4);
-        expect(canvas.circles,1);
-        expect(canvas.blurred,0);
-        final light=_OutlineCanvas();
-        app.TransferOutlinePainter(phase,progress,flow,Colors.deepPurpleAccent,
-          Colors.black,true,lightweight:true).paint(light,size);
-        expect(light.paths,canvas.paths-1);
-        expect(light.circles,1);expect(light.blurred,0);
-      }
-    }
-  });
-
   for(final conserve in [false,true]){
-  testWidgets('Transfer edge keeps its own continuous clock through acknowledgements and commit (conserve=$conserve)',(tester)async{
+  testWidgets('Transfer reserves the last tile until acceptance (conserve=$conserve)',(tester)async{
     final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
     var current=state('Sending photo',10);
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -493,37 +458,30 @@ void main() {
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     await tester.pumpWidget(MaterialApp(home:app.Review(png,'Review photo',hardware:'skipper',conserveMotion:conserve)));
     await tester.pumpAndSettle();await tester.tap(find.text('Send to Skipper'));await tester.pump();
-    app.TransferOutlinePainter painter()=>tester.widget<CustomPaint>(find.byKey(const ValueKey('transfer-outline'))).painter! as app.TransferOutlinePainter;
-    expect(painter().lightweight,conserve);
-    final edge=painter().estimatedProgress!;
-    // Before the first 180 ms poll the initial 30 s estimate is fixed.
-    // The second frame can already be accelerating toward a revised ETA.
-    final initial = edge.value;
-    await tester.pump(const Duration(milliseconds:90));
-    final a=edge.value;
-    expect(a - initial, closeTo(50 / 30000, 1e-8),
-        reason: 'A 90 ms stall should advance the laser by 50 ms.');
-    current=state('Sending photo',40);
-    await tester.pump(const Duration(milliseconds:90));await tester.pump();
-    final b=edge.value;
-    expect(painter().estimatedProgress,same(edge));
-    expect(b,greaterThan(a));
-    expect(b,lessThan(.1),reason:'A 30-point report must not teleport the edge.');
-    for(var i=0;i<10;i++){
-      final previous=edge.value;
-      await tester.pump(const Duration(microseconds:8333));
-      expect(edge.value,greaterThan(previous));
-      expect(edge.value-previous,lessThan(.001));
-    }
-    expect(edge.value,greaterThan(b));
-    current=state('Waiting for the frame',99);
-    await tester.pump(const Duration(milliseconds:180));await tester.pump();
-    expect(painter().estimatedProgress,same(edge));
-    expect(edge.value,lessThan(1));
-    expect(find.text('Finishing transfer'),findsOneWidget);
-    current=state('Your frame is refreshing.',100,busy:false,accepted:true);
-    await tester.pump(const Duration(milliseconds:180));await tester.pumpAndSettle();
-    expect(edge.value,1);expect(find.text('Done'),findsOneWidget);
+    app.OperationMosaic mosaic() =>
+        tester.widget<app.OperationMosaic>(find.byType(app.OperationMosaic));
+    expect(mosaic().lightweight, conserve);
+    expect(mosaic().active, isTrue);
+    expect(mosaic().complete, isFalse);
+    final progress = mosaic().progress;
+    await pumpMotion(tester, 120);
+    current = state('Sending photo', 40);
+    await pumpMotion(tester, 320);
+    expect(mosaic().progress, same(progress));
+    expect(mosaic().percent, 40);
+    current = state('Waiting for the frame', 99);
+    await pumpMotion(tester, 320);
+    expect(mosaic().percent, 99);
+    expect(mosaic().complete, isFalse);
+    expect(find.text('Finishing transfer'), findsOneWidget);
+    current = state('Your frame is refreshing.', 100, busy:false, accepted:true);
+    await pumpMotion(tester, 240);
+    expect(mosaic().complete, isTrue);
+    expect(mosaic().active, isTrue);
+    await tester.pumpAndSettle();
+    expect(mosaic().active, isFalse);
+    expect(progress.value, 1);
+    expect(find.text('Done'), findsOneWidget);
     expect(tester.takeException(),isNull);
   });
 
