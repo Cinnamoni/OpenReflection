@@ -142,7 +142,7 @@ void main() {
     expect(app.StartupMosaicTimeline.screenOpacityAt(t.inMilliseconds.toDouble()), 0);
   });
 
-  testWidgets('Cold launch restores the mosaic and holds the logo without blocking Home',
+  testWidgets('Cold launch holds the logo on an opaque backdrop before fading into Home',
       (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(root());
@@ -151,7 +151,11 @@ void main() {
     expect(flight, findsOneWidget);
     await tester.pump(const Duration(milliseconds: 380));
     expect(flight, findsOneWidget);
-    expect(find.text('Choose photo').hitTestable(), findsOneWidget);
+    final backdrop = tester.widget<DecoratedBox>(
+        find.byKey(const ValueKey('startup-backdrop')));
+    final gradient = (backdrop.decoration as BoxDecoration).gradient!;
+    expect(gradient.colors.every((color) => color.alpha == 255), isTrue);
+    expect(find.text('Choose photo').hitTestable(), findsNothing);
     await tester.pump(const Duration(milliseconds: 3420));
     expect(flight, findsOneWidget);
     await tester.pump(const Duration(milliseconds: 1000));
@@ -160,6 +164,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(flight, findsNothing);
     expect(find.byKey(const ValueKey('home-dashboard')), findsOneWidget);
+    expect(find.text('Choose photo').hitTestable(), findsOneWidget);
 
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
