@@ -597,7 +597,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     WidgetsBinding.instance.addObserver(this);
     final life=WidgetsBinding.instance.lifecycleState;
     foreground=life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached;
-    flight=AnimationController(vsync:this,duration:StartupCrystalCue.duration)
+    flight=AnimationController(vsync:this,duration:StartupMosaicTimeline.duration)
       ..addStatusListener((status){if(status==AnimationStatus.completed)finishLaunch();});
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(mounted)unawaited(claimLaunch());
@@ -1311,7 +1311,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         page,
         Positioned.fill(child:IgnorePointer(child:ExcludeSemantics(
           child:FadeTransition(opacity:flight.drive(CurveTween(curve:
-            const Interval(.60,1,curve:Curves.easeInOut))).drive(Tween<double>(begin:1,end:0)),
+            StartupMosaicTimeline.fadeCurve))
+              .drive(Tween<double>(begin:1,end:0)),
             child:DecoratedBox(decoration:const BoxDecoration(gradient:RadialGradient(
               radius:.72,colors:[Color(0xc7202b40),Color(0x66334158),Colors.transparent])),
               child:RepaintBoundary(child:CustomPaint(painter:_CrystalFlight(flight)))))))),

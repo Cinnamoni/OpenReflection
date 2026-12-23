@@ -121,6 +121,13 @@ class _CrystalFlight extends CustomPainter {
               .32 + .30 * (row / 9) + .15 * ((row + col) % 2))!
           : _pigments[int.parse(_motif[row][col])],
   ];
+  static final _pixelPaint = Paint();
+  static final _rimPaint = Paint()..style = PaintingStyle.stroke
+    ..strokeWidth = 2.3..strokeCap = StrokeCap.round;
+
+  double _phase(double t, double start, double end) =>
+      ((t-start)/(end-start)).clamp(0.0,1.0).toDouble();
+
   static void _butterfly(Canvas canvas, Offset position, double width,
       double angle, double fold, {bool hero = false, double bias = 0}) {
     if (width < .5) return;
@@ -154,76 +161,175 @@ class _CrystalFlight extends CustomPainter {
     return (b-a)*(3*v*v)+(c-b)*(6*v*t)+(d-c)*(3*t*t);
   }
 
-  @override
-  void paint(Canvas canvas, Size size) {
+  @override void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final t = progress.value;
+    final elapsed = progress.value * StartupMosaicTimeline.duration.inMilliseconds;
     final center = size.center(Offset.zero);
-    final unit = math.min(120.0, size.shortestSide * .32);
-    final frame = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: center - Offset(0, unit * .10),
-          width: unit * .92, height: unit * .92), Radius.circular(unit * .20));
-    final rect = frame.outerRect;
-    final light = StartupCrystalCue.edgeLight(t);
-    canvas.drawRRect(frame, Paint()
-      ..shader = const LinearGradient(begin: Alignment.topLeft,
-          end: Alignment.bottomRight, colors: [Color(0x66a7c5ef),
-            Color(0x281f2d46)]).createShader(rect));
-    canvas.drawRRect(frame, Paint()..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2
-      ..color = const Color(0xffe6f5ff).withOpacity(.34 + .47 * light));
-    if (light > 0) {
-      final local = Offset(rect.right - unit * .12, rect.top + unit * .12);
-      canvas.drawCircle(local, unit * .18, Paint()
-        ..shader = ui.Gradient.radial(local, unit * .18, [
-          const Color(0xffe6f5ff).withOpacity(light * .66),
-          const Color(0x00e6f5ff)]));
+    final unit = math.min(172.0,size.shortestSide*.46);
+    final destination = center-Offset(0,unit*.40);
+    final rest = center+Offset(0,unit*.82);
+    final origin = center+Offset(-unit*.55,unit*1.15);
+    final frame = RRect.fromRectAndRadius(Rect.fromCenter(center:destination,
+      width:unit*.98,height:unit*.98*4/3),Radius.circular(unit*.075));
+    final r = frame.outerRect;
+    final grid = r.deflate(5);
+    final tileW = grid.width/StartupMosaicTimeline.columns;
+    final tileH = grid.height/StartupMosaicTimeline.rows;
+    final tileSize = math.min(tileW,tileH);
+    Rect tile(int cell) => Rect.fromLTWH(
+      grid.left+(cell%StartupMosaicTimeline.columns)*tileW,
+      grid.top+(cell~/StartupMosaicTimeline.columns)*tileH,tileW,tileH).deflate(.42);
+    final showFrame = Curves.easeOutCubic.transform(_phase(elapsed, 320, 730));
+    final settled = StartupMosaicTimeline.settledPixelsAt(elapsed);
+    if (showFrame>0) {
+      canvas.drawRRect(frame,Paint()..color=const Color(0xff1c1a23).withOpacity(.92*showFrame));
+      canvas.drawRRect(frame,_rimPaint..color=accent.withOpacity(.22*showFrame));
+      // The bright perimeter records the actual number of landed pixels,
+      // echoing the acknowledged progress of Gallery Transfer.
+      const radius = 11.0;
+      final rad=math.min(radius,frame.tlRadius.x);
+      final outline=Path()..moveTo(r.center.dx,r.top)
+        ..lineTo(r.right-rad,r.top)
+        ..quadraticBezierTo(r.right,r.top,r.right,r.top+rad)
+        ..lineTo(r.right,r.bottom-rad)
+        ..quadraticBezierTo(r.right,r.bottom,r.right-rad,r.bottom)
+        ..lineTo(r.left+rad,r.bottom)
+        ..quadraticBezierTo(r.left,r.bottom,r.left,r.bottom-rad)
+        ..lineTo(r.left,r.top+rad)
+        ..quadraticBezierTo(r.left,r.top,r.left+rad,r.top)..close();
+      if (settled>0) {
+        final metric=outline.computeMetrics().first;
+        canvas.drawPath(metric.extractPath(0,
+          metric.length*settled/StartupMosaicTimeline.pixelCount),_rimPaint..color=accent);
+      }
     }
-    final from = Offset(-unit * .34, center.dy + unit * .54);
-    final to = Offset(rect.right - unit * .16, rect.top + unit * .16);
-    final a = center + Offset(-unit * .76, unit * .72);
-    final b = center + Offset(unit * .62, -unit * .67);
-    final flight = Curves.easeOutCubic.transform((t / .54).clamp(0.0, 1.0).toDouble());
-    final butterfly = _curve(from, a, b, to, flight);
-    final heading = _tangent(from, a, b, to, flight);
-    final width = unit * ((1 - flight) * .41 + .26);
-    final fold = StartupMosaicTimeline.wingFoldAt(
-        t * StartupCrystalCue.duration.inMilliseconds,
-        StartupMosaicTimeline.heroWingHertz, amplitude: 1.08 * (1 - flight));
-    // Finish on the logo instead of sending a second decorative flock.
-    final angle = heading.direction + math.pi / 2;
-    _butterfly(canvas, butterfly, width,
-        ui.lerpDouble(angle, -.20, flight)!, fold, hero: true);
 
-    final brand = StartupCrystalCue.wordmarkOpacity(t);
-    if (brand > 0) {
-      final scale = math.min(1.0, (size.width - 32) / _wordmark.width);
-      if (scale <= 0) return;
-      canvas.save();
-      canvas.translate(center.dx - _wordmark.width * scale / 2, rect.bottom + 13);
-      canvas.scale(scale);
-      canvas.saveLayer(Offset.zero & Size(_wordmark.width, _wordmark.height),
-          Paint()..color = Colors.white.withOpacity(brand));
-      _wordmark.paint(canvas, Offset.zero);
-      canvas.restore();
-      canvas.restore();
+    // Every butterfly becomes its own square ink pixel. Rectangles grow
+    // during the final 110 ms of landing, never before their flight.
+    final order=StartupMosaicTimeline.pixelOrder;
+    for (var seq=0;seq<order.length;seq++) {
+      final arrival=StartupMosaicTimeline.arrivalAt(seq);
+      final amount=Curves.easeOutCubic.transform(_phase(elapsed,arrival-110,arrival));
+      if (amount<=0) continue;
+      final rect=tile(order[seq]);
+      final current=Rect.fromCenter(center:rect.center,
+        width:rect.width*amount,height:rect.height*amount);
+      canvas.drawRect(current,_pixelPaint..color=_tileColours[order[seq]]);
+    }
+
+    // The first, full-size butterfly arrives and visibly collapses into a
+    // single bright square before any member of the flock takes off.
+    final heroEnd=StartupMosaicTimeline.firstPixelAt;
+    if(elapsed<heroEnd) {
+      final approach=Curves.easeInOutCubic.transform(_phase(elapsed,0,590));
+      final flight=Curves.easeInOutCubic.transform(_phase(elapsed,590,heroEnd-110));
+      final morph=Curves.easeInCubic.transform(_phase(elapsed,heroEnd-110,heroEnd));
+      final aim=tile(order.first).center;
+      // The hero climbs in a loose S, briefly banks, then homes in on
+      // the first pixel. Wingbeat, rise and roll have different phases.
+      final cycle=elapsed*StartupMosaicTimeline.heroWingHertz*2*math.pi/1000+
+        .28*math.sin(elapsed*.013);
+      // Match the tangents on either side of the brief hover. The drift
+      // tapers into the destination so the hero deposits the exact tile.
+      final glide=Offset(unit*.31,-unit*.12);
+      final inbound=_curve(origin,origin+Offset(-unit*.05,-unit*.37),
+        rest-glide,rest,approach);
+      final landing=_curve(rest,rest+glide,
+        aim+Offset(unit*.21,unit*.27),aim,flight);
+      final drift=unit*.032*(1-flight)*(1-morph);
+      final p=(flight==0?inbound:landing)+Offset(
+        drift*(math.sin(elapsed*.007)+.30*math.sin(elapsed*.016)),
+        drift*(.58*math.sin(elapsed*.010+1.1)+.22*math.sin(cycle)));
+      final width=(unit*(.66+.34*approach)*(1-flight)+tileSize*1.4*flight)*(1-morph);
+      final wings=1.28*(.5-.5*math.cos(cycle))*(1-.35*morph);
+      final bank=(-.10+.24*math.sin(elapsed*.005+.35))*(1-flight);
+      _butterfly(canvas,p,width,bank,wings,hero:true,
+        bias:.10*math.sin(elapsed*.011)+.04*math.sin(cycle+.7));
+    }
+
+    // Individual flights originate all around the frame. Irregular
+    // arrivals and a shuffled grid eliminate the artificial print-row wave.
+    // Seeded parameters are fixed for the lifetime of the timeline, rather
+    // than sampled per paint, so each butterfly has a continuous path.
+    for (var seq=1;seq<order.length;seq++) {
+      final plan=StartupMosaicTimeline.planAt(seq);
+      final arrival=StartupMosaicTimeline.arrivalAt(seq);
+      final depart=StartupMosaicTimeline.departureAt(seq);
+      if(elapsed<depart||elapsed>=arrival) continue;
+      final u=_phase(elapsed,depart,arrival);
+      final flight=u+(Curves.easeInOutSine.transform(u)-u)*plan.ease;
+      final morph=Curves.easeInCubic.transform(_phase(elapsed,arrival-110,arrival));
+      final target=tile(order[seq]).center;
+      final radial=Offset(math.cos(plan.angle),math.sin(plan.angle));
+      // Start well outside the panel, but inside the viewport on different
+      // sized phones; radial radius follows the physical frame aspect.
+      final margin=tileSize*.8;
+      final dx=radial.dx,dy=radial.dy;
+      final screenX=dx.abs()<.0001?double.infinity:
+        (dx>0?size.width-destination.dx-margin:destination.dx-margin)/dx.abs();
+      final screenY=dy.abs()<.0001?double.infinity:
+        (dy>0?size.height-destination.dy-margin:destination.dy-margin)/dy.abs();
+      final limit=math.max(0.0,math.min(unit*1.55,math.min(screenX,screenY)));
+      final edge=math.min(dx.abs()<.0001?double.infinity:r.width*.5/dx.abs(),
+        dy.abs()<.0001?double.infinity:r.height*.5/dy.abs());
+      final near=math.min(limit,edge+tileSize*1.40);
+      final start=destination+radial*(near+(limit-near)*plan.radius);
+      final delta=target-start;
+      final normal=delta.distance<.001?Offset.zero:Offset(-delta.dy,delta.dx)/delta.distance;
+      final c1=start+delta*.24+normal*(unit*plan.bendA);
+      final c2=start+delta*.70+normal*(unit*plan.bendB);
+      final tangent=_tangent(start,c1,c2,target,flight);
+      final age=elapsed-depart;
+      final phase=age*plan.hz*2*math.pi/1000+plan.phase+
+        .32*math.sin(age*.013+plan.phase);
+      // A little continuous drift and asynchronous vertical flutter ride on
+      // each cubic trajectory; the envelope goes to zero at the exact pixel.
+      final envelope=math.pow(math.sin(math.pi*flight),2).toDouble();
+      final wander=.74*math.sin(age*.011+plan.phase)+
+        .26*math.sin(age*.023+plan.phase*.7);
+      final pos=_curve(start,c1,c2,target,flight)+normal*
+        (unit*plan.wander*wander*envelope)+
+        Offset(0,tileSize*.15*math.sin(age*.012+plan.phase*1.5)*envelope);
+      final emergence=.42+.58*Curves.easeOutCubic.transform(_phase(age,0,100));
+      final width=tileSize*plan.size*emergence*(1-.22*flight)*(1-morph);
+      final fold=plan.amplitude*(.5-.5*math.cos(phase));
+      // The open butterfly silhouette points upwards. Follow its own
+      // velocity tangent and add an independent small banking oscillation.
+      final angle=math.atan2(tangent.dy,tangent.dx)+math.pi/2+
+        .25*math.sin(age*.009+plan.phase)*envelope;
+      _butterfly(canvas,pos,width,angle,fold,bias:.12*math.sin(phase*.63+plan.phase));
+    }
+
+    final brand=StartupMosaicTimeline.wordmarkOpacityAt(elapsed);
+    if(brand>0) {
+      final wordScale=math.min(1.0,(size.width-32)/_wordmark.width);
+      if(wordScale>0){
+        final offset=Offset(center.dx-_wordmark.width*wordScale/2,
+          frame.bottom+unit*.20);
+        canvas.save();
+        canvas.translate(offset.dx,offset.dy);
+        canvas.scale(wordScale);
+        canvas.saveLayer(Offset.zero&Size(_wordmark.width,_wordmark.height),
+          Paint()..color=Colors.white.withOpacity(brand));
+        _wordmark.paint(canvas,Offset.zero);
+        canvas.restore();
+        canvas.restore();
+      }
     }
   }
   @override bool shouldRepaint(_CrystalFlight old)=>old.progress!=progress;
 }
 
-/// Short, non-blocking logo cue. Home stays interactive underneath.
-abstract final class StartupCrystalCue {
-  static const duration = Duration(milliseconds: 920);
-  static double edgeLight(double t) => math.sin(math.pi *
-      ((t - .41) / .42).clamp(0.0, 1.0).toDouble());
-  static double wordmarkOpacity(double t) =>
-      Curves.easeOut.transform(((t - .32) / .20).clamp(0.0, 1.0).toDouble());
-}
-
-/// Shared crystal palette and flight parameters for the operation mosaic.
+/// One timeline drives all flight arrivals, pixel counts, and wordmark
+/// visibility. No secondary timers or particles survive the startup route.
 abstract final class StartupMosaicTimeline {
-  static const duration=Duration(milliseconds:4200);
+  static const duration=Duration(milliseconds:5350);
+  static const fadeStartsAt=4930.0;
+  static const logoSettle=220.0;
+  static final fadeCurve=Interval(fadeStartsAt/duration.inMilliseconds,1,
+      curve:Curves.easeInOut);
+  static double screenOpacityAt(double elapsed) => 1 -
+      fadeCurve.transform((elapsed/duration.inMilliseconds).clamp(0.0,1.0).toDouble());
   static const heroWingHertz=8.5;
   static double swarmWingHertz(int seq)=>planAt(seq).hz;
   static double wingFoldAt(double millis,double hz,{double phase=0,double amplitude=1.28})=>
@@ -289,7 +395,7 @@ abstract final class StartupMosaicTimeline {
   }
   static double wordmarkOpacityAt(double elapsed) {
     if(settledPixelsAt(elapsed)<pixelCount)return 0;
-    return Curves.easeOutCubic.transform(((elapsed-lastPixelAt)/220).clamp(0.0,1.0).toDouble());
+    return Curves.easeOutCubic.transform(((elapsed-lastPixelAt)/logoSettle).clamp(0.0,1.0).toDouble());
   }
 }
 

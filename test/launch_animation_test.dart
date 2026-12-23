@@ -130,16 +130,19 @@ void main() {
     expect(gaps.length, greaterThan(8));
     expect(nonAdjacent, greaterThan(60));
   });
-  test('The startup crystal glints once and hands off within one second', () {
-    expect(app.StartupCrystalCue.duration.inMilliseconds, lessThan(1000));
-    expect(app.StartupCrystalCue.edgeLight(0), 0);
-    expect(app.StartupCrystalCue.edgeLight(.62), closeTo(1, .001));
-    expect(app.StartupCrystalCue.edgeLight(1), closeTo(0, .001));
-    expect(app.StartupCrystalCue.wordmarkOpacity(.2), 0);
-    expect(app.StartupCrystalCue.wordmarkOpacity(.55), 1);
+  test('The completed logo holds before the startup screen fades', () {
+    const t = app.StartupMosaicTimeline.duration;
+    const settled = app.StartupMosaicTimeline.lastPixelAt +
+        app.StartupMosaicTimeline.logoSettle;
+    expect(app.StartupMosaicTimeline.wordmarkOpacityAt(settled), 1);
+    expect(app.StartupMosaicTimeline.fadeStartsAt - settled, greaterThan(1200));
+    expect(app.StartupMosaicTimeline.screenOpacityAt(settled), 1);
+    expect(app.StartupMosaicTimeline.screenOpacityAt(4800), 1);
+    expect(app.StartupMosaicTimeline.screenOpacityAt(5140), closeTo(.5, .001));
+    expect(app.StartupMosaicTimeline.screenOpacityAt(t.inMilliseconds.toDouble()), 0);
   });
 
-  testWidgets('Cold launch reveals the logo without blocking Home',
+  testWidgets('Cold launch restores the mosaic and holds the logo without blocking Home',
       (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(root());
@@ -149,7 +152,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 380));
     expect(flight, findsOneWidget);
     expect(find.text('Choose photo').hitTestable(), findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 550));
+    await tester.pump(const Duration(milliseconds: 3420));
+    expect(flight, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1000));
+    expect(flight, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 600));
     await tester.pumpAndSettle();
     expect(flight, findsNothing);
     expect(find.byKey(const ValueKey('home-dashboard')), findsOneWidget);
@@ -207,7 +214,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
     expect(flight, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 3600));
+    await tester.pump(const Duration(milliseconds: 4800));
     await tester.pumpAndSettle();
     expect(flight, findsNothing);
   });
