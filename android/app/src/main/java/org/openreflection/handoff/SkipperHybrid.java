@@ -231,6 +231,20 @@ final class SkipperHybrid {
                 float d=14*dark,v=8*violet,k=-5*cyan,f=4*gold,hp=30*light,z=8*skin;
                 mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-v-k+f+hp+.2f*z)),Render.clip(Math.round(G-d-v+k+f+hp+z)),Render.clip(Math.round(B-d+2*v-.4f*k+2*f+hp+z)));
             }
+            // Bright golden clothing and subtle blush should stay separate
+            // from near-neutral dark cloth. Correct source-local targets,
+            // with the charcoal fractional mixture handling dark interiors.
+            if(sageScene==SageScene.GOLD_CHARCOAL){
+                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
+                int R=t>>16&255,G=t>>8&255,B=t&255;
+                float y=Quality.luma(c),power=strength/100f;
+                float dark=ramp((y-5)/15f)*ramp((132-y)/30f)*ramp((40-span)/20f)*power;
+                float gold=ramp((r-b-12)/23f)*ramp((g-b-9)/20f)*ramp((y-120)/30f)*ramp((250-y)/20f)*power;
+                float skin=ramp((r-g-4)/15f)*ramp((r-b-8)/20f)*ramp((g-b+8)/16f)*ramp((35-g+b)/15f)*ramp((y-100)/30f)*ramp((245-y)/25f)*power;
+                float blush=ramp((r-g-21)/16f)*ramp((29-g+b)/14f)*ramp((y-135)/25f)*ramp((245-y)/25f)*power;
+                float d=10*dark,f=6*gold,z=5*skin,a=3*blush;
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d+f+z+a)),Render.clip(Math.round(G-d+f+.2f*z-.3f*a)),Render.clip(Math.round(B-d+f+z+.4f*a)));
+            }
             // Small, hue-limited correction toward turquoise in medium
             // blue-green water; avoid changing foam and warm skin.
             if(sageScene==SageScene.COASTAL_PORTRAIT){
@@ -301,14 +315,14 @@ final class SkipperHybrid {
                 GuardedShadowRecovery.portraitScene(source,w)))
             GuardedShadowRecovery.correctSkin(source,mapped,w,scene,strength);
         boolean[] protect=shadowInterior(source,w);
-        if(sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.DESERT_LIGHT||sageScene==SageScene.SPECTRAL_PRISM){
+        if(sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.DESERT_LIGHT||sageScene==SageScene.SPECTRAL_PRISM||sageScene==SageScene.GOLD_CHARCOAL){
             // Saturated dark water is not a white glint. Keep genuine
             // highlights or their immediate neighbourhood eligible.
             for(int y=1;y<h-1;y++){
                 FrameTools.checkpoint(y);
                 for(int x=1;x<w-1;x++){
                     int i=y*w+x,c=source[i];
-                    if(Quality.luma(c)>=80||SpectraRange.neutral(c))continue;
+                    if(Quality.luma(c)>=80||SpectraRange.neutral(c)&&sageScene!=SageScene.GOLD_CHARCOAL)continue;
                     int hi=0;
                     for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++)
                         hi=Math.max(hi,Quality.luma(source[i+dy*w+dx]));
@@ -316,7 +330,7 @@ final class SkipperHybrid {
                 }
             }
         }
-        SkipperShadowLift.apply(source,mapped,w,strength,protect,sageScene==SageScene.ROSE_LIGHT);
+        if(sageScene!=SageScene.GOLD_CHARCOAL)SkipperShadowLift.apply(source,mapped,w,strength,protect,sageScene==SageScene.ROSE_LIGHT);
         float[] row=new float[3*(w+2)],next=new float[row.length],rgb=new float[3],error=new float[3];
         float power=strength/100f;
         int amplitude=mode==STRONGER?25:14;
@@ -347,7 +361,7 @@ final class SkipperHybrid {
                         *ramp((11-span)/8f)*ramp((14-centre)/9f)*ramp((l-44)/26f)
                         *ramp((236-l)/25f)*ramp((10-green)/7f);
                     if(mintMask>0)jitter*=1-mintMask;
-                    if(sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE)jitter=0;
+                    if(sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.GOLD_CHARCOAL)jitter=0;
                     // Only perturb the green/yellow ink choice in locally
                     // flat spring-green regions. Diffuse the original residual.
                     if(sageScene==SageScene.CEL_GREEN_LANDSCAPE){
@@ -385,7 +399,7 @@ final class SkipperHybrid {
                 // Diffuse the unperturbed residual; jitter only chooses the ink.
                 for(int k=0;k<3;k++)error[k]=rgb[k]-panel.component(ink,k);
                 blend+=(1-blend)*mintMask;
-                if(sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE)blend=0;
+                if(sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.GOLD_CHARCOAL)blend=0;
                 float base=1-blend;
                 for(int n=0;n<4;n++){
                     int dx=dir*DX[n],dy=DY[n];
@@ -409,8 +423,11 @@ final class SkipperHybrid {
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
             float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BLOSSOM_GARDEN||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.DESERT_LIGHT||sageScene==SageScene.SPECTRAL_PRISM)?1:scene;
-            GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
-            NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
+            if(sageScene==SageScene.GOLD_CHARCOAL)CharcoalCoat.apply(source,pixels,raw,w,strength);
+            else {
+                GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
+                NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
+            }
         }
         if(dualNeon)DualNeon.apply(source,pixels,raw,w,strength,panel);
         else if(sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.SPECTRAL_PRISM)DualNeon.applyCyan(source,pixels,raw,w,strength,panel);

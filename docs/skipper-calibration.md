@@ -659,3 +659,32 @@ Strong overall darkening or larger highlight shifts lost contrast;
 the selected bounded correction retains highlights and dark detail.
 The shared LUT and all pigment selectors remain unchanged.
 These are simulated six-ink proofs, not physical measurements.
+
+### Golden daylight and charcoal fabric portraits
+
+A high-key portrait with broad charcoal clothing or hair beside a gold
+coat and warm skin activates a narrowly scoped final scene gate.
+The existing Standard preparation preserves contour and soft shading;
+use calibrated serpentine Floyd–Steinberg with no regional green screen
+and no generic shadow lift in this scene. A separate source-referred
+charcoal pass estimates a physically plausible non-paper mixture of
+black, red, green and blue using the app's existing preview anchors.
+The source lightness drives a gentle tone response and bounded
+source-neighbour relief so fabric folds and hair highlights remain
+distinct. Penalize adjacent cool specks only at selection, then diffuse
+the unperturbed pigment-fraction residual. Feather the mask across
+lightness and chroma; protect genuine glints, but do not introduce
+paper-white into deep charcoal interiors. Warm gold and blush target
+corrections remain independently feathered.
+
+Native simulated 1200 × 1600 comparison: composite 69.63 → 72.06
+(Official/vendor 71.21), smoothness 64.14 → 66.68 (Official/vendor 66.62).
+Deep-region white dots 25 → 0; blue dots 130,020 → 78,948 and green
+100,022 → 63,094. In sampled near-neutral hair and uniform regions,
+the simulated CIELAB lightness falls from 40.0 → 34.1 and 38.5 → 32.0
+respectively, while keeping chroma approximately 1.1 and 1.0 instead
+of the vendor's warmer 4.5 and 3.5. Face hue error 4.3° → 0.2°.
+Stronger relief or adjacent-ink penalties reduced smoothness, so use
+the bounded compromise. No bundled LUT, selector or vendor entries
+were changed. This remains a software proof, not a physical color
+measurement.
