@@ -52,6 +52,10 @@ final class SkipperHybrid {
         return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,diffusedLight,sageScene,false);
     }
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene,boolean allowSageHair){
+        boolean brightSageMaterial=sageScene==SageScene.BRIGHT_SAGE_MATERIAL;
+        boolean darkBlueAccent=sageScene==SageScene.DARK_BLUE_ACCENT;
+        if(brightSageMaterial||sageScene==SageScene.WARM_NEUTRAL_MATERIAL)sageScene=SageScene.MUTED_NEUTRAL;
+        if(darkBlueAccent)sageScene=SageScene.SPECTRAL_PRISM;
         if(sageScene==SageScene.MUTED_SAGE_MATERIAL)sageScene=SageScene.MUTED_NEUTRAL;
         if(sageScene==SageScene.TEAL_WARM_MATERIAL)sageScene=SageScene.DUAL_LIGHT_ROOM;
         if(sageScene==SageScene.GOLD_SAGE_MATERIAL)sageScene=SageScene.SUNFLOWER_DAYLIGHT;
@@ -115,7 +119,9 @@ final class SkipperHybrid {
                 if((diffusedLight||mapScene==SageScene.WARM_LIGHT||mapScene==SageScene.CHARCOAL)&&Quality.luma(source[i])>=247&&
                     Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
                 mapped[i]=panel.linearCameraTarget(source[i]);
+                int originalTarget=brightSageMaterial?mapped[i]:0;
                 sceneTargets.apply(i);
+                if(brightSageMaterial)retainSageTarget(source[i],originalTarget,mapped,i);
                 if(magentaNight)correctMagentaNight(source,mapped,i,strength);
 
                 // The shared Skipper grid now includes muted-sage tone recovery.
@@ -283,7 +289,9 @@ final class SkipperHybrid {
             }
         }
         if(dualNeon)DualNeon.apply(source,pixels,raw,w,strength,panel);
-        else if(sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.SPECTRAL_PRISM)DualNeon.applyCyan(source,pixels,raw,w,strength,panel);
+        else if(sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.SPECTRAL_PRISM){
+            if(!darkBlueAccent)DualNeon.applyCyan(source,pixels,raw,w,strength,panel);
+        }
         else if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.SPECTRAL_PRISM)NeonGamut.mixedViolet(source,pixels,raw,w,panel,strength);
         if(sageScene==SageScene.FESTIVAL_VIOLET)FestivalInk.apply(source,pixels,raw,w,strength);
@@ -315,6 +323,17 @@ final class SkipperHybrid {
         if(magentaGlow)DualNeon.applyRichMagenta(source,pixels,raw,w,strength,panel);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
+    }
+
+    /** Retain the original calibrated target in locally muted sage,
+     * feathering away from cream, skin and strong green. */
+    private static void retainSageTarget(int source,int original,int[] mapped,int i){
+        float m=.65f*sageLocal(source);
+        if(m<=0)return;
+        int v=mapped[i];
+        mapped[i]=Ultra.rgb(Render.clip(Math.round((v>>16&255)*(1-m)+(original>>16&255)*m)),
+            Render.clip(Math.round((v>>8&255)*(1-m)+(original>>8&255)*m)),
+            Render.clip(Math.round((v&255)*(1-m)+(original&255)*m)));
     }
 
     /** A small opponent correction for strongly magenta source hues,

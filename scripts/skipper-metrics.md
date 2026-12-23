@@ -216,3 +216,24 @@ Dark white dots fell to zero on the selected sage/teal/yellow cases except
 one dot on the first yellow example (previously 24). Coarse spatial error
 also fell, including sage/cream 1.930 to 1.188 and yellow 1.696 to 1.223.
 Actual panel appearance depends on ambient light and pigment response.
+
+
+### Material lighting refinements
+
+The palette classifier now recognizes broad bright sage, mid-key warm
+rose/cream material, and dark blue lighting with warm accents. The sage route
+uses the neutral mixed-light diffuser while retaining 65% of the original
+calibrated target in locally muted sage (feathered by source chroma and
+luminance). The dark blue route uses the prismatic diffuser without the
+cyan postpass; the existing saturated prismatic and underwater routes are
+unchanged.
+
+Native-resolution simulations on four distinct previously queued illustrations:
+warm knit regional blurred Lab error 7.17 → 3.29, deep blue dress 13.55 →
+10.77, bright sage whole-image 8.19 → 5.23 and 7.82 → 5.39. Flat-region
+coarse error fell from 1.68 → 1.50 and 1.25 → 1.12 on the sage illustrations,
+and from 1.05 → 0.89 on the dark-blue illustration. An independent high-key
+sage/cream knit illustration improved blurred Lab error 9.64 → 6.87 and
+coarse error 1.51 → 1.16. Independent rose-interior alternate framings and
+exposure variants confirm the warm-neutral route improves color and reduces
+coarse grain. No source illustration or vendor table is bundled.
