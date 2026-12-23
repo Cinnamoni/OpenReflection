@@ -298,12 +298,12 @@ class _OperationPercentValueState extends State<_OperationPercentValue>{
 
 // A single-painted bar shared by Auto and Transfer. An unknown total uses a
 // moving segment, never a fabricated percentage. No image work is scheduled.
-class _OperationProgressBar extends StatelessWidget {
+class OperationProgressBar extends StatelessWidget {
   final Animation<double> progress;
   final Animation<double>? flow;
   final Color color, track;
   final bool sweep, animate;
-  const _OperationProgressBar({required this.progress, required this.color,
+  const OperationProgressBar({required this.progress, required this.color,
     required this.track, this.flow, this.sweep = false, this.animate = true});
   @override
   Widget build(BuildContext context) => RepaintBoundary(
@@ -457,7 +457,7 @@ class AutoProgressVisuals {
 
   Widget bar({required String label, String? value, Key? key}) =>
       Semantics(key: key, label: label, value: value,
-          child: _OperationProgressBar(progress: progress, flow: flow,
+          child: OperationProgressBar(progress: progress, flow: flow,
               color: _accentInk, track: _hairline,
               sweep: indeterminate, animate: indeterminate?animate:progressMotion));
 
