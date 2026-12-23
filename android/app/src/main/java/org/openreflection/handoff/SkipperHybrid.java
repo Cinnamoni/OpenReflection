@@ -59,8 +59,9 @@ final class SkipperHybrid {
         if(lowKeyViolet)sageScene=SageScene.DUAL_LIGHT_ROOM;
         boolean mutedNeutral=sageScene==SageScene.MUTED_NEUTRAL;
         if(mutedNeutral)sageScene=SageScene.DUAL_LIGHT_ROOM;
+        boolean warmGold=sageScene==SageScene.WARM_GOLD;
         boolean luminousGold=sageScene==SageScene.LUMINOUS_GOLD;
-        boolean spectralGold=sageScene==SageScene.SPECTRAL_GOLD||luminousGold;
+        boolean spectralGold=sageScene==SageScene.SPECTRAL_GOLD||luminousGold||warmGold;
         if(spectralGold)sageScene=SageScene.DUAL_LIGHT_ROOM;
         boolean detailedCharcoal=sageScene==SageScene.GOLDEN_SHADOW;
         if(detailedCharcoal)sageScene=SageScene.AMBER_CHARCOAL;
@@ -394,7 +395,12 @@ final class SkipperHybrid {
                 // Leave existing mixed-light and mist recipes bit-identical.
                 float gold= spectralGold?12*ramp((r-g-5)/18f)*ramp((g-b-12)/18f)*ramp((y-125)/27f)*ramp((247-y)/22f)*power:0;
                 float azure= spectralGold?12*ramp((b-r-10)/20f)*ramp((b-g-5)/16f)*ramp((y-85)/30f)*ramp((245-y)/30f)*power:0;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-.7f*n+field+high+.45f*gold-.45f*azure)),Render.clip(Math.round(G-d-.45f*n+field+high+gold+.2f*azure)),Render.clip(Math.round(B-d+1.5f*n-field+high+.4f*gold+azure)));
+                // Warm illumination and gold fabric often need slightly
+                // more yellow than the general spectral recipe. Feather
+                // by source hue and lightness to keep red cloth and neutral
+                // paper unchanged, rather than warming the entire scene.
+                float golden=warmGold?6*ramp((r-g-5)/16f)*ramp((g-b-12)/20f)*ramp((y-85)/32f)*ramp((249-y)/24f)*power:0;
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-.7f*n+field+high+.45f*gold-.45f*azure+.2f*golden)),Render.clip(Math.round(G-d-.45f*n+field+high+gold+.2f*azure+golden)),Render.clip(Math.round(B-d+1.5f*n-field+high+.4f*gold+azure-.65f*golden)));
             }
             // Warm paper artwork: recover shadow depth and separate cool
             // pigments while leaving the warm midtone recipe intact.
