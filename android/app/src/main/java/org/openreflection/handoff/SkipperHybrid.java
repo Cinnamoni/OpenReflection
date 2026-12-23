@@ -150,12 +150,12 @@ final class SkipperHybrid {
             // Muted daylight scenes looked smoother with ordinary diffusion
             // rather than the ordered green-screen pass. Do not remove it
             // from ordinary scenes or the stronger-fill mode. A broad sage
-            // scene or violet starlight illustration uses diffusion alone
+            // scene, golden city or violet starlight illustration uses diffusion alone
             // to avoid mottling and olive patches.
             if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK||sageScene==SageScene.PASTEL_LANDSCAPE))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
-            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT)?1:scene;
+            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY)?1:scene;
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
         }
