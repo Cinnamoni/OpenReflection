@@ -407,3 +407,30 @@ score differences range −0.0803 to +0.1761. This is a software proof,
 not an actual panel measurement.
 
 - New reviewed SHA-256: `3c7035d4b70e8c70a8eb9f85480707b234d480088e79084392bd7561515ea6a7`
+
+### Backlit steel and rose-haze refinement
+
+The backlit-armour scene gate follows the established scene checks and
+requires cool mid-dark blue, rose haze, warm illuminated midtones,
+and both dark and bright source areas. It uses pure serpentine
+Floyd–Steinberg diffusion instead of approximate diffusion/jitter in
+this scene and bypasses the ordered green screen. Feathered source
+masks darken cool shadows while preserving warm highlights and
+separate muted rose/violet cloud detail; shadow paper protection
+preserves genuine highlights and the neutral recovery retains cool detail.
+
+The independent `scripts/tune-skipper-steel-shadows.py` lowers 11,388
+cool-shadow target grid nodes by at most two code values, preserving
+neutral nodes, anchors, header and selectors. A broader four-code
+correction was rejected after the meadow and cool mirror regressions.
+
+Native proof composite 67.71 → 69.36 (Official 69.53); smoothness
+70.71 → 74.46 (Official 74.56). Interior dark source pixels (luma
+12–65) have 95 → 1 paper-white dots and 95,746 → 69,410 green dots;
+the Official proof has 2 paper-white dots. No new pigment is assumed.
+All 41 previous native composite scores remain within −0.100 to +0.523;
+no earlier scene classification changes. The basket and cool mirror
+were also inspected at viewing distance, with no visible shadow loss.
+These are software proof measurements, not a physical panel reading.
+
+- Reviewed SHA-256: `61f69f76d945a975c141bb3e82247c710131dcbe852363ce5ee91d26da874ae3`
