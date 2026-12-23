@@ -586,6 +586,7 @@
     "Set album for selection ({count})": "Définir l’album de la sélection ({count})",
     "Album name": "Nom de l’album",
     "Remove from albums": "Retirer des albums",
+    "Existing albums": "Albums existants",
     "Delete selected": "Supprimer la sélection",
     "Clear selection": "Effacer la sélection",
     "Clear filters": "Effacer les filtres",

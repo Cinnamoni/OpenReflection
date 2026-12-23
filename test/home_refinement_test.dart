@@ -1137,7 +1137,7 @@ void main(){
     expect(tags['a']['name'],'New sunflower');expect(tags['b']['name'],'Pastel kimono');
     await tester.tap(menu);await tester.pumpAndSettle();
     await tester.tap(find.text('Set album'));await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField),'Landscape studies');await tester.tap(find.text('Save'));await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField),'Landscape studies');await tester.pumpAndSettle();await tester.tap(find.text('Save'));await tester.pumpAndSettle();
     tags=jsonDecode(calls.where((c)=>c.method=='projectTags').last.arguments as String);
     expect(tags['a']['album'],'Landscape studies');
     await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
@@ -2022,7 +2022,7 @@ void main(){
       expect(calls.where((c)=>c.method=='projectTags'),isEmpty);
       expect(find.text('2 selected'),findsOneWidget);
       await tester.tap(action);await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextFormField),'New');
+      await tester.enterText(find.byType(TextFormField),'New');await tester.pumpAndSettle();
       await tester.tap(find.text('Save'));await tester.pumpAndSettle();
       final writes=calls.where((c)=>c.method=='projectTags').toList();
       expect(writes.length,1);
@@ -2080,6 +2080,56 @@ void main(){
     expect(tags['p2']['album'],'Old');
     expect(find.byKey(const ValueKey('manage-selected-count')),findsNothing);
     expect(calls.where((c)=>c.method=='removeProject'),isEmpty);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Home album picker reuses existing album names without typing',(tester)async{
+    size(tester,const Size(393,851));mock(count:6,customTags:{
+      'b':{'name':'Pastel kimono','album':'Café sketches','star':true},
+      'p2':{'name':'Illustration 3','album':'Daylight'},
+    });
+    app.main();await tester.pumpAndSettle();
+    final gallery=find.byKey(const ValueKey('home-project-gallery'));
+    await tester.tap(find.descendant(of:gallery,matching:find.byTooltip('Project options')).first);
+    await tester.pumpAndSettle();await tester.tap(find.text('Set album'));await tester.pumpAndSettle();
+    final choice=find.byKey(const ValueKey('album-choice-Café sketches'));
+    expect(choice.hitTestable(),findsOneWidget);
+    expect(tester.getSize(choice).height,greaterThanOrEqualTo(48));
+    expect(tester.widget<TextField>(find.descendant(of:find.byType(TextFormField),matching:find.byType(TextField))).autofocus,isFalse);
+    await tester.tap(choice);await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='projectTags'),isEmpty);
+    await tester.tap(find.text('Save'));await tester.pumpAndSettle();
+    final writes=calls.where((c)=>c.method=='projectTags').toList();
+    expect(writes.length,1);final tags=jsonDecode(writes.single.arguments as String);
+    expect(tags['a']['album'],'Café sketches');expect(tags['a']['name'],'Sunflower study');
+    expect(tags['b'],{'name':'Pastel kimono','album':'Café sketches','star':true});
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Bulk album picker finds accents in large libraries at narrow size',(tester)async{
+    size(tester,const Size(320,780),scale:1.8);mock(count:30,customTags:{
+      'a':{'name':'Sunflower study','album':'Existing'},
+      'b':{'name':'Pastel kimono','album':'Existing'},
+      for(var i=2;i<28;i++)'p$i':{'name':'Illustration ${i+1}','album':'Album $i'},
+      'p28':{'name':'Art','album':'Café · outdoor art'},
+    });
+    app.main();await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Manage'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage').hitTestable());await tester.pumpAndSettle();
+    final artwork=find.descendant(of:find.byKey(const ValueKey('manage-project-a')),matching:find.byType(Image));
+    await tester.ensureVisible(artwork);await tester.longPress(artwork);await tester.pumpAndSettle();
+    final action=find.byKey(const ValueKey('manage-set-selected-album'));
+    await tester.tap(action);await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField),'cafe');await tester.pumpAndSettle();
+    final choice=find.byKey(const ValueKey('album-choice-Café · outdoor art'));
+    await tester.ensureVisible(choice);await tester.pumpAndSettle();
+    expect(choice.hitTestable(),findsOneWidget);
+    await tester.tap(choice);await tester.pumpAndSettle();
+    expect(calls.where((c)=>c.method=='projectTags'),isEmpty);
+    await tester.ensureVisible(find.text('Save'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));await tester.pumpAndSettle();
+    final writes=calls.where((c)=>c.method=='projectTags').toList();
+    expect(writes.length,1);final tags=jsonDecode(writes.single.arguments as String);
+    expect(tags['a']['album'],'Café · outdoor art');expect(tags['b']['album'],'Existing');
     expect(tester.takeException(),isNull);
   });
 

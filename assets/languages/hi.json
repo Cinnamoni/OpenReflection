@@ -586,6 +586,7 @@
     "Set album for selection ({count})": "चयन के लिए एल्बम सेट करें ({count})",
     "Album name": "एल्बम का नाम",
     "Remove from albums": "एल्बम से हटाएँ",
+    "Existing albums": "मौजूदा एल्बम",
     "Delete selected": "चयनित हटाएँ",
     "Clear selection": "चयन साफ़ करें",
     "Clear filters": "फ़िल्टर साफ़ करें",

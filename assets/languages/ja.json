@@ -586,6 +586,7 @@
     "Set album for selection ({count})": "選択した項目のアルバムを設定（{count}）",
     "Album name": "アルバム名",
     "Remove from albums": "アルバムから削除",
+    "Existing albums": "既存のアルバム",
     "Delete selected": "選択した項目を削除",
     "Clear selection": "選択を解除",
     "Clear filters": "フィルターをクリア",

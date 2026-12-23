@@ -80,11 +80,78 @@ Future<void> _saveProjectField(Map tags,String id,String field,Object? value)asy
   if(fields.isEmpty){tags.remove(id);}else{tags[id]=fields;}
 }
 
+/// One album picker for Home, individual Manage items and bulk selection.
+Future<String?> _albumDialog(BuildContext context,Map tags,String title,{
+  required String initial,required bool canRemove,
+}) {
+  final names=<String>{};
+  for(final value in tags.values){
+    final name=value is Map?value['album']:null;
+    if(name is String&&name.trim().isNotEmpty)names.add(name);
+  }
+  final albums=names.toList()..sort((a,b)=>_projectSearchKey(a).compareTo(_projectSearchKey(b)));
+  return showDialog<String>(context:context,builder:(_)=>_AlbumPicker(
+    title:title,initial:initial,canRemove:canRemove,albums:albums));
+}
+
+class _AlbumPicker extends StatefulWidget{
+  final String title,initial;
+  final bool canRemove;
+  final List<String> albums;
+  const _AlbumPicker({required this.title,required this.initial,required this.canRemove,required this.albums});
+  @override State<_AlbumPicker> createState()=>_AlbumPickerState();
+}
+class _AlbumPickerState extends State<_AlbumPicker>{
+  late final controller=TextEditingController(text:widget.initial);
+  bool typing=false;
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final name=controller.text.trim();
+    final query=_ProjectSearchQuery(typing?name:'');
+    final matches=widget.albums.where(query.matches).toList(growable:false);
+    void choose(String album){
+      FocusManager.instance.primaryFocus?.unfocus();
+      setState((){controller.text=album;controller.selection=TextSelection.collapsed(offset:album.length);typing=false;});
+    }
+    return AlertDialog(scrollable:true,title:Text(widget.title),
+      content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        TextFormField(controller:controller,autofocus:widget.albums.isEmpty,maxLength:48,
+          decoration:InputDecoration(hintText:tr('Album name')),
+          onChanged:(_)=>setState(()=>typing=true),
+          onFieldSubmitted:(v){if(v.trim().isNotEmpty)Navigator.pop(context,v.trim());}),
+        if(matches.isNotEmpty)...[
+          const SizedBox(height:6),
+          Text(tr('Existing albums'),style:Theme.of(context).textTheme.labelMedium),
+          const SizedBox(height:4),
+          // Bound the list instead of pushing the confirmation below the
+          // screen. It scrolls independently when the library is large.
+          SizedBox(height:math.min(144.0,matches.length*48.0),width:double.maxFinite,
+            child:ListView.builder(key:const ValueKey('album-suggestions'),primary:false,
+              padding:EdgeInsets.zero,itemCount:matches.length,itemBuilder:(_,i){
+                final album=matches[i],selected=album==name;
+                return SizedBox(height:48,child:Semantics(button:true,selected:selected,
+                  label:album,onTap:()=>choose(album),child:Tooltip(message:album,excludeFromSemantics:true,
+                    child:InkWell(key:ValueKey('album-choice-$album'),
+                      excludeFromSemantics:true,onTap:()=>choose(album),child:ExcludeSemantics(child:Row(children:[
+                        Icon(selected?Icons.check_circle_outline:Icons.folder_outlined,size:20),
+                        const SizedBox(width:8),
+                        Expanded(child:Text(album,maxLines:1,overflow:TextOverflow.ellipsis)),
+                      ]))))));
+              })),
+        ],
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel'))),
+        if(widget.canRemove)TextButton(onPressed:()=>Navigator.pop(context,''),child:Text(tr('Remove from albums'))),
+        FilledButton(onPressed:name.isEmpty?null:(){final value=controller.text.trim();if(value.isNotEmpty)Navigator.pop(context,value);},child:Text(tr('Save')))]);
+  }
+}
+
 /// Home and Manage use the same metadata dialog and persistence path.
 Future<bool> _editProjectMetadata(BuildContext context,Map tags,String id,String field)async{
-  final text=await _nameDialog(context,tr(field=='name'?'Rename project':'Album name · blank to remove'),
-    initial:tags[id]?[field] as String? ?? '');
-  if(text==null||!context.mounted)return false;
+  final initial=tags[id]?[field] as String? ?? '';
+  final text=field=='album'?await _albumDialog(context,tags,tr('Set album'),
+    initial:initial,canRemove:initial.isNotEmpty):await _nameDialog(context,tr('Rename project'),initial:initial);
+  if(text==null||text==initial||!context.mounted)return false;
   await _saveProjectField(tags,id,field,text);
   return true;
 }
@@ -232,18 +299,8 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     setState(()=>savingMetadata=true);
     try{
       final albums=selected.map((id)=>info(id)['album'] as String? ?? '').toSet();
-      var name=albums.length==1?albums.single:'';
-      final value=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(
-        builder:(ctx,refresh)=>AlertDialog(
-          scrollable:true,title:Text(trFormat('Set album for selection ({count})',{'count':selected.length})),
-          content:TextFormField(initialValue:name,autofocus:true,maxLength:48,
-            decoration:InputDecoration(hintText:tr('Album name')),
-            onChanged:(v)=>refresh(()=>name=v),
-            onFieldSubmitted:(v){if(v.trim().isNotEmpty)Navigator.pop(ctx,v.trim());}),
-          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-            if(albums.any((a)=>a.isNotEmpty))
-              TextButton(onPressed:()=>Navigator.pop(ctx,''),child:Text(tr('Remove from albums'))),
-            FilledButton(onPressed:name.trim().isEmpty?null:()=>Navigator.pop(ctx,name.trim()),child:Text(tr('Save')))])));
+      final value=await _albumDialog(context,widget.tags,trFormat('Set album for selection ({count})',{'count':selected.length}),
+        initial:albums.length==1?albums.single:'',canRemove:albums.any((a)=>a.isNotEmpty));
       if(value==null||!mounted)return;
       if(selected.every((id)=>(info(id)['album']??'')==value)){marked.clear();return;}
       final updated=Map.of(widget.tags);

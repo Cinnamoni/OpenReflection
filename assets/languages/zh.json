@@ -586,6 +586,7 @@
     "Set album for selection ({count})": "为所选项目设置相册（{count}）",
     "Album name": "相册名称",
     "Remove from albums": "从相册移除",
+    "Existing albums": "现有相册",
     "Delete selected": "删除所选项",
     "Clear selection": "清除选择",
     "Clear filters": "清除筛选条件",
