@@ -30,27 +30,32 @@ final class SavedPanelPreview {
         Arrays.fill(index,-1);
         for(int i=0;i<6;i++)index[Photo.codes[i]]=i;
         // One lookup per packed pair, only 256 possible byte values.
-        int[] rr=new int[256],gg=new int[256],bb=new int[256];
-        Arrays.fill(rr,-1);
+        long[] pairs=new long[256];
+        Arrays.fill(pairs,-1L);
         for(int p=0;p<256;p++){
             int hi=index[p>>>4],lo=index[p&15];
             if(hi<0||lo<0)continue;
             int a=paper[hi],b=paper[lo];
-            rr[p]=Transfer.linear[a>>>16&255]+Transfer.linear[b>>>16&255];
-            gg[p]=Transfer.linear[a>>>8&255]+Transfer.linear[b>>>8&255];
-            bb[p]=Transfer.linear[a&255]+Transfer.linear[b&255];
+            long r=Transfer.linear[a>>>16&255]+Transfer.linear[b>>>16&255];
+            long g=Transfer.linear[a>>>8&255]+Transfer.linear[b>>>8&255];
+            long blue=Transfer.linear[a&255]+Transfer.linear[b&255];
+            pairs[p]=(r<<40)|(g<<20)|blue;
         }
         int[] out=new int[WIDTH*HEIGHT];
         int row=Photo.W/2;
         for(int y=0;y<HEIGHT;y++){
             FrameTools.checkpoint(y);
             for(int x=0;x<WIDTH;x++){
-                int r=0,g=0,b=0,at=y*4*row+x*2;
+                long sum=0;
+                int at=y*4*row+x*2;
                 for(int dy=0;dy<4;dy++,at+=row){
-                    int p=raw[at]&255,q=raw[at+1]&255;
-                    if(rr[p]<0||rr[q]<0)throw new IllegalArgumentException("Invalid saved pigment");
-                    r+=rr[p]+rr[q];g+=gg[p]+gg[q];b+=bb[p]+bb[q];
+                    long p=pairs[raw[at]&255],q=pairs[raw[at+1]&255];
+                    if((p|q)<0)throw new IllegalArgumentException("Invalid saved pigment");
+                    sum+=p+q;
                 }
+                // 16 * 65535 fits in 20 unsigned bits, so sums cannot
+                // carry across channels. Preserve the original rounding.
+                int r=(int)(sum>>>40),g=(int)((sum>>>20)&0xfffff),b=(int)(sum&0xfffff);
                 out[y*WIDTH+x]=0xff000000|Transfer.gamma[(r+8)/16]<<16|Transfer.gamma[(g+8)/16]<<8|Transfer.gamma[(b+8)/16];
             }
         }
