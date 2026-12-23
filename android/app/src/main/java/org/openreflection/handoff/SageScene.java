@@ -531,7 +531,7 @@ final class SageScene {
                 mutedBroad*100L>=65L*total&&nightWarm*100L>=10L*total&&
                 spectralGold*100L>=5L*total&&spectralGold*100L<25L*total&&
                 spectralBlue*100L<8L*total&&spectralCyan*100L<10L*total&&
-                nightDark*100L<28L*total;
+                parchDark*400L>=total&&nightDark*100L<28L*total;
         }
         // High-key blue/cyan material with warm crimson/rose accents and
         // intermediate cool shadows: preserve the fine teal-starfield diffusion

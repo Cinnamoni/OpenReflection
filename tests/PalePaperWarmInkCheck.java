@@ -5,7 +5,7 @@ package org.openreflection.handoff;
 final class PalePaperWarmInkCheck {
     private static final int[][][] PALETTES={
         {{12,245,242,237},{3,42,40,39},{2,207,150,90},{2,170,106,84},{1,150,147,142}},
-        {{14,241,240,235},{2,224,172,108},{2,203,143,139},{1,151,148,143},{1,109,128,91}}
+        {{14,241,240,235},{2,224,172,108},{2,203,143,139},{1,66,66,66},{1,109,128,91}}
     };
     private static int[] scratch=new int[0];
     private static int[] fixture(int w,int family,int variant,int phase,boolean horizontal,int negative){

@@ -467,8 +467,9 @@ vendor LUT remain outside the repository.
 For previously unclassified near-neutral paper, muted warm ink and gold
 accents, the established mixed high-key diffusion preserves neutral strokes
 and soft watercolor detail without spreading the green-screen effect into
-black ink. Three independently composed illustrations (four native
-orientations) improve fidelity and smoothness. Deep-source white pixels
+black ink. Require a small actual dark-ink population; pale gold
+without ink remains on its original route. Three independently composed
+illustrations (four native orientations) improve fidelity and smoothness. Deep-source white pixels
 fall from 560 to zero. On the two ensemble orientations, whole blurred-Lab
 error improves 8.910 to 7.567 and 8.917 to 7.781; strict flat-region coarse
 residual falls 0.866 to 0.852 and 0.883 to 0.872. A dark-haired watercolor
