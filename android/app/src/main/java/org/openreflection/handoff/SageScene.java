@@ -248,7 +248,8 @@ final class SageScene {
             if(pale*100L>=30L*total&&sage*100L>=35L*total&&bright*100L<16L*total)return MINT_FILL;
             // Wide blue fields in daylight, or ocean foam beside warm skin,
             // need diffusion and a cool mix rather than warm wicker recovery.
-            if(blueDay*100L>=45L*total&&deep50*100L<15L*total&&bright*100L>=5L*total) return BLUE_DAYLIGHT;
+            if(blueDay*100L>=45L*total&&deep50*100L<15L*total&&bright*100L>=5L*total)
+                return coolBlueTonalRange()?SKY_CREW:BLUE_DAYLIGHT;
             if(cyanSea*100L>=30L*total&&warmPortrait*100L>=10L*total&&deep50*100L<10L*total&&leafShade*100L<5L*total) return COASTAL_PORTRAIT;
             if(goldDay*100L>=10L*total&&leafShade*100L>=5L*total&&warmPortrait*100L>=20L*total&&blueDay*100L>=8L*total&&deep50*100L<15L*total) return SUNFLOWER_DAYLIGHT;
             // Predominantly blue underwater lighting, with luminous cyan and
@@ -487,7 +488,16 @@ final class SageScene {
             if(sunriseSky*100L>=38L*total&&spectralCyan*100L>=50L*total&&
                 forestGreenMid*100L>=8L*total&&lowKeyBlue*100L<10L*total&&
                 prismCyan*100L>=38L*total)return CYAN_SKY_CITY;
+            // Predominantly blue scenes with both low-key blue and pale cool
+            // surfaces: keep their tonal separation and avoid muddy teal/grey.
+            // Reuse the calibrated sky diffuser only after more specific routes.
+            if(coolBlueTonalRange())return SKY_CREW;
             return NONE;
+        }
+        private boolean coolBlueTonalRange(){
+            return spectralBlue*100L>=70L*total&&crewSky*100L>=30L*total&&
+                snowBlue*100L>=20L*total&&paleNeutral*100L>=3L*total&&
+                lowKeyBlue*100L>=30L*total&&forestGreenMid*100L<3L*total&&red*100L<3L*total;
         }
         private boolean warmGoldEnsemble(){
             return nightWarm*100L>=44L*total&&spectralGold*100L>=20L*total&&
