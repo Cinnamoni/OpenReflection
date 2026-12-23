@@ -22,6 +22,9 @@ final class SkipperHybrid {
         return raster(source,panel,mode,strength,cutoff,dualNeon,false);
     }
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper){
+        return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,false);
+    }
+    static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight){
         if(dualNeon)DualNeon.tone(source,strength);
         int w=FrameTools.width(source),h=source.length/w;
         boolean mutedDaylight=builtInSkipper&&!dualNeon&&strength>=70&&
@@ -32,6 +35,10 @@ final class SkipperHybrid {
         byte[] allowance=new byte[source.length],raw=new byte[source.length/2];
         for(int i=0;i<source.length;i++){
             if((i&4095)==0)FrameTools.checkpoint(0);
+            // The regular Anime pass locks nearly-white highlights. Keep
+            // that behaviour while bypassing its dark clipping for beams.
+            if(diffusedLight&&Quality.luma(source[i])>=247&&
+                Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
             mapped[i]=panel.linearCameraTarget(source[i]);
             if(mutedDaylight)mapped[i]=MutedDaylight.correct(source[i],mapped[i],strength);
             allowance[i]=(byte)RegionalMixture.greenScreenAllowance(source[i]);
@@ -118,6 +125,7 @@ final class SkipperHybrid {
         if(dualNeon)DualNeon.apply(source,pixels,raw,w,strength,panel);
         else if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(PastelGamut.valid(mode))PastelGamut.apply(source,pixels,raw,w,panel,mode,strength);
+        if(diffusedLight)DiffusedLight.apply(source,pixels,raw,w,strength);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
     }

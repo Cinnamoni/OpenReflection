@@ -15,7 +15,7 @@ final class SkipperFallbackMemo {
     synchronized void clear(){source=null;table=null;rendered=null;}
     byte[] render(Look look,int[] pixels,Panel[] bank,int[] paper){
         int mode=look.mode;Panel selected=look.selectedTable(bank);
-        boolean eligible=!look.neonAdaptiveActive()&&pixels.length<=120000&&!look.auto&&!look.pc&&look.profile==Profile.ANIME&&
+        boolean eligible=!look.diffusedLightActive()&&!look.neonAdaptiveActive()&&pixels.length<=120000&&!look.auto&&!look.pc&&look.profile==Profile.ANIME&&
             look.adaptiveSharp==0&&look.strength>0&&selected!=null&&selected.hasCameraInkCoordinates()&&
             (look.calibration==SpectraLooks.slot(35)||look.calibration==SpectraLooks.slot(Skipper.ID));
         if(eligible){
