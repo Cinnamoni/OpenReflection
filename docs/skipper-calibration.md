@@ -635,3 +635,27 @@ The higher composite score of the vendor reference is acknowledged.
 Strong global adjustments, broad fraction blending and several wider
 diffusion kernels were rejected because they lost texture or color
 accuracy. Software estimates are not physical panel measurements.
+
+### Spectral violet and cyan fantasy lighting
+
+A heavily blue-violet composition with cyan accents and light trails,
+but without the predominantly dark neon or pastel signature, activates
+a final source-scene guard. Keep the ordinary hybrid's detail-sensitive
+diffusion while bypassing its flat regional screen. Feather a deeper
+midtone correction away from warm skin, separate violet and cyan
+opponents, and locally lift warm highlights and bright glints.
+The previously validated cyan-only and narrow violet fraction passes
+are reused for local pigment selection. Deep shadow paper protection
+remains active.
+
+Native 1200 × 1600 simulation: composite 65.64 → 67.28
+(Official/vendor 67.42), smoothness 72.41 → 74.61
+(Official/vendor 73.12). Mean-region hue error violet 18.5° → 4.0°,
+cyan 11.3° → 4.3°, deep shadows 14.6° → 8.8°,
+skin 2.1° → 0.5°. Deep-area paper dots 130 → 0 and overall green
+pigments 183,137 → 93,900. The reference retains a narrowly higher
+composite score but is less accurate for these sampled spectral hues.
+Strong overall darkening or larger highlight shifts lost contrast;
+the selected bounded correction retains highlights and dark detail.
+The shared LUT and all pigment selectors remain unchanged.
+These are simulated six-ink proofs, not physical measurements.
