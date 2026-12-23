@@ -100,3 +100,18 @@ In the two independent 1200×1600 simulations, fidelity improved
 50→0. Official vendor fidelity/smoothness were 68.32/75.74 and
 67.49/73.08. Blurred Lab error decreased 15.25→12.22 and 12.31→9.72.
 Seven other new control images retained their original packed output.
+
+### Pastel rose and lilac highlights
+For pale rose/violet-rich art with real warm contrast and little gold or
+green, mixed-light targets preserve pastel shape and shadow detail. A
+feathered rose/violet mask reduces neutral highlight lift to avoid losing
+color in bright textiles. Very high-key scenes additionally require
+a broad neutral paper-white area; earlier specialised gates remain intact.
+
+Three independent compositions improved simulated fidelity
+67.98→70.89, 69.98→74.05 and 67.29→70.60, versus Official vendor
+68.77, 71.11 and 68.76. Smoothness improved 71.04→71.55,
+69.47→72.54 and 69.65→71.72. Dark-region paper specks decreased
+2→0, 1→0 and 114→0. Blurred Lab errors decreased 16.23→15.24,
+13.69→11.21 and 14.72→12.05. Five unrelated controls retained their
+packed output. The LUT asset and profile selection remain unchanged.

@@ -52,6 +52,8 @@ final class SkipperHybrid {
         return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,diffusedLight,sageScene,false);
     }
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene,boolean allowSageHair){
+        boolean pastelRose=sageScene==SageScene.PASTEL_ROSE;
+        if(pastelRose)sageScene=SageScene.DUAL_LIGHT_ROOM;
         boolean lowKeyViolet=sageScene==SageScene.LOW_KEY_VIOLET;
         if(lowKeyViolet)sageScene=SageScene.DUAL_LIGHT_ROOM;
         boolean mutedNeutral=sageScene==SageScene.MUTED_NEUTRAL;
@@ -384,6 +386,9 @@ final class SkipperHybrid {
                 // Violet haze needs a little less neutral highlight lift:
                 // keep rose/blue pigments instead of forcing paper white.
                 if(lowKeyViolet)high*=1-.75f*ramp((r-g-2)/13f)*ramp((b-g-5)/16f)*ramp((y-120)/30f);
+                // Preserve pastel rose and lilac highlights by feathering
+                // their neutral lift, leaving skin and white paper intact.
+                if(pastelRose)high*=1-.6f*ramp((r-g-3)/15f)*ramp((b-g-3)/15f)*ramp((y-120)/30f);
                 // Source-referred, feathered warm/cool target adjustments.
                 // Leave existing mixed-light and mist recipes bit-identical.
                 float gold= spectralGold?12*ramp((r-g-5)/18f)*ramp((g-b-12)/18f)*ramp((y-125)/27f)*ramp((247-y)/22f)*power:0;
