@@ -67,17 +67,19 @@ BASELINE = {
     "Profile and colour refinements have stable impact order",
     "Reference uses existing preset resolver without changing the edit"
   ],
+  "test/editor_preview_test.dart": [
+    "Preview before transfer"
+  ],
   "test/editor_test.dart": [
     "Choose hardware once, change it in Settings and restore it on launch",
     "Home collage crops photos, exports a native resolution page and opens the editor",
     "Other hardware opens a review before sharing even without confirmSend",
-    "Preview before transfer",
     "Projects restore edits and redo after leaving the editor",
     "Settings groups related controls and retains conditionals and route results",
     "Tap guide, upload and frame acceptance",
     "The guide can be skipped or completed"
   ],
-  "test/help_test.dart": [
+  "test/help_localization_test.dart": [
     "All articles fit narrow Bokmål layout at accessibility text size",
     "Animation timing help is searchable and readable (ar)",
     "Animation timing help is searchable and readable (en)",
@@ -116,9 +118,37 @@ BASELINE = {
     "Current library and calibration help is searchable and readable (zh/profiles)",
     "Current library and calibration help is searchable and readable (zh/projects)",
     "Help leaves the original interactive tour available",
-    "Help menu contains all 27 illustrated guides; every chapter is readable and navigable",
-    "Help searches full document contents in both languages and restores the category list",
     "Help supports Settings search, Bokmål, narrow displays and large text"
+  ],
+  "test/help_search_test.dart": [
+    "Help searches full document contents in both languages and restores the category list"
+  ],
+  "test/help_test.dart": [
+    "Help menu contains all 27 illustrated guides; every chapter is readable and navigable"
+  ],
+  "test/home_failures_test.dart": [
+    "A confirmed project deletion stays removed even when refresh fails",
+    "Cancel a failed project read and open another project instead",
+    "Cancel failed source loading and keep existing working projects accessible",
+    "Cancelling the Android photo picker leaves Home unchanged and ready",
+    "Failed project opening can be retried without starting the editor (malformed)",
+    "Failed project opening can be retried without starting the editor (null)",
+    "Failed project opening can be retried without starting the editor (source)",
+    "Failed project opening can be retried without starting the editor (throw)",
+    "Failed refresh keeps old projects visible but disables edits until retry",
+    "Home does not release the source when saving fails",
+    "Home releases only the saved working source and can reopen it",
+    "Manage retains failed deletion selections and removes only confirmed projects",
+    "Manage selection mode displays count and exits without losing filters",
+    "Photo picker failure offers one explicit retry (null)",
+    "Photo picker failure offers one explicit retry (throw)",
+    "Recent first-read failure is not an empty library (null: false)",
+    "Recent first-read failure is not an empty library (null: true)",
+    "Recent reserves artwork space while the initial index is loading",
+    "Selected photo source can retry without reopening the system picker (invalid)",
+    "Selected photo source can retry without reopening the system picker (null)",
+    "Selected photo source can retry without reopening the system picker (throw)",
+    "Unavailable optional A/B image keeps project and pin metadata intact"
   ],
   "test/home_gallery_test.dart": [
     "Changed thumbnail revision reloads only the affected project",
@@ -144,6 +174,24 @@ BASELINE = {
     "Rapid return to a saved photo measures pending thumbnail requests",
     "Twenty projects show count and a four-column Manage grid",
     "Warm saved tabs reuse lists and loaded preview bytes without a loading flash"
+  ],
+  "test/home_grid_state_test.dart": [
+    "Full library keeps the browsed row during rotation (Manage: false)",
+    "Full library keeps the browsed row during rotation (Manage: true)",
+    "Long album names leave other filters reachable (ar)",
+    "Long album names leave other filters reachable (en)",
+    "Long album names leave other filters reachable (ja)",
+    "Manage keeps the active album and nearest artwork after moving a project",
+    "Manage keeps the browsed row after deleting earlier projects",
+    "Manage opening failure refreshes only after cancelled retry",
+    "Manage opens a searched project before re-reading library index",
+    "Project search finds multilingual names and albums regardless of accent or term order (ar)",
+    "Project search finds multilingual names and albums regardless of accent or term order (en)",
+    "Saved collection refresh keeps the browsed photo when entries change (false)",
+    "Saved collection refresh keeps the browsed photo when entries change (true)",
+    "Saved library status remains readable in compact windows (ar)",
+    "Saved library status remains readable in compact windows (en)",
+    "Saved library status remains readable in compact windows (ja)"
   ],
   "test/home_language_test.dart": [
     "A failed empty-library refresh is not reported as an empty collection",
@@ -200,46 +248,19 @@ BASELINE = {
     "View all reuses only successful warm thumbnails for the active saved shelf"
   ],
   "test/home_navigation_test.dart": [
-    "Full library keeps the browsed row during rotation (Manage: false)",
-    "Full library keeps the browsed row during rotation (Manage: true)",
     "Large Manage grid has quick return and resets sorting/search (ar)",
     "Large Manage grid has quick return and resets sorting/search (en)",
     "Large saved photo grid jumps to the top without opening a photo (ar)",
     "Large saved photo grid jumps to the top without opening a photo (en)",
-    "Long album names leave other filters reachable (ar)",
-    "Long album names leave other filters reachable (en)",
-    "Long album names leave other filters reachable (ja)",
-    "Long project search starts at the first matching artwork",
-    "Manage keeps the active album and nearest artwork after moving a project",
-    "Manage keeps the browsed row after deleting earlier projects",
-    "Manage opening failure refreshes only after cancelled retry",
-    "Manage opens a searched project before re-reading library index",
-    "Project search finds multilingual names and albums regardless of accent or term order (ar)",
-    "Project search finds multilingual names and albums regardless of accent or term order (en)",
-    "Saved collection refresh keeps the browsed photo when entries change (false)",
-    "Saved collection refresh keeps the browsed photo when entries change (true)",
-    "Saved library status remains readable in compact windows (ar)",
-    "Saved library status remains readable in compact windows (en)",
-    "Saved library status remains readable in compact windows (ja)"
+    "Long project search starts at the first matching artwork"
   ],
   "test/home_refinement_test.dart": [
-    "A confirmed project deletion stays removed even when refresh fails",
-    "Cancel a failed project read and open another project instead",
-    "Cancel failed source loading and keep existing working projects accessible",
-    "Cancelling the Android photo picker leaves Home unchanged and ready",
     "Compact creation actions expose more artwork without reducing tap targets",
     "Complete artwork cards at 280.0 logical pixels",
     "Complete artwork cards at 360.0 logical pixels",
     "Complete artwork cards at 600.0 logical pixels",
     "Complete artwork cards at 800.0 logical pixels",
     "Existing creation actions and two complete image cards are preserved",
-    "Failed project opening can be retried without starting the editor (malformed)",
-    "Failed project opening can be retried without starting the editor (null)",
-    "Failed project opening can be retried without starting the editor (source)",
-    "Failed project opening can be retried without starting the editor (throw)",
-    "Failed refresh keeps old projects visible but disables edits until retry",
-    "Home does not release the source when saving fails",
-    "Home releases only the saved working source and can reopen it",
     "Home tap, label and contrast guidelines: Dark",
     "Home tap, label and contrast guidelines: Light",
     "Home tap, label and contrast guidelines: OLED",
@@ -247,18 +268,7 @@ BASELINE = {
     "Library selector is one row at 320.0 / 1.8 / Light",
     "Library selector is one row at 360.0 / 1.0 / Dark",
     "Library selector is one row at 360.0 / 1.25 / Dark",
-    "Library selector is one row at 390.0 / 1.0 / OLED",
-    "Manage retains failed deletion selections and removes only confirmed projects",
-    "Manage selection mode displays count and exits without losing filters",
-    "Photo picker failure offers one explicit retry (null)",
-    "Photo picker failure offers one explicit retry (throw)",
-    "Recent first-read failure is not an empty library (null: false)",
-    "Recent first-read failure is not an empty library (null: true)",
-    "Recent reserves artwork space while the initial index is loading",
-    "Selected photo source can retry without reopening the system picker (invalid)",
-    "Selected photo source can retry without reopening the system picker (null)",
-    "Selected photo source can retry without reopening the system picker (throw)",
-    "Unavailable optional A/B image keeps project and pin metadata intact"
+    "Library selector is one row at 390.0 / 1.0 / OLED"
   ],
   "test/inspection_test.dart": [
     "Independent proof selectors retain other settings and apply only the chosen table",
