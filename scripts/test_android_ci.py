@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import unittest
+from unittest.mock import patch
+from version import next_version, remote_tags
 from android_ci import cache_policy, dependency_input
 
 class AndroidCIPolicyTest(unittest.TestCase):
@@ -14,6 +16,10 @@ class AndroidCIPolicyTest(unittest.TestCase):
         self.assertEqual(cache_policy("push", "refs/heads/main", 21, ["lib/main.dart"]), (True, "never"))
         self.assertEqual(cache_policy("push", "refs/heads/main", 21, ["android/gradle.properties"]), (False, "never"))
         self.assertEqual(cache_policy("push", "refs/heads/main", 21, None), (False, "never"))
+
+    def test_remote_tags_version(self):
+        with patch("version.subprocess.check_output", return_value="abcd\trefs/tags/v2.97\n1234\trefs/tags/v3.01\n5678\trefs/tags/other\n"):
+            self.assertEqual(next_version(remote_tags()), ("3.02", 302))
 
     def test_dependency_paths(self):
         for path in ("pubspec.yaml", "android/app/build.gradle", ".github/workflows/release.yml",
