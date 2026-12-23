@@ -12,7 +12,9 @@ final class SageSceneCheck {
             int sage=Ultra.rgb(124+d,139+d,119+d);
             int pale=Ultra.rgb(177+d,188+d,171+d);
             int white=0xfffcfcfc;
-            if(mode==SageScene.ROSE_LIGHT)
+            if(mode==SageScene.NAVY_DUSK)
+                p[y*w+x]=x==w/2&&y==h/2?0xffc52b21:Ultra.rgb(18+band+d,28+band+d,47+band+d);
+            else if(mode==SageScene.ROSE_LIGHT)
                 p[y*w+x]=band<4?Ultra.rgb(139+d,92+d,92+d):band<8?Ultra.rgb(162+d,132+d,145+d):band<12?Ultra.rgb(158+d,72+d,104+d):band<16?Ultra.rgb(99+d,85+d,135+d):band<18?Ultra.rgb(248-d,190+d,105+d):white;
             else if(mode==SageScene.MIXED_LIGHT)
                 p[y*w+x]=band<4?warm:band<10?Ultra.rgb(76+d,49+d,29+d):band<12?sage:band<15?Ultra.rgb(17+d,50+d,54+d):band<18?Ultra.rgb(150+d,49+d,38+d):white;
@@ -26,18 +28,18 @@ final class SageSceneCheck {
         return p;
     }
     public static void main(String[] args)throws Exception{
-        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=5;mode++)
+        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=6;mode++)
             assert SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3)==mode:"scene "+mode+" at "+w;
         int w=300,h=400,slot=SpectraLooks.slot(Skipper.ID);
         Panel[] tables=new Panel[slot+1];tables[slot]=Skipper.table();
         Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
         look.mode=SkipperHybrid.BALANCED;look.selectTable(slot);look.finishControls(0,false);
         SkipperFallbackMemo memo=new SkipperFallbackMemo();
-        for(int mode=1;mode<=5;mode++){
+        for(int mode=1;mode<=6;mode++){
             int[] src=fixture(w,mode),p=src.clone();
             look.configureNeonScene(src,0,0,w,h,tables);
             assert look.sageSceneActive()&&!look.diffusedLightActive();
-            assert look.preparationProfile()==((mode==SageScene.PALE_SAGE||mode==SageScene.MIXED_LIGHT||mode==SageScene.ROSE_LIGHT)?Profile.ANIME:Profile.STANDARD);
+            assert look.preparationProfile()==((mode==SageScene.PALE_SAGE||mode==SageScene.MIXED_LIGHT||mode==SageScene.ROSE_LIGHT||mode==SageScene.NAVY_DUSK)?Profile.ANIME:Profile.STANDARD);
             look.preparationProfile().prepare(p,0,0,w,h,0,0);
             int[] repeat=p.clone();
             byte[] raw=look.renderColor(p,tables,Studio.PAPER);
@@ -55,6 +57,14 @@ final class SageSceneCheck {
             look.tableBrightness=0;look.mode=SkipperHybrid.STRONGER;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.mode=SkipperHybrid.BALANCED;
         }
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light and rose-light scenes, memo, packing and override tests passed");
+        Panel panel=Skipper.table();
+        for(int c:new int[]{0xff000000,0xff303030,0xff808080,0xffd12820,0xff20a620,0xff3a71ef,0xffffffff}){
+            int mapped=panel.linearCameraTarget(c);
+            assert NavyDusk.correct(c,mapped,panel,100,10)==mapped:"unrelated hue changed";
+        }
+        int c=0xff202e40,mapped=panel.linearCameraTarget(c),corrected=NavyDusk.correct(c,mapped,panel,100,0);
+        assert corrected!=mapped&&((corrected&255)-(corrected>>16&255))>((mapped&255)-(mapped>>16&255));
+        assert NavyDusk.correct(c,mapped,panel,0,10)==mapped;
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light and navy-dusk scenes, memo, packing and override tests passed");
     }
 }

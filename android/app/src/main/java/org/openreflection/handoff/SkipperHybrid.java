@@ -36,6 +36,7 @@ final class SkipperHybrid {
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene){
         if(dualNeon)DualNeon.tone(source,strength);
         int w=FrameTools.width(source),h=source.length/w;
+        int navyReach=Math.max(1,Math.round(w*4/1200f));
         boolean mutedDaylight=builtInSkipper&&!dualNeon&&strength>=70&&
             mode!=STRONGER&&mode!=NIGHT_PORTRAIT&&MutedDaylight.matches(source,w)&&
             (mode==BALANCED||NeonGamut.valid(mode)&&NeonGamut.confidence(source,w)==0||
@@ -49,6 +50,15 @@ final class SkipperHybrid {
             if((diffusedLight||sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL)&&Quality.luma(source[i])>=247&&
                 Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
             mapped[i]=panel.linearCameraTarget(source[i]);
+            if(sageScene==SageScene.NAVY_DUSK){
+                int x=i%w,y=i/w,l=Quality.luma(source[i]);
+                float relief=0;
+                if(x>=navyReach&&x<w-navyReach&&y>=navyReach&&y<h-navyReach){
+                    float local=(Quality.luma(source[i-navyReach])+Quality.luma(source[i+navyReach])+Quality.luma(source[i-navyReach*w])+Quality.luma(source[i+navyReach*w]))*.25f;
+                    relief=l-local;
+                }
+                mapped[i]=NavyDusk.correct(source[i],mapped[i],panel,strength,relief);
+            }
             // The shared Skipper grid now includes muted-sage tone recovery.
             // Retain only half of the residual scene-specific lift in the
             // already validated daylight/spotlight/charcoal cases. It is
@@ -141,7 +151,7 @@ final class SkipperHybrid {
             // rather than the ordered green-screen pass. Do not remove it
             // from ordinary scenes or the stronger-fill mode. A broad sage
             // scene uses diffusion alone to avoid mottling and olive patches.
-            if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
+            if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
             float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT)?1:scene;

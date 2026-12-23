@@ -127,3 +127,22 @@ than Official. These are native software simulations, not measured panel
 output. No vendor LUT or private reference images are distributed.
 
 - New reviewed SHA-256: `2ac4dbd3ec878682a66a317c822816f21bce8cae0655c6b3ad6295532872cb57`
+
+## Low-light navy dusk recovery
+
+When nearly the entire visible image is a dim, low-chroma blue scene,
+Skipper Balanced applies a bounded correction to the existing calibrated
+target before error diffusion. It steers the muted target partway toward the
+calibrated blue anchor while stretching dark luminance separation and
+recovering faint source relief at the preview-appropriate scale. Source
+hue, brightness and spread gates protect vivid blue, red signal lights,
+neutrals and other colours. The original bundled grid remains unchanged:
+global navy-grid trials improved the sky but degraded earlier night
+portraits, so the correction is deliberately scene-conditioned.
+
+On a dim rural night-sky illustration, software simulation score increases
+66.59 to 68.68 (Official + vendor 65.41). Mean source-relative colour error in
+the navy cloud region decreases from 5.52 to 2.20, and chromatic error from
+4.98 to 1.66. No paper-white dots occur in the measured deep-shadow region.
+The broad scene gate keeps all 16 earlier regression rasters byte-identical; physical panel
+evaluation remains separate.

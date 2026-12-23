@@ -4,15 +4,18 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0;
+        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0;
         for(int y=top;y<bottom;y+=step){
             FrameTools.checkpoint(y);
             for(int x=left;x<right;x+=step){
                 int s=source[y*w+x],r=s>>16&255,g=s>>8&255,b=s&255,l=Quality.luma(s),span=Cartoon.spread(r,g,b);
                 total++;
                 if(l<40)dark++;
+                if(l<82)dim++;
+                if(l>=180)glint++;
+                if(l>=10&&l<82&&b-r>9&&b-g>6&&g-r>2&&span<76)navy++;
                 if(r-g>5&&r-g<45&&b-g>1&&b-g<40&&l>90&&l<205)mauve++;
                 if(r-g>25&&b-g>6&&r>b&&l>65&&l<180)pink++;
                 if(b-r>8&&b-g>8&&span<85&&l>45&&l<180)violet++;
@@ -29,6 +32,9 @@ final class SageScene {
             }
         }
         if(total==0)return NONE;
+        // Nearly the entire visible canvas is a low-light blue gradient.
+        // Do not classify ordinary nighttime portraits or storm scenes.
+        if(navy*100L>=75L*total&&dim*100L>=90L*total&&glint*100L<=2L*total)return NAVY_DUSK;
         if(dark*100L>=40L*total&&deep*100L>=30L*total&&warm*100L>=25L*total&&sage*100L>=4L*total&&bright*100L>=2L*total)return WARM_LIGHT;
         if(dark*100L>=42L*total&&deep*100L>=35L*total&&blue*100L>=30L*total&&sage*100L>=3L*total&&bright*100L>=4L*total)return CHARCOAL;
         // A broad warm background can surround cool garments without being
