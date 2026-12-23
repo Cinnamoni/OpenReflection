@@ -1069,7 +1069,7 @@ public final class FlutterHome extends TransferHost {
     private Object render(MethodCall m,int ticket,int width,Bitmap input,java.util.function.BooleanSupplier cancelled) {
         FrameTools.superseded.set(()->ticket!=revision||cancelled.getAsBoolean()||input!=source);
         try{return computePreview(m,ticket,width,input,false,null);}
-        catch(CancellationException cancelled){return null;}
+        catch(CancellationException interrupted){return null;}
         finally{
             FrameTools.superseded.remove();
             // Native final rendering is infrequent; don't leave a second
