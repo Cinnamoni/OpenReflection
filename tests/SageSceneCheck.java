@@ -12,7 +12,9 @@ final class SageSceneCheck {
             int sage=Ultra.rgb(124+d,139+d,119+d);
             int pale=Ultra.rgb(177+d,188+d,171+d);
             int white=0xfffcfcfc;
-            if(mode==SageScene.BACKLIT_ARMOUR)
+            if(mode==SageScene.WILDFLOWER_FOREST)
+                p[y*w+x]=band<5?Ultra.rgb(24+d,49+d,39+d):band<15?Ultra.rgb(83+d,119+d,42+d):band<18?Ultra.rgb(126+d,159+d,89+d):white;
+            else if(mode==SageScene.BACKLIT_ARMOUR)
                 p[y*w+x]=band<5?Ultra.rgb(27+d,39+d,63+d):band<8?Ultra.rgb(53+d,48+d,44+d):band<11?Ultra.rgb(127+d,90+d,108+d):band<17?Ultra.rgb(228+d,154+d,91+d):white;
             else if(mode==SageScene.SUNLIT_LIBRARY)
                 p[y*w+x]=band<6?Ultra.rgb(220+d,134+d,82+d):band<12?Ultra.rgb(66+d,24+d,17+d):band<15?Ultra.rgb(43+d,66+d,123+d):band<18?Ultra.rgb(190+d,151+d,108+d):white;
@@ -60,7 +62,7 @@ final class SageSceneCheck {
         return p;
     }
     public static void main(String[] args)throws Exception{
-        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.BACKLIT_ARMOUR;mode++)
+        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.WILDFLOWER_FOREST;mode++)
             assert SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3)==mode:"scene "+mode+" at "+w;
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;int[] p=new int[w*h];
@@ -77,7 +79,7 @@ final class SageSceneCheck {
         Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
         look.mode=SkipperHybrid.BALANCED;look.selectTable(slot);look.finishControls(0,false);
         SkipperFallbackMemo memo=new SkipperFallbackMemo();
-        for(int mode=1;mode<=SageScene.BACKLIT_ARMOUR;mode++){
+        for(int mode=1;mode<=SageScene.WILDFLOWER_FOREST;mode++){
             int[] src=fixture(w,mode),p=src.clone();
             look.configureNeonScene(src,0,0,w,h,tables);
             assert look.sageSceneActive()&&!look.diffusedLightActive();
@@ -131,6 +133,13 @@ final class SageSceneCheck {
                 }
                 assert white==0&&black>0&&blue>0:"cold armour shadows must retain blue detail without paper";
             }
+            if(mode==SageScene.WILDFLOWER_FOREST){
+                int white=0,black=0,green=0;
+                for(int y=20;y<h-20;y++)for(int x=20;x<w*5/20-4;x++){
+                    int ink=Vision.ink(raw,y*w+x);if(ink==1)white++;if(ink==0)black++;if(ink==5)green++;
+                }
+                assert white==0&&black>0&&green>0:"forest canopy must retain green detail without paper";
+            }
             look.tableBrightness=10;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.tableBrightness=0;look.mode=SkipperHybrid.STRONGER;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.mode=SkipperHybrid.BALANCED;
@@ -143,6 +152,6 @@ final class SageSceneCheck {
         int c=0xff202e40,mapped=panel.linearCameraTarget(c),corrected=NavyDusk.correct(c,mapped,panel,100,0);
         assert corrected!=mapped&&((corrected&255)-(corrected>>16&255))>((mapped&255)-(mapped>>16&255));
         assert NavyDusk.correct(c,mapped,panel,0,10)==mapped;
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour scenes, memo, packing and override tests passed");
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest scenes, memo, packing and override tests passed");
     }
 }
