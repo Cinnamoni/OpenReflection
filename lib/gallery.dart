@@ -278,14 +278,57 @@ class _GalleryPreviewState extends State<_GalleryPreview>{
 }
 
 
-/// Keep compressed thumbnails bounded in both Home and the full library.
-Future<Uint8List?> _cachedSavedThumbnail(Map<String,Future<Uint8List?>> cache,
-    String name,bool stars,int limit){
-  final cached=cache.remove(name);
-  final result=cached??bridge.invokeMethod<Uint8List>('thumb',{'name':name,'stars':stars});
-  cache[name]=result;
-  while(cache.length>limit){cache.remove(cache.keys.first);}
-  return result;
+/// Keep completed thumbnails at the original cache limits. A short scroll
+/// reversal can also reuse up to eight recently evicted *pending* requests,
+/// without retaining completed preview bytes outside the main cache.
+class _SavedThumbnailRequest {
+  final Future<Uint8List?> future;
+  bool pending;
+  _SavedThumbnailRequest(this.future,{this.pending=true});
+}
+class _SavedThumbnailCache {
+  final int limit;
+  _SavedThumbnailCache(this.limit);
+  final _entries=<String,_SavedThumbnailRequest>{};
+  final _evicted=<String,_SavedThumbnailRequest>{};
+  static const pendingLimit=8;
+
+  Future<Uint8List?>? operator [](String name)=>_entries[name]?.future;
+  bool containsKey(String name)=>_entries.containsKey(name);
+  void seed(String name,Uint8List bytes){
+    _entries[name]=_SavedThumbnailRequest(Future<Uint8List?>.value(bytes),pending:false);
+  }
+  Future<Uint8List?> load(String name,bool stars){
+    var entry=_entries.remove(name)??_evicted.remove(name);
+    if(entry==null){
+      final request=bridge.invokeMethod<Uint8List>('thumb',{'name':name,'stars':stars});
+      final created=_SavedThumbnailRequest(request);
+      entry=created;
+      // Settling never repopulates an evicted cache entry, even after a
+      // revision change or retry. In either result path drop any retained handle.
+      void settled(){
+        created.pending=false;
+        if(identical(_evicted[name],created))_evicted.remove(name);
+      }
+      unawaited(request.then<void>((_)=>settled(),onError:(Object _,StackTrace __)=>settled()));
+    }
+    _entries[name]=entry;
+    while(_entries.length>limit){
+      final key=_entries.keys.first;
+      final item=_entries.remove(key)!;
+      if(item.pending){
+        _evicted[key]=item;
+        while(_evicted.length>pendingLimit){_evicted.remove(_evicted.keys.first);}
+      }
+    }
+    return entry.future;
+  }
+  void remove(String name){_entries.remove(name);_evicted.remove(name);}
+  void retain(Set<String> names){
+    _entries.removeWhere((name,_)=>!names.contains(name));
+    _evicted.removeWhere((name,_)=>!names.contains(name));
+  }
+  void clear(){_entries.clear();_evicted.clear();}
 }
 
 /// A failed thumbnail never prevents opening the original saved photo.
@@ -362,7 +405,7 @@ class _HomeSavedCache {
   int indexVersion=0;
   Future<List<String>>? _names;
   List<String>? resolved;
-  final previews=<String,Future<Uint8List?>>{};
+  final previews=_SavedThumbnailCache(24);
   final ready=<String,Uint8List>{};
   void _clear(int revision){
     _revision=revision;_names=null;resolved=null;previews.clear();ready.clear();
@@ -387,7 +430,7 @@ class _HomeSavedCache {
   bool reconcile(int revision,List<String> files){
     if(_revision!=revision||listEquals(resolved,files))return false;
     final snapshot=List<String>.unmodifiable(files),names=files.toSet();
-    previews.removeWhere((name,_)=>!names.contains(name));
+    previews.retain(names);
     ready.removeWhere((name,_)=>!names.contains(name));
     resolved=snapshot;_names=Future<List<String>>.value(snapshot);
     indexVersion++;
@@ -400,7 +443,7 @@ class _HomeSavedCache {
   }
   Future<Uint8List?> thumbnail(String name){
     final existing=previews[name];
-    final result=_cachedSavedThumbnail(previews,name,stars,24);
+    final result=previews.load(name,stars);
     if(existing==null){
       ready.removeWhere((key,_)=>!previews.containsKey(key));
       unawaited(result.then<void>((bytes){
