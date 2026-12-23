@@ -517,7 +517,18 @@ final class SageScene {
             if(brightSagePortrait())return BRIGHT_SAGE_MATERIAL;
             if(warmPortraitGold())return WARM_GOLD_ENSEMBLE;
             if(complementaryDaylightMaterial())return WARM_GOLD_ENSEMBLE;
+            if(warmOliveSky())return PASTEL_ROSE;
             return NONE;
+        }
+        // Sunset light with genuinely warm orange, gold, blue/cyan sky and
+        // olive/green material. Reuse the rose-light diffuser to retain the
+        // cool railing and vegetation separation without coarse clusters.
+        // Do not route merely yellow-blue backlighting or low-warmth foliage.
+        private boolean warmOliveSky(){
+            return nightWarm*100L>=15L*total&&forestGreenMid*100L>=3L*total&&
+                spectralGold*100L>=5L*total&&spectralBlue*100L>=4L*total&&
+                spectralCyan*100L>=2L*total&&forestChromatic*100L>=8L*total&&
+                olive*100L>=3L*total&&sunGold*100L>=5L*total;
         }
         // Warm-gold and rose material under pale daylight with independent
         // blue and cyan accents. Reuse the warm-gold target for complementary
