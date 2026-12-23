@@ -182,3 +182,25 @@ A full-resolution, 1200 × 1600 software proof of a dark mixed violet/blue illus
 | Green ink dots in dark purple (source R-G > 3, B-G > 7, luma < 100) | 78635 | 48577 | 101871 |
 
 Three bounded independent LUT trials (warm red, purple shadows, both) did not improve the composite score; the shared calibrated grid and its audit digest are unchanged. This is a renderer simulation, not a physical panel measurement.
+
+## Golden sunlight and turquoise sky
+
+The independent Skipper table now mildly raises green and luminance in
+yellow-gold midtones and blue-green skies, which previously rendered too
+orange or dark. The reproducible
+`scripts/tune-skipper-golden-sky.py` correction alters 21,923 target nodes
+(8.36%), at most 20 channel codes, and retains the selector grid, pigment
+anchors and neutral interpolation corridor. It does not use vendor LUT
+entries.
+
+For an illustration with substantial golden tones, blue sky, olive foliage
+and dim regions, use the existing cool-shadow recovery without the ordered
+green screen. Other scene classifications remain unchanged. In the native
+1200 × 1600 simulation, Balanced's composite score improves 66.11 → 67.27
+(Official + vendor 67.72); the fidelity component improves 70.30 → 71.24
+(Official 71.05). Source-relative CIELAB error in sunlit gold falls
+9.95 → 8.57, dark gold 9.90 → 8.77, sky 9.72 → 8.36 and warm grey shadows
+4.07 → 2.90. Paper-white dots below source luma 64 fall 265 → 6, compared
+with 215 for Official. Physical-panel verification remains separate.
+
+- New reviewed SHA-256: `a162b6d25faad34ef3bf74d35f3d920981cdb157b70f3422973e746b1ee20914`
