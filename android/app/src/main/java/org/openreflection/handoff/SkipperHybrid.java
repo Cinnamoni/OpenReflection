@@ -96,422 +96,56 @@ final class SkipperHybrid {
         }
         float amberDepth=18-10*amberHighKey;
         int[] mapped=new int[source.length],pixels=new int[source.length];
-        byte[] allowance=new byte[source.length],raw=new byte[source.length/2];
-        for(int i=0;i<source.length;i++){
-            if((i&4095)==0)FrameTools.checkpoint(0);
-            // The regular Anime pass locks nearly-white highlights. Keep
-            // that behaviour while bypassing its dark clipping for beams.
-            if((diffusedLight||sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL)&&Quality.luma(source[i])>=247&&
-                Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
-            mapped[i]=panel.linearCameraTarget(source[i]);
-            // Extend the modest shared cyan correction only in the
-            // diagnosed underwater scene. A globally stronger lift
-            // was rejected by the flat-sky streak regression.
-            if(sageScene==SageScene.DEEP_OCEAN){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
-                float y=(54*r+183*g+19*b)/256f;
-                int span=Cartoon.spread(r,g,b);
-                float m=ramp((g-r-4)/12f)*ramp((b-r-8)/15f)*ramp((35-(b-g))/16f)
-                    *ramp((y-132)/25f)*ramp((255-y)/19f)*ramp((105-span)/30f)*strength/100f;
-                int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
-                int extra=Math.round(5*m);
-                if(extra>0)mapped[i]=Ultra.rgb(R,Render.clip(G+extra),Render.clip(B+extra));
-            }
-            if(sageScene==SageScene.DEEP_OCEAN){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
-                int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
-                float l=Quality.luma(c),Y=(54*R+183*G+19*B)/256f;
-                float mask=ramp((b-r-20)/24f)*ramp((b-g-8)/17f)*ramp((g-r+3)/12f)*ramp((l-5)/16f)*ramp((90-l)/25f);
-                float anchorL=(54*panel.component(4,0)+183*panel.component(4,1)+19*panel.component(4,2))/256f;
-                float f=Math.max(0,Math.min(1,Y/Math.max(1,anchorL)));
-                float m=.65f*mask*strength/100;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+(panel.component(4,0)*f-R)*m)),
-                    Render.clip(Math.round(G+(panel.component(4,1)*f-G)*m)),
-                    Render.clip(Math.round(B+(panel.component(4,2)*f-B)*m)));
-            }
-            // Crimson overlays need local tonal separation, while cool
-            // nearly neutral starlight must not become mottled olive.
-            // Keep both masks source-referred, feathered and strength-aware.
-            if(sageScene==SageScene.CRIMSON_SPACE){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float l=Quality.luma(c),power=strength/100f;
-                float neu=ramp((27-Cartoon.spread(r,g,b))/14f)*ramp((48-l)/18f)
-                    *ramp((l-5)/12f)*ramp((b-g+1)/8f)*ramp((b-r+1)/8f)*7*power;
-                float redDelta=16*power*ramp((r-g-38)/40f)*ramp((r-b-30)/30f)*ramp((l-22)/18f)
-                    *ramp((178-l)/28f)*Math.max(-1,Math.min(1,(l-75)/28f));
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-neu+redDelta)),
-                    Render.clip(Math.round(G-3*neu+redDelta)),Render.clip(Math.round(B+3*neu+redDelta)));
-            }
-            // Lift high-key warm reflections, but do not wash out mint water.
-            if(sageScene==SageScene.BLOSSOM_GARDEN){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
-                float y=Quality.luma(c),power=strength/100f;
-                float p=ramp((r-g-10)/22f)*ramp((b-g-1)/11f)*ramp((y-112)/35f)*ramp((247-y)/22f)*ramp((130-span)/30f)*2*power;
-                float m=ramp((g-r-8)/14f)*ramp((b-r-7)/15f)*ramp((30-(g-b))/14f)*ramp((y-120)/25f)*ramp((242-y)/25f)*ramp((125-span)/30f)*power;
-                float v=ramp((b-r-10)/17f)*ramp((b-g-10)/18f)*ramp((y-75)/25f)*ramp((200-y)/30f)*ramp((115-span)/35f)*2*power;
-                float coolGuard=1-.85f*ramp((g-r-5)/14f)*ramp((b-r-5)/13f);
-                float bright=ramp((y-158)/25f)*ramp((250-y)/18f)*ramp((span-5)/10f)*ramp((135-span)/30f)*20*power*coolGuard;
-                float red=ramp((r-g-35)/25f)*ramp((r-b-30)/25f)*ramp((y-45)/20f)*ramp((175-y)/20f)*Math.max(-1,Math.min(1,(y-110)/30f))*8*power;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+3*v-2*m+bright+red)),Render.clip(Math.round(G+4*p+5*m+bright+red)),Render.clip(Math.round(B+8*p+8*m+5*v+bright+red)));
-            }
-            // Warm sunlit interiors need deep brown shadows, not a
-            // uniformly orange foreground. Keep saturated blue cloth
-            // and gold highlights separate with source-based masks.
-            if(sageScene==SageScene.SUNLIT_LIBRARY){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
-                float y=Quality.luma(c),power=strength/100f;
-                float o=ramp((r-g-28)/22f)*ramp((g-b-15)/16f)*ramp((y-70)/25f)*ramp((225-y)/28f)*ramp((230-span)/35f)*2*power;
-                float v=ramp((r-g-10)/20f)*ramp((g-b+4)/12f)*ramp((y-5)/15f)*ramp((105-y)/25f)*ramp((170-span)/35f)*14*power;
-                float m=ramp((b-r-25)/22f)*ramp((b-g-8)/15f)*ramp((g-r+5)/12f)*ramp((y-15)/20f)*ramp((165-y)/30f)*2*power;
-                float gold=ramp((r-g-10)/15f)*ramp((78-(r-g))/20f)*ramp((g-b-15)/17f)*ramp((y-100)/25f)*ramp((235-y)/25f)*ramp((130-span)/30f)*3*power;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+o-v-2*m+gold)),Render.clip(Math.round(G+5*o-v-3*m+2*gold)),Render.clip(Math.round(B+2*o-v+6*m+gold)));
-            }
-            // Backlit figures and steel-blue cloud shadows need tonal separation.
-            if(sageScene==SageScene.BACKLIT_ARMOUR){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
-                float y=Quality.luma(c),power=strength/100f;
-                float cool=ramp((b-r+2)/13f)*ramp((b-g+2)/12f)*ramp((y-7)/20f)*ramp((165-y)/40f)*ramp((150-span)/30f)*power;
-                float rose=ramp((r-g-5)/18f)*ramp((b-g)/10f)*ramp((y-45)/30f)*ramp((185-y)/30f)*power;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-6*cool+rose)),Render.clip(Math.round(G-9*cool-2*rose)),Render.clip(Math.round(B-6*cool+4*rose)));
-            }
-            // Preserve the contrast of shaded foliage against flowers and
-            // sunlit leaves. Keep source hue and luminance masks feathered.
-            if(sageScene==SageScene.WILDFLOWER_FOREST){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
-                float y=Quality.luma(c),power=strength/100f;
-                float shade=ramp((g-r+2)/12f)*ramp((y-5)/15f)*ramp((95-y)/25f)*power;
-                float leaf=ramp((g-r-1)/10f)*ramp((r-b-5)/15f)*ramp((g-b-10)/15f)*ramp((y-30)/30f)*ramp((180-y)/30f)*power;
-                float contrast=Math.max(-1,Math.min(1,(y-102)/32f))*leaf;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-10*shade+7*contrast+3*leaf)),Render.clip(Math.round(G-14*shade+7*contrast)),Render.clip(Math.round(B-10*shade+7*contrast-2*leaf)));
-            }
-            // Bright cool sunrise, dark navy cloth, and violet architecture.
-            if(sageScene==SageScene.COOL_SUNRISE){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
-                float y=Quality.luma(c),power=strength/100f;
-                float sky=ramp((g-r-3)/15f)*ramp((b-g-4)/12f)*ramp((y-105)/30f)*ramp((230-y)/25f)*ramp((140-span)/30f)*power;
-                float violet=ramp((r-g-1)/12f)*ramp((b-g-2)/14f)*ramp((y-45)/28f)*ramp((190-y)/25f)*power;
-                float navy=ramp((b-r-6)/16f)*ramp((b-g-6)/14f)*ramp((y-12)/20f)*ramp((105-y)/30f)*power;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-4*sky+5*violet-5*navy)),Render.clip(Math.round(G-5*sky-4*violet-7*navy)),Render.clip(Math.round(B-2*sky+4*violet-3*navy)));
-            }
-            // High-key watercolor snow should retain its delicate blue
-            // washes and paper texture rather than a flat cyan field.
-            if(sageScene==SageScene.SNOW_WATERCOLOR){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float blue=ramp((b-r-6)/16f)*ramp((b-g-3)/12f)*ramp((y-85)/25f)*ramp((225-y)/25f)*ramp((85-span)/24f)*power;
-                float sun=ramp((r-b-6)/12f)*ramp((g-b-6)/12f)*ramp((y-150)/25f)*ramp((245-y)/20f)*ramp((70-span)/20f)*power;
-                float contrast=Math.max(-1,Math.min(1,(y-150)/28f))*blue;
-                int x=i%w,yy=i/w,reach=navyReach;
-                float relief=0;
-                if(x>=reach&&x<w-reach&&yy>=reach&&yy<h-reach){
-                    float local=(Quality.luma(source[i-reach])+Quality.luma(source[i+reach])+Quality.luma(source[i-reach*w])+Quality.luma(source[i+reach*w]))*.25f;
-                    relief=Math.max(-12,Math.min(12,y-local))*blue*1.1f;
+        boolean useGreenScreen=strength>=70&&!mutedDaylight&&
+            (sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK||sageScene==SageScene.PASTEL_LANDSCAPE);
+        byte[] allowance=useGreenScreen?new byte[source.length]:null,raw=new byte[source.length/2];
+        final int mapScene=sageScene;
+        SceneTargets sceneTargets=new SceneTargets(mapScene,w,h,strength,navyReach,sheenReach,source,mapped,panel,
+            amberDepth,detailedCharcoal,lowKeyViolet,pastelRose,spectralGold,warmGold);
+        RenderWorkers.Range targets=(start,end)->{
+            for(int i=start;i<end;i++){
+                if((i&4095)==0)FrameTools.checkpoint(0);
+                // The regular Anime pass locks nearly-white highlights. Keep
+                // that behaviour while bypassing its dark clipping for beams.
+                if((diffusedLight||mapScene==SageScene.WARM_LIGHT||mapScene==SageScene.CHARCOAL)&&Quality.luma(source[i])>=247&&
+                    Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
+                mapped[i]=panel.linearCameraTarget(source[i]);
+                sceneTargets.apply(i);
+                // The shared Skipper grid now includes muted-sage tone recovery.
+                // Retain only half of the residual scene-specific lift in the
+                // already validated daylight/spotlight/charcoal cases. It is
+                // recomputed from the new target, avoiding a double full lift.
+                if(mutedDaylight||diffusedLight||mapScene==SageScene.CHARCOAL)
+                    mapped[i]=MutedDaylight.correct(source[i],mapped[i],Math.round(strength*.50f));
+                // Bounded, source-referred tone correction before the calibrated
+                // diffuser. Unlike the cool fractional recipe it keeps the warm
+                // ink balance required by olive-sage under amber illumination.
+                float warmMask=warmSage?SageHairInk.localMask(source[i]):0;
+                if(warmMask>0){
+                    int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
+                    mapped[i]=Ultra.rgb(Render.clip(Math.round(R+(WARM_LIGHT-.5f*WARM_GREEN+.5f*WARM_YELLOW)*warmMask)),
+                        Render.clip(Math.round(G+(WARM_LIGHT+WARM_GREEN)*warmMask)),Render.clip(Math.round(B+(WARM_LIGHT-WARM_YELLOW)*warmMask)));
                 }
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-4*blue+9*contrast+3*sun+relief)),Render.clip(Math.round(G-16*blue+9*contrast-3*sun+relief)),Render.clip(Math.round(B-3*blue+9*contrast-5*sun+relief)));
-            }
-            // Rain-washed cyan foliage and violet petals need separate
-            // gamut compression rather than one blue/rose mixture.
-            if(sageScene==SageScene.RAIN_HYDRANGEA){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float violet=ramp((b-r-8)/22f)*ramp((b-g-18)/25f)*ramp((r-g-2)/12f)*ramp((y-45)/20f)*ramp((220-y)/30f)*power;
-                float cyan=ramp((g-r-15)/22f)*ramp((b-r-18)/23f)*ramp((y-45)/25f)*ramp((220-y)/30f)*power;
-                float navy=ramp((b-r-6)/18f)*ramp((b-g-4)/16f)*ramp((y-8)/18f)*ramp((105-y)/25f)*power;
-                float pink=ramp((r-g-5)/16f)*ramp((b-g-3)/14f)*ramp((y-135)/25f)*ramp((245-y)/20f)*power;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-12*violet-5*cyan-6*navy+2*pink)),Render.clip(Math.round(G+2*violet+7*cyan-8*navy+3*pink)),Render.clip(Math.round(B+14*violet-2*cyan-5*navy+9*pink)));
-            }
-            // Muted violet and steel-blue artwork: reduce the washed-out
-            // midtone target, preserve violet/blue separation and restrain
-            // excess red on warm skin. No vendor table entries are used.
-            if(sageScene==SageScene.MUTED_ARMOUR){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float mid=ramp((y-12)/24f)*ramp((221-y)/35f)*power;
-                float cool=ramp((b-r+3)/16f)*ramp((b-g+3)/14f)*ramp((y-12)/22f)*ramp((190-y)/35f)*power;
-                float violet=ramp((r-g+1)/12f)*ramp((b-g-1)/13f)*ramp((y-15)/23f)*ramp((193-y)/35f)*power;
-                float skin=ramp((r-g-5)/18f)*ramp((g-b+8)/12f)*ramp((y-55)/25f)*ramp((205-y)/35f)*power;
-                float dark=8*mid;
-                float vg=5*violet;
-                float cg=4*cool;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-dark+vg-4*skin)),Render.clip(Math.round(G-dark-vg-cg)),Render.clip(Math.round(B-dark+vg+cg)));
-            }
-            // Preserve spring-green fields with a locally warmer calibrated
-            // yellow/green mix. Do not alter blue sky, neutral cloud or genuine
-            // deep green leaves. The bounded correction fades at hue edges.
-            if(sageScene==SageScene.CEL_GREEN_LANDSCAPE){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float field=ramp((g-r-7)/15f)*ramp((r-b-17)/24f)*ramp((g-b-35)/25f)*ramp((y-75)/30f)*power;
-                float f=36*field;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+f)),Render.clip(Math.round(G+f)),Render.clip(Math.round(B-f)));
-            }
-            // Bright sandstone and peach clouds: retain warm highlights,
-            // separate mauve middle tones, and recover source-referred cool
-            // shadow colour without shifting the bright blue sky.
-            if(sageScene==SageScene.DESERT_LIGHT){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float gold=ramp((r-g-4)/18f)*ramp((g-b-6)/18f)*ramp((y-133)/26f)*ramp((255-y)/15f)*power;
-                float mauve=ramp((r-g-4)/14f)*ramp((b-g-2)/14f)*ramp((y-60)/25f)*ramp((200-y)/30f)*power;
-                float dark=ramp((y-3)/16f)*ramp((100-y)/28f)*ramp((b-r-4)/16f)*ramp((b-g+1)/12f)*ramp((r-g+8)/12f)*power;
-                float teal=ramp((g-r-5)/14f)*ramp((b-r-7)/18f)*ramp((y-12)/20f)*ramp((95-y)/22f)*power;
-                float f=3*gold,v=12*mauve,d=8*dark,z=10*teal;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+f-.2f*v-.4f*d+.2f*z)),Render.clip(Math.round(G+f-.4f*v-1.5f*d-z)),Render.clip(Math.round(B+2*f+2*v-.4f*d+1.5f*z)));
-            }
-            // Bright spectral trails need more local contrast than ordinary
-            // blue shadows. Feather depth away from warm skin; separate
-            // violet, cyan, gold and skin while allowing luminous glints.
-            if(sageScene==SageScene.SPECTRAL_PRISM){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
-                float y=Quality.luma(c),power=strength/100f;
-                float dark=ramp((y-6)/15f)*ramp((150-y)/36f)*power*(1-.82f*ramp((r-g-5)/18f)*ramp((r-b-6)/22f));
-                float violet=ramp((r-g-2)/16f)*ramp((b-g-5)/20f)*ramp((y-18)/25f)*ramp((195-y)/35f)*power;
-                float cyan=ramp((g-r-9)/18f)*ramp((b-r-10)/20f)*ramp((y-25)/25f)*ramp((210-y)/35f)*power;
-                float gold=ramp((r-g-7)/20f)*ramp((g-b-10)/18f)*ramp((y-95)/28f)*ramp((248-y)/23f)*power;
-                float skin=ramp((r-g-5)/15f)*ramp((r-b-6)/18f)*ramp((g-b+4)/14f)*ramp((45-g+b)/17f)*ramp((y-90)/26f)*ramp((230-y)/25f)*power;
-                float light=ramp((y-160)/35f)*ramp((250-y)/20f)*power;
-                float d=14*dark,v=8*violet,k=-5*cyan,f=4*gold,hp=30*light,z=8*skin;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-v-k+f+hp+.2f*z)),Render.clip(Math.round(G-d-v+k+f+hp+z)),Render.clip(Math.round(B-d+2*v-.4f*k+2*f+hp+z)));
-            }
-            // Compress only cool low-luminance targets toward calibrated black.
-            // Preserve luminous blue midtones, warm red separation and golden light.
-            if(sageScene==SageScene.NIGHT_LANTERN){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float shadow=0.5f*ramp((75-y)/65f)*ramp((b-r+10)/20f)*ramp((b-g+10)/20f)*power;
-                float gold=7*ramp((r-g-4)/20f)*ramp((g-b-12)/25f)*ramp((y-125)/30f)*ramp((250-y)/25f)*power;
-                float darkWarm=6*ramp((r-g-15)/25f)*ramp((r-b-15)/25f)*ramp((105-y)/45f)*power;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+(panel.component(0,0)-R)*shadow+gold-darkWarm)),Render.clip(Math.round(G+(panel.component(0,1)-G)*shadow+gold-darkWarm)),Render.clip(Math.round(B+(panel.component(0,2)-B)*shadow+.5f*gold-darkWarm)));
-            }
-            // Local neutral shadow depth, warm midtones, red wine fabrics
-            // and pale highlights are treated separately.
-            if(sageScene==SageScene.AMBER_CHARCOAL){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f,span=Cartoon.spread(r,g,b);
-                float deep=ramp((y-5)/16f)*ramp((110-y)/35f)*ramp((48-span)/20f)*power*amberDepth;
-                if(detailedCharcoal){
-                    // Recover low-chroma folds and small specular seams while
-                    // retaining the calibrated deep-black floor. Scale the
-                    // neighbourhood with panel width for stable previews.
-                    int x=i%w,yy=i/w,rad=sheenReach;float gap=0;
-                    if(x>=rad&&x<w-rad&&yy>=rad&&yy<h-rad){
-                        gap=Math.max(Math.max(Math.abs(y-Quality.luma(source[i-rad])),Math.abs(y-Quality.luma(source[i+rad]))),
-                            Math.max(Math.abs(y-Quality.luma(source[i-rad*w])),Math.abs(y-Quality.luma(source[i+rad*w]))));
+                if(useGreenScreen){
+                    int greenAllowance=RegionalMixture.greenScreenAllowance(source[i]);
+                    if(diffusedLight||mapScene!=SageScene.NONE)greenAllowance=Math.round(greenAllowance*(1-MutedDaylight.sageMask(source[i])));
+                    // In mixed warm/cool scenes, teal silk should use diffusion,
+                    // not the ordered green screen. Genuine green is unchanged.
+                    if(mapScene==SageScene.MIXED_LIGHT){
+                        int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
+                        greenAllowance=Math.round(greenAllowance*(1-ramp((g-r-5)/18f)*ramp((b-r-5)/18f)));
                     }
-                    float relief=(4+12*ramp((gap-3)/14f))*ramp((y-18)/20f)*ramp((95-y)/35f)*ramp((45-span)/20f)*power;
-                    deep=Math.max(0,deep-relief);
+                    if(builtInSkipper&&strength>=70&&mode!=STRONGER)
+                        greenAllowance=Math.round(greenAllowance*(1-sageLocal(source[i])));
+                    if(warmMask>0)greenAllowance=Math.round(greenAllowance*(1-warmMask));
+                    allowance[i]=(byte)greenAllowance;
                 }
-                float brown=ramp((r-g-7)/18f)*ramp((g-b-3)/12f)*ramp((y-40)/22f)*ramp((124-y)/28f)*power*5;
-                float wine=ramp((r-g-15)/20f)*ramp((b-g-1)/9f)*ramp((y-16)/16f)*ramp((140-y)/28f)*power*10;
-                float gold=ramp((r-g-5)/15f)*ramp((g-b-12)/18f)*ramp((y-143)/30f)*ramp((250-y)/20f)*power*9;
-                float silver=ramp((r-g-1)/8f)*ramp((b-g-1)/8f)*ramp((40-Math.abs(r-b))/16f)*ramp((y-100)/30f)*ramp((245-y)/25f)*power*7;
-                float skin=ramp((r-g-7)/12f)*ramp((g-b-3)/10f)*ramp((y-100)/35f)*ramp((242-y)/25f)*ramp((80-span)/25f)*power*6;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-deep-brown-.35f*wine+gold+silver+skin)),Render.clip(Math.round(G-deep-brown-wine+gold+silver+skin)),Render.clip(Math.round(B-deep-brown-.7f*wine+.65f*gold+silver+skin)));
             }
-            // Muted olive and lilac mids retain their separation; deepen
-            // genuinely neutral charcoal without forcing a warm shadow mix.
-            if(sageScene==SageScene.OLIVE_CHARCOAL){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f,span=Cartoon.spread(r,g,b);
-                float deep=ramp((y-5)/16f)*ramp((105-y)/30f)*ramp((48-span)/20f)*power*18;
-                float olive=ramp((18-Math.abs(r-g))/10f)*ramp((g-b-3)/10f)*ramp((r-b-2)/10f)*ramp((y-60)/25f)*ramp((240-y)/25f)*ramp((65-span)/20f)*power*14;
-                float lilac=ramp((r-g-1)/8f)*ramp((b-g-1)/8f)*ramp((40-Math.abs(r-b))/15f)*ramp((y-90)/25f)*ramp((244-y)/25f)*power*10;
-                float skin=ramp((r-g-7)/12f)*ramp((g-b-3)/10f)*ramp((y-100)/35f)*ramp((242-y)/25f)*ramp((80-span)/25f)*power*9;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-deep+olive+skin+lilac)),Render.clip(Math.round(G-deep+olive+skin+lilac)),Render.clip(Math.round(B-deep+olive*.65f+skin+lilac)));
-            }
-            // The local source hue guards separate fire and teal without
-            // forcing the whole illustration into a warm ink mixture.
-            if(sageScene==SageScene.FIRELIGHT_VIGNETTE){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float d=ramp((y-5)/12f)*ramp((120-y)/34f)*power*12;
-                float teal=ramp((g-r-5)/15f)*ramp((b-r-5)/15f)*ramp((y-50)/30f)*ramp((230-y)/25f)*power*8;
-                float hi=ramp((y-150)/35f)*ramp((250-y)/20f)*power*8;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-teal+hi)),Render.clip(Math.round(G-d+.5f*teal+hi)),Render.clip(Math.round(B-d+teal+hi)));
-            }
-            // In the cool-violet family the independent LUT overstates
-            // warm red in lavender. Relax that bias toward the blue pigment
-            // on a feathered source-hue mask, retaining ordinary Anime
-            // preparation and the calibrated diffusion residual.
-            if(sageScene==SageScene.LAVENDER_BLOOM)
-                mapped[i]=lavenderTarget(source[i],mapped[i],strength);
-            if(sageScene==SageScene.SKY_CREW){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float dark=16*ramp((y-5)/15f)*ramp((140-y)/36f)*power*(1-.8f*ramp((r-g-6)/20f)*ramp((r-b-6)/20f));
-                float blue=24*ramp((b-r-12)/22f)*ramp((b-g-6)/15f)*ramp((g-r+2)/12f)*ramp((y-55)/30f)*ramp((224-y)/28f)*power;
-                float chroma=16*ramp((b-r-12)/22f)*ramp((b-g-6)/15f)*ramp((g-r+2)/12f)*ramp((y-55)/30f)*ramp((224-y)/28f)*power;
-                float violet=12*ramp((r-g-3)/17f)*ramp((b-g-4)/18f)*ramp((y-55)/25f)*ramp((242-y)/25f)*power;
-                float high=24*ramp((y-160)/35f)*ramp((250-y)/20f)*power;
-                float skin=8*ramp((r-g-4)/18f)*ramp((r-b-5)/20f)*ramp((g-b+5)/16f)*ramp((42-g+b)/18f)*ramp((y-95)/27f)*ramp((240-y)/25f)*power;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-dark+.7f*blue-.3f*violet+high+.2f*skin-.35f*chroma)),Render.clip(Math.round(G-dark+.8f*blue-.5f*violet+high+skin-.4f*chroma)),Render.clip(Math.round(B-dark+1.3f*blue+1.8f*violet+high+skin+1.1f*chroma)));
-            }
-            // Warm winter illumination with crimson fabric, blush, lavender
-            // hair and charcoal/leather: lower shadow lightness without
-            // tinting the neutral folds. Preserve the existing red recipe.
-            if(sageScene==SageScene.WINTER_CRIMSON){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float dark=16*ramp((y-5)/13f)*ramp((135-y)/35f)*power*(1-.6f*ramp((r-g-20)/25f)*ramp((r-b-15)/25f));
-                float violet=12*ramp((r-g-4)/17f)*ramp((b-g-4)/18f)*ramp((y-60)/25f)*ramp((240-y)/25f)*power;
-                float high=14*ramp((y-155)/30f)*ramp((250-y)/18f)*power;
-                float blush=8*ramp((r-g-16)/18f)*ramp((r-b-4)/15f)*ramp((92-r+b)/22f)*ramp((y-138)/25f)*ramp((245-y)/25f)*power;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-dark-.3f*violet+high+blush)),Render.clip(Math.round(G-dark-.5f*violet+high-.9f*blush)),Render.clip(Math.round(B-dark+1.8f*violet+high+.2f*blush)));
-            }
-            // Mixed daylight and blue-lit shadows need independent local
-            // targets. Retain a luminous fabric/wood range and foliage, then
-            // use the source-referred navy and cyan fractional ink pass.
-            if(sageScene==SageScene.DUAL_LIGHT_ROOM){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
-                float y=Quality.luma(c),power=strength/100f;
-                float d=18*ramp((y-4)/16f)*ramp((125-y)/35f)*power;
-                float n=10*ramp((b-r-5)/18f)*ramp((b-g-4)/15f)*ramp((y-6)/16f)*ramp((165-y)/35f)*power;
-                float field=18*ramp((g-r-5)/16f)*ramp((g-b-10)/22f)*ramp((y-65)/32f)*ramp((225-y)/25f)*power;
-                float high=30*ramp((y-120)/32f)*ramp((249-y)/20f)*ramp((75-span)/25f)*power;
-                // Violet haze needs a little less neutral highlight lift:
-                // keep rose/blue pigments instead of forcing paper white.
-                if(lowKeyViolet)high*=1-.75f*ramp((r-g-2)/13f)*ramp((b-g-5)/16f)*ramp((y-120)/30f);
-                // Preserve pastel rose and lilac highlights by feathering
-                // their neutral lift, leaving skin and white paper intact.
-                if(pastelRose)high*=1-.6f*ramp((r-g-3)/15f)*ramp((b-g-3)/15f)*ramp((y-120)/30f);
-                // Source-referred, feathered warm/cool target adjustments.
-                // Leave existing mixed-light and mist recipes bit-identical.
-                float gold= spectralGold?12*ramp((r-g-5)/18f)*ramp((g-b-12)/18f)*ramp((y-125)/27f)*ramp((247-y)/22f)*power:0;
-                float azure= spectralGold?12*ramp((b-r-10)/20f)*ramp((b-g-5)/16f)*ramp((y-85)/30f)*ramp((245-y)/30f)*power:0;
-                // Warm illumination and gold fabric often need slightly
-                // more yellow than the general spectral recipe. Feather
-                // by source hue and lightness to keep red cloth and neutral
-                // paper unchanged, rather than warming the entire scene.
-                float golden=warmGold?6*ramp((r-g-5)/16f)*ramp((g-b-12)/20f)*ramp((y-85)/32f)*ramp((249-y)/24f)*power:0;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-.7f*n+field+high+.45f*gold-.45f*azure+.2f*golden)),Render.clip(Math.round(G-d-.45f*n+field+high+gold+.2f*azure+golden)),Render.clip(Math.round(B-d+1.5f*n-field+high+.4f*gold+azure-.65f*golden)));
-            }
-            // Warm paper artwork: recover shadow depth and separate cool
-            // pigments while leaving the warm midtone recipe intact.
-            if(sageScene==SageScene.PARCHMENT_ART){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float d=16*ramp((y-5)/12f)*ramp((145-y)/36f)*power;
-                float teal=6*ramp((g-r-4)/14f)*ramp((b-r-4)/16f)*ramp((y-24)/25f)*ramp((170-y)/35f)*power;
-                float high=12*ramp((y-170)/35f)*ramp((250-y)/20f)*power;
-                float n=16*ramp((b-r-5)/16f)*ramp((b-g-5)/16f)*ramp((y-5)/14f)*ramp((100-y)/30f)*power;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-.5f*teal+high-.25f*n)),Render.clip(Math.round(G-d-teal+high-.5f*n)),Render.clip(Math.round(B-d+teal+high+n)));
-            }
-            // Preserve luminous glints and skin detail, deepen cool shadows,
-            // then use local opponent mixtures for violet and cyan.
-            if(sageScene==SageScene.FESTIVAL_VIOLET){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float navy=ramp((b-r-7)/18f)*ramp((b-g-5)/15f)*ramp((y-5)/20f)*ramp((120-y)/32f)*power;
-                float dark=ramp((y-5)/15f)*ramp((125-y)/32f)*power;
-                float cyan=ramp((g-r-12)/22f)*ramp((b-r-16)/22f)*ramp((y-65)/32f)*ramp((248-y)/25f)*power;
-                float light=ramp((y-155)/30f)*ramp((250-y)/20f)*power;
-                float skin=ramp((r-g-4)/18f)*ramp((r-b-5)/17f)*ramp((g-b+7)/14f)*ramp((y-95)/30f)*ramp((245-y)/24f)*power;
-                float d=18*dark,cg=8*cyan,hp=30*light,z=12*skin;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-.5f*cg+hp+.3f*z)),Render.clip(Math.round(G-d+cg+hp+z)),Render.clip(Math.round(B-d+cg+hp+z+2*navy)));
-            }
-            // Bright golden clothing and subtle blush should stay separate
-            // from near-neutral dark cloth. Correct source-local targets,
-            // with the charcoal fractional mixture handling dark interiors.
-            if(sageScene==SageScene.GOLD_CHARCOAL){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float dark=ramp((y-5)/15f)*ramp((132-y)/30f)*ramp((40-span)/20f)*power;
-                float gold=ramp((r-b-12)/23f)*ramp((g-b-9)/20f)*ramp((y-120)/30f)*ramp((250-y)/20f)*power;
-                float skin=ramp((r-g-4)/15f)*ramp((r-b-8)/20f)*ramp((g-b+8)/16f)*ramp((35-g+b)/15f)*ramp((y-100)/30f)*ramp((245-y)/25f)*power;
-                float blush=ramp((r-g-21)/16f)*ramp((29-g+b)/14f)*ramp((y-135)/25f)*ramp((245-y)/25f)*power;
-                float d=10*dark,f=6*gold,z=5*skin,a=3*blush;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d+f+z+a)),Render.clip(Math.round(G-d+f+.2f*z-.3f*a)),Render.clip(Math.round(B-d+f+z+.4f*a)));
-            }
-            // Small, hue-limited correction toward turquoise in medium
-            // blue-green water; avoid changing foam and warm skin.
-            if(sageScene==SageScene.COASTAL_PORTRAIT){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
-                float y=(54*r+183*g+19*b)/256f;
-                float m=ramp((g-r-38)/18f)*ramp((b-g-6)/10f)*ramp((32-(b-g))/14f)
-                    *ramp((y-100)/22f)*ramp((195-y)/25f)*strength/100f;
-                int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-1*m)),Render.clip(Math.round(G+6*m)),Render.clip(Math.round(B-4*m)));
-            }
-            // A local violet lift retains the contrast of purple snow
-            // and dark silhouettes without changing ordinary storm scenes.
-            if(sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.SOLAR_EMBERS){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
-                float y=(54*r+183*g+19*b)/256f;
-                int span=Cartoon.spread(r,g,b),t=mapped[i];
-                float orange=ramp((r-g-35)/25f)*ramp((g-b-8)/16f)*ramp((y-55)/26f)*ramp((205-y)/36f)*ramp((220-span)/35f)*strength/100f;
-                float m=ramp((r-g-3)/12f)*ramp((b-g-8)/16f)*ramp((y-24)/22f)
-                    *ramp((135-y)/30f)*ramp((135-span)/30f)*strength/100f;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round((t>>16&255)+3*m-2*orange)),Render.clip(Math.round((t>>8&255)+3*m+9*orange)),Render.clip(Math.round((t&255)+9*m+3*orange)));
-            }
-            // Flame-lit illustration: keep stars and gold glints brilliant
-            // while separating cool navy and violet from orange light.
-            if(sageScene==SageScene.SOLAR_EMBERS){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
-                int R=t>>16&255,G=t>>8&255,B=t&255;
-                float y=Quality.luma(c),power=strength/100f;
-                float violet=ramp((r-g-1)/14f)*ramp((b-g-3)/15f)*ramp((y-6)/13f)*ramp((125-y)/30f)*power;
-                float navy=ramp((b-r-6)/15f)*ramp((b-g-6)/15f)*ramp((y-8)/15f)*ramp((110-y)/30f)*power;
-                float gold=ramp((r-g-6)/18f)*ramp((g-b-12)/18f)*ramp((y-125)/27f)*ramp((247-y)/22f)*power;
-                float rose=ramp((r-g-12)/20f)*ramp((b-g-3)/12f)*ramp((y-90)/25f)*ramp((210-y)/27f)*power;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-13*violet-6*navy+4*gold+2*rose)),Render.clip(Math.round(G-15*violet-8*navy+9*gold-3*rose)),Render.clip(Math.round(B-13*violet-5*navy+4*gold+5*rose)));
-            }
-            if(sageScene==SageScene.NAVY_DUSK){
-                int x=i%w,y=i/w,l=Quality.luma(source[i]);
-                float relief=0;
-                if(x>=navyReach&&x<w-navyReach&&y>=navyReach&&y<h-navyReach){
-                    float local=(Quality.luma(source[i-navyReach])+Quality.luma(source[i+navyReach])+Quality.luma(source[i-navyReach*w])+Quality.luma(source[i+navyReach*w]))*.25f;
-                    relief=l-local;
-                }
-                mapped[i]=NavyDusk.correct(source[i],mapped[i],panel,strength,relief);
-            }
-            // The shared Skipper grid now includes muted-sage tone recovery.
-            // Retain only half of the residual scene-specific lift in the
-            // already validated daylight/spotlight/charcoal cases. It is
-            // recomputed from the new target, avoiding a double full lift.
-            if(mutedDaylight||diffusedLight||sageScene==SageScene.CHARCOAL)
-                mapped[i]=MutedDaylight.correct(source[i],mapped[i],Math.round(strength*.50f));
-            // Bounded, source-referred tone correction before the calibrated
-            // diffuser. Unlike the cool fractional recipe it keeps the warm
-            // ink balance required by olive-sage under amber illumination.
-            float warmMask=warmSage?SageHairInk.localMask(source[i]):0;
-            if(warmMask>0){
-                int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
-                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+(WARM_LIGHT-.5f*WARM_GREEN+.5f*WARM_YELLOW)*warmMask)),
-                    Render.clip(Math.round(G+(WARM_LIGHT+WARM_GREEN)*warmMask)),Render.clip(Math.round(B+(WARM_LIGHT-WARM_YELLOW)*warmMask)));
-            }
-            int greenAllowance=RegionalMixture.greenScreenAllowance(source[i]);
-            if(diffusedLight||sageScene!=SageScene.NONE)greenAllowance=Math.round(greenAllowance*(1-MutedDaylight.sageMask(source[i])));
-            // In mixed warm/cool scenes, teal silk should use diffusion,
-            // not the ordered green screen. Genuine green is unchanged.
-            if(sageScene==SageScene.MIXED_LIGHT){
-                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
-                greenAllowance=Math.round(greenAllowance*(1-ramp((g-r-5)/18f)*ramp((b-r-5)/18f)));
-            }
-            if(builtInSkipper&&strength>=70&&mode!=STRONGER)
-                greenAllowance=Math.round(greenAllowance*(1-sageLocal(source[i])));
-            if(warmMask>0)greenAllowance=Math.round(greenAllowance*(1-warmMask));
-            allowance[i]=(byte)greenAllowance;
-        }
+        };
+        // All normal targets read the original source and write disjoint indices.
+        // Preserve historical serial behaviour on the highlight-locking paths.
+        if(diffusedLight||mapScene==SageScene.WARM_LIGHT||mapScene==SageScene.CHARCOAL)targets.run(0,source.length);
+        else RenderWorkers.ranges(source.length,source.length,targets);
         float scene=strength>=70?GuardedShadowRecovery.confidence(source,w):0;
         // Balanced now includes the Night Portrait correction. Specialised
         // modes inherit the same base only when their own scene gate is off.
@@ -541,6 +175,9 @@ final class SkipperHybrid {
         float[] row=new float[3*(w+2)],next=new float[row.length],rgb=new float[3],error=new float[3];
         float power=strength/100f;
         int amplitude=mode==STRONGER?25:14;
+        boolean noJitter=sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.GOLD_CHARCOAL||sageScene==SageScene.FESTIVAL_VIOLET||sageScene==SageScene.DUAL_LIGHT_ROOM||sageScene==SageScene.WINTER_CRIMSON||sageScene==SageScene.SKY_CREW||sageScene==SageScene.TEAL_STARFIELD||sageScene==SageScene.LAVENDER_BLOOM||sageScene==SageScene.FIRELIGHT_VIGNETTE||sageScene==SageScene.OLIVE_CHARCOAL||sageScene==SageScene.AMBER_CHARCOAL||sageScene==SageScene.NIGHT_LANTERN;
+        boolean noBlend=sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.GOLD_CHARCOAL||sageScene==SageScene.FESTIVAL_VIOLET||sageScene==SageScene.DUAL_LIGHT_ROOM||sageScene==SageScene.WINTER_CRIMSON||sageScene==SageScene.SKY_CREW||sageScene==SageScene.TEAL_STARFIELD||sageScene==SageScene.LAVENDER_BLOOM||sageScene==SageScene.FIRELIGHT_VIGNETTE||sageScene==SageScene.OLIVE_CHARCOAL||sageScene==SageScene.AMBER_CHARCOAL||sageScene==SageScene.NIGHT_LANTERN;
+        boolean needsJitter=!noJitter||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.COOL_SUNRISE;
         for(int y=0;y<h;y++){
             FrameTools.checkpoint(y);
             int dir=(y&1)==0?1:-1;
@@ -559,7 +196,7 @@ final class SkipperHybrid {
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 float jitter=0;
-                if(x>4&&y>4&&x<w-5&&y<h-5){
+                if(needsJitter&&x>4&&y>4&&x<w-5&&y<h-5){
                     int a=source[i-4],b=source[i+4],u=source[i-4*w],d=source[i+4*w];
                     int span=Math.max(RegionalDetail.gap(a,b),RegionalDetail.gap(u,d));
                     int centre=Math.max(Math.max(RegionalDetail.gap(a,s),RegionalDetail.gap(b,s)),
@@ -568,7 +205,7 @@ final class SkipperHybrid {
                         *ramp((11-span)/8f)*ramp((14-centre)/9f)*ramp((l-44)/26f)
                         *ramp((236-l)/25f)*ramp((10-green)/7f);
                     if(mintMask>0)jitter*=1-mintMask;
-                    if(sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.GOLD_CHARCOAL||sageScene==SageScene.FESTIVAL_VIOLET||sageScene==SageScene.DUAL_LIGHT_ROOM||sageScene==SageScene.WINTER_CRIMSON||sageScene==SageScene.SKY_CREW||sageScene==SageScene.TEAL_STARFIELD||sageScene==SageScene.LAVENDER_BLOOM||sageScene==SageScene.FIRELIGHT_VIGNETTE||sageScene==SageScene.OLIVE_CHARCOAL||sageScene==SageScene.AMBER_CHARCOAL||sageScene==SageScene.NIGHT_LANTERN)jitter=0;
+                    if(noJitter)jitter=0;
                     // Only perturb the green/yellow ink choice in locally
                     // flat spring-green regions. Diffuse the original residual.
                     if(sageScene==SageScene.CEL_GREEN_LANDSCAPE){
@@ -599,7 +236,7 @@ final class SkipperHybrid {
                 pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((1-i%2)*4));
                 float blend=0;
-                if(x>=5&&x+5<w&&y>=5&&y+5<h){
+                if(!noBlend&&x>=5&&x+5<w&&y>=5&&y+5<h){
                     int gap=Math.max(Math.max(RegionalDetail.gap(s,source[i-1]),RegionalDetail.gap(s,source[i+1])),
                         Math.max(RegionalDetail.gap(s,source[i-w]),RegionalDetail.gap(s,source[i+w])));
                     blend=.60f*ramp((42-gap)/20f)*ramp((9-green)/6f);
@@ -607,7 +244,7 @@ final class SkipperHybrid {
                 // Diffuse the unperturbed residual; jitter only chooses the ink.
                 for(int k=0;k<3;k++)error[k]=rgb[k]-panel.component(ink,k);
                 blend+=(1-blend)*mintMask;
-                if(sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.GOLD_CHARCOAL||sageScene==SageScene.FESTIVAL_VIOLET||sageScene==SageScene.DUAL_LIGHT_ROOM||sageScene==SageScene.WINTER_CRIMSON||sageScene==SageScene.SKY_CREW||sageScene==SageScene.TEAL_STARFIELD||sageScene==SageScene.LAVENDER_BLOOM||sageScene==SageScene.FIRELIGHT_VIGNETTE||sageScene==SageScene.OLIVE_CHARCOAL||sageScene==SageScene.AMBER_CHARCOAL||sageScene==SageScene.NIGHT_LANTERN)blend=0;
+                if(noBlend)blend=0;
                 if(warmSage)blend*=1-SageHairInk.localMask(s);
                 float base=1-blend;
                 for(int n=0;n<4;n++){
@@ -628,7 +265,7 @@ final class SkipperHybrid {
             // scene, golden city, underwater or violet starlight illustration
             // uses diffusion alone
             // to avoid mottling and olive patches.
-            if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK||sageScene==SageScene.PASTEL_LANDSCAPE))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
+            if(useGreenScreen)new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
             float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BLOSSOM_GARDEN||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.DESERT_LIGHT||sageScene==SageScene.SPECTRAL_PRISM||sageScene==SageScene.FESTIVAL_VIOLET||sageScene==SageScene.PARCHMENT_ART||sageScene==SageScene.DUAL_LIGHT_ROOM||sageScene==SageScene.WINTER_CRIMSON||sageScene==SageScene.SKY_CREW||sageScene==SageScene.TEAL_STARFIELD||sageScene==SageScene.LAVENDER_BLOOM||sageScene==SageScene.FIRELIGHT_VIGNETTE||sageScene==SageScene.OLIVE_CHARCOAL||sageScene==SageScene.AMBER_CHARCOAL||sageScene==SageScene.NIGHT_LANTERN)?1:scene;
@@ -725,4 +362,463 @@ final class SkipperHybrid {
     }
 
     private SkipperHybrid(){}
+    /** Per-frame immutable mapping context; no allocations inside the pixel loop.
+     * Separate small scene methods allow the runtime to compile the actual
+     * active colour correction rather than interpreting a giant dispatcher.
+     */
+    private static final class SceneTargets {
+        final int scene,w,h,strength,navyReach,sheenReach;
+        final int[] source,mapped;
+        final Panel panel;
+        final float amberDepth;
+        final boolean detailedCharcoal,lowKeyViolet,pastelRose,spectralGold,warmGold;
+        SceneTargets(int scene,int w,int h,int strength,int navyReach,int sheenReach,int[] source,int[] mapped,Panel panel,
+            float amberDepth,boolean detailedCharcoal,boolean lowKeyViolet,boolean pastelRose,boolean spectralGold,boolean warmGold){
+            this.scene=scene;this.w=w;this.h=h;this.strength=strength;this.navyReach=navyReach;this.sheenReach=sheenReach;
+            this.source=source;this.mapped=mapped;this.panel=panel;this.amberDepth=amberDepth;
+            this.detailedCharcoal=detailedCharcoal;this.lowKeyViolet=lowKeyViolet;this.pastelRose=pastelRose;this.spectralGold=spectralGold;this.warmGold=warmGold;
+        }
+        void apply(int i){
+            switch(scene){
+                case SageScene.DEEP_OCEAN -> { targetDeepOceanCyan(i); targetDeepOceanDepth(i); }
+                case SageScene.CRIMSON_SPACE -> targetCrimsonSpace(i);
+                case SageScene.BLOSSOM_GARDEN -> targetBlossomGarden(i);
+                case SageScene.SUNLIT_LIBRARY -> targetSunlitLibrary(i);
+                case SageScene.BACKLIT_ARMOUR -> targetBacklitArmour(i);
+                case SageScene.WILDFLOWER_FOREST -> targetWildflowerForest(i);
+                case SageScene.COOL_SUNRISE -> targetCoolSunrise(i);
+                case SageScene.SNOW_WATERCOLOR -> targetSnowWatercolor(i);
+                case SageScene.RAIN_HYDRANGEA -> targetRainHydrangea(i);
+                case SageScene.MUTED_ARMOUR -> targetMutedArmour(i);
+                case SageScene.CEL_GREEN_LANDSCAPE -> targetCelGreenLandscape(i);
+                case SageScene.DESERT_LIGHT -> targetDesertLight(i);
+                case SageScene.SPECTRAL_PRISM -> targetSpectralPrism(i);
+                case SageScene.NIGHT_LANTERN -> targetNightLantern(i);
+                case SageScene.AMBER_CHARCOAL -> targetAmberCharcoal(i);
+                case SageScene.OLIVE_CHARCOAL -> targetOliveCharcoal(i);
+                case SageScene.FIRELIGHT_VIGNETTE -> targetFirelightVignette(i);
+                case SageScene.LAVENDER_BLOOM -> targetLavenderBloom(i);
+                case SageScene.SKY_CREW -> targetSkyCrew(i);
+                case SageScene.WINTER_CRIMSON -> targetWinterCrimson(i);
+                case SageScene.DUAL_LIGHT_ROOM -> targetDualLightRoom(i);
+                case SageScene.PARCHMENT_ART -> targetParchmentArt(i);
+                case SageScene.FESTIVAL_VIOLET -> targetFestivalViolet(i);
+                case SageScene.GOLD_CHARCOAL -> targetGoldCharcoal(i);
+                case SageScene.COASTAL_PORTRAIT -> targetCoastalPortrait(i);
+                case SageScene.FIRE_DUSK -> targetFireDusk(i);
+                case SageScene.SOLAR_EMBERS -> { targetFireDusk(i); targetSolarEmbers(i); }
+                case SageScene.NAVY_DUSK -> targetNavyDusk(i);
+                default -> {}
+            }
+        }
+        // Extend the modest shared cyan correction only in the
+        // diagnosed underwater scene. A globally stronger lift
+        // was rejected by the flat-sky streak regression.
+        private void targetDeepOceanCyan(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
+            float y=(54*r+183*g+19*b)/256f;
+            int span=Cartoon.spread(r,g,b);
+            float m=ramp((g-r-4)/12f)*ramp((b-r-8)/15f)*ramp((35-(b-g))/16f)
+                *ramp((y-132)/25f)*ramp((255-y)/19f)*ramp((105-span)/30f)*strength/100f;
+            int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
+            int extra=Math.round(5*m);
+            if(extra>0)mapped[i]=Ultra.rgb(R,Render.clip(G+extra),Render.clip(B+extra));
+        }
+
+        private void targetDeepOceanDepth(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
+            int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
+            float l=Quality.luma(c),Y=(54*R+183*G+19*B)/256f;
+            float mask=ramp((b-r-20)/24f)*ramp((b-g-8)/17f)*ramp((g-r+3)/12f)*ramp((l-5)/16f)*ramp((90-l)/25f);
+            float anchorL=(54*panel.component(4,0)+183*panel.component(4,1)+19*panel.component(4,2))/256f;
+            float f=Math.max(0,Math.min(1,Y/Math.max(1,anchorL)));
+            float m=.65f*mask*strength/100;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R+(panel.component(4,0)*f-R)*m)),
+                Render.clip(Math.round(G+(panel.component(4,1)*f-G)*m)),
+                Render.clip(Math.round(B+(panel.component(4,2)*f-B)*m)));
+        }
+
+        // Crimson overlays need local tonal separation, while cool
+        // nearly neutral starlight must not become mottled olive.
+        // Keep both masks source-referred, feathered and strength-aware.
+        private void targetCrimsonSpace(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float l=Quality.luma(c),power=strength/100f;
+            float neu=ramp((27-Cartoon.spread(r,g,b))/14f)*ramp((48-l)/18f)
+                *ramp((l-5)/12f)*ramp((b-g+1)/8f)*ramp((b-r+1)/8f)*7*power;
+            float redDelta=16*power*ramp((r-g-38)/40f)*ramp((r-b-30)/30f)*ramp((l-22)/18f)
+                *ramp((178-l)/28f)*Math.max(-1,Math.min(1,(l-75)/28f));
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-neu+redDelta)),
+                Render.clip(Math.round(G-3*neu+redDelta)),Render.clip(Math.round(B+3*neu+redDelta)));
+        }
+
+        // Lift high-key warm reflections, but do not wash out mint water.
+        private void targetBlossomGarden(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
+            float y=Quality.luma(c),power=strength/100f;
+            float p=ramp((r-g-10)/22f)*ramp((b-g-1)/11f)*ramp((y-112)/35f)*ramp((247-y)/22f)*ramp((130-span)/30f)*2*power;
+            float m=ramp((g-r-8)/14f)*ramp((b-r-7)/15f)*ramp((30-(g-b))/14f)*ramp((y-120)/25f)*ramp((242-y)/25f)*ramp((125-span)/30f)*power;
+            float v=ramp((b-r-10)/17f)*ramp((b-g-10)/18f)*ramp((y-75)/25f)*ramp((200-y)/30f)*ramp((115-span)/35f)*2*power;
+            float coolGuard=1-.85f*ramp((g-r-5)/14f)*ramp((b-r-5)/13f);
+            float bright=ramp((y-158)/25f)*ramp((250-y)/18f)*ramp((span-5)/10f)*ramp((135-span)/30f)*20*power*coolGuard;
+            float red=ramp((r-g-35)/25f)*ramp((r-b-30)/25f)*ramp((y-45)/20f)*ramp((175-y)/20f)*Math.max(-1,Math.min(1,(y-110)/30f))*8*power;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R+3*v-2*m+bright+red)),Render.clip(Math.round(G+4*p+5*m+bright+red)),Render.clip(Math.round(B+8*p+8*m+5*v+bright+red)));
+        }
+
+        // Warm sunlit interiors need deep brown shadows, not a
+        // uniformly orange foreground. Keep saturated blue cloth
+        // and gold highlights separate with source-based masks.
+        private void targetSunlitLibrary(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
+            float y=Quality.luma(c),power=strength/100f;
+            float o=ramp((r-g-28)/22f)*ramp((g-b-15)/16f)*ramp((y-70)/25f)*ramp((225-y)/28f)*ramp((230-span)/35f)*2*power;
+            float v=ramp((r-g-10)/20f)*ramp((g-b+4)/12f)*ramp((y-5)/15f)*ramp((105-y)/25f)*ramp((170-span)/35f)*14*power;
+            float m=ramp((b-r-25)/22f)*ramp((b-g-8)/15f)*ramp((g-r+5)/12f)*ramp((y-15)/20f)*ramp((165-y)/30f)*2*power;
+            float gold=ramp((r-g-10)/15f)*ramp((78-(r-g))/20f)*ramp((g-b-15)/17f)*ramp((y-100)/25f)*ramp((235-y)/25f)*ramp((130-span)/30f)*3*power;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R+o-v-2*m+gold)),Render.clip(Math.round(G+5*o-v-3*m+2*gold)),Render.clip(Math.round(B+2*o-v+6*m+gold)));
+        }
+
+        // Backlit figures and steel-blue cloud shadows need tonal separation.
+        private void targetBacklitArmour(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
+            float y=Quality.luma(c),power=strength/100f;
+            float cool=ramp((b-r+2)/13f)*ramp((b-g+2)/12f)*ramp((y-7)/20f)*ramp((165-y)/40f)*ramp((150-span)/30f)*power;
+            float rose=ramp((r-g-5)/18f)*ramp((b-g)/10f)*ramp((y-45)/30f)*ramp((185-y)/30f)*power;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-6*cool+rose)),Render.clip(Math.round(G-9*cool-2*rose)),Render.clip(Math.round(B-6*cool+4*rose)));
+        }
+
+        // Preserve the contrast of shaded foliage against flowers and
+        // sunlit leaves. Keep source hue and luminance masks feathered.
+        private void targetWildflowerForest(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
+            float y=Quality.luma(c),power=strength/100f;
+            float shade=ramp((g-r+2)/12f)*ramp((y-5)/15f)*ramp((95-y)/25f)*power;
+            float leaf=ramp((g-r-1)/10f)*ramp((r-b-5)/15f)*ramp((g-b-10)/15f)*ramp((y-30)/30f)*ramp((180-y)/30f)*power;
+            float contrast=Math.max(-1,Math.min(1,(y-102)/32f))*leaf;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-10*shade+7*contrast+3*leaf)),Render.clip(Math.round(G-14*shade+7*contrast)),Render.clip(Math.round(B-10*shade+7*contrast-2*leaf)));
+        }
+
+        // Bright cool sunrise, dark navy cloth, and violet architecture.
+        private void targetCoolSunrise(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
+            float y=Quality.luma(c),power=strength/100f;
+            float sky=ramp((g-r-3)/15f)*ramp((b-g-4)/12f)*ramp((y-105)/30f)*ramp((230-y)/25f)*ramp((140-span)/30f)*power;
+            float violet=ramp((r-g-1)/12f)*ramp((b-g-2)/14f)*ramp((y-45)/28f)*ramp((190-y)/25f)*power;
+            float navy=ramp((b-r-6)/16f)*ramp((b-g-6)/14f)*ramp((y-12)/20f)*ramp((105-y)/30f)*power;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-4*sky+5*violet-5*navy)),Render.clip(Math.round(G-5*sky-4*violet-7*navy)),Render.clip(Math.round(B-2*sky+4*violet-3*navy)));
+        }
+
+        // High-key watercolor snow should retain its delicate blue
+        // washes and paper texture rather than a flat cyan field.
+        private void targetSnowWatercolor(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float blue=ramp((b-r-6)/16f)*ramp((b-g-3)/12f)*ramp((y-85)/25f)*ramp((225-y)/25f)*ramp((85-span)/24f)*power;
+            float sun=ramp((r-b-6)/12f)*ramp((g-b-6)/12f)*ramp((y-150)/25f)*ramp((245-y)/20f)*ramp((70-span)/20f)*power;
+            float contrast=Math.max(-1,Math.min(1,(y-150)/28f))*blue;
+            int x=i%w,yy=i/w,reach=navyReach;
+            float relief=0;
+            if(x>=reach&&x<w-reach&&yy>=reach&&yy<h-reach){
+                float local=(Quality.luma(source[i-reach])+Quality.luma(source[i+reach])+Quality.luma(source[i-reach*w])+Quality.luma(source[i+reach*w]))*.25f;
+                relief=Math.max(-12,Math.min(12,y-local))*blue*1.1f;
+            }
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-4*blue+9*contrast+3*sun+relief)),Render.clip(Math.round(G-16*blue+9*contrast-3*sun+relief)),Render.clip(Math.round(B-3*blue+9*contrast-5*sun+relief)));
+        }
+
+        // Rain-washed cyan foliage and violet petals need separate
+        // gamut compression rather than one blue/rose mixture.
+        private void targetRainHydrangea(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float violet=ramp((b-r-8)/22f)*ramp((b-g-18)/25f)*ramp((r-g-2)/12f)*ramp((y-45)/20f)*ramp((220-y)/30f)*power;
+            float cyan=ramp((g-r-15)/22f)*ramp((b-r-18)/23f)*ramp((y-45)/25f)*ramp((220-y)/30f)*power;
+            float navy=ramp((b-r-6)/18f)*ramp((b-g-4)/16f)*ramp((y-8)/18f)*ramp((105-y)/25f)*power;
+            float pink=ramp((r-g-5)/16f)*ramp((b-g-3)/14f)*ramp((y-135)/25f)*ramp((245-y)/20f)*power;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-12*violet-5*cyan-6*navy+2*pink)),Render.clip(Math.round(G+2*violet+7*cyan-8*navy+3*pink)),Render.clip(Math.round(B+14*violet-2*cyan-5*navy+9*pink)));
+        }
+
+        // Muted violet and steel-blue artwork: reduce the washed-out
+        // midtone target, preserve violet/blue separation and restrain
+        // excess red on warm skin. No vendor table entries are used.
+        private void targetMutedArmour(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float mid=ramp((y-12)/24f)*ramp((221-y)/35f)*power;
+            float cool=ramp((b-r+3)/16f)*ramp((b-g+3)/14f)*ramp((y-12)/22f)*ramp((190-y)/35f)*power;
+            float violet=ramp((r-g+1)/12f)*ramp((b-g-1)/13f)*ramp((y-15)/23f)*ramp((193-y)/35f)*power;
+            float skin=ramp((r-g-5)/18f)*ramp((g-b+8)/12f)*ramp((y-55)/25f)*ramp((205-y)/35f)*power;
+            float dark=8*mid;
+            float vg=5*violet;
+            float cg=4*cool;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-dark+vg-4*skin)),Render.clip(Math.round(G-dark-vg-cg)),Render.clip(Math.round(B-dark+vg+cg)));
+        }
+
+        // Preserve spring-green fields with a locally warmer calibrated
+        // yellow/green mix. Do not alter blue sky, neutral cloud or genuine
+        // deep green leaves. The bounded correction fades at hue edges.
+        private void targetCelGreenLandscape(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float field=ramp((g-r-7)/15f)*ramp((r-b-17)/24f)*ramp((g-b-35)/25f)*ramp((y-75)/30f)*power;
+            float f=36*field;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R+f)),Render.clip(Math.round(G+f)),Render.clip(Math.round(B-f)));
+        }
+
+        // Bright sandstone and peach clouds: retain warm highlights,
+        // separate mauve middle tones, and recover source-referred cool
+        // shadow colour without shifting the bright blue sky.
+        private void targetDesertLight(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float gold=ramp((r-g-4)/18f)*ramp((g-b-6)/18f)*ramp((y-133)/26f)*ramp((255-y)/15f)*power;
+            float mauve=ramp((r-g-4)/14f)*ramp((b-g-2)/14f)*ramp((y-60)/25f)*ramp((200-y)/30f)*power;
+            float dark=ramp((y-3)/16f)*ramp((100-y)/28f)*ramp((b-r-4)/16f)*ramp((b-g+1)/12f)*ramp((r-g+8)/12f)*power;
+            float teal=ramp((g-r-5)/14f)*ramp((b-r-7)/18f)*ramp((y-12)/20f)*ramp((95-y)/22f)*power;
+            float f=3*gold,v=12*mauve,d=8*dark,z=10*teal;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R+f-.2f*v-.4f*d+.2f*z)),Render.clip(Math.round(G+f-.4f*v-1.5f*d-z)),Render.clip(Math.round(B+2*f+2*v-.4f*d+1.5f*z)));
+        }
+
+        // Bright spectral trails need more local contrast than ordinary
+        // blue shadows. Feather depth away from warm skin; separate
+        // violet, cyan, gold and skin while allowing luminous glints.
+        private void targetSpectralPrism(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
+            float y=Quality.luma(c),power=strength/100f;
+            float dark=ramp((y-6)/15f)*ramp((150-y)/36f)*power*(1-.82f*ramp((r-g-5)/18f)*ramp((r-b-6)/22f));
+            float violet=ramp((r-g-2)/16f)*ramp((b-g-5)/20f)*ramp((y-18)/25f)*ramp((195-y)/35f)*power;
+            float cyan=ramp((g-r-9)/18f)*ramp((b-r-10)/20f)*ramp((y-25)/25f)*ramp((210-y)/35f)*power;
+            float gold=ramp((r-g-7)/20f)*ramp((g-b-10)/18f)*ramp((y-95)/28f)*ramp((248-y)/23f)*power;
+            float skin=ramp((r-g-5)/15f)*ramp((r-b-6)/18f)*ramp((g-b+4)/14f)*ramp((45-g+b)/17f)*ramp((y-90)/26f)*ramp((230-y)/25f)*power;
+            float light=ramp((y-160)/35f)*ramp((250-y)/20f)*power;
+            float d=14*dark,v=8*violet,k=-5*cyan,f=4*gold,hp=30*light,z=8*skin;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-v-k+f+hp+.2f*z)),Render.clip(Math.round(G-d-v+k+f+hp+z)),Render.clip(Math.round(B-d+2*v-.4f*k+2*f+hp+z)));
+        }
+
+        // Compress only cool low-luminance targets toward calibrated black.
+        // Preserve luminous blue midtones, warm red separation and golden light.
+        private void targetNightLantern(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float shadow=0.5f*ramp((75-y)/65f)*ramp((b-r+10)/20f)*ramp((b-g+10)/20f)*power;
+            float gold=7*ramp((r-g-4)/20f)*ramp((g-b-12)/25f)*ramp((y-125)/30f)*ramp((250-y)/25f)*power;
+            float darkWarm=6*ramp((r-g-15)/25f)*ramp((r-b-15)/25f)*ramp((105-y)/45f)*power;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R+(panel.component(0,0)-R)*shadow+gold-darkWarm)),Render.clip(Math.round(G+(panel.component(0,1)-G)*shadow+gold-darkWarm)),Render.clip(Math.round(B+(panel.component(0,2)-B)*shadow+.5f*gold-darkWarm)));
+        }
+
+        // Local neutral shadow depth, warm midtones, red wine fabrics
+        // and pale highlights are treated separately.
+        private void targetAmberCharcoal(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f,span=Cartoon.spread(r,g,b);
+            float deep=ramp((y-5)/16f)*ramp((110-y)/35f)*ramp((48-span)/20f)*power*amberDepth;
+            if(detailedCharcoal){
+                // Recover low-chroma folds and small specular seams while
+                // retaining the calibrated deep-black floor. Scale the
+                // neighbourhood with panel width for stable previews.
+                int x=i%w,yy=i/w,rad=sheenReach;float gap=0;
+                if(x>=rad&&x<w-rad&&yy>=rad&&yy<h-rad){
+                    gap=Math.max(Math.max(Math.abs(y-Quality.luma(source[i-rad])),Math.abs(y-Quality.luma(source[i+rad]))),
+                        Math.max(Math.abs(y-Quality.luma(source[i-rad*w])),Math.abs(y-Quality.luma(source[i+rad*w]))));
+                }
+                float relief=(4+12*ramp((gap-3)/14f))*ramp((y-18)/20f)*ramp((95-y)/35f)*ramp((45-span)/20f)*power;
+                deep=Math.max(0,deep-relief);
+            }
+            float brown=ramp((r-g-7)/18f)*ramp((g-b-3)/12f)*ramp((y-40)/22f)*ramp((124-y)/28f)*power*5;
+            float wine=ramp((r-g-15)/20f)*ramp((b-g-1)/9f)*ramp((y-16)/16f)*ramp((140-y)/28f)*power*10;
+            float gold=ramp((r-g-5)/15f)*ramp((g-b-12)/18f)*ramp((y-143)/30f)*ramp((250-y)/20f)*power*9;
+            float silver=ramp((r-g-1)/8f)*ramp((b-g-1)/8f)*ramp((40-Math.abs(r-b))/16f)*ramp((y-100)/30f)*ramp((245-y)/25f)*power*7;
+            float skin=ramp((r-g-7)/12f)*ramp((g-b-3)/10f)*ramp((y-100)/35f)*ramp((242-y)/25f)*ramp((80-span)/25f)*power*6;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-deep-brown-.35f*wine+gold+silver+skin)),Render.clip(Math.round(G-deep-brown-wine+gold+silver+skin)),Render.clip(Math.round(B-deep-brown-.7f*wine+.65f*gold+silver+skin)));
+        }
+
+        // Muted olive and lilac mids retain their separation; deepen
+        // genuinely neutral charcoal without forcing a warm shadow mix.
+        private void targetOliveCharcoal(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f,span=Cartoon.spread(r,g,b);
+            float deep=ramp((y-5)/16f)*ramp((105-y)/30f)*ramp((48-span)/20f)*power*18;
+            float olive=ramp((18-Math.abs(r-g))/10f)*ramp((g-b-3)/10f)*ramp((r-b-2)/10f)*ramp((y-60)/25f)*ramp((240-y)/25f)*ramp((65-span)/20f)*power*14;
+            float lilac=ramp((r-g-1)/8f)*ramp((b-g-1)/8f)*ramp((40-Math.abs(r-b))/15f)*ramp((y-90)/25f)*ramp((244-y)/25f)*power*10;
+            float skin=ramp((r-g-7)/12f)*ramp((g-b-3)/10f)*ramp((y-100)/35f)*ramp((242-y)/25f)*ramp((80-span)/25f)*power*9;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-deep+olive+skin+lilac)),Render.clip(Math.round(G-deep+olive+skin+lilac)),Render.clip(Math.round(B-deep+olive*.65f+skin+lilac)));
+        }
+
+        // The local source hue guards separate fire and teal without
+        // forcing the whole illustration into a warm ink mixture.
+        private void targetFirelightVignette(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float d=ramp((y-5)/12f)*ramp((120-y)/34f)*power*12;
+            float teal=ramp((g-r-5)/15f)*ramp((b-r-5)/15f)*ramp((y-50)/30f)*ramp((230-y)/25f)*power*8;
+            float hi=ramp((y-150)/35f)*ramp((250-y)/20f)*power*8;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-teal+hi)),Render.clip(Math.round(G-d+.5f*teal+hi)),Render.clip(Math.round(B-d+teal+hi)));
+        }
+
+        // In the cool-violet family the independent LUT overstates
+        // warm red in lavender. Relax that bias toward the blue pigment
+        // on a feathered source-hue mask, retaining ordinary Anime
+        // preparation and the calibrated diffusion residual.
+        private void targetLavenderBloom(int i){
+            mapped[i]=lavenderTarget(source[i],mapped[i],strength);
+        }
+
+        private void targetSkyCrew(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float dark=16*ramp((y-5)/15f)*ramp((140-y)/36f)*power*(1-.8f*ramp((r-g-6)/20f)*ramp((r-b-6)/20f));
+            float blue=24*ramp((b-r-12)/22f)*ramp((b-g-6)/15f)*ramp((g-r+2)/12f)*ramp((y-55)/30f)*ramp((224-y)/28f)*power;
+            float chroma=16*ramp((b-r-12)/22f)*ramp((b-g-6)/15f)*ramp((g-r+2)/12f)*ramp((y-55)/30f)*ramp((224-y)/28f)*power;
+            float violet=12*ramp((r-g-3)/17f)*ramp((b-g-4)/18f)*ramp((y-55)/25f)*ramp((242-y)/25f)*power;
+            float high=24*ramp((y-160)/35f)*ramp((250-y)/20f)*power;
+            float skin=8*ramp((r-g-4)/18f)*ramp((r-b-5)/20f)*ramp((g-b+5)/16f)*ramp((42-g+b)/18f)*ramp((y-95)/27f)*ramp((240-y)/25f)*power;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-dark+.7f*blue-.3f*violet+high+.2f*skin-.35f*chroma)),Render.clip(Math.round(G-dark+.8f*blue-.5f*violet+high+skin-.4f*chroma)),Render.clip(Math.round(B-dark+1.3f*blue+1.8f*violet+high+skin+1.1f*chroma)));
+        }
+
+        // Warm winter illumination with crimson fabric, blush, lavender
+        // hair and charcoal/leather: lower shadow lightness without
+        // tinting the neutral folds. Preserve the existing red recipe.
+        private void targetWinterCrimson(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float dark=16*ramp((y-5)/13f)*ramp((135-y)/35f)*power*(1-.6f*ramp((r-g-20)/25f)*ramp((r-b-15)/25f));
+            float violet=12*ramp((r-g-4)/17f)*ramp((b-g-4)/18f)*ramp((y-60)/25f)*ramp((240-y)/25f)*power;
+            float high=14*ramp((y-155)/30f)*ramp((250-y)/18f)*power;
+            float blush=8*ramp((r-g-16)/18f)*ramp((r-b-4)/15f)*ramp((92-r+b)/22f)*ramp((y-138)/25f)*ramp((245-y)/25f)*power;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-dark-.3f*violet+high+blush)),Render.clip(Math.round(G-dark-.5f*violet+high-.9f*blush)),Render.clip(Math.round(B-dark+1.8f*violet+high+.2f*blush)));
+        }
+
+        // Mixed daylight and blue-lit shadows need independent local
+        // targets. Retain a luminous fabric/wood range and foliage, then
+        // use the source-referred navy and cyan fractional ink pass.
+        private void targetDualLightRoom(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
+            float y=Quality.luma(c),power=strength/100f;
+            float d=18*ramp((y-4)/16f)*ramp((125-y)/35f)*power;
+            float n=10*ramp((b-r-5)/18f)*ramp((b-g-4)/15f)*ramp((y-6)/16f)*ramp((165-y)/35f)*power;
+            float field=18*ramp((g-r-5)/16f)*ramp((g-b-10)/22f)*ramp((y-65)/32f)*ramp((225-y)/25f)*power;
+            float high=30*ramp((y-120)/32f)*ramp((249-y)/20f)*ramp((75-span)/25f)*power;
+            // Violet haze needs a little less neutral highlight lift:
+            // keep rose/blue pigments instead of forcing paper white.
+            if(lowKeyViolet)high*=1-.75f*ramp((r-g-2)/13f)*ramp((b-g-5)/16f)*ramp((y-120)/30f);
+            // Preserve pastel rose and lilac highlights by feathering
+            // their neutral lift, leaving skin and white paper intact.
+            if(pastelRose)high*=1-.6f*ramp((r-g-3)/15f)*ramp((b-g-3)/15f)*ramp((y-120)/30f);
+            // Source-referred, feathered warm/cool target adjustments.
+            // Leave existing mixed-light and mist recipes bit-identical.
+            float gold= spectralGold?12*ramp((r-g-5)/18f)*ramp((g-b-12)/18f)*ramp((y-125)/27f)*ramp((247-y)/22f)*power:0;
+            float azure= spectralGold?12*ramp((b-r-10)/20f)*ramp((b-g-5)/16f)*ramp((y-85)/30f)*ramp((245-y)/30f)*power:0;
+            // Warm illumination and gold fabric often need slightly
+            // more yellow than the general spectral recipe. Feather
+            // by source hue and lightness to keep red cloth and neutral
+            // paper unchanged, rather than warming the entire scene.
+            float golden=warmGold?6*ramp((r-g-5)/16f)*ramp((g-b-12)/20f)*ramp((y-85)/32f)*ramp((249-y)/24f)*power:0;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-.7f*n+field+high+.45f*gold-.45f*azure+.2f*golden)),Render.clip(Math.round(G-d-.45f*n+field+high+gold+.2f*azure+golden)),Render.clip(Math.round(B-d+1.5f*n-field+high+.4f*gold+azure-.65f*golden)));
+        }
+
+        // Warm paper artwork: recover shadow depth and separate cool
+        // pigments while leaving the warm midtone recipe intact.
+        private void targetParchmentArt(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float d=16*ramp((y-5)/12f)*ramp((145-y)/36f)*power;
+            float teal=6*ramp((g-r-4)/14f)*ramp((b-r-4)/16f)*ramp((y-24)/25f)*ramp((170-y)/35f)*power;
+            float high=12*ramp((y-170)/35f)*ramp((250-y)/20f)*power;
+            float n=16*ramp((b-r-5)/16f)*ramp((b-g-5)/16f)*ramp((y-5)/14f)*ramp((100-y)/30f)*power;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-.5f*teal+high-.25f*n)),Render.clip(Math.round(G-d-teal+high-.5f*n)),Render.clip(Math.round(B-d+teal+high+n)));
+        }
+
+        // Preserve luminous glints and skin detail, deepen cool shadows,
+        // then use local opponent mixtures for violet and cyan.
+        private void targetFestivalViolet(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float navy=ramp((b-r-7)/18f)*ramp((b-g-5)/15f)*ramp((y-5)/20f)*ramp((120-y)/32f)*power;
+            float dark=ramp((y-5)/15f)*ramp((125-y)/32f)*power;
+            float cyan=ramp((g-r-12)/22f)*ramp((b-r-16)/22f)*ramp((y-65)/32f)*ramp((248-y)/25f)*power;
+            float light=ramp((y-155)/30f)*ramp((250-y)/20f)*power;
+            float skin=ramp((r-g-4)/18f)*ramp((r-b-5)/17f)*ramp((g-b+7)/14f)*ramp((y-95)/30f)*ramp((245-y)/24f)*power;
+            float d=18*dark,cg=8*cyan,hp=30*light,z=12*skin;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d-.5f*cg+hp+.3f*z)),Render.clip(Math.round(G-d+cg+hp+z)),Render.clip(Math.round(B-d+cg+hp+z+2*navy)));
+        }
+
+        // Bright golden clothing and subtle blush should stay separate
+        // from near-neutral dark cloth. Correct source-local targets,
+        // with the charcoal fractional mixture handling dark interiors.
+        private void targetGoldCharcoal(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float dark=ramp((y-5)/15f)*ramp((132-y)/30f)*ramp((40-span)/20f)*power;
+            float gold=ramp((r-b-12)/23f)*ramp((g-b-9)/20f)*ramp((y-120)/30f)*ramp((250-y)/20f)*power;
+            float skin=ramp((r-g-4)/15f)*ramp((r-b-8)/20f)*ramp((g-b+8)/16f)*ramp((35-g+b)/15f)*ramp((y-100)/30f)*ramp((245-y)/25f)*power;
+            float blush=ramp((r-g-21)/16f)*ramp((29-g+b)/14f)*ramp((y-135)/25f)*ramp((245-y)/25f)*power;
+            float d=10*dark,f=6*gold,z=5*skin,a=3*blush;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-d+f+z+a)),Render.clip(Math.round(G-d+f+.2f*z-.3f*a)),Render.clip(Math.round(B-d+f+z+.4f*a)));
+        }
+
+        // Small, hue-limited correction toward turquoise in medium
+        // blue-green water; avoid changing foam and warm skin.
+        private void targetCoastalPortrait(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
+            float y=(54*r+183*g+19*b)/256f;
+            float m=ramp((g-r-38)/18f)*ramp((b-g-6)/10f)*ramp((32-(b-g))/14f)
+                *ramp((y-100)/22f)*ramp((195-y)/25f)*strength/100f;
+            int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-1*m)),Render.clip(Math.round(G+6*m)),Render.clip(Math.round(B-4*m)));
+        }
+
+        // A local violet lift retains the contrast of purple snow
+        // and dark silhouettes without changing ordinary storm scenes.
+        private void targetFireDusk(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
+            float y=(54*r+183*g+19*b)/256f;
+            int span=Cartoon.spread(r,g,b),t=mapped[i];
+            float orange=ramp((r-g-35)/25f)*ramp((g-b-8)/16f)*ramp((y-55)/26f)*ramp((205-y)/36f)*ramp((220-span)/35f)*strength/100f;
+            float m=ramp((r-g-3)/12f)*ramp((b-g-8)/16f)*ramp((y-24)/22f)
+                *ramp((135-y)/30f)*ramp((135-span)/30f)*strength/100f;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round((t>>16&255)+3*m-2*orange)),Render.clip(Math.round((t>>8&255)+3*m+9*orange)),Render.clip(Math.round((t&255)+9*m+3*orange)));
+        }
+
+        // Flame-lit illustration: keep stars and gold glints brilliant
+        // while separating cool navy and violet from orange light.
+        private void targetSolarEmbers(int i){
+            int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],span=Cartoon.spread(r,g,b);
+            int R=t>>16&255,G=t>>8&255,B=t&255;
+            float y=Quality.luma(c),power=strength/100f;
+            float violet=ramp((r-g-1)/14f)*ramp((b-g-3)/15f)*ramp((y-6)/13f)*ramp((125-y)/30f)*power;
+            float navy=ramp((b-r-6)/15f)*ramp((b-g-6)/15f)*ramp((y-8)/15f)*ramp((110-y)/30f)*power;
+            float gold=ramp((r-g-6)/18f)*ramp((g-b-12)/18f)*ramp((y-125)/27f)*ramp((247-y)/22f)*power;
+            float rose=ramp((r-g-12)/20f)*ramp((b-g-3)/12f)*ramp((y-90)/25f)*ramp((210-y)/27f)*power;
+            mapped[i]=Ultra.rgb(Render.clip(Math.round(R-13*violet-6*navy+4*gold+2*rose)),Render.clip(Math.round(G-15*violet-8*navy+9*gold-3*rose)),Render.clip(Math.round(B-13*violet-5*navy+4*gold+5*rose)));
+        }
+
+        private void targetNavyDusk(int i){
+            int x=i%w,y=i/w,l=Quality.luma(source[i]);
+            float relief=0;
+            if(x>=navyReach&&x<w-navyReach&&y>=navyReach&&y<h-navyReach){
+                float local=(Quality.luma(source[i-navyReach])+Quality.luma(source[i+navyReach])+Quality.luma(source[i-navyReach*w])+Quality.luma(source[i+navyReach*w]))*.25f;
+                relief=l-local;
+            }
+            mapped[i]=NavyDusk.correct(source[i],mapped[i],panel,strength,relief);
+        }
+    }
 }
