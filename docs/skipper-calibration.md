@@ -964,3 +964,40 @@ versus Official + vendor 7.83, 7.33 and 7.58. Two independent
 controls that lack the full palette family retain their existing
 routes. These are simulated paper-palette comparisons, not
 physical measurements.
+
+### Olive hair, lilac lights and charcoal fabric
+
+An additional mixed-light portrait family covers muted olive-yellow
+hair and lilac/gray clothing with substantial genuinely neutral
+charcoal shadows and warm highlights. Unlike the more green/blue
+sage family, the olive mask allows red and green to be close
+rather than requiring green to be the dominant channel. The gate
+requires sufficient dark neutral material and excludes broad deep
+brown; this preserves the earlier wicker/basket and warm fabric
+routes. Existing scene priorities are kept, and no position, image
+identity, or object label is used.
+
+Ordinary Anime preparation remains active. A source-local feathered
+shadow correction deepens gray, navy and charcoal fabric without
+forcing them into a warm brown ink mixture. A bounded lightness
+correction lifts muted olive regions, pale lilac light and warm skin
+independently. Pure calibrated serpentine Floyd–Steinberg is used
+instead of the approximate blend and broad green screen; the generic
+warm shadow lift is omitted and the protected-shadow paper guard
+remains active. A stronger depth correction was rejected because
+it reduced composite fidelity, and the lightness correction was
+selected using varied warm and cool lighting.
+
+Nine supplied portraits independently composed in daytime and
+nighttime settings improve overall average composite fidelity and
+smoothness, with zero measured paper-white dots in source deep
+shadows. Across their source masks, mean Lab error for olive hair
+falls 5.57 → 2.91 (Official + vendor 7.96), charcoal 12.09 → 6.16
+(Official 11.44), skin 6.88 → 5.22 (Official 9.72), lilac
+5.90 → 4.81 (Official 8.23), and warm blush 6.63 → 5.44
+(Official 8.85). Masked fine-scale charcoal luma grain falls
+2.75 → 1.87 (Official 2.67). Four independent illustrations lacking
+the full palette combination retain their prior routes; earlier
+basket and night portrait controls also retain theirs. Results are
+simulated paper-palette comparisons rather than physical panel
+measurements.
