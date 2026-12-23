@@ -319,3 +319,23 @@ white counts remain 0, decline 188 → 126, and decline 1 → 0. In the
 scarlet woodland the strict flat sample is small (3,267 pixels), so the
 whole-image coarse measure is also reported. These are simulated
 reflective-palette comparisons, not physical measurements.
+
+
+### High-key mixed cool and golden daylight
+
+Broad pale neutral fields, blue material and gold accents can fall outside
+the existing snow and sage profiles. A late palette-only selection reuses
+the mixed-light diffuser, retaining up to 70% of the original calibrated
+target in pale regions and up to 30% in skin-like warm highlights. Blend
+Floyd–Steinberg with the existing approximate kernel only in locally
+flat, pale regions; no new screen or noise is introduced.
+
+Native simulations of two independent winter illustrations show reduced
+blurred Lab error: winter illustration 11.532 → 10.066 (landscape framing
+10.956 → 9.529), coat portrait 11.342 → 9.202. Flat coarse residual
+(sigma 2–8) falls 2.339 → 2.299, 2.473 → 2.398, and 1.819 → 1.697;
+whole-image coarse residual falls 4.157 → 3.658, 4.091 → 3.640, and
+2.890 → 2.443. Dark-source white pixels fall to zero. Official vendor
+remains smoother on the measured flat surfaces, while Skipper retains more
+accurate overall simulated colour. Three differently composed controls
+retain existing outputs. Simulated paper palette, not physical panel data.

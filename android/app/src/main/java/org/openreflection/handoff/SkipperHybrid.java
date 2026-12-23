@@ -33,6 +33,17 @@ final class SkipperHybrid {
         return Ultra.rgb(Render.clip(Math.round(R+red+.5f*gold-.3f*dark)),Render.clip(Math.round(G-.55f*red+gold-dark)),Render.clip(Math.round(B-.55f*red-.7f*gold-dark)));
     }
 
+    // Preserve the ordinary calibrated target in delicate pale and skin
+    // transitions, without blurring image detail or changing pure pigment IDs.
+    static int retainHighKeyTarget(int c,int original,int t){
+        int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);
+        float pale=.7f*ramp((55-span)/35f)*ramp((l-145)/35f);
+        float skin=.3f*ramp((r-g-5)/10f)*ramp((40-(r-g))/10f)*ramp((g-b+3)/12f)*ramp((40-(g-b))/14f)*ramp((l-125)/35f);
+        float m=Math.max(pale,skin);
+        if(m<=0)return t;
+        return Ultra.rgb(Render.clip(Math.round((t>>16&255)*(1-m)+(original>>16&255)*m)),Render.clip(Math.round((t>>8&255)*(1-m)+(original>>8&255)*m)),Render.clip(Math.round((t&255)*(1-m)+(original&255)*m)));
+    }
+
     static int lavenderTarget(int c,int t,int strength){
         int r=c>>16&255,g=c>>8&255,b=c&255,R=t>>16&255,G=t>>8&255,B=t&255;
         float y=Quality.luma(c),p=strength/100f;
@@ -64,6 +75,8 @@ final class SkipperHybrid {
         return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,diffusedLight,sageScene,false);
     }
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene,boolean allowSageHair){
+        boolean highKeyMixed=sageScene==SageScene.HIGH_KEY_MIXED;
+        if(highKeyMixed)sageScene=SageScene.DUAL_LIGHT_ROOM;
         boolean vividWarm=sageScene==SageScene.VIVID_WARM||sageScene==SageScene.VIVID_WARM_CHARCOAL;
         if(sageScene==SageScene.VIVID_WARM_CHARCOAL)sageScene=SageScene.AMBER_CHARCOAL;
         else if(sageScene==SageScene.VIVID_WARM)sageScene=SageScene.NONE;
@@ -137,12 +150,13 @@ final class SkipperHybrid {
                 if((diffusedLight||mapScene==SageScene.WARM_LIGHT||mapScene==SageScene.CHARCOAL)&&Quality.luma(source[i])>=247&&
                     Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
                 mapped[i]=panel.linearCameraTarget(source[i]);
-                int originalTarget=brightSageMaterial||warmGoldEnsemble?mapped[i]:0;
+                int originalTarget=brightSageMaterial||warmGoldEnsemble||highKeyMixed?mapped[i]:0;
                 sceneTargets.apply(i);
                 if(vividWarm)mapped[i]=vividWarmTarget(source[i],mapped[i],strength);
                 if(brightSageMaterial)retainSageTarget(source[i],originalTarget,mapped,i);
                 if(warmGoldEnsemble)retainMixedLightTarget(source[i],originalTarget,mapped,i);
                 if(magentaNight)correctMagentaNight(source,mapped,i,strength);
+                if(highKeyMixed)mapped[i]=retainHighKeyTarget(source[i],originalTarget,mapped[i]);
 
                 // The shared Skipper grid now includes muted-sage tone recovery.
                 // Retain only half of the residual scene-specific lift in the
@@ -278,6 +292,14 @@ final class SkipperHybrid {
                 for(int k=0;k<3;k++)error[k]=rgb[k]-panel.component(ink,k);
                 blend+=(1-blend)*mintMask;
                 if(noBlend)blend=0;
+                if(highKeyMixed&&x>=5&&x+5<w&&y>=5&&y+5<h){
+                    int sr=s>>16&255,sg=s>>8&255,sb=s&255,sl=Quality.luma(s);
+                    float mask=ramp((65-Cartoon.spread(sr,sg,sb))/40f)*ramp((sl-120)/40f)*ramp((247-sl)/22f);
+                    if(mask>0){
+                        int gap=Math.max(Math.max(RegionalDetail.gap(s,source[i-1]),RegionalDetail.gap(s,source[i+1])),Math.max(RegionalDetail.gap(s,source[i-w]),RegionalDetail.gap(s,source[i+w])));
+                        blend=.6f*ramp((35-gap)/22f)*mask;
+                    }
+                }
                 if(warmSage)blend*=1-SageHairInk.localMask(s);
                 float base=1-blend;
                 for(int n=0;n<4;n++){
