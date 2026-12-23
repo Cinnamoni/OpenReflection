@@ -258,3 +258,25 @@ prismatic route gives even lower correlation in the first scene, but with
 poorer sky color; the richer mix is the fidelity/grain compromise.
 Dark source white pixels fell 192 → 1 and 1 → 0. These are simulated
 reflective-palette comparisons, not physical-panel measurements.
+
+
+### Warm gold under wider ensemble framing
+
+Wide crops of warm, gold-lit illustrations can contain enough dark blue
+and teal clothing to fall outside the established warm-gold selection.
+A broader source-palette envelope applies only to otherwise unclassified
+images or to firelight scenes with a warm-gold majority; earlier
+warm-gold, high-key and red-dominant recipes keep precedence.
+
+The new route reuses the existing calibrated warm-gold diffuser and
+feathers back a portion of the original target in cool low-chroma
+highlights and strong golden illumination. This reduces coarse
+highlight clusters while preserving the improved shadow and clothing
+separation. Native landscape-oriented simulations of three independent
+festival illustrations improve whole-image blurred Lab error:
+9.952 → 6.028, 9.481 → 8.292, and 11.548 → 10.698. Flat-region
+coarse error fell 2.933 → 2.399 and 3.057 → 2.929, and was stable
+3.202 → 3.202 in the third illustration. The detailed-art flat mask is
+relaxed to ensure sufficient samples; the metric is a simulated
+multiscale error, not a physical panel measurement. Portrait crops keep
+their established selection when their palette already qualifies.
