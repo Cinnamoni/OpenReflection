@@ -162,7 +162,7 @@ class _HelpVisual extends StatelessWidget{
           child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             ExcludeSemantics(child:SizedBox(height:columns==1?118:108,
               child:panel.art=='icon'?Center(child:Icon(panel.icon,color:_accentInk,size:44)):
-                CustomPaint(key:panel.art=='mosaic'?const ValueKey('help-art-mosaic'):null,
+                CustomPaint(key:panel.art=='neon-trail'?const ValueKey('help-art-neon-trail'):null,
                   painter:_HelpArt(panel.art,Theme.of(context).colorScheme)))),
             const SizedBox(height:8),
             Text(panel.label.current,textAlign:TextAlign.center,style:text.titleSmall),
@@ -322,32 +322,20 @@ class _HelpArt extends CustomPainter{
           }
         }
         break;
-      case 'mosaic':
-        // Static, generic example using the real ten-by-ten layout.
-        // Never render a private image or require an active transfer.
-        final r=portrait(size,fraction:.90);
-        c.drawRRect(rounded(r.inflate(2)),fill(colors.onSurface));
-        c.drawRect(r,fill(MosaicTilePainter.paper));
-        final gap=math.min(.55,r.width/50);
-        for(int i=0;i<100;i++){
-          final cell=MosaicPlan.cells[i],tile=MosaicPlan.tile(r,cell).deflate(gap);
-          if(i<42)c.drawRect(tile,fill(MosaicTilePainter.inks[cell]));
-          else c.drawRect(tile,line(const Color(0xff463853),.4));
+      case 'neon-trail':
+        // Static generic illustration: the art stays visible and the
+        // decorative trail travels around its outer edge. No active render.
+        final r=portrait(size,fraction:.82);
+        frame(c,r);
+        final orbit=Path()..addRRect(rounded(r.inflate(3),5));
+        final metric=orbit.computeMetrics().first;
+        final segment=metric.extractPath(metric.length*.10,metric.length*.57);
+        for(final width in [9.0,5.0,2.0]){
+          c.drawPath(segment,line(width==2?const Color(0xff61efff):
+            const Color(0xff70cfff).withOpacity(width==9 ? .16 : .36),width));
         }
-        // Two illustrative incoming butterflies. The real motion is
-        // intentionally not played in the Help illustrations.
-        for(final entry in [(r.centerLeft-const Offset(10,10),.7),
-                            (r.centerRight+const Offset(10,20),-.6)]){
-          c.save();c.translate(entry.$1.dx,entry.$1.dy);c.rotate(entry.$2);
-          for(final sign in [-1.0,1.0]){
-            c.drawPath(Path()..moveTo(0,0)..quadraticBezierTo(sign*3,-10,sign*8,-6)
-              ..quadraticBezierTo(sign*11,1,0,0)..close(),fill(const Color(0xffc9a6fb)));
-            c.drawPath(Path()..moveTo(0,0)..quadraticBezierTo(sign*10,2,sign*6,7)
-              ..quadraticBezierTo(sign*1,8,0,0)..close(),fill(const Color(0xff9575cd)));
-          }
-          c.drawLine(const Offset(0,-5),const Offset(0,5),line(const Color(0xffeadbff),1.2));
-          c.restore();
-        }
+        final tip=metric.getTangentForOffset(metric.length*.57)?.position;
+        if(tip!=null)c.drawCircle(tip,2.4,fill(const Color(0xfff4ffff)));
         break;
       case 'tap':case 'transfer':
         final h=math.min(bounds.height*.86,bounds.width*1.02),w=h*.75;

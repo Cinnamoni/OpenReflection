@@ -514,7 +514,7 @@ class _ReviewState extends State<Review>
               ],
             ]),
             const SizedBox(height: 8),
-            _OperationProgressBar(progress: reveal.animation, color: statusColor,
+            OperationProgressBar(progress: reveal.animation, color: statusColor,
                 track: _hairline),
             if (phase == TransferPhase.failed && detail != null) ...[
               const SizedBox(height: 6),
@@ -698,10 +698,9 @@ class _ReviewState extends State<Review>
                   artwork: artwork(),
                   spotlight: locked && !done,
                   animateSpotlight: animate,
-                  mosaic: OperationMosaic(
-                      key: ValueKey('transfer-mosaic-$attempt'),
-                      active: locked || celebrating, progress: reveal.animation,
-                      percent: phase == TransferPhase.confirming ? 99 : percent,
+                  frameLight: NeonFrame(
+                      key: ValueKey('transfer-neon-$attempt'),
+                      active: locked || celebrating,
                       complete: done, animate: progressMotion, lightweight: conserve,
                       onFinish: () {
                         if (mounted && celebrating) setState(() => celebrating = false);
@@ -728,7 +727,7 @@ Color get _transferSuccess => highContrast
 class _GalleryTransferStage extends StatelessWidget {
   final String? hardware;
   final Widget artwork, content, action;
-  final Widget? mosaic;
+  final Widget? frameLight;
   final bool spotlight, animateSpotlight;
   final String caption;
   const _GalleryTransferStage(
@@ -736,7 +735,7 @@ class _GalleryTransferStage extends StatelessWidget {
       required this.artwork,
       required this.content,
       required this.action,
-      this.mosaic,
+      this.frameLight,
       this.spotlight = false,
       this.animateSpotlight = true,
       this.caption = 'Final frame preview'});
@@ -780,10 +779,8 @@ class _GalleryTransferStage extends StatelessWidget {
                           child: Center(
                               child: AspectRatio(
                                   aspectRatio: .75,
-                                  child: Stack(fit: StackFit.expand, children: [
-                                    ClipRect(child: artwork),
-                                    if (mosaic != null) Positioned.fill(child: mosaic!),
-                                  ])))),
+                                  child: ClipRect(child: artwork)))),
+                      if (frameLight != null) frameLight!,
                     ]))))),
         const SizedBox(height: 8),
         Text(tr(caption),

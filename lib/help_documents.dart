@@ -39,13 +39,13 @@ const _helpGroups=<_HelpGroup>[
     _HelpGuide("transfer",_HelpText("Send and refresh the frame"),
       _HelpText("Understand NFC, Bluetooth, progress and when to send again."),Icons.nfc_outlined,[
         _HelpPanel(_HelpText("Tap NFC corner"),Icons.nfc_outlined,"tap"),
-        _HelpPanel(_HelpText("Butterfly progress mosaic"),Icons.bluetooth,"mosaic"),
+        _HelpPanel(_HelpText("Neon activity trail"),Icons.bluetooth,"neon-trail"),
         _HelpPanel(_HelpText("Wait for refresh"),Icons.check_circle_outline,"art"),
         _HelpPanel(_HelpText("Share PNG instead"),Icons.share_outlined,"icon"),
       ],[
         _HelpStep(_HelpText("Start sending"),_HelpText("Use Done/checkmark to go to the send screen. Settings opens editing preferences; Send starts the workflow. The Share button opens Android’s share sheet with the prepared PNG. Tools › Send is a shortcut from the editor. If Confirm before sending is on, confirm Send to frame.")),
         _HelpStep(_HelpText("NFC finds the frame"),_HelpText("Wait for the tap prompt. Hold the back of the phone against the NFC corner of the frame. Move away from the corner when the app tells you to, but remain nearby.")),
-        _HelpStep(_HelpText("Bluetooth transfers data"),_HelpText("Do not repeatedly tap while the frame is connecting or receiving. Each of the 100 butterfly tiles represents one percentage point of confirmed transfer progress. The animation may trail the number; the last tile waits for acceptance. Stop transfer cancels the attempt; use Retry or Send again when offered.")),
+        _HelpStep(_HelpText("Bluetooth transfers data"),_HelpText("Do not repeatedly tap while the frame is connecting or receiving. The neon trail circles the visible artwork; the separate percentage tracks confirmed transfer progress. It can pause near 99% while waiting for acceptance. Stop transfer cancels the attempt; use Retry or Send again when offered.")),
         _HelpStep(_HelpText("Wait for the physical display"),_HelpText("When the app reports that the frame is refreshing, the data has been accepted, but the physical ink still needs time. Wait for the refresh before sending again. Every new direct frame send needs a new NFC tap.")),
         _HelpStep(_HelpText("Share to another device app"),_HelpText("With Skipper or Ringlet selected, tap Share in the review toolbar instead of Send. With Other selected, Share image is the primary button. Android lets you choose another app and hands it the prepared 1200 × 1600 PNG. That app controls its own transfer; sharing is not added to Sent, and OpenReflection cannot confirm that device received it.")),
       ],_HelpText("The phone preview and progress graphics are not a guarantee that the physical panel has finished refreshing."),warning:false),
@@ -53,12 +53,12 @@ const _helpGroups=<_HelpGroup>[
   _HelpGroup(_HelpText("Edit your picture"),[
     _HelpGuide("auto",_HelpText("Auto: choose a good result"),
       _HelpText("Let the app compare several settings; decide which result you like."),Icons.auto_awesome_outlined,[
-        _HelpPanel(_HelpText("Butterfly progress mosaic"),Icons.auto_awesome_outlined,"mosaic"),
+        _HelpPanel(_HelpText("Neon activity trail"),Icons.auto_awesome_outlined,"neon-trail"),
         _HelpPanel(_HelpText("Best score"),Icons.auto_awesome_outlined,"art"),
         _HelpPanel(_HelpText("Smoothest"),Icons.blur_on,"soft"),
         _HelpPanel(_HelpText("Most vivid"),Icons.palette_outlined,"bright"),
       ],[
-        _HelpStep(_HelpText("Let Auto analyse"),_HelpText("Open a photo and tap Auto. The app analyses colours, compares profiles and ink patterns, then verifies candidates. Butterflies fill a 100-tile mosaic as work completes. Cancel Auto stops the search without contacting the frame.")),
+        _HelpStep(_HelpText("Let Auto analyse"),_HelpText("Open a photo and tap Auto. The app analyses colours, compares profiles and ink patterns, then verifies candidates. A neon trail circles the visible artwork while the separate progress bar shows completed work. Cancel Auto stops the search without contacting the frame.")),
         _HelpStep(_HelpText("Compare alternatives"),_HelpText("The result strip may offer Best score, Error diffusion, Ordered, Smoothest and Most vivid, or fewer distinct alternatives. Tap candidates to inspect their actual look. Scores are estimates, not measurements of your physical frame.")),
         _HelpStep(_HelpText("Tell Auto what matters"),_HelpText("Tools › Auto preferences lets you choose an optimisation preference and Fast, Balanced or Thorough search depth. Thorough checks more options; Fast takes less time.")),
         _HelpStep(_HelpText("Keep settings you like"),_HelpText("Use the locks in Auto preferences for framing, colour table, dithering/profile, brightness or saturation. Framing is normally locked. Unlock only the settings you want Auto to change.")),
@@ -71,7 +71,7 @@ const _helpGroups=<_HelpGroup>[
       ],[
         _HelpStep(_HelpText("Choose a profile"),_HelpText("Open Profile in Quick Edit or Looks in Pro Edit. A profile combines existing settings for a type of image. Skipper Balanced is a good general starting point; try Skipper Illustration for drawn art, Portrait for people or Landscape for scenery.")),
         _HelpStep(_HelpText("Explore the picker"),_HelpText("Tap the profile choice or its options button. The options panel contains Profile, Color table and Dithering tabs, with common adjustments. Browse the full catalogue using search or categories; hold thumbnails for descriptions.")),
-        _HelpStep(_HelpText("Try difficult scenes"),_HelpText("Skipper Balanced automatically recovers skin and shadows in cool night scenes and adapts to dark cyan and magenta scenes. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.")),
+        _HelpStep(_HelpText("Try difficult scenes"),_HelpText("Skipper Balanced automatically recovers skin and shadows in cool night scenes and adapts to dark cyan and magenta scenes. In qualifying daylight scenes it protects muted cool fabric and recovers pale sage midtones. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.")),
         _HelpStep(_HelpText("Set the default"),_HelpText("New photos start with Skipper Balanced unless you choose another Default profile in Settings › Editor & rendering. Tools › Reset restores the complete Skipper Balanced recipe and initial framing. Saved projects keep their own settings; Undo or History can recover an earlier edit.")),
       ],_HelpText("Start with Balanced and change one ingredient at a time before comparing. The visual examples illustrate style, not panel measurements."),warning:false),
     _HelpGuide("colours",_HelpText("Colour tables explained"),
@@ -310,7 +310,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpStep(_HelpText("Connection or sending stops"),_HelpText("Check Bluetooth and Nearby devices permissions. Keep the phone nearby but away from the NFC corner after detection. Stop if necessary and retry once the app is ready; do not repeatedly start overlapping sends.")),
         _HelpStep(_HelpText("Old image or colours look wrong"),_HelpText("Wait for the physical frame to finish refreshing. Try Skipper Balanced and Skipper Calibrated as a baseline, then compare other profiles and colours. Check that your frame model is correct. Real lighting and panel variation affect appearance.")),
         _HelpStep(_HelpText("App feels slow or something is missing"),_HelpText("Use Balanced previews; allow large Auto searches to finish or choose a faster search depth. Extra controls may depend on the method, Pro Edit and Advanced adjustments. Check your project or photo library tab before assuming files disappeared.")),
-        _HelpStep(_HelpText("Progress animation looks uneven"),_HelpText("The butterfly mosaic reflects completed work, and the tiles can lag slightly behind the percentage. The 100th tile waits for completion; then the tiles flip to reveal the prepared picture. If Android limits motion, the tiles may be static. If motion is choppy, long-press Auto after it finishes or the OpenReflection title on Home to open Preview timing. After a direct send, open the three-dot menu › Transfer diagnostics. If available, share the timing report and describe when the stutter occurs.")),
+        _HelpStep(_HelpText("Progress animation looks uneven"),_HelpText("The neon trail moves continuously around the visible artwork. It is an activity indicator, not a percentage or estimated finish time. Read the separate progress bar and number for completed work. The border briefly glows after success; Android motion settings may make it static. If motion is choppy, long-press Auto after it finishes or the OpenReflection title on Home to open Preview timing. After a direct send, open the three-dot menu › Transfer diagnostics. If available, share the timing report and describe when the stutter occurs.")),
         _HelpStep(_HelpText("Report a problem"),_HelpText("If the problem continues, note your phone model, Android and app versions, frame model, last status message and what you tried. Share only necessary diagnostic details and avoid personal photos or identifying device information.")),
       ],_HelpText("Do not clear the app’s storage as a first troubleshooting step; it can remove local work."),warning:true),
   ]),

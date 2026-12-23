@@ -246,8 +246,8 @@ void main() {
         tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock')));
     await tester.tap(find.text('Send to Skipper'));
     await tester.pump();
-    double fraction() => tester.widget<app.OperationMosaic>(
-        find.byType(app.OperationMosaic)).progress.value;
+    double fraction() => tester.widget<app.OperationProgressBar>(
+        find.byType(app.OperationProgressBar)).progress.value;
     final counter = find.byKey(const ValueKey('transfer-percent'));
     int displayed() => int.parse(tester.widget<Text>(counter).data!.replaceAll('%', ''));
     expect(displayed(), 0);
@@ -300,7 +300,7 @@ void main() {
         state('Your frame is refreshing.', 100, busy: false, accepted: true);
     await tester.pump(const Duration(milliseconds: 180));
     await tester.pumpAndSettle();
-    expect(fraction(), 1);
+    expect(find.byType(app.OperationProgressBar), findsNothing);
     expect(tester.widget<AnimatedOpacity>(room).opacity, 0);
     expect(tester.getRect(art), artBounds);
     expect(tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock'))),
@@ -350,8 +350,8 @@ void main() {
         await tester.pump();
       }
 
-      double fraction() => tester.widget<app.OperationMosaic>(
-          find.byType(app.OperationMosaic)).progress.value;
+      double fraction() => tester.widget<app.OperationProgressBar>(
+          find.byType(app.OperationProgressBar)).progress.value;
 
       await poll(state('Sending photo', 25));
       expect(fraction(), lessThanOrEqualTo(.25));
@@ -376,7 +376,7 @@ void main() {
       await tester.tap(find.text('Retry'));
       await tester.pump();
       expect(sends, 2);
-      expect(fraction(), 0);
+      expect(find.byType(app.OperationProgressBar), findsNothing);
       await poll(state('Waiting for the frame', 99));
       expect(find.text('Finishing transfer'), findsOneWidget);
       expect(find.text('Done'), findsNothing);
@@ -450,7 +450,7 @@ void main() {
     });
   }
   for(final conserve in [false,true]){
-  testWidgets('Transfer reserves the last tile until acceptance (conserve=$conserve)',(tester)async{
+  testWidgets('Transfer keeps circling until acceptance, then glows once (conserve=$conserve)',(tester)async{
     final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
     var current=state('Sending photo',10);
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -458,28 +458,30 @@ void main() {
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     await tester.pumpWidget(MaterialApp(home:app.Review(png,'Review photo',hardware:'skipper',conserveMotion:conserve)));
     await tester.pumpAndSettle();await tester.tap(find.text('Send to Skipper'));await tester.pump();
-    app.OperationMosaic mosaic() =>
-        tester.widget<app.OperationMosaic>(find.byType(app.OperationMosaic));
-    expect(mosaic().lightweight, conserve);
-    expect(mosaic().active, isTrue);
-    expect(mosaic().complete, isFalse);
-    final progress = mosaic().progress;
+    app.NeonFrame snake() =>
+        tester.widget<app.NeonFrame>(find.byType(app.NeonFrame));
+    expect(snake().lightweight, conserve);
+    expect(snake().active, isTrue);
+    expect(snake().complete, isFalse);
+    final progress = tester.widget<app.OperationProgressBar>(
+        find.byType(app.OperationProgressBar)).progress;
+    final clock = tester.state(find.byType(app.NeonFrame));
     await pumpMotion(tester, 120);
     current = state('Sending photo', 40);
     await pumpMotion(tester, 320);
-    expect(mosaic().progress, same(progress));
-    expect(mosaic().percent, 40);
+    expect(tester.state(find.byType(app.NeonFrame)), same(clock));
+    expect(progress.value, greaterThan(0));
     current = state('Waiting for the frame', 99);
     await pumpMotion(tester, 320);
-    expect(mosaic().percent, 99);
-    expect(mosaic().complete, isFalse);
+    expect(tester.state(find.byType(app.NeonFrame)), same(clock));
+    expect(snake().complete, isFalse);
     expect(find.text('Finishing transfer'), findsOneWidget);
     current = state('Your frame is refreshing.', 100, busy:false, accepted:true);
     await pumpMotion(tester, 240);
-    expect(mosaic().complete, isTrue);
-    expect(mosaic().active, isTrue);
+    expect(snake().complete, isTrue);
+    expect(snake().active, isTrue);
     await tester.pumpAndSettle();
-    expect(mosaic().active, isFalse);
+    expect(snake().active, isFalse);
     expect(progress.value, 1);
     expect(find.text('Done'), findsOneWidget);
     expect(tester.takeException(),isNull);
