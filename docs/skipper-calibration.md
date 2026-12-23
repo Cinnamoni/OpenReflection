@@ -60,3 +60,25 @@ regressions were re-rendered; overall score changes range from -0.058 to +0.167,
 and the spotlight beam still has zero white dots in deep shadows.
 
 - New reviewed Skipper SHA-256: `2c6885028b229b8fe15fed419bfe480b01a20e07028f6d293c5be92873ca0b2a`
+
+## Muted sage-green revision
+
+Muted sage midtones, including hair, now have a small localized target lift
+and chroma relaxation in the shared Skipper table. The old scene-specific full lift is replaced by the shared grid; a half-strength residual remains only in the already validated daylight, spotlight and charcoal scenes to preserve rim-lit detail without a double full correction. Built-in Skipper Balanced also feathers the ordered green screen
+and the blue-free shadow mix away from locally muted sage; warm shadows and
+strong green fills retain their existing rules. Imported/camera tables are
+unmodified. The complete neutral interpolation corridor is preserved, not
+just the exact diagonal.
+
+The reproducible generator `scripts/tune-skipper-sage.py` takes the preceding
+reviewed independent grid and no vendor data. It changes only 8,884 target
+nodes (3.39%), with maximum channel displacement 24 codes. Header, six pigment
+anchors and all 262,144 selectors are unchanged. A new cafe portrait improved
+from 68.51 to 69.70 in the software simulator; the selected hair crop's
+source-relative colour error fell from 9.03 to 4.24 and spatial chromatic
+grain from 3.69 to 2.06 (Official+vendor 9.00 and 2.30 respectively).
+These are comparisons of simulated native ink patterns, not physical panel
+measurements. Thirteen earlier illustrations were re-rendered, including
+the basket, purple/neon scenes and previously accepted spotlight and knit.
+
+- New reviewed SHA-256: `94bb1416fefaa8c5b8c32f0876efae3711cf2371262ec217b0b0c8290bbec893`

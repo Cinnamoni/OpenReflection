@@ -77,6 +77,9 @@ final class SkipperShadowMix {
     // Detect surplus blue on the first raster instead of hard-coding image
     // coordinates. Grow into nearby shadows and feather only the outside edge.
     static void apply(int[] source,int[] target,int[] pixels,byte[] raw,int w,Panel panel){
+        apply(source,target,pixels,raw,w,panel,false);
+    }
+    static void apply(int[] source,int[] target,int[] pixels,byte[] raw,int w,Panel panel,boolean sageGuard){
         int h=source.length/w;
         int r=Math.max(2,Math.round(w*6/1200f));
         if(w<=2*r||h<=2*r)return;
@@ -128,6 +131,9 @@ final class SkipperShadowMix {
             for(int x=dir>0?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,n=dist[i];
                 if(n>=outer||!eligible(source[i]))continue;
+                // Do not turn genuine muted green strands into an olive
+                // patch by removing all blue from their pigment mix.
+                if(sageGuard&&Regional.GrayNoise.at(x+43,y+29)<sageShield(source[i]))continue;
                 if(n>inner){
                     float mixIn=(outer-n)/(float)(outer-inner);
                     mixIn=mixIn*mixIn*(3-2*mixIn);
@@ -151,5 +157,10 @@ final class SkipperShadowMix {
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
         }
     }
+    static float sageShield(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);
+        return ramp((g-r)/4f)*ramp((g-b)/5f)*ramp((55-span)/20f)*ramp((l-44)/24f);
+    }
+    private static float ramp(float v){float t=unit(v);return t*t*(3-2*t);}
     private SkipperShadowMix(){}
 }

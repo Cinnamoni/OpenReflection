@@ -147,14 +147,17 @@ final class GuardedShadowRecovery {
     // scene pass. In between, crossfade their native ink choices spatially
     // instead of abruptly abandoning wicker/shadow recovery at a threshold.
     static void apply(int[] source,int[] target,int[] pixels,byte[] raw,int w,Panel panel,float scene){
+        apply(source,target,pixels,raw,w,panel,scene,false);
+    }
+    static void apply(int[] source,int[] target,int[] pixels,byte[] raw,int w,Panel panel,float scene,boolean sageGuard){
         if(scene<=0){
-            SkipperShadowMix.apply(source,target,pixels,raw,w,panel);
+            SkipperShadowMix.apply(source,target,pixels,raw,w,panel,sageGuard);
             return;
         }
         byte[] legacy=null;
         if(scene<1){
             legacy=raw.clone();
-            SkipperShadowMix.apply(source,target,pixels,legacy,w,panel);
+            SkipperShadowMix.apply(source,target,pixels,legacy,w,panel,sageGuard);
         }
         coolPass(source,target,pixels,raw,w,panel);
         if(legacy!=null){
