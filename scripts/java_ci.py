@@ -268,7 +268,7 @@ def discover_files(root=ROOT):
 
 
 def required_tasks():
-    return {group for name in BASELINE_TASKS for group in SPLIT_TASKS.get(name, [name])} | {"WarmGoldEnsembleCheck", "JavaBatchIsolationCheck", "CoolBlueTonalRangeCheck", "VividWarmCheck", "HighKeyMixedCheck", "SharedPortraitPaletteCheck", "AutumnMixedMaterialCheck", "ComplementaryLightCheck", "ComplementaryDaylightCheck", "WarmOliveSkyCheck", "PaleBlueRedMaterialCheck", "PalePaperWarmInkCheck"}
+    return {group for name in BASELINE_TASKS for group in SPLIT_TASKS.get(name, [name])} | {"WarmGoldEnsembleCheck", "JavaBatchIsolationCheck", "CoolBlueTonalRangeCheck", "VividWarmCheck", "HighKeyMixedCheck", "SharedPortraitPaletteCheck", "AutumnMixedMaterialCheck", "ComplementaryLightCheck", "ComplementaryDaylightCheck", "WarmOliveSkyCheck", "PaleBlueRedMaterialCheck", "PalePaperWarmInkCheck", "MutedWarmBuiltMaterialCheck"}
 
 
 def estimated_tasks(files):

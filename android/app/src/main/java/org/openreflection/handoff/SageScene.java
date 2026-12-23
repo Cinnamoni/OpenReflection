@@ -330,7 +330,7 @@ final class SageScene {
             if(prismBlue*100L>=35L*total&&prismViolet*1000L>=185L*total&&prismCyan*100L>=15L*total&&prismWarm*100L<10L*total&&deep50*100L>=10L*total&&deep50*100L<28L*total&&prismBright*100L>=4L*total&&prismBright*100L<20L*total)return SPECTRAL_PRISM;
             // Bright golden apparel and skin beside broad near-neutral dark
             // hair and fabric, rather than sage or low-key portrait lighting.
-            if(coatNeutral*100L>=28L*total&&coatGold*100L>=22L*total&&coatSkin*100L>=8L*total&&below55*100L>=5L*total&&below55*100L<27L*total&&bright*100L>=20L*total)return GOLD_CHARCOAL;
+            if(coatNeutral*100L>=28L*total&&coatGold*100L>=22L*total&&coatSkin*100L>=8L*total&&below55*100L>=5L*total&&below55*100L<27L*total&&bright*100L>=20L*total)return mutedWarmBuiltMaterial()?WARM_GOLD_ENSEMBLE:GOLD_CHARCOAL;
             // Luminous cyan and violet in a mid-key image with intact warm
             // skin, deep violet hair and dark blue shadows.
             if(festivalViolet*100L>=40L*total&&festivalCyan*100L>=8L*total&&festivalDarkViolet*100L>=4L*total&&festivalNavy*100L>=7L*total&&bright*100L>=9L*total&&bright*100L<55L*total&&festivalWarm*100L>=10L*total)return FESTIVAL_VIOLET;
@@ -520,7 +520,20 @@ final class SageScene {
             if(warmOliveSky())return PASTEL_ROSE;
             if(paleBlueRedMaterial())return COOL_LOW_KEY;
             if(palePaperWarmInk())return HIGH_KEY_MIXED;
+            if(mutedWarmBuiltMaterial())return WARM_GOLD_ENSEMBLE;
             return NONE;
+        }
+        // Moderate warm daylight on muted gold, brown and gray materials.
+        // Fine warm-gold diffusion avoids olive contamination in neutral
+        // masonry, rails and cast shadows. Keep strongly cyan/green scenes,
+        // pale paper and dark night illumination on their established routes.
+        private boolean mutedWarmBuiltMaterial(){
+            return nightBright*100L>=15L*total&&nightBright*100L<38L*total&&
+                nightDark*100L>=8L*total&&nightDark*100L<45L*total&&
+                spectralGold*100L>=18L*total&&nightWarm*100L>=12L*total&&
+                mutedWarmSurface*100L>=30L*total&&mutedBroad*100L>=45L*total&&
+                spectralBlue*100L<12L*total&&spectralCyan*100L<5L*total&&
+                olive*100L>=2L*total&&forestGreenMid*100L<5L*total;
         }
         // Pale neutral paper with warm ink, gold and low-chroma details.
         // Prefer fine mixed daylight diffusion so black ink strokes retain
