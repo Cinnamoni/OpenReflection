@@ -12,7 +12,11 @@ final class SageSceneCheck {
             int sage=Ultra.rgb(124+d,139+d,119+d);
             int pale=Ultra.rgb(177+d,188+d,171+d);
             int white=0xfffcfcfc;
-            if(mode==SageScene.FIRE_DUSK)
+            if(mode==SageScene.AUTUMN_BLUE)
+                p[y*w+x]=band<6?Ultra.rgb(242+d,175+d,83+d):band<11?Ultra.rgb(220+d,121+d,47+d):band<18?Ultra.rgb(29+d,70+d,126+d):white;
+            else if(mode==SageScene.WARM_FABRIC)
+                p[y*w+x]=band<5?Ultra.rgb(49+d,42+d,37+d):band<11?sage:band<16?Ultra.rgb(172+d,79+d,60+d):white;
+            else if(mode==SageScene.FIRE_DUSK)
                 p[y*w+x]=band<6?Ultra.rgb(210+d,108+d,53+d):band<8?Ultra.rgb(173+d,51+d,74+d):band<14?Ultra.rgb(54+d,29+d,78+d):band<18?Ultra.rgb(39+d,62+d,136+d):Ultra.rgb(37+d,170+d,220+d);
             else if(mode==SageScene.MINT_FILL)
                 p[y*w+x]=band<13?Ultra.rgb(155+d,182+d,175+d):band<17?Ultra.rgb(113+d,150+d,145+d):Ultra.rgb(200+d,166+d,150+d);
@@ -48,14 +52,24 @@ final class SageSceneCheck {
         return p;
     }
     public static void main(String[] args)throws Exception{
-        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.FIRE_DUSK;mode++)
+        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.WARM_FABRIC;mode++)
             assert SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3)==mode:"scene "+mode+" at "+w;
+        for(int w:new int[]{120,150,300,600,1200}){
+            int h=w*4/3;int[] p=new int[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int band=x*20/w,d=y%5;
+                p[y*w+x]=band<2?Ultra.rgb(49+d,42+d,37+d):
+                    band<8?Ultra.rgb(124+d,139+d,119+d):
+                    band<12?0xfffcfcfc:Ultra.rgb(172+d,144+d,132+d);
+            }
+            assert SageScene.classify(p,w,0,0,w,h)==SageScene.WARM_FABRIC:"sunlit fabric at "+w;
+        }
         int w=300,h=400,slot=SpectraLooks.slot(Skipper.ID);
         Panel[] tables=new Panel[slot+1];tables[slot]=Skipper.table();
         Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
         look.mode=SkipperHybrid.BALANCED;look.selectTable(slot);look.finishControls(0,false);
         SkipperFallbackMemo memo=new SkipperFallbackMemo();
-        for(int mode=1;mode<=SageScene.FIRE_DUSK;mode++){
+        for(int mode=1;mode<=SageScene.WARM_FABRIC;mode++){
             int[] src=fixture(w,mode),p=src.clone();
             look.configureNeonScene(src,0,0,w,h,tables);
             assert look.sageSceneActive()&&!look.diffusedLightActive();
@@ -81,6 +95,13 @@ final class SageSceneCheck {
                 }
                 assert black>0&&blueInk>0&&white==0&&other*10<black+blueInk:"deep blue projection must preserve tones without competing dots: "+other;
             }
+            if(mode==SageScene.WARM_FABRIC){
+                int white=0,black=0,other=0;
+                for(int y=20;y<h-20;y++)for(int x=20;x<w/5;x++){
+                    int ink=Vision.ink(raw,y*w+x);if(ink==1)white++;else if(ink==0)black++;else other++;
+                }
+                assert white==0&&black>0&&other>0:"warm charcoal must retain shadow detail without white specks";
+            }
             look.tableBrightness=10;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.tableBrightness=0;look.mode=SkipperHybrid.STRONGER;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.mode=SkipperHybrid.BALANCED;
@@ -93,6 +114,6 @@ final class SageSceneCheck {
         int c=0xff202e40,mapped=panel.linearCameraTarget(c),corrected=NavyDusk.correct(c,mapped,panel,100,0);
         assert corrected!=mapped&&((corrected&255)-(corrected>>16&255))>((mapped&255)-(mapped>>16&255));
         assert NavyDusk.correct(c,mapped,panel,0,10)==mapped;
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait and fiery dusk scenes, memo, packing and override tests passed");
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric scenes, memo, packing and override tests passed");
     }
 }

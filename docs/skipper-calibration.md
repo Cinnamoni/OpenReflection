@@ -296,3 +296,32 @@ cannot reproduce the full saturated source gamut. This is a software
 proof, not physical-panel measurement.
 
 - New reviewed SHA-256: `02c8de281b1e3217f33da9d5f8ac798f4f2cfe88cecc21218ff503ea9ea3e46d`
+
+### Warm fabric and autumn foliage refinement
+
+The independent, reproducible `scripts/tune-skipper-warm-fabric.py`
+adjusts 17,842 target grid nodes by at most six codes, preserving the
+neutral corridor, corner anchors, header and ink selectors. The correction
+slightly separates golden foliage and reduces the excessive green/blue
+target in low-luminance warm fabric. A stronger global blue correction
+was rejected because it degraded previous sky and meadow scenes.
+
+Two scene checks run only after the previously established scene guards:
+golden foliage with saturated blue water, and broad warm-neutral cloth
+with sage highlights (indoors or in sunlit shadow). They select the
+existing cool/neutral shadow mixer and bypass the green ordered screen;
+genuine glints still remain eligible for white. The autumn water adds
+the existing non-white dark-interior safeguard, without forcing a
+blue/black-only mixture.
+
+Native 1200 × 1600 simulated proof: autumn composite 67.63 → 67.89,
+smoothness 75.03 → 75.42 (Official 75.40). Across seven independent
+portrait samples, composite scores improve from +0.03 to +1.42.
+In a measured charcoal textile region, green ink falls from 54,231
+to 41,290 dots and isolated white falls from one to zero; the pattern
+remains visible. Thirty previous composite scores change −0.063 to
++0.728; the wicker basket improves +0.327. The final widened sunlit
+guard changes only one prior scene decision, improving it further.
+Software simulation, not a physical-panel measurement.
+
+- New reviewed SHA-256: `3eed9a71ba01cb2fd67848fa1734538c354248ca3615ba4d30c9836c56a8a2f7`
