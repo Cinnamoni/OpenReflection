@@ -14,7 +14,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,bool saveProjectSucceeds=true,String? photoPickFailure,String? photoSourceFailure,Map<String,Map<String,Object>>? customTags}){
+  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,Completer<Uint8List>? heldThumbs,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,bool saveProjectSucceeds=true,String? photoPickFailure,String? photoSourceFailure,Map<String,Map<String,Object>>? customTags}){
     calls.clear();
     var currentCode=code??(nb?'nb':'en');
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
@@ -120,6 +120,7 @@ void main(){
         return null;
       }
       if(call.method=='star')return starSucceeds;
+      if(call.method=='thumb'&&heldThumbs!=null)return heldThumbs.future;
       if(call.method=='thumb'||call.method=='saved')return png;
       return null;
     });
@@ -834,6 +835,37 @@ void main(){
     position.jumpTo(0);await tester.pumpAndSettle();
     expect(firstReads(),2,reason:'Old thumbnail bytes were evicted rather than kept for the full collection.');
     expect(calls.where((c)=>c.method=='list').length,1);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('Rapid return to a saved photo measures pending thumbnail requests',(tester)async{
+    final held=Completer<Uint8List>();
+    try {
+      size(tester,const Size(390,844));
+      mock(savedCount:89,heldThumbs:held);
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-favourites')));
+      await tester.pumpAndSettle();
+      final gallery=find.byKey(const ValueKey('home-saved-gallery'));
+      final position=tester.state<ScrollableState>(find.descendant(of:gallery,matching:find.byType(Scrollable))).position;
+      Set<String> names()=>calls.where((c)=>c.method=='thumb').map((c)=>c.arguments['name'] as String).toSet();
+      int firstReads()=>calls.where((c)=>c.method=='thumb'&&c.arguments['name']=='f0.e13').length;
+      expect(firstReads(),1);
+      final step=position.viewportDimension/2;
+      for(var i=1;i<=60&&names().length<=24;i++){
+        position.jumpTo((i*step).clamp(0.0,position.maxScrollExtent).toDouble());
+        await tester.pump(const Duration(milliseconds:16));
+      }
+      final uniqueBeforeReturn=names().length;
+      final readsBeforeReturn=calls.where((c)=>c.method=='thumb').length;
+      expect(uniqueBeforeReturn,inInclusiveRange(25,32),reason:'Exercise a short return just past the 24-entry cache.');
+      position.jumpTo(0);await tester.pump(const Duration(milliseconds:16));await tester.pump();
+      print('Pending thumbnail trace: unique before return=$uniqueBeforeReturn, reads before return=$readsBeforeReturn, first photo reads after return=${firstReads()}');
+      expect(firstReads(),2,reason:'Baseline requests the first photo again while its original request is pending.');
+      expect(find.byKey(const ValueKey('home-saved-photo-f0.e13')).hitTestable(),findsOneWidget);
+    } finally {
+      held.complete(png);
+      await tester.pumpAndSettle();
+    }
     expect(tester.takeException(),isNull);
   });
   testWidgets('Saved-tab cache shares an in-flight request and retries a failed list on return',(tester)async{
