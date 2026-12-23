@@ -531,7 +531,7 @@ final class SageScene {
         // chromatic greens and dark or high-key specialized routes.
         private boolean neutralVioletMaterial(){
             return mutedBroad*100L>=80L*total&&nightDark*100L>=10L*total&&nightDark*100L<60L*total&&
-                paleNeutral*100L>=15L*total&&violet*100L>=5L*total&&red*100L<3L*total&&
+                paleNeutral*100L>=15L*total&&violet*100L>=5L*total&&prismViolet*100L>=3L*total&&red*100L<3L*total&&
                 forestGreenMid*100L<2L*total&&nightBright*100L>=5L*total;
         }
         // Cool blue-violet interleaved with substantial pale paper or
