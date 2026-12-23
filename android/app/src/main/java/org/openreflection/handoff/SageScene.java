@@ -262,7 +262,7 @@ final class SageScene {
             // Mixed dim violet and blue illustration with bright glints, but not
             // predominantly red/neon art. The warm wicker pass is inappropriate.
             if(purpleShadow*100L>=20L*total&&coolMid*100L>=35L*total&&dim*100L>=40L*total&&red*100L<=10L*total&&glint*100L>=3L*total)
-                return mutedCoolPortrait()?LOW_KEY_VIOLET:STARLIGHT;
+                return blueNeutralLight()?MUTED_NEUTRAL:mutedCoolPortrait()?LOW_KEY_VIOLET:STARLIGHT;
             // Nearly the entire visible canvas is a low-light blue gradient.
             // Do not classify ordinary nighttime portraits or storm scenes.
             if(navy*100L>=75L*total&&dim*100L>=90L*total&&glint*100L<=2L*total)return NAVY_DUSK;
@@ -379,7 +379,7 @@ final class SageScene {
                 amberPortraitCharcoal*100L>=16L*total&&amberPortraitDark*100L>=18L*total&&
                 amberPortraitNeutral*100L>=11L*total&&amberPortraitBright*100L>=5L*total&&
                 amberPortraitCool*100L<3L*total&&officeOlive*1000L<35L*total&&sage*100L<3L*total)
-                return vividWarmRange()?VIVID_WARM_CHARCOAL:AMBER_CHARCOAL;
+                return vividWarmRange()?VIVID_WARM_CHARCOAL:warmPortraitGold()?WARM_GOLD_ENSEMBLE:AMBER_CHARCOAL;
             // Pale cool silver, warm skin, and substantial dark neutral material.
             if(silverPalette*1000L>=55L*total&&paleNeutral*100L>=18L*total&&
                 amberPortraitWarm*100L>=20L*total&&amberPortraitDark*100L>=10L*total&&
@@ -432,7 +432,7 @@ final class SageScene {
             if(lowKeyBlue*100L>=30L*total&&lowKeyTeal*100L>=25L*total&&
                 neutralVignette*100L>=14L*total&&nightBright*100L>=5L*total&&
                 nightBright*100L<20L*total&&crewViolet*100L>=4L*total&&
-                nightWarm*100L<5L*total)return COOL_SPECTRAL;
+                nightWarm*100L<5L*total)return blueNeutralLight()?MUTED_NEUTRAL:COOL_SPECTRAL;
             // Gold-dominant warm lighting with real deep neutral folds and red
             // accents. Protect muted olive/sage material; broad gold surfaces need spectral
             // targets and preservation of warm reflected light.
@@ -511,6 +511,11 @@ final class SageScene {
             if(roseWithGold())return PASTEL_ROSE;
             if(warmGoldSurface())return WARM_GOLD_ENSEMBLE;
             if(autumnMixedMaterial())return WARM_GOLD_ENSEMBLE;
+            if(blueNeutralLight())return MUTED_NEUTRAL;
+            if(paleCoolLight())return COOL_SPECTRAL;
+            if(neutralCoolTextile()||violetWarmLowKey())return MUTED_NEUTRAL;
+            if(brightSagePortrait())return BRIGHT_SAGE_MATERIAL;
+            if(warmPortraitGold())return WARM_GOLD_ENSEMBLE;
             return NONE;
         }
         private boolean mutedWarmTwilight(){
@@ -555,6 +560,42 @@ final class SageScene {
         // Red-orange and gold foliage with a complementary green population
         // and both highlights and shadows: re-use the colour-preserving
         // warm-gold diffuser, without applying it to blue-sky dominant art.
+        // Low-key blue material with a substantial pale highlight population:
+        // use the mixed-neutral target rather than suppressing the cool colours.
+        private boolean blueNeutralLight(){
+            return mutedBroad*100L>=22L*total&&paleNeutral*100L>=5L*total&&spectralBlue*100L>=50L*total&&
+                lowKeyBlue*100L>=50L*total&&nightDark*100L>=5L*total&&nightDark*100L<37L*total&&
+                nightWarm*100L<5L*total&&forestGreenMid*100L<3L*total&&nightBright*100L>=3L*total&&nightBright*100L<25L*total;
+        }
+        // High-key blue/silver and cool fabrics across the neutral-to-cyan range.
+        private boolean paleCoolLight(){
+            return paleNeutral*100L>=60L*total&&nightBright*100L>=40L*total&&spectralBlue*100L>=15L*total&&
+                nightWarm*100L<5L*total&&lowKeyBlue*100L<20L*total&&lowKeyTeal*100L<20L*total&&forestGreenMid*100L<3L*total;
+        }
+        private boolean neutralCoolTextile(){
+            return mutedBroad*100L>=85L*total&&mutedMid*100L>=45L*total&&paleNeutral*100L>=23L*total&&
+                nightDark*100L>=15L*total&&nightDark*100L<45L*total&&nightBright*100L>=4L*total&&nightBright*100L<25L*total&&
+                nightWarm*100L<5L*total&&lowKeyBlue*100L>=8L*total&&lowKeyBlue*100L<25L*total&&spectralGold*100L<2L*total&&forestGreenMid*100L<3L*total;
+        }
+        // Neutral shadow body with warm and violet complementary midtones.
+        private boolean violetWarmLowKey(){
+            return nightDark*100L>=40L*total&&nightDark*100L<70L*total&&neutralVignette*100L>=33L*total&&
+                mutedBroad*100L>=35L*total&&crewViolet*100L>=5L*total&&nightWarm*100L>=15L*total&&nightWarm*100L<70L*total&&
+                mutedWarmSurface*100L>=20L*total&&spectralGold*100L<20L*total&&forestGreenMid*100L<3L*total&&
+                nightBright*100L<15L*total&&amberPortraitWarm*100L>=15L*total;
+        }
+        private boolean brightSagePortrait(){
+            return sage*100L>=12L*total&&forestGreenMid*100L>=4L*total&&paleNeutral*100L>=65L*total&&
+                nightBright*100L>=45L*total&&mutedBroad*100L>=75L*total&&nightWarm*100L<18L*total&&
+                lowKeyBlue*100L<10L*total&&nightDark*100L<15L*total;
+        }
+        // Warm highlights over large softly coloured surfaces, excluding the
+        // highly saturated ember and deep charcoal families.
+        private boolean warmPortraitGold(){
+            return nightWarm*100L>=40L*total&&spectralGold*100L>=20L*total&&mutedWarmSurface*100L>=66L*total&&
+                amberPortraitWarm*100L>=45L*total&&mutedBroad*100L>=30L*total&&spectralBlue*100L<3L*total&&
+                lowKeyBlue*100L<3L*total&&forestGreenMid*100L<3L*total&&nightBright*100L>=8L*total&&nightDark*100L<35L*total;
+        }
         private boolean autumnMixedMaterial(){
             return red*100L>=18L*total&&nightWarm*100L>=20L*total&&
                 spectralGold*100L>=9L*total&&fireOrange*100L>=10L*total&&fireRed*100L>=15L*total&&

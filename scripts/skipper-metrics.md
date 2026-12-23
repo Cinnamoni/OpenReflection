@@ -386,3 +386,30 @@ material regions, including waterfall streaks. Both images remove
 dark-source paper-white pixels (12 and 129 respectively, to zero). No
 source-image coordinates, identity, or new ink palette are used.
 These are simulated, not physical-panel measurements.
+
+### Complementary portrait light and cool textile coverage
+
+Extend existing scene targets for broadly blue midtones with pale
+highlights, high-key pale blue/silver, near-neutral textiles, dark warm
+and violet mixtures, pale sage highlights, and warm gold-rich
+illumination. Earlier specialized routes retain priority, except
+starlight, cool spectral and amber-charcoal when their corresponding
+complementary material palette is present. The existing calibrated
+target and diffuser implementations and shared LUT remain unchanged.
+
+Native reflective-palette simulations of independent source illustrations
+show muted blue Lab error 9.708 → 4.318 and 12.609 → 9.441; pale silver
+portrait 9.724 → 6.191 and 9.764 → 6.423; near-neutral textile error
+11.157 → 5.741 and 10.145 → 4.289. Dark warm and violet character
+lighting retains detail and reduces dark-area white pigment. A warm
+gold-lit fabric image decreases from 585 dark-source white pixels to
+zero. The bright silver spectral route reduces whole-image coarse
+residual in four independent images, while in a bright blue floral
+scene the strict flat-area coarse residual rises modestly; skin and
+sage errors improve and fine residual falls. The source-referred
+hues, shadow separation and reflected grain are considered alongside
+the composite and smoothness metrics, rather than optimizing any
+one score in isolation. Existing deep sage and selected strong
+high-key or established muted-neutral renders are preserved where
+a convincing improvement was not established. These are simulated
+paper palette measurements, not physical-panel measurements.
