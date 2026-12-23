@@ -54,8 +54,9 @@ final class SkipperHybrid {
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene,boolean allowSageHair){
         boolean brightSageMaterial=sageScene==SageScene.BRIGHT_SAGE_MATERIAL;
         boolean darkBlueAccent=sageScene==SageScene.DARK_BLUE_ACCENT;
+        boolean cyanSkyCity=sageScene==SageScene.CYAN_SKY_CITY;
         if(brightSageMaterial||sageScene==SageScene.WARM_NEUTRAL_MATERIAL)sageScene=SageScene.MUTED_NEUTRAL;
-        if(darkBlueAccent)sageScene=SageScene.SPECTRAL_PRISM;
+        if(darkBlueAccent||cyanSkyCity)sageScene=SageScene.SPECTRAL_PRISM;
         if(sageScene==SageScene.MUTED_SAGE_MATERIAL)sageScene=SageScene.MUTED_NEUTRAL;
         if(sageScene==SageScene.TEAL_WARM_MATERIAL)sageScene=SageScene.DUAL_LIGHT_ROOM;
         if(sageScene==SageScene.GOLD_SAGE_MATERIAL)sageScene=SageScene.SUNFLOWER_DAYLIGHT;
@@ -290,7 +291,8 @@ final class SkipperHybrid {
         }
         if(dualNeon)DualNeon.apply(source,pixels,raw,w,strength,panel);
         else if(sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.SPECTRAL_PRISM){
-            if(!darkBlueAccent)DualNeon.applyCyan(source,pixels,raw,w,strength,panel);
+            if(cyanSkyCity)DualNeon.applyRichCyan(source,pixels,raw,w,strength,panel);
+            else if(!darkBlueAccent)DualNeon.applyCyan(source,pixels,raw,w,strength,panel);
         }
         else if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.SPECTRAL_PRISM)NeonGamut.mixedViolet(source,pixels,raw,w,panel,strength);

@@ -237,3 +237,24 @@ sage/cream knit illustration improved blurred Lab error 9.64 → 6.87 and
 coarse error 1.51 → 1.16. Independent rose-interior alternate framings and
 exposure variants confirm the warm-neutral route improves color and reduces
 coarse grain. No source illustration or vendor table is bundled.
+
+
+### Daylight cyan-blue city skies
+
+A late source-palette gate recognizes broad light cyan-blue skies with
+substantial green material, keeping earlier sky, ocean, portrait and
+low-key routes intact. It reuses the prismatic diffusion route and a
+separate lazily cached calibrated cyan mixture, preserving 85% of source
+chroma in the perceptual recipe instead of the default 48%. No external
+palette or image data is embedded. The finite panel pigments still
+restrict achievable cyan saturation.
+
+Two independent daylight town illustrations at 1200×1600 show whole-image
+blurred Lab error 11.691 → 10.751 and 20.821 → 17.408. Flat-area low-frequency
+error (sigma 2–8) fell 1.599 → 1.488 and 2.183 → 1.509. Horizontal residual
+correlations at two/four pixels decreased .773/.697 → .520/.370 and
+.386/.296 → .112/.020, indicating less repetitive grain. The ordinary
+prismatic route gives even lower correlation in the first scene, but with
+poorer sky color; the richer mix is the fidelity/grain compromise.
+Dark source white pixels fell 192 → 1 and 1 → 0. These are simulated
+reflective-palette comparisons, not physical-panel measurements.
