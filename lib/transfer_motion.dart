@@ -341,7 +341,7 @@ class _ReviewState extends State<Review>
           preparing = false;
           stopping = false;
           done = nextDone;
-          celebrating = nextDone && !wasDone && progressMotion;
+          celebrating = nextDone && !wasDone && foreground && _operationArtworkEnabled(context);
           label = nextLabel;
           log = nextLog;
           percent = nextPercent;
@@ -698,10 +698,11 @@ class _ReviewState extends State<Review>
                   artwork: artwork(),
                   spotlight: locked && !done,
                   animateSpotlight: animate,
-                  frameLight: NeonFrame(
-                      key: ValueKey('transfer-neon-$attempt'),
+                  frameLight: OperationFrameEffect(
+                      key: ValueKey('transfer-frame-effect-$attempt'),
+                      percent: percent,
                       active: locked || celebrating,
-                      complete: done, animate: progressMotion, lightweight: conserve,
+                      complete: done, lightweight: conserve,
                       onFinish: () {
                         if (mounted && celebrating) setState(() => celebrating = false);
                       }),
