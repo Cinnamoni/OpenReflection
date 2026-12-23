@@ -38,15 +38,40 @@ final class PortraitPaletteCheck {
         }
         return p;
     }
+    // Real highlight seams must recover relative to adjacent charcoal,
+    // not by lightening flat near-black fabric or admitting white dots.
+    private static void sheenCheck(){
+        int w=120,h=160;int[] src=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int a=x<35?10:x<56?33:x<62?58:x<82?38:x<88?73:11;
+            src[y*w+x]=Ultra.rgb(a,a+2,a+7);
+        }
+        Panel panel=Skipper.table();
+        byte[] old=SkipperHybrid.raster(src.clone(),panel,SkipperHybrid.BALANCED,100,64,false,true,false,SageScene.AMBER_CHARCOAL);
+        byte[] improved=SkipperHybrid.raster(src.clone(),panel,SkipperHybrid.BALANCED,100,64,false,true,false,SageScene.GOLDEN_SHADOW);
+        int[] a=Studio.unpack(old,Studio.PAPER),b=Studio.unpack(improved,Studio.PAPER);
+        float oldContrast=stripLuma(a,w,h,56,62)-stripLuma(a,w,h,40,50);
+        float newContrast=stripLuma(b,w,h,56,62)-stripLuma(b,w,h,40,50);
+        assert newContrast>oldContrast+1f:"specular seam must retain contrast";
+        assert Math.abs(stripLuma(a,w,h,9,25)-stripLuma(b,w,h,9,25))<.5f:"flat deep black must not be lifted";
+        for(int y=10;y<h-10;y++)for(int x=9;x<w-9;x++)
+            if(Quality.luma(src[y*w+x])<64)assert Vision.ink(improved,y*w+x)!=1:"no white paper in charcoal";
+    }
+    private static float stripLuma(int[] pixels,int w,int h,int x0,int x1){
+        long sum=0;int count=0;
+        for(int y=10;y<h-10;y++)for(int x=x0;x<x1;x++){sum+=Quality.luma(pixels[y*w+x]);count++;}
+        return sum/(float)count;
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})for(int v=0;v<2;v++)
             for(boolean horiz:new boolean[]{false,true})for(int phase=0;phase<4;phase++)for(boolean gold:new boolean[]{false,true}){
-                int h=w*4/3,want=gold?SageScene.AMBER_CHARCOAL:SageScene.LAVENDER_BLOOM;
+                int h=w*4/3,want=gold?SageScene.GOLDEN_SHADOW:SageScene.LAVENDER_BLOOM;
                 int got=SageScene.classify(fixture(w,v,phase,horiz,gold,0),w,0,0,w,h);
                 assert got==want:"portrait palette "+gold+" expected "+want+" got "+got;
                 for(int neg=1;neg<=4;neg++)
                     assert SageScene.classify(fixture(w,v,phase,horiz,gold,neg),w,0,0,w,h)!=want:"negative palette "+gold+" "+neg;
             }
-        System.out.println("Portrait palette expansion: 800 synthetic positive/negative tests passed at five scales, phases and orientations");
+        sheenCheck();
+        System.out.println("Portrait palette expansion (including glossy seam and deep black checks): 800 synthetic positive/negative tests passed at five scales, phases and orientations");
     }
 }
