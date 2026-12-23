@@ -365,3 +365,24 @@ control improved blurred Lab error 9.228 → 5.044 and fine residual
 rather than imposing a coarser pattern. These are simulations, not
 physical measurements. Synthetic tests exercise palette complements,
 orientation, sampling phase and five resolutions.
+
+### Mixed autumn foliage, rocks and water
+
+A late warm-gold target route covers substantial red/orange and gold
+foliage with complementary green material, both neutral shadows and
+highlights, and a limited dominant blue/cyan population. The calibrated
+diffuser and LUT are unchanged. A saturated autumn waterfall and a
+separate fantasy village with mixed seasonal foliage improve on this
+route, while the green river, blue-dominant sky and cooler waterfall
+retain their existing selections.
+
+At native 1200 x 1600 on the simulated reflective palette, blurred Lab
+error falls 13.432 → 9.938 and 10.708 → 9.321; strict flat-surface coarse
+residual falls 2.854 → 2.821 and 3.036 → 2.117. On the primary image,
+bright neutral water Lab error decreases 9.80 → 4.45, dark neutral
+rocks 13.07 → 6.71, red foliage 19.17 → 18.39, green foliage 9.86 →
+7.00. The corresponding coarse residual improves in all sampled
+material regions, including waterfall streaks. Both images remove
+dark-source paper-white pixels (12 and 129 respectively, to zero). No
+source-image coordinates, identity, or new ink palette are used.
+These are simulated, not physical-panel measurements.

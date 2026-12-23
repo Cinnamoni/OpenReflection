@@ -510,6 +510,7 @@ final class SageScene {
             if(darkWarmPortrait())return DUAL_LIGHT_ROOM;
             if(roseWithGold())return PASTEL_ROSE;
             if(warmGoldSurface())return WARM_GOLD_ENSEMBLE;
+            if(autumnMixedMaterial())return WARM_GOLD_ENSEMBLE;
             return NONE;
         }
         private boolean mutedWarmTwilight(){
@@ -550,6 +551,15 @@ final class SageScene {
             return spectralGold*100L>=40L*total&&nightWarm*100L>=25L*total&&
                 mutedWarmSurface*100L>=48L*total&&nightBright*100L>=20L*total&&
                 nightDark*100L<8L*total&&lowKeyBlue*100L<3L*total&&forestGreenMid*100L<3L*total;
+        }
+        // Red-orange and gold foliage with a complementary green population
+        // and both highlights and shadows: re-use the colour-preserving
+        // warm-gold diffuser, without applying it to blue-sky dominant art.
+        private boolean autumnMixedMaterial(){
+            return red*100L>=18L*total&&nightWarm*100L>=20L*total&&
+                spectralGold*100L>=9L*total&&fireOrange*100L>=10L*total&&fireRed*100L>=15L*total&&
+                spectralBlue*100L<10L*total&&spectralCyan*100L<12L*total&&forestGreenMid*100L>=3L*total&&
+                nightDark*100L>=4L*total&&nightBright*100L>=5L*total;
         }
         private boolean vividWarmRange(){
             return vividWarm*100L>=20L*total&&fireRed*100L>=35L*total&&fireOrange*100L>=20L*total&&
