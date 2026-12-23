@@ -148,3 +148,33 @@ Coarse luminance residual was effectively unchanged on the primary
 of the crop); visual checks and large improvements in tone/dark recovery
 favor the new route. Tested additional flat-region jitter had no
 consistent benefit. All values are native Spectra 6 simulations.
+
+### Hybrid engine performance
+No palette, scene threshold, target arithmetic, or diffusion weight is
+changed. Split the oversized hybrid raster's scene target dispatch into
+small compiled methods and split scene sampling into independent counter
+groups. Targets are parallel only when source pixels are read-only; the
+highlight-locking cases preserve historical serial order. Skip ordered
+green-screen allowance and jitter/blend calculations when the selected
+route will not use them. Serial serpentine diffusion is unchanged.
+A desktop JVM with JFR profile recording measured six different images
+(basket, night portrait, muted satin, cool backlight, warm gold and floral
+landscape), two modes, two sizes, one warm-up pass and two timed passes
+per image and mode. Median render times in milliseconds:
+
+| Resolution/mode | Before | After | Reduction |
+|---|---:|---:|---:|
+| 300x400 Balanced | 533.6 | 106.8 | 80.0% |
+| 300x400 Stronger Fills | 255.2 | 64.5 | 74.7% |
+| 1200x1600 Balanced | 5434.7 | 1124.0 | 79.3% |
+| 1200x1600 Stronger Fills | 5095.0 | 984.4 | 80.7% |
+
+All 48 paired timed packed rasters were identical. The primary hot method
+contained 16,514 bytes of Java bytecode before restructuring; afterwards
+the main method is approximately 4,360 bytes, and scene dispatch is 407
+bytes. The 12,049-byte palette classifier is split into smaller sampling
+methods. The original JFR execution samples attributed to the raster
+method were 12,012 of 16,196 (74%); after restructuring, 332 of 4,688
+(7%). This indicates the dominant bottleneck moved from interpreted
+hybrid dispatch to actual rendering work. These are desktop JVM timings,
+not physical Samsung or Android runtime measurements.
