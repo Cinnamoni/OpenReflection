@@ -56,3 +56,18 @@ with dark-region paper specks 43→0; the blue staircase's fidelity
 61.26→62.22 and smoothness 80.71→83.78. Official vendor reference scores
 were 63.95/73.56 and 60.30/82.68 respectively. The physical panel's
 near-black floor and saturated-blue gamut remain limiting factors.
+
+### Muted neutral and earth-tone surfaces
+A broad low-chroma palette with neutral midtones, earth tones, deep shadow
+and pale highlights can use the mixed-light target mapping without the
+stronger navy/cyan fractional postpass. The fallback preserves established
+specialized gates, and leaves saturated blue, green and violet scenes to
+their existing calibration.
+
+In two independent 1200×1600 simulated scenes, fidelity improved
+69.34→71.37 and 69.51→74.08; smoothness improved 70.14→76.97 and
+67.29→70.47. The official vendor reference scored 69.51/70.66 and
+72.05/69.60 respectively. Dark-region paper specks decreased 55→11 and
+18→0; coat seams and blue-gray pavement retained their hue separation.
+Seven unrelated or already-specialized control images retained their
+existing output. The shared LUT asset and profile controls are unchanged.
