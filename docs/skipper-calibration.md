@@ -1066,3 +1066,31 @@ The initial three-image mean fidelity improves 66.48 to 67.16
 gold-lit scene without navy shadows remains on the previous route.
 This correction is based on source color distribution, never file
 identity. The panel previews are simulations, not physical measurements.
+
+### Pale silver portraits and warm-gold shadows
+
+The existing lavender and amber correction routes also work on
+illustrations with different compositions, provided their source
+palette exhibits the appropriate materials. A broad silver-portrait
+gate requires pale cool silver, warm skin, a substantial dark
+neutral population and little saturated green. It reuses the
+lavender route without introducing a separate profile or changing
+its earlier behavior. A second gate covers low-key golden-brown
+material with charcoal and cool navy shadows; it reuses the amber
+route before the more general cool-night route. A gold-only dark
+scene without the complementary navy population remains unchanged.
+
+Across seven newly supplied illustrations, six improve and the
+one already using the amber route remains unchanged. Mean
+simulated fidelity improves 69.72 → 70.51 (Official + vendor
+69.40), smoothness 69.63 → 71.22 (Official 68.87), and deep
+paper-white pixels 177 → 2 (Official 17). Three independently
+drawn silver/neutral illustrations likewise improve fidelity and
+smoothness; a warm-lit negative control remains unchanged. No new
+profile or image-specific identifier is introduced.
+
+The most difficult silver-and-burgundy composition retains a
+higher overall Official score, but the new route improves its
+blurred simulated paper-palette Lab error from 11.10 to 10.55
+(Official 11.53) and eliminates 139 deep-shadow paper dots.
+These are simulations, not physical panel measurements.
