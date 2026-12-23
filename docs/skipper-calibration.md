@@ -204,3 +204,32 @@ green screen. Other scene classifications remain unchanged. In the native
 with 215 for Official. Physical-panel verification remains separate.
 
 - New reviewed SHA-256: `a162b6d25faad34ef3bf74d35f3d920981cdb157b70f3422973e746b1ee20914`
+
+## Deep blue underwater portraits
+
+The independent grid lifts pale cyan highlights using a bounded smooth
+green/blue correction in a high-luminance low-chroma cyan corridor
+(`scripts/tune-skipper-cyan-highlights.py`). It changes 9,639 target nodes
+(3.68%), at most 9 codes, preserving neutral interpolation,
+selector bytes and calibrated anchors.
+
+A scene with broad deep and medium blue, pale cyan illumination and sparse
+white glints gently projects genuinely blue shadows toward a lightness-
+matched mixture of the calibrated blue and black pigments. All six inks
+remain available in the diffuser, and dark interiors are protected from
+paper-white dots without clipping adjacent real glints. Forced two-ink
+choices were rejected after inspection because the displaced colour error
+could create reddish contours. The ordered green screen is off in this
+scene. Another bounded five-code local cyan lift applies only here; a
+stronger global correction failed the existing flat-sky streak test.
+
+In a native 1200 × 1600 software proof, the composite score improves
+62.82 → 63.35 (Official + vendor 65.16); smoothness increases 73.02 → 73.71
+(Official 71.86). Source-relative CIELAB error in deep navy decreases
+11.08 → 9.97, blue midtones 10.02 → 9.00 and cyan hair 7.23 → 6.61.
+Competing green ink dots in dark navy fall 57,585 → 31,091; paper-white
+dots under source luma 64 fall 8 → 0. Stronger desaturation was rejected
+because it was less faithful to the source blue. This remains a software
+proof, not a physical panel measurement.
+
+- New reviewed SHA-256: `a438216ba7e6f15abbf52bf8a4780a51e7d814994416a5c6164eb4e02513950f`

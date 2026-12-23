@@ -4,15 +4,19 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0;
+        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0;
         for(int y=top;y<bottom;y+=step){
             FrameTools.checkpoint(y);
             for(int x=left;x<right;x+=step){
                 int s=source[y*w+x],r=s>>16&255,g=s>>8&255,b=s&255,l=Quality.luma(s),span=Cartoon.spread(r,g,b);
                 total++;
                 if(l<40)dark++;
+                if(l<65&&b-r>25&&b-g>12)deepBlue++;
+                if(l>=65&&l<150&&b-r>20&&b-g>10)midBlue++;
+                if(l>140&&g-r>5&&b-r>8&&b-g<30)lightCyan++;
+                if(l>205&&span<45)whiteGlint++;
                 if(r-g>4&&g-b>30&&l>90)sunGold++;
                 if(g-r>7&&b-r>12&&l>100&&l<225)sunSky++;
                 if(g-b>12&&r-b>12&&Math.abs(r-g)<18&&l>35&&l<120)olive++;
@@ -40,6 +44,9 @@ final class SageScene {
             }
         }
         if(total==0)return NONE;
+        // Predominantly blue underwater lighting, with luminous cyan and
+        // pale glints. Exclude red-heavy neon/Violet scenes.
+        if(deepBlue*100L>=25L*total&&midBlue*100L>=20L*total&&lightCyan*100L>=7L*total&&whiteGlint*100L>=2L*total&&red*100L<=3L*total)return DEEP_OCEAN;
         // Strong gold sunlight, blue sky and olive foliage suggest a mixed
         // outdoor scene, not the blue-free wicker recovery from warm interiors.
         if(sunGold*100L>=10L*total&&sunSky*100L>=10L*total&&olive*100L>=10L*total&&dim*100L>=25L*total)return GOLDEN_CITY;
