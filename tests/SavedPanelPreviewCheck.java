@@ -25,6 +25,25 @@ final class SavedPanelPreviewCheck {
         for(int c=0;c<3;c++)rgb|=gamma(sum[c]/16)<<(16-8*c);
         return rgb;
     }
+    // Independent fixed-point reference: sum each channel separately using
+    // the original linear-light rounding, with no packed-channel arithmetic.
+    static void exact(byte[] raw,int[] palette){
+        int[][] linearRgb=new int[6][3];
+        for(int k=0;k<6;k++)for(int c=0;c<3;c++)
+            linearRgb[k][c]=(int)Math.round(65535*linear(palette[k]>>>(16-8*c)&255));
+        int[] actual=SavedPanelPreview.thumbnail(raw,palette);
+        for(int y=0;y<400;y++)for(int x=0;x<300;x++){
+            int r=0,g=0,b=0;
+            for(int dy=0;dy<4;dy++)for(int dx=0;dx<4;dx++){
+                int i=(y*4+dy)*Photo.W+x*4+dx,code=(raw[i/2]>>>((i&1)==0?4:0))&15,k=0;
+                while(Photo.codes[k]!=code)k++;
+                r+=linearRgb[k][0];g+=linearRgb[k][1];b+=linearRgb[k][2];
+            }
+            int expected=0xff000000|gamma(((r+8)/16)/65535.0)<<16|
+                gamma(((g+8)/16)/65535.0)<<8|gamma(((b+8)/16)/65535.0);
+            assert actual[y*300+x]==expected:"Fixed-point thumbnail changed";
+        }
+    }
     public static void main(String[] args){
         byte[] raw=new byte[Photo.W*Photo.H/2];
         int[] palette=Studio.PAPER;
@@ -56,6 +75,11 @@ final class SavedPanelPreviewCheck {
             for(int shift=0;shift<24;shift+=8)
                 assert Math.abs((actual>>>shift&255)-(expected>>>shift&255))<=1;
         }
+        exact(raw,palette);
+        exact(raw,measured);
+        // Exercise sums at the 20-bit lane limit and distinct channel extremes.
+        exact(raw,new int[]{0xffffffff,0xffffffff,0xffffff00,0xff00ffff,0xffff00ff,0xffffffff});
+        exact(raw,new int[]{0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff,0xffffffff});
         assert Arrays.equals(raw,original);
         raw[0]=(byte)0xff;
         try{SavedPanelPreview.thumbnail(raw,palette);throw new AssertionError("Invalid pigment accepted");}
