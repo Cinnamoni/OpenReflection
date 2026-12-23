@@ -46,4 +46,21 @@ version calculation. Timings vary by runner. Use the workflow step timestamps,
 Gradle cache summaries and Android build summary when comparing runs. The
 performance notice is informational, and does not weaken build failures.
 
-See PR #150 for the follow-up warm-cache and main measurements.
+## Follow-up benchmarks
+
+| Run | Android job elapsed | Notes |
+|---|---:|---|
+| [Final cold PR build](https://github.com/Cinnamoni/OpenReflection/actions/runs/51377605358/job/158738622050) | 82.1s | Final configuration, cache seed |
+| [Final warm PR build](https://github.com/Cinnamoni/OpenReflection/actions/runs/51377605358/job/158739903715) | 52.2s | Exact Flutter cache hit |
+| [First main build](https://github.com/Cinnamoni/OpenReflection/actions/runs/51378337618) | 81.3s | Trusted cache seed and dependency refresh |
+
+The two final PR runs used the same release version (2.98, code 298).
+The Flutter AOT library and Flutter assets matched SHA-256 exactly; the warm
+compile phase fell from 43 to 19 seconds. The first main run also matched
+both hashes and passed isolated test signing. Manual publish was not invoked.
+The first main push after a build configuration change seeds the shared caches.
+Subsequent ordinary main pushes can use those entries read-only.
+
+The docs-only follow-up PR independently exercises the exact-main-base
+candidate reuse path in CI. Its Android job still verifies the APK and creates
+a current source archive. The Java and Flutter tests run as usual.
