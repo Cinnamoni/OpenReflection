@@ -89,27 +89,37 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
     final available=box.maxHeight;
     final status=autoPanelHeight(ctx);
     const header=70.0;
+    final protectPreview=analysing||autoVisualFinishing;
     final hasStatus=analysing||autoResults!=null;
     final body=(hasStatus?status:0.0)+controlHeight(ctx)+railHeight(ctx)+4;
-    final compact=math.min(header+body,math.max(header,available*.64));
-    final expanded=math.min(available,compact+math.min(200.0,available*.29));
+    // During Auto give the frame and the drawer disjoint space, even at
+    // the expanded snap or halfway through a drag. Controls still scroll.
+    final previewReserve=(available*.38).clamp(108.0,240.0).toDouble();
+    final drawerLimit=protectPreview?math.max(header,available-previewReserve):available;
+    final compact=math.min(drawerLimit,math.min(header+body,math.max(header,available*.64)));
+    final expanded=math.min(drawerLimit,compact+math.min(200.0,available*.29));
     final stops=[header,compact,expanded];
     final extent=(drawerDrag??stops[drawerLevel]).clamp(header,math.max(header,expanded)).toDouble();
     final moving=drawerDrag!=null;
     final visible=!folded||moving;
-    // Grow the image as controls fold away. Extra tools slide over the compact preview.
-    final inset=math.min(extent,compact);
+    // Outside Auto the extra tools can still slide over the compact preview.
+    final inset=protectPreview?extent:math.min(extent,compact);
+    // Snap both constraints together on entry so the expanded panel cannot
+    // cover the frame during the first frames of analysis.
+    final travel=moving||protectPreview||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal);
     return Stack(children:[
-      AnimatedPositioned(duration:moving||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal),
+      AnimatedPositioned(duration:travel,
         curve:Curves.easeOutCubic,left:0,right:0,top:0,bottom:inset,child:Column(children:[
-        Expanded(child:_OperationRoom(active:analysing||autoVisualFinishing,animate:motion.animate,
+        Expanded(child:KeyedSubtree(key:autoFlightRegion,
+          child:_OperationRoom(active:analysing||autoVisualFinishing,animate:motion.animate,
           child:preview(frameLight:analysing||autoVisualFinishing?OperationFrameEffect(
             key:ValueKey('auto-frame-effect-$autoRun'),
+            flightRegion:autoFlightRegion,
             percent:autoVisualFinishing?99:autoProgressPercent,
             complete:autoVisualFinishing&&!busy,
             lightweight:economy,onFinish:(){
               if(mounted&&autoVisualFinishing)setState(()=>autoVisualFinishing=false);
-            }):null))),
+            }):null)))),
         if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
         SizedBox(height:6,child:analysing?Center(child:_OperationFade(
           key:ValueKey('auto-progress-$autoRun'),animate:motion.animate,
@@ -118,7 +128,8 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
           busy||picking?LinearProgressIndicator(value:_motionEnabled(ctx)&&!economy?null:0.0,semanticsLabel:tr('Rendering preview')):null),
       ])),
       Align(alignment:Alignment.bottomCenter,child:AnimatedContainer(
-        duration:moving||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal),curve:Curves.easeOutCubic,
+        key:const ValueKey('editor-controls-panel'),
+        duration:travel,curve:Curves.easeOutCubic,
         height:extent,clipBehavior:Clip.antiAlias,
         decoration:BoxDecoration(
           color:surface,

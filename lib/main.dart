@@ -255,6 +255,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   final history=<Map<String,num>>[];
   final shelf=_Shelf();
   bool showOriginal=false;
+  final autoFlightRegion=GlobalKey();
   int drawerLevel=1;
   double? drawerDrag;
   bool get folded=>drawerLevel==0;
@@ -1308,13 +1309,21 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         return page;
       }
       return Stack(fit:StackFit.expand,children:[
-        page,
+        // Home loads underneath, but don't allow taps or screen-reader
+        // focus on controls hidden by the opaque startup splash.
+        AnimatedBuilder(animation:flight,child:page,builder:(_,child){
+          final covered=flight.value*StartupMosaicTimeline.duration.inMilliseconds<=
+              StartupMosaicTimeline.fadeStartsAt;
+          return ExcludeSemantics(excluding:covered,
+            child:IgnorePointer(ignoring:covered,child:child));
+        }),
         Positioned.fill(child:IgnorePointer(child:ExcludeSemantics(
           child:FadeTransition(opacity:flight.drive(CurveTween(curve:
             StartupMosaicTimeline.fadeCurve))
               .drive(Tween<double>(begin:1,end:0)),
-            child:DecoratedBox(decoration:const BoxDecoration(gradient:RadialGradient(
-              radius:.72,colors:[Color(0xc7202b40),Color(0x66334158),Colors.transparent])),
+            child:DecoratedBox(key:const ValueKey('startup-backdrop'),
+              decoration:const BoxDecoration(gradient:RadialGradient(
+                radius:.72,colors:[Color(0xff202b40),Color(0xff161e2e),Color(0xff0b0b0e)])),
               child:RepaintBoundary(child:CustomPaint(painter:_CrystalFlight(flight)))))))),
         Align(alignment:Alignment.bottomCenter,child:SafeArea(child:Padding(
           padding:const EdgeInsets.only(bottom:12),

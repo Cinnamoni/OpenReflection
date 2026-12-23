@@ -32,18 +32,21 @@ class OperationFrameEffect extends StatelessWidget {
   final int percent;
   final bool active, complete, lightweight;
   final VoidCallback onFinish;
+  final GlobalKey? flightRegion;
   const OperationFrameEffect(
       {super.key,
       required this.percent,
       required this.complete,
       required this.lightweight,
       required this.onFinish,
+      this.flightRegion,
       this.active = true});
 
   @override
   Widget build(BuildContext context) => _operationArtworkEnabled(context)
       ? OperationMosaic(
           percent: percent,
+          flightRegion: flightRegion,
           active: active,
           complete: complete,
           lightweight: lightweight,
@@ -60,12 +63,14 @@ class OperationMosaic extends StatefulWidget {
   final int percent;
   final bool active, complete, lightweight;
   final VoidCallback onFinish;
+  final GlobalKey? flightRegion;
   const OperationMosaic(
       {super.key,
       required this.percent,
       required this.complete,
       required this.lightweight,
       required this.onFinish,
+      this.flightRegion,
       this.active = true});
 
   @override
@@ -75,6 +80,7 @@ class OperationMosaic extends StatefulWidget {
 class _OperationMosaicState extends State<OperationMosaic>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final anchor = GlobalKey();
+  final flightCanvas = GlobalKey();
   final portal = OverlayPortalController()..show();
   final scene = _MosaicScene();
   late final Ticker ticker = createTicker(tick);
@@ -171,7 +177,9 @@ class _OperationMosaicState extends State<OperationMosaic>
             child: IgnorePointer(
                 child: RepaintBoundary(
                     child: CustomPaint(
-                        painter: MosaicFlightPainter._(scene, anchor),
+                        key: flightCanvas,
+                        painter: MosaicFlightPainter._(
+                            scene, anchor, flightCanvas, widget.flightRegion),
                         willChange: true)))));
   }
 }
@@ -307,20 +315,44 @@ class MosaicTilePainter extends CustomPainter {
 // The anchored mask stays inside the artwork and never covers the controls.
 class MosaicFlightPainter extends CustomPainter {
   final _MosaicScene scene;
-  final GlobalKey anchor;
-  MosaicFlightPainter._(this.scene, this.anchor) : super(repaint: scene);
+  final GlobalKey anchor, flightCanvas;
+  final GlobalKey? flightRegion;
+  MosaicFlightPainter._(this.scene, this.anchor, this.flightCanvas,
+      this.flightRegion) : super(repaint: scene);
   int get flying => scene.flying;
   double get flightMillis => scene.elapsed;
   double get revealMillis => scene.reveal;
 
+  RenderBox? _box(GlobalKey key) {
+    final object = key.currentContext?.findRenderObject();
+    return object is RenderBox && object.attached && object.hasSize ? object : null;
+  }
+
+  Rect _localBounds(RenderBox box, RenderBox overlay) => Rect.fromPoints(
+      overlay.globalToLocal(box.localToGlobal(Offset.zero)),
+      overlay.globalToLocal(box.localToGlobal(box.size.bottomRight(Offset.zero))));
+
+  Rect? paintBounds(Size size) {
+    final viewport = Offset.zero & size;
+    final region = flightRegion;
+    if (region == null) return viewport;
+    final pane = _box(region), overlay = _box(flightCanvas);
+    if (pane == null || overlay == null) return null;
+    final bounds = _localBounds(pane, overlay);
+    return bounds.isFinite ? viewport.intersect(bounds) : null;
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    final box = anchor.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize || size.isEmpty)
-      return;
-    final frame = Rect.fromPoints(box.localToGlobal(Offset.zero),
-        box.localToGlobal(box.size.bottomRight(Offset.zero)));
+    final box = _box(anchor), overlay = _box(flightCanvas);
+    final clip = paintBounds(size);
+    if (box == null || overlay == null || clip == null || clip.isEmpty) return;
+    final frame = _localBounds(box, overlay);
     if (!frame.isFinite || frame.isEmpty) return;
+    // Auto's route overlay can cross the frame, but cannot paint over the
+    // controls. Use the laid-out pane so drag, rotation and insets stay exact.
+    canvas.save();
+    canvas.clipRect(clip, doAntiAlias: false);
     final unit = frame.shortestSide / 10;
     final ms = scene.reveal;
     if (ms < 0) {
@@ -374,6 +406,7 @@ class MosaicFlightPainter extends CustomPainter {
                   const Color(0xff9bb3d6), const Color(0xfff2faff), power)!
               .withAlpha((255 * (ms < 0 ? .60 : math.max(power, .60 * (1 - ms / 420))))
                   .round()));
+    canvas.restore();
   }
 
   void fly(Canvas canvas, Size size, Offset target, double unit, int i,
@@ -406,5 +439,6 @@ class MosaicFlightPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(MosaicFlightPainter old) =>
-      old.scene != scene || old.anchor != anchor;
+      flightRegion != null || old.flightRegion != flightRegion ||
+      old.scene != scene || old.anchor != anchor || old.flightCanvas != flightCanvas;
 }
