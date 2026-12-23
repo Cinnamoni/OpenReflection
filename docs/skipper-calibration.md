@@ -325,3 +325,29 @@ guard changes only one prior scene decision, improving it further.
 Software simulation, not a physical-panel measurement.
 
 - New reviewed SHA-256: `3eed9a71ba01cb2fd67848fa1734538c354248ca3615ba4d30c9836c56a8a2f7`
+
+### Crimson starlight and luminous overlays
+
+A strongly crimson overlay against dark neutral/cool space with gold
+glints now selects a separate scene gate **after** existing classifiers.
+It bypasses the ordered green screen, keeps cool-scene shadow recovery
+and the existing dark-interior white guard, and applies the existing
+cyan-only luminous mixture where its localized source mask qualifies.
+A feathered source-hue mask shifts cool near-neutral shadows away from
+olive, and a bounded source-luma-dependent red contrast adjustment
+separates crimson shadows from lit detail without changing non-red
+features. The corrections scale with user dithering strength.
+
+The independent `scripts/tune-skipper-crimson-glow.py` updates 51,522
+target nodes by at most four code values, preserving neutral nodes,
+corner anchors, header and selector bytes. A more aggressive dark-blue
+table correction was rejected for a previous neon scene.
+
+Simulated native 1200 × 1600: composite 67.71 → 68.83 (Official 68.59);
+smoothness 75.92 → 76.41 (Official 73.56). In source luma <40,
+green dots fall 40,829 → 7,816 and paper-white falls 141 → 0.
+Dark red and brighter red regions retain different luminance levels.
+These are six-ink software simulations, not physical measurements.
+The scene classifier changes no previous scene decisions. Across 38 previous native proofs, composite changes range −0.084 to +0.203, with basket +0.203.
+
+- New reviewed SHA-256: `26938460034f937c2940e30f4afbe7c672a78cd88553298650ef6c7a5dc00578`

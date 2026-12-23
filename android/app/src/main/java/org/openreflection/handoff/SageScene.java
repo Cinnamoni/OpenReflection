@@ -4,14 +4,18 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0, cyanSea=0, warmPortrait=0, leafShade=0, goldDay=0, blueDay=0, deep50=0, fireOrange=0, fireRed=0,amberGold=0,sapphire=0,warmCharcoal=0,below55=0;
+        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0, cyanSea=0, warmPortrait=0, leafShade=0, goldDay=0, blueDay=0, deep50=0, fireOrange=0, fireRed=0,amberGold=0,sapphire=0,warmCharcoal=0,below55=0,darkNeutral=0,spaceBlue=0,crimson=0,brightGold=0;
         for(int y=top;y<bottom;y+=step){
             FrameTools.checkpoint(y);
             for(int x=left;x<right;x+=step){
                 int s=source[y*w+x],r=s>>16&255,g=s>>8&255,b=s&255,l=Quality.luma(s),span=Cartoon.spread(r,g,b);
                 total++;
+                if(l<48&&span<26)darkNeutral++;
+                if(l<65&&b-r>8&&b-g>4)spaceBlue++;
+                if(r-g>38&&r-b>30&&l<150)crimson++;
+                if(r-g>4&&g-b>25&&l>140)brightGold++;
                 if(l<55)below55++;
                 if(l>22&&l<105&&r-g>=2&&r-g<=18&&g-b>=1&&g-b<=15&&span<=30)warmCharcoal++;
                 if(r-g>10&&g-b>35&&l>120)amberGold++;
@@ -100,6 +104,8 @@ final class SageScene {
         boolean warmFabric=warmCharcoal*100L>=10L*total&&bright*100L>=8L*total&&below55*100L>=10L*total&&below55*100L<45L*total;
         boolean sunlitFabric=warmCharcoal*100L>=4L*total&&bright*100L>=18L*total&&below55*100L>=4L*total&&below55*100L<15L*total;
         if(sage*100L>=8L*total&&(warmFabric||sunlitFabric))return WARM_FABRIC;
+        // Dark neutral/cool space with a vivid red overlay and gold glints.
+        if(darkNeutral*100L>=23L*total&&spaceBlue*100L>=10L*total&&crimson*100L>=10L*total&&brightGold*100L>=3L*total&&whiteGlint*100L>=4L*total)return CRIMSON_SPACE;
         return NONE;
     }
     private SageScene(){}
