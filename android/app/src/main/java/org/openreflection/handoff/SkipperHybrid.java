@@ -52,9 +52,12 @@ final class SkipperHybrid {
         return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,diffusedLight,sageScene,false);
     }
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene,boolean allowSageHair){
+        boolean detailedCharcoal=sageScene==SageScene.GOLDEN_SHADOW;
+        if(detailedCharcoal)sageScene=SageScene.AMBER_CHARCOAL;
         if(dualNeon)DualNeon.tone(source,strength);
         int w=FrameTools.width(source),h=source.length/w;
         int navyReach=Math.max(1,Math.round(w*4/1200f));
+        int sheenReach=Math.max(1,Math.round(w*8/1200f));
         boolean mutedDaylight=builtInSkipper&&!dualNeon&&strength>=70&&
             mode!=STRONGER&&mode!=NIGHT_PORTRAIT&&MutedDaylight.matches(source,w)&&
             (mode==BALANCED||NeonGamut.valid(mode)&&NeonGamut.confidence(source,w)==0||
@@ -288,6 +291,18 @@ final class SkipperHybrid {
                 int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
                 float y=Quality.luma(c),power=strength/100f,span=Cartoon.spread(r,g,b);
                 float deep=ramp((y-5)/16f)*ramp((110-y)/35f)*ramp((48-span)/20f)*power*amberDepth;
+                if(detailedCharcoal){
+                    // Recover low-chroma folds and small specular seams while
+                    // retaining the calibrated deep-black floor. Scale the
+                    // neighbourhood with panel width for stable previews.
+                    int x=i%w,yy=i/w,rad=sheenReach;float gap=0;
+                    if(x>=rad&&x<w-rad&&yy>=rad&&yy<h-rad){
+                        gap=Math.max(Math.max(Math.abs(y-Quality.luma(source[i-rad])),Math.abs(y-Quality.luma(source[i+rad]))),
+                            Math.max(Math.abs(y-Quality.luma(source[i-rad*w])),Math.abs(y-Quality.luma(source[i+rad*w]))));
+                    }
+                    float relief=(4+12*ramp((gap-3)/14f))*ramp((y-18)/20f)*ramp((95-y)/35f)*ramp((45-span)/20f)*power;
+                    deep=Math.max(0,deep-relief);
+                }
                 float brown=ramp((r-g-7)/18f)*ramp((g-b-3)/12f)*ramp((y-40)/22f)*ramp((124-y)/28f)*power*5;
                 float wine=ramp((r-g-15)/20f)*ramp((b-g-1)/9f)*ramp((y-16)/16f)*ramp((140-y)/28f)*power*10;
                 float gold=ramp((r-g-5)/15f)*ramp((g-b-12)/18f)*ramp((y-143)/30f)*ramp((250-y)/20f)*power*9;

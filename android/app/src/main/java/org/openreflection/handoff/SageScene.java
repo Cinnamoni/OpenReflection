@@ -4,7 +4,7 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43,GOLDEN_SHADOW=44;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
         int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0, cyanSea=0, warmPortrait=0, leafShade=0, goldDay=0, blueDay=0, deep50=0, fireOrange=0, fireRed=0,amberGold=0,sapphire=0,warmCharcoal=0,below55=0,darkNeutral=0,spaceBlue=0,crimson=0,brightGold=0,blossom=0,mintWater=0,lilacFlower=0,highKey=0,warmOrange=0,warmDark=0,clothBlue=0,backlitBlue=0,backlitRose=0,backlitWarm=0,forestLeaf=0,forestTeal=0,forestOlive=0,sunriseSky=0,sunriseViolet=0,sunriseNavy=0,solarGold=0,solarRose=0,solarNavy=0,snowBlue=0,snowNeutral=0,snowSun=0,rainViolet=0,rainCyan=0,rainNavy=0,rainPink=0,mutedViolet=0,mutedNeutral=0,mutedWarm=0,celSky=0,celField=0,celWhite=0,celForest=0,desertSky=0,desertGold=0,desertMauve=0,desertOrange=0,desertDeep=0,prismBlue=0,prismViolet=0,prismCyan=0,prismWarm=0,prismBright=0,coatNeutral=0,coatGold=0,coatSkin=0,festivalViolet=0,festivalCyan=0,festivalDarkViolet=0,festivalNavy=0,festivalWarm=0,ivory=0,parchWarm=0,parchDark=0,parchBlue=0,roomGreen=0,roomBright=0,roomBlue=0,roomDark=0,roomCyan=0,roomWood=0,winterRed=0,winterWarm=0,winterPink=0,winterDarkNeutral=0,crewSky=0,crewViolet=0,crewPink=0,crewWarm=0,crewNavy=0,crewDark=0,starDark=0,starCloud=0,starCyan=0,starWarm=0,lavender=0,lavenderPale=0,lavenderRose=0,fireVignette=0,tealVignette=0,neutralVignette=0,lightVignette=0,goldVignette=0,officeOlive=0,officeCharcoal=0,officeLilac=0,officeWarm=0,officeBright=0,officeDark=0,officeBrown=0,officeNeutral=0,amberPortraitWarm=0,amberPortraitRed=0,amberPortraitCharcoal=0,amberPortraitDark=0,amberPortraitNeutral=0,amberPortraitBright=0,amberPortraitCool=0,nightDark=0,nightNavy=0,nightWarm=0,nightGold=0,nightGreen=0,nightBright=0,silverPalette=0,paleNeutral=0,warmGold=0;
         for(int y=top,row=0;y<bottom;y+=step,row++){
@@ -276,16 +276,18 @@ final class SageScene {
         // dark neutral population and little deep brown protect wicker and wood.
         if(officeOlive*100L>=3L*total&&officeCharcoal*100L>=20L*total&&
             officeLilac*100L>=7L*total&&officeWarm*100L>=12L*total&&officeBright*100L>=4L*total&&officeDark*100L>=15L*total&&officeBrown*100L<5L*total&&officeNeutral*100L>=16L*total)return OLIVE_CHARCOAL;
+        // Warm gold and charcoal dominate, with a complementary but not
+        // dominant navy component. This distinguishes mixed-lit textiles
+        // from lantern landscapes whose shadows need stronger compression.
+        if(amberPortraitDark*100L>=55L*total&&amberPortraitCharcoal*100L>=35L*total&&
+            amberPortraitRed*100L>=20L*total&&warmGold*100L>=8L*total&&nightNavy*100L>=7L*total&&
+            nightNavy*100L<30L*total&&amberPortraitBright*100L<10L*total&&nightGreen*100L<3L*total)return GOLDEN_SHADOW;
         // Amber-lit portraits have warm fabric and hair, deep charcoal
         // and little cool/olive material. Preserve established sage routes.
         if(amberPortraitWarm*100L>=14L*total&&amberPortraitRed*100L>=12L*total&&
             amberPortraitCharcoal*100L>=16L*total&&amberPortraitDark*100L>=18L*total&&
             amberPortraitNeutral*100L>=11L*total&&amberPortraitBright*100L>=5L*total&&
             amberPortraitCool*100L<3L*total&&officeOlive*1000L<35L*total&&sage*100L<3L*total)return AMBER_CHARCOAL;
-        // Warm-gold material, deep charcoal and complementary cool shadows.
-        if(amberPortraitDark*100L>=55L*total&&amberPortraitCharcoal*100L>=35L*total&&
-            amberPortraitRed*100L>=20L*total&&warmGold*100L>=8L*total&&nightNavy*100L>=7L*total&&
-            nightNavy*100L<30L*total&&amberPortraitBright*100L<10L*total&&nightGreen*100L<3L*total)return AMBER_CHARCOAL;
         // Pale cool silver, warm skin, and substantial dark neutral material.
         if(silverPalette*1000L>=55L*total&&paleNeutral*100L>=18L*total&&
             amberPortraitWarm*100L>=20L*total&&amberPortraitDark*100L>=10L*total&&

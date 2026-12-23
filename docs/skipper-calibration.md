@@ -1077,14 +1077,25 @@ neutral population and little saturated green. It reuses the
 lavender route without introducing a separate profile or changing
 its earlier behavior. A second gate covers low-key golden-brown
 material with charcoal and cool navy shadows; it reuses the amber
-route before the more general cool-night route. A gold-only dark
-scene without the complementary navy population remains unchanged.
+route before the more general cool-night route. The complementary
+navy area must be less than 30%: navy-dominant lantern landscapes
+retain their own shadow policy. A gold-only dark scene without navy
+likewise retains its earlier route.
 
-Across seven newly supplied illustrations, six improve and the
-one already using the amber route remains unchanged. Mean
-simulated fidelity improves 69.72 → 70.51 (Official + vendor
-69.40), smoothness 69.63 → 71.22 (Official 68.87), and deep
-paper-white pixels 177 → 2 (Official 17). Three independently
+The warm-gold subtype recovers reflective charcoal seams using a
+bounded luminance and low-chroma mask, with additional recovery at
+local luminance transitions. This reduces the deep-shadow correction
+only where source relief permits and leaves the deepest black floor
+intact. The earlier amber recipes outside this scene family remain
+unchanged. A synthetic dark-fabric seam regression verifies greater
+local contrast, stable near-black luminance and no white paper.
+
+Across seven newly supplied illustrations, all improve simulated
+fidelity; six improve smoothness and one trades a little smoothness
+for visibly stronger reflective seams. Mean simulated fidelity
+improves 69.72 → 70.71 (Official + vendor 69.40), smoothness
+69.63 → 70.61 (Official 68.87), and deep paper-white pixels
+177 → 4 (Official 17). Three independently
 drawn silver/neutral illustrations likewise improve fidelity and
 smoothness; a warm-lit negative control remains unchanged. No new
 profile or image-specific identifier is introduced.
@@ -1094,3 +1105,10 @@ higher overall Official score, but the new route improves its
 blurred simulated paper-palette Lab error from 11.10 to 10.55
 (Official 11.53) and eliminates 139 deep-shadow paper dots.
 These are simulations, not physical panel measurements.
+
+The follow-up improves the three glossy fabric swatches' local
+95th-to-5th-percentile luminance contrast from 12.07/9.16/16.57
+in the initial amber routing to 22.07/17.83/23.18. Their simulated
+edge correlation improves to 0.979/0.983/0.976, with no paper-white
+pixels in the dark swatches. These results prioritize fine material
+detail rather than artificially maximizing a global smoothness score.
