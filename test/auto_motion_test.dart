@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'motion_frames.dart';
 
 void main() {
   testWidgets('Auto displays only reported progress and retargets smoothly',
@@ -44,7 +45,7 @@ void main() {
     }
     final initialBuilds = builds;
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await pumpMotion(tester, 300);
     expect(visuals.flow.value, greaterThan(0));
     expect(visuals.progress.value, 0);
     expect(builds, initialBuilds);
@@ -56,7 +57,7 @@ void main() {
     expect(tester.widget<Semantics>(find.byKey(const ValueKey('bar')))
         .properties.value, '24%');
     final stoppedFlow = visuals.flow.value;
-    await tester.pump(const Duration(milliseconds: 80));
+    await pumpMotion(tester, 80);
     final a = visuals.progress.value;
     expect(a, greaterThan(0));
     expect(a, lessThan(.24));
@@ -65,20 +66,20 @@ void main() {
     // A repeated status update must not restart the 384 ms motion.
     update(() {});
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 320));
+    await pumpMotion(tester, 320);
     expect(visuals.progress.value, closeTo(.24, .001));
     expect(displayed(), '24%');
     expect(visuals.flow.value, stoppedFlow);
 
     update(() => fraction = .46);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
+    await pumpMotion(tester, 100);
     final b = visuals.progress.value;
     expect(b, greaterThan(.24));
     expect(b, lessThan(.46));
     update(() => fraction = .7);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 800));
+    await pumpMotion(tester, 800);
     expect(visuals.progress.value, closeTo(.7, .001));
     expect(displayed(), '70%');
 
@@ -141,10 +142,44 @@ void main() {
       expect(visuals.progress.value, closeTo(expectedProgress, .001));
       expect(visuals.progress.value, greaterThan(0));
       expect(visuals.progress.value, lessThan(.8));
-      await tester.pump(const Duration(milliseconds: 1100));
+      await pumpMotion(tester, 1100);
       expect(visuals.progress.value, closeTo(.8, .001));
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  testWidgets('A stalled frame cannot skip the bar or the laser', (tester) async {
+    var fraction = .4;
+    late StateSetter update;
+    late app.AutoProgressVisuals visuals;
+    await tester.pumpWidget(MaterialApp(home: StatefulBuilder(builder: (_, set) {
+      update = set;
+      return app.AutoProgressMotion(active: true, run: 1, conserve: false,
+          fraction: fraction, estimatedRemaining: const Duration(seconds: 10),
+          builder: (_, v) {
+            visuals = v;
+            return const SizedBox.shrink();
+          });
+    })));
+    await tester.pump();
+    await pumpMotion(tester, 160);
+    final before = visuals.progress.value;
+    await tester.pump(const Duration(milliseconds: 10));
+    final speed = visuals.progress.value - before;
+    update(() => fraction = .45);
+    await tester.pump();
+    final start = visuals.progress.value;
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(visuals.progress.value - start, closeTo(speed, speed * .05));
+    final bar = visuals.progress.value;
+    final edge = visuals.estimatedEdge!;
+    final tip = edge.value;
+    await tester.pump(const Duration(milliseconds: 850));
+    expect(visuals.progress.value - bar, inExclusiveRange(0, .05));
+    expect(edge.value - tip, closeTo(.005, .00001));
+    await pumpMotion(tester, 800);
+    expect(visuals.progress.value, .45);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('large progress reports traverse intermediate percentages',
@@ -191,18 +226,18 @@ void main() {
     // must cancel the old animation rather than continue toward 90%.
     update(() => fraction = .9);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 80));
+    await pumpMotion(tester, 80);
     final correction = visuals.progress.value;
     update(() => fraction = correction);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 500));
+    await pumpMotion(tester, 500);
     expect(visuals.progress.value, correction);
     update(() { conserve = true; fraction = .95; });
     await tester.pump();
     expect(visuals.animate,isFalse);
     expect(visuals.progressMotion,isTrue);
     expect(visuals.progress.value,correction);
-    await tester.pump(const Duration(milliseconds:600));
+    await pumpMotion(tester, 600);
     expect(displayed(), 95);
     expect(visuals.progress.value, .95);
   });
@@ -259,12 +294,12 @@ void main() {
       }),
     )));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    await pumpMotion(tester, 300);
     expect(visuals.flow.value, greaterThan(0));
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     await tester.pump();
     final flow = visuals.flow.value;
-    await tester.pump(const Duration(milliseconds: 300));
+    await pumpMotion(tester, 300);
     expect(visuals.animate, isFalse);
     expect(visuals.flow.value, flow);
     update(() => fraction = .46);
@@ -301,7 +336,7 @@ void main() {
       return app.AutoProgressMotion(active:true,run:1,stage:stage,fraction:fraction,
         expectedInterval:interval,conserve:false,builder:(_,v){visuals=v;return v.percentage(key:const ValueKey('paced-percent'));});
     }))));
-    await tester.pump();await tester.pump(const Duration(seconds:3));
+    await tester.pump();await pumpMotion(tester, 3000);
     expect(visuals.progress.value,closeTo(.7,.001));
     for(var step=1;step<=9;step++){
       final target=.7+.3*step/9;
@@ -311,14 +346,14 @@ void main() {
       // Motion persists across the three-second report cadence rather than
       // racing through a 3.3-point batch and waiting at its end.
       for(var frame=1;frame<=25;frame++){
-        await tester.pump(const Duration(milliseconds:100));
+        await pumpMotion(tester, 100);
         final v=visuals.progress.value;
         expect(v,greaterThan(prior));
         expect(v,lessThanOrEqualTo(target+1e-8));
         prior=v;
       }
       expect(visuals.progress.value,lessThan(target));
-      await tester.pump(const Duration(milliseconds:500));
+      await pumpMotion(tester, 500);
       expect(visuals.progress.value,closeTo(target,.001));
     }
     expect(visuals.progress.value,closeTo(1,.001));
@@ -336,16 +371,16 @@ void main() {
         expectedInterval:interval,conserve:false,builder:(_,v){visuals=v;return const SizedBox.shrink();});
     }))));
     update(()=>fraction=.46);await tester.pump();
-    await tester.pump(const Duration(milliseconds:100));
+    await pumpMotion(tester, 100);
     final before=visuals.progress.value;
     update((){stage=600;interval=const Duration(seconds:3);});await tester.pump();
-    await tester.pump(const Duration(milliseconds:700));
+    await pumpMotion(tester, 700);
     expect(visuals.progress.value,greaterThan(before));
     expect(visuals.progress.value,lessThan(.46));
-    await tester.pump(const Duration(seconds:3));
+    await pumpMotion(tester, 3000);
     expect(visuals.progress.value,closeTo(.46,.001));
     // A second idle interval must not invent any further completed work.
-    await tester.pump(const Duration(seconds:5));
+    await pumpMotion(tester, 5000);
     expect(visuals.progress.value,closeTo(.46,.001));
   });
 
@@ -424,19 +459,19 @@ void main() {
         builder:(_,v){visuals=v;return v.percentage(key:const ValueKey('confirmed'));}
       );
     }))));
-    await tester.pump();await tester.pump(const Duration(seconds:3));
+    await tester.pump();await pumpMotion(tester, 3000);
     final edge=visuals.estimatedEdge!;
     expect(edge.value,closeTo(.1,.001));
     expect(visuals.progress.value,0);
     update((){fraction=.24;remaining=const Duration(seconds:27);});await tester.pump();
     expect(visuals.estimatedEdge,same(edge));expect(edge.value,closeTo(.1,.001));
-    await tester.pump(const Duration(seconds:3));
+    await pumpMotion(tester, 3000);
     expect(edge.value,closeTo(.2,.001));
     expect(visuals.progress.value,closeTo(.24,.001));
-    await tester.pump(const Duration(seconds:50));
+    await pumpMotion(tester, 50000);
     expect(edge.value,lessThan(1));expect(finishes,0);
     update((){active=false;finishing=true;fraction=1;remaining=Duration.zero;});
-    await tester.pump();await tester.pump(const Duration(seconds:1));await tester.pump();
+    await tester.pump();await pumpMotion(tester, 1000);await tester.pump();
     expect(edge.value,1);expect(finishes,1);
     update(()=>finishing=false);await tester.pumpAndSettle();
     expect(visuals.estimatedEdge,isNull);
@@ -456,7 +491,7 @@ void main() {
     }))));
     await tester.pump();
     final edge=visuals.estimatedEdge!;
-    await tester.pump(const Duration(seconds:3));
+    await pumpMotion(tester, 3000);
     final start=edge.value;
     update((){conserve=true;fraction=.46;});
     await tester.pump();

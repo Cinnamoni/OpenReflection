@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'motion_frames.dart';
 
 Map<String, Object> state(String text, int percent,
         {bool busy = true, bool accepted = false}) =>
@@ -280,7 +281,7 @@ void main() {
     expect(c, lessThan(.50));
     expect(displayed(), (c * 100 + 1e-9).floor());
     expect(tester.getSize(counter).width, counterWidth);
-    await tester.pump(const Duration(milliseconds: 800));
+    await pumpMotion(tester, 800);
     await tester.pump();
     expect(fraction(), closeTo(.5, .001));
     expect(tester.widget<AnimatedOpacity>(room).opacity, 1);
@@ -295,7 +296,7 @@ void main() {
     await tester.pump();
     expect(find.text('100%'), findsNothing);
     expect(displayed(), lessThan(99));
-    await tester.pump(const Duration(milliseconds: 900));
+    await pumpMotion(tester, 900);
     await tester.pump();
     expect(find.text('100%'), findsNothing);
     expect(find.text('99%'), findsOneWidget);
@@ -368,14 +369,14 @@ void main() {
 
       await poll(state('Sending photo', 25));
       expect(fraction(), lessThanOrEqualTo(.25));
-      await tester.pump(const Duration(milliseconds: 120));
+      await pumpMotion(tester, 120);
       if (!reducedMotion) {
         expect(fraction(), greaterThan(0));
         expect(fraction(), lessThan(.25));
       } else {
         expect(fraction(), closeTo(.25, .001));
       }
-      await tester.pump(const Duration(milliseconds: 300));
+      await pumpMotion(tester, 300);
       expect(fraction(), closeTo(.25, .001));
       await poll(state('Sending photo', 25));
       expect(fraction(), closeTo(.25, .001));
@@ -503,6 +504,7 @@ void main() {
     final b=edge.value;
     expect(painter().estimatedProgress,same(edge));
     expect(b,greaterThan(a));
+    expect(b-a, lessThan(.002), reason: 'Bound catch-up after a 90 ms stall.');
     expect(b,lessThan(.1),reason:'A 30-point report must not teleport the edge.');
     for(var i=0;i<10;i++){
       final previous=edge.value;
