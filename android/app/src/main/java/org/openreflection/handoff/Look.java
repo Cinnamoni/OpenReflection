@@ -17,9 +17,13 @@ class Look {
    diffusedLight=!dualNeon&&!auto&&!pc&&profile==Profile.ANIME&&strength>=70&&
        mode==SkipperHybrid.BALANCED&&tableBrightness==0&&calibration==SpectraLooks.slot(Skipper.ID)&&
        table!=null&&table.hasCameraInkCoordinates()&&DiffusedLight.matches(source,FrameTools.width(source),left,top,right,bottom);
-   sageScene=!dualNeon&&!diffusedLight&&!auto&&!pc&&profile==Profile.ANIME&&strength>=70&&
+   sageScene=!dualNeon&&!auto&&!pc&&profile==Profile.ANIME&&strength>=70&&
        mode==SkipperHybrid.BALANCED&&tableBrightness==0&&calibration==SpectraLooks.slot(Skipper.ID)&&
        table!=null&&table.hasCameraInkCoordinates()?SageScene.classify(source,FrameTools.width(source),left,top,right,bottom):SageScene.NONE;
+   if(sageScene==SageScene.COOL_LOW_KEY){
+       diffusedLight=false;
+       sageScene=SageScene.TEAL_STARFIELD;
+   }else if(diffusedLight)sageScene=SageScene.NONE;
   }
   Profile preparationProfile(){
    return dualNeon||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.DESERT_LIGHT||sageScene==SageScene.GOLD_CHARCOAL||sageScene==SageScene.FESTIVAL_VIOLET||sageScene==SageScene.PARCHMENT_ART||sageScene==SageScene.SKY_CREW)||pc||(wash()&&profile==Profile.KUWAHARA)?Profile.STANDARD:profile;

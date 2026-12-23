@@ -42,3 +42,17 @@ illuminated armour scene improved fidelity 64.20→64.99 and smoothness
 The official vendor reference was 70.64/73.29 and 65.89/70.89 respectively;
 the latter remains ahead on the app's fidelity score. Three unrelated
 control images retained their existing classification and output.
+
+### Low-key blue and teal architecture
+Predominantly dark blue/teal palettes can be mistaken for a neutral diffused
+beam. The established night-sky ink route is selected when deep shadows,
+blue and teal coexist with little warm or green colour. The neutral spotlight
+recipe remains active for its original hue family; there is no change to
+the LUT asset or profile controls.
+
+Two independent 1200×1600 simulated nighttime scenes improved: the flat
+street illustration's fidelity 64.89→65.11 and smoothness 73.77→80.72,
+with dark-region paper specks 43→0; the blue staircase's fidelity
+61.26→62.22 and smoothness 80.71→83.78. Official vendor reference scores
+were 63.95/73.56 and 60.30/82.68 respectively. The physical panel's
+near-black floor and saturated-blue gamut remain limiting factors.
