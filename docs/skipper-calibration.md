@@ -266,3 +266,33 @@ they worsened source colour or overshot teal. The calibrated table remains
 independent, and physical-panel testing is separate.
 
 - New reviewed SHA-256: `0519ff34052dec2b37b63b2ed3911c911613fc1894d9c4774a0ede82b0c4c45d`
+
+## Fiery twilight and cool shadow accents
+
+The independent table now lifts the orange midtone corridor while reducing
+excess red, based on source-relative proof comparisons and the better
+Official orange balance. The reproducible
+`scripts/tune-skipper-orange-dusk.py` changes 18,580 targets (7.09%), at
+most 8 codes. Calibrated pigment anchors, neutral interpolation and
+selectors remain unchanged.
+
+A narrowly gated scene with extensive orange/red illumination and violet
+shadows uses the existing cool recovery rather than the ordered green
+screen. Local orange/violet target lift and near-black no-white protection retain
+snow/silhouette relief. The existing perceptual cyan mixture is reused
+only for cyan accents, leaving other colours and the regular dual-neon
+path unchanged. A stronger shared violet LUT revision was rejected when
+it degraded a previous storm illustration. A stronger shared orange
+revision was also rejected for degrading a golden-city test, so the
+remaining correction is limited to fiery twilight scenes.
+
+Native 1200 × 1600 simulated proof: score 62.71 → 64.09 (Official 65.42);
+smoothness 72.66 → 73.34 (Official 72.70). Source-relative CIELAB errors
+fall from 9.77 to 7.02 in orange sunset, 9.93 to 7.84 in violet snow, and
+8.73 to 5.69 in dark violet. Green dots in violet shadows decrease
+47,720 → 10,544; paper-white pixels below source luma 64 fall 32 → 4.
+The cyan accent becomes more luminous, although the six physical inks
+cannot reproduce the full saturated source gamut. This is a software
+proof, not physical-panel measurement.
+
+- New reviewed SHA-256: `02c8de281b1e3217f33da9d5f8ac798f4f2cfe88cecc21218ff503ea9ea3e46d`

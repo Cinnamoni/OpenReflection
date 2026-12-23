@@ -12,7 +12,9 @@ final class SageSceneCheck {
             int sage=Ultra.rgb(124+d,139+d,119+d);
             int pale=Ultra.rgb(177+d,188+d,171+d);
             int white=0xfffcfcfc;
-            if(mode==SageScene.MINT_FILL)
+            if(mode==SageScene.FIRE_DUSK)
+                p[y*w+x]=band<6?Ultra.rgb(210+d,108+d,53+d):band<8?Ultra.rgb(173+d,51+d,74+d):band<14?Ultra.rgb(54+d,29+d,78+d):band<18?Ultra.rgb(39+d,62+d,136+d):Ultra.rgb(37+d,170+d,220+d);
+            else if(mode==SageScene.MINT_FILL)
                 p[y*w+x]=band<13?Ultra.rgb(155+d,182+d,175+d):band<17?Ultra.rgb(113+d,150+d,145+d):Ultra.rgb(200+d,166+d,150+d);
             else if(mode==SageScene.BLUE_DAYLIGHT)
                 p[y*w+x]=band<12?Ultra.rgb(50+d,107+d,158+d):band<16?Ultra.rgb(90+d,145+d,195+d):band<19?white:Ultra.rgb(190+d,158+d,146+d);
@@ -46,14 +48,14 @@ final class SageSceneCheck {
         return p;
     }
     public static void main(String[] args)throws Exception{
-        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.PASTEL_PORTRAIT;mode++)
+        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.FIRE_DUSK;mode++)
             assert SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3)==mode:"scene "+mode+" at "+w;
         int w=300,h=400,slot=SpectraLooks.slot(Skipper.ID);
         Panel[] tables=new Panel[slot+1];tables[slot]=Skipper.table();
         Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
         look.mode=SkipperHybrid.BALANCED;look.selectTable(slot);look.finishControls(0,false);
         SkipperFallbackMemo memo=new SkipperFallbackMemo();
-        for(int mode=1;mode<=SageScene.PASTEL_PORTRAIT;mode++){
+        for(int mode=1;mode<=SageScene.FIRE_DUSK;mode++){
             int[] src=fixture(w,mode),p=src.clone();
             look.configureNeonScene(src,0,0,w,h,tables);
             assert look.sageSceneActive()&&!look.diffusedLightActive();
@@ -91,6 +93,6 @@ final class SageSceneCheck {
         int c=0xff202e40,mapped=panel.linearCameraTarget(c),corrected=NavyDusk.correct(c,mapped,panel,100,0);
         assert corrected!=mapped&&((corrected&255)-(corrected>>16&255))>((mapped&255)-(mapped>>16&255));
         assert NavyDusk.correct(c,mapped,panel,0,10)==mapped;
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower and pastel portrait scenes, memo, packing and override tests passed");
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait and fiery dusk scenes, memo, packing and override tests passed");
     }
 }

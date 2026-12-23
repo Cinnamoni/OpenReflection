@@ -85,6 +85,17 @@ final class SkipperHybrid {
                 int t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
                 mapped[i]=Ultra.rgb(Render.clip(Math.round(R-1*m)),Render.clip(Math.round(G+6*m)),Render.clip(Math.round(B-4*m)));
             }
+            // A local violet lift retains the contrast of purple snow
+            // and dark silhouettes without changing ordinary storm scenes.
+            if(sageScene==SageScene.FIRE_DUSK){
+                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255;
+                float y=(54*r+183*g+19*b)/256f;
+                int span=Cartoon.spread(r,g,b),t=mapped[i];
+                float orange=ramp((r-g-35)/25f)*ramp((g-b-8)/16f)*ramp((y-55)/26f)*ramp((205-y)/36f)*ramp((220-span)/35f)*strength/100f;
+                float m=ramp((r-g-3)/12f)*ramp((b-g-8)/16f)*ramp((y-24)/22f)
+                    *ramp((135-y)/30f)*ramp((135-span)/30f)*strength/100f;
+                mapped[i]=Ultra.rgb(Render.clip(Math.round((t>>16&255)+3*m-2*orange)),Render.clip(Math.round((t>>8&255)+3*m+9*orange)),Render.clip(Math.round((t&255)+9*m+3*orange)));
+            }
             if(sageScene==SageScene.NAVY_DUSK){
                 int x=i%w,y=i/w,l=Quality.luma(source[i]);
                 float relief=0;
@@ -122,7 +133,7 @@ final class SkipperHybrid {
                 GuardedShadowRecovery.portraitScene(source,w)))
             GuardedShadowRecovery.correctSkin(source,mapped,w,scene,strength);
         boolean[] protect=shadowInterior(source,w);
-        if(sageScene==SageScene.DEEP_OCEAN){
+        if(sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.FIRE_DUSK){
             // Saturated dark water is not a white glint. Keep genuine
             // highlights or their immediate neighbourhood eligible.
             for(int y=1;y<h-1;y++){
@@ -215,11 +226,12 @@ final class SkipperHybrid {
             if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK||sageScene==SageScene.PASTEL_LANDSCAPE))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
-            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT)?1:scene;
+            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK)?1:scene;
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
         }
         if(dualNeon)DualNeon.apply(source,pixels,raw,w,strength,panel);
+        else if(sageScene==SageScene.FIRE_DUSK)DualNeon.applyCyan(source,pixels,raw,w,strength,panel);
         else if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(PastelGamut.valid(mode))PastelGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(diffusedLight)DiffusedLight.apply(source,pixels,raw,w,strength,false,true);
