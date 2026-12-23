@@ -9,7 +9,7 @@ APK verification, signing, and publication retain their original dependencies.
 
 - Full suite: `flutter pub get && python3 scripts/run_flutter_tests.py`
 - Preview the current plan: `python3 scripts/run_flutter_tests.py --plan`
-- Reproduce a planned nine-way shard: `python3 scripts/run_flutter_tests.py --shards 9 --index 0 --workers 4` (use the count reported by your plan)
+- Reproduce an example nine-way shard: `python3 scripts/run_flutter_tests.py --shards 9 --index 0 --workers 4` (use the count reported by your plan)
 - Scheduler/protocol regression tests: `python3 scripts/test_flutter_ci.py`
 
 Every reserved slot independently runs the same planner (`python3 scripts/run_flutter_tests.py --plan`), eliminating the separate planning-job delay. It balances all discovered
@@ -68,3 +68,9 @@ creating and uploading the new SDK cache; individual test commands took
 11.37–27.32s. Verified compaction reduced the SDK Git directory from
 132 MB to 16 MB while retaining the exact Flutter 3.24.5 framework revision.
 Warm-cache run follows this documentation-only revision.
+
+Warm compact SDK run 51402440457: all 293 passed, zero skipped; 52.3s
+end-to-end (including final check dispatch), 13.12–26.08s test commands,
+505 MB SDK restore. Refreshing scheduling weights from this measured run
+and splitting the two remaining 15-second Home suites keeps the longest
+single scenario intact while balancing independent cases more evenly.
