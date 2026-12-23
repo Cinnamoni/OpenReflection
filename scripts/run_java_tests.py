@@ -12,7 +12,7 @@ classpath, package, *files = sys.argv[1:]
 cpus = len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 1)
 workers = int(os.environ.get("JAVA_TEST_WORKERS", min(4, cpus)))
 java = ["java", "-ea"]
-# Java 21 normally interprets methods that exceed its JIT size limit.
+# HotSpot normally interprets methods that exceed its JIT size limit.
 # C1 compiles the large classifier quickly in short-lived correctness tests.
 # Keep throughput/latency benchmarks and other checks on the default JVM.
 fast_checks = {"SageSceneCheck", "NightLanternCheck", "PortraitPaletteCheck"}
@@ -75,9 +75,47 @@ historical = {
     "PrismCheck": 4,
 }
 
+# Measured after enabling classifier compilation on the same source revision.
+fast_historical = {
+    "SageSceneCheck.amberCharcoalChecks": 46,
+    "SageSceneCheck.oliveCharcoalChecks": 41,
+    "SageSceneCheck.sceneChecks": 37,
+    "SageSceneCheck.lavenderFamilyChecks": 37,
+    "SageSceneCheck.firelightFamilyChecks": 36,
+    "PortraitPaletteCheck": 28,
+    "NightLanternCheck": 26,
+    "PastelGamutCheck": 24,
+    "SpectraLooksCheck": 22,
+    "NeonGamutCheck": 21,
+    "SageSceneCheck.starFamilyChecks": 18,
+    "RegionalRampCheck": 15,
+    "RegionalCheck": 14,
+    "MutedDaylightCheck": 11,
+    "PerformanceCheck": 11,
+    "AllTablesCheck": 11,
+    "NeutralShadowCheck": 11,
+    "SkipperHybridCheck": 10,
+    "SkipperTextureCheck": 10,
+    "SerpentineCheck": 9,
+    "InkCoverageCheck": 9,
+    "SageSceneCheck.warmPortraitChecks": 9,
+    "GeometryCheck": 8,
+    "AutoScoreMemoCheck": 8,
+    "DualNeonCheck": 8,
+    "SageSceneCheck.sageFamilyChecks": 8,
+    "AnimeRegionalCheck": 6,
+    "DiffusedLightCheck": 6,
+    "PrintCheck": 6,
+    "SkipperCheck": 6,
+    "RenderingBench": 5,
+    "CalibrationV2Check": 5,
+    "DeferredTableCheck": 5,
+    "SkipperAnimeCheck": 4,
+}
+
 def cost(task):
-    seconds = historical.get(".".join(task), 5)
-    return seconds / 5 if fast_flags and task[0] in fast_checks else seconds
+    weights = fast_historical if fast_flags else historical
+    return weights.get(".".join(task), 5)
 
 tasks.sort(key=cost, reverse=True)
 
@@ -103,6 +141,9 @@ with ThreadPoolExecutor(max_workers=workers) as pool:
         print(f"[java-ci] {name}: {elapsed:.3f} s (exit {result.returncode})", flush=True)
         print(result.stdout, end="", flush=True)
 
-print(f"[java-ci] test wall time: {monotonic() - started:.3f} s")
+elapsed = monotonic() - started
+print(f"[java-ci] test wall time: {elapsed:.3f} s")
+if elapsed > 110:
+    print("[java-ci] Performance target: test phase exceeded 110 seconds", flush=True)
 if failed:
     sys.exit("Failed: " + ", ".join(failed))
