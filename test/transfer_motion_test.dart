@@ -496,15 +496,18 @@ void main() {
     app.TransferOutlinePainter painter()=>tester.widget<CustomPaint>(find.byKey(const ValueKey('transfer-outline'))).painter! as app.TransferOutlinePainter;
     expect(painter().lightweight,conserve);
     final edge=painter().estimatedProgress!;
+    // Before the first 180 ms poll the initial 30 s estimate is fixed.
+    // The second frame can already be accelerating toward a revised ETA.
+    final initial = edge.value;
     await tester.pump(const Duration(milliseconds:90));
     final a=edge.value;
-    expect(a,greaterThan(0));
+    expect(a - initial, closeTo(50 / 30000, 1e-8),
+        reason: 'A 90 ms stall should advance the laser by 50 ms.');
     current=state('Sending photo',40);
     await tester.pump(const Duration(milliseconds:90));await tester.pump();
     final b=edge.value;
     expect(painter().estimatedProgress,same(edge));
     expect(b,greaterThan(a));
-    expect(b-a, lessThan(.002), reason: 'Bound catch-up after a 90 ms stall.');
     expect(b,lessThan(.1),reason:'A 30-point report must not teleport the edge.');
     for(var i=0;i<10;i++){
       final previous=edge.value;
