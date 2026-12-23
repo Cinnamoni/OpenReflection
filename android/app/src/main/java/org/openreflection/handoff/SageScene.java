@@ -4,7 +4,7 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43,GOLDEN_SHADOW=44,SPECTRAL_GOLD=45,COOL_LOW_KEY=46,MUTED_NEUTRAL=47,LUMINOUS_GOLD=48,LOW_KEY_VIOLET=49,PASTEL_ROSE=50,COOL_SPECTRAL=51,WARM_GOLD=52,MAGENTA_NIGHT=53,MAGENTA_GLOW=54,MUTED_SAGE_MATERIAL=55,TEAL_WARM_MATERIAL=56,GOLD_SAGE_MATERIAL=57;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43,GOLDEN_SHADOW=44,SPECTRAL_GOLD=45,COOL_LOW_KEY=46,MUTED_NEUTRAL=47,LUMINOUS_GOLD=48,LOW_KEY_VIOLET=49,PASTEL_ROSE=50,COOL_SPECTRAL=51,WARM_GOLD=52,MAGENTA_NIGHT=53,MAGENTA_GLOW=54,MUTED_SAGE_MATERIAL=55,TEAL_WARM_MATERIAL=56,GOLD_SAGE_MATERIAL=57,BRIGHT_SAGE_MATERIAL=58,WARM_NEUTRAL_MATERIAL=59,DARK_BLUE_ACCENT=60;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
         int step=Math.max(1,Math.round(w*4/1200f));
         PaletteCounts counts=new PaletteCounts();
@@ -284,6 +284,10 @@ final class SageScene {
             // from pure pastel landscapes.
             if(pinkCloud*100L>=20L*total&&warmPortrait*100L>=15L*total&&dark*100L<=6L*total)return PASTEL_PORTRAIT;
             if(pinkCloud*100L>=20L*total&&blueSky*100L>=10L*total&&warmField*100L>=10L*total&&bright*100L>=25L*total&&dark*100L<=5L*total)return PASTEL_LANDSCAPE;
+            // Strong muted sage with broad neutral light and a dark clothing
+            // component. Preserve the lighter sage target while recovering
+            // fabric shadows. Also covers moderate exposure/crop changes.
+            if(brightSageMaterial())return BRIGHT_SAGE_MATERIAL;
             if(pale*100L>=15L*total&&sage*100L>=20L*total&&bright*100L>=16L*total)return PALE_SAGE;
             // Warm maple foliage above saturated blue water: preserve real gold and blue.
             if(amberGold*100L>=25L*total&&sapphire*100L>=25L*total&&fireOrange*100L>=20L*total)return AUTUMN_BLUE;
@@ -453,7 +457,32 @@ final class SageScene {
             if(spectralGold*100L>=18L*total&&sage*100L>=8L*total&&mutedWarmSurface*100L>=40L*total&&
                 nightBright*100L>=15L*total&&nightDark*100L<15L*total&&lowKeyBlue*100L<5L*total)
                 return GOLD_SAGE_MATERIAL;
+            // Bright neutral knit with a smaller sage/olive accent. Keep
+            // earlier high-key landscape and portrait palettes intact.
+            if(mutedBroad*100L>=70L*total&&sage*100L>=12L*total&&
+                lightVignette*100L>=30L*total&&nightBright*100L>=45L*total&&
+                nightDark*100L<15L*total&&mutedWarmSurface*100L>=20L*total&&
+                spectralGold*100L<15L*total)return BRIGHT_SAGE_MATERIAL;
+            // Mid-key warm rose/cream material with muted intermediate tones.
+            // The neutral mixed-light diffuser preserves skin and knit relief.
+            if(mutedWarmSurface*100L>=60L*total&&mutedMid*100L>=15L*total&&
+                amberPortraitWarm*100L>=45L*total&&nightBright*100L>=5L*total&&
+                nightBright*100L<25L*total&&nightDark*100L<25L*total&&
+                spectralGold*100L<10L*total&&forestGreenMid*100L<3L*total)
+                return WARM_NEUTRAL_MATERIAL;
+            // Predominantly deep blue light with a minority of warm/rose
+            // apparel. The prismatic target works without the cyan postpass,
+            // which can coarsen a diffuse light gradient.
+            if(nightDark*100L>=60L*total&&lowKeyBlue*100L>=55L*total&&
+                mutedWarmSurface*100L>=10L*total&&crewViolet*100L>=8L*total&&
+                nightBright*100L<5L*total)return DARK_BLUE_ACCENT;
             return NONE;
+        }
+        private boolean brightSageMaterial(){
+            return sage*100L>=15L*total&&forestGreenMid*100L>=18L*total&&
+                nightBright*100L>=20L*total&&nightBright*100L<35L*total&&
+                mutedBroad*100L>=70L*total&&nightDark*100L<30L*total&&
+                amberPortraitWarm*100L<20L*total&&lightVignette*100L>=10L*total&&red*100L<15L*total;
         }
     }
 
