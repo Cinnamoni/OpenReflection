@@ -351,3 +351,32 @@ These are six-ink software simulations, not physical measurements.
 The scene classifier changes no previous scene decisions. Across 38 previous native proofs, composite changes range −0.084 to +0.203, with basket +0.203.
 
 - New reviewed SHA-256: `26938460034f937c2940e30f4afbe7c672a78cd88553298650ef6c7a5dc00578`
+
+### High-key blossom landscapes
+
+The blossom garden scene requires broad high-key pinks, gold foliage,
+mint, lilac and very few dark pixels; it is evaluated after the
+established scene checks. Skipper Balanced uses the normal calibrated
+diffusion without the ordered green screen in this scene. Bounded
+source-based lifts recover pastel color and warm reflected light.
+A cool-color guard reduces the light lift in mint areas, avoiding
+washed-out water and false white bands. A small saturation-gated red
+contrast term retains the shapes of the crimson bridge. All corrections
+scale with the dithering strength. A stronger unguarded light lift and
+forced Pastel ink recipe were rejected after visual and numeric review.
+
+The reproducible independent `scripts/tune-skipper-muted-crimson.py`
+changes 11,531 target nodes by at most three values, preserving the
+neutral corridor, corner anchors, selectors and header. A broader
+pink/cyan/violet LUT correction was rejected because it hurt a previous
+cool mirror portrait; this limited crimson correction moves the red
+bridge closer to the reference while leaving the panel palette intact.
+
+Native simulated composite 69.94 → 72.52 (Official 70.23);
+smoothness 68.96 → 70.80 (Official 69.53). Block-averaged approximate
+panel-range perceptual errors for pink 8.93 → 7.88, mint 6.79 → 5.99,
+lilac 8.99 → 7.61, and bridge 10.39 → 9.27. The previous 39 native
+proofs stay within the established regression tolerance; no prior
+scene decision changes. Simulation, not physical-panel measurement.
+
+- New reviewed SHA-256: `98befb5b8d14604874039ab790ed9a66b5f506e71d7425b199916de8ba4d32cf`

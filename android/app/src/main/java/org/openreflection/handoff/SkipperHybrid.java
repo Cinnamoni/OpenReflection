@@ -89,6 +89,19 @@ final class SkipperHybrid {
                 mapped[i]=Ultra.rgb(Render.clip(Math.round(R-neu+redDelta)),
                     Render.clip(Math.round(G-3*neu+redDelta)),Render.clip(Math.round(B+3*neu+redDelta)));
             }
+            // Lift high-key warm reflections, but do not wash out mint water.
+            if(sageScene==SageScene.BLOSSOM_GARDEN){
+                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+                int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
+                float y=Quality.luma(c),power=strength/100f;
+                float p=ramp((r-g-10)/22f)*ramp((b-g-1)/11f)*ramp((y-112)/35f)*ramp((247-y)/22f)*ramp((130-span)/30f)*2*power;
+                float m=ramp((g-r-8)/14f)*ramp((b-r-7)/15f)*ramp((30-(g-b))/14f)*ramp((y-120)/25f)*ramp((242-y)/25f)*ramp((125-span)/30f)*power;
+                float v=ramp((b-r-10)/17f)*ramp((b-g-10)/18f)*ramp((y-75)/25f)*ramp((200-y)/30f)*ramp((115-span)/35f)*2*power;
+                float coolGuard=1-.85f*ramp((g-r-5)/14f)*ramp((b-r-5)/13f);
+                float bright=ramp((y-158)/25f)*ramp((250-y)/18f)*ramp((span-5)/10f)*ramp((135-span)/30f)*20*power*coolGuard;
+                float red=ramp((r-g-35)/25f)*ramp((r-b-30)/25f)*ramp((y-45)/20f)*ramp((175-y)/20f)*Math.max(-1,Math.min(1,(y-110)/30f))*8*power;
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+3*v-2*m+bright+red)),Render.clip(Math.round(G+4*p+5*m+bright+red)),Render.clip(Math.round(B+8*p+8*m+5*v+bright+red)));
+            }
             // Small, hue-limited correction toward turquoise in medium
             // blue-green water; avoid changing foam and warm skin.
             if(sageScene==SageScene.COASTAL_PORTRAIT){
@@ -240,7 +253,7 @@ final class SkipperHybrid {
             if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK||sageScene==SageScene.PASTEL_LANDSCAPE))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
-            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC||sageScene==SageScene.CRIMSON_SPACE)?1:scene;
+            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BLOSSOM_GARDEN)?1:scene;
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
         }
