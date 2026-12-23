@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import patch
 from version import next_version, remote_tags
-from android_ci import cache_policy, dependency_input
+from android_ci import cache_policy, dependency_input, eligible_base, reusable_paths
 
 class AndroidCIPolicyTest(unittest.TestCase):
     def test_untrusted_read_only(self):
@@ -20,6 +20,24 @@ class AndroidCIPolicyTest(unittest.TestCase):
     def test_remote_tags_version(self):
         with patch("version.subprocess.check_output", return_value="abcd\trefs/tags/v2.97\n1234\trefs/tags/v3.01\n5678\trefs/tags/other\n"):
             self.assertEqual(next_version(remote_tags()), ("3.02", 302))
+
+    def test_reuse_allowlist(self):
+        self.assertTrue(reusable_paths(["README.md", "docs/a.md", "tests/A.java",
+                                        "test/foo_test.dart", "scripts/test-java.sh"]))
+        for path in ("android/app/src/main/java/A.java", "lib/main.dart",
+                     "assets/languages/en.json", "pubspec.yaml", ".github/workflows/release.yml",
+                     "scripts/version.py", "scripts/android_ci.py", "LICENSE"):
+            self.assertFalse(reusable_paths(["README.md", path]))
+        self.assertFalse(reusable_paths(None))
+        self.assertFalse(reusable_paths([]))
+
+    def test_reuse_only_exact_base_parent(self):
+        base = "a" * 40
+        with patch("android_ci.subprocess.check_output", return_value=base + "\n"), patch(
+                "android_ci.changes", return_value=["tests/A.java"]):
+            self.assertTrue(eligible_base(base))
+            self.assertFalse(eligible_base("b" * 40))
+            self.assertFalse(eligible_base("untrusted-ref"))
 
     def test_dependency_paths(self):
         for path in ("pubspec.yaml", "android/app/build.gradle", ".github/workflows/release.yml",

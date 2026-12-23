@@ -3,6 +3,7 @@
 import os
 import re
 import subprocess
+import sys
 from pathlib import PurePosixPath
 
 def dependency_input(path):
@@ -36,7 +37,34 @@ def cache_policy(event, ref, run_number, paths):
         return False, "never"
     return True, "never"
 
+def non_application_change(path):
+    p = PurePosixPath(path)
+    return (path == "README.md"
+            or (path.startswith("docs/") and p.suffix == ".md")
+            or (path.startswith("tests/") and p.suffix == ".java")
+            or (path.startswith("test/") and p.suffix == ".dart")
+            or path in {"scripts/test-java.sh", "scripts/run_java_tests.py",
+                        "scripts/test_android_ci.py"})
+
+def reusable_paths(paths):
+    return bool(paths) and all(non_application_change(p) for p in paths)
+
+def eligible_base(base):
+    # Only the base of the merge commit being tested can supply a candidate.
+    if not re.fullmatch(r"[0-9a-f]{40}", base):
+        return False
+    try:
+        parent = subprocess.check_output(["git", "rev-parse", "HEAD^1"], text=True).strip()
+        return parent == base and reusable_paths(changes(base))
+    except (OSError, subprocess.CalledProcessError):
+        return False
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--reusable-base"]:
+        base = os.environ.get("BASE_SHA", "")
+        if eligible_base(base):
+            print(base)
+        sys.exit(0)
     event = os.environ["GITHUB_EVENT_NAME"]
     ref = os.environ["GITHUB_REF"]
     paths = changes(os.environ.get("BEFORE", "")) if event == "push" and ref == "refs/heads/main" else None
