@@ -485,7 +485,7 @@ outside the repository.
 Moderately bright gold and brown surfaces together with low-chroma cast
 shadows can use the warm-gold mixed diffuser instead of olive screening.
 This extends the existing gold-charcoal route only within a complementary
-muted palette envelope and adds a late fallback for other unclassified
+muted palette envelope (including actual olive-brown midtones) and adds a late fallback for other unclassified
 scenes. Four native orientations across three independent compositions
 improve fidelity and smoothness; deep-white specks decrease 361 to zero.
 On the two street orientations, blurred Lab error decreases 8.263 to

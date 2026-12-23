@@ -533,7 +533,7 @@ final class SageScene {
                 spectralGold*100L>=18L*total&&nightWarm*100L>=12L*total&&
                 mutedWarmSurface*100L>=30L*total&&mutedBroad*100L>=45L*total&&
                 spectralBlue*100L<12L*total&&spectralCyan*100L<5L*total&&
-                forestGreenMid*100L<5L*total;
+                olive*100L>=2L*total&&forestGreenMid*100L<5L*total;
         }
         // Pale neutral paper with warm ink, gold and low-chroma details.
         // Prefer fine mixed daylight diffusion so black ink strokes retain

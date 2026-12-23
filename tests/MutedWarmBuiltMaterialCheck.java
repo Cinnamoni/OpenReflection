@@ -4,8 +4,8 @@ package org.openreflection.handoff;
 /** Warm masonry and painted wood balanced against muted gray cast shadows. */
 final class MutedWarmBuiltMaterialCheck {
     private static final int[][][] PALETTES={
-        {{5,225,201,151},{4,164,117,91},{6,48,44,42},{4,129,126,124},{1,120,118,102}},
-        {{4,213,174,120},{3,221,214,204},{4,158,135,111},{2,50,46,44},{6,130,127,125},{1,120,118,102}}
+        {{5,225,201,151},{4,164,117,91},{6,48,44,42},{4,129,126,124},{1,112,110,92}},
+        {{4,213,174,120},{3,221,214,204},{4,158,135,111},{2,50,46,44},{6,130,127,125},{1,112,110,92}}
     };
     private static int[] scratch=new int[0];
     private static int[] fixture(int w,int family,int variant,int phase,boolean horizontal,int negative){
