@@ -187,7 +187,7 @@ void main(){
       final search=find.byKey(const ValueKey('help-search'));
       final article=find.byKey(const ValueKey('help-guide-troubleshoot'));
       const title="Progress animation looks uneven";
-      const body="The illuminated edge follows an estimated time and can pause near the end while the app waits for completion. The percentage is based on completed work. If motion is choppy during the run, long-press Auto after it finishes or the OpenReflection title on Home to open Preview timing. After a direct send, open the three-dot menu › Transfer diagnostics. If available, share the timing report and describe when the stutter occurs.";
+      const body="The butterfly mosaic reflects completed work, and the tiles can lag slightly behind the percentage. The 100th tile waits for completion; then the tiles flip to reveal the prepared picture. If Android limits motion, the tiles may be static. If motion is choppy, long-press Auto after it finishes or the OpenReflection title on Home to open Preview timing. After a direct send, open the three-dot menu › Transfer diagnostics. If available, share the timing report and describe when the stutter occurs.";
       final reads=calls.length;
       expect(search,findsOneWidget,reason:language.code);
       expect(language.strings.containsKey(title),isTrue,reason:language.code);
@@ -216,9 +216,12 @@ void main(){
   for(final code in ['en','nb','zh','hi','es','ar','fr','ja','vi']){
     for(final guide in [
       ('projects',"Browse large libraries","In Manage, search with words from the title and album in any order. Common Latin accents are optional (cafe matches Café). Hold a shortened album name to see the full name. In Manage or View all for Favourites or Sent, scroll down to reveal Back to top in the toolbar.",'Back to top'),
+      ('projects',"Keep your place while organising","Manage and the full Favourites and Sent grids keep the browsed artwork visible when the layout changes or earlier entries disappear. If the artwork itself is removed, the grid keeps a nearby one in view. Moving a project to another album in Manage keeps the current album open if it still contains other projects. Changing the search or sort order starts at the top.",'Manage'),
+      ('auto',"Let Auto analyse","Open a photo and tap Auto. The app analyses colours, compares profiles and ink patterns, then verifies candidates. Butterflies fill a 100-tile mosaic as work completes. Cancel Auto stops the search without contacting the frame.",'Cancel Auto'),
+      ('transfer',"Bluetooth transfers data","Do not repeatedly tap while the frame is connecting or receiving. Each of the 100 butterfly tiles represents one percentage point of confirmed transfer progress. The animation may trail the number; the last tile waits for acceptance. Stop transfer cancels the attempt; use Retry or Send again when offered.",'Stop transfer'),
       ('colours',"Skin, blush and pinks","The built-in Skipper calibration softens excessive red in skin and helps pink petals stay rose-coloured rather than orange-red. Profiles that use Skipper share this correction without a new profile or LUT. Imported LUT and My Calibration remain separate. The six-ink panel still cannot reproduce every vivid pink.",'Imported LUT'),
     ]){
-      testWidgets('Current library and calibration help is searchable and readable (${code}/${guide.$1})',(tester)async{
+      testWidgets('Current library, calibration and progress Help is searchable and readable (${code}/${guide.$1})',(tester)async{
         viewport(tester,const Size(320,780),scale:1.8);
         app.selectAppLanguage(code);mockSettings();
         final language=app.currentLanguage;
@@ -239,6 +242,14 @@ void main(){
         expect(result,findsOneWidget);
         await visibleTap(tester,result);
         final scroll=find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first;
+        if(guide.$1=='auto'||guide.$1=='transfer'){
+          expect(language.strings.containsKey('Butterfly progress mosaic'),isTrue);
+          final mosaic=find.byKey(const ValueKey('help-art-mosaic'));
+          if(mosaic.evaluate().isEmpty)await tester.scrollUntilVisible(mosaic,150,scrollable:scroll,maxScrolls:100);
+          await tester.ensureVisible(mosaic);await tester.pumpAndSettle();
+          expect(mosaic,findsOneWidget);
+          expect(find.text(app.tr('Butterfly progress mosaic')),findsOneWidget);
+        }
         final step=find.text(heading);
         if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,180,scrollable:scroll,maxScrolls:100);
         await tester.ensureVisible(step);await tester.pumpAndSettle();
