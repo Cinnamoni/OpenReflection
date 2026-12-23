@@ -92,11 +92,23 @@ extension _Workbench on _StudioState {
     // Reuse identical history fragments. Capture values before awaiting prior writes.
     final state='{"edit":${encodeEdit(values)},"past":[${history.map(encodeEdit).join(',')}],'
         '"future":[${future.map(encodeEdit).join(',')}],"pin":${jsonEncode(referenceSettings)},"split":${jsonEncode(split)}}';
-    final thumb=thumbnailGeneration==generation?completedThumbnail:null;
+    final renderTicket=generation;
+    var thumb=thumbnailGeneration==renderTicket?completedThumbnail:null;
+    final token=thumbnailGeneration==renderTicket?thumbnailToken:null;
     // Snapshot synchronously and serialize writes; a later flush waits for
     // all earlier writes before replacing the native source.
     var saved=false;
     projectSaveTail=projectSaveTail.then((_)async{
+      if(thumb==null&&token!=null){
+        try{
+          // A previous flush may already have encoded the same thumbnail.
+          thumb=thumbnailToken==token?completedThumbnail:null;
+          thumb??=await bridge.invokeMethod<Uint8List>('projectPreviewThumbnail',token);
+          if(mounted&&thumbnailGeneration==renderTicket&&thumbnailToken==token){
+            completedThumbnail=thumb;
+          }
+        }catch(_){/* Save the edit even if thumbnail encoding is unavailable. */}
+      }
       final sameProject=savedProjectKey==key;
       final changedThumb=thumb!=null&&(!sameProject||!listEquals(thumb,savedProjectThumbnail));
       if(sameProject&&savedProjectState==state&&!changedThumb){saved=true;return;}
@@ -247,7 +259,7 @@ extension _Workbench on _StudioState {
       setState((){project='';values={};history.clear();future.clear();reference=null;referenceSettings=null;
         original=null;texture=null;proof=null;ideas=[];miniatures.clear();optionCache.clear();editing=false;homeShelf=0;
         completedThumbnail=null;savedProjectThumbnail=null;savedProjectKey=null;savedProjectState=null;
-        thumbnailGeneration=-1;
+        thumbnailGeneration=-1;thumbnailToken=null;
         // Review, Lab and export routes can add saved images while editing.
         savedShelfVersion++;
         busy=false;failed=false;dragging=false;gpu=false;});

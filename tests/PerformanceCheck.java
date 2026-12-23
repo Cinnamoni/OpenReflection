@@ -38,6 +38,51 @@ final class PerformanceCheck {
             }
         }
     }
+    static void reusedBlur(){
+        int[] display=Studio.unpack(raster(300,true),Studio.PAPER);
+        int[] expected=display.clone(),scratch=new int[display.length];
+        LocalEditsReference.simulate(expected,300,2,3,true);
+        LocalEdits.simulate(display,300,2,3,true,size->{
+            check(size==scratch.length,"Scratch length");return scratch;
+        });
+        check(Arrays.equals(expected,display),"Reused blur scratch changed output");
+        FrameTools.superseded.set(()->true);
+        try{
+            LocalEdits.simulate(display,300,0,3,true,size->scratch);
+            throw new AssertionError("Blur ignored cancellation");
+        }catch(CancellationException expectedCancel){}finally{FrameTools.superseded.remove();}
+    }
+    static void brushMasks(){
+        for(int tool=0;tool<3;tool++){
+            Map<String,Integer> settings=new HashMap<>();
+            settings.put("@count",3);settings.put("@tool",tool);
+            settings.put("@radius",120);settings.put("@feather",40);
+            settings.put("@x0",250);settings.put("@y0",400);
+            settings.put("@x1",420);settings.put("@y1",540);
+            settings.put("@x2",760);settings.put("@y2",900);settings.put("@break2",1);
+            settings.put("@brightness",12);settings.put("@saturation",10);
+            LocalEdits.MaskCache cache=new LocalEdits.MaskCache();
+            LocalEdits edit=new LocalEdits(settings);
+            LocalEdits.Mask first=cache.get(edit,300,400,3);
+            settings.put("@brightness",32);
+            LocalEdits changed=new LocalEdits(settings);
+            check(first==cache.get(changed,300,400,3),"Strength invalidated brush geometry");
+            int[] in=new int[300*400];
+            Arrays.fill(in,0xff768abc);
+            int[] expected=in.clone(),actual=in.clone();
+            changed.apply(expected,300);changed.apply(actual,300,cache);
+            check(Arrays.equals(expected,actual),"Brush cache changed output");
+            settings.put("@x1",540);
+            check(first!=cache.get(new LocalEdits(settings),300,400,3),"Moved stroke reused old mask");
+            cache.clear();
+            FrameTools.superseded.set(()->true);
+            try{
+                cache.get(changed,300,400,3);
+                throw new AssertionError("Mask ignored cancellation");
+            }catch(CancellationException expectedCancel){}finally{FrameTools.superseded.remove();}
+            check(cache.get(changed,300,400,3)!=first,"Cancelled mask poisoned cache");
+        }
+    }
     // Previously used per-channel integer interpolation, on the original raw grid.
     static final int[] LO=new int[256],OFF=new int[256],WIDTH=new int[256];
     static {
@@ -98,7 +143,7 @@ final class PerformanceCheck {
         }
     }
     public static void main(String[] args)throws Exception{
-        proof();interpolate();coarse();
+        proof();reusedBlur();brushMasks();interpolate();coarse();
         System.out.println("Full RGB LUT equivalence, proof equivalence, bounded workers and 150px screening passed");
     }
 }

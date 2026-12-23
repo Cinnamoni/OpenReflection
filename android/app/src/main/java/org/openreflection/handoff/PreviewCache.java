@@ -32,12 +32,21 @@ final class PreviewCache {
         System.arraycopy(source,0,dest,0,source.length);
         return dest;
     }
+    final LocalEdits.MaskCache localMask=new LocalEdits.MaskCache();
+    private java.lang.ref.SoftReference<int[]> blur;
+    int[] blurWork(int size){
+        int[] buffer=blur==null?null:blur.get();
+        if(buffer==null||buffer.length!=size){
+            buffer=new int[size];blur=new java.lang.ref.SoftReference<>(buffer);
+        }
+        return buffer;
+    }
     final AutoSourceMemo auto=new AutoSourceMemo();
     void releaseScratch(){scratch=null;common.clear();skipper.clear();auto.clear();}
     // Only the owning lane may drop crop/prepared arrays. Memory callbacks
     // and session changes enqueue this operation after any active render.
     void discardBuffers(){
-        geometry=null;pixels=null;preparedKey=null;prepared=null;hit=false;releaseScratch();
+        geometry=null;pixels=null;preparedKey=null;prepared=null;hit=false;releaseScratch();blur=null;localMask.clear();
     }
     void forgetSource(){discardBuffers();memo.clear();}
     String key(Look v,boolean correct,int[] paper){
