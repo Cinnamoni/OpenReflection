@@ -75,42 +75,43 @@ historical = {
     "PrismCheck": 4,
 }
 
-# Measured after enabling classifier compilation on the same source revision.
+# Measured with compiled classifiers and optimized fixtures (PR #148).
 fast_historical = {
-    "SageSceneCheck.amberCharcoalChecks": 46,
-    "SageSceneCheck.oliveCharcoalChecks": 41,
-    "SageSceneCheck.sceneChecks": 37,
-    "SageSceneCheck.lavenderFamilyChecks": 37,
-    "SageSceneCheck.firelightFamilyChecks": 36,
-    "PortraitPaletteCheck": 28,
-    "NightLanternCheck": 26,
-    "PastelGamutCheck": 24,
-    "SpectraLooksCheck": 22,
-    "NeonGamutCheck": 21,
-    "SageSceneCheck.starFamilyChecks": 18,
-    "RegionalRampCheck": 15,
-    "RegionalCheck": 14,
-    "MutedDaylightCheck": 11,
-    "PerformanceCheck": 11,
-    "AllTablesCheck": 11,
-    "NeutralShadowCheck": 11,
-    "SkipperHybridCheck": 10,
-    "SkipperTextureCheck": 10,
-    "SerpentineCheck": 9,
-    "InkCoverageCheck": 9,
-    "SageSceneCheck.warmPortraitChecks": 9,
-    "GeometryCheck": 8,
-    "AutoScoreMemoCheck": 8,
-    "DualNeonCheck": 8,
-    "SageSceneCheck.sageFamilyChecks": 8,
-    "AnimeRegionalCheck": 6,
-    "DiffusedLightCheck": 6,
-    "PrintCheck": 6,
-    "SkipperCheck": 6,
-    "RenderingBench": 5,
-    "CalibrationV2Check": 5,
-    "DeferredTableCheck": 5,
-    "SkipperAnimeCheck": 4,
+    "SageSceneCheck.sceneChecks": 19,
+    "PortraitPaletteCheck": 17,
+    "SageSceneCheck.amberCharcoalChecks": 16,
+    "NightLanternCheck": 16,
+    "SpectraLooksCheck": 16,
+    "SageSceneCheck.oliveCharcoalChecks": 15,
+    "PastelGamutCheck": 14,
+    "SageSceneCheck.firelightFamilyChecks": 13,
+    "SageSceneCheck.lavenderFamilyChecks": 12,
+    "NeonGamutCheck": 10,
+    "RegionalRampCheck": 9,
+    "RegionalCheck": 9,
+    "PerformanceCheck": 8,
+    "SerpentineCheck": 8,
+    "AllTablesCheck": 7,
+    "MutedDaylightCheck": 7,
+    "SkipperTextureCheck": 7,
+    "SageSceneCheck.starFamilyChecks": 6,
+    "SkipperHybridCheck": 6,
+    "NeutralShadowCheck": 5,
+    "InkCoverageCheck": 5,
+    "AutoScoreMemoCheck": 5,
+    "DualNeonCheck": 4,
+    "GeometryCheck": 4,
+    "AnimeRegionalCheck": 4,
+    "DiffusedLightCheck": 4,
+    "PrintCheck": 4,
+    "SkipperCheck": 4,
+    "CalibrationV2Check": 4,
+    "DeferredTableCheck": 4,
+    "SageSceneCheck.sageFamilyChecks": 3,
+    "RenderingBench": 3,
+    "CameraLuminanceCheck": 3,
+    "ExtraCheck": 3,
+    "OrderedCheck": 3,
 }
 
 def cost(task):
@@ -131,11 +132,13 @@ def run(task):
 print(f"[java-ci] classifier JVM flags: {fast_flags or 'default'}", flush=True)
 print(f"[java-ci] {len(files)} tests, {len(tasks)} tasks, {workers} workers", flush=True)
 failed = []
+timings = []
 with ThreadPoolExecutor(max_workers=workers) as pool:
     jobs = {pool.submit(run, task): ".".join(task) for task in tasks}
     for job in as_completed(jobs):
         name = jobs[job]
         result, elapsed = job.result()
+        timings.append((name, elapsed, result.returncode))
         if result.returncode:
             failed.append(name)
         print(f"[java-ci] {name}: {elapsed:.3f} s (exit {result.returncode})", flush=True)
@@ -145,5 +148,18 @@ elapsed = monotonic() - started
 print(f"[java-ci] test wall time: {elapsed:.3f} s")
 if elapsed > 110:
     print("[java-ci] Performance target: test phase exceeded 110 seconds", flush=True)
+summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+if summary_path:
+    with open(summary_path, "a", encoding="utf-8") as summary:
+        summary.write(f"## Java regression tests\n\n"
+                      f"- {len(tasks) - len(failed)}/{len(tasks)} tasks passed "
+                      f"across {len(files)} test entry points\n"
+                      f"- Workers: {workers}\n"
+                      f"- Test phase: {elapsed:.1f}s (target: 110s, "
+                      f"{'met' if elapsed <= 110 else 'exceeded'})\n"
+                      f"- Classifier JVM: {' '.join(fast_flags) or 'default'}\n\n"
+                      "| Slowest tasks | Seconds | Status |\n|---|---:|---|\n")
+        for name, seconds, status in sorted(timings, key=lambda x: -x[1])[:10]:
+            summary.write(f"| {name} | {seconds:.2f} | {'failed' if status else 'passed'} |\n")
 if failed:
     sys.exit("Failed: " + ", ".join(failed))
