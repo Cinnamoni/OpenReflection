@@ -7,8 +7,7 @@ final class ForestMistCheck {
     private static int[] fixture(int w,int v,int phase,boolean horizontal,int negative){
         int h=w*4/3;
         if(scratch.length!=w*h)scratch=new int[w*h];
-        int[][] rgb=new int[20][3];
-        for(int band=0;band<20;band++)for(int d=0;d<3;d++){
+        return SceneFixture.bands(scratch,w,h,phase,horizontal,(band,d)->{
             int r,g,b;
             boolean dark=band<(v==0?8:5),green=band>=(v==0?8:13)&&band<(v==0?12:17),teal=v==0?band==17:band>=5&&band<13;
             boolean pale=band>=(v==0?18:19);
@@ -22,18 +21,8 @@ final class ForestMistCheck {
             if(negative==3&&band>=5&&band<12){r=g=b=215;}
             if(negative==4&&dark&&band<2){r=8;g=16;b=46;}
             if(negative==5&&band>=18){r=213;g=154;b=124;}
-            rgb[band][d]=Ultra.rgb(r+d,g+d,b+d);
-        }
-        if(horizontal){
-            for(int y=0;y<h;y++){
-                int band=(y+phase)%h*20/h;
-                for(int x=0;x<w;x++)scratch[y*w+x]=rgb[band][(x+y)%3];
-            }
-        }else{
-            for(int y=0;y<3;y++)for(int x=0;x<w;x++)scratch[y*w+x]=rgb[(x+phase)%w*20/w][(x+y)%3];
-            for(int y=3;y<h;y++)System.arraycopy(scratch,(y%3)*w,scratch,y*w,w);
-        }
-        return scratch;
+            return Ultra.rgb(r+d,g+d,b+d);
+        });
     }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})for(int v=0;v<2;v++)
