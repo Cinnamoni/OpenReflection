@@ -461,3 +461,21 @@ by the physical six-ink gamut. Established portrait, floral and
 watercolor routes retain priority. These are simulated paper-palette
 measurements, not physical-panel results; external illustrations and
 vendor LUT remain outside the repository.
+
+### Pale paper and warm ink illustrations
+
+For previously unclassified near-neutral paper, muted warm ink and gold
+accents, the established mixed high-key diffusion preserves neutral strokes
+and soft watercolor detail without spreading the green-screen effect into
+black ink. Require a small actual dark-ink population; pale gold
+without ink remains on its original route. Three independently composed
+illustrations (four native orientations) improve fidelity and smoothness. Deep-source white pixels
+fall from 560 to zero. On the two ensemble orientations, whole blurred-Lab
+error improves 8.910 to 7.567 and 8.917 to 7.781; strict flat-region coarse
+residual falls 0.866 to 0.852 and 0.883 to 0.872. A dark-haired watercolor
+improves blurred Lab 12.695 to 10.838, coarse residual 0.789 to 0.686.
+A pale watercolor retains its soft wash and improves Lab 9.687 to 8.851;
+its small coarse residual rises 0.473 to 0.553 but remains below the
+vendor 0.576. Preserve earlier specialized palettes. Results are simulated,
+not physical-panel measurements; source artwork and vendor LUT remain
+outside the repository.
