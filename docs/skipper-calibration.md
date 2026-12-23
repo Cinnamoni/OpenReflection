@@ -1158,3 +1158,23 @@ pixels fall from 158 to zero. On the violet portrait, the source
 blush versus pale skin a* difference is 7.87; the new mix retains
 7.18 compared with 4.31 without the local warm-pink compensation.
 These results are native simulations, not physical panel measurements.
+
+### Neutral violet, pale-blue fabric and dark crimson
+
+Four complementary palette families extend the established fine
+diffusion routes: (1) neutral ink/fabric with violet midtones and
+pale areas, (2) pale-blue/violet material with restrained warm
+accents, (3) pale warm rose and violet midtones, and (4) deep
+crimson illumination amid neutral black material. Specific earlier
+routes retain precedence except guarded refinements of the lavender
+and rose cases. The existing diffuse ink routes avoid broad green
+screening while preserving shadow separation.
+
+Across ten independently composed portrait illustrations (one
+also checked in the alternate frame orientation) and a separate
+red-light control, average simulated fidelity improves 69.30 to
+73.00 (Official + vendor 70.14); smoothness improves 67.19 to
+71.15 (Official 67.75). Deep-shadow paper-white pixels fall
+from 663 to 2. Other dark saturated red palettes remain unchanged.
+These are native simulations, not physical panel measurements;
+some pale areas still show more coarse residual than Official.
