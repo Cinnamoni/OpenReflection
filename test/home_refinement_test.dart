@@ -1857,4 +1857,95 @@ void main(){
     });
   }
 
+  for(final stars in [true,false]){
+    testWidgets('Saved collection refresh keeps the browsed photo when entries change ($stars)',(tester)async{
+      var names=[for(int i=0;i<90;i++)'photo$i.e13'];
+      size(tester,const Size(393,851));mock(savedNames:(_)=>List.of(names),removeSucceeds:true);
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(ValueKey(stars?'home-favourites':'home-sent')));await tester.pumpAndSettle();
+      await tester.tap(find.text('View all'));await tester.pumpAndSettle();
+      final grid=find.byKey(const ValueKey('saved-library-grid'));
+      ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(of:grid,matching:find.byType(Scrollable)).first).position;
+      final geom=tester.widget<GridView>(grid).gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      final stride=geom.mainAxisExtent!+geom.mainAxisSpacing;
+      final anchor=find.byKey(const ValueKey('saved-library-photo-photo40.e13'));
+      final refresh=find.byTooltip('Refresh photos');
+      position().jumpTo((40~/geom.crossAxisCount+.10)*stride);await tester.pumpAndSettle();
+      expect(anchor.hitTestable(),findsOneWidget);
+      names=[for(int i=0;i<10;i++)'fresh$i.e13',...names];
+      await tester.tap(refresh);await tester.pumpAndSettle();
+      expect(anchor.hitTestable(),findsOneWidget,reason:'New entries should not push the browsed photo out of view.');
+      expect(position().pixels,closeTo((50~/geom.crossAxisCount+.10)*stride,1));
+      names=names.where((n)=>!n.startsWith('fresh')&&n!='photo40.e13').toList();
+      await tester.tap(refresh);await tester.pumpAndSettle();
+      expect(anchor,findsNothing);
+      final next=find.byKey(const ValueKey('saved-library-photo-photo41.e13'));
+      expect(next.hitTestable(),findsOneWidget,reason:'Use the nearest surviving artwork if the anchor was removed.');
+      expect(position().pixels,closeTo((40~/geom.crossAxisCount+.10)*stride,1));
+      await tester.tap(find.byTooltip('Back to top'));await tester.pumpAndSettle();
+      names=['latest.e13',...names];
+      await tester.tap(refresh);await tester.pumpAndSettle();
+      expect(position().pixels,0,reason:'At the top, show newly inserted photos.');
+      expect(find.byKey(const ValueKey('saved-library-photo-latest.e13')).hitTestable(),findsOneWidget);
+      expect(calls.where((c)=>['saved','remove'].contains(c.method)),isEmpty);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
+  testWidgets('Manage keeps the browsed row after deleting earlier projects',(tester)async{
+    size(tester,const Size(393,851));mock(count:90,removeProjectSucceeds:true);
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('manage-projects-scope')));await tester.pumpAndSettle();
+    final grid=find.byKey(const ValueKey('manage-project-grid'));
+    Finder tile(String id)=>find.byKey(ValueKey('manage-project-$id'));
+    Finder image(String id)=>find.descendant(of:tile(id),matching:find.byType(Image));
+    ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(
+      of:grid,matching:find.byType(Scrollable)).first).position;
+    final geom=tester.widget<GridView>(grid).gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    final stride=geom.mainAxisExtent!+geom.mainAxisSpacing;
+    expect(geom.crossAxisCount,4);
+    await tester.longPress(image('a'));await tester.pumpAndSettle();
+    for(final id in ['b','p2','p3']){
+      await tester.tap(image(id));await tester.pumpAndSettle();
+    }
+    expect(find.text('4 selected'),findsOneWidget);
+    position().jumpTo((40~/geom.crossAxisCount+.1)*stride);await tester.pumpAndSettle();
+    expect(tile('p40').hitTestable(),findsOneWidget);
+    await tester.tap(find.byTooltip('Delete selected'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete'));await tester.pumpAndSettle();
+    expect(position().pixels,closeTo((36~/geom.crossAxisCount+.1)*stride,1));
+    expect(tile('p40').hitTestable(),findsOneWidget);
+    expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,86);
+    expect(calls.where((c)=>c.method=='removeProject').map((c)=>c.arguments),['a','b','p2','p3']);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Manage keeps the active album and nearest artwork after moving a project',(tester)async{
+    size(tester,const Size(393,851));mock(count:90,customTags:{
+      'a':{'name':'Sunflower study','album':'Landscape'},'b':{'name':'Pastel kimono','album':'Landscape'},
+      for(var i=2;i<70;i++)'p$i':{'name':'Illustration ${i+1}','album':'Landscape'},
+    });
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    final album=find.widgetWithText(FilterChip,'Landscape');
+    await tester.tap(album);await tester.pumpAndSettle();
+    final grid=find.byKey(const ValueKey('manage-project-grid'));
+    Finder tile(String id)=>find.byKey(ValueKey('manage-project-$id'));
+    ScrollPosition position()=>tester.state<ScrollableState>(find.descendant(
+      of:grid,matching:find.byType(Scrollable)).first).position;
+    final geom=tester.widget<GridView>(grid).gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+    final stride=geom.mainAxisExtent!+geom.mainAxisSpacing;
+    position().jumpTo((40~/geom.crossAxisCount+.1)*stride);await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of:tile('p40'),matching:find.byTooltip('Project options')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Set album'));await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField),'Other');await tester.tap(find.text('Save'));await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(album).selected,isTrue);
+    expect(tester.widget<GridView>(grid).childrenDelegate.estimatedChildCount,69);
+    expect(tile('p40'),findsNothing);
+    expect(tile('p41').hitTestable(),findsOneWidget);
+    expect(position().pixels,closeTo((40~/geom.crossAxisCount+.1)*stride,1));
+    expect(tester.takeException(),isNull);
+  });
 }

@@ -174,6 +174,19 @@ class _ProjectsPageState extends State<_ProjectsPage>{
   final filterScroll=ScrollController();
   final gridScroll=ScrollController(keepScrollOffset:false);
   final gridAnchor=_LibraryGridAnchor();
+  List<String>? _visibleIds;
+  void resetGrid(){
+    gridAnchor.cancel();_visibleIds=null;
+    if(gridScroll.hasClients)gridScroll.jumpTo(0);
+  }
+  // Metadata changes should not discard the album scope when other
+  // projects still belong to it. If its last project leaves, reset.
+  void clearMissingAlbum(){
+    if(album!=null&&!widget.rows.any((row)=>info(row[0])['album']==album)){
+      album=null;
+      resetGrid();
+    }
+  }
   bool get filtering=>query.isNotEmpty||favourites||album!=null||order!='Recent';
   void changeFilter(VoidCallback update){
     if(!canFilter)return;
@@ -181,8 +194,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     setState(update);
     // A different query, order or scope is a new result set. Do not
     // keep the old deep scroll offset and hide the first relevant result.
-    if(before!=(query,order,album,favourites,showAll)&&gridScroll.hasClients)
-      gridScroll.jumpTo(0);
+    if(before!=(query,order,album,favourites,showAll))resetGrid();
   }
   void clearSelection(){if(!locked&&selecting)setState(marked.clear);}
   void toggleSelection(String id){
@@ -207,7 +219,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
       if(key=='star'){
         await _saveProjectField(widget.tags,id,'star',info(id)['star']==true?null:true);
       }else if(await _editProjectMetadata(context,widget.tags,id,key)&&key=='album'){
-        album=null;
+        clearMissingAlbum();
       }
     }catch(_){if(mounted)notice(context,tr('Could not save project. Please try again.'));}
     finally{if(mounted)setState(()=>savingMetadata=false);}
@@ -230,7 +242,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
         }catch(_){/* Keep unsuccessful removals selected so they can be retried. */}
       }
       if(deleted){
-        if(album!=null&&!widget.rows.any((row)=>info(row[0])['album']==album))album=null;
+        clearMissingAlbum();
         try{
           if(await bridge.invokeMethod('projectTags',jsonEncode(widget.tags))==false)
             throw StateError('Could not update project labels');
@@ -262,6 +274,11 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     }
     if(order=='Name')rows.sort((a,b)=>_projectTitle(a,widget.tags).compareTo(_projectTitle(b,widget.tags)));
     if(order=='Size')rows.sort((a,b)=>bytes(b).compareTo(bytes(a)));
+    // Metadata saves, favourite toggles and deletion can reorder the
+    // filtered grid. Retain the first visible identity, not its old index.
+    final visibleIds=rows.map((row)=>row[0] as String).toList(growable:false);
+    if(_visibleIds!=null)gridAnchor.remap(gridScroll,_visibleIds!,visibleIds);
+    _visibleIds=visibleIds;
     return PopScope(canPop:!locked&&!selecting,onPopInvokedWithResult:(didPop,_){
       if(!didPop)clearSelection();
     },child:Scaffold(appBar:AppBar(

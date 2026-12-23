@@ -142,6 +142,7 @@ class _LibraryGridState extends State<LibraryGrid>{
   void forgetThumbnail(String name){previews.remove(name);warmBytes.remove(name);}
   @override void dispose(){scroll.dispose();super.dispose();}
   Map<String,dynamic> args(String name)=>{'name':name,'stars':widget.stars};
+  List<String> displayOrder(List<String> values)=>oldestFirst?values.reversed.toList():values;
   Future<void> load()async{
     if(refreshing)return;
     setState((){refreshing=true;listFailed=false;});
@@ -149,6 +150,7 @@ class _LibraryGridState extends State<LibraryGrid>{
       final result=await bridge.invokeListMethod<String>('list',widget.stars);
       if(result==null)throw StateError('Missing library list');
       if(mounted){
+        if(files!=null)gridAnchor.remap(scroll,displayOrder(files!),displayOrder(result));
         setState((){
           files=List<String>.of(result);final names=result.toSet();
           previews.removeWhere((name,_)=>!names.contains(name));
@@ -189,7 +191,11 @@ class _LibraryGridState extends State<LibraryGrid>{
       if(confirmed!=true||!mounted)return;
       if(await bridge.invokeMethod<bool>('remove',args(name))!=true)
         throw StateError('Photo not removed');
-      if(mounted)setState((){files?.remove(name);forgetThumbnail(name);});
+      if(mounted){
+        final previous=files,next=files?.where((photo)=>photo!=name).toList();
+        if(previous!=null&&next!=null)gridAnchor.remap(scroll,displayOrder(previous),displayOrder(next));
+        setState((){files=next;forgetThumbnail(name);});
+      }
       widget.onLibraryChanged?.call();
     }catch(_){if(mounted)notice(context,tr('Could not delete photo. Please try again.'));}
     finally{if(mounted)setState(()=>loading=false);}
@@ -215,7 +221,7 @@ class _LibraryGridState extends State<LibraryGrid>{
     ])));
   @override Widget build(BuildContext context){
     final data=files;
-    final ordered=data==null?<String>[]:oldestFirst?data.reversed.toList():data;
+    final ordered=data==null?<String>[]:displayOrder(data);
     final enabled=!loading&&!refreshing;
     return Scaffold(
       appBar:AppBar(title:Text(tr(widget.stars?'Favourites':'Sent photos')),actions:[
@@ -248,7 +254,7 @@ class _LibraryGridState extends State<LibraryGrid>{
               ])),
               if(!widget.stars)Flexible(child:TextButton.icon(
                 key:const ValueKey('saved-library-sort'),onPressed:enabled?(){
-                  setState(()=>oldestFirst=!oldestFirst);
+                  gridAnchor.cancel();setState(()=>oldestFirst=!oldestFirst);
                   if(scroll.hasClients)scroll.jumpTo(0);
                 }:null,
                 icon:const Icon(Icons.swap_vert_rounded),

@@ -81,23 +81,55 @@ class _LibraryBackToTop extends StatelessWidget {
 /// Normal scrolling, filtering and explicit back-to-top do not use this path.
 class _LibraryGridAnchor {
   ({int columns,double stride})? _geometry;
+  ({int index,double fraction})? _pending;
   int _epoch=0;
+  void cancel(){_pending=null;_epoch++;}
+  ({int index,double fraction})? _browsing(ScrollController scroll,
+      ({int columns,double stride}) geometry){
+    if(_pending!=null)return _pending;
+    if(!scroll.hasClients||!scroll.position.hasContentDimensions)return null;
+    final offset=scroll.offset.clamp(0.0,scroll.position.maxScrollExtent).toDouble();
+    // Stay at the start when fresh items are inserted there.
+    if(offset<=.5)return null;
+    final row=offset/geometry.stride;
+    return (index:row.floor()*geometry.columns,fraction:row-row.floor());
+  }
+  void _restore(ScrollController scroll,({int index,double fraction}) anchor){
+    _pending=anchor;
+    final epoch=++_epoch;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(epoch!=_epoch)return;
+      _pending=null;
+      final geometry=_geometry;
+      if(geometry==null||!scroll.hasClients||!scroll.position.hasContentDimensions)return;
+      final target=(anchor.index~/geometry.columns+anchor.fraction)*geometry.stride;
+      final clamped=target.clamp(0.0,scroll.position.maxScrollExtent).toDouble();
+      if((scroll.offset-clamped).abs()>.01)scroll.jumpTo(clamped);
+    });
+  }
   void layout(ScrollController scroll,int columns,double stride){
     final next=(columns:columns,stride:stride),previous=_geometry;
     if(previous==next)return;
     _geometry=next;
-    final epoch=++_epoch;
-    if(previous==null||!scroll.hasClients||!scroll.position.hasContentDimensions)return;
-    final offset=scroll.offset.clamp(0.0,scroll.position.maxScrollExtent).toDouble();
-    if(offset==0)return;
-    final row=offset/previous.stride;
-    final first=row.floor()*previous.columns;
-    final target=(first~/columns+row-row.floor())*stride;
-    WidgetsBinding.instance.addPostFrameCallback((_){
-      if(epoch!=_epoch||!scroll.hasClients||!scroll.position.hasContentDimensions)return;
-      final clamped=target.clamp(0.0,scroll.position.maxScrollExtent).toDouble();
-      if((scroll.offset-clamped).abs()>.01)scroll.jumpTo(clamped);
-    });
+    // A simultaneous index update already reserved a post-layout anchor;
+    // use the newly measured geometry when that restore runs.
+    if(previous==null||_pending!=null)return;
+    final anchor=_browsing(scroll,previous);
+    if(anchor!=null)_restore(scroll,anchor);
+  }
+  /// Preserve the first visible photo rather than its old numeric index.
+  /// If it vanished, prefer the next surviving neighbour, then the previous.
+  void remap(ScrollController scroll,List<String> before,List<String> after){
+    final geometry=_geometry;
+    if(geometry==null||before.isEmpty||after.isEmpty||listEquals(before,after))return;
+    final anchor=_browsing(scroll,geometry);
+    if(anchor==null)return;
+    final first=anchor.index.clamp(0,before.length-1);
+    final destinations={for(var i=0;i<after.length;i++)after[i]:i};
+    int? target;
+    for(var i=first;i<before.length&&target==null;i++)target=destinations[before[i]];
+    for(var i=first-1;i>=0&&target==null;i--)target=destinations[before[i]];
+    _restore(scroll,(index:target??first.clamp(0,after.length-1),fraction:anchor.fraction));
   }
 }
 
