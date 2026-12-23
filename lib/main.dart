@@ -255,6 +255,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   final history=<Map<String,num>>[];
   final shelf=_Shelf();
   bool showOriginal=false;
+  final autoFlightRegion=GlobalKey();
   int drawerLevel=1;
   double? drawerDrag;
   bool get folded=>drawerLevel==0;
