@@ -82,3 +82,26 @@ measurements. Thirteen earlier illustrations were re-rendered, including
 the basket, purple/neon scenes and previously accepted spotlight and knit.
 
 - New reviewed SHA-256: `94bb1416fefaa8c5b8c32f0876efae3711cf2371262ec217b0b0c8290bbec893`
+
+## Mixed warm/cool illumination revision
+
+A restrained shared-grid brown-shadow, muted warm fabric and red relief
+adjustment follows the existing sage correction. The reproducible
+`scripts/tune-skipper-mixed-light.py` generator uses only the preceding
+independent Skipper grid and changes 14,614 nodes (5.57%, maximum 12 codes
+per channel). Neutral interpolation corridor, panel anchors, header and
+selectors are unchanged. Imported calibrations and the vendor LUT are not
+modified.
+
+Built-in Skipper Balanced distinguishes broad warm backgrounds with sage,
+teal, crimson and deep shadows from the earlier warm-light scenes. Its
+existing source-aware cool shadow recovery avoids muddy olive cloth; the
+teal screening fades locally rather than disabling strong green fills.
+No new profile is required. In a mixed-light illustration, the measured
+source-relative error on stockings falls 6.10 to 4.12, red upholstery
+5.81 to 3.30, and dark brown walls 3.88 to 1.50. Deep-shadow white
+pixels drop from 3 to 0. Overall simulated score rises 66.92 to 67.69
+(Official + vendor 68.55). Sage remains closer to the source than Official.
+These are software paper simulations, not measured panel output.
+
+- New reviewed SHA-256: `eadd4ec8217d9357c1982be40654be7a3543db37ce086b3cb7e734c88bd3ca84`

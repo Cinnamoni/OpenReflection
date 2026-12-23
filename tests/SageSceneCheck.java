@@ -12,7 +12,9 @@ final class SageSceneCheck {
             int sage=Ultra.rgb(124+d,139+d,119+d);
             int pale=Ultra.rgb(177+d,188+d,171+d);
             int white=0xfffcfcfc;
-            if(mode==SageScene.PALE_SAGE)
+            if(mode==SageScene.MIXED_LIGHT)
+                p[y*w+x]=band<4?warm:band<10?Ultra.rgb(76+d,49+d,29+d):band<12?sage:band<15?Ultra.rgb(17+d,50+d,54+d):band<18?Ultra.rgb(150+d,49+d,38+d):white;
+            else if(mode==SageScene.PALE_SAGE)
                 p[y*w+x]=band<7?pale:band<11?white:band<16?Ultra.rgb(165+d,60+d,75+d):sage;
             else if(mode==SageScene.NONE)
                 p[y*w+x]=band<13?Ultra.rgb(50+d,34+d,23+d):band<17?sage:white;
@@ -22,18 +24,18 @@ final class SageSceneCheck {
         return p;
     }
     public static void main(String[] args)throws Exception{
-        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=3;mode++)
+        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=4;mode++)
             assert SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3)==mode:"scene "+mode+" at "+w;
         int w=300,h=400,slot=SpectraLooks.slot(Skipper.ID);
         Panel[] tables=new Panel[slot+1];tables[slot]=Skipper.table();
         Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
         look.mode=SkipperHybrid.BALANCED;look.selectTable(slot);look.finishControls(0,false);
         SkipperFallbackMemo memo=new SkipperFallbackMemo();
-        for(int mode=1;mode<=3;mode++){
+        for(int mode=1;mode<=4;mode++){
             int[] src=fixture(w,mode),p=src.clone();
             look.configureNeonScene(src,0,0,w,h,tables);
             assert look.sageSceneActive()&&!look.diffusedLightActive();
-            assert look.preparationProfile()==(mode==SageScene.PALE_SAGE?Profile.ANIME:Profile.STANDARD);
+            assert look.preparationProfile()==((mode==SageScene.PALE_SAGE||mode==SageScene.MIXED_LIGHT)?Profile.ANIME:Profile.STANDARD);
             look.preparationProfile().prepare(p,0,0,w,h,0,0);
             int[] repeat=p.clone();
             byte[] raw=look.renderColor(p,tables,Studio.PAPER);
@@ -51,6 +53,6 @@ final class SageSceneCheck {
             look.tableBrightness=0;look.mode=SkipperHybrid.STRONGER;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.mode=SkipperHybrid.BALANCED;
         }
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale scene, memo, packing and override tests passed");
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale and mixed-light scenes, memo, packing and override tests passed");
     }
 }
