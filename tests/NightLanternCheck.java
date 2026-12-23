@@ -3,8 +3,15 @@ package org.openreflection.handoff;
 
 final class NightLanternCheck {
     // Vary luminance, hue, phase and band orientation independently.
+    // One JVM per task. Each generator overwrites every pixel before use.
+    private static int[] scratch = new int[0];
+    private static int[] buffer(int size) {
+        if (scratch.length != size) scratch = new int[size];
+        return scratch;
+    }
+
     private static int[] fixture(int w,int v,int phase,boolean horizontal,int negative){
-        int h=w*4/3;int[] p=new int[w*h];
+        int h=w*4/3;int[] p=buffer(w*h);
         int[][] colours=new int[20][3];
         for(int band=0;band<20;band++)for(int d=0;d<3;d++){
             int r,g,b;
