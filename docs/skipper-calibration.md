@@ -585,3 +585,31 @@ The shared independent LUT remains unchanged; the source-conditioned
 correction avoids modifying unrelated colours. The reference retains a
 higher composite score, so this is an incremental improvement rather
 than a claim to reproduce all of its hues. These are simulated results.
+
+### Cel landscapes with strong green fields
+
+A broad blue sky, lime-green fields, darker trees and large pale clouds
+activate a dedicated cell-landscape guard after existing scene rules.
+Native comparison showed the pure calibrated serpentine Floyd–Steinberg
+path was substantially smoother here than the general hybrid. Preserve
+it throughout this scene, using a small source-dependent red/blue opponent
+jitter in uninterrupted green field interiors only. The diffusion residual
+remains unperturbed. A feathered local target correction adds yellow-green
+contrast where the source has bright lime rather than dark forest green.
+
+The independent LUT and its selectors remain unchanged. Source-referred
+colour comparisons selected the moderate 36-code local target correction;
+stronger yellow corrections scored slightly higher globally but shifted
+the field's apparent hue too far toward yellow. Reordering already
+diffused dots in 2×2, 4×4 or 8×8 blocks kept pigment counts but increased
+grain, so it was rejected.
+
+Native 1200 × 1600 panel simulation: composite 64.24 → 66.88
+(Official/vendor 65.09; Official/Skipper 65.95), smoothness 72.41 → 76.36
+(Official/vendor 72.89; Official/Skipper 76.74). The mean field RGB
+CIELAB hue error is approximately 7.9° → 2.7° (Official/vendor 7.0°).
+In selected flat patches, four-pixel integrated luma residual RMS falls
+5.70 → 4.23 for grass and 5.55 → 3.49 for cloud shadows. Cloud-column
+band RMS 0.85 → 0.68, versus 3.76 for Official/Skipper. No paper-white
+dots were introduced in source luminance <64 shadows. These are
+software proof estimates, not physical panel measurements.
