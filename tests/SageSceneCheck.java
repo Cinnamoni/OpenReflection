@@ -99,7 +99,72 @@ final class SageSceneCheck {
         }
         return p;
     }
+    private static int[] sageFamilyFixture(int w,int variation,int phase,boolean horizontal,int negative){
+        int h=w*4/3;int[] p=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int axis=horizontal?y:x,size=horizontal?h:w;
+            int band=(axis+phase)%size*20/size,d=(x+y)%3;
+            // Three distinct luminance and hue families, not a particular composition.
+            int sage=Ultra.rgb(105+variation*19+d,120+variation*19+d,113+variation*19+d);
+            int cool=Ultra.rgb(100+variation*22+d,117+variation*22+d,121+variation*22+d);
+            int navy=Ultra.rgb(25+d,38+d,72+d),skin=Ultra.rgb(207+d,166+d,155+d);
+            if(negative==1){sage=Ultra.rgb(100+d,100+d,100+d);cool=Ultra.rgb(160+d,160+d,160+d);}
+            if(negative==2){sage=Ultra.rgb(60+d,200+d,80+d);cool=Ultra.rgb(20+d,170+d,160+d);}
+            if(negative==3)navy=Ultra.rgb(170+d,180+d,185+d);
+            if(negative==4)skin=Ultra.rgb(160+d,160+d,160+d);
+            p[y*w+x]=band<2?sage:band<6?cool:band<12?navy:band<15?skin:band<17?0xfff1f1f1:0xff777777;
+        }
+        return p;
+    }
+    private static void sageFamilyChecks(){
+        for(int w:new int[]{120,150,300,600,1200})for(int variation=0;variation<3;variation++)
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                assert SageHairInk.matches(sageFamilyFixture(w,variation,phase,horizontal,0),w):"sage family positive";
+                for(int neg=1;neg<=4;neg++)assert !SageHairInk.matches(sageFamilyFixture(w,variation,phase,horizontal,neg),w):"sage family negative "+neg;
+            }
+        int w=300,h=w*4/3;int[] s=sageFamilyFixture(w,1,0,false,0),pixels=new int[s.length];byte[] raw=new byte[s.length/2];
+        int warm=0;
+        for(int i=0;i<s.length;i++){
+            int v=SageHairInk.localMask(s[i])>0.99f?((i&1)==0?2:3):0;
+            if(v==2||v==3)warm++;
+            raw[i/2]|=(byte)(Photo.codes[v]<<((1-i%2)*4));pixels[i]=Photo.palette[v];
+        }
+        byte[] before=raw.clone();int[] old=pixels.clone();SageHairInk.apply(s,pixels,raw,w,0);
+        assert Arrays.equals(raw,before)&&Arrays.equals(pixels,old):"zero strength preserves base";
+        SageHairInk.apply(s,pixels,raw,w,100);
+        int warmAfter=0;
+        for(int i=0;i<s.length;i++){
+            int ink=Vision.ink(raw,i);assert pixels[i]==Photo.palette[ink]:"sage packing";
+            if(SageHairInk.localMask(s[i])==0){assert ink==Vision.ink(before,i):"unrelated hue changed";}
+            if(ink==2||ink==3)warmAfter++;
+        }
+        assert warm>0&&warmAfter<warm/10:"warm specks remain";
+        assert SageHairInk.acceptsScene(SageScene.NONE)&&SageHairInk.acceptsScene(SageScene.MIXED_LIGHT)&&
+            SageHairInk.acceptsScene(SageScene.WARM_FABRIC)&&!SageHairInk.acceptsScene(SageScene.CRIMSON_SPACE)&&
+            !SageHairInk.acceptsScene(SageScene.CEL_GREEN_LANDSCAPE):"specialised scene protection";
+        // The actual Skipper call can opt in; a manual table brightness override
+        // or non-anime look must keep its selected mapping rather than replace it.
+        Panel table=Skipper.table();
+        byte[] disabled=SkipperHybrid.raster(s.clone(),table,SkipperHybrid.BALANCED,100,
+            Regional.DEFAULT_CUTOFF,false,true,false,SageScene.NONE,false);
+        byte[] enabled=SkipperHybrid.raster(s.clone(),table,SkipperHybrid.BALANCED,100,
+            Regional.DEFAULT_CUTOFF,false,true,false,SageScene.NONE,true);
+        assert !Arrays.equals(disabled,enabled):"family route not used";
+        int slot=SpectraLooks.slot(Skipper.ID);
+        Panel[] tables=new Panel[slot+1];tables[slot]=table;
+        Look manual=new Look();Look.frameDefault(manual,true);manual.selectTable(slot);
+        manual.profile=Profile.ANIME;manual.auto=false;manual.mode=SkipperHybrid.BALANCED;
+        manual.strength=100;manual.tableBrightness=10;manual.finishControls(0,false);
+        manual.configureNeonScene(s,0,0,w,h,tables);
+        assert !manual.sageSceneActive()&&!manual.diffusedLightActive()&&!manual.neonAdaptiveActive();
+        byte[] manualExpected=SkipperHybrid.raster(s.clone(),table.brightness(10).prepareForRaster(s.length),
+            manual.mode,manual.strength,manual.shadowCutoff,false,true,false,SageScene.NONE,false);
+        assert Arrays.equals(manualExpected,manual.renderColor(s.clone(),tables,Studio.PAPER)):"manual brightness ignored";
+        assert SageHairInk.localMask(0xff909090)==0&&SageHairInk.localMask(0xff36b941)==0&&
+            SageHairInk.localMask(0xffd49e89)==0:"neutral, vivid green and skin masks";
+    }
     public static void main(String[] args)throws Exception{
+        sageFamilyChecks();
         for(int w:new int[]{120,150,300,600,1200})for(boolean horiz:new boolean[]{false,true})
             for(int shift=0;shift<4;shift++)for(int end:new int[]{832,864,900})
                 assert SageScene.classify(phaseFixture(w,end,shift,horiz),w,0,0,w,w*4/3)==
@@ -302,6 +367,6 @@ final class SageSceneCheck {
         int c=0xff202e40,mapped=panel.linearCameraTarget(c),corrected=NavyDusk.correct(c,mapped,panel,100,0);
         assert corrected!=mapped&&((corrected&255)-(corrected>>16&255))>((mapped&255)-(mapped>>16&255));
         assert NavyDusk.correct(c,mapped,panel,0,10)==mapped;
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise and solar ember and snow watercolor and rainy hydrangea and muted armour and cel green landscape desert light spectral prism, gold charcoal, festival violet, parchment, dual-light room, winter crimson and sky crew scenes; phase-invariant spectral fixtures, memo, packing and override tests passed");
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise and solar ember and snow watercolor and rainy hydrangea and muted armour and cel green landscape desert light spectral prism, gold charcoal, festival violet, parchment, dual-light room, winter crimson, sky crew and sage portrait families; phase-invariant spectral fixtures, memo, packing and override tests passed");
     }
 }

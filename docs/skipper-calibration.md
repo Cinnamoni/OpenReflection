@@ -803,3 +803,35 @@ sky L* 51.8 to 56.3 (source 57.4), and pink hair hue error 20.1° to
 12.4° (Official 21.2°). Deep green dots fell from 63,908 to 20,244 in
 the region mask. Six-ink gamut limits still reduce blue/pink saturation.
 These are native simulated ink patterns, not physical measurements.
+
+### Cool-sage portrait family
+
+The optional local pigment recipe is selected from broad source colour and
+luminance populations: muted sage, cool low-chroma green, dark blue, skin-like
+warm/pink midtones and highlights. It is not a file, crop, character or
+composition detector. Already-specialized non-portrait scenes and a manual
+table-brightness override retain their existing routes. Inside a qualifying
+portrait a continuous saturation/lightness/chroma mask limits the correction
+to muted sage and adjacent cool greens; vivid mint, skin and neutral grays
+are not remapped. A feathered independent black/paper/blue/green fractional
+mixture uses a luma-weighted serpentine diffusion to avoid yellow/red
+mottling. Bright chromatic sage receives a modest source-local lightness
+compensation. The warm, bright, low-chroma transition is blended toward the
+original calibrated result, while moderately chromatic sage can use the full
+fractional mixture to eliminate clustered ink speckles. The independent LUT grid is unchanged; this
+source-local mapping preserves the existing shared calibration.
+
+The same recipe improved three distinct native simulated illustrations
+(vanity mirror under cool light, an amber-lit portrait, and a separately
+sourced cel illustration with mint/sage hair). Composite fidelity:
+68.84 → 69.82, 68.93 → 69.14, and 67.16 → 69.17 respectively
+(Official + vendor 69.16, 68.73, 68.54). Smoothness: 68.99 → 71.11,
+69.79 → 70.50, 65.59 → 67.76. In the sampled muted-hair regions, mean
+Lab error fell 4.54 → 0.97, 3.39 → 1.64, and 4.55 → 3.33. The warm
+ink counts fell 29,017 → 2,157, 46,929 → 894, and 8,545 → 780;
+small-scale local luma variation fell 8.65 → 6.37, 5.51 → 5.07,
+and 8.89 → 5.22. Official remains smoother in some cases, but its
+sage hue is less faithful to the source. Flat mint hair, neutral gray
+hair and a gray-haired portrait with vivid green highlights are
+negative controls; their existing output is preserved. All metrics are
+software simulations of the panel palette, not physical panel readings.

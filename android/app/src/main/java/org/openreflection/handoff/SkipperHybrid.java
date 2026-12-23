@@ -34,6 +34,9 @@ final class SkipperHybrid {
         return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,diffusedLight,SageScene.NONE);
     }
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene){
+        return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,diffusedLight,sageScene,false);
+    }
+    static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene,boolean allowSageHair){
         if(dualNeon)DualNeon.tone(source,strength);
         int w=FrameTools.width(source),h=source.length/w;
         int navyReach=Math.max(1,Math.round(w*4/1200f));
@@ -515,6 +518,11 @@ final class SkipperHybrid {
         if(diffusedLight)DiffusedLight.apply(source,pixels,raw,w,strength,false,true);
         if(sageScene==SageScene.WARM_LIGHT)DiffusedLight.apply(source,pixels,raw,w,strength,true);
         if(sageScene==SageScene.CHARCOAL)DiffusedLight.apply(source,pixels,raw,w,strength);
+        if(allowSageHair&&builtInSkipper&&!dualNeon&&!diffusedLight&&strength>=70&&
+            SageHairInk.acceptsScene(sageScene)&&
+            (mode==BALANCED||NeonGamut.valid(mode)&&NeonGamut.confidence(source,w)==0||
+                PastelGamut.valid(mode)&&PastelGamut.confidence(source,w)==0)&&SageHairInk.matches(source,w))
+            SageHairInk.apply(source,pixels,raw,w,strength);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
     }
