@@ -187,7 +187,7 @@ void main(){
       final search=find.byKey(const ValueKey('help-search'));
       final article=find.byKey(const ValueKey('help-guide-troubleshoot'));
       const title="Progress animation looks uneven";
-      const body="The neon trail moves continuously around the visible artwork. It is an activity indicator, not a percentage or estimated finish time. Read the separate progress bar and number for completed work. The border briefly glows after success; Android motion settings may make it static. If motion is choppy, long-press Auto after it finishes or the OpenReflection title on Home to open Preview timing. After a direct send, open the three-dot menu › Transfer diagnostics. If available, share the timing report and describe when the stutter occurs.";
+      const body="The illuminated edge follows an estimated time and can pause near the end while the app waits for completion. The percentage is based on completed work. If motion is choppy during the run, long-press Auto after it finishes or the OpenReflection title on Home to open Preview timing. After a direct send, open the three-dot menu › Transfer diagnostics. If available, share the timing report and describe when the stutter occurs.";
       final reads=calls.length;
       expect(search,findsOneWidget,reason:language.code);
       expect(language.strings.containsKey(title),isTrue,reason:language.code);
@@ -196,10 +196,8 @@ void main(){
       expect(detail,contains(app.tr('Preview timing')));
       expect(detail,contains(app.tr('Transfer diagnostics')));
       await tester.enterText(search,heading);await tester.pumpAndSettle();
-      final resultsScroll=find.descendant(of:find.byKey(const PageStorageKey('settings-help')),matching:find.byType(Scrollable)).first;
-      if(article.evaluate().isEmpty)await tester.scrollUntilVisible(article,150,scrollable:resultsScroll,maxScrolls:100);
       expect(article,findsOneWidget,reason:language.code);
-      await visibleTap(tester,article,scrollable:resultsScroll);
+      await visibleTap(tester,article);
       final step=find.text(heading);
       final scroll=find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first;
       if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,200,scrollable:scroll,maxScrolls:100);
@@ -218,12 +216,9 @@ void main(){
   for(final code in ['en','nb','zh','hi','es','ar','fr','ja','vi']){
     for(final guide in [
       ('projects',"Browse large libraries","In Manage, search with words from the title and album in any order. Common Latin accents are optional (cafe matches Café). Hold a shortened album name to see the full name. In Manage or View all for Favourites or Sent, scroll down to reveal Back to top in the toolbar.",'Back to top'),
-      ('projects',"Keep your place while organising","Manage and the full Favourites and Sent grids keep the browsed artwork visible when the layout changes or earlier entries disappear. If the artwork itself is removed, the grid keeps a nearby one in view. Moving a project to another album in Manage keeps the current album open if it still contains other projects. Changing the search or sort order starts at the top.",'Manage'),
-      ('auto',"Let Auto analyse","Open a photo and tap Auto. The app analyses colours, compares profiles and ink patterns, then verifies candidates. A neon trail circles the visible artwork while the separate progress bar shows completed work. Cancel Auto stops the search without contacting the frame.",'Cancel Auto'),
-      ('transfer',"Bluetooth transfers data","Do not repeatedly tap while the frame is connecting or receiving. The neon trail circles the visible artwork; the separate percentage tracks confirmed transfer progress. It can pause near 99% while waiting for acceptance. Stop transfer cancels the attempt; use Retry or Send again when offered.",'Stop transfer'),
       ('colours',"Skin, blush and pinks","The built-in Skipper calibration softens excessive red in skin and helps pink petals stay rose-coloured rather than orange-red. Profiles that use Skipper share this correction without a new profile or LUT. Imported LUT and My Calibration remain separate. The six-ink panel still cannot reproduce every vivid pink.",'Imported LUT'),
     ]){
-      testWidgets('Current library, calibration and progress Help is searchable and readable (${code}/${guide.$1})',(tester)async{
+      testWidgets('Current library and calibration help is searchable and readable (${code}/${guide.$1})',(tester)async{
         viewport(tester,const Size(320,780),scale:1.8);
         app.selectAppLanguage(code);mockSettings();
         final language=app.currentLanguage;
@@ -241,19 +236,9 @@ void main(){
         expect(detail,contains(app.tr(guide.$4)));
         await tester.enterText(find.byKey(const ValueKey('help-search')),heading);await tester.pumpAndSettle();
         final result=find.byKey(ValueKey('help-guide-${guide.$1}'));
-        final resultsScroll=find.descendant(of:find.byKey(const PageStorageKey('settings-help')),matching:find.byType(Scrollable)).first;
-        if(result.evaluate().isEmpty)await tester.scrollUntilVisible(result,150,scrollable:resultsScroll,maxScrolls:100);
         expect(result,findsOneWidget);
-        await visibleTap(tester,result,scrollable:resultsScroll);
+        await visibleTap(tester,result);
         final scroll=find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first;
-        if(guide.$1=='auto'||guide.$1=='transfer'){
-          expect(language.strings.containsKey('Neon activity trail'),isTrue);
-          final trail=find.byKey(const ValueKey('help-art-neon-trail'));
-          if(trail.evaluate().isEmpty)await tester.scrollUntilVisible(trail,150,scrollable:scroll,maxScrolls:100);
-          await tester.ensureVisible(trail);await tester.pumpAndSettle();
-          expect(trail,findsOneWidget);
-          expect(find.text(app.tr('Neon activity trail')),findsOneWidget);
-        }
         final step=find.text(heading);
         if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,180,scrollable:scroll,maxScrolls:100);
         await tester.ensureVisible(step);await tester.pumpAndSettle();
