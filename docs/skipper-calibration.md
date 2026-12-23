@@ -1134,3 +1134,27 @@ the dark-rock error drops 14.99 to 9.11, neutral mist 8.44 to
 
 Existing green, sage, ocean and dusk routes retain priority.
 The previews and metrics are simulations, not physical measurements.
+
+### Violet daylight and cool fabric
+
+Mixed daylight can combine pale neutral fabric, blue-violet
+midtones and green foliage without fitting the existing pastel
+sage or lavender classes. A late palette fallback (also a
+conditional refinement of the pale sage case) selects the existing
+cool spectral diffusion when both violet and green families are
+substantial. A bounded local warm-pink target restores the blush
+component after the daylight lift while neutral and blue pixels
+keep the original mapping. Dark scenes, red-dominated portraits
+and very high-key cases retain their earlier routes.
+
+On two independently composed all-ages illustrations, simulated
+Skipper Balanced fidelity improves 67.31 to 69.62 and 70.13 to
+71.56; smoothness improves 67.47 to 72.68 and 71.43 to 72.83.
+The blurred paper-palette Lab error falls 12.23 to 10.36 and
+9.10 to 7.83. Flat-region coarse residual drops 2.13 to 1.75
+and 2.24 to 2.20; Official remains finer on this specific
+coarse-residual measure (1.44 and 1.86). Deep-shadow paper-white
+pixels fall from 158 to zero. On the violet portrait, the source
+blush versus pale skin a* difference is 7.87; the new mix retains
+7.18 compared with 4.31 without the local warm-pink compensation.
+These results are native simulations, not physical panel measurements.

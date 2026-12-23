@@ -90,7 +90,8 @@ final class SkipperHybrid {
         if(sageScene==SageScene.MUTED_SAGE_MATERIAL)sageScene=SageScene.MUTED_NEUTRAL;
         if(sageScene==SageScene.TEAL_WARM_MATERIAL)sageScene=SageScene.DUAL_LIGHT_ROOM;
         if(sageScene==SageScene.GOLD_SAGE_MATERIAL)sageScene=SageScene.SUNFLOWER_DAYLIGHT;
-        if(sageScene==SageScene.COOL_SPECTRAL)sageScene=SageScene.SPECTRAL_PRISM;
+        boolean coolVioletGreen=sageScene==SageScene.COOL_VIOLET_GREEN;
+        if(coolVioletGreen||sageScene==SageScene.COOL_SPECTRAL)sageScene=SageScene.SPECTRAL_PRISM;
         boolean pastelRose=sageScene==SageScene.PASTEL_ROSE;
         if(pastelRose)sageScene=SageScene.DUAL_LIGHT_ROOM;
         boolean magentaGlow=sageScene==SageScene.MAGENTA_GLOW;
@@ -152,6 +153,7 @@ final class SkipperHybrid {
                 mapped[i]=panel.linearCameraTarget(source[i]);
                 int originalTarget=brightSageMaterial||warmGoldEnsemble||highKeyMixed?mapped[i]:0;
                 sceneTargets.apply(i);
+                if(coolVioletGreen)mapped[i]=retainVioletDaylightBlush(source[i],mapped[i],strength);
                 if(vividWarm)mapped[i]=vividWarmTarget(source[i],mapped[i],strength);
                 if(brightSageMaterial)retainSageTarget(source[i],originalTarget,mapped,i);
                 if(warmGoldEnsemble)retainMixedLightTarget(source[i],originalTarget,mapped,i);
@@ -451,6 +453,20 @@ final class SkipperHybrid {
             if(error<distance){best=n;distance=error;}
         }
         return best;
+    }
+
+    // Restore the warm blush component after the prismatic daylight lift;
+    // pale neutrals, cool colors, intense red and very low/high luminance
+    // stay on the original target. No spatial or semantic identity is used.
+    static int retainVioletDaylightBlush(int c,int t,int strength){
+        int r=c>>16&255,g=c>>8&255,b=c&255,R=t>>16&255,G=t>>8&255,B=t&255;
+        if(r-g<=12||r-b<=8||strength==0)return t;
+        float y=Quality.luma(c),span=Cartoon.spread(r,g,b);
+        if(y<=120||y>=250||span>=100)return t;
+        float mask=ramp((r-g-12)/20f)*ramp((r-b-8)/18f)*ramp((y-120)/25f)*
+            ramp((250-y)/20f)*ramp((100-span)/25f)*strength/100f;
+        float d=16*mask;
+        return Ultra.rgb(Render.clip(Math.round(R+.45f*d)),Render.clip(Math.round(G-d)),Render.clip(Math.round(B-.25f*d)));
     }
 
     private SkipperHybrid(){}
