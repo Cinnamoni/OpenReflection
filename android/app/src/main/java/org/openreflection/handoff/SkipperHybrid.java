@@ -21,6 +21,18 @@ final class SkipperHybrid {
     }
     private static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
 
+    // A fine-grain calibration correction for intense red-orange and gold.
+    // Keep neutral skin/white highlights on the original calibrated target;
+    // bounded smooth hue/luminance masks preserve local dark red relief.
+    static int vividWarmTarget(int c,int t,int strength){
+        int r=c>>16&255,g=c>>8&255,b=c&255,R=t>>16&255,G=t>>8&255,B=t&255;
+        float y=Quality.luma(c),power=strength/100f;
+        float red=ramp((r-g-24)/35f)*ramp((r-b-40)/40f)*ramp((50-(g-b))/25f)*ramp((y-22)/25f)*ramp((180-y)/42f)*6*power;
+        float gold=ramp((r-b-45)/60f)*ramp((g-b-16)/42f)*ramp((y-65)/35f)*ramp((250-y)/25f)*18*power;
+        float dark=ramp((y-5)/15f)*ramp((105-y)/30f)*ramp((r-g-8)/27f)*ramp((g-b+5)/18f)*3*power;
+        return Ultra.rgb(Render.clip(Math.round(R+red+.5f*gold-.3f*dark)),Render.clip(Math.round(G-.55f*red+gold-dark)),Render.clip(Math.round(B-.55f*red-.7f*gold-dark)));
+    }
+
     static int lavenderTarget(int c,int t,int strength){
         int r=c>>16&255,g=c>>8&255,b=c&255,R=t>>16&255,G=t>>8&255,B=t&255;
         float y=Quality.luma(c),p=strength/100f;
@@ -52,6 +64,9 @@ final class SkipperHybrid {
         return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,diffusedLight,sageScene,false);
     }
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene,boolean allowSageHair){
+        boolean vividWarm=sageScene==SageScene.VIVID_WARM||sageScene==SageScene.VIVID_WARM_CHARCOAL;
+        if(sageScene==SageScene.VIVID_WARM_CHARCOAL)sageScene=SageScene.AMBER_CHARCOAL;
+        else if(sageScene==SageScene.VIVID_WARM)sageScene=SageScene.NONE;
         boolean brightSageMaterial=sageScene==SageScene.BRIGHT_SAGE_MATERIAL;
         boolean darkBlueAccent=sageScene==SageScene.DARK_BLUE_ACCENT;
         boolean cyanSkyCity=sageScene==SageScene.CYAN_SKY_CITY;
@@ -124,6 +139,7 @@ final class SkipperHybrid {
                 mapped[i]=panel.linearCameraTarget(source[i]);
                 int originalTarget=brightSageMaterial||warmGoldEnsemble?mapped[i]:0;
                 sceneTargets.apply(i);
+                if(vividWarm)mapped[i]=vividWarmTarget(source[i],mapped[i],strength);
                 if(brightSageMaterial)retainSageTarget(source[i],originalTarget,mapped,i);
                 if(warmGoldEnsemble)retainMixedLightTarget(source[i],originalTarget,mapped,i);
                 if(magentaNight)correctMagentaNight(source,mapped,i,strength);
