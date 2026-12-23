@@ -103,9 +103,10 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
       AnimatedPositioned(duration:moving||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal),
         curve:Curves.easeOutCubic,left:0,right:0,top:0,bottom:inset,child:Column(children:[
         Expanded(child:_OperationRoom(active:analysing||autoVisualFinishing,animate:motion.animate,
-          child:preview(frameLight:analysing||autoVisualFinishing?NeonFrame(
-            key:ValueKey('auto-neon-$autoRun'),
-            complete:autoVisualFinishing&&!busy,animate:motion.progressMotion,
+          child:preview(frameLight:analysing||autoVisualFinishing?OperationFrameEffect(
+            key:ValueKey('auto-frame-effect-$autoRun'),
+            percent:autoVisualFinishing?99:autoProgressPercent,
+            complete:autoVisualFinishing&&!busy,
             lightweight:economy,onFinish:(){
               if(mounted&&autoVisualFinishing)setState(()=>autoVisualFinishing=false);
             }):null))),

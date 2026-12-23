@@ -13,6 +13,7 @@ part 'studio.dart';
 part 'settings.dart';
 part 'launch.dart';
 part 'neon_frame.dart';
+part 'operation_mosaic.dart';
 part 'collage.dart';
 part 'options.dart';
 part 'proof.dart';
@@ -578,7 +579,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels);
       change(choices.first);
       autoResults=results;autoCompletedRun=run;folded=false;
-      autoVisualFinishing=_motionEnabled(context);
+      autoVisualFinishing=_operationArtworkEnabled(context);
     }catch(e){
       if(run==autoRun&&ticket==generation)error(e);
     }finally{
