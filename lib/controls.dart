@@ -41,7 +41,7 @@ String _optionNote(String category,String name){
   if(category=='Profile')return tr(switch(name){
     'Default'=>'Balanced starting point.',
     'Anime'=>'Bold colours and fine outlines.',
-    _skipperBalanced=>'Smooth shading and fewer dot chains; start here.',
+    _skipperBalanced=>'Smooth shading, fewer dot chains and automatic night portrait recovery; start here.',
     _skipperStronger=>'Stronger dot breakup for broad, flat colours.',
     _skipperNightPortrait=>'Guarded night shadows with gentle skin-tone recovery.',
     'Violet Fidelity'=>'Preserve violet and magenta hues within the Skipper ink gamut.',

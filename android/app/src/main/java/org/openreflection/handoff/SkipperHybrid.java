@@ -29,7 +29,14 @@ final class SkipperHybrid {
             allowance[i]=(byte)RegionalMixture.greenScreenAllowance(source[i]);
         }
         float scene=strength>=70?GuardedShadowRecovery.confidence(source,w):0;
-        if(mode==NIGHT_PORTRAIT)GuardedShadowRecovery.correctSkin(source,mapped,w,scene,strength);
+        // Balanced now includes the Night Portrait correction. Specialised
+        // modes inherit the same base only when their own scene gate is off.
+        // The separate dark neon renderer remains exactly as validated.
+        if(!dualNeon&&scene>0&&(mode==NIGHT_PORTRAIT||
+                (mode==BALANCED||NeonGamut.valid(mode)&&NeonGamut.confidence(source,w)==0||
+                PastelGamut.valid(mode)&&PastelGamut.confidence(source,w)==0)&&
+                GuardedShadowRecovery.portraitScene(source,w)))
+            GuardedShadowRecovery.correctSkin(source,mapped,w,scene,strength);
         boolean[] protect=shadowInterior(source,w);
         SkipperShadowLift.apply(source,mapped,w,strength,protect);
         float[] row=new float[3*(w+2)],next=new float[row.length],rgb=new float[3],error=new float[3];

@@ -36,6 +36,24 @@ final class GuardedShadowRecovery {
         return total==0?0f:ramp(((float)cool/total-.065f)/.095f);
     }
 
+    // The former opt-in portrait recipe is now automatic. Require a small
+    // but meaningful population of plausible skin colours in addition to
+    // the already established cool-scene gate. This avoids applying the
+    // recovery to isolated warm glints in landscapes and neon signage.
+    static boolean portraitScene(int[] source,int w){
+        int h=source.length/w,step=Math.max(1,Math.round(w*4/1200f)),total=0,skin=0;
+        for(int y=0;y<h;y+=step){
+            FrameTools.checkpoint(y);
+            for(int x=0;x<w;x+=step){
+                int c=source[y*w+x];if((c&0xffffff)==0xffffff)continue;
+                total++;
+                int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),rg=r-g,gb=g-b;
+                if(rg>12&&rg<65&&gb>5&&gb<45&&l>=90&&l<=210&&r-b<100)skin++;
+            }
+        }
+        return total>0&&skin*200L>=total; // at least 0.5% of visible image
+    }
+
     // Slice the five non-white pigment hull at calibrated lightness. Preserve
     // both opponent axes and choose a low-variance feasible mixture.
     private static final class Mix5 {

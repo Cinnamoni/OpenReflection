@@ -24,7 +24,8 @@ Map<String,num> restoreEdit(Map source,Map<String,num> base,Map catalog){
     final names=catalog[mono?'Mono':key] as List?;
     final i=out[key]!.toInt();
     if(key=='Color'&&names!=null){out[key]=_colourId(i,names);continue;}
-    out[key]=key=='Profile'?availableProfile(i,catalog):names!=null&&i>=0&&i<names.length&&names[i]!=''?i:0;
+    out[key]=key=='Profile'?availableProfile(i,catalog):names!=null&&i>=0&&i<names.length&&names[i]!=''?
+      _consolidatedNightId(key,i,names):0;
   }
   for(final entry in {...adjustments,...details,...pro}.entries){
     final value=out[entry.key];
@@ -44,7 +45,7 @@ Map<String,num> migrateLook(Map input,Map catalog){
   final profile=availableProfile(result['Profile'],catalog);
   if(result.containsKey('Profile'))result['Profile']=profile;
   final names=catalog[catalog['Profile'][profile]=='Manga'?'Mono':'Dither'] as List;
-  if(id!=null&&(id<0||id>=names.length||names[id]==''))result['Dither']=0;
+  if(id!=null)result['Dither']=id<0||id>=names.length||names[id]==''?0:_consolidatedNightId('Dither',id,names);
   return result;
 }
 
@@ -109,10 +110,19 @@ String effectiveOpeningProfile(Map catalog,String profile){
 // explicit Classic, section resets and saved looks. Only full Reset uses this.
 Map<String,num> resetPhotoDefaults(Map catalog)=>openingPhotoDefaults(catalog,_skipperBalanced);
 
+// Night Portrait and Balanced now use the same scene-aware base.
+int _consolidatedNightId(String category,int id,List names){
+  if((category=='Profile'||category=='Dither')&&names[id]==_skipperNightPortrait){
+    final existing=names.indexOf(_skipperBalanced);
+    if(existing>=0)return existing;
+  }
+  return id;
+}
+
 int availableProfile(num? value,Map catalog){
   final names=catalog['Profile'] as List?;
   final id=value?.toInt()??0;
-  if(names!=null&&id>=0&&id<names.length&&names[id]!=''&&!_retiredProfiles.contains(names[id]))return id;
+  if(names!=null&&id>=0&&id<names.length&&names[id]!=''&&!_retiredProfiles.contains(names[id]))return _consolidatedNightId('Profile',id,names);
   final balanced=names?.indexOf(_skipperBalanced)??-1;
   return balanced>0?balanced:0;
 }

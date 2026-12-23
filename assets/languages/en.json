@@ -3,6 +3,9 @@
   "name": "English",
   "rtl": false,
   "strings": {
+    "Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.": "Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.",
+    "Smooth shading, fewer dot chains and automatic night portrait recovery; start here.": "Smooth shading, fewer dot chains and automatic night portrait recovery; start here.",
+    "Skipper Balanced automatically recovers skin and shadows in cool night scenes and adapts to dark cyan and magenta scenes. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.": "Skipper Balanced automatically recovers skin and shadows in cool night scenes and adapts to dark cyan and magenta scenes. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.",
     "Skipper Textured and Night Portrait are alternatives to Balanced. Balanced adapts to dark cyan and magenta scenes automatically. Neon and Pastel Balanced are specialised starting points for demanding hues. They cannot add new physical inks.": "Skipper Textured and Night Portrait are alternatives to Balanced. Balanced adapts to dark cyan and magenta scenes automatically. Neon and Pastel Balanced are specialised starting points for demanding hues. They cannot add new physical inks.",
     "Adapts dark cyan and magenta scenes, and balances violet hue and contrast in saturated artwork.": "Adapts dark cyan and magenta scenes, and balances violet hue and contrast in saturated artwork.",
     "Pastel Balanced": "Pastel Balanced",

@@ -170,11 +170,42 @@ final class SkipperHybridCheck {
         assert Quality.luma(mt[sample])>Quality.luma(ref[sample]);
         assert (mt[sample]>>8&255)>(ref[sample]>>8&255);
     }
+    static void checkUnifiedPortrait(Panel panel,int slot){
+        int[] source=new int[W*H];
+        for(int y=0;y<H;y++)for(int x=0;x<W;x++){
+            int v=y%12;
+            source[y*W+x]=x<W/2?Ultra.rgb(24+v,43+v,66+v):
+                Ultra.rgb(171+v,112+v,91+v);
+        }
+        assert GuardedShadowRecovery.confidence(source,W)>0.99f;
+        assert GuardedShadowRecovery.portraitScene(source,W);
+        int[] landscape=scene(W,H,true);
+        landscape[W*20+20]=Ultra.rgb(180,135,110);
+        assert !GuardedShadowRecovery.portraitScene(landscape,W):"single warm glint triggered portrait";
+        assert NeonGamut.confidence(source,W)==0&&PastelGamut.confidence(source,W)==0;
+        Panel[] bank=new Panel[slot+1];bank[slot]=panel;
+        Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
+        look.selectTable(slot);look.mode=SkipperHybrid.BALANCED;look.finishControls(0,false);
+        byte[] expected=look.renderColor(source.clone(),bank,Studio.PAPER);
+        SkipperFallbackMemo memo=new SkipperFallbackMemo();
+        assert Arrays.equals(expected,memo.render(look,source.clone(),bank,Studio.PAPER));
+        for(int mode:new int[]{SkipperHybrid.NIGHT_PORTRAIT,NeonGamut.BALANCE,PastelGamut.BALANCE}){
+            look.mode=mode;
+            assert Arrays.equals(expected,look.renderColor(source.clone(),bank,Studio.PAPER)):"portrait fallback diverged";
+            assert Arrays.equals(expected,memo.render(look,source.clone(),bank,Studio.PAPER)):"portrait memo diverged";
+        }
+        look.mode=SkipperHybrid.BALANCED;look.strength=50;
+        byte[] weak=look.renderColor(source.clone(),bank,Studio.PAPER);
+        look.mode=SkipperHybrid.NIGHT_PORTRAIT;
+        assert Arrays.equals(weak,look.renderColor(source.clone(),bank,Studio.PAPER));
+        System.out.println("Unified Night Portrait: cool-scene recovery, legacy mode, specialist fallback and memo equivalent");
+    }
     public static void main(String[] args){
         checkShadowLift();
         checkShadowMix(Skipper.table());
         checkShadowMask();
         checkGuardedRecovery(Skipper.table());
+        checkUnifiedPortrait(Skipper.table(),SpectraLooks.slot(Skipper.ID));
         int n=ExtraDither.colour.length+Serpentine.names.length;
         int first=Look.SKIPPER_ANIME_PROFILE;
         assert Serpentine.fromPicker(ExtraDither.colour,n+8)==Look.OFFICIAL;
@@ -194,7 +225,7 @@ final class SkipperHybridCheck {
         byte[] strong=render(source,first+2,n+10,skipper,slot);
         byte[] stock=render(source,first+3,approx,skipper,slot);
         byte[] portrait=render(source,first+4,night,skipper,slot);
-        assert portrait.length==balanced.length;
+        assert Arrays.equals(portrait,balanced):"legacy Night Portrait and Balanced diverged";
         assert Arrays.equals(balanced,render(source,first+1,n+9,skipper,slot));
         assert !Arrays.equals(balanced,strong)&&!Arrays.equals(balanced,stock);
         assert Arrays.equals(stock,render(source,anime,approx,skipper,slot));

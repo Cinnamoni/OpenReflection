@@ -18,7 +18,7 @@ const _skipperMethods={
   'Pastel Balance':'Pastel Balance',
   'Pastel Silk':'Pastel Silk',
 };
-const _profiles=['Default','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,_skipperNightPortrait,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
@@ -69,10 +69,11 @@ List<int> _profileIds(List names)=>[
 ];
 
 // Hide redundant variants without changing stable native catalog IDs.
-const _hiddenDitherVariants={'Violet Fidelity','Neon Pop','Pastel Fidelity','Pastel Silk'};
+const _hiddenDitherVariants={_skipperNightPortrait,'Violet Fidelity','Neon Pop','Pastel Fidelity','Pastel Silk'};
 List<int> catalogOptionIds(String category,List names)=>category=='Profile'?_profileIds(names):
   [for(int i=0;i<names.length;i++)if(names[i]!=''&&(category!='Dither'||!_hiddenDitherVariants.contains(names[i])))i];
 String consolidatedProfile(String name)=>switch(name){
+  _skipperNightPortrait=>_skipperBalanced,
   'Violet Fidelity'||'Neon Pop'||'City Lights'=>'Neon Balance',
   'Pastel Fidelity'||'Pastel Silk'=>'Pastel Balance',
   _=>name,
