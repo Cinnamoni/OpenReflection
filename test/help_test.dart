@@ -216,7 +216,8 @@ void main(){
   for(final code in ['en','nb','zh','hi','es','ar','fr','ja','vi']){
     for(final guide in [
       ('projects',"Browse large libraries","In Manage, search with words from the title and album in any order. Common Latin accents are optional (cafe matches Café). Hold a shortened album name to see the full name. In Manage or View all for Favourites or Sent, scroll down to reveal Back to top in the toolbar.",'Back to top'),
-      ('colours',"Skin, blush and pinks","The built-in Skipper calibration softens excessive red in skin and helps pink petals stay rose-coloured rather than orange-red. Profiles that use Skipper share this correction without a new profile or LUT. Imported LUT and My Calibration remain separate. The six-ink panel still cannot reproduce every vivid pink.",'Imported LUT'),
+      ('profiles',"Try difficult scenes","Skipper Balanced automatically adapts to cool night scenes, dark cyan and magenta, soft spotlights, warm lamplight and muted sage-green portraits. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.","Skipper Balanced"),
+      ('colours',"Skin, blush and pinks","The built-in Skipper calibration softens excessive red in skin, helps pink petals stay rose-coloured and adjusts warm cream and crimson shades without a separate texture pass. Profiles using Skipper share this correction automatically. Imported LUT and My Calibration remain separate. The six-ink panel still cannot reproduce every vivid pink or red.",'Imported LUT'),
     ]){
       testWidgets('Current library and calibration help is searchable and readable (${code}/${guide.$1})',(tester)async{
         viewport(tester,const Size(320,780),scale:1.8);
