@@ -224,6 +224,45 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     }catch(_){if(mounted)notice(context,tr('Could not save project. Please try again.'));}
     finally{if(mounted)setState(()=>savingMetadata=false);}
   }
+  /// Move the exact current selection in one metadata transaction.
+  /// Nothing changes locally until the platform confirms the full map.
+  Future<void> setSelectedAlbum()async{
+    if(locked||marked.isEmpty)return;
+    final selected=marked.toList(growable:false);
+    setState(()=>savingMetadata=true);
+    try{
+      final albums=selected.map((id)=>info(id)['album'] as String? ?? '').toSet();
+      var name=albums.length==1?albums.single:'';
+      final value=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(
+        builder:(ctx,refresh)=>AlertDialog(
+          scrollable:true,title:Text(trFormat('Set album for selection ({count})',{'count':selected.length})),
+          content:TextFormField(initialValue:name,autofocus:true,maxLength:48,
+            decoration:InputDecoration(hintText:tr('Album name')),
+            onChanged:(v)=>refresh(()=>name=v),
+            onFieldSubmitted:(v){if(v.trim().isNotEmpty)Navigator.pop(ctx,v.trim());}),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            if(albums.any((a)=>a.isNotEmpty))
+              TextButton(onPressed:()=>Navigator.pop(ctx,''),child:Text(tr('Remove from albums'))),
+            FilledButton(onPressed:name.trim().isEmpty?null:()=>Navigator.pop(ctx,name.trim()),child:Text(tr('Save')))])));
+      if(value==null||!mounted)return;
+      if(selected.every((id)=>(info(id)['album']??'')==value)){marked.clear();return;}
+      final updated=Map.of(widget.tags);
+      for(final id in selected){
+        final fields=Map.of(info(id));
+        if(value.isEmpty){fields.remove('album');}else{fields['album']=value;}
+        if(fields.isEmpty){updated.remove(id);}else{updated[id]=fields;}
+      }
+      if(await bridge.invokeMethod<bool>('projectTags',jsonEncode(updated))!=true)
+        throw StateError('Project metadata not saved');
+      for(final id in selected){
+        if(updated.containsKey(id)){widget.tags[id]=updated[id];}
+        else{widget.tags.remove(id);}
+      }
+      marked.clear();
+      if(mounted)clearMissingAlbum();
+    }catch(_){if(mounted)notice(context,tr('Could not save project. Please try again.'));}
+    finally{if(mounted)setState(()=>savingMetadata=false);}
+  }
   Future<void> remove()async{
     if(locked||marked.isEmpty)return;
     setState(()=>removing=true);
@@ -339,6 +378,9 @@ class _ProjectsPageState extends State<_ProjectsPage>{
               Text(rows.length==widget.rows.length?_projectCount(rows.length):
                 '${rows.length} / ${_projectCount(widget.rows.length)}',
                 style:Theme.of(context).textTheme.bodySmall),
+              if(selecting)TextButton.icon(key:const ValueKey('manage-set-selected-album'),
+                onPressed:locked?null:setSelectedAlbum,icon:const Icon(Icons.drive_file_move_outlined),
+                label:Text(tr('Set album'))),
               if(filtering)...[
                 Text(tr('All projects'),key:const ValueKey('manage-filter-scope'),
                   style:Theme.of(context).textTheme.bodySmall),
@@ -403,7 +445,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                       child:InkWell(excludeFromSemantics:true,onTap:locked?null:open,onLongPress:locked?null:select,
                         child:ColoredBox(color:_interactive,child:_projectArtwork(widget.previews.image(row,decodeWidth,enabled:!locked),fields['star']==true)))),
                     Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
-                      child:selecting?IconButton(tooltip:tr(selected?'Deselect':'Select for deletion'),onPressed:locked?null:select,
+                      child:selecting?IconButton(tooltip:tr(selected?'Deselect':'Select project'),onPressed:locked?null:select,
                         icon:_projectActionIcon(selected?Icons.check_circle:Icons.radio_button_unchecked)):
                         PopupMenuButton<String>(tooltip:tr('Project options'),enabled:!locked,
                           icon:_projectActionIcon(Icons.more_vert),
@@ -416,7 +458,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                             PopupMenuItem(value:'name',child:Text(tr('Rename'))),
                             PopupMenuItem(value:'album',child:Text(tr('Set album'))),
                             PopupMenuItem(value:'star',child:Text(tr(fields['star']==true?'Unfavourite':'Favourite'))),
-                            PopupMenuItem(value:'select',child:Text(tr('Select for deletion'))),
+                            PopupMenuItem(value:'select',child:Text(tr('Select project'))),
                           ]))),
                   ]));
               });

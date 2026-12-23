@@ -453,7 +453,7 @@ void main(){
     expect(find.text('1 selected'),findsOneWidget);
     expect(tester.widget<TextField>(find.byType(TextField)).enabled,isFalse);
     expect(find.descendant(of:grid,matching:find.byType(PopupMenuButton<String>)),findsNothing);
-    await tester.tap(find.descendant(of:tile('p3'),matching:find.byTooltip('Select for deletion')));await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of:tile('p3'),matching:find.byTooltip('Select project')));await tester.pumpAndSettle();
     expect(find.text('2 selected'),findsOneWidget);
     expect(find.byTooltip('Deselect'),findsNWidgets(2));
     await tester.tap(find.byTooltip('Delete selected'));await tester.pumpAndSettle();
@@ -2001,4 +2001,86 @@ void main(){
     expect(calls.where((c)=>c.method=='removeProject'),isEmpty);
     expect(tester.takeException(),isNull);
   });
+  for(final fail in [false,true]){
+    testWidgets('Manage selected album saves atomically and retains selection on error ($fail)',(tester)async{
+      size(tester,const Size(393,851));mock(count:6,tagSucceeds:!fail,customTags:{
+        'a':{'name':'Sunflower study','album':'Old','star':true},
+        'b':{'name':'Pastel kimono','album':'Old'},
+        'p2':{'name':'Illustration 3','album':'Old'},
+        'p3':{'name':'Illustration 4','album':'Keep'},
+      });
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilterChip,'Old'));await tester.pumpAndSettle();
+      Finder image(String id)=>find.descendant(of:find.byKey(ValueKey('manage-project-$id')),matching:find.byType(Image));
+      await tester.longPress(image('a'));await tester.pumpAndSettle();
+      await tester.tap(image('b'));await tester.pumpAndSettle();
+      final action=find.byKey(const ValueKey('manage-set-selected-album'));
+      await tester.tap(action);await tester.pumpAndSettle();
+      expect(find.text('Set album for selection (2)'),findsOneWidget);
+      await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+      expect(calls.where((c)=>c.method=='projectTags'),isEmpty);
+      expect(find.text('2 selected'),findsOneWidget);
+      await tester.tap(action);await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField),'New');
+      await tester.tap(find.text('Save'));await tester.pumpAndSettle();
+      final writes=calls.where((c)=>c.method=='projectTags').toList();
+      expect(writes.length,1);
+      final tags=jsonDecode(writes.single.arguments as String);
+      expect(tags['a'],{'name':'Sunflower study','album':'New','star':true});
+      expect(tags['b']['album'],'New');expect(tags['p2']['album'],'Old');expect(tags['p3']['album'],'Keep');
+      expect(calls.where((c)=>c.method=='removeProject'),isEmpty);
+      if(fail){
+        expect(find.text('2 selected'),findsOneWidget);
+        expect(image('a'),findsOneWidget);expect(image('b'),findsOneWidget);
+        expect(find.text('Could not save project. Please try again.'),findsOneWidget);
+      }else{
+        expect(find.byKey(const ValueKey('manage-selected-count')),findsNothing);
+        expect(tester.widget<FilterChip>(find.widgetWithText(FilterChip,'Old')).selected,isTrue);
+        expect(image('a'),findsNothing);expect(image('b'),findsNothing);expect(image('p2'),findsOneWidget);
+      }
+      expect(tester.takeException(),isNull);
+    });
+  }
+  testWidgets('Bulk album action fits narrow large-text layout',(tester)async{
+    size(tester,const Size(320,780),scale:1.8);mock(count:30);
+    app.main();await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Manage'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage').hitTestable());await tester.pumpAndSettle();
+    final artwork=find.descendant(of:find.byKey(const ValueKey('manage-project-a')),matching:find.byType(Image));
+    await tester.ensureVisible(artwork);await tester.longPress(artwork);await tester.pumpAndSettle();
+    final action=find.byKey(const ValueKey('manage-set-selected-album'));
+    expect(action.hitTestable(),findsOneWidget);
+    await tester.tap(action);await tester.pumpAndSettle();
+    expect(find.text('Set album for selection (1)'),findsOneWidget);
+    await tester.tap(find.text('Cancel'));await tester.pumpAndSettle();
+    expect(find.text('1 selected'),findsOneWidget);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Mixed album selection requires an explicit removal action', (tester)async{
+    size(tester,const Size(393,851));mock(count:4,customTags:{
+      'a':{'name':'Sunflower study','album':'Old','star':true},
+      'b':{'name':'Pastel kimono','album':'Other'},
+      'p2':{'name':'Illustration 3','album':'Old'},
+    });
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
+    Finder image(String id)=>find.descendant(of:find.byKey(ValueKey('manage-project-$id')),matching:find.byType(Image));
+    await tester.longPress(image('a'));await tester.pumpAndSettle();
+    await tester.tap(image('b'));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('manage-set-selected-album')));await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Save')).onPressed,isNull);
+    expect(calls.where((c)=>c.method=='projectTags'),isEmpty);
+    await tester.tap(find.text('Remove from albums'));await tester.pumpAndSettle();
+    final writes=calls.where((c)=>c.method=='projectTags').toList();
+    expect(writes.length,1);final tags=jsonDecode(writes.single.arguments as String);
+    expect(tags['a'],{'name':'Sunflower study','star':true});
+    expect(tags['b'],{'name':'Pastel kimono'});
+    expect(tags['p2']['album'],'Old');
+    expect(find.byKey(const ValueKey('manage-selected-count')),findsNothing);
+    expect(calls.where((c)=>c.method=='removeProject'),isEmpty);
+    expect(tester.takeException(),isNull);
+  });
+
 }
