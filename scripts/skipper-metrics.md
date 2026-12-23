@@ -115,3 +115,18 @@ Three independent compositions improved simulated fidelity
 2→0, 1→0 and 114→0. Blurred Lab errors decreased 16.23→15.24,
 13.69→11.21 and 14.72→12.05. Five unrelated controls retained their
 packed output. The LUT asset and profile selection remain unchanged.
+
+### Cool spectral backlighting
+A late fallback reuses spectral diffusion for substantial cool blue and teal
+shadows, neutral dark regions, violet and bright glints, while excluding
+warm/red-accent scenes and preserving earlier palette routes. This prevents
+unwanted olive/green ink on cool fabrics and restores luminous highlights.
+In three independent all-ages illustrations, measured fidelity/smoothness
+improved from 68.06/66.58 to 69.79/68.93, 67.37/72.71 to 67.59/77.12,
+and 66.70/69.08 to 68.16/71.41. White pixels in deep shadows dropped
+from 8, 13 and 21 to zero. Blurred Lab error fell from 9.01, 14.31 and
+12.48 to 8.35, 12.66 and 10.66. Spatially coarse luminance residual
+(sigma 2–8) fell from 1.84, 1.62 and 1.41 to 1.47, 1.37 and 1.25.
+Preserve the current muted-neutral route for fine-grain satin folds:
+its coarse error is already lower than Official despite stronger fine grain.
+These are simulated Spectra 6 results, not measurements of a physical panel.
