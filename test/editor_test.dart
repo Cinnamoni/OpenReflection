@@ -754,6 +754,9 @@ void main(){
     debugPrint('Looks save, thumbnail, inspection, apply, crop, undo passed');
     final autoRoom=find.byKey(const ValueKey('operation-room'));
     expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,0);
+    await tester.drag(handle,const Offset(0,-130));
+    await tester.pumpAndSettle();
+    expect(find.text('Reset section'),findsOneWidget);
     pauseAuto=true;
     await tester.tap(find.text('Auto'));
     await tester.pump();
@@ -761,6 +764,10 @@ void main(){
     expect(find.text('Comparing profiles'),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-progress')),findsOneWidget);
     expect(find.byType(app.OperationMosaic),findsOneWidget);
+    final panel=find.byKey(const ValueKey('editor-controls-panel'));
+    final frame=tester.getRect(find.byType(Texture).first);
+    expect(frame.height,greaterThan(90));
+    expect(frame.bottom,lessThanOrEqualTo(tester.getTopLeft(panel).dy));
     expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,1);
     expect(find.byKey(const ValueKey('auto-percent')),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
@@ -774,6 +781,8 @@ void main(){
     expect(find.byType(app.OperationMosaic),findsNothing);
     expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,0);
     expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
+    await tester.drag(handle,const Offset(0,130));
+    await tester.pumpAndSettle();
     scored.clear();
     await tap('Auto');
     await tester.pump(const Duration(seconds:15));
