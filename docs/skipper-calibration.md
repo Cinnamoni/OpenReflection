@@ -865,3 +865,38 @@ Highly saturated blue/cyan remains outside the six-pigment gamut;
 additional cyan darkening reduced whole-image fidelity on the aurora
 and seascape and was rejected. These figures are simulated palette
 comparisons rather than physical measurements.
+
+### Warm-lit olive-sage portraits
+
+The cool-sage fractional recipe is deliberately not forced on portraits
+whose sage is warmer than their cool blue-green content. A second
+source-color family test recognizes substantial muted sage with warm skin
+and dark/bright tonal populations, or smaller sage regions alongside a
+broad genuinely deep green garment. It excludes the existing cool family
+and retains specialized scene and manual brightness protections. Within
+the same continuous sage mask, the independent calibrated target is
+adjusted by small, bounded green, lightness and warm-yellow components
+before diffusion. Local jitter, approximate kernel contribution and the
+ordered green screen are reduced there. This is a reversible source-local
+mapping, not a new global LUT grid or any vendor entries.
+
+The source-based dark garment mask is limited to genuinely deep
+low-chroma green rather than all shadows. It feathers a black/green
+fraction with source-dependent density to retain relief; midtones,
+blue textiles and skin keep the existing mapping. An isolated-paper
+guard includes image borders, without suppressing adjacent genuine
+bright glints.
+
+On two new warm-lit portraits, masked hair Lab error fell 2.77 → 0.62
+and 2.24 → 0.42 (Official + vendor 7.77 and 6.73). Local small-scale
+luma variation remained close to before (4.48 → 4.50, 5.09 → 5.27;
+Official 4.71 and 5.49). The second portrait's measured deep paper
+dots fell 91 → 7; dark green blue dots fell 5,498 → 981 and its
+dark-region Lab error 13.81 → 9.23 (Official 12.49). A previously
+improved cool-sage lounge portrait remains unchanged. Three other
+warm-lit portraits also improve composite fidelity: 69.79 → 70.03,
+70.84 → 71.16 and 71.33 → 71.59. Existing red fabric and skin region
+errors stay within the previous range. The correction uses no source
+identifiers, composition or file-specific positions; synthetic family
+and negative fixtures plus the native corpus protect previous results.
+This is simulated panel output, not a physical measurement.

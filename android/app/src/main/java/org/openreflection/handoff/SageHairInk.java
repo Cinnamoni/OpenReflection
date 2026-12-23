@@ -31,6 +31,27 @@ final class SageHairInk {
         return count>0&&sage*100L>=2L*count&&cool*100L>=3L*count&&
           (warm*100L>=6L*count||pink*100L>=2L*count)&&bright*100L>=4L*count&&dark*100L>=10L*count&&navy*100L>=8L*count;
     }
+    // Warm-light sage has a green/yellow rather than green/blue opponent
+    // component. Require substantial sage or a broad deep green garment and
+    // muted sage accents; neither filenames nor composition positions are used.
+    static boolean matchesWarm(int[] source,int w){
+        int h=source.length/w,step=Math.max(1,Math.round(w*4/1200f)),count=0,sage=0,cool=0,warm=0,bright=0,dark=0,darkGreen=0;
+        for(int y=0,row=0;y<h;y+=step,row++){
+            FrameTools.checkpoint(y);
+            int ySpan=Math.min(step,h-y),xPhase=row%step,yPhase=(2*row)%ySpan;
+            for(int x=0,col=0;x<w;x+=step,col++){
+                int sx=x+(w-x>=step?xPhase:(row+col)%(w-x)),sy=y+yPhase;
+                if(++xPhase==step)xPhase=0;if(++yPhase==ySpan)yPhase=0;
+                int c=source[sy*w+sx],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);count++;
+                if(g-r>2&&g-b>1&&l>70&&l<220&&span<35)sage++;
+                if(g-r>3&&b-r>2&&Math.abs(g-b)<12&&l>60&&l<220&&span<50)cool++;
+                if(r-g>7&&r-b>7&&l>105&&l<235)warm++;
+                if(l>185)bright++;if(l<65)dark++;
+                if(l<65&&g-r>2&&g-b>2&&span<45)darkGreen++;
+            }
+        }
+        return count>0&&(sage*100L>=12L*count||sage*100L>=3L*count&&darkGreen*100L>=6L*count)&&cool*100L<4L*count&&warm*100L>=10L*count&&bright*100L>=4L*count&&dark*100L>=10L*count;
+    }
     static boolean acceptsScene(int scene){
         return scene==SageScene.NONE||scene==SageScene.WARM_FABRIC||scene==SageScene.MIXED_LIGHT||
             scene==SageScene.WARM_LIGHT||scene==SageScene.CHARCOAL||scene==SageScene.PALE_SAGE;
