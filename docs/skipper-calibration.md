@@ -380,3 +380,30 @@ proofs stay within the established regression tolerance; no prior
 scene decision changes. Simulation, not physical-panel measurement.
 
 - New reviewed SHA-256: `98befb5b8d14604874039ab790ed9a66b5f506e71d7425b199916de8ba4d32cf`
+
+### Warm sunlit interior refinement
+
+A source-conditioned sunlit-interior scene is selected only after all
+previous scene checks. It requires substantial warm orange midtones,
+dark warm browns, bright areas and saturated blue cloth. The ordered
+green screen is bypassed in this scene, but the established warm-shadow
+recovery remains in use. Feathered, strength-aware source masks deepen
+warm brown shadows, retain blonde/gold highlights and restore saturated
+blue fabric without applying the same adjustment to skin or gray ramps.
+
+The reproducible independent `scripts/tune-skipper-sunlit-interiors.py`
+adjusts 19,619 target grid nodes by at most four code values, preserving
+the neutral corridor, corner anchors, header and ink selectors. A stronger
+shared adjustment was rejected because it degraded the prior basket.
+
+Native software proof: composite 67.84 → 68.62 (Official 68.33);
+smoothness 73.43 → 74.65 (Official 74.39). In the warm-brown source
+shadow mask, paper-white counts fall 353 → 96 and blue dots
+39,745 → 15,668. The actual source-luma <40 region has no paper-white
+on either Skipper result; green dots there fall 29,309 → 14,103.
+The blue garment uses more blue ink and fewer green/white dots.
+All 40 earlier scene classifications remain unchanged; previous composite
+score differences range −0.0803 to +0.1761. This is a software proof,
+not an actual panel measurement.
+
+- New reviewed SHA-256: `3c7035d4b70e8c70a8eb9f85480707b234d480088e79084392bd7561515ea6a7`

@@ -102,6 +102,19 @@ final class SkipperHybrid {
                 float red=ramp((r-g-35)/25f)*ramp((r-b-30)/25f)*ramp((y-45)/20f)*ramp((175-y)/20f)*Math.max(-1,Math.min(1,(y-110)/30f))*8*power;
                 mapped[i]=Ultra.rgb(Render.clip(Math.round(R+3*v-2*m+bright+red)),Render.clip(Math.round(G+4*p+5*m+bright+red)),Render.clip(Math.round(B+8*p+8*m+5*v+bright+red)));
             }
+            // Warm sunlit interiors need deep brown shadows, not a
+            // uniformly orange foreground. Keep saturated blue cloth
+            // and gold highlights separate with source-based masks.
+            if(sageScene==SageScene.SUNLIT_LIBRARY){
+                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+                int R=t>>16&255,G=t>>8&255,B=t&255,span=Cartoon.spread(r,g,b);
+                float y=Quality.luma(c),power=strength/100f;
+                float o=ramp((r-g-28)/22f)*ramp((g-b-15)/16f)*ramp((y-70)/25f)*ramp((225-y)/28f)*ramp((230-span)/35f)*2*power;
+                float v=ramp((r-g-10)/20f)*ramp((g-b+4)/12f)*ramp((y-5)/15f)*ramp((105-y)/25f)*ramp((170-span)/35f)*14*power;
+                float m=ramp((b-r-25)/22f)*ramp((b-g-8)/15f)*ramp((g-r+5)/12f)*ramp((y-15)/20f)*ramp((165-y)/30f)*2*power;
+                float gold=ramp((r-g-10)/15f)*ramp((78-(r-g))/20f)*ramp((g-b-15)/17f)*ramp((y-100)/25f)*ramp((235-y)/25f)*ramp((130-span)/30f)*3*power;
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+o-v-2*m+gold)),Render.clip(Math.round(G+5*o-v-3*m+2*gold)),Render.clip(Math.round(B+2*o-v+6*m+gold)));
+            }
             // Small, hue-limited correction toward turquoise in medium
             // blue-green water; avoid changing foam and warm skin.
             if(sageScene==SageScene.COASTAL_PORTRAIT){
