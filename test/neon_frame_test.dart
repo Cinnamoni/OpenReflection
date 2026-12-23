@@ -30,9 +30,9 @@ void main() {
     expect(finishes, 0);
     update(() => complete = true);
     await tester.pump();
-    await pumpMotion(tester, 400);
+    await pumpMotion(tester, 280);
     expect(painter().glow, 1);
-    await pumpMotion(tester, 900);
+    await pumpMotion(tester, 400);
     expect(painter().glow, inExclusiveRange(0, 1));
     await tester.pumpAndSettle();
     expect(painter().glow, 0);
