@@ -154,7 +154,7 @@ class _SteadyEdge {
   bool get started=>timeline.started;
   void _tick(Duration now){
     final prior=_last??Duration.zero;_last=now;
-    final value=timeline.advance(now-prior);
+    final value=timeline.advance(_visualStep(now-prior));
     if(value!=animation.value)animation.value=value;
     if(value>=1){
       _stop();
@@ -259,26 +259,124 @@ AnimationStyle _sheetMotion(BuildContext context) => AnimationStyle(
       reverseDuration: _motion(context, _Motion.fast),
     );
 
-// Keep visuals bounded by reported work. Retarget from the displayed value
-// rather than starting a new tween at the last reported percentage. Repeated
-// reports must not restart the animation; a correction must stop the old tween.
-void _retargetProgress(AnimationController progress, double target,
-    double previousTarget, {required bool animate, Curve curve = Curves.linear,
+// Ignore excess wall time after a blocked frame. Replaying the entire gap
+// in one paint can skip a corner of the frame or a whole progress segment.
+// Normal 30–120 Hz cadences (including occasional 50 ms frames) are exact.
+Duration _visualStep(Duration delta) {
+  const limit = Duration(milliseconds: 50);
+  return delta > limit ? limit : delta;
+}
+
+// Connection, confirmation and indeterminate sweeps use the same stall
+// policy as the progress bar and perimeter. Pausing preserves the phase.
+class _SweepClock {
+  final AnimationController animation;
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
+
+  _SweepClock(TickerProvider vsync)
+      : animation = AnimationController(vsync: vsync) {
+    _ticker = vsync.createTicker((now) {
+      final step = _visualStep(now - _last);
+      _last = now;
+      animation.value = (animation.value +
+          step.inMicroseconds / (_Motion.flow * 1000)) % 1.0;
+    });
+  }
+
+  void sync(bool running) {
+    if (running == _ticker.isActive) return;
+    if (running) {
+      _last = Duration.zero;
+      _ticker.start();
+    } else {
+      _ticker.stop();
+    }
+  }
+
+  void dispose() {
+    _ticker.dispose();
+    animation.dispose();
+  }
+}
+
+// One persistent ticker per bar. Integrate a trapezoidal velocity profile
+// with short ramps and a steady middle. Retargeting keeps the instantaneous
+// velocity, including when the next batch arrives during either ramp.
+class _ConfirmedProgress {
+  final AnimationController animation;
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
+  int _elapsed = 0, _duration = 1;
+  double _from = 0, _target = 0, _speed = 0, _entry = 0, _cruise = 0;
+  double _ramp = 0;
+
+  _ConfirmedProgress(TickerProvider vsync)
+      : animation = AnimationController(vsync: vsync) {
+    _ticker = vsync.createTicker(_tick);
+  }
+
+  void reset([double value = 0]) {
+    _ticker.stop();
+    _speed = 0;
+    _target = value;
+    if (animation.value != value) animation.value = value;
+  }
+
+  void follow(double target, {required bool animate, bool retime = false,
       Duration? expectedInterval}) {
-  if (!animate || target <= progress.value) {
-    if (progress.value != target || progress.isAnimating) progress.value = target;
-  } else if (!progress.isAnimating || target != previousTarget) {
-    // Use a distance-based duration rather than squeezing every size of jump
-    // into 200 ms. Elapsed vsync time makes this independent of refresh rate.
-    final distance = target - progress.value;
+    if (!animate || target <= animation.value) {
+      reset(target);
+      return;
+    }
+    if (!retime && target == _target && _ticker.isActive) return;
+    _from = animation.value;
+    _target = target;
+    final distance = target - _from;
     final fallback = (distance * 100 * _Motion.progressPerPercent)
         .ceil().clamp(_Motion.progressMin, _Motion.progressMax).toInt();
-    // Span the observed interval to the next update. Never extrapolate the
-    // amount of completed work, and never delay native success/cancellation.
-    final measured = ((expectedInterval?.inMicroseconds ?? 0) * .92 / 1000)
-        .ceil().clamp(0, _Motion.measuredProgressMax).toInt();
-    final ms = math.max(fallback, measured);
-    progress.animateTo(target, duration: Duration(milliseconds: ms), curve: curve);
+    final measured = (expectedInterval?.inMilliseconds ?? 0)
+        .clamp(0, _Motion.measuredProgressMax).toInt();
+    _duration = math.max(fallback, measured) * 1000;
+    _elapsed = 0;
+    _entry = _speed;
+    // Speeds are fractions per microsecond. Shorten the entry ramp if a
+    // slower stage leaves too little distance to brake at the previous rate.
+    _ramp = math.min(80000.0, _duration * .2);
+    if (_entry > 0) _ramp = math.min(_ramp, distance / _entry);
+    _cruise = (distance - _entry * _ramp / 2) / (_duration - _ramp);
+    if (!_ticker.isActive) {
+      _last = Duration.zero;
+      _ticker.start();
+    }
+  }
+
+  void _tick(Duration now) {
+    _elapsed += _visualStep(now - _last).inMicroseconds;
+    _last = now;
+    if (_elapsed >= _duration) {
+      reset(_target);
+      return;
+    }
+    final t = _elapsed.toDouble();
+    final left = _duration - t;
+    double value;
+    if (t < _ramp) {
+      _speed = _entry + (_cruise - _entry) * t / _ramp;
+      value = _from + (_entry + _speed) * t / 2;
+    } else if (left < _ramp) {
+      _speed = _cruise * left / _ramp;
+      value = _target - _speed * left / 2;
+    } else {
+      _speed = _cruise;
+      value = _from + _entry * _ramp / 2 + _cruise * (t - _ramp / 2);
+    }
+    animation.value = value.clamp(animation.value, _target).toDouble();
+  }
+
+  void dispose() {
+    _ticker.dispose();
+    animation.dispose();
   }
 }
 
@@ -390,8 +488,12 @@ class _OperationBarPainter extends CustomPainter {
         canvas.drawRect(Rect.fromLTRB(0, 0, end - size.width, size.height), pen);
       }
     } else {
-      canvas.drawRect(Rect.fromLTWH(0, 0, size.width * progress.value,
-          size.height), pen);
+      final width = size.width * progress.value;
+      if (width > 0) {
+        final radius = Radius.circular(math.min(width, size.height) / 2);
+        canvas.drawRRect(RRect.fromRectAndRadius(
+            Rect.fromLTWH(0, 0, width, size.height), radius), pen);
+      }
     }
     canvas.restore();
   }
@@ -633,11 +735,10 @@ class AutoProgressMotion extends StatefulWidget {
 
 class _AutoProgressMotionState extends State<AutoProgressMotion>
     with TickerProviderStateMixin, WidgetsBindingObserver {
-  late final AnimationController reveal = AnimationController(vsync: this);
-  late final AnimationController flow = AnimationController(vsync: this,
-      duration: const Duration(milliseconds: _Motion.flow));
+  late final reveal = _ConfirmedProgress(this);
+  late final sweepClock = _SweepClock(this);
+  Animation<double> get flow => sweepClock.animation;
   bool foreground = true, motionEnabled = true;
-  double revealTarget = 0;
   final outlineGeometry=_OperationOutlineGeometry();
   final frameProbe=_OperationFrameProbe((s)=>_lastAutoFrames=s);
   late final _SteadyEdge edge=_SteadyEdge(this,onFinished:notifyFinish);
@@ -667,9 +768,8 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.run != widget.run || (oldWidget.active && !widget.active&&!widget.finishing) ||
         (oldWidget.finishing&&!widget.finishing&&!widget.active)) {
-      reveal.value = 0;
-      revealTarget = 0;
-      flow.value = 0;
+      reveal.reset();
+      sweepClock.animation.value = 0;
       edge.reset();
     }
     // A new resolution has a different expected cadence. The portion of the
@@ -691,17 +791,12 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
     frameProbe.sync((widget.active||widget.finishing)&&progressMotion,
       View.of(context).display.refreshRate,lightweight:widget.conserve);
     final unknown = widget.active && widget.fraction == null;
-    if (animate && unknown) {
-      if (!flow.isAnimating) flow.repeat();
-    } else {
-      flow.stop();
-    }
+    sweepClock.sync(animate && unknown);
     final target = widget.active
         ? (widget.fraction ?? 0.0).clamp(0.0, 1.0).toDouble() : 0.0;
-    _retargetProgress(reveal,target,retime?-1:revealTarget,
+    reveal.follow(target, retime: retime,
         animate: progressMotion && widget.active && !unknown,
         expectedInterval:widget.expectedInterval);
-    revealTarget = target;
     if(widget.finishing){
       if(progressMotion&&edge.started)edge.finish();
       else{edge.reset(1);notifyFinish();}
@@ -725,14 +820,14 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
     WidgetsBinding.instance.removeObserver(this);
     frameProbe.stop();
     reveal.dispose();
-    flow.dispose();
+    sweepClock.dispose();
     edge.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => widget.builder(context,
-      AutoProgressVisuals(reveal,flow,animate,widget.fraction==null,outlineGeometry,
+      AutoProgressVisuals(reveal.animation,flow,animate,widget.fraction==null,outlineGeometry,
         (widget.active||widget.finishing)&&widget.estimatedRemaining!=null&&progressMotion?
           edge.animation:null,progressMotion,widget.conserve));
 }

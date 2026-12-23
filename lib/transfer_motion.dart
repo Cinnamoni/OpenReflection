@@ -100,9 +100,9 @@ class _ReviewState extends State<Review>
   Duration? expectedInterval;
   int firstPercent = 0, estimatePercent = -1;
   double? secondsLeft;
-  late final AnimationController reveal = AnimationController(vsync: this);
-  late final AnimationController flow = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: _Motion.flow));
+  late final reveal = _ConfirmedProgress(this);
+  late final sweepClock = _SweepClock(this);
+  Animation<double> get flow => sweepClock.animation;
   final viewer = TransformationController();
   late final MemoryImage image = MemoryImage(widget.image);
 
@@ -191,11 +191,7 @@ class _ReviewState extends State<Review>
 
   void syncMotion() {
     frameProbe.sync(locked&&progressMotion,View.of(context).display.refreshRate,lightweight:conserve);
-    if (animate && moving) {
-      if (!flow.isAnimating) flow.repeat();
-    } else {
-      flow.stop();
-    }
+    sweepClock.sync(animate && moving);
     final confirmed = attempted ? transferRevealTarget(phase, percent) : 0.0;
     // Only approach confirmed data, never extrapolate. Span slightly more than
     // the polling interval so consecutive acknowledgements form one motion.
@@ -204,12 +200,10 @@ class _ReviewState extends State<Review>
         (phase == TransferPhase.failed || phase == TransferPhase.stopped)
             ? math.max(revealTarget, confirmed)
             : confirmed;
-    _retargetProgress(reveal, target, revealTarget,
+    reveal.follow(target,
         animate: progressMotion && phase != TransferPhase.failed && phase != TransferPhase.stopped,
-        expectedInterval:phase==TransferPhase.sending?expectedInterval:null,
-        curve: phase == TransferPhase.sending
-            ? Curves.linear
-            : Curves.easeOutSine);
+        retime: edgePhase != phase,
+        expectedInterval: phase == TransferPhase.sending ? expectedInterval : null);
     revealTarget = target;
     // A single estimated perimeter clock spans all confirmed-data batches.
     // The textual percentage, diagnostics and acceptance remain authoritative.
@@ -314,7 +308,7 @@ class _ReviewState extends State<Review>
     clock.stop();
     cadenceClock.stop();
     reveal.dispose();
-    flow.dispose();
+    sweepClock.dispose();
     edge.dispose();
     viewer.dispose();
     super.dispose();
@@ -327,7 +321,7 @@ class _ReviewState extends State<Review>
     if (action == 'send') {
       resetEstimate();
       resetCadence();edge.reset();edgeReported=-1;edgePhase=null;
-      reveal.value = 0;
+      reveal.reset();
       revealTarget = 0;
       viewer.value = Matrix4.identity();
       setState(() {
@@ -525,7 +519,7 @@ class _ReviewState extends State<Review>
                   label: tr('Transfer progress'),
                   value: '$visiblePercent%',
                   child: _OperationPercent(
-                      progress: reveal, maximum: 99, textAlign: TextAlign.start,
+                      progress: reveal.animation, maximum: 99, textAlign: TextAlign.start,
                       textKey: const ValueKey('transfer-percent'),
                       style: theme.headlineSmall?.copyWith(
                           fontSize: 30,
@@ -540,7 +534,7 @@ class _ReviewState extends State<Review>
               ],
             ]),
             const SizedBox(height: 8),
-            _OperationProgressBar(progress: reveal, color: statusColor,
+            _OperationProgressBar(progress: reveal.animation, color: statusColor,
                 track: _hairline),
             if (phase == TransferPhase.failed && detail != null) ...[
               const SizedBox(height: 6),
@@ -725,7 +719,7 @@ class _ReviewState extends State<Review>
                   spotlight: locked && !done,
                   animateSpotlight: animate,
                   outline: TransferOutlinePainter(
-                      phase, reveal, flow,
+                      phase, reveal.animation, flow,
                       locked && !highContrast ? accent : statusColor,
                       locked && !highContrast ? accent.withAlpha(42) : _hairline,
                       progressMotion,inset:21.5,geometry:outlineGeometry,lightweight:conserve,
