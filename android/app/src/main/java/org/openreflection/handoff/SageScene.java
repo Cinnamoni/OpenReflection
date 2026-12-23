@@ -261,7 +261,8 @@ final class SageScene {
             if(sunGold*100L>=10L*total&&sunSky*100L>=10L*total&&olive*100L>=10L*total&&dim*100L>=25L*total)return GOLDEN_CITY;
             // Mixed dim violet and blue illustration with bright glints, but not
             // predominantly red/neon art. The warm wicker pass is inappropriate.
-            if(purpleShadow*100L>=20L*total&&coolMid*100L>=35L*total&&dim*100L>=40L*total&&red*100L<=10L*total&&glint*100L>=3L*total)return STARLIGHT;
+            if(purpleShadow*100L>=20L*total&&coolMid*100L>=35L*total&&dim*100L>=40L*total&&red*100L<=10L*total&&glint*100L>=3L*total)
+                return mutedCoolPortrait()?LOW_KEY_VIOLET:STARLIGHT;
             // Nearly the entire visible canvas is a low-light blue gradient.
             // Do not classify ordinary nighttime portraits or storm scenes.
             if(navy*100L>=75L*total&&dim*100L>=90L*total&&glint*100L<=2L*total)return NAVY_DUSK;
@@ -317,7 +318,8 @@ final class SageScene {
             if(rainCyan*100L>=30L*total&&rainViolet*100L>=15L*total&&rainNavy*100L>=18L*total&&rainPink*100L>=8L*total&&below55*100L>=8L*total&&bright*100L>=8L*total)return RAIN_HYDRANGEA;
             // Low-chroma violet and steel beside muted warm skin, with bright glints.
             // Keep deeply shadowed violet and saturated scenes on earlier gates.
-            if(mutedViolet*100L>=30L*total&&mutedNeutral*100L>=25L*total&&mutedWarm*100L>=10L*total&&bright*100L>=10L*total&&below55*100L<15L*total)return MUTED_ARMOUR;
+            if(mutedViolet*100L>=30L*total&&mutedNeutral*100L>=25L*total&&mutedWarm*100L>=10L*total&&bright*100L>=10L*total&&below55*100L<15L*total)
+                return mutedCoolPortrait()?LOW_KEY_VIOLET:MUTED_ARMOUR;
             // Broad strong blue sky, lime fields, dark tree masses and pale clouds.
             if(celSky*100L>=15L*total&&celField*100L>=20L*total&&celWhite*100L>=8L*total&&celForest*100L>=3L*total&&below55*100L<8L*total)return CEL_GREEN_LANDSCAPE;
             // Sunlit peach and gold high-key clouds over a strong cyan sky,
@@ -500,7 +502,54 @@ final class SageScene {
             if(nightBright*100L>=38L*total&&paleNeutral*100L>=45L*total&&mutedBroad*100L>=55L*total&&
                 snowBlue*100L>=10L*total&&spectralGold*100L>=8L*total&&nightDark*100L<12L*total&&
                 forestGreenMid*100L<8L*total)return HIGH_KEY_MIXED;
+            // Extend existing calibrated targets to complementary palette
+            // families only after the established specialized cases.
+            if(mutedWarmTwilight())return LUMINOUS_GOLD;
+            if(mutedCoolPortrait())return LOW_KEY_VIOLET;
+            if(mutedTealPortrait())return MUTED_NEUTRAL;
+            if(darkWarmPortrait())return DUAL_LIGHT_ROOM;
+            if(roseWithGold())return PASTEL_ROSE;
+            if(warmGoldSurface())return WARM_GOLD_ENSEMBLE;
             return NONE;
+        }
+        private boolean mutedWarmTwilight(){
+            return mutedBroad*100L>=65L*total&&mutedMid*100L>=30L*total&&
+                mutedWarmSurface*100L>=30L*total&&amberPortraitWarm*100L>=18L*total&&
+                spectralGold*100L>=4L*total&&nightBright*100L<8L*total&&nightDark*100L<55L*total&&
+                crewViolet*100L>=8L*total&&lowKeyRoseViolet*100L>=6L*total;
+        }
+        // Preserve blue-violet fabric/skin separation in cool muted palettes,
+        // particularly with broad violet midtones or very deep navy shadows.
+        private boolean mutedCoolPortrait(){
+            return mutedBroad*100L>=70L*total&&paleNeutral*100L>=4L*total&&
+                nightDark*100L>=8L*total&&nightDark*100L<82L*total&&spectralGold*100L<5L*total&&
+                nightWarm*100L<15L*total&&forestGreenMid*100L<3L*total&&lowKeyBlue*100L>=30L*total&&
+                (crewViolet*100L>=30L*total||nightDark*100L>=65L*total);
+        }
+        // Teal textiles with a complementary warm skin/fabric population
+        // use the mixed-light targets without the extra cyan fractional pass.
+        private boolean mutedTealPortrait(){
+            return mutedBroad*100L>=65L*total&&paleNeutral*100L>=4L*total&&
+                nightDark*100L>=8L*total&&nightDark*100L<82L*total&&spectralGold*100L<5L*total&&
+                nightWarm*100L>=5L*total&&nightWarm*100L<15L*total&&forestGreenMid*100L<3L*total&&
+                lowKeyTeal*100L>=30L*total&&spectralCyan*100L>=20L*total&&mutedWarmSurface*100L>=15L*total;
+        }
+        private boolean darkWarmPortrait(){
+            return nightDark*100L>=42L*total&&neutralVignette*100L>=40L*total&&mutedBroad*100L>=75L*total&&
+                lowKeyBlue*100L<5L*total&&mutedWarmSurface*100L>=18L*total&&spectralGold*100L>=7L*total&&
+                nightBright*100L<=10L*total&&red*100L<10L*total;
+        }
+        private boolean roseWithGold(){
+            return litRose*100L>=10L*total&&crewViolet*100L>=20L*total&&mutedWarmSurface*100L>=25L*total&&
+                nightBright*100L>=20L*total&&nightDark*100L<15L*total&&spectralGold*100L>=7L*total&&
+                spectralGold*100L<15L*total&&forestGreenMid*100L<4L*total;
+        }
+        // Broad gold material plus warm midtones, rather than white-dominated
+        // yellow highlights. Keep cool accents and dark shadows on other routes.
+        private boolean warmGoldSurface(){
+            return spectralGold*100L>=40L*total&&nightWarm*100L>=25L*total&&
+                mutedWarmSurface*100L>=48L*total&&nightBright*100L>=20L*total&&
+                nightDark*100L<8L*total&&lowKeyBlue*100L<3L*total&&forestGreenMid*100L<3L*total;
         }
         private boolean vividWarmRange(){
             return vividWarm*100L>=20L*total&&fireRed*100L>=35L*total&&fireOrange*100L>=20L*total&&
