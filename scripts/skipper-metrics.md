@@ -339,3 +339,29 @@ whole-image coarse residual falls 4.157 → 3.658, 4.091 → 3.640, and
 remains smoother on the measured flat surfaces, while Skipper retains more
 accurate overall simulated colour. Three differently composed controls
 retain existing outputs. Simulated paper palette, not physical panel data.
+
+### Complementary muted portrait and warm gold palette coverage
+
+Extend existing scene targets rather than adding a profile, changing the
+shared LUT or introducing a separate quantizer. Warm twilight, blue-violet
+and teal fabrics, deep warm neutrals, rose/gold and gold-material scenes
+use the established calibrated target and diffuser combinations only when
+the corresponding broad colour populations coexist. Earlier specialist
+routes retain priority, except the existing starlight and muted-armour
+branches which additionally distinguish the muted cool portrait family.
+No file, crop coordinate, subject identity, or image hash participates.
+
+Across 13 independent character illustrations, 12 improved on both
+existing overall and smoothness scores; one stayed byte-identical.
+The native 1200 x 1600 reflective-palette simulations eliminated 235
+paper-white pixels in dark-source areas across the batch. Representative
+blurred Lab error decreased 8.324 → 3.968 (warm muted), 16.512 → 12.906
+(deep blue), 13.225 → 8.965 (blue-violet), 8.883 → 5.955 (teal), and
+11.064 → 8.040 (warm dark). Flat and whole-image coarse residual fell
+or was stable on those examples. A separately sourced gold-material
+control improved blurred Lab error 9.228 → 5.044 and fine residual
+50.125 → 32.602, with effectively stable flat coarse residual
+1.262 → 1.271. Two brighter gold controls retain their existing output
+rather than imposing a coarser pattern. These are simulations, not
+physical measurements. Synthetic tests exercise palette complements,
+orientation, sampling phase and five resolutions.
