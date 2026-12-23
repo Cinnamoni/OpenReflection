@@ -111,23 +111,14 @@ The source camera export is not bundled. See `scripts/skipper-metrics.md` for th
 
 Choose **Profile → Skipper Illustration** for Anime Classic processing with Regional Diffusion at strength 100. It selects the built-in Skipper Calibrated colour table, or keeps **Imported LUT** if you already selected a compatible OpenReflection camera LUT. Framing and existing image adjustments are preserved.
 
-Nine more **Profile** shortcuts use Skipper Calibrated (or keep a compatible selected Imported LUT):
+On 2.83 or later, these **Profile** shortcuts use Skipper Calibrated or keep a compatible selected Imported LUT:
 
-- **Skipper Balanced**: the general-purpose Hybrid Diffusion with light, flat-only dot breakup.
-- **Skipper Textured**: Hybrid Diffusion Plus for stronger dot breakup across broad, flat colours.
-- **Skipper Night Portrait**: an opt-in Balanced variant that recovers overly red, compressed skin tones in cool night scenes, without changing the calibrated LUT.
-- **Violet Fidelity**: source-hue preserving gamut projection for extreme purple and magenta scenes.
-- **Neon Balance**: blends 60% hue-preserving and 40% nearest perceptual pigment mixtures.
-- **Neon Pop**: favors nearest perceptual colour (80%) and dispersed pigment fractions for a punchier look.
-- **Pastel Fidelity**: preserves hue in light lavender, pink and cyan artwork with paper-first pigment mixtures.
-- **Pastel Balance**: blends same-lightness hue preservation (75%) and nearest pigment mixture (25%).
-- **Pastel Silk**: blends the Pastel Balance mixture and an 80/20 linear/arithmetic RGB mixture model; prioritized for softer gradients.
+- **Skipper Balanced**: start here for most photos. It adapts to dark cyan and magenta scenes and can recover skin tones and shadows in cool night portraits.
+- **Skipper Textured**: adds more texture across large, flat areas of colour.
+- **Neon**: try it for artwork with intense purples, pinks or neon lighting.
+- **Pastel Balanced**: try it for light lavender, pink and cyan artwork.
 
-All ten start at 100% with Smart strength, edge damping and sharpening off. The calibrated hybrids automatically taper the green-only screen in dark teal based on the source colour; strong green ramps retain the existing screen. The hybrids also avoid paper-white ink inside deep shadows while leaving highlights, their edges, and grayscale interiors eligible. The hybrids can also reopen compressed shadow detail and replace unwanted blue clusters in muted shadows with a feathered, luminance-matched mix. When a large coherent cool shadow is detected, Guarded Shadow Recovery instead blends five non-white pigment fractions at calibrated luminance, preserves source hue and discourages isolated white dots without removing real glints. Warm scenes retain the original blue-free recovery, including the protected basket-shadow behavior. When coherent near-neutral charcoal shadows are present, the hybrids additionally feather a source-hue-aware calibrated pigment mixture with bounded luminance recovery. Small quantities of white may be used for brighter charcoal highlights only when the five non-white pigments cannot match the desired colour; deep shadows do not intentionally introduce white. The cool-scene guard retains priority. Night Portrait adds a separate, opt-in skin-tone recovery and is not automatically proposed by Auto. These changes were tested in a simulated panel, not measured on a physical frame. Other profiles and saved option IDs are unchanged.
-
-The three opt-in violet recipes use the same Skipper Balanced base and modify only eligible purple/magenta pixels in scenes with substantial highly chromatic violet content. They fit feasible pigment fractions in a linear-light OKLab gamut model, then diffuse those fractions. Outside eligible scenes they are byte-identical to Balanced. They are not automatically proposed by Auto; no purple ink or emitted neon brightness is added. The experimental results were simulations of the calibrated palette, not physical panel measurements.
-
-The three opt-in pastel recipes activate for high-key artwork with substantial cool or pink pastel chroma. They preserve local colour averages using lower-variance feasible ink mixtures, then diffuse pigment counts across 2×2 microtiles; strong edges and pure black/white glints retain ordinary fraction diffusion. Other scenes fall back to Skipper Balanced. These profiles are not automatically proposed by Auto. As with Neon, simulated colour differences do not establish physical panel accuracy.
+If you used **Skipper Night Portrait**, it now opens as **Skipper Balanced**. Older Neon and Pastel presets are grouped under **Neon** and **Pastel Balanced**. Saved adjustments are kept, but your preview may look different. The presets work with the frame’s existing inks; simulated colour results are not measurements from a physical frame.
 
 ## Imported colour table
 
