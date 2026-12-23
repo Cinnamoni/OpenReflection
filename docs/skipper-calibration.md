@@ -462,3 +462,28 @@ scoring prior portrait was visually inspected without loss of detail.
 This is a software simulation, not a physical panel reading.
 
 - Reviewed SHA-256: `56c74fbc4816d0ad4dc0d2e74f4ec5d0f5e358ce5a254170bdc13066e457cb7e`
+
+### Cool sunrise and smooth blue-sky refinement
+
+A scene with pale blue sky, violet tones, navy shadows and broad white
+glints uses serpentine Floyd–Steinberg rather than approximate diffusion
+or the green screen. Flat-only, source-hue-limited threshold jitter
+decorrelates the vertical blue/white chains without changing the
+unperturbed error residual. Feathered colour and tonal correction
+deepens navy garments and separates violet midtones. Dark protection
+prevents paper-white dots in deep chromatic shadows.
+
+The shared independently calibrated LUT is deliberately unchanged:
+both a cyan/violet candidate and a blue-only candidate reduced the
+previous meadow proof's score. The scene-conditioned adjustment
+instead modifies the mapped target only in this verified context.
+
+Native software proof composite 68.43 → 68.97 (Official 69.27);
+smoothness 68.59 → 68.83 (Official 67.36). In a flat 330×145 sky crop,
+column-band RMS after Gaussian smoothing (sigma 2 horizontally,
+then subtract sigma 14 trend) falls 0.931 → 0.548 (Official 0.427).
+In source-luma <65 shadows, white dots fall 20 → 0 and green
+dots 17,971 → 10,568. All these values relate to software proofs,
+not measured physical panel output.
+
+All 43 preceding full-resolution native raster hashes are identical.
