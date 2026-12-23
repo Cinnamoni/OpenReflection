@@ -18,8 +18,8 @@ const _skipperMethods={
   'Pastel Balance':'Pastel Balance',
   'Pastel Silk':'Pastel Silk',
 };
-const _profiles=['Default','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,_skipperNightPortrait,..._neonProfiles,..._pastelProfiles,'Cel Shade','People','Nature','Seascape','Manga',
-  'Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
+const _profiles=['Default','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,_skipperNightPortrait,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
+  'Golden Hour','Woodland','Blossom','Backlight','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
 const _sceneRecipes={
@@ -68,6 +68,16 @@ List<int> _profileIds(List names)=>[
   for(final name in _profiles)if(names.contains(name))names.indexOf(name),
 ];
 
+// Hide redundant variants without changing stable native catalog IDs.
+const _hiddenDitherVariants={'Violet Fidelity','Neon Pop','Pastel Fidelity','Pastel Silk'};
+List<int> catalogOptionIds(String category,List names)=>category=='Profile'?_profileIds(names):
+  [for(int i=0;i<names.length;i++)if(names[i]!=''&&(category!='Dither'||!_hiddenDitherVariants.contains(names[i])))i];
+String consolidatedProfile(String name)=>switch(name){
+  'Violet Fidelity'||'Neon Pop'||'City Lights'=>'Neon Balance',
+  'Pastel Fidelity'||'Pastel Silk'=>'Pastel Balance',
+  _=>name,
+};
+
 // Store names per category so sorting and filtered lists never change renderer IDs.
 class _Shelf {
   final entries=<String,List<String>>{};
@@ -82,7 +92,8 @@ class _Shelf {
             entries[key]=(e.value as List).whereType<String>().map((n)=>
                 key.endsWith('/Dither')&&n=='Adaptive regional'?'Adaptive':
                 key.endsWith('/Color')&&const ['Prism 6','Standard','Standard+','Official','Enhanced Official','Paperlesspaper DKE 13.3','PhotoPainter','ESP32 Spectra E6'].contains(n)?'Skipper':
-                key.endsWith('/Profile')&&_retiredProfiles.contains(n)?_skipperBalanced:n=='Balanced'?'Reduced':n).toSet().toList();
+                key.endsWith('/Profile')?_retiredProfiles.contains(n)?_skipperBalanced:consolidatedProfile(n):
+                key.endsWith('/Dither')&&_hiddenDitherVariants.contains(n)?consolidatedProfile(n):n=='Balanced'?'Reduced':n).toSet().toList();
           }
         }
       }
@@ -264,8 +275,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       if(group=='Recommended')return widget.recommendation==i;
       return group=='All'||collectionFor(widget.category,name)==group;
     }
-    final ids=profiles?_profileIds(list).where(include).toList():
-        [for(int i=0;i<list.length;i++)if(include(i))i];
+    final ids=catalogOptionIds(widget.category,list).where(include).toList();
     int rank(int id){
       final name=list[id] as String;
       if(group=='Recent')return recent.indexOf(name);

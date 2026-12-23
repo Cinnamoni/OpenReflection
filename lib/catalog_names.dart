@@ -3,6 +3,8 @@ part of 'main.dart';
 // Display labels only. Catalogue names remain the stable bridge, recipe and preference keys.
 const _catalogNames={
   'Profile':{
+    'Neon Balance':'Neon',
+    'Pastel Balance':'Pastel Balanced',
     'Default':'Classic',
     'Anime':'Anime Classic',
     'Skipper Anime':'Skipper Illustration',
@@ -42,6 +44,8 @@ const _catalogNames={
     'Skin Natural':'Skin Correction',
   },
   'Dither':{
+    'Neon Balance':'Neon',
+    'Pastel Balance':'Pastel Balanced',
     'Profile default':'Automatic',
     'Adaptive':'Regional Diffusion',
     'Adaptive ordered':'Adaptive Screen',
@@ -149,7 +153,7 @@ const _ditherDetails={
   'Skipper Stronger Fills':'Calibrated hybrid diffusion with stronger flat-area dot breakup. Requires Skipper or a compatible imported camera LUT.',
   'Skipper Night Portrait':'Guarded Skipper hybrid with optional warm skin-tone recovery in cool night scenes. Requires Skipper or a compatible imported camera LUT.',
   'Violet Fidelity':'Source-hue gamut projection for extreme purple and magenta; retains Skipper Balanced outside violet-heavy scenes.',
-  'Neon Balance':'Blends hue-preserving and perceptually nearest pigment mixtures for extreme violet scenes.',
+  'Neon Balance':'Adapts dark cyan and magenta scenes, and balances violet hue and contrast in saturated artwork.',
   'Neon Pop':'Prioritizes overall perceptual colour error with dispersed calibrated ink fractions in violet-heavy scenes.',
   'Pastel Fidelity':'Hue-preserving, paper-first mixtures with edge-aware 2×2 microtile diffusion for high-key illustrations.',
   'Pastel Balance':'Blends same-lightness hue preservation and nearest perceptual ink mixtures, with edge-aware microtiles.',

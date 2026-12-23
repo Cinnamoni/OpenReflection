@@ -59,7 +59,7 @@ Map<String,num> editorDefaults(int colour)=>{
 // Use names for the persistent preference; catalogue indices belong to edits.
 String preferredOpeningProfile(Map? preferences){
   final saved=preferences?['defaultProfile'];
-  if(saved is String&&saved.isNotEmpty)return _retiredProfiles.contains(saved)?_skipperBalanced:saved;
+  if(saved is String&&saved.isNotEmpty)return _retiredProfiles.contains(saved)?_skipperBalanced:consolidatedProfile(saved);
   // Legacy calibration toggles must not silently replace the starting profile.
   // An explicit new-photo profile is still a deliberate user preference.
   return _skipperBalanced;
@@ -99,6 +99,7 @@ Map<String,num> openingPhotoDefaults(Map catalog,String profile,{Map<String,num>
 
 // A missing or retired preferred recipe should use Balanced if supported.
 String effectiveOpeningProfile(Map catalog,String profile){
+  profile=consolidatedProfile(profile);
   final choices=openingProfileChoices(catalog);
   if(choices.contains(profile))return profile;
   return choices.contains(_skipperBalanced)?_skipperBalanced:'Default';

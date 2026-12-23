@@ -10,6 +10,8 @@ final class DisplayNames {
             case "Anime":return "Anime Classic";
             case "Skipper Anime":return "Skipper Illustration";
             case "Skipper Balanced":return "Skipper Balanced";
+            case "Neon Balance":return "Neon";
+            case "Pastel Balance":return "Pastel Balanced";
             case "Skipper Stronger Fills":return "Skipper Textured";
             case "Skipper Night Portrait":return "Skipper Night Portrait";
             case "Cel Shade":return "Cel Animation";
@@ -53,6 +55,8 @@ final class DisplayNames {
             case "Silk":return "Silk Diffusion";
             case "Gradient":return "Contour Diffusion";
             case "Skipper Balanced":return "Hybrid Diffusion";
+            case "Neon Balance":return "Neon";
+            case "Pastel Balance":return "Pastel Balanced";
             case "Skipper Stronger Fills":return "Hybrid Diffusion Plus";
             case "Skipper Night Portrait":return "Hybrid Night Portrait";
             case "ErrorDiffusion Approx":return "Three-Tap Diffusion";

@@ -3,6 +3,10 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Skipper Textured and Night Portrait are alternatives to Balanced. Balanced adapts to dark cyan and magenta scenes automatically. Neon and Pastel Balanced are specialised starting points for demanding hues. They cannot add new physical inks.": "Skipper Textured وNight Portrait بديلان لـ Balanced. يتكيف Balanced تلقائيًا مع المشاهد الداكنة السماوية والأرجوانية. نيون وباستيل متوازن نقطتا بداية للألوان الصعبة. لا يمكنهما إضافة أحبار مادية جديدة.",
+    "Adapts dark cyan and magenta scenes, and balances violet hue and contrast in saturated artwork.": "يتكيف مع المشاهد الداكنة السماوية والأرجوانية ويوازن درجة البنفسجي والتباين في الصور المشبعة.",
+    "Pastel Balanced": "باستيل متوازن",
+    "Neon": "نيون",
     "Back to top": "العودة إلى الأعلى",
     "Illustrated beginner guides": "أدلة مصوّرة للمبتدئين",
     "Step by step": "خطوة بخطوة",

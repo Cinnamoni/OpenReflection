@@ -822,7 +822,8 @@ void main(){
       expect(find.text(label),findsWidgets);
     }
     expect(finalPass.any((m)=>m['Saturation']>=130),isTrue);
-    expect(firstPass.map((m)=>m['Profile']),containsAll([24,25,26,27,28,29,30]));
+    expect(firstPass.map((m)=>m['Profile']),containsAll([24,25,26,27,28,30]));
+    expect(firstPass.any((m)=>m['Profile']==29),isFalse);
     expect(scored.every((m)=>[0,1,2,4,5,10,24,25,26,27,28,29,30].contains(m['Profile'])),isTrue);
     expect(firstPass.map((m)=>m['Dither']),containsAll([5,6,7,8,9]));
     expect(scored.any((m)=>m['Dither']==10||m['Dither']==11),isFalse);

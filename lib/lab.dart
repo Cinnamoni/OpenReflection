@@ -16,7 +16,7 @@ class _LabState extends State<_Lab>{
   List options(String key,_Edit config)=>widget.catalog[key=='Dither'&&widget.catalog['Profile'][config['Profile']]=='Manga'?'Mono':key];
   List<int> ids(String key,_Edit config){
     final names=options(key,config);
-    return key=='Profile'?_profileIds(names):[for(int i=0;i<names.length;i++)if(names[i]!='')i];
+    return catalogOptionIds(key,names);
   }
   @override void initState(){
     super.initState();

@@ -1008,6 +1008,8 @@ public final class FlutterHome extends TransferHost {
         settings.remove("proofSession");settings.remove("proofSlot");settings.remove("previewChannel");settings.remove("previewPriority");settings.remove("shadowEndpoints");settings.remove("shadowOverlay");
 
         settings.put("prismRevision",20);
+        if(v.mode==NeonGamut.BALANCE||v.calibration==SpectraLooks.slot(Skipper.ID)&&v.mode==SkipperHybrid.BALANCED)
+            settings.put("skipperNeonRevision",1);
         settings.put("privatePlus",privatePlus!=null);
         if(v.calibration==SpectraLooks.slot(35)&&bank[SpectraLooks.slot(35)]!=null)
             settings.put("importedLutIdentity",bank[SpectraLooks.slot(35)].contentIdentity());

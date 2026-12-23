@@ -142,4 +142,14 @@ void main(){
     expect(skipperAutoDrafts(catalog,base).map((e)=>e['Dither']),[2,3,1]);
     expect(base['Strength'],50);
   });
+  test('Only consolidated Neon and Pastel appear for new selections',(){
+    const names=['Default','Skipper Balanced','Violet Fidelity','Neon Balance','Neon Pop',
+      'Pastel Fidelity','Pastel Balance','Pastel Silk','City Lights'];
+    final catalog={'Color':['Off','Skipper'],'Profile':names,'Dither':names,'defaultColor':1};
+    expect(openingProfileChoices(catalog),['Default','Skipper Balanced','Neon Balance','Pastel Balance']);
+    expect(catalogOptionIds('Dither',names),[0,1,3,6,8]);
+    expect(preferredOpeningProfile({'defaultProfile':'Violet Fidelity'}),'Neon Balance');
+    expect(effectiveOpeningProfile(catalog,'Pastel Silk'),'Pastel Balance');
+    expect(migrateLook({'Profile':2,'Dither':2},catalog),{'Profile':2,'Dither':2});
+  });
 }
