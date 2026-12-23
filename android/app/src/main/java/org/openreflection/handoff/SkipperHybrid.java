@@ -55,7 +55,9 @@ final class SkipperHybrid {
         if(sageScene==SageScene.COOL_SPECTRAL)sageScene=SageScene.SPECTRAL_PRISM;
         boolean pastelRose=sageScene==SageScene.PASTEL_ROSE;
         if(pastelRose)sageScene=SageScene.DUAL_LIGHT_ROOM;
-        boolean lowKeyViolet=sageScene==SageScene.LOW_KEY_VIOLET;
+        boolean magentaGlow=sageScene==SageScene.MAGENTA_GLOW;
+        boolean magentaNight=sageScene==SageScene.MAGENTA_NIGHT||magentaGlow;
+        boolean lowKeyViolet=sageScene==SageScene.LOW_KEY_VIOLET||magentaNight;
         if(lowKeyViolet)sageScene=SageScene.DUAL_LIGHT_ROOM;
         boolean mutedNeutral=sageScene==SageScene.MUTED_NEUTRAL;
         if(mutedNeutral)sageScene=SageScene.DUAL_LIGHT_ROOM;
@@ -111,6 +113,8 @@ final class SkipperHybrid {
                     Cartoon.spread(source[i]>>16&255,source[i]>>8&255,source[i]&255)<=10)source[i]=-1;
                 mapped[i]=panel.linearCameraTarget(source[i]);
                 sceneTargets.apply(i);
+                if(magentaNight)correctMagentaNight(source,mapped,i,strength);
+
                 // The shared Skipper grid now includes muted-sage tone recovery.
                 // Retain only half of the residual scene-specific lift in the
                 // already validated daylight/spotlight/charcoal cases. It is
@@ -305,10 +309,18 @@ final class SkipperHybrid {
                 PastelGamut.valid(mode)&&PastelGamut.confidence(source,w)==0)&&SageHairInk.matches(source,w))
             SageHairInk.apply(source,pixels,raw,w,strength);
         if(warmSage){WarmSageDarkInk.apply(source,pixels,raw,w,strength);WarmSageDarkInk.guard(source,pixels,raw,w);}
+        if(magentaGlow)DualNeon.applyRichMagenta(source,pixels,raw,w,strength,panel);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
     }
 
+    /** A small opponent correction for strongly magenta source hues,
+     * feathered out of highlights, neutral blacks and real red cloth. */
+    private static void correctMagentaNight(int[] source,int[] mapped,int i,int strength){
+        int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i],R=t>>16&255,G=t>>8&255,B=t&255;
+        float y=Quality.luma(c),m=6*ramp((r-g-6)/20f)*ramp((b-g-5)/18f)*ramp((y-5)/20f)*ramp((245-y)/28f)*(strength/100f);
+        mapped[i]=Ultra.rgb(Render.clip(Math.round(R+.55f*m)),Render.clip(Math.round(G-.6f*m)),Render.clip(Math.round(B+m)));
+    }
     // A 7x7 window leaves nearby glints and bright contours unprotected.
     // Grayscale interiors keep black/white diffusion: substituting a colour
     // there would tint a neutral ramp. Rolling counts use one row of scratch.
