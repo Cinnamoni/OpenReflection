@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart' show Ticker, TickerProvider, SchedulerBinding;
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'editor_change.dart';
+
 part 'studio.dart';
 part 'settings.dart';
 part 'launch.dart';
@@ -738,14 +740,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   static const _displayOnlySettings={'paper','light','distanceSim'};
   void change(Map<String,num> delta){
-    if(delta.entries.every((entry)=>values[entry.key]==entry.value))return;
+    final next=resolveEditorChange(values,delta,()=>defaults.length);
+    if(next==null)return;
     if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
     final displayOnly=delta.isNotEmpty&&delta.keys.every(_displayOnlySettings.contains)&&ready;
     remember();
-    if(delta.containsKey('mix26')&&!delta.containsKey('@count')&&delta.length>=defaults.length){
-      values.removeWhere((k,_)=>k.startsWith('@'));
-    }
-    values.addAll(delta);
+    values=next;
     if(displayOnly){refreshDisplay();return;}
     render(immediate:tab=='Frame');
   }
@@ -777,6 +777,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         completedThumbnail=null;thumbnailGeneration=-1;
       }
       setState((){displayResult(result);busy=false;});
+      scheduleIdeas();
       saveProject();
     }catch(_){
       if(mounted&&ticket==generation)render();
