@@ -75,6 +75,20 @@ final class SkipperHybrid {
                     Render.clip(Math.round(G+(panel.component(4,1)*f-G)*m)),
                     Render.clip(Math.round(B+(panel.component(4,2)*f-B)*m)));
             }
+            // Crimson overlays need local tonal separation, while cool
+            // nearly neutral starlight must not become mottled olive.
+            // Keep both masks source-referred, feathered and strength-aware.
+            if(sageScene==SageScene.CRIMSON_SPACE){
+                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+                int R=t>>16&255,G=t>>8&255,B=t&255;
+                float l=Quality.luma(c),power=strength/100f;
+                float neu=ramp((27-Cartoon.spread(r,g,b))/14f)*ramp((48-l)/18f)
+                    *ramp((l-5)/12f)*ramp((b-g+1)/8f)*ramp((b-r+1)/8f)*7*power;
+                float redDelta=16*power*ramp((r-g-38)/40f)*ramp((r-b-30)/30f)*ramp((l-22)/18f)
+                    *ramp((178-l)/28f)*Math.max(-1,Math.min(1,(l-75)/28f));
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R-neu+redDelta)),
+                    Render.clip(Math.round(G-3*neu+redDelta)),Render.clip(Math.round(B+3*neu+redDelta)));
+            }
             // Small, hue-limited correction toward turquoise in medium
             // blue-green water; avoid changing foam and warm skin.
             if(sageScene==SageScene.COASTAL_PORTRAIT){
@@ -133,7 +147,7 @@ final class SkipperHybrid {
                 GuardedShadowRecovery.portraitScene(source,w)))
             GuardedShadowRecovery.correctSkin(source,mapped,w,scene,strength);
         boolean[] protect=shadowInterior(source,w);
-        if(sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE){
+        if(sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.CRIMSON_SPACE){
             // Saturated dark water is not a white glint. Keep genuine
             // highlights or their immediate neighbourhood eligible.
             for(int y=1;y<h-1;y++){
@@ -226,12 +240,12 @@ final class SkipperHybrid {
             if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK||sageScene==SageScene.PASTEL_LANDSCAPE))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
-            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC)?1:scene;
+            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC||sageScene==SageScene.CRIMSON_SPACE)?1:scene;
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
         }
         if(dualNeon)DualNeon.apply(source,pixels,raw,w,strength,panel);
-        else if(sageScene==SageScene.FIRE_DUSK)DualNeon.applyCyan(source,pixels,raw,w,strength,panel);
+        else if(sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.CRIMSON_SPACE)DualNeon.applyCyan(source,pixels,raw,w,strength,panel);
         else if(NeonGamut.valid(mode))NeonGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(PastelGamut.valid(mode))PastelGamut.apply(source,pixels,raw,w,panel,mode,strength);
         if(diffusedLight)DiffusedLight.apply(source,pixels,raw,w,strength,false,true);
