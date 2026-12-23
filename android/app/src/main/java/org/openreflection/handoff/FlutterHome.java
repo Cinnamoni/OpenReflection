@@ -1012,6 +1012,9 @@ public final class FlutterHome extends TransferHost {
             settings.put("skipperNeonRevision",1);
         if(SkipperHybrid.valid(v.mode)&&v.mode!=SkipperHybrid.STRONGER&&v.mode!=SkipperHybrid.NIGHT_PORTRAIT)
             settings.put("skipperPortraitRevision",1);
+        if(v.calibration==SpectraLooks.slot(Skipper.ID)&&SkipperHybrid.valid(v.mode)&&
+            v.mode!=SkipperHybrid.STRONGER&&v.mode!=SkipperHybrid.NIGHT_PORTRAIT)
+            settings.put("skipperMutedDaylightRevision",1);
         settings.put("privatePlus",privatePlus!=null);
         if(v.calibration==SpectraLooks.slot(35)&&bank[SpectraLooks.slot(35)]!=null)
             settings.put("importedLutIdentity",bank[SpectraLooks.slot(35)].contentIdentity());
