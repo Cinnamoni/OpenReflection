@@ -1112,3 +1112,25 @@ in the initial amber routing to 22.07/17.83/23.18. Their simulated
 edge correlation improves to 0.979/0.983/0.976, with no paper-white
 pixels in the dark swatches. These results prioritize fine material
 detail rather than artificially maximizing a global smoothness score.
+
+### Backlit forest, moss and mist
+
+A low-key forest palette with substantial neutral dark material,
+green/teal foliage and limited warm, navy or bright content
+benefits from the existing mixed-light route. This fallback
+classification is evaluated only after the established specialist
+routes. It retains the local low-key target corrections and
+fractional shadow ink treatment, without the broad green screen.
+No new LUT entries, profile or file-specific heuristics are needed.
+
+Across five independently drawn waterfall, forest, moss, ruin and
+rain illustrations, mean simulated fidelity improves 65.23 to
+69.72 (Official + vendor 67.95); smoothness improves 68.20 to
+75.92 (Official 71.29). Dark-paper specks fall from 170 to 3
+(Official 43). Mean blurred paper-palette Lab error improves
+11.75 to 8.18 (Official 12.72). In the waterfall illustration,
+the dark-rock error drops 14.99 to 9.11, neutral mist 8.44 to
+2.98 and red bridge 13.28 to 7.29, while retaining green foliage.
+
+Existing green, sage, ocean and dusk routes retain priority.
+The previews and metrics are simulations, not physical measurements.
