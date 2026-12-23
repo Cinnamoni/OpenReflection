@@ -487,3 +487,27 @@ dots 17,971 → 10,568. All these values relate to software proofs,
 not measured physical panel output.
 
 All 43 preceding full-resolution native raster hashes are identical.
+
+### Solar embers and deep violet/rose refinement
+
+A stricter subtype of the existing fire-dusk gate requires substantial
+bright gold, rose midtones and navy detail in addition to fire and
+violet shadows. It inherits the previous fire-dusk calibration,
+then adds smoothly feathered, source-based target corrections to
+deepen violet and navy shadows, preserve flame highlights and
+separate pink fabric from surrounding orange. Existing mixed-
+ink cyan recovery and dark protection preserve glints and detail.
+
+A limited shared dark-violet LUT trial slightly improved this proof
+but degraded the earlier meadow. The shared LUT is intentionally
+unchanged, and the effective target correction remains adaptive.
+
+Native proof composite 68.39 → 69.20 (Official 69.53); smoothness
+73.66 → 74.21 (Official 73.28). In the source-luma <65 region,
+paper-white dots fall 2 → 0, green dots 16,560 → 9,288, and blue
+dots 201,931 → 147,046. In the source's brighter gold mask, yellow
+pigment increases 107,514 → 114,641 while the red coverage falls
+67,576 → 56,300. These are software proof measurements, not a
+physical panel reading.
+
+All 44 preceding full-resolution native raster hashes are identical.
