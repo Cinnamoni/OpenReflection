@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'support/image_fixture.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +17,7 @@ void main(){
     final previous=app.norwegian;app.norwegian=false;
     addTearDown(()=>app.norwegian=previous);
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final png=onePixelPng();
     final colors=Int32List(51);colors[0]=0xff303030;colors[1]=0xffe0e0e0;
     int page=0,accepts=0,installs=0;
     final requests=<int>[];
@@ -76,7 +77,7 @@ void main(){
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final previous=app.norwegian;app.norwegian=false;
     addTearDown(()=>app.norwegian=previous);
-    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final png=onePixelPng();
     final samples=Int32List(51);samples[0]=0xff303030;samples[1]=0xffe0e0e0;
     String draft='';int installations=0;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{

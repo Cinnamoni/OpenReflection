@@ -7,7 +7,6 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {await app.loadLanguagePacks();});
-  TestWidgetsFlutterBinding.ensureInitialized();
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final calls=<MethodCall>[];
   void mockSettings(){
@@ -35,7 +34,7 @@ void main(){
   Future<void> visibleTap(WidgetTester tester,Finder item,{Finder? scrollable})async{
     if(item.evaluate().isEmpty)await tester.scrollUntilVisible(item,300,maxScrolls:100,scrollable:scrollable??find.byType(Scrollable).first);
     await tester.ensureVisible(item);await tester.pumpAndSettle();
-    await tester.tap(item.hitTestable());await tester.pumpAndSettle();
+    await tester.tap(item.hitTestable());await tester.pumpAndSettle(const Duration(milliseconds:250));
   }
   tearDown((){messenger.setMockMethodCallHandler(app.bridge,null);app.norwegian=false;});
   const docs=[

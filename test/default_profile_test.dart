@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'support/image_fixture.dart';
 
 Map<String,dynamic> catalog(){
   final colors=List<String>.filled(41,'');
@@ -126,7 +127,7 @@ void main(){
   });
   testWidgets('Studio applies the configured profile to new photos',(tester)async{
     final c=catalog();
-    final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+    final png=onePixelPng();
     String? preference;
     Map last={};
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
