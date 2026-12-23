@@ -6,6 +6,9 @@ final class SkipperShadowLift {
     private static final int REACH=5,FINE=2;
 
     static void apply(int[] source,int[] mapped,int w,int strength,boolean[] noWhite){
+        apply(source,mapped,w,strength,noWhite,false);
+    }
+    static void apply(int[] source,int[] mapped,int w,int strength,boolean[] noWhite,boolean roseGuard){
         int h=source.length/w;
         float power=Math.max(0,Math.min(100,strength))/100f;
         if(power==0)return;
@@ -35,6 +38,12 @@ final class SkipperShadowLift {
                 float relief=light-(.28f*finer+.72f*local);
                 float detail=Math.min(10,Math.max(-7,relief))*.83f*texture;
                 float change=power*shadow*edge*(lift+detail);
+                // Warm-shadow lift can push muted pink into orange. Fade
+                // it out only where a rose-lit scene has real pink chroma.
+                if(roseGuard){
+                    int rr=c>>16&255,gg=c>>8&255,bb=c&255;
+                    change*=1-ramp((rr-gg-12)/14f)*ramp((bb-gg-2)/8f);
+                }
                 // The recovered area gets its new tone from colored pigments,
                 // not paper-white dots. Keep glints and hard edges eligible.
                 if(change>.25f&&light<=106&&hi<116&&Math.abs(hi-light)<27&&Math.abs(light-low)<27)

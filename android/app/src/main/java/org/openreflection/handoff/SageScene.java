@@ -4,15 +4,20 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0;
+        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0;
         for(int y=top;y<bottom;y+=step){
             FrameTools.checkpoint(y);
             for(int x=left;x<right;x+=step){
                 int s=source[y*w+x],r=s>>16&255,g=s>>8&255,b=s&255,l=Quality.luma(s),span=Cartoon.spread(r,g,b);
                 total++;
                 if(l<40)dark++;
+                if(r-g>5&&r-g<45&&b-g>1&&b-g<40&&l>90&&l<205)mauve++;
+                if(r-g>25&&b-g>6&&r>b&&l>65&&l<180)pink++;
+                if(b-r>8&&b-g>8&&span<85&&l>45&&l<180)violet++;
+                if(r-g>12&&r-g<70&&b-g>-9&&b-g<12&&l>55&&l<160)copper++;
+                if(r-g>10&&g-b>12&&l>165)gold++;
                 if(l<110&&g-r>8&&b-r>8)teal++;
                 if(l>25&&r-g>35&&r-b>35)red++;
                 if(l>=5&&l<40&&span<25)deep++;
@@ -29,6 +34,9 @@ final class SageScene {
         // A broad warm background can surround cool garments without being
         // the mostly dark warm-light portrait classified above.
         if(warm*100L>=30L*total&&sage*100L>=3L*total&&teal*100L>=4L*total&&red*100L>=6L*total&&dark*100L>=15L*total&&bright*100L>=2L*total)return MIXED_LIGHT;
+        // Copper and rose midtones under violet/gold illumination are
+        // not blue-free wicker shadows. Avoid altering true night scenes.
+        if(mauve*100L>=10L*total&&pink*100L>=10L*total&&violet*100L>=8L*total&&copper*100L>=12L*total&&gold*100L>=3L*total&&dark*100L<15L*total)return ROSE_LIGHT;
         if(pale*100L>=15L*total&&sage*100L>=20L*total&&bright*100L>=16L*total)return PALE_SAGE;
         return NONE;
     }
