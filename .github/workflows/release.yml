@@ -61,6 +61,7 @@ jobs:
           JAVA_TEST_SHARD_COUNT: ${{ steps.plan.outputs.count }}
           JAVA_TEST_SHARD_INDEX: ${{ matrix.shard }}
           JAVA_TEST_CLASS_DIR: ${{ runner.temp }}/java-test-classes
+          JAVA_TEST_JVM_PROFILE: base
       - name: Save exact Java test classes
         if: matrix.shard == 0 && steps.java_classes.outputs.cache-hit != 'true'
         continue-on-error: true

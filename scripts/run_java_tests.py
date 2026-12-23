@@ -21,7 +21,7 @@ if workers < 1 or shard_count < 1 or not 0 <= shard_index < shard_count:
 java = ["java", "-ea"]
 # Restrict short-lived classifier JIT options to correctness checks.
 # Benchmarks and parallelism checks retain the ordinary JVM and CPU topology.
-fast_checks = {"SageSceneCheck", "NightLanternCheck", "PortraitPaletteCheck", "ForestMistCheck", "SpectralGoldCheck", "CoolLowKeyCheck", "MutedNeutralCheck", "LuminousGoldCheck", "LowKeyVioletCheck", "PastelRoseCheck", "CoolSpectralCheck", "WarmGoldCheck", "MagentaNightCheck", "MutedMaterialCheck", "MaterialLightCheck", "CyanSkyCityCheck"}
+fast_checks = {"SageSceneCheck", "NightLanternCheck", "PortraitPaletteCheck", "ForestMistCheck", "SpectralGoldCheck", "CoolLowKeyCheck", "MutedNeutralCheck", "LuminousGoldCheck", "LowKeyVioletCheck", "PastelRoseCheck", "CoolSpectralCheck", "WarmGoldCheck", "MagentaNightCheck", "MutedMaterialCheck", "MaterialLightCheck", "CyanSkyCityCheck", "WarmGoldEnsembleCheck"}
 base_flags = ["-XX:-DontCompileHugeMethods", "-XX:TieredStopAtLevel=1"]
 compact_flags = ["-XX:CICompilerCount=1", "-XX:+UseSerialGC"]
 fast_flags = base_flags[:]
@@ -71,6 +71,7 @@ historical = {
     "MutedMaterialCheck": 48,
     "MaterialLightCheck": 48,
     "CyanSkyCityCheck": 48,
+    "WarmGoldEnsembleCheck": 48,
     "HybridParallelCheck": 12,
     "SageSceneCheck.starFamilyChecks": 78,
     "PastelGamutCheck": 24,

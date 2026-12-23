@@ -15,6 +15,7 @@ Hosted runner dispatch, restore time, and CPU contention vary.
 | Phase 1 run 51428086663, 4 shards | 47.4s | 32.17s | 94/94 tasks |
 | Phase 2 run 51428371477, split suites | 49.5s | 36.00s | 107/107 split tasks |
 | Phase 3 run 51429657011, 9 active, warm cache | 49.0s | 16.54s | 108/108 tasks |
+| Phase 3 run 51429962291, 6 active, warm cache | 49.2s | 21.50s | 108/108 tasks |
 
 Phase 2 reduced the largest independent classifier groups but repeated some
 JVM/LUT initialisation. Phase 3 combines adaptive scheduling, exact class
