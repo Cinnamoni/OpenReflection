@@ -128,7 +128,7 @@ class _CrystalFlight extends CustomPainter {
   double _phase(double t, double start, double end) =>
       ((t-start)/(end-start)).clamp(0.0,1.0).toDouble();
 
-  void _butterfly(Canvas canvas, Offset position, double width,
+  static void _butterfly(Canvas canvas, Offset position, double width,
       double angle, double fold, {bool hero = false, double bias = 0}) {
     if (width < .5) return;
     canvas.save();
@@ -152,11 +152,11 @@ class _CrystalFlight extends CustomPainter {
     canvas.restore();
   }
 
-  Offset _curve(Offset a,Offset b,Offset c,Offset d,double t){
+  static Offset _curve(Offset a,Offset b,Offset c,Offset d,double t){
     final v=1-t;
     return a*(v*v*v)+b*(3*v*v*t)+c*(3*v*t*t)+d*(t*t*t);
   }
-  Offset _tangent(Offset a,Offset b,Offset c,Offset d,double t){
+  static Offset _tangent(Offset a,Offset b,Offset c,Offset d,double t){
     final v=1-t;
     return (b-a)*(3*v*v)+(c-b)*(6*v*t)+(d-c)*(3*t*t);
   }

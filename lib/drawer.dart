@@ -83,10 +83,8 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
     ]));
 
   Widget editorCanvas()=>AutoProgressMotion(active:analysing,run:autoRun,
-    fraction:autoWidth==0||progress==0?null:progress,conserve:economy,
+    fraction:autoWidth==0||progress==0?null:math.min(.99,progress),conserve:economy,
     expectedInterval:autoExpectedInterval,stage:autoWidth,
-    estimatedRemaining:autoEstimatedRemaining,finishing:autoVisualFinishing,
-    onFinish:(){if(mounted&&autoVisualFinishing)setState(()=>autoVisualFinishing=false);},
     builder:(ctx,motion)=>LayoutBuilder(builder:(ctx,box){
     final available=box.maxHeight;
     final status=autoPanelHeight(ctx);
@@ -105,7 +103,13 @@ Row(mainAxisAlignment:MainAxisAlignment.center,children:[
       AnimatedPositioned(duration:moving||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal),
         curve:Curves.easeOutCubic,left:0,right:0,top:0,bottom:inset,child:Column(children:[
         Expanded(child:_OperationRoom(active:analysing||autoVisualFinishing,animate:motion.animate,
-          child:preview(progressOutline:analysing||autoVisualFinishing?motion.outline(inset:21.5):null))),
+          child:preview(mosaic:analysing||autoVisualFinishing?OperationMosaic(
+            key:ValueKey('auto-mosaic-$autoRun'),progress:motion.progress,
+            percent:autoVisualFinishing?99:autoProgressPercent,
+            complete:autoVisualFinishing&&!busy,animate:motion.progressMotion,
+            lightweight:economy,onFinish:(){
+              if(mounted&&autoVisualFinishing)setState(()=>autoVisualFinishing=false);
+            }):null))),
         if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
         SizedBox(height:6,child:analysing?Center(child:_OperationFade(
           key:ValueKey('auto-progress-$autoRun'),animate:motion.animate,

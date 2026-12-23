@@ -760,7 +760,7 @@ void main(){
     await tester.pump(const Duration(milliseconds:50));
     expect(find.text('Comparing profiles'),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-progress')),findsOneWidget);
-    expect(find.byKey(const ValueKey('auto-outline')),findsOneWidget);
+    expect(find.byType(app.OperationMosaic),findsOneWidget);
     expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,1);
     expect(find.byKey(const ValueKey('auto-percent')),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
@@ -771,7 +771,7 @@ void main(){
     expect(last,old);
     expect(find.text('Compare'),findsNothing);
     expect(find.byKey(const ValueKey('auto-progress')),findsNothing);
-    expect(find.byKey(const ValueKey('auto-outline')),findsNothing);
+    expect(find.byType(app.OperationMosaic),findsNothing);
     expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,0);
     expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
     scored.clear();
@@ -780,7 +780,7 @@ void main(){
     expect(find.text('Compare'),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-complete')),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-progress')),findsNothing);
-    expect(find.byKey(const ValueKey('auto-outline')),findsNothing);
+    expect(find.byType(app.OperationMosaic),findsNothing);
     expect(last['Profile'],1);
     expect(last['fill'],1);
     expect(last['Color'],0);

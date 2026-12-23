@@ -12,6 +12,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 part 'studio.dart';
 part 'settings.dart';
 part 'launch.dart';
+part 'operation_mosaic.dart';
 part 'collage.dart';
 part 'options.dart';
 part 'proof.dart';
@@ -270,8 +271,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   double progress=0;
   int autoRun=0,autoStep=0,autoCount=0,autoWidth=0;
   Timer? autoProgressTimer;
-  Duration? autoExpectedInterval,autoEstimatedRemaining;
-  final autoDurationPlan=AutoDurationPlan();
+  Duration? autoExpectedInterval;
   bool autoVisualFinishing=false;
   int autoCompletedRun=-1; // Presentation only: never mark a cancelled or failed run complete.
   _AutoResults? autoResults;
@@ -295,14 +295,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final limited=fast||balanced&&(economy||draftCost>95);
     final preference=autoPreference,locks={...autoLocks},originalSettings={...values};
     autoProgressTimer?.cancel();
-    final plannedCounts={150:limited?40:balanced?72:100,
-      300:limited?12:balanced?18:24,600:limited?6:balanced?10:12,
-      1200:limited?3:balanced?6:8};
-    autoDurationPlan.start(plannedCounts);
     setState((){
       analysing=true;autoVisualFinishing=false;progress=0;autoWidth=0;autoStep=autoCount=0;
       autoExpectedInterval=null;
-      autoEstimatedRemaining=autoDurationPlan.remaining()+const Duration(milliseconds:400);
     });
     try{
       final rows=await bridge.invokeListMethod<dynamic>('smartImage');
@@ -476,16 +471,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         final ratio=autoWidth>0?width/autoWidth:1.0;
         final firstEstimate=prior==null?null:Duration(microseconds:
           (prior.inMicroseconds*ratio*ratio).clamp(0.0,12e6).round());
-        cadence.reset();autoDurationPlan.beginStage(width,count);
+        cadence.reset();
         setState((){
           autoWidth=width;autoCount=count;autoStep=0;autoExpectedInterval=firstEstimate;
-          autoEstimatedRemaining=autoDurationPlan.remaining();
         });
       }
       void reportStep(int step,double fraction){
         cadence.observe(stepClock.elapsed);
-        autoDurationPlan.observe(stepClock.elapsed);
-        autoEstimatedRemaining=autoDurationPlan.remaining();
         autoExpectedInterval=cadence.estimate(1);
         autoStep=step;progress=fraction;
         // Native scoring can complete many small drafts per second. Limit
@@ -987,7 +979,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         saveProject();
       }catch(e){
         if(!mounted||ticket!=generation)return;
-        setState((){failed=true;busy=false;gpu=false;});error(e);
+        setState((){failed=true;busy=false;gpu=false;autoVisualFinishing=false;});error(e);
       }
     });
   }
@@ -1142,7 +1134,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   bool get framing=>editing&&section=='Frame';
   void resetInspection(){inspectionZoom=1;inspectionPan=Offset.zero;}
-  Widget preview({CustomPainter? progressOutline}){
+  Widget preview({Widget? mosaic}){
     if(proof==null&&texture==null&&!gpu)return const Center(child:CircularProgressIndicator());
     return TweenAnimationBuilder<double>(key:ValueKey(project),duration:economy?Duration.zero:_motion(context,200),
       tween:Tween(begin:.96,end:1),curve:Curves.easeOutCubic,
@@ -1249,11 +1241,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(editing&&lensPoint!=null)loupe(box.biggest),
       ]));
     }))),
-      // Reserve paint bounds for the light spill while keeping the line in
-      // exactly its original position relative to the artwork.
-      if(progressOutline!=null)Positioned.fill(left:-23,right:-23,top:-23,bottom:-23,
-        child:IgnorePointer(child:RepaintBoundary(child:CustomPaint(
-          key:const ValueKey('auto-outline'),willChange:true,painter:progressOutline)))),
+      if(mosaic!=null)Positioned.fill(child:mosaic),
       ]))));
   }
   Widget tools(){

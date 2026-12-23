@@ -91,10 +91,8 @@ class _ReviewState extends State<Review>
   final clock = Stopwatch();
   final cadenceClock=Stopwatch();
   final cadence=OperationCadence();
-  late final _SteadyEdge edge=_SteadyEdge(this);
-  int edgeReported=-1;
-  TransferPhase? edgePhase;
-  final outlineGeometry=_OperationOutlineGeometry();
+  TransferPhase? previousPhase;
+  bool celebrating = false;
   final frameProbe=_OperationFrameProbe((s)=>_lastTransferFrames=s);
   int cadencePercent=-1;
   Duration? expectedInterval;
@@ -202,28 +200,10 @@ class _ReviewState extends State<Review>
             : confirmed;
     reveal.follow(target,
         animate: progressMotion && phase != TransferPhase.failed && phase != TransferPhase.stopped,
-        retime: edgePhase != phase,
+        retime: previousPhase != phase,
         expectedInterval: phase == TransferPhase.sending ? expectedInterval : null);
     revealTarget = target;
-    // A single estimated perimeter clock spans all confirmed-data batches.
-    // The textual percentage, diagnostics and acceptance remain authoritative.
-    final currentPhase=phase;
-    if(!progressMotion){
-      edge.reset(target);
-    }else if(currentPhase==TransferPhase.sending){
-      if(!edge.started||edgeReported!=percent||edgePhase!=currentPhase){
-        final measured=percent>=0&&cadence.samples>=1
-          ?cadence.estimate((100-percent).toDouble()):null;
-        edge.revise((measured??const Duration(seconds:28))+const Duration(seconds:2));
-      }
-    }else if(currentPhase==TransferPhase.confirming){
-      if(!edge.started||edgePhase!=currentPhase)edge.revise(const Duration(seconds:2));
-    }else if(currentPhase==TransferPhase.accepted){
-      if(edge.started)edge.finish();else edge.reset(1);
-    }else{
-      edge.reset(target);
-    }
-    edgeReported=percent;edgePhase=currentPhase;
+    previousPhase = phase;
   }
 
   double revealTarget = 0;
@@ -309,7 +289,6 @@ class _ReviewState extends State<Review>
     cadenceClock.stop();
     reveal.dispose();
     sweepClock.dispose();
-    edge.dispose();
     viewer.dispose();
     super.dispose();
   }
@@ -320,7 +299,7 @@ class _ReviewState extends State<Review>
     final id = ++epoch;
     if (action == 'send') {
       resetEstimate();
-      resetCadence();edge.reset();edgeReported=-1;edgePhase=null;
+      resetCadence();previousPhase=null;celebrating=false;
       reveal.reset();
       revealTarget = 0;
       viewer.value = Matrix4.identity();
@@ -362,6 +341,7 @@ class _ReviewState extends State<Review>
           preparing = false;
           stopping = false;
           done = nextDone;
+          celebrating = nextDone && !wasDone && progressMotion;
           label = nextLabel;
           log = nextLog;
           percent = nextPercent;
@@ -718,14 +698,14 @@ class _ReviewState extends State<Review>
                   artwork: artwork(),
                   spotlight: locked && !done,
                   animateSpotlight: animate,
-                  outline: TransferOutlinePainter(
-                      phase, reveal.animation, flow,
-                      locked && !highContrast ? accent : statusColor,
-                      locked && !highContrast ? accent.withAlpha(42) : _hairline,
-                      progressMotion,inset:21.5,geometry:outlineGeometry,lightweight:conserve,
-                      estimatedProgress:progressMotion&&edge.started&&
-                        (phase==TransferPhase.sending||phase==TransferPhase.confirming||
-                          phase==TransferPhase.accepted)?edge.animation:null),
+                  mosaic: OperationMosaic(
+                      key: ValueKey('transfer-mosaic-$attempt'),
+                      active: locked || celebrating, progress: reveal.animation,
+                      percent: phase == TransferPhase.confirming ? 99 : percent,
+                      complete: done, animate: progressMotion, lightweight: conserve,
+                      onFinish: () {
+                        if (mounted && celebrating) setState(() => celebrating = false);
+                      }),
                   content: dockContent(),
                   action: transferAction()))));
 }
@@ -748,7 +728,7 @@ Color get _transferSuccess => highContrast
 class _GalleryTransferStage extends StatelessWidget {
   final String? hardware;
   final Widget artwork, content, action;
-  final CustomPainter? outline;
+  final Widget? mosaic;
   final bool spotlight, animateSpotlight;
   final String caption;
   const _GalleryTransferStage(
@@ -756,7 +736,7 @@ class _GalleryTransferStage extends StatelessWidget {
       required this.artwork,
       required this.content,
       required this.action,
-      this.outline,
+      this.mosaic,
       this.spotlight = false,
       this.animateSpotlight = true,
       this.caption = 'Final frame preview'});
@@ -800,14 +780,10 @@ class _GalleryTransferStage extends StatelessWidget {
                           child: Center(
                               child: AspectRatio(
                                   aspectRatio: .75,
-                                  child: ClipRect(child: artwork)))),
-                      if (outline != null)
-                        Positioned.fill(left: -20, right: -20, top: -20, bottom: -20,
-                            child: IgnorePointer(
-                                child: RepaintBoundary(
-                                    child: CustomPaint(
-                                        key: const ValueKey('transfer-outline'),
-                                        willChange:true,painter: outline)))),
+                                  child: Stack(fit: StackFit.expand, children: [
+                                    ClipRect(child: artwork),
+                                    if (mosaic != null) Positioned.fill(child: mosaic!),
+                                  ])))),
                     ]))))),
         const SizedBox(height: 8),
         Text(tr(caption),
@@ -858,55 +834,6 @@ class _GalleryTransferStage extends StatelessWidget {
               SizedBox(height: height, child: dock(context)),
             ]);
       }));
-}
-
-/// The luminous outside edge follows acknowledged bytes, and the small
-/// light spill is only visual. The indeterminate sweep denotes COMMIT.
-class TransferOutlinePainter extends CustomPainter {
-  final TransferPhase phase;
-  final Animation<double> progress, flow;
-  final Color color, track;
-  final bool animate,lightweight;
-  final double inset;
-  final _OperationOutlineGeometry geometry;
-  final Animation<double>? estimatedProgress;
-  TransferOutlinePainter(this.phase,this.progress,this.flow,this.color,
-      this.track,this.animate,{this.inset=1.5,_OperationOutlineGeometry? geometry,
-        this.estimatedProgress,this.lightweight=false})
-      : geometry=geometry??_OperationOutlineGeometry(),
-        super(
-            repaint: estimatedProgress??(phase == TransferPhase.confirming && animate
-                ? Listenable.merge([progress, flow])
-                : progress));
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (![
-      TransferPhase.sending,
-      TransferPhase.confirming,
-      TransferPhase.accepted,
-      TransferPhase.failed
-    ].contains(phase)) return;
-    _paintOperationOutline(canvas,size,geometry:geometry,
-        progress:estimatedProgress?.value??progress.value,
-        flow: flow.value, color: color, track: track,
-        complete: phase == TransferPhase.accepted&&
-          (estimatedProgress==null||estimatedProgress!.value>=1),
-        sweep: phase == TransferPhase.confirming&&estimatedProgress==null,
-        animate: animate, inset: inset, lightweight:lightweight,
-        highlight: phase == TransferPhase.sending ||
-            phase == TransferPhase.confirming);
-  }
-
-  @override
-  bool shouldRepaint(TransferOutlinePainter old) =>
-      phase != old.phase ||
-      estimatedProgress!=old.estimatedProgress||
-      progress != old.progress ||
-      flow != old.flow ||
-      color != old.color ||
-      track != old.track ||
-      animate != old.animate || inset != old.inset||lightweight!=old.lightweight;
 }
 
 class _ConfirmationPulse extends CustomPainter {

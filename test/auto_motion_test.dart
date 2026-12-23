@@ -25,8 +25,6 @@ void main() {
                   value: fraction == null ? 'Analysing colours' :
                       '${(fraction! * 100).floor()}%'),
               if (active) v.percentage(key: const ValueKey('percent')),
-              if (active) SizedBox(width: 100, height: 130, child: CustomPaint(
-                  key: const ValueKey('outline'), painter: v.outline())),
             ]);
           });
       }),
@@ -90,7 +88,6 @@ void main() {
     update(() { active = false; run++; });
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('bar')), findsNothing);
-    expect(find.byKey(const ValueKey('outline')), findsNothing);
     expect(visuals.progress.value, 0);
     update(() { active = true; run++; fraction = null; });
     await tester.pump();
@@ -148,14 +145,14 @@ void main() {
     }
   });
 
-  testWidgets('A stalled frame cannot skip the bar or the laser', (tester) async {
+  testWidgets('A stalled frame cannot skip the bar', (tester) async {
     var fraction = .4;
     late StateSetter update;
     late app.AutoProgressVisuals visuals;
     await tester.pumpWidget(MaterialApp(home: StatefulBuilder(builder: (_, set) {
       update = set;
       return app.AutoProgressMotion(active: true, run: 1, conserve: false,
-          fraction: fraction, estimatedRemaining: const Duration(seconds: 10),
+          fraction: fraction,
           builder: (_, v) {
             visuals = v;
             return const SizedBox.shrink();
@@ -172,11 +169,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 10));
     expect(visuals.progress.value - start, closeTo(speed, speed * .05));
     final bar = visuals.progress.value;
-    final edge = visuals.estimatedEdge!;
-    final tip = edge.value;
     await tester.pump(const Duration(milliseconds: 850));
     expect(visuals.progress.value - bar, inExclusiveRange(0, .05));
-    expect(edge.value - tip, closeTo(.005, .00001));
     await pumpMotion(tester, 800);
     expect(visuals.progress.value, .45);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -382,135 +376,6 @@ void main() {
     // A second idle interval must not invent any further completed work.
     await pumpMotion(tester, 5000);
     expect(visuals.progress.value,closeTo(.46,.001));
-  });
-
-  test('Edge advances at uniform speed across sparse work reports and frame rates',(){
-    for(final cadence in [const Duration(milliseconds:100),const Duration(milliseconds:20),const Duration(milliseconds:10)]){
-      final timeline=app.SteadyEdgeTimeline()..revise(const Duration(seconds:30));
-      final steps=3000000~/cadence.inMicroseconds;
-      for(var batch=0;batch<9;batch++){
-        for(var f=0;f<steps;f++){
-          final before=timeline.position;
-          timeline.advance(cadence);
-          expect(timeline.position-before,closeTo(cadence.inMicroseconds/30e6,1e-8));
-        }
-        final before=timeline.position,velocity=timeline.velocity;
-        timeline.revise(Duration(seconds:30-(batch+1)*3));
-        expect(timeline.position,before,reason:'Work reports do not reposition the edge.');
-        expect(timeline.velocity,velocity,reason:'No per-report speed restart.');
-      }
-      expect(timeline.position,closeTo(.9,1e-7));
-    }
-  });
-
-  test('ETA correction eases speed; only confirmed completion fills the perimeter',(){
-    final timeline=app.SteadyEdgeTimeline()..revise(const Duration(seconds:30));
-    timeline.advance(const Duration(seconds:5));
-    final before=timeline.position,velocity=timeline.velocity;
-    timeline.revise(const Duration(seconds:55));
-    expect(timeline.position,before);expect(timeline.velocity,velocity);
-    timeline.advance(const Duration(milliseconds:16));
-    expect(timeline.velocity,lessThan(velocity));
-    expect(timeline.velocity,greaterThan(velocity*.95));
-    final position=timeline.position;
-    timeline.advance(const Duration(seconds:60));
-    expect(timeline.position,greaterThan(position));
-    expect(timeline.position,lessThan(1));
-    timeline.advance(const Duration(seconds:60));
-    expect(timeline.position,app.SteadyEdgeTimeline.pendingCap);
-    timeline.finish();
-    final terminalStart=timeline.position;
-    timeline.advance(const Duration(milliseconds:100));
-    expect(timeline.position,greaterThan(terminalStart));
-    expect(timeline.position,lessThan(1));
-    timeline.advance(const Duration(seconds:1));expect(timeline.position,1);
-  });
-
-  test('Auto whole-operation time plan learns widths and counts from completed work',(){
-    final plan=app.AutoDurationPlan()..start({150:100,300:24,600:12,1200:8});
-    final initial=plan.remaining();
-    plan.beginStage(150,100);
-    for(var n=0;n<15;n++)plan.observe(const Duration(milliseconds:20));
-    expect(plan.remaining().inMilliseconds,lessThan(initial.inMilliseconds));
-    plan.beginStage(300,24);
-    plan.observe(const Duration(milliseconds:120));
-    plan.beginStage(600,9);
-    plan.observe(const Duration(milliseconds:450));
-    plan.beginStage(1200,8);
-    plan.observe(const Duration(milliseconds:2000));
-    expect(plan.remaining(),const Duration(seconds:14));
-    for(var i=0;i<7;i++)plan.observe(const Duration(seconds:2));
-    expect(plan.remaining(),Duration.zero);
-    plan.start({150:100,300:24,600:9,1200:8});
-    expect(plan.remaining(),const Duration(milliseconds:24930));
-  });
-
-  testWidgets('Estimated Auto edge continues between reports and finishes only on success',(tester)async{
-    var active=true,finishing=false;
-    var fraction=.0;
-    Duration? remaining=const Duration(seconds:30);
-    late StateSetter update;
-    late app.AutoProgressVisuals visuals;
-    var finishes=0;
-    await tester.pumpWidget(MaterialApp(home:Scaffold(body:StatefulBuilder(builder:(_,setState){
-      update=setState;
-      return app.AutoProgressMotion(active:active,run:1,fraction:fraction,conserve:false,
-        stage:600,estimatedRemaining:remaining,finishing:finishing,onFinish:()=>finishes++,
-        builder:(_,v){visuals=v;return v.percentage(key:const ValueKey('confirmed'));}
-      );
-    }))));
-    await tester.pump();await pumpMotion(tester, 3000);
-    final edge=visuals.estimatedEdge!;
-    expect(edge.value,closeTo(.1,.001));
-    expect(visuals.progress.value,0);
-    update((){fraction=.24;remaining=const Duration(seconds:27);});await tester.pump();
-    expect(visuals.estimatedEdge,same(edge));expect(edge.value,closeTo(.1,.001));
-    await pumpMotion(tester, 3000);
-    expect(edge.value,closeTo(.2,.001));
-    expect(visuals.progress.value,closeTo(.24,.001));
-    await pumpMotion(tester, 50000);
-    expect(edge.value,lessThan(1));expect(finishes,0);
-    update((){active=false;finishing=true;fraction=1;remaining=Duration.zero;});
-    await tester.pump();await pumpMotion(tester, 1000);await tester.pump();
-    expect(edge.value,1);expect(finishes,1);
-    update(()=>finishing=false);await tester.pumpAndSettle();
-    expect(visuals.estimatedEdge,isNull);
-  });
-
-  testWidgets('Auto keeps the same edge clock through thermal and power-budget changes at 120 Hz',(tester)async{
-    var conserve=false;
-    var fraction=.0;
-    late StateSetter update;
-    late app.AutoProgressVisuals visuals;
-    await tester.pumpWidget(MaterialApp(home:Scaffold(body:StatefulBuilder(builder:(_,setState){
-      update=setState;
-      return app.AutoProgressMotion(active:true,run:1,fraction:fraction,
-        conserve:conserve,stage:600,estimatedRemaining:const Duration(seconds:30),
-        builder:(_,v){visuals=v;return v.percentage();}
-      );
-    }))));
-    await tester.pump();
-    final edge=visuals.estimatedEdge!;
-    await pumpMotion(tester, 3000);
-    final start=edge.value;
-    update((){conserve=true;fraction=.46;});
-    await tester.pump();
-    expect(visuals.animate,isFalse);
-    expect(visuals.progressMotion,isTrue);
-    expect(visuals.lightweight,isTrue);
-    expect(visuals.estimatedEdge,same(edge));expect(edge.value,start);
-    // 120 Hz frame intervals, not 9 discrete native work updates.
-    for(var i=0;i<120;i++){
-      final before=edge.value;
-      await tester.pump(const Duration(microseconds:8333));
-      expect(edge.value,greaterThan(before));
-      expect(edge.value-before,lessThan(.001));
-    }
-    expect(edge.value,greaterThan(start+.02));
-    update(()=>conserve=false);await tester.pump();
-    expect(visuals.estimatedEdge,same(edge));
-    expect(visuals.animate,isTrue);
-    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   test('Timing diagnostics use the actual display refresh budget',(){
