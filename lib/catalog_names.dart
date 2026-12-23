@@ -149,7 +149,7 @@ const _ditherDetails={
   'Adaptive Gradients':'Blends nearby similar colours before diffusion for smooth gradients.',
   'Silk':'Smooths colour noise before gradient diffusion.',
   'Gradient':'Guides error along contours rather than across them.',
-  'Skipper Balanced':'Calibrated hybrid diffusion with light flat-area dot breakup. Requires Skipper or a compatible imported camera LUT.',
+  'Skipper Balanced':'Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.',
   'Skipper Stronger Fills':'Calibrated hybrid diffusion with stronger flat-area dot breakup. Requires Skipper or a compatible imported camera LUT.',
   'Skipper Night Portrait':'Guarded Skipper hybrid with optional warm skin-tone recovery in cool night scenes. Requires Skipper or a compatible imported camera LUT.',
   'Violet Fidelity':'Source-hue gamut projection for extreme purple and magenta; retains Skipper Balanced outside violet-heavy scenes.',

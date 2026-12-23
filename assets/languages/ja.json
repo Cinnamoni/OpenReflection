@@ -3,6 +3,9 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.": "平坦な領域のドット連鎖を抑え、夜景ポートレートを自動補正する校正済みハイブリッド拡散。Skipper または互換性のあるインポート済みカメラ LUT が必要です。",
+    "Smooth shading, fewer dot chains and automatic night portrait recovery; start here.": "滑らかな陰影、少ないドットの連鎖、自動夜景ポートレート補正。まずはこちらから。",
+    "Skipper Balanced automatically recovers skin and shadows in cool night scenes and adapts to dark cyan and magenta scenes. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.": "Skipper Balanced は寒色系の夜景で肌と影を自動補正し、暗いシアンとマゼンタの場面に適応します。Skipper Textured は広い単色領域に、ネオンとパステルバランスは難しい色に適しています。物理的なインク色は増えません。",
     "Skipper Textured and Night Portrait are alternatives to Balanced. Balanced adapts to dark cyan and magenta scenes automatically. Neon and Pastel Balanced are specialised starting points for demanding hues. They cannot add new physical inks.": "Skipper Textured と Night Portrait は Balanced の代替です。Balanced は暗いシアンとマゼンタの場面に自動調整します。ネオンとパステルバランスは難しい色向けの開始設定です。物理的なインク色を増やすことはできません。",
     "Adapts dark cyan and magenta scenes, and balances violet hue and contrast in saturated artwork.": "暗いシアンとマゼンタの場面に適応し、彩度の高い画像で紫の色相とコントラストを調整します。",
     "Pastel Balanced": "パステルバランス",

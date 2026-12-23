@@ -3,6 +3,9 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.": "Diffusion hybride calibrée avec rupture des motifs de points dans les aplats et récupération automatique des portraits nocturnes. Nécessite Skipper ou une LUT de caméra importée compatible.",
+    "Smooth shading, fewer dot chains and automatic night portrait recovery; start here.": "Dégradés doux, moins de chaînes de points et récupération automatique des portraits nocturnes ; commencez ici.",
+    "Skipper Balanced automatically recovers skin and shadows in cool night scenes and adapts to dark cyan and magenta scenes. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.": "Skipper Balanced restaure automatiquement les tons de peau et les ombres dans les scènes nocturnes froides et s’adapte aux scènes sombres cyan et magenta. Skipper Textured aide les aplats ; Néon et Pastel équilibré aident les teintes difficiles. Aucun profil n’ajoute d’encre physique.",
     "Skipper Textured and Night Portrait are alternatives to Balanced. Balanced adapts to dark cyan and magenta scenes automatically. Neon and Pastel Balanced are specialised starting points for demanding hues. They cannot add new physical inks.": "Skipper Textured et Night Portrait sont des alternatives à Balanced. Balanced adapte automatiquement les scènes sombres cyan et magenta. Néon et Pastel équilibré sont des points de départ pour les teintes difficiles. Ils ne peuvent pas ajouter de nouvelles encres physiques.",
     "Adapts dark cyan and magenta scenes, and balances violet hue and contrast in saturated artwork.": "Adapte les scènes sombres cyan et magenta et équilibre la teinte violette et le contraste des images saturées.",
     "Pastel Balanced": "Pastel équilibré",

@@ -3,6 +3,9 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.": "Khuếch tán lai đã hiệu chuẩn, phá chuỗi chấm ở vùng phẳng và tự động phục hồi chân dung ban đêm. Cần Skipper hoặc LUT máy ảnh nhập vào tương thích.",
+    "Smooth shading, fewer dot chains and automatic night portrait recovery; start here.": "Chuyển sắc mượt, ít chuỗi chấm hơn và tự động phục hồi chân dung ban đêm; bắt đầu tại đây.",
+    "Skipper Balanced automatically recovers skin and shadows in cool night scenes and adapts to dark cyan and magenta scenes. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.": "Skipper Balanced tự động khôi phục màu da và vùng tối trong cảnh đêm tông lạnh, đồng thời thích ứng với cảnh xanh lơ và đỏ tía tối. Skipper Textured hỗ trợ vùng màu phẳng rộng; Neon và Pastel cân bằng hỗ trợ các màu khó. Không cấu hình nào thêm mực vật lý.",
     "Skipper Textured and Night Portrait are alternatives to Balanced. Balanced adapts to dark cyan and magenta scenes automatically. Neon and Pastel Balanced are specialised starting points for demanding hues. They cannot add new physical inks.": "Skipper Textured và Night Portrait là lựa chọn thay thế Balanced. Balanced tự động thích ứng với cảnh xanh lơ và đỏ tía tối. Neon và Pastel cân bằng là cấu hình khởi đầu cho màu khó hiển thị. Chúng không thể thêm màu mực vật lý.",
     "Adapts dark cyan and magenta scenes, and balances violet hue and contrast in saturated artwork.": "Thích ứng với cảnh xanh lơ và đỏ tía tối, cân bằng sắc tím và độ tương phản trong hình ảnh bão hòa.",
     "Pastel Balanced": "Pastel cân bằng",

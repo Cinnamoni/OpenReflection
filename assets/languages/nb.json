@@ -3,6 +3,9 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.": "Kalibrert hybriddiffusjon med oppbrutte prikkmønstre i flater og automatisk nattportrettkorrigering. Krever Skipper eller en kompatibel importert kamera-LUT.",
+    "Smooth shading, fewer dot chains and automatic night portrait recovery; start here.": "Myke overganger, færre prikkjeder og automatisk nattportrettkorrigering; start her.",
+    "Skipper Balanced automatically recovers skin and shadows in cool night scenes and adapts to dark cyan and magenta scenes. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.": "Skipper Balanced gjenoppretter automatisk hudtoner og skygger i kjølige nattmotiver og tilpasser mørke cyan- og magentascener. Skipper Textured hjelper med store ensfargede flater; Neon og Pastell balansert hjelper med krevende farger. Ingen profil legger til fysiske blekkfarger.",
     "Skipper Textured and Night Portrait are alternatives to Balanced. Balanced adapts to dark cyan and magenta scenes automatically. Neon and Pastel Balanced are specialised starting points for demanding hues. They cannot add new physical inks.": "Skipper Textured og Night Portrait er alternativer til Balanced. Balanced tilpasser automatisk mørke cyan- og magentascener. Neon og Pastell balansert er spesialiserte utgangspunkt for krevende farger. De kan ikke legge til nye fysiske blekkfarger.",
     "Adapts dark cyan and magenta scenes, and balances violet hue and contrast in saturated artwork.": "Tilpasser mørke cyan- og magentascener og balanserer fiolett fargetone og kontrast i mettede motiver.",
     "Pastel Balanced": "Pastell balansert",

@@ -152,4 +152,20 @@ void main(){
     expect(effectiveOpeningProfile(catalog,'Pastel Silk'),'Pastel Balance');
     expect(migrateLook({'Profile':2,'Dither':2},catalog),{'Profile':2,'Dither':2});
   });
+  test('Night Portrait is consolidated into Balanced without losing saved edits',(){
+    const names=['Default','Skipper Balanced','Skipper Night Portrait','Neon Balance','Pastel Balance'];
+    final catalog={'Color':['Off','Skipper'],'Profile':names,'Dither':names,'defaultColor':1,
+      'Texture':['Off'],'Filter':['Off']};
+    expect(openingProfileChoices(catalog),['Default','Skipper Balanced','Neon Balance','Pastel Balance']);
+    expect(catalogOptionIds('Dither',names),[0,1,3,4]);
+    expect(preferredOpeningProfile({'defaultProfile':'Skipper Night Portrait'}),'Skipper Balanced');
+    expect(effectiveOpeningProfile(catalog,'Skipper Night Portrait'),'Skipper Balanced');
+    final saved={'Profile':2,'Dither':2,'Color':1,'Brightness':7,'zoom':2};
+    expect(migrateLook(saved,catalog),{...saved,'Profile':1,'Dither':1});
+    final restored=restoreEdit(saved,editorDefaults(1),catalog);
+    expect(restored['Profile'],1);
+    expect(restored['Dither'],1);
+    expect(restored['Brightness'],7);
+    expect(restored['zoom'],2);
+  });
 }
