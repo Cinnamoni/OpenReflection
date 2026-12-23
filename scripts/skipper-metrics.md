@@ -86,3 +86,17 @@ improved 70.33→71.06 fidelity and 70.78→72.56 smoothness, with eight
 dark-region paper specks reduced to zero and blurred Lab error 10.74→8.81.
 Official vendor scores were 72.58/71.58 and 70.56/71.17 respectively.
 Four other control illustrations retained their existing packed output.
+
+### Rose-violet haze in low-key scenes
+In mixed low-key atmospheres with warm reflection, violet midtones and
+neutral shadows, the existing mixed-light target mapping avoids unwanted
+green mixtures. A source-referred mask reduces only the neutral highlight
+lift in pale violet haze; specialized routes and overwhelmingly dark
+scenes retain their existing behavior.
+
+In the two independent 1200×1600 simulations, fidelity improved
+67.03→68.98 and 65.60→68.90; smoothness improved 73.19→76.52 and
+73.55→75.67 respectively. Dark-region paper specks decreased 94→0 and
+50→0. Official vendor fidelity/smoothness were 68.32/75.74 and
+67.49/73.08. Blurred Lab error decreased 15.25→12.22 and 12.31→9.72.
+Seven other new control images retained their original packed output.
