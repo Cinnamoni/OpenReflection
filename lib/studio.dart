@@ -120,7 +120,7 @@ class LibraryGrid extends StatefulWidget{
 class _LibraryGridState extends State<LibraryGrid>{
   List<String>? files;
   bool loading=false,refreshing=false,listFailed=false,oldestFirst=false;
-  final previews=<String,Future<Uint8List?>>{};
+  final previews=_SavedThumbnailCache(40);
   final warmBytes=<String,Uint8List>{};
   final scroll=ScrollController();
   final gridAnchor=_LibraryGridAnchor();
@@ -130,17 +130,17 @@ class _LibraryGridState extends State<LibraryGrid>{
     for(final entry in (widget.warmPreviews?.call()??const <String,Uint8List>{}).entries.take(40)){
       if(entry.value.isEmpty)continue;
       warmBytes[entry.key]=entry.value;
-      previews[entry.key]=Future<Uint8List?>.value(entry.value);
+      previews.seed(entry.key,entry.value);
     }
     load();
   }
   Future<Uint8List?> thumbnail(String name){
-    final result=_cachedSavedThumbnail(previews,name,widget.stars,40);
+    final result=previews.load(name,widget.stars);
     warmBytes.removeWhere((key,_)=>!previews.containsKey(key));
     return result;
   }
   void forgetThumbnail(String name){previews.remove(name);warmBytes.remove(name);}
-  @override void dispose(){scroll.dispose();super.dispose();}
+  @override void dispose(){previews.clear();warmBytes.clear();scroll.dispose();super.dispose();}
   Map<String,dynamic> args(String name)=>{'name':name,'stars':widget.stars};
   List<String> displayOrder(List<String> values)=>oldestFirst?values.reversed.toList():values;
   Future<void> load()async{
@@ -153,7 +153,7 @@ class _LibraryGridState extends State<LibraryGrid>{
         if(files!=null)gridAnchor.remap(scroll,displayOrder(files!),displayOrder(result));
         setState((){
           files=List<String>.of(result);final names=result.toSet();
-          previews.removeWhere((name,_)=>!names.contains(name));
+          previews.retain(names);
           warmBytes.removeWhere((name,_)=>!names.contains(name));
         });
         widget.onListLoaded?.call(result);
