@@ -138,7 +138,6 @@ final class SkipperHybrid {
         if(diffusedLight)DiffusedLight.apply(source,pixels,raw,w,strength,false,true);
         if(sageScene==SageScene.WARM_LIGHT)DiffusedLight.apply(source,pixels,raw,w,strength,true);
         if(sageScene==SageScene.CHARCOAL)DiffusedLight.apply(source,pixels,raw,w,strength);
-        if(sageScene==SageScene.PALE_SAGE)Crimson.apply(source,pixels,raw,w,strength);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
     }

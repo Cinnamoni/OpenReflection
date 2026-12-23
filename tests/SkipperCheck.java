@@ -56,6 +56,33 @@ final class SkipperCheck {
                 "neutral tone coloured";
         }
     }
+    // Six independently defined crimson shade bands exercise actual
+    // Balanced diffusion. The correction should preserve increasing relief
+    // while preventing the darkest red shade from turning blue.
+    static void checkCrimsonDetail(Panel skipper){
+        int w=300,h=400,slot=SpectraLooks.slot(Skipper.ID);int[] reds={95,115,135,155,175,195};
+        int[] p=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int r=reds[x/50];p[y*w+x]=Ultra.rgb(r,Math.round(r*.34f),Math.round(r*.43f));
+        }
+        Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
+        look.mode=SkipperHybrid.BALANCED;look.selectTable(slot);look.finishControls(0,false);
+        Panel[] bank=new Panel[slot+1];bank[slot]=skipper;
+        byte[] raw=look.renderColor(p,bank,Studio.PAPER);
+        double previous=0;
+        for(int q=0;q<6;q++){
+            long R=0,G=0,B=0,n=0;
+            for(int y=25;y<h-25;y++)for(int x=q*50+8;x<q*50+42;x++){
+                int i=y*w+x,ink=Vision.ink(raw,i),c=Studio.PAPER[ink];
+                assert p[i]==Photo.palette[ink];
+                R+=c>>16&255;G+=c>>8&255;B+=c&255;n++;
+            }
+            double light=(54*R+183*G+19*B)/(256.*n);
+            if(q>0)assert light-previous>2&&light-previous<12:"crimson relief flattened or discontinuous";
+            if(q==0)assert Math.abs(B-G)/(double)n<3:"dark crimson shifted blue";
+            previous=light;
+        }
+    }
     public static void main(String[] args)throws Exception{
         Panel standard=Prism.base(),skipper=Skipper.table();
         assert skipper==Skipper.table()&&skipper!=standard;
@@ -123,6 +150,7 @@ final class SkipperCheck {
             assert Arrays.equals(a,look.renderColor(input.clone(),importedSlots,Studio.PAPER));
         }
         checkSkinAndRose(skipper);
-        System.out.println("Skipper: all 262144 nodes and selectors, 100000 interpolated inputs, monotone greys, independent banks, brightness, Regional import equivalence, pale skin, blush, rose and true red passed");
+        checkCrimsonDetail(skipper);
+        System.out.println("Skipper: all 262144 nodes and selectors, 100000 interpolated inputs, monotone greys, independent banks, brightness, Regional import equivalence, pale skin, blush, rose, true red and crimson relief passed");
     }
 }
