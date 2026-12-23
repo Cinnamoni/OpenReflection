@@ -565,3 +565,23 @@ per-pixel mixture improves hue alignment while keeping prior
 proofs intact.
 
 All 46 preceding full-resolution native raster hashes are identical.
+
+### Muted violet and steel armour
+
+For scenes dominated by soft violet, neutral steel and subdued warm
+skin, the flat green screen can create olive patches, while the ordinary
+hybrid can flatten the contrast. A separate source-hue scene gate preserves
+the earlier blue, warm, pastel and strongly saturated scene paths.
+Use serpentine Floyd–Steinberg throughout this particular scene, disable
+flat jitter and green screening, and apply a feathered local correction
+to midtone depth, violet and steel-blue chroma and excess skin red.
+Keep near-dark non-highlight pixels eligible for non-white shadow ink.
+
+On the 1200 × 1600 software panel proof, the composite improved
+69.01 → 70.26 (Official with vendor calibration 72.05), and smoothness
+68.75 → 69.73 (Official 70.58). Deep-area paper-white dots fell
+101 → 0. Across the entire image, green dots fell 202,076 → 142,585.
+The shared independent LUT remains unchanged; the source-conditioned
+correction avoids modifying unrelated colours. The reference retains a
+higher composite score, so this is an incremental improvement rather
+than a claim to reproduce all of its hues. These are simulated results.

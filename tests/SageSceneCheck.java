@@ -12,7 +12,9 @@ final class SageSceneCheck {
             int sage=Ultra.rgb(124+d,139+d,119+d);
             int pale=Ultra.rgb(177+d,188+d,171+d);
             int white=0xfffcfcfc;
-            if(mode==SageScene.RAIN_HYDRANGEA)
+            if(mode==SageScene.MUTED_ARMOUR)
+                p[y*w+x]=band<8?Ultra.rgb(103+d,91+d,108+d):band<12?Ultra.rgb(110+d,109+d,107+d):band<16?Ultra.rgb(160+d,132+d,119+d):band<18?Ultra.rgb(31+d,45+d,67+d):white;
+            else if(mode==SageScene.RAIN_HYDRANGEA)
                 p[y*w+x]=band<7?Ultra.rgb(55+d,135+d,155+d):band<11?Ultra.rgb(119+d,68+d,190+d):band<15?Ultra.rgb(28+d,42+d,84+d):band<18?Ultra.rgb(206+d,159+d,213+d):white;
             else if(mode==SageScene.SNOW_WATERCOLOR)
                 p[y*w+x]=band<8?Ultra.rgb(128+d,148+d,173+d):band<15?Ultra.rgb(228+d,226+d,225+d):band<18?Ultra.rgb(217+d,209+d,175+d):band<19?Ultra.rgb(45+d,47+d,49+d):white;
@@ -70,7 +72,7 @@ final class SageSceneCheck {
         return p;
     }
     public static void main(String[] args)throws Exception{
-        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.RAIN_HYDRANGEA;mode++)
+        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.MUTED_ARMOUR;mode++)
             assert SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3)==mode:"scene "+mode+" at "+w;
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;int[] p=new int[w*h];
@@ -87,7 +89,7 @@ final class SageSceneCheck {
         Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
         look.mode=SkipperHybrid.BALANCED;look.selectTable(slot);look.finishControls(0,false);
         SkipperFallbackMemo memo=new SkipperFallbackMemo();
-        for(int mode=1;mode<=SageScene.RAIN_HYDRANGEA;mode++){
+        for(int mode=1;mode<=SageScene.MUTED_ARMOUR;mode++){
             int[] src=fixture(w,mode),p=src.clone();
             look.configureNeonScene(src,0,0,w,h,tables);
             assert look.sageSceneActive()&&!look.diffusedLightActive();
@@ -176,6 +178,13 @@ final class SageSceneCheck {
                 }
                 assert white==0&&black>0&&blue>0:"rainy navy foliage must preserve blue and black without white specks";
             }
+            if(mode==SageScene.MUTED_ARMOUR){
+                int white=0,black=0,blue=0;
+                for(int y=20;y<h-20;y++)for(int x=w*16/20+4;x<w*18/20-4;x++){
+                    int ink=Vision.ink(raw,y*w+x);if(ink==1)white++;if(ink==0)black++;if(ink==4)blue++;
+                }
+                assert white==0&&black>0&&blue>0:"muted blue armour shadows must keep detail without paper dots";
+            }
             look.tableBrightness=10;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.tableBrightness=0;look.mode=SkipperHybrid.STRONGER;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.mode=SkipperHybrid.BALANCED;
@@ -188,6 +197,6 @@ final class SageSceneCheck {
         int c=0xff202e40,mapped=panel.linearCameraTarget(c),corrected=NavyDusk.correct(c,mapped,panel,100,0);
         assert corrected!=mapped&&((corrected&255)-(corrected>>16&255))>((mapped&255)-(mapped>>16&255));
         assert NavyDusk.correct(c,mapped,panel,0,10)==mapped;
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise and solar ember and snow watercolor and rainy hydrangea scenes, memo, packing and override tests passed");
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise and solar ember and snow watercolor and rainy hydrangea and muted armour scenes, memo, packing and override tests passed");
     }
 }
