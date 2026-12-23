@@ -49,5 +49,5 @@ for file in tests/*Check.java; do
   files+=("$file")
 done
 TIMEFORMAT="[java-ci] compile: %3R s"
-time java -m jdk.compiler/com.sun.tools.javac.Main -sourcepath "$src" -d "$out" "${files[@]}" tests/LocalEditsReference.java
+time java -m jdk.compiler/com.sun.tools.javac.Main -sourcepath "$src" -d "$out" "${files[@]}" tests/LocalEditsReference.java tests/SceneFixture.java
 python3 scripts/run_java_tests.py "$out:android/app/src/main/resources" "$pkg" "${files[@]}"

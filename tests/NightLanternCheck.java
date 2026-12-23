@@ -29,19 +29,7 @@ final class NightLanternCheck {
             if(negative==6&&band>=18){r=g=b=230;}
             colours[band][d]=Ultra.rgb(r+d,g+d,b+d);
         }
-        int[] row=new int[w];
-        if(horizontal){
-            for(int y=0;y<h;y++){
-                int band=(y+phase)%h*20/h;
-                for(int x=0;x<w;x++)row[x]=colours[band][(x+y)%3];
-                System.arraycopy(row,0,p,y*w,w);
-            }
-        }else{
-            for(int y=0;y<3;y++)for(int x=0;x<w;x++)
-                p[y*w+x]=colours[(x+phase)%w*20/w][(x+y)%3];
-            for(int y=3;y<h;y++)System.arraycopy(p,(y%3)*w,p,y*w,w);
-        }
-        return p;
+        return SceneFixture.bands(p,w,h,phase,horizontal,(band,d)->colours[band][d]);
     }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})for(int v=0;v<3;v++)
@@ -76,3 +64,4 @@ final class NightLanternCheck {
         System.out.println("Night lighting: 840 palette families across scale, phase and orientation, packed pigment and override checks passed");
     }
 }
+

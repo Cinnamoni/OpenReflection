@@ -2,8 +2,13 @@
 package org.openreflection.handoff;
 
 final class PortraitPaletteCheck {
+    private static int[] scratch = new int[0];
+    private static int[] buffer(int size) {
+        if (scratch.length != size) scratch = new int[size];
+        return scratch;
+    }
     private static int[] fixture(int w,int variant,int phase,boolean horizontal,boolean gold,int negative){
-        int h=w*4/3;int[] p=new int[w*h];
+        int h=w*4/3;int[] p=buffer(w*h);
         int[][] palette=new int[20][3];
         for(int band=0;band<20;band++)for(int d=0;d<3;d++){
             int r,g,b;
@@ -30,13 +35,7 @@ final class PortraitPaletteCheck {
             }
             palette[band][d]=Ultra.rgb(r+d,g+d,b+d);
         }
-        if(horizontal){
-            for(int y=0;y<h;y++){int band=(y+phase)%h*20/h;for(int x=0;x<w;x++)p[y*w+x]=palette[band][(x+y)%3];}
-        }else{
-            for(int y=0;y<3;y++)for(int x=0;x<w;x++)p[y*w+x]=palette[(x+phase)%w*20/w][(x+y)%3];
-            for(int y=3;y<h;y++)System.arraycopy(p,(y%3)*w,p,y*w,w);
-        }
-        return p;
+        return SceneFixture.bands(p,w,h,phase,horizontal,(band,d)->palette[band][d]);
     }
     // Real highlight seams must recover relative to adjacent charcoal,
     // not by lightening flat near-black fabric or admitting white dots.
@@ -75,3 +74,4 @@ final class PortraitPaletteCheck {
         System.out.println("Portrait palette expansion (including glossy seam and deep black checks): 800 synthetic positive/negative tests passed at five scales, phases and orientations");
     }
 }
+
