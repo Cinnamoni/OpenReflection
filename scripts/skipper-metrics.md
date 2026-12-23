@@ -429,3 +429,19 @@ of the brightest scene, with strict flat-region coarse residual decreasing
 from 2.207 to 2.032 and 2.227 to 2.095. These are simulated paper-palette
 results; the vendor LUT and all external illustrations remain outside the
 repository.
+
+### Warm olive sunset and cool sky
+
+For previously unclassified scenes with warm orange and gold, separately
+represented blue/cyan and olive-green material, prefer the existing
+rose-light diffuser instead of the default green screen. Yellow-blue
+backlighting without sufficient warm material is intentionally excluded.
+Two independent sunset compositions (three native orientations) improve
+fidelity, retain vegetation/railing detail and reduce deep-shadow white
+pixels from 337 to zero. Strict flat-region coarse residual drops from
+1.912 to 1.691 and 2.237 to 1.845 on the brighter scene's portrait and
+landscape framings, and from 2.143 to 1.699 on the darker coast; whole
+blurred-Lab error improves 12.883 to 12.226, 12.237 to 11.361, and 14.560
+to 12.315 respectively. Existing specialized scenes and unrelated controls
+retain precedence. Source artwork and vendor LUT are not in the repository;
+these are simulated paper-palette measurements, not physical measurements.

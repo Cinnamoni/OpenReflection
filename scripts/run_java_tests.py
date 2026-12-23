@@ -21,7 +21,7 @@ if workers < 1 or shard_count < 1 or not 0 <= shard_index < shard_count:
 java = ["java", "-ea"]
 # Restrict short-lived classifier JIT options to correctness checks.
 # Benchmarks and parallelism checks retain the ordinary JVM and CPU topology.
-fast_checks = {"SageSceneCheck", "NightLanternCheck", "PortraitPaletteCheck", "ForestMistCheck", "SpectralGoldCheck", "CoolLowKeyCheck", "MutedNeutralCheck", "LuminousGoldCheck", "LowKeyVioletCheck", "PastelRoseCheck", "CoolSpectralCheck", "WarmGoldCheck", "MagentaNightCheck", "MutedMaterialCheck", "MaterialLightCheck", "CyanSkyCityCheck", "WarmGoldEnsembleCheck", "CoolBlueTonalRangeCheck", "VividWarmCheck", "HighKeyMixedCheck", "SharedPortraitPaletteCheck", "AutumnMixedMaterialCheck", "ComplementaryLightCheck", "ComplementaryDaylightCheck"}
+fast_checks = {"SageSceneCheck", "NightLanternCheck", "PortraitPaletteCheck", "ForestMistCheck", "SpectralGoldCheck", "CoolLowKeyCheck", "MutedNeutralCheck", "LuminousGoldCheck", "LowKeyVioletCheck", "PastelRoseCheck", "CoolSpectralCheck", "WarmGoldCheck", "MagentaNightCheck", "MutedMaterialCheck", "MaterialLightCheck", "CyanSkyCityCheck", "WarmGoldEnsembleCheck", "CoolBlueTonalRangeCheck", "VividWarmCheck", "HighKeyMixedCheck", "SharedPortraitPaletteCheck", "AutumnMixedMaterialCheck", "ComplementaryLightCheck", "ComplementaryDaylightCheck", "WarmOliveSkyCheck"}
 base_flags = ["-XX:-DontCompileHugeMethods", "-XX:TieredStopAtLevel=1"]
 compact_flags = ["-XX:CICompilerCount=1", "-XX:+UseSerialGC"]
 fast_flags = base_flags[:]
@@ -79,6 +79,7 @@ historical = {
     "AutumnMixedMaterialCheck": 48,
     "ComplementaryLightCheck": 70,
     "ComplementaryDaylightCheck": 48,
+    "WarmOliveSkyCheck": 48,
     "HybridParallelCheck": 12,
     "SageSceneCheck.starFamilyChecks": 78,
     "PastelGamutCheck": 24,
