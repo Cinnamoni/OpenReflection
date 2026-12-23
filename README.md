@@ -32,6 +32,7 @@ On 2.76 or later, choose **Other device** as the frame model to export instead. 
 
 - **Choose the look new photos start with.** On 2.62 or later, open **Settings → Editor & rendering → Default profile**. New installs start with **Skipper Balanced**; changing the default won’t affect saved projects.
 - **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Illustration** (called **Skipper Anime** before 2.63).
+- **Try the Gallery filter (2.97 or later).** Start with Skipper Balanced, then choose **Pro Edit → Looks → Filter → Gallery** for softer colours and warm ivory highlights. Select **Natural** to remove the tint.
 - **Return to a saved project.** Tap **Home** in the editor, then open **Library → Recent**. Tap a project to reopen it, or choose **Continue editing** for the latest one. In **Manage**, version 2.68 or later shows your 24 most recent projects first. Tap **View all** to see older saved projects. On 2.82 or later, search in **Manage** by project or album name, even if you type without accents.
 - **Keep a project easy to find.** On 2.71 or later, open a project’s **⋮** menu in **Recent** and choose **Favourite**. Use the **Favourites** filter in **Manage** to find starred projects.
 - **Try another format.** Select **Create collage** on the home screen, or use **Settings → Reading → Open book** to send a page from an EPUB, CBZ or PDF.
@@ -113,7 +114,6 @@ Choose **Profile → Skipper Illustration** for Anime Classic processing with Re
 
 On 2.83 or later, these **Profile** shortcuts use Skipper Calibrated or keep a compatible selected Imported LUT:
 
-- **Gallery** is a filter. Start with Skipper Balanced, then choose **Pro Edit → Looks → Filter → Gallery** for softer colours and warm ivory highlights. Select **Natural** to remove the tint.
 - **Skipper Balanced**: start here for most photos. It adapts to dark cyan and magenta scenes and can recover skin tones and shadows in cool night portraits.
 - **Skipper Textured**: adds more texture across large, flat areas of colour.
 - **Neon**: try it for artwork with intense purples, pinks or neon lighting.
