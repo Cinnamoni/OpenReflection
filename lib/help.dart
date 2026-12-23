@@ -162,8 +162,7 @@ class _HelpVisual extends StatelessWidget{
           child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             ExcludeSemantics(child:SizedBox(height:columns==1?118:108,
               child:panel.art=='icon'?Center(child:Icon(panel.icon,color:_accentInk,size:44)):
-                CustomPaint(key:panel.art=='neon-trail'?const ValueKey('help-art-neon-trail'):null,
-                  painter:_HelpArt(panel.art,Theme.of(context).colorScheme)))),
+                CustomPaint(painter:_HelpArt(panel.art,Theme.of(context).colorScheme)))),
             const SizedBox(height:8),
             Text(panel.label.current,textAlign:TextAlign.center,style:text.titleSmall),
           ]));
@@ -321,21 +320,6 @@ class _HelpArt extends CustomPainter{
             c.drawLine(corner,corner+Offset(dx,0),p);c.drawLine(corner,corner+Offset(0,dy),p);
           }
         }
-        break;
-      case 'neon-trail':
-        // Static generic illustration: the art stays visible and the
-        // decorative trail travels around its outer edge. No active render.
-        final r=portrait(size,fraction:.82);
-        frame(c,r);
-        final orbit=Path()..addRRect(rounded(r.inflate(3),5));
-        final metric=orbit.computeMetrics().first;
-        final segment=metric.extractPath(metric.length*.10,metric.length*.57);
-        for(final width in [9.0,5.0,2.0]){
-          c.drawPath(segment,line(width==2?const Color(0xff61efff):
-            const Color(0xff70cfff).withOpacity(width==9 ? .16 : .36),width));
-        }
-        final tip=metric.getTangentForOffset(metric.length*.57)?.position;
-        if(tip!=null)c.drawCircle(tip,2.4,fill(const Color(0xfff4ffff)));
         break;
       case 'tap':case 'transfer':
         final h=math.min(bounds.height*.86,bounds.width*1.02),w=h*.75;
