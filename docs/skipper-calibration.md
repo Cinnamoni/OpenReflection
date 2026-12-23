@@ -1134,3 +1134,24 @@ the dark-rock error drops 14.99 to 9.11, neutral mist 8.44 to
 
 Existing green, sage, ocean and dusk routes retain priority.
 The previews and metrics are simulations, not physical measurements.
+
+### Violet daylight and cool fabric
+
+Mixed daylight can combine pale neutral fabric, blue-violet
+midtones and green foliage without fitting the existing pastel
+sage or lavender classes. A late palette fallback (also a
+conditional refinement of the pale sage case) selects the existing
+cool spectral diffusion when both violet and green families are
+substantial. Dark scenes, red-dominated portraits and the very
+high-key cases retain their earlier routes. This is independent
+of image identity, profile and the vendor LUT.
+
+On two independently composed all-ages illustrations, simulated
+Skipper Balanced fidelity improves 67.31 to 69.79 and 70.13 to
+71.69; smoothness improves 67.47 to 72.83 and 71.43 to 72.83.
+The blurred paper-palette Lab error falls 12.23 to 10.34 and
+9.10 to 7.72. Flat-region coarse residual drops 2.13 to 1.74
+and 2.24 to 2.21; Official remains finer on this specific
+coarse-residual measure (1.44 and 1.86). Deep-shadow paper-white
+pixels fall from 158 to 1 on the two illustrations. These
+results are native simulations, not physical panel measurements.

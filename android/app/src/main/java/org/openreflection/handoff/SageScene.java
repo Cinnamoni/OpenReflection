@@ -291,7 +291,7 @@ final class SageScene {
             // component. Preserve the lighter sage target while recovering
             // fabric shadows. Also covers moderate exposure/crop changes.
             if(brightSageMaterial())return BRIGHT_SAGE_MATERIAL;
-            if(pale*100L>=15L*total&&sage*100L>=20L*total&&bright*100L>=16L*total)return PALE_SAGE;
+            if(pale*100L>=15L*total&&sage*100L>=20L*total&&bright*100L>=16L*total)return coolVioletGreenDaylight()?COOL_SPECTRAL:PALE_SAGE;
             // Warm maple foliage above saturated blue water: preserve real gold and blue.
             if(amberGold*100L>=25L*total&&sapphire*100L>=25L*total&&fireOrange*100L>=20L*total)return AUTUMN_BLUE;
             // Broad low-chroma warm cloth and sage highlights: use the cool/neutral
@@ -521,7 +521,16 @@ final class SageScene {
             if(paleBlueRedMaterial())return COOL_LOW_KEY;
             if(palePaperWarmInk())return HIGH_KEY_MIXED;
             if(mutedWarmBuiltMaterial())return WARM_GOLD_ENSEMBLE;
+            if(coolVioletGreenDaylight())return COOL_SPECTRAL;
             return NONE;
+        }
+        // Cool violet midtones beside pale neutral light and green material.
+        // Use the calibrated cool spectral diffusion rather than shadow
+        // recovery or a green screen; keep dark and red-heavy scenes separate.
+        private boolean coolVioletGreenDaylight(){
+            return nightBright*100L>=25L*total&&nightBright*100L<68L*total&&nightDark*100L<15L*total&&
+                paleNeutral*100L>=27L*total&&forestGreenMid*100L>=15L*total&&
+                violet*100L>=8L*total&&prismViolet*100L>=5L*total;
         }
         // Moderate warm daylight on muted gold, brown and gray materials.
         // Fine warm-gold diffusion avoids olive contamination in neutral
