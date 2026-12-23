@@ -26,12 +26,19 @@ final class CoolVioletGreenDaylightCheck {
         for(int w:new int[]{120,150,300,600,1200})for(int f=0;f<PALETTES.length;f++)
             for(int v=0;v<2;v++)for(boolean h:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
                 int got=SageScene.classify(fixture(w,f,v,phase,h,0),w,0,0,w,w*4/3);
-                assert got==SageScene.COOL_SPECTRAL:"cool violet green daylight positive "+f+"/"+v+" got "+got;
+                assert got==SageScene.COOL_VIOLET_GREEN:"cool violet green daylight positive "+f+"/"+v+" got "+got;
                 for(int n=1;n<=4;n++){
                     int neg=SageScene.classify(fixture(w,f,v,phase,h,n),w,0,0,w,w*4/3);
-                    assert neg!=SageScene.COOL_SPECTRAL:"cool violet green daylight negative "+f+"/"+n+" got "+neg;
+                    assert neg!=SageScene.COOL_VIOLET_GREEN:"cool violet green daylight negative "+f+"/"+n+" got "+neg;
                 }
             }
+        int t=Ultra.rgb(205,191,193);
+        assert SkipperHybrid.retainVioletDaylightBlush(Ultra.rgb(215,215,215),t,100)==t;
+        assert SkipperHybrid.retainVioletDaylightBlush(Ultra.rgb(150,160,215),t,100)==t;
+        assert SkipperHybrid.retainVioletDaylightBlush(Ultra.rgb(247,204,205),t,0)==t;
+        assert SkipperHybrid.retainVioletDaylightBlush(Ultra.rgb(255,90,80),t,100)==t;
+        int rose=SkipperHybrid.retainVioletDaylightBlush(Ultra.rgb(247,204,205),t,100);
+        assert (rose>>16&255)>(t>>16&255)&&(rose>>8&255)<(t>>8&255):"blush separation";
         System.out.println("Cool violet green daylight: 800 palette checks at five scales, orientations and phases");
     }
 }
