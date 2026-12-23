@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import patch
 from version import next_version, remote_tags
-from android_ci import cache_policy, dependency_input, eligible_base, reusable_paths
+from android_ci import cache_policy, dependency_input, eligible_base, reusable_paths, package_key
 
 class AndroidCIPolicyTest(unittest.TestCase):
     def test_untrusted_read_only(self):
@@ -20,6 +20,11 @@ class AndroidCIPolicyTest(unittest.TestCase):
     def test_remote_tags_version(self):
         with patch("version.subprocess.check_output", return_value="abcd\trefs/tags/v2.97\n1234\trefs/tags/v3.01\n5678\trefs/tags/other\n"):
             self.assertEqual(next_version(remote_tags()), ("3.02", 302))
+
+    def test_package_key(self):
+        data = {"generated": "2026-01-01", "packages": [{"name": "a", "rootUri": "file:///a-1"}]}
+        self.assertEqual(package_key(data), package_key(dict(data, generated="2026-02-01")))
+        self.assertNotEqual(package_key(data), package_key(dict(data, packages=[{"name": "a", "rootUri": "file:///a-2"}])))
 
     def test_reuse_allowlist(self):
         self.assertTrue(reusable_paths(["README.md", "docs/a.md", "tests/A.java",

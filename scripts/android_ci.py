@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Select cache maintenance for a trusted main build; never write PR caches."""
+import hashlib
+import json
 import os
 import re
 import subprocess
@@ -37,6 +39,14 @@ def cache_policy(event, ref, run_number, paths):
         return False, "never"
     return True, "never"
 
+def package_key(data):
+    # Pub writes a new generation timestamp on every resolution. It carries no
+    # dependency information. Preserve every other field, including root URIs.
+    normalized = dict(data)
+    normalized.pop("generated", None)
+    return hashlib.sha256(json.dumps(normalized, sort_keys=True,
+                                    separators=(",", ":")).encode()).hexdigest()
+
 def non_application_change(path):
     p = PurePosixPath(path)
     return (path == "README.md"
@@ -60,6 +70,12 @@ def eligible_base(base):
         return False
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--package-key"]:
+        with open(".dart_tool/package_config.json", encoding="utf-8") as input_file:
+            key = package_key(json.load(input_file))
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            print("key=" + key, file=output)
+        sys.exit(0)
     if sys.argv[1:] == ["--reusable-base"]:
         base = os.environ.get("BASE_SHA", "")
         if eligible_base(base):
