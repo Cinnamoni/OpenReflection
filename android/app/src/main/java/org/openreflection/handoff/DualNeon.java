@@ -107,6 +107,16 @@ final class DualNeon {
             Best best=new Best();nearest(0,points.length-1,0,target,best);
             cache.compareAndSet(key,0,best.counts);return best.counts;
         }
+        int richCyanRecipe(int key){
+            AtomicIntegerArray values=RichCyanCache.VALUES;
+            int packed=values.get(key);if(packed!=0)return packed;
+            double[] target=features(lab((key>>12)*255/63,(key>>6&63)*255/63,(key&63)*255/63),0,true,lo,hi);
+            // Daylight cyan is less emissive than neon but needs stronger
+            // source chroma than the default mixed-light cyan recipe.
+            target[1]*=.85/.48;target[2]*=.85/.48;
+            Best best=new Best();nearest(0,points.length-1,0,target,best);
+            values.compareAndSet(key,0,best.counts);return best.counts;
+        }
         int richMagentaRecipe(int key){
             AtomicIntegerArray values=RichMagentaCache.VALUES;
             int packed=values.get(key);if(packed!=0)return packed;
@@ -121,6 +131,7 @@ final class DualNeon {
     }
     private static class CyanGrid {static final Grid GRID=new Grid(CYAN);}
     private static class MagentaGrid {static final Grid GRID=new Grid(MAGENTA);}
+    private static class RichCyanCache {static final AtomicIntegerArray VALUES=new AtomicIntegerArray(1<<18);}
     private static class RichMagentaCache {static final AtomicIntegerArray VALUES=new AtomicIntegerArray(1<<18);}
     private static float mask(int c,boolean magenta){
         int r=c>>16&255,g=c>>8&255,b=c&255,lo=magenta?g:r,a=magenta?r:g;
@@ -134,6 +145,9 @@ final class DualNeon {
     static void applyCyan(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel){
         apply(source,pixels,raw,w,strength,panel,true);
     }
+    static void applyRichCyan(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel){
+        apply(source,pixels,raw,w,strength,panel,true,false,true);
+    }
     static void applyRichMagenta(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel){
         apply(source,pixels,raw,w,strength,panel,false,true);
     }
@@ -141,6 +155,9 @@ final class DualNeon {
         apply(source,pixels,raw,w,strength,panel,cyanOnly,false);
     }
     private static void apply(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel,boolean cyanOnly,boolean rich){
+        apply(source,pixels,raw,w,strength,panel,cyanOnly,rich,false);
+    }
+    private static void apply(int[] source,int[] pixels,byte[] raw,int w,int strength,Panel panel,boolean cyanOnly,boolean rich,boolean richCyan){
         int h=source.length/w;float[] row=new float[(w+2)*6],next=new float[row.length],p=new float[6];
         for(int y=0;y<h;y++){
             FrameTools.checkpoint(y);int dir=(y&1)==0?1:-1;
@@ -154,7 +171,7 @@ final class DualNeon {
                 if(fade>0){
                     boolean mag=magenta>cyan;int[] ids=mag?MAGENTA:CYAN;
                     int key=Panel.index(panel.compensate(c));
-                    int counts=rich?MagentaGrid.GRID.richMagentaRecipe(key):(mag?MagentaGrid.GRID:CyanGrid.GRID).recipe(key);
+                    int counts=rich?MagentaGrid.GRID.richMagentaRecipe(key):richCyan?CyanGrid.GRID.richCyanRecipe(key):(mag?MagentaGrid.GRID:CyanGrid.GRID).recipe(key);
                     for(int j=0;j<4;j++)p[ids[j]]=fade*(counts>>(j*6)&63)/32f;
                 }
                 p[base]+=1-fade;
