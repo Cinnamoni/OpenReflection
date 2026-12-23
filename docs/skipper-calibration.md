@@ -783,3 +783,23 @@ skin/blush separation retained source-like contrast (sampled ΔE 18.95
 vs source 18.58, old 18.73, Official 19.19). The sweater retains red
 hue accuracy (3.5° vs Official 6.7°). These are native simulated ink
 patterns, not physical panel measurements.
+
+### Mixed blue sky and pink costume illustration
+
+A mixed sky, violet, pink, warm skin and dark navy distribution selects
+the Sky Crew route. Standard preparation and calibrated serpentine
+diffusion preserve gentle gradients. Source-local blue lightness and
+chroma, violet, skin and highlight adjustments restore separation while
+an independently constructed violet fractional mixture avoids applying
+the cyan fraction to genuine blue sky. The final shadow guard excludes
+paper white from protected dark interiors. The independent LUT is
+unchanged.
+
+For a complex promotional illustration, composite fidelity improved from
+68.18 to 71.15 (Official + vendor 69.59), smoothness from 72.08 to 73.56
+(Official 71.62), and measured deep white dots from 135 to zero. Mean
+blue-character skin L* rose from 59.6 to 66.2 (source 66.0, Official 58.8),
+sky L* 51.8 to 56.3 (source 57.4), and pink hair hue error 20.1° to
+12.4° (Official 21.2°). Deep green dots fell from 63,908 to 20,244 in
+the region mask. Six-ink gamut limits still reduce blue/pink saturation.
+These are native simulated ink patterns, not physical measurements.
