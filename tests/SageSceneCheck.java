@@ -109,8 +109,15 @@ final class SageSceneCheck {
         }
         return p;
     }
+    // One JVM per task. Each generator overwrites every pixel before use.
+    private static int[] scratch = new int[0];
+    private static int[] buffer(int size) {
+        if (scratch.length != size) scratch = new int[size];
+        return scratch;
+    }
+
     private static int[] sageFamilyFixture(int w,int variation,int phase,boolean horizontal,int negative){
-        int h=w*4/3;int[] p=new int[w*h];
+        int h=w*4/3;int[] p=buffer(w*h);
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int axis=horizontal?y:x,size=horizontal?h:w;
             int band=(axis+phase)%size*20/size,d=(x+y)%3;
@@ -174,7 +181,7 @@ final class SageSceneCheck {
             SageHairInk.localMask(0xffd49e89)==0:"neutral, vivid green and skin masks";
     }
     private static int[] starFamilyFixture(int w,int variation,int phase,boolean horizontal,int negative){
-        int h=w*4/3;int[] p=new int[w*h];int neutral=variation==0?4:variation==1?7:2,cloud=variation==0?15:variation==1?14:15;
+        int h=w*4/3;int[] p=buffer(w*h);int neutral=variation==0?4:variation==1?7:2,cloud=variation==0?15:variation==1?14:15;
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int size=horizontal?h:w,axis=horizontal?y:x,band=(axis+phase)%size*20/size,d=(x+y)%3;
             int black=Ultra.rgb(17+d,18+d,20+d),teal=Ultra.rgb(28+variation*4+d,50+variation*4+d,59+variation*4+d);
@@ -193,7 +200,7 @@ final class SageSceneCheck {
             }
     }
     private static int[] lavenderFamilyFixture(int w,int v,int phase,boolean horizontal,int negative){
-        int h=w*4/3;int[] p=new int[w*h];
+        int h=w*4/3;int[] p=buffer(w*h);
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int size=horizontal?h:w,axis=horizontal?y:x,band=(axis+phase)%size*20/size,d=(x+y)%3;
             int deep=Ultra.rgb(35+d,24+d,65+d),mid=Ultra.rgb(112+v*10+d,76+v*12+d,170+v*8+d);
@@ -222,7 +229,7 @@ final class SageSceneCheck {
             assert SkipperHybrid.lavenderTarget(c,mapped,100)==mapped:"unrelated midtone or endpoint";
     }
     private static int[] firelightFamilyFixture(int w,int v,int phase,boolean horizontal,int negative){
-        int h=w*4/3;int[] p=new int[w*h];
+        int h=w*4/3;int[] p=buffer(w*h);
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int size=horizontal?h:w,axis=horizontal?y:x,band=(axis+phase)%size*20/size,d=(x+y)%3;
             int fire=Ultra.rgb(175+v*12+d,100+v*8+d,67+v*5+d);
@@ -246,7 +253,7 @@ final class SageSceneCheck {
             }
     }
     private static int[] oliveCharcoalFixture(int w,int v,int phase,boolean horizontal,int negative){
-        int h=w*4/3;int[] p=new int[w*h];
+        int h=w*4/3;int[] p=buffer(w*h);
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int size=horizontal?h:w,axis=horizontal?y:x,band=(axis+phase)%size*20/size,d=(x+y)%3;
             int olive=Ultra.rgb(128+v*19+d,125+v*18+d,107+v*20+d);
@@ -274,7 +281,7 @@ final class SageSceneCheck {
             }
     }
     private static int[] amberCharcoalFixture(int w,int v,int phase,boolean horizontal,int negative){
-        int h=w*4/3;int[] p=new int[w*h];
+        int h=w*4/3;int[] p=buffer(w*h);
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int size=horizontal?h:w,axis=horizontal?y:x,band=(axis+phase)%size*20/size,d=(x+y)%3;
             int hair=Ultra.rgb(165+v*12+d,101+v*8+d,73+v*6+d);
@@ -316,7 +323,7 @@ final class SageSceneCheck {
         }assert black>0&&red>0:"wine must keep both red and dark material";
     }
     private static int[] warmPortraitFixture(int w,int variant,int phase,boolean horizontal,int negative){
-        int h=w*4/3;int[] p=new int[w*h];int sageBands=variant==2?1:4,greenBands=variant==2?4:1;
+        int h=w*4/3;int[] p=buffer(w*h);int sageBands=variant==2?1:4,greenBands=variant==2?4:1;
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
             int size=horizontal?h:w,axis=horizontal?y:x,band=(axis+phase)%size*20/size,d=(x+y)%3;
             int sage=Ultra.rgb(112+variant*17+d,126+variant*17+d,108+variant*17+d);
@@ -358,14 +365,33 @@ final class SageSceneCheck {
         byte[] enabled=SkipperHybrid.raster(s.clone(),table,SkipperHybrid.BALANCED,100,Regional.DEFAULT_CUTOFF,false,true,false,SageScene.NONE,true);
         assert !Arrays.equals(disabled,enabled):"warm palette route not used";
     }
-    public static void main(String[] args)throws Exception{
-        sageFamilyChecks();
-        starFamilyChecks();
-        lavenderFamilyChecks();
-        firelightFamilyChecks();
-        oliveCharcoalChecks();
-        amberCharcoalChecks();
-        warmPortraitChecks();
+    // Register new independent families here for both standalone and CI runs.
+    private interface Task { void run() throws Exception; }
+    private enum Group {
+        sageFamilyChecks(SageSceneCheck::sageFamilyChecks),
+        starFamilyChecks(SageSceneCheck::starFamilyChecks),
+        lavenderFamilyChecks(SageSceneCheck::lavenderFamilyChecks),
+        firelightFamilyChecks(SageSceneCheck::firelightFamilyChecks),
+        oliveCharcoalChecks(SageSceneCheck::oliveCharcoalChecks),
+        amberCharcoalChecks(SageSceneCheck::amberCharcoalChecks),
+        warmPortraitChecks(SageSceneCheck::warmPortraitChecks),
+        sceneChecks(SageSceneCheck::sceneChecks);
+
+        final Task check;
+        Group(Task check) { this.check = check; }
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (args.length == 0) {
+            for (Group group : Group.values()) group.check.run();
+        } else if (args[0].equals("--list")) {
+            for (Group group : Group.values()) System.out.println(group.name());
+        } else {
+            Group.valueOf(args[0]).check.run();
+        }
+    }
+
+    private static void sceneChecks() throws Exception {
         for(int w:new int[]{120,150,300,600,1200})for(boolean horiz:new boolean[]{false,true})
             for(int shift=0;shift<4;shift++)for(int end:new int[]{832,864,900})
                 assert SageScene.classify(phaseFixture(w,end,shift,horiz),w,0,0,w,w*4/3)==
