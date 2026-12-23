@@ -14,6 +14,7 @@ Hosted runner dispatch, restore time, and CPU contention vary.
 | Main run 51426697918 | 64.7s | 48.22s | 94/94 tasks |
 | Phase 1 run 51428086663, 4 shards | 47.4s | 32.17s | 94/94 tasks |
 | Phase 2 run 51428371477, split suites | 49.5s | 36.00s | 107/107 split tasks |
+| Phase 3 run 51429657011, 9 active, warm cache | 49.0s | 16.54s | 108/108 tasks |
 
 Phase 2 reduced the largest independent classifier groups but repeated some
 JVM/LUT initialisation. Phase 3 combines adaptive scheduling, exact class
@@ -43,7 +44,7 @@ Historical durations are measured with four workers. Source growth
 increases the measured weight, and new checks receive a source-based
 estimate. Job summaries report measured durations for future refinements.
 The scheduler tests exercise 1,000 synthetic tasks, including exact
-partition completeness and deterministic balancing. Ten slots are
+partition completeness and deterministic balancing. Six slots are
 reserved by default, only active slots start Java. To increase capacity,
 set Actions variable `JAVA_TEST_SLOTS` to a contiguous JSON array of indices
 starting at zero, up to 24 slots. A 30-second check is a performance target,

@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         # Each reserved slot plans locally; inactive slots avoid JDK and cache setup.
-        shard: ${{ fromJSON(vars.JAVA_TEST_SLOTS || '[0,1,2,3,4,5,6,7,8,9]') }}
+        shard: ${{ fromJSON(vars.JAVA_TEST_SLOTS || '[0,1,2,3,4,5]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -30,7 +30,7 @@ jobs:
       - id: plan
         name: Plan Java shard
         env:
-          JAVA_TEST_SLOTS: ${{ vars.JAVA_TEST_SLOTS || '[0,1,2,3,4,5,6,7,8,9]' }}
+          JAVA_TEST_SLOTS: ${{ vars.JAVA_TEST_SLOTS || '[0,1,2,3,4,5]' }}
           JAVA_TEST_SLOT: ${{ matrix.shard }}
         run: python3 scripts/java_ci.py --plan --slot "$JAVA_TEST_SLOT"
       - run: python3 scripts/test_java_ci.py
