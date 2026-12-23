@@ -146,3 +146,26 @@ the navy cloud region decreases from 5.52 to 2.20, and chromatic error from
 4.98 to 1.66. No paper-white dots occur in the measured deep-shadow region.
 The broad scene gate keeps all 16 earlier regression rasters byte-identical; physical panel
 evaluation remains separate.
+
+## Pastel landscape calibration
+
+The shared independent Skipper grid now has a bounded correction for
+high-key blue skies, lavender hills, rose cloud highlights and muted warm
+grass. It lifts the softer sky and cloud values toward the better Official
+rendered appearance and reduces excess red in moderate warm midtones,
+without modifying the six pigment anchors, selectors or neutral
+interpolation corridor. The reproducible
+`scripts/tune-skipper-pastel-landscape.py` generator uses only the preceding
+reviewed independent resource, changes 15,335 target nodes (5.85%) and limits
+channel changes to 20 codes.
+
+A scene with broad pastel clouds, visible blue sky and substantial warm
+grass uses the existing source-aware cool shadow recovery instead of the
+blue-free wicker shadow treatment, which caused isolated olive patches in
+this case. Balanced's simulated score increases 67.71 to 69.19
+(Official + vendor 71.03), blue sky error relative to Official decreases
+3.55 to 1.52 and source-relative grass colour error decreases 7.90 to 5.33.
+The bundled LUT remains independent, and physical-panel verification is
+separate. No private or third-party artwork or vendor data is distributed.
+
+- New reviewed SHA-256: `4fb5009fb17aa5bc848c6f5303691e073eb39c8c9c914da8b8017bc71a1887fe`

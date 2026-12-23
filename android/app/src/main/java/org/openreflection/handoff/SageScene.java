@@ -4,15 +4,18 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0;
+        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0;
         for(int y=top;y<bottom;y+=step){
             FrameTools.checkpoint(y);
             for(int x=left;x<right;x+=step){
                 int s=source[y*w+x],r=s>>16&255,g=s>>8&255,b=s&255,l=Quality.luma(s),span=Cartoon.spread(r,g,b);
                 total++;
                 if(l<40)dark++;
+                if(r-g>5&&b-g>3&&l>165&&l<249&&span<80)pinkCloud++;
+                if(b-r>10&&b-g>8&&l>115&&l<240&&span<125)blueSky++;
+                if(r-g>14&&g-b>-8&&g-b<30&&l>45&&l<151&&r-g<79)warmField++;
                 if(l<82)dim++;
                 if(l>=180)glint++;
                 if(l>=10&&l<82&&b-r>9&&b-g>6&&g-r>2&&span<76)navy++;
@@ -43,6 +46,9 @@ final class SageScene {
         // Copper and rose midtones under violet/gold illumination are
         // not blue-free wicker shadows. Avoid altering true night scenes.
         if(mauve*100L>=10L*total&&pink*100L>=10L*total&&violet*100L>=8L*total&&copper*100L>=12L*total&&gold*100L>=3L*total&&dark*100L<15L*total)return ROSE_LIGHT;
+        // Pastel skies over warm midtones should not inherit the
+        // blue-free wicker recovery. Preserve actual grass/foliage hues.
+        if(pinkCloud*100L>=20L*total&&blueSky*100L>=10L*total&&warmField*100L>=10L*total&&bright*100L>=25L*total&&dark*100L<=5L*total)return PASTEL_LANDSCAPE;
         if(pale*100L>=15L*total&&sage*100L>=20L*total&&bright*100L>=16L*total)return PALE_SAGE;
         return NONE;
     }
