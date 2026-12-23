@@ -213,4 +213,44 @@ void main(){
     });
   }
 
+  for(final code in ['en','nb','zh','hi','es','ar','fr','ja','vi']){
+    for(final guide in [
+      ('projects',"Browse large libraries","In Manage, search with words from the title and album in any order. Common Latin accents are optional (cafe matches Café). Hold a shortened album name to see the full name. In Manage or View all for Favourites or Sent, scroll down to reveal Back to top in the toolbar.",'Back to top'),
+      ('colours',"Skin, blush and pinks","The built-in Skipper calibration softens excessive red in skin and helps pink petals stay rose-coloured rather than orange-red. Profiles that use Skipper share this correction without a new profile or LUT. Imported LUT and My Calibration remain separate. The six-ink panel still cannot reproduce every vivid pink.",'Imported LUT'),
+    ]){
+      testWidgets('Current library and calibration help is searchable and readable (${code}/${guide.$1})',(tester)async{
+        viewport(tester,const Size(320,780),scale:1.8);
+        app.selectAppLanguage(code);mockSettings();
+        final language=app.currentLanguage;
+        expect(language.code,code);
+        final direction=language.rtl?TextDirection.rtl:TextDirection.ltr;
+        await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+          builder:(_,child)=>Directionality(textDirection:direction,child:child!),
+          home:const app.Workspace(null,null)));
+        await tester.pumpAndSettle();
+        await visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
+        final reads=calls.length;
+        expect(language.strings.containsKey(guide.$2),isTrue);
+        expect(language.strings.containsKey(guide.$3),isTrue);
+        final heading=app.tr(guide.$2),detail=app.tr(guide.$3);
+        expect(detail,contains(app.tr(guide.$4)));
+        await tester.enterText(find.byKey(const ValueKey('help-search')),heading);await tester.pumpAndSettle();
+        final result=find.byKey(ValueKey('help-guide-${guide.$1}'));
+        expect(result,findsOneWidget);
+        await visibleTap(tester,result);
+        final scroll=find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first;
+        final step=find.text(heading);
+        if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,180,scrollable:scroll,maxScrolls:100);
+        await tester.ensureVisible(step);await tester.pumpAndSettle();
+        expect(Directionality.of(tester.element(step)),direction);
+        final text=find.text(detail);
+        if(text.evaluate().isEmpty)await tester.scrollUntilVisible(text,180,scrollable:scroll,maxScrolls:100);
+        await tester.ensureVisible(text);await tester.pumpAndSettle();
+        expect(text,findsOneWidget);
+        expect(tester.takeException(),isNull);
+        expect(calls.length,reads);
+      });
+    }
+  }
+
 }
