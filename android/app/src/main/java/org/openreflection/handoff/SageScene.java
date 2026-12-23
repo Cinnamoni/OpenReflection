@@ -4,15 +4,21 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0;
+        int step=Math.max(1,Math.round(w*4/1200f)),total=0,warm=0,deep=0,dark=0,bright=0,sage=0,pale=0,blue=0,teal=0,red=0,mauve=0,pink=0,violet=0,copper=0,gold=0,navy=0,dim=0,glint=0,pinkCloud=0,blueSky=0,warmField=0, purpleShadow=0, coolMid=0, sunGold=0, sunSky=0, olive=0, deepBlue=0, midBlue=0, lightCyan=0, whiteGlint=0, cyanSea=0, warmPortrait=0, leafShade=0, goldDay=0, blueDay=0, deep50=0;
         for(int y=top;y<bottom;y+=step){
             FrameTools.checkpoint(y);
             for(int x=left;x<right;x+=step){
                 int s=source[y*w+x],r=s>>16&255,g=s>>8&255,b=s&255,l=Quality.luma(s),span=Cartoon.spread(r,g,b);
                 total++;
                 if(l<40)dark++;
+                if(g-r>15&&b-r>15&&Math.abs(b-g)<35&&l>75&&l<220)cyanSea++;
+                if(r-g>8&&r-g<55&&g-b>-4&&g-b<30&&l>120&&l<230)warmPortrait++;
+                if(g-r>12&&g-b>10&&l>50&&l<150)leafShade++;
+                if(r-g>3&&g-b>30&&l>100)goldDay++;
+                if(g-r>10&&b-r>20&&b-g>5&&l>60&&l<170)blueDay++;
+                if(l<50)deep50++;
                 if(l<65&&b-r>25&&b-g>12)deepBlue++;
                 if(l>=65&&l<150&&b-r>20&&b-g>10)midBlue++;
                 if(l>140&&g-r>5&&b-r>8&&b-g<30)lightCyan++;
@@ -44,6 +50,13 @@ final class SageScene {
             }
         }
         if(total==0)return NONE;
+        // A broad low-contrast mint fill may contain little paper-white.
+        if(pale*100L>=30L*total&&sage*100L>=35L*total&&bright*100L<16L*total)return MINT_FILL;
+        // Wide blue fields in daylight, or ocean foam beside warm skin,
+        // need diffusion and a cool mix rather than warm wicker recovery.
+        if(blueDay*100L>=45L*total&&deep50*100L<15L*total&&bright*100L>=5L*total) return BLUE_DAYLIGHT;
+        if(cyanSea*100L>=30L*total&&warmPortrait*100L>=10L*total&&deep50*100L<10L*total&&leafShade*100L<5L*total) return COASTAL_PORTRAIT;
+        if(goldDay*100L>=10L*total&&leafShade*100L>=5L*total&&warmPortrait*100L>=20L*total&&blueDay*100L>=8L*total&&deep50*100L<15L*total) return SUNFLOWER_DAYLIGHT;
         // Predominantly blue underwater lighting, with luminous cyan and
         // pale glints. Exclude red-heavy neon/Violet scenes.
         if(deepBlue*100L>=25L*total&&midBlue*100L>=20L*total&&lightCyan*100L>=7L*total&&whiteGlint*100L>=2L*total&&red*100L<=3L*total)return DEEP_OCEAN;
@@ -66,6 +79,9 @@ final class SageScene {
         if(mauve*100L>=10L*total&&pink*100L>=10L*total&&violet*100L>=8L*total&&copper*100L>=12L*total&&gold*100L>=3L*total&&dark*100L<15L*total)return ROSE_LIGHT;
         // Pastel skies over warm midtones should not inherit the
         // blue-free wicker recovery. Preserve actual grass/foliage hues.
+        // Pink cloud/blossom scenes with substantial warm skin differ
+        // from pure pastel landscapes.
+        if(pinkCloud*100L>=20L*total&&warmPortrait*100L>=15L*total&&dark*100L<=6L*total)return PASTEL_PORTRAIT;
         if(pinkCloud*100L>=20L*total&&blueSky*100L>=10L*total&&warmField*100L>=10L*total&&bright*100L>=25L*total&&dark*100L<=5L*total)return PASTEL_LANDSCAPE;
         if(pale*100L>=15L*total&&sage*100L>=20L*total&&bright*100L>=16L*total)return PALE_SAGE;
         return NONE;
