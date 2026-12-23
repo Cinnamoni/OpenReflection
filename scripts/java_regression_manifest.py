@@ -96,3 +96,42 @@ BASELINE_TASKS = [
   "WarmGoldCheck",
   "WireCheck"
 ]
+
+# The original tasks above remain required. Independent groups below collectively
+# execute every original case; the runner checks that all groups are scheduled.
+SPLIT_TASKS = {
+    "SageSceneCheck.lavenderFamilyChecks": [
+        "SageSceneCheck.lavenderFamilyChecksSmall",
+        "SageSceneCheck.lavenderFamilyChecksLarge"
+    ],
+    "SageSceneCheck.firelightFamilyChecks": [
+        "SageSceneCheck.firelightFamilyChecksSmall",
+        "SageSceneCheck.firelightFamilyChecksLarge"
+    ],
+    "SageSceneCheck.oliveCharcoalChecks": [
+        "SageSceneCheck.oliveCharcoalChecksSmall",
+        "SageSceneCheck.oliveCharcoalChecksLarge"
+    ],
+    "SageSceneCheck.amberCharcoalChecks": [
+        "SageSceneCheck.amberCharcoalChecksSmall",
+        "SageSceneCheck.amberCharcoalChecksLarge"
+    ],
+    "SageSceneCheck.sceneChecks": [
+        "SageSceneCheck.sceneClassificationSmall",
+        "SageSceneCheck.sceneClassificationLarge",
+        "SageSceneCheck.sceneRenderChecks"
+    ],
+    "SpectraLooksCheck": [
+        "SpectraLooksCheck.metadataChecks",
+        "SpectraLooksCheck.render0",
+        "SpectraLooksCheck.render1",
+        "SpectraLooksCheck.render2",
+        "SpectraLooksCheck.render3"
+    ],
+    "RegionalRampCheck": [
+        "RegionalRampCheck.shade40186a",
+        "RegionalRampCheck.shade15435d",
+        "RegionalRampCheck.shade753045",
+        "RegionalRampCheck.shade996adc"
+    ]
+}

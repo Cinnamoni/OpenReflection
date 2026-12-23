@@ -6,7 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 from time import monotonic
-from java_regression_manifest import BASELINE_TASKS
+from java_regression_manifest import BASELINE_TASKS, SPLIT_TASKS
 
 started = monotonic()
 classpath, package, *files = sys.argv[1:]
@@ -29,16 +29,17 @@ elif subprocess.run(java + fast_flags + ["-version"], capture_output=True).retur
     fast_flags = []
 classpath_args = ["-cp", classpath]
 tests = [Path(path).stem for path in files]
-sage = "SageSceneCheck"
-groups = subprocess.check_output(java + classpath_args + [package + "." + sage, "--list"], text=True).split()
-if not groups or len(groups) != len(set(groups)):
-    sys.exit("Invalid scene test groups")
-
-# Start the expensive checks first so shorter checks fill idle slots.
-tests.remove(sage)
-tests.remove("NightLanternCheck")
-tasks = [("NightLanternCheck",)] + [(sage, group) for group in reversed(groups)]
-tasks.extend((name,) for name in tests)
+# Grouped checks expose their independent cases; other checks keep a single task.
+grouped = {"SageSceneCheck", "SpectraLooksCheck", "RegionalRampCheck"}
+tasks = []
+for name in tests:
+    if name in grouped:
+        groups = subprocess.check_output(java + classpath_args + [package + "." + name, "--list"], text=True).split()
+        if not groups or len(groups) != len(set(groups)):
+            sys.exit("Invalid Java test groups: " + name)
+        tasks.extend((name, group) for group in groups)
+    else:
+        tasks.append((name,))
 
 # Historical task durations, rounded to seconds from PR #147.
 # Start long tasks first; new checks receive a modest default.
@@ -189,7 +190,27 @@ fast_historical = {
     "UploadSessionCheck": 0.3,
     "VisionCheck": 0.2,
     "WarmGoldCheck": 5.7,
-    "WireCheck": 0.6
+    "WireCheck": 0.6,
+    "SageSceneCheck.lavenderFamilyChecksSmall": 3.8,
+    "SageSceneCheck.lavenderFamilyChecksLarge": 3.8,
+    "SageSceneCheck.firelightFamilyChecksSmall": 4,
+    "SageSceneCheck.firelightFamilyChecksLarge": 4,
+    "SageSceneCheck.oliveCharcoalChecksSmall": 4.7,
+    "SageSceneCheck.oliveCharcoalChecksLarge": 4.7,
+    "SageSceneCheck.amberCharcoalChecksSmall": 4.8,
+    "SageSceneCheck.amberCharcoalChecksLarge": 4.8,
+    "SageSceneCheck.sceneClassificationSmall": 5,
+    "SageSceneCheck.sceneClassificationLarge": 5,
+    "SageSceneCheck.sceneRenderChecks": 7,
+    "SpectraLooksCheck.metadataChecks": 3.5,
+    "SpectraLooksCheck.render0": 3.5,
+    "SpectraLooksCheck.render1": 3.5,
+    "SpectraLooksCheck.render2": 3.5,
+    "SpectraLooksCheck.render3": 3.5,
+    "RegionalRampCheck.shade40186a": 3.3,
+    "RegionalRampCheck.shade15435d": 3.3,
+    "RegionalRampCheck.shade753045": 3.3,
+    "RegionalRampCheck.shade996adc": 3.3
 }
 
 def cost(task):
@@ -201,7 +222,8 @@ def cost(task):
 tasks.sort(key=lambda task: (-cost(task), task))
 if len(set(tasks)) != len(tasks):
     sys.exit("Duplicate Java test tasks")
-missing = set(BASELINE_TASKS) - {".".join(task) for task in tasks}
+required = {part for name in BASELINE_TASKS for part in SPLIT_TASKS.get(name, [name])}
+missing = required - {".".join(task) for task in tasks}
 if missing:
     sys.exit("Missing original Java regression tasks: " + ", ".join(sorted(missing)))
 partitions = [[] for _ in range(shard_count)]

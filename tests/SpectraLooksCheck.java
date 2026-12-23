@@ -1,8 +1,7 @@
 package org.openreflection.handoff;
 import java.util.*;
 class SpectraLooksCheck {
- public static void main(String[] args)throws Exception{
-  Panel[] slots=OpenInk.tables(null);
+ private static void metadataChecks(Panel[] slots){
   assert SpectraLooks.slot(24)==7&&SpectraLooks.slot(23)==6;
   for(int id:new int[]{1,16,32,33,34,36,37,38})assert SpectraLooks.slot(id)==SpectraLooks.slot(Skipper.ID);
   assert SpectraLooks.slot(39)==slots.length+7;
@@ -19,9 +18,6 @@ class SpectraLooksCheck {
    if(rgb==0x00ffff||rgb==0xff00ff)assert mapped!=base;
   }
   Set<Integer> fingerprints=new HashSet<>();
-  int[] input=new int[19200];
-  for(int i=0;i<input.length;i++)input[i]=0xff000000|(i*10667&0xffffff);
-  int runs=0;
   for(int i=0;i<slots.length;i++){
    Panel p=slots[i];
    if(p==null)continue;
@@ -33,6 +29,17 @@ class SpectraLooksCheck {
     hash=31*hash+p.mapped(c);
    }
    assert fingerprints.add(hash);
+  }
+  System.out.println(fingerprints.size()+" different LUTs passed");
+ }
+ private static void renderChecks(Panel[] slots,int part)throws Exception{
+  int[] input=new int[19200];
+  for(int i=0;i<input.length;i++)input[i]=0xff000000|(i*10667&0xffffff);
+  int runs=0;
+  for(int i=0;i<slots.length;i++){
+   if(part>=0&&i%4!=part)continue;
+   Panel p=slots[i];
+   if(p==null)continue;
    Look v=new Look();Look.frameDefault(v,false);v.selectTable(i);
    Look restored=new Look();Look.restore(restored,Look.encodeLook(v),slots);
    assert restored.selectedTable(slots)==p;
@@ -56,6 +63,17 @@ class SpectraLooksCheck {
     runs++;
    }
   }
-  System.out.println(fingerprints.size()+" different LUTs and "+runs+" manual single-pass comparisons passed");
+  System.out.println(runs+" manual single-pass comparisons passed");
+ }
+ public static void main(String[] args)throws Exception{
+  if(args.length==1&&args[0].equals("--list")){
+   System.out.println("metadataChecks render0 render1 render2 render3");return;
+  }
+  Panel[] slots=OpenInk.tables(null);
+  if(args.length==0){metadataChecks(slots);renderChecks(slots,-1);return;}
+  if(args.length!=1)throw new IllegalArgumentException("Expected one test group");
+  if(args[0].equals("metadataChecks"))metadataChecks(slots);
+  else if(args[0].matches("render[0-3]"))renderChecks(slots,args[0].charAt(6)-'0');
+  else throw new IllegalArgumentException("Unknown test group "+args[0]);
  }
 }
