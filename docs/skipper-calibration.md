@@ -535,3 +535,33 @@ coverage is retained. Blue-snow green dots fall 161,944 → 105,019.
 These are software proof measurements, not physical panel readings.
 
 All 45 preceding full-resolution native raster hashes are identical.
+
+### Rainy hydrangea violet/cyan mixture refinement
+
+A new gated scene requires substantial saturated cyan foliage, navy
+shadows, violet petals and pale pink highlights. Separate smooth
+source-referred target masks protect navy shadows and rebalance
+violet and cyan without globally changing the independently
+calibrated table. The existing calibrated cyan-only mixture is
+reused; a bounded violet-only variant of Neon Fidelity is applied
+to blue-led violet petals, with an additional luminance gate
+that avoids introducing paper-white dots in deep shadows.
+The ordinary Neon modes still use their original confidence mask.
+
+A full-scene violet correction made pale pinks too gray and reduced
+the composite score; the narrow, 40% mixed-violet correction was
+the better compromise. Native proof composite64.29 → 65.76
+(Official65.74); smoothness69.67 → 69.55 (Official69.54).
+In source-luma <65 shadows, white dots fall 47 → 0, green dots
+27,269 → 18,677. Approximate block-average CIELAB hue errors,
+using 16×16 source and proof RGB averages with source L remapped
+to the panel range and 0.7 chroma scaling, are violet 24.0° → 13.0°
+(Official19.4°), pink 25.7° → 17.2° (Official27.4°), and cyan
+23.3° → 9.8° (Official14.1°). Spectra 6 still has a limited gamut;
+these are software estimates rather than measured panel output.
+
+The shared independent LUT is unchanged because this adaptive
+per-pixel mixture improves hue alignment while keeping prior
+proofs intact.
+
+All 46 preceding full-resolution native raster hashes are identical.
