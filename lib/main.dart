@@ -597,7 +597,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     WidgetsBinding.instance.addObserver(this);
     final life=WidgetsBinding.instance.lifecycleState;
     foreground=life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached;
-    flight=AnimationController(vsync:this,duration:StartupMosaicTimeline.duration)
+    flight=AnimationController(vsync:this,duration:StartupCrystalCue.duration)
       ..addStatusListener((status){if(status==AnimationStatus.completed)finishLaunch();});
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(mounted)unawaited(claimLaunch());
@@ -1308,19 +1308,19 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         return page;
       }
       return Stack(fit:StackFit.expand,children:[
-        ExcludeSemantics(child:page),
-        Semantics(key:const ValueKey('startup-flight'),label:tr('Skip'),button:true,
-          onTap:finishLaunch,excludeSemantics:true,child:GestureDetector(
-          behavior:HitTestBehavior.opaque,onTap:finishLaunch,
+        page,
+        Positioned.fill(child:IgnorePointer(child:ExcludeSemantics(
           child:FadeTransition(opacity:flight.drive(CurveTween(curve:
-            const Interval(.93,1,curve:Curves.easeInOut))).drive(Tween<double>(begin:1,end:0)),
-            child:ColoredBox(color:const Color(0xff0b0b0e),
-              child:Stack(fit:StackFit.expand,children:[
-                RepaintBoundary(child:CustomPaint(painter:_CrystalFlight(flight))),
-                Align(alignment:Alignment.bottomCenter,child:SafeArea(child:Padding(
-                  padding:const EdgeInsets.only(bottom:20),
-                  child:Text(tr('Skip'),style:const TextStyle(fontSize:14,color:Color(0xffa79caf)))))),
-              ]))))),
+            const Interval(.60,1,curve:Curves.easeInOut))).drive(Tween<double>(begin:1,end:0)),
+            child:DecoratedBox(decoration:const BoxDecoration(gradient:RadialGradient(
+              radius:.72,colors:[Color(0xc7202b40),Color(0x66334158),Colors.transparent])),
+              child:RepaintBoundary(child:CustomPaint(painter:_CrystalFlight(flight)))))))),
+        Align(alignment:Alignment.bottomCenter,child:SafeArea(child:Padding(
+          padding:const EdgeInsets.only(bottom:12),
+          child:TextButton(key:const ValueKey('startup-flight'),onPressed:finishLaunch,
+            style:TextButton.styleFrom(foregroundColor:const Color(0xffe9f5ff),
+              backgroundColor:const Color(0xaf202b40)),
+            child:Text(tr('Skip')))))),
       ]);
     }));
   Widget studioBody(BuildContext context){

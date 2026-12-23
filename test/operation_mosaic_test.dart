@@ -135,7 +135,8 @@ void main() {
     await tester.pump();
     await pumpMotion(tester, 225);
     expect(tiles.tiles, 0);
-    expect(painter<app.MosaicFlightPainter>(tester).flying, greaterThan(0));
+    expect(painter<app.MosaicFlightPainter>(tester).flying,
+        inInclusiveRange(1, 4));
     await pumpMotion(tester, 1050);
     expect(tiles.tiles, 99);
     expect(tiles.revealMillis, lessThan(0));
@@ -144,7 +145,7 @@ void main() {
     await tester.pump();
     await pumpMotion(tester, 670);
     expect(tiles.tiles, 100);
-    expect(tiles.revealMillis, inExclusiveRange(0, 924));
+    expect(tiles.revealMillis, inExclusiveRange(0, app.MosaicPlan.flipEnd));
     await pumpMotion(tester, 2500);
     expect(finished, 1);
 

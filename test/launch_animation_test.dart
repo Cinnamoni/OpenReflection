@@ -130,22 +130,26 @@ void main() {
     expect(gaps.length, greaterThan(8));
     expect(nonAdjacent, greaterThan(60));
   });
-  testWidgets('Cold launch stays visible through fly in, hover and landing',
+  test('The startup crystal glints once and hands off within one second', () {
+    expect(app.StartupCrystalCue.duration.inMilliseconds, lessThan(1000));
+    expect(app.StartupCrystalCue.edgeLight(0), 0);
+    expect(app.StartupCrystalCue.edgeLight(.62), closeTo(1, .001));
+    expect(app.StartupCrystalCue.edgeLight(1), closeTo(0, .001));
+    expect(app.StartupCrystalCue.wordmarkOpacity(.2), 0);
+    expect(app.StartupCrystalCue.wordmarkOpacity(.55), 1);
+  });
+
+  testWidgets('Cold launch reveals the logo without blocking Home',
       (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpWidget(root());
     await tester.pump();
     expect(claims, 1);
     expect(flight, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 380));
     expect(flight, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 1000));
-    expect(flight, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 850));
-    expect(flight, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 1100));
-    expect(flight, findsOneWidget);
-    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('Choose photo').hitTestable(), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 550));
     await tester.pumpAndSettle();
     expect(flight, findsNothing);
     expect(find.byKey(const ValueKey('home-dashboard')), findsOneWidget);

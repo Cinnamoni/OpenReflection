@@ -698,11 +698,16 @@ class _ReviewState extends State<Review>
                   artwork: artwork(),
                   spotlight: locked && !done,
                   animateSpotlight: animate,
-                  frameLight: OperationFrameEffect(
+                  frameLight: NeonFrame(
                       key: ValueKey('transfer-frame-effect-$attempt'),
-                      percent: percent,
                       active: locked || celebrating,
-                      complete: done, lightweight: conserve,
+                      complete: done,
+                      animate: foreground && _operationArtworkEnabled(context) &&
+                          TickerMode.of(context),
+                      waitingForTap: phase == TransferPhase.tap,
+                      showTrail: phase == TransferPhase.sending ||
+                          phase == TransferPhase.confirming,
+                      lightweight: conserve,
                       onFinish: () {
                         if (mounted && celebrating) setState(() => celebrating = false);
                       }),

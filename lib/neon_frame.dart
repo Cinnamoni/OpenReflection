@@ -3,10 +3,11 @@ part of 'main.dart';
 /// Decorative only. Neither progress reports nor changes in the work stage
 /// drive this clock. The separate progress bar still shows confirmed work.
 class NeonFrame extends StatefulWidget {
-  final bool active, complete, animate, lightweight;
+  final bool active, complete, animate, lightweight, waitingForTap, showTrail;
   final VoidCallback onFinish;
   const NeonFrame({super.key, this.active = true, required this.complete,
-      required this.animate, required this.lightweight, required this.onFinish});
+      required this.animate, required this.lightweight, required this.onFinish,
+      this.waitingForTap = false, this.showTrail = true});
 
   @override
   State<NeonFrame> createState() => _NeonFrameState();
@@ -83,7 +84,8 @@ class _NeonFrameState extends State<NeonFrame> with SingleTickerProviderStateMix
         child: IgnorePointer(child: RepaintBoundary(child: CustomPaint(
             willChange: widget.animate,
             painter: NeonFramePainter._(clock, geometry, accepted,
-                widget.animate, widget.lightweight, highContrast)))));
+                widget.animate, widget.lightweight, highContrast,
+                widget.waitingForTap, widget.showTrail)))));
   }
 }
 
@@ -101,8 +103,8 @@ class _NeonGeometry {
     metric = path.computeMetrics().first;
     glow = const LinearGradient(
       begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: [Color(0xff6ffaff), Color(0xff638cff), Color(0xffbd80ff),
-        Color(0xffff87cf), Color(0xff83eaff)],
+      colors: [Color(0xffeff9ff), Color(0xffbdefff), Color(0xff99b9ed),
+        Color(0xffedf1ff)],
     ).createShader(rect);
   }
 
@@ -112,20 +114,22 @@ class _NeonGeometry {
 
 class NeonFramePainter extends CustomPainter {
   static const spill = 18.0;
-  static const duration = Duration(milliseconds: 1800);
+  static const duration = Duration(milliseconds: 1050);
   static const _lapMicros = 3200000;
   final ValueNotifier<Duration> _clock;
   final _NeonGeometry _geometry;
   final Duration? _accepted;
   final bool _animate, _lightweight, _contrast;
+  final bool waitingForTap, showsTrail;
   NeonFramePainter._(this._clock, this._geometry, this._accepted,
-      this._animate, this._lightweight, this._contrast) : super(repaint: _clock);
+      this._animate, this._lightweight, this._contrast,
+      this.waitingForTap, this.showsTrail) : super(repaint: _clock);
 
   double get phase => (_clock.value.inMicroseconds % _lapMicros) / _lapMicros;
   double get _ms => _accepted == null ? 0 :
       (_clock.value - _accepted!).inMicroseconds / 1000;
-  double get glow => Curves.easeOut.transform((_ms / 300).clamp(0.0, 1.0).toDouble()) *
-      (1 - Curves.easeInOut.transform(((_ms - 720) / 1080).clamp(0.0, 1.0).toDouble()));
+  double get glow => Curves.easeOut.transform((_ms / 220).clamp(0.0, 1.0).toDouble()) *
+      (1 - Curves.easeInOut.transform(((_ms - 350) / 700).clamp(0.0, 1.0).toDouble()));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -144,26 +148,43 @@ class NeonFramePainter extends CustomPainter {
         stroke(shader, 10, .17 * strength);
         stroke(shader, 5, .36 * strength);
       }
-      stroke(shader, _contrast ? 4 : 2.8, strength);
+      stroke(shader, _contrast ? 3 : 1.7, strength);
     }
 
     if (!_animate) {
-      stroke(_geometry.glow, 2.5, 1);
+      stroke(_geometry.glow, 1.5, .85);
       return;
     }
+    if (_accepted == null) {
+      stroke(_geometry.glow, 1, .38);
+      if (waitingForTap) {
+        // Match the corner shown by the NFC guide; this is a cue, not
+        // a measurement of the physical antenna's location.
+        final corner = Offset(size.width - spill - 8, spill + 8);
+        final wave = (_clock.value.inMicroseconds % 1750000) / 1750000;
+        final breathe = .5 - .5 * math.cos(wave * 2 * math.pi);
+        if (!_contrast) {
+          canvas.drawCircle(corner, 6 + 3 * breathe, Paint()
+              ..color = const Color(0xffbdefff).withOpacity(.12 + .13 * breathe));
+        }
+        canvas.drawCircle(corner, 2 + breathe, Paint()
+            ..color = const Color(0xffeffaff).withOpacity(.72 + .28 * breathe));
+        return;
+      }
+    }
     final blend = glow;
-    final trail = 1 - Curves.easeInOut.transform((_ms / 350).clamp(0.0, 1.0).toDouble());
-    if (trail > 0) {
+    final trail = 1 - Curves.easeInOut.transform((_ms / 180).clamp(0.0, 1.0).toDouble());
+    if (showsTrail && trail > 0) {
       // Travel by arc length, not polar angle. Both ends move at constant
       // speed through the rounded corners and across the path seam.
       final tip = _geometry.at(phase);
-      final start = (_geometry.at(phase - .34) - center).direction;
+      final start = (_geometry.at(phase - .21) - center).direction;
       final span = ((tip - center).direction - start) % (math.pi * 2);
       final end = span / (math.pi * 2);
       final shader = SweepGradient(
-        colors: const [Color(0x00ff66c4), Color(0xaaff66c4), Color(0xffac68ff),
-            Color(0xff477cff), Color(0xff44edff), Color(0xffefffff),
-            Color(0x0044edff), Color(0x00ff66c4)],
+        colors: const [Color(0x0091ceff), Color(0x3391ceff), Color(0x669fcaff),
+            Color(0xff99d9f8), Color(0xffbdefff), Color(0xfff3fcff),
+            Color(0x00bdefff), Color(0x0091ceff)],
         stops: [0, end * .23, end * .46, end * .72, end * .94, end,
             end + .004, 1],
         transform: GradientRotation(start),
@@ -184,5 +205,6 @@ class NeonFramePainter extends CustomPainter {
   bool shouldRepaint(NeonFramePainter old) =>
       _clock != old._clock || _accepted != old._accepted ||
       _animate != old._animate || _lightweight != old._lightweight ||
-      _contrast != old._contrast;
+      _contrast != old._contrast || waitingForTap != old.waitingForTap ||
+      showsTrail != old.showsTrail;
 }
