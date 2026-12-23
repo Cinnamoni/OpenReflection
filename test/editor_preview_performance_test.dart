@@ -59,7 +59,8 @@ void main() {
     expect(editor.texture,45);
     expect(editor.ready,true);
     expect(renders,before);
-    await editor.saveProject(flush:true);
+    await tester.pump(const Duration(milliseconds:400));
+    await tester.pumpAndSettle();
     expect(encoded,contains(100));
     expect(encoded,isNot(contains(99)));
     final draftCount=draftWidths.length;
