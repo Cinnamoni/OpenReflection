@@ -511,3 +511,27 @@ pigment increases 107,514 → 114,641 while the red coverage falls
 physical panel reading.
 
 All 44 preceding full-resolution native raster hashes are identical.
+
+### High-key snow watercolor texture recovery
+
+The snow-watercolor scene gate requires broad muted blue, near-neutral
+paper, pale warm sunlight and very little darkness. It bypasses
+Anime preparation for this texture-heavy scene, using standard
+preparation and serpentine Floyd–Steinberg without the green screen.
+The feathered source-based blue target correction restores cold
+shadows and preserves the yellow sun. A bounded local luminance
+residual from the original four-neighbour samples recovers small
+brush and paper texture rather than merely adding random noise.
+The shared independently calibrated LUT is unchanged.
+
+Native proof composite 71.24 → 71.97 (Official 71.69); smoothness
+72.96 → 72.09 (Official 71.94), reflecting the intentional recovery of
+source texture. In a 400×250 sky crop, local luminance-detail RMS
+(Gaussian sigma 2 minus sigma 15) is 3.318 in the source, 1.487 in
+the old proof, 3.114 in the corrected proof and 2.896 in Official.
+Dark source luma <65 contains 116 → 7 white dots. Warm chromatic
+dark shadows use 1,535 → 915 blue dots, while cold shadow blue
+coverage is retained. Blue-snow green dots fall 161,944 → 105,019.
+These are software proof measurements, not physical panel readings.
+
+All 45 preceding full-resolution native raster hashes are identical.
