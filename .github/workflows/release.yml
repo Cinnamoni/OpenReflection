@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1]
+        shard: [0, 1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -33,7 +33,7 @@ jobs:
           java-version: '17'
       - run: bash scripts/test-java.sh
         env:
-          JAVA_TEST_SHARD_COUNT: '2'
+          JAVA_TEST_SHARD_COUNT: '4'
           JAVA_TEST_SHARD_INDEX: ${{ matrix.shard }}
 
   # Keep the existing required check and release dependency stable.
