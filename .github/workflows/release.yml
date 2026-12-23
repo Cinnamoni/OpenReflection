@@ -44,7 +44,9 @@ jobs:
           java-version: '17'
       - id: java_key
         if: steps.plan.outputs.active == 'true'
-        run: echo "fingerprint=$(python3 scripts/java_ci.py --fingerprint)" >> "$GITHUB_OUTPUT"
+        run: |
+          fingerprint=$(python3 scripts/java_ci.py --fingerprint)
+          echo "fingerprint=$fingerprint" >> "$GITHUB_OUTPUT"
       - id: java_classes
         name: Restore verified Java test classes
         if: steps.plan.outputs.active == 'true'

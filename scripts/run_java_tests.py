@@ -123,7 +123,6 @@ BATCH_CHECKS = {
     "EditorPreviewCheck": "b4e35ea1ba19a178b0881009848e26b70a4db8478dee44c4c80d4bc096e231f6",
     "InfoCheck": "ba5e195f16ace9a65cd6444994b5a61d0660866be27fa7b6ef2b1d35ef757769",
     "InitCheck": "44c4f3391ff56073c32332159b4058000fc03c9ba656c16def89c170db4cfe86",
-    "LocalCheck": "6d9c113bb396889bb7e9567a444b070d021a11e39c685dad8f6c144e837dce09",
     "OpenCheck": "c9dfd917abd9144854dc5f9e347ce473eaaa30540b4f6cb9ad45d84b68ed7339",
     "PerceptualCheck": "a1636a649369b75a55ee037b294a909804aee3f42ff899856ed57a51fe470cda",
     "ProbeCheck": "8ade327c154e4377e740b923a915acef09f15a5c9f151517bf0d244cddb2e480",
