@@ -285,7 +285,7 @@ final class SageScene {
         // Warm-gold material, deep charcoal and complementary cool shadows.
         if(amberPortraitDark*100L>=55L*total&&amberPortraitCharcoal*100L>=35L*total&&
             amberPortraitRed*100L>=20L*total&&warmGold*100L>=8L*total&&nightNavy*100L>=7L*total&&
-            amberPortraitBright*100L<10L*total&&nightGreen*100L<3L*total)return AMBER_CHARCOAL;
+            nightNavy*100L<30L*total&&amberPortraitBright*100L<10L*total&&nightGreen*100L<3L*total)return AMBER_CHARCOAL;
         // Pale cool silver, warm skin, and substantial dark neutral material.
         if(silverPalette*1000L>=55L*total&&paleNeutral*100L>=18L*total&&
             amberPortraitWarm*100L>=20L*total&&amberPortraitDark*100L>=10L*total&&

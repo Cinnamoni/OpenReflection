@@ -5,15 +5,49 @@ out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 pkg=org.openreflection.handoff
 src=android/app/src/main/java
-tests=(ReviewShareFileCheck SavedPanelPreviewCheck ProjectIndexCheck LaunchAnimationGateCheck UpdatePolicyCheck SerpentineCheck SmartImageCheck PrismCheck SaturationCheck InstalledTableCheck InkThreeCheck Check UploadSessionCheck TapCheck ReplyCheck InitCheck OpenCheck InfoCheck ProgressCheck SpeedCheck ProbeCheck PhotoCheck WireCheck PanelCheck CalibrationCheck OnceCheck DawnCheck AllTablesCheck SpectraLooksCheck DerivativeTableCheck RegionalCheck RegionalMixtureCheck SkipperAnimeCheck SkipperTextureCheck SkipperHybridCheck NeutralShadowCheck NeonGamutCheck DualNeonCheck MutedDaylightCheck DiffusedLightCheck SageSceneCheck PastelGamutCheck ExperimentalDitherCheck AutoArtifactsCheck AutoScoreMemoCheck RegionalRampCheck OrderedCheck InkCoverageCheck ScreenCheck GeometryCheck PrintCheck ExtraCheck PerceptualCheck SmoothCheck AnimeRegionalCheck VisionCheck LocalCheck FinderCheck CalibrationV2Check CameraLuminanceCheck CameraLutCheck SkipperCheck PerformanceCheck PreviewSchedulerCheck EditorPreviewCheck DeferredTableCheck PreviewMemoCheck RenderingBench)
-files=()
-tests+=(SavedThumbnailQueueCheck PixelCheck NightLanternCheck PortraitPaletteCheck)
-for test in "${tests[@]}"; do files+=("tests/$test.java"); done
-files+=(tests/LocalEditsReference.java)
-TIMEFORMAT="[java-ci] compile: %3R s"
-time java -m jdk.compiler/com.sun.tools.javac.Main -sourcepath "$src" -d "$out" "${files[@]}"
-for test in "${tests[@]}"; do
-  TIMEFORMAT="[java-ci] $test: %3R s"
-  time java -ea -cp "$out:android/app/src/main/resources" "$pkg.$test"
+# Auto-discover new tests/<Name>Check.java entry points. Helpers should
+# use another suffix. These files were unregistered on main at 3791157.
+# Remove individual names as their legacy assumptions are reviewed.
+unregistered=(
+  AdvancedCheck
+  CartoonCheck
+  ChoiceOrderCheck
+  DefaultCheck
+  EditorTabsCheck
+  FullCheck
+  GuideCheck
+  KuwaharaCheck
+  LabCheck
+  LookCheck
+  NightCheck
+  OrchidCheck
+  OrchidVioletCheck
+  PaperCheck
+  PickerCheck
+  PreviewCheck
+  ProfileCheck
+  PureCheck
+  QualityCheck
+  ReaderCheck
+  RecoveryCheck
+  RenderCheck
+  ResetCheck
+  SceneCheck
+  SpectraRangeCheck
+  StateCheck
+  StudioCheck
+  StudioNavCheck
+  TetrahedralCheck
+  TextureCheck
+  UltraCheck
+  VividCheck
+)
+files=(tests/RenderingBench.java)
+for file in tests/*Check.java; do
+  name=${file##*/}
+  if [[ " ${unregistered[*]} " == *" ${name%.java} "* ]]; then continue; fi
+  files+=("$file")
 done
-
+TIMEFORMAT="[java-ci] compile: %3R s"
+time java -m jdk.compiler/com.sun.tools.javac.Main -sourcepath "$src" -d "$out" "${files[@]}" tests/LocalEditsReference.java
+python3 scripts/run_java_tests.py "$out:android/app/src/main/resources" "$pkg" "${files[@]}"
