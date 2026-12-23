@@ -201,6 +201,20 @@ final class SkipperHybrid {
                 float f=36*field;
                 mapped[i]=Ultra.rgb(Render.clip(Math.round(R+f)),Render.clip(Math.round(G+f)),Render.clip(Math.round(B-f)));
             }
+            // Bright sandstone and peach clouds: retain warm highlights,
+            // separate mauve middle tones, and recover source-referred cool
+            // shadow colour without shifting the bright blue sky.
+            if(sageScene==SageScene.DESERT_LIGHT){
+                int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,t=mapped[i];
+                int R=t>>16&255,G=t>>8&255,B=t&255;
+                float y=Quality.luma(c),power=strength/100f;
+                float gold=ramp((r-g-4)/18f)*ramp((g-b-6)/18f)*ramp((y-133)/26f)*ramp((255-y)/15f)*power;
+                float mauve=ramp((r-g-4)/14f)*ramp((b-g-2)/14f)*ramp((y-60)/25f)*ramp((200-y)/30f)*power;
+                float dark=ramp((y-3)/16f)*ramp((100-y)/28f)*ramp((b-r-4)/16f)*ramp((b-g+1)/12f)*ramp((r-g+8)/12f)*power;
+                float teal=ramp((g-r-5)/14f)*ramp((b-r-7)/18f)*ramp((y-12)/20f)*ramp((95-y)/22f)*power;
+                float f=3*gold,v=12*mauve,d=8*dark,z=10*teal;
+                mapped[i]=Ultra.rgb(Render.clip(Math.round(R+f-.2f*v-.4f*d+.2f*z)),Render.clip(Math.round(G+f-.4f*v-1.5f*d-z)),Render.clip(Math.round(B+2*f+2*v-.4f*d+1.5f*z)));
+            }
             // Small, hue-limited correction toward turquoise in medium
             // blue-green water; avoid changing foam and warm skin.
             if(sageScene==SageScene.COASTAL_PORTRAIT){
@@ -271,7 +285,7 @@ final class SkipperHybrid {
                 GuardedShadowRecovery.portraitScene(source,w)))
             GuardedShadowRecovery.correctSkin(source,mapped,w,scene,strength);
         boolean[] protect=shadowInterior(source,w);
-        if(sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE){
+        if(sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.DESERT_LIGHT){
             // Saturated dark water is not a white glint. Keep genuine
             // highlights or their immediate neighbourhood eligible.
             for(int y=1;y<h-1;y++){
@@ -378,7 +392,7 @@ final class SkipperHybrid {
             if(!mutedDaylight&&(sageScene==SageScene.NONE||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.NAVY_DUSK||sageScene==SageScene.PASTEL_LANDSCAPE))new RegionalMixture(mapped,mapped,w,cutoff,panel,false,0,true)
                 .screen(pixels,raw,strength,cutoff,allowance,protect);
             // Keep cool and neutral garment shadows out of the warm blue-free mix.
-            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BLOSSOM_GARDEN||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE)?1:scene;
+            float shadowScene=mutedDaylight||diffusedLight||(sageScene==SageScene.WARM_LIGHT||sageScene==SageScene.CHARCOAL||sageScene==SageScene.MIXED_LIGHT||sageScene==SageScene.ROSE_LIGHT||sageScene==SageScene.PASTEL_LANDSCAPE||sageScene==SageScene.STARLIGHT||sageScene==SageScene.GOLDEN_CITY||sageScene==SageScene.DEEP_OCEAN||sageScene==SageScene.BLUE_DAYLIGHT||sageScene==SageScene.COASTAL_PORTRAIT||sageScene==SageScene.SUNFLOWER_DAYLIGHT||sageScene==SageScene.PASTEL_PORTRAIT||sageScene==SageScene.FIRE_DUSK||sageScene==SageScene.AUTUMN_BLUE||sageScene==SageScene.WARM_FABRIC||sageScene==SageScene.CRIMSON_SPACE||sageScene==SageScene.BLOSSOM_GARDEN||sageScene==SageScene.BACKLIT_ARMOUR||sageScene==SageScene.WILDFLOWER_FOREST||sageScene==SageScene.COOL_SUNRISE||sageScene==SageScene.SOLAR_EMBERS||sageScene==SageScene.SNOW_WATERCOLOR||sageScene==SageScene.RAIN_HYDRANGEA||sageScene==SageScene.MUTED_ARMOUR||sageScene==SageScene.CEL_GREEN_LANDSCAPE||sageScene==SageScene.DESERT_LIGHT)?1:scene;
             GuardedShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene,builtInSkipper&&mode!=STRONGER);
             NeutralShadowRecovery.apply(source,mapped,pixels,raw,w,panel,shadowScene);
         }

@@ -613,3 +613,25 @@ In selected flat patches, four-pixel integrated luma residual RMS falls
 band RMS 0.85 → 0.68, versus 3.76 for Official/Skipper. No paper-white
 dots were introduced in source luminance <64 shadows. These are
 software proof estimates, not physical panel measurements.
+
+### Sunlit sandstone and peach cloud scenes
+
+High-key warm stone and peach clouds over blue sky require separate
+handling of cool teal and mauve shadows. The source-referred gate
+requires substantial cyan sky, warm highlights and orange/mauve hues,
+with few very dark pixels; existing scene guards take precedence.
+Use the Standard preparation profile to preserve painterly texture,
+skip the flat regional screen, and apply a feathered local target
+correction for warm highlights, mauve midtones and blue/teal shadows.
+The teal correction fades out before the bright sky to protect it.
+No vendor entries or shared LUT changes are used.
+
+Native 1200 × 1600 simulation: composite 68.45 → 69.24
+(Official/vendor 69.37); smoothness 67.50 → 67.60
+(Official/vendor 68.60). Deep shadow paper-white dots 9 → 0.
+Approximate mean-region CIELAB hue error: cyan sky 10.2° → 6.2°,
+mauve 20.9° → 10.1°, teal 23.5° → 3.8°, deep shadow 10.4° → 3.5°.
+The higher composite score of the vendor reference is acknowledged.
+Strong global adjustments, broad fraction blending and several wider
+diffusion kernels were rejected because they lost texture or color
+accuracy. Software estimates are not physical panel measurements.
