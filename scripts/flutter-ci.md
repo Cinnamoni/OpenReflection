@@ -1,7 +1,7 @@
 # Flutter CI performance
 
 The Android release workflow runs all discovered `test/**/*_test.dart` suites on
-an automatically sized matrix of three to twenty-four balanced shards, using four Flutter workers per runner. The stable
+an automatically sized matrix of balanced active shards, using four Flutter workers per runner. The stable
 `flutter-tests` check is green only when every shard succeeds. Java tests,
 APK verification, signing, and publication retain their original dependencies.
 
@@ -11,10 +11,10 @@ APK verification, signing, and publication retain their original dependencies.
 - Single CI shard: `python3 scripts/run_flutter_tests.py --shards 3 --index 0 --workers 4`
 - Scheduler/protocol regression tests: `python3 scripts/test_flutter_ci.py`
 
-The planner (`python3 scripts/run_flutter_tests.py --plan`) balances all discovered
+Every reserved slot independently runs the same planner (`python3 scripts/run_flutter_tests.py --plan`), eliminating the separate planning-job delay. It balances all discovered
 files, estimates weight from historical timings and growth in source size, and
 estimates new-file costs from test and pump counts. It increases the matrix
-as the suite grows (up to twenty-four runners to limit CI cost). The complete
+as the suite grows. Sixteen slots are reserved by default; only the selected active slots restore the SDK or launch tests. For a larger suite, set repository Actions variable `FLUTTER_TEST_SLOTS` to the contiguous JSON array `[0,1,2,...,23]` (write all integers, without ellipsis) to allow up to 24 active runners. The complete
 index range is disjoint and collectively exhaustive. Future files are included
 automatically; use measured timings to refine the weights over time. Keep large widget suites in small,
 independent files; do not split a single integration test mid-scenario.
@@ -38,8 +38,7 @@ Flutter test command took approximately 69.0 seconds. Target: 45 seconds
 for the complete Flutter check, not only the runner's test command.
 
 The widget test SDK has its own versioned cache, restored from the full pinned
-SDK cache on a miss and pruned only after a successful shard. The Android
-and web artifacts removed from this cache are not used by the native tester.
+SDK cache on a miss and pruned only after a successful shard. The Android and web artifacts removed from this cache are not used by the native tester. Where possible the exact version-tagged Git checkout is replaced with verified shallow metadata, falling back to the original if version verification fails.
 The Android build retains its full SDK cache. Pub packages retain their
 existing exact version/lockfile key. Flutter
 3.24.5 does not expose a supported persistent widget-test kernel cache
@@ -53,3 +52,11 @@ wall times 54.1, 59.4 and 53.4 seconds. Aggregate wall time 65.7 seconds
 (earliest shard start to stable required check completion). The subsequent
 revision splits the Help and editor stragglers further and uses a scaled
 matrix and dedicated widget SDK cache.
+
+Seven-runner adaptive benchmark, PR 160 run 51400895671: all 293 tests
+passed on both attempts. Cold (fallback to original SDK): 62.0 seconds
+end-to-end; warm dedicated cache: 67.0 seconds including GitHub job dispatch
+and one slow cache restore. The native SDK cache was 615 MB vs 786 MB.
+Longest test command: 26.34s cold / 22.91s warm. To reduce orchestration
+overhead, the next revision plans inside each reserved slot rather than
+waiting for a separate GitHub job.

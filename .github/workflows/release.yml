@@ -48,41 +48,41 @@ jobs:
           SHARDS_RESULT: ${{ needs.java-test-shards.result }}
         run: test "$SHARDS_RESULT" = success
 
-  flutter-test-plan:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      matrix: ${{ steps.plan.outputs.matrix }}
-      count: ${{ steps.plan.outputs.count }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - run: python3 scripts/test_flutter_ci.py
-      - id: plan
-        run: python3 scripts/run_flutter_tests.py --plan
-
   flutter-test-shards:
-    needs: flutter-test-plan
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.flutter-test-plan.outputs.matrix) }}
+        # Plan inside each reserved slot, so active runners start immediately.
+        # A repository variable can extend capacity up to 24 contiguous slots.
+        shard: ${{ fromJSON(vars.FLUTTER_TEST_SLOTS || '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - id: plan
+        name: Determine whether this Flutter slot is active
+        env:
+          FLUTTER_TEST_SLOTS: ${{ vars.FLUTTER_TEST_SLOTS || '[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]' }}
+          FLUTTER_TEST_SLOT: ${{ matrix.shard }}
+        run: python3 scripts/run_flutter_tests.py --plan --slot "$FLUTTER_TEST_SLOT"
+      - run: python3 scripts/test_flutter_ci.py
+        if: matrix.shard == 0
       - run: python3 scripts/audit.py
+        if: steps.plan.outputs.active == 'true'
       - name: Restore test-only Flutter SDK cache
         id: widget_sdk
+        if: steps.plan.outputs.active == 'true'
         uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
         with:
           path: ${{ runner.tool_cache }}/flutter/stable-3.24.5-x64
-          key: flutter-widget-sdk-v1-${{ runner.os }}-${{ runner.arch }}-3.24.5
-          restore-keys: flutter-linux-stable-3.24.5-x64-
+          key: flutter-widget-sdk-v2-${{ runner.os }}-${{ runner.arch }}-3.24.5
+          restore-keys: |
+            flutter-widget-sdk-v1-${{ runner.os }}-${{ runner.arch }}-3.24.5
+            flutter-linux-stable-3.24.5-x64-
       - id: flutter_sdk
+        if: steps.plan.outputs.active == 'true'
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: '3.24.5'
@@ -90,16 +90,18 @@ jobs:
           pub-cache: true
           pub-cache-key: flutter-pub-:os:-:channel:-:version:-:arch:-:hash:-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
       - run: flutter pub get
+        if: steps.plan.outputs.active == 'true'
       - name: Run balanced Flutter test shard
-        run: python3 scripts/run_flutter_tests.py --shards ${{ needs.flutter-test-plan.outputs.count }} --index ${{ matrix.shard }} --workers 4
+        if: steps.plan.outputs.active == 'true'
+        env:
+          FLUTTER_TEST_SLOT: ${{ matrix.shard }}
+          FLUTTER_TEST_COUNT: ${{ steps.plan.outputs.count }}
+        run: python3 scripts/run_flutter_tests.py --shards "$FLUTTER_TEST_COUNT" --index "$FLUTTER_TEST_SLOT" --workers 4
       # Only the first shard saves a cache, avoiding duplicate uploads. Android
       # and web binaries are not needed by the native Flutter widget tester.
       - name: Trim test-only SDK cache
         if: matrix.shard == 0 && steps.widget_sdk.outputs.cache-hit != 'true'
-        run: |
-          test -x "$FLUTTER_ROOT/bin/flutter"
-          find "$FLUTTER_ROOT/bin/cache/artifacts/engine" -mindepth 1 -maxdepth 1 -type d -name 'android-*' -exec rm -rf {} +
-          rm -rf "$FLUTTER_ROOT/bin/cache/flutter_web_sdk"
+        run: bash scripts/prepare_widget_sdk_cache.sh
       - name: Save test-only SDK cache
         if: matrix.shard == 0 && steps.widget_sdk.outputs.cache-hit != 'true'
         continue-on-error: true
@@ -108,7 +110,7 @@ jobs:
           path: ${{ runner.tool_cache }}/flutter/stable-3.24.5-x64
           key: ${{ steps.widget_sdk.outputs.cache-primary-key }}
       - name: Record Flutter cache status
-        if: always()
+        if: always() && steps.plan.outputs.active == 'true'
         env:
           SDK_HIT: ${{ steps.widget_sdk.outputs.cache-hit }}
           PUB_HIT: ${{ steps.flutter_sdk.outputs.PUB-CACHE-HIT }}

@@ -56,7 +56,7 @@ BASELINE_SIZES = {
     'test/transfer_motion_test.dart': 22123,
     'test/updates_test.dart': 7254,
 }
-TARGET_SHARD_WEIGHT = 18
+TARGET_SHARD_WEIGHT = 14
 MAX_SHARDS = 24
 
 
@@ -71,11 +71,21 @@ def estimate_weight(path, source):
     return max(2, math.ceil(1 + widgets * .25 + tests * .08 + pumps * .05))
 
 
-def choose_shards(weights):
+def choose_shards(weights, capacity=MAX_SHARDS):
+    if not 1 <= capacity <= MAX_SHARDS:
+        raise ValueError("Invalid shard capacity")
     if not weights or any(value <= 0 for value in weights.values()):
         raise ValueError('No positive suite weights')
-    return min(len(weights), MAX_SHARDS,
+    return min(len(weights), capacity,
                max(3, math.ceil(sum(weights.values()) / TARGET_SHARD_WEIGHT)))
+
+def slot_matrix(value):
+    slots = json.loads(value) if value else list(range(MAX_SHARDS))
+    if (not isinstance(slots, list) or not slots
+            or any(type(i) is not int for i in slots) or slots != list(range(len(slots)))
+            or len(slots) > MAX_SHARDS):
+        raise ValueError('CI slots must be contiguous JSON integers starting at zero')
+    return slots
 
 
 def partition(paths, count, weights=None):
@@ -155,6 +165,9 @@ class Results:
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--plan', action='store_true', help='Emit the automatically scaled CI matrix')
+    parser.add_argument('--slot', type=int, help='Plan inside a reserved CI slot')
+    parser.add_argument('--slots-json', default=os.environ.get('FLUTTER_TEST_SLOTS'),
+                        help='Contiguous JSON array of available CI slots')
     parser.add_argument('--shards', type=int, default=1)
     parser.add_argument('--index', type=int, default=0)
     parser.add_argument('--workers', type=int, default=min(4, os.cpu_count() or 1))
@@ -165,7 +178,13 @@ def main():
         parser.error(f'Regression suite removed: {sorted(missing)}')
     weights = {path: estimate_weight(path, Path(path).read_text(encoding='utf-8')) for path in paths}
     if options.plan:
-        count = choose_shards(weights)
+        try:
+            slots = slot_matrix(options.slots_json)
+        except ValueError as error:
+            parser.error(str(error))
+        if options.slot is not None and options.slot not in slots:
+            parser.error('CI slot not present in capacity list')
+        count = choose_shards(weights, len(slots))
         shards = partition(paths, count, weights)
         for index, files in enumerate(shards):
             print(f'Shard {index}: estimated weight {sum(weights[f] for f in files)}, {len(files)} suites')
@@ -173,6 +192,8 @@ def main():
         if os.environ.get('GITHUB_OUTPUT'):
             with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
                 output.write(f'count={count}\nmatrix={matrix}\n')
+                if options.slot is not None:
+                    output.write(f'active={str(options.slot < count).lower()}\n')
         print(f'Matrix: {matrix}')
         return 0
     if not 0 <= options.index < options.shards or options.workers < 1:
