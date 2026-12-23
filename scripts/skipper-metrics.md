@@ -25,3 +25,20 @@ The chosen dither correction scale was 0.5.
 This is a software proxy for the existing renderer, **not** a new physical colour measurement. Actual panel and lighting may warrant additional refinement.
 
 Output SHA-256: `8296833add00e824f4abe63a15bbd8311c9aa5bf47082907febba7108562f32c`
+
+### Complementary azure and gold
+The mixed-light route is also useful when illuminated gold and blue-violet
+surfaces coexist. A palette gate requires both hue families, cyan, sufficient
+light, and a limited area of deep shadow and green. Feathered source-colour
+weights adjust warm highlights and azure midtones; dark, neutral and
+near-white pixels do not receive these additions. Predominantly blue night
+scenes retain their existing route. The calibration does not change the LUT
+asset or add a profile.
+
+In 1200×1600 simulated panel renders, the mixed azure/gold validation scene
+improved fidelity 71.27→71.81 and smoothness 73.35→73.86; the independent
+illuminated armour scene improved fidelity 64.20→64.99 and smoothness
+71.42→71.96. Both eliminated the remaining measured dark-region white dots.
+The official vendor reference was 70.64/73.29 and 65.89/70.89 respectively;
+the latter remains ahead on the app's fidelity score. Three unrelated
+control images retained their existing classification and output.
