@@ -3,6 +3,8 @@
 import argparse
 from collections import Counter
 import json
+import math
+import re
 import os
 from pathlib import Path
 import subprocess
@@ -15,21 +17,74 @@ from flutter_regression_manifest import BASELINE
 WEIGHTS = {
     'home_refinement_test.dart': 8, 'home_gallery_test.dart': 8,
     'home_library_test.dart': 7, 'home_language_test.dart': 5,
-    'home_navigation_test.dart': 6, 'editor_test.dart': 17,
-    'editor_logic_test.dart': 1, 'help_test.dart': 17,
+    'home_navigation_test.dart': 7, 'editor_test.dart': 9,
+    'editor_preview_test.dart': 11, 'help_search_test.dart': 11,
+    'help_localization_test.dart': 11,
+    'editor_logic_test.dart': 1, 'help_test.dart': 7,
     'languages_test.dart': 4, 'transfer_motion_test.dart': 3,
     'default_profile_test.dart': 3, 'launch_animation_test.dart': 2,
     'calibration_test.dart': 2,
 }
+# Scale known duration estimates when a suite grows. For new files, approximate
+# widget setup, pumping and suite compilation cost from the source.
+BASELINE_SIZES = {
+    'test/auto_motion_test.dart': 15829,
+    'test/auto_ranking_test.dart': 3513,
+    'test/calibration_test.dart': 8744,
+    'test/catalog_names_test.dart': 4706,
+    'test/default_profile_test.dart': 9280,
+    'test/design_test.dart': 4520,
+    'test/editor_logic_test.dart': 8733,
+    'test/editor_options_test.dart': 3019,
+    'test/editor_preview_test.dart': 33434,
+    'test/editor_test.dart': 22004,
+    'test/help_localization_test.dart': 9978,
+    'test/help_search_test.dart': 3289,
+    'test/help_test.dart': 2622,
+    'test/home_gallery_test.dart': 29998,
+    'test/home_language_test.dart': 21824,
+    'test/home_library_test.dart': 29554,
+    'test/home_navigation_test.dart': 25136,
+    'test/home_refinement_test.dart': 23318,
+    'test/inspection_test.dart': 2773,
+    'test/languages_test.dart': 4274,
+    'test/launch_animation_test.dart': 11433,
+    'test/neon_frame_test.dart': 2541,
+    'test/operation_mosaic_test.dart': 9273,
+    'test/project_limit_test.dart': 3235,
+    'test/skipper_table_test.dart': 8433,
+    'test/transfer_motion_test.dart': 22123,
+    'test/updates_test.dart': 7254,
+}
+TARGET_SHARD_WEIGHT = 18
+MAX_SHARDS = 24
 
 
-def partition(paths, count):
+def estimate_weight(path, source):
+    name = Path(path).name
+    if path in BASELINE_SIZES:
+        original = WEIGHTS.get(name, 2)
+        return max(original, math.ceil(original * len(source) / BASELINE_SIZES[path]))
+    widgets = len(re.findall(r'\btestWidgets\s*\(', source))
+    tests = len(re.findall(r'\btest\s*\(', source))
+    pumps = len(re.findall(r'\bpump(?:AndSettle|Widget)?\s*\(', source))
+    return max(2, math.ceil(1 + widgets * .25 + tests * .08 + pumps * .05))
+
+
+def choose_shards(weights):
+    if not weights or any(value <= 0 for value in weights.values()):
+        raise ValueError('No positive suite weights')
+    return min(len(weights), MAX_SHARDS,
+               max(3, math.ceil(sum(weights.values()) / TARGET_SHARD_WEIGHT)))
+
+
+def partition(paths, count, weights=None):
     """Longest estimated suites first; every discovered file appears once."""
     if count < 1 or len(paths) < count or len(set(paths)) != len(paths):
         raise ValueError('Invalid shard count or duplicate test paths')
     shards = [[] for _ in range(count)]
     loads = [0] * count
-    weight = lambda path: WEIGHTS.get(Path(path).name, 2)
+    weight = (lambda path: weights[path]) if weights is not None else (lambda path: WEIGHTS.get(Path(path).name, 2))
     for path in sorted(paths, key=lambda p: (-weight(p), p)):
         index = min(range(count), key=lambda i: (loads[i], i))
         shards[index].append(path)
@@ -99,6 +154,7 @@ class Results:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--plan', action='store_true', help='Emit the automatically scaled CI matrix')
     parser.add_argument('--shards', type=int, default=1)
     parser.add_argument('--index', type=int, default=0)
     parser.add_argument('--workers', type=int, default=min(4, os.cpu_count() or 1))
@@ -107,9 +163,21 @@ def main():
     missing = set(BASELINE) - set(paths)
     if missing:
         parser.error(f'Regression suite removed: {sorted(missing)}')
+    weights = {path: estimate_weight(path, Path(path).read_text(encoding='utf-8')) for path in paths}
+    if options.plan:
+        count = choose_shards(weights)
+        shards = partition(paths, count, weights)
+        for index, files in enumerate(shards):
+            print(f'Shard {index}: estimated weight {sum(weights[f] for f in files)}, {len(files)} suites')
+        matrix = json.dumps(list(range(count)), separators=(',', ':'))
+        if os.environ.get('GITHUB_OUTPUT'):
+            with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+                output.write(f'count={count}\nmatrix={matrix}\n')
+        print(f'Matrix: {matrix}')
+        return 0
     if not 0 <= options.index < options.shards or options.workers < 1:
         parser.error('Invalid index or worker count')
-    files = partition(paths, options.shards)[options.index]
+    files = partition(paths, options.shards, weights)[options.index]
     print(f'Shard {options.index + 1}/{options.shards}, {options.workers} workers: {files}', flush=True)
     start = time.monotonic()
     results = Results(Path.cwd(), files)

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 import unittest
 from pathlib import Path
-from run_flutter_tests import Results, partition
+from run_flutter_tests import Results, partition, choose_shards, estimate_weight
 
 
 class FlutterCiTests(unittest.TestCase):
@@ -12,6 +12,19 @@ class FlutterCiTests(unittest.TestCase):
         self.assertEqual(first, partition(list(reversed(files)), 3))
         self.assertCountEqual([f for shard in first for f in shard], files)
         self.assertTrue(all(first))
+
+    def test_matrix_scales_to_a_thousand_tests(self):
+        # 100 independent suites with 10 substantial widget tests apiece.
+        source = ('testWidgets("example", (tester) async { await tester.pumpAndSettle(); });\n' * 10)
+        weights = {f'test/future_{i}_test.dart': estimate_weight(f'test/future_{i}_test.dart', source)
+                   for i in range(100)}
+        count = choose_shards(weights)
+        self.assertGreater(count, 3)
+        self.assertLessEqual(count, 24)
+        shards = partition(list(weights), count, weights)
+        self.assertCountEqual([f for shard in shards for f in shard], list(weights))
+        self.assertLessEqual(max(sum(weights[f] for f in shard) for shard in shards),
+                             min(sum(weights[f] for f in shard) for shard in shards) + max(weights.values()))
 
     def test_invalid_partition(self):
         for files, count in [(['a', 'a'], 2), (['a'], 2), (['a'], 0)]:

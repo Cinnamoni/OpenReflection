@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+class HelpFixture {
+  HelpFixture(){
+    TestWidgetsFlutterBinding.ensureInitialized();
+    setUpAll(() async {await app.loadLanguagePacks();});
+    tearDown((){messenger.setMockMethodCallHandler(app.bridge,null);app.norwegian=false;});
+  }
+  late final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final calls=<MethodCall>[];
+  void mockSettings(){
+    calls.clear();
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      calls.add(call);
+      if(call.method=='settings')return {'hardware':'skipper','presets':'{}','appearance':'Dark'};
+      if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Skipper'],'Dither':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'defaultColor':1};
+      if(call.method=='setting')return true;
+      return null;
+    });
+  }
+  void viewport(WidgetTester tester,Size size,{double scale=1}){
+    tester.view.physicalSize=size;tester.view.devicePixelRatio=1;
+    tester.view.padding=const FakeViewPadding(top:24,bottom:24);
+    tester.platformDispatcher.textScaleFactorTestValue=scale;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+  Future<void> openSettings(WidgetTester tester,{bool nb=false,Brightness brightness=Brightness.dark})async{
+    app.norwegian=nb;mockSettings();
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(brightness),home:const app.Workspace(null,null)));
+    await tester.pumpAndSettle();
+  }
+  Future<void> visibleTap(WidgetTester tester,Finder item,{Finder? scrollable})async{
+    if(item.evaluate().isEmpty)await tester.scrollUntilVisible(item,300,maxScrolls:100,scrollable:scrollable??find.byType(Scrollable).first);
+    await tester.ensureVisible(item);await tester.pumpAndSettle();
+    await tester.tap(item.hitTestable());await tester.pumpAndSettle(const Duration(milliseconds:250));
+  }
+  static const docs=[
+    [('first','Send your first photo'),('home','Find your way around Home'),('frame','Fit, Fill and framing'),('transfer','Send and refresh the frame')],
+    [('auto','Auto: choose a good result'),('profiles','Profiles and colour styles'),('colours','Colour tables explained'),('dither','Dithering and smooth gradients'),('adjust','Brightness, contrast and detail'),('compare','Preview, compare and history'),('pro','Quick Edit and advanced tools'),('patterns','Pattern controls and experimental finishes'),('local','Colour mixer and local adjustments'),('lab','Lab, test sheets and diagnostics')],
+    [('projects','Projects, albums and favourites'),('saved','Saved photos: Favourites and Sent'),('looks','Save and reuse looks'),('collage','Build a photo collage'),('reading','Read and send book pages')],
+    [('table_styles','Creative colour table reference'),('calibration','Camera calibration: when and why'),('wizard','Measure a calibration chart'),('lut','Calibration profiles and LUT files')],
+    [('settings','Appearance and performance'),('frameprefs','Frame and transfer settings'),('updates','Updates and protecting your work'),('troubleshoot','Troubleshooting checklist')],
+  ];
+}

@@ -67,17 +67,19 @@ BASELINE = {
     "Profile and colour refinements have stable impact order",
     "Reference uses existing preset resolver without changing the edit"
   ],
+  "test/editor_preview_test.dart": [
+    "Preview before transfer"
+  ],
   "test/editor_test.dart": [
     "Choose hardware once, change it in Settings and restore it on launch",
     "Home collage crops photos, exports a native resolution page and opens the editor",
     "Other hardware opens a review before sharing even without confirmSend",
-    "Preview before transfer",
     "Projects restore edits and redo after leaving the editor",
     "Settings groups related controls and retains conditionals and route results",
     "Tap guide, upload and frame acceptance",
     "The guide can be skipped or completed"
   ],
-  "test/help_test.dart": [
+  "test/help_localization_test.dart": [
     "All articles fit narrow Bokmål layout at accessibility text size",
     "Animation timing help is searchable and readable (ar)",
     "Animation timing help is searchable and readable (en)",
@@ -116,9 +118,13 @@ BASELINE = {
     "Current library and calibration help is searchable and readable (zh/profiles)",
     "Current library and calibration help is searchable and readable (zh/projects)",
     "Help leaves the original interactive tour available",
-    "Help menu contains all 27 illustrated guides; every chapter is readable and navigable",
-    "Help searches full document contents in both languages and restores the category list",
     "Help supports Settings search, Bokmål, narrow displays and large text"
+  ],
+  "test/help_search_test.dart": [
+    "Help searches full document contents in both languages and restores the category list"
+  ],
+  "test/help_test.dart": [
+    "Help menu contains all 27 illustrated guides; every chapter is readable and navigable"
   ],
   "test/home_gallery_test.dart": [
     "Changed thumbnail revision reloads only the affected project",
