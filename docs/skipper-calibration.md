@@ -169,3 +169,16 @@ The bundled LUT remains independent, and physical-panel verification is
 separate. No private or third-party artwork or vendor data is distributed.
 
 - New reviewed SHA-256: `4fb5009fb17aa5bc848c6f5303691e073eb39c8c9c914da8b8017bc71a1887fe`
+
+## Mixed violet-blue starlight illustrations
+
+A full-resolution, 1200 × 1600 software proof of a dark mixed violet/blue illustration with sparse warm highlights exposed olive mottling from the warm recovery and regional screen. A bounded, source-referred scene classifier now routes these scenes to the existing cool shadow recovery and skips the ordered green pass. The regular Anime preparation and six calibrated pigments remain unchanged.
+
+| Software proof | Existing Balanced | Starlight guard | Official reference |
+| --- | ---: | ---: | ---: |
+| Composite score (higher is better) | 65.96 | 67.36 | 68.87 |
+| Fidelity component (%) | 69.32 | 72.24 | 72.08 |
+| Paper-white pixels under source luma 64 | 384 | 34 | 7 |
+| Green ink dots in dark purple (source R-G > 3, B-G > 7, luma < 100) | 78635 | 48577 | 101871 |
+
+Three bounded independent LUT trials (warm red, purple shadows, both) did not improve the composite score; the shared calibrated grid and its audit digest are unchanged. This is a renderer simulation, not a physical panel measurement.
