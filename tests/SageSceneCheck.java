@@ -12,7 +12,9 @@ final class SageSceneCheck {
             int sage=Ultra.rgb(124+d,139+d,119+d);
             int pale=Ultra.rgb(177+d,188+d,171+d);
             int white=0xfffcfcfc;
-            if(mode==SageScene.SKY_CREW)
+            if(mode==SageScene.TEAL_STARFIELD)
+                p[y*w+x]=band<7?Ultra.rgb(18+d,18+d,20+d):band<13?Ultra.rgb(32+d,52+d,61+d):band<17?Ultra.rgb(65+d,145+d,168+d):band<19?Ultra.rgb(40+d,95+d,130+d):white;
+            else if(mode==SageScene.SKY_CREW)
                 p[y*w+x]=band<5?Ultra.rgb(60+d,120+d,190+d):band<8?Ultra.rgb(128+d,92+d,154+d):band<10?Ultra.rgb(204+d,146+d,169+d):band<13?Ultra.rgb(215+d,166+d,135+d):band<17?Ultra.rgb(34+d,57+d,99+d):band<18?Ultra.rgb(35+d,31+d,33+d):white;
             else if(mode==SageScene.WINTER_CRIMSON)
                 p[y*w+x]=band<7?Ultra.rgb(180+d,83+d,58+d):band<10?Ultra.rgb(205+d,151+d,122+d):band<12?Ultra.rgb(184+d,133+d,165+d):band<18?Ultra.rgb(51+d,43+d,40+d):white;
@@ -163,14 +165,34 @@ final class SageSceneCheck {
         assert SageHairInk.localMask(0xff909090)==0&&SageHairInk.localMask(0xff36b941)==0&&
             SageHairInk.localMask(0xffd49e89)==0:"neutral, vivid green and skin masks";
     }
+    private static int[] starFamilyFixture(int w,int variation,int phase,boolean horizontal,int negative){
+        int h=w*4/3;int[] p=new int[w*h];int neutral=variation==0?4:variation==1?7:2,cloud=variation==0?15:variation==1?14:15;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int size=horizontal?h:w,axis=horizontal?y:x,band=(axis+phase)%size*20/size,d=(x+y)%3;
+            int black=Ultra.rgb(17+d,18+d,20+d),teal=Ultra.rgb(28+variation*4+d,50+variation*4+d,59+variation*4+d);
+            int cyan=Ultra.rgb(60+variation*5+d,145+variation*5+d,155+variation*5+d);
+            if(negative==1)cyan=Ultra.rgb(31+d,49+d,70+d);
+            if(negative==2)teal=Ultra.rgb(140+d,88+d,62+d);
+            p[y*w+x]=band<neutral?black:band<cloud?teal:band<19?cyan:0xfff5f5f5;
+        }return p;
+    }
+    private static void starFamilyChecks(){
+        for(int w:new int[]{120,150,300,600,1200})for(int variation=0;variation<3;variation++)
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                int h=w*4/3;
+                assert SageScene.classify(starFamilyFixture(w,variation,phase,horizontal,0),w,0,0,w,h)==SageScene.TEAL_STARFIELD:"star family positive "+variation;
+                for(int neg=1;neg<=2;neg++)assert SageScene.classify(starFamilyFixture(w,variation,phase,horizontal,neg),w,0,0,w,h)!=SageScene.TEAL_STARFIELD:"star family negative "+neg;
+            }
+    }
     public static void main(String[] args)throws Exception{
         sageFamilyChecks();
+        starFamilyChecks();
         for(int w:new int[]{120,150,300,600,1200})for(boolean horiz:new boolean[]{false,true})
             for(int shift=0;shift<4;shift++)for(int end:new int[]{832,864,900})
                 assert SageScene.classify(phaseFixture(w,end,shift,horiz),w,0,0,w,w*4/3)==
                     (end==864?SageScene.SPECTRAL_PRISM:SageScene.NONE):"phase-dependent spectral classification";
 
-        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.SKY_CREW;mode++)
+        for(int w:new int[]{120,150,300,600,1200})for(int mode=0;mode<=SageScene.TEAL_STARFIELD;mode++)
             assert SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3)==mode:"scene "+mode+" at "+w+" actual "+SageScene.classify(fixture(w,mode),w,0,0,w,w*4/3);
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;int[] p=new int[w*h];
@@ -187,7 +209,7 @@ final class SageSceneCheck {
         Look look=new Look();Look.frameDefault(look,true);look.profile=Profile.ANIME;look.auto=false;
         look.mode=SkipperHybrid.BALANCED;look.selectTable(slot);look.finishControls(0,false);
         SkipperFallbackMemo memo=new SkipperFallbackMemo();
-        for(int mode=1;mode<=SageScene.SKY_CREW;mode++){
+        for(int mode=1;mode<=SageScene.TEAL_STARFIELD;mode++){
             int[] src=fixture(w,mode),p=src.clone();
             look.configureNeonScene(src,0,0,w,h,tables);
             assert look.sageSceneActive()&&!look.diffusedLightActive();
@@ -355,6 +377,16 @@ final class SageSceneCheck {
                 for(int y=20;y<h-20;y++)for(int x=5;x<w*5/20-4;x++)if(Vision.ink(raw,y*w+x)==4)sky++;
                 assert paper==0&&black>0&&blue>0&&sky>0:"sky crew must preserve clean navy shadows and blue sky";
             }
+            if(mode==SageScene.TEAL_STARFIELD){
+                int darkWhite=0,coloured=0,glints=0;
+                for(int y=20;y<h-20;y++)for(int x=6;x<w-6;x++){
+                    int ink=Vision.ink(raw,y*w+x);
+                    if(x<w*7/20-4&&ink==1)darkWhite++;
+                    if(x>w*7/20+4&&x<w*13/20-4&&(ink==4||ink==5))coloured++;
+                    if(x>w*19/20+4&&ink==1)glints++;
+                }
+                assert darkWhite==0&&coloured>0&&glints>0:"star family shadow and glint";
+            }
             look.tableBrightness=10;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.tableBrightness=0;look.mode=SkipperHybrid.STRONGER;look.configureNeonScene(src,0,0,w,h,tables);assert !look.sageSceneActive();
             look.mode=SkipperHybrid.BALANCED;
@@ -367,6 +399,6 @@ final class SageSceneCheck {
         int c=0xff202e40,mapped=panel.linearCameraTarget(c),corrected=NavyDusk.correct(c,mapped,panel,100,0);
         assert corrected!=mapped&&((corrected&255)-(corrected>>16&255))>((mapped&255)-(mapped>>16&255));
         assert NavyDusk.correct(c,mapped,panel,0,10)==mapped;
-        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise and solar ember and snow watercolor and rainy hydrangea and muted armour and cel green landscape desert light spectral prism, gold charcoal, festival violet, parchment, dual-light room, winter crimson, sky crew and sage portrait families; phase-invariant spectral fixtures, memo, packing and override tests passed");
+        System.out.println("Sage scene guards, warm/charcoal shadows, pale, mixed-light, rose-light, navy-dusk, pastel-landscape violet starlight, golden city, deep-ocean, mint, blue daylight, coastal, sunflower, pastel portrait fiery dusk, autumn/water and warm fabric and crimson-space and blossom garden and sunlit library and backlit armour and wildflower forest and cool sunrise and solar ember and snow watercolor and rainy hydrangea and muted armour and cel green landscape desert light spectral prism, gold charcoal, festival violet, parchment, dual-light room, winter crimson, sky crew, sage portrait and teal starfield families; phase-invariant spectral fixtures, memo, packing and override tests passed");
     }
 }

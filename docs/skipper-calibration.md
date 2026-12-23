@@ -835,3 +835,33 @@ sage hue is less faithful to the source. Flat mint hair, neutral gray
 hair and a gray-haired portrait with vivid green highlights are
 negative controls; their existing output is preserved. All metrics are
 software simulations of the panel palette, not physical panel readings.
+
+### Cool starfield and dark cyan cloud family
+
+A broad source palette gate requires dark regions, substantial cool teal
+cloud/midtone colour, luminous cyan and limited warm hues. It runs after
+established scene rules, so existing underwater, pure navy and warm dusk
+recipes are retained. It is a colour/luminance distribution test rather
+than an illustration or composition identifier. In qualifying scenes the
+existing Anime preparation feeds calibrated serpentine diffusion without
+the broad ordered green screen or generic shadow lift. An independent
+source-referred black/paper/blue/green fractional mixture uses the relative
+cool chroma and a bounded, precomputed luminance curve. Deep dark pixels
+do not receive paper from the mixture; the existing final shadow guard
+protects dark interiors but preserves source glints. The LUT grid itself
+remains unchanged.
+
+Three independent native simulated illustrations showed improvements:
+starry skyline 62.52 → 68.28 (Official + vendor 64.08), aurora over water
+67.93 → 70.36 (Official 68.38), moonlit seascape 59.66 → 63.90
+(Official 61.36). Smoothness improved 75.62 → 80.09, 66.20 → 70.46 and
+74.12 → 74.99 respectively. In the sampled cool cloud masks, hue error
+fell 49.9° → 1.1°, 47.6° → 2.6° and 18.5° → 16.8°. Bright source
+glint samples retained white ink within a two-pixel neighbourhood at
+99.9%, 98.6%, and 99.9% respectively (baseline 99.8%, 96.8%, 99.7%).
+Measured deep white dots in each image were zero after correction.
+Warm twilight and a previous calibrated underwater scene are unchanged.
+Highly saturated blue/cyan remains outside the six-pigment gamut;
+additional cyan darkening reduced whole-image fidelity on the aurora
+and seascape and was rejected. These figures are simulated palette
+comparisons rather than physical measurements.
