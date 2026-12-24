@@ -1036,6 +1036,25 @@ final class IdealToneCheck {
         Arrays.fill(pixels,0xff808080);
         assert !IdealShadow.acceptsWhiteGuard(pixels,w,0,0,w,h);
     }
+    private static void checkCoolNightInk(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xff162639,0xff203044,0xff283f57,0xff385d79,0xff447685,0xff386d8c,0xff59899c,0xff6c587f,0xff777483,0xffdce0e8};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealShadow.acceptsCoolNight(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xffaa803a);
+        assert !IdealShadow.acceptsCoolNight(pixels,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int[][] palette=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xffffffff,0xffe5c7ac,0xffe1a634,0xffd73d33}){
+            assert IdealShadow.coolNightMask(c)==0;
+            int v=ideal.mapped(IdealLight.target(c));
+            assert IdealShadow.coolNightTarget(v,c,palette,0)==v;
+            assert IdealShadow.protectCoolNight(1,c,new float[]{palette[1][0],palette[1][1],palette[1][2]},palette,0)==1;
+        }
+        int c=0xff203044;float m=IdealShadow.coolNightMask(c);
+        assert m>0;
+        assert IdealShadow.protectCoolNight(2,c,new float[]{(palette[2][0]+palette[4][0])*.5f,(palette[2][1]+palette[4][1])*.5f,(palette[2][2]+palette[4][2])*.5f},palette,m)!=2;
+    }
     private static void checkWarmToneInk(){
         int w=120,h=120;int[] pixels=new int[w*h];
         int[] bands={0xffe3cabc,0xffe3cabc,0xffd6bcb4,0xffbf9c94,0xffb9a3a1,0xffd9d6d6,0xffadadad,0xff938e90,0xff53636c,0xff45454b};
@@ -1143,6 +1162,7 @@ final class IdealToneCheck {
         checkExtendedNeutralPigment();
         checkWhiteGuard();
         checkWarmToneInk();
+        checkCoolNightInk();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
