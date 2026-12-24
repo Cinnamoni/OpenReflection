@@ -169,25 +169,36 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   final optionPanelOffsets=<String,double>{};
   final optionPanelExpanded=<String,bool>{};
   Map<String,List<int>> get sliders=>{...adjustments,...details,'OLED lift':pro['OLED lift']!,if(proEdit||advanced)...pro};
+  bool openingSettings=false;
   Future<void> studio({String? destination})async{
-    await saveProject(flush:true);
-    final snap=await snapshot();
-    if(!mounted)return;
-    final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog,initialCategory:destination));
-    if(!mounted)return;
-    savedShelfVersion++;
-    optionCache.clear();miniatures.clear();ideas=[];suggested=-1;
-    await load();
-    if(!mounted)return;
-    if(output=='myFrame'&&values.isNotEmpty&&_colourId(39,catalog['Color'])==39){
-      change({'Color':39,'paper':1});
-    }else if(output is Map){
-      // Migration already validates a supplied colour index. A partial
-      // saved look can omit Color entirely and should retain the current one.
-      final preset=migrateLook(output,catalog)..removeWhere((key,_)=>_framing.contains(key));
-      setState(()=>editing=true);
-      change({for(int i=0;i<27;i++)'mix$i':0,...preset});
-    }else if(values.isNotEmpty){render();}
+    if(openingSettings)return;
+    setState(()=>openingSettings=true);
+    final id=project,ticket=generation,wasEditing=editing;
+    bool currentVisit()=>mounted&&project==id&&generation==ticket&&editing==wasEditing&&
+        !returningHome&&!picking&&!openingTransfer&&(ModalRoute.isCurrentOf(context)??true);
+    try{
+      await saveProject(flush:true);
+      if(!currentVisit())return;
+      final snap=await snapshot();
+      // The photo or screen may have changed while the snapshot was pending.
+      if(!currentVisit())return;
+      final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog,initialCategory:destination),
+        waitForExit:true);
+      if(!currentVisit())return;
+      savedShelfVersion++;
+      optionCache.clear();miniatures.clear();ideas=[];suggested=-1;
+      await load();
+      if(!currentVisit())return;
+      if(output=='myFrame'&&values.isNotEmpty&&_colourId(39,catalog['Color'])==39){
+        change({'Color':39,'paper':1});
+      }else if(output is Map){
+        // Migration already validates a supplied colour index. A partial
+        // saved look can omit Color entirely and should retain the current one.
+        final preset=migrateLook(output,catalog)..removeWhere((key,_)=>_framing.contains(key));
+        setState(()=>editing=true);
+        change({for(int i=0;i<27;i++)'mix$i':0,...preset});
+      }else if(values.isNotEmpty){render();}
+    }finally{if(mounted)setState(()=>openingSettings=false);}
   }
   Map<String,num> values={};
   final future=<_Edit>[];
@@ -993,7 +1004,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         const SizedBox(width:6),
         sendShortcut('Edit',Icons.tune_outlined,openingTransfer?null:()=>setState(()=>editing=true)),
         const SizedBox(width:6),
-        sendShortcut('Settings',Icons.settings_outlined,busy||picking||catalog.isEmpty||openingTransfer?null:studio),
+        sendShortcut('Settings',Icons.settings_outlined,busy||picking||catalog.isEmpty||openingTransfer||openingSettings?null:studio),
       ]),
     ]),
     action:FilledButton.icon(
@@ -1603,7 +1614,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           values.isNotEmpty?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
             onPressed:returningHome||openingTransfer||picking?null:home):
           IconButton(tooltip:tr('Settings'),
-            icon:const Icon(Icons.settings_outlined),onPressed:busy||picking||catalog.isEmpty||returningHome?null:studio),
+            icon:const Icon(Icons.settings_outlined),onPressed:busy||picking||catalog.isEmpty||returningHome||openingSettings?null:studio),
         titleSpacing:0,
         title:editing?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):autoButton()):values.isNotEmpty?Text(tr('Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
