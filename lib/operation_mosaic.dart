@@ -1,6 +1,7 @@
 part of 'main.dart';
 
-/// One cell per displayed percent. Native completion alone unlocks cell 100.
+/// One landing packet per displayed percent. Native completion alone
+/// unlocks packet 100; each packet contains 100 fine crystals.
 abstract final class MosaicPlan {
   // A crystal grows from the centre outwards. A deterministic angular
   // tie-break avoids a mechanical row-by-row fill within each ring.
@@ -26,14 +27,51 @@ abstract final class MosaicPlan {
   }
 
   // A diagonal crystal reveal, overlapping neighbouring facets.
-  static double flip(int cell, double ms) {
-    final t = ((ms - (cell % 10 + cell ~/ 10) * 18) / 310)
-        .clamp(0.0, 1.0).toDouble();
+  static double flip(int cell, double ms) =>
+      _flipAfter((cell % 10 + cell ~/ 10) * 18.0, ms);
+
+  static double _flipAfter(double delay, double ms) {
+    final t = ((ms - delay) / 310).clamp(0.0, 1.0).toDouble();
     final remaining = 1 - t;
     return 1 - remaining * remaining * remaining;
   }
   static const flipEnd = 634.0;
   static const end = 1050.0;
+}
+
+/// Each landing packet is a group of 100 consecutive microcrystals in the
+/// centre-out order. Retain the proven percent cadence and visible comets,
+/// while the finer radius makes the bloom round instead of blocky.
+abstract final class CrystalGrid {
+  static const side = 100;
+  static const perPacket = 100;
+  static const total = side * side;
+  static int _radius(int cell) {
+    final x = 2 * (cell % side) - side + 1;
+    final y = 2 * (cell ~/ side) - side + 1;
+    return x * x + y * y;
+  }
+  static final cells = List<int>.unmodifiable(List.generate(total, (i) => i)
+    ..sort((a, b) {
+      final ring = _radius(a).compareTo(_radius(b));
+      if (ring != 0) return ring;
+      double angle(int i) => math.atan2(i ~/ side - 49.5, i % side - 49.5);
+      return angle(a).compareTo(angle(b));
+    }));
+  static int destination(int packet) =>
+      cells[packet * perPacket + (MosaicPlan.cells[packet] * 37) % perPacket];
+  static int count(int landed) => landed * perPacket;
+  static int diagonal(int cell) => cell % side + cell ~/ side;
+  static double diagonalFlip(int diagonal, double ms) =>
+      MosaicPlan._flipAfter(diagonal * (324 / (2 * (side - 1))), ms);
+  static double flip(int cell, double ms) => diagonalFlip(diagonal(cell), ms);
+  static Rect tile(Rect frame, int cell) {
+    final x = cell % side, y = cell ~/ side;
+    return Rect.fromLTRB(frame.left + frame.width * x / side,
+        frame.top + frame.height * y / side,
+        frame.left + frame.width * (x + 1) / side,
+        frame.top + frame.height * (y + 1) / side);
+  }
 }
 
 /// Reduced motion keeps the outline and the confirmed progress bar, without
@@ -172,6 +210,7 @@ class _OperationMosaicState extends State<OperationMosaic>
     WidgetsBinding.instance.removeObserver(this);
     ticker.dispose();
     scene.faces.dispose();
+    scene.renderer?.dispose();
     scene.dispose();
     super.dispose();
   }
@@ -198,6 +237,7 @@ class _OperationMosaicState extends State<OperationMosaic>
 }
 
 class _MosaicScene extends ChangeNotifier {
+  _CrystalGridRenderer? renderer;
   final faces = ValueNotifier<int>(0);
   static const approach = 360.0, spacing = 4.0;
   final starts = List<double>.filled(100, 0);
@@ -267,63 +307,173 @@ class MosaicTilePainter extends CustomPainter {
         const Color(0xffd8e6f9), .46)!;
   });
 
+  /// The public packet counter remains percent-based; this is the actual
+  /// number of fine crystals confirmed on screen.
+  int get crystals => CrystalGrid.count(scene.landed);
+
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty || scene.reveal >= MosaicPlan.flipEnd) return;
-    final frame = Offset.zero & size;
-    final pen = Paint();
-    if (scene.reveal < 0) canvas.drawRect(frame, pen..color = paper);
-    for (var i = 0; i < scene.landed; i++) {
-      final cell = MosaicPlan.cells[i];
-      final rect = MosaicPlan.tile(frame, cell);
-      final t = MosaicPlan.flip(cell, scene.reveal);
-      if (t == 1) continue;
-      final opacity = 1 - t;
-      if (scene.reveal >= 0) {
-        canvas.drawRect(rect, pen..color = paper.withAlpha(
-            (paper.alpha * opacity).round()));
-      }
-      final inset = math.min(1.2, rect.shortestSide * .06);
-      final base = rect.deflate(inset);
-      // Each facet recedes like a little glass shutter, exposing the actual
-      // final image beneath it; no additional image sampling or readback.
-      final face = Rect.fromCenter(center: base.center,
-          width: base.width * (1 - .48 * t),
-          height: base.height * (1 - .25 * t));
-      final round = RRect.fromRectAndRadius(face,
-          Radius.circular(math.min(3, face.shortestSide * .16)));
-      final ink = inks[cell];
-      final top = Color.lerp(ink, glint, .28)!;
-      final bottom = Color.lerp(ink, const Color(0xff465376), .25)!;
-      final solid = ink.withAlpha((190 * opacity).round());
-      final fill = Paint()..color = solid;
-      if (!scene.lightweight && !highContrast) {
-        fill.shader = ui.Gradient.linear(face.topLeft, face.bottomRight,
-            [top.withAlpha((205 * opacity).round()),
-             bottom.withAlpha((170 * opacity).round())]);
-      }
-      canvas.drawRRect(round, fill);
-      final rimAlpha = ((highContrast ? 230 : 125) * opacity).round();
-      canvas.drawRRect(round.deflate(.45), Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = highContrast ? 1.1 : .75
-        ..color = glint.withAlpha(rimAlpha));
-      if (!scene.lightweight && !highContrast) {
-        // A single diagonal facet gives the material a tangible bevel.
-        final flash = .14 + .20 * math.sin(math.pi * t);
-        final bevel = Path()
-          ..moveTo(face.left + face.width * .18, face.top + face.height * .12)
-          ..lineTo(face.right - face.width * .10, face.top + face.height * .12)
-          ..lineTo(face.left + face.width * .18, face.top + face.height * .63)
-          ..close();
-        canvas.drawPath(bevel, pen..color = glint.withAlpha(
-            (255 * flash * opacity).round()));
-      }
+    if (crystals == 0) {
+      canvas.drawRect(Offset.zero & size, Paint()..color = paper);
+      return;
     }
+    (scene.renderer ??= _CrystalGridRenderer()).paint(canvas, size,
+        crystals, scene.reveal, scene.lightweight, highContrast);
   }
 
   @override
   bool shouldRepaint(MosaicTilePainter old) => old.scene != scene;
+}
+
+/// Three tiny reusable sprite faces. A dense mosaic is submitted as a single
+/// atlas batch, not 10,000 individual
+/// rounded rectangles, paths and gradient shaders every animation frame.
+class _CrystalGridRenderer {
+  static const sprite = 16.0;
+  static const _diagonals = CrystalGrid.side * 2 - 1;
+  final transforms = Float32List(CrystalGrid.total * 4);
+  final colours = Int32List(CrystalGrid.total);
+  static final _settledTransforms = Float32List.fromList([
+    for (final cell in CrystalGrid.cells) ...[
+      1.0, 0.0, (cell % CrystalGrid.side) * sprite,
+      (cell ~/ CrystalGrid.side) * sprite,
+    ],
+  ]);
+  final flips = Float64List(_diagonals);
+  final alphas = Int32List(_diagonals);
+  static final sources = List.generate(3, (style) {
+    final rects = Float32List(CrystalGrid.total * 4);
+    for (var i = 0; i < rects.length; i += 4) {
+      rects[i] = style * sprite;
+      rects[i + 1] = 0;
+      rects[i + 2] = (style + 1) * sprite;
+      rects[i + 3] = sprite;
+    }
+    return rects;
+  });
+  static final _tints = Int32List.fromList([
+    for (final cell in CrystalGrid.cells) _ink(cell),
+  ]);
+  static final _settledColours = Int32List.fromList([
+    for (final tint in _tints) 0xff000000 | tint,
+  ]);
+  static int _ink(int cell) {
+    final x = cell % CrystalGrid.side, y = cell ~/ CrystalGrid.side;
+    // Interpolate the familiar opal colours instead of drawing 100 visible
+    // blocks of a single hue through the finer mosaic.
+    final fx = ((x + .5) / 10 - .5).clamp(0.0, 9.0).toDouble();
+    final fy = ((y + .5) / 10 - .5).clamp(0.0, 9.0).toDouble();
+    final ix = fx.floor(), iy = fy.floor();
+    final nx = math.min(ix + 1, 9), ny = math.min(iy + 1, 9);
+    final inks = MosaicTilePainter.inks;
+    final base = Color.lerp(
+        Color.lerp(inks[iy * 10 + ix], inks[iy * 10 + nx], fx - ix),
+        Color.lerp(inks[ny * 10 + ix], inks[ny * 10 + nx], fx - ix),
+        fy - iy)!;
+    // Subpixel facets get slight deterministic colour variation without
+    // introducing a noisy random flicker between frames.
+    final hash = (x * 37 + y * 53 + (x ^ y) * 11) % 19;
+    return Color.lerp(base, hash < 8 ? const Color(0xff7789b6)
+        : MosaicTilePainter.glint, .08 + (hash % 8) * .025)!.value & 0x00ffffff;
+  }
+
+  final ui.Image image = _buildAtlas();
+  final pen = Paint()..filterQuality = FilterQuality.low;
+
+  static ui.Image _buildAtlas() {
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    for (var style = 0; style < 3; style++) {
+      canvas.save();
+      canvas.translate(style * sprite, 0);
+      final face = const Rect.fromLTWH(.6, .6, 14.8, 14.8);
+      final round = RRect.fromRectAndRadius(face, const Radius.circular(.9));
+      final fill = Paint()..color = const Color(0xcbe9f0ff);
+      if (style == 0) {
+        fill.shader = ui.Gradient.linear(face.topLeft, face.bottomRight,
+            const [Color(0xe8ffffff), Color(0xb4bac7e0)]);
+      }
+      canvas.drawRRect(round, fill);
+      canvas.drawRRect(round.deflate(.45), Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = style == 2 ? 1.4 : .75
+        ..color = style == 2 ? const Color(0xfaffffff) : const Color(0xd0ffffff));
+      if (style == 0) {
+        final facet = Path()..moveTo(2, 2)..lineTo(13.5, 2)
+          ..lineTo(2, 10)..close();
+        canvas.drawPath(facet, Paint()..color = const Color(0x46ffffff));
+      }
+      canvas.restore();
+    }
+    final picture = recorder.endRecording();
+    try {
+      return picture.toImageSync((3 * sprite).toInt(), sprite.toInt());
+    } finally {
+      picture.dispose();
+    }
+  }
+
+  void dispose() => image.dispose();
+
+  void paint(Canvas canvas, Size size, int count, double reveal,
+      bool lightweight, bool contrast) {
+    if (reveal < 0) {
+      canvas.drawRect(Offset.zero & size, Paint()..color = MosaicTilePainter.paper);
+    } else {
+      for (var d = 0; d < _diagonals; d++) {
+        final t = CrystalGrid.diagonalFlip(d, reveal);
+        flips[d] = t;
+        alphas[d] = (255 * (1 - t)).round();
+      }
+      // The translucent undercoat follows the same diagonal easing as the
+      // crystals, in one soft mask instead of another 10,000 atlas entries.
+      canvas.save();
+      canvas.scale(size.width, size.height);
+      final stops = List<double>.generate(17, (i) => i / 16);
+      final paper = MosaicTilePainter.paper;
+      final mask = ui.Gradient.linear(Offset.zero, const Offset(1, 1), [
+        for (final stop in stops)
+          paper.withAlpha((paper.alpha * (1 - CrystalGrid.diagonalFlip(
+              (stop * (_diagonals - 1)).round(), reveal))).round()),
+      ], stops);
+      canvas.drawRect(const Rect.fromLTWH(0, 0, 1, 1), Paint()..shader = mask);
+      canvas.restore();
+    }
+    var visible = count;
+    if (reveal >= 0) {
+      visible = 0;
+      for (var i = 0; i < count; i++) {
+        final cell = CrystalGrid.cells[i];
+        final d = CrystalGrid.diagonal(cell);
+        final alpha = alphas[d];
+        if (alpha == 0) continue;
+        final scale = 1 - .40 * flips[d];
+        final inset = (1 - scale) * sprite / 2;
+        final j = visible * 4, original = i * 4;
+        transforms[j] = scale;
+        transforms[j + 1] = 0;
+        transforms[j + 2] = _settledTransforms[original + 2] + inset;
+        transforms[j + 3] = _settledTransforms[original + 3] + inset;
+        colours[visible] = (alpha << 24) | _tints[i];
+        visible++;
+      }
+    }
+    if (visible == 0) return;
+    final n = visible * 4;
+    canvas.save();
+    canvas.scale(size.width / (CrystalGrid.side * sprite),
+        size.height / (CrystalGrid.side * sprite));
+    // The same source atlas and bounded reusable buffers are used for every
+    // frame. The overlay comets remain a handful of large visible sparks.
+    canvas.drawRawAtlas(image,
+        Float32List.sublistView(reveal < 0 ? _settledTransforms : transforms, 0, n),
+        Float32List.sublistView(sources[contrast ? 2 : lightweight ? 1 : 0], 0, n),
+        Int32List.sublistView(reveal < 0 ? _settledColours : colours, 0, visible),
+        BlendMode.modulate, null, pen);
+    canvas.restore();
+  }
+
 }
 
 // Paint in the route overlay so flights cross the actual viewport boundary.
@@ -378,7 +528,7 @@ class MosaicFlightPainter extends CustomPainter {
         if (!scene.carriers[i]) continue;
         shown++;
         final t = (scene.elapsed - start) / _MosaicScene.approach;
-        final destination = MosaicPlan.tile(frame, MosaicPlan.cells[i]).center;
+        final destination = CrystalGrid.tile(frame, CrystalGrid.destination(i)).center;
         fly(canvas, size, destination, unit, i, t, false);
       }
     } else {
