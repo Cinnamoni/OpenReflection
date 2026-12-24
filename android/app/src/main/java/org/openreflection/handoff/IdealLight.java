@@ -130,22 +130,76 @@ final class IdealLight {
             z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));
         }return z|0xff000000;
     }
-    static byte[] coolLanternRaster(int[]pixels,Panel ideal,int w,int h){
+    /** Saturated blue twilight with some midtone detail and warm horizon.
+     * Very dark night imagery and cyan-dominant skies retain their
+     * established routes; the target is only the mid-key blue family. */
+    static boolean acceptsBlueDusk(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,blue=0,cyan=0,violet=0,red=0,gold=0,green=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
+            if(r-g>7&&g-b>17&&l>100)gold++;if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+        }}
+        return n>0&&100L*dark>=18L*n&&100L*dark<=50L*n&&100L*bright>=n&&100L*bright<=15L*n&&100L*muted<22L*n
+            &&100L*blue>=60L*n&&100L*cyan<25L*n&&100L*violet>=5L*n&&100L*violet<28L*n
+            &&100L*red<18L*n&&100L*gold<10L*n&&100L*green<5L*n;
+    }
+    static float duskBlueMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((b-r-8)/30f)*ramp((b-g-4)/24f)*ramp((g-r+18)/22f)*ramp((y-8)/26f)*ramp((240-y)/45f);
+    }
+    static float duskVioletMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((r-g-7)/20f)*ramp((b-g-5)/24f)*ramp((r-b+35)/40f)*ramp((b-r+12)/28f)*ramp((y-25)/32f)*ramp((248-y)/28f);
+    }
+    static int duskBlueTarget(int t,int c,int[][]pal,float m){
+        float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        // A continuous blue/black night shoulder keeps gradients; white
+        // is introduced only in brighter source-blue regions.
+        float amount=Math.max(0,Math.min(1,(y-26f)/60f));
+        float wh=Math.max(0,Math.min(.70f,(y-90)/140f));
+        float bk=(1-amount)*(1-wh),bl=amount*(1-wh);
+        float f=m;int z=0;
+        for(int k=0;k<3;k++){
+            float u=t>>(16-8*k)&255,p=bk*pal[0][k]+bl*pal[4][k]+wh*pal[1][k];
+            z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));
+        }return z|0xff000000;
+    }
+    static int duskVioletTarget(int t,int c,int[][]pal,float m){
+        float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        float h=Math.max(0,r-g)/Math.max(1,b-g);
+        float red=Math.max(.08f,Math.min(.94f,(24+40*h)/(136+40*h))),blue=1-red,ly=86+2*red;
+        float wh=Math.max(0,Math.min(1,(y-ly)/136f)),bk=Math.max(0,Math.min(1,(ly-y)/38f));
+        float f=0.35f*m;int z=0;
+        for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=bk*pal[0][k]+wh*pal[1][k]+(1-bk-wh)*(red*pal[3][k]+blue*pal[4][k]);z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));}
+        return z|0xff000000;
+    }
+    static int protectBlueDusk(int ink,int c,float[]rgb,int[][]pal,float m,float violet){
+        if(m<=0&&violet<=0)return ink;int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){
+            float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?25000f*Math.max(m,violet):k==5?25000f*Math.max(m,violet):
+                k==3?25000f*m*(1-violet):k==1?12000f*Math.max(m,violet)*ramp((112-y)/38f):0);
+            if(d<best){best=d;p=k;}
+        }return p;
+    }
+    static byte[] coolLanternRaster(int[]pixels,Panel ideal,int w,int h,boolean dusk){
         byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
         int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
         for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0,t=ideal.mapped(target(c));
-                float m=coolLanternMask(c),warm=lanternWarmMask(c);
-                if(m>0)t=coolLanternTarget(t,c,palette,m);
-                if(warm>0)t=lanternWarmTarget(t,c,palette,warm);
-                float glint=warmGlintMask(c);if(glint>0)t=warmGlintTarget(t,c,palette,glint);if(glint>warm)warm=glint;
+                float m=dusk?duskBlueMask(c):coolLanternMask(c),warm=lanternWarmMask(c),violet=dusk?duskVioletMask(c):0;
+                if(m>0)t=dusk?duskBlueTarget(t,c,palette,m):coolLanternTarget(t,c,palette,m);if(violet>0)t=duskVioletTarget(t,c,palette,violet);
+                if(!dusk&&warm>0)t=lanternWarmTarget(t,c,palette,warm);
+                float glint=dusk?0:warmGlintMask(c);if(glint>0)t=warmGlintTarget(t,c,palette,glint);if(glint>warm)warm=glint;
                 for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));key=(key<<6)|((int)rgb[k]>>2);}
-                int ink=IdealTone.protectWhite(protectLantern(ideal.choose(key),c,rgb,palette,m,warm),yy,rgb,palette,16);
+                int ink=IdealTone.protectWhite((dusk?protectBlueDusk(ideal.choose(key),c,rgb,palette,m,violet):protectLantern(ideal.choose(key),c,rgb,palette,m,warm)),yy,rgb,palette,16);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
-                float f=0.6f*Math.max(m,warm)*ramp((35-Math.max(g1,g2))/30f);
+                float f=dusk?0.4f*Math.max(m,violet)*ramp((35-Math.max(g1,g2))/30f):0.6f*Math.max(m,warm)*ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;
                     for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
                 if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=compact[j+2]/4f*f;float[]dest=dy==0?row:next;
@@ -158,7 +212,8 @@ final class IdealLight {
     }
     static byte[] raster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels);
-        if(acceptsCoolLantern(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w);
+        if(acceptsCoolLantern(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,false);
+        if(acceptsBlueDusk(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,true);
         for(int y=0;y<pixels.length/w;y++){
             FrameTools.checkpoint(y);
             for(int x=0,i=y*w;x<w;x++,i++)pixels[i]=target(pixels[i]);

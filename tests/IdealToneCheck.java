@@ -94,6 +94,25 @@ final class IdealToneCheck {
         assert IdealBrightMixed.formalRoseMask(0xffc8a0b7)>0;
         assert IdealBrightMixed.formalRoseMask(0xffc8b7a0)==0;
     }
+    private static void checkBlueDusk(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<8)return Ultra.rgb(20+d,45+d,125+d);
+                if(band<16)return Ultra.rgb(40+d,100+d,205+d);
+                if(band<18)return Ultra.rgb(130+d,70+d,175+d);
+                if(band==18)return Ultra.rgb(250+d,210+d,75+d);
+                return Ultra.rgb(180+d,90+d,165+d);
+            });
+            assert IdealLight.acceptsBlueDusk(src,w,h):"mid-key blue twilight";
+            for(int i=0;i<src.length;i++)if(IdealLight.duskBlueMask(src[i])>.1f)src[i]=0xff305f68;
+            assert !IdealLight.acceptsBlueDusk(src,w,h):"cyan negative";
+        }
+        assert IdealLight.duskBlueMask(0xff142d7d)>0;
+        assert IdealLight.duskBlueMask(0xffe4b943)==0;
+        assert IdealLight.duskVioletMask(0xff9646a5)>0;
+        assert IdealLight.duskVioletMask(0xff142d7d)==0;
+    }
     private static void checkCyan(){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -1718,6 +1737,7 @@ final class IdealToneCheck {
         checkDarkVioletNeutral();
         checkCoolLantern();
         checkFormalRoseViolet();
+        checkBlueDusk();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
