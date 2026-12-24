@@ -824,6 +824,23 @@ final class IdealToneCheck {
         Arrays.fill(src,0xff24417a);
         assert !IdealCloudSky.accepts(src,w,0,0,w,h);
     }
+    private static void checkPaperPortrait(){
+        int w=120,h=160;int[] src=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int band=x/12;
+            src[y*w+x]=band<6?0xfff8f8f8:band<8?0xffcbd2df:band==8?0xffeed8d5:0xffb9b9b9;
+        }
+        assert IdealPaperPortrait.route(src,w,0,0,w,h)==2;
+        int[][] pal=new int[6][3];Panel ideal=Skipper.ideal();
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        int t=0xffb07880;
+        for(int route:new int[]{1,2}){
+            for(int c:new int[]{0xff000000,0xffffffff,0xff808080,0xfff8f8f8})
+                assert IdealPaperPortrait.target(t,c,pal,route)==t;
+            assert IdealPaperPortrait.target(t,0xffcbd2df,pal,route)!=t;
+        }
+        Arrays.fill(src,0xfff8f8f8);assert IdealPaperPortrait.route(src,w,0,0,w,h)==0;
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -895,6 +912,7 @@ final class IdealToneCheck {
         checkWarmWood();
         checkUniform();
         checkCloudSky();
+        checkPaperPortrait();
         checkNeonGlow();
         checkMoonlight();
         checkVioletSky();
