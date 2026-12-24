@@ -37,26 +37,54 @@ final class IdealCoolShadowInk {
             &&100L*muted>=80L*n&&100L*blue>=10L*n&&100L*blue<=45L*n&&100L*coolDark>=12L*n
             &&100L*gold<8L*n&&100L*red<10L*n&&100L*green<5L*n;
     }
+    /** Cool low-key scenes have more visible yellow excursions from
+     * spectral mixing; use less luminance lift and a stronger white
+     * shoulder while leaving red/violet night lighting on its own path. */
+    static boolean acceptsLow(int[] src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,cyan=0,coolDark=0,rose=0,violet=0,gold=0,red=0,green=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+                n++;
+                if(l<65)dark++;
+                if(l>185)bright++;
+                if(Cartoon.spread(r,g,b)<38)muted++;
+                if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+                if(l<100&&b-r>8&&b-g>3)coolDark++;
+                if(r-g>15&&b-g>0&&r>=b-10&&l>55&&l<238)rose++;
+                if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
+                if(r-g>7&&g-b>17&&l>100)gold++;
+                if(r-g>32&&r-b>35&&l>48)red++;
+                if(g-r>8&&g-b>12&&l>40)green++;
+            }
+        }
+        return n>0&&100L*dark>=7L*n&&100L*dark<=45L*n&&100L*bright>=2L*n&&100L*bright<=25L*n
+            &&100L*muted>=58L*n&&100L*cyan>=10L*n&&100L*coolDark>=20L*n
+            &&100L*rose<6L*n&&100L*violet<10L*n&&100L*gold<5L*n&&100L*red<6L*n&&100L*green<8L*n;
+    }
     static float mask(int c){
         int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c),span=Cartoon.spread(r,g,b);
         float neutral=ramp((20-span)/18f),cool=ramp((g-r+8)/17f)*ramp((b-r+10)/18f);
         return Math.max(neutral,cool)*ramp((132-y)/52f);
     }
     static float distance(float[] v,int[] p){float d=0;for(int k=0;k<3;k++){float e=v[k]-p[k];d+=e*e;}return d;}
-    static int target(int t,int c,int[][]pal,float mask){
+    static int target(int t,int c,int[][]pal,float mask){return target(t,c,pal,mask,false);}
+    static int target(int t,int c,int[][]pal,float mask,boolean low){
         int l=t>>16&255,u=t>>8&255,z=t&255;float mix=(.078f+.012f)*mask;
         int r=c>>16&255,b=c&255;float blue=ramp((b-r+2)/24f);
         float midU=pal[0][1]+blue*(pal[4][1]-pal[0][1]),midZ=pal[0][2]+blue*(pal[4][2]-pal[0][2]);
-        return Ultra.rgb(Render.clip(Math.round(l+6f*mask)),Render.clip(Math.round(u+(midU-u)*mix)),Render.clip(Math.round(z+(midZ-z)*mix)));
+        return Ultra.rgb(Render.clip(Math.round(l+(low?4f:6f)*mask)),Render.clip(Math.round(u+(midU-u)*mix)),Render.clip(Math.round(z+(midZ-z)*mix)));
     }
-    static int choose(int pick,int c,float[]coords,int[][]pal,float m){
+    static int choose(int pick,int c,float[]coords,int[][]pal,float m){return choose(pick,c,coords,pal,m,false);}
+    static int choose(int pick,int c,float[]coords,int[][]pal,float m,boolean low){
         int y=Quality.luma(c);
         pick=IdealTone.protectWhite(pick,y,coords,pal,16);
         if((pick!=1&&pick!=2&&pick!=3&&pick!=5)||m<=0)return pick;
         float yellow=130000*m,other=9500*m;
         // The brighter end of a navy shadow can still pick paper white.
         // Taper its cost before real highlights, not just in deep blacks.
-        float white=16000*m*ramp((120-y)/32f);
+        float white=(low?30000:16000)*m*(low?ramp((130-y)/42f):ramp((120-y)/32f));
         float best=Float.MAX_VALUE;int ink=pick;
         for(int k=0;k<6;k++){
             if(k==1&&pick!=1)continue;
@@ -65,7 +93,8 @@ final class IdealCoolShadowInk {
         }
         return ink;
     }
-    static byte[] raster(int[] pixels,Panel ideal){
+    static byte[] raster(int[] pixels,Panel ideal){return raster(pixels,ideal,false);}
+    static byte[] raster(int[] pixels,Panel ideal,boolean low){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -77,12 +106,12 @@ final class IdealCoolShadowInk {
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0;
                 float m=mask(c),opponent=1-.10f*m;
-                int t=target(ideal.mapped(IdealLight.target(c)),c,palette,m);
+                int t=target(ideal.mapped(IdealLight.target(c)),c,palette,m,low);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
-                int ink=choose(ideal.choose(key),c,rgb,palette,m);
+                int ink=choose(ideal.choose(key),c,rgb,palette,m,low);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);

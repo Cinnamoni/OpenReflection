@@ -988,6 +988,14 @@ final class IdealToneCheck {
         float[] coords={palette[2][0],palette[2][1],palette[2][2]};
         assert IdealCoolShadowInk.choose(2,c,coords,palette,IdealCoolShadowInk.mask(c))!=2;
     }
+    private static void checkLowCoolInk(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xff20323f,0xff20323f,0xff324657,0xff4c7185,0xff5c7b89,0xff6e8493,0xffa6a9ac,0xff888989,0xff9c9d9f,0xffc7d6dc};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealCoolShadowInk.acceptsLow(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xff808080);
+        assert !IdealCoolShadowInk.acceptsLow(pixels,w,0,0,w,h);
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -1072,6 +1080,7 @@ final class IdealToneCheck {
         checkSunlitLavender();
         checkNeutralWash();
         checkCoolShadowInk();
+        checkLowCoolInk();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
