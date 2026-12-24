@@ -214,6 +214,7 @@ final class IdealLight {
         int w=FrameTools.width(pixels);
         if(acceptsCoolLantern(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,false);
         if(acceptsBlueDusk(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,true);
+        if(IdealBrightMixed.acceptsSnowCloth(pixels,w,pixels.length/w))return IdealBrightMixed.rasterSnowCloth(pixels,ideal);
         for(int y=0;y<pixels.length/w;y++){
             FrameTools.checkpoint(y);
             for(int x=0,i=y*w;x<w;x++,i++)pixels[i]=target(pixels[i]);

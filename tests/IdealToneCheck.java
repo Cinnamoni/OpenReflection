@@ -113,6 +113,28 @@ final class IdealToneCheck {
         assert IdealLight.duskVioletMask(0xff9646a5)>0;
         assert IdealLight.duskVioletMask(0xff142d7d)==0;
     }
+    private static void checkSnowCloth(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<5)return Ultra.rgb(60+d,130+d,153+d);
+                if(band<12)return Ultra.rgb(225+d,228+d,234+d);
+                if(band<16)return Ultra.rgb(176+d,155+d,148+d);
+                if(band<18)return Ultra.rgb(180+d,140+d,159+d);
+                if(band==18)return Ultra.rgb(190+d,140+d,110+d);
+                return Ultra.rgb(62+d,55+d,50+d);
+            });
+            assert IdealBrightMixed.acceptsSnowCloth(src,w,h):"mixed neutral and cyan";
+            for(int i=0;i<src.length;i++)if(IdealBrightMixed.snowIceMask(src[i])>.2f)src[i]=0xffaaaaaa;
+            assert !IdealBrightMixed.acceptsSnowCloth(src,w,h):"no cyan negative";
+        }
+        assert IdealBrightMixed.snowPaleMask(0xffc8c8c8)>0;
+        assert IdealBrightMixed.snowPaleMask(0xff4090b0)==0;
+        assert IdealBrightMixed.snowWarmLight(0xffd8a6a0)>0;
+        assert IdealBrightMixed.snowWarmLight(0xffc8c8c8)==0;
+        assert IdealBrightMixed.snowPaleMask(0xffd8a6a0)==0;
+        assert IdealBrightMixed.snowIceMask(0xff408299)>0;
+    }
     private static void checkCyan(){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -1738,6 +1760,7 @@ final class IdealToneCheck {
         checkCoolLantern();
         checkFormalRoseViolet();
         checkBlueDusk();
+        checkSnowCloth();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }

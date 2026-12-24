@@ -190,13 +190,74 @@ final class IdealBrightMixed{
    z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));
   }return z|0xff000000;
  }
+ /** Bright warm-neutral fabric against substantial cool cyan. Select
+  * only from source palette statistics, not the artwork identity. */
+ static boolean acceptsSnowCloth(int[]src,int w,int h){
+  int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,cyan=0,blue=0,skin=0,red=0,gold=0,green=0,rose=0;
+  for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+   int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+   if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+   if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+   if(b-r>20&&b-g>12&&l>35)blue++;
+   if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+   if(r-g>32&&r-b>35&&l>48)red++;if(r-g>7&&g-b>17&&l>100)gold++;if(g-r>8&&g-b>12&&l>40)green++;
+   if(r-g>15&&b-g>0&&r>=b-10&&l>55&&l<238)rose++;
+  }}
+  return n>0&&100L*dark<18L*n&&100L*bright>=25L*n&&100L*bright<=65L*n&&100L*muted>=55L*n&&100L*muted<=85L*n
+   &&100L*cyan>=10L*n&&100L*cyan<=35L*n&&100L*blue>=9L*n&&100L*blue<=32L*n
+   &&100L*skin>=8L*n&&100L*red>=4L*n&&100L*red<=22L*n&&100L*gold<17L*n&&100L*green<5L*n&&100L*rose>=6L*n;
+ }
+ static float snowIceMask(int c){
+  int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+  return ramp((g-r-5)/22f)*ramp((b-r-8)/25f)*ramp((b-g+17)/24f)*ramp((y-35)/32f)*ramp((242-y)/35f);
+ }
+ static int snowIceTarget(int t,int c,int[][]pal,float m){
+  float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+  float ratio=Math.max(.6f,(g-r)/Math.max(1,b-g)),green=Math.max(0,Math.min(.60f,(40*ratio-24)/(80*ratio+24)))*0.25f,blue=1-green;
+  float ly=86+14*green,wh=Math.max(0,Math.min(1,(y-ly)/136f)),bk=Math.max(0,Math.min(1,(ly-y)/38f)),f=0.35f*m;int z=0;
+  for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=bk*pal[0][k]+wh*pal[1][k]+(1-wh-bk)*(blue*pal[4][k]+green*pal[5][k]);z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));}
+  return z|0xff000000;
+ }
+ static float snowWarmLight(int c){
+  int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+  return ramp((r-g-6)/9f)*ramp((g-b+5)/12f)*ramp((y-130)/30f)*ramp((252-y)/24f);
+ }
+ // Constrain pale cool neutrals while leaving warm midtones alone.
+ static int protectSnowCloth(int ink,int c,float[]rgb,int[][]pal,float ice,float pale){
+  if(ice<=0&&pale<=0)return ink;
+  float skin=snowWarmLight(c)*pale;
+  int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+  for(int k=0;k<6;k++){
+   float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?12000f*ice+35000*pale:k==3?12000f*.7f*ice:k==5?12000f*.35f*ice+40000*skin:k==4?40000*skin:k==0?3000f*ice*ramp((y-90)/65f)+85000f*pale:0);
+   if(d<best){best=d;p=k;}
+  }return p;
+ }
+ /** Fit pale neutral reflections without isolated black pigment. */
+ static float snowPaleMask(int c){
+  int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c),span=Cartoon.spread(r,g,b);
+  return ramp((28-span)/17f)*ramp((y-140)/42f)*ramp((254-y)/24f)*ramp((23-r+g)/13f)*ramp((21-g+b)/13f)*(1-snowWarmLight(c));
+ }
+ static int snowPaleTarget(int t,int c,int[][]pal,float m){
+  float r=(c>>16&255)-224,g=(c>>8&255)-224,b=(c&255)-224;
+  float red=Math.max(0,.00631107f*r-.00570033f*g-.002443f*b);
+  float blue=Math.max(0,-.00407166f*r-.01164495f*g+.01286645f*b);
+  float green=Math.max(0,-.00407166f*r+.01335505f*g-.01213355f*b);
+  float norm=Math.max(1,red+blue+green);red/=norm;blue/=norm;green/=norm;float wh=1-red-blue-green,f=0.35f*m;int z=0;
+  for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=wh*pal[1][k]+red*pal[3][k]+blue*pal[4][k]+green*pal[5][k];z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));}
+  return z|0xff000000;
+ }
  static final int[] COMPACT={1,0,2,-1,1,1,0,1,1};
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
  static byte[] raster(int[] pixels,Panel ideal){return raster(pixels,ideal,false);}
  static byte[] raster(int[] pixels,Panel ideal,boolean coolFabric){return raster(pixels,ideal,coolFabric,false,false);}
+ static byte[] rasterSnowCloth(int[] pixels,Panel ideal){return raster(pixels,ideal,false,false,true,true);}
  static byte[] raster(int[] pixels,Panel ideal,boolean coolFabric,boolean festivalViolet,boolean baseOnly){
+  return raster(pixels,ideal,coolFabric,festivalViolet,baseOnly,false);
+ }
+ private static byte[] raster(int[] pixels,Panel ideal,boolean coolFabric,boolean festivalViolet,boolean baseOnly,boolean forceSnow){
   int w=FrameTools.width(pixels),h=pixels.length/w;
   boolean formal=festivalViolet&&acceptsFormalViolet(pixels,w,h);
+  boolean snow=forceSnow||!festivalViolet&&!coolFabric&&acceptsSnowCloth(pixels,w,h);
   byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
   int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
   int[] fs=Render.kernels[0];
@@ -216,6 +277,9 @@ final class IdealBrightMixed{
     float violet=festivalViolet?festivalVioletMask(c):0;
     if(formal){violet=formalVioletMask(c);if(violet>0)t=formalVioletTarget(t,c,palette,violet);}else if(violet>0)t=festivalVioletTarget(t,c,palette,violet);
     float rose=formal?formalRoseMask(c):0;if(rose>0)t=formalRoseTarget(t,c,palette,rose);
+    float ice=snow?snowIceMask(c):0;
+    if(ice>0)t=snowIceTarget(t,c,palette,ice);
+    float snowPale=snow?snowPaleMask(c):0;if(snowPale>0)t=snowPaleTarget(t,c,palette,snowPale);
     for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));key=(key<<6)|((int)rgb[k]>>2);}
     int ink=ideal.choose(key);if(!baseOnly)ink=IdealShadow.protectWarmFabric(ink,c,rgb,palette);
     float cool=ramp((g-r+7)/20f)*ramp((b-r+5)/24f)*ramp((142-yy)/60f);
@@ -231,6 +295,7 @@ final class IdealBrightMixed{
      ink=chosen;
     }
     if(festivalViolet){ink=formal?protectFormalViolet(ink,c,rgb,palette,Math.max(violet,rose)):protectFestivalViolet(ink,c,rgb,palette,violet);ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);}
+    if(snow)ink=IdealTone.protectWhite(protectSnowCloth(ink,c,rgb,palette,ice,snowPale),yy,rgb,palette,16);
     raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
     int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
     float skin=ramp((r-g-5)/16f)*ramp((45-r+g)/15f)*ramp((g-b+8)/20f)*ramp((42-g+b)/22f)*ramp((yy-80)/40f)*ramp((250-yy)/32f);
@@ -238,6 +303,8 @@ final class IdealBrightMixed{
     float m=Math.max(Math.max(Math.max(gold,cyan),Math.max(blue,ramp((150-yy)/75f))),Math.max(skin,neutral));
     float ff=baseOnly?0:(coolFabric?(.35f+.15f*2):(.25f+.20f))*m*ramp((35-Math.max(g1,g2))/30f);
     ff=Math.max(ff,(formal?0.45f:0.15f)*Math.max(violet,rose)*ramp((35-Math.max(g1,g2))/30f));
+    if(snow)ff=Math.max(ff,0.35f*ice*ramp((35-Math.max(g1,g2))/30f));
+    if(snowPale>0)ff=Math.max(ff,0.6f*snowPale*ramp((35-Math.max(g1,g2))/30f));
     float atten=formal?.08f*violet*ramp((135-yy)/45f):0;
     for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-ff);float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(1-atten)*(k==0||baseOnly?1:1-(coolFabric?(.025f+.025f*2):.025f)*m);}
     if(ff>0)for(int j=0;j<COMPACT.length;j+=3){int dx=dir*COMPACT[j],dy=COMPACT[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=COMPACT[j+2]/4f*ff;float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(1-atten)*(k==0||baseOnly?1:1-(coolFabric?(.025f+.025f*2):.025f)*m);}
