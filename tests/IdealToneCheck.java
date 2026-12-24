@@ -809,6 +809,21 @@ final class IdealToneCheck {
         Arrays.fill(src,0xff808080);
         assert !IdealUniform.accepts(src,w,0,0,w,h);
     }
+    private static void checkCloudSky(){
+        int w=120,h=160;int[] src=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int band=x/12;
+            src[y*w+x]=band<5?0xff245caa:band<7?0xff8cb9ec:band<9?0xffc9e2f8:0xff317830;
+        }
+        assert IdealCloudSky.accepts(src,w,0,0,w,h);
+        int t=0xff807f7f;
+        for(int c:new int[]{0xff000000,0xffffffff,0xff808080,0xffddbb99,0xff317830})
+            assert IdealCloudSky.target(t,c)==t;
+        assert IdealCloudSky.target(t,0xff245caa)!=t;
+        assert (IdealCloudSky.target(t,0xffc9e2f8)&0xff0000)>(t&0xff0000);
+        Arrays.fill(src,0xff24417a);
+        assert !IdealCloudSky.accepts(src,w,0,0,w,h);
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -879,6 +894,7 @@ final class IdealToneCheck {
         checkFestive();
         checkWarmWood();
         checkUniform();
+        checkCloudSky();
         checkNeonGlow();
         checkMoonlight();
         checkVioletSky();
