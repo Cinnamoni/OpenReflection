@@ -1140,6 +1140,25 @@ final class IdealToneCheck {
         assert IdealWaterShadowInk.mask(0xff203044)>IdealWaterShadowInk.mask(0xff32522c);
         assert IdealWaterShadowInk.mask(0xffffffff)==0;
     }
+    private static void checkCoolFabric(){
+        int w=120,h=160;int[] src=new int[w*h];
+        int[] bands={0xff45556b,0xff445268,0xff6e9eb0,0xffc7ae47,0xffbd5c43,0xffc96b49,0xffbca59d,0xffe7ded8,0xff9fa8b3,0xff817075};
+        int[] alt={0xff4b6178,0xff445268,0xff6e9eb0,0xffc7ae47,0xffe8785c,0xffa95333,0xffbca59d,0xffe7ded8,0xff9fa8b3,0xff817075};
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int n=y*10/h;src[y*w+x]=((x+y)&1)==0?bands[n]:alt[n];
+        }
+        assert IdealBrightMixed.acceptsCoolFabric(src,w,0,0,w,h);
+        int[] neg=src.clone();Arrays.fill(neg,0xffcfa23e);
+        assert !IdealBrightMixed.acceptsCoolFabric(neg,w,0,0,w,h);
+        Arrays.fill(neg,0xff3455a3);assert !IdealBrightMixed.acceptsCoolFabric(neg,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        src[0]=0xff000000;src[1]=0xffffffff;
+        byte[] tuned=IdealBrightMixed.raster(src.clone(),ideal,true);
+        assert Vision.ink(tuned,0)==0&&Vision.ink(tuned,1)==1;
+        Look q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+    }
     private static void checkBrightMixed(){
         int w=120,h=160;int[] src=new int[w*h];
         int[] bands={0xff3b343c,0xffb65435,0xffaf5250,0xffbfa44c,0xff54c7d6,0xff487daf,0xffcba89a,0xffe7e5e3,0xfff5eeee,0xffd9d0cb};
@@ -1327,6 +1346,7 @@ final class IdealToneCheck {
         checkWarmFabricInk();
         checkBrightMixed();
         checkForestTexture();
+        checkCoolFabric();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
