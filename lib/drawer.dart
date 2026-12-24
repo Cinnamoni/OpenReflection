@@ -141,13 +141,16 @@ extension _EditorDrawer on _StudioState {
     return Stack(children:[
       AnimatedPositioned(duration:travel,
         curve:Curves.easeOutCubic,left:0,right:0,top:0,bottom:inset,child:Column(children:[
-        Expanded(child:KeyedSubtree(key:autoFlightRegion,
-          child:_OperationRoom(active:analysing||autoVisualFinishing,animate:motion.animate,
-          child:preview(frameLight:analysing||autoVisualFinishing?OperationFrameEffect(
+        Expanded(child:ClipRect(key:const ValueKey('auto-preview-pane'),
+          // The shared glow can spill outside the artwork, never outside
+          // its reserved preview pane or over the expanded editor controls.
+          clipBehavior:protectPreview?Clip.hardEdge:Clip.none,
+          child:_OperationRoom(active:protectPreview,animate:motion.animate,
+          child:preview(frameLight:protectPreview?NeonFrame(
             key:ValueKey('auto-frame-effect-$autoRun'),
-            flightRegion:autoFlightRegion,
-            percent:autoVisualFinishing?99:autoProgressPercent,
+            style:NeonFrameStyle.analysis,
             complete:autoVisualFinishing&&!busy,
+            animate:foreground&&_operationArtworkEnabled(ctx)&&TickerMode.of(ctx),
             lightweight:economy,onFinish:(){
               if(mounted&&autoVisualFinishing)setState(()=>autoVisualFinishing=false);
             }):null)))),

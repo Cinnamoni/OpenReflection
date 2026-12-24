@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
+import 'motion_frames.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -21,6 +22,7 @@ void main(){
     final scored=<Map>[];
     final pausedScore=Completer<double>();
     bool pauseAuto=false,failAutoRender=false;
+    Completer<Map>? holdAutoRender;
     var savedLooks='{}',shelf='{}';
     Map last={};
     int finals=0;
@@ -75,7 +77,7 @@ void main(){
             if(risky)return score(m['previewWidth']==300?98.4:95.0,.99);
             return score(65.0,.5);
           case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail']){'title':title,'profile':'Anime','color':'Skipper','Brightness':title=='Contours'?8:4}];
-          case 'render':last=call.arguments;finals++;return failAutoRender?null:texture(1200);
+          case 'render':last=call.arguments;finals++;return holdAutoRender!=null?holdAutoRender!.future:failAutoRender?null:texture(1200);
           case 'send':sent=true;sends++;return {'busy':false,'accepted':true,'text':'Sent','percent':100,'log':''};
         }
         return null;
@@ -290,24 +292,37 @@ void main(){
     await tester.pump(const Duration(milliseconds:50));
     expect(find.text('Comparing profiles'),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-progress')),findsOneWidget);
-    expect(find.byType(app.OperationMosaic),findsOneWidget);
+    // The live Auto effect now shares Transfer's perimeter painter.
+    // Retain the actual panel, continuous animation, cancellation and
+    // confirmation regression rather than asserting the retired mosaic.
+    final light=find.byType(app.NeonFrame);
+    expect(light,findsOneWidget);
+    expect(find.byType(app.OperationMosaic),findsNothing);
     final panel=find.byKey(const ValueKey('editor-controls-panel'));
-    final flightPaint=find.byWidgetPredicate((w)=>w is CustomPaint&&w.painter is app.MosaicFlightPainter);
-    final mosaic=tester.state(find.byType(app.OperationMosaic));
+    final pane=find.byKey(const ValueKey('auto-preview-pane'));
+    final lightPaint=find.byWidgetPredicate((w)=>w is CustomPaint&&w.painter is app.NeonFramePainter);
+    final animation=tester.state(light);
+    app.NeonFramePainter painter()=>tester.widget<CustomPaint>(lightPaint).painter! as app.NeonFramePainter;
+    expect(tester.widget<app.NeonFrame>(light).style,app.NeonFrameStyle.analysis);
+    expect(tester.widget<app.NeonFrame>(light).complete,isFalse);
+    expect(painter().waitingForTap,isFalse);
+    expect(painter().showsTrail,isTrue);
+    expect(painter().glow,0);
     void expectPanelClear(){
       final frame=tester.getRect(find.byType(Texture).first);
-      final overlay=tester.getRect(flightPaint);
-      final flight=tester.widget<CustomPaint>(flightPaint).painter! as app.MosaicFlightPainter;
-      final clip=flight.paintBounds(overlay.size)!;
       expect(frame.height,greaterThan(90));
       expect(frame.bottom,lessThanOrEqualTo(tester.getTopLeft(panel).dy));
-      expect(clip.bottom+overlay.top,lessThanOrEqualTo(tester.getTopLeft(panel).dy));
+      expect(find.ancestor(of:lightPaint,matching:pane),findsOneWidget);
+      expect(tester.widget<ClipRect>(pane).clipBehavior,Clip.hardEdge);
+      expect(tester.getRect(pane).bottom,lessThanOrEqualTo(tester.getTopLeft(panel).dy));
     }
     expectPanelClear();
+    final phase=painter().phase;
     await tester.drag(handle,const Offset(0,130));
     await tester.pump(const Duration(milliseconds:50));
     expectPanelClear();
-    expect(tester.state(find.byType(app.OperationMosaic)),same(mosaic));
+    expect(tester.state(light),same(animation));
+    expect(painter().phase,isNot(phase));
     expect(find.byKey(const ValueKey('auto-progress')),findsOneWidget);
     expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,1);
     expect(find.byKey(const ValueKey('auto-percent')),findsOneWidget);
@@ -320,15 +335,35 @@ void main(){
     expect(find.text('Compare'),findsNothing);
     expect(find.byKey(const ValueKey('auto-progress')),findsNothing);
     expect(find.byType(app.OperationMosaic),findsNothing);
+    expect(light,findsNothing);
     expect(tester.widget<AnimatedOpacity>(autoRoom).opacity,0);
     expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
     scored.clear();
-    await tap('Auto');
+    holdAutoRender=Completer<Map>();
+    final beforeAutoFinal=finals;
+    await tester.tap(find.text('Auto'));await tester.pump();
+    // Let scoring finish while deliberately holding the final full render.
+    // A completed analysis is not yet a confirmed image ready to celebrate.
+    for(var i=0;i<100&&finals==beforeAutoFinal;i++){
+      await tester.pump(const Duration(milliseconds:40));
+    }
+    expect(finals,beforeAutoFinal+1);
+    expect(light,findsOneWidget);
+    expect(tester.widget<app.NeonFrame>(light).complete,isFalse);
+    expect(painter().glow,0);
+    holdAutoRender!.complete(texture(1200));holdAutoRender=null;
+    await tester.pump();
+    await pumpMotion(tester,280);
+    expect(light,findsOneWidget);
+    expect(tester.widget<app.NeonFrame>(light).complete,isTrue);
+    expect(painter().glow,greaterThan(0));
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds:15));
     expect(find.text('Compare'),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-complete')),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-progress')),findsNothing);
     expect(find.byType(app.OperationMosaic),findsNothing);
+    expect(light,findsNothing);
     expect(last['Profile'],1);
     expect(last['fill'],1);
     expect(last['Color'],0);

@@ -1,13 +1,19 @@
 part of 'main.dart';
 
+/// Both operations share the same perimeter motion and completion timing.
+/// Auto uses a subtle violet accent to distinguish analysis from delivery.
+enum NeonFrameStyle { transfer, analysis }
+
 /// Decorative only. Neither progress reports nor changes in the work stage
 /// drive this clock. The separate progress bar still shows confirmed work.
 class NeonFrame extends StatefulWidget {
   final bool active, complete, animate, lightweight, waitingForTap, showTrail;
   final VoidCallback onFinish;
+  final NeonFrameStyle style;
   const NeonFrame({super.key, this.active = true, required this.complete,
       required this.animate, required this.lightweight, required this.onFinish,
-      this.waitingForTap = false, this.showTrail = true});
+      this.waitingForTap = false, this.showTrail = true,
+      this.style = NeonFrameStyle.transfer});
 
   @override
   State<NeonFrame> createState() => _NeonFrameState();
@@ -85,26 +91,31 @@ class _NeonFrameState extends State<NeonFrame> with SingleTickerProviderStateMix
             willChange: widget.animate,
             painter: NeonFramePainter._(clock, geometry, accepted,
                 widget.animate, widget.lightweight, highContrast,
-                widget.waitingForTap, widget.showTrail)))));
+                widget.waitingForTap, widget.showTrail, widget.style)))));
   }
 }
 
 class _NeonGeometry {
   Size? size;
+  NeonFrameStyle? style;
   late Path path;
   late ui.PathMetric metric;
   late ui.Shader glow;
 
-  void prepare(Size next) {
-    if (size == next) return;
+  void prepare(Size next, NeonFrameStyle nextStyle) {
+    if (size == next && style == nextStyle) return;
     size = next;
+    style = nextStyle;
     final rect = (Offset.zero & next).deflate(NeonFramePainter.spill);
     path = Path()..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(12)));
     metric = path.computeMetrics().first;
-    glow = const LinearGradient(
+    glow = LinearGradient(
       begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: [Color(0xffeff9ff), Color(0xffbdefff), Color(0xff99b9ed),
-        Color(0xffedf1ff)],
+      colors: nextStyle == NeonFrameStyle.analysis
+          ? const [Color(0xfff4f0ff), Color(0xffd6c9ff), Color(0xffadc4ff),
+              Color(0xffeef5ff)]
+          : const [Color(0xffeff9ff), Color(0xffbdefff), Color(0xff99b9ed),
+              Color(0xffedf1ff)],
     ).createShader(rect);
   }
 
@@ -121,9 +132,10 @@ class NeonFramePainter extends CustomPainter {
   final Duration? _accepted;
   final bool _animate, _lightweight, _contrast;
   final bool waitingForTap, showsTrail;
+  final NeonFrameStyle style;
   NeonFramePainter._(this._clock, this._geometry, this._accepted,
       this._animate, this._lightweight, this._contrast,
-      this.waitingForTap, this.showsTrail) : super(repaint: _clock);
+      this.waitingForTap, this.showsTrail, this.style) : super(repaint: _clock);
 
   double get phase => (_clock.value.inMicroseconds % _lapMicros) / _lapMicros;
   double get _ms => _accepted == null ? 0 :
@@ -134,7 +146,7 @@ class NeonFramePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.shortestSide <= 2 * spill + 2) return;
-    _geometry.prepare(size);
+    _geometry.prepare(size, style);
     final pen = Paint()..style = PaintingStyle.stroke;
     final center = size.center(Offset.zero);
     void stroke(ui.Shader shader, double width, double strength) {
@@ -182,9 +194,13 @@ class NeonFramePainter extends CustomPainter {
       final span = ((tip - center).direction - start) % (math.pi * 2);
       final end = span / (math.pi * 2);
       final shader = SweepGradient(
-        colors: const [Color(0x0091ceff), Color(0x3391ceff), Color(0x669fcaff),
-            Color(0xff99d9f8), Color(0xffbdefff), Color(0xfff3fcff),
-            Color(0x00bdefff), Color(0x0091ceff)],
+        colors: style == NeonFrameStyle.analysis
+            ? const [Color(0x00a6a2ff), Color(0x33a6a2ff), Color(0x66b3a9ff),
+                Color(0xffc2b1fa), Color(0xffd6c9ff), Color(0xfff4f7ff),
+                Color(0x00d6c9ff), Color(0x00a6a2ff)]
+            : const [Color(0x0091ceff), Color(0x3391ceff), Color(0x669fcaff),
+                Color(0xff99d9f8), Color(0xffbdefff), Color(0xfff3fcff),
+                Color(0x00bdefff), Color(0x0091ceff)],
         stops: [0, end * .23, end * .46, end * .72, end * .94, end,
             end + .004, 1],
         transform: GradientRotation(start),
@@ -193,8 +209,11 @@ class NeonFramePainter extends CustomPainter {
       if (!_contrast && !_lightweight) {
         canvas.drawCircle(tip, 16, Paint()
           ..shader = ui.Gradient.radial(tip, 16, [
-            Color.fromARGB((180 * trail).round(), 97, 239, 255),
-            const Color(0x0047daff)]));
+            style == NeonFrameStyle.analysis
+                ? Color.fromARGB((180 * trail).round(), 173, 154, 255)
+                : Color.fromARGB((180 * trail).round(), 97, 239, 255),
+            style == NeonFrameStyle.analysis
+                ? const Color(0x00a6a2ff) : const Color(0x0047daff)]));
       }
       canvas.drawCircle(tip, 2.2, Paint()..color = Colors.white.withAlpha((trail * 255).round()));
     }
@@ -206,5 +225,5 @@ class NeonFramePainter extends CustomPainter {
       _clock != old._clock || _accepted != old._accepted ||
       _animate != old._animate || _lightweight != old._lightweight ||
       _contrast != old._contrast || waitingForTap != old.waitingForTap ||
-      showsTrail != old.showsTrail;
+      showsTrail != old.showsTrail || style != old.style;
 }
