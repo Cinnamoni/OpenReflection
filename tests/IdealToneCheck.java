@@ -517,6 +517,31 @@ final class IdealToneCheck {
         int cool=IdealFestive.target(m,0xff91becd,50,230,21);
         assert (cool>>8&255)<145&&(cool&255)>145;
     }
+    private static void checkWarmWood(){
+        Panel ideal=Skipper.ideal();
+        for(int w:new int[]{120,150,300,600}){
+            int h=w*4/3;int[] art=new int[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int n=y*100/h;
+                art[y*w+x]=n<10?0xff2d2319:n<45?0xffeaeaea:n<65?0xffd2be9b
+                    :n<90?0xff9b917d:0xff909090;
+            }
+            assert IdealWarmWood.accepts(art,w,0,0,w,h):"muted warm highlights";
+            int[] neg=art.clone();
+            for(int i=0;i<neg.length;i++)if(neg[i]==0xffd2be9b||neg[i]==0xff9b917d)neg[i]=0xff909090;
+            assert !IdealWarmWood.accepts(neg,w,0,0,w,h);
+            neg=art.clone();for(int i=0;i<neg.length;i++)if(neg[i]==0xffeaeaea)neg[i]=0xff101010;
+            assert !IdealWarmWood.accepts(neg,w,0,0,w,h);
+            art[0]=0xff000000;art[1]=0xffffffff;
+            byte[] raw=IdealWarmWood.raster(art.clone(),ideal,0);
+            assert Vision.ink(raw,0)==0&&Vision.ink(raw,1)==1;
+        }
+        int m=Ultra.rgb(150,145,145);
+        assert IdealWarmWood.target(m,0xff808080,230,50,50,230)==m;
+        assert IdealWarmWood.target(m,0xffffffff,230,50,50,230)==m;
+        int tan=IdealWarmWood.target(m,0xffd2be9b,230,50,50,230);
+        assert (tan>>8&255)>145&&(tan&255)<145;
+    }
     private static void checkVioletSky(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -601,6 +626,7 @@ final class IdealToneCheck {
         checkMist();
         checkGemPortrait();
         checkFestive();
+        checkWarmWood();
         checkVioletSky();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
