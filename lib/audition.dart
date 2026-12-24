@@ -13,6 +13,7 @@ class _AuditionState extends State<_Audition>{
   final textures=_ProofTextures();
   final thumbs=<int,Future<Uint8List?>>{};
   late Future<_ProofFrame?> mainPreview;
+  bool openingCatalogue=false;
   final ScrollController strip=ScrollController();
   final TransformationController view=TransformationController();
   _OptionBrowser get browser=>widget.browser;
@@ -46,17 +47,26 @@ class _AuditionState extends State<_Audition>{
     });
   }
   Future<void> catalogue()async{
-    await bridge.invokeMethod<void>('closeOptions');
-    if(!mounted)return;
-    ModalRoute<dynamic>? route;
-    final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
-      useSafeArea:true,showDragHandle:true,builder:(ctx){route=ModalRoute.of(ctx);return _OptionBrowser(
-        browser.category,browser.names,selected,browser.settings,
-        shelf:browser.shelf,pro:browser.pro,shared:browser.shared,recommendation:browser.recommendation,derivativeBase:browser.derivativeBase);});
-    await route?.completed;
-    if(!mounted)return;
-    setState((){thumbs.clear();if(choice!=null&&choice>=0)selected=choice;
-      mainPreview=selectedPreview(selected);view.value=Matrix4.identity();});
+    if(openingCatalogue)return;
+    setState(()=>openingCatalogue=true);
+    try{
+      try{await bridge.invokeMethod<void>('closeOptions');}
+      catch(_){
+        if(mounted&&ModalRoute.isCurrentOf(context)==true)
+          notice(context,tr('Could not open catalogue. Try again.'));
+        return;
+      }
+      if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
+      ModalRoute<dynamic>? route;
+      final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
+        useSafeArea:true,showDragHandle:true,builder:(ctx){route=ModalRoute.of(ctx);return _OptionBrowser(
+          browser.category,browser.names,selected,browser.settings,
+          shelf:browser.shelf,pro:browser.pro,shared:browser.shared,recommendation:browser.recommendation,derivativeBase:browser.derivativeBase);});
+      await route?.completed;
+      if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
+      setState((){thumbs.clear();if(choice!=null&&choice>=0)selected=choice;
+        mainPreview=selectedPreview(selected);view.value=Matrix4.identity();});
+    }finally{if(mounted)setState(()=>openingCatalogue=false);}
   }
   @override void dispose(){
     strip.dispose();view.dispose();textures.close();
@@ -65,7 +75,7 @@ class _AuditionState extends State<_Audition>{
   }
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:Text(tr('Try options live')),actions:[
-      IconButton(tooltip:tr('Full catalogue'),onPressed:catalogue,icon:const Icon(Icons.grid_view_outlined))]),
+      IconButton(tooltip:tr('Full catalogue'),onPressed:openingCatalogue?null:catalogue,icon:const Icon(Icons.grid_view_outlined))]),
     body:SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<_ProofFrame?>(
         key:ValueKey(selected),future:mainPreview,builder:(_,result){
@@ -101,7 +111,7 @@ class _AuditionState extends State<_Audition>{
         Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))),
         const SizedBox(width:8),
         Expanded(child:FutureBuilder<_ProofFrame?>(future:mainPreview,builder:(_,result)=>FilledButton(
-          onPressed:result.connectionState==ConnectionState.done&&result.data!=null?()=>Navigator.pop(context,selected):null,
+          onPressed:!openingCatalogue&&result.connectionState==ConnectionState.done&&result.data!=null?()=>Navigator.pop(context,selected):null,
           child:Text(tr('Apply'))))),
       ]),
     ]))));
