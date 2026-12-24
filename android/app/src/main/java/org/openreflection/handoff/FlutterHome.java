@@ -1306,7 +1306,7 @@ public final class FlutterHome extends TransferHost {
                 output.put("texture",surface.id());
             }catch(RuntimeException unavailable){
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-                proof.compress(Bitmap.CompressFormat.PNG,100,bytes);
+                if(!proof.compress(Bitmap.CompressFormat.PNG,100,bytes))return null;
                 output.put("bytes",bytes.toByteArray());
             }
             FrameTools.checkpoint(0);
