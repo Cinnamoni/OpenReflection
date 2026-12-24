@@ -121,7 +121,7 @@ bool optionMatches(String category,String name,String query){
   return words.every(searchable.contains);
 }
 
-// Creative tables inherit Skipper or the active personal calibration.
+// Creative tables inherit the selected base LUT.
 const _derivedColours={'Portrait Soft','Landscape','Cel Colour','Pastel Wash',
   'Night Glow','Adaptive','Reduced','Amber Light','Leaf Green','Petal Pink',
   'Shadow Detail','Neon Contrast','Poster Colour','Skin Natural'};

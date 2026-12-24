@@ -50,7 +50,7 @@ extension _EditorDrawer on _StudioState {
   }
 
   Widget drawerHeader()=>LayoutBuilder(builder:(ctx,box){
-    final pinLabel=tr(reference==null?'Pin A':'Clear A');
+    final pinLabel=tr(referenceSettings==null?'Pin A':'Clear A');
     final paperLabel=tr('E Ink preview');
     final scaler=MediaQuery.textScalerOf(ctx);
     double measure(String label,TextStyle style){
@@ -71,7 +71,7 @@ extension _EditorDrawer on _StudioState {
         onChanged:(on)=>change({'paper':on?1:0}))));
     return Row(mainAxisAlignment:MainAxisAlignment.center,children:[
       if(compact)IconButton(key:const ValueKey('drawer-pin'),tooltip:pinLabel,
-        onPressed:ready?pin:null,icon:Icon(Icons.compare_outlined,color:reference!=null?_accentInk:null))
+        onPressed:ready?pin:null,icon:Icon(Icons.compare_outlined,color:referenceSettings!=null?_accentInk:null))
       else TextButton.icon(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4)),
         onPressed:ready?pin:null,icon:const Icon(Icons.compare_outlined),label:Text(pinLabel)),
       if(compact&&large)

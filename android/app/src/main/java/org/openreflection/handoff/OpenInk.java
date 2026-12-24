@@ -6,12 +6,18 @@ import java.util.Arrays;
 final class OpenInk {
     private static int[] last;
     private static Panel[] bank;
+    private static String lastBase,lastImport;
 
-    static synchronized Panel[] tables(int[] samples) {
+    static synchronized Panel[] tables(int[] samples){return tables(samples,DerivedTableBank.AUTOMATIC,null);}
+    static synchronized Panel[] tables(int[] samples,String preference,Panel imported) {
         if(!DerivedTableBank.validSamples(samples))samples=null;
-        if(bank!=null&&Arrays.equals(last,samples))return bank.clone();
-        Panel[] slots=new DerivedTableBank(samples,null).localTables();
+        String base=DerivedTableBank.resolved(preference,samples!=null,imported!=null);
+        String importedIdentity=DerivedTableBank.IMPORTED.equals(base)?imported.contentIdentity():null;
+        if(bank!=null&&Arrays.equals(last,samples)&&java.util.Objects.equals(lastBase,base)
+            &&java.util.Objects.equals(lastImport,importedIdentity))return bank.clone();
+        Panel[] slots=new DerivedTableBank(samples,imported,preference).localTables();
         last=samples==null?null:samples.clone();
+        lastBase=base;lastImport=importedIdentity;
         bank=slots;
         return slots.clone();
     }

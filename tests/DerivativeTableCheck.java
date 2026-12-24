@@ -63,8 +63,120 @@ final class DerivativeTableCheck {
    }
   }
  }
+ static void selectedBases(){
+  Panel imported=Skipper.refined();
+  int[] samples=camera();
+  for(String choice:DerivedTableBank.choices(true,true)){
+   DerivedTableBank bank=new DerivedTableBank(samples,imported,choice);
+   String resolved=DerivedTableBank.resolved(choice,true,true);
+   assert bank.baseName.equals(resolved);
+   PanelBank before=bank.bank(0,false);
+   assert before.derivativeBase.equals(resolved)&&before.derivativeParent==bank.base;
+   assert bank.matches(samples,imported,choice);
+   assert !bank.matches(samples,imported,choice.equals("Ideal")?"Skipper":"Ideal");
+   if(!resolved.equals("Ideal"))verify(bank,bank.base);
+   else{
+    assert bank.base==Skipper.ideal();
+    for(int id:DERIVATIVES){
+     PanelBank snapshot=bank.bank(id,false);
+     Panel derivative=snapshot.panels[id];
+     assert derivative.spectraCoordinates():"lost spectral basis "+id;
+     assert !derivative.hasCameraInkCoordinates();
+     try{derivative.exportCameraLut();throw new AssertionError("style is not an exportable base");}
+     catch(IllegalStateException expected){}
+     assert snapshot.generation==before.generation;
+     assert snapshot.derivativeIdentity().equals(before.derivativeIdentity());
+     for(int k=0;k<3;k++)for(int ink=0;ink<6;ink++)
+      assert derivative.component(ink,k)==bank.base.component(ink,k);
+     for(int i=0;i<262144;i+=129){
+      assert derivative.choose(i)==bank.base.choose(i);
+      if(id==6)continue;
+      int rgb=Ultra.rgb((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63);
+      int patched=style(id,rgb);
+      if(id==7)patched=Balanced.map(patched);
+      assert derivative.node(i)==bank.base.mapped(patched):"RGB input patch "+id+" "+i;
+     }
+     for(int endpoint:new int[]{0,1}){
+      int[] pixels=new int[19200];Arrays.fill(pixels,Photo.palette[endpoint]);
+      for(byte packed:derivative.raster(pixels,100,0))assert packed==17*endpoint:"spectral endpoint "+id;
+     }
+     int[] sampleImage=new int[19200];
+     for(int i=0;i<sampleImage.length;i++)sampleImage[i]=0xff000000|(i*56231&0xffffff);
+     Look preview=new Look();preview.selectTable(id);preview.profile=Profile.ANIME;
+     preview.auto=false;preview.mode=Look.OFFICIAL;preview.finishControls(0,false);
+     assert Arrays.equals(preview.renderColor(sampleImage.clone(),snapshot.panels,Studio.PAPER),
+       derivative.raster(sampleImage.clone(),100,0));
+     Panel bright=derivative.brightness(12);
+     int c=0xff4488ee;
+     assert bright.mapped(c)==derivative.mapped(bright.compensate(c));
+     if(id==6)assert derivative.styles[0]==bank.base;
+     if(id==1||id==6){
+      Panel dense=derivative.prepareForRaster(1920000);
+      assert dense.spectraCoordinates();
+      for(int color=0;color<0xffffff;color+=7919)assert dense.mapped(color)==derivative.mapped(color);
+      assert Arrays.equals(dense.raster(sampleImage.clone(),100,0),derivative.raster(sampleImage.clone(),100,0));
+     }
+    }
+   }
+   Panel[] all=bank.bank(0,true).panels;
+   assert all[SpectraLooks.slot(40)]==Skipper.table();
+   assert all[SpectraLooks.slot(41)]==Skipper.ideal();
+   assert all[SpectraLooks.slot(42)]==Skipper.refined();
+   assert all[SpectraLooks.slot(35)]==imported;
+  }
+  assert new DerivedTableBank(null,null,"My Frame").base==Skipper.table();
+  assert new DerivedTableBank(samples,null,"Imported").baseName.equals("My Frame");
+  assert !DerivedTableBank.choices(false,false).contains("My Frame");
+  assert !DerivedTableBank.choices(false,false).contains("Imported");
+  assert DerivedTableBank.resolved("retired",false,false).equals("Skipper");
+  // Catalogue proof identity follows only effective parent inputs, including
+  // same-name replacements, without allocating a derived or camera grid.
+  int[] nextSamples=samples.clone();nextSamples[2]^=0x000100;
+  assert DerivedTableBank.previewIdentity("Automatic",samples,imported)
+    .equals(DerivedTableBank.previewIdentity("My Frame",samples.clone(),null));
+  assert !DerivedTableBank.previewIdentity("My Frame",samples,imported)
+    .equals(DerivedTableBank.previewIdentity("My Frame",nextSamples,imported));
+  assert DerivedTableBank.previewIdentity("Skipper",samples,imported)
+    .equals(DerivedTableBank.previewIdentity("Skipper",nextSamples,Skipper.table()));
+  assert DerivedTableBank.previewIdentity("Imported",samples,Skipper.table())
+    .equals(DerivedTableBank.previewIdentity("Imported",nextSamples,Skipper.table()));
+  assert !DerivedTableBank.previewIdentity("Imported",samples,imported)
+    .equals(DerivedTableBank.previewIdentity("Imported",samples,Skipper.table()));
+  assert DerivedTableBank.previewIdentity("Imported",samples,null)
+    .equals(DerivedTableBank.previewIdentity("Automatic",samples,null));
+  // A same-labelled replacement must change patch output and both in-memory
+  // and persistent cache identities without materializing any sibling grids.
+  DerivedTableBank old=new DerivedTableBank(null,Skipper.table(),"Imported");
+  DerivedTableBank replacement=new DerivedTableBank(null,imported,"Imported");
+  PanelBank first=old.bank(6,false),second=replacement.bank(6,false);
+  assert first.derivativeBase.equals(second.derivativeBase);
+  assert !first.derivativeIdentity().equals(second.derivativeIdentity());
+  assert first.generation!=second.generation;
+  java.io.File temp=null;
+  try{
+   temp=java.nio.file.Files.createTempDirectory("derivative-memo").toFile();
+   String project="123456789012";
+   FileMemo original=new FileMemo(temp,project,Map.of("derivativeLutIdentity",first.derivativeIdentity()),Studio.PAPER);
+   FileMemo updated=new FileMemo(temp,project,Map.of("derivativeLutIdentity",second.derivativeIdentity()),Studio.PAPER);
+   original.write(new byte[9600]);
+   assert original.load()!=null&&updated.load()==null:"same-name replacement cannot reuse disk raster";
+   FileMemo.remove(temp,project);
+  }catch(java.io.IOException error){throw new AssertionError(error);}
+  finally{if(temp!=null){new java.io.File(temp,"tiles").delete();temp.delete();}}
+  for(int id:DERIVATIVES){
+   Panel a=old.bank(id,false).panels[id],b=replacement.bank(id,false).panels[id];
+   boolean different=false;
+   for(int c=0;c<0xffffff;c+=7919)if(a.mapped(c)!=b.mapped(c)){different=true;break;}
+   assert different:"rebase must change derivative "+id;
+  }
+  Panel[] classic=OpenInk.tables(samples,"Ideal",null);
+  assert classic[1].spectraCoordinates();
+  assert OpenInk.tables(samples,"Skipper",null)[1].spectraCoordinates()==false;
+  assert OpenInk.tables(samples,"Ideal",null)[1].mapped(0xff4488ee)==classic[1].mapped(0xff4488ee);
+ }
  public static void main(String[] args){
   intent();
+  selectedBases();
   DerivedTableBank standard=new DerivedTableBank(null,null);
   DerivedTableBank measured=new DerivedTableBank(camera(),null);
   DerivedTableBank unavailable=new DerivedTableBank(new int[6],null);
@@ -102,6 +214,6 @@ final class DerivativeTableCheck {
    byte[] expect=map.forMappedTargets().raster(pre.clone(),100,0);
    assert Arrays.equals(expect,v.renderColor(input.clone(),slots,Studio.PAPER));
   }
-  System.out.println("14 derivative intentions, two parent sources, lazy bank, cache and inherited selectors passed");
+  System.out.println("14 derivative intentions, selectable parent LUTs, spectral RGB-input patches, lazy bank and cache identity passed");
  }
 }

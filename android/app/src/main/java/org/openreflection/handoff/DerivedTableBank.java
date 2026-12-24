@@ -4,18 +4,58 @@ package org.openreflection.handoff;
 import java.util.Arrays;
 
 /** All derivative slots refer to exactly one calibration snapshot.
- * MY_FRAME > SKIPPER; standalone tables keep their own identity.
+ * Automatic retains MY_FRAME > SKIPPER. Explicit bases affect only derivatives.
+ * Standalone tables keep their own identity.
  * Only materialize a requested grid (Adaptive needs five sibling grids).
  */
 final class DerivedTableBank {
     static final int MY_FRAME=39;
+    static final int PATCH_REVISION=1;
+    static final String AUTOMATIC="Automatic", IDEAL="Ideal", REFINED="Skipper Refined", IMPORTED="Imported";
     final Panel base;
     final String baseName;
     private final int[] samples;
-    synchronized boolean matches(int[] measured,Panel imported){
-        return Arrays.equals(samples,validSamples(measured)?measured:null)
+    private final String preference;
+    synchronized boolean matches(int[] measured,Panel imported,String requested){
+        return preference.equals(normalize(requested))&&Arrays.equals(samples,validSamples(measured)?measured:null)
             &&current.panels[SpectraLooks.slot(35)]==imported;
     }
+    static String normalize(String requested){
+        return Arrays.asList(AUTOMATIC,Skipper.NAME,IDEAL,REFINED,SpectraLooks.MY_FRAME,IMPORTED).contains(requested)
+            ?requested:AUTOMATIC;
+    }
+    static java.util.List<String> choices(boolean measured,boolean imported){
+        java.util.List<String> out=new java.util.ArrayList<>(Arrays.asList(AUTOMATIC,Skipper.NAME,IDEAL,REFINED));
+        if(measured)out.add(SpectraLooks.MY_FRAME);
+        if(imported)out.add(IMPORTED);
+        return out;
+    }
+    static String resolved(String requested,boolean measured,boolean imported){
+        String choice=normalize(requested);
+        return !AUTOMATIC.equals(choice)&&choices(measured,imported).contains(choice)?choice:baseName(measured);
+    }
+    // In-session proof identity: same named parent can acquire new input data
+    // without changing its picker ID. Do not build any calibration grids merely
+    // to answer a catalog request; the private camera inputs determine its LUT,
+    // and the bundled LUTs cannot change during the lifetime of a pinned proof.
+    static String previewIdentity(String requested,int[] measured,Panel imported){
+        String effective=resolved(requested,validSamples(measured),imported!=null);
+        String input=effective.equals(IMPORTED)?imported.contentIdentity():
+            effective.equals(SpectraLooks.MY_FRAME)?cameraIdentity(measured):"bundled";
+        return effective+"/"+PATCH_REVISION+"/"+input;
+    }
+
+    private static String cameraIdentity(int[] measured){
+        try{
+            java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+            byte[] bytes=digest.digest(Arrays.toString(measured).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex=new StringBuilder(64);
+            for(byte b:bytes){int n=b&255;hex.append(Character.forDigit(n>>>4,16));hex.append(Character.forDigit(n&15,16));}
+            return hex.toString();
+        }catch(java.security.NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}
+    }
+
+    static boolean isDerivative(int slot){return slot>=1&&slot<=14;}
     private PanelBank current;
 
     static boolean validSamples(int[] samples){
@@ -33,17 +73,25 @@ final class DerivedTableBank {
         return baseName(panels[SpectraLooks.slot(MY_FRAME)]!=null);
     }
 
-    DerivedTableBank(int[] measured,Panel imported){
+    DerivedTableBank(int[] measured,Panel imported){this(measured,imported,AUTOMATIC);}
+    DerivedTableBank(int[] measured,Panel imported,String requested){
         samples=validSamples(measured)?measured.clone():null;
+        preference=normalize(requested);
         Panel skipper=Skipper.table();
         Panel camera=samples==null?null:Prism.base().cameraTable(samples);
-        base=camera!=null?camera:skipper;
-        baseName=baseName(camera!=null);
+        baseName=resolved(preference,camera!=null,imported!=null);
+        switch(baseName){
+            case IDEAL:base=Skipper.ideal();break;
+            case REFINED:base=Skipper.refined();break;
+            case IMPORTED:base=imported;break;
+            case SpectraLooks.MY_FRAME:base=camera;break;
+            default:base=skipper;
+        }
         Panel[] slots=new Panel[SpectraLooks.names.length+11];
         slots[0]=skipper; // legacy native slot; Flutter exposes only ID 40
         slots[SpectraLooks.slot(35)]=imported;
         slots[SpectraLooks.slot(MY_FRAME)]=camera;
-        current=new PanelBank(slots);
+        current=new PanelBank(slots,baseName,base);
     }
 
     private void fill(Panel[] slots,int i){

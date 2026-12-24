@@ -51,7 +51,9 @@ public class Main extends Activity {
  private volatile Panel[] profiles=new Panel[Main.labels.length];
  static final String[] labels=SpectraLooks.labels();
  private void loadProfile(){
-  Panel[] next=OpenInk.tables(calibrated?paper:null);
+  String base=DerivedTableBank.normalize(prefs().getString("derivativeBasePreference",DerivedTableBank.AUTOMATIC));
+  Panel imported=DerivedTableBank.IMPORTED.equals(base)?PlusPack.load(getNoBackupFilesDir()):null;
+  Panel[] next=OpenInk.tables(calibrated?paper:null,base,imported);
   profiles=next;
   panel=next[0];
  }
