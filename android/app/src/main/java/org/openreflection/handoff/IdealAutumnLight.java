@@ -55,7 +55,8 @@ final class IdealAutumnLight {
         float du=(route==6?5:16)*gold, dz=(route==6?0:-2)*Math.max(gold,skin);
         return Ultra.rgb(Render.clip(Math.round(l+dl)),Render.clip(Math.round(u+du+(pal[4][1]-u)*.08f*dark)),Render.clip(Math.round(z+dz+(pal[4][2]-z)*.08f*dark)));
     }
-    static byte[] raster(int[] pixels,Panel ideal,int route){
+    static byte[] raster(int[] pixels,Panel ideal,int route){return raster(pixels,ideal,route,false);}
+    static byte[] raster(int[] pixels,Panel ideal,int route,boolean warmViolet){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -69,16 +70,27 @@ final class IdealAutumnLight {
                 int base=IdealGold.target(ideal.mapped(IdealLight.target(c)),c,route,palette[2][1],palette[2][2]);
                 
                 if(route==4)base=IdealGold.mixedTarget(base,c,palette[4][1],palette[4][2]);int t=target(base,c,palette,route);
+                // Local cool material/skin refinements for the warm-violet scene family.
+                float metal=warmViolet?IdealGold.warmVioletMask(c):0;
+                if(metal>0)t=IdealGold.warmVioletTarget(t,c,palette,metal);
+                float formalSkin=warmViolet?IdealWarmToneInk.mask(c):0;
+                if(formalSkin>0)t=IdealWarmToneInk.target(t,c,palette,formalSkin);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 int ink=IdealTone.protectWhite(ideal.choose(key),yy,rgb,palette,16);
+                if(metal>0)ink=IdealGold.protectWarmViolet(ink,c,rgb,palette,metal);
+                if(formalSkin>0)ink=IdealGold.warmVioletSkinChoose(ink,rgb,palette,formalSkin);
+                // Re-apply the guard after the local pigment cost.
+                if(warmViolet)ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);
                 if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
-                float f=.35f*Math.max(Math.max(redMask(c),goldMask(c)),darkMask(c))*ramp((35-Math.max(g1,g2))/30f);
+                float f=.35f*Math.max(Math.max(redMask(c),goldMask(c)),darkMask(c));
+                f=Math.max(f,0.85f*metal);f=Math.max(f,.65f*formalSkin);
+                f*=ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;

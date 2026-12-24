@@ -1255,6 +1255,45 @@ final class IdealToneCheck {
         for(int c:new int[]{0xff000000,0xffffffff,0xffe5c7ae,0xffdc6250})
             assert IdealNeutralPigment.brightCoolMask(c)==0;
     }
+    private static void checkWarmVioletMaterial(){
+        int w=120,h=160;int[] src=new int[w*h];
+        int[] bands={0xff25313a,0xff352c36,0xffe9be75,0xffc99150,0xffc99150,
+            0xffc99150,0xffcfb479,0xffe8cb80,0xffead0c2,0xffecd3c4,0xff676099,
+            0xff77708a,0xffba5044,0xfff6f5ef,0xfff7f6ef,0xfff7f7ef,0xffe7e4de,
+            0xfff9f9f9,0xffe2e1de,0xffeceae5};
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        for(boolean festive:new boolean[]{false,true}){
+            int[] colors=bands.clone();
+            if(festive){colors[1]=0xffdae2e4;colors[7]=0xff87b2c5;}
+            for(int y=0;y<h;y++)Arrays.fill(src,y*w,(y+1)*w,colors[y*20/h]);
+            src[0]=0xff000000;src[1]=0xffffffff;
+            assert IdealGold.acceptsWarmViolet(src,w,0,0,w,h);
+            int route=IdealGold.route(src,w,0,0,w,h),f=IdealFestive.route(src,w,0,0,w,h,route);
+            assert festive?f>0&& !IdealFestive.richGold(src,w,0,0,w,h):f==0&&IdealAutumnLight.accepts(src,w,0,0,w,h);
+            byte[] old=festive?IdealFestive.raster(src.clone(),ideal,route,f):IdealAutumnLight.raster(src.clone(),ideal,route);
+            byte[] tuned=festive?IdealFestive.raster(src.clone(),ideal,route,f,false,false,true):IdealAutumnLight.raster(src.clone(),ideal,route,true);
+            int beforeBlue=0,afterBlue=0,beforeStray=0,afterStray=0;
+            for(int i=0;i<src.length;i++){
+                int a=Vision.ink(old,i),b=Vision.ink(tuned,i);
+                if(Quality.luma(src[i])<64)assert b!=1;
+                if(IdealGold.warmVioletMask(src[i])<=.1f)continue;
+                if(a==4)beforeBlue++;if(b==4)afterBlue++;
+                if(a==2||a==5)beforeStray++;if(b==2||b==5)afterStray++;
+            }
+            assert afterBlue>beforeBlue&&afterStray<beforeStray;
+            assert Vision.ink(tuned,0)==0&&Vision.ink(tuned,1)==1;
+            Look q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(src,0,0,w,h,bank);
+            assert Arrays.equals(tuned,q.renderColor(src.clone(),bank,Studio.PAPER));
+            q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+            assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+        }
+        for(int color:new int[]{0xff000000,0xffffffff,0xffe5bc70,0xffe7cbb4,0xff329ab1,0xff7d9f45}){
+            Arrays.fill(src,color);
+            assert !IdealGold.acceptsWarmViolet(src,w,0,0,w,h);
+            assert IdealGold.warmVioletMask(color)==0;
+        }
+    }
     private static void checkCoolFabric(){
         int w=120,h=160;int[] src=new int[w*h];
         int[] bands={0xff45556b,0xff445268,0xff6e9eb0,0xffc7ae47,0xffbd5c43,0xffc96b49,0xffbca59d,0xffe7ded8,0xff9fa8b3,0xff817075};
@@ -1465,6 +1504,7 @@ final class IdealToneCheck {
         checkSatinMidtone();
         checkBlueTwilight();
         checkBrightNeutralPigment();
+        checkWarmVioletMaterial();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }

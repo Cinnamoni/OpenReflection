@@ -62,6 +62,69 @@ final class IdealGold {
         if(sage>0)t=Ultra.rgb(Render.clip(Math.round((t>>16&255)+8*sage)),t>>8&255,t&255);
         return t;
     }
+    /** Bright mixed warm artwork with meaningful blue/violet detail. Keep
+     * heavily saturated, predominantly cool and dark scenes on their own routes. */
+    static boolean acceptsWarmViolet(int[] src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,gold=0,skin=0,red=0,blue=0,cyan=0,green=0,violet=0,muted=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+                if(l<65)dark++;if(l>185)bright++;
+                if(r-g>7&&g-b>17&&l>100)gold++;
+                if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+                if(r-g>32&&r-b>35&&l>48)red++;
+                if(b-r>20&&b-g>12&&l>35)blue++;
+                if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+                if(g-r>8&&g-b>12&&l>40)green++;
+                if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
+                if(Cartoon.spread(r,g,b)<38)muted++;
+            }
+        }
+        return n>0&&100L*dark>=4L*n&&100L*dark<=18L*n&&100L*bright>=30L*n&&100L*bright<=65L*n
+            &&100L*gold>=20L*n&&100L*gold<=50L*n&&100L*red>=15L*n&&100L*red<=40L*n&&100L*skin>=8L*n
+            &&200L*(blue+violet)>=9L*n&&100L*violet>=2L*n&&100L*cyan<=12L*n&&100L*green<8L*n&&100L*muted>=25L*n;
+    }
+    static float warmVioletMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((b-r-4)/20f)*ramp((b-g-5)/20f)*ramp((y-35)/30f)*ramp((205-y)/40f)*ramp((30-(g-r))/20f);
+    }
+    /** Constrained black/red/blue mixture with a soft white shoulder,
+     * expressed in the existing Ideal spectral coordinates. The local mask
+     * feathers the correction rather than shifting genuine gold or skin. */
+    static int warmVioletTarget(int t,int c,int[][]pal,float m){
+        float r=(c>>16&255)-48,g=(c>>8&255)-48,b=(c&255)-48;int y=Quality.luma(c);
+        float red=Math.max(0,.00802661f*r-.00021515f*g-.00149775f*b);
+        float blue=Math.max(0,-.00191977f*r+.00494836f*g+.01040977f*b);
+        float norm=Math.max(1,red+blue);red/=norm;blue/=norm;float black=1-red-blue;
+        float white=Math.max(0,Math.min(.45f,(y-85)/155f)),f=0.85f*m;
+        int mapped=0;
+        for(int k=0;k<3;k++){
+            float p=(1-white)*(pal[0][k]*black+pal[3][k]*red+pal[4][k]*blue)+white*pal[1][k];
+            int z=t>>(16-8*k)&255;mapped=(mapped<<8)|Render.clip(Math.round(z+(p-z)*f));
+        }
+        return mapped|0xff000000;
+    }
+    // Yellow and green are particularly conspicuous in cool metal shading.
+    static int protectWarmViolet(int ink,int c,float[]rgb,int[][]pal,float m){
+        if(m<=0||ink==0||ink==1||ink==3||ink==4)return ink;
+        float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){
+            float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?15000f*m:k==5?15000f*.65f*m:0);
+            if(d<best){best=d;p=k;}
+        }
+        return p;
+    }
+    // Balance the costs together to avoid substituting black for cool dots.
+    static int warmVioletSkinChoose(int ink,float[]rgb,int[][]pal,float m){
+        if(m<=0||(ink!=0&&ink!=4&&ink!=5))return ink;
+        float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){
+            float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==0?6500f*m:k==4?6000f*m:k==5?8000f*m:0);
+            if(d<best){best=d;p=k;}
+        }
+        return p;
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];

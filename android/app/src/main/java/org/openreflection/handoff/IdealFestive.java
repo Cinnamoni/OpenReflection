@@ -132,7 +132,8 @@ final class IdealFestive {
         return raster(pixels,ideal,route,festive,false);
     }
     static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel){return raster(pixels,ideal,route,festive,pastel,false);}
-    static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel,boolean richGold){
+    static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel,boolean richGold){return raster(pixels,ideal,route,festive,pastel,richGold,false);}
+    static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel,boolean richGold,boolean warmViolet){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -154,12 +155,21 @@ final class IdealFestive {
                     t=IdealWarmToneInk.target(t,c,palette,warm);
                     t=Ultra.rgb(Render.clip(Math.round((t>>16&255)+warm)),t>>8&255,t&255);
                 }
+                // Local cool material/skin refinements for the warm-violet scene family.
+                float metal=warmViolet?IdealGold.warmVioletMask(c):0;
+                if(metal>0)t=IdealGold.warmVioletTarget(t,c,palette,metal);
+                float formalSkin=warmViolet?IdealWarmToneInk.mask(c):0;
+                if(formalSkin>0)t=IdealWarmToneInk.target(t,c,palette,formalSkin);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 int ink=IdealTone.protectWhite(ideal.choose(key),yy,rgb,palette,16);
                 if(warm>0)ink=warmChoose(ink,rgb,palette,warm);
+                if(metal>0)ink=IdealGold.protectWarmViolet(ink,c,rgb,palette,metal);
+                if(formalSkin>0)ink=IdealGold.warmVioletSkinChoose(ink,rgb,palette,formalSkin);
+                // Re-apply the guard after the local pigment cost.
+                if(warmViolet)ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);
@@ -168,6 +178,7 @@ final class IdealFestive {
                 if(pastel)blend=Math.max(blend,.45f*Math.max(roseMask(c),blueMask(c)));
                 // Retain compact fine-grained transport on gradual warm fills.
                 blend=Math.max(blend,.75f*warm);
+                blend=Math.max(blend,0.85f*metal);blend=Math.max(blend,.65f*formalSkin);
                 blend*=ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
