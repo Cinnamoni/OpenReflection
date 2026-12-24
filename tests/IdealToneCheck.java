@@ -157,6 +157,26 @@ final class IdealToneCheck {
             assert IdealAurora.target(0xffa09080,c,100,210)==0xffa09080;
         assert IdealAurora.target(0xffa09080,0xff3488ad,100,210)!=0xffa09080;
     }
+    private static void checkBrightWarm(){
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;int[] src=new int[w*h];
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                SceneFixture.bands(src,w,h,phase,horizontal,(band,d)->{
+                    int r,g,b;
+                    if(band<6){r=57;g=44;b=30;}
+                    else if(band<12){r=171;g=120;b=76;}
+                    else if(band<16){r=231;g=228;b=226;}
+                    else{r=115;g=111;b=109;}
+                    return Ultra.rgb(r+d,g+d,b+d);
+                });
+                assert IdealSunset.route(src,w,0,0,w,h)==2;
+            }
+        }
+        Panel ideal=Skipper.ideal();int[][] pal=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xff000000,0xffffffff,0xff606060,0xff33cc22})
+            assert IdealSunset.brightTarget(0xffa09080,c,pal)==0xffa09080;
+        assert IdealSunset.brightTarget(0xffa09080,0xffb58343,pal)!=0xffa09080;
+    }
     private static void checkBaseLight(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -750,6 +770,7 @@ final class IdealToneCheck {
         checkSunset();
         checkSpringCel();
         checkAurora();
+        checkBrightWarm();
         checkBaseLight();
         checkShadowTransport();
         checkMixedLightShadowCoverage();

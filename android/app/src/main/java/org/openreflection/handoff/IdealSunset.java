@@ -11,7 +11,10 @@ final class IdealSunset {
     private static final int[] COMPACT={1,0,2,-1,1,1,0,1,1};
     private static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
     static boolean accepts(int[] src,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,gold=0,warmDark=0,red=0,cyan=0,green=0;
+        return route(src,w,left,top,right,bottom)>0;
+    }
+    static int route(int[] src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,gold=0,warmDark=0,red=0,cyan=0,green=0,neutral=0;
         for(int y=top+step;y<bottom-step;y+=step){
             FrameTools.checkpoint(y-top);
             for(int x=left+step;x<right-step;x+=step){
@@ -20,6 +23,7 @@ final class IdealSunset {
                 if(l<65)dark++;
                 if(l>185)bright++;
                 if(Cartoon.spread(r,g,b)<38)muted++;
+                if(Cartoon.spread(r,g,b)<12)neutral++;
                 if(r-g>7&&g-b>17&&l>100)gold++;
                 if(l<105&&r-b>9&&g-b>3)warmDark++;
                 if(r-g>32&&r-b>35&&l>48)red++;
@@ -27,9 +31,15 @@ final class IdealSunset {
                 if(g-r>8&&g-b>12&&l>40)green++;
             }
         }
-        return n>0&&100L*dark>=18L*n&&100L*dark<=50L*n&&100L*bright<=18L*n
+        if(n>0&&100L*dark>=18L*n&&100L*dark<=50L*n&&100L*bright<=18L*n
             &&100L*gold>=22L*n&&100L*warmDark>=18L*n&&100L*red>=10L*n
-            &&100L*cyan<=12L*n&&100L*green<=8L*n&&100L*muted>=20L*n&&100L*muted<=70L*n;
+            &&100L*cyan<=12L*n&&100L*green<=8L*n&&100L*muted>=20L*n&&100L*muted<=70L*n)return 1;
+        // A brighter warm scene also contains softer cloth and skin.
+        // Retain the old sunset path and select a gentler chromatic
+        // shoulder only for substantial mixed warm and neutral material.
+        return n>0&&100L*dark>=20L*n&&100L*dark<=50L*n&&100L*bright>18L*n&&100L*bright<=35L*n
+            &&100L*gold>=15L*n&&100L*warmDark>=15L*n&&100L*red>=12L*n
+            &&100L*cyan<=8L*n&&100L*green<=8L*n&&100L*muted>=35L*n&&100L*muted<=70L*n&&100L*neutral>=10L*n?2:0;
     }
     static float goldMask(int c){
         int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
@@ -45,7 +55,17 @@ final class IdealSunset {
         int l=t>>16&255,u=t>>8&255,v=t&255;
         return Ultra.rgb(Render.clip(Math.round(l+dl)),Render.clip(Math.round(u+(palette[2][1]-u)*f+(palette[4][1]-u)*f2)),Render.clip(Math.round(v+(palette[2][2]-v)*f+(palette[4][2]-v)*f2)));
     }
-    static byte[] raster(int[] pixels,Panel ideal,boolean light){
+    static int brightTarget(int t,int c,int[][] palette){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        float gold=goldMask(c);
+        float skin=ramp((r-g-5)/12f)*ramp((48-(r-g))/12f)*ramp((g-b+4)/15f)*ramp((40-(g-b))/15f)
+            *ramp((y-100)/30f)*ramp((248-y)/25f);
+        float f=.20f*gold*(1-.60f*skin);
+        int l=t>>16&255,u=t>>8&255,v=t&255;
+        return Ultra.rgb(Render.clip(Math.round(l+12*gold)),Render.clip(Math.round(u+(palette[2][1]-u)*f)),
+            Render.clip(Math.round(v+(palette[2][2]-v)*f)));
+    }
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -56,7 +76,8 @@ final class IdealSunset {
             FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0;
-                int t=target(ideal.mapped(light?IdealLight.target(c):c),c,palette); float lift=12*ramp((yy-8)/22f)*ramp((100-yy)/35f);float shadow=ramp((95-yy)/50f);
+                int mapped=ideal.mapped(light?IdealLight.target(c):c);
+                int t=route==2?brightTarget(mapped,c,palette):target(mapped,c,palette); float lift=12*ramp((yy-8)/22f)*ramp((100-yy)/35f);float shadow=ramp((95-yy)/50f);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
                     key=(key<<6)|((int)rgb[k]>>2);
