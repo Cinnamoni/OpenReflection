@@ -591,24 +591,40 @@ extension _EditingTools on _StudioState {
     return tr('Edit');
   }
   Future<void> timeline()async{
+    final ticket=generation;
+    bool isCurrent()=>mounted&&ticket==generation;
     final all=[...history,{...values},...future.reversed];
     final current=history.length;
     final labels=[for(int i=0;i<all.length;i++)'${i+1} · ${i==0?tr("Start"):describeStage(all[i-1],all[i])}'];
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,useSafeArea:true,
       showDragHandle:true,builder:(_)=>_OptionBrowser(tr('History'),labels,current,(i)=>all[i]));
-    if(choice==null||choice==current||!mounted)return;
+    if(choice==null||choice==current||!isCurrent())return;
     final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,builder:(ctx)=>
       SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
         rowTile(Icons.history_outlined,tr('Restore'),()=>Navigator.pop(ctx,'restore')),
         rowTile(Icons.compare_outlined,tr('Compare with current'),()=>Navigator.pop(ctx,'compare')),
         rowTile(Icons.content_copy_outlined,tr('Branch into new project'),()=>Navigator.pop(ctx,'branch')),
       ])));
-    if(!mounted||action==null)return;
+    if(!isCurrent()||action==null)return;
     if(action=='compare'){
-      final a=await bridge.invokeMethod<Uint8List>('inkProof',all[choice]),b=await snapshot();
-      if(!mounted||a==null||b==null)return;
+      Uint8List? a,b;
+      try{
+        a=await bridge.invokeMethod<Uint8List>('inkProof',all[choice]);
+        // The history menu is already closed while native proof work runs.
+        // Never pair an old history state with a newer editor generation.
+        if(!isCurrent())return;
+        if(a!=null&&a.isNotEmpty)b=await snapshot();
+      }catch(_){
+        if(isCurrent())notice(context,tr('Preview unavailable'));
+        return;
+      }
+      if(!isCurrent())return;
+      if(a==null||a.isEmpty||b==null||b.isEmpty){
+        notice(context,tr('Preview unavailable'));
+        return;
+      }
       final result=await openPage<int>(context,_ProofPair(a,b,labels[choice],labels[current],allowSwap:false));
-      if(!mounted||result!=0)return;
+      if(!isCurrent()||result!=0)return;
     }
     if(action=='branch'){
       await saveProject(flush:true);
