@@ -83,7 +83,7 @@ void main(){
     // project and edit, even though the original write succeeded.
     saveOk=true;
     await branch();
-    expect(copies,lengthOf(1));
+    expect(copies,hasLength(1));
     expect(copies.single['id'],original);
     expect(last,before);
     expect(find.text('Could not save project. Please try again.'),findsOneWidget);
@@ -93,7 +93,7 @@ void main(){
     // the chosen historical state, leaving the source project alone.
     copyOk=true;
     await branch();
-    expect(copies,lengthOf(2));
+    expect(copies,hasLength(2));
     expect(copies.last['id'],original);
     final branchId=copies.last['next'];
     expect(branchId,isNot(original));
