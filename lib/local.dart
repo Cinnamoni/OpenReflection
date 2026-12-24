@@ -1,15 +1,48 @@
 part of 'main.dart';
 
+typedef _SelectiveRevision=({int generation,_Edit settings});
+
 class _Selective extends StatefulWidget{
   final _Edit settings;
   final Uint8List initial;
-  const _Selective(this.settings,this.initial);
+  final int generation;
+  final _SelectiveRevision? Function() current;
+  const _Selective(this.settings,this.initial,this.generation,this.current);
   @override State<_Selective> createState()=>_SelectiveState();
 }
 
 class _SelectiveState extends State<_Selective>{
-  late final _Edit edit={'@count':0,'@tool':0,'@brightness':12,'@contrast':0,
-    '@saturation':0,'@radius':100,'@feather':70,...widget.settings};
+  static const _defaults={'@count':0,'@tool':0,'@brightness':12,'@contrast':0,
+    '@saturation':0,'@radius':100,'@feather':70};
+  late final _Edit edit={..._defaults,...widget.settings};
+  late int editorGeneration=widget.generation;
+  final touched=<String>{};
+  bool maskChanged=false;
+  bool maskField(String key)=>key=='@count'||key=='@tool'||RegExp(r'^@(x|y|break)\d+$').hasMatch(key);
+  void apply(){
+    final current=widget.current();
+    if(current==null){notice(context,tr('Wait for the preview'));return;}
+    if(current.generation==editorGeneration){
+      Navigator.pop(context,(generation:editorGeneration,settings:edit));return;
+    }
+    // Coordinates belong to the crop on which the user painted. Never
+    // silently transplant them onto differently framed artwork.
+    if(const ['x','y','zoom','flip','rotation','fill','Border'].any((key)=>edit[key]!=current.settings[key])){
+      notice(context,tr('The photo changed. Choose an option again.'));return;
+    }
+    // Auto may also adjust an existing mask's effects. Preserve explicitly
+    // edited axes and drawn geometry, but take untouched fields from the
+    // current edit, then require a new proof and explicit approval.
+    final next=<String,num>{..._defaults,...current.settings};
+    if(maskChanged){
+      next.removeWhere((key,_)=>maskField(key));
+      next.addEntries(edit.entries.where((e)=>maskField(e.key)));
+    }
+    for(final key in touched){next[key]=edit[key]!;}
+    setState((){edit.clear();edit.addAll(next);editorGeneration=current.generation;});
+    refresh();
+    notice(context,tr('The photo changed. Choose an option again.'));
+  }
   late Uint8List photo=widget.initial;
   String property='brightness';
   Timer? timer;
@@ -34,6 +67,7 @@ class _SelectiveState extends State<_Selective>{
     });
   }
   void clear(){
+    maskChanged=true;
     edit.removeWhere((k,v)=>RegExp(r'^@(x|y|break)\d+$').hasMatch(k));
     edit['@count']=0;
   }
@@ -49,6 +83,7 @@ class _SelectiveState extends State<_Selective>{
     final x=(p.dx/scale).round().clamp(0,1200),y=(p.dy/scale).round().clamp(0,1600);
     if(!start&&tool==0&&k>0&&(x-edit['@x${k-1}']!).abs()+(y-edit['@y${k-1}']!).abs()<8)return;
     setState((){
+      maskChanged=true;
       edit['@x$k']=x;edit['@y$k']=y;edit['@break$k']=start?1:0;edit['@count']=k+1;drawing=true;
     });
   }
@@ -58,7 +93,7 @@ class _SelectiveState extends State<_Selective>{
     final high=property=='radius'?320.0:property=='feather'?100.0:60.0;
     return Scaffold(appBar:AppBar(title:Text(tr('Selective')),actions:[
       IconButton(tooltip:tr('Clear mask'),icon:const Icon(Icons.layers_clear),onPressed:(){setState(clear);refresh();}),
-      TextButton(onPressed:drawing||loading||failed?null:()=>Navigator.pop(context,edit),child:Text(tr('Apply')))]),
+      TextButton(onPressed:drawing||loading||failed?null:apply,child:Text(tr('Apply')))]),
       body:SafeArea(child:Column(children:[
         Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
           final scale=box.maxWidth/1200;
@@ -84,7 +119,7 @@ class _SelectiveState extends State<_Selective>{
               PopupMenuItem(value:k,child:Text(tr(k)))],
             child:Padding(padding:const EdgeInsets.all(12),child:Text('${tr(property)} ▾'))),
           Expanded(child:Slider(value:edit[key]!.toDouble(),min:low,max:high,
-            onChanged:(v){setState(()=>edit[key]=v.round());refresh();})),
+            onChanged:(v){setState((){edit[key]=v.round();touched.add(key);});refresh();})),
           SizedBox(width:44,child:Text('${edit[key]}')),
         ])
       ])));

@@ -578,9 +578,14 @@ extension _EditingTools on _StudioState {
       final bytes=await snapshot();
       if(!valid())return;
       if(bytes==null||bytes.isEmpty){notice(context,tr('Preview unavailable'));return;}
-      final result=await openPage<_Edit>(context,_Selective(baseline,bytes));
-      if(!valid()||result==null)return;
-      remember();values=result;render();
+      _SelectiveRevision? current()=>mounted&&editing&&ready&&id==project?
+        (generation:generation,settings:{...values}):null;
+      final result=await openPage<_SelectiveRevision>(context,_Selective(baseline,bytes,ticket,current));
+      if(result==null||!mounted||!editing||id!=project)return;
+      if(!ready||generation!=result.generation){
+        notice(context,tr('The photo changed. Choose an option again.'));return;
+      }
+      remember();values=result.settings;render();
     }finally{openingSelective=false;}
   }
   Future<void> simulation()async{
