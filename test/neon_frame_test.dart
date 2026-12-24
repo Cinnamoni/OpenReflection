@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -58,4 +62,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(finishes, 1);
   });
+  testWidgets('Auto reuses Transfer frame motion with clear artwork and a violet accent',
+      (tester) async {
+    var active = false, complete = false, finishes = 0;
+    var style = app.NeonFrameStyle.transfer;
+    late StateSetter update;
+    const shot = ValueKey('shared-frame-artwork');
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
+      child: StatefulBuilder(builder: (_, set) {
+        update = set;
+        return RepaintBoundary(key: shot, child: SizedBox(width: 240, height: 320,
+          child: Stack(fit: StackFit.expand, clipBehavior: Clip.none, children: [
+            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+                colors: [Colors.teal, Colors.amber],
+                begin: Alignment.topLeft, end: Alignment.bottomRight))),
+            app.NeonFrame(active: active, complete: complete, style: style,
+                animate: true, lightweight: false, onFinish: () => finishes++),
+          ]),
+        ));
+      }),
+    ))));
+    Future<Uint8List> capture() async => (await tester.runAsync(() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(shot));
+      final image = await boundary.toImage();
+      try {
+        final bytes = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!;
+        return Uint8List.fromList(bytes.buffer.asUint8List());
+      } finally {image.dispose();}
+    }))!;
+    app.NeonFramePainter painter() => tester.widget<CustomPaint>(
+      find.byWidgetPredicate((w)=>w is CustomPaint&&w.painter is app.NeonFramePainter)
+    ).painter! as app.NeonFramePainter;
+    await tester.pump();
+    final original = await capture();
+    void expectArtworkClear(Uint8List rendered) {
+      // Keep the actual image visible during analysis, not under a mosaic.
+      for (var y = 40; y < 280; y += 3) {
+        for (var x = 40; x < 200; x += 3) {
+          final k = (y * 240 + x) * 4;
+          expect(rendered.sublist(k, k + 4), original.sublist(k, k + 4));
+        }
+      }
+    }
+    update(()=>active=true);await tester.pump();await pumpMotion(tester,800);
+    final transfer=await capture();
+    expect(painter().style,app.NeonFrameStyle.transfer);
+    expect(painter().glow,0);
+    expect(painter().phase,closeTo(.25,.0001));
+    expect(listEquals(original,transfer),isFalse);
+    expectArtworkClear(transfer);
+    final clock=tester.state(find.byType(app.NeonFrame));
+    update(()=>style=app.NeonFrameStyle.analysis);await tester.pump();
+    final auto=await capture();
+    expect(tester.state(find.byType(app.NeonFrame)),same(clock));
+    expect(painter().phase,closeTo(.25,.0001));
+    expect(painter().style,app.NeonFrameStyle.analysis);
+    expect(painter().waitingForTap,isFalse);
+    expect(listEquals(transfer,auto),isFalse,reason:'Auto has its own light accent');
+    expectArtworkClear(auto);
+    update(()=>complete=true);await tester.pump();await pumpMotion(tester,280);
+    expect(painter().glow,1);
+    expectArtworkClear(await capture());
+    await tester.pumpAndSettle();
+    expect(finishes,1);
+    expect(listEquals(await capture(),original),isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
 }
