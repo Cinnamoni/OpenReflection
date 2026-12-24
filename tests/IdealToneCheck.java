@@ -143,6 +143,41 @@ final class IdealToneCheck {
             }
         }
     }
+    private static void checkDaylightSky(){
+        for(int w:new int[]{120,150,300,600,1200}){
+            int h=w*4/3,step=Math.max(1,Math.round(w*4/1200f));
+            for(boolean horizontal:new boolean[]{false,true}){
+                for(int negative=0;negative<5;negative++){
+                    int[] art=new int[w*h];
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                        int band=100*(horizontal?y:x)/(horizontal?h:w);
+                        int d=negative==4?0:((x/step+y/step)&1)==0?18:-18;
+                        int c=band<45?(negative==1?Ultra.rgb(154+d,109+d,80+d):Ultra.rgb(52+d,143+d,190+d))
+                            :band<80?(negative==2?Ultra.rgb(140,138,135):Ultra.rgb(224,221,216))
+                            :band<90?(negative==3?Ultra.rgb(91,92,94):Ultra.rgb(46,48,52))
+                            :Ultra.rgb(124+d,125+d,128+d);
+                        art[y*w+x]=c;
+                    }
+                    int route=IdealDaylightSky.route(art,w,0,0,w,h,0);
+                    assert route==(negative==0?4:0):"daylight texture guard "+negative+" "+w+" "+route;
+                    if(negative==0){
+                        assert IdealDaylightSky.route(art,w,0,0,w,h,12<<8)==12:"existing cyan strength";
+                        assert IdealDaylightSky.route(art,w,0,0,w,h,12)==0:"preserve violet route";
+                        if(w==120){
+                            Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+                            Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+                            Look q=look(slot,SkipperHybrid.BALANCED);
+                            q.configureNeonScene(art,0,0,w,h,bank);
+                            assert Arrays.equals(IdealDaylightSky.raster(art.clone(),ideal,4),q.renderColor(art.clone(),bank,Studio.PAPER));
+                            Look.frameDefault(q,true);
+                            q.profile=Profile.ANIME;q.auto=false;q.mode=SkipperHybrid.BALANCED;q.selectTable(slot);q.finishControls(0,false);
+                            assert Arrays.equals(ideal.raster(art.clone(),100,0),q.renderColor(art.clone(),bank,Studio.PAPER)):"sky route leaked across reset";
+                        }
+                    }
+                }
+            }
+        }
+    }
     private static void checkGoldenHue(){
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;int[] art=new int[w*h];
@@ -231,6 +266,7 @@ final class IdealToneCheck {
         checkBaseLight();
         checkShadowTransport();
         checkMixedLightShadowCoverage();
+        checkDaylightSky();
         checkGoldenHue();
         checkVioletSky();
         checkCyan();
