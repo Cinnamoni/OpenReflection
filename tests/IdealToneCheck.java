@@ -1140,6 +1140,26 @@ final class IdealToneCheck {
         assert IdealWaterShadowInk.mask(0xff203044)>IdealWaterShadowInk.mask(0xff32522c);
         assert IdealWaterShadowInk.mask(0xffffffff)==0;
     }
+    private static void checkBrightMixed(){
+        int w=120,h=160;int[] src=new int[w*h];
+        int[] bands={0xff3b343c,0xffb65435,0xffaf5250,0xffbfa44c,0xff54c7d6,0xff487daf,0xffcba89a,0xffe7e5e3,0xfff5eeee,0xffd9d0cb};
+        int[] alternates={0xff555051,0xffcf6538,0xffc55b49,0xffdfc065,0xff75dce4,0xff628bc5,0xffcba89a,0xffe7e5e3,0xfff5eeee,0xffd9d0cb};
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int n=y*10/h;src[y*w+x]=((x+y)&1)==0?bands[n]:alternates[n];
+        }
+        assert IdealBrightMixed.accepts(src,w,0,0,w,h);
+        int[] neg=src.clone();Arrays.fill(neg,0xff8dad57);
+        assert !IdealBrightMixed.accepts(neg,w,0,0,w,h);
+        Arrays.fill(neg,0xff343d80);assert !IdealBrightMixed.accepts(neg,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        src[0]=0xff000000;src[1]=0xffffffff;
+        byte[] tuned=IdealBrightMixed.raster(src.clone(),ideal);
+        assert Vision.ink(tuned,0)==0&&Vision.ink(tuned,1)==1;
+        for(int i=0;i<src.length;i++)assert Vision.ink(tuned,i)>=0&&Vision.ink(tuned,i)<6;
+        Look q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+    }
     private static void checkWarmFabricInk(){
         int w=120,h=160;int[] pixels=new int[w*h];
         int[] bands={0xff201b19,0xff211f21,0xff333035,0xff373336,0xff4b3930,0xff843b27,0xffa64b30,0xffbb947f,0xffcaa696,0xfff1e3d9};
@@ -1284,6 +1304,7 @@ final class IdealToneCheck {
         checkSunlitDay();
         checkWaterShadowInk();
         checkWarmFabricInk();
+        checkBrightMixed();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
