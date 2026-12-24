@@ -210,6 +210,44 @@ final class IdealShadow {
             &&100L*bright<=15L*n&&100L*muted>=35L*n&&100L*coolDark>=45L*n&&100L*blue>=15L*n&&100L*cyan<=25L*n
             &&100L*violet<25L*n&&100L*gold<4L*n&&100L*red<5L*n&&100L*green<7L*n;
     }
+    /** Moderate-to-dark mixed warm/cool illumination: retain golden
+     * source highlights and reduce conspicuous shadow pigment excursions.
+     * This applies only to ordinary light-based shadow scenes. */
+    static boolean acceptsWarmBeam(int[] src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,cyan=0,blue=0,coolDark=0,gold=0,red=0,green=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+                n++;
+                if(l<65)dark++;
+                if(l>185)bright++;
+                if(Cartoon.spread(r,g,b)<38)muted++;
+                if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+                if(b-r>20&&b-g>12&&l>35)blue++;
+                if(l<100&&b-r>8&&b-g>3)coolDark++;
+                if(r-g>7&&g-b>17&&l>100)gold++;
+                if(r-g>32&&r-b>35&&l>48)red++;
+                if(g-r>8&&g-b>12&&l>40)green++;
+            }
+        }
+        return n>0&&100L*dark>=20L*n&&100L*dark<=70L*n&&100L*bright>=5L*n&&100L*bright<=35L*n
+            &&100L*coolDark>=20L*n&&100L*blue>=10L*n&&100L*cyan>=8L*n&&100L*red>=3L*n
+            &&100L*gold>=2L*n&&100L*muted<=65L*n&&100L*green<15L*n;
+    }
+    static float warmBeamGoldMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-b-12)/30f)*ramp((r-g+2)/16f)*ramp((100-(r-g))/35f)*ramp((y-85)/40f)*ramp((250-y)/30f);
+    }
+    static int warmBeamTarget(int target,int c,int[][] palette,float m){
+        int r=c>>16&255,g=c>>8&255,b=c&255,l=target>>16&255,u=target>>8&255,z=target&255;
+        float mix=.035f*m,blue=ramp((b-r+2)/28f),cyan=ramp((g-r-3)/24f)*ramp((g-b+20)/40f)*.36f;
+        float pu=palette[0][1]+blue*(palette[4][1]-palette[0][1]),pv=palette[0][2]+blue*(palette[4][2]-palette[0][2]);
+        pu+=cyan*(palette[5][1]-pu);pv+=cyan*(palette[5][2]-pv);
+        float gold=warmBeamGoldMask(c),fg=(.12f+.06f*2)*gold;
+        return Ultra.rgb(Render.clip(Math.round(l+4f*m)),Render.clip(Math.round(u+(pu-u)*mix+(palette[2][1]-u)*fg)),
+            Render.clip(Math.round(z+(pv-z)*mix+(palette[2][2]-z)*fg)));
+    }
     static float deepNavyMask(int c){
         int r=c>>16&255,g=c>>8&255,b=c&255;
         return coolNightMask(c)*(1-.88f*ramp((g-r-8)/20f)*ramp((28-(b-g))/20f));
@@ -245,7 +283,8 @@ final class IdealShadow {
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){return raster(pixels,ideal,light,route,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard){return raster(pixels,ideal,light,route,guard,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight){return raster(pixels,ideal,light,route,guard,coolNight,false);}
-    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy){
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,false);}
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -261,21 +300,22 @@ final class IdealShadow {
                 float f=MASK[yy],cool=ramp((b-r-5)/15f)*ramp((b-g-2)/10f);
                 float compensation=route==3?18:route==2?12+4*cool*DIM[yy]:route==5?9:12;
                 float lift=route>0?compensation*D1[yy]*D2[yy]:0;
-                float m=deepNavy?deepNavyMask(c):coolNight?coolNightMask(c):0;
-                if(coolNight||deepNavy)target=coolNightTarget(target,c,palette,m,deepNavy);
+                float m=warmBeam?coolNightMask(c)*(.30f+.20f*2):deepNavy?deepNavyMask(c):coolNight?coolNightMask(c):0;
+                if(warmBeam)target=warmBeamTarget(target,c,palette,m);
+                else if(coolNight||deepNavy)target=coolNightTarget(target,c,palette,m,deepNavy);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(target>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 int ink=ideal.choose(key);
-                if(coolNight||deepNavy)ink=protectCoolNight(ink,c,rgb,palette,m,deepNavy);
+                if(coolNight||deepNavy||warmBeam)ink=protectCoolNight(ink,c,rgb,palette,m,deepNavy);
                 else if(guard)ink=protectStrayInk(ink,c,rgb,palette);
                 else if(route==3||route==4||route==5)ink=IdealTone.protectWhite(ink,yy,rgb,palette,4);
                 pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float first=route==0?1:1-(route==5?.28f:.22f)*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;
                 if(guard)other*=1-.08f*f;
-                if(coolNight||deepNavy)other*=1-.12f*m;
+                if(coolNight||deepNavy||warmBeam)other*=1-.12f*m;
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;

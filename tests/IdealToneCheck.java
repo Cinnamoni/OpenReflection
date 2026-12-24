@@ -1102,6 +1102,22 @@ final class IdealToneCheck {
         assert m>0;
         assert IdealTone.saturatedBlueTarget(t,c,palette,m)!=t;
     }
+    private static void checkWarmBeamInk(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xff15283d,0xff203c5a,0xff24435f,0xff2c5777,0xff547aa2,0xff697aa6,0xffa55a37,0xffd9a85f,0xffedc88a,0xffe8e0d0};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealShadow.acceptsWarmBeam(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xff508b55);
+        assert !IdealShadow.acceptsWarmBeam(pixels,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int[][] palette=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xffffffff,0xffd43b42,0xff304f83,0xff308848}){
+            assert IdealShadow.warmBeamGoldMask(c)==0;
+        }
+        int c=0xffe8bc76,t=ideal.mapped(c);
+        assert IdealShadow.warmBeamGoldMask(c)>0;
+        assert IdealShadow.warmBeamTarget(t,c,palette,0)!=t;
+    }
     private static void checkWarmToneInk(){
         int w=120,h=120;int[] pixels=new int[w*h];
         int[] bands={0xffe3cabc,0xffe3cabc,0xffd6bcb4,0xffbf9c94,0xffb9a3a1,0xffd9d6d6,0xffadadad,0xff938e90,0xff53636c,0xff45454b};
@@ -1213,6 +1229,7 @@ final class IdealToneCheck {
         checkDeepNavyInk();
         checkRichFestiveGold();
         checkSaturatedBlue();
+        checkWarmBeamInk();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
