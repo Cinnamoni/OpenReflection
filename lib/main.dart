@@ -933,11 +933,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
 
   Future<void> saveReadyPhoto(String action)async{
     if(!ready||openingTransfer)return;
+    // The native export resolves the approved raster after the document
+    // picker returns. Keep the same photo and edit until that reply arrives.
+    setState(()=>openingTransfer=true);
     try{
       if(await bridge.invokeMethod(action,false)==true&&mounted){
         notice(context,tr(action=='star'?'Saved to Favourites':'PNG exported'));
       }
     }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>openingTransfer=false);}
   }
 
   Widget sendShortcut(String label,IconData icon,VoidCallback? action)=>Expanded(
