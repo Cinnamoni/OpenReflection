@@ -1255,6 +1255,36 @@ final class IdealToneCheck {
         for(int c:new int[]{0xff000000,0xffffffff,0xffe5c7ae,0xffdc6250})
             assert IdealNeutralPigment.brightCoolMask(c)==0;
     }
+    private static void checkBacklitBlue(){
+        int w=120,h=160;int[] src=new int[w*h];
+        int[] bands={0xffedefef,0xffeceeef,0xffebeef1,0xffcdd5df,0xffa7bbcb,
+            0xff647b98,0xff6f779a,0xff858da9,0xffa0b4cb,0xff8d9aa3};
+        for(int y=0;y<h;y++)Arrays.fill(src,y*w,(y+1)*w,bands[y*10/h]);
+        assert IdealMist.acceptsBacklitBlue(src,w,0,0,w,h);
+        assert IdealMist.backlitBlueMask(0xff647b98,0)>.1f;
+        assert IdealMist.backlitBlueMask(0xff647b98,60)==0;
+        assert IdealMist.backlitBlueMask(0xffe7b6a0,0)==0;
+        assert IdealMist.backlitBlueMask(0xffffffff,0)==0;
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        for(int route:new int[]{0,7}){
+            byte[] old=route==0?IdealLight.raster(src.clone(),ideal):IdealMist.raster(src.clone(),ideal,route);
+            byte[] tuned=IdealMist.raster(src.clone(),ideal,route,true);
+            int beforeBlack=0,afterBlack=0,beforeYellow=0,afterYellow=0;
+            for(int i=0;i<src.length;i++)if(IdealMist.backlitBlueMask(src[i],0)>.25f){
+                int a=Vision.ink(old,i),b=Vision.ink(tuned,i);
+                if(a==0)beforeBlack++;if(b==0)afterBlack++;
+                if(a==2)beforeYellow++;if(b==2)afterYellow++;
+            }
+            assert afterBlack<beforeBlack;
+            assert afterYellow<=beforeYellow;
+        }
+        Look q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+        for(int color:new int[]{0xff000000,0xfff1e8dd,0xff647b98,0xffe7b6a0,0xff60813b}){
+            Arrays.fill(src,color);assert !IdealMist.acceptsBacklitBlue(src,w,0,0,w,h);
+        }
+    }
     private static void checkFestivalViolet(){
         int w=120,h=160;int[] src=new int[w*h];
         int[] bands={0xfff7f7f7,0xfff7f7f7,0xffedccde,0xffedccde,0xffd7badf,
@@ -1605,6 +1635,7 @@ final class IdealToneCheck {
         checkShadedFoliage();
         checkPaleFabric();
         checkFestivalViolet();
+        checkBacklitBlue();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
