@@ -130,12 +130,73 @@ final class IdealBrightMixed{
    if(d<best){best=d;p=k;}
   }return p;
  }
+ /** Mixed rose/violet high-key illustrations with substantial pale
+  * material. Keep strongly monochromatic pink or violet scenes on the
+  * existing route; only source palette statistics drive the choice. */
+ static boolean acceptsFormalViolet(int[]src,int w,int h){
+  int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,rose=0,violet=0,gold=0,muted=0,red=0,green=0;
+  for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+   int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+   if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+   if(r-g>15&&b-g>0&&r>=b-10&&l>55&&l<238)rose++;
+   if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
+   if(r-g>7&&g-b>17&&l>100)gold++;if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+  }}
+  return n>0&&100L*dark<14L*n&&100L*bright>=40L*n&&100L*bright<=80L*n&&100L*rose>=18L*n
+   &&100L*violet>=9L*n&&100L*violet<24L*n&&100L*rose<40L*n&&100L*gold<=13L*n&&100L*muted>=40L*n&&100L*red<35L*n&&100L*green<5L*n;
+ }
+ static float formalVioletMask(int c){
+  int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+  return ramp((r-g+1)/16f)*ramp((b-g-3)/18f)*ramp((b-r+13)/22f)*ramp((y-15)/25f)*ramp((247-y)/32f);
+ }
+ // Use a continuous red/blue paper ray and exclusive black/white
+ // luminance shoulders. Taper correction in pale material to preserve
+ // the established high-key shading; avoid white specks in dark fabric.
+ static int formalVioletTarget(int t,int c,int[][]pal,float m){
+  float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+  float h=Math.max(0,r-g)/Math.max(1,b-g);
+  float red=Math.max(.04f,Math.min(.92f,(24+40*h)/(136+40*h)+-0.04f)),blue=1-red,ly=86+2*red;
+  y+=4f*m;
+  float white=Math.max(0,Math.min(1,(y-ly)/136f)),black=Math.max(0,Math.min(1,(ly-y)/38f));
+  white*=1-.85f*(1-ramp((y-80)/45f));
+  float f=m*(1-0.65f*ramp((Quality.luma(c)-120)/55f));int z=0;
+  for(int k=0;k<3;k++){
+   float u=t>>(16-8*k)&255,p=white*pal[1][k]+black*pal[0][k]+(1-white-black)*(red*pal[3][k]+blue*pal[4][k]);
+   z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));
+  }return z|0xff000000;
+ }
+ static int protectFormalViolet(int ink,int c,float[]rgb,int[][]pal,float m){
+  if(m<=0||ink==3||ink==4)return ink;int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+  for(int k=0;k<6;k++){
+   float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?25000f*m:k==5?25000f*m:k==0?8000f*m*ramp((y-90)/60f):k==1?40000f*m*ramp((132-y)/45f):0);
+   if(d<best){best=d;p=k;}
+  }return p;
+ }
+ /** Preserve true rose material rather than pushing it toward brown. */
+ static float formalRoseMask(int c){
+  int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+  return ramp((r-g-9)/18f)*ramp((b-g-1)/15f)*ramp((r-b+5)/20f)
+    *ramp((y-40)/35f)*ramp((245-y)/32f);
+ }
+ static int formalRoseTarget(int t,int c,int[][]pal,float m){
+  float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+  float h=Math.max(0,r-g)/Math.max(1,b-g);
+  float red=Math.max(.12f,Math.min(.97f,(24+40*h)/(136+40*h)+-0.02f)),blue=1-red,ly=86+2*red;
+  y+=5f*m;
+  float white=Math.max(0,Math.min(1,(y-ly)/136f)),black=Math.max(0,Math.min(1,(ly-y)/38f));
+  float f=0.5f*m;int z=0;
+  for(int k=0;k<3;k++){
+   float u=t>>(16-8*k)&255,p=white*pal[1][k]+black*pal[0][k]+(1-white-black)*(red*pal[3][k]+blue*pal[4][k]);
+   z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));
+  }return z|0xff000000;
+ }
  static final int[] COMPACT={1,0,2,-1,1,1,0,1,1};
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
  static byte[] raster(int[] pixels,Panel ideal){return raster(pixels,ideal,false);}
  static byte[] raster(int[] pixels,Panel ideal,boolean coolFabric){return raster(pixels,ideal,coolFabric,false,false);}
  static byte[] raster(int[] pixels,Panel ideal,boolean coolFabric,boolean festivalViolet,boolean baseOnly){
   int w=FrameTools.width(pixels),h=pixels.length/w;
+  boolean formal=festivalViolet&&acceptsFormalViolet(pixels,w,h);
   byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
   int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
   int[] fs=Render.kernels[0];
@@ -153,7 +214,8 @@ final class IdealBrightMixed{
     if(coolFabric)f2=Math.max(f2,(.035f+.045f*2)*coolBlue);
     if(!baseOnly)t=Ultra.rgb(Render.clip(Math.round(l+4f*gold+12f*cyan+2f*coolBlue)),Render.clip(Math.round(u+(palette[2][1]-u)*f+(palette[4][1]-u)*f2)),Render.clip(Math.round(z+(palette[2][2]-z)*f+(palette[4][2]-z)*f2)));
     float violet=festivalViolet?festivalVioletMask(c):0;
-    if(violet>0)t=festivalVioletTarget(t,c,palette,violet);
+    if(formal){violet=formalVioletMask(c);if(violet>0)t=formalVioletTarget(t,c,palette,violet);}else if(violet>0)t=festivalVioletTarget(t,c,palette,violet);
+    float rose=formal?formalRoseMask(c):0;if(rose>0)t=formalRoseTarget(t,c,palette,rose);
     for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));key=(key<<6)|((int)rgb[k]>>2);}
     int ink=ideal.choose(key);if(!baseOnly)ink=IdealShadow.protectWarmFabric(ink,c,rgb,palette);
     float cool=ramp((g-r+7)/20f)*ramp((b-r+5)/24f)*ramp((142-yy)/60f);
@@ -168,16 +230,17 @@ final class IdealBrightMixed{
      }
      ink=chosen;
     }
-    if(festivalViolet){ink=protectFestivalViolet(ink,c,rgb,palette,violet);ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);}
+    if(festivalViolet){ink=formal?protectFormalViolet(ink,c,rgb,palette,Math.max(violet,rose)):protectFestivalViolet(ink,c,rgb,palette,violet);ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);}
     raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
     int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
     float skin=ramp((r-g-5)/16f)*ramp((45-r+g)/15f)*ramp((g-b+8)/20f)*ramp((42-g+b)/22f)*ramp((yy-80)/40f)*ramp((250-yy)/32f);
     float neutral=ramp((30-Cartoon.spread(r,g,b))/24f)*ramp((yy-55)/45f)*ramp((250-yy)/25f);
     float m=Math.max(Math.max(Math.max(gold,cyan),Math.max(blue,ramp((150-yy)/75f))),Math.max(skin,neutral));
     float ff=baseOnly?0:(coolFabric?(.35f+.15f*2):(.25f+.20f))*m*ramp((35-Math.max(g1,g2))/30f);
-    ff=Math.max(ff,0.15f*violet*ramp((35-Math.max(g1,g2))/30f));
-    for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-ff);float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0||baseOnly?1:1-(coolFabric?(.025f+.025f*2):.025f)*m);}
-    if(ff>0)for(int j=0;j<COMPACT.length;j+=3){int dx=dir*COMPACT[j],dy=COMPACT[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=COMPACT[j+2]/4f*ff;float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0||baseOnly?1:1-(coolFabric?(.025f+.025f*2):.025f)*m);}
+    ff=Math.max(ff,(formal?0.45f:0.15f)*Math.max(violet,rose)*ramp((35-Math.max(g1,g2))/30f));
+    float atten=formal?.08f*violet*ramp((135-yy)/45f):0;
+    for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-ff);float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(1-atten)*(k==0||baseOnly?1:1-(coolFabric?(.025f+.025f*2):.025f)*m);}
+    if(ff>0)for(int j=0;j<COMPACT.length;j+=3){int dx=dir*COMPACT[j],dy=COMPACT[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=COMPACT[j+2]/4f*ff;float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(1-atten)*(k==0||baseOnly?1:1-(coolFabric?(.025f+.025f*2):.025f)*m);}
    }
    float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
   }
