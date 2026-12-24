@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -15,6 +17,9 @@ void main(){
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     final png=onePixelPng();
+    final idealPng=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPYLmUBAAKVAQp4yYSIAAAAAElFTkSuQmCC');
+    final proofRequests=<Map>[];
+    var failNextProof=true;
     final colors=List<String>.filled(43,'')..[0]='Off'..[18]='Portrait Soft'..[23]='Adaptive'
       ..[35]='Imported'..[39]='My Frame'..[40]='Skipper'..[41]='Ideal'..[42]='Skipper Refined';
     const choices=['Automatic','Skipper','Ideal','Skipper Refined','My Frame','Imported'];
@@ -38,9 +43,13 @@ void main(){
         case 'pick':return true;
         case 'source':return [11,800,1000,1];
         case 'render':renders.add(Map.of(call.arguments as Map));renderBases.add(base);
-          return {'texture':33,'thumb':png};
+          return {'texture':33,'thumb':base=='Ideal'?idealPng:png};
         case 'draft':return {'texture':22};
-        case 'snapshot':case 'optionPreview':return png;
+        case 'inkProof':
+          proofRequests.add(Map.of(call.arguments as Map));
+          if(failNextProof){failNextProof=false;return null;}
+          return base=='Ideal'?idealPng:png;
+        case 'snapshot':case 'optionPreview':return base=='Ideal'?idealPng:png;
         case 'saveProject':case 'releaseSource':return true;
       }
       return null;
@@ -54,6 +63,11 @@ void main(){
     Future<void> back()async{await tester.binding.handlePopRoute();await tester.pumpAndSettle();}
     await tap(find.byKey(const ValueKey('home-choose-photo')));
     expect(renders.last['Color'],18);
+    await tap(find.text('Fit'));
+    await tap(find.text('Pin A'));
+    final pinned=Map.of(renders.last);
+    expect(find.text('Clear A'),findsOneWidget);
+    await tap(find.text('Fill'));
     final original=Map.of(renders.last);
     await tap(find.widgetWithText(TextButton,'Done'));
     final baseRow=find.byKey(const ValueKey('derivative-base-setting'));
@@ -76,12 +90,37 @@ void main(){
     expect(changes,['Ideal']);expect(find.text('Ideal'),findsOneWidget);
     await back();await back();
     expect(renderBases.last,'Ideal');expect(renders.last,original);
+    expect(proofRequests,hasLength(1),reason:'Refresh on Settings return');
+    await tap(find.text('Edit'));
+    expect(find.text('Clear A'),findsOneWidget);
+    expect(find.byWidgetPredicate((w)=>w is Image&&w.image is MemoryImage&&listEquals((w.image as MemoryImage).bytes,png)),findsNothing,reason:'Never display stale pinned bytes');
+    await tap(find.text('A/B'));
+    expect(find.widgetWithText(AppBar,'Compare'),findsOneWidget);
+    expect(proofRequests,hasLength(2),reason:'Retry the failed refresh before comparing');
+    expect(proofRequests.every((p)=>p['fill']==pinned['fill']&&p['Color']==pinned['Color']),isTrue);
+    final displayed=tester.widgetList<Image>(find.descendant(of:find.byType(Scaffold).last,matching:find.byType(Image))).where((i)=>i.image is MemoryImage).map((i)=>(i.image as MemoryImage).bytes);
+    expect(displayed, isNotEmpty);
+    expect(displayed.every((bytes)=>listEquals(bytes,idealPng)),isTrue);
+    await tap(find.text('Use A'));
+    expect(renders.last['fill'],0);
+    await tap(find.text('Pin A'));
+    await tap(find.text('Fill'));
+    await tap(find.widgetWithText(TextButton,'Done'));
     await openTables();
     expect(find.text('Ideal'),findsOneWidget);
     await choose('Automatic',current:'Ideal');
     await back();await back();
     expect(changes,['Ideal','Automatic']);
     expect(renderBases.last,'My Frame');expect(renders.last,original);
+    expect(proofRequests,hasLength(3),reason:'Successful parent change refreshes pinned A immediately');
+    await tap(find.text('Edit'));
+    await tap(find.text('A/B'));
+    expect(find.widgetWithText(AppBar,'Compare'),findsOneWidget);
+    expect(proofRequests,hasLength(3),reason:'Fresh A does not need another proof');
+    final restored=tester.widgetList<Image>(find.descendant(of:find.byType(Scaffold).last,matching:find.byType(Image))).where((i)=>i.image is MemoryImage).map((i)=>(i.image as MemoryImage).bytes);
+    expect(restored,isNotEmpty);
+    expect(restored.every((bytes)=>listEquals(bytes,png)),isTrue);
+    await tap(find.text('Use B'));
     expect(app.optionDescription('Color','Portrait Soft',derivativeBase:'Ideal'),endsWith('Based on Ideal'));
     expect(app.optionDescription('Color','Skipper',derivativeBase:'Ideal'),isNot(contains('Based on')));
     expect(tester.takeException(),isNull);

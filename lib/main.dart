@@ -184,6 +184,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       optionCache.clear();miniatures.clear();ideas=[];suggested=-1;
       await load();
       if(!currentVisit())return;
+      if(reference==null&&referenceSettings!=null)await refreshPinnedProof();
+      if(!currentVisit())return;
       if(output=='myFrame'&&values.isNotEmpty&&_colourId(39,catalog['Color'])==39){
         change({'Color':39,'paper':1});
       }else if(output is Map){
@@ -750,6 +752,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         contrastMode.value=prefs?['highContrast']==true;
         looksBank=jsonDecode(prefs?['presets']??'{}');
         tags=jsonDecode(data?['projectTags']??'{}');
+        final oldBase=catalog['derivativeBase'],nextBase=data?['derivativeBase'];
+        final pinColor=referenceSettings?['Color']?.toInt();
+        final oldColors=catalog['Color'];
+        if(oldBase!=nextBase&&pinColor!=null&&oldColors is List&&pinColor>=0&&
+          pinColor<oldColors.length&&_derivedColours.contains(oldColors[pinColor])){
+          // A pinned edit remains valid, but its old pixels cannot depict the
+          // same recipe under a different parent LUT. Retain the saved recipe.
+          reference=null;
+        }
         catalog=data!;selectAppLanguage(savedAppLanguage(catalog));shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
         for(final edit in [values,...history,...future,if(referenceSettings!=null)referenceSettings!]){
           if(edit['Profile']!=null)edit['Profile']=availableProfile(edit['Profile'],catalog);
@@ -982,7 +993,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
 
   Future<void> pin()async{
     if(!ready||!editing)return;
-    if(reference!=null){
+    if(referenceSettings!=null){
       setState((){reference=null;referenceSettings=null;split=.5;});
       saveProject();
       return;
@@ -990,10 +1001,22 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final ticket=generation,id=project;
     final settings={...values};
     final bytes=await snapshot();
-    if(!mounted||!editing||!ready||ticket!=generation||id!=project||reference!=null)return;
+    if(!mounted||!editing||!ready||ticket!=generation||id!=project||referenceSettings!=null)return;
     if(bytes==null||bytes.isEmpty){notice(context,tr('Preview unavailable'));return;}
     setState((){reference=bytes;referenceSettings=settings;split=.5;});
     saveProject();
+  }
+  Future<void> refreshPinnedProof()async{
+    final settings=referenceSettings;
+    if(settings==null||reference!=null)return;
+    final recipe={...settings},id=project,base=catalog['derivativeBase'];
+    bool valid()=>mounted&&project==id&&identical(referenceSettings,settings)&&
+        mapEquals(settings,recipe)&&catalog['derivativeBase']==base&&reference==null;
+    Uint8List? bytes;
+    try{bytes=await bridge.invokeMethod<Uint8List>('inkProof',recipe);}catch(_){}
+    if(!valid())return;
+    if(bytes==null||bytes.isEmpty){notice(context,tr('Preview unavailable'));return;}
+    setState(()=>reference=bytes);
   }
   String describe(Map<String,num> v){
     final name=catalog['Profile'][v['Profile']];
@@ -1003,14 +1026,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   bool comparingReference=false;
   Future<void> compare()async{
-    if(!ready||!editing||comparingReference)return;
-    final a=reference,settings=referenceSettings;
-    if(a==null||settings==null)return;
-    final ticket=generation,id=project,current={...values};
-    bool valid()=>mounted&&editing&&ready&&generation==ticket&&project==id&&
-        identical(reference,a)&&identical(referenceSettings,settings);
+    if(!ready||!editing||comparingReference||openingSettings||referenceSettings==null)return;
+    final ticket=generation,id=project,current={...values},expectedSettings=referenceSettings;
     setState(()=>comparingReference=true);
     try{
+      if(reference==null)await refreshPinnedProof();
+      final a=reference,settings=referenceSettings;
+      if(a==null||settings==null||!identical(settings,expectedSettings))return;
+      bool valid()=>mounted&&editing&&ready&&generation==ticket&&project==id&&
+          identical(reference,a)&&identical(referenceSettings,settings);
+      if(!valid())return;
       final b=await snapshot();
       if(!valid())return;
       if(b==null||b.isEmpty){notice(context,tr('Preview unavailable'));return;}
@@ -1428,7 +1453,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:tr('Reset inspection zoom'),
             onPressed:()=>updatePreview(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const Icon(Icons.fit_screen_outlined))),
-          if(editing&&reference==null)Positioned(right:4,top:4,child:IconButton(
+          if(editing&&referenceSettings==null)Positioned(right:4,top:4,child:IconButton(
             tooltip:tr('Full screen'),onPressed:ready?fullPreview:null,
             style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const Icon(Icons.fullscreen_outlined))),
@@ -1441,9 +1466,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 Container(width:2,color:Colors.white),
                 const CircleAvatar(radius:16,backgroundColor:accent,child:Icon(Icons.swap_horiz,color:Colors.black)),
               ]))),
-            Positioned(top:6,right:6,child:FilledButton.tonalIcon(
-              onPressed:ready&&!comparingReference?compare:null,icon:const Icon(Icons.fullscreen_outlined),label:const Text('A/B'))),
           ],
+          if(editing&&referenceSettings!=null)
+            Positioned(top:6,right:6,child:FilledButton.tonalIcon(
+              onPressed:ready&&!comparingReference&&!openingSettings?compare:null,icon:const Icon(Icons.fullscreen_outlined),label:const Text('A/B'))),
           if(editing&&hasTexture)Positioned(top:5,left:5,child:Tooltip(message:tr('Hold for original'),
             triggerMode:TooltipTriggerMode.manual,child:Listener(
               onPointerDown:(_)=>updatePreview(()=>showOriginal=true),
