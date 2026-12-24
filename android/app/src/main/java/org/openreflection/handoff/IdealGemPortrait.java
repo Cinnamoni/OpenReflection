@@ -11,7 +11,7 @@ final class IdealGemPortrait {
     private static final int[] COMPACT={1,0,2,-1,1,1,0,1,1};
     private static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
     static boolean accepts(int[]src,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,violet=0,blue=0,blush=0,red=0,green=0,warmDark=0;
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,violet=0,blue=0,blush=0,red=0,green=0,warmDark=0,rose=0,gold=0;
         for(int y=top+step;y<bottom-step;y+=step){
             FrameTools.checkpoint(y-top);
             for(int x=left+step;x<right-step;x+=step){
@@ -25,11 +25,48 @@ final class IdealGemPortrait {
                 if(r-g>32&&r-b>35&&l>48)red++;
                 if(g-r>8&&g-b>12&&l>40)green++;
                 if(l<105&&r-b>9&&g-b>3)warmDark++;
+                if(r-g>15&&b-g>0&&r>=b-10&&l>55&&l<238)rose++;
+                if(r-g>7&&g-b>17&&l>100)gold++;
             }
         }
-        return n>0&&100L*dark>=10L*n&&100L*dark<=55L*n&&100L*bright>=3L*n&&100L*bright<=65L*n
+        return roseGemScene(n,dark,bright,rose,violet,blue,red,gold,green)||n>0&&100L*dark>=10L*n&&100L*dark<=55L*n&&100L*bright>=3L*n&&100L*bright<=65L*n
             &&100L*violet>=8L*n&&100L*blue>=12L*n&&100L*blush>=8L*n&&100L*red>=10L*n
             &&100L*green<8L*n&&100L*warmDark<12L*n;
+    }
+    static boolean acceptsRoseGem(int[]src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,rose=0,violet=0,blue=0,red=0,gold=0,green=0;
+        for(int y=top+step;y<bottom-step;y+=step){FrameTools.checkpoint(y-top);for(int x=left+step;x<right-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(r-g>15&&b-g>0&&r>=b-10&&l>55&&l<238)rose++;
+            if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;if(b-r>20&&b-g>12&&l>35)blue++;
+            if(r-g>32&&r-b>35&&l>48)red++;if(r-g>7&&g-b>17&&l>100)gold++;if(g-r>8&&g-b>12&&l>40)green++;
+        }}
+        return roseGemScene(n,dark,bright,rose,violet,blue,red,gold,green);
+    }
+    /** Rose-dominant bright scenes with violet/blue detail. */
+    private static boolean roseGemScene(int n,int dark,int bright,int rose,int violet,int blue,int red,int gold,int green){
+        return n>0&&100L*dark>=5L*n&&100L*dark<=20L*n&&100L*bright>=25L*n&&100L*bright<=65L*n
+            &&100L*rose>=30L*n&&100L*violet>=8L*n&&100L*blue>=8L*n&&100L*red>=8L*n&&100L*red<=35L*n&&100L*gold<8L*n&&100L*green<5L*n;
+    }
+    static float roseGemMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((r-g-10)/25f)*ramp((b-g-3)/18f)*ramp((r-b+32)/28f)*ramp((y-45)/32f)*ramp((248-y)/35f);
+    }
+    /** A red/blue pigment mixture with a bounded white and black shoulder
+     * keeps otherwise out-of-gamut magenta and violet distinct. */
+    static int roseGemTarget(int t,int c,int[][]pal,float m){
+        float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        float red=Math.max(0,(r-g+.6f*Math.max(0,b-g))/112f),blue=Math.max(0,(b-g)/40f);
+        float norm=Math.max(.001f,red+blue);red/=norm;blue/=norm;
+        float ly=86*blue+88*red,wh=Math.max(0,Math.min(1,(y-ly)/(224-ly))),bk=Math.max(0,Math.min(1,(ly-y)/(ly-48)));
+        float f=0.3f*m;int z=0;
+        for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=wh*pal[1][k]+bk*pal[0][k]+(1-wh-bk)*(red*pal[3][k]+blue*pal[4][k]);z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));}
+        return z|0xff000000;
+    }
+    static int protectRoseGem(int ink,int c,float[]rgb,int[][]pal,float m){
+        if(m<=0)return ink;int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?10000*m:k==5?10000*m:k==0?35000*m*ramp((y-105)/55f):k==1?10000*.3f*m*ramp((105-y)/35f):0);if(d<best){best=d;p=k;}}
+        return p;
     }
     static int target(int t,int c,int yellowY,int yellowZ,int blueY,int blueZ){
         int yy=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;
@@ -118,6 +155,7 @@ final class IdealGemPortrait {
     static byte[] raster(int[] pixels,Panel ideal){return raster(pixels,ideal,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean nightFabric){
         int w=FrameTools.width(pixels),h=pixels.length/w;
+        boolean roseScene=!nightFabric&&acceptsRoseGem(pixels,w,0,0,w,h);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];
@@ -128,6 +166,8 @@ final class IdealGemPortrait {
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0;
                 int t=target(ideal.mapped(IdealLight.target(c)),c,palette[2][1],palette[2][2],palette[4][1],palette[4][2]);
+                float rose=roseScene?roseGemMask(c):0;
+                if(rose>0)t=roseGemTarget(t,c,palette,rose);
                 float blue=nightFabric?nightBlueMask(c):0,gold=nightFabric?nightGoldMask(c):0;
                 if(blue>0)t=nightBlueTarget(t,c,palette,blue);if(gold>0)t=nightGoldTarget(t,c,palette,gold);
                 float shadow=ramp((95-yy)/50f);
@@ -137,12 +177,14 @@ final class IdealGemPortrait {
                 }
                 int ink=IdealTone.protectWhite(ideal.choose(key),yy,rgb,palette,4);
                 if(nightFabric)ink=protectNightFabric(ink,c,rgb,palette,blue,gold);
+                if(roseScene)ink=IdealTone.protectWhite(protectRoseGem(ink,c,rgb,palette,rose),yy,rgb,palette,16);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float compact=0;
                 if(nightFabric&&blue>0){
                     int g1=x>0&&x<w-1?Cartoon.distance(pixels[i-1],pixels[i+1]):0,g2=y>0&&y<h-1?Cartoon.distance(pixels[i-w],pixels[i+w]):0;
                     compact=0.12f*blue*ramp((32-Math.max(g1,g2))/26f);
                 }
+                if(rose>0){int g1=x>0&&x<w-1?Cartoon.distance(pixels[i-1],pixels[i+1]):0,g2=y>0&&y<h-1?Cartoon.distance(pixels[i-w],pixels[i+w]):0;compact=Math.max(compact,0.6f*rose*ramp((32-Math.max(g1,g2))/26f));}
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;

@@ -113,6 +113,32 @@ final class IdealToneCheck {
         assert IdealLight.duskVioletMask(0xff9646a5)>0;
         assert IdealLight.duskVioletMask(0xff142d7d)==0;
     }
+    private static void checkRoseGem(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<2)return Ultra.rgb(50+d,30+d,70+d);
+                if(band<8)return Ultra.rgb(230+d,226+d,234+d);
+                if(band<13)return Ultra.rgb(210+d,145+d,205+d);
+                if(band<18)return Ultra.rgb(150+d,70+d,220+d);
+                if(band==18)return Ultra.rgb(213+d,130+d,165+d);
+                return Ultra.rgb(200+d,100+d,150+d);
+            });
+            assert IdealGemPortrait.acceptsRoseGem(src,w,0,0,w,h):"rose and violet composition";
+            int[] redDominant=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<2)return Ultra.rgb(50+d,30+d,70+d);
+                if(band<8)return Ultra.rgb(230+d,226+d,234+d);
+                if(band<17)return Ultra.rgb(220+d,110+d,165+d);
+                return Ultra.rgb(150+d,70+d,220+d);
+            });
+            assert !IdealGemPortrait.acceptsRoseGem(redDominant,w,0,0,w,h):"strong red-dominant negative";
+            for(int j=0;j<src.length;j++){int c=src[j],r=c>>16&255,g=c>>8&255,b=c&255;if(r-g>15&&b-g>0&&r>=b-10)src[j]=0xff999999;}
+            assert !IdealGemPortrait.acceptsRoseGem(src,w,0,0,w,h):"no rose negative";
+        }
+        assert IdealGemPortrait.roseGemMask(0xffd291cd)>0;
+        assert IdealGemPortrait.roseGemMask(0xffeabc50)==0;
+        assert IdealGemPortrait.roseGemMask(0xff242d40)==0;
+    }
     private static void checkPainterlyCool(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
             int h=w*4/3;
@@ -1826,6 +1852,7 @@ final class IdealToneCheck {
         checkFestiveCyan();
         checkCoolCloth();
         checkPainterlyCool();
+        checkRoseGem();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
