@@ -177,6 +177,29 @@ final class IdealToneCheck {
             assert IdealSunset.brightTarget(0xffa09080,c,pal)==0xffa09080;
         assert IdealSunset.brightTarget(0xffa09080,0xffb58343,pal)!=0xffa09080;
     }
+    private static void checkPastelFestive(){
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;int[] src=new int[w*h];
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                SceneFixture.bands(src,w,h,phase,horizontal,(band,d)->{
+                    int r,g,b;
+                    if(band<4){r=246;g=193;b=157;}
+                    else if(band<6){r=248;g=216;b=192;}
+                    else if(band<12){r=242;g=158;b=182;}
+                    else if(band<15){r=145;g=205;b=236;}
+                    else{r=245;g=242;b=240;}
+                    return Ultra.rgb(r+d,g+d,b+d);
+                });
+                assert IdealFestive.pastel(src,w,0,0,w,h);
+                int[] neg=src.clone();Arrays.fill(neg,0xfff0f0f0);
+                assert !IdealFestive.pastel(neg,w,0,0,w,h);
+            }
+        }
+        Panel ideal=Skipper.ideal();int[][] pal=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xff000000,0xffffffff,0xff606060,0xff33cc22})
+            assert IdealFestive.pastelTarget(0xffa09080,c,pal)==0xffa09080;
+        assert IdealFestive.pastelTarget(0xffa09080,0xffee82ab,pal)!=0xffa09080;
+    }
     private static void checkBaseLight(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -771,6 +794,7 @@ final class IdealToneCheck {
         checkSpringCel();
         checkAurora();
         checkBrightWarm();
+        checkPastelFestive();
         checkBaseLight();
         checkShadowTransport();
         checkMixedLightShadowCoverage();
