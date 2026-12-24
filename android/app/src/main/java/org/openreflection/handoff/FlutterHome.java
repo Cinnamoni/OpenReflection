@@ -128,7 +128,7 @@ public final class FlutterHome extends TransferHost {
         resetTables();
         return true;
     }
-    private void resetTables(){
+    private synchronized void resetTables(){
         tables=null;revision++;optionEpoch++;optionWorker.cancelAll();approved=null;ready=-1;auxiliary=null;
         for(int i=0;i<4;i++)lab.set(i,null);
     }
@@ -136,17 +136,18 @@ public final class FlutterHome extends TransferHost {
     // not invalidate existing previews; a changed calibration always does.
     private synchronized PanelBank bank(int slot,boolean sheet){
         if(tables==null)tables=new DerivedTableBank(
-            prefs().getBoolean("measured",false)?paper():null,privatePlus);
+            prefs().getBoolean("measured",false)?paper():null,privatePlus,derivativePreference());
         return tables.bank(slot,sheet);
     }
+    private String derivativePreference(){return DerivedTableBank.normalize(prefs().getString("derivativeBasePreference",DerivedTableBank.AUTOMATIC));}
+    private boolean measuredBase(){return prefs().getBoolean("measured",false)&&DerivedTableBank.validSamples(paper());}
     private String derivativeBase(){
-        return DerivedTableBank.baseName(
-            prefs().getBoolean("measured",false)&&DerivedTableBank.validSamples(paper()));
+        return DerivedTableBank.resolved(derivativePreference(),measuredBase(),privatePlus!=null);
     }
     private synchronized Object catalog() {
         privatePlus=PlusPack.load(getNoBackupFilesDir());
         int[] measured=prefs().getBoolean("measured",false)?paper():null;
-        if(tables!=null&&!tables.matches(measured,privatePlus))resetTables();
+        if(tables!=null&&!tables.matches(measured,privatePlus,derivativePreference()))resetTables();
         Map<String,Object> out = new HashMap<>();
         List<String> profiles = new ArrayList<>(), colors = new ArrayList<>();
         profiles.add("Default");
@@ -547,6 +548,16 @@ public final class FlutterHome extends TransferHost {
                 throw new IllegalArgumentException("Profile unavailable");
             return prefs().edit().putString("defaultProfile",name).commit();
         }
+        case "setDerivativeBase":{
+            if(!(m.arguments instanceof String))throw new IllegalArgumentException("Choose a base LUT");
+            String next=(String)m.arguments;
+            if(!DerivedTableBank.choices(measuredBase(),privatePlus!=null).contains(next))
+                throw new IllegalArgumentException("Base LUT unavailable");
+            if(next.equals(derivativePreference()))return true;
+            if(!prefs().edit().putString("derivativeBasePreference",next).commit())return false;
+            resetTables();
+            return true;
+        }
         case "setProjectLimit":{
             if(!(m.arguments instanceof Integer))throw new IllegalArgumentException("Invalid project limit");
             int limit=(Integer)m.arguments;
@@ -572,6 +583,8 @@ public final class FlutterHome extends TransferHost {
             opts.put("calibrationDraft",prefs().getString("calibrationDraft."+opts.get("hardware"),""));
             opts.put("privatePlus",privatePlus!=null);
             opts.put("derivativeBase",derivativeBase());
+            opts.put("derivativeBasePreference",derivativePreference());
+            opts.put("derivativeBaseOptions",DerivedTableBank.choices(measuredBase(),privatePlus!=null));
             List<String> banks=new ArrayList<>();
             for(String name:prefs().getAll().keySet())if(name.startsWith(panelPrefix()))banks.add(name.substring(panelPrefix().length()));
             Collections.sort(banks);opts.put("banks",banks);
@@ -1175,7 +1188,10 @@ public final class FlutterHome extends TransferHost {
         if((colourId==Skipper.IDEAL||colourId==Skipper.REFINED)&&v.selectedTable(bank)!=null)
             settings.put("experimentalLutIdentity",v.selectedTable(bank).contentIdentity());
         // Include the runtime base and resolved slot before hashing thumbnails.
-        settings.put("derivativeBase",DerivedTableBank.baseName(bank));
+        if(DerivedTableBank.isDerivative(v.calibration)){
+            settings.put("derivativeBase",snapshot.derivativeBase);
+            settings.put("derivativeLutIdentity",snapshot.derivativeIdentity());
+        }else settings.put("derivativeBase",DerivedTableBank.baseName(bank)); // preserve standalone cache keys
         settings.put("resolvedColor",v.calibration);
         FileMemo disk=option&&width==120&&m.hasArgument("projectId")?
             new FileMemo(getCacheDir(),m.argument("projectId"),settings,inks):null;

@@ -38,10 +38,10 @@ final class Panel {
   }
  }
  private final float[] gain;
- private final boolean interpolate,exact,identityTargets,cameraExport;
+ private final boolean interpolate,exact,identityTargets,cameraExport,spectralDerivative;
  // Share the ink model and colour grid. Only the 256 luma gains vary per edit.
  private Panel(Panel base,int amount){
-  exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;cameraExport=base.cameraExport;data=base.data;sparse=base.sparse;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
+  exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;cameraExport=base.cameraExport;spectralDerivative=base.spectralDerivative;data=base.data;sparse=base.sparse;neutralGuard=base.neutralGuard;styles=base.styles;mappedInput=base.mappedInput;
   gain=Gains.values[amount+15];
  }
  private static final class Gains {
@@ -97,7 +97,7 @@ final class Panel {
   view=new Panel(this,dense,family);denseView=view;return view;
  }
  private Panel(Panel base,byte[] dense,Panel[] family){
-  exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;cameraExport=base.cameraExport;
+  exact=base.exact;interpolate=base.interpolate;identityTargets=base.identityTargets;cameraExport=base.cameraExport;spectralDerivative=base.spectralDerivative;
   data=dense;sparse=null;gain=base.gain;neutralGuard=base.neutralGuard;styles=family;mappedInput=base.mappedInput;
  }
  private Panel(byte[] data){this(data,false);}
@@ -121,7 +121,7 @@ final class Panel {
   return true;
  }
  byte[] exportCameraLut(){
-  if(styles!=null||identityTargets||mappedInput||gain!=null)throw new IllegalStateException("Export the base camera table, not an edited look");
+  if(styles!=null||identityTargets||mappedInput||gain!=null||spectralDerivative)throw new IllegalStateException("Export the base camera table, not an edited look");
   int flags=(neutralGuard?CameraLut.GUARD:0)|(interpolate?CameraLut.INTERPOLATE:0)|(exact?CameraLut.EXACT:0);
   return CameraLut.encodePanel(this,flags);
  }
@@ -155,7 +155,10 @@ final class Panel {
   this(data,guard,styles,interpolate,exact,identityTargets,cameraExport,null);
  }
  private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate,boolean exact,boolean identityTargets,boolean cameraExport,SparseGrid sparse){
-  this.exact=exact;this.identityTargets=identityTargets;this.cameraExport=cameraExport;
+  this(data,guard,styles,interpolate,exact,identityTargets,cameraExport,sparse,false);
+ }
+ private Panel(byte[] data,boolean guard,Panel[] styles,boolean interpolate,boolean exact,boolean identityTargets,boolean cameraExport,SparseGrid sparse,boolean spectralDerivative){
+  this.exact=exact;this.identityTargets=identityTargets;this.cameraExport=cameraExport;this.spectralDerivative=spectralDerivative;
   this.interpolate=interpolate;
   gain=null;this.data=data;this.sparse=sparse;neutralGuard=guard;this.styles=styles;mappedInput=false;
  }
@@ -176,7 +179,7 @@ final class Panel {
    int r=(i>>12)*255/63,g=(i>>6&63)*255/63,b=(i&63)*255/63;
    return AdaptiveColour.mixNode(styles,i,r,g,b,weights.get());
   });
-  return new Panel(styles[0].data,true,styles,styles[0].interpolate,styles[0].exact,false,false,grid);
+  return new Panel(styles[0].data,!styles[0].spectraCoordinates(),styles,styles[0].interpolate,styles[0].exact,false,false,grid,styles[0].spectraCoordinates());
  }
  // Retain Standard's ink decisions and sampling mode. Only correct RGB targets.
  Panel cameraTable(int[] samples){
@@ -196,13 +199,18 @@ final class Panel {
  // The calibration has already been applied to the parent's RGB nodes.
  Panel derive(int id){return lazyStyle(id,null);}
  Panel lazyStyle(int id,OpenInk correction){
+  // Ideal uses affine ink coordinates, not RGB targets. Apply the same
+  // creative patch on its RGB input node, then query the selected parent.
+  // Never treat its chromatic axes as RGB, or impose a neutral RGB guard.
+  boolean spectral=spectraCoordinates();
   SparseGrid grid=new SparseGrid(i->{
-   int c=node(i);c=SpectraLooks.style(id,c>>16&255,c>>8&255,c&255);
+   int c=spectral?Ultra.rgb((i>>12)*255/63,(i>>6&63)*255/63,(i&63)*255/63):node(i);
+   c=SpectraLooks.style(id,c>>16&255,c>>8&255,c&255);
    if(correction!=null)c=correction.target(c>>16&255,c>>8&255,c&255);
    if(id==7)c=Balanced.map(c);
-   return c;
+   return spectral?mapped(c):c;
   });
-  return new Panel(data,true,null,interpolate,exact,false,false,grid);
+  return new Panel(data,!spectral,null,interpolate,exact,false,false,grid,spectral);
  }
  int node(int i){
   if(sparse!=null)return sparse.get(i);
@@ -225,7 +233,7 @@ final class Panel {
  // AdaptiveColour already produced the targets. Reuse only the ink model.
  private final boolean mappedInput;
  private Panel(Panel base){
-  exact=false;interpolate=false;identityTargets=false;cameraExport=false;gain=null;data=base.data;sparse=null;neutralGuard=true;styles=null;mappedInput=true;
+  exact=false;interpolate=false;identityTargets=false;cameraExport=false;spectralDerivative=base.spectraCoordinates();gain=null;data=base.data;sparse=null;neutralGuard=!base.spectraCoordinates();styles=null;mappedInput=true;
  }
  private static class IdentityGrid {static final Panel table=new Panel(Prism.base());}
  static Panel mappedTargets(){return IdentityGrid.table;}
@@ -394,7 +402,7 @@ final class Panel {
  }
  // Identify the reference basis even when the same file is privately imported.
  boolean spectraCoordinates(){
-  return cameraExport&&component(0,0)==0&&component(0,1)==100&&component(0,2)==79
+  return (cameraExport||spectralDerivative)&&component(0,0)==0&&component(0,1)==100&&component(0,2)==79
       &&component(1,0)==255&&component(1,1)==78&&component(1,2)==128;
  }
  int mapped(int c){
@@ -412,6 +420,10 @@ final class Panel {
  byte[] raster(int[] pixels,int strength,int edge){
   Panel ready=prepareForRaster(pixels.length);
   if(ready!=this)return ready.raster(pixels,strength,edge);
+  if(styles!=null&&spectraCoordinates()){
+   AdaptiveColour.apply(pixels,this);
+   return forMappedTargets().raster(pixels,strength,edge);
+  }
   return diffuse(pixels,strength,edge,FrameTools.width(pixels),mappedInput,false);
  }
  byte[] monoFloyd(int[] pixels){

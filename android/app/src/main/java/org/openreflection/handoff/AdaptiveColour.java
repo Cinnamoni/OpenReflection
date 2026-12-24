@@ -20,7 +20,7 @@ final class AdaptiveColour {
     if(y+radius<h)edge=Math.max(edge,100-Quality.gate(c,src[i+radius*w],100));
     int mix=Math.min(72,edge*3/4);
     if(mix!=0){
-     int base=table.compensate(parent.mapped(c));
+     int base=table.spectraCoordinates()?parent.mapped(table.compensate(c)):table.compensate(parent.mapped(c));
      mapped=Ultra.rgb(blend(mapped>>16&255,base>>16&255,mix),
        blend(mapped>>8&255,base>>8&255,mix),blend(mapped&255,base&255,mix));
     }

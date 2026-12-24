@@ -175,6 +175,39 @@ class _WorkspaceState extends State<Workspace>{
       await load();
     });
   }
+  String get derivativePreference=>settings['derivativeBasePreference'] as String? ?? 'Automatic';
+  String get derivativeBase=>settings['derivativeBase'] as String? ?? (measured?'My Frame':'Skipper');
+  String derivativeLabel(String name)=>name=='Automatic'?tr(name):catalogDisplayName('Color',name);
+  List<String> get derivativeChoices=>settings['derivativeBaseOptions'] is List?
+    (settings['derivativeBaseOptions'] as List).whereType<String>().toList():
+    ['Automatic','Skipper','Ideal','Skipper Refined',if(measured)'My Frame',if(settings['privatePlus']==true)'Imported'];
+  String get derivativeDetail=>!derivativeChoices.contains(derivativePreference)?
+    trFormat('Selected base unavailable. Using {table} instead.',{'table':derivativeLabel(derivativeBase)}):
+    '${derivativeLabel(derivativePreference)} · ${tr('Creative colour tables inherit the selected base LUT.')}';
+  Future<void> chooseDerivativeBase()async{
+    final choices=derivativeChoices;
+    final preferred=derivativePreference;
+    final selected=choices.contains(preferred)?preferred:'Automatic';
+    final next=await showModalBottomSheet<String>(context:context,sheetAnimationStyle:_sheetMotion(context),
+      useSafeArea:true,isScrollControlled:true,showDragHandle:true,backgroundColor:surface,
+      builder:(ctx)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(tr('Derivative base'),style:Theme.of(ctx).textTheme.titleLarge),
+          const SizedBox(height:8),
+          Text(tr('Creative colour tables inherit the selected base LUT.')),
+          if(!choices.contains(preferred))Padding(padding:const EdgeInsets.only(top:8),
+            child:Text(trFormat('Selected base unavailable. Using {table} instead.',{'table':derivativeLabel(derivativeBase)}))),
+          for(final choice in choices)RadioListTile<String>(
+            value:choice,groupValue:selected,contentPadding:EdgeInsets.zero,title:Text(derivativeLabel(choice)),
+            subtitle:choice=='Automatic'?Text(trFormat('Based on {table}',{'table':derivativeLabel(choices.contains('My Frame')?'My Frame':'Skipper')})):null,
+            onChanged:(value)=>Navigator.pop(ctx,value)),
+        ]))));
+    if(!mounted||next==null||next==preferred)return;
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('setDerivativeBase',next)!=true)throw StateError(tr('Could not save preferences'));
+      await load();
+    });
+  }
   int get projectLimit{
     final value=settings['projectLimit'];
     return value is int&&value>0&&value<=10000?value:0;
@@ -411,10 +444,10 @@ class _WorkspaceState extends State<Workspace>{
       case _SettingsCategory.tables:
         return [
           section('Derivative base',[
-            ListTile(leading:const Icon(Icons.account_tree_outlined),
-              title:Text(catalogDisplayName('Color',settings['derivativeBase'] as String? ??
-                (measured?'My Frame':'Skipper'))),
-              subtitle:Text(tr('Creative colour tables inherit the active calibration automatically.'))),
+            ListTile(key:const ValueKey('derivative-base-setting'),leading:const Icon(Icons.account_tree_outlined),
+              title:Text(derivativeLabel(derivativeBase)),
+              subtitle:Text(derivativeDetail),
+              enabled:!loading,trailing:const Icon(Icons.chevron_right),onTap:loading?null:chooseDerivativeBase),
           ]),
           section('Startup',[
             toggle('calibrationOff','Start uncalibrated',Icons.do_not_disturb_on_outlined,
