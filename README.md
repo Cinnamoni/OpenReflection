@@ -30,8 +30,6 @@ On 2.76 or later, choose **Other device** as the frame model to export instead. 
 
 ## What to try next
 
-- **Browse your artwork like a gallery.** If your app has **Browse folder** on Home, choose an image folder in Android. Tap a simulated e-ink proof to enlarge it, swipe to compare neighbouring artwork, then tap **Edit photo** to open the original. **Resume gallery** returns to your last browsing position during the same app session. The previews are estimates and browsing does not create projects or change the original files.
-
 - **Choose the look new photos start with.** On 2.62 or later, open **Settings → Editor & rendering → Default profile**. New installs start with **Skipper Balanced**; changing the default won’t affect saved projects.
 - **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Illustration** (called **Skipper Anime** before 2.63).
 - **Try the Gallery filter (2.97 or later).** Start with Skipper Balanced, then choose **Pro Edit → Looks → Filter → Gallery** for softer colours and warm ivory highlights. Select **Natural** to remove the tint.

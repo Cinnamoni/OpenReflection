@@ -21,9 +21,6 @@ public final class FlutterHome extends TransferHost {
     }
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final PreviewScheduler galleryWorker=new PreviewScheduler();
-    private volatile FolderGallery gallery;
-    private int gallerySequence;
     private final SavedThumbnailQueue savedThumbnails = new SavedThumbnailQueue(worker);
     private DerivedTableBank tables;
     private volatile Bitmap source;
@@ -691,10 +688,6 @@ public final class FlutterHome extends TransferHost {
             code=728;outgoingLook=(String)m.arguments;
             i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
               .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"OpenReflection.orlook");break;
-        case "pickGalleryFolder":
-            code=731;
-            i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            break;
         case "photos":code=726;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,(boolean)m.arguments);break;
         }
         try{startActivityForResult(i,code);}catch(Exception err){picker=null;result.error("picker",err.toString(),null);}
@@ -765,46 +758,6 @@ public final class FlutterHome extends TransferHost {
                         .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),721);
                 } catch(Exception e){picker=null;result.error("picker",e.toString(),null);}
                 break;
-            case "galleryPreview":{
-                final FolderGallery current=gallery;
-                if(current==null||current.session!=val(call,"session")){result.success(null);break;}
-                final int index=val(call,"index"),width=val(call,"width")==600?600:300;
-                final Uri uri=current.photo(index);
-                final String key="gallery/"+current.session+"/"+index+"/"+width;
-                galleryWorker.submit(width==600?PreviewScheduler.PROOF:PreviewScheduler.TILE,key,cancelled->{
-                    java.util.function.BooleanSupplier stale=()->cancelled.getAsBoolean()||gallery!=current;
-                    FrameTools.superseded.set(stale);
-                    try{
-                        FrameTools.checkpoint(0);
-                        byte[] proof=galleryProof(call,uri,width);
-                        runOnUiThread(()->result.success(stale.getAsBoolean()?null:proof));
-                    }catch(CancellationException stopped){runOnUiThread(()->result.success(null));}
-                    catch(Exception|OutOfMemoryError failed){runOnUiThread(()->result.error("gallery","Could not preview artwork",null));}
-                    finally{FrameTools.superseded.remove();}
-                },()->runOnUiThread(()->result.success(null)));
-                break;
-            }
-            case "cancelGalleryPreview":{
-                galleryWorker.cancelPrefix("gallery/"+val(call,"session")+"/"+val(call,"index")+"/"+val(call,"width"));
-                result.success(null);break;
-            }
-            case "pauseGallery":{
-                FolderGallery current=gallery;
-                if(current!=null&&current.session==val(call,"session")){
-                    galleryWorker.cancelAll();
-                }
-                result.success(null);break;
-            }
-            case "openGalleryPhoto":{
-                final FolderGallery current=gallery;
-                if(current==null||current.session!=val(call,"session")){result.success(false);break;}
-                final Uri uri=current.photo(val(call,"index"));
-                submit(result,()->{
-                    Bitmap next=decodePhoto(uri,3200);
-                    if(gallery!=current){next.recycle();return false;}
-                    galleryWorker.cancelAll();replaceSource(next);return true;
-                });break;
-            }
             case "source":{
                 Bitmap input=source;
                 if(input==null){result.success(null);break;}
@@ -983,25 +936,19 @@ public final class FlutterHome extends TransferHost {
                 });break;
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
-            case "pickGalleryFolder":case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
+            case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
             default:submit(result,()->action(call));
         }
     }
     @Override protected void onActivityResult(int request,int code,Intent intent) {
         super.onActivityResult(request,code,intent);
-        if(request<721||request>731||picker==null)return;
+        if(request<721||request>730||picker==null)return;
         MethodChannel.Result result=picker;picker=null;
         final String exportProfile=outgoingCalibration;
         outgoingCalibration=null;
         if(code!=RESULT_OK){result.success(null);return;}
         Uri uri=request==723?Capture.uri(this):intent==null?null:intent.getData();
-        final int session=request==731?++gallerySequence:0;
         submit(result,()->{
-            if(request==731){
-                if(uri==null)return null;
-                FolderGallery found=FolderGallery.read(getContentResolver(),uri,session);
-                galleryWorker.cancelAll();gallery=found;return found.metadata();
-            }
             if(request==730){
                 if(uri==null)return null;
                 // Compile/validate before opening the document; never change My Frame,
@@ -1072,19 +1019,16 @@ public final class FlutterHome extends TransferHost {
                     out.write(png(target(extraExport),false));return true;
                 }
             }
-            Bitmap next=decodePhoto(uri,3200);
+            Bitmap next=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),
+                (decoder,info,src)->{
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+                    double ratio=Math.min(1,3200.0/Math.max(w,h));
+                    decoder.setTargetSize(Math.max(1,(int)(w*ratio)),Math.max(1,(int)(h*ratio)));
+                    decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
+                });
             replaceSource(next);return true;
         });
-    }
-    private Bitmap decodePhoto(Uri uri,int maximum)throws java.io.IOException{
-        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),
-            (decoder,info,src)->{
-                decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                int w=info.getSize().getWidth(),h=info.getSize().getHeight();
-                double ratio=Math.min(1,(double)maximum/Math.max(w,h));
-                decoder.setTargetSize(Math.max(1,(int)(w*ratio)),Math.max(1,(int)(h*ratio)));
-                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
-            });
     }
     private int val(MethodCall m,String key){return ((Number)m.argument(key)).intValue();}
     private Object refreshProof(int ticket,int epoch,boolean simulate,int lamp,int distance,boolean deferThumbnail){
@@ -1146,7 +1090,19 @@ public final class FlutterHome extends TransferHost {
         if(key!=null&&!constrained)scores.put(key,result);
         return result;
     }
-    private void preparePreviewState(Main.State v,MethodCall m,Bitmap input,Panel[] bank){
+    private Object computePreview(MethodCall m,int ticket,int width,Bitmap input,boolean option,PreviewSurface proofSurface){
+        long start=System.nanoTime();
+        if(ticket!=revision)return null;
+        FrameTools.checkpoint(0);
+        Main.State v=new Main.State();
+        // The review page passes a snapshot, never installing a provisional scan.
+        int[] chart=option&&width==600&&m.method.equals("optionPreview")?m.argument("chartSamples"):null;
+        PanelBank snapshot=bank(chart==null?SpectraLooks.slot(val(m,"Color")):0,false);
+        Panel[] bank=snapshot.panels;
+        if(chart!=null&&val(m,"Color")==39){
+            bank=bank.clone();
+            bank[SpectraLooks.slot(39)]=Prism.base().cameraTable(chart);
+        }
         Look.frameDefault(v,bank[0]!=null);
         if(m.hasArgument("@count"))v.local=new LocalEdits((Map<?,?>)m.arguments);
         v.oled=m.hasArgument("OLED lift")?val(m,"OLED lift"):0;
@@ -1184,60 +1140,6 @@ public final class FlutterHome extends TransferHost {
         v.align(input,val(m,"fill")==1);
         v.scale*=((Number)m.argument("zoom")).floatValue();
         v.x+=val(m,"x");v.y+=val(m,"y");
-    }
-    private static void scalePreviewState(Main.State v,int width){
-        float ratio=width/1200f;
-        v.x*=ratio;v.y*=ratio;v.scale*=ratio;
-        v.mat=2*Math.round(v.mat*ratio/2);
-        v.patternSize=Math.max(4,Math.round(v.patternSize*ratio));
-    }
-    // Folder proofs use the actual editor look and six-pigment renderer,
-    // but never replace the editor source, textures, approved raster or caches.
-    private byte[] galleryProof(MethodCall m,Uri uri,int width)throws java.io.IOException{
-        Bitmap input=decodePhoto(uri,Math.max(1200,width*2));
-        Bitmap canvas=null,proof=null;
-        try{
-            FrameTools.checkpoint(0);
-            int height=width*4/3;
-            Panel[] profiles=bank(SpectraLooks.slot(val(m,"Color")),false).panels;
-            Main.State v=new Main.State();
-            preparePreviewState(v,m,input,profiles);
-            canvas=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
-            Canvas c=new Canvas(canvas);
-            c.scale(width/1200f,width/1200f);v.paint(c,input);
-            int[] pixels=new int[width*height];
-            canvas.getPixels(pixels,0,width,0,0,width,height);
-            canvas.recycle();canvas=null;
-            scalePreviewState(v,width);
-            int[] inks=paper();
-            byte[] raw=Main.process(v,input,pixels,null,null,-1,()->-1,
-                prefs().getBoolean("measured",false),inks,profiles);
-            FrameTools.checkpoint(0);
-            int[] display=Studio.unpack(raw,LocalEdits.lightPalette(inks,0));
-            proof=Bitmap.createBitmap(display,width,height,Bitmap.Config.ARGB_8888);
-            ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-            return proof.compress(Bitmap.CompressFormat.PNG,100,bytes)?bytes.toByteArray():null;
-        }finally{
-            if(canvas!=null)canvas.recycle();
-            if(proof!=null)proof.recycle();
-            input.recycle();
-        }
-    }
-    private Object computePreview(MethodCall m,int ticket,int width,Bitmap input,boolean option,PreviewSurface proofSurface){
-        long start=System.nanoTime();
-        if(ticket!=revision)return null;
-        FrameTools.checkpoint(0);
-        Main.State v=new Main.State();
-        // The review page passes a snapshot, never installing a provisional scan.
-        int[] chart=option&&width==600&&m.method.equals("optionPreview")?m.argument("chartSamples"):null;
-        PanelBank snapshot=bank(chart==null?SpectraLooks.slot(val(m,"Color")):0,false);
-        Panel[] bank=snapshot.panels;
-        if(chart!=null&&val(m,"Color")==39){
-            bank=bank.clone();
-            bank[SpectraLooks.slot(39)]=Prism.base().cameraTable(chart);
-        }
-        preparePreviewState(v,m,input,bank);
-        int colourId=val(m,"Color");
         boolean measured=chart!=null||prefs().getBoolean("measured",false);
         int[] inks=chart!=null?chart:paper();
         boolean full=width==1200;
@@ -1309,7 +1211,12 @@ public final class FlutterHome extends TransferHost {
             }finally{if(canvas!=null)canvas.recycle();}
             cache.update(key,next);
         }
-        if(!full)scalePreviewState(v,width);
+        if(!full){
+            float ratio=width/1200f;
+            v.x*=ratio;v.y*=ratio;v.scale*=ratio;
+            v.mat=2*Math.round(v.mat*ratio/2);
+            v.patternSize=Math.max(4,Math.round(v.patternSize*ratio));
+        }
         if(ticket!=revision)return null;
         long scaled=System.nanoTime();
         cache.hit=false;
@@ -1551,7 +1458,6 @@ public final class FlutterHome extends TransferHost {
     }
     @Override protected void onDestroy(){
         savedThumbnails.close();
-        gallery=null;galleryWorker.close();
         revision++;displayEpoch++;optionEpoch++;optionWorker.cancelAll();drafts.cancelAll();
         optionWorker.maintain(()->releaseOptionBuffers(true));
         drafts.maintain(()->releaseDraftBuffers(true));

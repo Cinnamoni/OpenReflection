@@ -12,6 +12,27 @@ void main(){
   final fixtures=HomeRefinementFixture();
   final mock=fixtures.mock;
   final size=fixtures.size;
+  for(final (width,scale) in [(390.0,1.0),(320.0,2.0)]){
+    testWidgets('Home has Favourites but no folder browsing at $width / $scale',(tester)async{
+      size(tester,Size(width,844),scale:scale);mock();app.main();await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-browse-folder')),findsNothing);
+      expect(find.text('Browse folder'),findsNothing);
+      expect(find.byTooltip('Resume gallery'),findsNothing);
+      final favourites=find.byKey(const ValueKey('home-favourites'));
+      if(favourites.hitTestable().evaluate().isEmpty){
+        await tester.scrollUntilVisible(favourites,140,scrollable:find.descendant(
+          of:find.byKey(const ValueKey('home-dashboard')),matching:find.byType(Scrollable)).first);
+      }
+      await tester.ensureVisible(favourites);await tester.pumpAndSettle();
+      expect(favourites.hitTestable(),findsOneWidget);
+      await tester.tap(favourites);await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('home-saved-gallery')),findsOneWidget);
+      expect(find.byKey(const ValueKey('home-saved-photo-a.e13')),findsOneWidget);
+      expect(fixtures.calls.any((call)=>call.method=='list'&&call.arguments==true),isTrue);
+      expect(fixtures.calls.where((call)=>call.method=='remove'||call.method=='removeProject'),isEmpty);
+      expect(tester.takeException(),isNull);
+    });
+  }
   for(final mode in ['Dark','Light','OLED']){
   testWidgets('Home tap, label and contrast guidelines: $mode',(tester)async{
     final semantics=tester.ensureSemantics();
