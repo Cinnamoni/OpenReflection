@@ -99,7 +99,9 @@ final class SkipperHybrid {
         if(sageScene==SageScene.GOLD_SAGE_MATERIAL)sageScene=SageScene.SUNFLOWER_DAYLIGHT;
         boolean coolVioletGreen=sageScene==SageScene.COOL_VIOLET_GREEN;
         if(coolVioletGreen||sageScene==SageScene.COOL_SPECTRAL)sageScene=SageScene.SPECTRAL_PRISM;
-        boolean pastelRose=sageScene==SageScene.PASTEL_ROSE;
+        boolean mutedShadedRose=sageScene==SageScene.MUTED_SHADED_ROSE;
+        boolean shadedRose=builtInSkipper&&(sageScene==SageScene.SHADED_ROSE||mutedShadedRose);
+        boolean pastelRose=sageScene==SageScene.PASTEL_ROSE||sageScene==SageScene.SHADED_ROSE||mutedShadedRose;
         if(pastelRose)sageScene=SageScene.DUAL_LIGHT_ROOM;
         boolean magentaGlow=sageScene==SageScene.MAGENTA_GLOW;
         boolean magentaNight=sageScene==SageScene.MAGENTA_NIGHT||magentaGlow;
@@ -160,6 +162,7 @@ final class SkipperHybrid {
                 mapped[i]=panel.linearCameraTarget(source[i]);
                 int originalTarget=brightSageMaterial||warmGoldEnsemble||highKeyMixed?mapped[i]:0;
                 sceneTargets.apply(i);
+                if(shadedRose)mapped[i]=roseFabricTarget(source[i],mapped[i],strength,mutedShadedRose);
                 if(darkVioletRelief)mapped[i]=violetShadowRelief(source,i,w,h,mapped[i],strength);
                 if(cyanNeutralLight)mapped[i]=cyanMidtoneLight(source[i],mapped[i],strength);
                 if(coolVioletGreen)mapped[i]=retainVioletDaylightBlush(source[i],mapped[i],strength);
@@ -282,6 +285,16 @@ final class SkipperHybrid {
                         for(int k=0;k<3;k++)key=(key<<6)|(Render.clip((int)(rgb[k]+jitter*(sageScene==SageScene.CEL_GREEN_LANDSCAPE?(k==0?1:k==2?-1:0):1)))>>2);
                     }
                 }
+                // Break up repeating pigment patterns without changing the
+                // unperturbed diffusion residual or the source's outline.
+                if(shadedRose&&mutedShadedRose&&x>4&&y>4&&x<w-5&&y<h-5){
+                    int sr=s>>16&255,sg=s>>8&255,sb=s&255;
+                    float sl=Quality.luma(s);
+                    float mask=ramp((sr-sg-4)/14f)*ramp((sb-sg+3)/14f)*ramp((sl-55)/22f)*ramp((190-sl)/30f);
+                    int gap=Math.max(Math.max(RegionalDetail.gap(s,source[i-1]),RegionalDetail.gap(s,source[i+1])),Math.max(RegionalDetail.gap(s,source[i-w]),RegionalDetail.gap(s,source[i+w])));
+                    float j=6*power*(Regional.GrayNoise.at(x+17,y+31)-.5f)*mask*ramp((13-gap)/8f);
+                    if(j!=0){key=0;for(int k=0;k<3;k++)key=(key<<6)|(Render.clip((int)(rgb[k]+j))>>2);}
+                }
                 int ink=panel.choose(key);
                 if(SpectraRange.neutral(s)){
                     float light=(54*rgb[0]+183*rgb[1]+19*rgb[2])/256f;
@@ -378,6 +391,21 @@ final class SkipperHybrid {
         if(violetPaper&&builtInSkipper)VioletPaperInk.apply(source,pixels,raw,w,strength,protect);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
+    }
+
+    /** Retain violet/rose tonal separation in shaded fabric and pale trim.
+     * Muted pigment mixtures need a slightly stronger compensation; avoid
+     * saturating the actual red material or lifting true black. */
+    static int roseFabricTarget(int c,int t,int strength,boolean muted){
+        int r=c>>16&255,g=c>>8&255,b=c&255,R=t>>16&255,G=t>>8&255,B=t&255;
+        float y=Quality.luma(c),power=strength/100f*(muted?1f:.7f);
+        float mid=ramp((y-55)/24f)*ramp((175-y)/28f);
+        float red=muted?-.4f*mid*ramp((r-g-20)/22f)*ramp((r-b-15)/23f)*ramp((25-b+g)/14f):0;
+        float violet=mid*ramp((r-g-5)/18f)*ramp((b-g-5)/16f);
+        float pale=ramp((y-125)/30f)*ramp((225-y)/30f)*ramp((r-g-4)/14f)*ramp((b-g+8)/15f)*ramp((45-r+g)/18f);
+        return Ultra.rgb(Render.clip(Math.round(R+power*(9*red+11*violet))),
+            Render.clip(Math.round(G+power*(-5*red-3*violet+7*pale))),
+            Render.clip(Math.round(B+power*(-5*red+12*violet+9*pale))));
     }
 
     /** Feather back the existing calibrated target in cool low-chroma
