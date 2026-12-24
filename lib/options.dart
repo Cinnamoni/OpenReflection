@@ -4,11 +4,16 @@ part of 'main.dart';
 const _skipperAnime='Skipper Anime';
 const _skipperBalanced='Skipper Balanced';
 const _skipperStronger='Skipper Stronger Fills';
+const _skipperIdeal='Skipper Ideal';
+const _skipperRefined='Skipper Refined';
+const _skipperExperimentalTables={_skipperIdeal:'Ideal',_skipperRefined:'Skipper Refined'};
 const _skipperNightPortrait='Skipper Night Portrait';
 const _neonProfiles=['Violet Fidelity','Neon Balance','Neon Pop'];
 const _pastelProfiles=['Pastel Fidelity','Pastel Balance','Pastel Silk'];
 const _skipperMethods={
   _skipperBalanced:_skipperBalanced,
+  _skipperIdeal:_skipperBalanced,
+  _skipperRefined:_skipperBalanced,
   _skipperStronger:_skipperStronger,
   _skipperNightPortrait:_skipperNightPortrait,
   'Violet Fidelity':'Violet Fidelity',
@@ -18,7 +23,7 @@ const _skipperMethods={
   'Pastel Balance':'Pastel Balance',
   'Pastel Silk':'Pastel Silk',
 };
-const _profiles=['Default','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default','Anime',_skipperAnime,_skipperBalanced,_skipperIdeal,_skipperRefined,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
@@ -42,7 +47,9 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
     final profile=(catalog['Profile'] as List).indexOf(name);
     final colours=catalog['Color'] as List;
     final imported=colours.indexOf('Imported');
-    final colour=catalog['animeCameraImport']==true&&imported>0&&base['Color']==imported
+    final experimental=_skipperExperimentalTables[name];
+    final colour=experimental!=null?colours.indexOf(experimental):
+        catalog['animeCameraImport']==true&&imported>0&&base['Color']==imported
         ?imported:colours.indexOf('Skipper');
     final mode=(catalog['Dither'] as List).indexOf(_skipperMethods[name]??'Adaptive');
     if(profile<1||colour<1||mode<1)return null;
