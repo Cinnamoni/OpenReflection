@@ -996,6 +996,24 @@ final class IdealToneCheck {
         Arrays.fill(pixels,0xff808080);
         assert !IdealCoolShadowInk.acceptsLow(pixels,w,0,0,w,h);
     }
+    private static void checkNeutralPigment(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xffa7a5a8,0xffbbb8bb,0xffd8d1d3,0xffede8eb,0xffa8b1bb,0xff737b81,0xffc4bfc0,0xffbdb1a4,0xffa3a9af,0xffc0c4c8};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealNeutralPigment.accepts(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xff808080);
+        assert !IdealNeutralPigment.accepts(pixels,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int[][] palette=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xff000000,0xffffffff,0xffe1a634,0xffd73d33,0xff5891e3}){
+            assert IdealNeutralPigment.mask(c)==0;
+            int v=ideal.mapped(IdealLight.target(c));
+            assert IdealNeutralPigment.target(v,c,palette,0)==v;
+        }
+        int c=0xffa7a5a8,v=ideal.mapped(IdealLight.target(c));
+        assert IdealNeutralPigment.mask(c)>0;
+        assert IdealNeutralPigment.target(v,c,palette,IdealNeutralPigment.mask(c))!=v;
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -1081,6 +1099,7 @@ final class IdealToneCheck {
         checkNeutralWash();
         checkCoolShadowInk();
         checkLowCoolInk();
+        checkNeutralPigment();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
