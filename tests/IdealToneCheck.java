@@ -461,6 +461,35 @@ final class IdealToneCheck {
         int cool=IdealMist.target(m,0xff72828f,50,230,6);
         assert (cool>>8&255)<145&&(cool&255)>145;
     }
+    private static void checkGemPortrait(){
+        Panel ideal=Skipper.ideal();
+        for(int w:new int[]{120,150,300,600}){
+            int h=w*4/3;int[] art=new int[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int n=y*100/h;
+                art[y*w+x]=n<25?0xff281955:n<40?0xff643c96:n<60?0xffac7d6e
+                    :n<75?0xffdcdcdc:0xff96afcd;
+            }
+            assert IdealGemPortrait.accepts(art,w,0,0,w,h):"gem-like violet warm composition";
+            for(int mode=0;mode<3;mode++){
+                int[] neg=art.clone();
+                for(int i=0;i<neg.length;i++){
+                    int c=neg[i];
+                    if(mode==0&&(c==0xff281955||c==0xff643c96||c==0xff96afcd)
+                      ||mode==1&&c==0xffac7d6e||mode==2&&c==0xffdcdcdc)neg[i]=0xff909090;
+                }
+                assert !IdealGemPortrait.accepts(neg,w,0,0,w,h);
+            }
+            art[0]=0xff000000;art[1]=0xffffffff;
+            byte[] raw=IdealGemPortrait.raster(art.clone(),ideal);
+            assert Vision.ink(raw,0)==0&&Vision.ink(raw,1)==1;
+        }
+        int m=Ultra.rgb(150,145,145);
+        assert IdealGemPortrait.target(m,0xff808080,230,50,50,230)==m;
+        assert IdealGemPortrait.target(m,0xffffffff,230,50,50,230)==m;
+        int violet=IdealGemPortrait.target(m,0xff643c96,230,50,50,230);
+        assert (violet>>8&255)<145&&(violet&255)>145;
+    }
     private static void checkVioletSky(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -543,6 +572,7 @@ final class IdealToneCheck {
         checkWarmWater();
         checkFirelight();
         checkMist();
+        checkGemPortrait();
         checkVioletSky();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
