@@ -11,8 +11,16 @@ final class IdealTone {
         float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);
     }
     static int lift(int[] source,int w,int left,int top,int right,int bottom){
+        return scene(source,w,left,top,right,bottom)&255;
+    }
+    static int cyanLift(int[] source,int w,int left,int top,int right,int bottom){
+        return scene(source,w,left,top,right,bottom)>>>8;
+    }
+    // The low byte preserves the existing mixed-violet route; the high
+    // byte carries the independent cyan-gradient route. One palette pass.
+    static int scene(int[] source,int w,int left,int top,int right,int bottom){
         int step=Math.max(1,Math.round(w*4/1200f));
-        int n=0,blue=0,violet=0,warm=0,light=0,dark=0;
+        int n=0,blue=0,violet=0,warm=0,light=0,dark=0,cyan=0,teal=0,bright=0,red=0,muted=0;
         for(int y=top,row=0;y<bottom;y+=step,row++){
             FrameTools.checkpoint(y);
             int spanY=Math.min(step,bottom-y),phaseX=row%step,phaseY=(2*row)%spanY;
@@ -27,6 +35,11 @@ final class IdealTone {
                 if(r-g>10&&r-b>8&&l>95&&l<230)warm++;
                 if(l>175)light++;
                 if(l<65)dark++;
+                if(g-r>12&&b-r>12&&l>70)cyan++;
+                if(g-r>5&&b-r>5&&l<140)teal++;
+                if(l>185)bright++;
+                if(r-g>25&&r-b>25&&l>30)red++;
+                if(Cartoon.spread(r,g,b)<35)muted++;
             }
         }
         if(n==0)return 0;
@@ -36,7 +49,19 @@ final class IdealTone {
         weight=Math.min(weight,ramp((50-dp)/15));
         // Large, chromatic blue fills need less luminance lift than mixed
         // armor, pale gold, skin, rose light and lavender.
-        return Math.round((24-6*ramp((bp-45)/15))*weight);
+        int violetLift=Math.round((24-6*ramp((bp-45)/15))*weight);
+        if(violetLift>0)return violetLift;
+        // A cyan-dominant, broadly shaded gradient is often too dark in
+        // the blue-green mixtures; avoid pure dark navy, sunny high-key
+        // cyan and portraits with warm material. Smooth confidence at
+        // the scene boundary rather than a hard color-table switch.
+        float cp=100f*cyan/n,tp=100f*teal/n,hp=100f*bright/n,rp=100f*red/n,mp=100f*muted/n;
+        float confidence=Math.min(ramp((cp-50)/15),ramp((tp-18)/15));
+        confidence=Math.min(confidence,Math.min(ramp((hp-3)/10),ramp((57-hp)/20)));
+        confidence=Math.min(confidence,Math.min(ramp((8-rp)/5),ramp((55-mp)/15)));
+        // Deep blue-dominant images need less lift than true teal;
+        // excessive lift can create coarser pigment clusters in navy.
+        return Math.round((20-8*ramp((bp-45)/30))*confidence)<<8;
     }
     static int targetInput(int c,int lift){
         int y=Quality.luma(c);
@@ -44,6 +69,17 @@ final class IdealTone {
         if(delta==0)return c;
         return Ultra.rgb(Render.clip(Math.round((c>>16&255)+delta)),
             Render.clip(Math.round((c>>8&255)+delta)),Render.clip(Math.round((c&255)+delta)));
+    }
+    static int cyanTargetInput(int c,int lift){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        float mask=ramp((g-r-10)/24f)*ramp((b-r-10)/24f)*ramp((y-35)/25f)*ramp((240-y)/24f);
+        if(mask==0||lift<=0)return c;
+        float delta=lift*mask*ramp((y-60)/35f);
+        // A small blue-opponent correction helps cyan without turning the
+        // whole gradient into saturated blue or suppressing real greens.
+        float cool=Math.round(lift*.22f)*mask;
+        return Ultra.rgb(Render.clip(Math.round(r+delta)),Render.clip(Math.round(g+delta)),
+            Render.clip(Math.round(b+delta+cool)));
     }
     private static float distance(float[] coordinates,int[] pigment){
         float d=0;
@@ -64,8 +100,9 @@ final class IdealTone {
         float penalty=120000*ramp((88-y)/20f)*Math.min(1,lift/16f);
         return (lift>=16&&y<=68)||least-distance(coordinates,palette[1])<penalty?best:pick;
     }
-    static byte[] raster(int[] source,Panel ideal,int lift){
-        if(lift<=0)return ideal.raster(source,100,0);
+    static byte[] raster(int[] source,Panel ideal,int scene){
+        if(scene<=0)return ideal.raster(source,100,0);
+        int lift=scene&255,cyan=scene>>>8,guard=Math.max(lift,cyan);
         int w=FrameTools.width(source),h=source.length/w;
         byte[] raw=new byte[source.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -76,12 +113,12 @@ final class IdealTone {
             FrameTools.checkpoint(y);
             int dir=y%2==0?1:-1;
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
-                int i=y*w+x,p=(x+1)*3,c=source[i],target=ideal.mapped(targetInput(c,lift)),key=0;
+                int i=y*w+x,p=(x+1)*3,c=source[i],target=ideal.mapped(cyan>0?cyanTargetInput(c,cyan):targetInput(c,lift)),key=0;
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(target>>(16-8*k)&255)+row[p+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
-                int pick=protectWhite(ideal.choose(key),Quality.luma(c),rgb,palette,lift);
+                int pick=protectWhite(ideal.choose(key),Quality.luma(c),rgb,palette,guard);
                 source[i]=Photo.palette[pick];
                 raw[i/2]|=(byte)(Photo.codes[pick]<<((i&1)==0?4:0));
                 for(int j=0;j<fs.length;j+=3){

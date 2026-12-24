@@ -26,6 +26,47 @@ final class IdealToneCheck {
         q.profile=Profile.ANIME;q.auto=false;q.mode=mode;
         q.selectTable(slot);q.finishControls(0,false);return q;
     }
+    private static int[] cyanFixture(int w,int phase,boolean horizontal,int negative){
+        int h=w*4/3;
+        return SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+            int r,g,b;
+            if(band<12){r=35;g=118+3*band;b=117+2*band;}
+            else if(band<16){r=55;g=230;b=224;}
+            else {r=18;g=49;b=64;}
+            if(negative==1&&band<16){r=45;g=150;b=35;}
+            if(negative==2&&band>=12&&band<16){r=25;g=48;b=75;}
+            if(negative==3&&band<16){r=100;g=230;b=228;}
+            if(negative==4&&band<12){r=g=b=115;}
+            return Ultra.rgb(r+d,g+d,b+d);
+        });
+    }
+    private static void checkCyan(){
+        for(int w:new int[]{120,150,300,600,1200})
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                int h=w*4/3;
+                int actual=IdealTone.cyanLift(cyanFixture(w,phase,horizontal,0),w,0,0,w,h);
+                assert actual>=16&&actual<=20:"cyan gradient "+actual;
+                for(int neg=1;neg<=4;neg++)
+                    assert IdealTone.cyanLift(cyanFixture(w,phase,horizontal,neg),w,0,0,w,h)==0:"cyan negative "+neg;
+            }
+        for(int c:new int[]{0xff000000,0xffffffff,0xff606060,0xff229922,0xffaa5530,0xff17232b})
+            assert IdealTone.cyanTargetInput(c,20)==c:"unrelated color frame changed";
+        assert IdealTone.cyanTargetInput(0xff237c88,20)!=0xff237c88;
+        Panel ideal=Skipper.ideal();
+        int slot=SpectraLooks.slot(Skipper.IDEAL),w=120,h=160;
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        int[] src=cyanFixture(w,0,false,0);
+        src[0]=0xff000000;src[1]=0xffffffff;
+        Look q=look(slot,SkipperHybrid.BALANCED);
+        q.configureNeonScene(src,0,0,w,h,bank);
+        byte[] tuned=q.renderColor(src.clone(),bank,Studio.PAPER),plain=ideal.raster(src.clone(),100,0);
+        assert !Arrays.equals(tuned,plain);
+        assert Vision.ink(tuned,0)==0&&Vision.ink(tuned,1)==1;
+        for(int k=0;k<src.length;k++)
+            if(Quality.luma(src[k])<64)assert Vision.ink(tuned,k)!=1:"white in shadow";
+        q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(plain,q.renderColor(src.clone(),bank,Studio.PAPER));
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -67,6 +108,7 @@ final class IdealToneCheck {
         int[] control=fixture(w,0,false,1);
         q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(control,0,0,w,h,bank);
         assert Arrays.equals(ideal.raster(control.clone(),100,0),q.renderColor(control.clone(),bank,Studio.PAPER));
-        System.out.println("Ideal mixed illumination: 200 palette fixtures, monotonic tone, dark white guard, glints and native bypass");
+        checkCyan();
+        System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
 }
