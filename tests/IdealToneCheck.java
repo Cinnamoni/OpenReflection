@@ -230,6 +230,39 @@ final class IdealToneCheck {
             }
         }
     }
+    private static void checkBlueSnow(){
+        for(int w:new int[]{120,150,300,600,1200}){
+            int h=w*4/3;
+            for(boolean horizontal:new boolean[]{false,true}){
+                for(int negative=0;negative<4;negative++){
+                    int[] art=new int[w*h];
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                        int band=100*(horizontal?y:x)/(horizontal?h:w);
+                        art[y*w+x]=band<68?(negative==1?Ultra.rgb(125,50,180):Ultra.rgb(64,73,160))
+                            :band<90?(negative==2?Ultra.rgb(225,195,125):Ultra.rgb(236,239,243))
+                            :negative==3?Ultra.rgb(110,110,110):Ultra.rgb(20,32,90);
+                    }
+                    assert IdealBlueSnow.accepts(art,w,0,0,w,h)==(negative==0):"blue snow route "+negative+" "+w;
+                    if(negative==0&&w==120){
+                        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+                        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+                        Look q=look(slot,SkipperHybrid.BALANCED);art[0]=0xff000000;art[1]=0xffffffff;
+                        q.configureNeonScene(art,0,0,w,h,bank);
+                        byte[] expected=IdealBlueSnow.raster(art.clone(),ideal,0);
+                        assert Vision.ink(expected,0)==0&&Vision.ink(expected,1)==1;
+                        assert Arrays.equals(expected,q.renderColor(art.clone(),bank,Studio.PAPER));
+                        Look.frameDefault(q,true);
+                        q.profile=Profile.ANIME;q.auto=false;q.mode=SkipperHybrid.BALANCED;q.selectTable(slot);q.finishControls(0,false);
+                        assert Arrays.equals(ideal.raster(art.clone(),100,0),q.renderColor(art.clone(),bank,Studio.PAPER)):"blue snow leaked across reset";
+                    }
+                }
+            }
+        }
+        int m=Ultra.rgb(100,100,100),blue=IdealBlueSnow.target(m,Ultra.rgb(64,100,180),0,89);
+        assert (blue>>16&255)>(m>>16&255)&&(blue>>8&255)<(m>>8&255);
+        for(int c:new int[]{0xff000000,0xffffffff,0xff8d8d8d,0xffd0a080,0xff68a87d,0xff10104c})
+            assert IdealBlueSnow.target(m,c,0,89)==m:"preserve neutral/dark/other hue";
+    }
     private static void checkHighKeySilk(){
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;
@@ -421,6 +454,7 @@ final class IdealToneCheck {
         checkMixedGoldWater();
         checkPaleViolet();
         checkHighKeySilk();
+        checkBlueSnow();
         checkVioletSky();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
