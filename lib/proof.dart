@@ -8,7 +8,7 @@ class _ProofFrame {
   const _ProofFrame.bytes(Uint8List this.bytes):texture=null;
   const _ProofFrame.texture(int this.texture):bytes=null;
   static _ProofFrame? parse(Object? result){
-    if(result is Uint8List)return _ProofFrame.bytes(result);
+    if(result is Uint8List)return result.isEmpty?null:_ProofFrame.bytes(result);
     if(result is Map&&result['texture'] is int)return _ProofFrame.texture(result['texture'] as int);
     return null;
   }
