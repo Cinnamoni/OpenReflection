@@ -327,7 +327,10 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         if(!compact&&list.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),
           child:Align(alignment:Alignment.centerLeft,child:Text(tr('Tap to apply · Hold to enlarge'),
             style:Theme.of(context).textTheme.bodySmall))),
-        if(list.length>9||personal)Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(controller:search,
+        // Keep the same field element when keyboard insets hide the header and
+        // collections. Otherwise Flutter may dispose its focused EditableText.
+        if(list.length>9||personal)Padding(key:const ValueKey('option-search'),
+          padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(controller:search,
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),hintText:tr('Search options'),
             suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const Icon(Icons.clear),
               onPressed:(){search.clear();if(scroll.hasClients)scroll.jumpTo(0);setState(()=>query='');}),
@@ -335,7 +338,13 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
           onChanged:(s){
             if(scroll.hasClients)scroll.jumpTo(0);
-            setState(()=>query=s.toLowerCase().trim());
+            setState((){
+               final next=s.toLowerCase().trim();
+               // A new search starts across the catalogue; a hidden collection
+               // (especially empty Favourites) must not silently limit it.
+               if(query.isEmpty&&next.isNotEmpty)group='All';
+               query=next;
+             });
           })),
         if(personal&&!compact)SizedBox(height:48,child:ListView(
           padding:const EdgeInsets.symmetric(horizontal:12),scrollDirection:Axis.horizontal,
