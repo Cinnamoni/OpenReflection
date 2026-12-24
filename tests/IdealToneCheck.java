@@ -912,6 +912,24 @@ final class IdealToneCheck {
         }
         Arrays.fill(src,0xff79c4d8);assert IdealAquaGold.route(src,w,0,0,w,h,2)==0;
     }
+    private static void checkVioletReflection(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xff30343d,0xffe0e1e7,0xffe0e1e7,0xff4b6eab,0xff4b6eab,0xff4b6eab,0xff9284c4,0xff9284c4,0xff587ab9,0xffa0a0a0};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealVioletReflection.accepts(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xff808080);
+        assert !IdealVioletReflection.accepts(pixels,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int[][] palette=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xff000000,0xffffffff,0xff808080,0xffac7651}){
+            int t=ideal.mapped(IdealLight.target(c));
+            assert IdealVioletReflection.target(t,c,palette)==t;
+        }
+        for(int c:new int[]{0xff4b6eab,0xff9284c4}){
+            int t=ideal.mapped(IdealLight.target(c));
+            assert IdealVioletReflection.target(t,c,palette)!=t;
+        }
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -991,6 +1009,7 @@ final class IdealToneCheck {
         checkNeonGlow();
         checkMoonlight();
         checkVioletSky();
+        checkVioletReflection();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
