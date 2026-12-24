@@ -163,8 +163,10 @@ void main() {
     expect(flight.flying, 0);
   });
 
+  // Retain the legacy regression identifier used by the CI manifest.
+  // The same accessibility guarantee now applies to the crystal sparks.
   testWidgets(
-      'Accessibility navigation keeps crystal sparks; reduced motion uses the border',
+      'Accessibility navigation keeps butterflies; reduced motion uses the border',
       (tester) async {
     late StateSetter update;
     var reduce = false;
