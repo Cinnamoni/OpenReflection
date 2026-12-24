@@ -173,37 +173,72 @@ final class IdealGold {
             if(d<best){best=d;p=k;}
         }return p;
     }
+    /** Mixed gold and blue/violet artwork with substantial bright and
+     * muted areas. Preserve established palettes outside this family. */
+    static boolean acceptsPainterlyCool(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,blue=0,cyan=0,skin=0,gold=0,red=0,green=0,violet=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+            if(r-g>7&&g-b>17&&l>100)gold++;if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+            if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
+        }}
+        return n>0&&100L*dark>=8L*n&&100L*dark<=22L*n&&100L*bright>=24L*n&&100L*bright<=62L*n
+           &&100L*muted>=26L*n&&100L*muted<=68L*n&&100L*blue>=16L*n&&100L*cyan>=3L*n&&100L*cyan<=20L*n
+           &&100L*skin>=3L*n&&100L*gold>=13L*n&&100L*gold<=40L*n&&100L*red>=6L*n&&100L*red<=30L*n&&100L*green<5L*n&&100L*violet>=5L*n;
+    }
+    /** Feather the blue/violet midtone correction above the shadow floor. */
+    static float painterlyCoolMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((b-r-2)/22f)*ramp((b-g-3)/22f)*ramp((y-65)/35f)*ramp((249-y)/35f)*ramp((32-g+r)/22f);
+    }
+    static int painterlyTarget(int t,int c,int[][]pal,float m){return IdealLight.coolLanternTarget(t,c,pal,m);}
+    static int protectPainterly(int ink,int c,float[]rgb,int[][]pal,float m){
+        if(m<=0)return ink;int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?25000*m:k==5?25000*.75f*m:k==1?25000*.3f*m*ramp((115-y)/40f):0);if(d<best){best=d;p=k;}}
+        return p;
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){
         int w=FrameTools.width(pixels),h=pixels.length/w;
+        boolean painter=route==4&&acceptsPainterlyCool(pixels,w,h);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];
         for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
         int yellowY=palette[2][1],yellowZ=palette[2][2],blueY=palette[4][1],blueZ=palette[4][2];
-        int[] fs=Render.kernels[0];
+        int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
         for(int y=0;y<h;y++){
             FrameTools.checkpoint(y);
             int dir=y%2==0?1:-1;
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],t=target(ideal.mapped(light?IdealLight.target(c):c),c,route,yellowY,yellowZ),key=0;
                 if(route==4)t=mixedTarget(t,c,blueY,blueZ);
+                float cool=painter?painterlyCoolMask(c)*0.7f:0;
+                if(cool>0)t=painterlyTarget(t,c,palette,cool);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 int ink=ideal.choose(key);
                 if(route==4)ink=IdealTone.protectWhite(ink,Quality.luma(c),rgb,palette,4);
-                pixels[i]=Photo.palette[ink];
+                if(painter)ink=IdealTone.protectWhite(protectPainterly(ink,c,rgb,palette,cool),Quality.luma(c),rgb,palette,16);
+                if(!painter)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
+                int g1=0,g2=0;if(painter){if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);}
+                float f=(0.8f)*cool*ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
-                    float scale=fs[j+2]/16f;float[] dest=dy==0?row:next;
+                    float scale=fs[j+2]/16f*(1-f);float[] dest=dy==0?row:next;
                     for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;
                 }
+                if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=compact[j+2]/4f*f;float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
         }
+        if(painter)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
 }

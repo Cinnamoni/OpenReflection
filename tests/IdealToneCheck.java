@@ -113,6 +113,27 @@ final class IdealToneCheck {
         assert IdealLight.duskVioletMask(0xff9646a5)>0;
         assert IdealLight.duskVioletMask(0xff142d7d)==0;
     }
+    private static void checkPainterlyCool(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<2)return Ultra.rgb(35+d,41+d,82+d);
+                if(band<6)return Ultra.rgb(219+d,222+d,228+d);
+                if(band<9)return Ultra.rgb(235+d,188+d,77+d);
+                if(band<11)return Ultra.rgb(170+d,130+d,80+d);
+                if(band<13)return Ultra.rgb(75+d,132+d,165+d);
+                if(band<16)return Ultra.rgb(130+d,120+d,178+d);
+                if(band<18)return Ultra.rgb(198+d,178+d,155+d);
+                return Ultra.rgb(159+d,151+d,177+d);
+            });
+            assert IdealGold.acceptsPainterlyCool(src,w,h):"bright gold and violet wash";
+            for(int j=0;j<src.length;j++){int c=src[j],r=c>>16&255,g=c>>8&255,b=c&255;if(r-g>4&&b-g>10)src[j]=0xff999999;}
+            assert !IdealGold.acceptsPainterlyCool(src,w,h):"no violet negative";
+        }
+        assert IdealGold.painterlyCoolMask(0xff8290c0)>0;
+        assert IdealGold.painterlyCoolMask(0xffeabc50)==0;
+        assert IdealGold.painterlyCoolMask(0xff242d40)==0;
+    }
     private static void checkCoolCloth(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
             int h=w*4/3;
@@ -1804,6 +1825,7 @@ final class IdealToneCheck {
         checkSnowCloth();
         checkFestiveCyan();
         checkCoolCloth();
+        checkPainterlyCool();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
