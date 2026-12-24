@@ -1140,6 +1140,30 @@ final class IdealToneCheck {
         assert IdealWaterShadowInk.mask(0xff203044)>IdealWaterShadowInk.mask(0xff32522c);
         assert IdealWaterShadowInk.mask(0xffffffff)==0;
     }
+    private static void checkSatinMidtone(){
+        int w=120,h=160;int[] src=new int[w*h];
+        int[] bands={0xff141c2f,0xff151d31,0xff121a2f,0xff161e34,0xff171f36,0xff283347,0xff585970,0xff616279,0xff536386,0xffd8b9b0};
+        for(int y=0;y<h;y++)Arrays.fill(src,y*w,(y+1)*w,bands[y*10/h]);
+        assert IdealShadow.acceptsSatinMidtone(src,w,0,0,w,h);
+        assert IdealShadow.satinMask(0xff111821,0)==0;
+        assert IdealShadow.satinMask(0xffffffff,0)==0;
+        assert IdealShadow.satinMask(0xffb89b87,0)==0;
+        assert IdealShadow.satinMask(0xff616279,0)>IdealShadow.satinMask(0xff616279,32);
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        Look q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(src,0,0,w,h,bank);
+        byte[] old=IdealShadow.raster(src.clone(),ideal,false,2,false,false,true,false);
+        byte[] expected=IdealShadow.raster(src.clone(),ideal,false,2,false,false,true,false,false,false,true);
+        assert Arrays.equals(expected,q.renderColor(src.clone(),bank,Studio.PAPER)):"satin midtone route";
+        int priorBlack=0,afterBlack=0;
+        for(int y=h*7/10+4;y<h*8/10-4;y++)for(int x=4;x<w-4;x++){
+            int i=y*w+x;if(Vision.ink(old,i)==0)priorBlack++;if(Vision.ink(expected,i)==0)afterBlack++;
+            assert Vision.ink(expected,i)!=2;
+        }
+        assert afterBlack<priorBlack:"satin black ink";
+        q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+    }
     private static void checkCoolFabric(){
         int w=120,h=160;int[] src=new int[w*h];
         int[] bands={0xff45556b,0xff445268,0xff6e9eb0,0xffc7ae47,0xffbd5c43,0xffc96b49,0xffbca59d,0xffe7ded8,0xff9fa8b3,0xff817075};
@@ -1347,6 +1371,7 @@ final class IdealToneCheck {
         checkBrightMixed();
         checkForestTexture();
         checkCoolFabric();
+        checkSatinMidtone();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }

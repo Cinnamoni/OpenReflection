@@ -9,6 +9,7 @@ import java.util.Arrays;
  * excursions. No pigment is prohibited and no camera RGB mixture is used. */
 final class IdealShadow {
     private IdealShadow(){}
+    private static final int[] SATIN_COMPACT={1,0,2,-1,1,1,0,1,1};
     private static final float[] MASK=new float[256], D1=new float[256], D2=new float[256], DIM=new float[256];
     static {
         for(int y=0;y<256;y++){
@@ -387,13 +388,73 @@ final class IdealShadow {
         }
         return 100L*texture>=20L*n&&100L*texture<=70L*n;
     }
+    /** Smooth, shaded blue-grey midtones in predominantly dark cool
+     * compositions. Suppress isolated dark pigment dots only on suitable
+     * surfaces, not genuine near-black cloth folds or saturated effects. */
+    static float satinMask(int c,int edge){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((y-70)/22f)*ramp((149-y)/38f)*ramp((b-g-5)/12f)*ramp((b-r-2)/18f)
+            *ramp((g-r+14)/18f)*ramp((60-Cartoon.spread(r,g,b))/30f)*ramp((32-edge)/26f);
+    }
+    static boolean acceptsSatinMidtone(int[] src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,cyan=0,blue=0,violet=0,gold=0,red=0,green=0,coolDark=0,satin=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+                if(l<65)dark++;
+                if(l>185)bright++;
+                if(Cartoon.spread(r,g,b)<38)muted++;
+                if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+                if(b-r>20&&b-g>12&&l>35)blue++;
+                if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
+                if(r-g>7&&g-b>17&&l>100)gold++;
+                if(r-g>32&&r-b>35&&l>48)red++;
+                if(g-r>8&&g-b>12&&l>40)green++;
+                if(l<100&&b-r>8&&b-g>3)coolDark++;
+                if(satinMask(c,0)>.3f)satin++;
+            }
+        }
+        return n>0&&100L*dark>=55L*n&&100L*bright<=15L*n&&100L*muted>=35L*n
+            &&100L*blue>=15L*n&&100L*coolDark>=45L*n&&100L*cyan<=32L*n&&100L*violet<12L*n
+            &&100L*gold<6L*n&&100L*red<8L*n&&100L*green<8L*n&&400L*satin>=n;
+    }
+    /** Project a local midtone onto black, blue, red and paper white.
+     * Least-squares coefficients correspond to the simulated Studio.PAPER
+     * hue basis; convert the proportions to Ideal coordinates and feather
+     * only the local target, leaving the independent LUT untouched. */
+    static int satinTarget(int target,int c,int[][] palette,float satin){
+        int yy=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;
+        int ll=target>>16&255,u=target>>8&255,z=target&255;
+        float black=ramp((87-yy)/23f)*.32f;
+        float rr=(r-black*48)/(1-black)-64,gg=(g-black*48)/(1-black)-88,bb=(b-black*48)/(1-black)-128;
+        float red=Math.max(0,.00545211f*rr-.00288292f*gg-.00500271f*bb);
+        float white=Math.max(0,.0021307f*rr+.00301132f*gg+.00259947f*bb);
+        float norm=Math.max(1,red+white);red/=norm;white/=norm;float blue=1-red-white;
+        float m0=black*palette[0][0]+(1-black)*(red*palette[3][0]+white*palette[1][0]+blue*palette[4][0]);
+        float m1=black*palette[0][1]+(1-black)*(red*palette[3][1]+white*palette[1][1]+blue*palette[4][1]);
+        float m2=black*palette[0][2]+(1-black)*(red*palette[3][2]+white*palette[1][2]+blue*palette[4][2]);
+        float sm=(.90f+.035f*2)*satin;
+        return Ultra.rgb(Render.clip(Math.round(ll+(m0-ll)*sm+1.5f*satin)),Render.clip(Math.round(u+(m1-u)*sm)),Render.clip(Math.round(z+(m2-z)*sm)));
+    }
+    static int protectSatinInk(int ink,float[] rgb,int[][] palette,float satin){
+        if(satin<=0||ink==4)return ink;
+        float black=48000*satin,white=6000*satin,best=Float.MAX_VALUE;int chosen=ink;
+        for(int n=0;n<6;n++){
+            if(n==2||n==5&&satin>.45f)continue;
+            float d=distance(rgb,palette[n])+(n==0?black:n==1?white:n==3?6000*satin:n==5?85000*satin:0);
+            if(d<best){best=d;chosen=n;}
+        }
+        return chosen;
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){return raster(pixels,ideal,light,route,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard){return raster(pixels,ideal,light,route,guard,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight){return raster(pixels,ideal,light,route,guard,coolNight,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,false);}
-    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture){
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,forestTexture,false);}
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -412,6 +473,13 @@ final class IdealShadow {
                 float m=warmBeam?coolNightMask(c)*(.30f+.20f*2):deepNavy?deepNavyMask(c):coolNight?coolNightMask(c):0;
                 if(warmBeam)target=warmBeamTarget(target,c,palette,m);
                 else if(coolNight||deepNavy)target=coolNightTarget(target,c,palette,m,deepNavy);
+                float satin=0;
+                if(satinMidtone){
+                    int g1=x>0&&x<w-1?Cartoon.distance(pixels[i-1],pixels[i+1]):0;
+                    int g2=y>0&&y<h-1?Cartoon.distance(pixels[i-w],pixels[i+w]):0;
+                    satin=satinMask(c,Math.max(g1,g2));
+                    if(satin>0)target=satinTarget(target,c,palette,satin);
+                }
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(target>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
                     key=(key<<6)|((int)rgb[k]>>2);
@@ -421,23 +489,33 @@ final class IdealShadow {
                 else if(warmFabric||forestTexture)ink=protectWarmFabric(ink,c,rgb,palette,forestTexture);
                 else if(guard)ink=protectStrayInk(ink,c,rgb,palette);
                 else if(route==3||route==4||route==5)ink=IdealTone.protectWhite(ink,yy,rgb,palette,4);
-                pixels[i]=Photo.palette[ink];
+                if(satin>0)ink=protectSatinInk(ink,rgb,palette,satin);
+                if(!satinMidtone)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float first=route==0?1:1-(route==5?.28f:.22f)*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;
                 if(forestTexture)other*=1-(.02f+.025f)*f;
                 else if(warmFabric)other*=1-.02f*f;
                 else if(guard)other*=1-.08f*f;
                 if(coolNight||deepNavy||warmBeam)other*=1-.12f*m;
+                other*=1-.025f*satin;
+                float compact=(.20f+.10f)*satin;
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
-                    float scale=fs[j+2]/16f;
+                    float scale=fs[j+2]/16f*(1-compact);
                     float[] dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?first:other);
+                }
+                if(compact>0)for(int j=0;j<SATIN_COMPACT.length;j+=3){
+                    int dx=dir*SATIN_COMPACT[j],dy=SATIN_COMPACT[j+1];
+                    if(x+dx<0||x+dx>=w||y+dy>=h)continue;
+                    float scale=SATIN_COMPACT[j+2]/4f*compact;float[] dest=dy==0?row:next;
                     for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?first:other);
                 }
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
         }
+        if(satinMidtone)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
 }
