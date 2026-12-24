@@ -790,6 +790,25 @@ final class IdealToneCheck {
             assert Vision.ink(result,glint)==1&&Vision.ink(result,0)==0;
         }
     }
+    private static void checkUniform(){
+        int w=120,h=160;int[] src=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int band=x/12;
+            src[y*w+x]=band<3?(band==0?0xffaaaaaa:0xffdedede):band<5?0xffd4b99a:band<7?0xfff3c86d:band==7?0xff435a91:band==8?0xff85c3e0:0xff9ea0a2;
+        }
+        assert IdealUniform.accepts(src,w,0,0,w,h);
+        int[][] pal=new int[6][3];Panel ideal=Skipper.ideal();
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        int t=0xff807f7f;
+        for(int route:new int[]{2,4}){
+            for(int c:new int[]{0xff000000,0xffffffff,0xff808080,0xffddbb99})
+                assert IdealUniform.target(t,c,pal,route)==t;
+            assert IdealUniform.target(t,0xff435a91,pal,route)!=t;
+            assert IdealUniform.target(t,0xff85c3e0,pal,route)!=t;
+        }
+        Arrays.fill(src,0xff808080);
+        assert !IdealUniform.accepts(src,w,0,0,w,h);
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -859,6 +878,7 @@ final class IdealToneCheck {
         checkGemPortrait();
         checkFestive();
         checkWarmWood();
+        checkUniform();
         checkNeonGlow();
         checkMoonlight();
         checkVioletSky();
