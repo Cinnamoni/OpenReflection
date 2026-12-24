@@ -14,17 +14,23 @@ class _SelectiveState extends State<_Selective>{
   String property='brightness';
   Timer? timer;
   int ticket=0;
-  bool drawing=false;
+  bool drawing=false,loading=false,failed=false;
   int get count=>edit['@count']!.toInt();
   int get tool=>edit['@tool']!.toInt();
   @override void dispose(){timer?.cancel();bridge.invokeMethod<void>('closeOptions');super.dispose();}
   void refresh(){
     final id=++ticket;timer?.cancel();
+    setState((){loading=true;failed=false;});
     timer=Timer(const Duration(milliseconds:110),()async{
+      Uint8List? bytes;
       try{
-        final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',{...edit,'previewWidth':600,'previewChannel':'selective'});
-        if(mounted&&ticket==id&&bytes!=null)setState(()=>photo=bytes);
-      }on PlatformException catch(e){if(mounted)notice(context,e);}
+        bytes=await bridge.invokeMethod<Uint8List>('optionPreview',{...edit,'previewWidth':600,'previewChannel':'selective'});
+      }catch(_){/* The current request exposes an explicit retry below. */}
+      if(!mounted||ticket!=id)return;
+      setState((){
+        loading=false;failed=bytes==null||bytes.isEmpty;
+        if(!failed)photo=bytes!;
+      });
     });
   }
   void clear(){
@@ -32,7 +38,12 @@ class _SelectiveState extends State<_Selective>{
     edit['@count']=0;
   }
   void point(Offset p,double scale,bool start){
-    if(start&&tool!=0)clear();
+    if(start){
+      // A new stroke makes the previous preview request obsolete immediately,
+      // not only once the finger is lifted.
+      ticket++;timer?.cancel();loading=false;failed=false;
+      if(tool!=0)clear();
+    }
     final k=tool==0?count:start?0:1;
     if(k>=1024)return;
     final x=(p.dx/scale).round().clamp(0,1200),y=(p.dy/scale).round().clamp(0,1600);
@@ -47,7 +58,7 @@ class _SelectiveState extends State<_Selective>{
     final high=property=='radius'?320.0:property=='feather'?100.0:60.0;
     return Scaffold(appBar:AppBar(title:Text(tr('Selective')),actions:[
       IconButton(tooltip:tr('Clear mask'),icon:const Icon(Icons.layers_clear),onPressed:(){setState(clear);refresh();}),
-      TextButton(onPressed:()=>Navigator.pop(context,edit),child:Text(tr('Apply')))]),
+      TextButton(onPressed:drawing||loading||failed?null:()=>Navigator.pop(context,edit),child:Text(tr('Apply')))]),
       body:SafeArea(child:Column(children:[
         Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
           final scale=box.maxWidth/1200;
@@ -58,6 +69,11 @@ class _SelectiveState extends State<_Selective>{
             child:ClipRect(child:CustomPaint(foregroundPainter:drawing?_MaskOverlay(edit):null,
               child:Image.memory(photo,fit:BoxFit.fill,gaplessPlayback:true))));
         })))),
+        if(loading)const LinearProgressIndicator(minHeight:3),
+        if(failed)Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          Flexible(child:Text(tr('Preview unavailable'),textAlign:TextAlign.center)),
+          TextButton(onPressed:refresh,child:Text(tr('Retry preview'))),
+        ]),
         Text(tr(tool==0?'Paint on the photo · Soft brush':'Drag from full effect toward zero'),textAlign:TextAlign.center),
         Wrap(spacing:6,children:[for(int i=0;i<3;i++)ChoiceChip(
           showCheckmark:false,label:Text(tr(['Brush','Linear','Radial'][i])),selected:tool==i,

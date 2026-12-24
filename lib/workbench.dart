@@ -548,11 +548,18 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
 
 extension _EditingTools on _StudioState {
   Future<void> local()async{
-    final bytes=await snapshot();
-    if(!mounted||bytes==null)return;
-    final result=await openPage<_Edit>(context,_Selective({...values},bytes));
-    if(!mounted||result==null)return;
-    remember();values=result;render();
+    if(!ready||!editing||openingSelective)return;
+    openingSelective=true;
+    final ticket=generation,id=project,baseline={...values};
+    bool valid()=>mounted&&editing&&ready&&ticket==generation&&id==project;
+    try{
+      final bytes=await snapshot();
+      if(!valid())return;
+      if(bytes==null||bytes.isEmpty){notice(context,tr('Preview unavailable'));return;}
+      final result=await openPage<_Edit>(context,_Selective(baseline,bytes));
+      if(!valid()||result==null)return;
+      remember();values=result;render();
+    }finally{openingSelective=false;}
   }
   Future<void> simulation()async{
     final selected={...values};
