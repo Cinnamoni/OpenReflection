@@ -241,7 +241,8 @@ final class SageScene {
             // A substantial shaded rose/violet material range benefits from
             // a small luminance/chroma correction. High-key pink or nearly
             // monochrome magenta is not the same material.
-            boolean compatible=base==PASTEL_ROSE||nightDark*100L<15L*total&&
+            boolean litGold=base==ROSE_LIGHT&&brightGold*100L>=9L*total;
+            boolean compatible=base==PASTEL_ROSE||!litGold&&nightDark*100L<15L*total&&
                 (base==NONE||base==ROSE_LIGHT||base==PASTEL_LANDSCAPE||base==PASTEL_PORTRAIT||
                     base==LAVENDER_BLOOM||base==MUTED_NEUTRAL);
             // Keep an already-correct pastel route when the broad material
