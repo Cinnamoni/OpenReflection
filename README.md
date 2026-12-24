@@ -77,6 +77,8 @@ Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a 
 
 Skipper Calibrated is the default colour table, and new photos normally start with Skipper Balanced. Change the default profile in **Settings → Editor & rendering → Default profile**. Existing projects retain their numeric settings; retired colour IDs migrate to Skipper, and retired profile IDs migrate to Skipper Balanced. Creative colour tables inherit the active My Calibration when available, otherwise Skipper. The picker shows the current base. Generic LUT imports remain independent.
 
+On 3.03 or later, the **Experimental** collection in Colours or Color also includes **Ideal** (a datasheet-based optical model) and **Skipper Refined** (an experimental shadow and gamut calibration). Both use full Floyd–Steinberg diffusion in colour; Ideal is bypassed in Manga and PC-98. On 3.04 or later, the **Skipper Ideal** and **Skipper Refined** profiles select those tables for you. These are optional experiments, not fresh physical panel measurements; Skipper Balanced remains the default.
+
 ### Sharpen line art
 
 In **Adjust**, choose **Adaptive sharpening**. Start around 40 for soft outlines. The control defaults to zero and works independently of Sharpness. It acts after optional Kuwahara smoothing and before colour calibration. It limits contrast changes to the local tonal range.
