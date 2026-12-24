@@ -120,7 +120,7 @@ class _MixerState extends State<_Mixer>{
   static const colors=[0xffff5559,0xffff963c,0xffffdd55,0xff62cc74,0xff54ddd9,0xff507bff,0xffa374ff,0xfff454ad,0xffe8aa83];
   late final Map<String,num> edit={...widget.initial};
   final scroll=ScrollController();
-  int band=0,revision=0;
+  int band=0,revision=0,selectionRevision=0;
   bool warn=false,failed=false,loading=true;
   Timer? timer;
   Uint8List? image;
@@ -142,16 +142,21 @@ class _MixerState extends State<_Mixer>{
       setState((){loading=false;failed=next==null;image=next;});
     });
   }
+  void selectBand(int next){
+    selectionRevision++;
+    setState(()=>band=next);
+  }
   Future<void> sample(Offset pos,Size size)async{
+    final ticket=++selectionRevision;
     try{
       final result=await bridge.invokeMethod<int>('sampleHue',{
         'x':(1200*pos.dx/size.width).floor(),'y':(1600*pos.dy/size.height).floor()});
-      if(!mounted)return;
-      if(result==null||result<0){notice(context,'Tap an area with more colour');return;}
+      if(!mounted||ticket!=selectionRevision)return;
+      if(result==null||result<0||result>=labels.length){notice(context,'Tap an area with more colour');return;}
       setState(()=>band=result);
-      scroll.animateTo((result*56.0-90).clamp(0,scroll.position.maxScrollExtent).toDouble(),
+      if(scroll.hasClients)scroll.animateTo((result*56.0-90).clamp(0,scroll.position.maxScrollExtent).toDouble(),
         duration:const Duration(milliseconds:200),curve:Curves.easeOut);
-    }catch(e){if(mounted)notice(context,e);}
+    }catch(e){if(mounted&&ticket==selectionRevision)notice(context,e);}
   }
   Widget slider(int axis){
     final name=['Hue','Saturation','Luminance'][axis];
@@ -180,7 +185,7 @@ class _MixerState extends State<_Mixer>{
             textAlign:TextAlign.center,style:TextStyle(fontSize:13,color:_secondaryText)),
           SizedBox(height:54,child:ListView.builder(controller:scroll,scrollDirection:Axis.horizontal,
             itemExtent:56,itemCount:labels.length,itemBuilder:(_,i)=>Semantics(selected:i==band,
-              child:IconButton(tooltip:tr(labels[i]),onPressed:()=>setState(()=>band=i),
+              child:IconButton(tooltip:tr(labels[i]),onPressed:()=>selectBand(i),
                 icon:CircleAvatar(radius:17,backgroundColor:Color(colors[i]),
                   child:i==band?const Icon(Icons.check,color:Colors.black):null))))),
           Row(children:[
