@@ -39,7 +39,7 @@ On 2.76 or later, choose **Other device** as the frame model to export instead. 
 - **Upgrading to 2.73 or later?** OpenReflection no longer reads colour tables from the manufacturer’s app. Saved projects that used a retired colour table or preset can still open: retired tables switch to **Skipper Calibrated**, and retired profiles switch to **Skipper Balanced**. The preview may look different.
 - **Go further when you need to.** Use **Tools → Switch to Pro Edit** for more controls. You don’t need to import a colour table or calibrate your camera to send your first photo.
 
-**Optional storage limit (2.72 or later):** **Settings → Photo library → Auto-delete old projects** is off by default. If you set a limit, saving a new project can permanently delete the oldest non-favourite projects above that limit. Favourites don’t count toward the limit. Original photos and sent copies aren’t touched by this setting.
+**Optional storage limit (2.72 or later):** **Settings → Photo library → Auto-delete old projects** is off by default. If enabled, saving or duplicating a project can permanently delete the oldest unstarred projects above the limit. Protect an editable project using **Library → Recent → project ⋮ → Favourite**; starred projects don’t count toward the limit. **Save to Favourites** on the Send screen saves a separate rendered image and does not protect the editable project. Original photos, rendered favourites and sent copies aren’t touched by this setting.
 
 ## Troubleshooting
 
