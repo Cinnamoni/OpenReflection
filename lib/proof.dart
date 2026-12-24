@@ -128,7 +128,9 @@ class _MixerState extends State<_Mixer>{
   Uint8List? image;
   @override void initState(){super.initState();refresh();}
   @override void dispose(){
-    scroll.dispose();timer?.cancel();bridge.invokeMethod<void>('closeOptions');super.dispose();
+    scroll.dispose();timer?.cancel();
+    // The route has already closed; a cleanup error must not escape disposal.
+    bridge.invokeMethod<void>('closeOptions').catchError((_){});super.dispose();
   }
   void refresh(){
     timer?.cancel();
@@ -141,7 +143,8 @@ class _MixerState extends State<_Mixer>{
           {...edit,'previewWidth':600,'gamutWarning':warn,'previewChannel':'mixer'});
       }on PlatformException{next=null;}
       if(!mounted||revision!=id)return;
-      setState((){loading=false;failed=next==null;image=next;});
+      final valid=next?.isNotEmpty==true;
+      setState((){loading=false;failed=!valid;image=valid?next:null;});
     });
   }
   void selectBand(int next){
