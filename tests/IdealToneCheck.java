@@ -874,6 +874,26 @@ final class IdealToneCheck {
         assert IdealWarmCoolCity.target(t,0xffe88a34,pal)!=t;
         Arrays.fill(src,0xff2876ac);assert !IdealWarmCoolCity.accepts(src,w,0,0,w,h);
     }
+    private static void checkAutumnLight(){
+        int w=120,h=160;int[] src=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int band=x/12;
+            src[y*w+x]=band==0?0xff292b3d:band<4?0xffefd28d:band<6?0xffd7b79a:band<8?0xffa64c4c:band==8?0xffb0adaa:0xffe7e5cf;
+        }
+        assert IdealAutumnLight.accepts(src,w,0,0,w,h);
+        int[][] pal=new int[6][3];Panel ideal=Skipper.ideal();
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        int t=0xff807f7f;
+        for(int route:new int[]{2,4,6}){
+            for(int c:new int[]{0xff000000,0xffffffff,0xff808080,0xff307530})
+                assert IdealAutumnLight.target(t,c,pal,route)==t;
+            assert IdealAutumnLight.target(t,0xffefd28d,pal,route)!=t;
+        }
+        // Predominantly crimson art should keep its existing transport.
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)src[y*w+x]=x<66?0xffa64c4c:x<78?0xff292b3d:x<108?0xffefd28d:0xffd7b79a;
+        assert !IdealAutumnLight.accepts(src,w,0,0,w,h);
+        Arrays.fill(src,0xffefd28d);assert !IdealAutumnLight.accepts(src,w,0,0,w,h);
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -948,6 +968,7 @@ final class IdealToneCheck {
         checkPaperPortrait();
         checkCoolRim();
         checkWarmCoolCity();
+        checkAutumnLight();
         checkNeonGlow();
         checkMoonlight();
         checkVioletSky();
