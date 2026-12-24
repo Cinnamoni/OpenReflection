@@ -54,6 +54,8 @@ bool isTableBrightness(String key)=>key.startsWith('Table brightness ');
 final tableLevels={
   tableBrightnessKey(35):const [-15,15,0], // Imported
   tableBrightnessKey(39):const [-15,15,-5], // My Frame
+  tableBrightnessKey(41):const [-15,15,0], // Ideal
+  tableBrightnessKey(42):const [-15,15,0], // Skipper Refined
   tableBrightnessKey(40):const [-15,15,0], // Skipper
   for(int id=18;id<=31;id++)tableBrightnessKey(id):const [-15,15,0],
 };

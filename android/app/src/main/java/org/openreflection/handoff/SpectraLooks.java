@@ -31,6 +31,8 @@ final class SpectraLooks {
   if(i==names.length+3)return "Imported";
   if(i==names.length+7)return MY_FRAME;
   if(i==names.length+8)return Skipper.NAME;
+  if(i==names.length+9)return "Ideal";
+  if(i==names.length+10)return "Skipper Refined";
   return names[i];
  }
  static double ramp(double x){return x<=0?0:x>=1?1:x*x*(3-2*x);}
@@ -39,6 +41,8 @@ final class SpectraLooks {
   if((id>=1&&id<=17)||id==32||id==33||id==34||id==36||id==37||id==38)return names.length+8;
   if(id==35)return names.length+3;
   if(id==39)return names.length+7;
+  if(id==Skipper.IDEAL)return names.length+9;
+  if(id==Skipper.REFINED)return names.length+10;
   if(id==Skipper.ID)return names.length+8;
   if(id>=18&&id<17+names.length)return id-17;
   return -1;

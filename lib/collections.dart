@@ -6,6 +6,7 @@ String collectionFor(String category,String name){
     if(name.startsWith('Skipper '))return 'Skipper';
     if(const ['Anime','Cel Shade','Manga','Graphic Art'].contains(name))return 'Illustration';
   }
+  if(category=='Color'&&const ['Ideal','Skipper Refined'].contains(name))return 'Experimental';
   if(category=='Color'&&['Cel Colour','Pastel Wash','Poster Colour'].contains(name))return 'Illustration';
   if(category=='Dither'){
     if(experimentalDithers.contains(name))return 'Experimental';

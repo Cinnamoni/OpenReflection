@@ -181,6 +181,8 @@ public final class FlutterHome extends TransferHost {
         colors.add(""); // 38
         colors.add(prefs().getBoolean("measured",false)?SpectraLooks.MY_FRAME:""); // 39
         colors.add(Skipper.NAME); // 40: independent camera-calibrated table
+        colors.add("Ideal"); // 41
+        colors.add("Skipper Refined"); // 42
         out.put("Profile",profiles);
         out.put("Color",colors);
         out.put("privatePlus",privatePlus!=null);
@@ -1168,6 +1170,8 @@ public final class FlutterHome extends TransferHost {
             settings.put("importedLutIdentity",bank[SpectraLooks.slot(35)].contentIdentity());
         if(v.calibration==SpectraLooks.slot(Skipper.ID)&&bank[v.calibration]!=null)
             settings.put("skipperLutIdentity",bank[v.calibration].contentIdentity());
+        if((colourId==Skipper.IDEAL||colourId==Skipper.REFINED)&&v.selectedTable(bank)!=null)
+            settings.put("experimentalLutIdentity",v.selectedTable(bank).contentIdentity());
         // Include the runtime base and resolved slot before hashing thumbnails.
         settings.put("derivativeBase",DerivedTableBank.baseName(bank));
         settings.put("resolvedColor",v.calibration);

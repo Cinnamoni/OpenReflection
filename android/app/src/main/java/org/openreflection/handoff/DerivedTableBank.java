@@ -39,7 +39,7 @@ final class DerivedTableBank {
         Panel camera=samples==null?null:Prism.base().cameraTable(samples);
         base=camera!=null?camera:skipper;
         baseName=baseName(camera!=null);
-        Panel[] slots=new Panel[SpectraLooks.names.length+9];
+        Panel[] slots=new Panel[SpectraLooks.names.length+11];
         slots[0]=skipper; // legacy native slot; Flutter exposes only ID 40
         slots[SpectraLooks.slot(35)]=imported;
         slots[SpectraLooks.slot(MY_FRAME)]=camera;
@@ -54,6 +54,8 @@ final class DerivedTableBank {
             family[0]=base;
             slots[i]=Panel.adaptive(family);
         }else if(i>=1&&i<=14)slots[i]=base.derive(i);
+        else if(i==SpectraLooks.slot(Skipper.IDEAL))slots[i]=Skipper.ideal();
+        else if(i==SpectraLooks.slot(Skipper.REFINED))slots[i]=Skipper.refined();
         else if(i==SpectraLooks.slot(Skipper.ID))slots[i]=Skipper.table();
     }
 

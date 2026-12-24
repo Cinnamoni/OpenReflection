@@ -93,6 +93,8 @@ class Look {
   int tableBrightness;
   private Panel renderingTable(Panel[] panels){
    Panel table=selectedTable(panels);
+   // PC and monochrome engines require RGB or neutral endpoints.
+   if(table!=null&&table.spectraCoordinates()&&(pc||profile==Profile.MANGA))return null;
    return table==null?null:table.brightness(tableBrightness);
   }
   int oled;boolean smartStrength;
@@ -127,6 +129,11 @@ class Look {
     preparePC(pixels,panels);
     return Render.raster(pixels,5,strength,edge);
    }
+   // Both experiments are calibrated at full Floyd–Steinberg strength.
+   // Return before any RGB postprocessing or hybrid mixture estimation.
+   if(map!=null&&(map.spectraCoordinates()||
+       calibration==SpectraLooks.slot(Skipper.REFINED)&&profile!=Profile.MANGA))
+    return map.raster(pixels,100,0);
    if(officialDither()){
     if(map!=null&&map.styles!=null){
      applyTable(pixels,map);

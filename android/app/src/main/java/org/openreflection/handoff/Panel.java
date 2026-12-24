@@ -392,7 +392,14 @@ final class Panel {
       ((old>>8&255)*k+(smooth>>8&255)*f+8)>>4,
       ((old&255)*k+(smooth&255)*f+8)>>4);
  }
+ // Identify the reference basis even when the same file is privately imported.
+ boolean spectraCoordinates(){
+  return cameraExport&&component(0,0)==0&&component(0,1)==100&&component(0,2)==79
+      &&component(1,0)==255&&component(1,1)==78&&component(1,2)==128;
+ }
  int mapped(int c){
+  // Brightness belongs to the RGB input, never the affine ink coordinates.
+  if(gain!=null&&spectraCoordinates())return trilinear(compensate(c));
   if(mappedInput)return c;
   if(identityTargets)return compensate(c|0xff000000);
   if(interpolate)return compensate(trilinear(c));
@@ -415,7 +422,7 @@ final class Panel {
  byte[] uniformPatch(int[] pixels){
   return diffuse(pixels,100,0,16,true,false);
  }
- private byte[] diffuse(int[] pixels,int strength,int edge,int w,boolean mapped,boolean mono){
+ byte[] diffuse(int[] pixels,int strength,int edge,int w,boolean mapped,boolean mono){
   int h=pixels.length/w;
   byte[] raw=new byte[pixels.length/2];
   float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
