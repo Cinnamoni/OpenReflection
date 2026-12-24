@@ -1022,6 +1022,24 @@ final class IdealToneCheck {
         Arrays.fill(pixels,0xff808080);
         assert !IdealShadow.acceptsWhiteGuard(pixels,w,0,0,w,h);
     }
+    private static void checkWarmToneInk(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xffe3cabc,0xffe3cabc,0xffd6bcb4,0xffbf9c94,0xffb9a3a1,0xffd9d6d6,0xffadadad,0xff938e90,0xff53636c,0xff45454b};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealWarmToneInk.accepts(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xff808080);
+        assert !IdealWarmToneInk.accepts(pixels,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int[][] palette=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xff000000,0xffffffff,0xff808080,0xffe2b836,0xff4266a3}){
+            assert IdealWarmToneInk.mask(c)==0;
+            int v=ideal.mapped(IdealLight.target(c));
+            assert IdealWarmToneInk.target(v,c,palette,0)==v;
+        }
+        int c=0xffd6bcb4,v=ideal.mapped(IdealLight.target(c));
+        assert IdealWarmToneInk.mask(c)>0;
+        assert IdealWarmToneInk.target(v,c,palette,IdealWarmToneInk.mask(c))!=v;
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -1109,6 +1127,7 @@ final class IdealToneCheck {
         checkLowCoolInk();
         checkNeutralPigment();
         checkWhiteGuard();
+        checkWarmToneInk();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
