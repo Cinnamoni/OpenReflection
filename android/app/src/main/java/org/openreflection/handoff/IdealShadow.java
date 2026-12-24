@@ -26,7 +26,7 @@ final class IdealShadow {
     // visible source. Preserve strongly saturated blue and extremely muted
     // deep scenes, where the compensation can change their hue or detail.
     static int route(int[] src,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),count=0,dark=0,deep=0,muted=0,blue=0,coolDark=0,bright=0,cool=0,warmDark=0;
+        int step=Math.max(1,Math.round(w*4/1200f)),count=0,dark=0,deep=0,muted=0,blue=0,coolDark=0,bright=0,cool=0,warmDark=0,neutral=0;
         for(int y=top+step;y<bottom-step;y+=step){
             FrameTools.checkpoint(y-top);
             for(int x=left+step;x<right-step;x+=step){
@@ -35,6 +35,7 @@ final class IdealShadow {
                 if(l<65)dark++;
                 if(l<35)deep++;
                 if(l>185)bright++;
+                if(Cartoon.spread(r,g,b)<12)neutral++;
                 if(l>35&&((g-r>12&&b-r>12&&Math.abs(b-g)<55)||(b-r>20&&b-g>12)))cool++;
                 if(l<105&&r-b>9&&g-b>3)warmDark++;
                 if(Cartoon.spread(r,g,b)<38)muted++;
@@ -42,6 +43,13 @@ final class IdealShadow {
                 if(l<100&&b-r>8&&b-g>3)coolDark++;
             }
         }
+        // Stage lighting: a largely neutral, dark negative space with
+        // a small illuminated subject can tolerate a separate spectral
+        // compensation. Preserve deep saturated night scenes and mist.
+        if(count>0&&100L*dark>=70L*count&&100L*deep>=50L*count
+            &&100L*muted>=65L*count&&100L*neutral>=40L*count
+            &&200L*bright>=3L*count&&(100L*warmDark>=8L*count||100L*neutral>=60L*count)
+            &&100L*coolDark<=60L*count)return 3;
         // In mixed-light, high-key art, bright cool pigments can occupy
         // enough of the crop to hide a smaller but important warm shadow
         // region. Recover that region without weakening the deep-scene guard.
@@ -66,16 +74,17 @@ final class IdealShadow {
             FrameTools.checkpoint(y);
             int dir=y%2==0?1:-1;
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
-                int i=y*w+x,q=(x+1)*3,c=pixels[i],target=ideal.mapped(light?IdealLight.target(c):c),key=0;
+                int i=y*w+x,q=(x+1)*3,c=pixels[i],target=ideal.mapped(light||route==3?IdealLight.target(c):c),key=0;
                 int yy=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;
                 float f=MASK[yy],cool=ramp((b-r-5)/15f)*ramp((b-g-2)/10f);
-                float compensation=route==2?12+4*cool*DIM[yy]:12;
+                float compensation=route==3?18:route==2?12+4*cool*DIM[yy]:12;
                 float lift=compensation*D1[yy]*D2[yy];
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(target>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 int ink=ideal.choose(key);
+                if(route==3)ink=IdealTone.protectWhite(ink,yy,rgb,palette,4);
                 pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float first=1-.22f*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;

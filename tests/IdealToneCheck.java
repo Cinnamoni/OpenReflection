@@ -143,6 +143,32 @@ final class IdealToneCheck {
             }
         }
     }
+    private static void checkStageShadow(){
+        Panel ideal=Skipper.ideal();
+        for(int w:new int[]{120,150,300,600,1200}){
+            int h=w*4/3;
+            for(boolean horizontal:new boolean[]{false,true}){
+                for(int negative=0;negative<3;negative++){
+                    int[] art=new int[w*h];
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                        int band=100*(horizontal?y:x)/(horizontal?h:w), d=(x+y)%5;
+                        int c=band<58?(negative==1?Ultra.rgb(8+d,21+d,76+d):Ultra.rgb(18+d,19+d,21+d))
+                            :band<76?Ultra.rgb(59+d,39+d,24+d)
+                            :band<94?Ultra.rgb(124+d,109+d,91+d)
+                            :negative==2?Ultra.rgb(115+d,100+d,85+d):Ultra.rgb(224+d,216+d,206+d);
+                        art[y*w+x]=c;
+                    }
+                    int route=IdealShadow.route(art,w,0,0,w,h);
+                    assert (route==3)==(negative==0):"stage shadow route "+negative+" "+w+" "+route;
+                    if(negative==0&&w==120){
+                        art[0]=0xff000000;art[art.length-1]=0xffffffff;
+                        byte[] tuned=IdealShadow.raster(art.clone(),ideal,false,route);
+                        assert Vision.ink(tuned,0)==0&&Vision.ink(tuned,art.length-1)==1:"preserve stage glints";
+                    }
+                }
+            }
+        }
+    }
     private static void checkDaylightSky(){
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3,step=Math.max(1,Math.round(w*4/1200f));
@@ -266,6 +292,7 @@ final class IdealToneCheck {
         checkBaseLight();
         checkShadowTransport();
         checkMixedLightShadowCoverage();
+        checkStageShadow();
         checkDaylightSky();
         checkGoldenHue();
         checkVioletSky();
