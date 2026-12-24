@@ -79,6 +79,9 @@ void main(){
     expect(find.text('Could not open catalogue. Try again.'),findsOneWidget);
     expect(tester.widget<IconButton>(catalogue).onPressed,isNotNull);
     expect(tester.takeException(),isNull);
+    // Let the feedback snackbar finish; it sits over the bottom Apply row.
+    await tester.pump(const Duration(seconds:5));
+    await tester.pumpAndSettle();
 
     // Two taps before a frame can dispatch the same callback twice while
     // native closeOptions is still pending. Only one sheet may be opened.
@@ -99,6 +102,8 @@ void main(){
     expect(audition,findsOneWidget);
     expect(last,before);
     expect(tester.widget<IconButton>(catalogue).onPressed,isNotNull);
+    expect(tester.widget<FilledButton>(apply).onPressed,isNotNull);
+    expect(apply.hitTestable(),findsOneWidget);
     await tap(apply);
     expect(audition,findsNothing);
     expect(last['Profile'],1);
