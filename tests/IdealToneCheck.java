@@ -1118,6 +1118,14 @@ final class IdealToneCheck {
         assert IdealShadow.warmBeamGoldMask(c)>0;
         assert IdealShadow.warmBeamTarget(t,c,palette,0)!=t;
     }
+    private static void checkSunlitDay(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xffe7c393,0xffe4c2a6,0xffb5c76e,0xff89c8e2,0xffa8e0f2,0xffd9e1d6,0xffdbe3dd,0xff9ea7ab,0xffe0c5af,0xffbfaf9e};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealSunlitDay.accepts(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xff80a944);
+        assert !IdealSunlitDay.accepts(pixels,w,0,0,w,h);
+    }
     private static void checkWarmToneInk(){
         int w=120,h=120;int[] pixels=new int[w*h];
         int[] bands={0xffe3cabc,0xffe3cabc,0xffd6bcb4,0xffbf9c94,0xffb9a3a1,0xffd9d6d6,0xffadadad,0xff938e90,0xff53636c,0xff45454b};
@@ -1230,6 +1238,7 @@ final class IdealToneCheck {
         checkRichFestiveGold();
         checkSaturatedBlue();
         checkWarmBeamInk();
+        checkSunlitDay();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
