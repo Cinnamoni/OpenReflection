@@ -504,6 +504,73 @@ final class IdealShadow {
         }
         return p;
     }
+    // Mixed shaded foliage, warm earth and rust: local targets remain hue-specific.
+    static boolean acceptsShadedFoliage(int[] src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,gold=0,red=0,green=0,blue=0,cyan=0,warm=0,texture=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+                if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+                if(r-g>7&&g-b>17&&l>100)gold++;
+                if(r-g>32&&r-b>35&&l>48)red++;
+                if(g-r>8&&g-b>12&&l>40)green++;
+                if(b-r>20&&b-g>12&&l>35)blue++;
+                if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+                if(l<105&&r-b>9&&g-b>3)warm++;
+                if(l>25&&l<240){
+                    int gap=0;for(int j=0;j<4;j++){
+                        int z=src[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)];
+                        gap=Math.max(gap,Math.max(Math.abs(r-(z>>16&255)),Math.max(Math.abs(g-(z>>8&255)),Math.abs(b-(z&255)))));
+                    }if(gap>25)texture++;
+                }
+            }
+        }
+        return n>0&&100L*dark>=20L*n&&100L*dark<=70L*n&&100L*bright<=20L*n
+            &&100L*muted>=25L*n&&100L*muted<=70L*n&&100L*gold>=8L*n&&100L*gold<=40L*n
+            &&100L*red>=2L*n&&100L*red<=30L*n&&100L*green>=3L*n&&100L*green<=28L*n
+            &&100L*cyan<=10L*n&&100L*blue<=8L*n&&100L*warm>=15L*n&&100L*texture>=25L*n;
+    }
+    static float shadedLeafMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-r+22)/27f)*ramp((g-b-5)/20f)*ramp((y-15)/35f)*ramp((185-y)/40f);
+    }
+    static float shadedRustMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((r-g-20)/25f)*ramp((r-b-20)/25f)*ramp((g-b-5)/20f)*ramp((80-(r-g))/25f)*ramp((y-40)/40f)*ramp((182-y)/35f);
+    }
+    static int shadedLeafTarget(int t,int c,int[][]pal,float m){
+        int r=c>>16&255,g=c>>8&255;
+        float yellow=ramp((r-g+20)/45f),f=0.1f*m;
+        int l=t>>16&255,u=t>>8&255,z=t&255;
+        float pu=(1-yellow)*pal[5][1]+yellow*pal[2][1],pv=(1-yellow)*pal[5][2]+yellow*pal[2][2];
+        return Ultra.rgb(l,Render.clip(Math.round(u+(pu-u)*f)),Render.clip(Math.round(z+(pv-z)*f)));
+    }
+    // Project warm mineral hues toward a bounded black/red/yellow/white mixture.
+    static int shadedRustTarget(int t,int c,int[][]pal,float m){
+        float r=(c>>16&255)-48,g=(c>>8&255)-48,b=(c&255)-48;
+        float red=Math.max(0,.00892857f*r-.01116071f*g+.00223214f*b);
+        float gold=Math.max(0,.0078125f*(g-b));
+        float white=Math.max(0,-.00811688f*r+.00304383f*g+.00618912f*b);
+        float norm=Math.max(1,red+gold+white);red/=norm;gold/=norm;white/=norm;float black=1-red-gold-white,f=0.35f*m;
+        int mapped=0;for(int k=0;k<3;k++){
+            float p=pal[0][k]*black+pal[1][k]*white+pal[2][k]*gold+pal[3][k]*red;int z=t>>(16-8*k)&255;
+            mapped=(mapped<<8)|Render.clip(Math.round(z+(p-z)*f));
+        }return mapped|0xff000000;
+    }
+    static int protectShadedFoliage(int ink,int c,float[]rgb,int[][]pal,float leaf,float rust){
+        int y=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;
+        float cool=Math.max(ramp((20-Cartoon.spread(r,g,b))/18f),ramp((b-r+6)/18f)*ramp((b-g+4)/15f))*ramp((112-y)/40f)*(1-.90f*leaf);
+        float yellow=4000f*cool,green=1400.0f*cool+1400.0f*rust,red=1000.0f*leaf+1000.0f*cool*ramp((g-r+8)/16f),blue=1800.0f*Math.max(leaf,rust);
+        if((ink!=0&&ink!=1&&ink!=4&&(yellow>0||green>0||red>0||blue>0))||(ink==4&&blue>0)){
+            float best=Float.MAX_VALUE;int p=ink;for(int k=0;k<6;k++){
+                float d=distance(rgb,pal[k])+(k==2?yellow:k==5?green:k==3?red:k==4?blue:0);
+                if(k==1&&y<68)continue;
+                if(d<best){best=d;p=k;}
+            }ink=p;
+        }
+        return IdealTone.protectWhite(ink,y,rgb,pal,16);
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){return raster(pixels,ideal,light,route,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard){return raster(pixels,ideal,light,route,guard,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight){return raster(pixels,ideal,light,route,guard,coolNight,false);}
@@ -511,7 +578,8 @@ final class IdealShadow {
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,forestTexture,false);}
-    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone){
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,forestTexture,satinMidtone,false);}
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone,boolean shadedFoliage){
         // Keep the selected parent transport for other materials in the scene.
         boolean twilight=route==6||route==7;
         if(twilight)route=route==6?2:0;
@@ -535,6 +603,8 @@ final class IdealShadow {
                 else if(coolNight||deepNavy)target=coolNightTarget(target,c,palette,m,deepNavy);
                 float blueNight=twilight?blueTwilightMask(c):0;
                 if(blueNight>0){target=blueTwilightTarget(target,c,palette,blueNight);lift*=1-blueNight;}
+                float leaf=shadedFoliage?shadedLeafMask(c):0,rust=shadedFoliage?shadedRustMask(c):0;
+                if(leaf>0)target=shadedLeafTarget(target,c,palette,leaf);if(rust>0)target=shadedRustTarget(target,c,palette,rust);
                 float satin=0;
                 if(satinMidtone){
                     int g1=x>0&&x<w-1?Cartoon.distance(pixels[i-1],pixels[i+1]):0;
@@ -553,6 +623,7 @@ final class IdealShadow {
                 else if(route==3||route==4||route==5)ink=IdealTone.protectWhite(ink,yy,rgb,palette,4);
                 if(satin>0)ink=protectSatinInk(ink,rgb,palette,satin);
                 if(twilight)ink=protectBlueTwilight(ink,c,rgb,palette,blueNight);
+                if(shadedFoliage)ink=protectShadedFoliage(ink,c,rgb,palette,leaf,rust);
                 if(!satinMidtone)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float first=route==0?1:1-(route==5?.28f:.22f)*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;

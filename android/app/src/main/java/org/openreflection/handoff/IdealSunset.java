@@ -65,7 +65,8 @@ final class IdealSunset {
         return Ultra.rgb(Render.clip(Math.round(l+12*gold)),Render.clip(Math.round(u+(palette[2][1]-u)*f)),
             Render.clip(Math.round(v+(palette[2][2]-v)*f)));
     }
-    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){return raster(pixels,ideal,light,route,false);}
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean shadedFoliage){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -78,16 +79,19 @@ final class IdealSunset {
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0;
                 int mapped=ideal.mapped(light?IdealLight.target(c):c);
                 int t=route==2?brightTarget(mapped,c,palette):target(mapped,c,palette); float lift=12*ramp((yy-8)/22f)*ramp((100-yy)/35f);float shadow=ramp((95-yy)/50f);
+                float leaf=shadedFoliage?IdealShadow.shadedLeafMask(c):0,rust=shadedFoliage?IdealShadow.shadedRustMask(c):0;
+                if(leaf>0)t=IdealShadow.shadedLeafTarget(t,c,palette,leaf);if(rust>0)t=IdealShadow.shadedRustTarget(t,c,palette,rust);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 int ink=IdealTone.protectWhite(ideal.choose(key),yy,rgb,palette,16);
+                if(shadedFoliage)ink=IdealShadow.protectShadedFoliage(ink,c,rgb,palette,leaf,rust);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);
                 if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
-                float f=.4f*Math.max(goldMask(c),coolMask(c))*ramp((35-Math.max(g1,g2))/30f);
+                float f=Math.max(.4f*Math.max(goldMask(c),coolMask(c)),0.3f*Math.max(leaf,rust))*ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;

@@ -1255,6 +1255,43 @@ final class IdealToneCheck {
         for(int c:new int[]{0xff000000,0xffffffff,0xffe5c7ae,0xffdc6250})
             assert IdealNeutralPigment.brightCoolMask(c)==0;
     }
+    private static void checkShadedFoliage(){
+        int w=120,h=160;int[] src=new int[w*h];
+        int[] bands={0xff20272d,0xff303438,0xff453a29,0xff59462b,0xff5e8648,
+            0xffbd823e,0xffb36d38,0xffba8741,0xff958d7d,0xffb6aa98};
+        int[] accents={0xff343b41,0xff484c50,0xff282218,0xff786242,0xff41632f,
+            0xffd79e56,0xff965322,0xffc4a858,0xffb6ae9e,0xff958977};
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int n=y*10/h;src[y*w+x]=((x+y)&1)==0?bands[n]:accents[n];
+        }
+        assert IdealShadow.acceptsShadedFoliage(src,w,0,0,w,h);
+        assert IdealShadow.route(src,w,0,0,w,h)==1;
+        assert IdealShadow.shadedLeafMask(0xff5e8648)>0.5f;
+        assert IdealShadow.shadedLeafMask(0xff46618e)==0;
+        assert IdealShadow.shadedRustMask(0xffbd823e)>0.5f;
+        assert IdealShadow.shadedRustMask(0xff737373)==0;
+        assert IdealShadow.shadedLeafMask(0xffffffff)==0;
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        byte[] a=IdealShadow.raster(src.clone(),ideal,true,1,false,false,false,false,false,false,false,true);
+        byte[] b=IdealSunset.raster(src.clone(),ideal,true,1,true);
+        for(int i=0;i<src.length;i++)if(Quality.luma(src[i])<64){
+            assert Vision.ink(a,i)!=1;assert Vision.ink(b,i)!=1;
+        }
+        Look q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(a,q.renderColor(src.clone(),bank,Studio.PAPER));
+        accents[4]=0xffc4a858;bands[9]=0xffb6b1a7;
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){int n=y*10/h;src[y*w+x]=((x+y)&1)==0?bands[n]:accents[n];}
+        assert IdealShadow.acceptsShadedFoliage(src,w,0,0,w,h);
+        assert IdealSunset.route(src,w,0,0,w,h)==1;
+        q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(IdealSunset.raster(src.clone(),ideal,true,1,true),q.renderColor(src.clone(),bank,Studio.PAPER));
+        q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+        for(int color:new int[]{0xff181818,0xff779c46,0xffb97d46,0xffadd4e8,0xfff5f5f5}){
+            Arrays.fill(src,color);assert !IdealShadow.acceptsShadedFoliage(src,w,0,0,w,h);
+        }
+    }
     private static void checkWarmVioletMaterial(){
         int w=120,h=160;int[] src=new int[w*h];
         int[] bands={0xff25313a,0xff352c36,0xffe9be75,0xffc99150,0xffc99150,
@@ -1505,6 +1542,7 @@ final class IdealToneCheck {
         checkBlueTwilight();
         checkBrightNeutralPigment();
         checkWarmVioletMaterial();
+        checkShadedFoliage();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
