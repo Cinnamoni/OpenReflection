@@ -139,8 +139,9 @@ class _OptionBrowser extends StatefulWidget {
   final Map<String,Uint8List>? shared;
   final int? recommendation;
   final bool allowAudition;
+  final VoidCallback? onInspectedSelection;
   final String? derivativeBase;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.derivativeBase});
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.onInspectedSelection,this.derivativeBase});
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
@@ -246,7 +247,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         ]))));
     inspecting=false;
     if(!mounted)return;
-    if(apply==true){Navigator.pop(context,id);}else{pump();}
+    if(apply==true){widget.onInspectedSelection?.call();Navigator.pop(context,id);}else{pump();}
   }
 
   String group='All';

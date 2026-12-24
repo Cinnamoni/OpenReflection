@@ -1168,21 +1168,27 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
 
   Future<void> browse({bool audition=false})async{
-    final ticket=generation;
+    final ticket=generation,projectId=project;
     final key=tab;
-    final list=options(key);
+    final list=List.of(options(key));
     final baseline={...values};
+    bool inspected=false;
+    bool samePhoto()=>mounted&&editing&&project==projectId;
+    void retryChoice()=>notice(context,tr('The photo changed. Choose an option again.'));
     // Rendering and committing use identical settings, including profile resets.
-    Map<String,num> candidate(int id){
+    // An explicit catalogue choice can also be resolved against a newer edit.
+    Map<String,num> candidate(int id,[Map<String,num>? current]){
+      final base=current??baseline;
       if(key=='Profile'&&id==0){
         return {...defaults,for(final field in ['rotation','flip','fill','zoom','x','y','paper'])
-          field:baseline[field]!,if(baseline['Color']==0)'Color':0};
+          field:base[field]!,if(base['Color']==0)'Color':0};
       }
-      if(key=='Profile')return profileEdit(id,catalog,baseline);
-      return {...baseline,key:id,if(key=='Dither')'PC-98':0};
+      if(key=='Profile')return profileEdit(id,catalog,base);
+      return {...base,key:id,if(key=='Dither')'PC-98':0};
     }
     final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,
       shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true,
+      onInspectedSelection:()=>inspected=true,
       derivativeBase:catalog['derivativeBase'] as String?);
     int? choice;
     if(!audition){
@@ -1191,14 +1197,26 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,builder:(ctx){route=ModalRoute.of(ctx);return browser;});
       if(choice==-2)await route?.completed;
     }
-    if(!mounted||ticket!=generation)return;
+    if(!samePhoto())return;
     if(audition||choice==-2){
+      if(ticket!=generation){retryChoice();return;}
+      audition=true;
       choice=await openPage<int>(context,_Audition(browser),waitForExit:true);
     }
-    if(choice==null||choice<0||!mounted||ticket!=generation)return;
-    change(candidate(choice));
+    if(choice==null||choice<0||choice>=list.length||!samePhoto())return;
+    final name=list[choice] as String;
+    if(ticket!=generation){
+      // Never apply a preview of a superseded edit. A plain catalogue tap
+      // can still select its named option without reverting Auto's changes.
+      if(audition||inspected){retryChoice();return;}
+      final current=options(key);
+      final id=choice<current.length&&current[choice]==name?choice:current.indexOf(name);
+      if(id<0||name.isEmpty){retryChoice();return;}
+      if(key=='Profile')change(candidate(id,{...values}));
+      else change({key:id,if(key=='Dither')'PC-98':0});
+    }else{change(candidate(choice));}
     try{
-      await shelf.used(key,list[choice]);
+      await shelf.used(key,name);
     }on PlatformException catch(e){error(e);}
   }
   final previewMotion=ValueNotifier<int>(0),sliderMotion=ValueNotifier<int>(0);
