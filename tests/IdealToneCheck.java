@@ -432,6 +432,35 @@ final class IdealToneCheck {
         assert (gold>>8&255)>145&&(gold&255)<145;
         assert (blue>>8&255)<145&&(blue&255)>145;
     }
+    private static void checkMist(){
+        Panel ideal=Skipper.ideal();
+        for(int w:new int[]{120,150,300,600}){
+            int h=w*4/3;int[] art=new int[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int n=y*100/h;
+                art[y*w+x]=n<4?0xff282a2c:n<37?0xffddddda:n<62?0xff72828f
+                    :n<95?0xffb7b5b3:0xffd0a5a0;
+            }
+            int route=IdealMist.route(art,w,0,0,w,h);
+            assert route==1:"mid-key mist";
+            int[] deep=art.clone();
+            for(int y=h*4/100;y<h*10/100;y++)for(int x=0;x<w;x++)deep[y*w+x]=0xff282a2c;
+            assert IdealMist.route(deep,w,0,0,w,h)==7:"shadowed mist";
+            for(int col:new int[]{0xff72828f,0xffddddda}){
+                int[] neg=art.clone();
+                for(int i=0;i<neg.length;i++)if(neg[i]==col)neg[i]=0xff909090;
+                assert IdealMist.route(neg,w,0,0,w,h)==0;
+            }
+            art[0]=0xff000000;art[1]=0xffffffff;
+            byte[] raw=IdealMist.raster(art.clone(),ideal,route);
+            assert Vision.ink(raw,0)==0&&Vision.ink(raw,1)==1;
+        }
+        int m=Ultra.rgb(150,145,145);
+        assert IdealMist.target(m,0xff808080,50,230,6)==m;
+        assert IdealMist.target(m,0xffffffff,50,230,6)==m;
+        int cool=IdealMist.target(m,0xff72828f,50,230,6);
+        assert (cool>>8&255)<145&&(cool&255)>145;
+    }
     private static void checkVioletSky(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -513,6 +542,7 @@ final class IdealToneCheck {
         checkBlueSnow();
         checkWarmWater();
         checkFirelight();
+        checkMist();
         checkVioletSky();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
