@@ -43,6 +43,46 @@ final class IdealNeutralPigment {
         }
         return 100L*texture<=25L*n;
     }
+    /** Muted low-key and finely textured illustrations may also contain broad midtone material.
+     * Keep the shadow and highlight anchors; only the neutral midtone mask
+     * participates in the pigment compensation. */
+    static boolean acceptsExtended(int[] src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,neutral=0,muted=0,gold=0,red=0,green=0,skin=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);
+                n++;
+                if(l<65)dark++;
+                if(l>185)bright++;
+                if(span<12)neutral++;
+                if(span<38)muted++;
+                if(r-g>7&&g-b>17&&l>100)gold++;
+                if(r-g>32&&r-b>35&&l>48)red++;
+                if(g-r>8&&g-b>12&&l>40)green++;
+                if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+            }
+        }
+        if(n==0||100L*gold>=15L*n||100L*red>=15L*n||100L*green>=8L*n)return false;
+        boolean low=100L*dark>=15L*n&&100L*dark<=70L*n&&200L*bright>=n&&100L*bright<=18L*n&&100L*neutral>=30L*n&&100L*neutral<=85L*n&&100L*muted>=80L*n;
+        boolean textured=100L*dark<=35L*n&&100L*bright>=10L*n&&100L*bright<=80L*n&&100L*neutral>=15L*n&&100L*neutral<=70L*n&&100L*muted>=75L*n&&(100L*bright>=45L*n||100L*skin<20L*n);
+        if(!low&&!textured)return false;
+        int texture=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int i=y*w+x,c=src[i],l=Quality.luma(c);
+                if(l<=25||l>=240)continue;
+                int gap=0,r=c>>16&255,g=c>>8&255,b=c&255;
+                for(int j=0;j<4;j++){
+                    int z=src[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)];
+                    gap=Math.max(gap,Math.max(Math.abs(r-(z>>16&255)),Math.max(Math.abs(g-(z>>8&255)),Math.abs(b-(z&255)))));
+                }
+                if(gap>25)texture++;
+            }
+        }
+        return low&&100L*texture<=32L*n||textured&&100L*texture>25L*n&&100L*texture<=35L*n;
+    }
     static float mask(int c){
        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c),span=Cartoon.spread(r,g,b);
        return ramp((23-span)/15f)*ramp((y-85)/45f)*ramp((245-y)/30f);

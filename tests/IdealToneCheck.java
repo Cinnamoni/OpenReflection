@@ -1014,6 +1014,20 @@ final class IdealToneCheck {
         assert IdealNeutralPigment.mask(c)>0;
         assert IdealNeutralPigment.target(v,c,palette,IdealNeutralPigment.mask(c))!=v;
     }
+    private static void checkExtendedNeutralPigment(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xff34363b,0xff303a46,0xff252a39,0xff74777b,0xff828b95,0xff999b9b,0xffa1a4a8,0xffa3a5a8,0xffa5a7a9,0xffd1d0d4};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealNeutralPigment.acceptsExtended(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xff808080);
+        assert !IdealNeutralPigment.acceptsExtended(pixels,w,0,0,w,h);
+        // Textured neutral fabric with light and midtone structure.
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            pixels[y*w+x]=y<36?(((x+y)&1)==0?0xff9b9cae:0xffc5c5c5):y<72?0xffdedee0:0xff9296a4;
+        assert IdealNeutralPigment.acceptsExtended(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xffe8b49c);
+        assert !IdealNeutralPigment.acceptsExtended(pixels,w,0,0,w,h);
+    }
     private static void checkWhiteGuard(){
         int w=120,h=120;int[] pixels=new int[w*h];
         int[] bands={0xff15212d,0xff26333b,0xff34353e,0xff414448,0xffa5a6a9,0xff939597,0xff7b7f82,0xffb8b6b7,0xffd4d2d5,0xffe4dfe1};
@@ -1126,6 +1140,7 @@ final class IdealToneCheck {
         checkCoolShadowInk();
         checkLowCoolInk();
         checkNeutralPigment();
+        checkExtendedNeutralPigment();
         checkWhiteGuard();
         checkWarmToneInk();
         checkCyan();
