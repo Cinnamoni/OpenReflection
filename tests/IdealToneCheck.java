@@ -136,6 +136,27 @@ final class IdealToneCheck {
         assert IdealSpringCel.target(0xffa09080,0xffffca90,pal)!=0xffa09080;
         assert IdealSpringCel.target(0xffa09080,0xff6abbdc,pal)!=0xffa09080;
     }
+    private static void checkAurora(){
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;int[] src=new int[w*h];
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                SceneFixture.bands(src,w,h,phase,horizontal,(band,d)->{
+                    int r,g,b;
+                    if(band<10){r=55;g=130;b=177;}
+                    else if(band<14){r=96;g=215;b=245;}
+                    else if(band<18){r=42;g=105;b=150;}
+                    else{r=16;g=40;b=70;}
+                    return Ultra.rgb(r+d,g+d,b+d);
+                });
+                assert IdealAurora.accepts(src,w,0,0,w,h);
+                int[] neg=src.clone();Arrays.fill(neg,0xff358535);
+                assert !IdealAurora.accepts(neg,w,0,0,w,h);
+            }
+        }
+        for(int c:new int[]{0xff000000,0xffffffff,0xff606060,0xff33cc22})
+            assert IdealAurora.target(0xffa09080,c,100,210)==0xffa09080;
+        assert IdealAurora.target(0xffa09080,0xff3488ad,100,210)!=0xffa09080;
+    }
     private static void checkBaseLight(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -728,6 +749,7 @@ final class IdealToneCheck {
         checkAqua();
         checkSunset();
         checkSpringCel();
+        checkAurora();
         checkBaseLight();
         checkShadowTransport();
         checkMixedLightShadowCoverage();
