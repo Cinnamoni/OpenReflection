@@ -1160,6 +1160,27 @@ final class IdealToneCheck {
         Look q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
         assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
     }
+    private static void checkForestTexture(){
+        int w=120,h=160;int[] src=new int[w*h];
+        int[] bands={0xff302d25,0xff37342a,0xff514436,0xff4d5d3e,0xff627252,0xff716048,0xff7a6957,0xff9b9a91,0xffc9c8bf,0xffa0aaa1};
+        int[] alt={0xff3b3730,0xff554e42,0xff302a22,0xff2c3a25,0xff435335,0xff514735,0xff7a6957,0xff9b9a91,0xffc9c8bf,0xffa0aaa1};
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int n=y*10/h;src[y*w+x]=((x+y)&1)==0?bands[n]:alt[n];
+        }
+        assert IdealShadow.acceptsForestTexture(src,w,0,0,w,h);
+        int[] neg=src.clone();Arrays.fill(neg,0xff689b32);
+        assert !IdealShadow.acceptsForestTexture(neg,w,0,0,w,h);
+        Arrays.fill(neg,0xff344e88);assert !IdealShadow.acceptsForestTexture(neg,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        src[0]=0xff000000;src[1]=0xffffffff;
+        byte[] expected=IdealShadow.raster(src.clone(),ideal,true,1,false,false,false,false,false,true);
+        assert Vision.ink(expected,0)==0&&Vision.ink(expected,1)==1;
+        Look q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(expected,q.renderColor(src.clone(),bank,Studio.PAPER)):"forest texture route";
+        q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+    }
     private static void checkWarmFabricInk(){
         int w=120,h=160;int[] pixels=new int[w*h];
         int[] bands={0xff201b19,0xff211f21,0xff333035,0xff373336,0xff4b3930,0xff843b27,0xffa64b30,0xffbb947f,0xffcaa696,0xfff1e3d9};
@@ -1305,6 +1326,7 @@ final class IdealToneCheck {
         checkWaterShadowInk();
         checkWarmFabricInk();
         checkBrightMixed();
+        checkForestTexture();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
