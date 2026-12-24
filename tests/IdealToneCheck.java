@@ -204,6 +204,30 @@ final class IdealToneCheck {
             }
         }
     }
+    private static void checkMixedGoldWater(){
+        for(int w:new int[]{120,150,300,600,1200}){
+            int h=w*4/3;
+            for(boolean horizontal:new boolean[]{false,true}){
+                int[] art=new int[w*h];
+                for(int negative=0;negative<3;negative++){
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                        int band=100*(horizontal?y:x)/(horizontal?h:w);
+                        art[y*w+x]=band<25?Ultra.rgb(235,199,100)
+                            :band<55?(negative==2?Ultra.rgb(250,205,150):Ultra.rgb(230,225,220))
+                            :band<75&&negative!=1?(negative==2?Ultra.rgb(20,130,175):Ultra.rgb(85,113,115)):(negative==2?Ultra.rgb(210,80,70):Ultra.rgb(140,135,115));
+                    }
+                    int route=IdealGold.route(art,w,0,0,w,h);
+                    assert route==(negative==0?4:2):"mixed gold-water route "+route;
+                }
+            }
+        }
+        int mapped=Ultra.rgb(98,110,60),water=IdealGold.mixedTarget(mapped,Ultra.rgb(85,113,115),0,89);
+        assert (water>>16&255)>(mapped>>16&255)&&(water>>8&255)<(mapped>>8&255)&&(water&255)>(mapped&255);
+        int sage=IdealGold.mixedTarget(mapped,Ultra.rgb(140,135,115),0,89);
+        assert (sage>>16&255)>(mapped>>16&255)&&(sage&65535)==(mapped&65535);
+        for(int c:new int[]{0xff000000,0xffffffff,0xff858585,0xfff3d580,0xffd7a08a,0xff317c38})
+            assert IdealGold.mixedTarget(mapped,c,0,89)==mapped:"unrelated mixed-gold target";
+    }
     private static void checkGoldenHue(){
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;int[] art=new int[w*h];
@@ -295,6 +319,7 @@ final class IdealToneCheck {
         checkStageShadow();
         checkDaylightSky();
         checkGoldenHue();
+        checkMixedGoldWater();
         checkVioletSky();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
