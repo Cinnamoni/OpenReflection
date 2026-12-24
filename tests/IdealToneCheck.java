@@ -563,6 +563,31 @@ final class IdealToneCheck {
             for(int i=0;i<art.length;i++)if(Quality.luma(art[i])<64)assert Vision.ink(raw,i)!=1;
         }
     }
+    private static void checkMoonlight(){
+        Panel ideal=Skipper.ideal();
+        for(int w:new int[]{120,150,300,600}){
+            int h=w*4/3;int[] art=new int[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int n=y*100/h;
+                art[y*w+x]=n<22?0xff323755:n<47?0xffeeeeee:n<63?0xffa8a0ba
+                    :n<75?0xffaf8fa0:n<87?0xffb46478:0xff909090;
+            }
+            assert IdealMoonlight.accepts(art,w,0,0,w,h):"muted lavender and navy";
+            for(int col:new int[]{0xff323755,0xffb46478,0xffeeeeee}){
+                int[] neg=art.clone();
+                for(int i=0;i<neg.length;i++)if(neg[i]==col)neg[i]=0xff909090;
+                assert !IdealMoonlight.accepts(neg,w,0,0,w,h);
+            }
+            art[0]=0xff000000;art[1]=0xffffffff;
+            byte[] raw=IdealMoonlight.raster(art.clone(),ideal);
+            assert Vision.ink(raw,0)==0&&Vision.ink(raw,1)==1;
+        }
+        int m=Ultra.rgb(150,145,145);
+        assert IdealMoonlight.target(m,0xff808080,50,230,230,50)==m;
+        assert IdealMoonlight.target(m,0xffffffff,50,230,230,50)==m;
+        int navy=IdealMoonlight.target(m,0xff323755,50,230,230,50);
+        assert (navy>>8&255)<145&&(navy&255)>145;
+    }
     private static void checkVioletSky(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -649,6 +674,7 @@ final class IdealToneCheck {
         checkFestive();
         checkWarmWood();
         checkNeonGlow();
+        checkMoonlight();
         checkVioletSky();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
