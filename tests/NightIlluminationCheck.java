@@ -3,7 +3,7 @@ package org.openreflection.handoff;
 /** Separate dim violet relief, violet illumination, muted cyan and mixed light. */
 final class NightIlluminationCheck {
     private static final int[][][] PALETTES={
-        {{12,45,28,58},{4,60,51,91},{4,35,33,35}},
+        {{4,45,28,58},{10,32,35,65},{4,60,51,91},{2,35,33,35}},
         {{12,122,85,160},{2,169,132,203},{4,48,30,75},{2,230,225,232}},
         {{12,122,85,160},{4,169,132,203},{4,48,30,75}},
         {{7,35,50,56},{7,97,118,128},{5,114,115,115},{1,194,194,199}},

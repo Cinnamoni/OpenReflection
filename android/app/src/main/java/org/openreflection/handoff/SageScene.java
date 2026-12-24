@@ -537,7 +537,7 @@ final class SageScene {
             return nightDark*100L>=50L*total&&nightBright*100L<10L*total&&
                 lowKeyBlue*100L>=55L*total&&prismViolet*100L>=25L*total&&
                 spectralCyan*100L<5L*total&&red*100L<6L*total&&
-                lowKeyTeal*100L<45L*total&&deepVioletNight*100L>=5L*total;
+                lowKeyTeal*100L<45L*total&&deepVioletNight*100L>=5L*total&&deepVioletNight*100L<27L*total;
         }
         // Violet illumination with real blue/red chroma and midtone
         // surfaces; protect dense, dark violet scenes and bright daylight.
