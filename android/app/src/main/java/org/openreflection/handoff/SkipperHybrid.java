@@ -403,8 +403,8 @@ final class SkipperHybrid {
      * luminance; genuine dark pigment, warm earth and white are protected. */
     static int forestMistTarget(int c,int t,int strength,boolean strongTeal){
         int r=c>>16&255,g=c>>8&255,b=c&255,R=t>>16&255,G=t>>8&255,B=t&255;
-        float y=Quality.luma(c),span=Cartoon.spread(r,g,b),power=.5f*strength/100f;
-        float teal=(strongTeal?3f:1f)*ramp((g-r-4)/18f)*ramp((b-r-4)/18f)*ramp((y-12)/20f)*ramp((155-y)/35f);
+        float y=Quality.luma(c),span=Cartoon.spread(r,g,b),power=(strongTeal?.4f:.25f)*strength/100f;
+        float teal=(strongTeal?2.6f:1f)*ramp((g-r-4)/18f)*ramp((b-r-4)/18f)*ramp((y-12)/20f)*ramp((155-y)/35f);
         float moss=ramp((g-r-4)/18f)*ramp((g-b-7)/25f)*ramp((y-55)/30f)*ramp((225-y)/25f);
         float fog=ramp((g-r-1)/12f)*ramp((65-span)/30f)*ramp((y-125)/30f)*ramp((244-y)/20f);
         return Ultra.rgb(Render.clip(Math.round(R-power*(12*teal+10*moss+4*fog))),
