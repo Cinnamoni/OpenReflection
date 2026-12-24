@@ -11,6 +11,7 @@ class _LabState extends State<_Lab>{
   final configs=<_Edit>[];
   final tickets=List<int>.filled(4,0);
   int active=0;
+  bool makingSheet=false;
   double zoom=1,start=1;
   Offset pan=Offset.zero,anchor=Offset.zero;
   List options(String key,_Edit config)=>widget.catalog[key=='Dither'&&widget.catalog['Profile'][config['Profile']]=='Manga'?'Mono':key];
@@ -41,20 +42,29 @@ class _LabState extends State<_Lab>{
     }catch(e){if(mounted)notice(context,e);}
   }
   Future<void> sheet()async{
+    if(makingSheet||images.contains(null))return;
+    setState(()=>makingSheet=true);
     try{
       final x=(600-pan.dx*1200/zoom).round().clamp(300,900);
       final y=(800-pan.dy*1600/zoom).round().clamp(400,1200);
       final bytes=await bridge.invokeMethod<Uint8List>('labSheet',{'x':x,'y':y});
-      if(mounted&&bytes!=null)await openPage(context,Review(bytes,'A · B / C · D'));
+      if(!mounted)return;
+      if(bytes==null||bytes.isEmpty){
+        notice(context,tr('Preview unavailable'));
+        return;
+      }
+      await openPage(context,Review(bytes,'A · B / C · D'));
     }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>makingSheet=false);}
   }
   @override Widget build(BuildContext context){
     final config=configs[active];
     return Scaffold(appBar:AppBar(title:Text(tr('Lab')),actions:[
-      IconButton(tooltip:tr('Reset zoom'),onPressed:()=>setState((){zoom=1;pan=Offset.zero;}),icon:const Icon(Icons.zoom_out_map)),
-      TextButton(onPressed:images.contains(null)?null:sheet,child:Text(tr('Test sheet'))),
-      TextButton(onPressed:images[active]==null?null:()=>Navigator.pop(context,config),child:Text(trFormat('Use {panel}',{'panel':"ABCD"[active]}))),
-    ]),body:SafeArea(child:Column(children:[
+      IconButton(tooltip:tr('Reset zoom'),onPressed:makingSheet?null:()=>setState((){zoom=1;pan=Offset.zero;}),icon:const Icon(Icons.zoom_out_map)),
+      TextButton(onPressed:makingSheet||images.contains(null)?null:sheet,
+        child:Text(tr(makingSheet?'Preparing…':'Test sheet'))),
+      TextButton(onPressed:makingSheet||images[active]==null?null:()=>Navigator.pop(context,config),child:Text(trFormat('Use {panel}',{'panel':"ABCD"[active]}))),
+    ]),body:SafeArea(child:AbsorbPointer(absorbing:makingSheet,child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
         final w=box.maxWidth/2,h=box.maxHeight/2;
         Offset norm(Offset p)=>Offset(p.dx/w-.5,p.dy/h-.5);
@@ -83,8 +93,8 @@ class _LabState extends State<_Lab>{
           hint:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[config[key]!.toInt()])}'),
           items:[for(final id in ids(key,config))
             DropdownMenuItem<int>(value:id,child:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[id])}',overflow:TextOverflow.ellipsis))],
-          onChanged:(index){
-            if(index==null)return;
+          onChanged:makingSheet?null:(index){
+            if(index==null||makingSheet)return;
             setState((){
               if(key=='Profile'){
                 // Use the same preset resolver as the editor: scene recipes
@@ -99,7 +109,7 @@ class _LabState extends State<_Lab>{
             });
             refresh(active);
           })),
-    ])));
+    ]))));
   }
 }
 
