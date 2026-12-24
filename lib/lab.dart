@@ -10,6 +10,8 @@ class _LabState extends State<_Lab>{
   final images=List<Uint8List?>.filled(4,null);
   final configs=<_Edit>[];
   final tickets=List<int>.filled(4,0);
+  final pending=List<bool>.filled(4,false);
+  final failed=List<bool>.filled(4,false);
   int active=0;
   bool makingSheet=false;
   double zoom=1,start=1;
@@ -33,13 +35,20 @@ class _LabState extends State<_Lab>{
   }
   Future<void> refresh(int i)async{
     final id=++tickets[i];
+    setState((){pending[i]=true;failed[i]=false;images[i]=null;});
+    Uint8List? bytes;
     try{
-      final b=await bridge.invokeMethod<Uint8List>('inkProof',{...configs[i],'labIndex':i});
-      if(mounted&&id==tickets[i]){
-        setState(()=>images[i]=b);
-        if(b==null)notice(context,'Preview unavailable. Tap the panel to retry.');
-      }
-    }catch(e){if(mounted)notice(context,e);}
+      bytes=await bridge.invokeMethod<Uint8List>('inkProof',{...configs[i],'labIndex':i});
+    }catch(_){/* A failed current request exposes a retry on its own panel. */}
+    if(!mounted||id!=tickets[i])return;
+    setState((){
+      pending[i]=false;failed[i]=bytes==null||bytes.isEmpty;
+      images[i]=failed[i]?null:bytes;
+    });
+  }
+  void selectPanel(int i){
+    setState(()=>active=i);
+    if(!pending[i]&&images[i]==null)refresh(i);
   }
   Future<void> sheet()async{
     if(makingSheet||images.contains(null))return;
@@ -70,7 +79,7 @@ class _LabState extends State<_Lab>{
         Offset norm(Offset p)=>Offset(p.dx/w-.5,p.dy/h-.5);
         return GridView.count(crossAxisCount:2,childAspectRatio:.75,physics:const NeverScrollableScrollPhysics(),
           padding:EdgeInsets.zero,children:[for(int i=0;i<4;i++)GestureDetector(
-            onTap:(){setState(()=>active=i);if(images[i]==null)refresh(i);},
+            onTap:()=>selectPanel(i),
             onDoubleTap:()=>setState((){zoom=zoom==1?1200/(w*MediaQuery.devicePixelRatioOf(context)):1;pan=Offset.zero;}),
             onScaleStart:(s){start=zoom;anchor=(norm(s.localFocalPoint)-pan)/zoom;},
             onScaleUpdate:(s)=>setState((){
@@ -79,11 +88,13 @@ class _LabState extends State<_Lab>{
               pan=Offset(p.dx.clamp(-limit,limit),p.dy.clamp(-limit,limit));
             }),
             child:ClipRect(child:Stack(fit:StackFit.expand,children:[
-              if(images[i]==null)const _LoadingTile()else Transform.translate(offset:Offset(pan.dx*w,pan.dy*h),
+              if(failed[i])Center(child:IconButton(
+                tooltip:tr('Retry preview'),onPressed:()=>selectPanel(i),
+                icon:const Icon(Icons.refresh)))else if(images[i]==null)const _LoadingTile()else Transform.translate(offset:Offset(pan.dx*w,pan.dy*h),
                 child:Transform.scale(scale:zoom,child:Image.memory(images[i]!,fit:BoxFit.fill,filterQuality:FilterQuality.none))),
-              DecoratedBox(decoration:BoxDecoration(border:Border.all(color:active==i?_accentInk:_hairline,width:active==i?3:1))),
-              Align(alignment:Alignment.topLeft,child:CircleAvatar(radius:14,backgroundColor:active==i?_accentInk:Colors.black87,
-                child:Text('ABCD'[i],style:TextStyle(color:active==i?_onAccent:Colors.white)))),
+              IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:active==i?_accentInk:_hairline,width:active==i?3:1)))),
+              IgnorePointer(child:Align(alignment:Alignment.topLeft,child:CircleAvatar(radius:14,backgroundColor:active==i?_accentInk:Colors.black87,
+                child:Text('ABCD'[i],style:TextStyle(color:active==i?_onAccent:Colors.white))))),
             ])))
           ]);
       })))),
