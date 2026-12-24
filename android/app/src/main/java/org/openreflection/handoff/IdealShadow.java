@@ -634,6 +634,8 @@ final class IdealShadow {
         boolean twilight=route==6||route==7;
         if(twilight)route=route==6?2:0;
         int w=FrameTools.width(pixels),h=pixels.length/w;
+        // Only unclaimed ordinary/guarded shadow transports use the mixed-light refinement.
+        if(light&&((route==1&&!guard)||(route==0&&guard))&&!coolNight&&!deepNavy&&!warmBeam&&!warmFabric&&!forestTexture&&!satinMidtone&&!shadedFoliage&&!paleFabric&&!nightFabric&&IdealLight.acceptsMixedSnow(pixels,w,h))return IdealLight.mixedSnowRaster(pixels,ideal,w,h);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];

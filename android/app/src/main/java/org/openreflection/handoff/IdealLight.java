@@ -305,8 +305,70 @@ final class IdealLight {
           &&100L*muted>=25L*n&&100L*muted<=60L*n&&100L*blue>=63L*n&&100L*cyan>=16L*n&&100L*cyan<=45L*n
           &&100L*neutral<8L*n&&100L*gold<5L*n&&100L*red<5L*n&&100L*green<5L*n;
     }
+    /** Muted mixed red/cool lighting with shallow shadows and a small
+     * highlight component. Retain the existing red spectral mapping and
+     * preserve snow, reflections and genuine white glints. */
+    static boolean acceptsMixedSnow(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,deep=0,bright=0,muted=0,blue=0,cyan=0,gold=0,red=0,green=0,neutral=0,cool=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);n++;
+            if(l<65)dark++;if(l<35)deep++;if(l>185)bright++;if(span<38)muted++;if(span<12)neutral++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(r-g>7&&g-b>17&&l>100)gold++;if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+            if(l<100&&b-r>8&&b-g>3)cool++;
+        }}
+        return n>0&&100L*dark>=10L*n&&100L*dark<=48L*n&&100L*deep<10L*n&&200L*bright>=n&&100L*bright<=18L*n
+          &&100L*muted>=45L*n&&100L*muted<=93L*n&&100L*neutral>=5L*n&&100L*neutral<=45L*n&&100L*blue>=2L*n&&100L*blue<=32L*n&&100L*cyan>=n&&100L*cyan<=35L*n
+          &&100L*cool>=10L*n&&100L*red>=8L*n&&100L*red<=45L*n&&100L*gold<10L*n&&100L*green<6L*n;
+    }
+    static float mixedSnowBlueMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((b-r-2)/18f)*ramp((b-g+3)/13f)*ramp((y-33)/22f)*ramp((200-y)/50f);
+    }
+    static int mixedSnowBlueTarget(int t,int c,int[][]pal,float m){
+        float r=c>>16&255,g=c>>8&255,y=Quality.luma(c);
+        // Luminance shoulder and a muted, paper-blue opponent ray.
+        float red=Math.max(0,Math.min(.30f,(r-g+8)/45f)),blue=1-red,ly=86+2*red;
+        float wh=Math.max(0,Math.min(.7f,(y-ly)/138f)),bk=Math.max(0,Math.min(1,(ly-y)/38f));
+        float f=m;int z=0;for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=wh*pal[1][k]+bk*pal[0][k]+(1-wh-bk)*(red*pal[3][k]+blue*pal[4][k]);z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));}
+        return z|0xff000000;
+    }
+    static int mixedSnowProtect(int ink,int c,float[]rgb,int[][]pal,float m,float penalty){
+        if(m<=0)return ink;int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?penalty*m:k==5?.8f*penalty*m:k==1?.45f*penalty*m*ramp((105-y)/45f):k==3?.25f*penalty*m:0);if(d<best){best=d;p=k;}}
+        return p;
+    }
+    static byte[] mixedSnowRaster(int[]pixels,Panel ideal,int w,int h){
+        byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
+        int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
+        for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
+            for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
+                int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0,t=ideal.mapped(target(c));
+                float m=mixedSnowBlueMask(c)*0.75f;
+                if(m>0)t=mixedSnowBlueTarget(t,c,palette,m);
+                for(int k=0;k<3;k++)rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
+                rgb[0]=Math.max(0,Math.min(255,rgb[0]+2f*ramp((yy-8)/22f)*ramp((100-yy)/35f)*(1-m)));key=((int)rgb[0]>>2)<<12|((int)rgb[1]>>2)<<6|((int)rgb[2]>>2);
+                int ink=IdealTone.protectWhite(mixedSnowProtect(ideal.choose(key),c,rgb,palette,m,55000f),yy,rgb,palette,16);
+                float dark=darkDuskCoatMask(c)*ramp(((c&255)-(c>>16&255)+5)/15f);ink=IdealTone.protectWhite(protectDarkDuskCoat(ink,c,rgb,palette,dark),yy,rgb,palette,16);
+                raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
+                int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
+                // Compact transport only where the source is locally smooth.
+                float f=Math.max(0.45f*m,0.35f*dark)*ramp((40-Math.max(g1,g2))/30f);
+                float first=1-.22f*ramp((95-yy)/50f)*(1-m);
+                for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?first:1);}
+                if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=compact[j+2]/4f*f;float[]dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?first:1);}
+            }
+            float[]tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
+        }
+        for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+        return raw;
+    }
     static byte[] raster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels);
+        if(acceptsMixedSnow(pixels,w,pixels.length/w))return mixedSnowRaster(pixels,ideal,w,pixels.length/w);
         if(acceptsSnowDusk(pixels,w,pixels.length/w))return snowDuskRaster(pixels,ideal,w,pixels.length/w);
         if(acceptsCoolLantern(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,false);
         if(acceptsBlueDusk(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,true);
