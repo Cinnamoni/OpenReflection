@@ -1187,6 +1187,40 @@ final class IdealToneCheck {
         q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
         assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
     }
+    private static void checkBlueTwilight(){
+        int w=120,h=160;
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        int[] bands={0xff101a2c,0xff152438,0xff24305a,0xff263c68,0xff30456e,0xff405b86,0xff4762a7,0xff5365a5,0xff2d3b6f,0xff12192b};
+        for(int parent:new int[]{0,2}){
+            int[] src=new int[w*h];
+            int[] colors=bands.clone();
+            if(parent==2){colors[2]=0xff26324b;colors[3]=0xff30405a;}
+            for(int y=0;y<h;y++)Arrays.fill(src,y*w,(y+1)*w,colors[y*10/h]);
+            assert IdealShadow.acceptsBlueTwilight(src,w,0,0,w,h);
+            assert IdealShadow.route(src,w,0,0,w,h)==parent;
+            byte[] old=IdealShadow.raster(src.clone(),ideal,true,parent);
+            byte[] tuned=IdealShadow.raster(src.clone(),ideal,true,parent==2?6:7);
+            int beforeBlue=0,afterBlue=0,beforeStray=0,afterStray=0;
+            for(int i=0;i<src.length;i++){
+                int a=Vision.ink(old,i),b=Vision.ink(tuned,i);
+                if(a==4)beforeBlue++;if(b==4)afterBlue++;
+                if(a==2||a==3||a==5)beforeStray++;
+                if(b==2||b==3||b==5)afterStray++;
+                if(Quality.luma(src[i])<64)assert b!=1;
+            }
+            assert afterBlue>beforeBlue&&afterStray<beforeStray;
+            Look q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(src,0,0,w,h,bank);
+            assert Arrays.equals(tuned,q.renderColor(src.clone(),bank,Studio.PAPER));
+            q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+            assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+            for(int color:new int[]{0xff104e54,0xff34b5b8,0xffeaca80,0xffeeefef,0xff202020,0xff452532}){
+                int[] neg=src.clone();Arrays.fill(neg,color);
+                assert !IdealShadow.acceptsBlueTwilight(neg,w,0,0,w,h);
+                assert IdealShadow.blueTwilightMask(color)==0;
+            }
+        }
+    }
     private static void checkCoolFabric(){
         int w=120,h=160;int[] src=new int[w*h];
         int[] bands={0xff45556b,0xff445268,0xff6e9eb0,0xffc7ae47,0xffbd5c43,0xffc96b49,0xffbca59d,0xffe7ded8,0xff9fa8b3,0xff817075};
@@ -1395,6 +1429,7 @@ final class IdealToneCheck {
         checkForestTexture();
         checkCoolFabric();
         checkSatinMidtone();
+        checkBlueTwilight();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }

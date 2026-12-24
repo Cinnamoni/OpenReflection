@@ -447,6 +447,63 @@ final class IdealShadow {
         }
         return chosen;
     }
+    /** Predominantly blue twilight with dim but structured midtones.
+     * Bright, predominantly cyan/teal, violet and warm scenes stay on
+     * their existing calibrated routes. */
+    static boolean acceptsBlueTwilight(int[]src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,deep=0,bright=0,blue=0,cyan=0,cool=0,violet=0,gold=0,red=0,green=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+                if(l<65)dark++;if(l<35)deep++;if(l>185)bright++;
+                if(b-r>20&&b-g>12&&l>35)blue++;
+                if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+                if(l<100&&b-r>8&&b-g>3)cool++;
+                if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
+                if(r-g>7&&g-b>17&&l>100)gold++;
+                if(r-g>32&&r-b>35&&l>48)red++;
+                if(g-r>8&&g-b>12&&l>40)green++;
+            }
+        }
+        return n>0&&100L*dark>=45L*n&&100L*deep>=15L*n&&100L*deep<=55L*n&&100L*bright<=4L*n
+            &&100L*blue>=50L*n&&100L*cyan>=25L*n&&100L*cyan<=65L*n&&100L*cool>=55L*n&&100L*violet<=8L*n
+            &&100L*gold<2L*n&&100L*red<4L*n&&100L*green<6L*n;
+    }
+    // Require blue dominance over the cyan axis, feathering at the
+    // luminance and hue boundaries to preserve warm fabric and true black.
+    static float blueTwilightMask(int c){
+         int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+         return ramp((b-r-5)/20f)*ramp((b-g-2)/14f)*ramp((130-y)/30f)*ramp((y-5)/18f)*ramp((b-g-1.4f*Math.max(0,g-r))/15f);
+    }
+
+    /** Project onto the simulated black-to-blue pigment axis, preserve a
+     * small rising blue floor in deep shades, and allow a gradual white
+     * shoulder only in brighter source-blue regions. Convert the resulting
+     * proportions to Ideal spectral coordinates without changing its LUT. */
+    static int blueTwilightTarget(int t,int c,int[][]pal,float m){
+       int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+       float f=0.95f*m;
+       float a=Math.max(0,Math.min(1,(16f*(r-48)+40f*(g-48)+80f*(b-48))/8256f*0.95f));
+       a=Math.max(a,0.5f*ramp((y-12)/40f));
+       float white=Math.max(0,Math.min(.3f,(y-80f)/160f));
+       int l=t>>16&255,u=t>>8&255,z=t&255;
+       return Ultra.rgb(Render.clip(Math.round(l+((1-white)*(pal[0][0]+a*(pal[4][0]-pal[0][0]))+white*pal[1][0]-l)*f)),
+          Render.clip(Math.round(u+((1-white)*(pal[0][1]+a*(pal[4][1]-pal[0][1]))+white*pal[1][1]-u)*f)),
+          Render.clip(Math.round(z+((1-white)*(pal[0][2]+a*(pal[4][2]-pal[0][2]))+white*pal[1][2]-z)*f)));
+    }
+    static int protectBlueTwilight(int ink,int c,float[]rgb,int[][]pal,float m){
+        int y=Quality.luma(c);
+        if(ink==1&&y<64)ink=IdealTone.protectWhite(ink,y,rgb,pal,16);
+        if(m<=0||ink==0||ink==4)return ink;
+        float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){
+            if(k==1&&y<64)continue;
+            float d=distance(rgb,pal[k])+(k==1?45000f*m*ramp((100-y)/30f):k==2?90000f*m:k==3?90000f*.6f*m:k==5?90000f*.8f*m:0);
+            if(d<best){best=d;p=k;}
+        }
+        return p;
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){return raster(pixels,ideal,light,route,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard){return raster(pixels,ideal,light,route,guard,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight){return raster(pixels,ideal,light,route,guard,coolNight,false);}
@@ -455,6 +512,9 @@ final class IdealShadow {
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,forestTexture,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone){
+        // Keep the selected parent transport for other materials in the scene.
+        boolean twilight=route==6||route==7;
+        if(twilight)route=route==6?2:0;
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -473,6 +533,8 @@ final class IdealShadow {
                 float m=warmBeam?coolNightMask(c)*(.30f+.20f*2):deepNavy?deepNavyMask(c):coolNight?coolNightMask(c):0;
                 if(warmBeam)target=warmBeamTarget(target,c,palette,m);
                 else if(coolNight||deepNavy)target=coolNightTarget(target,c,palette,m,deepNavy);
+                float blueNight=twilight?blueTwilightMask(c):0;
+                if(blueNight>0){target=blueTwilightTarget(target,c,palette,blueNight);lift*=1-blueNight;}
                 float satin=0;
                 if(satinMidtone){
                     int g1=x>0&&x<w-1?Cartoon.distance(pixels[i-1],pixels[i+1]):0;
@@ -490,6 +552,7 @@ final class IdealShadow {
                 else if(guard)ink=protectStrayInk(ink,c,rgb,palette);
                 else if(route==3||route==4||route==5)ink=IdealTone.protectWhite(ink,yy,rgb,palette,4);
                 if(satin>0)ink=protectSatinInk(ink,rgb,palette,satin);
+                if(twilight)ink=protectBlueTwilight(ink,c,rgb,palette,blueNight);
                 if(!satinMidtone)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float first=route==0?1:1-(route==5?.28f:.22f)*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;
@@ -498,7 +561,7 @@ final class IdealShadow {
                 else if(guard)other*=1-.08f*f;
                 if(coolNight||deepNavy||warmBeam)other*=1-.12f*m;
                 other*=1-.025f*satin;
-                float compact=(.20f+.10f)*satin;
+                float compact=Math.max((.20f+.10f)*satin,.45f*blueNight);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
