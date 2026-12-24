@@ -113,6 +113,26 @@ final class IdealToneCheck {
         assert IdealLight.duskVioletMask(0xff9646a5)>0;
         assert IdealLight.duskVioletMask(0xff142d7d)==0;
     }
+    private static void checkSnowDusk(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<2)return Ultra.rgb(19+d,23+d,38+d);
+                if(band<4)return Ultra.rgb(30+d,40+d,75+d);
+                if(band<6)return Ultra.rgb(170+d,205+d,239+d);
+                if(band<12)return Ultra.rgb(84+d,118+d,165+d);
+                return Ultra.rgb(100+d,106+d,137+d);
+            });
+            assert IdealLight.acceptsSnowDusk(src,w,h):"muted blue twilight";
+            for(int i=0;i<src.length;i++)if(Quality.luma(src[i])<95)src[i]=0xffe0e0e0;
+            assert !IdealLight.acceptsSnowDusk(src,w,h):"high-key negative";
+        }
+        assert IdealLight.snowDuskMask(0xff405080)>0;
+        assert IdealLight.snowDuskMask(0xffeabc50)==0;
+        assert IdealLight.snowDuskMask(0xff08080f)==0;
+        assert IdealLight.darkDuskCoatMask(0xff202630)>0;
+        assert IdealLight.darkDuskCoatMask(0xffeabc50)==0;
+    }
     private static void checkRoseGem(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
             int h=w*4/3;
@@ -1853,6 +1873,7 @@ final class IdealToneCheck {
         checkCoolCloth();
         checkPainterlyCool();
         checkRoseGem();
+        checkSnowDusk();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }

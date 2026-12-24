@@ -232,8 +232,82 @@ final class IdealLight {
         }}
         return 100L*flat>=25L*n;
     }
+    /** Continuous calibrated blue/red/white ray for cool dusk material.
+     * Restrict opposing warm pigments while retaining the shadow shoulder. */
+    static float snowDuskMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((b-r-5)/25f)*ramp((b-g+3)/22f)*ramp((y-16)/28f)*ramp((250-y)/35f);
+    }
+    static int snowDuskTarget(int t,int c,int[][]pal,float m){
+        float y=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;
+        float h=Math.max(-.6f,Math.min(2.5f,(r-g)/Math.max(1,b-g)));
+        float red=Math.max(0,Math.min(.40f,(24+40*h)/(136+40*h))),blue=1-red,ly=86f+2f*red;
+        float wh=Math.max(0,Math.min(1,(y-ly)/138f)),bk=Math.max(0,Math.min(1,(ly-y)/38f));
+        float f=m;int z=0;for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=wh*pal[1][k]+bk*pal[0][k]+(1-wh-bk)*(red*pal[3][k]+blue*pal[4][k]);z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));}
+        return z|0xff000000;
+    }
+    static int protectSnowDusk(int ink,int c,float[]rgb,int[][]pal,float m,float violet,float penalty){
+        if(m<=0&&violet<=0)return ink;int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?penalty*Math.max(m,violet):k==5?penalty*.7f*Math.max(m,violet):k==0?penalty*.3f*m*ramp((y-90)/60f):k==1?penalty*.45f*m*ramp((115-y)/45f):0);if(d<best){best=d;p=k;}}
+        return p;
+    }
+    /** Dark cool and near-neutral textile shading: strongly suppress
+     * conspicuous yellow/green/white excursions above the paper floor. */
+    static float darkDuskCoatMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        float nearNeutral=ramp((22-Cartoon.spread(r,g,b))/18f);
+        float cool=ramp((b-r+7)/17f)*ramp((g-r+8)/17f);
+        return Math.max(nearNeutral,cool)*ramp((90-y)/35f);
+    }
+    static int protectDarkDuskCoat(int ink,int c,float[]rgb,int[][]pal,float m){
+        if(m<=0||(ink!=2&&ink!=5&&ink!=1))return ink;int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?250000*m:k==5?250000*.4f*m:k==1?250000*.5f*m:k==3?250000*.05f*m:0);if(d<best){best=d;p=k;}}
+        return p;
+    }
+    static byte[] snowDuskRaster(int[]pixels,Panel ideal,int w,int h){
+        byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
+        int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
+        for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
+            for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
+                int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0,t=ideal.mapped(target(c));
+                float m=snowDuskMask(c)*1f,warm=lanternWarmMask(c),violet=duskVioletMask(c);
+                if(m>0)t=snowDuskTarget(t,c,palette,m);if(violet>0)t=duskVioletTarget(t,c,palette,violet*.55f);
+                if(warm>0)t=lanternWarmTarget(t,c,palette,warm);
+                float glint=warmGlintMask(c);if(glint>0)t=warmGlintTarget(t,c,palette,glint);if(glint>warm)warm=glint;
+                for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));key=(key<<6)|((int)rgb[k]>>2);}
+                int ink=IdealTone.protectWhite(protectSnowDusk(ideal.choose(key),c,rgb,palette,m,violet,60000f),yy,rgb,palette,16);
+                float dark=darkDuskCoatMask(c);ink=IdealTone.protectWhite(protectDarkDuskCoat(ink,c,rgb,palette,dark),yy,rgb,palette,16);
+                raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
+                int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
+                float f=Math.max(0.65f*Math.max(m,violet),0.6f*dark)*ramp((35-Math.max(g1,g2))/30f);
+                for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
+                if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=compact[j+2]/4f*f;float[]dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
+            }
+            float[]tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
+        }
+        for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+        return raw;
+    }
+    /** Blue-dominant low-key scenes with a moderate muted component.
+     * Exclude nearly black, high-key, warm and cyan-dominant artwork. */
+    static boolean acceptsSnowDusk(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,deep=0,bright=0,muted=0,blue=0,cyan=0,gold=0,red=0,green=0,neutral=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);n++;
+            if(l<65)dark++;if(l<35)deep++;if(l>185)bright++;if(span<38)muted++;if(span<12)neutral++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(r-g>7&&g-b>17&&l>100)gold++;if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+        }}
+        return n>0&&100L*dark>=8L*n&&100L*dark<=32L*n&&200L*deep>=n&&100L*deep<=20L*n&&100L*bright>=2L*n&&100L*bright<=20L*n
+          &&100L*muted>=25L*n&&100L*muted<=60L*n&&100L*blue>=63L*n&&100L*cyan>=16L*n&&100L*cyan<=45L*n
+          &&100L*neutral<8L*n&&100L*gold<5L*n&&100L*red<5L*n&&100L*green<5L*n;
+    }
     static byte[] raster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels);
+        if(acceptsSnowDusk(pixels,w,pixels.length/w))return snowDuskRaster(pixels,ideal,w,pixels.length/w);
         if(acceptsCoolLantern(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,false);
         if(acceptsBlueDusk(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,true);
         if(IdealBrightMixed.acceptsSnowCloth(pixels,w,pixels.length/w))return IdealBrightMixed.rasterSnowCloth(pixels,ideal);

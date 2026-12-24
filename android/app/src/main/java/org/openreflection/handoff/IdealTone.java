@@ -150,6 +150,7 @@ final class IdealTone {
     }
     static byte[] raster(int[] source,Panel ideal,int scene){return raster(source,ideal,scene,false);}
     static byte[] raster(int[] source,Panel ideal,int scene,boolean saturatedBlue){
+        if(scene==256&&!saturatedBlue){int w=FrameTools.width(source);if(IdealLight.acceptsSnowDusk(source,w,source.length/w))return IdealLight.snowDuskRaster(source,ideal,w,source.length/w);}
         if(scene<=0)return ideal.raster(source,100,0);
         int lift=scene&255,cyan=scene>>>8,guard=Math.max(lift,cyan);
         int w=FrameTools.width(source),h=source.length/w;
