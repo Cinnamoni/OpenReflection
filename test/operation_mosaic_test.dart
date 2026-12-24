@@ -42,6 +42,57 @@ void main() {
     expect(app.MosaicPlan.flip(99, 634), 1);
   });
 
+  test('Fine Auto mosaic contains 100 × 100 unique cells in radial packets', () {
+    final cells = app.CrystalGrid.cells;
+    expect(app.CrystalGrid.side, 100);
+    expect(cells.length, 10000);
+    expect(cells.toSet().length, 10000);
+    expect(cells.take(4).toSet(), {4949,4950,5049,5050});
+    expect(cells.skip(9996).toSet(), {0,99,9900,9999});
+    for (final progress in [0, 1, 30, 99, 100]) {
+      expect(app.CrystalGrid.count(progress), progress * 100);
+    }
+    for (var packet = 0; packet < 100; packet++) {
+      expect(cells.skip(packet * 100).take(100),
+          contains(app.CrystalGrid.destination(packet)));
+    }
+    const frame = Rect.fromLTWH(0, 0, 300, 400);
+    expect(app.CrystalGrid.tile(frame, 0), const Rect.fromLTWH(0, 0, 3, 4));
+    expect(app.CrystalGrid.tile(frame, 9999), const Rect.fromLTWH(297, 396, 3, 4));
+    expect(app.CrystalGrid.flip(0, 155), closeTo(.875, 1e-9));
+    expect(app.CrystalGrid.flip(9999, 324), 0);
+    expect(app.CrystalGrid.flip(9999, app.MosaicPlan.flipEnd), 1);
+  });
+
+  testWidgets('Dense crystal atlas paints the individual fine cells',
+      (tester) async {
+    const shot = ValueKey('fine-grid-pixels');
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: Center(
+      child: RepaintBoundary(key: shot, child: SizedBox(width: 300, height: 400,
+        child: Stack(fit: StackFit.expand, children: [
+          const ColoredBox(color: Color(0xff507080)),
+          app.OperationFrameEffect(percent: 99, complete: false,
+            lightweight: false, onFinish: () {}),
+        ]))),
+    ))));
+    await pumpMotion(tester, 1100);
+    expect(painter<app.MosaicTilePainter>(tester).crystals, 9900);
+    final rgba = await pixels(tester, shot);
+    expect(rgba.length, 300 * 400 * 4);
+    // A single horizontal scan across the true artwork resolves far more
+    // boundaries than the old ten coarse cells, not merely a changed count.
+    var changes = 0;
+    for (var x = 6; x < 295; x++) {
+      final k = (199 * 300 + x) * 4;
+      final difference = (rgba[k] - rgba[k - 4]).abs() +
+          (rgba[k + 1] - rgba[k - 3]).abs() +
+          (rgba[k + 2] - rgba[k - 2]).abs();
+      if (difference > 8) changes++;
+    }
+    expect(changes, greaterThan(120));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('Auto eases toward confirmed progress and retargets without jumping',
       (tester) async {
     late StateSetter update;
@@ -160,6 +211,7 @@ void main() {
         reason: 'The painted flight moves');
     await pumpMotion(tester, 115);
     expect(tiles.tiles, 1);
+    expect(tiles.crystals, 100);
     expect(flight.flying, 0);
   });
 
@@ -273,12 +325,14 @@ void main() {
         inInclusiveRange(1, 4));
     await pumpMotion(tester, 1050);
     expect(tiles.tiles, 99);
+    expect(tiles.crystals, 9900);
     expect(tiles.revealMillis, lessThan(0));
     expect(finished, 0);
     update(() => complete = true);
     await tester.pump();
     await pumpMotion(tester, 670);
     expect(tiles.tiles, 100);
+    expect(tiles.crystals, 10000);
     expect(tiles.revealMillis, inExclusiveRange(0, app.MosaicPlan.flipEnd));
     await pumpMotion(tester, 2500);
     expect(finished, 1);
