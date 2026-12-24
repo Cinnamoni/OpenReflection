@@ -87,7 +87,9 @@ final class SkipperHybrid {
         boolean vividWarm=sageScene==SageScene.VIVID_WARM||sageScene==SageScene.VIVID_WARM_CHARCOAL;
         if(sageScene==SageScene.VIVID_WARM_CHARCOAL)sageScene=SageScene.AMBER_CHARCOAL;
         else if(sageScene==SageScene.VIVID_WARM)sageScene=SageScene.NONE;
-        boolean brightSageMaterial=sageScene==SageScene.BRIGHT_SAGE_MATERIAL;
+        boolean forestTeal=sageScene==SageScene.FOREST_TEAL_MIST;
+        boolean forestMist=forestTeal||sageScene==SageScene.FOREST_MOSS_MIST;
+        boolean brightSageMaterial=forestMist||sageScene==SageScene.BRIGHT_SAGE_MATERIAL;
         boolean darkBlueAccent=sageScene==SageScene.DARK_BLUE_ACCENT;
         boolean cyanSkyCity=sageScene==SageScene.CYAN_SKY_CITY;
         boolean warmGoldEnsemble=sageScene==SageScene.WARM_GOLD_ENSEMBLE;
@@ -170,6 +172,7 @@ final class SkipperHybrid {
                 if(coolVioletGreen)mapped[i]=retainVioletDaylightBlush(source[i],mapped[i],strength);
                 if(vividWarm)mapped[i]=vividWarmTarget(source[i],mapped[i],strength);
                 if(brightSageMaterial)retainSageTarget(source[i],originalTarget,mapped,i);
+                if(forestMist&&builtInSkipper)mapped[i]=forestMistTarget(source[i],mapped[i],strength,forestTeal);
                 if(warmGoldEnsemble)retainMixedLightTarget(source[i],originalTarget,mapped,i);
                 if(magentaNight)correctMagentaNight(source,mapped,i,strength);
                 if(highKeyMixed)mapped[i]=retainHighKeyTarget(source[i],originalTarget,mapped[i]);
@@ -393,6 +396,20 @@ final class SkipperHybrid {
         if(violetPaper&&builtInSkipper)VioletPaperInk.apply(source,pixels,raw,w,strength,protect);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
+    }
+
+    /** Keep yellow-green moss and cyan shadows separate, and lower
+     * the olive cast in diffuse cool highlights. Feather by source hue and
+     * luminance; genuine dark pigment, warm earth and white are protected. */
+    static int forestMistTarget(int c,int t,int strength,boolean strongTeal){
+        int r=c>>16&255,g=c>>8&255,b=c&255,R=t>>16&255,G=t>>8&255,B=t&255;
+        float y=Quality.luma(c),span=Cartoon.spread(r,g,b),power=(strongTeal?.4f:.25f)*strength/100f;
+        float teal=(strongTeal?2.6f:1f)*ramp((g-r-4)/18f)*ramp((b-r-4)/18f)*ramp((y-12)/20f)*ramp((155-y)/35f);
+        float moss=ramp((g-r-4)/18f)*ramp((g-b-7)/25f)*ramp((y-55)/30f)*ramp((225-y)/25f);
+        float fog=ramp((g-r-1)/12f)*ramp((65-span)/30f)*ramp((y-125)/30f)*ramp((244-y)/20f);
+        return Ultra.rgb(Render.clip(Math.round(R-power*(12*teal+10*moss+4*fog))),
+            Render.clip(Math.round(G+power*(3*teal+5*moss+3*fog))),
+            Render.clip(Math.round(B+power*(5*teal+2*moss+4*fog))));
     }
 
     /** Preserve cyan reflection hue while retaining the shared mixed-light
