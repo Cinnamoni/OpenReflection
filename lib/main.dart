@@ -1027,11 +1027,22 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   bool comparingInk=false;
   Future<void> compareInk()async{
-    if(!ready||comparingInk)return;
+    if(!ready||!editing||comparingInk)return;
     final names=(catalog['Color'] as List).cast<String>();
-    final ticket=generation;
-    final chosen=await openPage<int>(context,ColourComparison(names:names,settings:{...values}));
-    if(mounted&&ticket==generation&&chosen!=null&&chosen!=values['Color'])change({'Color':chosen});
+    final ticket=generation,id=project;
+    setState(()=>comparingInk=true);
+    try{
+      final chosen=await openPage<int>(context,ColourComparison(names:names,settings:{...values}),waitForExit:true);
+      if(!mounted||!editing||project!=id||chosen==null)return;
+      // Both comparison proofs depict the opening recipe. Auto can finish
+      // behind the route; ask for a fresh choice rather than silently losing
+      // the selection or applying a table based on an obsolete preview.
+      if(ticket!=generation){
+        notice(context,tr('The photo changed. Choose an option again.'));
+        return;
+      }
+      if(chosen!=values['Color'])change({'Color':chosen});
+    }finally{if(mounted)setState(()=>comparingInk=false);}
   }
   Future<void> mixer()async{
     final id=project;
