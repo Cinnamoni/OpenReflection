@@ -120,6 +120,14 @@ final class IdealFestive {
         return Ultra.rgb(Render.clip(Math.round(l+3f*gold)),Render.clip(Math.round(u+(palette[2][1]-u)*f)),
             Render.clip(Math.round(z+(palette[2][2]-z)*f)));
     }
+    /** Penalize dark and cool pigment together: suppressing only blue
+     * would substitute conspicuous black specks in warm light midtones. */
+    private static int warmChoose(int pick,float[] rgb,int[][]pal,float m){
+          if(pick!=0&&pick!=4&&pick!=5)return pick;
+          float best=Float.MAX_VALUE;int ink=pick;
+          for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==0?7000f*m:k==4?5000f*m:k==5?5000f*.7f*m:0);if(d<best){best=d;ink=k;}}
+          return ink;
+    }
     static byte[] raster(int[] pixels,Panel ideal,int route,int festive){
         return raster(pixels,ideal,route,festive,false);
     }
@@ -140,17 +148,26 @@ final class IdealFestive {
                 int t=target(base,c,palette[4][1],palette[4][2],festive);
                 if(pastel)t=pastelTarget(t,c,palette);
                 if(richGold)t=richGoldTarget(t,c,palette);
+                // Local warm tone correction only on the rich-gold route.
+                // The mask excludes true gold, saturated cool colors and darks.
+                float warm=richGold?IdealWarmToneInk.mask(c):0;if(warm>0){
+                    t=IdealWarmToneInk.target(t,c,palette,warm);
+                    t=Ultra.rgb(Render.clip(Math.round((t>>16&255)+warm)),t>>8&255,t&255);
+                }
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 int ink=IdealTone.protectWhite(ideal.choose(key),yy,rgb,palette,16);
+                if(warm>0)ink=warmChoose(ink,rgb,palette,warm);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);
                 if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
                 float blend=.4f*Math.max(redMask(c),cyanMask(c));
                 if(pastel)blend=Math.max(blend,.45f*Math.max(roseMask(c),blueMask(c)));
+                // Retain compact fine-grained transport on gradual warm fills.
+                blend=Math.max(blend,.75f*warm);
                 blend*=ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];

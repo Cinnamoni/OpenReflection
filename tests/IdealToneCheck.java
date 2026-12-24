@@ -1083,6 +1083,29 @@ final class IdealToneCheck {
         int c=0xffeca546,t=ideal.mapped(IdealLight.target(c));
         assert IdealFestive.richGoldMask(c)>0;
         assert IdealFestive.richGoldTarget(t,c,palette)!=t;
+        assert IdealWarmToneInk.mask(c)==0;
+        // Warm gradient: the rich-festive refinement should reduce conspicuous dark and cool
+        // pigment without affecting neutral, cool or high-saturation controls.
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int l=y*65/h+141;
+            pixels[y*w+x]=Ultra.rgb(l+31,l,l-13);
+        }
+        byte[] base=IdealFestive.raster(pixels.clone(),ideal,2,21,false,false);
+        byte[] tuned=IdealFestive.raster(pixels.clone(),ideal,2,21,false,true);
+        int baseDark=0,tunedDark=0,baseSpecks=0,tunedSpecks=0;
+        for(int i=0;i<pixels.length;i++){
+            int a=Vision.ink(base,i),b=Vision.ink(tuned,i);
+            if(a==0)baseDark++;
+            if(b==0)tunedDark++;
+            if(a==0||a==4||a==5)baseSpecks++;
+            if(b==0||b==4||b==5)tunedSpecks++;
+        }
+        assert baseDark>0&&tunedDark<baseDark&&tunedSpecks<baseSpecks;
+        for(int control:new int[]{0xff202226,0xff808080,0xffffffff,0xff659abc,0xffd23435}){
+            Arrays.fill(pixels,control);
+            assert Arrays.equals(IdealFestive.raster(pixels.clone(),ideal,2,21,false,false),
+                IdealFestive.raster(pixels.clone(),ideal,2,21,false,true));
+        }
     }
     private static void checkSaturatedBlue(){
         int w=120,h=120;int[] pixels=new int[w*h];
