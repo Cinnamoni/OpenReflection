@@ -11,15 +11,24 @@ import java.nio.ByteOrder;
 final class Skipper {
     static final String NAME="Skipper";
     static final int ID=40;
+    static final int IDEAL=41, REFINED=42;
+    private static final class IdealHolder {
+        static final Panel TABLE=load("ideal.bin",CameraLut.INTERPOLATE|CameraLut.EXACT);
+    }
+    private static final class RefinedHolder {
+        static final Panel TABLE=load("refined.bin",CameraLut.FLAGS);
+    }
+    static Panel ideal(){return IdealHolder.TABLE;}
+    static Panel refined(){return RefinedHolder.TABLE;}
     private static final class Holder {
-        static final Panel TABLE=load();
+        static final Panel TABLE=load("skipper.bin",CameraLut.FLAGS);
     }
     static Panel table(){return Holder.TABLE;}
 
-    private static Panel load(){
+    private static Panel load(String resource,int flags){
         // Java resources are packaged alongside the Android classes. The
         // same resource is used by the desktop regression tests.
-        try(InputStream in=Skipper.class.getResourceAsStream("skipper.bin")){
+        try(InputStream in=Skipper.class.getResourceAsStream(resource)){
             if(in==null)throw new IOException("Missing bundled Skipper colour table");
             byte[] data=new byte[CameraLut.SIZE];
             new DataInputStream(in).readFully(data);
@@ -28,11 +37,11 @@ final class Skipper {
             if(header.getInt()!=0x31344945||header.getInt()!=1||header.getInt()!=6||
                 header.getInt()!=18||header.getInt()!=3*CameraLut.CELLS||
                 header.getInt()!=CameraLut.CELLS||header.getInt()!=CameraLut.MAGIC||
-                header.getInt()!=CameraLut.FLAGS)
+                header.getInt()!=flags)
                 throw new IOException("Invalid Skipper LUT header");
             return CameraLut.imported(data);
         }catch(IOException|IllegalArgumentException e){
-            throw new IllegalStateException("Cannot load bundled Skipper colour table",e);
+            throw new IllegalStateException("Cannot load "+resource,e);
         }
     }
 }

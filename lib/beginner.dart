@@ -1,6 +1,8 @@
 part of 'main.dart';
 
 const _colourGuides={
+  'Ideal':'Experimental optical model. Uses full Floyd–Steinberg diffusion in colour. Bypassed for Manga and PC-98.',
+  'Skipper Refined':'Experimental shadow and gamut calibration. Uses full Floyd–Steinberg diffusion in colour.',
   'My Frame':'Personal camera measurements. Change measurements in Settings.',
   'Skipper':'Independent Skipper camera calibration with smoother gradients and preserved midtone detail.',
   'Skin Natural':'Soften red and yellow casts while preserving skin detail.',
