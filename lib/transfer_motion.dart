@@ -573,9 +573,16 @@ class _ReviewState extends State<Review>
   Widget dockContent() {
     final content = attempted
         ? status()
-        : widget.summary ??
-            Text(tr('Final render ready'),
-                style: Theme.of(context).textTheme.titleMedium);
+        : ExcludeFocus(
+            excluding: sharing,
+            child: AbsorbPointer(
+              // Like Back and Send, the editable summary must wait until
+              // native share preparation has completed.
+              absorbing: sharing,
+              child: widget.summary ??
+                  Text(tr('Final render ready'),
+                      style: Theme.of(context).textTheme.titleMedium),
+            ));
     // Only fade in the new compact status; never crossfade overlapping text,
     // move the artwork, or animate the layout itself.
     return _OperationFade(key: ValueKey(phase), animate: animate,
