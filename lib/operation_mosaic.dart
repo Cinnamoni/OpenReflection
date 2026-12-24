@@ -2,8 +2,17 @@ part of 'main.dart';
 
 /// One cell per displayed percent. Native completion alone unlocks cell 100.
 abstract final class MosaicPlan {
-  static final cells = List<int>.unmodifiable(
-      List.generate(100, (i) => i)..shuffle(math.Random(0x51f7)));
+  // A crystal grows from the centre outwards. A deterministic angular
+  // tie-break avoids a mechanical row-by-row fill within each ring.
+  static final cells = List<int>.unmodifiable(List.generate(100, (i) => i)
+    ..sort((a, b) {
+      double radius(int i) => math.pow(i % 10 - 4.5, 2).toDouble() +
+          math.pow(i ~/ 10 - 4.5, 2).toDouble();
+      final ring = radius(a).compareTo(radius(b));
+      if (ring != 0) return ring;
+      double angle(int i) => math.atan2(i ~/ 10 - 4.5, i % 10 - 4.5);
+      return angle(a).compareTo(angle(b));
+    }));
   static int count(double percent, {required bool complete}) =>
       (percent + 1e-9).floor().clamp(0, complete ? 100 : 99).toInt();
 
@@ -16,7 +25,7 @@ abstract final class MosaicPlan {
         frame.top + frame.height * (y + 1) / 10);
   }
 
-  // A diagonal wave, with a short overlap between neighbouring flips.
+  // A diagonal crystal reveal, overlapping neighbouring facets.
   static double flip(int cell, double ms) {
     final t = ((ms - (cell % 10 + cell ~/ 10) * 18) / 310)
         .clamp(0.0, 1.0).toDouble();
@@ -220,7 +229,7 @@ class _MosaicScene extends ChangeNotifier {
     for (var i = target; i < next; i++) {
       carriers[i] = (i - target + 1) % group == 0 || i + 1 == next;
       // Reports only queue landings. Even a single percent gets a full
-      // visible approach, and later batches never jump a butterfly ahead.
+      // visible approach, and later batches never jump a spark ahead.
       starts[i] = i == 0 ? elapsed : math.max(elapsed, starts[i - 1] + spacing);
     }
     if (next > target) target = next;
@@ -249,64 +258,66 @@ class MosaicTilePainter extends CustomPainter {
   MosaicTilePainter._(this.scene) : super(repaint: scene.faces);
   int get tiles => scene.landed;
   double get revealMillis => scene.reveal;
-  static const paper = Color(0xba1d2335);
-  static const glint = Color(0xffedf5ff);
-  // Sample the startup artwork at ten columns, keeping its pigment palette.
+  static const paper = Color(0x86182030);
+  static const glint = Color(0xfff4f5ff);
+  // Opal colours echo the startup crystals but use a softer glass finish.
   static final inks = List<Color>.generate(100, (cell) {
     final x = ((cell % 10 + .5) * .8).floor();
     return Color.lerp(_CrystalFlight._tileColours[(cell ~/ 10) * 8 + x],
-        glint, .26)!.withAlpha(190);
+        const Color(0xffd8e6f9), .46)!;
   });
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty || scene.reveal >= MosaicPlan.flipEnd) return;
     final frame = Offset.zero & size;
-    final pen = Paint()..isAntiAlias = false;
+    final pen = Paint();
     if (scene.reveal < 0) canvas.drawRect(frame, pen..color = paper);
     for (var i = 0; i < scene.landed; i++) {
       final cell = MosaicPlan.cells[i];
       final rect = MosaicPlan.tile(frame, cell);
       final t = MosaicPlan.flip(cell, scene.reveal);
       if (t == 1) continue;
+      final opacity = 1 - t;
       if (scene.reveal >= 0) {
-        // Open the reverse face directly onto the live texture or Image.
-        // No GPU readback, extra image decode or 100 separate image widgets.
-        final angle = math.pi * t;
-        final width = math.cos(angle);
-        if (width < 0) {
-          final gap = rect.width * (1 + width) / 2;
-          pen.color = paper;
-          canvas.drawRect(
-              Rect.fromLTRB(rect.left, rect.top, rect.left + gap, rect.bottom),
-              pen);
-          canvas.drawRect(
-              Rect.fromLTRB(
-                  rect.right - gap, rect.top, rect.right, rect.bottom),
-              pen);
-          canvas.drawRect(rect,
-              pen..color = Colors.black.withAlpha((145 * (1 + width)).round()));
-          continue;
-        }
-        canvas.drawRect(rect, pen..color = paper);
-        canvas.save();
-        canvas.translate(rect.center.dx, rect.center.dy);
-        canvas.transform((Matrix4.identity()
-              ..setEntry(3, 2, .18 / rect.width)
-              ..rotateY(angle))
-            .storage);
-        final face = rect.shift(-rect.center).deflate(.55);
-        canvas.drawRect(
-            face,
-            pen
-              ..color = Color.lerp(
-                  inks[cell], const Color(0xffeadbff), .45 * math.sin(angle))!);
-        canvas.restore();
-      } else {
-        final face = rect.deflate(.55);
-        canvas.drawRect(face, pen..color = inks[cell]);
-        canvas.drawRect(Rect.fromLTWH(face.left, face.top, face.width, .8),
-            pen..color = const Color(0x28ffffff));
+        canvas.drawRect(rect, pen..color = paper.withAlpha(
+            (paper.alpha * opacity).round()));
+      }
+      final inset = math.min(1.2, rect.shortestSide * .06);
+      final base = rect.deflate(inset);
+      // Each facet recedes like a little glass shutter, exposing the actual
+      // final image beneath it; no additional image sampling or readback.
+      final face = Rect.fromCenter(center: base.center,
+          width: base.width * (1 - .48 * t),
+          height: base.height * (1 - .25 * t));
+      final round = RRect.fromRectAndRadius(face,
+          Radius.circular(math.min(3, face.shortestSide * .16)));
+      final ink = inks[cell];
+      final top = Color.lerp(ink, glint, .28)!;
+      final bottom = Color.lerp(ink, const Color(0xff465376), .25)!;
+      final solid = ink.withAlpha((190 * opacity).round());
+      final fill = Paint()..color = solid;
+      if (!scene.lightweight && !highContrast) {
+        fill.shader = ui.Gradient.linear(face.topLeft, face.bottomRight,
+            [top.withAlpha((205 * opacity).round()),
+             bottom.withAlpha((170 * opacity).round())]);
+      }
+      canvas.drawRRect(round, fill);
+      final rimAlpha = ((highContrast ? 230 : 125) * opacity).round();
+      canvas.drawRRect(round.deflate(.45), Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = highContrast ? 1.1 : .75
+        ..color = glint.withAlpha(rimAlpha));
+      if (!scene.lightweight && !highContrast) {
+        // A single diagonal facet gives the material a tangible bevel.
+        final flash = .14 + .20 * math.sin(math.pi * t);
+        final bevel = Path()
+          ..moveTo(face.left + face.width * .18, face.top + face.height * .12)
+          ..lineTo(face.right - face.width * .10, face.top + face.height * .12)
+          ..lineTo(face.left + face.width * .18, face.top + face.height * .63)
+          ..close();
+        canvas.drawPath(bevel, pen..color = glint.withAlpha(
+            (255 * flash * opacity).round()));
       }
     }
   }
@@ -371,8 +382,8 @@ class MosaicFlightPainter extends CustomPainter {
         fly(canvas, size, destination, unit, i, t, false);
       }
     } else {
-      // Departures start inside the frame. Only the portion beyond its
-      // silhouette is visible, including partially occluded wing tips.
+      // Departing sparks scatter from behind the completed artwork.
+      // Only the portion beyond the silhouette is visible.
       canvas.save();
       canvas.clipRect(frame.inflate(3), clipOp: ui.ClipOp.difference);
       for (var i = 0; i < (scene.lightweight ? 4 : 7); i++) {
@@ -413,34 +424,70 @@ class MosaicFlightPainter extends CustomPainter {
     canvas.restore();
   }
 
+  static const sparkColours = [
+    Color(0xffc3b4ff), Color(0xff94e4f4), Color(0xffffd6ab),
+    Color(0xffbcdbff), Color(0xffffc4ec),
+  ];
+
   void fly(Canvas canvas, Size size, Offset target, double unit, int i,
       double t, bool leaving) {
-    final plan = StartupMosaicTimeline.planAt(
-        i % (StartupMosaicTimeline.pixelCount - 1) + 1);
-    final angle = plan.angle + (leaving ? math.pi : 0);
+    // Tiny orbiting comets use a golden-angle spread rather than the
+    // startup butterflies' flight path. Each eases into a confirmed tile,
+    // leaving a short, fading trail of refracted light.
+    final angle = i * 2.3999632297 + (leaving ? math.pi : .25);
     final dir = Offset.fromDirection(angle);
-    final normal = Offset(-dir.dy, dir.dx);
     final dx = dir.dx > 0 ? size.width - target.dx : target.dx;
     final dy = dir.dy > 0 ? size.height - target.dy : target.dy;
-    final distance = math.min(dx / dir.dx.abs(), dy / dir.dy.abs()) + unit * 2;
-    final outside = target + dir * distance;
-    final a = target + (dir * .27 + normal * plan.bendA) * distance;
-    final b = target + (dir * .72 + normal * plan.bendB) * distance;
-    // Arrivals decelerate to a gentle stop at the tile; departures still
-    // accelerate out of the frame after a successful reveal.
-    final u = leaving ? t * (.6 + .4 * t) : (1 - t) * (1 - t);
-    final tangent = _CrystalFlight._tangent(target, a, b, outside, u);
-    final point = _CrystalFlight._curve(target, a, b, outside, u) +
-        normal *
-            (unit * .22 * math.sin(3 * math.pi * t) * math.sin(math.pi * t));
-    final fold = StartupMosaicTimeline.wingFoldAt(scene.elapsed, plan.hz,
-        phase: plan.phase, amplitude: plan.amplitude);
-    final width = unit *
-        math.max(1.25, plan.size * 1.65) *
-        (leaving ? 1.0 : 1 - math.pow(t, 5).toDouble());
-    _CrystalFlight._butterfly(canvas, point, width,
-        tangent.direction + (leaving ? math.pi / 2 : -math.pi / 2), fold,
-        bias: .1 * math.sin(plan.phase + scene.elapsed * .02));
+    final edge = math.min(dx / math.max(.001, dir.dx.abs()),
+        dy / math.max(.001, dir.dy.abs()));
+    final distance = leaving ? edge + unit * 2 :
+        math.min(edge + unit, unit * (4.6 + (i % 3) * .8));
+    final turn = i.isEven ? 1.0 : -1.0;
+    Offset pointAt(double time) {
+      final u = time.clamp(0.0, 1.0).toDouble();
+      final radial = leaving ? u * u : (1 - u) * (1 - u);
+      final arc = turn * (leaving ? .25 * u : .95 * (1 - u)) *
+          math.sin(math.pi * u);
+      return target + Offset.fromDirection(angle + arc, distance * radial);
+    }
+
+    final point = pointAt(t);
+    final tailCount = scene.lightweight ? 3 : 5;
+    final hue = sparkColours[(i * 3 + i ~/ 5) % sparkColours.length];
+    final fade = (leaving ? 1 - t : 1 - math.pow(t, 7)).clamp(0.0, 1.0).toDouble();
+    final radius = unit * (.24 + .06 * math.sin(scene.elapsed * .018 + i));
+    final pen = Paint();
+    for (var j = tailCount; j >= 1; j--) {
+      final age = j * .065;
+      if (t < age) continue;
+      final strength = (1 - j / (tailCount + 1)) * fade;
+      canvas.drawCircle(pointAt(t - age), radius * (.40 + strength * .45),
+          pen..color = hue.withAlpha((150 * strength).round()));
+    }
+    if (!scene.lightweight && !highContrast) {
+      canvas.drawCircle(point, radius * 2.4,
+          pen..color = hue.withAlpha((31 * fade).round()));
+      canvas.drawCircle(point, radius * 1.50,
+          pen..color = hue.withAlpha((69 * fade).round()));
+    }
+    // A crisp four-point crystal with small twinkle, not a butterfly.
+    canvas.save();
+    canvas.translate(point.dx, point.dy);
+    canvas.rotate(angle + math.pi * t);
+    final star = Path()
+      ..moveTo(0, -radius * 1.65)
+      ..lineTo(radius * .34, -radius * .38)
+      ..lineTo(radius * 1.28, 0)
+      ..lineTo(radius * .34, radius * .38)
+      ..lineTo(0, radius * 1.65)
+      ..lineTo(-radius * .34, radius * .38)
+      ..lineTo(-radius * 1.28, 0)
+      ..lineTo(-radius * .34, -radius * .38)
+      ..close();
+    canvas.drawPath(star, pen..color = hue.withAlpha((235 * fade).round()));
+    canvas.drawCircle(Offset.zero, radius * .36,
+        pen..color = Colors.white.withAlpha((255 * fade).round()));
+    canvas.restore();
   }
 
   @override
