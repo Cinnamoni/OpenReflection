@@ -1140,6 +1140,35 @@ final class IdealToneCheck {
         assert IdealWaterShadowInk.mask(0xff203044)>IdealWaterShadowInk.mask(0xff32522c);
         assert IdealWaterShadowInk.mask(0xffffffff)==0;
     }
+    private static void checkWarmFabricInk(){
+        int w=120,h=160;int[] pixels=new int[w*h];
+        int[] bands={0xff201b19,0xff211f21,0xff333035,0xff373336,0xff4b3930,0xff843b27,0xffa64b30,0xffbb947f,0xffcaa696,0xfff1e3d9};
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int c=bands[y*10/h];
+            if(y>=32&&y<80&&((x+y)&1)==0)c=0xff51382e;
+            pixels[y*w+x]=c;
+        }
+        assert IdealShadow.acceptsWarmFabric(pixels,w,0,0,w,h);
+        int[] outside=pixels.clone();Arrays.fill(outside,0xff3455a3);
+        assert !IdealShadow.acceptsWarmFabric(outside,w,0,0,w,h);
+        Arrays.fill(outside,0xffe6a83a);
+        assert !IdealShadow.acceptsWarmFabric(outside,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int[][] palette=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        for(int ink=0;ink<6;ink++){
+            float[] rgb={palette[ink][0],palette[ink][1],palette[ink][2]};
+            assert IdealShadow.protectWarmFabric(ink,0xffffffff,rgb,palette)==ink;
+        }
+        float[] yellow={palette[2][0],palette[2][1],palette[2][2]};
+        assert IdealShadow.protectWarmFabric(2,0xffd9a234,yellow,palette)==2;
+        float[] mixed={(palette[2][0]+palette[0][0])*.5f,(palette[2][1]+palette[0][1])*.5f,(palette[2][2]+palette[0][2])*.5f};
+        assert IdealShadow.protectWarmFabric(2,0xff263344,mixed,palette)!=2;
+        int slot=SpectraLooks.slot(Skipper.IDEAL);Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        Look q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(pixels,0,0,w,h,bank);
+        byte[] tuned=q.renderColor(pixels.clone(),bank,Studio.PAPER);
+        byte[] expected=IdealShadow.raster(pixels.clone(),ideal,true,1,false,false,false,false,true);
+        assert Arrays.equals(tuned,expected):"warm fabric route";
+    }
     private static void checkWarmToneInk(){
         int w=120,h=120;int[] pixels=new int[w*h];
         int[] bands={0xffe3cabc,0xffe3cabc,0xffd6bcb4,0xffbf9c94,0xffb9a3a1,0xffd9d6d6,0xffadadad,0xff938e90,0xff53636c,0xff45454b};
@@ -1254,6 +1283,7 @@ final class IdealToneCheck {
         checkWarmBeamInk();
         checkSunlitDay();
         checkWaterShadowInk();
+        checkWarmFabricInk();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
