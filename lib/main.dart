@@ -956,10 +956,18 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         textAlign:TextAlign.center)));
 
   Future<void> pin()async{
-    final bytes=reference==null?await snapshot():null;
-    if(mounted)setState((){
-      reference=bytes;referenceSettings=bytes==null?null:{...values};split=.5;
-    });
+    if(!ready||!editing)return;
+    if(reference!=null){
+      setState((){reference=null;referenceSettings=null;split=.5;});
+      saveProject();
+      return;
+    }
+    final ticket=generation,id=project;
+    final settings={...values};
+    final bytes=await snapshot();
+    if(!mounted||!editing||!ready||ticket!=generation||id!=project||reference!=null)return;
+    if(bytes==null||bytes.isEmpty){notice(context,tr('Preview unavailable'));return;}
+    setState((){reference=bytes;referenceSettings=settings;split=.5;});
     saveProject();
   }
   String describe(Map<String,num> v){
@@ -968,17 +976,29 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     return [optionName('Profile',name,proEdit),optionName('Color',catalog['Color'][v['Color']],proEdit),
       optionName('Dither',dither,proEdit)].join(' · ');
   }
+  bool comparingReference=false;
   Future<void> compare()async{
-    final a=reference,settings=referenceSettings,b=await snapshot();
-    if(!mounted||a==null||settings==null||b==null)return;
-    final choice=await openPage<int>(context,_ProofPair(a,b,describe(settings),describe(values)));
-    if(!mounted||choice==null)return;
-    setState((){
-      reference=choice==2?b:null;
-      referenceSettings=choice==2?{...values}:null;
-      split=.5;
-    });
-    if(choice!=1){change(settings);}else{saveProject();}
+    if(!ready||!editing||comparingReference)return;
+    final a=reference,settings=referenceSettings;
+    if(a==null||settings==null)return;
+    final ticket=generation,id=project,current={...values};
+    bool valid()=>mounted&&editing&&ready&&generation==ticket&&project==id&&
+        identical(reference,a)&&identical(referenceSettings,settings);
+    setState(()=>comparingReference=true);
+    try{
+      final b=await snapshot();
+      if(!valid())return;
+      if(b==null||b.isEmpty){notice(context,tr('Preview unavailable'));return;}
+      final choice=await openPage<int>(context,_ProofPair(a,b,describe(settings),describe(current)));
+      if(!valid()||choice==null)return;
+      setState((){
+        reference=choice==2?b:null;
+        referenceSettings=choice==2?current:null;
+        split=.5;
+      });
+      if(choice!=1)change(settings);
+      saveProject();
+    }finally{if(mounted)setState(()=>comparingReference=false);}
   }
   bool comparingInk=false;
   Future<void> compareInk()async{
@@ -1335,7 +1355,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 const CircleAvatar(radius:16,backgroundColor:accent,child:Icon(Icons.swap_horiz,color:Colors.black)),
               ]))),
             Positioned(top:6,right:6,child:FilledButton.tonalIcon(
-              onPressed:ready?compare:null,icon:const Icon(Icons.fullscreen_outlined),label:const Text('A/B'))),
+              onPressed:ready&&!comparingReference?compare:null,icon:const Icon(Icons.fullscreen_outlined),label:const Text('A/B'))),
           ],
           if(editing&&hasTexture)Positioned(top:5,left:5,child:Tooltip(message:tr('Hold for original'),
             triggerMode:TooltipTriggerMode.manual,child:Listener(
