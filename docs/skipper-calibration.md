@@ -1233,3 +1233,28 @@ improve Lab 9.14 to 5.37 and contrast 0.80 to 0.96.
 The other three unique user illustrations remain byte-identical.
 Values are simulated on estimated reflective palette anchors,
 not physical display measurements.
+
+### Luminous cyan and azure material
+
+For otherwise unclassified light scenes with a large cyan/azure
+population and little dark pigment or saturated red, use calibrated
+mixed-pigment diffusion instead of the default green screen. Pale
+neutral material with cyan is routed through the rose-light target
+to retain subtle skin and paper luminance. Chromatic water, flowers
+and strongly rose/cyan high-key illumination retain the independent
+teal target. Existing specialized sky, foliage and dark routes
+retain precedence.
+
+Six independent native simulations improve mean fidelity 61.38 to
+67.70 (Official + vendor 65.01), and mean smoothness 70.21 to
+70.65 (Official 69.77); protected dark paper-white falls 23 to 0.
+For the cyan museum illustration, cyan population mean hue error
+drops 16.74 to 8.08 degrees (Official 10.21), coarse luminance
+residual 6.39 to 4.38 (Official 4.71), and warm skin Lab error
+9.54 to 7.31 (Official 11.25). Cyan chroma remains limited by
+the achievable panel palette; the full cyan Lab error increases
+slightly relative to the previous bluer approximation while
+luminance and hue improve. Underwater artwork has slightly lower
+aggregate smoothness in one case, but markedly lower coarse
+residual and improved hue, so fine grain is preferred. No
+external palette data or imagery is added.

@@ -532,7 +532,20 @@ final class SageScene {
             if(brightWarmPinkMaterial())return SPECTRAL_GOLD;
             if(subduedRoseMaterial())return PASTEL_ROSE;
             if(redRimDarkMaterial())return LAVENDER_BLOOM;
+            if(brightCyanMaterial())
+                return paleNeutral*100L>=40L*total&&(nightBright*100L<60L*total||litRose*100L<4L*total)
+                    ?PASTEL_ROSE:TEAL_STARFIELD;
             return NONE;
+        }
+        // Broad luminous cyan/azure material: calibrated mixed-pigment
+        // diffusion restores cyan instead of the default blue/green screen.
+        // Separate pale neutral material from chromatic water and high-key
+        // rose/cyan light, and retain previously specialised scenes.
+        private boolean brightCyanMaterial(){
+            return spectralCyan*100L>=48L*total&&spectralBlue*100L>=38L*total&&
+                cyanSea*100L>=25L*total&&prismCyan*100L>=33L*total&&
+                nightDark*100L<6L*total&&nightBright*100L>=30L*total&&
+                forestGreenMid*100L<5L*total&&red*100L<5L*total;
         }
         // Dark surfaces lit by red rims need fine diffusion and neutral
         // shadow separation rather than the ordinary dark-area screen.
