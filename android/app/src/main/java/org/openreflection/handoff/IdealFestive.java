@@ -128,6 +128,42 @@ final class IdealFestive {
           for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==0?7000f*m:k==4?5000f*m:k==5?5000f*.7f*m:0);if(d<best){best=d;ink=k;}}
           return ink;
     }
+    /** Warm-bright scenes with a distinct cyan accent family. This gate
+     * leaves the established pastel and predominantly cool routes intact. */
+    static boolean acceptsFestiveCyan(int[] src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,cyan=0,red=0,gold=0,green=0,blue=0,brightCyan=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(g-r>20&&b-r>20&&l>125&&l<246)brightCyan++;
+            if(r-g>32&&r-b>35&&l>48)red++;if(r-g>7&&g-b>17&&l>100)gold++;if(g-r>8&&g-b>12&&l>40)green++;
+            if(l<100&&b-r>8&&b-g>3)blue++;
+        }}
+        return n>0&&100L*dark>=3L*n&&100L*dark<=12L*n&&100L*bright>=30L*n&&100L*bright<=52L*n&&100L*muted>=30L*n&&100L*muted<=60L*n&&200L*brightCyan>=7L*n&&100L*cyan>=4L*n&&100L*cyan<=14L*n&&100L*red>=22L*n&&100L*gold>=20L*n&&100L*green<5L*n&&100L*blue>=n&&100L*blue<=7L*n;
+    }
+    /** Blend the calibrated target toward a paper-white/blue/green mix.
+     * Keep source luminance rather than replacing cyan with dark specks. */
+    static int festiveCyanTarget(int t,int c,int[][] pal,float m){
+        float y=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;
+        float ratio=Math.max(0,Math.min(3,(g-r)/Math.max(1,b-r)));
+        float green=Math.max(0,Math.min(.65f,(64*ratio-24)/(40+56*ratio))),blue=1-green;
+        float ly=86+14*green,wh=Math.max(0,Math.min(1,(y-ly)/(224-ly)));
+        // Taper toward the original target for saturated cyan so fine grain
+        // does not come at the cost of stronger cyan highlights.
+        float f=0.5f*m*(1-0.5f*ramp((Cartoon.spread((int)r,(int)g,(int)b)-65)/80f));int z=0;
+        for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=wh*pal[1][k]+(1-wh)*(blue*pal[4][k]+green*pal[5][k]);z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));}
+        return z|0xff000000;
+    }
+    static int protectFestiveCyan(int pick,int c,float[] rgb,int[][]pal,float m){
+        int chosen=pick;float best=Float.MAX_VALUE;
+        for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?65000*m:k==3?50000*m:k==0?20000*m:0);if(d<best){best=d;chosen=k;}}
+        return chosen;
+    }
+    static float festiveCyanMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-r-14)/25f)*ramp((b-r-14)/25f)*ramp((y-100)/36f)*ramp((250-y)/25f);
+    }
     static byte[] raster(int[] pixels,Panel ideal,int route,int festive){
         return raster(pixels,ideal,route,festive,false);
     }
@@ -136,6 +172,7 @@ final class IdealFestive {
     static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel,boolean richGold,boolean warmViolet){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         boolean tealScene=route==4&&IdealGold.warmTealScene(pixels,w,h);
+        boolean cyanDetailScene=!pastel&&acceptsFestiveCyan(pixels,w,h);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];
@@ -163,6 +200,8 @@ final class IdealFestive {
                 if(formalSkin>0)t=IdealWarmToneInk.target(t,c,palette,formalSkin);
                 float teal=tealScene?IdealGold.warmTealMask(c):0;
                 if(teal>0)t=IdealGold.warmTealTarget(t,c,palette,teal);
+                float cyanDetail=cyanDetailScene?festiveCyanMask(c):0;
+                if(cyanDetail>0)t=festiveCyanTarget(t,c,palette,cyanDetail);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
@@ -174,6 +213,7 @@ final class IdealFestive {
                 // Re-apply the guard after the local pigment cost.
                 if(warmViolet)ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);
                 if(teal>0)ink=IdealTone.protectWhite(IdealGold.protectWarmTeal(ink,c,rgb,palette,teal),yy,rgb,palette,16);
+                if(cyanDetail>0)ink=IdealTone.protectWhite(protectFestiveCyan(ink,c,rgb,palette,cyanDetail),yy,rgb,palette,16);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);
@@ -183,7 +223,7 @@ final class IdealFestive {
                 // Retain compact fine-grained transport on gradual warm fills.
                 blend=Math.max(blend,.75f*warm);
                 blend=Math.max(blend,0.85f*metal);blend=Math.max(blend,.65f*formalSkin);
-                blend=Math.max(blend,0.3f*teal);
+                blend=Math.max(blend,0.3f*teal);blend=Math.max(blend,0.4f*cyanDetail);
                 blend*=ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];

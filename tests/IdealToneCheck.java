@@ -113,6 +113,31 @@ final class IdealToneCheck {
         assert IdealLight.duskVioletMask(0xff9646a5)>0;
         assert IdealLight.duskVioletMask(0xff142d7d)==0;
     }
+    private static void checkFestiveCyan(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band==0)return Ultra.rgb(30+d,40+d,65+d);
+                if(band==1)return Ultra.rgb(60+d,45+d,40+d);
+                if(band<4)return Ultra.rgb(70+d,155+d,190+d);
+                if(band<11)return Ultra.rgb(225+d,228+d,234+d);
+                if(band<16)return Ultra.rgb(185+d,125+d,80+d);
+                return Ultra.rgb(185+d,155+d,135+d);
+            });
+            assert IdealFestive.acceptsFestiveCyan(src,w,h):"warm bright scene with cyan accents";
+            int[] darkCyan=src.clone();
+            for(int i=0;i<src.length;i++)if(IdealFestive.festiveCyanMask(src[i])>.2f){
+                darkCyan[i]=0xff2a646b;
+                src[i]=0xffaaaaaa;
+            }
+            assert !IdealFestive.acceptsFestiveCyan(darkCyan,w,h):"dark cyan negative";
+            assert !IdealFestive.acceptsFestiveCyan(src,w,h):"no cyan negative";
+        }
+        assert IdealFestive.festiveCyanMask(0xff469bbe)>0;
+        assert IdealFestive.festiveCyanMask(0xffb97d50)==0;
+        assert IdealFestive.festiveCyanMask(0xffe1e4ea)==0;
+        assert IdealFestive.festiveCyanMask(0xff203040)==0;
+    }
     private static void checkSnowCloth(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
             int h=w*4/3;
@@ -1761,6 +1786,7 @@ final class IdealToneCheck {
         checkFormalRoseViolet();
         checkBlueDusk();
         checkSnowCloth();
+        checkFestiveCyan();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
