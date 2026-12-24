@@ -120,6 +120,23 @@ final class IdealToneCheck {
             assert before>after:"shadow grain must improve";
         }
     }
+    private static void checkGoldenHue(){
+        for(int w:new int[]{120,150,300,600,1200}){
+            int h=w*4/3;int[] art=new int[w*h];
+            for(int c:new int[]{0xff000000,0xffffffff,0xffa8b750,0xff4f86aa,0xffaa5966}){
+                Arrays.fill(art,c);assert IdealGold.route(art,w,0,0,w,h)==0;
+            }
+            Arrays.fill(art,0xfff3d580);
+            assert IdealGold.route(art,w,0,0,w,h)>0;
+        }
+        int m=Ultra.rgb(160,145,150),yellowY=255,yellowZ=70;
+        for(int c:new int[]{0xff000000,0xffffffff,0xffa8b750,0xff4f86aa,0xffaa5966})
+            assert IdealGold.target(m,c,6,yellowY,yellowZ)==m;
+        int c=0xfff3d580,t=IdealGold.target(m,c,6,yellowY,yellowZ);
+        assert (t>>8&255)>(m>>8&255)&&(t>>8&255)<=yellowY;
+        assert (t&255)<(m&255)&&(t&255)>=yellowZ;
+        assert (t>>16&255)>=(m>>16&255);
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -166,6 +183,7 @@ final class IdealToneCheck {
         assert Arrays.equals(shadow>0?IdealShadow.raster(control.clone(),ideal,base,shadow):base?IdealLight.raster(control.clone(),ideal):ideal.raster(control.clone(),100,0),q.renderColor(control.clone(),bank,Studio.PAPER));
         checkBaseLight();
         checkShadowTransport();
+        checkGoldenHue();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
