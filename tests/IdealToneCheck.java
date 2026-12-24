@@ -1255,6 +1255,34 @@ final class IdealToneCheck {
         for(int c:new int[]{0xff000000,0xffffffff,0xffe5c7ae,0xffdc6250})
             assert IdealNeutralPigment.brightCoolMask(c)==0;
     }
+    private static void checkPaleFabric(){
+        int w=120,h=160;int[] src=new int[w*h];
+        int[] bands={0xff252c32,0xff292335,0xff45301e,0xffad9ab9,0xff9590ad,
+            0xffcfbed7,0xffece8ec,0xffdcd5e2,0xffe7b6a0,0xffb3a897};
+        for(int y=0;y<h;y++)Arrays.fill(src,y*w,(y+1)*w,bands[y*10/h]);
+        assert IdealShadow.acceptsPaleFabric(src,w,0,0,w,h);
+        assert IdealShadow.paleFabricMask(0xff9590ad,0)>0.7f;
+        assert IdealShadow.paleFabricMask(0xff9590ad,42)==0;
+        assert IdealShadow.paleFabricMask(0xffe7b6a0,0)==0;
+        assert IdealShadow.paleFabricMask(0xff252c32,0)==0;
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        for(boolean forest:new boolean[]{false,true}){
+            byte[] old=IdealShadow.raster(src.clone(),ideal,true,1,false,false,false,false,false,forest);
+            byte[] tuned=IdealShadow.raster(src.clone(),ideal,true,1,false,false,false,false,false,forest,false,false,true);
+            int before=0,after=0;
+            for(int i=0;i<src.length;i++){
+                if(Quality.luma(src[i])<64)assert Vision.ink(tuned,i)!=1;
+                if(IdealShadow.paleFabricMask(src[i],0)>.6f){if(Vision.ink(old,i)==0)before++;if(Vision.ink(tuned,i)==0)after++;}
+            }
+            assert after<before:"pale fabric black ink";
+        }
+        Look q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+        for(int color:new int[]{0xff000000,0xfff1e8dd,0xff9590ad,0xffc5bdc0,0xffe7b6a0}){
+            Arrays.fill(src,color);assert !IdealShadow.acceptsPaleFabric(src,w,0,0,w,h);
+        }
+    }
     private static void checkShadedFoliage(){
         int w=120,h=160;int[] src=new int[w*h];
         int[] bands={0xff20272d,0xff303438,0xff453a29,0xff59462b,0xff5e8648,
@@ -1543,6 +1571,7 @@ final class IdealToneCheck {
         checkBrightNeutralPigment();
         checkWarmVioletMaterial();
         checkShadedFoliage();
+        checkPaleFabric();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }

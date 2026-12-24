@@ -571,6 +571,54 @@ final class IdealShadow {
         }
         return IdealTone.protectWhite(ink,y,rgb,pal,16);
     }
+    // Smooth, low-chroma cool fabric and pale violet folds in mixed-light scenes.
+    static boolean acceptsPaleFabric(int[]src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,pale=0,violet=0,skin=0,cyan=0,blue=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+                if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+                if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
+                if(l>95&&l<236&&r-g>=7&&r-g<=50&&g-b>=-5&&g-b<=38)skin++;
+                if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+                if(b-r>20&&b-g>12&&l>35)blue++;
+                if(l>=125&&l<230&&b-r>=-4&&b-g>=3&&r-g<=27&&Cartoon.spread(r,g,b)<50)pale++;
+            }
+        }
+        return n>0&&100L*dark>=15L*n&&100L*dark<=55L*n&&100L*bright>=10L*n&&100L*bright<=55L*n
+            &&100L*muted>=55L*n&&100L*muted<90L*n&&100L*pale>=5L*n
+            &&100L*violet>=3L*n&&100L*skin>=6L*n&&100L*cyan<=22L*n&&100L*blue<=25L*n;
+    }
+    static float paleFabricMask(int c,int edge){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((y-82)/36f)*ramp((242-y)/20f)*ramp((b-r+7)/12f)*ramp((b-g+2)/9f)
+            *ramp((35-(r-g))/15f)*ramp((65-Cartoon.spread(r,g,b))/30f)*ramp((38-edge)/30f);
+    }
+    // Project light lavender toward a bounded white/red/blue mixture in Ideal coordinates.
+    static int paleFabricTarget(int t,int c,int[][]pal,float m){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        float black=0.05f*ramp((120-y)/38f);
+        float rr=(r-black*48)/(1-black)-64,gg=(g-black*48)/(1-black)-88,bb=(b-black*48)/(1-black)-128;
+        float red=Math.max(0,.00545211f*rr-.00288292f*gg-.00500271f*bb);
+        float white=Math.max(0,.0021307f*rr+.00301132f*gg+.00259947f*bb);
+        float norm=Math.max(1,red+white);red/=norm;white/=norm;float blue=1-red-white;
+        float f=0.45f*m;
+        int z=0;for(int k=0;k<3;k++){
+            float t0=t>>(16-8*k)&255,p=black*pal[0][k]+(1-black)*(red*pal[3][k]+white*pal[1][k]+blue*pal[4][k]);
+            z=(z<<8)|Render.clip(Math.round(t0+(p-t0)*f));
+        }return z|0xff000000;
+    }
+    static int protectPaleFabric(int ink,int c,float[]rgb,int[][]pal,float m){
+        if(m<=0||ink==1||ink==4)return ink;
+        int y=Quality.luma(c);
+        float bk=75000f*m*ramp((y-90)/32f),stray=12000f*m;
+        float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){
+            float d=distance(rgb,pal[k])+(k==0?bk:(k==2||k==5)?stray:k==3?stray*.12f:0);
+            if(d<best){best=d;p=k;}
+        }return p;
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){return raster(pixels,ideal,light,route,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard){return raster(pixels,ideal,light,route,guard,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight){return raster(pixels,ideal,light,route,guard,coolNight,false);}
@@ -579,7 +627,8 @@ final class IdealShadow {
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,forestTexture,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,forestTexture,satinMidtone,false);}
-    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone,boolean shadedFoliage){
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone,boolean shadedFoliage){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,forestTexture,satinMidtone,shadedFoliage,false);}
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone,boolean shadedFoliage,boolean paleFabric){
         // Keep the selected parent transport for other materials in the scene.
         boolean twilight=route==6||route==7;
         if(twilight)route=route==6?2:0;
@@ -605,6 +654,13 @@ final class IdealShadow {
                 if(blueNight>0){target=blueTwilightTarget(target,c,palette,blueNight);lift*=1-blueNight;}
                 float leaf=shadedFoliage?shadedLeafMask(c):0,rust=shadedFoliage?shadedRustMask(c):0;
                 if(leaf>0)target=shadedLeafTarget(target,c,palette,leaf);if(rust>0)target=shadedRustTarget(target,c,palette,rust);
+                float pale=0;
+                if(paleFabric){
+                    int g1=x>0&&x<w-1?Cartoon.distance(pixels[i-1],pixels[i+1]):0;
+                    int g2=y>0&&y<h-1?Cartoon.distance(pixels[i-w],pixels[i+w]):0;
+                    pale=paleFabricMask(c,Math.max(g1,g2));
+                    if(pale>0)target=paleFabricTarget(target,c,palette,pale);
+                }
                 float satin=0;
                 if(satinMidtone){
                     int g1=x>0&&x<w-1?Cartoon.distance(pixels[i-1],pixels[i+1]):0;
@@ -624,7 +680,8 @@ final class IdealShadow {
                 if(satin>0)ink=protectSatinInk(ink,rgb,palette,satin);
                 if(twilight)ink=protectBlueTwilight(ink,c,rgb,palette,blueNight);
                 if(shadedFoliage)ink=protectShadedFoliage(ink,c,rgb,palette,leaf,rust);
-                if(!satinMidtone)pixels[i]=Photo.palette[ink];
+                if(paleFabric){ink=protectPaleFabric(ink,c,rgb,palette,pale);ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);}
+                if(!satinMidtone&&!paleFabric)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float first=route==0?1:1-(route==5?.28f:.22f)*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;
                 if(forestTexture)other*=1-(.02f+.025f)*f;
@@ -632,7 +689,7 @@ final class IdealShadow {
                 else if(guard)other*=1-.08f*f;
                 if(coolNight||deepNavy||warmBeam)other*=1-.12f*m;
                 other*=1-.025f*satin;
-                float compact=Math.max((.20f+.10f)*satin,.45f*blueNight);
+                float compact=Math.max(Math.max((.20f+.10f)*satin,.45f*blueNight),0.15f*pale);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
@@ -649,7 +706,7 @@ final class IdealShadow {
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
         }
-        if(satinMidtone)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+        if(satinMidtone||paleFabric)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
 }
