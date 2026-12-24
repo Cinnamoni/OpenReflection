@@ -75,6 +75,13 @@ final class SkipperHybrid {
         return raster(source,panel,mode,strength,cutoff,dualNeon,builtInSkipper,diffusedLight,sageScene,false);
     }
     static byte[] raster(int[] source,Panel panel,int mode,int strength,int cutoff,boolean dualNeon,boolean builtInSkipper,boolean diffusedLight,int sageScene,boolean allowSageHair){
+        boolean darkVioletRelief=sageScene==SageScene.DARK_VIOLET_RELIEF;
+        boolean violetPaper=sageScene==SageScene.VIOLET_PAPER||sageScene==SageScene.LOW_VIOLET_PAPER;
+        boolean cyanNeutralLight=sageScene==SageScene.CYAN_NEUTRAL_LIGHT;
+        if(darkVioletRelief)sageScene=SageScene.LAVENDER_BLOOM;
+        if(sageScene==SageScene.VIOLET_PAPER)sageScene=SageScene.MUTED_NEUTRAL;
+        if(sageScene==SageScene.LOW_VIOLET_PAPER)sageScene=SageScene.LOW_KEY_VIOLET;
+        if(cyanNeutralLight)sageScene=SageScene.TEAL_STARFIELD;
         boolean highKeyMixed=sageScene==SageScene.HIGH_KEY_MIXED;
         if(highKeyMixed)sageScene=SageScene.DUAL_LIGHT_ROOM;
         boolean vividWarm=sageScene==SageScene.VIVID_WARM||sageScene==SageScene.VIVID_WARM_CHARCOAL;
@@ -153,6 +160,8 @@ final class SkipperHybrid {
                 mapped[i]=panel.linearCameraTarget(source[i]);
                 int originalTarget=brightSageMaterial||warmGoldEnsemble||highKeyMixed?mapped[i]:0;
                 sceneTargets.apply(i);
+                if(darkVioletRelief)mapped[i]=violetShadowRelief(source,i,w,h,mapped[i],strength);
+                if(cyanNeutralLight)mapped[i]=cyanMidtoneLight(source[i],mapped[i],strength);
                 if(coolVioletGreen)mapped[i]=retainVioletDaylightBlush(source[i],mapped[i],strength);
                 if(vividWarm)mapped[i]=vividWarmTarget(source[i],mapped[i],strength);
                 if(brightSageMaterial)retainSageTarget(source[i],originalTarget,mapped,i);
@@ -366,6 +375,7 @@ final class SkipperHybrid {
             SageHairInk.apply(source,pixels,raw,w,strength);
         if(warmSage){WarmSageDarkInk.apply(source,pixels,raw,w,strength);WarmSageDarkInk.guard(source,pixels,raw,w);}
         if(magentaGlow)DualNeon.applyRichMagenta(source,pixels,raw,w,strength,panel);
+        if(violetPaper&&builtInSkipper)VioletPaperInk.apply(source,pixels,raw,w,strength,protect);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
     }
@@ -469,6 +479,32 @@ final class SkipperHybrid {
         return Ultra.rgb(Render.clip(Math.round(R+.45f*d)),Render.clip(Math.round(G-d)),Render.clip(Math.round(B-.25f*d)));
     }
 
+    // Preserve the local shadow slope around the calibrated black floor.
+    // This affects only dim muted material and avoids lifting the darkest
+    // points into a uniform gray. The four-neighbour relief retains seams.
+    static int violetShadowRelief(int[] source,int i,int w,int h,int t,int strength){
+        int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,R=t>>16&255,G=t>>8&255,B=t&255;
+        float y=Quality.luma(c),span=Cartoon.spread(r,g,b);
+        float m=ramp((y-5)/12f)*ramp((110-y)/30f)*ramp((75-span)/35f)*strength/100f;
+        if(m<=0)return t;
+        int x=i%w,yy=i/w,step=Math.max(1,w/400);
+        float detail=0;if(x>=step&&x+step<w&&yy>=step&&yy+step<h){
+            float average=(Quality.luma(source[i-step])+Quality.luma(source[i+step])+Quality.luma(source[i-w*step])+Quality.luma(source[i+w*step]))*.25f;
+            detail=Math.max(-15,Math.min(15,y-average));
+        }
+        float d=(.4f*(y-55)+.7f*detail)*m;
+        return Ultra.rgb(Render.clip(Math.round(R+d)),Render.clip(Math.round(G+d)),Render.clip(Math.round(B+d)));
+    }
+    // Cyan-lit midtones and restrained neutral light should not be
+    // automatically warmed back to daylight. Feather out the deep
+    // shadows, strong saturation and bright glints.
+    static int cyanMidtoneLight(int c,int t,int strength){
+        int r=c>>16&255,g=c>>8&255,b=c&255,R=t>>16&255,G=t>>8&255,B=t&255;
+        float y=Quality.luma(c),span=Cartoon.spread(r,g,b),p=strength/100f;
+        float cy=12*ramp((g-r-2)/12f)*ramp((b-r-1)/12f)*ramp((y-62)/35f)*ramp((206-y)/38f)*ramp((60-span)/30f)*p;
+        float nl=6*ramp((12-span)/9f)*ramp((y-100)/30f)*ramp((200-y)/30f)*p;
+        return Ultra.rgb(Render.clip(Math.round(R-.30f*cy+nl)),Render.clip(Math.round(G+.65f*cy+nl)),Render.clip(Math.round(B+.9f*cy+nl)));
+    }
     private SkipperHybrid(){}
     /** Per-frame immutable mapping context; no allocations inside the pixel loop.
      * Separate small scene methods allow the runtime to compile the actual

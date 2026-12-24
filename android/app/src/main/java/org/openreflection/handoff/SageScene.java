@@ -4,7 +4,7 @@ package org.openreflection.handoff;
  * lamplight, a cool charcoal portrait, bright pastel illustrations,
  * and scenes with both warm and cool pigments under mixed illumination. */
 final class SageScene {
-    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43,GOLDEN_SHADOW=44,SPECTRAL_GOLD=45,COOL_LOW_KEY=46,MUTED_NEUTRAL=47,LUMINOUS_GOLD=48,LOW_KEY_VIOLET=49,PASTEL_ROSE=50,COOL_SPECTRAL=51,WARM_GOLD=52,MAGENTA_NIGHT=53,MAGENTA_GLOW=54,MUTED_SAGE_MATERIAL=55,TEAL_WARM_MATERIAL=56,GOLD_SAGE_MATERIAL=57,BRIGHT_SAGE_MATERIAL=58,WARM_NEUTRAL_MATERIAL=59,DARK_BLUE_ACCENT=60,CYAN_SKY_CITY=61,WARM_GOLD_ENSEMBLE=62,VIVID_WARM_CHARCOAL=63,VIVID_WARM=64,HIGH_KEY_MIXED=65,COOL_VIOLET_GREEN=66;
+    static final int NONE=0,WARM_LIGHT=1,PALE_SAGE=2,CHARCOAL=3,MIXED_LIGHT=4,ROSE_LIGHT=5,NAVY_DUSK=6,PASTEL_LANDSCAPE=7,STARLIGHT=8,GOLDEN_CITY=9,DEEP_OCEAN=10,MINT_FILL=11,BLUE_DAYLIGHT=12,COASTAL_PORTRAIT=13,SUNFLOWER_DAYLIGHT=14,PASTEL_PORTRAIT=15,FIRE_DUSK=16,AUTUMN_BLUE=17,WARM_FABRIC=18,CRIMSON_SPACE=19,BLOSSOM_GARDEN=20,SUNLIT_LIBRARY=21,BACKLIT_ARMOUR=22,WILDFLOWER_FOREST=23,COOL_SUNRISE=24,SOLAR_EMBERS=25,SNOW_WATERCOLOR=26,RAIN_HYDRANGEA=27,MUTED_ARMOUR=28,CEL_GREEN_LANDSCAPE=29,DESERT_LIGHT=30,SPECTRAL_PRISM=31,GOLD_CHARCOAL=32,FESTIVAL_VIOLET=33,PARCHMENT_ART=34,DUAL_LIGHT_ROOM=35,WINTER_CRIMSON=36,SKY_CREW=37,TEAL_STARFIELD=38,LAVENDER_BLOOM=39,FIRELIGHT_VIGNETTE=40,OLIVE_CHARCOAL=41,AMBER_CHARCOAL=42,NIGHT_LANTERN=43,GOLDEN_SHADOW=44,SPECTRAL_GOLD=45,COOL_LOW_KEY=46,MUTED_NEUTRAL=47,LUMINOUS_GOLD=48,LOW_KEY_VIOLET=49,PASTEL_ROSE=50,COOL_SPECTRAL=51,WARM_GOLD=52,MAGENTA_NIGHT=53,MAGENTA_GLOW=54,MUTED_SAGE_MATERIAL=55,TEAL_WARM_MATERIAL=56,GOLD_SAGE_MATERIAL=57,BRIGHT_SAGE_MATERIAL=58,WARM_NEUTRAL_MATERIAL=59,DARK_BLUE_ACCENT=60,CYAN_SKY_CITY=61,WARM_GOLD_ENSEMBLE=62,VIVID_WARM_CHARCOAL=63,VIVID_WARM=64,HIGH_KEY_MIXED=65,COOL_VIOLET_GREEN=66,DARK_VIOLET_RELIEF=67,VIOLET_PAPER=68,LOW_VIOLET_PAPER=69,CYAN_NEUTRAL_LIGHT=70;
     static int classify(int[] source,int w,int left,int top,int right,int bottom){
         int step=Math.max(1,Math.round(w*4/1200f));
         PaletteCounts counts=new PaletteCounts();
@@ -238,6 +238,8 @@ final class SageScene {
         }
         int choose(){
             if(total==0)return NONE;
+            if(darkVioletRelief())return DARK_VIOLET_RELIEF;
+            if(violetPaperNight())return nightBright*100L>=5L*total?VIOLET_PAPER:LOW_VIOLET_PAPER;
             // Fiery sunset with substantial violet shadows and cool accents.
             // Exclude ordinary golden daylight and neon/violet portraits.
             if(fireOrange*100L>=8L*total&&fireRed*100L>=25L*total&&purpleShadow*100L>=20L*total&&coolMid*100L>=10L*total&&deep50*100L>=15L*total){
@@ -319,7 +321,7 @@ final class SageScene {
             // Low-chroma violet and steel beside muted warm skin, with bright glints.
             // Keep deeply shadowed violet and saturated scenes on earlier gates.
             if(mutedViolet*100L>=30L*total&&mutedNeutral*100L>=25L*total&&mutedWarm*100L>=10L*total&&bright*100L>=10L*total&&below55*100L<15L*total)
-                return mutedCoolPortrait()?LOW_KEY_VIOLET:MUTED_ARMOUR;
+                return warmRoseWindow()?LOW_KEY_VIOLET:mutedCoolPortrait()?LOW_KEY_VIOLET:MUTED_ARMOUR;
             // Broad strong blue sky, lime fields, dark tree masses and pale clouds.
             if(celSky*100L>=15L*total&&celField*100L>=20L*total&&celWhite*100L>=8L*total&&celForest*100L>=3L*total&&below55*100L<8L*total)return CEL_GREEN_LANDSCAPE;
             // Sunlit peach and gold high-key clouds over a strong cyan sky,
@@ -341,7 +343,7 @@ final class SageScene {
             // Crimson clothes, pale violet, warm highlights and broad dark neutral fabric.
             if(winterRed*100L>=28L*total&&winterWarm*100L>=25L*total&&winterPink*100L>=3L*total&&winterDarkNeutral*100L>=22L*total&&below55*100L>=15L*total&&bright*100L>=8L*total)return WINTER_CRIMSON;
             if(crewSky*100L>=16L*total&&crewViolet*100L>=10L*total&&crewPink*100L>=5L*total&&crewWarm*100L>=9L*total&&crewNavy*100L>=10L*total&&crewDark*100L>=12L*total&&bright*100L>=6L*total)return SKY_CREW;
-            if(starDark*100L>=20L*total&&starCloud*100L>=25L*total&&starCyan*100L>=10L*total&&starWarm*100L<=4L*total)return TEAL_STARFIELD;
+            if(starDark*100L>=20L*total&&starCloud*100L>=25L*total&&starCyan*100L>=10L*total&&starWarm*100L<=4L*total)return cyanNeutralLight()?CYAN_NEUTRAL_LIGHT:TEAL_STARFIELD;
             // Cool-violet gradients with substantial pale lavender; a dominant
             // rose/magenta family keeps its existing warm-pastel calibration.
             if(lavender*100L>=20L*total&&lavenderPale*100L>=15L*total&&
@@ -525,7 +527,48 @@ final class SageScene {
             if(neutralVioletMaterial()||paleBlueVioletMaterial())return MUTED_NEUTRAL;
             if(paleRoseVioletMaterial())return PASTEL_ROSE;
             if(darkCrimsonMaterial())return MAGENTA_NIGHT;
+            if(mixedTwilightMaterial())return COOL_SPECTRAL;
+            if(warmRoseWindow())return LOW_KEY_VIOLET;
             return NONE;
+        }
+        // Very dark violet-dominant materials need tonal separation, not
+        // a broad teal ink screen. Retain true black and use fine relief.
+        private boolean darkVioletRelief(){
+            return nightDark*100L>=50L*total&&nightBright*100L<10L*total&&
+                lowKeyBlue*100L>=55L*total&&prismViolet*100L>=25L*total&&
+                spectralCyan*100L<5L*total&&red*100L<6L*total&&
+                lowKeyTeal*100L<45L*total&&deepVioletNight*100L>=5L*total&&deepVioletNight*100L<27L*total;
+        }
+        // Violet illumination with real blue/red chroma and midtone
+        // surfaces; protect dense, dark violet scenes and bright daylight.
+        private boolean violetPaperNight(){
+            return violet*100L>=60L*total&&spectralBlue*100L>=60L*total&&
+                prismViolet*100L>=50L*total&&mutedBroad*100L<45L*total&&
+                nightDark*100L>=15L*total&&nightDark*100L<32L*total;
+        }
+        // A muted cyan/teal scene with near-neutral intermediate surfaces.
+        // Purely chromatic water/sky and bright paper retain their targets.
+        private boolean cyanNeutralLight(){
+            return nightDark*100L>=25L*total&&nightDark*100L<50L*total&&
+                lowKeyTeal*100L>=55L*total&&spectralCyan*100L>=30L*total&&
+                mutedBroad*100L>=50L*total&&paleNeutral*100L<15L*total&&
+                nightWarm*100L<3L*total&&nightBright*100L<10L*total;
+        }
+        // Blue/cyan ambience and a separate warm midtone population.
+        // Route to spectral diffusion to retain both rather than warming
+        // the complete frame or flattening the warm material.
+        private boolean mixedTwilightMaterial(){
+            return spectralCyan*100L>=25L*total&&spectralBlue*100L>=25L*total&&
+                lowKeyTeal*100L>=25L*total&&nightDark*100L>=10L*total&&nightDark*100L<30L*total&&
+                warmPortrait*100L>=8L*total&&nightWarm*100L>=5L*total&&
+                nightBright*100L<50L*total&&forestGreenMid*100L<5L*total;
+        }
+        // Muted rose-lit material with violet midtones, not sunny gold.
+        private boolean warmRoseWindow(){
+            return prismViolet*100L>=15L*total&&nightDark*100L>=10L*total&&nightDark*100L<45L*total&&
+                nightBright*100L>=8L*total&&nightBright*100L<26L*total&&mutedWarmSurface*100L>=35L*total&&
+                nightWarm*100L>=8L*total&&spectralCyan*100L<5L*total&&spectralBlue*100L<6L*total&&
+                paleNeutral*100L>=15L*total;
         }
         // Neutral fabric and ink next to muted violet midtones. Preserve
         // chromatic greens and dark or high-key specialized routes.
