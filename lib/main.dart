@@ -1182,33 +1182,44 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Future<void> looks()async{
     if(openingLooks)return;
     openingLooks=true;
-    final ticket=generation;
+    final projectId=project;
+    bool samePhoto()=>mounted&&editing&&project==projectId;
     try{
       final data=await bridge.invokeMapMethod<String,dynamic>('settings');
-      if(!mounted||!editing||ticket!=generation)return;
+      if(!samePhoto())return;
+      final ticket=generation;
       final saved=jsonDecode(data?['presets']??'{}') as Map;
       final names=saved.keys.cast<String>().toList().reversed.toList();
       final base={...values};
-      Map<String,num> candidate(int id){
+      bool inspected=false;
+      Map<String,num> candidate(int id,[Map<String,num>? current]){
+        final edit=current??base;
         final look=migrateLook(saved[names[id]],catalog);
-        return {...base,for(int i=0;i<27;i++)'mix$i':0,for(final e in look.entries)
-          if(base.containsKey(e.key)&&!_framing.contains(e.key))e.key:e.value};
+        return {...edit,for(int i=0;i<27;i++)'mix$i':0,for(final e in look.entries)
+          if(edit.containsKey(e.key)&&!_framing.contains(e.key))e.key:e.value};
       }
       final selected=List.generate(names.length,(i)=>i).indexWhere((i)=>
         candidate(i).entries.every((e)=>base[e.key]==e.value));
       final choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,
-        builder:(_)=>_OptionBrowser('Looks',names,selected,candidate));
-      if(!mounted||choice==null||ticket!=generation)return;
+        builder:(_)=>_OptionBrowser('Looks',names,selected,candidate,onInspectedSelection:()=>inspected=true));
+      if(!samePhoto()||choice==null)return;
       if(choice<0){
-        if(await saveLook(context,saved,base)&&mounted){
+        // Save the edit the user actually has when choosing Save current look.
+        if(await saveLook(context,saved,{...values})&&samePhoto()){
           ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(
             SnackBar(content:Text(tr('Look saved'))));
         }
-      }else if(choice!=selected){
-        change(candidate(choice));
+      }else if(choice<names.length){
+        // A named recipe can be applied to the current photo, preserving its
+        // framing. An inspected proof must still match the edit it depicted.
+        if(ticket!=generation&&inspected){
+          notice(context,tr('The photo changed. Choose an option again.'));
+          return;
+        }
+        change(candidate(choice,{...values}));
       }
-    }catch(e){error(e);}finally{openingLooks=false;}
+    }catch(e){if(samePhoto())error(e);}finally{openingLooks=false;}
   }
 
   Future<void> browse({bool audition=false})async{
