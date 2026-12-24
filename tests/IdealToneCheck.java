@@ -954,6 +954,22 @@ final class IdealToneCheck {
         int c=0xff9d8bc8,t=ideal.mapped(IdealLight.target(c));
         assert IdealSunlitLavender.tune(t,c,palette)!=t;
     }
+    private static void checkNeutralWash(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xffb8b8b8,0xffd0d0d0,0xffe0e0e0,0xff9e9f9d,0xffa5a6a4,0xffa5b1b9,0xffb0b7c2,0xff989f8e,0xff8b958b,0xffc2c4bf};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealNeutralWash.accepts(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xff808080);
+        assert !IdealNeutralWash.accepts(pixels,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int[][] palette=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xff000000,0xffffffff,0xffa51b13,0xff3048dd}){
+            int t=ideal.mapped(IdealLight.target(c));
+            assert IdealNeutralWash.target(t,c,palette)==t;
+        }
+        int c=0xffa5b1b9,t=ideal.mapped(IdealLight.target(c));
+        assert IdealNeutralWash.target(t,c,palette)!=t;
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -1036,6 +1052,7 @@ final class IdealToneCheck {
         checkVioletReflection();
         checkMixedContrast();
         checkSunlitLavender();
+        checkNeutralWash();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
