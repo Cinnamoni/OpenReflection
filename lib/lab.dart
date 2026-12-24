@@ -119,17 +119,26 @@ extension _Inspection on _StudioState{
     if(mounted&&result!=null)change({...result,'paper':values['paper']!});
   }
   Future<void> report()async{
-    final ticket=generation;
+    if(!ready||!editing||openingReport)return;
+    final ticket=generation,id=project;
+    bool valid()=>mounted&&editing&&ready&&ticket==generation&&id==project&&ModalRoute.isCurrentOf(context)==true;
+    setState(()=>openingReport=true);
     try{
       final data=await bridge.invokeMethod<Map>('renderReport');
-      if(!mounted||ticket!=generation||data==null)return;
+      // Navigation and editing remain available while the native worker
+      // generates diagnostics. Do not present a late report over a new tool.
+      if(!valid())return;
+      final image=data?['image'];
+      if(data==null||image is! Uint8List||image.isEmpty){
+        notice(context,tr('Preview unavailable'));return;
+      }
       String percent(num n)=>'${(n/19200).toStringAsFixed(1)}%';
       const names=['Black','White','Yellow','Red','Blue','Green'];
       await showModalBottomSheet<void>(context:context,showDragHandle:true,useSafeArea:true,isScrollControlled:true,
         builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(tr('Rendering diagnostics'),style:Theme.of(context).textTheme.titleLarge),
-            Center(child:Image.memory(data['image'],height:250,filterQuality:FilterQuality.none)),
+            Center(child:Image.memory(image,height:250,filterQuality:FilterQuality.none)),
             Text(trFormat('Source crop · Pink outside gamut {percent}',{'percent':percent(data['outside'])})),
             Text(trFormat('Blue near black {black} · Yellow near white {white}',{'black':percent(data['black']),'white':percent(data['white'])})),
             const Divider(),
@@ -141,6 +150,7 @@ extension _Inspection on _StudioState{
               SizedBox(width:64,child:Text(percent(data['counts'][i]),textAlign:TextAlign.end))]),
             const Divider(),Text(finalTime),
           ]))));
-    }catch(e){error(e);}
+    }catch(e){if(valid())error(e);}
+    finally{if(mounted)setState(()=>openingReport=false);}
   }
 }
