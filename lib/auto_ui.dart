@@ -361,7 +361,7 @@ extension _AutoUI on _StudioState {
               child:AspectRatio(aspectRatio:.75,child:ClipRRect(borderRadius:BorderRadius.circular(12),
                 child:FutureBuilder<Uint8List?>(future:preview,builder:(_,s){
                   final bytes=s.data;
-                  return AnimatedSwitcher(duration:economy?Duration.zero:_motion(ctx,100),child:bytes==null?Center(child:s.connectionState==ConnectionState.done?
+                  return AnimatedSwitcher(duration:economy?Duration.zero:_motion(ctx,100),child:bytes==null||bytes.isEmpty?Center(child:s.connectionState==ConnectionState.done?
                     const Icon(Icons.broken_image_outlined):const CircularProgressIndicator()):Tooltip(message:tr('Zoom preview'),child:InkWell(onTap:()=>zoomAuto(ctx,bytes),
                     child:Stack(fit:StackFit.expand,children:[
                       Image.memory(bytes,fit:BoxFit.cover),
