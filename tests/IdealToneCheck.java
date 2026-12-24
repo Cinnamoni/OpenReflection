@@ -376,6 +376,34 @@ final class IdealToneCheck {
         assert (t&255)<(m&255)&&(t&255)>=yellowZ;
         assert (t>>16&255)>=(m>>16&255);
     }
+    private static void checkWarmWater(){
+        Panel ideal=Skipper.ideal();
+        for(int w:new int[]{120,150,300,600}){
+            int h=w*4/3;int[] art=new int[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int n=y*100/h;
+                art[y*w+x]=n<28?0xff2d1e0f:n<43?0xffe6e6d7:n<55?0xffcdb46e
+                    :n<75?0xff7d96a0:n<90?0xffa05f50:0xffbeaa9b;
+            }
+            assert IdealWarmWater.accepts(art,w,0,0,w,h):"mixed warm/cool material";
+            assert IdealShadow.route(art,w,0,0,w,h)==1;
+            for(int col:new int[]{0xff7d96a0,0xffa05f50,0xffcdb46e}){
+                int[] neg=art.clone();
+                for(int i=0;i<neg.length;i++)if(neg[i]==col)neg[i]=0xff909090;
+                assert !IdealWarmWater.accepts(neg,w,0,0,w,h);
+            }
+            art[0]=0xff000000;art[1]=0xffffffff;
+            byte[] raw=IdealWarmWater.raster(art.clone(),ideal);
+            assert Vision.ink(raw,0)==0&&Vision.ink(raw,1)==1;
+        }
+        int m=Ultra.rgb(150,145,145);
+        assert IdealWarmWater.target(m,0xff808080,230,50,50,230)==m;
+        assert IdealWarmWater.target(m,0xffffffff,230,50,50,230)==m;
+        int gold=IdealWarmWater.target(m,0xffcdb46e,230,50,50,230);
+        int blue=IdealWarmWater.target(m,0xff7d96a0,230,50,50,230);
+        assert (gold>>8&255)>145&&(gold&255)<145;
+        assert (blue>>8&255)<145&&(blue&255)>145;
+    }
     private static void checkVioletSky(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -455,6 +483,7 @@ final class IdealToneCheck {
         checkPaleViolet();
         checkHighKeySilk();
         checkBlueSnow();
+        checkWarmWater();
         checkVioletSky();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
