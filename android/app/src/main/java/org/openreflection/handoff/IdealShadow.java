@@ -26,7 +26,7 @@ final class IdealShadow {
     // visible source. Preserve strongly saturated blue and extremely muted
     // deep scenes, where the compensation can change their hue or detail.
     static int route(int[] src,int w,int left,int top,int right,int bottom){
-        int step=Math.max(1,Math.round(w*4/1200f)),count=0,dark=0,deep=0,muted=0,blue=0,coolDark=0;
+        int step=Math.max(1,Math.round(w*4/1200f)),count=0,dark=0,deep=0,muted=0,blue=0,coolDark=0,bright=0,cool=0,warmDark=0;
         for(int y=top+step;y<bottom-step;y+=step){
             FrameTools.checkpoint(y-top);
             for(int x=left+step;x<right-step;x+=step){
@@ -34,12 +34,20 @@ final class IdealShadow {
                 count++;
                 if(l<65)dark++;
                 if(l<35)deep++;
+                if(l>185)bright++;
+                if(l>35&&((g-r>12&&b-r>12&&Math.abs(b-g)<55)||(b-r>20&&b-g>12)))cool++;
+                if(l<105&&r-b>9&&g-b>3)warmDark++;
                 if(Cartoon.spread(r,g,b)<38)muted++;
                 if(b-r>20&&b-g>12&&l>35)blue++;
                 if(l<100&&b-r>8&&b-g>3)coolDark++;
             }
         }
-        if(count==0||100L*dark<20L*count||100L*deep>55L*count
+        // In mixed-light, high-key art, bright cool pigments can occupy
+        // enough of the crop to hide a smaller but important warm shadow
+        // region. Recover that region without weakening the deep-scene guard.
+        boolean mixedLight=100L*bright>=25L*count&&100L*cool>=15L*count
+            &&100L*warmDark>=5L*count&&2L*deep<=dark;
+        if(count==0||100L*dark<(mixedLight?15L:20L)*count||100L*deep>55L*count
             ||(100L*muted>75L*count&&100L*coolDark<60L*count)
             ||((100L*blue>65L*count||100L*coolDark>60L*count)&&100L*muted<30L*count))
             return 0;

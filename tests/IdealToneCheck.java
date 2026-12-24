@@ -120,6 +120,29 @@ final class IdealToneCheck {
             assert before>after:"shadow grain must improve";
         }
     }
+    private static void checkMixedLightShadowCoverage(){
+        // The same warm shadow region remains visible when a cool, bright
+        // background occupies most of the image. Check both crop axes.
+        for(int w:new int[]{120,150,300,600,1200}){
+            int h=w*4/3;
+            for(boolean horizontal:new boolean[]{false,true}){
+                for(int negative=0;negative<4;negative++){
+                    int[] art=new int[w*h];
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                        int band=100*(horizontal?y:x)/(horizontal?h:w);
+                        int d=(x+y)%5;
+                        int c=band<17?(negative==3?Ultra.rgb(14+d,12+d,10+d):Ultra.rgb(61+d,42+d,25+d))
+                            :band<47?(negative==1?Ultra.rgb(153+d,120+d,100+d):Ultra.rgb(47+d,128+d,179+d))
+                            :band<87?(negative==2?Ultra.rgb(160+d,145+d,133+d):Ultra.rgb(220+d,215+d,210+d))
+                            :Ultra.rgb(167+d,103+d,107+d);
+                        art[y*w+x]=c;
+                    }
+                    int route=IdealShadow.route(art,w,0,0,w,h);
+                    assert (route>0)==(negative==0):"mixed-light shadow coverage "+negative+" "+w+" "+route;
+                }
+            }
+        }
+    }
     private static void checkGoldenHue(){
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;int[] art=new int[w*h];
@@ -207,6 +230,7 @@ final class IdealToneCheck {
         assert Arrays.equals(shadow>0?IdealShadow.raster(control.clone(),ideal,base,shadow):base?IdealLight.raster(control.clone(),ideal):ideal.raster(control.clone(),100,0),q.renderColor(control.clone(),bank,Studio.PAPER));
         checkBaseLight();
         checkShadowTransport();
+        checkMixedLightShadowCoverage();
         checkGoldenHue();
         checkVioletSky();
         checkCyan();
