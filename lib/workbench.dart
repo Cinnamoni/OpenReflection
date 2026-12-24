@@ -241,8 +241,30 @@ extension _Workbench on _StudioState {
       else error(e);
     }finally{if(mounted)setState(()=>picking=false);}
   }
+  Future<void> finishEditing()async{
+    if(!editing||finishingEditor||returningHome||openingTransfer||picking||analysing)return;
+    setState(()=>finishingEditor=true);
+    final id=project;
+    try{
+      // Settle an interrupted crop before capturing the state to save.
+      if(dragging||snap.isAnimating)render();
+      while(mounted&&editing&&project==id){
+        final ticket=generation,edit={...values},pin=referenceSettings,divider=split;
+        if(!await saveProject(flush:true)){
+          if(mounted&&editing&&project==id)notice(context,tr('Could not save project. Please try again.'));
+          return;
+        }
+        if(!mounted||!editing||project!=id)return;
+        // A gesture or already queued edit can finish while the save is pending.
+        // Never leave the editor on acknowledgment of an older snapshot.
+        if(ticket!=generation||!mapEquals(edit,values)||!mapEquals(pin,referenceSettings)||divider!=split)continue;
+        setState(()=>editing=false);
+        return;
+      }
+    }finally{if(mounted)setState(()=>finishingEditor=false);}
+  }
   Future<void> home()async{
-    if(returningHome||openingTransfer||picking||values.isEmpty)return;
+    if(returningHome||openingTransfer||picking||finishingEditor||values.isEmpty)return;
     setState(()=>returningHome=true);
     try{
       if(analysing)cancelAuto();
