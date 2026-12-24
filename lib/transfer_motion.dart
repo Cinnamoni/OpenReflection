@@ -82,7 +82,7 @@ class _ReviewState extends State<Review>
       done = false,
       attempted = false,
       stopping = false,
-      sharing = false;
+      fileActionPending = false;
   bool foreground = true, conserve = false, motionEnabled = true;
   String label = '', log = '';
   String? hardware;
@@ -294,7 +294,7 @@ class _ReviewState extends State<Review>
   }
 
   Future<void> run(String action) async {
-    if (action == 'send' && (otherDevice || sharing)) return;
+    if (action == 'send' && (otherDevice || fileActionPending)) return;
     timer?.cancel();
     final id = ++epoch;
     if (action == 'send') {
@@ -376,8 +376,8 @@ class _ReviewState extends State<Review>
   }
 
   Future<void> sharePhoto() async {
-    if (locked || sharing) return;
-    setState(() => sharing = true);
+    if (locked || fileActionPending) return;
+    setState(() => fileActionPending = true);
     try {
       if (await bridge.invokeMethod<bool>('sharePhoto', widget.extra) != true) {
         if (mounted) notice(context, tr('Could not share image. Try again.'));
@@ -385,12 +385,12 @@ class _ReviewState extends State<Review>
     } catch (_) {
       if (mounted) notice(context, tr('Could not share image. Try again.'));
     } finally {
-      if (mounted) setState(() => sharing = false);
+      if (mounted) setState(() => fileActionPending = false);
     }
   }
 
   Widget shareAction() {
-    final action = sharing ? null : sharePhoto;
+    final action = fileActionPending ? null : sharePhoto;
     final wide = MediaQuery.sizeOf(context).width >= 370 &&
         MediaQuery.textScalerOf(context).scale(14) <= 18;
     if (wide) {
@@ -407,6 +407,10 @@ class _ReviewState extends State<Review>
   }
 
   Future<void> save(String action) async {
+    if (locked || fileActionPending) return;
+    // Save and export need the same stable approved image as Share. In
+    // particular the Android document picker can return much later.
+    setState(() => fileActionPending = true);
     try {
       if (await bridge.invokeMethod(action, widget.extra) == true) {
         if (action == 'star') widget.onLibraryChanged?.call();
@@ -416,6 +420,8 @@ class _ReviewState extends State<Review>
       }
     } catch (e) {
       if (mounted) notice(context, e);
+    } finally {
+      if (mounted) setState(() => fileActionPending = false);
     }
   }
 
@@ -574,11 +580,11 @@ class _ReviewState extends State<Review>
     final content = attempted
         ? status()
         : ExcludeFocus(
-            excluding: sharing,
+            excluding: fileActionPending,
             child: AbsorbPointer(
               // Like Back and Send, the editable summary must wait until
-              // native share preparation has completed.
-              absorbing: sharing,
+              // native save, export or share preparation has completed.
+              absorbing: fileActionPending,
               child: widget.summary ??
                   Text(tr('Final render ready'),
                       style: Theme.of(context).textTheme.titleMedium),
@@ -625,9 +631,9 @@ class _ReviewState extends State<Review>
         key: const ValueKey('transfer-primary'),
         style: FilledButton.styleFrom(
           minimumSize: const Size(0,56), shape: shape, padding: inset),
-        icon: Icon(sharing ? Icons.hourglass_top_rounded : Icons.share_outlined),
-        onPressed: sharing ? null : sharePhoto,
-        label: Text(tr(sharing ? 'Preparing…' : 'Share image'),
+        icon: Icon(fileActionPending ? Icons.hourglass_top_rounded : Icons.share_outlined),
+        onPressed: fileActionPending ? null : sharePhoto,
+        label: Text(tr(fileActionPending ? 'Preparing…' : 'Share image'),
           textAlign: TextAlign.center),
       );
     }
@@ -641,7 +647,7 @@ class _ReviewState extends State<Review>
           : attempted && !stopped
               ? Icons.refresh_rounded
               : Icons.nfc_outlined),
-      onPressed: sharing ? null : done ? () => Navigator.pop(context, true) : () => run('send'),
+      onPressed: fileActionPending ? null : done ? () => Navigator.pop(context, true) : () => run('send'),
       label: Text(
           done
               ? tr('Done')
@@ -656,7 +662,7 @@ class _ReviewState extends State<Review>
 
   @override
   Widget build(BuildContext context) => PopScope(
-      canPop: !locked && !sharing,
+      canPop: !locked && !fileActionPending,
       child: Scaffold(
           backgroundColor: locked && !done && !_light && !highContrast
               ? const Color(0xff050609) : null,
@@ -671,7 +677,7 @@ class _ReviewState extends State<Review>
                 if (!locked && !otherDevice) shareAction(),
                 if (!locked)
                   PopupMenuButton<String>(
-                      enabled: !sharing,
+                      enabled: !fileActionPending,
                       onSelected: (s) {
                         if (s != 'log') {
                           save(s);
