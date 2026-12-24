@@ -158,6 +158,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Map catalog={};
   String openingProfile=_skipperBalanced;
   bool advanced=false,proEdit=false,confirmSend=false,openingTransfer=false;
+  bool openingSelective=false;
   String sliderSection='Adjust';
   // Session-only UI preferences; never part of an edit or renderer request.
   final optionPanelOffsets=<String,double>{};
