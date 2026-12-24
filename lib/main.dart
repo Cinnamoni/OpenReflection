@@ -40,7 +40,6 @@ part 'controls.dart';
 part 'auto_ui.dart';
 part 'drawer.dart';
 part 'gallery.dart';
-part 'folder_gallery.dart';
 part 'collections.dart';
 part 'project_state.dart';
 part 'audition.dart';
@@ -124,10 +123,6 @@ class Studio extends StatefulWidget {
   }
   return (position:Offset(limit('x',w*scale-innerW),limit('y',h*scale-innerH)),zoom:zoom);
 }
-
-// Keep the small-screen Home library in reach at larger text sizes.
-bool _galleryInToolbar(BuildContext context)=>MediaQuery.sizeOf(context).width<340||
-    MediaQuery.textScalerOf(context).scale(17)>17*1.3;
 
 class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController snap;
@@ -777,45 +772,6 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     } catch(e){
       if(mounted&&(hardware==null||hardware==''))setState((){startupFailed=true;});
       error(e);
-    }
-  }
-  _FolderBrowseSession? folderGallery;
-  Future<void> browseFolder()async{
-    if(picking||busy||returningHome||catalog.isEmpty)return;
-    setState(()=>picking=true);
-    try{
-      if(!await saveProject(flush:true)){
-        if(mounted)notice(context,tr('Could not save project. Please try again.'));
-        return;
-      }
-      bool choose=folderGallery==null;
-      while(mounted){
-        if(choose){
-          final result=await bridge.invokeMethod<Map>('pickGalleryFolder');
-          if(result!=null)folderGallery=_FolderBrowseSession(
-            result['session'] as int,result['title'] as String,
-            List<String>.from(result['photos'] as List));
-          if(!mounted||folderGallery==null)return;
-        }
-        final session=folderGallery!;
-        final profile=effectiveOpeningProfile(catalog,openingProfile);
-        final look=openingPhotoDefaults(catalog,openingProfile);
-        String? action;
-        try{
-          action=await openPage<String>(context,_FolderGallery(
-            folder:session,profile:profile,look:look),waitForExit:true);
-        }finally{
-          try{await bridge.invokeMethod<void>('pauseGallery',{'session':session.id});}catch(_){}
-        }
-        if(!mounted)return;
-        if(action=='edit'){await newPhoto();return;}
-        if(action!='change')return;
-        choose=true;
-      }
-    }catch(_){
-      if(mounted)notice(context,tr('Could not open folder. Please try again.'));
-    }finally{
-      if(mounted)setState(()=>picking=false);
     }
   }
   Future<void> pick({_Edit? look})async{
@@ -1630,12 +1586,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             IconButton(tooltip:tr('Done'),icon:const Icon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null)
           else TextButton(onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:Text(tr('Done'))),
-        ]:values.isEmpty?[
-          if(_galleryInToolbar(context))IconButton(key:const ValueKey('home-browse-folder'),
-            tooltip:tr(folderGallery==null?'Browse folder':'Resume gallery'),
-            icon:const Icon(Icons.photo_library_outlined),
-            onPressed:returningHome||picking||busy||catalog.isEmpty?null:browseFolder),
-          IconButton(key:const ValueKey('home-language'),
+        ]:values.isEmpty?[IconButton(key:const ValueKey('home-language'),
           tooltip:'${tr("Language")}: ${currentLanguage.name}',
           icon:const Icon(Icons.language_rounded),
           onPressed:returningHome||picking||changingLanguage?null:chooseLanguage)]:[

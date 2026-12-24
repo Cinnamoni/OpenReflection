@@ -42,22 +42,14 @@ extension _Gallery on _StudioState {
       icon:Icons.dashboard_outlined,onTap:picking||busy||returningHome||catalog.isEmpty?null:createCollage);
     return LayoutBuilder(builder:(context,constraints){
       final scale=MediaQuery.textScalerOf(context).scale(17)/17;
-      final browse=OutlinedButton.icon(
-        key:const ValueKey('home-browse-folder'),
-        onPressed:picking||busy||returningHome||catalog.isEmpty?null:browseFolder,
-        icon:const Icon(Icons.photo_library_outlined),label:Text(tr(folderGallery==null?'Browse folder':'Resume gallery')));
       if(constraints.maxWidth<300||scale>1.3){
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           photo,const SizedBox(height:8),collage,
-          if(!_galleryInToolbar(context))... [const SizedBox(height:8),browse],
         ]);
       }
-      return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Expanded(child:photo),const SizedBox(width:10),Expanded(child:collage),
-        ])),
-        if(!_galleryInToolbar(context))... [const SizedBox(height:6),browse],
-      ]);
+      return IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Expanded(child:photo),const SizedBox(width:10),Expanded(child:collage),
+      ]));
     });
   }
 
