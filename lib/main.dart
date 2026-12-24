@@ -889,12 +889,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   Future<Uint8List?> snapshot()async{
     if(!ready)return null;
-    if(proof!=null)return proof;
-    if(savedSnapshot!=null)return savedSnapshot;
+    if(proof?.isNotEmpty==true)return proof;
+    if(savedSnapshot?.isNotEmpty==true)return savedSnapshot;
     final id=generation;
     try{
       final bytes=await bridge.invokeMethod<Uint8List>('snapshot');
-      if(mounted&&id==generation&&ready)return savedSnapshot=bytes;
+      // An encoder failure can return an empty PNG. Never cache it as a
+      // usable preview: the next attempt must ask the renderer again.
+      if(mounted&&id==generation&&ready&&bytes!=null&&bytes.isNotEmpty)return savedSnapshot=bytes;
     }catch(e){error(e);}
     return null;
   }
@@ -906,7 +908,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     try{
       await saveProject(flush:true);
       final image=await snapshot();
-      if(!mounted||image==null||!ready||!editing||ticket!=generation)return;
+      if(!mounted||!ready||!editing||ticket!=generation)return;
+      if(image==null){notice(context,tr('Preview unavailable'));return;}
       unawaited(precacheImage(MemoryImage(image),context));
       await reviewSettings(image,autoStart:!confirmSend);
     }finally{if(mounted)setState(()=>openingTransfer=false);}
@@ -919,7 +922,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     try{
       await saveProject(flush:true);
       final bytes=await snapshot();
-      if(!mounted||bytes==null||!ready||editing||ticket!=generation)return;
+      if(!mounted||!ready||editing||ticket!=generation)return;
+      if(bytes==null){notice(context,tr('Preview unavailable'));return;}
       unawaited(precacheImage(MemoryImage(bytes),context));
       await reviewSettings(bytes,autoStart:!confirmSend,seamless:true);
     }finally{if(mounted)setState(()=>openingTransfer=false);}
