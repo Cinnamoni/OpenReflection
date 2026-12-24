@@ -1255,6 +1255,38 @@ final class IdealToneCheck {
         for(int c:new int[]{0xff000000,0xffffffff,0xffe5c7ae,0xffdc6250})
             assert IdealNeutralPigment.brightCoolMask(c)==0;
     }
+    private static void checkFestivalViolet(){
+        int w=120,h=160;int[] src=new int[w*h];
+        int[] bands={0xfff7f7f7,0xfff7f7f7,0xffedccde,0xffedccde,0xffd7badf,
+            0xffd7badf,0xffe8b98c,0xffb55247,0xff9863ce,0xff333139};
+        for(int y=0;y<h;y++)Arrays.fill(src,y*w,(y+1)*w,bands[y*10/h]);
+        assert IdealBrightMixed.acceptsFestivalViolet(src,w,0,0,w,h);
+        assert IdealBrightMixed.festivalVioletMask(0xff9863ce)>.5f;
+        assert IdealBrightMixed.festivalVioletMask(0xffe8b98c)==0;
+        assert IdealBrightMixed.festivalVioletMask(0xffb55247)==0;
+        assert IdealBrightMixed.festivalVioletMask(0xffffffff)==0;
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        for(boolean baseOnly:new boolean[]{false,true}){
+            byte[] old=baseOnly?IdealLight.raster(src.clone(),ideal):IdealBrightMixed.raster(src.clone(),ideal);
+            byte[] tuned=IdealBrightMixed.raster(src.clone(),ideal,false,true,baseOnly);
+            assert !Arrays.equals(old,tuned);
+            int a=0,b=0;
+            for(int i=0;i<src.length;i++){
+                if(Quality.luma(src[i])<64)assert Vision.ink(tuned,i)!=1;
+                if(IdealBrightMixed.festivalVioletMask(src[i])>.1f){
+                    int oi=Vision.ink(old,i),ti=Vision.ink(tuned,i);
+                    if(oi==2||oi==5)a++;if(ti==2||ti==5)b++;
+                }
+            }
+            assert b<=a;
+        }
+        Look q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+        for(int color:new int[]{0xff000000,0xfff1e8dd,0xffbcb4ca,0xffe7b6a0,0xff60813b}){
+            Arrays.fill(src,color);assert !IdealBrightMixed.acceptsFestivalViolet(src,w,0,0,w,h);
+        }
+    }
     private static void checkPaleFabric(){
         int w=120,h=160;int[] src=new int[w*h];
         int[] bands={0xff252c32,0xff292335,0xff45301e,0xffad9ab9,0xff9590ad,
@@ -1572,6 +1604,7 @@ final class IdealToneCheck {
         checkWarmVioletMaterial();
         checkShadedFoliage();
         checkPaleFabric();
+        checkFestivalViolet();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
