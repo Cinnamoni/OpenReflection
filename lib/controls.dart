@@ -85,6 +85,7 @@ double _linesHeight(BuildContext context,String text,TextStyle style,double widt
 extension _Precision on _StudioState {
   Future<void> exactValue(String key,{int? defaultValue})async{
     final range=sliders[key]!,current=values[key]!.round();
+    final id=project;
     final form=GlobalKey<FormState>();
     int parsed=current;
     final answer=await showDialog<int>(context:context,builder:(ctx){
@@ -103,7 +104,10 @@ extension _Precision on _StudioState {
             FilledButton(onPressed:apply,child:Text(tr('Apply'))),
           ]);
     });
-    if(mounted&&answer!=null&&answer!=current)change({key:answer});
+    if(!mounted||!editing||project!=id||answer==null)return;
+    // Auto may finish behind the dialog. Compare against the current edit,
+    // not the initial text, so Apply can deliberately restore the old value.
+    if(answer!=values[key])change({key:answer});
   }
 
   Widget precision(String key,{bool finish=false})=>ValueListenableBuilder<int>(
