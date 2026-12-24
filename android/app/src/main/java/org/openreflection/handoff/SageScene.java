@@ -242,6 +242,7 @@ final class SageScene {
             // Leave pure saturated sea/sky and previously specialized
             // palettes alone, including the night and vivid-neon paths.
             if((base==NONE||base==MUTED_NEUTRAL)&&nightBright*100L>=50L*total&&spectralCyan*100L>=20L*total&&
+                spectralCyan*100L<60L*total&&blueSky*100L>=10L*total&&
                 spectralBlue*100L>=8L*total&&paleNeutral*100L>=35L*total&&nightDark*100L<20L*total)
                 return BRIGHT_COASTAL_LIGHT;
             // A substantial shaded rose/violet material range benefits from
