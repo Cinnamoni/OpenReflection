@@ -644,24 +644,27 @@ extension _EditingTools on _StudioState {
       ])));
     if(!isCurrent()||action==null)return;
     if(action=='compare'){
+      final id=project;
+      bool canCompare()=>isCurrent()&&editing&&ready&&id==project&&ModalRoute.isCurrentOf(context)==true;
       Uint8List? a,b;
       try{
         a=await bridge.invokeMethod<Uint8List>('inkProof',all[choice]);
         // The history menu is already closed while native proof work runs.
-        // Never pair an old history state with a newer editor generation.
-        if(!isCurrent())return;
+        // Never pair an old history state with a newer editor generation
+        // or interrupt a different tool that the user has since opened.
+        if(!canCompare())return;
         if(a!=null&&a.isNotEmpty)b=await snapshot();
       }catch(_){
-        if(isCurrent())notice(context,tr('Preview unavailable'));
+        if(canCompare())notice(context,tr('Preview unavailable'));
         return;
       }
-      if(!isCurrent())return;
+      if(!canCompare())return;
       if(a==null||a.isEmpty||b==null||b.isEmpty){
         notice(context,tr('Preview unavailable'));
         return;
       }
       final result=await openPage<int>(context,_ProofPair(a,b,labels[choice],labels[current],allowSwap:false));
-      if(!isCurrent()||result!=0)return;
+      if(!canCompare()||result!=0)return;
     }
     if(action=='branch'){
       // A branch must start from a persisted source, not a stale project.
