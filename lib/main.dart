@@ -274,6 +274,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Timer? timer;
   int generation=0;
   double startZoom=1;
+  bool? scaleGestureFraming;
+  int? scaleGestureGeneration;
   Offset origin=Offset.zero, anchor=Offset.zero;
   bool get ready=>!busy&&!failed&&!picking&&!returningHome&&(proof!=null||texture!=null);
   bool analysing=false;
@@ -1296,16 +1298,22 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }):null,
         onLongPressEnd:(_)=>endHold(),onLongPressCancel:endHold,
         onScaleStart:editing?(s){
+          // The gesture recognizer survives a section change. Keep its
+          // original mode and generation rather than reading the new tab.
+          scaleGestureFraming=!inspect;
           if(inspect){
+            scaleGestureGeneration=generation;
             inspectionStart=inspectionZoom;
             inspectionAnchor=(s.localFocalPoint-centre-inspectionPan)/inspectionZoom;
             return;
           }
-          beginDrag(true);startZoom=values['zoom']!.toDouble();
+          beginDrag(true);scaleGestureGeneration=generation;
+          startZoom=values['zoom']!.toDouble();
           origin=Offset(values['x']!.toDouble(),values['y']!.toDouble());
           anchor=s.localFocalPoint*factor-const Offset(600,800);
         }:null,
         onScaleUpdate:editing?(s){
+          if(scaleGestureFraming!=(!inspect)||scaleGestureGeneration!=generation)return;
           if(inspect){
             updatePreview((){
               inspectionZoom=(inspectionStart*s.scale).clamp(1.0,10.0).toDouble();
@@ -1318,7 +1326,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           values.addAll({'zoom':zoom,'x':offset.dx.clamp(-1200,1200),'y':offset.dy.clamp(-1600,1600)});
           updatePreview((){});
         }:null,
-        onScaleEnd:framing?(_)=>releaseFrame():null,
+        onScaleEnd:editing?(_){
+          final settle=scaleGestureFraming==true&&scaleGestureGeneration==generation&&dragging;
+          scaleGestureFraming=null;scaleGestureGeneration=null;
+          if(settle)releaseFrame();
+        }:null,
         child:Stack(fit:StackFit.expand,children:[
           viewport(gpu?fastView(box):AnimatedSwitcher(duration:dragging||economy?Duration.zero:_motion(context,historyMotion==0?100:120),
             transitionBuilder:(child,a)=>FadeTransition(opacity:a,child:SlideTransition(
