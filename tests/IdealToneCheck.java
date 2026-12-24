@@ -113,6 +113,22 @@ final class IdealToneCheck {
         assert IdealLight.duskVioletMask(0xff9646a5)>0;
         assert IdealLight.duskVioletMask(0xff142d7d)==0;
     }
+    private static void checkCoolCloth(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<3)return Ultra.rgb(40+d,48+d,78+d);
+                if(band<9)return Ultra.rgb(220+d,224+d,229+d);
+                if(band<13)return Ultra.rgb(80+d,115+d,145+d);
+                if(band<17)return Ultra.rgb(120+d,130+d,155+d);
+                if(band<19)return Ultra.rgb(155+d,157+d,160+d);
+                return Ultra.rgb(210+d,180+d,150+d);
+            });
+            assert IdealLight.acceptsCoolCloth(src,w,h):"shallow blue cloth scene";
+            for(int i=0;i<src.length;i++)if(Quality.luma(src[i])<100)src[i]=0xff303030;
+            assert !IdealLight.acceptsCoolCloth(src,w,h):"no cool shadow negative";
+        }
+    }
     private static void checkFestiveCyan(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
             int h=w*4/3;
@@ -1787,6 +1803,7 @@ final class IdealToneCheck {
         checkBlueDusk();
         checkSnowCloth();
         checkFestiveCyan();
+        checkCoolCloth();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
