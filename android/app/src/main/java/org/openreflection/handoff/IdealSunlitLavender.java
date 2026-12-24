@@ -50,6 +50,7 @@ final class IdealSunlitLavender {
     }
     static byte[] raster(int[] pixels,Panel ideal,int route,boolean uniform){
         int w=FrameTools.width(pixels),h=pixels.length/w;
+        boolean tealScene=route==4&&IdealGold.warmTealScene(pixels,w,h);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];
@@ -62,16 +63,20 @@ final class IdealSunlitLavender {
                 int base=IdealGold.target(ideal.mapped(IdealLight.target(c)),c,route,palette[2][1],palette[2][2]);
                 if(route==4)base=IdealGold.mixedTarget(base,c,palette[4][1],palette[4][2]);
                 int t=tune(uniform?IdealUniform.target(base,c,palette,route):base,c,palette);
+                float teal=tealScene?IdealGold.warmTealMask(c):0;
+                if(teal>0)t=IdealGold.warmTealTarget(t,c,palette,teal);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 int ink=IdealTone.protectWhite(ideal.choose(key),yy,rgb,palette,16);
+                if(teal>0)ink=IdealTone.protectWhite(IdealGold.protectWarmTeal(ink,c,rgb,palette,teal),yy,rgb,palette,16);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);
                 if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
-                float f=Math.max(uniform?.35f*Math.max(IdealUniform.navyMask(c),IdealUniform.skyMask(c)):0,.70f*Math.max(coolMask(c),violetMask(c)))*ramp((35-Math.max(g1,g2))/30f);
+                float f=Math.max(uniform?.35f*Math.max(IdealUniform.navyMask(c),IdealUniform.skyMask(c)):0,.70f*Math.max(coolMask(c),violetMask(c)));
+                f=Math.max(f,0.3f*teal)*ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;

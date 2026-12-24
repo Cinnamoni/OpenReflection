@@ -125,6 +125,54 @@ final class IdealGold {
         }
         return p;
     }
+    /** Bright warm artwork with meaningful cyan content. Select by palette
+     * statistics only; the per-pixel mask below excludes true warm pigments,
+     * green foliage, near-black outlines and bright white highlights. */
+    static boolean warmTealScene(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,cyan=0,gold=0,skin=0,red=0,green=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(r-g>7&&g-b>17&&l>100)gold++;
+            if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+            if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+        }}
+        return n>0&&100L*dark<12L*n&&100L*bright>=35L*n&&100L*bright<=75L*n
+            &&100L*muted>=40L*n&&100L*cyan>=4L*n&&100L*cyan<18L*n&&100L*gold>=15L*n
+            &&100L*skin>=8L*n&&100L*red>=15L*n&&100L*red<45L*n&&100L*green<9L*n;
+    }
+    static float warmTealMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-r-5)/20f)*ramp((b-r-5)/20f)*ramp((b-g+17)/22f)*
+            ramp((g-b+25)/35f)*ramp((y-40)/30f)*ramp((205-y)/45f);
+    }
+    static int warmTealTarget(int t,int c,int[][]pal,float m){
+        // The blue/green paper opponent axis needs only the white OR
+        // black luminance shoulder, avoiding unnecessary contrasting dots.
+        float g=c>>8&255,b=c&255,y=Quality.luma(c);
+        float blue=Math.max(0,Math.min(1,(b-g+40)/80f)),green=1-blue;
+        float inkL=100f*green+86f*blue;
+        float wh=Math.max(0,Math.min(1,(y-inkL)/134f));
+        float bk=Math.max(0,Math.min(1,(inkL-y)/45f));
+        float gr=green*(1-wh-bk),bl=blue*(1-wh-bk);
+        float f=m;int z=0;
+        for(int k=0;k<3;k++){
+            float u=t>>(16-8*k)&255,p=bk*pal[0][k]+gr*pal[5][k]+bl*pal[4][k]+wh*pal[1][k];
+            z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));
+        }return z|0xff000000;
+    }
+    // Penalize black above the genuine shadow floor and restrict warm
+    // particles within cool midtones. The callers retain the white guard.
+    static int protectWarmTeal(int ink,int c,float[]rgb,int[][]pal,float m){
+        if(m<=0||ink==4||ink==5)return ink;
+        int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){
+            float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?140000f*m:k==3?140000f*1.4f*m:
+                k==0?55000f*m*ramp((y-62)/30f):k==1?25000f*m*ramp((145-y)/45f):0);
+            if(d<best){best=d;p=k;}
+        }return p;
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
