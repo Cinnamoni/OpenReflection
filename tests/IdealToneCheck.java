@@ -89,6 +89,28 @@ final class IdealToneCheck {
         for(int i=0;i<src.length;i++)if(Quality.luma(src[i])<64)
             assert Vision.ink(actual,i)!=1;
     }
+    private static void checkSunset(){
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;int[] src=new int[w*h];
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                SceneFixture.bands(src,w,h,phase,horizontal,(band,d)->{
+                    int r,g,b;
+                    if(band<6){r=57;g=44;b=30;}
+                    else if(band<12){r=171;g=120;b=76;}
+                    else if(band<18){r=116;g=104;b=92;}
+                    else{r=48;g=64;b=76;}
+                    return Ultra.rgb(r+d,g+d,b+d);
+                });
+                assert IdealSunset.accepts(src,w,0,0,w,h);
+                int[] neg=src.clone();Arrays.fill(neg,0xff907070);
+                assert !IdealSunset.accepts(neg,w,0,0,w,h);
+            }
+        }
+        Panel ideal=Skipper.ideal();int[][] pal=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xff000000,0xffffffff,0xff606060,0xff33cc22})
+            assert IdealSunset.target(0xffa09080,c,pal)==0xffa09080;
+        assert IdealSunset.target(0xffa09080,0xffb58343,pal)!=0xffa09080;
+    }
     private static void checkBaseLight(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -679,6 +701,7 @@ final class IdealToneCheck {
         boolean base=IdealLight.accepts(control,w,0,0,w,h);
         assert Arrays.equals(shadow>0?IdealShadow.raster(control.clone(),ideal,base,shadow):base?IdealLight.raster(control.clone(),ideal):ideal.raster(control.clone(),100,0),q.renderColor(control.clone(),bank,Studio.PAPER));
         checkAqua();
+        checkSunset();
         checkBaseLight();
         checkShadowTransport();
         checkMixedLightShadowCoverage();
