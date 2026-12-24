@@ -627,12 +627,22 @@ extension _EditingTools on _StudioState {
       if(!isCurrent()||result!=0)return;
     }
     if(action=='branch'){
-      await saveProject(flush:true);
-      if(!mounted)return;
+      // A branch must start from a persisted source, not a stale project.
+      if(!await saveProject(flush:true)){
+        if(isCurrent())notice(context,tr('Could not save project. Please try again.'));
+        return;
+      }
+      if(!isCurrent())return;
+      final sourceProject=project;
       final next=DateTime.now().microsecondsSinceEpoch.toString();
-      try{await bridge.invokeMethod('copyProject',{'id':project,'next':next});}
-      catch(e){error(e);return;}
-      if(!mounted)return;
+      try{
+        final copied=await bridge.invokeMethod<bool>('copyProject',{'id':sourceProject,'next':next});
+        if(!isCurrent()||project!=sourceProject)return;
+        if(copied!=true){
+          notice(context,tr('Could not save project. Please try again.'));
+          return;
+        }
+      }catch(e){if(isCurrent())error(e);return;}
       project=next;
     }
     history..clear()..addAll(all.take(choice));
