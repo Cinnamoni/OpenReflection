@@ -1255,6 +1255,30 @@ final class IdealToneCheck {
         for(int c:new int[]{0xff000000,0xffffffff,0xffe5c7ae,0xffdc6250})
             assert IdealNeutralPigment.brightCoolMask(c)==0;
     }
+    private static void checkFestivalNight(){
+        int w=120,h=160;int[] src=new int[w*h];
+        int[] bands={0xff14182a,0xff20273b,0xff33334a,0xff465d9c,0xff5751a7,
+            0xff9ca2da,0xff56547c,0xffa84945,0xfff1be78,0xff7f697c};
+        for(int y=0;y<h;y++)Arrays.fill(src,y*w,(y+1)*w,bands[y*10/h]);
+        assert IdealGemPortrait.acceptsFestivalNight(src,w,0,0,w,h);
+        assert IdealGemPortrait.nightBlueMask(0xff465d9c)>.2f;
+        assert IdealGemPortrait.nightBlueMask(0xfff1be78)==0;
+        assert IdealGemPortrait.nightGoldMask(0xfff1be78)>.2f;
+        assert IdealGemPortrait.nightGoldMask(0xff465d9c)==0;
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        byte[] a=IdealShadow.raster(src.clone(),ideal,true,1,false,false,false,false,false,false,false,false,false,true);
+        byte[] b=IdealGemPortrait.raster(src.clone(),ideal,true);
+        for(int i=0;i<src.length;i++){
+            if(Quality.luma(src[i])<64){assert Vision.ink(a,i)!=1;assert Vision.ink(b,i)!=1;}
+            if(IdealGemPortrait.nightBlueMask(src[i])>.6f){assert Vision.ink(a,i)!=2;assert Vision.ink(b,i)!=2;}
+        }
+        Look q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+        for(int color:new int[]{0xff000000,0xfff1e8dd,0xff465d9c,0xffe7b6a0,0xff60813b}){
+            Arrays.fill(src,color);assert !IdealGemPortrait.acceptsFestivalNight(src,w,0,0,w,h);
+        }
+    }
     private static void checkBacklitBlue(){
         int w=120,h=160;int[] src=new int[w*h];
         int[] bands={0xffedefef,0xffeceeef,0xffebeef1,0xffcdd5df,0xffa7bbcb,
@@ -1636,6 +1660,7 @@ final class IdealToneCheck {
         checkPaleFabric();
         checkFestivalViolet();
         checkBacklitBlue();
+        checkFestivalNight();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
