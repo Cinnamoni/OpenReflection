@@ -230,6 +230,41 @@ final class IdealToneCheck {
             }
         }
     }
+    private static void checkPaleViolet(){
+        for(int w:new int[]{120,150,300,600,1200}){
+            int h=w*4/3;
+            for(boolean horizontal:new boolean[]{false,true}){
+                for(int negative=0;negative<5;negative++){
+                    int[] art=new int[w*h];
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                        int band=100*(horizontal?y:x)/(horizontal?h:w);
+                        art[y*w+x]=band<30?(negative==4?Ultra.rgb(120,120,120):Ultra.rgb(14,15,34))
+                            :band<55?(negative==1?Ultra.rgb(100,40,220):negative==2?Ultra.rgb(145,145,145):Ultra.rgb(183,167,195))
+                            :band<80?(negative==1?Ultra.rgb(230,40,80):negative==2?Ultra.rgb(145,145,145):negative==3?Ultra.rgb(173,150,162):Ultra.rgb(203,180,192))
+                            :negative==3?Ultra.rgb(135,130,131):Ultra.rgb(228,224,229);
+                    }
+                    assert IdealPaleViolet.accepts(art,w,0,0,w,h)==(negative==0):"pale violet route "+negative+" "+w;
+                    if(negative==0&&w==120){
+                        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+                        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+                        Look q=look(slot,SkipperHybrid.BALANCED);
+                        art[0]=0xff000000;art[1]=0xffffffff;
+                        q.configureNeonScene(art,0,0,w,h,bank);
+                        byte[] expected=IdealPaleViolet.raster(art.clone(),ideal);
+                        assert Vision.ink(expected,0)==0&&Vision.ink(expected,1)==1;
+                        assert Arrays.equals(expected,q.renderColor(art.clone(),bank,Studio.PAPER));
+                        Look.frameDefault(q,true);
+                        q.profile=Profile.ANIME;q.auto=false;q.mode=SkipperHybrid.BALANCED;q.selectTable(slot);q.finishControls(0,false);
+                        assert Arrays.equals(ideal.raster(art.clone(),100,0),q.renderColor(art.clone(),bank,Studio.PAPER)):"pale violet leaked across reset";
+                    }
+                }
+            }
+        }
+        int m=Ultra.rgb(120,100,115),t=IdealPaleViolet.target(m,Ultra.rgb(183,167,195),0,89);
+        assert (t>>16&255)>(m>>16&255)&&(t>>8&255)<(m>>8&255);
+        for(int c:new int[]{0xff000000,0xffffffff,0xff8d8d8d,0xffd0a080,0xff68a87d})
+            assert IdealPaleViolet.target(m,c,0,89)==m:"protect unrelated hues";
+    }
     private static void checkMixedGoldWater(){
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;
@@ -347,6 +382,7 @@ final class IdealToneCheck {
         checkDaylightSky();
         checkGoldenHue();
         checkMixedGoldWater();
+        checkPaleViolet();
         checkVioletSky();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
