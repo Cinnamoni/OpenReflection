@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.openreflection.handoff;
+
+import java.util.Arrays;
+
+/** Local regulation of the Ideal LUT's spectral error transport. A bounded
+ * low-light DC compensation offsets reduced residual transport, retaining
+ * source contrast while reducing conspicuous high-energy quantization
+ * excursions. No pigment is prohibited and no camera RGB mixture is used. */
+final class IdealShadow {
+    private IdealShadow(){}
+    private static final float[] MASK=new float[256], D1=new float[256], D2=new float[256], DIM=new float[256];
+    static {
+        for(int y=0;y<256;y++){
+            MASK[y]=ramp((95-y)/50f);
+            DIM[y]=ramp((75-y)/30f);
+            D1[y]=ramp((y-8)/22f);
+            D2[y]=ramp((100-y)/35f);
+        }
+    }
+    private static float ramp(float x){
+        float t=Math.max(0,Math.min(1,x));
+        return t*t*(3-2*t);
+    }
+    // Apply only when shadow structure is a substantial component of the
+    // visible source. Preserve strongly saturated blue and extremely muted
+    // deep scenes, where the compensation can change their hue or detail.
+    static int route(int[] src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),count=0,dark=0,deep=0,muted=0,blue=0,coolDark=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+                count++;
+                if(l<65)dark++;
+                if(l<35)deep++;
+                if(Cartoon.spread(r,g,b)<38)muted++;
+                if(b-r>20&&b-g>12&&l>35)blue++;
+                if(l<100&&b-r>8&&b-g>3)coolDark++;
+            }
+        }
+        if(count==0||100L*dark<20L*count||100L*deep>55L*count
+            ||(100L*muted>75L*count&&100L*coolDark<60L*count)
+            ||((100L*blue>65L*count||100L*coolDark>60L*count)&&100L*muted<30L*count))
+            return 0;
+        // Dark cool gradients need additional luminance compensation and
+        // modest opponent-axis regulation to retain the underlying detail.
+        return 100L*coolDark>=45L*count?2:1;
+    }
+    static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){
+        int w=FrameTools.width(pixels),h=pixels.length/w;
+        byte[] raw=new byte[pixels.length/2];
+        float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
+        int[][] palette=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        int[] fs=Render.kernels[0];
+        for(int y=0;y<h;y++){
+            FrameTools.checkpoint(y);
+            int dir=y%2==0?1:-1;
+            for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
+                int i=y*w+x,q=(x+1)*3,c=pixels[i],target=ideal.mapped(light?IdealLight.target(c):c),key=0;
+                int yy=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;
+                float f=MASK[yy],cool=ramp((b-r-5)/15f)*ramp((b-g-2)/10f);
+                float compensation=route==2?12+4*cool*DIM[yy]:12;
+                float lift=compensation*D1[yy]*D2[yy];
+                for(int k=0;k<3;k++){
+                    rgb[k]=Math.max(0,Math.min(255,(target>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
+                    key=(key<<6)|((int)rgb[k]>>2);
+                }
+                int ink=ideal.choose(key);
+                pixels[i]=Photo.palette[ink];
+                raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
+                float first=1-.22f*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;
+                for(int j=0;j<fs.length;j+=3){
+                    int dx=dir*fs[j],dy=fs[j+1];
+                    if(x+dx<0||x+dx>=w||y+dy>=h)continue;
+                    float scale=fs[j+2]/16f;
+                    float[] dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?first:other);
+                }
+            }
+            float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
+        }
+        return raw;
+    }
+}

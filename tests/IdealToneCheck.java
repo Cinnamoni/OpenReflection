@@ -98,6 +98,28 @@ final class IdealToneCheck {
             assert Math.signum(b-g)==Math.signum(bb-gg)||bb==gg;
         }
     }
+    private static void checkShadowTransport(){
+        Panel ideal=Skipper.ideal();
+        for(int w:new int[]{120,150,300,600}){
+            int h=w*4/3;int[] art=new int[w*h];
+            for(int c:new int[]{0xff08080b,0xff666666,0xff202080,0xff92b0d0}){
+                Arrays.fill(art,c);
+                assert IdealShadow.route(art,w,0,0,w,h)==0:"protected shadow palette";
+            }
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int a=x*64/(w-1)+4,b=y*14/(h-1);
+                art[y*w+x]=y<3*h/4?Ultra.rgb(a/2,a*3/4,a+b+15):Ultra.rgb(170+a,160+a/2,150+a/3);
+            }
+            int route=IdealShadow.route(art,w,0,0,w,h);assert route>0;
+            byte[] plain=ideal.raster(art.clone(),100,0),shadow=IdealShadow.raster(art.clone(),ideal,false,route);
+            int before=0,after=0;
+            for(int i=0;i<art.length;i++)if(Quality.luma(art[i])<64){
+                if(Vision.ink(plain,i)==1)before++;
+                if(Vision.ink(shadow,i)==1)after++;
+            }
+            assert before>after:"shadow grain must improve";
+        }
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -139,8 +161,11 @@ final class IdealToneCheck {
         int[] control=fixture(w,0,false,1);
         q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(control,0,0,w,h,bank);
         assert IdealTone.scene(control,w,0,0,w,h)==0;
-        assert Arrays.equals(IdealLight.accepts(control,w,0,0,w,h)?IdealLight.raster(control.clone(),ideal):ideal.raster(control.clone(),100,0),q.renderColor(control.clone(),bank,Studio.PAPER));
+        int shadow=IdealShadow.route(control,w,0,0,w,h);
+        boolean base=IdealLight.accepts(control,w,0,0,w,h);
+        assert Arrays.equals(shadow>0?IdealShadow.raster(control.clone(),ideal,base,shadow):base?IdealLight.raster(control.clone(),ideal):ideal.raster(control.clone(),100,0),q.renderColor(control.clone(),bank,Studio.PAPER));
         checkBaseLight();
+        checkShadowTransport();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
