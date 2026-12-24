@@ -84,7 +84,11 @@ void main(){
     expect(last['Profile'],1);
     expect(last['Brightness'],8);
     final winner=Map.of(last);
-    await tester.tap(find.text('Preview on frame'));
+    final preview=find.text('Preview on frame');
+    await tester.ensureVisible(preview);
+    await tester.pumpAndSettle();
+    expect(preview.hitTestable(),findsOneWidget);
+    await tester.tap(preview);
     await tester.pumpAndSettle();
     expect(find.text('Frame simulation'),findsNothing);
     expect(refreshed,isNotNull);
