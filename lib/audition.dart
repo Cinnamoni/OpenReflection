@@ -35,8 +35,9 @@ class _AuditionState extends State<_Audition>{
     {...browser.settings(id),'previewWidth':600});
   Future<Uint8List?> preview(int id,int width)async{
     try{
-      return await bridge.invokeMethod<Uint8List>('optionPreview',
+      final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',
         {...browser.settings(id),'previewWidth':width});
+      return bytes==null||bytes.isEmpty?null:bytes;
     }catch(_){return null;}
   }
   void select(int id){
@@ -81,7 +82,7 @@ class _AuditionState extends State<_Audition>{
         key:ValueKey(selected),future:mainPreview,builder:(_,result){
           final bytes=result.data;
           if(bytes==null||result.connectionState!=ConnectionState.done)return Center(child:result.connectionState==ConnectionState.done?
-            TextButton.icon(onPressed:()=>setState(()=>mainPreview=selectedPreview(selected)),
+            TextButton.icon(onPressed:()=>setState((){mainPreview=selectedPreview(selected);}),
               icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))):const CircularProgressIndicator());
           return InteractiveViewer(transformationController:view,maxScale:8,
             child:bytes.image(fit:BoxFit.contain));
