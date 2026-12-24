@@ -143,6 +143,32 @@ final class IdealToneCheck {
             }
         }
     }
+    private static void checkPastelFillShadows(){
+        Panel ideal=Skipper.ideal();
+        for(int w:new int[]{120,150,300,600,1200}){
+            int h=w*4/3,step=Math.max(1,Math.round(w*4/1200f));
+            for(boolean horizontal:new boolean[]{false,true}){
+                for(int negative=0;negative<5;negative++){
+                    int[] art=new int[w*h];
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                        int band=100*(horizontal?y:x)/(horizontal?h:w);
+                        int d=negative==2?(((x/step+y/step)&1)==0?15:-15):0;
+                        art[y*w+x]=band<65?(negative==1?Ultra.rgb(209,209,209):
+                            negative==3?Ultra.rgb(173,151,144):Ultra.rgb(224+d,198+d,190+d))
+                            :band<85?(negative==4?Ultra.rgb(115,119,120):Ultra.rgb(40,43,46))
+                            :negative==4?Ultra.rgb(190,100,95):Ultra.rgb(130,40,45);
+                    }
+                    int route=IdealShadow.route(art,w,0,0,w,h);
+                    assert (route==4)==(negative==0):"pastel fill shadow route "+negative+" "+w+" "+route;
+                    if(negative==0&&w==120){
+                        art[0]=0xff000000;art[art.length-1]=0xffffffff;
+                        byte[] tuned=IdealShadow.raster(art.clone(),ideal,true,route);
+                        assert Vision.ink(tuned,0)==0&&Vision.ink(tuned,art.length-1)==1;
+                    }
+                }
+            }
+        }
+    }
     private static void checkStageShadow(){
         Panel ideal=Skipper.ideal();
         for(int w:new int[]{120,150,300,600,1200}){
@@ -317,6 +343,7 @@ final class IdealToneCheck {
         checkShadowTransport();
         checkMixedLightShadowCoverage();
         checkStageShadow();
+        checkPastelFillShadows();
         checkDaylightSky();
         checkGoldenHue();
         checkMixedGoldWater();

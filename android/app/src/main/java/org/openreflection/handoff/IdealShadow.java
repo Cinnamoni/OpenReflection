@@ -50,6 +50,29 @@ final class IdealShadow {
             &&100L*muted>=65L*count&&100L*neutral>=40L*count
             &&200L*bright>=3L*count&&(100L*warmDark>=8L*count||100L*neutral>=60L*count)
             &&100L*coolDark<=60L*count)return 3;
+        // High-key pastel fields with substantial dark material can have
+        // visible white specks despite accurate average colour. Select
+        // large flat, softly coloured surfaces, not grayscale or deep
+        // saturated scenes; retain the existing base Light shoulder.
+        if(count>0&&100L*bright>=50L*count&&100L*dark>=10L*count&&100L*dark<=35L*count
+            &&100L*deep<=20L*count&&100L*muted>=75L*count
+            &&100L*neutral<75L*count&&100L*coolDark<=20L*count){
+            int flat=0;
+            for(int y=top+step;y<bottom-step;y+=step){
+                FrameTools.checkpoint(y-top);
+                for(int x=left+step;x<right-step;x+=step){
+                    int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+                    if(l<=45||l>=240)continue;
+                    int gap=0;
+                    for(int j=0;j<4;j++){
+                        int q=src[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)];
+                        gap=Math.max(gap,Math.max(Math.abs(r-(q>>16&255)),Math.max(Math.abs(g-(q>>8&255)),Math.abs(b-(q&255)))));
+                    }
+                    if(gap<10)flat++;
+                }
+            }
+            if(100L*flat>=40L*count)return 4;
+        }
         // In mixed-light, high-key art, bright cool pigments can occupy
         // enough of the crop to hide a smaller but important warm shadow
         // region. Recover that region without weakening the deep-scene guard.
@@ -84,7 +107,7 @@ final class IdealShadow {
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 int ink=ideal.choose(key);
-                if(route==3)ink=IdealTone.protectWhite(ink,yy,rgb,palette,4);
+                if(route==3||route==4)ink=IdealTone.protectWhite(ink,yy,rgb,palette,4);
                 pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float first=1-.22f*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;
