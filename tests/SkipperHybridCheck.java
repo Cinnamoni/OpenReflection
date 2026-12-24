@@ -227,6 +227,15 @@ final class SkipperHybridCheck {
         byte[] portrait=render(source,first+4,night,skipper,slot);
         assert Arrays.equals(portrait,balanced):"legacy Night Portrait and Balanced diverged";
         assert Arrays.equals(balanced,render(source,first+1,n+9,skipper,slot));
+        assert Look.SKIPPER_IDEAL_PROFILE==first+11&&Look.SKIPPER_REFINED_PROFILE==first+12;
+        Panel ideal=Skipper.ideal(),refined=Skipper.refined();
+        int idealSlot=SpectraLooks.slot(Skipper.IDEAL),refinedSlot=SpectraLooks.slot(Skipper.REFINED);
+        assert Arrays.equals(render(source,Look.SKIPPER_IDEAL_PROFILE,n+9,ideal,idealSlot),
+            render(source,first+1,n+9,ideal,idealSlot));
+        assert Arrays.equals(render(source,Look.SKIPPER_REFINED_PROFILE,n+9,refined,refinedSlot),
+            render(source,first+1,n+9,refined,refinedSlot));
+        assert !Arrays.equals(render(source,Look.SKIPPER_IDEAL_PROFILE,n+9,ideal,idealSlot),balanced);
+        assert !Arrays.equals(render(source,Look.SKIPPER_REFINED_PROFILE,n+9,refined,refinedSlot),balanced);
         assert !Arrays.equals(balanced,strong)&&!Arrays.equals(balanced,stock);
         assert Arrays.equals(stock,render(source,anime,approx,skipper,slot));
         Panel other=Prism.base();

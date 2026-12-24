@@ -166,6 +166,8 @@ public final class FlutterHome extends TransferHost {
         profiles.add(SkipperHybrid.NIGHT_NAME); // appended optional skin recipe
         Collections.addAll(profiles,NeonGamut.names);
         Collections.addAll(profiles,PastelGamut.names);
+        profiles.add("Skipper Ideal"); // Look.SKIPPER_IDEAL_PROFILE
+        profiles.add("Skipper Refined"); // Look.SKIPPER_REFINED_PROFILE
         out.put("full",full);
         colors.add("Off");
         colors.add(""); // retired ID 1

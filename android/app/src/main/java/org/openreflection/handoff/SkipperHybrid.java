@@ -101,7 +101,8 @@ final class SkipperHybrid {
         if(coolVioletGreen||sageScene==SageScene.COOL_SPECTRAL)sageScene=SageScene.SPECTRAL_PRISM;
         boolean mutedShadedRose=sageScene==SageScene.MUTED_SHADED_ROSE;
         boolean shadedRose=builtInSkipper&&(sageScene==SageScene.SHADED_ROSE||mutedShadedRose);
-        boolean pastelRose=sageScene==SageScene.PASTEL_ROSE||sageScene==SageScene.SHADED_ROSE||mutedShadedRose;
+        boolean brightCoastal=sageScene==SageScene.BRIGHT_COASTAL_LIGHT;
+        boolean pastelRose=brightCoastal||sageScene==SageScene.PASTEL_ROSE||sageScene==SageScene.SHADED_ROSE||mutedShadedRose;
         if(pastelRose)sageScene=SageScene.DUAL_LIGHT_ROOM;
         boolean magentaGlow=sageScene==SageScene.MAGENTA_GLOW;
         boolean magentaNight=sageScene==SageScene.MAGENTA_NIGHT||magentaGlow;
@@ -162,6 +163,7 @@ final class SkipperHybrid {
                 mapped[i]=panel.linearCameraTarget(source[i]);
                 int originalTarget=brightSageMaterial||warmGoldEnsemble||highKeyMixed?mapped[i]:0;
                 sceneTargets.apply(i);
+                if(brightCoastal&&builtInSkipper)mapped[i]=coastalReflectionTarget(source[i],mapped[i],strength);
                 if(shadedRose)mapped[i]=roseFabricTarget(source[i],mapped[i],strength,mutedShadedRose);
                 if(darkVioletRelief)mapped[i]=violetShadowRelief(source,i,w,h,mapped[i],strength);
                 if(cyanNeutralLight)mapped[i]=cyanMidtoneLight(source[i],mapped[i],strength);
@@ -391,6 +393,18 @@ final class SkipperHybrid {
         if(violetPaper&&builtInSkipper)VioletPaperInk.apply(source,pixels,raw,w,strength,protect);
         System.arraycopy(pixels,0,source,0,pixels.length);
         return raw;
+    }
+
+    /** Preserve cyan reflection hue while retaining the shared mixed-light
+     * lift for warm skin, violet fabric and white foam. The source mask
+     * avoids a global colour cast and fades at both luminance extremes. */
+    static int coastalReflectionTarget(int c,int t,int strength){
+        int r=c>>16&255,g=c>>8&255,b=c&255,R=t>>16&255,G=t>>8&255,B=t&255;
+        float y=Quality.luma(c);
+        float m=ramp((g-r-4)/16f)*ramp((b-r-8)/22f)*ramp((55-b+g)/23f)
+            *ramp((y-65)/30f)*ramp((245-y)/30f)*strength/100f;
+        return Ultra.rgb(Render.clip(Math.round(R-28*m)),
+            Render.clip(Math.round(G-12*m)),Render.clip(Math.round(B+4*m)));
     }
 
     /** Retain violet/rose tonal separation in shaded fabric and pale trim.

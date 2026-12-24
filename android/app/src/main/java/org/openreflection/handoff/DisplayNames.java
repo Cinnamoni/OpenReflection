@@ -10,6 +10,8 @@ final class DisplayNames {
             case "Anime":return "Anime Classic";
             case "Skipper Anime":return "Skipper Illustration";
             case "Skipper Balanced":return "Skipper Balanced";
+            case "Skipper Ideal":return "Skipper Ideal";
+            case "Skipper Refined":return "Skipper Refined";
             case "Neon Balance":return "Neon";
             case "Pastel Balance":return "Pastel Balanced";
             case "Skipper Stronger Fills":return "Skipper Textured";

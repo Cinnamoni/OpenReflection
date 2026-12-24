@@ -9,6 +9,8 @@ const _catalogNames={
     'Anime':'Anime Classic',
     'Skipper Anime':'Skipper Illustration',
     'Skipper Balanced':'Skipper Balanced',
+    'Skipper Ideal':'Skipper Ideal',
+    'Skipper Refined':'Skipper Refined',
     'Skipper Stronger Fills':'Skipper Textured',
     'Skipper Night Portrait':'Skipper Night Portrait',
     'Cel Shade':'Cel Animation',
