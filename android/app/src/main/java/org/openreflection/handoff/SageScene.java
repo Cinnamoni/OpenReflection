@@ -238,6 +238,13 @@ final class SageScene {
         }
         int choose(){
             int base=chooseBase();
+            // Mixed golden illumination and substantial cool structural
+            // shadows must not inherit the basket's blue-free shadow mix.
+            // Use the calibrated warm-gold targets instead, while preserving
+            // every previously specialized scene and genuinely warm wicker.
+            if(base==NONE&&nightGold*100L>=15L*total&&nightDark*100L>=10L*total&&nightDark*100L<45L*total&&
+                coolMid*100L>=20L*total&&officeCharcoal*100L>=20L*total&&nightWarm*100L>=12L*total&&spectralBlue*100L>=10L*total)
+                return WARM_GOLD;
             // Pale sunlit material with substantial cyan/azure reflection.
             // Leave pure saturated sea/sky and previously specialized
             // palettes alone, including the night and vivid-neon paths.
