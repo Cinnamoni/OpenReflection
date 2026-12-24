@@ -1221,6 +1221,40 @@ final class IdealToneCheck {
             }
         }
     }
+    private static void checkBrightNeutralPigment(){
+        int w=120,h=160;int[] src=new int[w*h];
+        int[] bands={0xff26303a,0xff8794a8,0xffbac3cc,0xffd9dbdc,0xffe9eaeb,
+            0xfff1f1f1,0xffececec,0xfffafafa,0xffefcec2,0xffd9d9d9};
+        for(int y=0;y<h;y++)Arrays.fill(src,y*w,(y+1)*w,bands[y*10/h]);
+        src[0]=0xff000000;src[1]=0xffffffff;
+        assert IdealNeutralPigment.accepts(src,w,0,0,w,h);
+        assert IdealNeutralPigment.acceptsBrightNeutral(src,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);
+        Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        byte[] old=IdealNeutralPigment.raster(src.clone(),ideal);
+        byte[] tuned=IdealNeutralPigment.raster(src.clone(),ideal,true);
+        int beforeBlack=0,afterBlack=0,beforeBlue=0,afterBlue=0,beforeYellow=0,afterYellow=0;
+        for(int i=0;i<src.length;i++){
+            int c=src[i],a=Vision.ink(old,i),b=Vision.ink(tuned,i);
+            if(Quality.luma(c)<64)assert b!=1;
+            if((c&255)-(c>>16&255)<20)continue;
+            if(a==0)beforeBlack++;if(b==0)afterBlack++;
+            if(a==4)beforeBlue++;if(b==4)afterBlue++;
+            if(a==2)beforeYellow++;if(b==2)afterYellow++;
+        }
+        assert afterBlack<beforeBlack&&afterBlue>beforeBlue&&afterYellow<beforeYellow;
+        assert Vision.ink(tuned,0)==0&&Vision.ink(tuned,1)==1;
+        Look q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(tuned,q.renderColor(src.clone(),bank,Studio.PAPER));
+        q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+        for(int color:new int[]{0xff203044,0xffd75833,0xff285c84,0xffb7a3cb,0xffffffff}){
+            int[] neg=src.clone();Arrays.fill(neg,color);
+            assert !IdealNeutralPigment.acceptsBrightNeutral(neg,w,0,0,w,h);
+        }
+        for(int c:new int[]{0xff000000,0xffffffff,0xffe5c7ae,0xffdc6250})
+            assert IdealNeutralPigment.brightCoolMask(c)==0;
+    }
     private static void checkCoolFabric(){
         int w=120,h=160;int[] src=new int[w*h];
         int[] bands={0xff45556b,0xff445268,0xff6e9eb0,0xffc7ae47,0xffbd5c43,0xffc96b49,0xffbca59d,0xffe7ded8,0xff9fa8b3,0xff817075};
@@ -1430,6 +1464,7 @@ final class IdealToneCheck {
         checkCoolFabric();
         checkSatinMidtone();
         checkBlueTwilight();
+        checkBrightNeutralPigment();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
