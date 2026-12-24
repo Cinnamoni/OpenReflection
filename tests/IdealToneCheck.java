@@ -1055,6 +1055,17 @@ final class IdealToneCheck {
         assert m>0;
         assert IdealShadow.protectCoolNight(2,c,new float[]{(palette[2][0]+palette[4][0])*.5f,(palette[2][1]+palette[4][1])*.5f,(palette[2][2]+palette[4][2])*.5f},palette,m)!=2;
     }
+    private static void checkDeepNavyInk(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xff101423,0xff172034,0xff14213a,0xff1a253d,0xff202c42,0xff26324b,0xff30415d,0xff455073,0xff606a89,0xffc3c6d0};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealShadow.acceptsDeepNavy(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xff116b75);
+        assert !IdealShadow.acceptsDeepNavy(pixels,w,0,0,w,h);
+        assert IdealShadow.deepNavyMask(0xff203044)>IdealShadow.deepNavyMask(0xff1e6065);
+        assert IdealShadow.deepNavyMask(0xffffffff)==0;
+        assert IdealShadow.deepNavyMask(0xffe4b03a)==0;
+    }
     private static void checkWarmToneInk(){
         int w=120,h=120;int[] pixels=new int[w*h];
         int[] bands={0xffe3cabc,0xffe3cabc,0xffd6bcb4,0xffbf9c94,0xffb9a3a1,0xffd9d6d6,0xffadadad,0xff938e90,0xff53636c,0xff45454b};
@@ -1163,6 +1174,7 @@ final class IdealToneCheck {
         checkWhiteGuard();
         checkWarmToneInk();
         checkCoolNightInk();
+        checkDeepNavyInk();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
