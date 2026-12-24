@@ -129,6 +129,21 @@ final class DerivativeTableCheck {
   assert !DerivedTableBank.choices(false,false).contains("My Frame");
   assert !DerivedTableBank.choices(false,false).contains("Imported");
   assert DerivedTableBank.resolved("retired",false,false).equals("Skipper");
+  // Catalogue proof identity follows only effective parent inputs, including
+  // same-name replacements, without allocating a derived or camera grid.
+  int[] nextSamples=samples.clone();nextSamples[2]^=0x000100;
+  assert DerivedTableBank.previewIdentity("Automatic",samples,imported)
+    .equals(DerivedTableBank.previewIdentity("My Frame",samples.clone(),null));
+  assert !DerivedTableBank.previewIdentity("My Frame",samples,imported)
+    .equals(DerivedTableBank.previewIdentity("My Frame",nextSamples,imported));
+  assert DerivedTableBank.previewIdentity("Skipper",samples,imported)
+    .equals(DerivedTableBank.previewIdentity("Skipper",nextSamples,Skipper.table()));
+  assert DerivedTableBank.previewIdentity("Imported",samples,Skipper.table())
+    .equals(DerivedTableBank.previewIdentity("Imported",nextSamples,Skipper.table()));
+  assert !DerivedTableBank.previewIdentity("Imported",samples,imported)
+    .equals(DerivedTableBank.previewIdentity("Imported",samples,Skipper.table()));
+  assert DerivedTableBank.previewIdentity("Imported",samples,null)
+    .equals(DerivedTableBank.previewIdentity("Automatic",samples,null));
   // A same-labelled replacement must change patch output and both in-memory
   // and persistent cache identities without materializing any sibling grids.
   DerivedTableBank old=new DerivedTableBank(null,Skipper.table(),"Imported");

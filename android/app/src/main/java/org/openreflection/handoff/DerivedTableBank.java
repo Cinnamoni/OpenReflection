@@ -34,6 +34,27 @@ final class DerivedTableBank {
         String choice=normalize(requested);
         return !AUTOMATIC.equals(choice)&&choices(measured,imported).contains(choice)?choice:baseName(measured);
     }
+    // In-session proof identity: same named parent can acquire new input data
+    // without changing its picker ID. Do not build any calibration grids merely
+    // to answer a catalog request; the private camera inputs determine its LUT,
+    // and the bundled LUTs cannot change during the lifetime of a pinned proof.
+    static String previewIdentity(String requested,int[] measured,Panel imported){
+        String effective=resolved(requested,validSamples(measured),imported!=null);
+        String input=effective.equals(IMPORTED)?imported.contentIdentity():
+            effective.equals(SpectraLooks.MY_FRAME)?cameraIdentity(measured):"bundled";
+        return effective+"/"+PATCH_REVISION+"/"+input;
+    }
+
+    private static String cameraIdentity(int[] measured){
+        try{
+            java.security.MessageDigest digest=java.security.MessageDigest.getInstance("SHA-256");
+            byte[] bytes=digest.digest(Arrays.toString(measured).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            StringBuilder hex=new StringBuilder(64);
+            for(byte b:bytes){int n=b&255;hex.append(Character.forDigit(n>>>4,16));hex.append(Character.forDigit(n&15,16));}
+            return hex.toString();
+        }catch(java.security.NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}
+    }
+
     static boolean isDerivative(int slot){return slot>=1&&slot<=14;}
     private PanelBank current;
 

@@ -127,6 +127,67 @@ void main(){
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+
+  for(final derivative in [true,false]){
+    testWidgets('Imported LUT replacement preserves or refreshes A for ${derivative?'creative':'standalone'} table',(tester)async{
+      tester.view.physicalSize=const Size(360,740);tester.view.devicePixelRatio=1;
+      addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+      final before=onePixelPng(),after=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPYLmUBAAKVAQp4yYSIAAAAAElFTkSuQmCC');
+      final colors=List<String>.filled(43,'')..[0]='Off'..[18]='Portrait Soft'..[35]='Imported'..[40]='Skipper';
+      var version=0,imports=0,proofs=0;
+      final color=derivative?18:40;
+      final proof=()=>derivative&&version!=0?after:before;
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        switch(call.method){
+          case 'catalog':return {'Profile':['Default','Anime','Manga'],'Color':colors,'defaultColor':color,
+            'languageCode':'en','Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+            'derivativeBase':'Imported','derivativeBaseIdentity':'imported-$version','projectTags':'{}'};
+          case 'settings':return {'hardware':'skipper','appearance':'Dark','presets':'{}','privatePlus':true,
+            'derivativeBasePreference':'Imported','derivativeBase':'Imported',
+            'derivativeBaseOptions':['Automatic','Skipper','Ideal','Skipper Refined','Imported']};
+          case 'importPlus':imports++;if(imports==2)version++;return true;
+          case 'projects':case 'list':return [];
+          case 'pick':return true;
+          case 'source':return [11,800,1000,1];
+          case 'render':return {'texture':33,'thumb':proof()};
+          case 'draft':return {'texture':22};
+          case 'inkProof':proofs++;expect((call.arguments as Map)['Color'],color);return proof();
+          case 'snapshot':case 'optionPreview':return proof();
+          case 'saveProject':case 'releaseSource':return true;
+        }
+        return null;
+      });
+      app.main();await tester.pumpAndSettle();
+      Future<void> tap(Finder f)async{
+        if(f.hitTestable().evaluate().isEmpty)await tester.ensureVisible(f.last);
+        await tester.pumpAndSettle();expect(f.hitTestable(),findsOneWidget);
+        await tester.tap(f);await tester.pumpAndSettle();
+      }
+      Future<void> back()async{await tester.binding.handlePopRoute();await tester.pumpAndSettle();}
+      await tap(find.byKey(const ValueKey('home-choose-photo')));
+      await tap(find.text('Pin A'));
+      for(var visit=1;visit<=2;visit++){
+        await tap(find.widgetWithText(TextButton,'Done'));
+        await tap(find.text('Settings'));
+        final tables=find.text('Colour tables');
+        if(tables.evaluate().isEmpty)await tester.scrollUntilVisible(tables,150,scrollable:find.byType(Scrollable).first);
+        await tap(tables);await tap(find.text('Import .bin LUT'));
+        await back();await back();await tap(find.text('Edit'));
+        expect(imports,visit);
+        expect(proofs,derivative&&visit==2?1:0,reason:'Refresh only when the selected parent content changes');
+        expect(find.text('Clear A'),findsOneWidget);
+        await tap(find.text('A/B'));
+        expect(find.widgetWithText(AppBar,'Compare'),findsOneWidget);
+        final images=tester.widgetList<Image>(find.descendant(of:find.byType(Scaffold).last,matching:find.byType(Image))).where((i)=>i.image is MemoryImage).map((i)=>(i.image as MemoryImage).bytes);
+        expect(images,isNotEmpty);
+        expect(images.every((bytes)=>listEquals(bytes,proof())),isTrue);
+        await back();
+      }
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('Unavailable stored base shows the effective fallback and excludes missing LUTs',(tester)async{
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       if(call.method=='settings')return {'hardware':'skipper','appearance':'Dark','presets':'{}',

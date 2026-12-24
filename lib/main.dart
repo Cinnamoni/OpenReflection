@@ -752,7 +752,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         contrastMode.value=prefs?['highContrast']==true;
         looksBank=jsonDecode(prefs?['presets']??'{}');
         tags=jsonDecode(data?['projectTags']??'{}');
-        final oldBase=catalog['derivativeBase'],nextBase=data?['derivativeBase'];
+        final oldBase=(catalog['derivativeBase'],catalog['derivativeBaseIdentity']);
+        final nextBase=(data?['derivativeBase'],data?['derivativeBaseIdentity']);
         final pinColor=referenceSettings?['Color']?.toInt();
         final oldColors=catalog['Color'];
         if(oldBase!=nextBase&&pinColor!=null&&oldColors is List&&pinColor>=0&&
@@ -1009,9 +1010,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Future<void> refreshPinnedProof()async{
     final settings=referenceSettings;
     if(settings==null||reference!=null)return;
-    final recipe={...settings},id=project,base=catalog['derivativeBase'];
+    final recipe={...settings},id=project;
+    final base=(catalog['derivativeBase'],catalog['derivativeBaseIdentity']);
     bool valid()=>mounted&&project==id&&identical(referenceSettings,settings)&&
-        mapEquals(settings,recipe)&&catalog['derivativeBase']==base&&reference==null;
+        mapEquals(settings,recipe)&&(catalog['derivativeBase'],catalog['derivativeBaseIdentity'])==base&&reference==null;
     Uint8List? bytes;
     try{bytes=await bridge.invokeMethod<Uint8List>('inkProof',recipe);}catch(_){}
     if(!valid())return;

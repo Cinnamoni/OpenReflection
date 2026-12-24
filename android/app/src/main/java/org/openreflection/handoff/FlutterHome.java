@@ -191,6 +191,7 @@ public final class FlutterHome extends TransferHost {
         out.put("privatePlus",privatePlus!=null);
         out.put("animeCameraImport",privatePlus!=null&&privatePlus.hasCameraInkCoordinates());
         out.put("derivativeBase",derivativeBase());
+        out.put("derivativeBaseIdentity",DerivedTableBank.previewIdentity(derivativePreference(),measured,privatePlus));
         out.put("Dither",modes(ExtraDither.colour));
         out.put("Mono",modes(ExtraDither.mono));
         out.put("Texture",Arrays.asList(Texture.names));
