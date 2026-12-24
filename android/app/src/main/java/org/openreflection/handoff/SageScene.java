@@ -253,7 +253,7 @@ final class SageScene {
             // need diffusion and a cool mix rather than warm wicker recovery.
             if(blueDay*100L>=45L*total&&deep50*100L<15L*total&&bright*100L>=5L*total)
                 return coolBlueTonalRange()?SKY_CREW:BLUE_DAYLIGHT;
-            if(cyanSea*100L>=30L*total&&warmPortrait*100L>=10L*total&&deep50*100L<10L*total&&leafShade*100L<5L*total) return COASTAL_PORTRAIT;
+            if(cyanSea*100L>=30L*total&&warmPortrait*100L>=10L*total&&deep50*100L<10L*total&&leafShade*100L<5L*total) return paleBlueWarmMaterial()?SPECTRAL_GOLD:COASTAL_PORTRAIT;
             if(goldDay*100L>=10L*total&&leafShade*100L>=5L*total&&warmPortrait*100L>=20L*total&&blueDay*100L>=8L*total&&deep50*100L<15L*total) return SUNFLOWER_DAYLIGHT;
             // Predominantly blue underwater lighting, with luminous cyan and
             // pale glints. Exclude red-heavy neon/Violet scenes.
@@ -282,12 +282,12 @@ final class SageScene {
             if(warm*100L>=30L*total&&sage*100L>=3L*total&&teal*100L>=4L*total&&red*100L>=6L*total&&dark*100L>=15L*total&&bright*100L>=2L*total)return MIXED_LIGHT;
             // Copper and rose midtones under violet/gold illumination are
             // not blue-free wicker shadows. Avoid altering true night scenes.
-            if(mauve*100L>=10L*total&&pink*100L>=10L*total&&violet*100L>=8L*total&&copper*100L>=12L*total&&gold*100L>=3L*total&&dark*100L<15L*total)return paleRoseVioletMaterial()?PASTEL_ROSE:ROSE_LIGHT;
+            if(mauve*100L>=10L*total&&pink*100L>=10L*total&&violet*100L>=8L*total&&copper*100L>=12L*total&&gold*100L>=3L*total&&dark*100L<15L*total)return subduedRoseMaterial()||paleRoseVioletMaterial()?PASTEL_ROSE:ROSE_LIGHT;
             // Pastel skies over warm midtones should not inherit the
             // blue-free wicker recovery. Preserve actual grass/foliage hues.
             // Pink cloud/blossom scenes with substantial warm skin differ
             // from pure pastel landscapes.
-            if(pinkCloud*100L>=20L*total&&warmPortrait*100L>=15L*total&&dark*100L<=6L*total)return PASTEL_PORTRAIT;
+            if(pinkCloud*100L>=20L*total&&warmPortrait*100L>=15L*total&&dark*100L<=6L*total)return brightWarmPinkMaterial()?SPECTRAL_GOLD:PASTEL_PORTRAIT;
             if(pinkCloud*100L>=20L*total&&blueSky*100L>=10L*total&&warmField*100L>=10L*total&&bright*100L>=25L*total&&dark*100L<=5L*total)return PASTEL_LANDSCAPE;
             // Strong muted sage with broad neutral light and a dark clothing
             // component. Preserve the lighter sage target while recovering
@@ -434,7 +434,7 @@ final class SageScene {
             if(lowKeyBlue*100L>=30L*total&&lowKeyTeal*100L>=25L*total&&
                 neutralVignette*100L>=14L*total&&nightBright*100L>=5L*total&&
                 nightBright*100L<20L*total&&crewViolet*100L>=4L*total&&
-                nightWarm*100L<5L*total)return blueNeutralLight()&&paleNeutral*100L>=22L*total?MUTED_NEUTRAL:COOL_SPECTRAL;
+                nightWarm*100L<5L*total)return blueNeutralLight()&&paleNeutral*100L>=22L*total?MUTED_NEUTRAL:paleBlueWarmMaterial()?SPECTRAL_GOLD:COOL_SPECTRAL;
             // Gold-dominant warm lighting with real deep neutral folds and red
             // accents. Protect muted olive/sage material; broad gold surfaces need spectral
             // targets and preservation of warm reflected light.
@@ -514,7 +514,7 @@ final class SageScene {
             if(warmGoldSurface())return WARM_GOLD_ENSEMBLE;
             if(autumnMixedMaterial())return WARM_GOLD_ENSEMBLE;
             if(blueNeutralLight())return MUTED_NEUTRAL;
-            if(paleCoolLight())return COOL_SPECTRAL;
+            if(paleCoolLight())return paleBlueWarmMaterial()?SPECTRAL_GOLD:COOL_SPECTRAL;
             if(neutralCoolTextile()||violetWarmLowKey())return MUTED_NEUTRAL;
             if(brightSagePortrait())return BRIGHT_SAGE_MATERIAL;
             if(warmPortraitGold())return WARM_GOLD_ENSEMBLE;
@@ -529,7 +529,48 @@ final class SageScene {
             if(darkCrimsonMaterial())return MAGENTA_NIGHT;
             if(mixedTwilightMaterial())return COOL_SPECTRAL;
             if(warmRoseWindow())return LOW_KEY_VIOLET;
+            if(brightWarmPinkMaterial())return SPECTRAL_GOLD;
+            if(subduedRoseMaterial())return PASTEL_ROSE;
+            if(redRimDarkMaterial())return LAVENDER_BLOOM;
             return NONE;
+        }
+        // Dark surfaces lit by red rims need fine diffusion and neutral
+        // shadow separation rather than the ordinary dark-area screen.
+        // Distinguish violet/blue fill from warm red-lit charcoal, and
+        // do not alter green-lit or isolated vivid red scenes.
+        private boolean redRimDarkMaterial(){
+            if(nightDark*100L<60L*total||nightBright*100L>=5L*total||
+                red*100L<15L*total||spectralBlue*100L>=8L*total||
+                spectralCyan*100L>=3L*total||forestGreenMid*100L>=3L*total||
+                nightGreen*100L>=3L*total)return false;
+            boolean violetFill=nightDark*100L>=70L*total&&below55*100L>=65L*total&&
+                prismViolet*100L>=10L*total&&deepVioletNight*100L>=10L*total&&
+                nightGold*100L<5L*total&&nightWarm*100L>=15L*total;
+            boolean warmChar=nightWarm*100L>=32L*total&&red*100L>=25L*total&&
+                mutedBroad*100L>=48L*total&&below55*100L>=45L*total&&nightGold*100L<10L*total;
+            return violetFill||warmChar;
+        }
+        // Pale cool blue textiles and distinctly warm intermediate
+        // material; retain the calibrated warm/cool spectral target.
+        private boolean paleBlueWarmMaterial(){
+            return nightBright*100L>=30L*total&&nightBright*100L<60L*total&&
+                nightDark*100L<5L*total&&paleNeutral*100L>=40L*total&&spectralBlue*100L>=35L*total&&
+                violet*100L>=25L*total&&mutedWarmSurface*100L>=18L*total&&nightWarm*100L>=8L*total&&forestGreenMid*100L<3L*total;
+        }
+        // High-key warm pink fabric/skin and paper; retain separate
+        // blush tones rather than the broad green screening.
+        private boolean brightWarmPinkMaterial(){
+            return nightBright*100L>=70L*total&&paleNeutral*100L>=50L*total&&
+                nightWarm*100L>=20L*total&&mutedWarmSurface*100L>=35L*total&&red*100L>=10L*total&&
+                spectralBlue*100L<5L*total&&spectralCyan*100L<3L*total&&nightDark*100L<5L*total;
+        }
+        // Rose-violet and warm intermediate material in subdued light.
+        // Keep bright gold and the earlier low-key violet/rose cases.
+        private boolean subduedRoseMaterial(){
+            return nightBright*100L<15L*total&&nightDark*100L<35L*total&&
+                mutedWarmSurface*100L>=35L*total&&nightWarm*100L>=15L*total&&red*100L>=6L*total&&
+                paleNeutral*100L>=5L*total&&prismViolet*100L>=3L*total&&spectralCyan*100L<3L*total&&forestGreenMid*100L<3L*total&&
+                (spectralGold*100L<5L*total||mutedBroad*100L>=50L*total&&nightDark*100L>=12L*total);
         }
         // Very dark violet-dominant materials need tonal separation, not
         // a broad teal ink screen. Retain true black and use fine relief.

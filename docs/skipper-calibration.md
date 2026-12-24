@@ -1204,3 +1204,32 @@ illustration, shadow luminance contrast retention increases from
 are simulated results using estimated paper anchors, not physical
 panel measurements; Spectra 6 cannot reproduce the full violet
 chroma of an emissive display.
+
+### Warm pastel highlights and red-rimmed charcoal
+
+Use the spectral gold target for predominantly warm high-key pink
+material and for pale blue textiles with substantial warm chroma.
+Use the rose target for subdued rose/violet lighting with warm
+intermediate colors. Keep nearly neutral pale-blue embroidery on
+its existing path where it preserves superior fine textile relief.
+
+In dark red-rim lighting, use the existing lavender-bloom
+diffusion for violet-filled shadows or warm-lit charcoal. A
+substantial red population, low paper brightness, actual dark
+luminance, and either violet shadow or muted warm material are
+required. The green-lit control retains its prior route. No
+image identifiers, semantic masks or fixed coordinates are used.
+
+In ten changed native simulations (seven supplied illustrations,
+three independent controls), mean fidelity increases 69.10 to
+71.62 (Official + vendor 69.19), smoothness 69.40 to 72.12
+(Official 69.10), and deep-shadow paper-white 171 to zero.
+On the red-rimmed jacket, dark-neutral source-referred Lab error
+falls 17.32 to 15.57 (Official 18.43), coarse residual 3.90 to
+3.60 (Official 3.82), and local luminance contrast retention
+0.62 to 0.64. A dark sleeve under rose light improves Lab
+15.05 to 7.45 and contrast 0.62 to 0.80. Blue fabric folds
+improve Lab 9.14 to 5.37 and contrast 0.80 to 0.96.
+The other three unique user illustrations remain byte-identical.
+Values are simulated on estimated reflective palette anchors,
+not physical display measurements.
