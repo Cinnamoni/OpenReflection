@@ -111,6 +111,31 @@ final class IdealToneCheck {
             assert IdealSunset.target(0xffa09080,c,pal)==0xffa09080;
         assert IdealSunset.target(0xffa09080,0xffb58343,pal)!=0xffa09080;
     }
+    private static void checkSpringCel(){
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;int[] src=new int[w*h];
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                SceneFixture.bands(src,w,h,phase,horizontal,(band,d)->{
+                    int r,g,b;
+                    if(band<5){r=120;g=202;b=244;}
+                    else if(band<9){r=248;g=209;b=180;}
+                    else if(band<12){r=235;g=214;b=175;}
+                    else if(band<18){r=244;g=243;b=241;}
+                    else{r=220;g=176;b=222;}
+                    return Ultra.rgb(r+d,g+d,b+d);
+                });
+                assert IdealSpringCel.accepts(src,w,0,0,w,h);
+                int[] neg=src.clone();Arrays.fill(neg,0xfff0f0f0);
+                assert !IdealSpringCel.accepts(neg,w,0,0,w,h);
+            }
+        }
+        int[][] pal=new int[6][3];Panel ideal=Skipper.ideal();
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xff000000,0xffffffff,0xff606060,0xff33cc22})
+            assert IdealSpringCel.target(0xffa09080,c,pal)==0xffa09080;
+        assert IdealSpringCel.target(0xffa09080,0xffffca90,pal)!=0xffa09080;
+        assert IdealSpringCel.target(0xffa09080,0xff6abbdc,pal)!=0xffa09080;
+    }
     private static void checkBaseLight(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -702,6 +727,7 @@ final class IdealToneCheck {
         assert Arrays.equals(shadow>0?IdealShadow.raster(control.clone(),ideal,base,shadow):base?IdealLight.raster(control.clone(),ideal):ideal.raster(control.clone(),100,0),q.renderColor(control.clone(),bank,Studio.PAPER));
         checkAqua();
         checkSunset();
+        checkSpringCel();
         checkBaseLight();
         checkShadowTransport();
         checkMixedLightShadowCoverage();
