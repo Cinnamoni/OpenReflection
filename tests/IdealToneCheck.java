@@ -841,6 +841,23 @@ final class IdealToneCheck {
         }
         Arrays.fill(src,0xfff8f8f8);assert IdealPaperPortrait.route(src,w,0,0,w,h)==0;
     }
+    private static void checkCoolRim(){
+        int w=120,h=160;int[] src=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+            int band=x/12;
+            src[y*w+x]=band<2?0xff30383c:band<4?0xffebeced:band<6?0xffa3b7c7:band==6?0xffaab4bd:band<9?0xff43759b:0xffb0b0b0;
+        }
+        assert IdealCoolRim.route(src,w,0,0,w,h)==1;
+        int[][] pal=new int[6][3];Panel ideal=Skipper.ideal();
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        int t=0xff807f7f;
+        for(int route:new int[]{1,2}){
+            for(int c:new int[]{0xff000000,0xffffffff,0xff808080,0xffddbb99})
+                assert IdealCoolRim.target(t,c,pal,route)==t;
+            assert IdealCoolRim.target(t,0xff43759b,pal,route)!=t;
+        }
+        Arrays.fill(src,0xff808080);assert IdealCoolRim.route(src,w,0,0,w,h)==0;
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -913,6 +930,7 @@ final class IdealToneCheck {
         checkUniform();
         checkCloudSky();
         checkPaperPortrait();
+        checkCoolRim();
         checkNeonGlow();
         checkMoonlight();
         checkVioletSky();
