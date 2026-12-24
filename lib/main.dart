@@ -182,9 +182,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(output=='myFrame'&&values.isNotEmpty&&_colourId(39,catalog['Color'])==39){
       change({'Color':39,'paper':1});
     }else if(output is Map){
+      // Migration already validates a supplied colour index. A partial
+      // saved look can omit Color entirely and should retain the current one.
       final preset=migrateLook(output,catalog)..removeWhere((key,_)=>_framing.contains(key));
-      if(catalog['Color'][preset['Color']]=='')preset['Color']=0;
-      editing=true;change({for(int i=0;i<27;i++)'mix$i':0,...preset});
+      setState(()=>editing=true);
+      change({for(int i=0;i<27;i++)'mix$i':0,...preset});
     }else if(values.isNotEmpty){render();}
   }
   Map<String,num> values={};
