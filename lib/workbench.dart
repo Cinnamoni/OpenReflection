@@ -576,7 +576,8 @@ extension _EditingTools on _StudioState {
     bool valid()=>mounted&&editing&&ready&&ticket==generation&&id==project;
     try{
       final bytes=await snapshot();
-      if(!valid())return;
+      // The initial snapshot may arrive after another tool was opened.
+      if(!valid()||ModalRoute.isCurrentOf(context)!=true)return;
       if(bytes==null||bytes.isEmpty){notice(context,tr('Preview unavailable'));return;}
       _SelectiveRevision? current()=>mounted&&editing&&ready&&id==project?
         (generation:generation,settings:{...values}):null;
