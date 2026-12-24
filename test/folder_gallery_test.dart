@@ -169,10 +169,6 @@ void main(){
     expect(find.text('Could not open photo'),findsOneWidget);
     expect(method('source'),isEmpty);expect(method('pauseGallery'),isEmpty);
     expect(tester.takeException(),isNull,reason:'failed read');
-    // The gallery is verified at 200%; the existing editor has a separate
-    // 320px/200% overflow with ordinary photo imports as well. Verify the
-    // successful handoff at the normal editor size.
-    tester.platformDispatcher.textScaleFactorTestValue=1;await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('folder-edit-photo')));await tester.pumpAndSettle();
     expect(method('openGalleryPhoto').length,2);expect(method('source').length,1);
     expect(tester.takeException(),isNull);
