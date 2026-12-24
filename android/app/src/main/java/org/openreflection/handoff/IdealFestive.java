@@ -87,10 +87,44 @@ final class IdealFestive {
         return Ultra.rgb(Render.clip(Math.round((t>>16&255)+6*cyan)),
             Render.clip(Math.round(u+(blueY-u)*f)),Render.clip(Math.round(v+(blueZ-v)*f)));
     }
+    /** Warm festive artwork with substantial genuine orange/gold areas.
+     * Protect the established pastel rose route; warm pigments are adjusted
+     * only where the source shows both red-green and green-blue separation. */
+    static boolean richGold(int[] src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,red=0,gold=0,skin=0,cyan=0,green=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+                n++;
+                if(l<65)dark++;
+                if(l>185)bright++;
+                if(r-g>32&&r-b>35&&l>48)red++;
+                if(r-g>7&&g-b>17&&l>100)gold++;
+                if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+                if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+                if(g-r>8&&g-b>12&&l>40)green++;
+            }
+        }
+        return n>0&&100L*dark<=10L*n&&100L*bright>=30L*n&&100L*red>=30L*n&&100L*gold>=25L*n
+            &&100L*skin>=5L*n&&100L*cyan>=2L*n&&100L*green<8L*n;
+    }
+    static float richGoldMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-b-17)/30f)*ramp((r-g-12)/26f)*ramp((140-(r-g))/45f)*ramp((y-80)/50f)*ramp((250-y)/32f);
+    }
+    static int richGoldTarget(int t,int c,int[][] palette){
+        float gold=richGoldMask(c),f=.11f*gold;
+        if(gold<=0)return t;
+        int l=t>>16&255,u=t>>8&255,z=t&255;
+        return Ultra.rgb(Render.clip(Math.round(l+3f*gold)),Render.clip(Math.round(u+(palette[2][1]-u)*f)),
+            Render.clip(Math.round(z+(palette[2][2]-z)*f)));
+    }
     static byte[] raster(int[] pixels,Panel ideal,int route,int festive){
         return raster(pixels,ideal,route,festive,false);
     }
-    static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel){
+    static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel){return raster(pixels,ideal,route,festive,pastel,false);}
+    static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel,boolean richGold){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -105,6 +139,7 @@ final class IdealFestive {
                 if(route==4)base=IdealGold.mixedTarget(base,c,palette[4][1],palette[4][2]);
                 int t=target(base,c,palette[4][1],palette[4][2],festive);
                 if(pastel)t=pastelTarget(t,c,palette);
+                if(richGold)t=richGoldTarget(t,c,palette);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);

@@ -1066,6 +1066,24 @@ final class IdealToneCheck {
         assert IdealShadow.deepNavyMask(0xffffffff)==0;
         assert IdealShadow.deepNavyMask(0xffe4b03a)==0;
     }
+    private static void checkRichFestiveGold(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xffe5a34d,0xffeaa957,0xffe69243,0xffdf9a45,0xffd64d43,0xffd84e52,0xfff5d0bb,0xfff3cab7,0xff8fc9e1,0xffe8edf3};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealFestive.richGold(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xffbbaaba);
+        assert !IdealFestive.richGold(pixels,w,0,0,w,h);
+        Panel ideal=Skipper.ideal();int[][] palette=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xffffffff,0xffd45451,0xff76bbdd,0xff24232b}){
+            assert IdealFestive.richGoldMask(c)==0;
+            int t=ideal.mapped(IdealLight.target(c));
+            assert IdealFestive.richGoldTarget(t,c,palette)==t;
+        }
+        int c=0xffeca546,t=ideal.mapped(IdealLight.target(c));
+        assert IdealFestive.richGoldMask(c)>0;
+        assert IdealFestive.richGoldTarget(t,c,palette)!=t;
+    }
     private static void checkWarmToneInk(){
         int w=120,h=120;int[] pixels=new int[w*h];
         int[] bands={0xffe3cabc,0xffe3cabc,0xffd6bcb4,0xffbf9c94,0xffb9a3a1,0xffd9d6d6,0xffadadad,0xff938e90,0xff53636c,0xff45454b};
@@ -1175,6 +1193,7 @@ final class IdealToneCheck {
         checkWarmToneInk();
         checkCoolNightInk();
         checkDeepNavyInk();
+        checkRichFestiveGold();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
