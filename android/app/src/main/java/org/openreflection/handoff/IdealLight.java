@@ -52,8 +52,113 @@ final class IdealLight {
         return Ultra.rgb(Render.clip(Math.round(r+(255-r)*f)),
             Render.clip(Math.round(g+(255-g)*f)),Render.clip(Math.round(b+(255-b)*f)));
     }
+    /** Cool-dominant artwork with broad smooth material and warm reflected
+     * light. Textured land- and cityscapes retain their original path. */
+    static boolean acceptsCoolLantern(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,blue=0,cyan=0,skin=0,gold=0,red=0,green=0,flat=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(b-r>20&&b-g>12&&l>35)blue++;
+            if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+            if(r-g>7&&g-b>17&&l>100)gold++;if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+        }}
+        if(!(n>0&&100L*dark<18L*n&&100L*bright>=24L*n&&100L*bright<=65L*n
+            &&100L*muted>=30L*n&&100L*muted<=75L*n&&100L*blue>=26L*n&&100L*cyan>=18L*n
+            &&100L*skin>=6L*n&&100L*gold>=1L*n&&100L*gold<22L*n&&100L*red<15L*n&&100L*green<5L*n))return false;
+        // Only classify texture on the relevant palette family.
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+            if(l<=45||l>=240)continue;
+            int gap=0;
+            for(int j=0;j<4;j++){
+                int v=src[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)];
+                gap=Math.max(gap,Math.max(Math.abs(r-(v>>16&255)),Math.max(Math.abs(g-(v>>8&255)),Math.abs(b-(v&255)))));
+            }if(gap<10)flat++;
+        }}
+        return 100L*flat>=28L*n;
+    }
+    static float coolLanternMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((b-r-5)/20f)*ramp((b-g-2)/15f)*ramp((y-28)/25f)*ramp((252-y)/30f);
+    }
+    static int coolLanternTarget(int t,int c,int[][]pal,float m){
+        float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        float h=Math.max(-.6f,Math.min(2.5f,(r-g)/Math.max(1,b-g)));
+        float red=Math.max(0,Math.min(.65f,(24+40*h)/(136+40*h))),blue=1-red;
+        // Paper blue/red opponent ray; luminance is supplied by one
+        // white or black shoulder rather than contrasting pigment pairs.
+        float ly=86f+2f*red;
+        
+        float wh=Math.max(0,Math.min(1,(y-ly)/136f));
+        float bk=Math.max(0,Math.min(1,(ly-y)/38f));
+        float f=m;int z=0;
+        for(int k=0;k<3;k++){
+            float u=t>>(16-8*k)&255,p=wh*pal[1][k]+bk*pal[0][k]+(1-wh-bk)*(red*pal[3][k]+blue*pal[4][k]);
+            z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));
+        }return z|0xff000000;
+    }
+    static float lanternWarmMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-b-8)/20f)*ramp((r-g+8)/15f)*ramp((34-r+g)/20f)*ramp((y-135)/55f)*ramp((254-y)/22f);
+    }
+    static int lanternWarmTarget(int t,int c,int[][]pal,float m){
+        float f=0.1f*m;int l=t>>16&255,u=t>>8&255,v=t&255;
+        return Ultra.rgb(Render.clip(Math.round(l+3*m)),Render.clip(Math.round(u+(pal[2][1]-u)*f)),Render.clip(Math.round(v+(pal[2][2]-v)*f)));
+    }
+    static int protectLantern(int ink,int c,float[]rgb,int[][]pal,float m,float warm){
+        if(m<=0&&warm<=0)return ink;
+        int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){
+            float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?35000f*m:k==5?35000f*.65f*m+12000*warm:
+                k==3?35000f*.12f*m:k==0?12000f*m*ramp((y-90)/80f):k==4?12000*warm:0);
+            if(d<best){best=d;p=k;}
+        }return p;
+    }
+    /** Preserve genuinely warm near-white illumination; an achromatic
+     * snow glint has no green-blue separation and is left unchanged. */
+    static float warmGlintMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-b-16)/25f)*ramp((r-g+8)/15f)*ramp((26-r+g)/16f)*ramp((y-175)/40f);
+    }
+    static int warmGlintTarget(int t,int c,int[][]pal,float m){
+        int g=c>>8&255,b=c&255;
+        float ye=Math.max(0,Math.min(.8f,(g-b)/128f)),f=0.3f*m;int z=0;
+        for(int k=0;k<3;k++){
+            float u=t>>(16-8*k)&255,p=(1-ye)*pal[1][k]+ye*pal[2][k];
+            z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));
+        }return z|0xff000000;
+    }
+    static byte[] coolLanternRaster(int[]pixels,Panel ideal,int w,int h){
+        byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
+        int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
+        for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
+            for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
+                int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0,t=ideal.mapped(target(c));
+                float m=coolLanternMask(c),warm=lanternWarmMask(c);
+                if(m>0)t=coolLanternTarget(t,c,palette,m);
+                if(warm>0)t=lanternWarmTarget(t,c,palette,warm);
+                float glint=warmGlintMask(c);if(glint>0)t=warmGlintTarget(t,c,palette,glint);if(glint>warm)warm=glint;
+                for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));key=(key<<6)|((int)rgb[k]>>2);}
+                int ink=IdealTone.protectWhite(protectLantern(ideal.choose(key),c,rgb,palette,m,warm),yy,rgb,palette,16);
+                raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
+                int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
+                float f=0.6f*Math.max(m,warm)*ramp((35-Math.max(g1,g2))/30f);
+                for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
+                if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=compact[j+2]/4f*f;float[]dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
+            }
+            float[]tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
+        }
+        for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+        return raw;
+    }
     static byte[] raster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels);
+        if(acceptsCoolLantern(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w);
         for(int y=0;y<pixels.length/w;y++){
             FrameTools.checkpoint(y);
             for(int x=0,i=y*w;x<w;x++,i++)pixels[i]=target(pixels[i]);
