@@ -137,6 +137,30 @@ final class IdealToneCheck {
         assert (t&255)<(m&255)&&(t&255)>=yellowZ;
         assert (t>>16&255)>=(m>>16&255);
     }
+    private static void checkVioletSky(){
+        int prev=0;
+        for(int y=0;y<=255;y++){
+            int transformed=IdealVioletSky.target(Ultra.rgb(y,y,y))&255;
+            assert transformed>=prev:"monotone sky shoulder";
+            if(y<=55||y==255)assert transformed==y;
+            prev=transformed;
+        }
+        Panel ideal=Skipper.ideal();
+        for(int w:new int[]{120,150,300,600}){
+            int h=w*4/3;int[] art=new int[w*h];
+            for(int c:new int[]{0xff08080b,0xff666666,0xff202080,0xffe5b45d,0xff92b0d0}){
+                Arrays.fill(art,c);assert IdealVioletSky.route(art,w,0,0,w,h)==0;
+            }
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int step=x*15/w;
+                art[y*w+x]=y<h*3/4?Ultra.rgb(110+step,70+step,220):Ultra.rgb(215,185+step,250);
+            }
+            int route=IdealVioletSky.route(art,w,0,0,w,h);assert route>0;
+            int glint=(h/4)*w+w/2;art[glint]=0xffffffff;art[0]=0xff000000;
+            byte[] result=IdealVioletSky.raster(art.clone(),ideal,route);
+            assert Vision.ink(result,glint)==1&&Vision.ink(result,0)==0;
+        }
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -184,6 +208,7 @@ final class IdealToneCheck {
         checkBaseLight();
         checkShadowTransport();
         checkGoldenHue();
+        checkVioletSky();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
