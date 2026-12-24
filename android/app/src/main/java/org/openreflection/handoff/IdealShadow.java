@@ -86,6 +86,34 @@ final class IdealShadow {
         // modest opponent-axis regulation to retain the underlying detail.
         return 100L*coolDark>=45L*count?2:1;
     }
+    /** Mixed warm and cool illumination with shallow, colored shadows.
+     * Use stronger luminance residual damping and less lift to avoid
+     * isolated white ink while preserving bright windows and edge detail. */
+    static boolean mixedContrast(int[] src,int w,int left,int top,int right,int bottom){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,deep=0,bright=0,muted=0,cyan=0,blue=0,red=0,gold=0,green=0,skin=0;
+        for(int y=top+step;y<bottom-step;y+=step){
+            FrameTools.checkpoint(y-top);
+            for(int x=left+step;x<right-step;x+=step){
+                int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+                n++;
+                if(l<65)dark++;
+                if(l<35)deep++;
+                if(l>185)bright++;
+                if(Cartoon.spread(r,g,b)<38)muted++;
+                if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+                if(b-r>20&&b-g>12&&l>35)blue++;
+                if(r-g>32&&r-b>35&&l>48)red++;
+                if(r-g>7&&g-b>17&&l>100)gold++;
+                if(g-r>8&&g-b>12&&l>40)green++;
+                if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+            }
+        }
+        return n>0&&100L*dark>=15L*n&&100L*dark<=35L*n&&100L*deep<8L*n
+            &&100L*bright>=20L*n&&100L*bright<=40L*n&&100L*muted>=25L*n&&100L*muted<=52L*n
+            &&100L*cyan>=15L*n&&100L*cyan<=40L*n&&100L*blue>=18L*n&&100L*blue<=55L*n
+            &&100L*red>=8L*n&&100L*red<=26L*n&&100L*gold>=3L*n&&100L*gold<=15L*n
+            &&100L*green<8L*n&&100L*skin<15L*n;
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
@@ -100,17 +128,17 @@ final class IdealShadow {
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],target=ideal.mapped(light||route==3?IdealLight.target(c):c),key=0;
                 int yy=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;
                 float f=MASK[yy],cool=ramp((b-r-5)/15f)*ramp((b-g-2)/10f);
-                float compensation=route==3?18:route==2?12+4*cool*DIM[yy]:12;
+                float compensation=route==3?18:route==2?12+4*cool*DIM[yy]:route==5?9:12;
                 float lift=compensation*D1[yy]*D2[yy];
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(target>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 int ink=ideal.choose(key);
-                if(route==3||route==4)ink=IdealTone.protectWhite(ink,yy,rgb,palette,4);
+                if(route==3||route==4||route==5)ink=IdealTone.protectWhite(ink,yy,rgb,palette,4);
                 pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
-                float first=1-.22f*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;
+                float first=1-(route==5?.28f:.22f)*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;

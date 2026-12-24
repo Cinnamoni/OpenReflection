@@ -930,6 +930,14 @@ final class IdealToneCheck {
             assert IdealVioletReflection.target(t,c,palette)!=t;
         }
     }
+    private static void checkMixedContrast(){
+        int w=120,h=120;int[] pixels=new int[w*h];
+        int[] bands={0xff632831,0xff373c43,0xffe0dfe3,0xffe0dfe3,0xff4393c3,0xff4393c3,0xff5274b8,0xffa4784a,0xff9a9a9a,0xff7b758c};
+        for(int y=0;y<h;y++)Arrays.fill(pixels,y*w,(y+1)*w,bands[y/12]);
+        assert IdealShadow.mixedContrast(pixels,w,0,0,w,h);
+        Arrays.fill(pixels,0xff808080);
+        assert !IdealShadow.mixedContrast(pixels,w,0,0,w,h);
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -1010,6 +1018,7 @@ final class IdealToneCheck {
         checkMoonlight();
         checkVioletSky();
         checkVioletReflection();
+        checkMixedContrast();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
