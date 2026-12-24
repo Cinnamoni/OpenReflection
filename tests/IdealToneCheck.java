@@ -200,6 +200,30 @@ final class IdealToneCheck {
             assert IdealFestive.pastelTarget(0xffa09080,c,pal)==0xffa09080;
         assert IdealFestive.pastelTarget(0xffa09080,0xffee82ab,pal)!=0xffa09080;
     }
+    private static void checkJade(){
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;int[] src=new int[w*h];
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                SceneFixture.bands(src,w,h,phase,horizontal,(band,d)->{
+                    int r,g,b;
+                    if(band<7){r=99;g=145;b=65;}
+                    else if(band<11){r=156;g=180;b=140;}
+                    else if(band<14){r=53;g=128;b=126;}
+                    else if(band<17){r=223;g=230;b=213;}
+                    else{r=31;g=45;b=33;}
+                    return Ultra.rgb(r+d,g+d,b+d);
+                });
+                assert IdealJade.accepts(src,w,0,0,w,h);
+                int[] neg=src.clone();Arrays.fill(neg,0xff90a090);
+                assert !IdealJade.accepts(neg,w,0,0,w,h);
+            }
+        }
+        Panel ideal=Skipper.ideal();int[][] pal=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xff000000,0xffffffff,0xff606060,0xffcc4422})
+            assert IdealJade.target(0xffa09080,c,pal)==0xffa09080;
+        assert IdealJade.target(0xffa09080,0xff61913f,pal)!=0xffa09080;
+        assert IdealJade.target(0xffa09080,0xff358080,pal)!=0xffa09080;
+    }
     private static void checkBaseLight(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -795,6 +819,7 @@ final class IdealToneCheck {
         checkAurora();
         checkBrightWarm();
         checkPastelFestive();
+        checkJade();
         checkBaseLight();
         checkShadowTransport();
         checkMixedLightShadowCoverage();
