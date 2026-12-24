@@ -86,14 +86,14 @@ class _LabState extends State<_Lab>{
           onChanged:(index){
             if(index==null)return;
             setState((){
-              config[key]=index;config['PC-98']=0;
               if(key=='Profile'){
-                config['Dither']=0;
-                final name=widget.catalog['Profile'][index] as String;
-                if(name==_skipperAnime||_skipperMethods.containsKey(name)){
-                  final preset=sceneRecipe(name,widget.catalog,config);
-                  if(preset!=null)config..clear()..addAll(preset);
-                }
+                // Use the same preset resolver as the editor: scene recipes
+                // and native full-profile/strength overrides must also appear
+                // in Lab proofs and in the edits applied from Lab.
+                final preset=profileEdit(index,widget.catalog,{...config,'PC-98':0});
+                config..clear()..addAll(preset);
+              }else{
+                config[key]=index;config['PC-98']=0;
               }
               images[active]=null;
             });
