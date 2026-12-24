@@ -27,6 +27,13 @@ Future<Uint8List> pixels(WidgetTester tester, Key key) async =>
     }))!;
 
 void main() {
+  test('Auto crystal bloom grows from the centre and covers each cell once', () {
+    expect(app.MosaicPlan.cells.length, 100);
+    expect(app.MosaicPlan.cells.toSet().length, 100);
+    expect(app.MosaicPlan.cells.take(4).toSet(), {44,45,54,55});
+    expect(app.MosaicPlan.cells.skip(96).toSet(), {0,9,90,99});
+  });
+
   test('Auto tile flip eases out without changing its stagger or end', () {
     expect(app.MosaicPlan.flip(0, 0), 0);
     expect(app.MosaicPlan.flip(0, 155), closeTo(.875, 1e-9));
@@ -157,7 +164,7 @@ void main() {
   });
 
   testWidgets(
-      'Accessibility navigation keeps butterflies; reduced motion uses the border',
+      'Accessibility navigation keeps crystal sparks; reduced motion uses the border',
       (tester) async {
     late StateSetter update;
     var reduce = false;
@@ -188,6 +195,47 @@ void main() {
     expect(find.byType(app.OperationMosaic), findsNothing);
     expect(tester.widget<app.NeonFrame>(find.byType(app.NeonFrame)).animate,
         isFalse);
+  });
+
+  testWidgets('Painted crystal reveal clears to the exact original artwork',
+      (tester) async {
+    const shot = ValueKey('crystal-reveal-artwork');
+    late StateSetter update;
+    var active = false, complete = false;
+    var finished = 0;
+    await tester.pumpWidget(RepaintBoundary(key: shot, child: MaterialApp(
+      home: Scaffold(body: StatefulBuilder(builder: (context, setState) {
+        update = setState;
+        return Center(child: SizedBox(width: 240, height: 320,
+          child: Stack(fit: StackFit.expand, children: [
+            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+              colors: [Colors.teal, Colors.amber],
+              begin: Alignment.topLeft, end: Alignment.bottomRight))),
+            app.OperationFrameEffect(percent: 99, complete: complete,
+              active: active, lightweight: false, onFinish: () => finished++),
+          ])));
+      })),
+    )));
+    await tester.pump();
+    final original = await pixels(tester, shot);
+    update(() => active = true);
+    await tester.pump();
+    await pumpMotion(tester, 1100);
+    final filled = await pixels(tester, shot);
+    expect(painter<app.MosaicTilePainter>(tester).tiles, 99);
+    expect(listEquals(filled, original), isFalse);
+    expect(finished, 0);
+    update(() => complete = true);
+    await tester.pump();
+    await pumpMotion(tester, 680);
+    final revealing = await pixels(tester, shot);
+    expect(listEquals(revealing, filled), isFalse);
+    expect(listEquals(revealing, original), isFalse);
+    await pumpMotion(tester, 1300);
+    expect(finished, 1);
+    expect(listEquals(await pixels(tester, shot), original), isTrue,
+      reason: 'Completion must leave the actual artwork unobscured');
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets(
