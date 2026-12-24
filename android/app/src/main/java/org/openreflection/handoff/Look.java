@@ -136,9 +136,9 @@ class Look {
    }
    // Both experiments are calibrated at full Floyd–Steinberg strength.
    // Return before any RGB postprocessing or hybrid mixture estimation.
-   if(map!=null&&map.spectraCoordinates()&&idealScene>0&&!auto&&mode==SkipperHybrid.BALANCED&&
+   if(map!=null&&map.spectraCoordinates()&&!auto&&mode==SkipperHybrid.BALANCED&&
        calibration==SpectraLooks.slot(Skipper.IDEAL)&&profile==Profile.ANIME&&tableBrightness==0&&strength>=70)
-    return IdealTone.raster(pixels,map,idealScene);
+    return idealScene>0?IdealTone.raster(pixels,map,idealScene):IdealFlat.raster(pixels,map);
    if(map!=null&&(map.spectraCoordinates()||
        calibration==SpectraLooks.slot(Skipper.REFINED)&&profile!=Profile.MANGA))
     return map.raster(pixels,100,0);

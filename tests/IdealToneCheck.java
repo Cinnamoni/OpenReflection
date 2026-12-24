@@ -67,6 +67,26 @@ final class IdealToneCheck {
         q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
         assert Arrays.equals(plain,q.renderColor(src.clone(),bank,Studio.PAPER));
     }
+    private static void checkFlat(){
+        int w=120,h=160;
+        Panel ideal=Skipper.ideal();
+        int[] flat=new int[w*h];Arrays.fill(flat,0xffbba5c8);
+        int center=80*w+60;
+        assert IdealFlat.flatAmount(flat,center,w,h)>.95f;
+        flat[center+4]=0xff201522;
+        assert IdealFlat.flatAmount(flat,center,w,h)==0;
+        int[] dark=new int[w*h];Arrays.fill(dark,0xff25252a);
+        assert IdealFlat.flatAmount(dark,center,w,h)==0;
+        assert Arrays.equals(ideal.raster(dark.clone(),100,0),IdealFlat.raster(dark.clone(),ideal));
+        int[] white=new int[w*h];Arrays.fill(white,0xffffffff);
+        assert Arrays.equals(ideal.raster(white.clone(),100,0),IdealFlat.raster(white.clone(),ideal));
+        int[] gradient=new int[w*h];
+        for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+            gradient[y*w+x]=Ultra.rgb(70+x*30/w,110+x*70/w,42+x*30/w);
+        int[] processed=gradient.clone();byte[] tuned=IdealFlat.raster(processed,ideal);
+        assert !Arrays.equals(tuned,ideal.raster(gradient.clone(),100,0));
+        for(int i=0;i<processed.length;i++)assert processed[i]==Photo.palette[Vision.ink(tuned,i)];
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -107,8 +127,9 @@ final class IdealToneCheck {
         assert Arrays.equals(ideal.brightness(5).raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
         int[] control=fixture(w,0,false,1);
         q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(control,0,0,w,h,bank);
-        assert Arrays.equals(ideal.raster(control.clone(),100,0),q.renderColor(control.clone(),bank,Studio.PAPER));
+        assert Arrays.equals(IdealFlat.raster(control.clone(),ideal),q.renderColor(control.clone(),bank,Studio.PAPER));
         checkCyan();
+        checkFlat();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
 }
