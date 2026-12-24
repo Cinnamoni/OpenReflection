@@ -70,7 +70,7 @@ void main(){
     await tap(find.byTooltip('Try options live'));
     final audition=find.widgetWithText(AppBar,'Try options live');
     expect(audition,findsOneWidget);
-    final catalogue=find.byTooltip('Full catalogue');
+    final catalogue=find.byWidgetPredicate((w)=>w is IconButton&&w.tooltip=='Full catalogue');
     final before=Map.of(last);
     intercept=true;
     // Native cleanup can fail. The audition must stay open and allow retry.
