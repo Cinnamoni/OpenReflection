@@ -224,6 +224,27 @@ final class IdealToneCheck {
         assert IdealJade.target(0xffa09080,0xff61913f,pal)!=0xffa09080;
         assert IdealJade.target(0xffa09080,0xff358080,pal)!=0xffa09080;
     }
+    private static void checkRoseSnow(){
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;int[] src=new int[w*h];
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                SceneFixture.bands(src,w,h,phase,horizontal,(band,d)->{
+                    int r,g,b;
+                    if(band<9){r=226;g=198;b=210;}
+                    else if(band<17){r=244;g=243;b=244;}
+                    else{r=172;g=140;b=162;}
+                    return Ultra.rgb(r+d,g+d,b+d);
+                });
+                assert IdealRoseSnow.accepts(src,w,0,0,w,h);
+                int[] neg=src.clone();Arrays.fill(neg,0xffe0e0e0);
+                assert !IdealRoseSnow.accepts(neg,w,0,0,w,h);
+            }
+        }
+        Panel ideal=Skipper.ideal();int[][] pal=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        for(int c:new int[]{0xff000000,0xffffffff,0xff606060,0xff33cc22})
+            assert IdealRoseSnow.target(0xffa09080,c,pal)==0xffa09080;
+        assert IdealRoseSnow.target(0xffa09080,0xffeea8bf,pal)!=0xffa09080;
+    }
     private static void checkBaseLight(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -820,6 +841,7 @@ final class IdealToneCheck {
         checkBrightWarm();
         checkPastelFestive();
         checkJade();
+        checkRoseSnow();
         checkBaseLight();
         checkShadowTransport();
         checkMixedLightShadowCoverage();
