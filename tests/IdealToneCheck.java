@@ -67,6 +67,37 @@ final class IdealToneCheck {
         q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
         assert Arrays.equals(plain,q.renderColor(src.clone(),bank,Studio.PAPER));
     }
+    private static void checkBaseLight(){
+        int prev=0;
+        for(int y=0;y<=255;y++){
+            int c=Ultra.rgb(y,y,y),t=IdealLight.target(c);
+            int v=t&255;
+            assert v>=prev:"base Ideal luminance must stay monotone";
+            assert v>=y:"base Ideal luminance should not darken";
+            if(y<=75||y==255)assert t==c;
+            if(y<=253)assert v<=254:"highlight prematurely clips";
+            prev=v;
+        }
+        for(int w:new int[]{120,150,300,600,1200}){
+            int h=w*4/3;int[] art=new int[w*h];
+            for(int c:new int[]{0xff15151b,0xfff8e3af,0xff9f2720,0xff209a25}){
+                Arrays.fill(art,c);
+                assert !IdealLight.accepts(art,w,0,0,w,h):"protected palette " + Integer.toHexString(c);
+            }
+            Arrays.fill(art,0xffa4a0af);
+            assert IdealLight.accepts(art,w,0,0,w,h);
+        }
+        for(int c:new int[]{0xff000000,0xff112233,0xff306020,0xff224466,0xffffffff})
+            if(Quality.luma(c)<=75||c==0xffffffff)assert IdealLight.target(c)==c;
+        for(int c:new int[]{0xffbea078,0xff9776cb,0xff65b9c7,0xffdf996f}){
+            int a=IdealLight.target(c);
+            int r=c>>16&255,g=c>>8&255,b=c&255;
+            int rr=a>>16&255,gg=a>>8&255,bb=a&255;
+            assert rr>=r&&gg>=g&&bb>=b;
+            assert Math.signum(r-g)==Math.signum(rr-gg)||rr==gg;
+            assert Math.signum(b-g)==Math.signum(bb-gg)||bb==gg;
+        }
+    }
     public static void main(String[] args){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -107,7 +138,9 @@ final class IdealToneCheck {
         assert Arrays.equals(ideal.brightness(5).raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
         int[] control=fixture(w,0,false,1);
         q=look(slot,SkipperHybrid.BALANCED);q.configureNeonScene(control,0,0,w,h,bank);
-        assert Arrays.equals(ideal.raster(control.clone(),100,0),q.renderColor(control.clone(),bank,Studio.PAPER));
+        assert IdealTone.scene(control,w,0,0,w,h)==0;
+        assert Arrays.equals(IdealLight.accepts(control,w,0,0,w,h)?IdealLight.raster(control.clone(),ideal):ideal.raster(control.clone(),100,0),q.renderColor(control.clone(),bank,Studio.PAPER));
+        checkBaseLight();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
