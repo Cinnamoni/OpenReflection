@@ -542,6 +542,27 @@ final class IdealToneCheck {
         int tan=IdealWarmWood.target(m,0xffd2be9b,230,50,50,230);
         assert (tan>>8&255)>145&&(tan&255)<145;
     }
+    private static void checkNeonGlow(){
+        Panel ideal=Skipper.ideal();
+        for(int w:new int[]{120,150,300,600}){
+            int h=w*4/3;int[] art=new int[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int n=y*100/h;
+                art[y*w+x]=n<45?0xff3c0f7d:n<75?0xff7828dc:n<90?0xfff6f6f6:0xffc8309a;
+            }
+            assert IdealNeonGlow.accepts(art,w,0,0,w,h):"neon mixed violet";
+            int[] neg=art.clone();
+            for(int i=0;i<neg.length;i++)if(neg[i]==0xfff6f6f6)neg[i]=0xff909090;
+            assert !IdealNeonGlow.accepts(neg,w,0,0,w,h);
+            neg=art.clone();
+            for(int i=0;i<neg.length;i++)if(neg[i]==0xff3c0f7d||neg[i]==0xff7828dc)neg[i]=0xff909090;
+            assert !IdealNeonGlow.accepts(neg,w,0,0,w,h);
+            art[0]=0xff000000;art[1]=0xffffffff;
+            byte[] raw=IdealNeonGlow.raster(art.clone(),ideal);
+            assert Vision.ink(raw,0)==0&&Vision.ink(raw,1)==1;
+            for(int i=0;i<art.length;i++)if(Quality.luma(art[i])<64)assert Vision.ink(raw,i)!=1;
+        }
+    }
     private static void checkVioletSky(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -627,6 +648,7 @@ final class IdealToneCheck {
         checkGemPortrait();
         checkFestive();
         checkWarmWood();
+        checkNeonGlow();
         checkVioletSky();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
