@@ -839,8 +839,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         return;
       }
       finalTime=metrics(result,clock);
-      acceptThumbnail(result,ticket);
-      setState((){displayResult(result);busy=false;displayRefreshActive=false;});
+      setState((){
+        displayResult(result);acceptThumbnail(result,ticket);
+        busy=false;displayRefreshActive=false;
+      });
       scheduleIdeas();
       saveProject();
     }catch(_){
@@ -1043,9 +1045,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   String metrics(Map m,Stopwatch sw)=>'${m["width"]} px wide · ${sw.elapsedMilliseconds} ms\nResize ${m["resize"]} · ${m["cached"]==true?"cached raster":m["prepared"]==true?"reused adjustments":"new adjustments"}\nProcessing ${m["processing"]} ms · Output ${m["display"]} ms';
   void displayResult(dynamic result){
-    texture=result is Map?result['texture']:null;
-    proof=result is Map?result['bytes']:result;
-    if(texture==null&&proof==null)throw StateError('Missing preview');
+    final nextTexture=result is Map?result['texture']:null;
+    final nextProof=result is Map?result['bytes']:result;
+    final validTexture=nextTexture is int&&nextTexture>=0?nextTexture:null;
+    final validProof=nextProof is Uint8List&&nextProof.isNotEmpty?nextProof:null;
+    // Validate before replacing the last visible frame. A failed encoder
+    // must not turn a good preview into an undecodable empty image.
+    if(validTexture==null&&validProof==null)throw StateError('Missing preview');
+    texture=validTexture;proof=validProof;
     gpu=false;
   }
   // Keep only the latest pending draft. Continuous sliders may display the
@@ -1113,9 +1120,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(result is Map){
           finalTime=metrics(result,clock);
           if(result['constrained'] is bool)constrained=result['constrained'] as bool;
-          acceptThumbnail(result,ticket);
-        }else{acceptThumbnail(null,ticket);}
-        setState((){displayResult(result);busy=false;});
+        }
+        setState((){
+          displayResult(result);acceptThumbnail(result is Map?result:null,ticket);
+          busy=false;
+        });
         scheduleIdeas();
         saveProject();
       }catch(e){
@@ -1310,7 +1319,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool get framing=>editing&&section=='Frame';
   void resetInspection(){inspectionZoom=1;inspectionPan=Offset.zero;}
   Widget preview({Widget? frameLight}){
-    if(proof==null&&texture==null&&!gpu)return const Center(child:CircularProgressIndicator());
+    if(proof==null&&texture==null&&!gpu)return Center(child:failed
+      ?Text(tr('Preview unavailable'),textAlign:TextAlign.center)
+      :const CircularProgressIndicator());
     return TweenAnimationBuilder<double>(key:ValueKey(project),duration:economy?Duration.zero:_motion(context,200),
       tween:Tween(begin:.96,end:1),curve:Curves.easeOutCubic,
       builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
