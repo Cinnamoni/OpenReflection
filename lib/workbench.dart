@@ -49,7 +49,10 @@ extension _Workbench on _StudioState {
     if(miniatures.containsKey(key))return miniatures[key];
     final epoch=project;
     final result=await bridge.invokeMethod<Uint8List>('optionPreview',{...edit,'previewWidth':120,'projectId':epoch});
-    if(result!=null&&mounted&&project==epoch){
+    // A failed encoding is not a reusable preview. It must not reach
+    // Image.memory in context help or replace the live editor proof.
+    if(result==null||result.isEmpty)return null;
+    if(mounted&&project==epoch){
       if(miniatures.length>=48)miniatures.remove(miniatures.keys.first);
       miniatures[key]=result;
     }
