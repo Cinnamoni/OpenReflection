@@ -490,6 +490,33 @@ final class IdealToneCheck {
         int violet=IdealGemPortrait.target(m,0xff643c96,230,50,50,230);
         assert (violet>>8&255)<145&&(violet&255)>145;
     }
+    private static void checkFestive(){
+        Panel ideal=Skipper.ideal();
+        for(int w:new int[]{120,150,300,600}){
+            int h=w*4/3;int[] art=new int[w*h];
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                int n=y*100/h;
+                art[y*w+x]=n<22?0xffbe2d28:n<47?0xffe6b464:n<57?0xffebcdbb
+                    :n<67?0xff91becd:0xfff1f1f1;
+            }
+            assert IdealFestive.route(art,w,0,0,w,h,2)==21;
+            assert IdealFestive.route(art,w,0,0,w,h,4)==11;
+            assert IdealFestive.route(art,w,0,0,w,h,6)==0;
+            for(int col:new int[]{0xff91becd,0xffe6b464}){
+                int[] neg=art.clone();
+                for(int i=0;i<neg.length;i++)if(neg[i]==col)neg[i]=0xff909090;
+                assert IdealFestive.route(neg,w,0,0,w,h,2)==0;
+            }
+            art[0]=0xff000000;art[1]=0xffffffff;
+            byte[] raw=IdealFestive.raster(art.clone(),ideal,2,21);
+            assert Vision.ink(raw,0)==0&&Vision.ink(raw,1)==1;
+        }
+        int m=Ultra.rgb(150,145,145);
+        assert IdealFestive.target(m,0xff808080,50,230,21)==m;
+        assert IdealFestive.target(m,0xffffffff,50,230,21)==m;
+        int cool=IdealFestive.target(m,0xff91becd,50,230,21);
+        assert (cool>>8&255)<145&&(cool&255)>145;
+    }
     private static void checkVioletSky(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -573,6 +600,7 @@ final class IdealToneCheck {
         checkFirelight();
         checkMist();
         checkGemPortrait();
+        checkFestive();
         checkVioletSky();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");

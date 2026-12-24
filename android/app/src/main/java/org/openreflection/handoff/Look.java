@@ -5,7 +5,7 @@ class Look {
   int adaptiveSharp=0,patternSize=16,smoothing=InkWash.DEFAULT;
   boolean wash(){return !pc&&!auto&&mode==Serpentine.WASH;}
   private boolean dualNeon, diffusedLight, idealBaseLight, idealPaleViolet, idealHighKeySilk, idealBlueSnow, idealWarmWater, idealFirelight, idealGemPortrait;
-  private int sageScene, idealScene, idealShadow, idealGold, idealVioletSky, idealDaylightSky, idealMist;
+  private int sageScene, idealScene, idealShadow, idealGold, idealVioletSky, idealDaylightSky, idealMist, idealFestive;
   boolean diffusedLightActive(){return diffusedLight;}
   boolean sageSceneActive(){return sageScene!=SageScene.NONE;}
   boolean neonAdaptiveActive(){return dualNeon;}
@@ -22,6 +22,7 @@ class Look {
    idealFirelight=idealBaseLight&&idealShadow==1&&IdealFirelight.accepts(source,sourceWidth,left,top,right,bottom);
    idealWarmWater=idealBaseLight&&idealShadow==1&&IdealWarmWater.accepts(source,sourceWidth,left,top,right,bottom);
    idealGold=idealSelected&&idealVioletSky==0&&idealDaylightSky==0&&idealScene==0&&idealShadow==0?IdealGold.route(source,sourceWidth,left,top,right,bottom):0;
+   idealFestive=idealBaseLight&&idealGold>0?IdealFestive.route(source,sourceWidth,left,top,right,bottom,idealGold):0;
    idealPaleViolet=idealBaseLight&&idealShadow==0&&idealGold==0&&IdealPaleViolet.accepts(source,sourceWidth,left,top,right,bottom);
    idealHighKeySilk=idealBaseLight&&!idealPaleViolet&&idealShadow==0&&idealGold==0&&IdealHighKeySilk.accepts(source,sourceWidth,left,top,right,bottom);
    idealBlueSnow=(idealDaylightSky>0||idealBaseLight&&!idealPaleViolet&&!idealHighKeySilk&&idealShadow==0&&idealGold==0)&&IdealBlueSnow.accepts(source,sourceWidth,left,top,right,bottom);
@@ -50,7 +51,7 @@ class Look {
   static final int BASE=15;
   int texture,textureAmount=55;
   static void frameDefault(Look s,boolean available){
-   s.dualNeon=false;s.diffusedLight=false;s.sageScene=SageScene.NONE;s.idealScene=0;s.idealBaseLight=false;s.idealPaleViolet=false;s.idealHighKeySilk=false;s.idealBlueSnow=false;s.idealMist=0;s.idealWarmWater=false;s.idealFirelight=false;s.idealGemPortrait=false;s.idealVioletSky=0;s.idealDaylightSky=0;s.idealShadow=0;s.idealGold=0;s.softness=35;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
+   s.dualNeon=false;s.diffusedLight=false;s.sageScene=SageScene.NONE;s.idealScene=0;s.idealBaseLight=false;s.idealPaleViolet=false;s.idealHighKeySilk=false;s.idealBlueSnow=false;s.idealMist=0;s.idealWarmWater=false;s.idealFirelight=false;s.idealGemPortrait=false;s.idealVioletSky=0;s.idealDaylightSky=0;s.idealShadow=0;s.idealGold=0;s.idealFestive=0;s.softness=35;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
    s.profile=Profile.STANDARD;s.auto=true;s.mode=BASE;s.calibration=available&&!s.tablesOff?0:-1;
    s.filter=0;s.sat=s.contrast=s.strength=100;s.bright=s.sharp=s.clarity=s.edge=0;
    s.wr=s.wg=s.wb=0;s.block=4;s.portraitEdge=42;s.landscapeEdge=72;s.cartoonEdge=90;s.pc=s.lightCurve=false;s.lanczos=true;s.bands=new int[8];s.basic();
@@ -151,7 +152,7 @@ class Look {
    // Existing mixed-violet and cyan routes take precedence unchanged.
    if(map!=null&&map.spectraCoordinates()&&!auto&&mode==SkipperHybrid.BALANCED&&
        calibration==SpectraLooks.slot(Skipper.IDEAL)&&profile==Profile.ANIME&&tableBrightness==0&&strength>=70)
-    return idealVioletSky>0?IdealVioletSky.raster(pixels,map,idealVioletSky):idealBlueSnow?IdealBlueSnow.raster(pixels,map,idealDaylightSky):idealDaylightSky>0?IdealDaylightSky.raster(pixels,map,idealDaylightSky):idealScene>0?IdealTone.raster(pixels,map,idealScene):idealGemPortrait?IdealGemPortrait.raster(pixels,map):idealFirelight?IdealFirelight.raster(pixels,map):idealWarmWater?IdealWarmWater.raster(pixels,map):idealShadow>0?IdealShadow.raster(pixels,map,idealBaseLight,idealShadow):idealGold>0?IdealGold.raster(pixels,map,idealBaseLight,idealGold):idealPaleViolet?IdealPaleViolet.raster(pixels,map):idealHighKeySilk?IdealHighKeySilk.raster(pixels,map):idealMist>0?IdealMist.raster(pixels,map,idealMist):idealBaseLight?IdealLight.raster(pixels,map):map.raster(pixels,100,0);
+    return idealVioletSky>0?IdealVioletSky.raster(pixels,map,idealVioletSky):idealBlueSnow?IdealBlueSnow.raster(pixels,map,idealDaylightSky):idealDaylightSky>0?IdealDaylightSky.raster(pixels,map,idealDaylightSky):idealScene>0?IdealTone.raster(pixels,map,idealScene):idealGemPortrait?IdealGemPortrait.raster(pixels,map):idealFirelight?IdealFirelight.raster(pixels,map):idealWarmWater?IdealWarmWater.raster(pixels,map):idealShadow>0?IdealShadow.raster(pixels,map,idealBaseLight,idealShadow):idealFestive>0?IdealFestive.raster(pixels,map,idealGold,idealFestive):idealGold>0?IdealGold.raster(pixels,map,idealBaseLight,idealGold):idealPaleViolet?IdealPaleViolet.raster(pixels,map):idealHighKeySilk?IdealHighKeySilk.raster(pixels,map):idealMist>0?IdealMist.raster(pixels,map,idealMist):idealBaseLight?IdealLight.raster(pixels,map):map.raster(pixels,100,0);
    if(map!=null&&(map.spectraCoordinates()||
        calibration==SpectraLooks.slot(Skipper.REFINED)&&profile!=Profile.MANGA))
     return map.raster(pixels,100,0);
