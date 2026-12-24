@@ -40,6 +40,26 @@ final class IdealToneCheck {
             return Ultra.rgb(r+d,g+d,b+d);
         });
     }
+    private static void checkDarkVioletNeutral(){
+        for(int w:new int[]{120,300,600,1200})for(boolean vertical:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,vertical,(band,d)->{
+                if(band<5)return Ultra.rgb(48+d,38+d,63+d);
+                if(band<12)return Ultra.rgb(213+d,211+d,215+d);
+                return Ultra.rgb(108+d,99+d,90+d);
+            });
+            assert IdealNeutralPigment.darkVioletScene(src,w,h):"muted violet fixture";
+            for(int i=0;i<src.length;i++)if(IdealNeutralPigment.darkVioletMask(src[i])>.1f)src[i]=0xff353535;
+            assert !IdealNeutralPigment.darkVioletScene(src,w,h):"neutral negative";
+        }
+        assert IdealNeutralPigment.darkVioletMask(0xff30263f)>0;
+        assert IdealNeutralPigment.darkVioletMask(0xff6c635a)==0;
+        assert IdealNeutralPigment.dullBrownMask(0xff6c635a)>0;
+        assert IdealNeutralPigment.dullBrownMask(0xff30263f)==0;
+        assert IdealNeutralPigment.violetResidual(150,0)==150;
+        assert IdealNeutralPigment.violetResidual(150,1)<=100;
+        assert IdealNeutralPigment.violetResidual(-150,1)>=-100;
+    }
     private static void checkCyan(){
         for(int w:new int[]{120,150,300,600,1200})
             for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
@@ -1661,6 +1681,7 @@ final class IdealToneCheck {
         checkFestivalViolet();
         checkBacklitBlue();
         checkFestivalNight();
+        checkDarkVioletNeutral();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }

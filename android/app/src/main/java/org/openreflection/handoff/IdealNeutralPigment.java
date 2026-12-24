@@ -148,11 +148,84 @@ final class IdealNeutralPigment {
         int l=t>>16&255,u=t>>8&255,z=t&255;
         return Ultra.rgb(Render.clip(Math.round(l+3*m)),Render.clip(Math.round(u+(pal[2][1]-u)*f)),Render.clip(Math.round(z+(pal[2][2]-z)*f)));
     }
+    /** Muted illustrations with a substantial dark violet component and
+     * genuine highlights. The selection uses source statistics only. */
+    static boolean darkVioletScene(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,violet=0,gold=0,red=0,green=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(r-g>3&&b-g>7&&b>=r-9&&l>30&&l<130)violet++;
+            if(r-g>7&&g-b>17&&l>100)gold++;
+            if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+        }}
+        return n>0&&100L*dark>=8L*n&&100L*dark<=35L*n&&100L*bright>=18L*n&&100L*bright<=60L*n
+            &&100L*muted>=85L*n&&100L*violet>=4L*n&&100L*gold<6L*n&&100L*red<12L*n&&100L*green<4L*n;
+    }
+    static float darkVioletMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((r-g+6)/12f)*ramp((b-g-1)/11f)*ramp((b-r+15)/21f)
+            *ramp((y-10)/20f)*ramp((150-y)/48f);
+    }
+    static int darkVioletTarget(int t,int c,int[][]pal,float m){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        float h=Math.max(0,r-g)/(float)Math.max(1,b-g);
+        float redfrac=Math.max(.10f,Math.min(.75f,(24+40*h)/(136+40*h)));
+        // The opponent ratio preserves violet hue. A continuous
+        // black shoulder retains source folds even below the paper floor.
+        float total=Math.max(0,Math.min(1,(y-18)/85f));
+        float red=total*redfrac,blue=total*(1-redfrac),black=1-total;
+        float f=m;int z=0;
+        for(int k=0;k<3;k++){
+            float p=black*pal[0][k]+red*pal[3][k]+blue*pal[4][k];
+            float v=t>>(16-8*k)&255;z=(z<<8)|Render.clip(Math.round(v+(p-v)*f));
+        }return z|0xff000000;
+    }
+    static int protectDarkViolet(int ink,int c,float[]rgb,int[][]pal,float m){
+        if(m<=0||ink==3||ink==4)return ink;
+        float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){
+            float d=distance(rgb,pal[k])+(k==2||k==5||k==1?35000f*m:k==3?35000f*.04f*m:0);
+            if(d<best){best=d;p=k;}
+        }return p;
+    }
+    // Bound out-of-gamut residuals without cutting off shadow gradients.
+    // Outside the local mask the original error is transported exactly.
+    static float violetResidual(float e,float m){
+        if(m<=0)return e;
+        return e+(Math.max(-100f,Math.min(100f,e))*(1-0.05f)-e)*m;
+    }
+    // Warm neutral shadow target. Preserve the source's brown detail,
+    // limiting stray blue/green pigment in otherwise warm dark tones.
+    static float dullBrownMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((r-g-1)/10f)*ramp((g-b-1)/10f)*ramp((40-(r-b))/20f)
+            *ramp((y-35)/22f)*ramp((130-y)/35f);
+    }
+    static int dullBrownTarget(int t,int c,int[][]pal,float m){
+        float r=(c>>16&255)-48,g=(c>>8&255)-48,b=(c&255)-48;
+        float wh=Math.max(0,-.00081169f*r+.00030438f*g+.00618912f*b);
+        float ye=Math.max(0,.00781250f*(g-b));
+        float re=Math.max(0,.00892857f*r-.01116071f*g+.00223214f*b);
+        float norm=Math.max(1,wh+ye+re);wh/=norm;ye/=norm;re/=norm;
+        float bk=1-wh-ye-re,f=0.7f*m;int z=0;
+        for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=bk*pal[0][k]+wh*pal[1][k]+ye*pal[2][k]+re*pal[3][k];z=(z<<8)|Render.clip(Math.round(u+(p-u)*f+(k==0?8f*m:0)));}
+        return z|0xff000000;
+    }
+    static int protectDullBrown(int ink,int c,float[]rgb,int[][]pal,float m){
+        if(m<=0||ink==0||ink==3)return ink;
+        int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){
+            float d=distance(rgb,pal[k])+(k==4?5000f*m:k==5?5000f*.65f*m:k==2?5000f*.20f*m:k==1?5000f*m*ramp((100-y)/28f):0);
+            if(d<best){best=d;p=k;}
+        }return p;
+    }
     static byte[] raster(int[] pixels,Panel ideal){return raster(pixels,ideal,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean brightNeutral){
         int w=FrameTools.width(pixels),h=pixels.length/w;
+        boolean darkVioletScene=darkVioletScene(pixels,w,h);
         byte[] raw=new byte[pixels.length/2];
-        float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
+        float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3],residual=new float[3];
         int[][] palette=new int[6][3];
         for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
         int[] fs=Render.kernels[0];
@@ -165,6 +238,10 @@ final class IdealNeutralPigment {
                 float cool=brightNeutral?brightCoolMask(c):0;
                 if(cool>0)t=brightCoolTarget(t,c,palette,cool);
                 if(brightNeutral)t=brightOrangeTarget(t,c,palette);
+                float violet=darkVioletScene?darkVioletMask(c):0;
+                if(violet>0)t=darkVioletTarget(t,c,palette,violet);
+                float brown=darkVioletScene?dullBrownMask(c):0;
+                if(brown>0)t=dullBrownTarget(t,c,palette,brown);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
@@ -172,23 +249,26 @@ final class IdealNeutralPigment {
                 int ink=choose(ideal.choose(key),c,rgb,palette,m);
                 // Preserve real snow glints, but do not create white ink
                 // excursions in genuinely dark hair or fabric.
-                if(brightNeutral)ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);
+                if(violet>0)ink=protectDarkViolet(ink,c,rgb,palette,violet);
+                if(brown>0)ink=protectDullBrown(ink,c,rgb,palette,brown);
+                if(brightNeutral||darkVioletScene)ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);
+                for(int k=0;k<3;k++)residual[k]=violetResidual(rgb[k]-palette[ink][k],violet);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);
                 if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
-                float f=Math.max(.65f*m,0.45f*cool)*ramp((35-Math.max(g1,g2))/30f);
+                float f=Math.max(Math.max(.65f*m,0.45f*cool),0.35f*violet)*ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
                     float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;
-                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=residual[k]*scale;
                 }
                 if(f>0)for(int j=0;j<COMPACT.length;j+=3){
                     int dx=dir*COMPACT[j],dy=COMPACT[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
                     float scale=COMPACT[j+2]/4f*f;float[]dest=dy==0?row:next;
-                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=residual[k]*scale;
                 }
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
