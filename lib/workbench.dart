@@ -562,7 +562,10 @@ extension _EditingTools on _StudioState {
     }finally{openingSelective=false;}
   }
   Future<void> simulation()async{
-    final selected={...values};
+    final id=project;
+    // Auto can finish while this sheet is open. Only return the display
+    // settings, never an older copy of the whole image edit.
+    final selected=<String,num>{'light':values['light']??0,'distanceSim':values['distanceSim']??0};
     final choice=await showModalBottomSheet<_Edit>(context:context,showDragHandle:true,useSafeArea:true,
       builder:(ctx)=>StatefulBuilder(builder:(_,update)=>SingleChildScrollView(
         padding:const EdgeInsets.fromLTRB(18,0,18,30),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -578,7 +581,7 @@ extension _EditingTools on _StudioState {
           FilledButton(onPressed:()=>Navigator.pop(ctx,{...selected,'paper':1}),child:Text(tr('Preview on frame'))),
           TextButton(onPressed:()=>Navigator.pop(ctx,{...selected,'paper':0}),child:Text(tr('Turn off'))),
         ]))));
-    if(mounted&&choice!=null)change(choice);
+    if(mounted&&editing&&project==id&&choice!=null)change(choice);
   }
 
   String describeStage(_Edit a,_Edit b){
