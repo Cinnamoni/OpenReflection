@@ -67,6 +67,28 @@ final class IdealToneCheck {
         q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
         assert Arrays.equals(plain,q.renderColor(src.clone(),bank,Studio.PAPER));
     }
+    private static void checkAqua(){
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;
+            for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+                int[] src=cyanFixture(w,phase,horizontal,0);
+                assert IdealAqua.accepts(src,w,0,0,w,h);
+                for(int neg:new int[]{1,2,3,4})
+                    assert !IdealAqua.accepts(cyanFixture(w,phase,horizontal,neg),w,0,0,w,h);
+            }
+        }
+        for(int c:new int[]{0xff000000,0xffffffff,0xff606060,0xffdd4422,0xff33cc22,0xff0a1930})
+            assert IdealAqua.target(0xffa09080,c,100,210)==0xffa09080;
+        assert IdealAqua.target(0xffa09080,0xff257d99,100,210)!=0xffa09080;
+        int w=120,h=160;Panel ideal=Skipper.ideal();
+        int[] src=cyanFixture(w,0,false,0);src[0]=0xff000000;src[1]=0xffffffff;
+        int scene=IdealTone.scene(src,w,0,0,w,h)>>>8;
+        byte[] actual=IdealAqua.raster(src.clone(),ideal,scene);
+        assert !Arrays.equals(actual,IdealTone.raster(src.clone(),ideal,scene<<8));
+        assert Vision.ink(actual,0)==0&&Vision.ink(actual,1)==1;
+        for(int i=0;i<src.length;i++)if(Quality.luma(src[i])<64)
+            assert Vision.ink(actual,i)!=1;
+    }
     private static void checkBaseLight(){
         int prev=0;
         for(int y=0;y<=255;y++){
@@ -656,6 +678,7 @@ final class IdealToneCheck {
         int shadow=IdealShadow.route(control,w,0,0,w,h);
         boolean base=IdealLight.accepts(control,w,0,0,w,h);
         assert Arrays.equals(shadow>0?IdealShadow.raster(control.clone(),ideal,base,shadow):base?IdealLight.raster(control.clone(),ideal):ideal.raster(control.clone(),100,0),q.renderColor(control.clone(),bank,Studio.PAPER));
+        checkAqua();
         checkBaseLight();
         checkShadowTransport();
         checkMixedLightShadowCoverage();
