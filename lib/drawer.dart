@@ -49,24 +49,55 @@ extension _EditorDrawer on _StudioState {
     setState((){drawerLevel=next;drawerDrag=null;});
   }
 
-  Widget drawerHeader()=>
-Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-              TextButton.icon(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4)),onPressed:ready?pin:null,icon:const Icon(Icons.compare_outlined),label:Text(tr(reference==null?'Pin A':'Clear A'))),
-              const SizedBox(width:4),Flexible(child:Text(tr('E Ink preview'),maxLines:2,overflow:TextOverflow.ellipsis)),Switch(value:values['paper']==1,
-                onChanged:(on)=>change({'paper':on?1:0})),
-              PopupMenuButton<int>(tooltip:tr('Loupe magnification'),icon:Icon(Icons.zoom_in_outlined,color:inspectMode?_accentInk:null),
-                initialValue:inspectMode?magnification:0,onSelected:(value)=>setState((){
-                  inspectMode=value!=0;
-                  if(inspectMode)magnification=value;
-                }),
-                itemBuilder:(_)=>[
-                  PopupMenuItem<int>(value:0,child:Text(tr('Hold for original'))),
-                  for(final n in [2,4,8])PopupMenuItem<int>(value:n,child:Text('$n×')),
-                ]),
-              IconButton(tooltip:tr(folded?'Show controls':'Hide controls'),
-                onPressed:()=>snapDrawer(folded?1:0),
-                icon:Icon(folded?Icons.keyboard_arrow_up:Icons.keyboard_arrow_down)),
-            ]);
+  Widget drawerHeader()=>LayoutBuilder(builder:(ctx,box){
+    final pinLabel=tr(reference==null?'Pin A':'Clear A');
+    final paperLabel=tr('E Ink preview');
+    final scaler=MediaQuery.textScalerOf(ctx);
+    double measure(String label,TextStyle style){
+      final painter=TextPainter(text:TextSpan(text:label,style:style),
+        textScaler:scaler,textDirection:Directionality.of(ctx),maxLines:1)..layout();
+      final width=painter.width;painter.dispose();return width;
+    }
+    final pinWidth=measure(pinLabel,const TextStyle(fontSize:16,fontWeight:FontWeight.w600));
+    final paperWidth=measure(paperLabel,Theme.of(ctx).textTheme.bodyMedium!);
+    // Keep all four controls at their normal touch sizes. At large text
+    // sizes a two-line paper caption would exceed the fixed 48px header,
+    // so prefer the icon/labelled switch instead of clipping either action.
+    final large=scaler.scale(15)>22;
+    final compact=pinWidth+205+(large?paperWidth:24)>box.maxWidth;
+    final paperSwitch=Tooltip(message:paperLabel,excludeFromSemantics:true,
+      child:Semantics(label:paperLabel,child:Switch(
+        key:const ValueKey('drawer-paper-preview'),value:values['paper']==1,
+        onChanged:(on)=>change({'paper':on?1:0}))));
+    return Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+      if(compact)IconButton(key:const ValueKey('drawer-pin'),tooltip:pinLabel,
+        onPressed:ready?pin:null,icon:Icon(Icons.compare_outlined,color:reference!=null?_accentInk:null))
+      else TextButton.icon(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4)),
+        onPressed:ready?pin:null,icon:const Icon(Icons.compare_outlined),label:Text(pinLabel)),
+      if(compact&&large)
+        Expanded(child:Center(child:Row(mainAxisSize:MainAxisSize.min,children:[
+          if(box.maxWidth>=276)const ExcludeSemantics(child:Icon(Icons.palette_outlined,size:22)),
+          paperSwitch,
+        ])))
+      else...[
+        const SizedBox(width:4),
+        Flexible(child:Text(paperLabel,maxLines:2,overflow:TextOverflow.ellipsis)),
+        paperSwitch,
+      ],
+      PopupMenuButton<int>(tooltip:tr('Loupe magnification'),icon:Icon(Icons.zoom_in_outlined,color:inspectMode?_accentInk:null),
+        initialValue:inspectMode?magnification:0,onSelected:(value)=>setState((){
+          inspectMode=value!=0;
+          if(inspectMode)magnification=value;
+        }),
+        itemBuilder:(_)=>[
+          PopupMenuItem<int>(value:0,child:Text(tr('Hold for original'))),
+          for(final n in [2,4,8])PopupMenuItem<int>(value:n,child:Text('$n×')),
+        ]),
+      IconButton(tooltip:tr(folded?'Show controls':'Hide controls'),
+        onPressed:()=>snapDrawer(folded?1:0),
+        icon:Icon(folded?Icons.keyboard_arrow_up:Icons.keyboard_arrow_down)),
+    ]);
+  });
 
   Widget expandedTools()=>Padding(padding:const EdgeInsets.all(_inset),child:Column(
     crossAxisAlignment:CrossAxisAlignment.stretch,children:[
