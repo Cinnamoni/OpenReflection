@@ -1178,3 +1178,29 @@ red-light control, average simulated fidelity improves 69.30 to
 from 663 to 2. Other dark saturated red palettes remain unchanged.
 These are native simulations, not physical panel measurements;
 some pale areas still show more coarse residual than Official.
+
+### Nighttime skin illumination and violet shadow separation
+
+Separate deeply violet shadows, vivid violet midtones, muted cyan
+light, and mixtures of warm material with blue/cyan ambience.
+The shadow-relief route uses a bounded local luminance slope and
+four-neighbour detail term; pure black, bright glints and strongly
+chromatic pixels are protected. For vivid violet, a four-pigment
+projection into the existing estimated reflective paper palette
+uses a feathered local mask and serpentine pigment-fraction
+diffusion, retaining the protected-dark white-ink exclusion.
+The cyan route modestly raises muted intermediate tones rather
+than neutralizing or warming a deliberately colored light.
+
+In twelve changed render cases, mean simulated fidelity improves
+67.07 to 69.02 (Official + vendor 67.66), and mean smoothness
+69.84 to 71.48 (Official 68.68); deep-shadow paper-white 56 to
+zero. The two cyan examples gain face/arm accuracy and lower coarse
+residual, with a small change in the aggregate smoothness metric.
+The violet fireworks face and arm Lab errors fall 15.44 to 14.06
+and 11.59 to 10.33 (Official 14.97 and 12.82). In a dark throne
+illustration, shadow luminance contrast retention increases from
+0.54 to 0.70 in the chair, and 0.57 to 0.69 in the dress. These
+are simulated results using estimated paper anchors, not physical
+panel measurements; Spectra 6 cannot reproduce the full violet
+chroma of an emissive display.
