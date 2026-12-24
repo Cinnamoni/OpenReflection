@@ -119,6 +119,8 @@ class _MixerState extends State<_Mixer>{
   static const labels=['Red','Orange','Yellow','Green','Cyan','Blue','Purple','Magenta','Skin'];
   static const colors=[0xffff5559,0xffff963c,0xffffdd55,0xff62cc74,0xff54ddd9,0xff507bff,0xffa374ff,0xfff454ad,0xffe8aa83];
   late final Map<String,num> edit={...widget.initial};
+  // Keep the proof recipe isolated, but only return controls the user edited.
+  final touched=<String>{};
   final scroll=ScrollController();
   int band=0,revision=0,selectionRevision=0;
   bool warn=false,failed=false,loading=true;
@@ -165,13 +167,13 @@ class _MixerState extends State<_Mixer>{
     return SizedBox(height:44,child:Row(children:[
       SizedBox(width:94,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(tr(name)))),
       Expanded(child:Slider(value:value,min:-limit,max:limit,label:value.round().toString(),
-        onChanged:(v)=>setState((){edit[key]=v.round();refresh();}))),
+        onChanged:(v)=>setState((){edit[key]=v.round();touched.add(key);refresh();}))),
       SizedBox(width:40,child:Text("${value.round()}${axis==0?'°':''}",textAlign:TextAlign.end)),
     ]));
   }
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:Text(tr('Mixer')),actions:[
-      TextButton(onPressed:()=>Navigator.pop(context,edit),child:Text(tr('Apply')))]),
+      TextButton(onPressed:()=>Navigator.pop(context,{for(final key in touched)key:edit[key]!}),child:Text(tr('Apply')))]),
     body:SafeArea(child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box)=>
         GestureDetector(onTapUp:(s)=>sample(s.localPosition,box.biggest),
@@ -191,7 +193,10 @@ class _MixerState extends State<_Mixer>{
           Row(children:[
             Expanded(child:Text(labels[band],style:const TextStyle(fontWeight:FontWeight.bold))),
             IconButton(tooltip:tr('Reset colour'),icon:const Icon(Icons.restart_alt),onPressed:()=>setState((){
-              for(int k=0;k<3;k++)edit['mix${3*band+k}']=0;refresh();
+              for(int k=0;k<3;k++){
+                final key='mix${3*band+k}';edit[key]=0;touched.add(key);
+              }
+              refresh();
             })),
             Text(tr('Gamut')),Switch(value:warn,onChanged:(v)=>setState((){warn=v;refresh();})),
           ]),
