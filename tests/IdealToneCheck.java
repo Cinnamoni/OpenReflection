@@ -135,6 +135,30 @@ final class IdealToneCheck {
         assert IdealLight.warmGlintMask(0xff8aadcf)==0;
         assert IdealLight.warmGlintMask(0xfff5ee99)>0;
     }
+    private static void checkNeutralStone(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<3)return Ultra.rgb(27+d,30+d,31+d);
+                if(band<6)return Ultra.rgb(48+d,51+d,48+d);
+                if(band<12)return Ultra.rgb(95+d,100+d,89+d);
+                if(band<16)return Ultra.rgb(153+d,150+d,146+d);
+                return Ultra.rgb(211+d,216+d,208+d);
+            });
+            assert IdealShadow.acceptsWhiteGuard(src,w,0,0,w,h):"neutral shadow guard";
+            assert IdealShadow.acceptsNeutralStone(src,w,h):"neutral textured tones";
+            Arrays.fill(src,0xff394c99);assert !IdealShadow.acceptsNeutralStone(src,w,h):"blue negative";
+            Arrays.fill(src,0xffd8d8d8);assert !IdealShadow.acceptsNeutralStone(src,w,h):"high-key negative";
+        }
+        assert IdealShadow.neutralStoneMask(0xff1d2020)==0;
+        assert IdealShadow.neutralStoneMask(0xfffdfdfd)==0;
+        assert IdealShadow.neutralStoneMask(0xff235ca2)==0;
+        int c=0xff72766c;Panel ideal=Skipper.ideal();int[][] pal=new int[6][3];
+        for(int i=0;i<6;i++)for(int k=0;k<3;k++)pal[i][k]=ideal.component(i,k);
+        int t=ideal.mapped(IdealLight.target(c));
+        assert IdealShadow.neutralStoneTarget(t,c,pal,IdealShadow.neutralStoneMask(c))!=t;
+    }
+
     private static void checkStormMix(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
             int h=w*4/3;
@@ -2206,6 +2230,7 @@ final class IdealToneCheck {
         checkMixedSnow();
         checkRainLight();
         checkStormMix();
+        checkNeutralStone();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }

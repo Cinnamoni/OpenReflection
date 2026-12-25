@@ -619,6 +619,41 @@ final class IdealShadow {
             if(d<best){best=d;p=k;}
         }return p;
     }
+    /** Muted neutral tonal structure with a substantial light/shadow range.
+     * This is restricted to the existing white-guard transport; saturated
+     * foliage, warm skin and blue material keep their established routes. */
+    static boolean acceptsNeutralStone(int[] src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,neutral=0,muted=0,blue=0,cyan=0,red=0,green=0,gold=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);n++;
+            if(l<65)dark++;if(l>185)bright++;if(span<12)neutral++;if(span<38)muted++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;if(r-g>7&&g-b>17&&l>100)gold++;
+        }}
+        return n>0&&100L*dark>=20L*n&&100L*dark<=55L*n&&100L*bright>=8L*n&&100L*bright<=35L*n
+            &&100L*neutral>=30L*n&&100L*muted>=85L*n&&100L*blue<10L*n&&100L*cyan<12L*n
+            &&100L*red<8L*n&&100L*green<8L*n&&100L*gold<10L*n;
+    }
+    static float neutralStoneMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,yy=Quality.luma(c);
+        return ramp((42-Cartoon.spread(r,g,b))/30f)*ramp((yy-35)/30f)*ramp((247-yy)/35f);
+    }
+    /** Blend toward a black/white spectral ray with small permitted
+     * sage, yellow or blue contributions only where the source needs them.
+     * The continuous shadow taper protects the deep-black floor. */
+    static int neutralStoneTarget(int target,int c,int[][] palette,float rock){
+        int r=c>>16&255,g=c>>8&255,b=c&255,yy=Quality.luma(c);
+        float gr=Math.max(0,Math.min(.24f,(g-r)/45f))*.65f;
+        float ye=Math.max(0,Math.min(.16f,(g-b-40*gr)/130f))*.65f;
+        float bl=Math.max(0,Math.min(.22f,(b-g)/50f))*.65f;
+        float wh=Math.max(0,Math.min(1-gr-ye-bl,(yy-48-52*gr-143*ye-38*bl)/176f));
+        int z=0;float mix=.75f*rock;
+        for(int k=0;k<3;k++){
+            float u=target>>(16-8*k)&255,pig=palette[0][k]*(1-wh-gr-ye-bl)+wh*palette[1][k]+gr*palette[5][k]+ye*palette[2][k]+bl*palette[4][k];
+            z=(z<<8)|Render.clip(Math.round(u+(pig-u)*mix));
+        }
+        return z|0xff000000;
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){return raster(pixels,ideal,light,route,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard){return raster(pixels,ideal,light,route,guard,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight){return raster(pixels,ideal,light,route,guard,coolNight,false);}
@@ -632,8 +667,9 @@ final class IdealShadow {
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone,boolean shadedFoliage,boolean paleFabric,boolean nightFabric){
         // Keep the selected parent transport for other materials in the scene.
         boolean twilight=route==6||route==7;
-        if(twilight)route=route==6?2:0;
         int w=FrameTools.width(pixels),h=pixels.length/w;
+        boolean stone=light&&route==0&&guard&&!coolNight&&!deepNavy&&!warmBeam&&!warmFabric&&!forestTexture&&!satinMidtone&&!shadedFoliage&&!paleFabric&&!nightFabric&&acceptsNeutralStone(pixels,w,h);
+        if(twilight)route=route==6?2:0;
         // Only unclaimed ordinary/guarded shadow transports use the mixed-light refinement.
         if(light&&((route==1&&!guard)||(route==0&&guard))&&!coolNight&&!deepNavy&&!warmBeam&&!warmFabric&&!forestTexture&&!satinMidtone&&!shadedFoliage&&!paleFabric&&!nightFabric&&IdealLight.acceptsMixedSnow(pixels,w,h))return IdealLight.mixedSnowRaster(pixels,ideal,w,h);
         if(light&&route==1&&!guard&&!coolNight&&!deepNavy&&!warmBeam&&!warmFabric&&!forestTexture&&!satinMidtone&&!shadedFoliage&&!paleFabric&&!nightFabric&&IdealLight.acceptsStormMix(pixels,w,h))return IdealLight.stormRaster(pixels,ideal,w,h,true);
@@ -651,6 +687,8 @@ final class IdealShadow {
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],target=ideal.mapped(light||route==3?IdealLight.target(c):c),key=0;
                 int yy=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;
+                float rock=stone?neutralStoneMask(c):0;
+                if(rock>0)target=neutralStoneTarget(target,c,palette,rock);
                 float f=MASK[yy],cool=ramp((b-r-5)/15f)*ramp((b-g-2)/10f);
                 float compensation=forestTexture?10:route==3?18:route==2?12+4*cool*DIM[yy]:route==5?9:12;
                 float lift=route>0?compensation*D1[yy]*D2[yy]:0;
@@ -701,7 +739,7 @@ final class IdealShadow {
                 if(paleFabric){ink=protectPaleFabric(ink,c,rgb,palette,pale);ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);}
                 if(nightFabric)ink=IdealGemPortrait.protectNightFabric(ink,c,rgb,palette,nb,ng);
                 if(evening)ink=IdealTone.protectWhite(IdealLight.protectBlueDusk(ink,c,rgb,palette,sky*skyStrength,violetSky),yy,rgb,palette,16);
-                if(!satinMidtone&&!paleFabric&&!nightFabric&&!evening)pixels[i]=Photo.palette[ink];
+                if(!satinMidtone&&!paleFabric&&!nightFabric&&!evening&&!stone)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float first=route==0?1:1-(route==5?.28f:.22f)*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;
                 if(forestTexture)other*=1-(.02f+.025f)*f;
@@ -710,6 +748,11 @@ final class IdealShadow {
                 if(coolNight||deepNavy||warmBeam)other*=1-.12f*m;
                 other*=1-.025f*satin;
                 float compact=Math.max(Math.max((.20f+.10f)*satin,.45f*blueNight),0.15f*pale);
+                if(stone){
+                    int gap=0;if(x>0&&x<w-1)gap=Cartoon.distance(pixels[i-1],pixels[i+1]);
+                    if(y>0&&y<h-1)gap=Math.max(gap,Cartoon.distance(pixels[i-w],pixels[i+w]));
+                    compact=Math.max(compact,0.85f*rock*ramp((35-gap)/30f));
+                }
                 if(evening){
                     int gap=0;if(x>0&&x<w-1)gap=Cartoon.distance(pixels[i-1],pixels[i+1]);
                     if(y>0&&y<h-1)gap=Math.max(gap,Cartoon.distance(pixels[i-w],pixels[i+w]));
@@ -735,7 +778,7 @@ final class IdealShadow {
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
         }
-        if(satinMidtone||paleFabric||nightFabric||evening)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+        if(satinMidtone||paleFabric||nightFabric||evening||stone)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
 }
