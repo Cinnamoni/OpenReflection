@@ -48,6 +48,7 @@ class _SelectiveState extends State<_Selective>{
   Timer? timer;
   int ticket=0;
   bool drawing=false,loading=false,failed=false;
+  Offset? gradientStart;
   int get count=>edit['@count']!.toInt();
   int get tool=>edit['@tool']!.toInt();
   @override void dispose(){timer?.cancel();bridge.invokeMethod<void>('closeOptions');super.dispose();}
@@ -71,6 +72,30 @@ class _SelectiveState extends State<_Selective>{
     edit.removeWhere((k,v)=>RegExp(r'^@(x|y|break)\d+$').hasMatch(k));
     edit['@count']=0;
   }
+  void beginStroke(Offset p,double scale){
+    if(tool==0){point(p,scale,true);return;}
+    // Linear and radial masks need two different points. Until a real drag
+    // begins, a tap/cancel must leave both the existing mask and its proof intact.
+    gradientStart=p;
+  }
+  void updateStroke(Offset p,double scale){
+    final start=gradientStart;
+    if(start!=null){
+      if(framePoint(start,scale)==framePoint(p,scale))return;
+      gradientStart=null;
+      point(start,scale,true);
+    }
+    point(p,scale,false);
+  }
+  void finishStroke(){
+    gradientStart=null;
+    if(tool!=0&&!drawing)return;
+    setState(()=>drawing=false);
+    refresh();
+  }
+  Offset framePoint(Offset p,double scale)=>Offset(
+    (p.dx/scale).round().clamp(0,1200).toDouble(),
+    (p.dy/scale).round().clamp(0,1600).toDouble());
   void point(Offset p,double scale,bool start){
     if(start){
       // A new stroke makes the previous preview request obsolete immediately,
@@ -80,7 +105,8 @@ class _SelectiveState extends State<_Selective>{
     }
     final k=tool==0?count:start?0:1;
     if(k>=1024)return;
-    final x=(p.dx/scale).round().clamp(0,1200),y=(p.dy/scale).round().clamp(0,1600);
+    final position=framePoint(p,scale);
+    final x=position.dx.toInt(),y=position.dy.toInt();
     if(!start&&tool==0&&k>0&&(x-edit['@x${k-1}']!).abs()+(y-edit['@y${k-1}']!).abs()<8)return;
     setState((){
       maskChanged=true;
@@ -97,10 +123,10 @@ class _SelectiveState extends State<_Selective>{
       body:SafeArea(child:Column(children:[
         Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
           final scale=box.maxWidth/1200;
-          return GestureDetector(onPanDown:(e)=>point(e.localPosition,scale,true),
-            onPanUpdate:(e)=>point(e.localPosition,scale,false),
-            onPanEnd:(_){setState(()=>drawing=false);refresh();},
-            onPanCancel:(){setState(()=>drawing=false);refresh();},
+          return GestureDetector(onPanDown:(e)=>beginStroke(e.localPosition,scale),
+            onPanUpdate:(e)=>updateStroke(e.localPosition,scale),
+            onPanEnd:(_)=>finishStroke(),
+            onPanCancel:finishStroke,
             child:ClipRect(child:CustomPaint(foregroundPainter:drawing?_MaskOverlay(edit):null,
               child:Image.memory(photo,fit:BoxFit.fill,gaplessPlayback:true))));
         })))),
