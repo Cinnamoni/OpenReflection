@@ -1087,15 +1087,21 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(a==null||settings==null||!identical(settings,expectedSettings))return;
       // A new tool can become frontmost without changing the edit. Do
       // not let a delayed snapshot navigate over that tool.
-      bool valid()=>mounted&&editing&&ready&&generation==ticket&&project==id&&
-          identical(reference,a)&&identical(referenceSettings,settings)&&
-          ModalRoute.isCurrentOf(context)==true;
+      bool foreground()=>mounted&&editing&&project==id&&ModalRoute.isCurrentOf(context)==true;
+      bool valid()=>foreground()&&ready&&generation==ticket&&
+          identical(reference,a)&&identical(referenceSettings,settings);
       if(!valid())return;
       final b=await snapshot();
       if(!valid())return;
       if(b==null||b.isEmpty){notice(context,tr('Preview unavailable'));return;}
-      final choice=await openPage<int>(context,_ProofPair(a,b,describe(settings),describe(current)));
-      if(!valid()||choice==null)return;
+      final choice=await openPage<int>(context,_ProofPair(a,b,describe(settings),describe(current)),waitForExit:true);
+      if(choice==null||!foreground())return;
+      // Auto may finish behind an open comparison. Its old proofs no longer
+      // match the current edit: retain both recipes and explain how to retry.
+      if(!valid()){
+        notice(context,tr('The photo changed. Choose an option again.'));
+        return;
+      }
       setState((){
         reference=choice==2?b:null;
         referenceSettings=choice==2?current:null;
