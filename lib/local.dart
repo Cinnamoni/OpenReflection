@@ -20,6 +20,9 @@ class _SelectiveState extends State<_Selective>{
   bool maskChanged=false;
   bool maskField(String key)=>key=='@count'||key=='@tool'||RegExp(r'^@(x|y|break)\d+$').hasMatch(key);
   void apply(){
+    // A tap can reach the previously enabled button before the pending
+    // proof state is painted. Never commit a mask the user has not seen.
+    if(drawing||loading||failed)return;
     final current=widget.current();
     if(current==null){notice(context,tr('Wait for the preview'));return;}
     if(current.generation==editorGeneration){

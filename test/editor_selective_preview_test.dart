@@ -83,6 +83,7 @@ void main(){
     await openSelective();
     expect(route,findsNothing);
     expect(find.text('Preview unavailable'),findsOneWidget);
+    await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
     await openSelective();
     expect(route,findsOneWidget);
 
@@ -103,9 +104,16 @@ void main(){
     // Let an obsolete preview fail after a newer slider value succeeds.
     // It must not report a failure or disable Apply for the newer preview.
     final slider=find.byType(Slider).last;
+    final before=Map.of(last);
+    final previousApply=tester.widget<TextButton>(apply).onPressed!;
     tester.widget<Slider>(slider).onChanged!(20);
+    // An immediately following tap can still hit the previously enabled
+    // button before the new loading state is painted.
+    previousApply();
     await tester.pump(const Duration(milliseconds:150));
     await tester.pump();
+    expect(route,findsOneWidget,reason:'An unverified mask cannot leave Selective');
+    expect(last,before);
     expect(requests,hasLength(3));
     expect(tester.widget<TextButton>(apply).onPressed,isNull);
     tester.widget<Slider>(slider).onChanged!(30);
