@@ -669,8 +669,11 @@ extension _EditingTools on _StudioState {
     return tr('Edit');
   }
   Future<void> timeline()async{
-    final ticket=generation;
-    bool isCurrent()=>mounted&&ticket==generation;
+    if(finishingEditor)return;
+    final ticket=generation,visit=++historyVisit;
+    // The edit may stay unchanged while the user opens a newer History
+    // comparison. Only the most recent visit may present a proof or error.
+    bool isCurrent()=>mounted&&ticket==generation&&visit==historyVisit;
     final all=[...history,{...values},...future.reversed];
     final current=history.length;
     final labels=[for(int i=0;i<all.length;i++)'${i+1} · ${i==0?tr("Start"):describeStage(all[i-1],all[i])}'];
