@@ -65,6 +65,7 @@ extension _Navigation on _StudioState {
       !proEdit&&key=='Dither'?tr('Dithering'):sectionName(key);
 
   void selectSection(String name){
+    if(autoLocked)return;
     if(section!=name)HapticFeedback.selectionClick();
     setState((){
       if(name=='Frame')resetInspection();
@@ -74,6 +75,7 @@ extension _Navigation on _StudioState {
   }
 
   Future<void> editorMenu(String group)async{
+    if(autoLocked)return;
     if(const ['Looks','Color','Dither'].contains(group)){
       await editorOptions(group);
       return;
@@ -115,7 +117,7 @@ extension _Navigation on _StudioState {
               onTap:disabled?null:()=>Navigator.pop(ctx,key)));
           }),
         ])));
-    if(!mounted||selection==null)return;
+    if(!mounted||selection==null||autoLocked)return;
     switch(selection){
       case 'Edge damping':case 'Sharpening':
         final enable=!finishSwitch(selection);
