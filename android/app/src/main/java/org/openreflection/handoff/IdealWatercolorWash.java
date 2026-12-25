@@ -45,24 +45,33 @@ final class IdealWatercolorWash {
  final float baseMix=.3f,neutralS=.45f,yellowPen=30000,coolPenalty=100000,compact=.95f,floor=.7f,jitter=.03f,longLimit=24,lightLift=4,grass=.4f,greenRatio=1.5f,redRatio=.45f,warmBlue=4000;
  int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3],pure=new float[3];int[][]pal=new int[6][3];for(int k=0;k<6;k++)for(int j=0;j<3;j++)pal[k][j]=ideal.component(k,j);
  int[]fs=Render.kernels[0];int rad=Math.max(2,Math.round(w*8/1200f));
+ // Exact render-local cache of source-only targets, costs, and masks.
+ // Error transport, source gradients, and threshold selection stay per pixel.
+ final int cacheSize=16384,stride=7;int[]keys=new int[cacheSize],targets=new int[cacheSize];boolean[]valid=new boolean[cacheSize];float[]masks=new float[cacheSize*stride];
  for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
   int i=y*w+x,q=(x+1)*3,c=p[i],yy=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255,span=Cartoon.spread(r,g,b),key=0;
-  int t0=ideal.mapped(IdealLight.target(c)),t=IdealWarmWood.target(IdealGold.target(t0,c,2,pal[2][1],pal[2][2]),c,pal[2][1],pal[2][2],pal[4][1],pal[4][2]);
-  t=mix(t,t0,baseMix);float neu=IdealNeutralPigment.mask(c)*neutralS;
+  int hash=c*0x9e3779b9;hash^=hash>>>16;int slot=hash&(cacheSize-1),a=slot*stride,t;
+  float neu,cool,warm,mixFloor,jitLo,jitHi,whiteCost;
+  if(valid[slot]&&keys[slot]==c){t=targets[slot];neu=masks[a];cool=masks[a+1];warm=masks[a+2];mixFloor=masks[a+3];jitLo=masks[a+4];jitHi=masks[a+5];whiteCost=masks[a+6];}
+  else{
+  int t0=ideal.mapped(IdealLight.target(c));t=IdealWarmWood.target(IdealGold.target(t0,c,2,pal[2][1],pal[2][2]),c,pal[2][1],pal[2][2],pal[4][1],pal[4][2]);
+  t=mix(t,t0,baseMix);neu=IdealNeutralPigment.mask(c)*neutralS;
   if(neu>0)t=IdealNeutralPigment.target(t,c,pal,neu);
   float gr=IdealLight.clearGreenMask(c)*grass;if(gr>0)t=IdealLight.clearGreenTarget(t,c,pal,gr,5,.1f);
   t=Ultra.rgb(Render.clip(Math.round((t>>16&255)+lightLift*ramp((yy-100)/45f)*ramp((250-yy)/35f))),t>>8&255,t&255);
+  cool=ramp((Math.min(g,b)-r+7)/15f)*ramp((155-yy)/45f);warm=ramp((r-b-3)/22f)*ramp((g-b-1)/17f);
+  mixFloor=Math.max(floor,compact*IdealNeutralWash.mask(c));jitLo=ramp((yy-30)/40f);jitHi=ramp((250-yy)/30f);whiteCost=180000*ramp((112-yy)/30f);
+  keys[slot]=c;targets[slot]=t;valid[slot]=true;masks[a]=neu;masks[a+1]=cool;masks[a+2]=warm;masks[a+3]=mixFloor;masks[a+4]=jitLo;masks[a+5]=jitHi;masks[a+6]=whiteCost;
+  }
   int g1=0,g2=0,lg=255;if(x>0&&x<w-1)g1=Cartoon.distance(p[i-1],p[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(p[i-w],p[i+w]);if(x>=rad&&x<w-rad&&y>=rad&&y<h-rad)lg=Math.max(Math.max(Cartoon.distance(c,p[i-rad]),Cartoon.distance(c,p[i+rad])),Math.max(Cartoon.distance(c,p[i-rad*w]),Cartoon.distance(c,p[i+rad*w])));
-  float local=.12f+.88f*ramp((longLimit-lg)/Math.max(1,longLimit-4)),flat=ramp((35-Math.max(g1,g2))/30f),jit=jitter*IdealMintGrain.blueNoiseThreshold(x,y)*flat*local*ramp((yy-30)/40f)*ramp((250-yy)/30f);
+  float local=.12f+.88f*ramp((longLimit-lg)/Math.max(1,longLimit-4)),flat=ramp((35-Math.max(g1,g2))/30f),jit=jitter*IdealMintGrain.blueNoiseThreshold(x,y)*flat*local*jitLo*jitHi;
   for(int k=0;k<3;k++){pure[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));rgb[k]=Math.max(0,Math.min(255,pure[k]+jit*(pal[1][k]-pal[0][k])));key=key<<6|((int)rgb[k]>>2);}
   int ink=IdealTone.protectWhite(ideal.choose(key),yy,rgb,pal,16);
-  float cool=ramp((Math.min(g,b)-r+7)/15f)*ramp((155-yy)/45f);
-  float warm=ramp((r-b-3)/22f)*ramp((g-b-1)/17f);
   if(((ink==2||ink==3||ink==5)&&(neu>0||cool>0))||(ink==4&&warmBlue>0&&warm>0)||(ink==1&&yy<112)){float best=Float.MAX_VALUE;int chosen=ink;
-   for(int k=0;k<6;k++){if(k==1&&yy<=68)continue;float cost=IdealWarmToneInk.distance(rgb,pal[k])+neu*(k==2?yellowPen:k==3?yellowPen*redRatio:k==5?yellowPen*greenRatio:0)+cool*(k==2?coolPenalty:k==3?coolPenalty*.5f:k==5?coolPenalty*.15f:0)+(k==4?warmBlue*warm:0)+(k==1?180000*ramp((112-yy)/30f):0);if(cost<best){best=cost;chosen=k;}}
+   for(int k=0;k<6;k++){if(k==1&&yy<=68)continue;float cost=IdealWarmToneInk.distance(rgb,pal[k])+neu*(k==2?yellowPen:k==3?yellowPen*redRatio:k==5?yellowPen*greenRatio:0)+cool*(k==2?coolPenalty:k==3?coolPenalty*.5f:k==5?coolPenalty*.15f:0)+(k==4?warmBlue*warm:0)+(k==1?whiteCost:0);if(cost<best){best=cost;chosen=k;}}
    ink=chosen;}
   raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
-  float f=Math.min(1,Math.max(floor,compact*IdealNeutralWash.mask(c))*flat);
+  float f=Math.min(1,mixFloor*flat);
   for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-f);float[]d=dy==0?row:next;for(int k=0;k<3;k++)d[q+dx*3+k]+=(pure[k]-pal[ink][k])*scale;}
   if(f>0)for(int j=0;j<COMPACT.length;j+=3){int dx=dir*COMPACT[j],dy=COMPACT[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=COMPACT[j+2]/4f*f;float[]d=dy==0?row:next;for(int k=0;k<3;k++)d[q+dx*3+k]+=(pure[k]-pal[ink][k])*scale;}
  }float[]tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);}

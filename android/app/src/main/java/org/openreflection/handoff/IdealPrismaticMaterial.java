@@ -47,12 +47,19 @@ final class IdealPrismaticMaterial {
     &&100L*flat>=20L*n&&100L*texture>=15L*n)return 3;
   // Low-key complementary illumination: violet and blue coexist with
   // substantial warm metal/golden skin or vivid rose/red accents.
-  return n>0&&100L*dark>=15L*n&&100L*dark<=42L*n&&100L*deep<20L*n&&100L*bright<=12L*n
+  if(n>0&&100L*dark>=15L*n&&100L*dark<=42L*n&&100L*deep<20L*n&&100L*bright<=12L*n
     &&100L*muted>=32L*n&&100L*muted<=65L*n&&100L*skin<=28L*n
     &&100L*violet>=12L*n&&100L*violet<=30L*n&&100L*blue>=15L*n&&100L*blue<=40L*n
     &&100L*cyan<=15L*n&&100L*green<=5L*n&&100L*flat>=18L*n&&100L*flat<=55L*n&&100L*texture>=12L*n&&100L*texture<=55L*n
     &&((100L*gold>=8L*n&&100L*gold<=25L*n&&100L*skin>=8L*n&&100L*red<=12L*n)
-       ||(100L*red>=18L*n&&100L*red<=32L*n&&100L*rose>=22L*n&&100L*rose<=42L*n&&100L*gold<=5L*n))?4:0;
+       ||(100L*red>=18L*n&&100L*red<=32L*n&&100L*rose>=22L*n&&100L*rose<=42L*n&&100L*gold<=5L*n)))return 4;
+  // Saturated cool atmosphere with real warm/red accents, rather than
+  // almost monochrome cyan or a muted evening scene.
+  return n>0&&100L*dark>=20L*n&&100L*dark<=50L*n&&100L*deep<=20L*n&&100L*bright<=20L*n
+    &&100L*muted>=10L*n&&100L*muted<=30L*n&&100L*blue>=40L*n&&100L*blue<=75L*n
+    &&100L*violet>=8L*n&&100L*violet<=35L*n&&100L*rose>=5L*n&&100L*rose<=30L*n
+    &&100L*red>=5L*n&&100L*red<=20L*n&&100L*gold<=8L*n&&100L*green<=5L*n&&100L*cyan<=25L*n
+    &&100L*flat>=30L*n&&100L*flat<=65L*n&&100L*texture>=12L*n&&100L*texture<=40L*n?5:0;
  }
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
  static int lavenderTarget(int t,int c,int[][]pal,float f,float extraRed){
@@ -65,15 +72,15 @@ final class IdealPrismaticMaterial {
     static byte[] raster(int[]pixels,Panel ideal){return raster(pixels,ideal,false);}
     static byte[] raster(int[]pixels,Panel ideal,boolean moon){return raster(pixels,ideal,moon?2:1);}
     static byte[] raster(int[]pixels,Panel ideal,int route){
-        final boolean moon=route==2,reflective=route==3,complementary=route==4,jitter=moon||reflective||complementary;
+        final boolean moon=route==2,reflective=route==3,complementary=route==4,lantern=route==5,jitter=moon||reflective||complementary||lantern;
         int w=FrameTools.width(pixels),h=pixels.length/w;
-        final float pen=75000,whitePen=reflective||complementary?100000:moon?115000:110000,neutralStrength=reflective||complementary?1.2f:1.4f,skinStrength=complementary?.9f:.8f,neutralPenalty=3f,greenS=.25f,warmS=complementary?.6f:.3f,spread=reflective||complementary?65:90,compactFloor=reflective||complementary?.65f:.9f,roseS=.35f,scarletS=.5f,violetS=moon?.75f:.9f,blueS=complementary?.85f:reflective?.83f:moon?.85f:.75f,blueGreen=.1f,blueLift=0,violetGuard=.4f,yellowGuard=jitter?900000:500000,darkRedGuard=complementary?100000:jitter?150000:100000,greenGuard=jitter?90000:60000,violetRed=moon?.07f:.15f,violetMix=moon?.35f:.5f,blueAttenuation=complementary?.55f:moon?.3f:.5f;
+        final float pen=75000,whitePen=lantern?105000:reflective||complementary?100000:moon?115000:110000,neutralStrength=reflective||complementary?1.2f:1.4f,skinStrength=complementary?.9f:.8f,neutralPenalty=3f,greenS=.25f,warmS=complementary?.6f:.3f,spread=lantern?85:reflective||complementary?65:90,compactFloor=lantern?.85f:reflective||complementary?.65f:.9f,roseS=.35f,scarletS=.5f,violetS=moon?.75f:.9f,blueS=lantern?1f:complementary?.85f:reflective?.83f:moon?.85f:.75f,blueGreen=.1f,blueLift=0,violetGuard=.4f,yellowGuard=jitter?900000:500000,darkRedGuard=complementary||lantern?100000:jitter?150000:100000,greenGuard=jitter?90000:60000,violetRed=lantern?.2f:moon?.07f:.15f,violetMix=lantern?.65f:moon?.35f:.5f,blueAttenuation=lantern?.7f:complementary?.55f:moon?.3f:.5f;
         byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3],pure=jitter?new float[3]:null;
         int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
         int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
         // Render-local, direct-mapped cache. Key equality is exact; collisions
         // merely recompute. Quantization and residual transport remain uncached.
-        final int cacheSize=16384, stride=complementary?18:jitter?15:14, rad=Math.max(2,Math.round(w*8/1200f));
+        final int cacheSize=16384, stride=complementary||lantern?18:jitter?15:14, rad=Math.max(2,Math.round(w*8/1200f));
         int[] cacheKeys=new int[cacheSize],cacheTargets=new int[cacheSize];
         boolean[] cacheValid=new boolean[cacheSize];
         float[] cacheMasks=new float[cacheSize*stride];
@@ -86,13 +93,13 @@ final class IdealPrismaticMaterial {
                     t=cacheTargets[slot];sh=cacheMasks[a];lift=cacheMasks[a+1];m=cacheMasks[a+2];rose=cacheMasks[a+3];
                     violet=cacheMasks[a+4];deep=cacheMasks[a+5];neutral=cacheMasks[a+6];sage=cacheMasks[a+7];
                     gr=cacheMasks[a+8];skin=cacheMasks[a+9];dark=cacheMasks[a+10];guard=cacheMasks[a+11];
-                    cool=cacheMasks[a+12];yellowProtect=cacheMasks[a+13];if(jitter)hair=cacheMasks[a+14];if(complementary){warmJ=cacheMasks[a+15];violetJ=cacheMasks[a+16];wd=cacheMasks[a+17];}
+                    cool=cacheMasks[a+12];yellowProtect=cacheMasks[a+13];if(jitter)hair=cacheMasks[a+14];if(complementary||lantern){warmJ=cacheMasks[a+15];violetJ=cacheMasks[a+16];wd=cacheMasks[a+17];}
                 }else{
                 t=ideal.mapped(IdealLight.target(c));
                 sh=ramp((95-yy)/50f);lift=12f*ramp((yy-8)/22f)*ramp((100-yy)/35f);
                 if(jitter)hair=ramp(((c&255)-(c>>16&255)-15)/35f)*ramp(((c&255)-(c>>8&255)-8)/26f)*ramp((yy-12)/30f)*ramp((220-yy)/40f);
                 float localViolet=IdealBrightMixed.festivalVioletMask(c);
-                if(complementary){float r0=c>>16&255,g0=c>>8&255,b0=c&255;warmJ=ramp((r0-b0-5)/30f)*ramp((g0-b0+5)/20f);violetJ=.25f*localViolet;wd=ramp((r0-b0-7)/18f)*ramp((g0-b0-1)/12f)*ramp((115-yy)/35f);}
+                if(complementary||lantern){float r0=c>>16&255,g0=c>>8&255,b0=c&255;if(complementary){warmJ=ramp((r0-b0-5)/30f)*ramp((g0-b0+5)/20f);violetJ=.25f*localViolet;}wd=ramp((r0-b0-7)/18f)*ramp((g0-b0-1)/12f)*ramp((115-yy)/35f);}
                 m=rainBlueMask(c)*blueS*(1-blueAttenuation*localViolet);rose=rainRoseMask(c)*roseS;float warm=rainWarmMask(c)*warmS;
                 if(m>0)t=rainBlueTarget(t,c,palette,m,blueGreen,blueLift);if(rose>0)t=rainRoseTarget(t,c,palette,rose);
                 float scarlet=IdealBrightMixed.rubyScarletMask(c)*scarletS,blush=IdealBrightMixed.rubyBlushMask(c)*scarletS;
@@ -120,15 +127,15 @@ final class IdealPrismaticMaterial {
                 cacheMasks[a]=sh;cacheMasks[a+1]=lift;cacheMasks[a+2]=m;cacheMasks[a+3]=rose;
                 cacheMasks[a+4]=violet;cacheMasks[a+5]=deep;cacheMasks[a+6]=neutral;cacheMasks[a+7]=sage;
                 cacheMasks[a+8]=gr;cacheMasks[a+9]=skin;cacheMasks[a+10]=dark;cacheMasks[a+11]=guard;
-                cacheMasks[a+12]=cool;cacheMasks[a+13]=yellowProtect;if(jitter)cacheMasks[a+14]=hair;if(complementary){cacheMasks[a+15]=warmJ;cacheMasks[a+16]=violetJ;cacheMasks[a+17]=wd;}
+                cacheMasks[a+12]=cool;cacheMasks[a+13]=yellowProtect;if(jitter)cacheMasks[a+14]=hair;if(complementary||lantern){cacheMasks[a+15]=warmJ;cacheMasks[a+16]=violetJ;cacheMasks[a+17]=wd;}
                 }
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
                 float jit=0;
                 if(jitter){
                     int lg=255;if(x>=rad&&x<w-rad&&y>=rad&&y<h-rad)lg=Math.max(Math.max(Cartoon.distance(c,pixels[i-rad]),Cartoon.distance(c,pixels[i+rad])),Math.max(Cartoon.distance(c,pixels[i-rad*w]),Cartoon.distance(c,pixels[i+rad*w])));
-                    float local=complementary?.12f+(1-.12f)*ramp((30-lg)/26f):reflective?.15f+(1-.15f)*ramp((30-lg)/26f):.1f+(1-.1f)*ramp((22-lg)/18f);
-                    jit=(reflective||complementary?.24f:.32f)*IdealMintGrain.blueNoiseThreshold(x,y)*ramp((20-Math.max(g1,g2))/17f)*ramp((yy-18)/20f)*ramp((246-yy)/30f)*Math.max(.85f,Math.max(hair,.6f*neutral))*local;
+                    float local=complementary||lantern?.12f+(1-.12f)*ramp((30-lg)/26f):reflective?.15f+(1-.15f)*ramp((30-lg)/26f):.1f+(1-.1f)*ramp((22-lg)/18f);
+                    jit=(lantern?.18f:reflective||complementary?.24f:.32f)*IdealMintGrain.blueNoiseThreshold(x,y)*ramp((20-Math.max(g1,g2))/17f)*ramp((yy-18)/20f)*ramp((246-yy)/30f)*Math.max(.85f,Math.max(hair,.6f*neutral))*local;
                 }
                 // In mixed illumination the perturbation follows the source pigment
                 // ray (warm gold, violet, or blue), not an unrelated blue axis.
@@ -149,19 +156,19 @@ final class IdealPrismaticMaterial {
                     ink=IdealTone.protectWhite(chosen,yy,rgb,palette,16);
                 }
                 // Source-local hue guard; do not suppress genuine warm trim.
-                if((pen>0&&cool>0&&(ink==2||ink==3||ink==5))||(ink==1&&yy<(reflective?105:moon?112:108))||(ink==2&&yellowGuard*yellowProtect>0)||(ink==3&&darkRedGuard*yellowProtect>0)||(ink==5&&greenGuard>0&&yellowProtect>0)){
+                if((pen>0&&cool>0&&(ink==2||ink==3||ink==5))||(ink==1&&yy<(lantern?110:reflective?105:moon?112:108))||(ink==2&&yellowGuard*yellowProtect>0)||(ink==3&&darkRedGuard*yellowProtect>0)||(ink==5&&greenGuard>0&&yellowProtect>0)){
                     float best=Float.MAX_VALUE;int chosen=ink;
-                    for(int k=0;k<6;k++){if(jitter&&k==1&&yy<=68)continue;float cost=IdealWarmToneInk.distance(rgb,palette[k])+cool*(k==2?pen:k==3?pen*.6f:k==5?15000f*ramp(((c&255)-(c>>8&255)+5)/22f):0)+(k==1?whitePen*ramp(((reflective?107:moon?114:110)-yy)/28f):0)+(k==2?yellowGuard*yellowProtect:k==3?darkRedGuard*yellowProtect:k==5?greenGuard*yellowProtect*ramp(((c&255)-(c>>8&255)+8)/26f):0);if(cost<best){best=cost;chosen=k;}}
+                    for(int k=0;k<6;k++){if(jitter&&k==1&&yy<=68)continue;float cost=IdealWarmToneInk.distance(rgb,palette[k])+cool*(k==2?pen:k==3?pen*.6f:k==5?15000f*ramp(((c&255)-(c>>8&255)+5)/22f):0)+(k==1?whitePen*ramp(((lantern?112:reflective?107:moon?114:110)-yy)/28f):0)+(k==2?yellowGuard*yellowProtect:k==3?darkRedGuard*yellowProtect:k==5?greenGuard*yellowProtect*ramp(((c&255)-(c>>8&255)+8)/26f):0);if(cost<best){best=cost;chosen=k;}}
                     ink=jitter?chosen:IdealTone.protectWhite(chosen,yy,rgb,palette,16);
                 }
                 ink=IdealWarmToneInk.choose(ink,c,rgb,palette,skin);
-                if(complementary&&(ink==4||ink==5)){
+                if((complementary||lantern)&&(ink==4||ink==5)){
                     // Jointly protect warm shadows from opposing blue/green
                     // while retaining genuine cooler strands and shadow detail.
                     if(wd>0){
                         float best=Float.MAX_VALUE;int chosen=ink;
                         for(int k=0;k<6;k++){if(k==1&&yy<=68)continue;
-                            float cost=IdealWarmToneInk.distance(rgb,palette[k])+wd*(k==4?40000f:k==5?.6f*40000f:0)+(k==1?100000*ramp((110-yy)/28f):0);
+                            float cost=IdealWarmToneInk.distance(rgb,palette[k])+wd*(k==4?(lantern?70000f:40000f):k==5?.6f*(lantern?70000f:40000f):0)+(k==1?(lantern?105000:100000)*ramp(((lantern?112:110)-yy)/28f):0);
                             if(cost<best){best=cost;chosen=k;}
                         }
                         ink=chosen;

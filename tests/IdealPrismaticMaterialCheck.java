@@ -51,6 +51,15 @@ final class IdealPrismaticMaterialCheck{
    if(negative)c=Ultra.rgb(Quality.luma(c),Quality.luma(c),Quality.luma(c));p[y*w+x]=c;
   }return p;
  }
+ private static final int[] LANTERN={0xff253763,0xff202a66,0xff17234c,0xff223f88,0xff253666,0xff33323a,0xff412d61,0xff4b73bd,0xff4b59b2,0xff5169b7,0xff5b6fad,0xff6f82cb,0xff7454ac,0xff7858b1,0xff805cab,0xffac648a,0xffb75c8f,0xffb84f44,0xffdedce6,0xffe7e9f2};
+ private static int[] lantern(int w,boolean horizontal,boolean negative){
+  int h=w*4/3,s=Math.max(1,Math.round(w*4/1200f));int[]p=new int[w*h];
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   int c=LANTERN[horizontal?y*LANTERN.length/h:x*LANTERN.length/w],d=(horizontal?x<w*3/4:y<h*3/4)?0:(x/s+y/s)%2==0?17:-17;
+   c=Ultra.rgb(Render.clip((c>>16&255)+d),Render.clip((c>>8&255)+d),Render.clip((c&255)+d));
+   if(negative)c=Ultra.rgb(Quality.luma(c),Quality.luma(c),Quality.luma(c));p[y*w+x]=c;
+  }return p;
+ }
  public static void main(String[]args){
   Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);Panel[]tables=new Panel[slot+1];tables[slot]=ideal;
   for(int w:new int[]{120,300,600,1200}){
@@ -92,6 +101,15 @@ final class IdealPrismaticMaterialCheck{
     require(Arrays.equals(cm,IdealPrismaticMaterial.raster(clash.clone(),ideal.prepareForRaster(clash.length),4)),"complementary determinism");
     int goldClash=0,blueClash=0;for(int i=0;i<clash.length;i++){int k=Vision.ink(cm,i);require(k>=0&&k<6,"six inks");if(k==2)goldClash++;if(k==4)blueClash++;if(k==1&&Quality.luma(clash[i])<=68)throw new AssertionError("complementary shadow white");}
     require(goldClash>0&&blueClash>0,"retain warm gold and blue");
+
+    int[] lamp=lantern(w,horizontal,false);
+    require(IdealPrismaticMaterial.route(lamp,w,h)==5,"saturated cool atmosphere "+w);
+    require(IdealPrismaticMaterial.route(lantern(w,horizontal,true),w,h)==0,"grayscale atmosphere negative");
+    byte[] lm2=IdealPrismaticMaterial.raster(lamp.clone(),ideal.prepareForRaster(lamp.length),5);
+    require(Arrays.equals(lm2,l.renderColor(lamp.clone(),tables,Studio.PAPER)),"lantern dispatch");
+    require(Arrays.equals(lm2,IdealPrismaticMaterial.raster(lamp.clone(),ideal.prepareForRaster(lamp.length),5)),"lantern determinism");
+    int bLamp=0,rLamp=0;for(int i=0;i<lamp.length;i++){int k=Vision.ink(lm2,i);require(k>=0&&k<6,"six inks");if(k==4)bLamp++;if(k==3)rLamp++;if(k==1&&Quality.luma(lamp[i])<=68)throw new AssertionError("lantern shadow white");}
+    require(bLamp>0&&rLamp>0,"retain cool tones and real red accents");
 
    }
 
