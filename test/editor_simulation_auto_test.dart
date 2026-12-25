@@ -3,12 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
+import 'support/focused_auto.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async { await app.loadLanguagePacks(); });
 
-  testWidgets('Frame simulation does not overwrite an Auto edit completed behind the sheet', (tester) async {
+  testWidgets('Frame simulation is locked during Auto and preserves the winner', (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -59,7 +60,14 @@ void main(){
     await tester.pump();
     await tester.pump(const Duration(milliseconds:50));
     expect(held,1);
-    // Auto is still processing. The Tools sheet remains available.
+    expectAutoFocused(tester);
+    expect(find.text('Frame simulation'),findsNothing);
+    gate.complete(<num>[60,.5,100]);
+    await closeAutoSuggestions(tester);
+    expect(last['Profile'],1);
+    expect(last['Brightness'],8);
+    final winner=Map.of(last);
+    // The simulation sheet becomes available after the result handoff.
     await tester.tap(find.byTooltip('Tools'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds:450));
@@ -77,13 +85,6 @@ void main(){
     expect(find.text('Frame simulation'),findsOneWidget);
     await tester.tap(find.widgetWithText(ChoiceChip,'Warm'));
     await tester.pump();
-    // Auto chooses a different image edit while simulation is still open.
-    gate.complete(<num>[60,.5,100]);
-    await tester.pumpAndSettle();
-    expect(find.text('Frame simulation'),findsOneWidget);
-    expect(last['Profile'],1);
-    expect(last['Brightness'],8);
-    final winner=Map.of(last);
     final preview=find.text('Preview on frame');
     await tester.ensureVisible(preview);
     await tester.pumpAndSettle();
