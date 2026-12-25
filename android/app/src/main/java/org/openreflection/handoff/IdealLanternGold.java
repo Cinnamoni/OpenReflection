@@ -9,27 +9,44 @@ import java.util.Arrays;
 final class IdealLanternGold{
  private IdealLanternGold(){}
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
- static boolean accepts(int[] p,int w,int h){
- int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,deep=0,bright=0,muted=0,violet=0,blue=0,red=0,gold=0,cyan=0,green=0;
+ static boolean accepts(int[]p,int w,int h){return route(p,w,h)>0;}
+ static int route(int[] p,int w,int h){
+ int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,deep=0,bright=0,muted=0,violet=0,blue=0,red=0,gold=0,cyan=0,green=0,skin=0;
  for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
  int c=p[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
  if(l<65)dark++;if(l<35)deep++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
  if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;if(b-r>20&&b-g>12&&l>35)blue++;
+ if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
  if(r-g>32&&r-b>35&&l>48)red++;if(r-g>7&&g-b>17&&l>100)gold++;
  if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;if(g-r>8&&g-b>12&&l>40)green++;
  }}
- if(n==0||100L*cyan>8L*n||100L*green>5L*n)return false;
+ if(n==0)return 0;
  // Lit complementary palettes: gold highlights against violet shade.
  boolean lit=band(dark,n,20,48)&&band(deep,n,5,20)&&band(bright,n,10,30)&&band(muted,n,35,65)&&band(violet,n,18,45)&&band(red,n,15,40)&&band(gold,n,7,25)&&band(blue,n,5,35);
  // Muted, dim warm-violet scenes: more red and gold, shallow darks.
  boolean dim=band(dark,n,24,48)&&band(deep,n,1,7)&&100L*bright<10L*n&&band(muted,n,35,70)&&band(violet,n,18,45)&&band(red,n,24,40)&&band(gold,n,8,25)&&band(blue,n,5,35);
  // Saturated gold-orange light on an otherwise cool evening palette.
  boolean golden=band(dark,n,24,43)&&band(deep,n,3,15)&&band(bright,n,8,22)&&band(muted,n,22,45)&&band(violet,n,5,20)&&band(red,n,32,50)&&band(gold,n,18,30)&&band(blue,n,15,40);
- return lit||dim||golden;
+ if(100L*cyan<=8L*n&&100L*green<=5L*n&&(lit||dim||golden))return 1;
+ // Warm daylight with red/gold/skin and visible blue material.
+ // Require substantial shadows or highlights; keep quieter middle-key
+ // compositions in their already calibrated routes.
+ boolean daylight=band(dark,n,4,35)&&100L*deep<=12L*n&&band(bright,n,25,55)&&band(muted,n,20,65)
+   &&band(red,n,24,60)&&band(gold,n,15,50)&&100L*skin>=10L*n&&band(blue,n,3,20)
+   &&100L*violet<=7L*n&&100L*green<=10L*n&&100L*cyan<=20L*n
+   &&(100L*dark>=10L*n||100L*bright>=40L*n);
+ if(!daylight)return 0;
+ int texture=0;
+ for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+ int i=y*w+x,c=p[i],l=Quality.luma(c),gap=Math.max(Math.max(Cartoon.distance(c,p[i-step]),Cartoon.distance(c,p[i+step])),Math.max(Cartoon.distance(c,p[i-step*w]),Cartoon.distance(c,p[i+step*w])));
+ if(gap>25&&l>25&&l<240)texture++;
+ }}
+ return 100L*texture>=25L*n?2:0;
  }
  static boolean band(int count,int n,int lo,int hi){return 100L*count>=1L*lo*n&&100L*count<=1L*hi*n;}
- static byte[] raster(int[]p,Panel ideal){
- final float goldS=.14f,redPen=60000,yellowPen=260000,warmPen=0,compact=.85f,jitter=.24f,violetS=0,whitePen=100000,skinPen=0,greenPen=5000,blueS=1,liftS=10,roseS=.25f,warmS=.1f;
+ static byte[] raster(int[]p,Panel ideal){return raster(p,ideal,false);}
+ static byte[] raster(int[]p,Panel ideal,boolean daylight){
+ final float goldS=.14f,redPen=60000,yellowPen=260000,warmPen=daylight?15000:0,compact=.85f,jitter=.24f,violetS=0,whitePen=100000,skinPen=daylight?40000:0,greenPen=5000,blueS=1,liftS=10,roseS=.25f,warmS=.1f;
  int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3],pure=new float[3];int[][]pal=new int[6][3];for(int k=0;k<6;k++)for(int j=0;j<3;j++)pal[k][j]=ideal.component(k,j);int[]fs=Render.kernels[0],co={1,0,2,-1,1,1,0,1,1};
  final int rad=Math.max(2,Math.round(w*8/1200f)),size=16384,stride=11;
  int[] keys=new int[size],targets=new int[size];boolean[] valid=new boolean[size];float[] values=new float[size*stride];
