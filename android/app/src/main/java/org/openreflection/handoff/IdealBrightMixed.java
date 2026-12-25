@@ -302,6 +302,91 @@ final class IdealBrightMixed{
   for(int k=0;k<3;k++){float a=t>>(16-8*k)&255,p=pale*palette[1][k]+bk*palette[0][k]+color*((1-cool)*palette[3][k]+cool*palette[4][k]);z=(z<<8)|Render.clip(Math.round(a+(p-a)*strength));}
   return z|0xff000000;
  }
+  /** Blue-dominant painted portraits with substantial pale warm material
+   * and detailed cool shading. The same palette/texture family can occur
+   * in hair, feather, textile, sky, and painted metal. */
+  static boolean acceptsBluePortrait(int[] src,int w,int h){
+   int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,blue=0,skin=0,green=0,gold=0,red=0,coolDark=0,texture=0;
+   for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+    int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+    if(l<65)dark++;if(l>185)bright++;
+    if(b-r>20&&b-g>12&&l>35)blue++;
+    if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+    if(g-r>8&&g-b>12&&l>40)green++;if(r-g>7&&g-b>17&&l>100)gold++;
+    if(r-g>32&&r-b>35&&l>48)red++;
+    if(l<100&&b-r>8&&b-g>3)coolDark++;
+   }}
+   if(!(n>0&&100L*dark<23L*n&&100L*bright>=24L*n&&100L*bright<=62L*n&&100L*blue>=45L*n
+       &&100L*skin>=12L*n&&100L*green<4L*n&&100L*gold<15L*n&&100L*red<30L*n&&100L*coolDark>=7L*n))return false;
+   for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+    int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+    if(l<=25||l>=240)continue;int gap=0;
+    for(int j=0;j<4;j++){int v=src[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)];gap=Math.max(gap,Math.max(Math.abs(r-(v>>16&255)),Math.max(Math.abs(g-(v>>8&255)),Math.abs(b-(v&255)))));}
+    if(gap>25)texture++;
+   }}
+   return 100L*texture>=25L*n;
+  }
+  static float paintedBlueMask(int c){
+   int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+   return ramp((b-r-9)/25f)*ramp((b-g-5)/18f)*ramp((y-17)/32f)*ramp((245-y)/35f);
+  }
+  static int paintedBlueTarget(int t,int c,int[][]pal,float m){
+   float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+   float green=Math.max(0,Math.min(.25f,((g-r)/Math.max(1,b-g)-.65f)*.22f)),red=Math.max(0,Math.min(.18f,(r-g+7)/Math.max(1,b-g)*.22f));
+   float blue=1-green-red,ly=86+14*green+2*red;
+   float wh=Math.max(0,Math.min(1,(y-ly+5f)/136f)),bk=Math.max(0,Math.min(1,(ly-y-5f)/38f));
+   float f=0.85f*m;int z=0;
+   for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=wh*pal[1][k]+bk*pal[0][k]+(1-bk-wh)*(blue*pal[4][k]+green*pal[5][k]+red*pal[3][k]);z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));}
+   return z|0xff000000;
+  }
+  static int protectPaintedBlue(int ink,int c,float[]rgb,int[][]pal,float m,float skin){
+   if(m<=0&&skin<=0)return ink;
+   int y=Quality.luma(c);float best=Float.MAX_VALUE;int chosen=ink;
+   for(int k=0;k<6;k++){
+    float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?35000f*m:k==3?35000f*.65f*m:k==5?35000f*.65f*m+12000f*skin:k==4?12000f*skin:k==1?35000f*.7f*m*ramp((90-y)/45f):0);
+    if(d<best){best=d;chosen=k;}
+   }return chosen;
+  }
+  static byte[] rasterBluePortrait(int[] pixels,Panel ideal){
+   int w=FrameTools.width(pixels),h=pixels.length/w;
+   byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
+   int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+   int[] fs=Render.kernels[0];
+   for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
+    for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
+     int i=y*w+x,q=(x+1)*3,c=pixels[i],r=c>>16&255,g=c>>8&255,b=c&255,yy=Quality.luma(c),key=0;
+     int t=ideal.mapped(IdealLight.target(c));
+     float m=paintedBlueMask(c),skin=ramp((r-g-7)/15f)*ramp((48-r+g)/15f)*ramp((g-b+7)/18f)*ramp((38-g+b)/20f)*ramp((yy-105)/40f)*ramp((250-yy)/30f);
+     if(m>0)t=paintedBlueTarget(t,c,palette,m);
+     float warm=IdealWarmToneInk.mask(c)*0.8f;
+     if(warm>0){
+      t=IdealWarmToneInk.target(t,c,palette,warm);
+      // Preserve warm skin/blush separation while keeping the blue ray separate.
+      float gold=.12f*warm*ramp((g-b-8)/24f);
+      int l=t>>16&255,u=t>>8&255,v=t&255;
+      t=Ultra.rgb(Render.clip(Math.round(l+2f*warm)),Render.clip(Math.round(u+(palette[2][1]-u)*gold)),Render.clip(Math.round(v+(palette[2][2]-v)*gold)));
+     }
+     float pale=snowPaleMask(c)*0.3f;
+     if(pale>0)t=snowPaleTarget(t,c,palette,pale);
+     for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));key=(key<<6)|((int)rgb[k]>>2);}
+     int ink=IdealTone.protectWhite(protectPaintedBlue(ideal.choose(key),c,rgb,palette,m,skin),yy,rgb,palette,16);
+     if(pale>0){
+      float best=Float.MAX_VALUE;int pick=ink;
+      for(int k=0;k<6;k++){float cost=IdealWarmToneInk.distance(rgb,palette[k])+pale*(k==0?22000f:k==5?18000f:k==2?50000f:k==4?10000f*skin:0);
+       if(cost<best){best=cost;pick=k;}}
+      ink=pick;
+     }
+     raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
+     int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
+     float neutral=ramp((28-Cartoon.spread(r,g,b))/20f)*ramp((yy-85)/45f);
+     float f=0.7f*Math.max(m,Math.max(.65f*skin,0.4f*neutral))*ramp((38-Math.max(g1,g2))/33f);
+     for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
+     if(f>0)for(int j=0;j<COMPACT.length;j+=3){int dx=dir*COMPACT[j],dy=COMPACT[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=COMPACT[j+2]/4f*f;float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
+    }
+    float[]tmp=row;row=next;next=tmp;Arrays.fill(next,0);
+   }
+   for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];return raw;
+  }
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
  static byte[] raster(int[] pixels,Panel ideal){return raster(pixels,ideal,false);}
  static byte[] raster(int[] pixels,Panel ideal,boolean coolFabric){return raster(pixels,ideal,coolFabric,false,false);}
@@ -311,6 +396,7 @@ final class IdealBrightMixed{
  }
  private static byte[] raster(int[] pixels,Panel ideal,boolean coolFabric,boolean festivalViolet,boolean baseOnly,boolean forceSnow){
   int w=FrameTools.width(pixels),h=pixels.length/w;
+  if(!coolFabric&&!festivalViolet&&!baseOnly&&!forceSnow&&acceptsBluePortrait(pixels,w,h))return rasterBluePortrait(pixels,ideal);
   boolean formal=festivalViolet&&acceptsFormalViolet(pixels,w,h);
   boolean snow=forceSnow||!festivalViolet&&!coolFabric&&acceptsSnowCloth(pixels,w,h);
   boolean mixedViolet=!coolFabric&&!festivalViolet&&!baseOnly&&!snow&&acceptsMixedViolet(pixels,w,h);

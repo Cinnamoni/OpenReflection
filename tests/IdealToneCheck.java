@@ -563,6 +563,33 @@ final class IdealToneCheck {
             assert IdealAurora.target(0xffa09080,c,100,210)==0xffa09080;
         assert IdealAurora.target(0xffa09080,0xff3488ad,100,210)!=0xffa09080;
     }
+    private static void checkPaintedBluePortrait(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})
+            for(int phase=0;phase<4;phase++){
+                int h=w*4/3,step=Math.max(1,Math.round(w*4/1200f));
+                int[] src=new int[w*h];
+                // Coarse blue pigment/luminance family, interleaved local
+                // variations ensure the texture criterion is meaningful.
+                int[] blues={0xff203454,0xff4e78b5,0xff73a3d8};
+                for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                    int band=horizontal?(y+phase)%h*20/h:(x+phase)%w*20/w;
+                    int shade=(x/step+y/step+phase)%3;
+                    src[y*w+x]=band<11?blues[shade]:band<16?0xffe8c7bb:0xffe0e0e0;
+                }
+                assert IdealBrightMixed.acceptsBluePortrait(src,w,h):"blue portrait family";
+                if(w==120){
+                    Panel ideal=Skipper.ideal();
+                    byte[] a=IdealBrightMixed.rasterBluePortrait(src.clone(),ideal);
+                    assert Arrays.equals(a,IdealBrightMixed.rasterBluePortrait(src.clone(),ideal));
+                    for(int i=0;i<src.length;i++)if(Quality.luma(src[i])<64)assert Vision.ink(a,i)!=1;
+                }
+                for(int i=0;i<src.length;i++)if((src[i]&255)>(src[i]>>16&255)+15)src[i]=0xff6b9a53;
+                assert !IdealBrightMixed.acceptsBluePortrait(src,w,h):"green family excluded";
+            }
+        assert IdealBrightMixed.paintedBlueMask(0xff3050a0)>.5f;
+        assert IdealBrightMixed.paintedBlueMask(0xffe8c7b5)==0;
+        assert IdealBrightMixed.paintedBlueMask(0xffe0e0e0)==0;
+    }
     private static void checkAmberAtmosphere(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})
             for(int phase=0;phase<4;phase++){
@@ -2330,6 +2357,7 @@ final class IdealToneCheck {
         checkWarmVioletMaterial();
         checkShadedFoliage();
         checkAmberAtmosphere();
+        checkPaintedBluePortrait();
         checkPaleFabric();
         checkFestivalViolet();
         checkBacklitBlue();
