@@ -218,6 +218,7 @@ class Look {
    // Existing mixed-violet and cyan routes take precedence unchanged.
    if(map!=null&&map.spectraCoordinates()&&!auto&&mode==SkipperHybrid.BALANCED&&
        calibration==SpectraLooks.slot(Skipper.IDEAL)&&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
+    if(IdealPrismaticMaterial.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealPrismaticMaterial.raster(pixels,map);
     if(IdealNightRadiance.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealNightRadiance.raster(pixels,map);
     int mint=IdealMintGrain.route(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels));
     if(mint>0)return IdealMintGrain.raster(pixels,map,mint);
