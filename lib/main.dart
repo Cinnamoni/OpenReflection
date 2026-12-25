@@ -725,7 +725,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     ideaTimer?.cancel();autoProgressTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     SchedulerBinding.instance.removeTimingsCallback(trackPreviewFrames);
-    previewMotion.dispose();sliderMotion.dispose();
+    previewMotion.dispose();sliderMotion.dispose();settledEditRevision.dispose();
     projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();super.dispose();
   }
   void error(Object e){
@@ -1207,11 +1207,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     previewBudget.resetFramePressure();
     setState((){dragging=true;gpu=showSource&&hasTexture;});
   }
+  // Modal routes are not rebuilt by the editor State. Notify only when a
+  // settled recipe is submitted, not on every progress update or draft frame.
+  final settledEditRevision=ValueNotifier<int>(0);
   int historyMotion=0;
   void render({bool immediate=false,int direction=0}){
     historyMotion=direction;
     invalidate();
     constrainFill();
+    settledEditRevision.value++;
     final ticket=generation;
     setState((){
       dragging=false;

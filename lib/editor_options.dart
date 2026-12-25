@@ -97,7 +97,12 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
     });
     return controller;
   });
+  @override void initState(){
+    super.initState();
+    editor.settledEditRevision.addListener(refresh);
+  }
   @override void dispose(){
+    editor.settledEditRevision.removeListener(refresh);
     for(final controller in scrolls.values)controller.dispose();
     super.dispose();
   }
