@@ -131,7 +131,7 @@ class _LabState extends State<_Lab>{
                 // Use the same preset resolver as the editor: scene recipes
                 // and native full-profile/strength overrides must also appear
                 // in Lab proofs and in the edits applied from Lab.
-                final preset=profileEdit(index,widget.catalog,{...config,'PC-98':0});
+                final preset=_selectedProfileEdit(index,widget.catalog,{...config,'PC-98':0});
                 config..clear()..addAll(preset);
               }else{
                 config[key]=index;
