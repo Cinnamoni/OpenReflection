@@ -277,6 +277,10 @@ extension _Workbench on _StudioState {
     setState(()=>returningHome=true);
     try{
       if(analysing)cancelAuto();
+      // As with Done, stop an active crop/snap and save the settled geometry.
+      // Otherwise Home can persist a transient overscroll that Fill clamps
+      // only when the project is reopened.
+      if(dragging||snap.isAnimating)render();
       if(!await saveProject(flush:true)){
         if(mounted)notice(context,tr('Could not save project. Please try again.'));
         return;
