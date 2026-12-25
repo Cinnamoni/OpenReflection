@@ -685,6 +685,51 @@ final class IdealToneCheck {
         for(int c:new int[]{0xff000000,0xffffffff,0xff8d8d8d,0xffd0a080,0xff68a87d,0xff10104c})
             assert IdealBlueSnow.target(m,c,0,89)==m:"preserve neutral/dark/other hue";
     }
+    private static void checkStoneShade(){
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;
+            for(boolean horizontal:new boolean[]{false,true}){
+                for(int scene=0;scene<4;scene++){
+                    int[] art=new int[w*h];
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                        int band=100*(horizontal?y:x)/(horizontal?h:w);
+                        int neutral=Ultra.rgb(96,90,94),warm=Ultra.rgb(180,105,115),light=Ultra.rgb(230,215,210);
+                        if(scene==1)warm=Ultra.rgb(115,112,116);
+                        if(scene==2)neutral=Ultra.rgb(25,25,30);
+                        if(scene==3)neutral=Ultra.rgb(70,120,180);
+                        art[y*w+x]=band<65?neutral:band<85?warm:light;
+                    }
+                    assert IdealLight.acceptsStoneShade(art,w,h)==(scene==0):"stone shade scene "+scene+" "+w;
+                    if(scene==0&&w==120){
+                        Panel ideal=Skipper.ideal();int[] src=art.clone(),original=art.clone();
+                        byte[] out=IdealLight.stoneRaster(src,ideal,w,h,false);
+                        for(int k=0;k<original.length;k++)original[k]=IdealLight.target(original[k]);
+                        byte[] baseline=ideal.raster(original,100,0);
+                        int before=0,after=0;
+                        for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                            int k=y*w+x,band=100*(horizontal?y:x)/(horizontal?h:w);
+                            if(band>5&&band<55){
+                                int b=Vision.ink(baseline,k),a=Vision.ink(out,k);
+                                if(b<=2)before++;if(a<=2)after++;
+                            }
+                            assert src[k]==Photo.palette[Vision.ink(out,k)];
+                        }
+                        assert after<before/2:"stone shade retains too many high-contrast dots";
+                        assert Arrays.equals(out,IdealLight.stoneRaster(art.clone(),ideal,w,h,false)):"stone shade nondeterministic";
+                    }
+                }
+            }
+        }
+        float[] weights=new float[6];
+        for(int r:new int[]{48,64,80,96,112,144,176,224})for(int g:new int[]{48,80,112,144,176,224})for(int b:new int[]{48,80,112,144,176,224}){
+            IdealLight.stoneWeights(Ultra.rgb(r,g,b),weights,0);float sum=0;
+            for(float x:weights){assert x>=-1e-6&&x<=1.000001;sum+=x;}
+            assert Math.abs(sum-1)<1e-5&&weights[2]==0:"stone pigment simplex";
+        }
+        IdealLight.stoneWeights(Ultra.rgb(16,16,16),weights,0);
+        assert weights[0]>.99f:"stone shade must preserve black floor";
+        assert IdealLight.stoneMask(0xff000000)==0&&IdealLight.stoneMask(0xffffffff)==0;
+    }
     private static void checkHighKeySilk(){
         // High-key cool material can use a local pigment ray; overwhelmingly
         // cyan fields and neutral or warm-only scenes must keep the prior path.
@@ -1919,6 +1964,7 @@ final class IdealToneCheck {
         checkMixedGoldWater();
         checkPaleViolet();
         checkHighKeySilk();
+        checkStoneShade();
         checkBlueSnow();
         checkWarmWater();
         checkFirelight();

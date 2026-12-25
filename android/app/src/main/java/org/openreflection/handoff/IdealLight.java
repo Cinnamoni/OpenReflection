@@ -445,6 +445,67 @@ final class IdealLight {
         for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
+    // Broad neutral shadow surfaces beneath warm, mixed illumination.
+    static boolean acceptsStoneShade(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,blue=0,red=0,green=0,shade=0,flat=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);n++;
+            if(l<65)dark++;if(l>185)bright++;if(span<38)muted++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+            if(l>58&&l<138&&span<32){shade++;int gap=0;for(int j=0;j<4;j++)gap=Math.max(gap,Cartoon.distance(c,src[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)]));if(gap<12)flat++;}
+        }}
+        return n>0&&100L*dark<24L*n&&100L*bright>=2L*n&&100L*bright<35L*n&&100L*muted>=50L*n&&100L*muted<85L*n
+            &&100L*blue<8L*n&&100L*red>=12L*n&&100L*green<5L*n&&100L*shade>=22L*n&&100L*flat>=16L*n;
+    }
+    static float stoneMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c),span=Cartoon.spread(r,g,b);
+        return ramp((y-48)/17f)*ramp((190-y)/85f)*ramp((50-span)/32f);
+    }
+    // Solve in the nominal paper RGB simplex; diffuse the resulting ink fractions,
+    // not a hard-switching spectral target. Yellow is not needed for neutral shadows.
+    static void stoneWeights(int c,float[]weights,float lift){
+        float r=(c>>16&255)-48+lift,g=(c>>8&255)-48+lift,b=(c&255)-48+lift;
+        float rw=.008125f*r-.00175f*g-.00075f*b,bw=-.00125f*r-.0055f*g+.0155f*b,gw=-.00125f*r+.0195f*g-.0095f*b;
+        float wh=Math.max(0,Math.min(.85f,(rw+bw+gw-1)/3.07f));
+        r-=176*wh;g-=176*wh;b-=176*wh;
+        rw=Math.max(0,.008125f*r-.00175f*g-.00075f*b);
+        bw=Math.max(0,-.00125f*r-.0055f*g+.0155f*b);
+        gw=Math.max(0,-.00125f*r+.0195f*g-.0095f*b);
+        float total=rw+bw+gw,scale=total>1-wh?(1-wh)/total:1;
+        rw*=scale;bw*=scale;gw*=scale;
+        float bk=Math.max(0,1-wh-rw-bw-gw),y=Quality.luma(c);
+        // In muted mid-shadows a small compound mixture is less
+        // conspicuous than a black/white pair. Keep the true shadow floor.
+        float blackTrim=bk*.9f*ramp((y-65)/25f)*ramp((124-y)/28f);
+        float whiteTrim=wh*.98f*ramp((125-y)/35f);
+        float chroma=rw+bw+gw;
+        if(chroma>.01f){float scale2=(chroma+blackTrim+whiteTrim)/chroma;rw*=scale2;bw*=scale2;gw*=scale2;bk-=blackTrim;wh-=whiteTrim;}
+        weights[0]=bk;weights[1]=wh;weights[2]=0;weights[3]=rw;weights[4]=bw;weights[5]=gw;
+    }
+    static byte[] stoneRaster(int[]pixels,Panel ideal,int w,int h,boolean warm){
+        int[] base=pixels.clone();byte[] raw;
+        if(warm)raw=IdealWarmToneInk.rasterBase(base,ideal,0);else{for(int y=0;y<h;y++){FrameTools.checkpoint(y);for(int x=0,i=y*w;x<w;x++,i++)base[i]=target(base[i]);}raw=ideal.raster(base,100,0);}
+        float[]row=new float[(w+2)*6],next=new float[row.length],weights=new float[6],acc=new float[6];
+        int[]fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
+        for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
+            for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
+                int i=y*w+x,q=(x+1)*6,c=pixels[i];float m=ramp((stoneMask(c)-.05f)/.75f);
+                int yy=Quality.luma(c);
+                if(m<=0&&!(yy<64&&Vision.ink(raw,i)==1))continue;
+                if(yy<64&&Vision.ink(raw,i)==1)m=1;
+                stoneWeights(c,weights,0);
+                int baseline=Vision.ink(raw,i),ink=0;float best=-Float.MAX_VALUE;
+                for(int k=0;k<6;k++){float target=m*weights[k]+(baseline==k?1-m:0);acc[k]=target+row[q+k];if((k!=1||yy>=64)&&acc[k]>best){best=acc[k];ink=k;}}
+                int gap=0;if(x>0&&x<w-1)gap=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)gap=Math.max(gap,Cartoon.distance(pixels[i-w],pixels[i+w]));
+                float f=.85f*m*ramp((35-gap)/30f);
+                for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=(1-f)*fs[j+2]/16f;float[]dst=dy==0?row:next;for(int k=0;k<6;k++)dst[q+6*dx+k]+=(acc[k]-(k==ink?1:0))*scale;}
+                if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=f*compact[j+2]/4f;float[]dst=dy==0?row:next;for(int k=0;k<6;k++)dst[q+6*dx+k]+=(acc[k]-(k==ink?1:0))*scale;}
+                int shift=(i&1)==0?4:0;raw[i/2]=(byte)((raw[i/2]&~(15<<shift))|(Photo.codes[ink]<<shift));
+            }
+            float[]tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
+        }
+        for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];return raw;
+    }
     static byte[] raster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels);
         if(acceptsRainLight(pixels,w,pixels.length/w))return rainLightRaster(pixels,ideal,w,pixels.length/w);
@@ -454,6 +515,7 @@ final class IdealLight {
         if(acceptsBlueDusk(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,true);
         if(IdealBrightMixed.acceptsSnowCloth(pixels,w,pixels.length/w))return IdealBrightMixed.rasterSnowCloth(pixels,ideal);
         if(acceptsCoolCloth(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,false);
+        if(acceptsStoneShade(pixels,w,pixels.length/w))return stoneRaster(pixels,ideal,w,pixels.length/w,false);
         for(int y=0;y<pixels.length/w;y++){
             FrameTools.checkpoint(y);
             for(int x=0,i=y*w;x<w;x++,i++)pixels[i]=target(pixels[i]);

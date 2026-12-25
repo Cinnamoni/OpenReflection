@@ -49,6 +49,11 @@ final class IdealWarmToneInk {
     }
     static byte[] raster(int[] pixels,Panel ideal,int route){
         int w=FrameTools.width(pixels),h=pixels.length/w;
+        if(route==0&&IdealLight.acceptsStoneShade(pixels,w,h))return IdealLight.stoneRaster(pixels,ideal,w,h,true);
+        return rasterBase(pixels,ideal,route);
+    }
+    static byte[] rasterBase(int[]pixels,Panel ideal,int route){
+        int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];
