@@ -366,8 +366,88 @@ final class IdealLight {
         for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
+    /** Smooth mixed warm daylight and cool reflected material. Use
+     * independent source-color statistics rather than image identity. */
+    static boolean acceptsRainLight(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,deep=0,bright=0,muted=0,blue=0,cyan=0,gold=0,red=0,green=0,neutral=0,skin=0,flat=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);n++;
+            if(l<65)dark++;if(l<35)deep++;if(l>185)bright++;if(span<38)muted++;if(span<12)neutral++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(r-g>7&&g-b>17&&l>100)gold++;if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+            if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+        }}
+        if(!(n>0&&100L*dark>=2L*n&&100L*dark<=25L*n&&100L*deep<3L*n&&100L*bright>=8L*n&&100L*bright<=36L*n
+          &&100L*muted>=40L*n&&100L*muted<=78L*n&&100L*neutral>=7L*n&&100L*neutral<=28L*n&&100L*blue>=2L*n&&100L*blue<=18L*n&&100L*cyan>=8L*n&&100L*cyan<=40L*n
+          &&100L*skin>=10L*n&&100L*skin<=35L*n&&100L*red>=2L*n&&100L*red<=29L*n&&100L*gold>=12L*n&&100L*gold<=35L*n&&100L*green<12L*n))return false;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+            if(l>45&&l<240){int gap=0;for(int j=0;j<4;j++){int v=src[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)];gap=Math.max(gap,Math.max(Math.abs(r-(v>>16&255)),Math.max(Math.abs(g-(v>>8&255)),Math.abs(b-(v&255)))));}if(gap<10)flat++;}
+        }}
+        return 100L*flat>=25L*n;
+    }
+    static float rainBlueMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((b-r-4)/22f)*ramp((b-g+13)/24f)*ramp((y-32)/25f)*ramp((220-y)/45f);
+    }
+    static float rainRoseMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((r-g-10)/35f)*ramp((b-g+12)/26f)*ramp((r-b+8)/40f)*ramp((y-115)/60f)*ramp((255-y)/25f);
+    }
+    static int rainBlueTarget(int t,int c,int[][]pal,float m,float maxGreen,float lift){
+        float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c)+lift*m;
+        float green=Math.max(0,Math.min(maxGreen,(40-(b-g))/64f)),blue=1-green,ly=86+10*green;
+        float wh=Math.max(0,Math.min(.8f,(y-ly)/(224-ly))),bk=Math.max(0,Math.min(1,(ly-y)/(ly-48)));
+        int z=0;for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=wh*pal[1][k]+bk*pal[0][k]+(1-wh-bk)*(green*pal[5][k]+blue*pal[4][k]);z=(z<<8)|Render.clip(Math.round(u+(p-u)*m));}
+        return z|0xff000000;
+    }
+    static int rainRoseTarget(int t,int c,int[][]pal,float m){
+        float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);float wh=Math.max(0,Math.min(1,(y-88)/136f));
+        float blue=Math.max(0,Math.min(.15f,(b-g)/50f));int z=0;for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=wh*pal[1][k]+(1-wh)*((1-blue)*pal[3][k]+blue*pal[4][k]);z=(z<<8)|Render.clip(Math.round(u+(p-u)*m));}return z|0xff000000;
+    }
+    static int protectRain(int ink,int c,float[]rgb,int[][]pal,float m,float rose,float penalty){
+        if(m<=0&&rose<=0)return ink;int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?penalty*m+.6f*penalty*rose:k==5?.28f*penalty*m+.75f*penalty*rose:k==1?.4f*penalty*m*ramp((100-y)/40f):k==0?.4f*penalty*m*ramp((y-87)/45f)+.6f*penalty*rose:k==3?.4f*penalty*m:k==4?.4f*penalty*rose:0);if(d<best){best=d;p=k;}}return p;
+    }
+    static float rainWarmMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((r-g+5)/23f)*ramp((g-b+6)/23f)*ramp((y-90)/40f)*ramp((235-y)/45f);
+    }
+    static int rainWarmTarget(int t,int c,int[][]pal,float m,float lift){
+        float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c)+lift*m;
+        float ye=Math.max(0,Math.min(.6f,(g-b)/128f)),red=Math.max(0,Math.min(.65f,(r-g-32*ye)/112f));
+        float remain=Math.max(0,1-red-ye),wh=Math.max(0,Math.min(remain,(y-48-143*ye-40*red)/176f)),bk=remain-wh;
+        int z=0;for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=wh*pal[1][k]+bk*pal[0][k]+red*pal[3][k]+ye*pal[2][k];z=(z<<8)|Render.clip(Math.round(u+(p-u)*m));}
+        return z|0xff000000;
+    }
+    static byte[] rainLightRaster(int[]pixels,Panel ideal,int w,int h){
+        byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
+        int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
+        for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
+            for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
+                int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0,t=ideal.mapped(target(c));
+                float m=rainBlueMask(c)*1f,rose=rainRoseMask(c)*0.25f,warm=rainWarmMask(c)*0.4f;
+                if(m>0)t=rainBlueTarget(t,c,palette,m,0.35f,2f-24f*ramp((yy-100)/40f));if(rose>0)t=rainRoseTarget(t,c,palette,rose);if(warm>0)t=rainWarmTarget(t,c,palette,warm,6f);
+                for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));key=(key<<6)|((int)rgb[k]>>2);}
+                int ink=IdealTone.protectWhite(protectRain(ideal.choose(key),c,rgb,palette,m,rose,55000f),yy,rgb,palette,16);
+                float dark=darkDuskCoatMask(c)*0.55f;ink=IdealTone.protectWhite(protectDarkDuskCoat(ink,c,rgb,palette,dark),yy,rgb,palette,16);
+                raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
+                int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
+                float f=Math.max(0.85f*Math.max(m,rose),0.3f*dark)*ramp((35-Math.max(g1,g2))/30f);
+                for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
+                if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=compact[j+2]/4f*f;float[]dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
+            }
+            float[]tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
+        }
+        for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+        return raw;
+    }
     static byte[] raster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels);
+        if(acceptsRainLight(pixels,w,pixels.length/w))return rainLightRaster(pixels,ideal,w,pixels.length/w);
         if(acceptsMixedSnow(pixels,w,pixels.length/w))return mixedSnowRaster(pixels,ideal,w,pixels.length/w);
         if(acceptsSnowDusk(pixels,w,pixels.length/w))return snowDuskRaster(pixels,ideal,w,pixels.length/w);
         if(acceptsCoolLantern(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,false);
