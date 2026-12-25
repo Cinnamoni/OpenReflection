@@ -74,6 +74,7 @@ class _ShadowInspectorState extends State<ShadowInspector>{
   @override void initState(){super.initState();cutoff=widget.settings['Shadow cutoff']!.toDouble();refresh();}
   @override void dispose(){debounce?.cancel();textures.close();super.dispose();}
   void refresh(){
+    debounce?.cancel();
     image=textures.request('shadowProof','audition',
       {...widget.settings,'Shadow cutoff':cutoff.round(),'shadowEndpoints':endpoints,'shadowOverlay':overlay});
   }
@@ -90,11 +91,14 @@ class _ShadowInspectorState extends State<ShadowInspector>{
     appBar:AppBar(title:Text(tr('Shadow inspection'))),
     body:SafeArea(child:Column(children:[
       Expanded(child:FutureBuilder<_ProofFrame?>(future:image,builder:(_,snapshot){
+        // A changed cutoff is already visible during the debounce. Treat
+        // the previous proof (or failure) as stale until its replacement.
+        final loading=(debounce?.isActive??false)||snapshot.connectionState!=ConnectionState.done;
         if(snapshot.data!=null)return Stack(fit:StackFit.expand,children:[
           Center(child:AspectRatio(aspectRatio:.75,child:InteractiveViewer(maxScale:8,child:snapshot.data!.image()))),
-          if(snapshot.connectionState!=ConnectionState.done)const Align(alignment:Alignment.topCenter,child:LinearProgressIndicator()),
+          if(loading)const Align(alignment:Alignment.topCenter,child:LinearProgressIndicator()),
         ]);
-        return Center(child:snapshot.connectionState!=ConnectionState.done?const CircularProgressIndicator():
+        return Center(child:loading?const CircularProgressIndicator():
           TextButton.icon(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))));
       })),
       ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.43),
