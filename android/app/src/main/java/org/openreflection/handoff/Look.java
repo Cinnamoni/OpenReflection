@@ -218,6 +218,7 @@ class Look {
    // Existing mixed-violet and cyan routes take precedence unchanged.
    if(map!=null&&map.spectraCoordinates()&&!auto&&mode==SkipperHybrid.BALANCED&&
        calibration==SpectraLooks.slot(Skipper.IDEAL)&&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
+    if(IdealVioletPetals.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealVioletPetals.raster(pixels,map);
     if(IdealFestive.acceptsRoseGold(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealFestive.roseGoldRaster(pixels,map);
     if(IdealCoralPortrait.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealCoralPortrait.raster(pixels,map);
     if(IdealPrismaticMaterial.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealPrismaticMaterial.raster(pixels,map);
