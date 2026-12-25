@@ -53,17 +53,20 @@ class _LabState extends State<_Lab>{
   Future<void> sheet()async{
     if(makingSheet||images.contains(null))return;
     setState(()=>makingSheet=true);
+    bool current()=>mounted&&ModalRoute.isCurrentOf(context)==true;
     try{
       final x=(600-pan.dx*1200/zoom).round().clamp(300,900);
       final y=(800-pan.dy*1600/zoom).round().clamp(400,1200);
       final bytes=await bridge.invokeMethod<Uint8List>('labSheet',{'x':x,'y':y});
-      if(!mounted)return;
+      // Back begins removing the route before State.dispose runs. Do not
+      // reopen Review or report a stale failure over the editor during exit.
+      if(!current())return;
       if(bytes==null||bytes.isEmpty){
         notice(context,tr('Preview unavailable'));
         return;
       }
-      await openPage(context,Review(bytes,'A · B / C · D'));
-    }catch(e){if(mounted)notice(context,e);}
+      await openPage(context,Review(bytes,'A · B / C · D'),waitForExit:true);
+    }catch(e){if(current())notice(context,e);}
     finally{if(mounted)setState(()=>makingSheet=false);}
   }
   @override Widget build(BuildContext context){
