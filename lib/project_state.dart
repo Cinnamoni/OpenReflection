@@ -97,6 +97,14 @@ Map<String,num> profileEdit(int id,Map catalog,Map<String,num> base){
     if(name=='Cel Shade')'Strength':100};
 }
 
+// Explicit Classic selection resets the look while keeping the photo's
+// framing and uncalibrated choice. Lab and the Looks picker share this rule.
+Map<String,num> _selectedProfileEdit(int id,Map catalog,Map<String,num> base){
+  if(id==0)return {...editorDefaults(catalog['defaultColor'] as int),
+    for(final field in _framing)field:base[field]!,if(base['Color']==0)'Color':0};
+  return profileEdit(id,catalog,base);
+}
+
 Map<String,num> openingPhotoDefaults(Map catalog,String profile,{Map<String,num>? look}){
   final base=editorDefaults(catalog['defaultColor'] as int);
   // Explicit saved looks must not inherit settings from the new-photo profile.
