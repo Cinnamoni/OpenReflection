@@ -50,6 +50,14 @@ class _LabState extends State<_Lab>{
     setState(()=>active=i);
     if(!pending[i]&&images[i]==null)refresh(i);
   }
+  void applyPanel(int panel,int revision){
+    // The toolbar may still have an enabled callback from the previous
+    // frame. Only approve the panel and proof that the button represented.
+    if(!mounted||ModalRoute.isCurrentOf(context)!=true||makingSheet||
+        active!=panel||tickets[panel]!=revision||pending[panel]||
+        failed[panel]||images[panel]==null)return;
+    Navigator.pop(context,{...configs[panel]});
+  }
   Future<void> sheet()async{
     if(makingSheet||images.contains(null))return;
     setState(()=>makingSheet=true);
@@ -70,7 +78,8 @@ class _LabState extends State<_Lab>{
     finally{if(mounted)setState(()=>makingSheet=false);}
   }
   @override Widget build(BuildContext context){
-    final config=configs[active];
+    final panel=active,revision=tickets[active];
+    final config=configs[panel];
     final sheetLabel=tr(makingSheet?'Preparing…':'Test sheet');
     final useLabel=trFormat('Use {panel}',{'panel':"ABCD"[active]});
     final canMakeSheet=!makingSheet&&!images.contains(null);
@@ -87,11 +96,11 @@ class _LabState extends State<_Lab>{
       if(compact)...[
         IconButton(tooltip:sheetLabel,onPressed:canMakeSheet?sheet:null,
           icon:Icon(makingSheet?Icons.hourglass_top:Icons.grid_view_outlined)),
-        IconButton(tooltip:useLabel,onPressed:canApply?()=>Navigator.pop(context,config):null,
+        IconButton(tooltip:useLabel,onPressed:canApply?()=>applyPanel(panel,revision):null,
           icon:const Icon(Icons.check)),
       ]else...[
         TextButton(onPressed:canMakeSheet?sheet:null,child:Text(sheetLabel)),
-        TextButton(onPressed:canApply?()=>Navigator.pop(context,config):null,child:Text(useLabel)),
+        TextButton(onPressed:canApply?()=>applyPanel(panel,revision):null,child:Text(useLabel)),
       ],
     ]),body:SafeArea(child:AbsorbPointer(absorbing:makingSheet,child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
