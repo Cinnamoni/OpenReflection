@@ -317,16 +317,16 @@ class OperationProgressBar extends StatelessWidget {
   Widget build(BuildContext context) => RepaintBoundary(
       child: SizedBox(height: 5, width: double.infinity,
           child: CustomPaint(painter: _OperationBarPainter(
-              progress, flow, color, track, sweep, animate))));
+              progress, flow, color, track, sweep, animate, highContrast))));
 }
 
 class _OperationBarPainter extends CustomPainter {
   final Animation<double> progress;
   final Animation<double>? flow;
   final Color color, track;
-  final bool sweep, animate;
+  final bool sweep, animate, contrast;
   _OperationBarPainter(this.progress, this.flow, this.color, this.track,
-      this.sweep, this.animate)
+      this.sweep, this.animate, this.contrast)
       : super(repaint: sweep && animate ? flow : progress);
 
   @override
@@ -339,11 +339,23 @@ class _OperationBarPainter extends CustomPainter {
     final pen = Paint()..color = color;
     if (sweep) {
       final start = animate ? (flow?.value ?? 0) * size.width : 0.0;
-      final end = start + .22 * size.width;
-      canvas.drawRect(Rect.fromLTRB(start, 0, math.min(end, size.width),
-          size.height), pen);
-      if (end > size.width) {
-        canvas.drawRect(Rect.fromLTRB(0, 0, end - size.width, size.height), pen);
+      final length = .22 * size.width;
+      if(length>0){
+        final radius=Radius.circular(math.min(length,size.height)/2);
+        // Match the rounded confirmed bar, with a gentle directional tail.
+        // Paint the entire capsule on both sides of the wrap: clipping at
+        // the track edge must not restart the gradient or round a seam.
+        void capsule(double left){
+          final rect=Rect.fromLTWH(left,0,length,size.height);
+          if(animate&&!contrast){
+            pen.shader=ui.Gradient.linear(rect.centerLeft,rect.centerRight,
+              [color.withAlpha((color.alpha*.72).round()),color,color],
+              [0.0,.42,1.0]);
+          }
+          canvas.drawRRect(RRect.fromRectAndRadius(rect,radius),pen);
+        }
+        capsule(start);
+        if(start+length>size.width)capsule(start-size.width);
       }
     } else {
       final width = size.width * progress.value;
@@ -359,7 +371,7 @@ class _OperationBarPainter extends CustomPainter {
   @override
   bool shouldRepaint(_OperationBarPainter old) =>
       progress != old.progress || flow != old.flow || color != old.color ||
-      track != old.track || sweep != old.sweep || animate != old.animate;
+      track != old.track || sweep != old.sweep || animate != old.animate || contrast != old.contrast;
 }
 
 // Dim only the presentation stage, behind the artwork. The surrounding
