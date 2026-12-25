@@ -38,8 +38,10 @@ final class IdealCoolKnit {
   return chosen;
  }
  static byte[] raster(int[]p,Panel ideal){return raster(p,ideal,false);}
- static byte[] raster(int[]p,Panel ideal,boolean vivid){
-  final float skinS=vivid?.8f:.6f,darkS=1,roseS=.15f,neutralS=.5f,compactS=.8f,blueS=1;
+ static byte[] raster(int[]p,Panel ideal,boolean vivid){return raster(p,ideal,vivid,false);}
+ static byte[] watercolorRaster(int[]p,Panel ideal){return raster(p,ideal,true,true);}
+ private static byte[] raster(int[]p,Panel ideal,boolean vivid,boolean watercolor){
+  final float skinS=watercolor?.75f:vivid?.8f:.6f,darkS=1,roseS=.15f,neutralS=watercolor?1f:.5f,compactS=watercolor?1f:.8f,blueS=1;
   int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];int[][]pal=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
   int[]fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
   for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
@@ -55,14 +57,28 @@ final class IdealCoolKnit {
    float vm=vivid?IdealHighKeyVivid.violet(c)*.7f:0,cm=vivid?IdealHighKeyVivid.cyan(c)*.6f:0;
    if(vm>0)t=IdealLight.coolLanternTarget(t,c,pal,vm);
    if(cm>0)t=IdealLight.rainBlueTarget(t,c,pal,cm,.1f,0);
+   float gr=watercolor?IdealLight.clearGreenMask(c)*.5f:0;if(gr>0)t=IdealLight.clearGreenTarget(t,c,pal,gr,5,0.1f);
+   float warmRay=watercolor?IdealLight.rainWarmMask(c)*.2f:0;if(warmRay>0)t=IdealLight.rainWarmTarget(t,c,pal,warmRay,3);
    for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));key=key<<6|((int)rgb[k]>>2);}
    int ink=IdealTone.protectWhite(IdealLight.protectLantern(ideal.choose(key),c,rgb,pal,m,warm),yy,rgb,pal,16);
    if(skin>0)ink=IdealWarmToneInk.choose(ink,c,rgb,pal,skin);if(neutral>0)ink=IdealNeutralPigment.choose(ink,c,rgb,pal,neutral);
    if(dm>0)ink=IdealTone.protectWhite(darkGuard(ink,c,rgb,pal,dm),yy,rgb,pal,16);
    if(vm>0||cm>0)ink=IdealTone.protectWhite(IdealHighKeyVivid.guard(ink,c,rgb,pal,vm,cm,.1f),yy,rgb,pal,16);
+   if(gr>0)ink=IdealTone.protectWhite(IdealLight.protectClearGrass(ink,c,rgb,pal,gr,16000),yy,rgb,pal,16);
+   if(watercolor){
+      float cmask=ramp((Math.min(c>>8&255,c&255)-(c>>16&255)+8)/18f)*ramp((125-yy)/35f);
+      if((ink==1&&yy<112)||(cmask>0&&(ink==2||ink==3))){
+         float best=Float.MAX_VALUE;int chosen=ink;
+         for(int k=0;k<6;k++){
+            float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==1?65000f*ramp((112-yy)/35f):k==2?45000f*cmask:k==3?24750f*cmask:k==5?6750f*cmask*ramp(((c&255)-(c>>8&255)+5)/22f):0);
+            if(d<best){best=d;chosen=k;}
+         }
+         ink=IdealTone.protectWhite(chosen,yy,rgb,pal,16);
+      }
+   }
    raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
    int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(p[i-1],p[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(p[i-w],p[i+w]);
-   float f=compactS*Math.max(Math.max(Math.max(m,warm),Math.max(rose,dm*.5f)),Math.max(vm,cm))*ramp((35-Math.max(g1,g2))/30f);
+   float f=watercolor?Math.min(1,Math.max(.75f,compactS*Math.max(Math.max(Math.max(m,warm),Math.max(rose,dm*.5f)),Math.max(Math.max(vm,cm),gr)))*ramp((90-Math.max(g1,g2))/85f)):compactS*Math.max(Math.max(Math.max(m,warm),Math.max(rose,dm*.5f)),Math.max(vm,cm))*ramp((35-Math.max(g1,g2))/30f);
    for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-pal[ink][k])*scale*(k==0?1:1-.08f*dm);}
    if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=compact[j+2]/4f*f;float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-pal[ink][k])*scale*(k==0?1:1-.08f*dm);}
   }float[]tmp=row;row=next;next=tmp;Arrays.fill(next,0);}
