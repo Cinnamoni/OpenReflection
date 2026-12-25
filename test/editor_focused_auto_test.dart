@@ -9,7 +9,7 @@ import 'support/image_fixture.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  for(final outcome in ['cancel','complete','retry','resume','compact'])
+  for(final outcome in ['cancel','complete','retry','resume','compact','cleanup','cleanup-error'])
   testWidgets('Auto focuses the editor until its verified result ($outcome)',(tester)async{
     tester.view.physicalSize=const Size(360,740);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -17,9 +17,12 @@ void main(){
     final png=onePixelPng();
     final scoreGate=Completer<List<num>>();
     final renderGate=Completer<Map?>();
+    final cleanupGate=Completer<void>();
+    bool holdCleanup=false;
+    final cleanupOrder=<String>[];
     var held=false,holdRender=false;int renders=0,scored=0,tiles=0;
     final closes=<Object?>[];
-    Map last={};
+    Map last={},comparedB={};
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
@@ -39,13 +42,22 @@ void main(){
         case 'draft':return {'texture':300};
         case 'render':
           renders++;last=Map.of(call.arguments as Map);
+          if(holdCleanup)cleanupOrder.add('render');
           if(holdRender){holdRender=false;return renderGate.future;}
           return {'texture':1200,'thumb':png};
         case 'optionPreview':
           if(call.arguments['previewPriority']=='tile')tiles++;
           return png;
-        case 'inkProof':return png;
-        case 'closeOptions':closes.add(call.arguments);return null;
+        case 'inkProof':
+          if(call.arguments['proofSlot']=='b')comparedB=Map.of(call.arguments as Map);
+          return png;
+        case 'closeOptions':
+          closes.add(call.arguments);
+          if(holdCleanup&&call.arguments!=true){
+            cleanupOrder.add('close');
+            await cleanupGate.future;
+          }
+          return null;
         case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail'])
           {'title':title,'profile':'Anime','color':'Skipper','Brightness':title=='Contours'?8:4}];
         case 'scorePreviewBatch':return null;
@@ -146,7 +158,38 @@ void main(){
         reason:'Display ranked options from highest score to lowest');
       expect(tiles,greaterThanOrEqualTo(2));
       expect(last['Profile'],1);expect(last['Brightness'],8);expect(last['fill'],1);
-      await closeAutoSuggestions(tester);
+      if(outcome.startsWith('cleanup')){
+        final winner=Map.of(last),beforeApply=renders;
+        await tap(comparison);
+        expect(find.text('Use B'),findsOneWidget);
+        final chosen=Map.of(comparedB)..remove('proofSession')..remove('proofSlot')..remove('paper')..remove('distanceSim');
+        expect(chosen.entries.any((e)=>winner[e.key]!=e.value),isTrue);
+        holdCleanup=true;
+        addTearDown((){if(!cleanupGate.isCompleted)cleanupGate.complete();});
+        await tap(find.text('Use B'));
+        expect(find.text('Auto suggestions'),findsNothing);
+        expect(cleanupOrder.first,'close',reason:'Native cleanup is queued before applying the next recipe');
+        expect(cleanupGate.isCompleted,isFalse);
+        final appliedWhilePending=renders==beforeApply+1;
+        final alternative=Map.of(last);
+        // Editing after the sheet has dismissed must preserve the chosen
+        // recipe, even if the platform has not acknowledged cleanup yet.
+        if(find.byTooltip('Show controls').evaluate().isNotEmpty)await tap(find.byTooltip('Show controls'));
+        await tap(find.text('Fit'));
+        expect(last['fill'],0);
+        if(outcome=='cleanup-error')cleanupGate.completeError(StateError('Preview cleanup failed'));
+        else cleanupGate.complete();
+        await tester.pumpAndSettle();
+        expect(last['fill'],0);
+        for(final e in chosen.entries){
+          if(e.key!='fill'&&winner[e.key]!=e.value)expect(last[e.key],e.value,reason:'Keep the selected B recipe after a subsequent crop edit (${e.key})');
+        }
+        expect(appliedWhilePending,isTrue,reason:'Apply the selected result before awaiting cleanup acknowledgement');
+        await tap(button('Undo'));
+        expect(last,alternative);
+      }else{
+        await closeAutoSuggestions(tester);
+      }
       await tester.pump(const Duration(seconds:2));await tester.pumpAndSettle();
       expect(find.text('Auto suggestions'),findsNothing,reason:'Present results just once');
       expect(tester.widget<IconButton>(button('Tools')).onPressed,isNotNull);
