@@ -723,6 +723,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         (state==AppLifecycleState.detached&&(launchStarted||launchClaimResolved))))finishLaunch();
     }
     if(state==AppLifecycleState.paused||state==AppLifecycleState.inactive){
+      // Android can suspend the editor before a crop gesture or its snap
+      // animation finishes. Persist the same settled crop as Home/Done,
+      // rather than temporary overscroll that would shift on reopening.
+      if(editing&&(snap.isAnimating||(dragging&&scaleGestureFraming==true)))render();
       saveProject(flush:true);
     }
   }
