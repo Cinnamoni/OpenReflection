@@ -759,6 +759,7 @@ class _GalleryTransferStage extends StatelessWidget {
       this.animateSpotlight = true,
       this.caption = 'Final frame preview'});
 
+  static const bezel = 7.0;
   Widget frame(BuildContext context) => Column(children: [
         Center(
             child: DecoratedBox(
@@ -790,15 +791,17 @@ class _GalleryTransferStage extends StatelessWidget {
                           decoration: BoxDecoration(
                               color: spotlight && !highContrast
                                   ? const Color(0xff171923) : surface,
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(NeonFramePainter.cornerRadius),
                               border: Border.all(color: spotlight && !highContrast
                                   ? accent.withAlpha(44) : _hairline))),
                       Padding(
-                          padding: const EdgeInsets.all(7),
+                          padding: const EdgeInsets.all(bezel),
                           child: Center(
                               child: AspectRatio(
                                   aspectRatio: .75,
-                                  child: ClipRect(child: artwork)))),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(NeonFramePainter.cornerRadius-bezel),
+                                    child: artwork)))),
                       if (frameLight != null) frameLight!,
                     ]))))),
         const SizedBox(height: 8),

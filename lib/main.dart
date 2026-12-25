@@ -1435,12 +1435,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(proof==null&&texture==null&&!gpu)return Center(child:failed
       ?Text(tr('Preview unavailable'),textAlign:TextAlign.center)
       :const CircularProgressIndicator());
+    // The rounded mask is presentation-only while Auto's perimeter light
+    // is present. Idle editing still exposes every pixel of the actual crop.
+    final rounded=frameLight!=null;
+    final radius=rounded?BorderRadius.circular(NeonFramePainter.cornerRadius):BorderRadius.zero;
     return TweenAnimationBuilder<double>(key:ValueKey(project),duration:economy?Duration.zero:_motion(context,200),
       tween:Tween(begin:.96,end:1),curve:Curves.easeOutCubic,
       builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
       child:Center(child:AspectRatio(aspectRatio:.75,child:Stack(
         fit:StackFit.expand,clipBehavior:Clip.none,children:[RepaintBoundary(child:DecoratedBox(
-      decoration:const BoxDecoration(boxShadow:[
+      decoration:BoxDecoration(borderRadius:radius,boxShadow:const [
         BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
       child:ValueListenableBuilder<int>(valueListenable:previewMotion,builder:(_,__,___)=>LayoutBuilder(builder:(_,box){
       final factor=1200/box.maxWidth;
@@ -1501,7 +1505,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           scaleGestureFraming=null;scaleGestureGeneration=null;
           if(settle)releaseFrame();
         }:null,
-        child:Stack(fit:StackFit.expand,children:[
+        child:ClipRRect(borderRadius:radius,clipBehavior:rounded?Clip.antiAlias:Clip.none,
+          child:Stack(fit:StackFit.expand,children:[
           viewport(gpu?fastView(box):AnimatedSwitcher(duration:dragging||economy?Duration.zero:_motion(context,historyMotion==0?100:120),
             transitionBuilder:(child,a)=>FadeTransition(opacity:a,child:SlideTransition(
               position:Tween(begin:Offset(historyMotion*.035,0),end:Offset.zero).animate(a),child:child)),
@@ -1520,7 +1525,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                   child:Text(tr('Original'),style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w600))))))),
           ],
           if(framing&&showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:const _CompositionGrid()))),
-        ])),
+        ]))),
           if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:tr('Reset inspection zoom'),
             onPressed:()=>updatePreview(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const Icon(Icons.fit_screen_outlined))),
