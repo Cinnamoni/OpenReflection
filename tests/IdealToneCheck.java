@@ -563,6 +563,40 @@ final class IdealToneCheck {
             assert IdealAurora.target(0xffa09080,c,100,210)==0xffa09080;
         assert IdealAurora.target(0xffa09080,0xff3488ad,100,210)!=0xffa09080;
     }
+    private static void checkMixedDimMaterials(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})
+            for(int phase=0;phase<4;phase++){
+                int h=w*4/3;
+                int[] dim=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                    if(band<11)return Ultra.rgb(30+d,47+d,66+d);
+                    if(band<16)return Ultra.rgb(90+d,117+d,139+d);
+                    if(band<19)return Ultra.rgb(145+d,155+d,165+d);
+                    return Ultra.rgb(170+d,140+d,133+d);
+                });
+                assert IdealLight.acceptsDimCoolMaterial(dim,w,h):"dim cool family";
+                int[] lamp=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                    if(band<3)return Ultra.rgb(35+d,50+d,72+d);
+                    if(band<7)return Ultra.rgb(85+d,110+d,151+d);
+                    if(band<9)return Ultra.rgb(49+d,49+d,49+d);
+                    if(band<12)return Ultra.rgb(200+d,166+d,151+d);
+                    if(band<14)return Ultra.rgb(205+d,147+d,151+d);
+                    if(band<16)return Ultra.rgb(229+d,229+d,229+d);
+                    return Ultra.rgb(110+d,114+d,119+d);
+                });
+                assert IdealLight.acceptsMixedLampPortrait(lamp,w,h):"mixed lamp family";
+                if(w==120){
+                    Panel ideal=Skipper.ideal();
+                    for(int[] src:new int[][]{dim,lamp}){
+                        byte[] a=IdealLight.mixedDimRaster(src.clone(),ideal,w,h);
+                        assert Arrays.equals(a,IdealLight.mixedDimRaster(src.clone(),ideal,w,h));
+                        for(int i=0;i<src.length;i++)if(Quality.luma(src[i])<64)assert Vision.ink(a,i)!=1;
+                    }
+                }
+                Arrays.fill(dim,0xff51402f);Arrays.fill(lamp,0xffdedede);
+                assert !IdealLight.acceptsDimCoolMaterial(dim,w,h);
+                assert !IdealLight.acceptsMixedLampPortrait(lamp,w,h);
+            }
+    }
     private static void checkPaintedBluePortrait(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})
             for(int phase=0;phase<4;phase++){
@@ -2358,6 +2392,7 @@ final class IdealToneCheck {
         checkShadedFoliage();
         checkAmberAtmosphere();
         checkPaintedBluePortrait();
+        checkMixedDimMaterials();
         checkPaleFabric();
         checkFestivalViolet();
         checkBacklitBlue();
