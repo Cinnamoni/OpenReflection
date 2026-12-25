@@ -1813,9 +1813,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               PopupMenuItem(value:'export',child:Text(tr('Export PNG'))),
             ]),
         ]),
-      body:SafeArea(child:!editing&&values.isNotEmpty?AbsorbPointer(absorbing:returningHome,child:readyToSend(context)):
+      // Absorbing touches alone does not stop a focused keyboard control.
+      // Match the existing navigation lock for keyboard/switch traversal too.
+      body:SafeArea(child:!editing&&values.isNotEmpty?ExcludeFocus(excluding:returningHome,
+        child:AbsorbPointer(absorbing:returningHome,child:readyToSend(context))):
         Padding(padding:EdgeInsets.fromLTRB(editing?6:16,6,editing?6:16,16),
-          child:editing?AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:editorCanvas()):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          child:editing?ExcludeFocus(excluding:returningHome||openingTransfer||finishingEditor,
+            child:AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:editorCanvas())):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:dashboard(context)),
             if((busy||picking)&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:3),
             if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
