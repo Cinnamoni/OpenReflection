@@ -200,9 +200,51 @@ final class IdealGold {
         for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?25000*m:k==5?25000*.75f*m:k==1?25000*.3f*m*ramp((115-y)/40f):0);if(d<best){best=d;p=k;}}
         return p;
     }
+    /** Warm mixed-light scenes with a measurable olive component.
+     * The local target uses the actual yellow-green pigment axis,
+     * moderating black only above the genuine shadow floor. */
+    static boolean acceptsOlivePortrait(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,gold=0,red=0,green=0,blue=0,cyan=0,skin=0,olive=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(r-g>7&&g-b>17&&l>100)gold++;if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+            if(g-b>35&&r-g>=-10&&r-g<30&&g-b-(r-g)>19&&l>55&&l<210)olive++;
+        }}
+        return n>0&&100L*dark<20L*n&&100L*bright>=25L*n&&100L*bright<=75L*n&&100L*muted>=20L*n&&100L*muted<=80L*n
+           &&100L*gold>=10L*n&&100L*gold<=45L*n&&100L*red>=10L*n&&100L*red<=55L*n&&100L*green<12L*n&&100L*blue<12L*n&&100L*cyan<12L*n&&100L*skin>=5L*n&&100L*skin<=40L*n&&200L*olive>=3L*n;
+    }
+    static float olivePortraitMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-b-28)/24f)*ramp((32-r+g)/22f)*ramp((r-g+15)/15f)*ramp((g-b-r+g-12)/25f)*ramp((y-45)/25f)*ramp((185-y)/45f);
+    }
+    static int olivePortraitTarget(int t,int c,int[][]pal,float m,float lift){
+        float r=c>>16&255,g=c>>8&255,y=Quality.luma(c)+lift*m;
+        float yellow=Math.max(.05f,Math.min(.95f,(r-g+36f)/80f)),green=1-yellow,ly=100+91*yellow;
+        float white=Math.max(0,Math.min(1,(y-ly)/(224-ly))),black=Math.max(0,Math.min(1,(ly-y)/(ly-48)));int z=0;
+        for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=white*pal[1][k]+black*pal[0][k]+(1-white-black)*(yellow*pal[2][k]+green*pal[5][k]);z=(z<<8)|Render.clip(Math.round(u+(p-u)*m));}return z|0xff000000;
+    }
+    static float autumnWarmMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((r-g-13)/25f)*ramp((g-b-4)/18f)*ramp((y-55)/35f)*ramp((190-y)/40f)*ramp((35-g+b)/20f);
+    }
+    static float autumnBlushMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((r-g-4)/14f)*ramp((b-g+11)/17f)*ramp((y-165)/35f)*ramp((245-y)/25f)*ramp((50-r+g)/20f);
+    }
+    static int autumnBlushTarget(int t,int c,int[][]pal,float m){
+        float y=Quality.luma(c),white=Math.max(0,Math.min(1,(y-88)/136f));int z=0;
+        for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=white*pal[1][k]+(1-white)*pal[3][k];z=(z<<8)|Render.clip(Math.round(u+(p-u)*m));}return z|0xff000000;
+    }
+    static int protectOlive(int ink,int c,float[]rgb,int[][]pal,float m,float blush,float pen){
+        if(m<=0&&blush<=0)return ink;int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==3?pen*m:k==4?pen*m+.6f*pen*blush:k==5?.7f*pen*blush:k==2?.5f*pen*blush:k==0?1.4f*pen*m*ramp((y-72)/50f)+.6f*pen*blush:k==1?.5f*pen*m*ramp((155-y)/40f):0);if(d<best){best=d;p=k;}}return p;
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){
         int w=FrameTools.width(pixels),h=pixels.length/w;
-        boolean painter=route==4&&acceptsPainterlyCool(pixels,w,h);
+        boolean painter=route==4&&acceptsPainterlyCool(pixels,w,h),oliveScene=route==2&&acceptsOlivePortrait(pixels,w,h);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];
@@ -217,6 +259,10 @@ final class IdealGold {
                 if(route==4)t=mixedTarget(t,c,blueY,blueZ);
                 float cool=painter?painterlyCoolMask(c)*0.7f:0;
                 if(cool>0)t=painterlyTarget(t,c,palette,cool);
+                float olive=oliveScene?olivePortraitMask(c)*0.85f:0,autumnWarm=oliveScene?autumnWarmMask(c)*0.2f:0,blush=oliveScene?autumnBlushMask(c)*0.2f:0;
+                if(olive>0)t=olivePortraitTarget(t,c,palette,olive,5f);
+                if(autumnWarm>0)t=IdealLight.rainWarmTarget(t,c,palette,autumnWarm,0);
+                if(blush>0)t=autumnBlushTarget(t,c,palette,blush);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
@@ -224,10 +270,11 @@ final class IdealGold {
                 int ink=ideal.choose(key);
                 if(route==4)ink=IdealTone.protectWhite(ink,Quality.luma(c),rgb,palette,4);
                 if(painter)ink=IdealTone.protectWhite(protectPainterly(ink,c,rgb,palette,cool),Quality.luma(c),rgb,palette,16);
-                if(!painter)pixels[i]=Photo.palette[ink];
+                if(oliveScene)ink=IdealTone.protectWhite(protectOlive(ink,c,rgb,palette,olive,blush,65000f),Quality.luma(c),rgb,palette,16);
+                if(!painter&&!oliveScene)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
-                int g1=0,g2=0;if(painter){if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);}
-                float f=(0.8f)*cool*ramp((35-Math.max(g1,g2))/30f);
+                int g1=0,g2=0;if(painter||oliveScene){if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);}
+                float f=Math.max((0.8f)*cool,0.85f*Math.max(olive,blush))*ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
@@ -238,7 +285,7 @@ final class IdealGold {
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
         }
-        if(painter)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+        if(painter||oliveScene)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
 }

@@ -1085,6 +1085,25 @@ final class IdealToneCheck {
         }
         Arrays.fill(src,0xfff8f8f8);assert IdealPaperPortrait.route(src,w,0,0,w,h)==0;
     }
+    private static void checkOlivePortrait(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<2)return Ultra.rgb(44+d,40+d,35+d);
+                if(band<7)return Ultra.rgb(154+d,140+d,65+d);
+                if(band<10)return Ultra.rgb(170+d,115+d,105+d);
+                if(band<13)return Ultra.rgb(209+d,180+d,157+d);
+                if(band<18)return Ultra.rgb(232+d,230+d,228+d);
+                return Ultra.rgb(220+d,175+d,182+d);
+            });
+            assert IdealGold.acceptsOlivePortrait(src,w,h):"warm scene with true olive material";
+            for(int i=0;i<src.length;i++)if(IdealGold.olivePortraitMask(src[i])>0)src[i]=0xffd8b08a;
+            assert !IdealGold.acceptsOlivePortrait(src,w,h):"no olive negative";
+        }
+        assert IdealGold.olivePortraitMask(0xff9a8d41)>0;
+        assert IdealGold.olivePortraitMask(0xffd8b08a)==0;
+        assert IdealGold.olivePortraitMask(0xff285f70)==0;
+    }
     private static void checkSnowRim(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
             int h=w*4/3;
@@ -1890,6 +1909,7 @@ final class IdealToneCheck {
         checkPaperPortrait();
         checkCoolRim();
         checkSnowRim();
+        checkOlivePortrait();
         checkWarmCoolCity();
         checkAutumnLight();
         checkAquaGold();

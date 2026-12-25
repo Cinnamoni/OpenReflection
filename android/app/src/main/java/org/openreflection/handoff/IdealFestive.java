@@ -171,7 +171,7 @@ final class IdealFestive {
     static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel,boolean richGold){return raster(pixels,ideal,route,festive,pastel,richGold,false);}
     static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel,boolean richGold,boolean warmViolet){
         int w=FrameTools.width(pixels),h=pixels.length/w;
-        boolean tealScene=route==4&&IdealGold.warmTealScene(pixels,w,h);
+        boolean tealScene=route==4&&IdealGold.warmTealScene(pixels,w,h),oliveScene=route==2&&!pastel&&!richGold&&!warmViolet&&IdealGold.acceptsOlivePortrait(pixels,w,h);
         boolean cyanDetailScene=!pastel&&acceptsFestiveCyan(pixels,w,h);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -202,6 +202,10 @@ final class IdealFestive {
                 if(teal>0)t=IdealGold.warmTealTarget(t,c,palette,teal);
                 float cyanDetail=cyanDetailScene?festiveCyanMask(c):0;
                 if(cyanDetail>0)t=festiveCyanTarget(t,c,palette,cyanDetail);
+                float olive=oliveScene?IdealGold.olivePortraitMask(c)*0.85f:0,autumnWarm=oliveScene?IdealGold.autumnWarmMask(c)*0.2f:0,blush=oliveScene?IdealGold.autumnBlushMask(c)*0.2f:0;
+                if(olive>0)t=IdealGold.olivePortraitTarget(t,c,palette,olive,5f);
+                if(autumnWarm>0)t=IdealLight.rainWarmTarget(t,c,palette,autumnWarm,0);
+                if(blush>0)t=IdealGold.autumnBlushTarget(t,c,palette,blush);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
@@ -214,6 +218,7 @@ final class IdealFestive {
                 if(warmViolet)ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);
                 if(teal>0)ink=IdealTone.protectWhite(IdealGold.protectWarmTeal(ink,c,rgb,palette,teal),yy,rgb,palette,16);
                 if(cyanDetail>0)ink=IdealTone.protectWhite(protectFestiveCyan(ink,c,rgb,palette,cyanDetail),yy,rgb,palette,16);
+                if(oliveScene)ink=IdealTone.protectWhite(IdealGold.protectOlive(ink,c,rgb,palette,olive,blush,65000f),yy,rgb,palette,16);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);
@@ -224,7 +229,7 @@ final class IdealFestive {
                 blend=Math.max(blend,.75f*warm);
                 blend=Math.max(blend,0.85f*metal);blend=Math.max(blend,.65f*formalSkin);
                 blend=Math.max(blend,0.3f*teal);blend=Math.max(blend,0.4f*cyanDetail);
-                blend*=ramp((35-Math.max(g1,g2))/30f);
+                blend=Math.max(blend,0.85f*Math.max(olive,blush));blend*=ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
