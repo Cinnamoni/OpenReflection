@@ -68,11 +68,28 @@ class _LabState extends State<_Lab>{
   }
   @override Widget build(BuildContext context){
     final config=configs[active];
+    final sheetLabel=tr(makingSheet?'Preparing…':'Test sheet');
+    final useLabel=trFormat('Use {panel}',{'panel':"ABCD"[active]});
+    final canMakeSheet=!makingSheet&&!images.contains(null);
+    final canApply=!makingSheet&&images[active]!=null;
+    final width=MediaQuery.sizeOf(context).width;
+    final scale=MediaQuery.textScalerOf(context).scale(16)/16;
+    // Reserve the navigation/title space at narrow widths and larger text.
+    // Keep both actions accessible at full touch size, using their localized
+    // labels as tooltips instead of overflowing or clipping the toolbar.
+    final compact=width<340||width<440*scale&&scale>1.25||
+      currentLanguage.code!='en'&&width<440;
     return Scaffold(appBar:AppBar(title:Text(tr('Lab')),actions:[
       IconButton(tooltip:tr('Reset zoom'),onPressed:makingSheet?null:()=>setState((){zoom=1;pan=Offset.zero;}),icon:const Icon(Icons.zoom_out_map)),
-      TextButton(onPressed:makingSheet||images.contains(null)?null:sheet,
-        child:Text(tr(makingSheet?'Preparing…':'Test sheet'))),
-      TextButton(onPressed:makingSheet||images[active]==null?null:()=>Navigator.pop(context,config),child:Text(trFormat('Use {panel}',{'panel':"ABCD"[active]}))),
+      if(compact)...[
+        IconButton(tooltip:sheetLabel,onPressed:canMakeSheet?sheet:null,
+          icon:Icon(makingSheet?Icons.hourglass_top:Icons.grid_view_outlined)),
+        IconButton(tooltip:useLabel,onPressed:canApply?()=>Navigator.pop(context,config):null,
+          icon:const Icon(Icons.check)),
+      ]else...[
+        TextButton(onPressed:canMakeSheet?sheet:null,child:Text(sheetLabel)),
+        TextButton(onPressed:canApply?()=>Navigator.pop(context,config):null,child:Text(useLabel)),
+      ],
     ]),body:SafeArea(child:AbsorbPointer(absorbing:makingSheet,child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
         final w=box.maxWidth/2,h=box.maxHeight/2;
