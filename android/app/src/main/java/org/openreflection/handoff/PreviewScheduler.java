@@ -32,7 +32,7 @@ final class PreviewScheduler {
 
     synchronized void submit(int priority,String channel,Consumer<BooleanSupplier> task,Runnable discard){
         if(closed){discard.run();return;}
-        if(channel!=null)cancelMatching(channel::equals);
+        if(channel!=null)cancelMatching(job->channel.equals(job.channel));
         queue.add(new Job(priority,sequence++,channel,task,discard));
         if(!draining){draining=true;worker.execute(this::drain);}
     }
@@ -42,12 +42,15 @@ final class PreviewScheduler {
         if(!draining){draining=true;worker.execute(this::drain);}
     }
     synchronized void cancelAll(){cancelMatching(key->true);}
-    synchronized void cancelPrefix(String prefix){cancelMatching(key->key!=null&&key.startsWith(prefix));}
-    private void cancelMatching(Predicate<String> matches){
-        if(active!=null&&matches.test(active.channel))active.cancelled=true;
+    synchronized void cancelPrefix(String prefix){cancelMatching(job->job.channel!=null&&job.channel.startsWith(prefix));}
+    // Auto's scores belong to the editor, not the temporary options route.
+    // Only an explicit Auto cancellation (or source invalidation) cancels them.
+    synchronized void closeOptions(boolean cancelAuto){cancelMatching(job->cancelAuto||job.priority!=SCORE);}
+    private void cancelMatching(Predicate<Job> matches){
+        if(active!=null&&matches.test(active))active.cancelled=true;
         for(Iterator<Job> it=queue.iterator();it.hasNext();){
             Job job=it.next();
-            if(matches.test(job.channel)){
+            if(matches.test(job)){
                 it.remove();job.cancelled=true;job.discard.run();
             }
         }

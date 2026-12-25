@@ -20,6 +20,7 @@ void main(){
     final individual=Completer<List<num>>();
     final clock=Stopwatch(),secondClock=Stopwatch();
     int batches=0,firstCount=0,secondCount=0,individuals=0;
+    final closeRequests=<Object?>[];
     Map texture()=>{'texture':1200,'width':1200,'resize':'cached','prepared':true,'processing':10,'display':1};
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call) async {
@@ -35,6 +36,7 @@ void main(){
         case 'pick':return true;
         case 'source':return [77,800,1000];
         case 'optionPreview':return png;
+        case 'closeOptions':closeRequests.add(call.arguments);return null;
         case 'snapshot':return png;
         case 'render':return texture();
         case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail'])
@@ -103,6 +105,7 @@ void main(){
     await tester.tap(find.byTooltip('Cancel Auto'));
     individual.complete(<num>[65,.5,100]);
     await tester.pumpAndSettle();
+    expect(closeRequests.last,isTrue,reason:'Explicit Cancel Auto must cancel native scoring');
     expect(find.byKey(const ValueKey('auto-progress')),findsNothing);
     expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
     expect(tester.takeException(),isNull);

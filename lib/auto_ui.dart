@@ -230,7 +230,7 @@ extension _AutoUI on _StudioState {
     if(!analysing)return;
     autoProgressTimer?.cancel();
     setState((){autoRun++;analysing=false;autoVisualFinishing=false;});
-    bridge.invokeMethod<void>('closeOptions');
+    bridge.invokeMethod<void>('closeOptions',true);
   }
 
   Widget autoButton()=>LayoutBuilder(builder:(ctx,box){

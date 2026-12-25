@@ -854,8 +854,11 @@ public class FlutterHome extends TransferHost {
                 break;
             }
             case "cancelIdeas":optionWorker.cancelPrefix("ideas");result.success(null);break;
-            case "closeOptions":
-                optionEpoch++;optionWorker.cancelAll();
+            case "closeOptions":{
+                boolean cancelAuto=Boolean.TRUE.equals(call.arguments);
+                optionEpoch++;
+                if(cancelAuto)autoOptionEpoch++;
+                optionWorker.closeOptions(cancelAuto);
                 optionWorker.maintain(()->{
                     releaseOptionBuffers(false);
                     // Full-size proof rasters are cheap to reconstruct compared
@@ -863,6 +866,7 @@ public class FlutterHome extends TransferHost {
                     labCache.memo.clear();
                 });
                 result.success(null);break;
+            }
             case "closeProofTextures":{
                 String prefix="proof/"+(String)call.arguments+"/";
                 optionWorker.cancelPrefix(prefix);
@@ -873,7 +877,7 @@ public class FlutterHome extends TransferHost {
                 result.success(null);break;
             }
             case "scorePreviewBatch":{
-                int ticket=revision,epoch=optionEpoch;
+                int ticket=revision,epoch=autoOptionEpoch;
                 Bitmap input=source;
                 int requested=val(call,"previewWidth");
                 int width=requested==1200?1200:requested==600?600:requested==150?150:300;
@@ -884,7 +888,7 @@ public class FlutterHome extends TransferHost {
                 }
                 optionWorker.submit(PreviewScheduler.SCORE,"auto/batch",cancelled->{
                     java.util.function.BooleanSupplier stale=()->cancelled.getAsBoolean()||
-                        epoch!=optionEpoch||ticket!=revision||input!=source;
+                        epoch!=autoOptionEpoch||ticket!=revision||input!=source;
                     FrameTools.superseded.set(stale);
                     try{
                         List<Object> scores=new ArrayList<>(entries.size());
@@ -909,7 +913,8 @@ public class FlutterHome extends TransferHost {
             case "inkProof":
             case "scorePreview":
             case "optionPreview":{
-                int ticket=revision,epoch=optionEpoch;
+                boolean autoScore=call.method.equals("scorePreview")&&Boolean.TRUE.equals(call.argument("autoMetrics"));
+                int ticket=revision,epoch=autoScore?autoOptionEpoch:optionEpoch;
                 Bitmap input=source;
                 int requested=call.hasArgument("previewWidth")?val(call,"previewWidth"):300;
                 int width=call.method.equals("inkProof")?1200:call.method.equals("shadowProof")?600:call.method.equals("scorePreview")?
@@ -925,14 +930,14 @@ public class FlutterHome extends TransferHost {
                 }
                 final PreviewSurface target=surface;
                 int priority=call.method.equals("scorePreview")?
-                    (Boolean.TRUE.equals(call.argument("autoMetrics"))?PreviewScheduler.SCORE:PreviewScheduler.TILE):
+                    (autoScore?PreviewScheduler.SCORE:PreviewScheduler.TILE):
                     channel!=null&&!channel.startsWith("proof/")?PreviewScheduler.ADJUST:
                     "tile".equals(call.argument("previewPriority"))?PreviewScheduler.TILE:
                     call.method.equals("inkProof")||width==600?PreviewScheduler.PROOF:
                     call.hasArgument("projectId")?PreviewScheduler.PROJECT:PreviewScheduler.TILE;
                 optionWorker.submit(priority,channel,cancelled->{
                     java.util.function.BooleanSupplier stale=()->cancelled.getAsBoolean()||
-                        epoch!=optionEpoch||ticket!=revision||input!=source;
+                        epoch!=(autoScore?autoOptionEpoch:optionEpoch)||ticket!=revision||input!=source;
                     FrameTools.superseded.set(stale);
                     try{
                         Object data=stale.getAsBoolean()||input==null?null:computePreview(call,ticket,width,input,true,target);
@@ -1388,7 +1393,8 @@ public class FlutterHome extends TransferHost {
         output.put("display",(System.nanoTime()-processed)/1000000);
         return output;
     }
-    private volatile int optionEpoch;
+    // Temporary route cleanup must not invalidate the editor's Auto replies.
+    private volatile int optionEpoch,autoOptionEpoch;
     private final PreviewScheduler optionWorker=new PreviewScheduler();
     private io.flutter.view.TextureRegistry textureRegistry;
     // Created and released on the platform thread, separate from editor surfaces.
