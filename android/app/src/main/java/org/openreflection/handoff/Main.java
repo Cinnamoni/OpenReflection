@@ -2256,24 +2256,6 @@ public class Main extends Activity {
   star.setTextColor(ACC);star.setPadding(0,0,0,0);star.setTextSize(22);
  }
  private static boolean content(android.net.Uri uri){return uri!=null&&"content".equals(uri.getScheme());}
- private ArrayList<android.net.Uri> shared(Intent data){
-  LinkedHashSet<android.net.Uri> found=new LinkedHashSet<>();
-  if(data.getClipData()!=null){
-   ClipData clip=data.getClipData();
-   for(int j=0;j<clip.getItemCount()&&found.size()<13;j++){
-    android.net.Uri u=clip.getItemAt(j).getUri();if(content(u))found.add(u);
-   }
-  }
-  if(content(data.getData()))found.add(data.getData());
-  if(found.isEmpty()&&Intent.ACTION_SEND.equals(data.getAction())){
-   Object o=data.getParcelableExtra(Intent.EXTRA_STREAM);
-   if(o instanceof android.net.Uri&&content((android.net.Uri)o))found.add((android.net.Uri)o);
-  }else if(found.isEmpty()&&Intent.ACTION_SEND_MULTIPLE.equals(data.getAction())){
-   ArrayList<?> all=data.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-   if(all!=null)for(Object o:all)if(o instanceof android.net.Uri&&content((android.net.Uri)o)&&found.size()<13)found.add((android.net.Uri)o);
-  }
-  return new ArrayList<>(found);
- }
  private void route(Intent intent){
   if(isDestroyed()||isFinishing()||active||loading||intent==null)return;
   String action=intent.getAction();
@@ -2285,10 +2267,7 @@ public class Main extends Activity {
    }
    if(Intent.ACTION_VIEW.equals(action)&&content(intent.getData())){openBook(intent.getData());return;}
    if(Intent.ACTION_SEND.equals(action)||Intent.ACTION_SEND_MULTIPLE.equals(action)){
-    ArrayList<android.net.Uri> list=shared(intent);
-    if(list.size()==1)decodePhoto(list.get(0));
-    else if(list.size()>=2&&list.size()<=12)designer=new Designer(0,list);
-    else toast("Share 1 to 12 readable photos");
+    ShareImport.open(this,intent);
    }
   }catch(RuntimeException e){toast("Could not open the shared item");}
  }
