@@ -1085,8 +1085,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(reference==null)await refreshPinnedProof();
       final a=reference,settings=referenceSettings;
       if(a==null||settings==null||!identical(settings,expectedSettings))return;
+      // A new tool can become frontmost without changing the edit. Do
+      // not let a delayed snapshot navigate over that tool.
       bool valid()=>mounted&&editing&&ready&&generation==ticket&&project==id&&
-          identical(reference,a)&&identical(referenceSettings,settings);
+          identical(reference,a)&&identical(referenceSettings,settings)&&
+          ModalRoute.isCurrentOf(context)==true;
       if(!valid())return;
       final b=await snapshot();
       if(!valid())return;
