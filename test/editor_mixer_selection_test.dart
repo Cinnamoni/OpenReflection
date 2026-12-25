@@ -98,10 +98,17 @@ void main(){
     expect(find.text('Green'),findsOneWidget);
     expect(find.text('Red'),findsNothing);
 
-    // A slider edit must land on the green hue band, not a stale red/blue one.
+    // A pending sample must not move the selected band while the user
+    // adjusts a slider and the proof is refreshed.
+    await tap(photo);
+    expect(requests,hasLength(4));
     final hue=find.byType(Slider).first;
     await tester.drag(hue,const Offset(48,0));
     await tester.pumpAndSettle();
+    requests[3].complete(0);
+    await tester.pumpAndSettle();
+    expect(find.text('Green'),findsOneWidget);
+    expect(find.text('Red'),findsNothing);
     await tap(find.text('Apply'));
     expect(last['mix9'],greaterThan(0));
     expect(last['mix0'],0);

@@ -18,7 +18,8 @@ void main(){
       addTearDown(tester.view.resetDevicePixelRatio);
       final png=onePixelPng();
       final gate=Completer<List<num>>();
-      int held=0,renders=0;
+      int held=0,renders=0,samples=0;
+      final mixerProofs=<Map>[];
       Map last={};
       Map texture()=>{'texture':1200,'width':1200,'resize':'cached','prepared':true,'processing':10,'display':1};
       messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -33,7 +34,11 @@ void main(){
           case 'projects':case 'list':return [];
           case 'pick':return true;
           case 'source':return [77,800,1000];
-          case 'optionPreview':case 'snapshot':return png;
+          case 'optionPreview':
+            if(call.arguments['previewChannel']=='mixer')mixerProofs.add(Map.of(call.arguments as Map));
+            return png;
+          case 'snapshot':return png;
+          case 'sampleHue':samples++;return 5;
           case 'draft':return texture();
           case 'render':renders++;last=Map.of(call.arguments as Map);return texture();
           case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail'])
@@ -78,6 +83,24 @@ void main(){
       gate.complete(<num>[60,.5,100]);await tester.pumpAndSettle();
       expect(last['Profile'],1);expect(last['Brightness'],8);
       final winner=Map.of(last),count=renders;
+      if(edited){
+        final proofCount=mixerProofs.length;
+        expect(mixerProofs.last['Brightness'],0);
+        final photo=find.byType(Image).last;
+        // The real native sampler uses the approved editor crop, which is
+        // now Auto's winning recipe, not the old Mixer proof.
+        await tester.tap(photo);await tester.pumpAndSettle();
+        expect(samples,0,reason:'The old Mixer proof must not sample the new editor crop');
+        expect(mixerProofs.length,proofCount+1);
+        expect(mixerProofs.last['Profile'],1);
+        expect(mixerProofs.last['Brightness'],8);
+        expect(mixerProofs.last['mix0'],greaterThan(0));
+        expect(find.text('The photo changed. Choose an option again.'),findsOneWidget);
+        await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
+        await tester.tap(photo);await tester.pumpAndSettle();
+        expect(samples,1);
+        expect(find.text('Blue'),findsOneWidget);
+      }
       await tester.tap(find.text('Apply'));await tester.pumpAndSettle();
       if(edited){
         expect(last['mix0'],greaterThan(0));expect(renders,count+1);

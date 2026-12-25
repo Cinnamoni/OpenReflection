@@ -119,9 +119,13 @@ class _ProofPairState extends State<_ProofPair>{
     ]))));
 }
 
+typedef _MixerRevision=({int generation,_Edit settings});
+
 class _Mixer extends StatefulWidget{
   final Map<String,num> initial;
-  const _Mixer(this.initial);
+  final int generation;
+  final _MixerRevision? Function() current;
+  const _Mixer(this.initial,this.generation,this.current);
   @override State<_Mixer> createState()=>_MixerState();
 }
 
@@ -129,6 +133,7 @@ class _MixerState extends State<_Mixer>{
   static const labels=['Red','Orange','Yellow','Green','Cyan','Blue','Purple','Magenta','Skin'];
   static const colors=[0xffff5559,0xffff963c,0xffffdd55,0xff62cc74,0xff54ddd9,0xff507bff,0xffa374ff,0xfff454ad,0xffe8aa83];
   late final Map<String,num> edit={...widget.initial};
+  late int editorGeneration=widget.generation;
   // Keep the proof recipe isolated, but only return controls the user edited.
   final touched=<String>{};
   final scroll=ScrollController();
@@ -162,16 +167,35 @@ class _MixerState extends State<_Mixer>{
     setState(()=>band=next);
   }
   Future<void> sample(Offset pos,Size size)async{
-    final ticket=++selectionRevision;
+    if(image==null||loading||failed)return;
+    final current=widget.current();
+    if(current==null){notice(context,tr('Wait for the preview'));return;}
+    // The native sampler reads the approved editor crop. If Auto completed
+    // behind Mixer, the visible proof may depict the old crop or colours.
+    // Rebase only on a sampling request, preserving deliberate mixer edits.
+    if(current.generation!=editorGeneration){
+      final next={...current.settings,for(final key in touched)key:edit[key]!};
+      setState((){
+        edit..clear()..addAll(next);
+        editorGeneration=current.generation;
+        selectionRevision++;
+        refresh();
+      });
+      notice(context,tr('The photo changed. Choose an option again.'));
+      return;
+    }
+    final ticket=++selectionRevision,proofRevision=revision,sampleGeneration=editorGeneration;
+    bool valid()=>mounted&&ticket==selectionRevision&&proofRevision==revision&&
+      widget.current()?.generation==sampleGeneration;
     try{
       final result=await bridge.invokeMethod<int>('sampleHue',{
         'x':(1200*pos.dx/size.width).floor(),'y':(1600*pos.dy/size.height).floor()});
-      if(!mounted||ticket!=selectionRevision)return;
+      if(!valid())return;
       if(result==null||result<0||result>=labels.length){notice(context,'Tap an area with more colour');return;}
       setState(()=>band=result);
       if(scroll.hasClients)scroll.animateTo((result*56.0-90).clamp(0,scroll.position.maxScrollExtent).toDouble(),
         duration:const Duration(milliseconds:200),curve:Curves.easeOut);
-    }catch(e){if(mounted&&ticket==selectionRevision)notice(context,e);}
+    }catch(e){if(valid())notice(context,e);}
   }
   Widget slider(int axis){
     final name=['Hue','Saturation','Luminance'][axis];
