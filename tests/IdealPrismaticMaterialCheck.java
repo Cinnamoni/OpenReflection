@@ -33,6 +33,15 @@ final class IdealPrismaticMaterialCheck{
    if(negative)c=Ultra.rgb(Quality.luma(c),Quality.luma(c),Quality.luma(c));p[y*w+x]=c;
   }return p;
  }
+ private static final int[] REFLECTIVE={0xff30313a,0xff292e3b,0xff22334e,0xffe7e6e6,0xffdddde0,0xffe8e8ec,0xffeae7e6,0xffc9d7e9,0xffd7e1f2,0xff68748a,0xff6b7892,0xff7285a2,0xff647393,0xff8a749d,0xff9784ad,0xff857496,0xff9e8ab5,0xff989ba0,0xff8d9093,0xffbcad91};
+ private static int[] reflective(int w,boolean horizontal,boolean negative){
+  int h=w*4/3,s=Math.max(1,Math.round(w*4/1200f));int[]p=new int[w*h];
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   int c=REFLECTIVE[horizontal?y*REFLECTIVE.length/h:x*REFLECTIVE.length/w],d=(horizontal?x<w/2:y<h/2)?0:(x/s+y/s)%2==0?16:-16;
+   c=Ultra.rgb(Render.clip((c>>16&255)+d),Render.clip((c>>8&255)+d),Render.clip((c&255)+d));
+   if(negative)c=Ultra.rgb(Quality.luma(c),Quality.luma(c),Quality.luma(c));p[y*w+x]=c;
+  }return p;
+ }
  public static void main(String[]args){
   Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);Panel[]tables=new Panel[slot+1];tables[slot]=ideal;
   for(int w:new int[]{120,300,600,1200}){
@@ -57,6 +66,15 @@ final class IdealPrismaticMaterialCheck{
     require(Arrays.equals(lm,IdealPrismaticMaterial.raster(lunar.clone(),ideal.prepareForRaster(lunar.length),true)),"moonlit deterministic");
     int whites=0,blue=0,moonWhite=0;for(int i=0;i<lunar.length;i++){int k=Vision.ink(lm,i);require(k>=0&&k<6,"six inks");if(k==1&&Quality.luma(lunar[i])<=68)whites++;if(k==1&&Quality.luma(lunar[i])>185)moonWhite++;if(k==4)blue++;}
     require(whites==0&&blue>0&&moonWhite>0,"shadow guard and true blue/paper glints");
+    int[] room=reflective(w,horizontal,false);
+    require(IdealPrismaticMaterial.route(room,w,h)==3,"muted reflective blue/violet material "+w);
+    require(IdealPrismaticMaterial.route(reflective(w,horizontal,true),w,h)==0,"gray reflective control");
+    byte[] rm=IdealPrismaticMaterial.raster(room.clone(),ideal.prepareForRaster(room.length),3);
+    require(Arrays.equals(rm,l.renderColor(room.clone(),tables,Studio.PAPER)),"reflective dispatch");
+    require(Arrays.equals(rm,IdealPrismaticMaterial.raster(room.clone(),ideal.prepareForRaster(room.length),3)),"reflective determinism");
+    int blueRoom=0,paperRoom=0;for(int i=0;i<room.length;i++){int inkRoom=Vision.ink(rm,i);require(inkRoom>=0&&inkRoom<6,"six inks");if(inkRoom==4)blueRoom++;if(inkRoom==1&&Quality.luma(room[i])>185)paperRoom++;if(inkRoom==1&&Quality.luma(room[i])<=68)throw new AssertionError("reflective shadow white");}
+    require(blueRoom>0&&paperRoom>0,"reflective blue and real glints");
+
    }
 
   }
