@@ -726,6 +726,7 @@ final class IdealLight {
         if(IdealBrightMixed.acceptsRubyPortrait(pixels,w,pixels.length/w))return IdealBrightMixed.raster(pixels,ideal);
         if(IdealWaterShadowInk.acceptsStellarCyan(pixels,w,pixels.length/w))return IdealWaterShadowInk.stellarRaster(pixels,ideal);
         if(IdealGold.acceptsGoldenJade(pixels,w,pixels.length/w))return IdealGold.rasterGoldenJade(pixels,ideal);
+        if(IdealGold.acceptsFestivalRoseGold(pixels,w,pixels.length/w))return IdealGold.rasterFestivalRoseGold(pixels,ideal);
         for(int y=0;y<pixels.length/w;y++){
             FrameTools.checkpoint(y);
             for(int x=0,i=y*w;x<w;x++,i++)pixels[i]=target(pixels[i]);

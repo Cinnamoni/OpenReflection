@@ -135,6 +135,23 @@ final class IdealToneCheck {
         assert IdealLight.warmGlintMask(0xff8aadcf)==0;
         assert IdealLight.warmGlintMask(0xfff5ee99)>0;
     }
+    private static void checkFestivalRoseGold(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<2)return Ultra.rgb(45+d,42+d,49+d);
+                if(band<5)return Ultra.rgb(210+d,210+d,210+d);
+                if(band<8)return Ultra.rgb(230+d,170+d,85+d);
+                if(band<15)return Ultra.rgb(195+d,100+d,140+d);
+                if(band<18)return Ultra.rgb(225+d,195+d,180+d);
+                return Ultra.rgb(150+d,130+d,145+d);
+            });
+            assert IdealGold.acceptsFestivalRoseGold(src,w,h):"mixed rose gold and charcoal";
+            Arrays.fill(src,0xffcc537a);assert !IdealGold.acceptsFestivalRoseGold(src,w,h):"rose-only negative";
+            Arrays.fill(src,0xffd9b754);assert !IdealGold.acceptsFestivalRoseGold(src,w,h):"gold-only negative";
+            Arrays.fill(src,0xff4d758d);assert !IdealGold.acceptsFestivalRoseGold(src,w,h):"cool-only negative";
+        }
+    }
     private static void checkGoldenJade(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
             int h=w*4/3;
@@ -2312,6 +2329,7 @@ final class IdealToneCheck {
         checkRubyPortrait();
         checkVioletSunset();
         checkGoldenJade();
+        checkFestivalRoseGold();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
