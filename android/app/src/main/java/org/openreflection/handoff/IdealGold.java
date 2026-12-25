@@ -310,6 +310,26 @@ final class IdealGold {
             &&100L*red>=25L*n&&100L*red<=65L*n&&100L*rose>=15L*n&&100L*skin>=6L*n
             &&100L*green<8L*n&&100L*cyan<12L*n&&100L*blue<12L*n;
     }
+    /** Scarlet-dominant warm material with a smaller rose component.
+     * Reuse the independent gold/rose transport, retaining previous families. */
+    static boolean acceptsScarletGold(int[] src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,gold=0,red=0,rose=0,skin=0,green=0,blue=0,cyan=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(r-g>7&&g-b>17&&l>100)gold++;
+            if(r-g>32&&r-b>35&&l>48)red++;
+            if(r-g>15&&b-g>0&&r>=b-10&&l>55&&l<238)rose++;
+            if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+            if(g-r>8&&g-b>12&&l>40)green++;
+            if(b-r>20&&b-g>12&&l>35)blue++;
+            if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+        }}
+        return n>0&&100L*dark>=3L*n&&100L*dark<=20L*n&&100L*bright>=25L*n&&100L*bright<=50L*n
+            &&100L*muted>=20L*n&&100L*muted<=65L*n&&100L*gold>=15L*n&&100L*gold<=30L*n
+            &&100L*red>=35L*n&&100L*red<=65L*n&&100L*rose>=8L*n&&100L*rose<15L*n&&100L*skin>=6L*n
+            &&100L*green<8L*n&&100L*cyan<12L*n&&100L*blue<12L*n;
+    }
     static byte[] rasterFestivalRoseGold(int[] pixels,Panel ideal){
         return raster(pixels,ideal,true,0,false);
     }
@@ -319,7 +339,7 @@ final class IdealGold {
     }
     private static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean goldenJade){
         int w=FrameTools.width(pixels),h=pixels.length/w;
-        boolean midWarm=route==WARM_MIDTONE||goldenJade; boolean festivalRose=route==0||(route==2&&acceptsFestivalRoseGold(pixels,w,h));
+        boolean midWarm=route==WARM_MIDTONE||goldenJade; boolean scarlet=(route==2||route==4)&&acceptsScarletGold(pixels,w,h); boolean festivalRose=route==0||(route==2&&acceptsFestivalRoseGold(pixels,w,h))||scarlet;
         boolean painter=route==4&&acceptsPainterlyCool(pixels,w,h),oliveScene=route==2&&acceptsOlivePortrait(pixels,w,h);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -351,23 +371,25 @@ final class IdealGold {
                 if(sage>0)t=olivePortraitTarget(t,c,palette,sage,5f);
                 float turquoise=midWarm?warmTealMask(c)*.45f:0;
                 if(turquoise>0)t=warmTealTarget(t,c,palette,turquoise);
-                float rubyM=festivalRose?.35f*IdealBrightMixed.rubyScarletMask(c):0, rubyB=festivalRose?.35f*IdealBrightMixed.rubyBlushMask(c):0;
-                float goldM=festivalRose?.35f*midWarmMask(c):0, neutralM=festivalRose?.35f*IdealNeutralPigment.mask(c):0, skinM=festivalRose?.35f*IdealWarmToneInk.mask(c):0;
+                float rubyM=festivalRose?(scarlet?0.5f:.35f)*IdealBrightMixed.rubyScarletMask(c):0, rubyB=festivalRose?(scarlet?0.35f:.35f)*IdealBrightMixed.rubyBlushMask(c):0;
+                float goldM=festivalRose?(scarlet?0.65f:.35f)*midWarmMask(c):0, neutralM=festivalRose?(scarlet?0.35f:.35f)*IdealNeutralPigment.mask(c):0, skinM=festivalRose?(scarlet?0.55f:.35f)*IdealWarmToneInk.mask(c):0;
                 float shadowM=festivalRose?.35f*ramp((bb-rr+8)/20f)*ramp((gg-rr+8)/20f)*ramp((138-yy)/50f):0;
-                float roseM=festivalRose&&route!=0?.35f*ramp((rr-gg-14)/35f)*ramp((bb-gg-1)/25f)*ramp((yy-50)/35f)*ramp((220-yy)/35f):0;
+                float roseM=festivalRose&&route!=0?(scarlet?0.4f:.35f)*ramp((rr-gg-14)/35f)*ramp((bb-gg-1)/25f)*ramp((yy-50)/35f)*ramp((220-yy)/35f):0;
                 if(rubyM>0||rubyB>0)t=IdealBrightMixed.rubyTarget(t,c,palette,rubyM*(1-midWarmMask(c)),rubyB);
                 if(goldM>0)t=midWarmTarget(t,c,yellowY,yellowZ,goldM);
                 if(neutralM>0)t=IdealNeutralPigment.target(t,c,palette,neutralM);
                 if(skinM>0)t=IdealWarmToneInk.target(t,c,palette,skinM);
                 if(roseM>0)t=IdealBrightMixed.formalRoseTarget(t,c,palette,roseM);
                 float darkMat=festivalRose&&route!=0?Math.max(ramp((44-Cartoon.spread(rr,gg,bb))/30f),IdealShadow.coolNightMask(c))*ramp((142-yy)/50f)*ramp((yy-18)/25f)*ramp((25-gg+bb)/18f):0;
-                if(darkMat>0)t=IdealShadow.neutralStoneTarget(t,c,palette,darkMat*.65f);
+                if(darkMat>0)t=IdealShadow.neutralStoneTarget(t,c,palette,darkMat*(scarlet?0.65f:.65f));
                 if(darkMat>0){
                     float bl=ramp((bb-rr+5)/24f),red=ramp((rr-gg+8)/24f)*.32f;float amt=Math.max(0f,Math.min(1f,(yy-45)/43f)),white=ramp((yy-92)/103f)*.45f;
                     float pigment=amt*(1-white),bFrac=bl*(1-red),rFrac=red;
-                    float blend=0.5f*darkMat*ramp((bb-gg+8)/23f);int zz=0;
+                    float blend=(scarlet?0.55f:.5f)*darkMat*ramp((bb-gg+8)/23f);int zz=0;
                     for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,desired=white*palette[1][k]+pigment*(bFrac*palette[4][k]+rFrac*palette[3][k]+(1-bFrac-rFrac)*palette[0][k])+(1-white-pigment)*palette[0][k];zz=(zz<<8)|Render.clip(Math.round(u+(desired-u)*blend));}t=zz|0xff000000;
                 }
+                float coolArmor=scarlet?IdealBrightMixed.paintedBlueMask(c)*0.45f:0;
+                if(coolArmor>0)t=IdealBrightMixed.paintedBlueTarget(t,c,palette,coolArmor);
                 float roseMat=festivalRose&&route!=0?ramp((rr-gg-15)/35f)*ramp((bb-gg+4)/20f)*ramp((yy-55)/30f)*ramp((225-yy)/45f):0;
 
                 for(int k=0;k<3;k++){
@@ -399,25 +421,29 @@ final class IdealGold {
                     ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);
                     if((darkMat>0||roseMat>0)&&(ink==2||ink==5||ink==3&&darkMat>0||ink==1&&darkMat>0)){
                         float best=Float.MAX_VALUE;int pick=ink;
-                        for(int k=0;k<6;k++){if(k==1&&yy<=68)continue;float cost=IdealWarmToneInk.distance(rgb,palette[k])+(k==2?55000f*darkMat+25000f*roseMat:k==5?27500f*darkMat+16250f*roseMat:k==3?16500f*darkMat*ramp((gg-rr+12)/18f):k==1?50000f*darkMat*ramp((135-yy)/55f):0);if(cost<best){best=cost;pick=k;}}
+                        for(int k=0;k<6;k++){if(k==1&&yy<=68)continue;float cost=IdealWarmToneInk.distance(rgb,palette[k])+(k==2?(scarlet?170000f:55000f)*darkMat+25000f*roseMat:k==5?(scarlet?76500.0f:27500f)*darkMat+16250f*roseMat:k==3?16500f*darkMat*ramp((gg-rr+12)/18f):k==1?50000f*darkMat*ramp((135-yy)/55f):0);if(cost<best){best=cost;pick=k;}}
                         ink=pick;
                     }
                 }
+                if(scarlet&&coolArmor>0)ink=IdealTone.protectWhite(IdealBrightMixed.protectPaintedBlue(ink,c,rgb,palette,coolArmor,0),yy,rgb,palette,16);
+                float coat=scarlet?IdealLight.darkDuskCoatMask(c)*0.45f:0;
+                if(coat>0)ink=IdealTone.protectWhite(IdealLight.protectDarkDuskCoat(ink,c,rgb,palette,coat),yy,rgb,palette,16);
                 if(!painter&&!oliveScene&&!midWarm&&!festivalRose)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;if(painter||oliveScene||midWarm||festivalRose){if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);}
                 float f=Math.max((0.8f)*cool,Math.max(0.85f*Math.max(olive,blush),(goldenJade?Math.max(Math.min(1,heat),Math.max(jade,Math.max(navy,sage))):0.85f*heat)))*ramp((35-Math.max(g1,g2))/30f);
                 if(festivalRose){
                     float mat=Math.max(Math.max(ramp((rr-gg-5)/30f)*ramp((225-yy)/40f),ramp((38-Cartoon.spread(rr,gg,bb))/30f)*ramp((yy-45)/35f)),ramp((140-yy)/80f));
-                    f=Math.max(f,(route==0?.85f:.65f)*mat*ramp((35-Math.max(g1,g2))/30f));
+                    f=Math.max(f,(route==0?.85f:scarlet?0.7f:.65f)*mat*ramp((35-Math.max(g1,g2))/30f));
                 }
+                if(scarlet)f=Math.max(f,Math.max(0.85f*darkMat,0.6f*coat)*ramp((35-Math.max(g1,g2))/30f));
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
                     float scale=fs[j+2]/16f*(1-f);float[] dest=dy==0?row:next;
-                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(scarlet?1-(k==0?0.04f:0.12f)*darkMat-(k==0?0:0.08f*coat):1);
                 }
-                if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=compact[j+2]/4f*f;float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
+                if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=compact[j+2]/4f*f;float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(scarlet?1-(k==0?0.04f:0.12f)*darkMat-(k==0?0:0.08f*coat):1);}
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
         }

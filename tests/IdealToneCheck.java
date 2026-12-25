@@ -563,6 +563,32 @@ final class IdealToneCheck {
             assert IdealAurora.target(0xffa09080,c,100,210)==0xffa09080;
         assert IdealAurora.target(0xffa09080,0xff3488ad,100,210)!=0xffa09080;
     }
+    private static void checkScarletGoldMaterial(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})
+            for(int phase=0;phase<4;phase++){
+                int h=w*4/3;
+                int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                    if(band<3)return Ultra.rgb(48+d,48+d,57+d);
+                    if(band<7)return Ultra.rgb(202+d,143+d,88+d);
+                    if(band<9)return Ultra.rgb(190+d,115+d,137+d);
+                    if(band<12)return Ultra.rgb(186+d,82+d,74+d);
+                    if(band<14)return Ultra.rgb(228+d,194+d,179+d);
+                    if(band<18)return Ultra.rgb(226+d,222+d,218+d);
+                    return Ultra.rgb(125+d,121+d,120+d);
+                });
+                assert IdealGold.acceptsScarletGold(src,w,h):"scarlet gold family";
+                assert !IdealGold.acceptsFestivalRoseGold(src,w,h):"existing rose family remains separate";
+                if(w==120){
+                    Panel ideal=Skipper.ideal();
+                    for(int route:new int[]{2,4}){
+                        byte[] a=IdealGold.raster(src.clone(),ideal,true,route);
+                        assert Arrays.equals(a,IdealGold.raster(src.clone(),ideal,true,route));
+                        for(int i=0;i<src.length;i++)if(Quality.luma(src[i])<64)assert Vision.ink(a,i)!=1;
+                    }
+                }
+                Arrays.fill(src,0xff5788c0);assert !IdealGold.acceptsScarletGold(src,w,h);
+            }
+    }
     private static void checkMixedDimMaterials(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})
             for(int phase=0;phase<4;phase++){
@@ -2393,6 +2419,7 @@ final class IdealToneCheck {
         checkAmberAtmosphere();
         checkPaintedBluePortrait();
         checkMixedDimMaterials();
+        checkScarletGoldMaterial();
         checkPaleFabric();
         checkFestivalViolet();
         checkBacklitBlue();
