@@ -610,14 +610,12 @@ class _ReviewState extends State<Review>
                   Text(tr('Final render ready'),
                       style: Theme.of(context).textTheme.titleMedium),
             ));
-    // Fade in the status once per attempt, not on each native phase change.
-    // After the entrance the confirmed instructions, progress and result stay
-    // visible; the connection guide and acceptance check animate independently.
-    // A terminal reply is readable immediately even after a very quick attempt.
-    final terminal=phase==TransferPhase.accepted||phase==TransferPhase.failed||
-      phase==TransferPhase.stopped;
-    return _OperationFade(key: ValueKey(attempted?'transfer-attempt-$attempt':'transfer-preview'),
-        animate: animate&&!terminal,child: content);
+    // Preparing and NFC instructions must be readable immediately, even
+    // when the first native reply arrives before the entrance completes.
+    // The dock border, guide and acceptance check carry the motion instead.
+    if(attempted)return content;
+    return _OperationFade(key: const ValueKey('transfer-preview'),
+        animate: animate,child: content);
   }
 
   Widget transferAction() {
@@ -843,10 +841,21 @@ class _GalleryTransferStage extends StatelessWidget {
         ],
       ]);
 
-  BoxDecoration get dockDecoration => BoxDecoration(
+  BoxDecoration dockDecoration({bool highlight = true}) => BoxDecoration(
       color: surface,
       borderRadius: const BorderRadius.all(Radius.circular(24)),
-      border: Border.all(color: _hairline));
+      border: Border.all(color: highlight && spotlight && !highContrast
+          ? Color.lerp(_hairline, _accentInk, .24)! : _hairline));
+
+  // Animate the existing surface, never the instructions or controls. The
+  // border settles without shifting the artwork or postponing native work.
+  Widget dockPanel({Key? key, required Widget child}) => AnimatedContainer(
+      key: key,
+      duration: animateSpotlight && !highContrast
+          ? const Duration(milliseconds: _Motion.phase) : Duration.zero,
+      curve: Curves.easeOutCubic,
+      padding: const EdgeInsets.all(12),
+      decoration: dockDecoration(), child: child);
 
   Widget details(BuildContext context, bool compact) => compact
       ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -858,10 +867,8 @@ class _GalleryTransferStage extends StatelessWidget {
         ])
       : content;
 
-  Widget dock(BuildContext context, {bool compact = false}) => Container(
+  Widget dock(BuildContext context, {bool compact = false}) => dockPanel(
       key: const ValueKey('gallery-transfer-dock'),
-      padding: const EdgeInsets.all(12),
-      decoration: dockDecoration,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
             child: Align(
@@ -883,14 +890,13 @@ class _GalleryTransferStage extends StatelessWidget {
             SizedBox(height: math.max(100.0, frameHeight),
                 child: frame(context, compact: true)),
             const SizedBox(height: 8),
-            Container(padding: const EdgeInsets.all(12),
-                decoration: dockDecoration, child: details(context, true)),
+            dockPanel(child: details(context, true)),
           ],
         ))),
         const SizedBox(height: 8),
         Container(key: const ValueKey('gallery-transfer-dock'),
             padding: const EdgeInsets.all(12),
-            decoration: dockDecoration, child: action),
+            decoration: dockDecoration(highlight: false), child: action),
       ]);
 
   @override
