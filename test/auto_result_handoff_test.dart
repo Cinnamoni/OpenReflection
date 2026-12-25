@@ -128,6 +128,9 @@ void main(){
     await tester.pump();await tester.pump();
     expect(find.textContaining('Best score ·'),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-complete')),findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.text('Auto suggestions'),findsOneWidget);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(tester.widget<TextButton>(find.widgetWithText(TextButton,'Compare')).onPressed,isNotNull);
     expect(opacity(tester.widget<Text>(find.textContaining('Best score ·')).data!),closeTo(1,.01));
     await tester.pumpAndSettle();

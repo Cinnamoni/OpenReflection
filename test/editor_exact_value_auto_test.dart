@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
+import 'support/focused_auto.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -11,7 +12,7 @@ void main(){
   final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   tearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
   for(final action in ['restore','unchanged','cancel']){
-    testWidgets('Exact brightness $action after Auto finishes behind numeric entry',(tester)async{
+    testWidgets('Exact brightness $action after Auto unlocks numeric entry',(tester)async{
       tester.view.physicalSize=const Size(360,740);tester.view.devicePixelRatio=1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
@@ -58,7 +59,12 @@ void main(){
       await tester.tap(find.text('Auto'));await tester.pump();
       await tester.pump(const Duration(milliseconds:50));
       expect(held,1);
-      // Keep the original numeric field open before the winner changes it.
+      expectAutoFocused(tester);
+      expect(find.byType(TextFormField),findsNothing);
+      gate.complete(<num>[60,.5,100]);await closeAutoSuggestions(tester);
+      expect(last['Profile'],1);expect(last['Brightness'],8);
+      final winner=Map.of(last),count=renders;
+      // Explicit values remain precise after the winning recipe is applied.
       final value=find.byTooltip('Brightness · Enter value');
       await tester.ensureVisible(value);await tester.pump(const Duration(milliseconds:100));
       expect(value.hitTestable(),findsOneWidget);
@@ -66,9 +72,6 @@ void main(){
       await tester.pump(const Duration(milliseconds:450));
       expect(find.byType(TextFormField),findsOneWidget);
       await tester.enterText(find.byType(TextFormField),'0');
-      gate.complete(<num>[60,.5,100]);await tester.pumpAndSettle();
-      expect(last['Profile'],1);expect(last['Brightness'],8);
-      final winner=Map.of(last),count=renders;
       if(action=='unchanged')await tester.enterText(find.byType(TextFormField),'8');
       if(action=='cancel'){
         await tester.tap(find.widgetWithText(TextButton,'Cancel'));
@@ -77,7 +80,7 @@ void main(){
       }
       await tester.pumpAndSettle();
       if(action=='restore'){
-        expect(last['Brightness'],0,reason:'Apply must use the explicit value even if it equals the old dialog value');
+        expect(last['Brightness'],0,reason:'Apply must use the explicit value even if it equals the pre-Auto value');
         expect(renders,count+1);
         for(final e in winner.entries){
           if(e.key!='Brightness')expect(last[e.key],e.value,reason:'Keep other Auto setting ${e.key}');

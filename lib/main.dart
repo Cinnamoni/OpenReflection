@@ -167,11 +167,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Map<String,List<int>> get sliders=>{...adjustments,...details,'OLED lift':pro['OLED lift']!,if(proEdit||advanced)...pro};
   bool openingSettings=false;
   Future<void> studio({String? destination})async{
-    if(openingSettings)return;
+    if(openingSettings||autoLocked)return;
     setState(()=>openingSettings=true);
     final id=project,ticket=generation,wasEditing=editing;
     bool currentVisit()=>mounted&&project==id&&generation==ticket&&editing==wasEditing&&
-        !returningHome&&!picking&&!openingTransfer&&(ModalRoute.isCurrentOf(context)??true);
+        !returningHome&&!picking&&!openingTransfer&&!autoLocked&&(ModalRoute.isCurrentOf(context)??true);
     try{
       await saveProject(flush:true);
       if(!currentVisit())return;
@@ -296,8 +296,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool? scaleGestureFraming;
   int? scaleGestureGeneration;
   Offset origin=Offset.zero, anchor=Offset.zero;
-  bool get ready=>!busy&&!failed&&!picking&&!returningHome&&!finishingEditor&&(proof!=null||texture!=null);
-  bool analysing=false;
+  bool get proofReady=>!busy&&!failed&&!picking&&!returningHome&&!finishingEditor&&(proof!=null||texture!=null);
+  bool get ready=>proofReady&&!autoLocked;
+  bool analysing=false,autoPresentPending=false,autoRetryPending=false,openingAutoResults=false;
+  bool get autoLocked=>analysing||autoPresentPending;
   double progress=0;
   int autoRun=0,autoStep=0,autoCount=0,autoWidth=0;
   Timer? autoProgressTimer;
@@ -316,7 +318,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   Set<String> autoLocks={'Framing'};
   Future<void> smartAuto()async{
-    if(!ready||analysing)return;
+    if(!ready||openingAutoResults||!editing||ModalRoute.isCurrentOf(context)!=true)return;
     final ticket=generation;
     ideaTimer?.cancel();
     unawaited(bridge.invokeMethod<void>('cancelIdeas'));
@@ -325,8 +327,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final limited=fast||balanced&&(economy||draftCost>95);
     final preference=autoPreference,locks={...autoLocks},originalSettings={...values};
     autoProgressTimer?.cancel();
+    ScaffoldMessenger.of(context).clearSnackBars();
     setState((){
-      analysing=true;autoVisualFinishing=false;progress=0;autoWidth=0;autoStep=autoCount=0;
+      analysing=true;autoPresentPending=false;autoRetryPending=false;autoResults=null;autoVisualFinishing=false;
+      progress=0;autoWidth=0;autoStep=autoCount=0;drawerDrag=null;
+      showOriginal=false;lensPoint=null;lensTicket++;
       autoExpectedInterval=null;
     });
     try{
@@ -650,9 +655,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final labels=diverse.length==5?_autoLabels:['Best score',for(var i=1;i<best.length;i++)'Alternative ${i+1}'];
       final choices=[for(final rank in best)candidates[rank.id]];
       final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels);
-      change(choices.first);
+      change(choices.first,fromAuto:true);
       results.undoRecorded=!mapEquals(originalSettings,values);
-      autoResults=results;autoCompletedRun=run;folded=false;
+      autoResults=results;autoCompletedRun=run;autoPresentPending=true;folded=false;
       autoVisualFinishing=_operationArtworkEnabled(context);
     }catch(e){
       if(run==autoRun&&ticket==generation)error(e);
@@ -660,6 +665,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(mounted&&run==autoRun){
         autoProgressTimer?.cancel();
         setState(()=>analysing=false);
+        presentAutoWhenReady();
       }
     }
   }
@@ -688,15 +694,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     checkingUpdates=true;
     try{
       final update=await updateBridge.invokeMethod<Map>('check',false);
-      if(!mounted||update?['automatic']!=true||update?['supported']!=true)return;
+      if(!mounted||autoLocked||update?['automatic']!=true||update?['supported']!=true)return;
       final version=update?['version'] as String?;
       if(version==null||version==notifiedUpdate)return;
       notifiedUpdate=version;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content:Text('${tr('Update available')} · $version'),
         action:SnackBarAction(label:tr('View update'),onPressed:()async{
+          if(autoLocked)return;
           await saveProject(flush:true);
-          if(mounted)await openPage(context,const SoftwareUpdates());
+          if(mounted&&!autoLocked)await openPage(context,const SoftwareUpdates());
         })));
     }catch(_){/* Offline startup and older hosts must remain usable. */}
     finally{checkingUpdates=false;}
@@ -707,6 +714,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       startLaunchIfReady();
       if(!launching)unawaited(maybeTour());
       unawaited(refreshBudget());scheduleIdeas();unawaited(checkAutomaticUpdates());
+      presentAutoWhenReady();
     }else{
       ideaTimer?.cancel();bridge.invokeMethod<void>('cancelIdeas');
       // 'inactive' can be a transient initial focus change on Android. A
@@ -873,7 +881,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   bool displayRefreshActive=false;
   static const _displayOnlySettings={'paper','light','distanceSim'};
-  void change(Map<String,num> delta){
+  void change(Map<String,num> delta,{bool fromAuto=false}){
+    if(autoLocked&&!fromAuto)return;
     final next=resolveEditorChange(values,delta,()=>defaults.length);
     if(next==null)return;
     if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
@@ -1211,7 +1220,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   void invalidate(){
     _dragHistory=null;
     ideaTimer?.cancel();
-    autoResults=null;autoVisualFinishing=false;
+    autoResults=null;autoVisualFinishing=false;autoPresentPending=false;autoRetryPending=false;
     showOriginal=false;lensPoint=null;lensTicket++;
     snap.stop();
     generation++;timer?.cancel();pendingWidth=null;
@@ -1272,10 +1281,21 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         });
         scheduleIdeas();
         saveProject();
+        presentAutoWhenReady();
       }catch(e){
         if(!mounted||ticket!=generation)return;
-        setState((){failed=true;busy=false;gpu=false;autoVisualFinishing=false;});error(e);
+        setState((){failed=true;busy=false;gpu=false;autoVisualFinishing=false;
+          autoRetryPending=autoPresentPending;autoPresentPending=false;});error(e);
       }
+    });
+  }
+
+  void retryEditorPreview(){
+    final results=autoRetryPending?autoResults:null;
+    render();
+    if(results!=null)setState((){
+      autoResults=results;autoPresentPending=true;
+      autoVisualFinishing=_operationArtworkEnabled(context);
     });
   }
 
@@ -1307,11 +1327,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     catalog['Profile'][values['Profile']]=='Manga'?'Mono':key];
   bool openingLooks=false;
   Future<void> looks()async{
-    if(openingLooks)return;
+    if(openingLooks||autoLocked)return;
     openingLooks=true;
     final projectId=project;
-    bool samePhoto()=>mounted&&editing&&project==projectId;
-    bool foreground()=>samePhoto()&&ModalRoute.isCurrentOf(context)==true;
+    bool samePhoto()=>mounted&&editing&&project==projectId&&!autoLocked;
+    bool foreground()=>samePhoto()&&!autoLocked&&ModalRoute.isCurrentOf(context)==true;
     try{
       final data=await bridge.invokeMapMethod<String,dynamic>('settings');
       // The settings read can outlive the editor's original menu. Do not
@@ -1353,12 +1373,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
 
   Future<void> browse({bool audition=false})async{
+    if(autoLocked)return;
     final ticket=generation,projectId=project;
     final key=tab;
     final list=List.of(options(key));
     final baseline={...values};
     bool inspected=false;
-    bool samePhoto()=>mounted&&editing&&project==projectId;
+    bool samePhoto()=>mounted&&editing&&project==projectId&&!autoLocked;
     void retryChoice()=>notice(context,tr('The photo changed. Choose an option again.'));
     // Rendering and committing use identical settings, including profile resets.
     // An explicit catalogue choice can also be resolved against a newer edit.
@@ -1480,7 +1501,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       child:ValueListenableBuilder<int>(valueListenable:previewMotion,builder:(_,__,___)=>LayoutBuilder(builder:(_,box){
       final factor=1200/box.maxWidth;
       final size=box.biggest,centre=Offset(size.width/2,size.height/2);
-      final inspect=editing&&!framing;
+      final inspect=editing&&!framing&&!autoLocked;
       Widget viewport(Widget child)=>inspect?Transform.translate(offset:inspectionPan,
         child:Transform.scale(scale:inspectionZoom,child:child)):child;
       return ClipRect(child:Stack(fit:StackFit.expand,children:[
@@ -1544,7 +1565,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             layoutBuilder:(active,old)=>Stack(fit:StackFit.expand,children:[...old,if(active!=null)active]),
             child:texture!=null?Texture(key:ValueKey(texture),textureId:texture!,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium)
               :Image.memory(proof!,key:ObjectKey(proof),fit:BoxFit.fill,gaplessPlayback:true,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium))),
-          if(editing&&reference!=null)
+          if(editing&&!autoLocked&&reference!=null)
             ClipRect(child:Align(alignment:Alignment.centerLeft,child:SizedBox(
               width:box.maxWidth,height:box.maxHeight,child:ClipPath(clipper:_Split(split),
                 child:viewport(Image.memory(reference!,fit:BoxFit.fill)))))),
@@ -1555,16 +1576,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
                   child:Text(tr('Original'),style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w600))))))),
           ],
-          if(framing&&showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:const _CompositionGrid()))),
+          if(framing&&!autoLocked&&showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:const _CompositionGrid()))),
         ]))),
           if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:tr('Reset inspection zoom'),
             onPressed:()=>updatePreview(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const Icon(Icons.fit_screen_outlined))),
-          if(editing&&referenceSettings==null)Positioned(right:4,top:4,child:IconButton(
+          if(editing&&!autoLocked&&referenceSettings==null)Positioned(right:4,top:4,child:IconButton(
             tooltip:tr('Full screen'),onPressed:ready?fullPreview:null,
             style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const Icon(Icons.fullscreen_outlined))),
-          if(editing&&reference!=null)...[
+          if(editing&&!autoLocked&&reference!=null)...[
             Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:GestureDetector(
               behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d)=>updatePreview((){
                 split=(split+d.delta.dx/box.maxWidth).clamp(.04,.96);
@@ -1574,17 +1595,17 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 const CircleAvatar(radius:16,backgroundColor:accent,child:Icon(Icons.swap_horiz,color:Colors.black)),
               ]))),
           ],
-          if(editing&&referenceSettings!=null)
+          if(editing&&!autoLocked&&referenceSettings!=null)
             Positioned(top:6,right:6,child:FilledButton.tonalIcon(
               onPressed:ready&&!comparingReference&&!openingSettings?compare:null,icon:const Icon(Icons.fullscreen_outlined),label:const Text('A/B'))),
-          if(editing&&hasTexture)Positioned(top:5,left:5,child:Tooltip(message:tr('Hold for original'),
+          if(editing&&!autoLocked&&hasTexture)Positioned(top:5,left:5,child:Tooltip(message:tr('Hold for original'),
             triggerMode:TooltipTriggerMode.manual,child:Listener(
               onPointerDown:(_)=>updatePreview(()=>showOriginal=true),
               onPointerUp:(_)=>updatePreview(()=>showOriginal=false),
               onPointerCancel:(_)=>updatePreview(()=>showOriginal=false),
               child:const CircleAvatar(radius:22,backgroundColor:Colors.black54,
                 child:Icon(Icons.visibility_outlined,color:Colors.white,size:21))))),
-          if(editing&&lensPoint!=null)loupe(box.biggest),
+          if(editing&&!autoLocked&&lensPoint!=null)loupe(box.biggest),
       ]));
     })))),
       if(frameLight!=null)frameLight,
@@ -1728,7 +1749,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     canPop:!editing&&!openingTransfer&&!returningHome&&!finishingEditor,
     onPopInvokedWithResult:(didPop,_){
       if(didPop||!editing||openingTransfer||returningHome||finishingEditor)return;
-      if(analysing){cancelAuto();}else{finishEditing();}
+      if(analysing){cancelAuto();}else if(!autoLocked){finishEditing();}
     },
     child:Scaffold(
       backgroundColor:editing&&analysing&&!_light&&!highContrast
@@ -1737,9 +1758,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         leadingWidth:editing?96:null,
         leading:editing?Row(children:[
           IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
-            onPressed:returningHome||openingTransfer||picking||finishingEditor?null:home),
+            onPressed:autoLocked||returningHome||openingTransfer||picking||finishingEditor?null:home),
           IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo_outlined),
-            onPressed:history.isEmpty||returningHome||openingTransfer||finishingEditor?null:()=>step(false)),
+            onPressed:autoLocked||history.isEmpty||returningHome||openingTransfer||finishingEditor?null:()=>step(false)),
         ]):
           values.isNotEmpty?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
             onPressed:returningHome||openingTransfer||picking?null:home):
@@ -1754,8 +1775,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                   style:TextStyle(fontWeight:FontWeight.w600)))))),
         actions:editing?[
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),
-            onPressed:returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const Icon(Icons.redo_outlined)),
-          IconButton(tooltip:tr('Tools'),onPressed:returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:const Icon(Icons.tune_rounded)),
+            onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const Icon(Icons.redo_outlined)),
+          IconButton(tooltip:tr('Tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:const Icon(Icons.tune_rounded)),
           if(MediaQuery.sizeOf(context).width<370&&MediaQuery.textScalerOf(context).scale(16)>22)
             IconButton(tooltip:tr('Done'),icon:const Icon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null)

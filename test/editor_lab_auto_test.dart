@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
+import 'support/focused_auto.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async { await app.loadLanguagePacks(); });
 
-  testWidgets('Lab cannot overwrite an Auto edit with a superseded panel', (tester) async {
+  testWidgets('Lab is blocked during Auto and uses the winning recipe', (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -70,23 +71,17 @@ void main(){
       await tester.tap(tile);await tester.pump();await tester.pump(const Duration(milliseconds:450));
       expect(lab,findsOneWidget);
     }
-    await openLab();
-    expect(proofs.length,4);
-    expect(proofs.every((p)=>p['Profile']==0&&p['Brightness']==0),isTrue);
+    expectAutoFocused(tester);
+    expect(lab,findsNothing);
+    expect(proofs,isEmpty);
     gate.complete(<num>[60,.5,100]);
-    await tester.pumpAndSettle();
+    await closeAutoSuggestions(tester);
     expect(last['Profile'],1);
     expect(last['Brightness'],8);
     expect(last['Color'],0);
-    final winner=Map.of(last),count=renders;
-    await tester.tap(find.text('Use A'));await tester.pumpAndSettle();
-    expect(lab,findsNothing);
-    expect(last,winner);expect(renders,count);
-    expect(find.text('The photo changed. Choose an option again.'),findsOneWidget);
-    await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
     await openLab();
-    expect(proofs.length,8);
-    expect(proofs.skip(4).every((p)=>p['Profile']==1&&p['Brightness']==8),isTrue);
+    expect(proofs.length,4);
+    expect(proofs.every((p)=>p['Profile']==1&&p['Brightness']==8),isTrue);
     final panels=find.descendant(of:find.byType(GridView),matching:find.byType(Image));
     expect(panels,findsNWidgets(4));
     await tester.tap(panels.at(1));await tester.pump(const Duration(milliseconds:350));await tester.pumpAndSettle();

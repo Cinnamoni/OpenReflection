@@ -3,15 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
+import 'support/focused_auto.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async { await app.loadLanguagePacks(); });
 
   for(final action in ['select','inspect','dismiss'])testWidgets(switch(action){
-      'inspect'=>'Stale enlarged catalogue preview asks for a fresh choice',
-      'dismiss'=>'Dismissing the catalogue only closes tool previews while Auto is active',
-      _=>'Catalogue selection applies to the Auto edit completed behind the picker',
+      'inspect'=>'Enlarged catalogue preview uses the verified Auto edit',
+      'dismiss'=>'Dismissing the catalogue after Auto only closes tool previews',
+      _=>'Catalogue selection applies to the verified Auto edit',
     }, (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
@@ -61,8 +62,16 @@ void main(){
     await tester.pump();
     await tester.pump(const Duration(milliseconds:50));
     expect(held,1);
-    // Auto is still processing; enter the actual Color table picker via
-    // the editor controls rather than calling its state methods directly.
+    expectAutoFocused(tester);
+    expect(find.byType(TextField),findsNothing);
+    expect(closeRequests.where((r)=>r==true),isEmpty);
+    gate.complete(<num>[60,.5,100]);
+    await closeAutoSuggestions(tester);
+    expect(last['Profile'],1);
+    expect(last['Brightness'],8);
+    expect(last['Color'],0);
+    final winner=Map.of(last);
+    // Enter the actual Color table picker only after Auto finishes.
     final colorRail=find.text('Color').last;
     await tester.ensureVisible(colorRail);
     await tester.pump(const Duration(milliseconds:100));
@@ -92,19 +101,11 @@ void main(){
       // test verifies that this non-explicit close preserves pending scores.
       expect(closeRequests.length,count+1);
       expect(closeRequests.last,isNull);
-      expect(find.byTooltip('Cancel Auto'),findsOneWidget);
-      expect(last,before);
+      expect(find.byTooltip('Cancel Auto'),findsNothing);
+      expect(last,winner);
       await tester.binding.handlePopRoute();await tester.pump();
       await tester.pump(const Duration(milliseconds:450));
     }
-    // Auto wins with a different profile while the picker remains open (or
-    // after its dismissal, without losing the held score).
-    gate.complete(<num>[60,.5,100]);
-    await tester.pumpAndSettle();
-    expect(last['Profile'],1);
-    expect(last['Brightness'],8);
-    expect(last['Color'],0);
-    final winner=Map.of(last);
     if(action=='dismiss'){
       expect(find.byTooltip('Cancel Auto'),findsNothing);
       expect(tester.takeException(),isNull);
@@ -120,8 +121,10 @@ void main(){
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton,'Apply'));
       await tester.pumpAndSettle();
-      expect(find.text('The photo changed. Choose an option again.'),findsOneWidget);
-      expect(last,winner);
+      expect(last['Color'],1);
+      for(final e in winner.entries){
+        if(e.key!='Color')expect(last[e.key],e.value,reason:'Inspected proof must preserve Auto setting ${e.key}');
+      }
     }else{
       await tester.tap(match);
       await tester.pumpAndSettle();

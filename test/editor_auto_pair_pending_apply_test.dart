@@ -66,7 +66,7 @@ void main(){
     await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
     final winner=Map.of(last),count=renders;
     expect(winner,isNot(opening));
-    await tap('Compare');
+    expect(find.text('Auto suggestions'),findsOneWidget);
     await tap('Compare any two');
     final route=find.widgetWithText(AppBar,'Compare');
     final useB=find.widgetWithText(FilledButton,'Use B');

@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
+import 'support/focused_auto.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async { await app.loadLanguagePacks(); });
 
   for(final action in ['apply','inspect','save'])testWidgets(
-      'Saved looks $action after Auto finishes behind the picker', (tester) async {
+      'Saved looks $action after the focused Auto results close', (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -59,7 +60,15 @@ void main(){
     await tester.pump();
     await tester.pump(const Duration(milliseconds:50));
     expect(held,1);
-    // Open the actual Saved looks sheet while scoring is held.
+    expectAutoFocused(tester);
+    expect(find.text('Saved looks'),findsNothing);
+    gate.complete(<num>[60,.5,100]);
+    await closeAutoSuggestions(tester);
+    expect(last['Profile'],1);
+    expect(last['Brightness'],8);
+    expect(last['Color'],0);
+    final winner=Map.of(last);
+    // Open the actual Saved looks sheet after the focused run.
     final rail=find.text('Looks').last;
     await tester.ensureVisible(rail);
     await tester.pump(const Duration(milliseconds:100));
@@ -94,17 +103,13 @@ void main(){
       await tester.pump(const Duration(milliseconds:450));
       expect(find.widgetWithText(FilledButton,'Apply').hitTestable(),findsOneWidget);
     }
-    gate.complete(<num>[60,.5,100]);
-    await tester.pumpAndSettle();
-    expect(last['Profile'],1);
-    expect(last['Brightness'],8);
-    expect(last['Color'],0);
-    final winner=Map.of(last);
     if(action=='inspect'){
       await tester.tap(find.widgetWithText(FilledButton,'Apply'));
       await tester.pumpAndSettle();
-      expect(find.text('The photo changed. Choose an option again.'),findsOneWidget);
-      expect(last,winner);
+      expect(last['Brightness'],13);
+      for(final e in winner.entries){
+        if(e.key!='Brightness'&&!(e.key as String).startsWith('mix'))expect(last[e.key],e.value,reason:'Inspected look must preserve current setting ${e.key}');
+      }
     }else if(action=='save'){
       await tester.tap(find.text('Save current look'));
       await tester.pumpAndSettle();
