@@ -528,6 +528,83 @@ final class IdealLight {
         }
         for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];return raw;
     }
+    // Predominantly bright cyan outdoor scenes without a large dark floor.
+    // Correct the sky in the Ideal paper space; keep the true green foliage separate.
+    static boolean acceptsClearCyan(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,blue=0,cyan=0,red=0,green=0,flat=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<80&&l>35)cyan++;
+            if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+            if(l>85&&l<245){int gap=0;for(int j=0;j<4;j++)gap=Math.max(gap,Cartoon.distance(c,src[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)]));if(gap<12)flat++;}
+        }}
+        return n>0&&100L*dark<5L*n&&100L*bright>=2L*n&&100L*bright<=65L*n&&100L*muted<25L*n
+          &&100L*blue>=60L*n&&100L*cyan>=65L*n&&100L*red<5L*n&&100L*green<25L*n&&100L*flat>=35L*n;
+    }
+    static float clearCyanMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-r-7)/24f)*ramp((b-r-12)/35f)*ramp((b-g+5)/20f)*ramp((y-65)/35f)*ramp((250-y)/30f);
+    }
+    static int clearCyanTarget(int t,int c,int[][]pal,float m,float greenMax,float lift){
+        float r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c)+lift*m;
+        float green=Math.max(0,Math.min(greenMax,(32-(b-g))/80f)),blue=1-green,ly=86+10*green;
+        float wh=Math.max(0,Math.min(1,(y-ly)/(224-ly))),bk=Math.max(0,Math.min(1,(ly-y)/(ly-48)));
+        int z=0;for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=wh*pal[1][k]+bk*pal[0][k]+(1-wh-bk)*(green*pal[5][k]+blue*pal[4][k]);z=(z<<8)|Render.clip(Math.round(u+(p-u)*m));}return z|0xff000000;
+    }
+    static int protectClearCyan(int ink,int c,float[]rgb,int[][]pal,float m,float pen){
+        if(m<=0)return ink;
+        int y=Quality.luma(c),g=c>>8&255,b=c&255;float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==2?pen*m:k==3?pen*m*.8f:k==5?pen*m*.75f*ramp((b-g+4)/25f):k==0?pen*m*.5f*ramp((y-80)/70f):0);if(d<best){best=d;p=k;}}return p;
+    }
+    static float clearGreenMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-r-5)/20f)*ramp((g-b-12)/28f)*ramp((y-80)/45f)*ramp((250-y)/35f);
+    }
+    static int clearGreenTarget(int t,int c,int[][]pal,float m,float lift,float lightMix){
+        float r=c>>16&255,g=c>>8&255,b=c&255;
+        float green=Math.max(0,Math.min(1,(224-r-lift)/160f));
+        float yellow=Math.max(0,Math.min(1-green,(72*green+224*(1-green)-b-lift)/160f));
+        float white=1-green-yellow;int z=0;
+        for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=green*pal[5][k]+yellow*pal[2][k]+white*pal[1][k];z=(z<<8)|Render.clip(Math.round(u+(p-u)*m*(k==0?lightMix:1)));}return z|0xff000000;
+    }
+    static int protectClearGrass(int ink,int c,float[]rgb,int[][]pal,float m,float pen){
+        if(m<=0)return ink;
+        float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==3||k==4?pen*m:k==0?pen*m*.4f:0);if(d<best){best=d;p=k;}}return p;
+    }
+    // Preserve genuine narrow bright clouds and luminous details rather
+    // than lifting flat sky indiscriminately.
+    static float clearHighlightMask(int[]pixels,int w,int h,int x,int y,int radius,int c,int yy){
+        if(yy<=150||x<radius||x>=w-radius||y<radius||y>=h-radius)return 0;
+        int i=y*w+x;
+        float around=(Quality.luma(pixels[i-radius])+Quality.luma(pixels[i+radius])+Quality.luma(pixels[i-radius*w])+Quality.luma(pixels[i+radius*w]))*.25f;
+        return ramp((yy-around-5)/22f)*ramp((yy-150)/55f)*ramp((48-Cartoon.spread(c>>16&255,c>>8&255,c&255))/28f);
+    }
+    static byte[] clearCyanRaster(int[]pixels,Panel ideal,int w,int h){
+        byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
+        int[][]palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        int[]fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};float guard=4f,compactStrength=1.2f;
+        float strength=.4f,greenMax=.2f,lift=-8f,pen=12000f,grassStrength=.6f,grassLift=8f,grassLight=0;float boost=12f;int radius=Math.max(2,Math.round(w*12/1200f));
+        for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
+          for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
+            int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0,t=ideal.mapped(target(c));float m=clearCyanMask(c)*strength;
+            if(m>0)t=clearCyanTarget(t,c,palette,m,greenMax,lift);float grass=clearGreenMask(c)*grassStrength;if(grass>0)t=clearGreenTarget(t,c,palette,grass,grassLift,grassLight);
+            float beam=clearHighlightMask(pixels,w,h,x,y,radius,c,yy);
+            if(beam>0)t=Ultra.rgb(Render.clip(Math.round((t>>16&255)+boost*beam)),t>>8&255,t&255);
+            for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));key=(key<<6)|((int)rgb[k]>>2);}
+            int ink=IdealTone.protectWhite(protectClearGrass(protectClearCyan(ideal.choose(key),c,rgb,palette,m,pen),c,rgb,palette,grass,18000f),yy,rgb,palette,16);
+            int gap=0;if(x>0&&x<w-1)gap=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)gap=Math.max(gap,Cartoon.distance(pixels[i-w],pixels[i+w]));
+            ink=IdealHighKeySilk.streakGuard(ink,raw,x,y,dir,w,Math.min(1,guard*m*ramp((18-gap)/15f)),rgb,palette);
+            raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
+            float f=compactStrength*Math.max(m,.6f*grass)*ramp((35-gap)/30f);
+            for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
+            if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=compact[j+2]/4f*f;float[]dest=dy==0?row:next;for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;}
+          }
+          float[]tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
+        }
+        for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];return raw;
+    }
     static byte[] raster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels);
         if(acceptsRainLight(pixels,w,pixels.length/w))return rainLightRaster(pixels,ideal,w,pixels.length/w);
@@ -538,6 +615,7 @@ final class IdealLight {
         if(acceptsStarryDusk(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,true,true);
         if(IdealBrightMixed.acceptsSnowCloth(pixels,w,pixels.length/w))return IdealBrightMixed.rasterSnowCloth(pixels,ideal);
         if(acceptsCoolCloth(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,false);
+        if(acceptsClearCyan(pixels,w,pixels.length/w))return clearCyanRaster(pixels,ideal,w,pixels.length/w);
         if(acceptsStoneShade(pixels,w,pixels.length/w))return stoneRaster(pixels,ideal,w,pixels.length/w,false);
         for(int y=0;y<pixels.length/w;y++){
             FrameTools.checkpoint(y);

@@ -685,6 +685,44 @@ final class IdealToneCheck {
         for(int c:new int[]{0xff000000,0xffffffff,0xff8d8d8d,0xffd0a080,0xff68a87d,0xff10104c})
             assert IdealBlueSnow.target(m,c,0,89)==m:"preserve neutral/dark/other hue";
     }
+    private static void checkClearCyan(){
+        int sky=Ultra.rgb(75,160,215),grass=Ultra.rgb(90,185,50),white=Ultra.rgb(230,232,235);
+        assert IdealLight.clearCyanMask(sky)>.8f&&IdealLight.clearGreenMask(sky)==0;
+        assert IdealLight.clearGreenMask(grass)>.8f&&IdealLight.clearCyanMask(grass)==0;
+        int[] beam=new int[64*64];Arrays.fill(beam,sky);
+        assert IdealLight.clearHighlightMask(beam,64,64,30,30,6,sky,Quality.luma(sky))==0:"flat sky no highlight boost";
+        for(int y=0;y<64;y++)beam[y*64+30]=white;
+        assert IdealLight.clearHighlightMask(beam,64,64,30,30,6,white,Quality.luma(white))>.7f:"preserve real luminous tower";
+
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;
+            for(boolean horizontal:new boolean[]{false,true})for(int scene=0;scene<5;scene++){
+                int[] art=new int[w*h];
+                for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                    int band=100*(horizontal?y:x)/(horizontal?h:w);
+                    int c=scene==1?Ultra.rgb(20,40,60):scene==2?grass:scene==3?Ultra.rgb(140,70,170):sky;
+                    if(scene==4){int step=Math.max(1,Math.round(w*4/1200f));c=((x/step+y/step)&1)==0?Ultra.rgb(45,120,200):Ultra.rgb(120,205,245);}
+                    art[y*w+x]=band<75?c:band<90?grass:white;
+                }
+                assert IdealLight.acceptsClearCyan(art,w,h)==(scene==0):"clear cyan gate "+scene+" "+w;
+                if(scene==0&&w==120){
+                    Panel ideal=Skipper.ideal();int[] src=art.clone(),original=art.clone();
+                    byte[] raw=IdealLight.clearCyanRaster(src,ideal,w,h);
+                    for(int k=0;k<original.length;k++)original[k]=IdealLight.target(original[k]);
+                    byte[] prior=ideal.raster(original,100,0);int beforeSky=0,afterSky=0,beforeGrass=0,afterGrass=0;
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                        int i=y*w+x,band=100*(horizontal?y:x)/(horizontal?h:w);
+                        assert src[i]==Photo.palette[Vision.ink(raw,i)];
+                        if(band>5&&band<65){if(Vision.ink(prior,i)==5)beforeSky++;if(Vision.ink(raw,i)==5)afterSky++;}
+                        if(band>77&&band<88){if(Vision.ink(prior,i)==5)beforeGrass++;if(Vision.ink(raw,i)==5)afterGrass++;}
+                    }
+                    assert afterSky<beforeSky:"reduce false green in cyan";
+                    assert afterGrass>=beforeGrass/2:"preserve true green grass";
+                    assert Arrays.equals(raw,IdealLight.clearCyanRaster(art.clone(),ideal,w,h)):"clear cyan deterministic";
+                }
+            }
+        }
+    }
     private static void checkStarryDusk(){
         for(int w:new int[]{120,300,600,1200}){
             int h=w*4/3;
@@ -2017,6 +2055,7 @@ final class IdealToneCheck {
         checkStoneShade();
         checkPaleStreakGuard();
         checkStarryDusk();
+        checkClearCyan();
         checkBlueSnow();
         checkWarmWater();
         checkFirelight();
