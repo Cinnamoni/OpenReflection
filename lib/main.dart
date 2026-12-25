@@ -201,6 +201,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   final future=<_Edit>[];
   int suggested=-1;
   bool didTour=false,launching=true,launchClaimResolved=false,launchStarted=false;
+  bool sharedImportChecked=false,receivingShared=false,sharedImportPaused=false;
   late final AnimationController flight;
   Future<void> claimLaunch()async{
     // Native Android makes the claim once per cold process, including when
@@ -227,7 +228,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(foreground)maybeTour();
   }
   Future<void> maybeTour()async{
-    if(mounted&&foreground&&!launching&&hardware!=null&&hardware!=''&&catalog['showTour']==true&&values.isEmpty&&!didTour){
+    if(mounted&&foreground&&!launching&&sharedImportChecked&&hardware!=null&&hardware!=''&&catalog['showTour']==true&&values.isEmpty&&!didTour){
       didTour=true;
       await playTour(context);
     }
@@ -779,10 +780,59 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(locks is List)autoLocks=locks.whereType<String>().where(autoLockKeys.contains).toSet();
         if(!sliders.containsKey(adjust))adjust='Brightness';
       });
+      await receiveSharedImport();
       await maybeTour();
     } catch(e){
       if(mounted&&(hardware==null||hardware==''))setState((){startupFailed=true;});
       error(e);
+    }
+  }
+  // A share launches its own editor host, so an existing editor or transfer
+  // is never replaced. Wait for the normal device/catalogue setup before
+  // importing, and use exactly the same new-photo recipe as Home.
+  Future<void> receiveSharedImport()async{
+    if(!mounted||sharedImportChecked||catalog.isEmpty)return;
+    int? count;
+    try{count=await bridge.invokeMethod<int>('sharedImportCount');}
+    on MissingPluginException{/* Host predates Android share import. */}
+    if(!mounted)return;
+    sharedImportChecked=true;
+    if(count==null)return;
+    didTour=true;
+    if(launching)finishLaunch();
+    if(count<1||count>12){
+      notice(context,tr(count>12?'Choose 2–12 photos':'Could not open photo'));
+      await bridge.invokeMethod<void>('finishSharedImport');
+      return;
+    }
+    setState((){picking=true;receivingShared=true;});
+    try{
+      while(mounted){
+        List? photos;
+        try{
+          if(count==1){
+            if(await bridge.invokeMethod<bool>('importSharedPhoto')!=true)throw StateError('Missing shared photo');
+          }else{
+            photos=await bridge.invokeMethod<List>('importSharedCollage');
+            if(photos==null||photos.length!=count)throw StateError('Missing shared photos');
+          }
+        }catch(_){
+          if(await _retryPhotoImport('Try loading the selected image again. Your library has not changed.'))continue;
+          return;
+        }
+        if(!mounted)return;
+        if(count==1){
+          await newPhoto();
+        }else{
+          if(await openPage<bool>(context,LayoutEditor(initialPhotos:photos))==true&&mounted)await newPhoto();
+        }
+        return;
+      }
+    }finally{
+      // Keep grants available throughout loading and collage cropping, then
+      // consume the launch exactly once across reloads and activity restore.
+      try{await bridge.invokeMethod<void>('finishSharedImport');}
+      finally{if(mounted)setState((){picking=false;receivingShared=false;});}
     }
   }
   Future<void> pick({_Edit? look})async{
@@ -1577,6 +1627,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       onPressed:(){setState(()=>startupFailed=false);load();},child:Text(tr('Retry')))));
     if(hardware==null)return const Scaffold(body:Center(child:Icon(Icons.photo_outlined,size:48)));
     if(hardware=='')return _FramePicker(onSaved:load);
+    if(receivingShared&&values.isEmpty)return Scaffold(
+      appBar:AppBar(title:const Text('OpenReflection')),
+      body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(
+        mainAxisSize:MainAxisSize.min,children:[
+          if(sharedImportPaused)const Icon(Icons.photo_outlined,size:42)
+          else const CircularProgressIndicator(),
+          const SizedBox(height:16),
+          Text(tr(sharedImportPaused?'Could not open photo':'Opening photos…'),textAlign:TextAlign.center),
+        ]))));
     return editorBody(context);
   }
   Future<void> chooseLanguage()async{

@@ -11,13 +11,28 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.io.ByteArrayOutputStream;
 
-public final class FlutterHome extends TransferHost {
+public class FlutterHome extends TransferHost {
     private static final LaunchAnimationGate STARTUP = new LaunchAnimationGate();
     private boolean restoredActivity;
+    private boolean shareConsumed;
+    private final ArrayList<Uri> sharedPhotos=new ArrayList<>();
+    private boolean sharedLaunch;
+    private int sharedCount;
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         restoredActivity = savedInstanceState != null;
+        sharedLaunch=this instanceof ShareImport.Editor && ShareImport.ACTION.equals(getIntent().getAction());
+        shareConsumed=savedInstanceState!=null&&savedInstanceState.getBoolean("sharedImportConsumed");
+        if(sharedLaunch&&!shareConsumed){
+            ClipData clip=getIntent().getClipData();
+            if(clip!=null)for(int i=0;i<clip.getItemCount();i++)sharedPhotos.add(clip.getItemAt(i).getUri());
+            sharedCount=getIntent().getBooleanExtra("tooMany",false)?ShareImport.MAX_PHOTOS+1:sharedPhotos.size();
+        }
         super.onCreate(savedInstanceState);
+    }
+    @Override public void onSaveInstanceState(Bundle state){
+        super.onSaveInstanceState(state);
+        state.putBoolean("sharedImportConsumed",shareConsumed);
     }
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
@@ -738,7 +753,24 @@ public final class FlutterHome extends TransferHost {
     }
     private void call(MethodCall call,MethodChannel.Result result) {
         switch(call.method) {
-            case "claimLaunchAnimation":result.success(STARTUP.claim(restoredActivity));break;
+            case "claimLaunchAnimation":{
+                boolean cold=STARTUP.claim(restoredActivity);
+                result.success(cold&&!sharedLaunch);break;
+            }
+            case "sharedImportCount":result.success(sharedLaunch&&!shareConsumed?sharedCount:null);break;
+            case "importSharedPhoto":{
+                if(shareConsumed||sharedPhotos.size()!=1){result.error("share","No shared photo",null);break;}
+                final Uri uri=sharedPhotos.get(0);
+                submit(result,()->readPhoto(uri));break;
+            }
+            case "importSharedCollage":{
+                if(shareConsumed||sharedPhotos.size()<2||sharedPhotos.size()>ShareImport.MAX_PHOTOS){
+                    result.error("share","Invalid shared photos",null);break;
+                }
+                final ArrayList<Uri> selected=new ArrayList<>(sharedPhotos);
+                submit(result,()->collagePhotos(selected));break;
+            }
+            case "finishSharedImport":shareConsumed=true;sharedPhotos.clear();result.success(null);break;
             case "sampleHue": submit(result,()->{
                 Main.State v=lastLook;
                 if(v==null||ready!=revision)return -1;
@@ -1015,13 +1047,7 @@ public final class FlutterHome extends TransferHost {
                     if(data.getItemCount()>12)throw new IllegalArgumentException("Choose up to 12 photos");
                     for(int i=0;i<data.getItemCount();i++)picked.add(data.getItemAt(i).getUri());
                 }else if(uri!=null)picked.add(uri);
-                List<Object> previews=new ArrayList<>();
-                for(Uri photo:picked){
-                    int id=++nextPhoto;
-                    previews.add(CollageInput.preview(getContentResolver(),photo,id));
-                    photos.put(id,photo);
-                }
-                return previews;
+                return collagePhotos(picked);
             }
             if(uri==null)return null;
             if(request==722)return openBook(uri);
@@ -1033,16 +1059,32 @@ public final class FlutterHome extends TransferHost {
                     out.write(png(target(extraExport),false));return true;
                 }
             }
-            Bitmap next=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),
-                (decoder,info,src)->{
-                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
-                    int w=info.getSize().getWidth(),h=info.getSize().getHeight();
-                    double ratio=Math.min(1,3200.0/Math.max(w,h));
-                    decoder.setTargetSize(Math.max(1,(int)(w*ratio)),Math.max(1,(int)(h*ratio)));
-                    decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
-                });
-            replaceSource(next);return true;
+            return readPhoto(uri);
         });
+    }
+    // The document picker and Android shares use the same bounded, oriented
+    // sRGB decoder and the same renderer/source lifecycle.
+    private boolean readPhoto(Uri uri)throws java.io.IOException{
+        Bitmap next=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),
+            (decoder,info,src)->{
+                decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+                double ratio=Math.min(1,3200.0/Math.max(w,h));
+                decoder.setTargetSize(Math.max(1,(int)(w*ratio)),Math.max(1,(int)(h*ratio)));
+                decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
+            });
+        replaceSource(next);return true;
+    }
+    private List<Object> collagePhotos(List<Uri> picked)throws java.io.IOException{
+        List<Object> previews=new ArrayList<>();
+        Map<Integer,Uri> prepared=new HashMap<>();
+        for(Uri photo:picked){
+            int id=++nextPhoto;
+            previews.add(CollageInput.preview(getContentResolver(),photo,id));
+            prepared.put(id,photo);
+        }
+        photos.putAll(prepared);
+        return previews;
     }
     private int val(MethodCall m,String key){return ((Number)m.argument(key)).intValue();}
     private Object refreshProof(int ticket,int epoch,boolean simulate,int lamp,int distance,boolean deferThumbnail){

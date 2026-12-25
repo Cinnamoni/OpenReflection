@@ -26,6 +26,8 @@ Already installed? Open **Settings → Software updates**, then tap **Check for 
 
 Each frame transfer needs a new tap. NFC finds the frame; Bluetooth sends the image. Your original photo stays unchanged.
 
+You can also tap **Share → OpenReflection** in your Android gallery or another app. Share one photo to edit it, or 2–12 to create a collage. Version 3.12 and earlier open Classic Studio; the updated share importer on main opens the current editor.
+
 On 2.76 or later, choose **Other device** as the frame model to export instead. In the review screen, tap **Share image** and use Android’s share sheet to send the prepared PNG to another app. OpenReflection does not transfer it directly to another device.
 
 ## What to try next

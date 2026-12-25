@@ -2285,10 +2285,7 @@ public class Main extends Activity {
    }
    if(Intent.ACTION_VIEW.equals(action)&&content(intent.getData())){openBook(intent.getData());return;}
    if(Intent.ACTION_SEND.equals(action)||Intent.ACTION_SEND_MULTIPLE.equals(action)){
-    ArrayList<android.net.Uri> list=shared(intent);
-    if(list.size()==1)decodePhoto(list.get(0));
-    else if(list.size()>=2&&list.size()<=12)designer=new Designer(0,list);
-    else toast("Share 1 to 12 readable photos");
+    ShareImport.open(this,intent);
    }
   }catch(RuntimeException e){toast("Could not open the shared item");}
  }

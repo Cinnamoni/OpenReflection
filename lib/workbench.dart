@@ -138,12 +138,18 @@ extension _Workbench on _StudioState {
   }
   Future<bool> _retryPhotoImport(String detail)async{
     if(!mounted)return false;
-    return await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr('Could not open photo')),content:Text(tr(detail)),
-      actions:[
-        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
-      ]))==true;
+    // Loading is suspended while the user decides whether to retry.
+    if(receivingShared)setState(()=>sharedImportPaused=true);
+    try{
+      return await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(tr('Could not open photo')),content:Text(tr(detail)),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
+        ]))==true;
+    }finally{
+      if(mounted&&receivingShared)setState(()=>sharedImportPaused=false);
+    }
   }
   // Prepare the complete working copy before mutating any editor state.
   // A failed source or edit read must never start a render/autosave.

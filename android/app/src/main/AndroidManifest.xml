@@ -22,13 +22,18 @@
 <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
 <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
 </activity>
-<activity android:name="org.openreflection.handoff.Main" android:exported="true" android:screenOrientation="portrait">
+<activity android:name="org.openreflection.handoff.ShareImport" android:exported="true" android:noHistory="true" android:theme="@android:style/Theme.NoDisplay">
 <intent-filter>
  <action android:name="android.intent.action.SEND"/>
  <action android:name="android.intent.action.SEND_MULTIPLE"/>
  <category android:name="android.intent.category.DEFAULT"/>
  <data android:mimeType="image/*"/>
 </intent-filter>
+</activity>
+<activity android:name="org.openreflection.handoff.ShareImport$Editor" android:exported="false" android:screenOrientation="portrait" android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode">
+<meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
+</activity>
+<activity android:name="org.openreflection.handoff.Main" android:exported="true" android:screenOrientation="portrait">
 <intent-filter>
  <action android:name="android.intent.action.VIEW"/>
  <category android:name="android.intent.category.DEFAULT"/>

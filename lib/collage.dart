@@ -241,7 +241,8 @@ class _BoardPainter extends CustomPainter{
 }
 
 class LayoutEditor extends StatefulWidget{
-  const LayoutEditor({super.key});
+  final List? initialPhotos;
+  const LayoutEditor({super.key,this.initialPhotos});
   @override State<LayoutEditor> createState()=>_LayoutEditorState();
 }
 
@@ -264,12 +265,16 @@ class _LayoutEditorState extends State<LayoutEditor>{
   int touched=-1;
   void update(VoidCallback fn){if(mounted)setState(fn);}
   Future<void> prune()=>bridge.invokeMethod<void>('collageKeep',[for(final photo in model.photos)photo.id]);
-  Future<void> pick(String mode)async{
+  @override void initState(){
+    super.initState();
+    if(widget.initialPhotos!=null)unawaited(pick('New',shared:widget.initialPhotos));
+  }
+  Future<void> pick(String mode,{List? shared})async{
     if(busy)return;
     update((){busy=true;status=tr('Opening photos…');});
     final fresh=<_Photo>[];
     try{
-      final items=await bridge.invokeMethod<List>('photos',mode!='Replace');
+      final items=shared??await bridge.invokeMethod<List>('photos',mode!='Replace');
       if(items==null||items.isEmpty||!mounted)return;
       final n=items.length+(mode=='Add'?model.photos.length:0);
       if(mode=='Replace'?n!=1:n<2||n>12)throw Exception(mode=='Replace'?'Choose one photo':'Use 2–12 photos in total');
