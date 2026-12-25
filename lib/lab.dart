@@ -114,7 +114,10 @@ class _LabState extends State<_Lab>{
                 final preset=profileEdit(index,widget.catalog,{...config,'PC-98':0});
                 config..clear()..addAll(preset);
               }else{
-                config[key]=index;config['PC-98']=0;
+                config[key]=index;
+                // As in the live editor, changing only the colour table
+                // must not switch the chosen pixel/dithering mode off.
+                if(key=='Dither')config['PC-98']=0;
               }
               images[active]=null;
             });
