@@ -187,6 +187,7 @@ class _AutoResults {
   final List<List<double>> criteria;
   final List<String> labels;
   int selected=0;
+  bool undoRecorded=false;
   _AutoResults(this.choices,this.scores,this.drafts,this.checks,{required this.criteria,this.labels=_autoLabels});
   String score(int i)=>'${scores[i].toStringAsFixed(1)}/100';
 }
@@ -339,7 +340,13 @@ extension _AutoUI on _StudioState {
       await bridge.invokeMethod<void>('closeOptions');
     }
     if(!mounted||ticket!=generation||choice==null||choice==results.selected)return;
-    // Switching suggestions stays within a single Auto undo step.
+    // If the winning recipe was unchanged, Auto did not create an Undo
+    // entry. The first actual alternative must create it; later choices
+    // still belong to the same Auto step.
+    if(!results.undoRecorded&&!mapEquals(values,results.choices[choice])){
+      remember();
+      results.undoRecorded=true;
+    }
     results.selected=choice;
     values={...results.choices[choice]};
     render();
