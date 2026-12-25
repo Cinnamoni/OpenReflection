@@ -289,11 +289,15 @@ extension _AutoUI on _StudioState {
   Widget autoBanner(_AutoResults results,AutoProgressVisuals motion){
     final i=results.selected;
     final profile=tr(results.labels[i]);
-    return _OperationFade(key:ValueKey('auto-results-$autoRun'),animate:motion.animate,
-      child:Material(color:highContrast?surface:_interactive,
+    final animate=motion.animate&&!highContrast;
+    // The final scoring label is replaced by a real render instruction.
+    // Keep its text and controls readable; animate only the result surface.
+    Widget card(double amount,Widget? child)=>Material(animationDuration:Duration.zero,
+      color:highContrast?surface:Color.lerp(surface,_interactive,amount),
       shape:RoundedRectangleBorder(borderRadius:_cardRadius,
-        side:BorderSide(color:highContrast?_primaryText:_accentInk.withAlpha(95))),
-      child:SizedBox(height:autoPanelHeight(context),
+        side:BorderSide(color:highContrast?_primaryText:_accentInk.withAlpha((95*amount).round()))),
+      child:child);
+    final contents=SizedBox(height:autoPanelHeight(context),
         child:Row(children:[
           const SizedBox(width:10),
           SizedBox.square(dimension:22,child:!busy&&!failed&&autoCompletedRun==autoRun
@@ -306,7 +310,13 @@ extension _AutoUI on _StudioState {
           TextButton(onPressed:busy?null:()=>compareAuto(results),child:Text(tr('Compare'))),
           IconButton(tooltip:tr('Dismiss suggestions'),onPressed:()=>setState((){autoResults=null;autoVisualFinishing=false;}),
             icon:const Icon(Icons.close_outlined,size:19)),
-        ]))));
+        ]));
+    final key=ValueKey('auto-results-$autoRun');
+    if(!animate)return KeyedSubtree(key:key,child:card(1,contents));
+    return TweenAnimationBuilder<double>(key:key,
+      duration:const Duration(milliseconds:_Motion.phase),
+      tween:Tween(begin:0.0,end:1.0),curve:Curves.easeOutCubic,
+      builder:(_,amount,child)=>card(amount,child),child:contents);
   }
 
   Future<void> compareAuto(_AutoResults results)async{
