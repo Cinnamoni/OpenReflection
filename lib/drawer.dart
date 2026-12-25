@@ -44,6 +44,7 @@ extension _EditorDrawer on _StudioState {
   }
 
   void snapDrawer(int level){
+    if(autoLocked)return;
     final next=level.clamp(0,2).toInt();
     if(next!=drawerLevel&&!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
     setState((){drawerLevel=next;drawerDrag=null;});
@@ -130,11 +131,13 @@ extension _EditorDrawer on _StudioState {
     final compact=math.min(drawerLimit,math.min(header+body,math.max(header,available*.64)));
     final expanded=math.min(drawerLimit,compact+math.min(200.0,available*.29));
     final stops=[header,compact,expanded];
-    final extent=(drawerDrag??stops[drawerLevel]).clamp(header,math.max(header,expanded)).toDouble();
+    final focused=autoLocked;
+    final extent=focused?math.min(drawerLimit,math.max(header,status+12)):
+        (drawerDrag??stops[drawerLevel]).clamp(header,math.max(header,expanded)).toDouble();
     final moving=drawerDrag!=null;
     final visible=!folded||moving;
     // Outside Auto the extra tools can still slide over the compact preview.
-    final inset=protectPreview?extent:math.min(extent,compact);
+    final inset=protectPreview||focused?extent:math.min(extent,compact);
     // Snap both constraints together on entry so the expanded panel cannot
     // cover the frame during the first frames of analysis.
     final travel=moving||protectPreview||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal);
@@ -146,6 +149,7 @@ extension _EditorDrawer on _StudioState {
           // its reserved preview pane or over the expanded editor controls.
           clipBehavior:protectPreview?Clip.hardEdge:Clip.none,
           child:_OperationRoom(active:protectPreview,animate:motion.animate,
+          child:ExcludeFocus(excluding:focused,child:IgnorePointer(ignoring:focused,
           child:preview(frameLight:protectPreview?NeonFrame(
             key:ValueKey('auto-frame-effect-$autoRun'),
             style:NeonFrameStyle.analysis,
@@ -153,8 +157,8 @@ extension _EditorDrawer on _StudioState {
             animate:foreground&&_operationArtworkEnabled(ctx)&&TickerMode.of(ctx),
             lightweight:economy,onFinish:(){
               if(mounted&&autoVisualFinishing)setState(()=>autoVisualFinishing=false);
-            }):null)))),
-        if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
+            }):null)))))),
+        if(failed)TextButton(onPressed:retryEditorPreview,child:Text(tr('Retry preview'))),
         SizedBox(height:6,child:analysing?Center(child:_OperationFade(
           key:ValueKey('auto-progress-$autoRun'),animate:motion.animate,
           child:motion.bar(key:const ValueKey('auto-progress'),label:tr('Auto progress'),
@@ -169,7 +173,8 @@ extension _EditorDrawer on _StudioState {
           color:surface,
           borderRadius:const BorderRadius.vertical(top:Radius.circular(16)),
           border:Border.all(color:highContrast?_primaryText:_hairline)),
-        child:Column(children:[
+        child:focused?Padding(padding:const EdgeInsets.all(5),child:Center(
+          child:analysing?autoStatus(motion):autoBanner(autoResults!,motion))):Column(children:[
           Semantics(container:true,explicitChildNodes:true,label:tr('Editing drawer'),
             value:tr(['Collapsed','Compact','Expanded'][drawerLevel]),
             increasedValue:drawerLevel<2?tr(['Compact','Expanded'][drawerLevel]):null,
