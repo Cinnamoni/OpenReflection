@@ -1263,9 +1263,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     openingLooks=true;
     final projectId=project;
     bool samePhoto()=>mounted&&editing&&project==projectId;
+    bool foreground()=>samePhoto()&&ModalRoute.isCurrentOf(context)==true;
     try{
       final data=await bridge.invokeMapMethod<String,dynamic>('settings');
-      if(!samePhoto())return;
+      // The settings read can outlive the editor's original menu. Do not
+      // open Saved looks over a tool the user has since chosen.
+      if(!foreground())return;
       final ticket=generation;
       final saved=jsonDecode(data?['presets']??'{}') as Map;
       final names=saved.keys.cast<String>().toList().reversed.toList();
@@ -1298,7 +1301,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }
         change(candidate(choice,{...values}));
       }
-    }catch(e){if(samePhoto())error(e);}finally{openingLooks=false;}
+    }catch(e){if(foreground())error(e);}finally{openingLooks=false;}
   }
 
   Future<void> browse({bool audition=false})async{
