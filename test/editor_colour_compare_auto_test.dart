@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
+import 'support/focused_auto.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async { await app.loadLanguagePacks(); });
 
-  testWidgets('Colour comparison rejects a superseded proof with feedback and allows a fresh choice', (tester) async {
+  testWidgets('Colour comparison waits for Auto and uses the winning recipe', (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -59,7 +60,16 @@ void main(){
     await tester.pump();
     await tester.pump(const Duration(milliseconds:50));
     expect(held,1);
-    // Open the real comparison shortcut while Auto is working.
+    expectAutoFocused(tester);
+    expect(find.byType(app.ColourComparison),findsNothing);
+    expect(proofs,isEmpty);
+    gate.complete(<num>[60,.5,100]);
+    await closeAutoSuggestions(tester);
+    expect(last['Profile'],1);
+    expect(last['Brightness'],8);
+    expect(last['Color'],0);
+    final winner=Map.of(last),count=renders;
+    // Open the real comparison shortcut after Auto unlocks.
     final colorRail=find.text('Color').last;
     await tester.ensureVisible(colorRail);
     await tester.pump(const Duration(milliseconds:100));
@@ -73,21 +83,7 @@ void main(){
     await tester.pump();await tester.pump(const Duration(milliseconds:450));
     expect(find.byType(app.ColourComparison),findsOneWidget);
     expect(proofs.length,2);
-    expect(proofs.every((p)=>p['Brightness']==0),isTrue);
-    gate.complete(<num>[60,.5,100]);
-    await tester.pumpAndSettle();
-    expect(last['Profile'],1);
-    expect(last['Brightness'],8);
-    expect(last['Color'],0);
-    final winner=Map.of(last),count=renders;
-    await tester.tap(find.text('Use A'));await tester.pumpAndSettle();
-    expect(find.byType(app.ColourComparison),findsNothing);
-    expect(last,winner);expect(renders,count);
-    expect(find.text('The photo changed. Choose an option again.'),findsOneWidget);
-    await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
-    await tester.ensureVisible(compare);await tester.tap(compare);await tester.pumpAndSettle();
-    expect(find.byType(app.ColourComparison),findsOneWidget);
-    expect(proofs.length,4);expect(proofs.skip(2).every((p)=>p['Brightness']==8),isTrue);
+    expect(proofs.every((p)=>p['Brightness']==8),isTrue);
     await tester.tap(find.text('Use A'));await tester.pumpAndSettle();
     expect(last['Color'],1);expect(renders,count+1);
     for(final e in winner.entries){
