@@ -69,6 +69,21 @@ void main(){
     expect(find.text('Done'),findsOneWidget);
     expect(tester.takeException(),isNull);
   });
+  testWidgets('Cancelling Replace keeps the approved photo and does not offer a retry',(tester)async{
+    size(tester,const Size(390,844));mock(photoPickFailure:'cancel');
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-continue-project')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));await tester.pumpAndSettle();
+    expect(find.text('Final frame preview'),findsOneWidget);
+    final before=calls.where((c)=>c.method=='source'||c.method=='render').length;
+    await tester.tap(find.text('Replace'));await tester.pumpAndSettle();
+    expect(find.text('Could not open photo'),findsNothing);
+    expect(find.text('Final frame preview'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='source'||c.method=='render').length,before);
+    expect(calls.where((c)=>c.method=='pick').length,1);
+    expect(tester.widget<FilledButton>(find.byKey(const ValueKey('gallery-send'))).onPressed,isNotNull);
+    expect(tester.takeException(),isNull);
+  });
   for(final failure in ['throw','null']){
     testWidgets('Photo picker failure offers one explicit retry ($failure)',(tester)async{
       size(tester,const Size(390,844));mock(photoPickFailure:failure);app.main();await tester.pumpAndSettle();

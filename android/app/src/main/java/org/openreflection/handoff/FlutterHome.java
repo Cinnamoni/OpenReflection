@@ -801,7 +801,7 @@ public class FlutterHome extends TransferHost {
                 picker=result;
                 try {
                     startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                        .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),721);
+                        .addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"),DocumentPickerReply.PHOTO);
                 } catch(Exception e){picker=null;result.error("picker",e.toString(),null);}
                 break;
             case "source":{
@@ -997,7 +997,7 @@ public class FlutterHome extends TransferHost {
         MethodChannel.Result result=picker;picker=null;
         final String exportProfile=outgoingCalibration;
         outgoingCalibration=null;
-        if(code!=RESULT_OK){result.success(null);return;}
+        if(code!=RESULT_OK){result.success(DocumentPickerReply.cancelled(request));return;}
         Uri uri=request==723?Capture.uri(this):intent==null?null:intent.getData();
         submit(result,()->{
             if(request==730){
