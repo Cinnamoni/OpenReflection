@@ -24,6 +24,15 @@ final class IdealPrismaticMaterialCheck{
    p[y*w+x]=c;
   }return p;
  }
+ private static final int[] MOON={0xff29314c,0xff29314c,0xff29314c,0xff29314c,0xff29314c,0xff29314c,0xff566082,0xff566082,0xff566082,0xff566082,0xff604970,0xff604970,0xff756b89,0xff756b89,0xffe9e8ec,0xffe9e8ec,0xffe9e8ec,0xffe9e8ec,0xff3d4262,0xff6c749b};
+ private static int[] moon(int w,boolean horizontal,boolean negative){
+  int h=w*4/3,s=Math.max(1,Math.round(w*4/1200f));int[]p=new int[w*h];
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   int c=MOON[(horizontal?y*MOON.length/h:x*MOON.length/w)],d=(x/s+y/s)%2==0?17:-17;
+   c=Ultra.rgb(Render.clip((c>>16&255)+d),Render.clip((c>>8&255)+d),Render.clip((c&255)+d));
+   if(negative)c=Ultra.rgb(Quality.luma(c),Quality.luma(c),Quality.luma(c));p[y*w+x]=c;
+  }return p;
+ }
  public static void main(String[]args){
   Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);Panel[]tables=new Panel[slot+1];tables[slot]=ideal;
   for(int w:new int[]{120,300,600,1200}){
@@ -41,6 +50,13 @@ final class IdealPrismaticMaterialCheck{
     byte[]skyPacked=IdealPrismaticMaterial.raster(cloud.clone(),ideal.prepareForRaster(cloud.length));
     require(Arrays.equals(skyPacked,l.renderColor(cloud.clone(),tables,Studio.PAPER)),"sky dispatch");
     require(Arrays.equals(skyPacked,IdealPrismaticMaterial.raster(cloud.clone(),ideal.prepareForRaster(cloud.length))),"cache determinism");
+    int[] lunar=moon(w,horizontal,false);require(IdealPrismaticMaterial.route(lunar,w,h)==2,"moonlit blue material");
+    require(IdealPrismaticMaterial.route(moon(w,horizontal,true),w,h)==0,"neutral negative");
+    byte[] lm=IdealPrismaticMaterial.raster(lunar.clone(),ideal.prepareForRaster(lunar.length),true);
+    require(Arrays.equals(lm,l.renderColor(lunar.clone(),tables,Studio.PAPER)),"moonlit dispatch");
+    require(Arrays.equals(lm,IdealPrismaticMaterial.raster(lunar.clone(),ideal.prepareForRaster(lunar.length),true)),"moonlit deterministic");
+    int whites=0,blue=0,moonWhite=0;for(int i=0;i<lunar.length;i++){int k=Vision.ink(lm,i);require(k>=0&&k<6,"six inks");if(k==1&&Quality.luma(lunar[i])<=68)whites++;if(k==1&&Quality.luma(lunar[i])>185)moonWhite++;if(k==4)blue++;}
+    require(whites==0&&blue>0&&moonWhite>0,"shadow guard and true blue/paper glints");
    }
 
   }

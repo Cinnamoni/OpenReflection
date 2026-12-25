@@ -30,27 +30,40 @@ final class IdealEmberMaterial{
  final float goldS=.2f,goldLift=8,darkLift=12,skinS=.35f,skinLift=1,neutralS=.25f,redS=0,compactS=.5f,spread=45,jitterS=.12f,whiteP=90000,coolP=90000,warmP=22000,heatP=15000,glintS=0,brightLift=0,warmDarkP=50000,nearP=600000,warmDarkS=.15f;
  int w=FrameTools.width(p),h=p.length/w;byte[] raw=new byte[p.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3],pure=new float[3];int[][]pal=new int[6][3];for(int i=0;i<6;i++)for(int k=0;k<3;k++)pal[i][k]=ideal.component(i,k);
  int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
+ // Exact render-local cache for source-only targets and masks. Collisions
+ // recompute; neighborhood glints, thresholds and residuals are never cached.
+ final int cacheSize=16384,stride=6;
+ int[] cacheKeys=new int[cacheSize],cacheTargets=new int[cacheSize];boolean[] cacheValid=new boolean[cacheSize];float[] cacheMasks=new float[cacheSize*stride];
  for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
-  int i=y*w+x,q=(x+1)*3,c=p[i],yy=Quality.luma(c),key=0,t=ideal.mapped(IdealLight.target(c)),r=c>>16&255,g=c>>8&255,b=c&255;
-  float gold=goldMask(c),skin=IdealWarmToneInk.mask(c),neutral=IdealNeutralPigment.mask(c),red=redMask(c),dark=ramp((yy-8)/22f)*ramp((100-yy)/35f);
+  int i=y*w+x,q=(x+1)*3,c=p[i],yy=Quality.luma(c),key=0,t,r=c>>16&255,g=c>>8&255,b=c&255;
+  int hash=c*0x9e3779b9;hash^=hash>>>16;int slot=hash&(cacheSize-1),off=slot*stride;
+  float gold,skin,red,warmDark,cool,near;
+  if(cacheValid[slot]&&cacheKeys[slot]==c){
+   t=cacheTargets[slot];gold=cacheMasks[off];skin=cacheMasks[off+1];red=cacheMasks[off+2];warmDark=cacheMasks[off+3];cool=cacheMasks[off+4];near=cacheMasks[off+5];
+  }else{
+  t=ideal.mapped(IdealLight.target(c));
+  gold=goldMask(c);skin=IdealWarmToneInk.mask(c);red=redMask(c);float neutral=IdealNeutralPigment.mask(c),dark=ramp((yy-8)/22f)*ramp((100-yy)/35f);
   float water=ramp((g-r-4)/20f)*ramp((b-r-4)/22f)*ramp((b-g+18)/24f)*ramp((yy-35)/35f)*ramp((230-yy)/35f);
   float f=goldS*gold,f2=.16f*water,u=t>>8&255,v=t&255;
   t=Ultra.rgb(Render.clip(Math.round((t>>16&255)+darkLift*dark+goldLift*(gold+water))),Render.clip(Math.round(u+(pal[2][1]-u)*f+(pal[4][1]-u)*f2)),Render.clip(Math.round(v+(pal[2][2]-v)*f+(pal[4][2]-v)*f2)));
   if(skinS>0&&skin>0)t=IdealWarmToneInk.target(t,c,pal,skinS*skin);
   if(neutralS>0&&neutral>0)t=IdealNeutralPigment.target(t,c,pal,neutralS*neutral);
   if(redS>0&&red>0)t=IdealCoralPortrait.coralTarget(t,c,pal,red,0,redS);
-  float glint=0;if(x>1&&x<w-2&&y>1&&y<h-2){float around=(Quality.luma(p[i-2])+Quality.luma(p[i+2])+Quality.luma(p[i-2*w])+Quality.luma(p[i+2*w]))*.25f;glint=ramp((yy-around-10)/35f)*ramp((yy-90)/45f);}
-  float warmDark=ramp((r-b-8)/22f)*ramp((g-b-1)/16f)*ramp((118-yy)/35f);
+  warmDark=ramp((r-b-8)/22f)*ramp((g-b-1)/16f)*ramp((118-yy)/35f);
   if(warmDarkS>0&&warmDark>0){float redW=Math.max(0,Math.min(1,(yy-30)/68f)),greenW=ramp((g-b-18)/38f)*.2f;int z=0;for(int k=0;k<3;k++){float a=t>>(16-8*k)&255,d=(1-redW)*pal[0][k]+redW*((1-greenW)*pal[3][k]+greenW*pal[2][k]);z=z<<8|Render.clip(Math.round(a+(d-a)*warmDark*warmDarkS));}t=z|0xff000000;}
-  float lift=skinLift*skin+glintS*glint+brightLift*ramp((yy-150)/45f)*ramp((249-yy)/20f);if(lift!=0)t=Ultra.rgb(Render.clip(Math.round((t>>16&255)+lift)),t>>8&255,t&255);
+  float lift=skinLift*skin+glintS*0f+brightLift*ramp((yy-150)/45f)*ramp((249-yy)/20f);if(lift!=0)t=Ultra.rgb(Render.clip(Math.round((t>>16&255)+lift)),t>>8&255,t&255);
+  cool=ramp((b-r+8)/15f)*ramp((g-r+8)/15f)*ramp((130-yy)/40f);
+  near=ramp((b-r+10)/14f)*ramp((g-r+10)/14f)*ramp((138-yy)/28f);
+  cacheKeys[slot]=c;cacheTargets[slot]=t;cacheValid[slot]=true;
+  cacheMasks[off]=gold;cacheMasks[off+1]=skin;cacheMasks[off+2]=red;cacheMasks[off+3]=warmDark;cacheMasks[off+4]=cool;cacheMasks[off+5]=near;
+  }
+  float glint=0;if(x>1&&x<w-2&&y>1&&y<h-2){float around=(Quality.luma(p[i-2])+Quality.luma(p[i+2])+Quality.luma(p[i-2*w])+Quality.luma(p[i+2*w]))*.25f;glint=ramp((yy-around-10)/35f)*ramp((yy-90)/45f);}
   int gap=0;if(x>0&&x<w-1)gap=Cartoon.distance(p[i-1],p[i+1]);if(y>0&&y<h-1)gap=Math.max(gap,Cartoon.distance(p[i-w],p[i+w]));
   // Smooth-source threshold decorrelation, with original residuals retained.
   float jit=jitterS*IdealMintGrain.blueNoiseThreshold(x,y)*ramp((20-gap)/17f)*ramp((yy-45)/30f)*ramp((250-yy)/28f)*Math.max(Math.max(red,gold),skin);
   int axisPigment=gold>red?2:3;
   for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));pure[k]=rgb[k];rgb[k]=Math.max(0,Math.min(255,rgb[k]+jit*(pal[1][k]-pal[axisPigment][k])));key=key<<6|((int)rgb[k]>>2);}
   int ink=IdealTone.protectWhite(ideal.choose(key),yy,rgb,pal,4);
-  float cool=ramp((b-r+8)/15f)*ramp((g-r+8)/15f)*ramp((130-yy)/40f);
-  float near=ramp((b-r+10)/14f)*ramp((g-r+10)/14f)*ramp((138-yy)/28f);
   // Joint source-aware costs prevent a white fallback from reintroducing
   // yellow or cool pigments into warm shadow material.
   if(ink==1&&yy<110||((ink==2||ink==3||ink==5)&&cool>0)||((ink==4||ink==5)&&(skin>0||gold>0||red>0||warmDark>0))||((ink==2||ink==3||ink==5)&&near>0)){
