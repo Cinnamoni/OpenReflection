@@ -26,6 +26,7 @@ class _NeonFrameState extends State<NeonFrame> with SingleTickerProviderStateMix
   Duration last = Duration.zero;
   Duration? accepted;
   bool notified = false;
+  bool completionRim = false, completionTrail = false, completionTap = false;
 
   @override
   void initState() {
@@ -36,18 +37,27 @@ class _NeonFrameState extends State<NeonFrame> with SingleTickerProviderStateMix
   @override
   void didUpdateWidget(NeonFrame old) {
     super.didUpdateWidget(old);
-    sync();
+    sync(old);
   }
 
-  void sync() {
+  void sync([NeonFrame? previous]) {
     if (!widget.active) {
       ticker.stop();
       accepted = null;
       notified = false;
+      completionRim = completionTrail = completionTap = false;
       clock.value = Duration.zero;
       return;
     }
-    if (widget.complete) accepted ??= clock.value;
+    if (widget.complete && accepted == null) {
+      accepted = clock.value;
+      // Carry exactly the light that was visible into the completion glow.
+      // Transfer switches off its moving trail in the accepted state.
+      completionRim = previous?.active == true && previous?.complete == false &&
+          previous?.animate == true;
+      completionTap = completionRim && previous!.waitingForTap;
+      completionTrail = completionRim && previous!.showTrail && !completionTap;
+    }
     if (!widget.animate || notified) {
       ticker.stop();
       if (widget.complete) finish();
@@ -91,7 +101,9 @@ class _NeonFrameState extends State<NeonFrame> with SingleTickerProviderStateMix
             willChange: widget.animate,
             painter: NeonFramePainter._(clock, geometry, accepted,
                 widget.animate, widget.lightweight, highContrast,
-                widget.waitingForTap, widget.showTrail, widget.style)))));
+                accepted == null ? widget.waitingForTap : completionTap,
+                accepted == null ? widget.showTrail : completionTrail,
+                completionRim, widget.style)))));
   }
 }
 
@@ -130,17 +142,18 @@ class NeonFramePainter extends CustomPainter {
   final ValueNotifier<Duration> _clock;
   final _NeonGeometry _geometry;
   final Duration? _accepted;
-  final bool _animate, _lightweight, _contrast;
+  final bool _animate, _lightweight, _contrast, _completionRim;
   final bool waitingForTap, showsTrail;
   final NeonFrameStyle style;
   NeonFramePainter._(this._clock, this._geometry, this._accepted,
       this._animate, this._lightweight, this._contrast,
-      this.waitingForTap, this.showsTrail, this.style) : super(repaint: _clock);
+      this.waitingForTap, this.showsTrail, this._completionRim, this.style) : super(repaint: _clock);
 
   double get phase => (_clock.value.inMicroseconds % _lapMicros) / _lapMicros;
   double get _ms => _accepted == null ? 0 :
       (_clock.value - _accepted!).inMicroseconds / 1000;
-  double get glow => Curves.easeOut.transform((_ms / 220).clamp(0.0, 1.0).toDouble()) *
+  double get _rise => Curves.easeOut.transform((_ms / 220).clamp(0.0, 1.0).toDouble());
+  double get glow => _rise *
       (1 - Curves.easeInOut.transform(((_ms - 350) / 700).clamp(0.0, 1.0).toDouble()));
 
   @override
@@ -167,25 +180,28 @@ class NeonFramePainter extends CustomPainter {
       stroke(_geometry.glow, 1.5, .85);
       return;
     }
-    if (_accepted == null) {
-      stroke(_geometry.glow, 1, .38);
-      if (waitingForTap) {
-        // Match the corner shown by the NFC guide; this is a cue, not
-        // a measurement of the physical antenna's location.
-        final corner = Offset(size.width - spill - 8, spill + 8);
-        final wave = (_clock.value.inMicroseconds % 1750000) / 1750000;
-        final breathe = .5 - .5 * math.cos(wave * 2 * math.pi);
-        if (!_contrast) {
-          canvas.drawCircle(corner, 6 + 3 * breathe, Paint()
-              ..color = const Color(0xffbdefff).withOpacity(.12 + .13 * breathe));
-        }
-        canvas.drawCircle(corner, 2 + breathe, Paint()
-            ..color = const Color(0xffeffaff).withOpacity(.72 + .28 * breathe));
-        return;
-      }
-    }
+    // Crossfade the live rim into the rising glow rather than dropping
+    // its light for one frame at the moment of acceptance.
+    stroke(_geometry.glow, 1, _accepted == null ? .38 :
+        _completionRim ? .38 * (1 - _rise) : 0);
     final blend = glow;
     final trail = 1 - Curves.easeInOut.transform((_ms / 180).clamp(0.0, 1.0).toDouble());
+    if (waitingForTap) {
+      // Match the corner shown by the NFC guide; this is a cue, not
+      // a measurement of the physical antenna's location.
+      final corner = Offset(size.width - spill - 8, spill + 8);
+      final wave = (_clock.value.inMicroseconds % 1750000) / 1750000;
+      final breathe = .5 - .5 * math.cos(wave * 2 * math.pi);
+      if (trail > 0) {
+        if (!_contrast) {
+          canvas.drawCircle(corner, 6 + 3 * breathe, Paint()
+              ..color = const Color(0xffbdefff).withOpacity((.12 + .13 * breathe) * trail));
+        }
+        canvas.drawCircle(corner, 2 + breathe, Paint()
+            ..color = const Color(0xffeffaff).withOpacity((.72 + .28 * breathe) * trail));
+      }
+      if (_accepted == null) return;
+    }
     if (showsTrail && trail > 0) {
       // Travel by arc length, not polar angle. Both ends move at constant
       // speed through the rounded corners and across the path seam.
@@ -225,5 +241,5 @@ class NeonFramePainter extends CustomPainter {
       _clock != old._clock || _accepted != old._accepted ||
       _animate != old._animate || _lightweight != old._lightweight ||
       _contrast != old._contrast || waitingForTap != old.waitingForTap ||
-      showsTrail != old.showsTrail || style != old.style;
+      showsTrail != old.showsTrail || _completionRim != old._completionRim || style != old.style;
 }
