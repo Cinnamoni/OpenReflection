@@ -467,6 +467,81 @@ final class IdealLight {
         for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
+    /** Mixed cool dim illumination with substantial cyan and neutral
+     * material. Exclude highly saturated, monochrome, bright and deeply
+     * dark scenes. The rainfall pattern is never inferred from identity. */
+    static boolean acceptsStormMix(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,neutral=0,muted=0,blue=0,cyan=0,coolDark=0,gold=0,red=0,green=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);n++;
+            if(l<65)dark++;if(l>185)bright++;if(span<12)neutral++;if(span<38)muted++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(l<100&&b-r>8&&b-g>3)coolDark++;
+            if(r-g>7&&g-b>17&&l>100)gold++;if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+        }}
+        return n>0&&100L*dark>=10L*n&&100L*dark<=36L*n&&100L*bright>=3L*n&&100L*bright<16L*n
+             &&100L*muted>=35L*n&&100L*muted<=75L*n&&100L*neutral>=4L*n&&100L*blue>=28L*n&&100L*cyan>=30L*n
+             &&100L*coolDark>=12L*n&&100L*gold<9L*n&&100L*red<13L*n&&100L*green<8L*n;
+    }
+    static float stormSageMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c),span=Cartoon.spread(r,g,b);
+        return ramp((28-span)/18f)*ramp((g-r+8)/14f)*ramp((g-b+4)/10f)*ramp((y-70)/35f)*ramp((225-y)/35f);
+    }
+    // A restrained green/yellow component retains genuine cool skin or
+    // sage fabric tint, instead of replacing it with a bright olive cast.
+    static int stormSageTarget(int t,int c,int[][]pal,float sage){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        float gr=Math.max(0,Math.min(.18f,(g-r)/48f))*.5f,ye=Math.max(0,Math.min(.13f,(g-b-40*gr)/128f))*.5f;
+        float amount=Math.max(0,Math.min(1-gr-ye,(y-48-52*gr-143*ye)/176f)),strength=.8f*sage;int z=0;
+        for(int k=0;k<3;k++){
+            float u=t>>(16-8*k)&255,pig=pal[0][k]*(1-amount-gr-ye)+amount*pal[1][k]+gr*pal[5][k]+ye*pal[2][k];
+            z=(z<<8)|Render.clip(Math.round(u+(pig-u)*strength));
+        }
+        return z|0xff000000;
+    }
+    static int protectStormSage(int ink,float[]rgb,int[][]pal,float sage){
+        if(sage<=0||(ink!=2&&ink!=5&&ink!=3&&ink!=4))return ink;
+        float best=Float.MAX_VALUE;int p=ink;
+        for(int k=0;k<6;k++){
+            float dist=IdealWarmToneInk.distance(rgb,pal[k])+(k==5?8000f*sage:k==2?4800f*sage:k==3||k==4?2000f*sage:0);
+            if(dist<best){best=dist;p=k;}
+        }
+        return p;
+    }
+    static byte[] stormRaster(int[]pixels,Panel ideal,int w,int h,boolean shadow){
+        byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
+        int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
+        int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
+        for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
+            for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
+                int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0,t=ideal.mapped(target(c));
+                float sh=shadow?ramp((95-yy)/50f):0;float lift=shadow?12f*ramp((yy-8)/22f)*ramp((100-yy)/35f):0;
+                float m=rainBlueMask(c)*0.6f,rose=rainRoseMask(c)*0.25f,warm=rainWarmMask(c)*0.4f;
+                if(m>0)t=rainBlueTarget(t,c,palette,m,0.35f,0f);if(rose>0)t=rainRoseTarget(t,c,palette,rose);if(warm>0)t=rainWarmTarget(t,c,palette,warm,6f);
+                float neutral=IdealNeutralPigment.mask(c)*0.5f;
+                float sage=stormSageMask(c);
+                if(sage>0)t=stormSageTarget(t,c,palette,sage);
+
+                if(neutral>0)t=IdealNeutralPigment.target(t,c,palette,neutral);
+                for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));key=(key<<6)|((int)rgb[k]>>2);}
+                int ink=IdealTone.protectWhite(protectRain(ideal.choose(key),c,rgb,palette,m,rose,55000f),yy,rgb,palette,16);
+                ink=IdealNeutralPigment.choose(ink,c,rgb,palette,neutral);
+                if(sage>0)ink=protectStormSage(ink,rgb,palette,sage);
+
+                float dark=darkDuskCoatMask(c)*0.55f;ink=IdealTone.protectWhite(protectDarkDuskCoat(ink,c,rgb,palette,dark),yy,rgb,palette,16);
+                raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
+                int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
+                float f=Math.max(0.85f*Math.max(Math.max(m,rose),.45f*neutral),0.3f*dark)*ramp((35-Math.max(g1,g2))/30f);
+                for(int j=0;j<fs.length;j+=3){int dx=dir*fs[j],dy=fs[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?1-.22f*sh:1);}
+                if(f>0)for(int j=0;j<compact.length;j+=3){int dx=dir*compact[j],dy=compact[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=compact[j+2]/4f*f;float[]dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?1-.22f*sh:1);}
+            }
+            float[]tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
+        }
+        for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+        return raw;
+    }
     // Broad neutral shadow surfaces beneath warm, mixed illumination.
     static boolean acceptsStoneShade(int[]src,int w,int h){
         int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,blue=0,red=0,green=0,shade=0,flat=0;
@@ -647,6 +722,7 @@ final class IdealLight {
         if(acceptsClearCyan(pixels,w,pixels.length/w))return clearCyanRaster(pixels,ideal,w,pixels.length/w);
         if(acceptsStoneShade(pixels,w,pixels.length/w))return stoneRaster(pixels,ideal,w,pixels.length/w,false);
         if(acceptsEveningBlue(pixels,w,pixels.length/w))return IdealShadow.raster(pixels,ideal,true,0);
+        if(acceptsStormMix(pixels,w,pixels.length/w))return stormRaster(pixels,ideal,w,pixels.length/w,false);
         for(int y=0;y<pixels.length/w;y++){
             FrameTools.checkpoint(y);
             for(int x=0,i=y*w;x<w;x++,i++)pixels[i]=target(pixels[i]);

@@ -636,6 +636,7 @@ final class IdealShadow {
         int w=FrameTools.width(pixels),h=pixels.length/w;
         // Only unclaimed ordinary/guarded shadow transports use the mixed-light refinement.
         if(light&&((route==1&&!guard)||(route==0&&guard))&&!coolNight&&!deepNavy&&!warmBeam&&!warmFabric&&!forestTexture&&!satinMidtone&&!shadedFoliage&&!paleFabric&&!nightFabric&&IdealLight.acceptsMixedSnow(pixels,w,h))return IdealLight.mixedSnowRaster(pixels,ideal,w,h);
+        if(light&&route==1&&!guard&&!coolNight&&!deepNavy&&!warmBeam&&!warmFabric&&!forestTexture&&!satinMidtone&&!shadedFoliage&&!paleFabric&&!nightFabric&&IdealLight.acceptsStormMix(pixels,w,h))return IdealLight.stormRaster(pixels,ideal,w,h,true);
         // This supplements only the ordinary unclaimed light/shadow paths.
         // Keep the parent compensation for dark cloth and other materials.
         boolean evening=light&&!twilight&&(route==0||route==1)&&!guard&&!coolNight&&!deepNavy&&!warmBeam&&!warmFabric&&!forestTexture&&!satinMidtone&&!shadedFoliage&&!paleFabric&&!nightFabric&&IdealLight.acceptsEveningBlue(pixels,w,h);
