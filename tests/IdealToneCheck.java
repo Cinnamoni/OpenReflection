@@ -1085,6 +1085,26 @@ final class IdealToneCheck {
         }
         Arrays.fill(src,0xfff8f8f8);assert IdealPaperPortrait.route(src,w,0,0,w,h)==0;
     }
+    private static void checkSnowRim(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<2)return Ultra.rgb(32+d,41+d,52+d);
+                if(band<7)return Ultra.rgb(65+d,98+d,137+d);
+                if(band<9)return Ultra.rgb(88+d,118+d,123+d);
+                if(band<12)return Ultra.rgb(160+d,164+d,169+d);
+                if(band<19)return Ultra.rgb(227+d,229+d,231+d);
+                return Ultra.rgb(132+d,134+d,139+d);
+            });
+            assert IdealCoolRim.acceptsSnowRim(src,w,h):"blue material with neutral light";
+            for(int i=0;i<src.length;i++)if(Quality.luma(src[i])<185)src[i]=0xffe0e0e0;
+            assert !IdealCoolRim.acceptsSnowRim(src,w,h):"very high-key negative";
+        }
+        assert IdealCoolRim.snowRimBlueMask(0xff3668a0)>0;
+        assert IdealCoolRim.snowRimBlueMask(0xffb7ad94)==0;
+        assert IdealCoolRim.snowRimNeutralMask(0xffccced2)>0;
+        assert IdealCoolRim.snowRimNeutralMask(0xff376bb0)==0;
+    }
     private static void checkCoolRim(){
         int w=120,h=160;int[] src=new int[w*h];
         for(int y=0;y<h;y++)for(int x=0;x<w;x++){
@@ -1869,6 +1889,7 @@ final class IdealToneCheck {
         checkCloudSky();
         checkPaperPortrait();
         checkCoolRim();
+        checkSnowRim();
         checkWarmCoolCity();
         checkAutumnLight();
         checkAquaGold();
