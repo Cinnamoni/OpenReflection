@@ -73,7 +73,7 @@ final class IdealPrismaticMaterial {
         int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
         // Render-local, direct-mapped cache. Key equality is exact; collisions
         // merely recompute. Quantization and residual transport remain uncached.
-        final int cacheSize=16384, stride=jitter?15:14, rad=Math.max(2,Math.round(w*8/1200f));
+        final int cacheSize=16384, stride=complementary?18:jitter?15:14, rad=Math.max(2,Math.round(w*8/1200f));
         int[] cacheKeys=new int[cacheSize],cacheTargets=new int[cacheSize];
         boolean[] cacheValid=new boolean[cacheSize];
         float[] cacheMasks=new float[cacheSize*stride];
@@ -81,17 +81,18 @@ final class IdealPrismaticMaterial {
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0,t;
                 int hash=c*0x9e3779b9;hash^=hash>>>16;int slot=hash&(cacheSize-1),a=slot*stride;
-                float sh,lift,m,rose,violet,deep,neutral,sage,gr,skin,dark,guard,cool,yellowProtect,hair=0;
+                float sh,lift,m,rose,violet,deep,neutral,sage,gr,skin,dark,guard,cool,yellowProtect,hair=0,warmJ=0,violetJ=0,wd=0;
                 if(cacheValid[slot]&&cacheKeys[slot]==c){
                     t=cacheTargets[slot];sh=cacheMasks[a];lift=cacheMasks[a+1];m=cacheMasks[a+2];rose=cacheMasks[a+3];
                     violet=cacheMasks[a+4];deep=cacheMasks[a+5];neutral=cacheMasks[a+6];sage=cacheMasks[a+7];
                     gr=cacheMasks[a+8];skin=cacheMasks[a+9];dark=cacheMasks[a+10];guard=cacheMasks[a+11];
-                    cool=cacheMasks[a+12];yellowProtect=cacheMasks[a+13];if(jitter)hair=cacheMasks[a+14];
+                    cool=cacheMasks[a+12];yellowProtect=cacheMasks[a+13];if(jitter)hair=cacheMasks[a+14];if(complementary){warmJ=cacheMasks[a+15];violetJ=cacheMasks[a+16];wd=cacheMasks[a+17];}
                 }else{
                 t=ideal.mapped(IdealLight.target(c));
                 sh=ramp((95-yy)/50f);lift=12f*ramp((yy-8)/22f)*ramp((100-yy)/35f);
                 if(jitter)hair=ramp(((c&255)-(c>>16&255)-15)/35f)*ramp(((c&255)-(c>>8&255)-8)/26f)*ramp((yy-12)/30f)*ramp((220-yy)/40f);
                 float localViolet=IdealBrightMixed.festivalVioletMask(c);
+                if(complementary){float r0=c>>16&255,g0=c>>8&255,b0=c&255;warmJ=ramp((r0-b0-5)/30f)*ramp((g0-b0+5)/20f);violetJ=.25f*localViolet;wd=ramp((r0-b0-7)/18f)*ramp((g0-b0-1)/12f)*ramp((115-yy)/35f);}
                 m=rainBlueMask(c)*blueS*(1-blueAttenuation*localViolet);rose=rainRoseMask(c)*roseS;float warm=rainWarmMask(c)*warmS;
                 if(m>0)t=rainBlueTarget(t,c,palette,m,blueGreen,blueLift);if(rose>0)t=rainRoseTarget(t,c,palette,rose);
                 float scarlet=IdealBrightMixed.rubyScarletMask(c)*scarletS,blush=IdealBrightMixed.rubyBlushMask(c)*scarletS;
@@ -119,7 +120,7 @@ final class IdealPrismaticMaterial {
                 cacheMasks[a]=sh;cacheMasks[a+1]=lift;cacheMasks[a+2]=m;cacheMasks[a+3]=rose;
                 cacheMasks[a+4]=violet;cacheMasks[a+5]=deep;cacheMasks[a+6]=neutral;cacheMasks[a+7]=sage;
                 cacheMasks[a+8]=gr;cacheMasks[a+9]=skin;cacheMasks[a+10]=dark;cacheMasks[a+11]=guard;
-                cacheMasks[a+12]=cool;cacheMasks[a+13]=yellowProtect;if(jitter)cacheMasks[a+14]=hair;
+                cacheMasks[a+12]=cool;cacheMasks[a+13]=yellowProtect;if(jitter)cacheMasks[a+14]=hair;if(complementary){cacheMasks[a+15]=warmJ;cacheMasks[a+16]=violetJ;cacheMasks[a+17]=wd;}
                 }
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
@@ -131,9 +132,7 @@ final class IdealPrismaticMaterial {
                 }
                 // In mixed illumination the perturbation follows the source pigment
                 // ray (warm gold, violet, or blue), not an unrelated blue axis.
-                float warmJ=0,violetJ=0;
-                if(complementary){float r0=c>>16&255,g0=c>>8&255,b0=c&255;warmJ=ramp((r0-b0-5)/30f)*ramp((g0-b0+5)/20f);violetJ=.25f*IdealBrightMixed.festivalVioletMask(c);}
-                for(int k=0;k<3;k++){
+                                for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
                     if(jitter){pure[k]=rgb[k];float pigment=palette[4][k];if(complementary)pigment+=warmJ*(palette[2][k]-palette[4][k])+violetJ*(palette[3][k]-palette[4][k]);float axis=yy<110?pigment-palette[0][k]:palette[1][k]-pigment;rgb[k]=Math.max(0,Math.min(255,rgb[k]+jit*axis));}
                     key=(key<<6)|((int)rgb[k]>>2);
@@ -159,8 +158,6 @@ final class IdealPrismaticMaterial {
                 if(complementary&&(ink==4||ink==5)){
                     // Jointly protect warm shadows from opposing blue/green
                     // while retaining genuine cooler strands and shadow detail.
-                    float r0=c>>16&255,g0=c>>8&255,b0=c&255;
-                    float wd=ramp((r0-b0-7)/18f)*ramp((g0-b0-1)/12f)*ramp((115-yy)/35f);
                     if(wd>0){
                         float best=Float.MAX_VALUE;int chosen=ink;
                         for(int k=0;k<6;k++){if(k==1&&yy<=68)continue;
