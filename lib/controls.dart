@@ -119,7 +119,9 @@ extension _Precision on _StudioState {
     final percent=isTableBrightness(key)||const ['Strength','Softness','Smoothing','Adaptive sharpening','Texture mix'].contains(key);
     final shown=(value==-1&&key=='Edges')?tr('Auto'):range[1]==1?tr(value==1?'On':'Off'):'$value${percent?"%":""}';
     void set(int next,{bool drag=false}){
-      if(autoLocked||values[key]==next)return;
+      // An existing pointer can keep delivering slider updates despite the
+      // AbsorbPointer around a saving editor. Keep the settled save stable.
+      if(!editing||autoLocked||returningHome||finishingEditor||openingTransfer||picking||values[key]==next)return;
       final was=values[key]!.round();
       if(drag&&!MediaQuery.disableAnimationsOf(context)&&
           (next==range.last||(was-range.last)*(next-range.last)<0||
@@ -165,7 +167,7 @@ extension _Precision on _StudioState {
             Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
               min:range.first.toDouble(),max:range[1].toDouble(),value:value.toDouble(),
               semanticFormatterCallback:(v)=>'$label ${v.round()}${percent?"%":""}',
-              onChangeEnd:(_){if(dragging)render();},onChanged:(v)=>set(v.round(),drag:true))),
+              onChangeEnd:(_){if(dragging&&!returningHome&&!finishingEditor)render();},onChanged:(v)=>set(v.round(),drag:true))),
           ]);
         }))),
         IconButton(tooltip:'$label +1',onPressed:value<range[1]?()=>set(value+1):null,icon:const Icon(Icons.add)),
