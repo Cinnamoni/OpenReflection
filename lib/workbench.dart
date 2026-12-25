@@ -707,27 +707,40 @@ extension _EditingTools on _StudioState {
       final result=await openPage<int>(context,_ProofPair(a,b,labels[choice],labels[current],allowSwap:false));
       if(!canCompare()||result!=0)return;
     }
+    void restore(){
+      history..clear()..addAll(all.take(choice));
+      future..clear()..addAll(all.skip(choice+1).toList().reversed);
+      values={...all[choice]};render();
+    }
     if(action=='branch'){
-      // A branch must start from a persisted source, not a stale project.
-      if(!await saveProject(flush:true)){
-        if(isCurrent())notice(context,tr('Could not save project. Please try again.'));
-        return;
-      }
-      if(!isCurrent())return;
+      if(finishingEditor||!editing||returningHome||openingTransfer||picking)return;
+      if(analysing){notice(context,tr('Wait for the preview'));return;}
+      // The native copy may also prune the library. Use the same saving
+      // lock as Done so another branch, Home or tool cannot intervene while
+      // its source is being saved and copied.
       final sourceProject=project;
-      final next=DateTime.now().microsecondsSinceEpoch.toString();
+      bool valid()=>isCurrent()&&editing&&project==sourceProject;
+      setState(()=>finishingEditor=true);
       try{
+        // A branch must start from a persisted source, not a stale project.
+        if(!await saveProject(flush:true)){
+          if(valid())notice(context,tr('Could not save project. Please try again.'));
+          return;
+        }
+        if(!valid())return;
+        final next=DateTime.now().microsecondsSinceEpoch.toString();
         final copied=await bridge.invokeMethod<bool>('copyProject',{'id':sourceProject,'next':next});
-        if(!isCurrent()||project!=sourceProject)return;
+        if(!valid())return;
         if(copied!=true){
           notice(context,tr('Could not save project. Please try again.'));
           return;
         }
-      }catch(e){if(isCurrent())error(e);return;}
-      project=next;
+        project=next;
+        restore();
+      }catch(e){if(valid())error(e);}
+      finally{if(mounted)setState(()=>finishingEditor=false);}
+      return;
     }
-    history..clear()..addAll(all.take(choice));
-    future..clear()..addAll(all.skip(choice+1).toList().reversed);
-    values={...all[choice]};render();
+    restore();
   }
 }
