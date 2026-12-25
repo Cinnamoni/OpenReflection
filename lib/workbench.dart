@@ -286,26 +286,53 @@ extension _Workbench on _StudioState {
         return;
       }
       if(!mounted)return;
-      // Do not let an in-flight preview or delayed autosave restore the editor
-      // after navigating home. The source and current edit were saved first.
-      invalidate();
-      projectSaveTimer?.cancel();
       final sourceEpoch=original!=null&&original!.length>3?original![3] as int:null;
-      setState((){project='';values={};history.clear();future.clear();reference=null;referenceSettings=null;
-        original=null;texture=null;proof=null;ideas=[];miniatures.clear();optionCache.clear();editing=false;homeShelf=0;
-        completedThumbnail=null;savedProjectThumbnail=null;savedProjectKey=null;savedProjectState=null;
-        thumbnailGeneration=-1;thumbnailToken=null;
-        // Review, Lab and export routes can add saved images while editing.
-        savedShelfVersion++;
-        busy=false;failed=false;dragging=false;gpu=false;});
-      // The saved project is authoritative; no reason to retain its decoded
-      // image, native proof buffers or editor textures while browsing Home.
-      if(sourceEpoch!=null)try{
-        await bridge.invokeMethod<bool>('releaseSource',sourceEpoch);
-      }on PlatformException{/* Older hosts can keep their working source. */}
-      on MissingPluginException{/* Compatible with an older native bridge. */}
-      await refreshProjects();await load();
+      await leaveSavedEditor(sourceEpoch);
     }finally{if(mounted)setState(()=>returningHome=false);}
+  }
+  // Only call after the current project has been saved. An import failure
+  // can leave the native source unknown, in which case do not release by
+  // the old epoch or try to save the old edit onto the replacement.
+  Future<void> leaveSavedEditor(int? sourceEpoch)async{
+    // Do not let an in-flight preview or delayed autosave restore the editor
+    // after navigating home. The source and current edit were saved first.
+    invalidate();
+    projectSaveTimer?.cancel();
+    setState((){project='';values={};history.clear();future.clear();reference=null;referenceSettings=null;
+      original=null;texture=null;proof=null;ideas=[];miniatures.clear();optionCache.clear();editing=false;homeShelf=0;
+      completedThumbnail=null;savedProjectThumbnail=null;savedProjectKey=null;savedProjectState=null;
+      thumbnailGeneration=-1;thumbnailToken=null;
+      // Review, Lab and export routes can add saved images while editing.
+      savedShelfVersion++;
+      busy=false;failed=false;dragging=false;gpu=false;});
+    // The saved project is authoritative; no reason to retain its decoded
+    // image, native proof buffers or editor textures while browsing Home.
+    if(sourceEpoch!=null)try{
+      await bridge.invokeMethod<bool>('releaseSource',sourceEpoch);
+    }on PlatformException{/* Older hosts can keep their working source. */}
+    on MissingPluginException{/* Compatible with an older native bridge. */}
+    await refreshProjects();await load();
+  }
+  Future<void> restoreAfterFailedReplacement()async{
+    final id=project;
+    if(!mounted||id.isEmpty||values.isEmpty)return;
+    // The successful picker already changed the host's source, even if the
+    // subsequent source metadata request failed. Reload the saved original
+    // before exposing Ready/Send or permitting edits on it.
+    try{
+      final saved=await bridge.invokeMethod<String>('openProject',id);
+      if(saved==null||saved.isEmpty)throw StateError('Missing saved project');
+      final input=await _readWorkingSource();
+      if(!mounted||project!=id)return;
+      original=input;texture=null;proof=null;miniatures.clear();optionCache.clear();
+      render(immediate:true);
+    }catch(_){
+      if(!mounted||project!=id)return;
+      // The previous project was flushed before the picker. If restoring it
+      // also fails, return to the library rather than expose a stale proof.
+      await leaveSavedEditor(null);
+      if(mounted)notice(context,tr('Could not open project'));
+    }
   }
   Future<void> createCollage()async{
     if(picking||busy||catalog.isEmpty)return;

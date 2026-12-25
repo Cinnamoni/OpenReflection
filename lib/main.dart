@@ -940,6 +940,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         edit=openingPhotoDefaults(catalog,openingProfile,look:look);
       }catch(_){
         if(await _retryPhotoImport('Try loading the selected image again. Your library has not changed.'))continue;
+        // A Ready replacement was saved before the picker. Its native source
+        // has changed, so cancellation must restore that source or leave Ready.
+        await restoreAfterFailedReplacement();
         return;
       }
       if(!mounted)return;
@@ -1034,7 +1037,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       Row(children:[
         sendShortcut('Replace',Icons.image_outlined,ready&&!openingTransfer?pick:null),
         const SizedBox(width:6),
-        sendShortcut('Edit',Icons.tune_outlined,openingTransfer?null:()=>setState(()=>editing=true)),
+        sendShortcut('Edit',Icons.tune_outlined,openingTransfer||picking?null:()=>setState(()=>editing=true)),
         const SizedBox(width:6),
         sendShortcut('Settings',Icons.settings_outlined,busy||picking||catalog.isEmpty||openingTransfer||openingSettings?null:studio),
       ]),
