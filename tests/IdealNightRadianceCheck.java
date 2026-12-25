@@ -15,6 +15,7 @@ final class IdealNightRadianceCheck {
    if(type==3)c=Ultra.rgb(c&255,c>>8&255,c>>16&255);
    if(type==4)c=Ultra.rgb(Quality.luma(c),Quality.luma(c),Quality.luma(c));
    if(type==5&&k!=9)c=0xff2437a0;
+   if(type==6&&k==9&&!(x>w*46/100&&x<w*49/100&&y>h*45/100&&y<h*55/100))c=0xff245ba0;
    p[y*w+x]=c;
   }return p;
  }
@@ -29,6 +30,15 @@ final class IdealNightRadianceCheck {
    require(Arrays.equals(direct,IdealNightRadiance.raster(p.clone(),ideal.prepareForRaster(p.length))),"deterministic");
    int white=0,blue=0,black=0,darkWhite=0;for(int i=0;i<p.length;i++){int ink=Vision.ink(direct,i);require(ink>=0&&ink<6,"six inks");if(ink==1){white++;if(Quality.luma(p[i])<64)darkWhite++;}if(ink==4)blue++;if(ink==0)black++;}
    require(white>0&&blue>0&&black>0&&darkWhite==0,"retain glints and blue/black shoulder");
+   int[] dim=fixture(w,6);require(IdealNightRadiance.route(dim,w,h)==2,"dim blue night family "+w);
+   byte[] d=IdealNightRadiance.raster(dim.clone(),ideal.prepareForRaster(dim.length),true);
+   require(Arrays.equals(d,l.renderColor(dim.clone(),tables,Studio.PAPER)),"dim family dispatch");
+   require(Arrays.equals(d,IdealNightRadiance.raster(dim.clone(),ideal.prepareForRaster(dim.length),true)),"dim deterministic");
+   int deepWhite=0,opposingYellow=0,litWhite=0,blueDim=0;
+   for(int i=0;i<dim.length;i++){int k=Vision.ink(d,i),c=dim[i],y=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;require(k>=0&&k<6,"six inks");
+    if(k==1&&y<=68)deepWhite++;if(k==2&&y<108&&b>=r-3&&g>=r-5)opposingYellow++;if(k==1&&y>185)litWhite++;if(k==4)blueDim++;
+   }
+   require(deepWhite==0&&opposingYellow==0&&litWhite>0&&blueDim>0,"joint white/yellow guard preserves moon glint");
   }
   System.out.println("Radiant blue/cyan family, negative controls, deterministic physical pigment and night glints verified.");
  }

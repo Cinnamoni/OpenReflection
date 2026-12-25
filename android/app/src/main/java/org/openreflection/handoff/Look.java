@@ -221,7 +221,8 @@ class Look {
     if(IdealFestive.acceptsRoseGold(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealFestive.roseGoldRaster(pixels,map);
     if(IdealCoralPortrait.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealCoralPortrait.raster(pixels,map);
     if(IdealPrismaticMaterial.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealPrismaticMaterial.raster(pixels,map);
-    if(IdealNightRadiance.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealNightRadiance.raster(pixels,map);
+    int nightRadiance=IdealNightRadiance.route(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels));
+    if(nightRadiance>0)return IdealNightRadiance.raster(pixels,map,nightRadiance==2);
     int mint=IdealMintGrain.route(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels));
     if(mint>0)return IdealMintGrain.raster(pixels,map,mint);
     int softPortrait=IdealCoolKnit.softPortraitRoute(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels));
