@@ -135,6 +135,26 @@ final class IdealToneCheck {
         assert IdealLight.warmGlintMask(0xff8aadcf)==0;
         assert IdealLight.warmGlintMask(0xfff5ee99)>0;
     }
+    private static void checkVioletSunset(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<4)return Ultra.rgb(55+d,25+d,95+d);
+                if(band<9)return Ultra.rgb(120+d,70+d,175+d);
+                if(band<14)return Ultra.rgb(200+d,85+d,145+d);
+                if(band<17)return Ultra.rgb(239+d,205+d,95+d);
+                return Ultra.rgb(226+d,170+d,210+d);
+            });
+            assert IdealTone.acceptsVioletSunset(src,w,h):"mixed violet rose and gold";
+            Arrays.fill(src,0xff4b88be);assert !IdealTone.acceptsVioletSunset(src,w,h):"cyan negative";
+            Arrays.fill(src,0xffd3d3d3);assert !IdealTone.acceptsVioletSunset(src,w,h):"neutral negative";
+        }
+        assert IdealTone.sunsetPurpleMask(0xff7846af)>0;
+        assert IdealTone.sunsetPinkMask(0xffc85591)>0;
+        assert IdealTone.sunsetGoldMask(0xffefcd5f)>0;
+        assert IdealTone.sunsetPurpleMask(0xffefcd5f)==0;
+    }
+
     private static void checkRubyPortrait(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
             int h=w*4/3;
@@ -2274,6 +2294,7 @@ final class IdealToneCheck {
         checkNeutralStone();
         checkStellarCyan();
         checkRubyPortrait();
+        checkVioletSunset();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }

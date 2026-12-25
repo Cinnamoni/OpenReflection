@@ -7,6 +7,7 @@ package org.openreflection.handoff;
  * serpentine diffusion outside a mixed, cool, illuminated palette. */
 final class IdealTone {
     private IdealTone(){}
+    private static final int[] COMPACT={1,0,2,-1,1,1,0,1,1};
     private static float ramp(float x){
         float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);
     }
@@ -148,12 +149,54 @@ final class IdealTone {
         }
         return ink;
     }
+    /** A saturated mixed violet/rose palette with a distinct warm sunlit
+     * component. This refines only the existing nonzero violet-lift route;
+     * cyan, shadow and other specialist paths remain isolated. */
+    static boolean acceptsVioletSunset(int[] src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,violet=0,rose=0,blue=0,cyan=0,red=0,green=0,gold=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
+            if(r-g>15&&b-g>0&&r>=b-10&&l>55&&l<238)rose++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(r-g>32&&r-b>35&&l>48)red++;if(g-r>8&&g-b>12&&l>40)green++;
+            if(r-g>7&&g-b>17&&l>100)gold++;
+        }}
+        return n>0&&100L*dark>=6L*n&&100L*dark<=42L*n&&100L*bright>=6L*n&&100L*bright<=52L*n&&100L*muted<40L*n
+            &&100L*violet>=18L*n&&100L*rose>=20L*n&&100L*blue>=18L*n&&100L*cyan<12L*n
+            &&100L*red>=10L*n&&100L*green<8L*n&&100L*gold>=2L*n;
+    }
+    static float sunsetPurpleMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((b-g-9)/22f)*ramp((r-g+2)/18f)*ramp((y-22)/28f)*ramp((245-y)/30f);
+    }
+    static float sunsetPinkMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((r-g-18)/24f)*ramp((b-g+3)/18f)*ramp((r-b+5)/25f)*ramp((y-42)/35f)*ramp((245-y)/35f);
+    }
+    static float sunsetGoldMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-b-12)/35f)*ramp((r-g-2)/14f)*ramp((100-r+g)/35f)*ramp((y-88)/45f)*ramp((254-y)/25f);
+    }
+    /** Source hue controls the red/blue ray, with a little extra red for
+     * genuinely pink material. Preserve real warm glints separately. */
+    static int sunsetPurpleTarget(int target,int c,int[][]palette,float purple,float pink){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        float strength=Math.max(.5f*purple,.25f*pink);
+        float hue=Math.max(0,r-g)/(float)Math.max(1,b-g);
+        float red=Math.max(.08f,Math.min(.98f,(24+40*hue)/(136+40*hue)+.2f*pink)),blue=1-red,ly=86+2*red;
+        float y2=y+8f,wh=Math.max(0,Math.min(1,(y2-ly)/136f)),bk=Math.max(0,Math.min(1,(ly-y2)/38f));int z=0;
+        for(int k=0;k<3;k++){float u=target>>(16-8*k)&255,v=wh*palette[1][k]+bk*palette[0][k]+(1-wh-bk)*(red*palette[3][k]+blue*palette[4][k]);z=(z<<8)|Render.clip(Math.round(u+(v-u)*strength));}
+        return z|0xff000000;
+    }
     static byte[] raster(int[] source,Panel ideal,int scene){return raster(source,ideal,scene,false);}
     static byte[] raster(int[] source,Panel ideal,int scene,boolean saturatedBlue){
         if(scene==256&&!saturatedBlue){int w=FrameTools.width(source);if(IdealLight.acceptsSnowDusk(source,w,source.length/w))return IdealLight.snowDuskRaster(source,ideal,w,source.length/w);if(IdealLight.acceptsStormMix(source,w,source.length/w))return IdealLight.stormRaster(source,ideal,w,source.length/w,false);}
         if(scene<=0)return ideal.raster(source,100,0);
         int lift=scene&255,cyan=scene>>>8,guard=Math.max(lift,cyan);
         int w=FrameTools.width(source),h=source.length/w;
+        boolean violetSunset=lift>0&&cyan==0&&!saturatedBlue&&acceptsVioletSunset(source,w,h);
         byte[] raw=new byte[source.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];
@@ -164,6 +207,14 @@ final class IdealTone {
             int dir=y%2==0?1:-1;
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,p=(x+1)*3,c=source[i],target=ideal.mapped(cyan>0?cyanTargetInput(c,cyan):targetInput(c,lift)),key=0;
+                int yy=Quality.luma(c);
+                float purple=violetSunset?sunsetPurpleMask(c):0,pink=violetSunset?sunsetPinkMask(c):0;
+                if(purple>0||pink>0)target=sunsetPurpleTarget(target,c,palette,purple,pink);
+                float gold=violetSunset?sunsetGoldMask(c):0;
+                if(gold>0){
+                    int l=target>>16&255,u=target>>8&255,z=target&255;float f=.25f*gold;
+                    target=Ultra.rgb(Render.clip(Math.round(l+6f*gold)),Render.clip(Math.round(u+(palette[2][1]-u)*f)),Render.clip(Math.round(z+(palette[2][2]-z)*f)));
+                }
                 float m=saturatedBlue?saturatedBlueMask(c):0;
                 if(saturatedBlue)target=saturatedBlueTarget(target,c,palette,m);
                 for(int k=0;k<3;k++){
@@ -172,18 +223,36 @@ final class IdealTone {
                 }
                 int pick=protectWhite(ideal.choose(key),Quality.luma(c),rgb,palette,guard);
                 if(saturatedBlue)pick=protectSaturatedBlue(pick,c,rgb,palette,m);
-                source[i]=Photo.palette[pick];
+                float mask=Math.max(purple,pink);
+                if(mask>0&&(pick==2||pick==5)){
+                    float best=Float.MAX_VALUE;int alt=pick;
+                    for(int k=0;k<6;k++){if(k==1&&yy<68)continue;float dd=distance(rgb,palette[k])+(k==2||k==5?6000.0f*mask:0);if(dd<best){best=dd;alt=k;}}
+                    pick=alt==1?protectWhite(alt,yy,rgb,palette,guard):alt;
+                }
+                int gap=0;
+                if(violetSunset){
+                    if(x>0&&x<w-1)gap=Cartoon.distance(source[i-1],source[i+1]);
+                    if(y>0&&y<h-1)gap=Math.max(gap,Cartoon.distance(source[i-w],source[i+w]));
+                }else source[i]=Photo.palette[pick];
+                float ff=.85f*mask*ramp((35-gap)/30f);
                 raw[i/2]|=(byte)(Photo.codes[pick]<<((i&1)==0?4:0));
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
-                    float scale=fs[j+2]/16f;
+                    float scale=fs[j+2]/16f*(1-ff);
                     float[] dest=dy==0?row:next;
                     for(int k=0;k<3;k++)dest[p+3*dx+k]+=(rgb[k]-palette[pick][k])*scale*(saturatedBlue&&k!=0?1-.08f*m:1);
+                }
+                if(ff>0)for(int j=0;j<COMPACT.length;j+=3){
+                    int dx=dir*COMPACT[j],dy=COMPACT[j+1];
+                    if(x+dx<0||x+dx>=w||y+dy>=h)continue;
+                    float scale=COMPACT[j+2]/4f*ff;float[]dest=dy==0?row:next;
+                    for(int k=0;k<3;k++)dest[p+dx*3+k]+=(rgb[k]-palette[pick][k])*scale;
                 }
             }
             float[] tmp=row;row=next;next=tmp;java.util.Arrays.fill(next,0);
         }
+        if(violetSunset)for(int i=0;i<source.length;i++)source[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
 }
