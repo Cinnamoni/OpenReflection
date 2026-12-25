@@ -1599,10 +1599,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             icon:const Icon(Icons.fullscreen_outlined))),
           if(editing&&!autoLocked&&reference!=null)...[
             Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:GestureDetector(
-              behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d)=>updatePreview((){
-                split=(split+d.delta.dx/box.maxWidth).clamp(.04,.96);
-                saveProject();
-              }),child:Stack(alignment:Alignment.center,children:[
+              behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d){
+                // A pointer that began before Home/Done can keep delivering
+                // updates while the save is pending. Do not move the saved A/B split.
+                if(!editing||autoLocked||returningHome||finishingEditor||openingTransfer||picking)return;
+                updatePreview((){
+                  split=(split+d.delta.dx/box.maxWidth).clamp(.04,.96);
+                  saveProject();
+                });
+              },child:Stack(alignment:Alignment.center,children:[
                 Container(width:2,color:Colors.white),
                 const CircleAvatar(radius:16,backgroundColor:accent,child:Icon(Icons.swap_horiz,color:Colors.black)),
               ]))),
