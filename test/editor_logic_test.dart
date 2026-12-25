@@ -122,6 +122,21 @@ void main(){
       expect(app.migrateLook({...edit,'Dither':retired-1},catalog)['Dither'],retired-1);
     }
   });
+  test('Partial looks resolve finish IDs against the effective current profile',(){
+    final catalog={'Profile':['Default','Manga'],'Color':['Off','Skipper'],
+      'Dither':['Profile default','Atkinson','Adaptive ordered','Bayer 16 × 16'],
+      'Mono':['Profile default','Bayer 8 × 8',''],'Texture':['Off'],'Filter':['Natural']};
+    final manga={...app.editorDefaults(1),'Profile':1,'Dither':1};
+    final colour={...app.editorDefaults(1),'Dither':3};
+    expect(app.migrateLook({'Dither':3},catalog,current:manga),{'Dither':0});
+    expect(app.migrateLook({'Dither':2},catalog,current:manga),{'Dither':0});
+    expect(app.migrateLook({'Dither':1},catalog,current:manga),{'Dither':1});
+    expect(app.migrateLook({'Brightness':13},catalog,current:manga),{'Brightness':13});
+    expect(app.migrateLook({'Profile':1},catalog,current:colour),{'Profile':1,'Dither':0});
+    expect(app.migrateLook({'Profile':0},catalog,current:manga),{'Profile':0,'Dither':0});
+    expect(app.migrateLook({'Profile':1},catalog,current:manga),{'Profile':1});
+    expect(app.migrateLook({'Profile':0,'Dither':3},catalog,current:manga),{'Profile':0,'Dither':3});
+  });
   test('Fill respects rotation, borders and zoom',(){
     for(final rotation in [0,90,180,270]){
       for(final zoom in [.3,1.0,1.75,6.0]){
