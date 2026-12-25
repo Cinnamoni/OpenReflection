@@ -35,17 +35,25 @@ Map<String,num> restoreEdit(Map source,Map<String,num> base,Map catalog){
 }
 
 // Empty catalogue slots represent retired algorithms in saved presets.
-Map<String,num> migrateLook(Map input,Map catalog){
+Map<String,num> migrateLook(Map input,Map catalog,{Map<String,num>? current}){
   final result=Map<String,num>.from(input)..remove('Viewing distance');
   result.removeWhere((key,_)=>isTableBrightness(key)&&!tableLevels.containsKey(key));
   final colour=result['Color']?.toInt();
   final colours=catalog['Color'] as List;
   if(colour!=null)result['Color']=_colourId(colour,colours);
   final id=result['Dither']?.toInt();
-  final profile=availableProfile(result['Profile'],catalog);
+  // Older saved looks can omit Profile. Validate their finish against
+  // the profile they will actually be applied to, not the colour default.
+  final profile=availableProfile(result['Profile']??current?['Profile'],catalog);
   if(result.containsKey('Profile'))result['Profile']=profile;
   final names=catalog[catalog['Profile'][profile]=='Manga'?'Mono':'Dither'] as List;
   if(id!=null)result['Dither']=id<0||id>=names.length||names[id]==''?0:_consolidatedNightId('Dither',id,names);
+  else if(result.containsKey('Profile')&&current!=null){
+    // A profile-only legacy look cannot retain a finish from the other
+    // index space. The ordinary profile picker also starts at its default.
+    final old=availableProfile(current['Profile'],catalog);
+    if((catalog['Profile'][old]=='Manga')!=(catalog['Profile'][profile]=='Manga'))result['Dither']=0;
+  }
   return result;
 }
 

@@ -191,7 +191,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }else if(output is Map){
         // Migration already validates a supplied colour index. A partial
         // saved look can omit Color entirely and should retain the current one.
-        final preset=migrateLook(output,catalog)..removeWhere((key,_)=>_framing.contains(key));
+        final preset=migrateLook(output,catalog,current:values)..removeWhere((key,_)=>_framing.contains(key));
         setState(()=>editing=true);
         change({for(int i=0;i<27;i++)'mix$i':0,...preset});
       }else if(values.isNotEmpty){render();}
@@ -1287,7 +1287,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       bool inspected=false;
       Map<String,num> candidate(int id,[Map<String,num>? current]){
         final edit=current??base;
-        final look=migrateLook(saved[names[id]],catalog);
+        final look=migrateLook(saved[names[id]],catalog,current:edit);
         return {...edit,for(int i=0;i<27;i++)'mix$i':0,for(final e in look.entries)
           if(edit.containsKey(e.key)&&!_framing.contains(e.key))e.key:e.value};
       }
