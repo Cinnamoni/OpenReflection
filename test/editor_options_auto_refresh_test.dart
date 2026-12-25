@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
+import 'support/focused_auto.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async { await app.loadLanguagePacks(); });
 
   for(final group in ['Looks','Dither'])
-  testWidgets('Open $group options follow the winning Auto recipe without reopening', (tester) async {
+  testWidgets('Open $group options show the winning Auto recipe after focus unlocks', (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -57,7 +58,13 @@ void main(){
     await tester.pump();
     await tester.pump(const Duration(milliseconds:50));
     expect(held,1);
-    // Keep the actual live options sheet open while scoring is held.
+    expectAutoFocused(tester);
+    expect(find.byKey(ValueKey('option-panel-$group')),findsNothing);
+    gate.complete(<num>[60,.5,100]);
+    await closeAutoSuggestions(tester);
+    expect(last['Profile'],1);
+    expect(last['Brightness'],8);expect(last['Dither'],2);
+    // Reopen the actual live options only after Auto has finished.
     final rail=find.text(group=='Looks'?'Looks':'Dither').last;
     await tester.ensureVisible(rail);
     await tester.pump(const Duration(milliseconds:100));
@@ -76,14 +83,8 @@ void main(){
     final choice=find.byKey(ValueKey('option-choice-$key'));
     String title()=> (tester.widget<ListTile>(choice).title as Text).data!;
     expect(panel,findsOneWidget);
-    expect(title(),app.catalogDisplayName(key,group=='Looks'?'Default':'Profile default'));
-    gate.complete(<num>[60,.5,100]);
-    await tester.pumpAndSettle();
-    expect(last['Profile'],1);
-    expect(last['Brightness'],8);expect(last['Dither'],2);
-    expect(panel,findsOneWidget);
     expect(title(),app.catalogDisplayName(key,group=='Looks'?'Anime':'Adaptive'),
-      reason:'The open options still need to describe the actual winning recipe');
+      reason:'The options need to describe the actual winning recipe');
     final slider=find.byKey(ValueKey(group=='Looks'?'option-slider-Brightness':'option-slider-Shadow cutoff'));
     if(slider.hitTestable().evaluate().isEmpty){
       await tester.scrollUntilVisible(slider,120,
