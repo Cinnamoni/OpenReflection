@@ -49,6 +49,7 @@ final class IdealVioletReflection {
     }
     static byte[] raster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels),h=pixels.length/w;
+        if(IdealHighKeyVivid.accepts(pixels,w,h))return IdealHighKeyVivid.raster(pixels,ideal);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];
