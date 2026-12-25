@@ -190,6 +190,10 @@ class _AutoResults {
   bool undoRecorded=false;
   _AutoResults(this.choices,this.scores,this.drafts,this.checks,{required this.criteria,this.labels=_autoLabels});
   String score(int i)=>'${scores[i].toStringAsFixed(1)}/100';
+  List<int> get rankedIds=>List.generate(choices.length,(i)=>i)..sort((a,b){
+    final compared=scores[b].compareTo(scores[a]);
+    return compared==0?a.compareTo(b):compared;
+  });
 }
 
 extension _AutoUI on _StudioState {
@@ -230,7 +234,7 @@ extension _AutoUI on _StudioState {
   void cancelAuto(){
     if(!analysing)return;
     autoProgressTimer?.cancel();
-    setState((){autoRun++;analysing=false;autoVisualFinishing=false;});
+    setState((){autoRun++;analysing=false;autoPresentPending=false;autoRetryPending=false;autoVisualFinishing=false;});
     bridge.invokeMethod<void>('closeOptions',true);
   }
 
@@ -238,11 +242,11 @@ extension _AutoUI on _StudioState {
     final labelWidth=MediaQuery.textScalerOf(ctx).scale(42)+8;
     final wide=box.maxWidth>=labelWidth+20;
     if(box.maxWidth<labelWidth)return Tooltip(message:'Auto',child:TextButton(
-      onPressed:ready&&!analysing&&!openingTransfer?smartAuto:null,onLongPress:timing,
+      onPressed:ready&&!analysing&&!openingTransfer?smartAuto:null,onLongPress:autoLocked?null:timing,
       style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
       child:const Icon(Icons.auto_awesome_outlined,size:20)));
     return TextButton(
-      onLongPress:timing,onPressed:ready&&!analysing&&!openingTransfer?smartAuto:null,
+      onLongPress:autoLocked?null:timing,onPressed:ready&&!analysing&&!openingTransfer?smartAuto:null,
       style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
       child:Row(mainAxisSize:MainAxisSize.min,children:[
         if(wide)...[const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
@@ -290,6 +294,8 @@ extension _AutoUI on _StudioState {
     final i=results.selected;
     final profile=tr(results.labels[i]);
     final animate=motion.animate&&!highContrast;
+    final compact=MediaQuery.sizeOf(context).width<350||MediaQuery.textScalerOf(context).scale(16)>22;
+    final canCompare=ready&&!openingAutoResults;
     // The final scoring label is replaced by a real render instruction.
     // Keep its text and controls readable; animate only the result surface.
     Widget card(double amount,Widget? child)=>Material(animationDuration:Duration.zero,
@@ -305,10 +311,12 @@ extension _AutoUI on _StudioState {
                 animate:motion.animate,size:22)
             :Icon(Icons.auto_awesome_outlined,color:_accentInk,size:18)),
           const SizedBox(width:8),
-          Expanded(child:Semantics(liveRegion:true,child:Text(busy?tr('Applying best result'):'$profile · ${results.score(i)}',
+          Expanded(child:Semantics(liveRegion:true,child:Text(busy?tr('Applying best result'):failed?tr('Preview unavailable'):'$profile · ${results.score(i)}',
             maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600)))),
-          TextButton(onPressed:busy?null:()=>compareAuto(results),child:Text(tr('Compare'))),
-          IconButton(tooltip:tr('Dismiss suggestions'),onPressed:()=>setState((){autoResults=null;autoVisualFinishing=false;}),
+          if(compact)IconButton(tooltip:tr('Compare'),onPressed:canCompare?()=>compareAuto(results):null,
+            icon:const Icon(Icons.compare_outlined))
+          else TextButton(onPressed:canCompare?()=>compareAuto(results):null,child:Text(tr('Compare'))),
+          IconButton(tooltip:tr('Dismiss suggestions'),onPressed:autoLocked?null:()=>setState((){autoResults=null;autoVisualFinishing=false;}),
             icon:const Icon(Icons.close_outlined,size:19)),
         ]));
     final key=ValueKey('auto-results-$autoRun');
@@ -319,7 +327,27 @@ extension _AutoUI on _StudioState {
       builder:(_,amount,child)=>card(amount,child),child:contents);
   }
 
+  // Release the lock and open the ranked results exactly once, only after
+  // the winning recipe's final render is ready. A background run waits
+  // until the editor becomes visible again instead of pushing a hidden route.
+  void presentAutoWhenReady(){
+    if(!mounted||!autoPresentPending||analysing||!proofReady||!foreground||!editing)return;
+    final results=autoResults,ticket=generation,run=autoRun;
+    if(results==null)return;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||!autoPresentPending||analysing||!proofReady||!foreground||!editing||
+          generation!=ticket||autoRun!=run||!identical(autoResults,results)||
+          ModalRoute.isCurrentOf(context)!=true)return;
+      setState(()=>autoPresentPending=false);
+      unawaited(compareAuto(results));
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   Future<void> compareAuto(_AutoResults results)async{
+    if(!mounted||!ready||openingAutoResults||!editing||!identical(autoResults,results)||
+        ModalRoute.isCurrentOf(context)!=true)return;
+    setState(()=>openingAutoResults=true);
     final ticket=generation;
     final previews=[for(final c in results.choices)
       bridge.invokeMethod<Uint8List>('optionPreview',{...c,'previewWidth':600,'previewPriority':'tile'}).catchError((_)=>null)];
@@ -327,27 +355,41 @@ extension _AutoUI on _StudioState {
     try{
       choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
         isScrollControlled:true,backgroundColor:surface,
-        showDragHandle:true,builder:(ctx)=>SafeArea(child:SingleChildScrollView(
-          padding:const EdgeInsets.fromLTRB(_inset,0,_inset,_inset),
-          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Row(children:[
-              Expanded(child:Text(tr('Auto suggestions'),style:Theme.of(ctx).textTheme.titleLarge)),
-              IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_outlined)),
-            ]),
-            Text('${results.drafts} ${tr("drafts")} · ${results.checks} ${tr("detailed checks")}',
-              style:TextStyle(color:_accentInk,fontSize:15,fontWeight:FontWeight.w600)),
-            const SizedBox(height:6),
-            Text(tr('Auto screens small drafts, checks a diverse shortlist, then ranks detailed previews using scene-adaptive colour, gradients, detail, contrast, grain and neutral accuracy. Tap to zoom.'),
-              style:Theme.of(ctx).textTheme.bodyMedium),
-            if(results.choices.length>1)OutlinedButton.icon(onPressed:()async{
-              final selected=await openPage<int>(ctx,_AutoWorkspace(results,catalog,proEdit));
-              if(ctx.mounted&&selected!=null)Navigator.pop(ctx,selected);
-            },icon:const Icon(Icons.compare_outlined),label:Text(tr('Compare any two'))),
-            for(int i=0;i<results.choices.length;i++)
-              autoCard(ctx,results,i,previews[i]),
-          ]))));
+        showDragHandle:true,builder:(ctx)=>FractionallySizedBox(heightFactor:.92,
+          child:SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(_inset,0,_inset,_inset),
+            child:LayoutBuilder(builder:(ctx,box){
+              final heading=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Row(children:[
+                  Expanded(child:Text(tr('Auto suggestions'),style:Theme.of(ctx).textTheme.titleLarge)),
+                  IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_outlined)),
+                ]),
+                if(results.choices.length>1)OutlinedButton.icon(onPressed:()async{
+                  final selected=await openPage<int>(ctx,_AutoWorkspace(results,catalog,proEdit));
+                  if(ctx.mounted&&selected!=null)Navigator.pop(ctx,selected);
+                },icon:const Icon(Icons.compare_outlined),label:Text(tr('Compare any two'))),
+              ]);
+              final ranking=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Text('${results.drafts} ${tr("drafts")} · ${results.checks} ${tr("detailed checks")}',
+                  style:TextStyle(color:_accentInk,fontSize:15,fontWeight:FontWeight.w600)),
+                for(final i in results.rankedIds)
+                  autoCard(ctx,results,i,previews[i]),
+                const SizedBox(height:12),
+                Text(tr('Auto screens small drafts, checks a diverse shortlist, then ranks detailed previews using scene-adaptive colour, gradients, detail, contrast, grain and neutral accuracy. Tap to zoom.'),
+                  style:Theme.of(ctx).textTheme.bodyMedium),
+              ]);
+              // Keep Compare and Close reachable while browsing all scores.
+              // At large text sizes/short heights, scroll the full sheet.
+              final compact=box.maxHeight<320||MediaQuery.textScalerOf(ctx).scale(16)>25;
+              return compact?SingleChildScrollView(child:Column(
+                crossAxisAlignment:CrossAxisAlignment.stretch,children:[heading,ranking])):
+                Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  heading,const SizedBox(height:8),Expanded(child:SingleChildScrollView(child:ranking)),
+                ]);
+            })))));
     }finally{
-      await bridge.invokeMethod<void>('closeOptions');
+      try{await bridge.invokeMethod<void>('closeOptions');}
+      catch(_){/* Route cleanup must not discard a deliberate result choice. */}
+      finally{if(mounted)setState(()=>openingAutoResults=false);}
     }
     if(!mounted||ticket!=generation||choice==null||choice==results.selected)return;
     // If the winning recipe was unchanged, Auto did not create an Undo
@@ -433,7 +475,8 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   final slots=<String,({String key,Future<_ProofFrame?> future})>{};
   late Future<List<_ProofFrame?>> pair;
   @override void initState(){
-    super.initState();a=widget.results.selected;b=a==0?1:0;refresh();
+    super.initState();a=widget.results.selected;
+    b=widget.results.rankedIds.firstWhere((id)=>id!=a);refresh();
   }
   @override void dispose(){textures.close();super.dispose();}
   Future<_ProofFrame?> proof(String slot,int id){
@@ -451,7 +494,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   Widget selector(bool first)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),
     child:DropdownButtonFormField<int>(isExpanded:true,value:first?a:b,
       decoration:InputDecoration(labelText:first?'A':'B',isDense:true,border:const OutlineInputBorder()),
-      items:[for(int i=0;i<widget.results.choices.length;i++)if(i!=(first?b:a))
+      items:[for(final i in widget.results.rankedIds)if(i!=(first?b:a))
         DropdownMenuItem(value:i,child:Text(label(i),overflow:TextOverflow.ellipsis,maxLines:1))],
       onChanged:(value){if(value!=null)setState((){if(first){a=value;}else{b=value;}refresh();});})));
   Widget get header=>Padding(padding:const EdgeInsets.fromLTRB(12,4,12,4),child:Column(children:[
