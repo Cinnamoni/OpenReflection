@@ -308,26 +308,28 @@ class _OperationPercentValueState extends State<_OperationPercentValue>{
 // moving segment, never a fabricated percentage. No image work is scheduled.
 class OperationProgressBar extends StatelessWidget {
   final Animation<double> progress;
-  final Animation<double>? flow;
+  final Animation<double>? flow, outgoingSweep;
   final Color color, track;
   final bool sweep, animate;
   const OperationProgressBar({required this.progress, required this.color,
-    required this.track, this.flow, this.sweep = false, this.animate = true});
+    required this.track, this.flow, this.sweep = false, this.animate = true,
+    this.outgoingSweep});
   @override
   Widget build(BuildContext context) => RepaintBoundary(
       child: SizedBox(height: 5, width: double.infinity,
           child: CustomPaint(painter: _OperationBarPainter(
-              progress, flow, color, track, sweep, animate, highContrast))));
+              progress, flow, outgoingSweep, color, track, sweep, animate, highContrast))));
 }
 
 class _OperationBarPainter extends CustomPainter {
   final Animation<double> progress;
-  final Animation<double>? flow;
+  final Animation<double>? flow, outgoingSweep;
   final Color color, track;
   final bool sweep, animate, contrast;
-  _OperationBarPainter(this.progress, this.flow, this.color, this.track,
+  _OperationBarPainter(this.progress, this.flow, this.outgoingSweep, this.color, this.track,
       this.sweep, this.animate, this.contrast)
-      : super(repaint: sweep && animate ? flow : progress);
+      : super(repaint: sweep && animate ? flow :
+          outgoingSweep==null?progress:Listenable.merge([progress,outgoingSweep]));
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -336,33 +338,38 @@ class _OperationBarPainter extends CustomPainter {
     canvas.drawRRect(full, Paint()..color = track);
     canvas.save();
     canvas.clipRRect(full);
-    final pen = Paint()..color = color;
-    if (sweep) {
-      final start = animate ? (flow?.value ?? 0) * size.width : 0.0;
-      final length = .22 * size.width;
-      if(length>0){
-        final radius=Radius.circular(math.min(length,size.height)/2);
-        // Match the rounded confirmed bar, with a gentle directional tail.
-        // Paint the entire capsule on both sides of the wrap: clipping at
-        // the track edge must not restart the gradient or round a seam.
-        void capsule(double left){
-          final rect=Rect.fromLTWH(left,0,length,size.height);
-          if(animate&&!contrast){
-            pen.shader=ui.Gradient.linear(rect.centerLeft,rect.centerRight,
-              [color.withAlpha((color.alpha*.72).round()),color,color],
-              [0.0,.42,1.0]);
-          }
-          canvas.drawRRect(RRect.fromRectAndRadius(rect,radius),pen);
+    void paintSweep(double phase,double opacity,bool feather){
+      final start=phase*size.width,length=.22*size.width;
+      if(length<=0||opacity<=0)return;
+      final ink=color.withAlpha((color.alpha*opacity).round());
+      final pen=Paint()..color=ink;
+      final radius=Radius.circular(math.min(length,size.height)/2);
+      // Paint the entire capsule on both sides of the wrap: clipping at
+      // the track edge must not restart the gradient or round a seam.
+      void capsule(double left){
+        final rect=Rect.fromLTWH(left,0,length,size.height);
+        if(feather){
+          pen.shader=ui.Gradient.linear(rect.centerLeft,rect.centerRight,
+            [ink.withAlpha((ink.alpha*.72).round()),ink,ink],[0.0,.42,1.0]);
         }
-        capsule(start);
-        if(start+length>size.width)capsule(start-size.width);
+        canvas.drawRRect(RRect.fromRectAndRadius(rect,radius),pen);
       }
-    } else {
-      final width = size.width * progress.value;
-      if (width > 0) {
-        final radius = Radius.circular(math.min(width, size.height) / 2);
+      capsule(start);
+      if(start+length>size.width)capsule(start-size.width);
+    }
+    if(sweep){
+      paintSweep(animate?(flow?.value??0):0,1,animate&&!contrast);
+    }else{
+      // Briefly fade the frozen unknown-total cue under the confirmed fill.
+      // It never changes the reported fraction, the fill extent or timing.
+      if(animate&&!contrast&&outgoingSweep!=null){
+        paintSweep(flow?.value??0,Curves.easeIn.transform(outgoingSweep!.value),true);
+      }
+      final width=size.width*progress.value;
+      if(width>0){
+        final radius=Radius.circular(math.min(width,size.height)/2);
         canvas.drawRRect(RRect.fromRectAndRadius(
-            Rect.fromLTWH(0, 0, width, size.height), radius), pen);
+          Rect.fromLTWH(0,0,width,size.height),radius),Paint()..color=color);
       }
     }
     canvas.restore();
@@ -370,7 +377,7 @@ class _OperationBarPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_OperationBarPainter old) =>
-      progress != old.progress || flow != old.flow || color != old.color ||
+      progress != old.progress || flow != old.flow || outgoingSweep != old.outgoingSweep || color != old.color ||
       track != old.track || sweep != old.sweep || animate != old.animate || contrast != old.contrast;
 }
 
@@ -472,14 +479,16 @@ class AutoProgressVisuals {
   final Animation<double> progress, flow;
   final bool animate, indeterminate;
   final bool progressMotion, lightweight;
+  final Animation<double>? outgoingSweep;
   const AutoProgressVisuals(this.progress,this.flow,this.animate,this.indeterminate,
-      this.progressMotion,this.lightweight);
+      this.progressMotion,this.lightweight,[this.outgoingSweep]);
 
   Widget bar({required String label, String? value, Key? key}) =>
       Semantics(key: key, label: label, value: value,
           child: OperationProgressBar(progress: progress, flow: flow,
               color: _accentInk, track: _hairline,
-              sweep: indeterminate, animate: indeterminate?animate:progressMotion));
+              sweep: indeterminate, animate: indeterminate?animate:progressMotion,
+              outgoingSweep:outgoingSweep));
 
   Widget percentage({TextStyle? style, Key? key}) => _OperationPercent(
       progress: progress, indeterminate: indeterminate, textKey: key,
@@ -507,6 +516,7 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
     with TickerProviderStateMixin, WidgetsBindingObserver {
   late final reveal = _ConfirmedProgress(this, easeOut: true);
   late final sweepClock = _SweepClock(this);
+  late final outgoingSweep=AnimationController(vsync:this,duration:const Duration(milliseconds:120));
   Animation<double> get flow => sweepClock.animation;
   bool foreground = true, motionEnabled = true;
   final frameProbe=_OperationFrameProbe((s)=>_lastAutoFrames=s);
@@ -537,6 +547,12 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
     if (oldWidget.run != widget.run || (oldWidget.active && !widget.active)) {
       reveal.reset();
       sweepClock.animation.value = 0;
+      outgoingSweep.reset();
+    }else if(oldWidget.active&&widget.active&&oldWidget.fraction==null&&
+      widget.fraction!=null&&animate&&!oldWidget.conserve&&!highContrast){
+      // The last indeterminate position is frozen by sync below. Start
+      // the real progress clock immediately, with a 120ms retiring cue.
+      outgoingSweep.reverse(from:1);
     }
     sync(retime:oldWidget.stage!=widget.stage);
   }
@@ -545,6 +561,7 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
     frameProbe.sync(widget.active&&progressMotion,
       View.of(context).display.refreshRate,lightweight:widget.conserve);
     final unknown = widget.active && widget.fraction == null;
+    if(!widget.active||unknown||!animate||highContrast)outgoingSweep.reset();
     sweepClock.sync(animate && unknown);
     final target = widget.active
         ? (widget.fraction ?? 0.0).clamp(0.0, 1.0).toDouble() : 0.0;
@@ -568,12 +585,13 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
     frameProbe.stop();
     reveal.dispose();
     sweepClock.dispose();
+    outgoingSweep.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => widget.builder(context,
       AutoProgressVisuals(reveal.animation,flow,animate,widget.fraction==null,
-          progressMotion,widget.conserve));
+          progressMotion,widget.conserve,outgoingSweep));
 }
 
