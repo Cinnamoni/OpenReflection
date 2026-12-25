@@ -685,6 +685,31 @@ final class IdealToneCheck {
         for(int c:new int[]{0xff000000,0xffffffff,0xff8d8d8d,0xffd0a080,0xff68a87d,0xff10104c})
             assert IdealBlueSnow.target(m,c,0,89)==m:"preserve neutral/dark/other hue";
     }
+    private static void checkStarryDusk(){
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;
+            for(boolean horizontal:new boolean[]{false,true})for(int scene=0;scene<4;scene++){
+                int[] art=new int[w*h];
+                for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                    int band=100*(horizontal?y:x)/(horizontal?h:w);
+                    int shade=Ultra.rgb(30,54,110),mid=Ultra.rgb(65,95,170);
+                    if(scene==1)shade=Ultra.rgb(5,10,20);
+                    if(scene==2){shade=Ultra.rgb(20,59,63);mid=Ultra.rgb(50,135,160);}
+                    if(scene==3)shade=Ultra.rgb(60,50,45);
+                    art[y*w+x]=band<55?shade:band<75?mid:band<92?Ultra.rgb(105,75,140):Ultra.rgb(215,210,220);
+                }
+                assert IdealLight.acceptsStarryDusk(art,w,h)==(scene==0):"starry dusk gate "+scene+" "+w;
+                if(scene==0&&w==120){
+                    Panel ideal=Skipper.ideal();
+                    int[] src=art.clone();byte[] raw=IdealLight.coolLanternRaster(src,ideal,w,h,true,true);
+                    for(int k=0;k<src.length;k++){assert src[k]==Photo.palette[Vision.ink(raw,k)];if(Quality.luma(art[k])<64)assert Vision.ink(raw,k)!=1;}
+                    assert Arrays.equals(raw,IdealLight.coolLanternRaster(art.clone(),ideal,w,h,true,true)):"starry dusk determinism";
+                    int[] prior=art.clone(),same=art.clone();
+                    assert Arrays.equals(IdealLight.coolLanternRaster(prior,ideal,w,h,true),IdealLight.coolLanternRaster(same,ideal,w,h,true,false)):"prior dusk route";
+                }
+            }
+        }
+    }
     private static void checkPaleStreakGuard(){
         for(int w:new int[]{120,300,600,1200}){
             int h=w*4/3;
@@ -1991,6 +2016,7 @@ final class IdealToneCheck {
         checkHighKeySilk();
         checkStoneShade();
         checkPaleStreakGuard();
+        checkStarryDusk();
         checkBlueSnow();
         checkWarmWater();
         checkFirelight();
