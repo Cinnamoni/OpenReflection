@@ -15,6 +15,15 @@ final class IdealPrismaticMaterialCheck{
    p[y*w+x]=c;
   }return p;
  }
+ private static final int[] ROSE_SKY={0xffc87885,0xffd8899b,0xffe49ba8,0xffe1a3b4,0xffd8949f,0xff937ba6,0xff8b739d,0xffa486b5,0xffa48ab8,0xff9c769f,0xffe58e85,0xffd7867f,0xffcd7770,0xffe08a81,0xffb9706b,0xfff1d5dc,0xffd7baca,0xff2c2835,0xff4a3942,0xffcfa5b2};
+ private static int[] sky(int w,boolean horizontal,boolean negative){
+  int h=w*4/3;int[]p=new int[w*h];
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   int c=ROSE_SKY[(horizontal?y*ROSE_SKY.length/h:x*ROSE_SKY.length/w)];
+   if(negative)c=Ultra.rgb(Quality.luma(c),Quality.luma(c),Quality.luma(c));
+   p[y*w+x]=c;
+  }return p;
+ }
  public static void main(String[]args){
   Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);Panel[]tables=new Panel[slot+1];tables[slot]=ideal;
   for(int w:new int[]{120,300,600,1200}){
@@ -26,6 +35,14 @@ final class IdealPrismaticMaterialCheck{
    int[]ink=new int[6];int darkWhite=0;
    for(int i=0;i<p.length;i++){int k=Vision.ink(a,i);require(k>=0&&k<6,"six-ink pack");ink[k]++;if(k==1&&Quality.luma(p[i])<64)darkWhite++;}
    require(ink[0]>0&&ink[1]>0&&ink[2]>0&&ink[3]>0&&ink[4]>0&&darkWhite==0,"keep neutral, gold, rose and blue while protecting shadow");
+   for(boolean horizontal:new boolean[]{false,true}){
+    int[] cloud=sky(w,horizontal,false);require(IdealPrismaticMaterial.accepts(cloud,w,h),"rose and violet atmosphere");
+    require(!IdealPrismaticMaterial.accepts(sky(w,horizontal,true),w,h),"gray sky control");
+    byte[]skyPacked=IdealPrismaticMaterial.raster(cloud.clone(),ideal.prepareForRaster(cloud.length));
+    require(Arrays.equals(skyPacked,l.renderColor(cloud.clone(),tables,Studio.PAPER)),"sky dispatch");
+    require(Arrays.equals(skyPacked,IdealPrismaticMaterial.raster(cloud.clone(),ideal.prepareForRaster(cloud.length))),"cache determinism");
+   }
+
   }
   System.out.println("Prismatic palette family, negative controls, deterministic six-ink rendering and shadow protection verified.");
  }
