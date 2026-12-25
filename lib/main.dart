@@ -1076,14 +1076,20 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Future<void> refreshPinnedProof()async{
     final settings=referenceSettings;
     if(settings==null||reference!=null)return;
-    final recipe={...settings},id=project;
+    final recipe={...settings},id=project,ticket=generation,wasEditing=editing;
     final base=(catalog['derivativeBase'],catalog['derivativeBaseIdentity']);
     bool valid()=>mounted&&project==id&&identical(referenceSettings,settings)&&
         mapEquals(settings,recipe)&&(catalog['derivativeBase'],catalog['derivativeBaseIdentity'])==base&&reference==null;
     Uint8List? bytes;
     try{bytes=await bridge.invokeMethod<Uint8List>('inkProof',recipe);}catch(_){}
     if(!valid())return;
-    if(bytes==null||bytes.isEmpty){notice(context,tr('Preview unavailable'));return;}
+    if(bytes==null||bytes.isEmpty){
+      // A restored pin is a reusable background proof, but its failure
+      // belongs only to the editor visit that requested it.
+      if(generation==ticket&&editing==wasEditing&&!returningHome&&!picking&&
+          ModalRoute.isCurrentOf(context)==true)notice(context,tr('Preview unavailable'));
+      return;
+    }
     setState(()=>reference=bytes);
   }
   String describe(Map<String,num> v){
