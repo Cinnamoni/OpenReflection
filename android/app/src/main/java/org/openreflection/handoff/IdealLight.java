@@ -762,21 +762,52 @@ final class IdealLight {
         }}
         return 100L*texture>=25L*n;
     }
+    /** Deep, predominantly blue scenes with a small luminous shoulder.
+     * Keep fully dark, pure cyan, warm-lit and high-key material on the
+     * existing routes; the selection uses only prepared source colours. */
+    static boolean acceptsBlueNightLights(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,deep=0,bright=0,muted=0,cyan=0,blue=0,green=0,red=0,gold=0,coolDark=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l<35)deep++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(b-r>20&&b-g>12&&l>35)blue++;
+            if(g-r>8&&g-b>12&&l>40)green++;
+            if(r-g>32&&r-b>35&&l>48)red++;if(r-g>7&&g-b>17&&l>100)gold++;
+            if(l<100&&b-r>8&&b-g>3)coolDark++;
+        }}
+        return n>0&&100L*dark>=40L*n&&100L*dark<=70L*n&&100L*deep<=30L*n
+          &&100L*bright>=n&&100L*bright<=10L*n&&100L*muted>=18L*n&&100L*muted<=50L*n
+          &&100L*cyan>=20L*n&&cyan<=blue&&100L*blue>=40L*n&&100L*green<=10L*n
+          &&100L*red<=5L*n&&100L*gold<=5L*n&&100L*coolDark>=50L*n;
+    }
     /** Shared local spectral ray and damped chroma transport. */
 
-    static byte[] mixedDimRaster(int[]pixels,Panel ideal,int w,int h){return mixedDimRaster(pixels,ideal,w,h,false);}
-    static byte[] mixedHighlightRaster(int[]pixels,Panel ideal){int w=FrameTools.width(pixels);return mixedDimRaster(pixels,ideal,w,pixels.length/w,true);}
-    private static byte[] mixedDimRaster(int[]pixels,Panel ideal,int w,int h,boolean mixedHighlight){
+    static byte[] mixedDimRaster(int[]pixels,Panel ideal,int w,int h){return mixedDimRaster(pixels,ideal,w,h,false,false);}
+    static byte[] mixedHighlightRaster(int[]pixels,Panel ideal){int w=FrameTools.width(pixels);return mixedDimRaster(pixels,ideal,w,pixels.length/w,true,false);}
+    static byte[] blueNightLightsRaster(int[]pixels,Panel ideal){int w=FrameTools.width(pixels);return mixedDimRaster(pixels,ideal,w,pixels.length/w,false,true);}
+    private static byte[] mixedDimRaster(int[]pixels,Panel ideal,int w,int h,boolean mixedHighlight,boolean navyLights){
         byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
+        float[] pure=navyLights?new float[3]:null;int radius=Math.max(2,Math.round(w*8/1200f));
         int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
         int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
         for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0,t=ideal.mapped(target(c));
-                float sh=ramp((95-yy)/50f);float lift=12f*ramp((yy-8)/22f)*ramp((100-yy)/35f);
-                float m=rainBlueMask(c)*0.75f,rose=rainRoseMask(c)*0.25f,warm=rainWarmMask(c)*0.4f;
+                float jitter=0;
+                if(navyLights){
+                    // Deterministic, zero-mean pigment-axis threshold perturbation.
+                    // Increase it only in extended flat source areas; preserve real edges.
+                    int gap=0;if(x>0&&x<w-1)gap=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)gap=Math.max(gap,Cartoon.distance(pixels[i-w],pixels[i+w]));
+                    int longGap=255;
+                    if(x>=radius&&x<w-radius&&y>=radius&&y<h-radius)longGap=Math.max(Math.max(Cartoon.distance(c,pixels[i-radius]),Cartoon.distance(c,pixels[i+radius])),Math.max(Cartoon.distance(c,pixels[i-radius*w]),Cartoon.distance(c,pixels[i+radius*w])));
+                    int hash=x*0x9e3779b9+y*0x85ebca6b;hash=(hash^(hash>>>16))*0x7feb352d;hash=(hash^(hash>>>15))*0x846ca68b;hash^=hash>>>16;
+                    jitter=(.18f+.15f*ramp((18-longGap)/15f))*((hash&65535)/32767.5f-1)*ramp((23-gap)/20f)*ramp((yy-18)/20f)*ramp((245-yy)/28f);
+                }
+                float sh=ramp((95-yy)/50f);float lift=(navyLights?16f:12f)*ramp((yy-8)/22f)*ramp((100-yy)/35f);
+                float m=rainBlueMask(c)*(navyLights?.85f:.75f),rose=rainRoseMask(c)*0.25f,warm=rainWarmMask(c)*0.4f;
                 if(m>0)t=rainBlueTarget(t,c,palette,m,0.1f,0f);if(rose>0)t=rainRoseTarget(t,c,palette,rose);if(warm>0)t=rainWarmTarget(t,c,palette,warm,6f);
-                float deep=duskBlueMask(c)*ramp((110-yy)/45f)*0.65f;
+                float deep=duskBlueMask(c)*ramp((110-yy)/45f)*(navyLights?.8f:.65f);
                 if(deep>0)t=duskBlueTarget(t,c,palette,deep,10f);
                 float neutral=IdealNeutralPigment.mask(c)*(mixedHighlight?1.2f:0.5f);
                 float sage=stormSageMask(c)*0.3f;
@@ -784,7 +815,11 @@ final class IdealLight {
 
                 if(neutral>0)t=IdealNeutralPigment.target(t,c,palette,neutral);
                 float skin=mixedHighlight?IdealWarmToneInk.mask(c)*.8f:0;if(skin>0)t=IdealWarmToneInk.target(t,c,palette,skin);
-                for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));key=(key<<6)|((int)rgb[k]>>2);}
+                for(int k=0;k<3;k++){
+                    rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
+                    if(navyLights){pure[k]=rgb[k];float axis=yy<110?palette[4][k]-palette[0][k]:palette[1][k]-palette[4][k];rgb[k]=Math.max(0,Math.min(255,rgb[k]+jitter*axis));}
+                    key=(key<<6)|((int)rgb[k]>>2);
+                }
                 int ink=IdealTone.protectWhite(protectRain(ideal.choose(key),c,rgb,palette,m,rose,65000f),yy,rgb,palette,16);
                 ink=IdealNeutralPigment.choose(ink,c,rgb,palette,mixedHighlight?neutral*1.5f:neutral);
                 if(sage>0)ink=protectStormSage(ink,rgb,palette,sage);
@@ -796,18 +831,20 @@ final class IdealLight {
                     for(int k=0;k<6;k++){float cost=IdealWarmToneInk.distance(rgb,palette[k])+guard*(k==2?90000f:k==5?30000f:k==3?30000f*.65f:k==1?25000f*ramp((90-yy)/40f):0);if(cost<best){best=cost;chosen=k;}}
                     ink=IdealTone.protectWhite(chosen,yy,rgb,palette,16);
                 }
-                if(mixedHighlight){
+                if(mixedHighlight||navyLights){
                     float cool=ramp((Math.min(c>>8&255,c&255)-(c>>16&255)+10)/18f)*ramp((120-yy)/28f);
                     if((cool>0&&(ink==2||ink==3||ink==5))||(ink==1&&yy<108)){
                         float best=Float.MAX_VALUE;int chosen=ink;
                         for(int k=0;k<6;k++){
-                            float cost=IdealWarmToneInk.distance(rgb,palette[k])+cool*(k==2?75000f:k==3?45000f:k==5?15000f*ramp(((c&255)-(c>>8&255)+5)/22f):0)+(k==1?90000f*ramp((110-yy)/28f):0);
+                            float cost=IdealWarmToneInk.distance(rgb,palette[k])+cool*(k==2?(navyLights?65000f:75000f):k==3?(navyLights?39000f:45000f):k==5?(navyLights?22000f:15000f)*ramp(((c&255)-(c>>8&255)+5)/22f):0)+(k==1?(navyLights?50000f:90000f)*ramp((110-yy)/28f):0);
                             if(cost<best){best=cost;chosen=k;}
                         }
                         ink=IdealTone.protectWhite(chosen,yy,rgb,palette,16);
                     }
                     ink=IdealWarmToneInk.choose(ink,c,rgb,palette,skin);
                 }
+                // The threshold is perturbed, not the accumulated source error.
+                if(navyLights)for(int k=0;k<3;k++)rgb[k]=pure[k];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
                 float f=Math.max(0.85f*Math.max(Math.max(Math.max(m,deep),rose),.45f*neutral),0.8f*dark)*ramp((35-Math.max(g1,g2))/30f);
