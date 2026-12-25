@@ -958,6 +958,26 @@ final class IdealToneCheck {
         for(int c:new int[]{0xff000000,0xffffffff,0xff858585,0xfff3d580,0xffd7a08a,0xff317c38})
             assert IdealGold.mixedTarget(mapped,c,0,89)==mapped:"unrelated mixed-gold target";
     }
+    private static void checkWarmMidtoneGold(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<10)return Ultra.rgb(199+d,149+d,81+d);
+                if(band<13)return Ultra.rgb(220+d,208+d,146+d);
+                if(band<16)return Ultra.rgb(140+d,126+d,119+d);
+                if(band<19)return Ultra.rgb(72+d,58+d,49+d);
+                return Ultra.rgb(98+d,139+d,147+d);
+            });
+            assert IdealGold.route(src,w,0,0,w,h)==IdealGold.WARM_MIDTONE:"mixed warm midtone";
+            Arrays.fill(src,0xffc86815);assert IdealGold.route(src,w,0,0,w,h)!=IdealGold.WARM_MIDTONE:"saturated orange negative";
+        }
+        int c=0xffc99152;
+        assert IdealGold.midWarmMask(c)>0;
+        assert IdealGold.midWarmMask(0xff4a99ac)==0;
+        assert IdealGold.midWarmMask(0xff131313)==0;
+        Panel ideal=Skipper.ideal();int mapped=ideal.mapped(IdealLight.target(c));
+        assert IdealGold.midWarmTarget(mapped,c,ideal.component(2,1),ideal.component(2,2),IdealGold.midWarmMask(c))!=mapped;
+    }
     private static void checkGoldenHue(){
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;int[] art=new int[w*h];
@@ -2092,6 +2112,7 @@ final class IdealToneCheck {
         checkPastelFillShadows();
         checkDaylightSky();
         checkGoldenHue();
+        checkWarmMidtoneGold();
         checkMixedGoldWater();
         checkPaleViolet();
         checkHighKeySilk();

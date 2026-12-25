@@ -9,6 +9,7 @@ import java.util.Arrays;
  * and green-dominant palettes are not changed. */
 final class IdealGold {
     private IdealGold(){}
+    static final int WARM_MIDTONE=7;
     private static float ramp(float x){
         float t=Math.max(0,Math.min(1,x));
         return t*t*(3-2*t);
@@ -31,6 +32,11 @@ final class IdealGold {
                 if(g-r>8&&b-r>10&&b>=g-4&&l>55&&l<185)water++;
             }
         }
+        // Gold-rich mixed midtone lighting: distinguish from vivid nearly
+        // monochromatic autumn scenes and the existing bright gold routes.
+        if(n>0&&100L*gold>=38L*n&&100L*bright>=4L*n&&100L*bright<25L*n
+            &&100L*green<5L*n&&100L*dark<28L*n&&100L*muted>=12L*n&&100L*muted<48L*n
+            &&100L*(blue+cyan)<12L*n)return WARM_MIDTONE;
         if(n==0||100L*gold<15L*n||100L*bright<25L*n||100L*green>=10L*n||100L*dark>=20L*n)return 0;
         if(100L*gold>=45L*n&&100L*skin<35L*n&&100L*(blue+cyan)<12L*n)return 6;
         // Leave saturated palettes (for example vivid desert/tropical art)
@@ -41,7 +47,7 @@ final class IdealGold {
     static int target(int mapped,int c,int route,int yellowY,int yellowZ){
         int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
         float gold=ramp((g-b-12)/35f)*ramp((r-g-2)/14f)*ramp((80-(r-g))/35f)*ramp((y-105)/45f)*ramp((254-y)/25f);
-        if(gold==0)return mapped;
+        if(gold==0||route==WARM_MIDTONE)return mapped;
         float mix=route==6?3*.08f:2*.08f,f=gold*mix,lift=route==6?8:0;
         int l=mapped>>16&255,u=mapped>>8&255,v=mapped&255;
         return Ultra.rgb(Render.clip(Math.round(l+lift*gold)),Render.clip(Math.round(u+(yellowY-u)*f)),Render.clip(Math.round(v+(yellowZ-v)*f)));
@@ -242,8 +248,31 @@ final class IdealGold {
         if(m<=0&&blush<=0)return ink;int y=Quality.luma(c);float best=Float.MAX_VALUE;int p=ink;
         for(int k=0;k<6;k++){float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==3?pen*m:k==4?pen*m+.6f*pen*blush:k==5?.7f*pen*blush:k==2?.5f*pen*blush:k==0?1.4f*pen*m*ramp((y-72)/50f)+.6f*pen*blush:k==1?.5f*pen*m*ramp((155-y)/40f):0);if(d<best){best=d;p=k;}}return p;
     }
+    static float midWarmMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((g-b-7)/30f)*ramp((r-g-1)/13f)*ramp((y-60)/42f)*ramp((250-y)/25f);
+    }
+    // Warm gold needs a stronger yellow-opponent correction than rose or
+    // skin. Keep luminance and other pigments on their independent axes.
+    static int midWarmTarget(int t,int c,int yellowY,int yellowZ,float heat){
+        int r=c>>16&255,g=c>>8&255,b=c&255;
+        float f=heat*(.15f+.24f*ramp((g-b-.65f*(r-g)-8)/35f));
+        if(f<=0)return t;
+        return Ultra.rgb(t>>16&255,Render.clip(Math.round((t>>8&255)+(yellowY-(t>>8&255))*f)),
+            Render.clip(Math.round((t&255)+(yellowZ-(t&255))*f)));
+    }
+    static int protectMidWarm(int ink,float[]rgb,int[][]pal,float heat){
+        if(heat<=0||(ink!=4&&ink!=5))return ink;
+        float best=Float.MAX_VALUE;int out=ink;
+        for(int k=0;k<6;k++){
+            float d=IdealWarmToneInk.distance(rgb,pal[k])+(k==4||k==5?8000f*heat:0);
+            if(d<best){best=d;out=k;}
+        }
+        return out;
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){
         int w=FrameTools.width(pixels),h=pixels.length/w;
+        boolean midWarm=route==WARM_MIDTONE;
         boolean painter=route==4&&acceptsPainterlyCool(pixels,w,h),oliveScene=route==2&&acceptsOlivePortrait(pixels,w,h);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -255,7 +284,7 @@ final class IdealGold {
             FrameTools.checkpoint(y);
             int dir=y%2==0?1:-1;
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
-                int i=y*w+x,q=(x+1)*3,c=pixels[i],t=target(ideal.mapped(light?IdealLight.target(c):c),c,route,yellowY,yellowZ),key=0;
+                int i=y*w+x,q=(x+1)*3,c=pixels[i],t=target(ideal.mapped(light||midWarm?IdealLight.target(c):c),c,route,yellowY,yellowZ),key=0;
                 if(route==4)t=mixedTarget(t,c,blueY,blueZ);
                 float cool=painter?painterlyCoolMask(c)*0.7f:0;
                 if(cool>0)t=painterlyTarget(t,c,palette,cool);
@@ -263,6 +292,10 @@ final class IdealGold {
                 if(olive>0)t=olivePortraitTarget(t,c,palette,olive,5f);
                 if(autumnWarm>0)t=IdealLight.rainWarmTarget(t,c,palette,autumnWarm,0);
                 if(blush>0)t=autumnBlushTarget(t,c,palette,blush);
+                float heat=midWarm?midWarmMask(c):0;
+                if(heat>0)t=midWarmTarget(t,c,yellowY,yellowZ,heat);
+                float turquoise=midWarm?warmTealMask(c)*.45f:0;
+                if(turquoise>0)t=warmTealTarget(t,c,palette,turquoise);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
@@ -271,10 +304,15 @@ final class IdealGold {
                 if(route==4)ink=IdealTone.protectWhite(ink,Quality.luma(c),rgb,palette,4);
                 if(painter)ink=IdealTone.protectWhite(protectPainterly(ink,c,rgb,palette,cool),Quality.luma(c),rgb,palette,16);
                 if(oliveScene)ink=IdealTone.protectWhite(protectOlive(ink,c,rgb,palette,olive,blush,65000f),Quality.luma(c),rgb,palette,16);
-                if(!painter&&!oliveScene)pixels[i]=Photo.palette[ink];
+                if(midWarm){
+                    ink=protectMidWarm(ink,rgb,palette,heat);
+                    if(turquoise>0)ink=protectWarmTeal(ink,c,rgb,palette,turquoise);
+                    ink=IdealTone.protectWhite(ink,Quality.luma(c),rgb,palette,16);
+                }
+                if(!painter&&!oliveScene&&!midWarm)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
-                int g1=0,g2=0;if(painter||oliveScene){if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);}
-                float f=Math.max((0.8f)*cool,0.85f*Math.max(olive,blush))*ramp((35-Math.max(g1,g2))/30f);
+                int g1=0,g2=0;if(painter||oliveScene||midWarm){if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);}
+                float f=Math.max((0.8f)*cool,Math.max(0.85f*Math.max(olive,blush),0.85f*heat))*ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
@@ -285,7 +323,7 @@ final class IdealGold {
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
         }
-        if(painter||oliveScene)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+        if(painter||oliveScene||midWarm)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
 }
