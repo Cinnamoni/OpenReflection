@@ -351,9 +351,13 @@ extension _AutoUI on _StudioState {
     final ticket=generation;
     final previews=[for(final c in results.choices)
       bridge.invokeMethod<Uint8List>('optionPreview',{...c,'previewWidth':600,'previewPriority':'tile'}).catchError((_)=>null)];
-    int? choice;
+    Future<void> closePreviews()async{
+      try{await bridge.invokeMethod<void>('closeOptions');}
+      catch(_){/* Route cleanup must not discard a deliberate result choice. */}
+    }
+    Future<void>? cleanup;
     try{
-      choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
+      final choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
         isScrollControlled:true,backgroundColor:surface,
         showDragHandle:true,builder:(ctx)=>FractionallySizedBox(heightFactor:.92,
           child:SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(_inset,0,_inset,_inset),
@@ -386,23 +390,25 @@ extension _AutoUI on _StudioState {
                   heading,const SizedBox(height:8),Expanded(child:SingleChildScrollView(child:ranking)),
                 ]);
             })))));
+      // Queue native preview cleanup before rendering, but commit the
+      // selected recipe as soon as the sheet returns. Awaiting its reply
+      // first allows another edit on the visible editor to discard the choice.
+      cleanup=closePreviews();
+      if(!mounted||ticket!=generation||choice==null||choice==results.selected)return;
+      // When the winner was unchanged, the first real alternative creates
+      // an Undo entry. Later choices still belong to the same Auto step.
+      if(!results.undoRecorded&&!mapEquals(values,results.choices[choice])){
+        remember();
+        results.undoRecorded=true;
+      }
+      results.selected=choice;
+      values={...results.choices[choice]};
+      render();
+      setState(()=>autoResults=results);
     }finally{
-      try{await bridge.invokeMethod<void>('closeOptions');}
-      catch(_){/* Route cleanup must not discard a deliberate result choice. */}
-      finally{if(mounted)setState(()=>openingAutoResults=false);}
+      await (cleanup??closePreviews());
+      if(mounted)setState(()=>openingAutoResults=false);
     }
-    if(!mounted||ticket!=generation||choice==null||choice==results.selected)return;
-    // If the winning recipe was unchanged, Auto did not create an Undo
-    // entry. The first actual alternative must create it; later choices
-    // still belong to the same Auto step.
-    if(!results.undoRecorded&&!mapEquals(values,results.choices[choice])){
-      remember();
-      results.undoRecorded=true;
-    }
-    results.selected=choice;
-    values={...results.choices[choice]};
-    render();
-    setState(()=>autoResults=results);
   }
 
   Widget autoCard(BuildContext ctx,_AutoResults results,int i,Future<Uint8List?> preview){
