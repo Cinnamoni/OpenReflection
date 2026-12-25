@@ -4,13 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
+import 'support/focused_auto.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async { await app.loadLanguagePacks(); });
 
   for(final action in ['apply','cancel','retry'])
-  testWidgets('Selective keeps a painted mask staged after Auto finishes: $action', (tester) async {
+  testWidgets('Selective stages a mask on the verified Auto result: $action', (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -39,7 +40,7 @@ void main(){
           final args=Map.of(call.arguments as Map);
           if(args['previewChannel']=='selective'){
             proofs.add(args);
-            if(action=='retry'&&proofs.length==3)return null;
+            if(action=='retry'&&proofs.length==2)return null;
           }
           return png;
         case 'snapshot':return png;
@@ -65,7 +66,14 @@ void main(){
     await tester.pump();
     await tester.pump(const Duration(milliseconds:50));
     expect(held,1);
-    // Open the actual Selective tool while Auto is working.
+    expectAutoFocused(tester);
+    expect(find.widgetWithText(AppBar,'Selective'),findsNothing);
+    expect(proofs,isEmpty);
+    gate.complete(<num>[60,.5,100]);
+    await closeAutoSuggestions(tester);
+    expect(last['Profile'],1);expect(last['Brightness'],8);
+    final winner=Map.of(last),count=renders;
+    // Paint on the current finished proof, never an obsolete pre-Auto one.
     Future<void> tap(Finder finder)async{
       await tester.ensureVisible(finder.last);
       await tester.pump(const Duration(milliseconds:100));
@@ -89,28 +97,16 @@ void main(){
     expect(proofs.length,2);
     final painted=Map.of(proofs.last);
     expect(painted['@brightness'],30);
-    expect(painted['Brightness'],0);
-    gate.complete(<num>[60,.5,100]);
-    await tester.pumpAndSettle();
-    expect(last['Profile'],1);expect(last['Brightness'],8);
-    final winner=Map.of(last),count=renders;
+    expect(painted['Brightness'],8);expect(painted['Profile'],1);
     final apply=find.widgetWithText(TextButton,'Apply');
-    await tester.tap(apply);await tester.pumpAndSettle();
-    // Re-render the same mask using the current Auto recipe and allow the
-    // user to review it before committing, rather than discard their work.
     expect(route,findsOneWidget);
     expect(last,winner);expect(renders,count);
-    expect(proofs.length,3);
-    expect(proofs.last['Brightness'],8);expect(proofs.last['Profile'],1);
-    for(final e in painted.entries){
-      if((e.key as String).startsWith('@'))expect(proofs.last[e.key],e.value);
-    }
     if(action=='retry'){
       expect(tester.widget<TextButton>(apply).onPressed,isNull);
       expect(find.text('Retry preview'),findsOneWidget);
       final failed=Map.of(proofs.last);
       await tester.tap(find.text('Retry preview'));await tester.pumpAndSettle();
-      expect(proofs.length,4);expect(proofs.last,failed);
+      expect(proofs.length,3);expect(proofs.last,failed);
     }
     expect(tester.widget<TextButton>(apply).onPressed,isNotNull);
     await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
