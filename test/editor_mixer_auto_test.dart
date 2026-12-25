@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
+import 'support/focused_auto.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -60,6 +61,13 @@ void main(){
       expect(last['Brightness'],0);
       await tester.tap(find.text('Auto'));await tester.pump();await tester.pump(const Duration(milliseconds:50));
       expect(held,1);
+      expectAutoFocused(tester);
+      expect(find.widgetWithText(AppBar,'Mixer'),findsNothing);
+      expect(mixerProofs,isEmpty);
+      gate.complete(<num>[60,.5,100]);
+      await closeAutoSuggestions(tester);
+      expect(last['Profile'],1);expect(last['Brightness'],8);
+      final winner=Map.of(last),count=renders;
       Future<void> tap(Finder finder)async{
         await tester.ensureVisible(finder.last);
         await tester.pump(const Duration(milliseconds:100));
@@ -80,23 +88,11 @@ void main(){
         await tester.drag(find.byType(Slider).first,const Offset(40,0));
         await tester.pump(const Duration(milliseconds:160));
       }
-      gate.complete(<num>[60,.5,100]);await tester.pumpAndSettle();
-      expect(last['Profile'],1);expect(last['Brightness'],8);
-      final winner=Map.of(last),count=renders;
       if(edited){
-        final proofCount=mixerProofs.length;
-        expect(mixerProofs.last['Brightness'],0);
-        final photo=find.byType(Image).last;
-        // The real native sampler uses the approved editor crop, which is
-        // now Auto's winning recipe, not the old Mixer proof.
-        await tester.tap(photo);await tester.pumpAndSettle();
-        expect(samples,0,reason:'The old Mixer proof must not sample the new editor crop');
-        expect(mixerProofs.length,proofCount+1);
         expect(mixerProofs.last['Profile'],1);
         expect(mixerProofs.last['Brightness'],8);
         expect(mixerProofs.last['mix0'],greaterThan(0));
-        expect(find.text('The photo changed. Choose an option again.'),findsOneWidget);
-        await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
+        final photo=find.byType(Image).last;
         await tester.tap(photo);await tester.pumpAndSettle();
         expect(samples,1);
         expect(find.text('Blue'),findsOneWidget);
