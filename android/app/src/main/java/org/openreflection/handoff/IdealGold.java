@@ -270,9 +270,33 @@ final class IdealGold {
         }
         return out;
     }
+    /** Gold, jade and blue materials in bright mixed artwork. Source-only
+     * statistics keep this independent from the camera-calibrated profiles. */
+    static boolean acceptsGoldenJade(int[] src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,gold=0,green=0,blue=0,cyan=0,red=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(r-g>7&&g-b>17&&l>100)gold++;
+            if(g-r>8&&g-b>12&&l>40)green++;
+            if(b-r>20&&b-g>12&&l>35)blue++;
+            if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(r-g>32&&r-b>35&&l>48)red++;
+        }}
+        return n>0&&100L*dark<20L*n&&100L*bright>=25L*n&&100L*bright<=70L*n
+            &&100L*muted<35L*n&&100L*gold>=35L*n&&100L*green>=8L*n&&100L*green<=35L*n
+            &&100L*(blue+cyan)>=10L*n&&100L*red>=12L*n&&100L*red<=55L*n;
+    }
+    static byte[] rasterGoldenJade(int[] pixels,Panel ideal){
+        return raster(pixels,ideal,true,WARM_MIDTONE,true);
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){
+        int w=FrameTools.width(pixels);
+        return raster(pixels,ideal,light,route,route==4&&acceptsGoldenJade(pixels,w,pixels.length/w));
+    }
+    private static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean goldenJade){
         int w=FrameTools.width(pixels),h=pixels.length/w;
-        boolean midWarm=route==WARM_MIDTONE;
+        boolean midWarm=route==WARM_MIDTONE||goldenJade;
         boolean painter=route==4&&acceptsPainterlyCool(pixels,w,h),oliveScene=route==2&&acceptsOlivePortrait(pixels,w,h);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -292,8 +316,15 @@ final class IdealGold {
                 if(olive>0)t=olivePortraitTarget(t,c,palette,olive,5f);
                 if(autumnWarm>0)t=IdealLight.rainWarmTarget(t,c,palette,autumnWarm,0);
                 if(blush>0)t=autumnBlushTarget(t,c,palette,blush);
-                float heat=midWarm?midWarmMask(c):0;
+                float heat=midWarm?midWarmMask(c)*(goldenJade?(route==4?.35f:.75f):1f):0;
                 if(heat>0)t=midWarmTarget(t,c,yellowY,yellowZ,heat);
+                int rr=c>>16&255,gg=c>>8&255,bb=c&255,yy=Quality.luma(c);
+                float jade=goldenJade?0.350f*ramp((gg-rr-5)/22f)*ramp((gg-bb+8)/32f)*ramp((bb-rr+18)/28f)*ramp((yy-45)/30f)*ramp((222-yy)/35f):0;
+                float navy=goldenJade?0.350f*ramp((bb-rr-8)/30f)*ramp((bb-gg-4)/24f)*ramp((yy-12)/24f)*ramp((225-yy)/40f):0;
+                float sage=goldenJade?0.350f*olivePortraitMask(c):0;
+                if(jade>0)t=warmTealTarget(t,c,palette,jade);
+                if(navy>0)t=IdealLight.duskBlueTarget(t,c,palette,navy,8f);
+                if(sage>0)t=olivePortraitTarget(t,c,palette,sage,5f);
                 float turquoise=midWarm?warmTealMask(c)*.45f:0;
                 if(turquoise>0)t=warmTealTarget(t,c,palette,turquoise);
                 for(int k=0;k<3;k++){
@@ -307,12 +338,21 @@ final class IdealGold {
                 if(midWarm){
                     ink=protectMidWarm(ink,rgb,palette,heat);
                     if(turquoise>0)ink=protectWarmTeal(ink,c,rgb,palette,turquoise);
+                    if(jade>0)ink=protectWarmTeal(ink,c,rgb,palette,jade);
+                    if(navy>0)ink=IdealLight.protectBlueDusk(ink,c,rgb,palette,navy,0);
+                    if(route!=4&&navy>0&&(ink==2||ink==5||ink==3)){
+                        float m=navy/.35f;
+                        float best=Float.MAX_VALUE;int chosen=ink;
+                        for(int k=0;k<6;k++){if(k==1&&yy<88)continue;float dis=IdealWarmToneInk.distance(rgb,palette[k])+(k==2?15000f*m:k==3||k==5?9000f*m:0);if(dis<best){best=dis;chosen=k;}}
+                        ink=chosen;
+                    }
+
                     ink=IdealTone.protectWhite(ink,Quality.luma(c),rgb,palette,16);
                 }
                 if(!painter&&!oliveScene&&!midWarm)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;if(painter||oliveScene||midWarm){if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);}
-                float f=Math.max((0.8f)*cool,Math.max(0.85f*Math.max(olive,blush),0.85f*heat))*ramp((35-Math.max(g1,g2))/30f);
+                float f=Math.max((0.8f)*cool,Math.max(0.85f*Math.max(olive,blush),(goldenJade?Math.max(Math.min(1,heat),Math.max(jade,Math.max(navy,sage))):0.85f*heat)))*ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
