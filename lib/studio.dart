@@ -544,10 +544,16 @@ class _CropSheetState extends State<CropSheet>{
   double x=304,y=560;
   bool busy=false;
   Future<void> buildSheet()async{
+    // The native sheet owns the auxiliary transfer raster. Reject another
+    // request even before the disabled button is painted, and keep the crop
+    // fixed until the approved sheet review closes or the request fails.
+    if(busy)return;
     setState(()=>busy=true);
     try{
       final b=await bridge.invokeMethod<Uint8List>('sheet',{'x':x.round(),'y':y.round()});
-      if(mounted&&b!=null)await openPage(context,Review(b,'Test sheet'));
+      if(!mounted)return;
+      if(b==null||b.isEmpty){notice(context,tr('Preview unavailable'));return;}
+      await openPage(context,Review(b,'Test sheet'),waitForExit:true);
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>busy=false);}
   }
@@ -557,10 +563,13 @@ class _CropSheetState extends State<CropSheet>{
         Text(tr('Drag to compare the same crop across six rendering settings.')),
         Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
           final scale=box.maxWidth/1200;
-          void move(Offset p)=>setState((){
-            x=(p.dx/scale-296).clamp(0.0,608.0);y=(p.dy/scale-240).clamp(0.0,1120.0);
-          });
-          return GestureDetector(onPanUpdate:(d)=>move(d.localPosition),onTapUp:(d)=>move(d.localPosition),
+          void move(Offset p){
+            if(busy)return;
+            setState((){
+              x=(p.dx/scale-296).clamp(0.0,608.0);y=(p.dy/scale-240).clamp(0.0,1120.0);
+            });
+          }
+          return GestureDetector(onPanUpdate:busy?null:(d)=>move(d.localPosition),onTapUp:busy?null:(d)=>move(d.localPosition),
             child:Stack(fit:StackFit.expand,children:[
               Image.memory(widget.image),
               Positioned(left:x*scale,top:y*scale,width:592*scale,height:480*scale,
