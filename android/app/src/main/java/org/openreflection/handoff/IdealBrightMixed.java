@@ -246,6 +246,27 @@ final class IdealBrightMixed{
   for(int k=0;k<3;k++){float u=t>>(16-8*k)&255,p=wh*pal[1][k]+red*pal[3][k]+blue*pal[4][k]+green*pal[5][k];z=(z<<8)|Render.clip(Math.round(u+(p-u)*f));}
   return z|0xff000000;
  }
+ /** Substantial cool-violet material in an already accepted bright mixed
+  * scene. Sparse accents should retain the established transport. */
+ static boolean acceptsMixedViolet(int[] pixels,int w,int h){
+  int step=Math.max(1,Math.round(w*4/1200f)),total=0,violet=0;
+  for(int y=step;y<h-step;y+=step){
+   FrameTools.checkpoint(y);
+   for(int x=step;x<w-step;x+=step){
+    int c=pixels[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);total++;
+    if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
+   }
+  }
+  return total>0&&100L*violet>=10L*total;
+ }
+ // Blend a calibrated violet ray into the existing target. Keep the
+ // local mask continuous and preserve the Ideal LUT and other routes.
+ static int mixedVioletTarget(int t,int c,int[][]palette,float mask){
+  int v=formalVioletTarget(t,c,palette,mask);
+  return Ultra.rgb(Render.clip(Math.round((t>>16&255)+((v>>16&255)-(t>>16&255))*.55f)),
+    Render.clip(Math.round((t>>8&255)+((v>>8&255)-(t>>8&255))*.55f)),
+    Render.clip(Math.round((t&255)+((v&255)-(t&255))*.55f)));
+ }
  static final int[] COMPACT={1,0,2,-1,1,1,0,1,1};
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
  static byte[] raster(int[] pixels,Panel ideal){return raster(pixels,ideal,false);}
@@ -258,6 +279,7 @@ final class IdealBrightMixed{
   int w=FrameTools.width(pixels),h=pixels.length/w;
   boolean formal=festivalViolet&&acceptsFormalViolet(pixels,w,h);
   boolean snow=forceSnow||!festivalViolet&&!coolFabric&&acceptsSnowCloth(pixels,w,h);
+  boolean mixedViolet=!coolFabric&&!festivalViolet&&!baseOnly&&!snow&&acceptsMixedViolet(pixels,w,h);
   byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
   int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
   int[] fs=Render.kernels[0];
@@ -274,6 +296,8 @@ final class IdealBrightMixed{
     float coolBlue=coolFabric?ramp((b-r+1)/25f)*ramp((b-g+2)/20f)*ramp((172-yy)/75f):0;
     if(coolFabric)f2=Math.max(f2,(.035f+.045f*2)*coolBlue);
     if(!baseOnly)t=Ultra.rgb(Render.clip(Math.round(l+4f*gold+12f*cyan+2f*coolBlue)),Render.clip(Math.round(u+(palette[2][1]-u)*f+(palette[4][1]-u)*f2)),Render.clip(Math.round(z+(palette[2][2]-z)*f+(palette[4][2]-z)*f2)));
+    float vr=mixedViolet?formalVioletMask(c):0;
+    if(vr>0)t=mixedVioletTarget(t,c,palette,vr);
     float violet=festivalViolet?festivalVioletMask(c):0;
     if(formal){violet=formalVioletMask(c);if(violet>0)t=formalVioletTarget(t,c,palette,violet);}else if(violet>0)t=festivalVioletTarget(t,c,palette,violet);
     float rose=formal?formalRoseMask(c):0;if(rose>0)t=formalRoseTarget(t,c,palette,rose);
@@ -302,6 +326,12 @@ final class IdealBrightMixed{
     float neutral=ramp((30-Cartoon.spread(r,g,b))/24f)*ramp((yy-55)/45f)*ramp((250-yy)/25f);
     float m=Math.max(Math.max(Math.max(gold,cyan),Math.max(blue,ramp((150-yy)/75f))),Math.max(skin,neutral));
     float ff=baseOnly?0:(coolFabric?(.35f+.15f*2):(.25f+.20f))*m*ramp((35-Math.max(g1,g2))/30f);
+    // More local error transport in violet and neutral smooth material
+    // reduces coarse chromatic patches; edge confidence protects contours.
+    if(mixedViolet){
+     float fm=Math.max(vr,neutral);
+     ff=ff*(1-fm)+(.65f*vr+.65f*neutral*(1-vr))*ramp((35-Math.max(g1,g2))/30f);
+    }
     ff=Math.max(ff,(formal?0.45f:0.15f)*Math.max(violet,rose)*ramp((35-Math.max(g1,g2))/30f));
     if(snow)ff=Math.max(ff,0.35f*ice*ramp((35-Math.max(g1,g2))/30f));
     if(snowPale>0)ff=Math.max(ff,0.6f*snowPale*ramp((35-Math.max(g1,g2))/30f));

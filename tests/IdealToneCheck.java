@@ -1922,6 +1922,27 @@ final class IdealToneCheck {
         Look q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
         assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
     }
+    private static void checkMixedViolet(){
+        int w=120,h=160;int[] src=new int[w*h];
+        Arrays.fill(src,0xffc9a58d);
+        for(int y=0;y<h/3;y++)for(int x=0;x<w;x++)src[y*w+x]=0xff9579b2;
+        assert IdealBrightMixed.acceptsMixedViolet(src,w,h):"substantial mixed violet";
+        int[] neg=src.clone();Arrays.fill(neg,0xffc9a58d);
+        for(int x=0;x<w;x++)neg[x+w]=0xff9579b2;
+        assert !IdealBrightMixed.acceptsMixedViolet(neg,w,h):"sparse violet accent";
+        Arrays.fill(neg,0xff809bc8);assert !IdealBrightMixed.acceptsMixedViolet(neg,w,h):"blue without violet";
+        Panel ideal=Skipper.ideal();int[][] pal=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        int c=0xff9580b2,t=ideal.mapped(IdealLight.target(c));
+        assert IdealBrightMixed.mixedVioletTarget(t,c,pal,IdealBrightMixed.formalVioletMask(c))!=t;
+        src[0]=0xff000000;src[1]=0xffffffff;
+        byte[] a=IdealBrightMixed.raster(src.clone(),ideal),b=IdealBrightMixed.raster(src.clone(),ideal);
+        assert Arrays.equals(a,b):"deterministic compact transport";
+        assert Vision.ink(a,0)==0&&Vision.ink(a,1)==1;
+        int slot=SpectraLooks.slot(Skipper.IDEAL);Panel[] bank=new Panel[slot+1];bank[slot]=ideal;
+        Look q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(ideal.raster(src.clone(),100,0),q.renderColor(src.clone(),bank,Studio.PAPER));
+    }
     private static void checkForestTexture(){
         int w=120,h=160;int[] src=new int[w*h];
         int[] bands={0xff302d25,0xff37342a,0xff514436,0xff4d5d3e,0xff627252,0xff716048,0xff7a6957,0xff9b9a91,0xffc9c8bf,0xffa0aaa1};
@@ -2094,6 +2115,7 @@ final class IdealToneCheck {
         checkWaterShadowInk();
         checkWarmFabricInk();
         checkBrightMixed();
+        checkMixedViolet();
         checkForestTexture();
         checkCoolFabric();
         checkSatinMidtone();
