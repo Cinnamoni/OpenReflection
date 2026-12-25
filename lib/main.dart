@@ -277,6 +277,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Map looksBank={};
   Map tags={};
   final history=<Map<String,num>>[];
+  // A Fill gesture may overscroll without changing the settled crop. Keep
+  // the displaced history until the provisional framing edit is settled.
+  ({Map<String,num> before,List<Map<String,num>> redo,Map<String,num>? oldest})? _cropHistory;
   final shelf=_Shelf();
   bool showOriginal=false;
   int drawerLevel=1;
@@ -1195,6 +1198,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     finally{drafting=false;}
   }
   void invalidate(){
+    _cropHistory=null;
     ideaTimer?.cancel();
     autoResults=null;autoVisualFinishing=false;
     showOriginal=false;lensPoint=null;lensTicket++;
@@ -1203,8 +1207,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     busy=true;failed=false;savedSnapshot=null;displayRefreshActive=false;
     bridge.invokeMethod<void>('invalidate');
   }
-  void beginDrag(bool showSource){
+  void beginDrag(bool showSource,{bool framing=false}){
+    final redo=framing?List<Map<String,num>>.of(future):null;
+    final oldest=framing&&history.length>=30?history.first:null;
     remember();invalidate();
+    if(redo!=null)_cropHistory=(before:history.last,redo:redo,oldest:oldest);
     previewBudget.resetFramePressure();
     setState((){dragging=true;gpu=showSource&&hasTexture;});
   }
@@ -1214,8 +1221,17 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   int historyMotion=0;
   void render({bool immediate=false,int direction=0}){
     historyMotion=direction;
+    final provisionalCrop=_cropHistory;
     invalidate();
     constrainFill();
+    // Only roll back this exact provisional entry, never an intervening
+    // edit or an explicit Undo/Redo. The renderer still receives the crop.
+    if(direction==0&&provisionalCrop!=null&&history.isNotEmpty&&
+        identical(history.last,provisionalCrop.before)&&mapEquals(values,provisionalCrop.before)){
+      history.removeLast();
+      if(provisionalCrop.oldest!=null)history.insert(0,provisionalCrop.oldest!);
+      future..clear()..addAll(provisionalCrop.redo);
+    }
     settledEditRevision.value++;
     final ticket=generation;
     setState((){
@@ -1489,7 +1505,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             inspectionAnchor=(s.localFocalPoint-centre-inspectionPan)/inspectionZoom;
             return;
           }
-          beginDrag(true);scaleGestureGeneration=generation;
+          beginDrag(true,framing:true);scaleGestureGeneration=generation;
           startZoom=values['zoom']!.toDouble();
           origin=Offset(values['x']!.toDouble(),values['y']!.toDouble());
           anchor=s.localFocalPoint*factor-const Offset(600,800);
