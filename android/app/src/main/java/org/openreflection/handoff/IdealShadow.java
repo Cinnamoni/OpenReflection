@@ -87,6 +87,44 @@ final class IdealShadow {
         // modest opponent-axis regulation to retain the underlying detail.
         return 100L*coolDark>=45L*count?2:1;
     }
+    /** Dense warm-toned structures and materials at dusk. They retain
+     * fine linework better with the existing mixed-contrast transport:
+     * less shadow lift, damped luminance feedback and protected paper
+     * white. This uses the visible prepared palette and local texture,
+     * not the identity, position or subject of an illustration. */
+    static boolean acceptsWarmBuiltMaterial(int[] pixels,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,deep=0,bright=0,red=0,gold=0,warm=0,green=0,blue=0,cyan=0;
+        for(int y=step;y<h-step;y+=step){
+            FrameTools.checkpoint(y);
+            for(int x=step;x<w-step;x+=step){
+                int c=pixels[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+                if(l<65)dark++;if(l<35)deep++;if(l>185)bright++;
+                if(r-g>32&&r-b>35&&l>48)red++;
+                if(r-g>7&&g-b>17&&l>100)gold++;
+                if(l<105&&r-b>9&&g-b>3)warm++;
+                if(g-r>8&&g-b>12&&l>40)green++;
+                if(b-r>20&&b-g>12&&l>35)blue++;
+                if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            }
+        }
+        if(n==0||100L*dark<15L*n||100L*dark>55L*n||100L*deep>36L*n||100L*bright>15L*n
+            ||100L*red<30L*n||100L*gold<8L*n||100L*warm<15L*n||100L*warm>65L*n
+            ||100L*green>=5L*n||100L*blue>=12L*n||100L*cyan>=15L*n)return false;
+        int flat=0,texture=0;
+        for(int y=step;y<h-step;y+=step){
+            FrameTools.checkpoint(y);
+            for(int x=step;x<w-step;x+=step){
+                int i=y*w+x,c=pixels[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),gap=0;
+                for(int j=0;j<4;j++){
+                    int q=pixels[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)];
+                    gap=Math.max(gap,Math.max(Math.abs(r-(q>>16&255)),Math.max(Math.abs(g-(q>>8&255)),Math.abs(b-(q&255)))));
+                }
+                if(gap<10&&l>45&&l<240)flat++;
+                if(gap>25&&l>25&&l<240)texture++;
+            }
+        }
+        return 100L*texture>=40L*n&&100L*flat<=35L*n;
+    }
     /** Mixed warm and cool illumination with shallow, colored shadows.
      * Use stronger luminance residual damping and less lift to avoid
      * isolated white ink while preserving bright windows and edge detail. */
@@ -679,6 +717,8 @@ final class IdealShadow {
         // This supplements only the ordinary unclaimed light/shadow paths.
         // Keep the parent compensation for dark cloth and other materials.
         boolean evening=light&&!twilight&&(route==0||route==1)&&!guard&&!coolNight&&!deepNavy&&!warmBeam&&!warmFabric&&!forestTexture&&!satinMidtone&&!shadedFoliage&&!paleFabric&&!nightFabric&&IdealLight.acceptsEveningBlue(pixels,w,h);
+        if(light&&route==1&&!guard&&!coolNight&&!deepNavy&&!warmBeam&&!warmFabric&&!forestTexture&&!satinMidtone&&!shadedFoliage&&!paleFabric&&!nightFabric&&!evening
+            &&acceptsWarmBuiltMaterial(pixels,w,h))route=5;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];
