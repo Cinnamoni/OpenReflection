@@ -208,9 +208,15 @@ class _MixerState extends State<_Mixer>{
       SizedBox(width:40,child:Text("${value.round()}${axis==0?'°':''}",textAlign:TextAlign.end)),
     ]));
   }
+  void apply(){
+    // A slider can schedule a new preview before the button rebuilds.
+    // Only commit a recipe whose latest proof succeeded, including rapid taps.
+    if(loading||failed||image==null)return;
+    Navigator.pop(context,{for(final key in touched)key:edit[key]!});
+  }
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:Text(tr('Mixer')),actions:[
-      TextButton(onPressed:()=>Navigator.pop(context,{for(final key in touched)key:edit[key]!}),child:Text(tr('Apply')))]),
+      TextButton(onPressed:loading||failed||image==null?null:apply,child:Text(tr('Apply')))]),
     body:SafeArea(child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box)=>
         GestureDetector(onTapUp:(s)=>sample(s.localPosition,box.biggest),
