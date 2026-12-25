@@ -23,6 +23,12 @@ class _SelectiveState extends State<_Selective>{
     final current=widget.current();
     if(current==null){notice(context,tr('Wait for the preview'));return;}
     if(current.generation==editorGeneration){
+      // The inspector fills in local defaults for its controls. Opening it
+      // or reverting a slider is not an editor change: do not add a phantom
+      // Undo entry or discard the user's pending Redo history.
+      if(mapEquals(edit,{..._defaults,...current.settings})){
+        Navigator.pop(context);return;
+      }
       Navigator.pop(context,(generation:editorGeneration,settings:edit));return;
     }
     // Coordinates belong to the crop on which the user painted. Never
