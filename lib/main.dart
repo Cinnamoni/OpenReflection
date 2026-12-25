@@ -969,7 +969,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     HapticFeedback.selectionClick();
     setState(()=>openingTransfer=true);
     try{
-      await saveProject(flush:true);
+      // Tools → Send bypasses Done, but must still protect the edited
+      // project before leaving for the transfer. Keep the edit retryable.
+      if(!await saveProject(flush:true)){
+        if(mounted&&editing&&ticket==generation)notice(context,tr('Could not save project. Please try again.'));
+        return;
+      }
       final image=await snapshot();
       if(!mounted||!ready||!editing||ticket!=generation)return;
       if(image==null){notice(context,tr('Preview unavailable'));return;}
