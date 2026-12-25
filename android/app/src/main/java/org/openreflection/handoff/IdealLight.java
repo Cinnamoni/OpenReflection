@@ -804,13 +804,42 @@ final class IdealLight {
         }}
         return 100L*texture>=25L*n&&100L*texture<=60L*n;
     }
+    /** Very low-key blue/cyan material with a small warm-light component.
+     * Cool-dominant shadows need headroom for blue tonal separation;
+     * neutral-dominant interiors need a gentler lift and stronger white guard. */
+    static int lowKeyWarmRoute(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,deep=0,bright=0,muted=0,blue=0,cyan=0,coolDark=0,red=0,gold=0,green=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l<35)deep++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(l<100&&b-r>8&&b-g>3)coolDark++;
+            if(r-g>32&&r-b>35&&l>48)red++;if(r-g>7&&g-b>17&&l>100)gold++;
+            if(g-r>8&&g-b>12&&l>40)green++;
+        }}
+        if(n==0||100L*dark<60L*n||100L*dark>82L*n||100L*deep<25L*n||100L*deep>50L*n||100L*bright>7L*n
+           ||100L*muted<20L*n||100L*muted>75L*n||100L*blue<30L*n||100L*blue>70L*n
+           ||100L*cyan<15L*n||100L*cyan>60L*n||100L*coolDark<45L*n||100L*red<n||100L*red>10L*n
+           ||100L*gold>8L*n||100L*green>5L*n)return 0;
+        int texture=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int i=y*w+x,c=src[i],l=Quality.luma(c);if(l<=25||l>=240)continue;
+            int gap=0;for(int j=0;j<4;j++)gap=Math.max(gap,Cartoon.distance(c,src[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)]));
+            if(gap>25)texture++;
+        }}
+        if(100L*texture<10L*n)return 0;
+        if(100L*coolDark>=65L*n)return 1;
+        if(100L*coolDark<60L*n&&100L*muted>=55L*n)return 2;
+        return 0;
+    }
     /** Shared local spectral ray and damped chroma transport. */
 
-    static byte[] mixedDimRaster(int[]pixels,Panel ideal,int w,int h){return mixedDimRaster(pixels,ideal,w,h,false,false,false);}
-    static byte[] mixedHighlightRaster(int[]pixels,Panel ideal){int w=FrameTools.width(pixels);return mixedDimRaster(pixels,ideal,w,pixels.length/w,true,false,false);}
-    static byte[] blueNightLightsRaster(int[]pixels,Panel ideal){int w=FrameTools.width(pixels);return mixedDimRaster(pixels,ideal,w,pixels.length/w,false,true,false);}
-    static byte[] festiveRedGreenRaster(int[]pixels,Panel ideal){int w=FrameTools.width(pixels);return mixedDimRaster(pixels,ideal,w,pixels.length/w,false,false,true);}
-    private static byte[] mixedDimRaster(int[]pixels,Panel ideal,int w,int h,boolean mixedHighlight,boolean navyLights,boolean festive){
+    static byte[] mixedDimRaster(int[]pixels,Panel ideal,int w,int h){return mixedDimRaster(pixels,ideal,w,h,false,false,false,0);}
+    static byte[] mixedHighlightRaster(int[]pixels,Panel ideal){int w=FrameTools.width(pixels);return mixedDimRaster(pixels,ideal,w,pixels.length/w,true,false,false,0);}
+    static byte[] blueNightLightsRaster(int[]pixels,Panel ideal){int w=FrameTools.width(pixels);return mixedDimRaster(pixels,ideal,w,pixels.length/w,false,true,false,0);}
+    static byte[] festiveRedGreenRaster(int[]pixels,Panel ideal){int w=FrameTools.width(pixels);return mixedDimRaster(pixels,ideal,w,pixels.length/w,false,false,true,0);}
+    static byte[] lowKeyWarmRaster(int[]pixels,Panel ideal,int route){int w=FrameTools.width(pixels);return mixedDimRaster(pixels,ideal,w,pixels.length/w,false,true,false,route);}
+    private static byte[] mixedDimRaster(int[]pixels,Panel ideal,int w,int h,boolean mixedHighlight,boolean navyLights,boolean festive,int lowKeyWarm){
         byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         float[] pure=navyLights?new float[3]:null;int radius=Math.max(2,Math.round(w*8/1200f));
         int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
@@ -828,17 +857,17 @@ final class IdealLight {
                     int hash=x*0x9e3779b9+y*0x85ebca6b;hash=(hash^(hash>>>16))*0x7feb352d;hash=(hash^(hash>>>15))*0x846ca68b;hash^=hash>>>16;
                     jitter=(.18f+.15f*ramp((18-longGap)/15f))*((hash&65535)/32767.5f-1)*ramp((23-gap)/20f)*ramp((yy-18)/20f)*ramp((245-yy)/28f);
                 }
-                float sh=ramp((95-yy)/50f);float lift=(navyLights?16f:12f)*ramp((yy-8)/22f)*ramp((100-yy)/35f);
-                float m=rainBlueMask(c)*(navyLights?.85f:.75f),rose=rainRoseMask(c)*(festive?.35f:.25f),warm=rainWarmMask(c)*(festive?.3f:.4f);
-                if(m>0)t=rainBlueTarget(t,c,palette,m,0.1f,0f);if(rose>0)t=rainRoseTarget(t,c,palette,rose);if(festive){
+                float sh=ramp((95-yy)/50f);float lift=(lowKeyWarm==1?30f:navyLights?16f:12f)*ramp((yy-8)/22f)*ramp((100-yy)/35f);
+                float m=rainBlueMask(c)*(lowKeyWarm==1?.95f:navyLights?.85f:.75f),rose=rainRoseMask(c)*(festive?.35f:.25f),warm=rainWarmMask(c)*(festive?.3f:.4f);
+                if(m>0)t=rainBlueTarget(t,c,palette,m,lowKeyWarm==1?.35f:.1f,0f);if(rose>0)t=rainRoseTarget(t,c,palette,rose);if(festive){
                     float scarlet=IdealBrightMixed.rubyScarletMask(c)*.5f,blush=IdealBrightMixed.rubyBlushMask(c)*.5f;
                     if(scarlet>0||blush>0)t=IdealBrightMixed.rubyTarget(t,c,palette,scarlet,blush);
                     float violet=IdealBrightMixed.festivalVioletMask(c)*.7f;
                     if(violet>0)t=IdealBrightMixed.festivalVioletTarget(t,c,palette,violet);
                 }
                 if(warm>0)t=rainWarmTarget(t,c,palette,warm,6f);
-                float deep=duskBlueMask(c)*ramp((110-yy)/45f)*(navyLights?.8f:.65f);
-                if(deep>0)t=duskBlueTarget(t,c,palette,deep,10f);
+                float deep=duskBlueMask(c)*ramp((110-yy)/45f)*(lowKeyWarm==1?.85f:navyLights?.8f:.65f);
+                if(deep>0)t=duskBlueTarget(t,c,palette,deep,lowKeyWarm==1?22f:10f);
                 float neutral=IdealNeutralPigment.mask(c)*(festive?1.4f:mixedHighlight?1.2f:0.5f);
                 float sage=stormSageMask(c)*0.3f;
                 if(sage>0)t=stormSageTarget(t,c,palette,sage);
@@ -875,10 +904,15 @@ final class IdealLight {
                     if(yy>108)ink=IdealNeutralPigment.choose(ink,c,rgb,palette,neutral*4f);
                 }else if(mixedHighlight||navyLights){
                     float cool=ramp((Math.min(c>>8&255,c&255)-(c>>16&255)+10)/18f)*ramp((120-yy)/28f);
-                    if((cool>0&&(ink==2||ink==3||ink==5))||(ink==1&&yy<108)){
+                    float whiteLimit=lowKeyWarm==1?110f:lowKeyWarm==2?118f:108f;
+                    if((cool>0&&(ink==2||ink==3||ink==5))||(ink==1&&yy<whiteLimit)){
                         float best=Float.MAX_VALUE;int chosen=ink;
                         for(int k=0;k<6;k++){
-                            float cost=IdealWarmToneInk.distance(rgb,palette[k])+cool*(k==2?(navyLights?65000f:75000f):k==3?(navyLights?39000f:45000f):k==5?(navyLights?22000f:15000f)*ramp(((c&255)-(c>>8&255)+5)/22f):0)+(k==1?(navyLights?50000f:90000f)*ramp((110-yy)/28f):0);
+                            float cost;
+                            if(lowKeyWarm>0){
+                                float penalty=lowKeyWarm==1?250000f:200000f;
+                                cost=IdealWarmToneInk.distance(rgb,palette[k])+cool*(k==2?penalty:k==3?penalty*.6f:k==5?(lowKeyWarm==1?15000f:22000f)*ramp(((c&255)-(c>>8&255)+5)/22f):0)+(k==1?(lowKeyWarm==1?100000f:150000f)*ramp((whiteLimit-yy)/32f):0);
+                            }else cost=IdealWarmToneInk.distance(rgb,palette[k])+cool*(k==2?(navyLights?65000f:75000f):k==3?(navyLights?39000f:45000f):k==5?(navyLights?22000f:15000f)*ramp(((c&255)-(c>>8&255)+5)/22f):0)+(k==1?(navyLights?50000f:90000f)*ramp((110-yy)/28f):0);
                             if(cost<best){best=cost;chosen=k;}
                         }
                         ink=IdealTone.protectWhite(chosen,yy,rgb,palette,16);
