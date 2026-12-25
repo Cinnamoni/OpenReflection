@@ -4,6 +4,7 @@ typedef _Edit=Map<String,num>;
 
 extension _Workbench on _StudioState {
   void step(bool forward){
+    if(autoLocked)return;
     final from=forward?future:history,to=forward?history:future;
     if(from.isEmpty)return;
     to.add({...values});values=from.removeLast();
@@ -251,7 +252,7 @@ extension _Workbench on _StudioState {
     }finally{if(mounted)setState(()=>picking=false);}
   }
   Future<void> finishEditing()async{
-    if(!editing||finishingEditor||returningHome||openingTransfer||picking||analysing)return;
+    if(!editing||finishingEditor||returningHome||openingTransfer||picking||autoLocked)return;
     setState(()=>finishingEditor=true);
     final id=project;
     try{
@@ -273,7 +274,7 @@ extension _Workbench on _StudioState {
     }finally{if(mounted)setState(()=>finishingEditor=false);}
   }
   Future<void> home()async{
-    if(returningHome||openingTransfer||picking||finishingEditor||values.isEmpty)return;
+    if(autoLocked||returningHome||openingTransfer||picking||finishingEditor||values.isEmpty)return;
     setState(()=>returningHome=true);
     try{
       if(analysing)cancelAuto();
@@ -630,6 +631,7 @@ extension _EditingTools on _StudioState {
     }finally{openingSelective=false;}
   }
   Future<void> simulation()async{
+    if(autoLocked)return;
     final id=project;
     // Auto can finish while this sheet is open. Only return the display
     // settings, never an older copy of the whole image edit.
@@ -669,11 +671,11 @@ extension _EditingTools on _StudioState {
     return tr('Edit');
   }
   Future<void> timeline()async{
-    if(finishingEditor)return;
+    if(finishingEditor||autoLocked)return;
     final ticket=generation,visit=++historyVisit;
     // The edit may stay unchanged while the user opens a newer History
     // comparison. Only the most recent visit may present a proof or error.
-    bool isCurrent()=>mounted&&ticket==generation&&visit==historyVisit;
+    bool isCurrent()=>mounted&&ticket==generation&&visit==historyVisit&&!autoLocked;
     final all=[...history,{...values},...future.reversed];
     final current=history.length;
     final labels=[for(int i=0;i<all.length;i++)'${i+1} · ${i==0?tr("Start"):describeStage(all[i-1],all[i])}'];
