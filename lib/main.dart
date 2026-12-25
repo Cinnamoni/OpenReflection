@@ -1364,7 +1364,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     Map<String,num> candidate(int id,[Map<String,num>? current]){
       final base=current??baseline;
       if(key=='Profile'&&id==0){
-        return {...defaults,for(final field in ['rotation','flip','fill','zoom','x','y','paper'])
+        return {...defaults,for(final field in _framing)
           field:base[field]!,if(base['Color']==0)'Color':0};
       }
       if(key=='Profile')return profileEdit(id,catalog,base);
