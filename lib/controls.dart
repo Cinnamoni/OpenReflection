@@ -104,7 +104,7 @@ extension _Precision on _StudioState {
             FilledButton(onPressed:apply,child:Text(tr('Apply'))),
           ]);
     });
-    if(!mounted||!editing||project!=id||answer==null)return;
+    if(!mounted||!editing||project!=id||answer==null||autoLocked)return;
     // Auto may finish behind the dialog. Compare against the current edit,
     // not the initial text, so Apply can deliberately restore the old value.
     if(answer!=values[key])change({key:answer});
@@ -119,7 +119,7 @@ extension _Precision on _StudioState {
     final percent=isTableBrightness(key)||const ['Strength','Softness','Smoothing','Adaptive sharpening','Texture mix'].contains(key);
     final shown=(value==-1&&key=='Edges')?tr('Auto'):range[1]==1?tr(value==1?'On':'Off'):'$value${percent?"%":""}';
     void set(int next,{bool drag=false}){
-      if(values[key]==next)return;
+      if(autoLocked||values[key]==next)return;
       final was=values[key]!.round();
       if(drag&&!MediaQuery.disableAnimationsOf(context)&&
           (next==range.last||(was-range.last)*(next-range.last)<0||
