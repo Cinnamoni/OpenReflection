@@ -135,6 +135,26 @@ final class IdealToneCheck {
         assert IdealLight.warmGlintMask(0xff8aadcf)==0;
         assert IdealLight.warmGlintMask(0xfff5ee99)>0;
     }
+    private static void checkStellarCyan(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<5)return Ultra.rgb(5+d,18+d,52+d);
+                if(band<13)return Ultra.rgb(12+d,54+d,91+d);
+                if(band<19)return Ultra.rgb(18+d,95+d,132+d);
+                return Ultra.rgb(155+d,190+d,205+d);
+            });
+            assert IdealWaterShadowInk.acceptsStellarCyan(src,w,h):"deep cyan with sparse luminous highlights";
+            Arrays.fill(src,0xff29469a);assert !IdealWaterShadowInk.acceptsStellarCyan(src,w,h):"predominantly blue negative";
+            Arrays.fill(src,0xffb7e6ed);assert !IdealWaterShadowInk.acceptsStellarCyan(src,w,h):"high key negative";
+            Arrays.fill(src,0xff111828);assert IdealWaterShadowInk.broadHighlightMix(src,w,h)==0;
+            Arrays.fill(src,0xffd9e5e8);assert IdealWaterShadowInk.broadHighlightMix(src,w,h)==1;
+        }
+        assert IdealWaterShadowInk.stellarMask(0xff154d91)>0;
+        assert IdealWaterShadowInk.stellarMask(0xff359b24)==0;
+        assert IdealWaterShadowInk.stellarMask(0xff020406)==0;
+    }
+
     private static void checkNeutralStone(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
             int h=w*4/3;
@@ -2231,6 +2251,7 @@ final class IdealToneCheck {
         checkRainLight();
         checkStormMix();
         checkNeutralStone();
+        checkStellarCyan();
         checkCyan();
         System.out.println("Ideal mixed illumination and cyan gradients: 400 palette fixtures, monotonic tone, shadow white guard, glints and native bypass");
     }
