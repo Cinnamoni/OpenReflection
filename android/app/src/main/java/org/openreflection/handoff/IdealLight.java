@@ -723,6 +723,7 @@ final class IdealLight {
         if(acceptsStoneShade(pixels,w,pixels.length/w))return stoneRaster(pixels,ideal,w,pixels.length/w,false);
         if(acceptsEveningBlue(pixels,w,pixels.length/w))return IdealShadow.raster(pixels,ideal,true,0);
         if(acceptsStormMix(pixels,w,pixels.length/w))return stormRaster(pixels,ideal,w,pixels.length/w,false);
+        if(IdealBrightMixed.acceptsRubyPortrait(pixels,w,pixels.length/w))return IdealBrightMixed.raster(pixels,ideal);
         if(IdealWaterShadowInk.acceptsStellarCyan(pixels,w,pixels.length/w))return IdealWaterShadowInk.stellarRaster(pixels,ideal);
         for(int y=0;y<pixels.length/w;y++){
             FrameTools.checkpoint(y);

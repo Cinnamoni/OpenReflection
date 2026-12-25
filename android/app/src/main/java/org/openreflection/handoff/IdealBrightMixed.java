@@ -268,6 +268,40 @@ final class IdealBrightMixed{
     Render.clip(Math.round((t&255)+((v&255)-(t&255))*.55f)));
  }
  static final int[] COMPACT={1,0,2,-1,1,1,0,1,1};
+ /** Bright red/rose material against neutral pale fabric and skin.
+  * Use source palette proportions rather than character or file identity.
+  * Existing gold, violet and cool-fabric specialists retain their base
+  * behavior and receive only the local ruby refinement when eligible. */
+ static boolean acceptsRubyPortrait(int[] src,int w,int h){
+  int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,red=0,rose=0,green=0,skin=0,gold=0;
+  for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+   int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+   if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+   if(r-g>32&&r-b>35&&l>48)red++;
+   if(r-g>15&&b-g>0&&r>=b-10&&l>55&&l<238)rose++;
+   if(g-r>8&&g-b>12&&l>40)green++;
+   if(r-g>7&&g-b>17&&l>100)gold++;
+   if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
+  }}
+  return n>0&&100L*dark<15L*n&&100L*bright>=38L*n&&100L*bright<=80L*n&&100L*muted>=30L*n&&100L*muted<=80L*n
+      &&100L*red>=20L*n&&100L*red<=55L*n&&100L*rose>=12L*n&&100L*green<8L*n&&100L*gold<20L*n&&100L*skin>=5L*n;
+ }
+ static float rubyScarletMask(int c){
+  int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+  return ramp((r-g-55)/45f)*ramp((r-b-15)/35f)*ramp((y-32)/28f)*ramp((225-y)/40f);
+ }
+ static float rubyBlushMask(int c){
+  int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+  return ramp((r-g-10)/20f)*ramp((75-r+g)/30f)*ramp((b-g+12)/25f)*ramp((y-140)/30f)*ramp((240-y)/30f);
+ }
+ static int rubyTarget(int t,int c,int[][] palette,float scarlet,float blush){
+  int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+  float strength=Math.max(.65f*scarlet,.5f*blush);
+  float cool=Math.max(0,Math.min(.15f,(b-g)/(float)Math.max(1,r-g)*.25f));
+  float ry=y+5f*scarlet,pale=Math.max(0,Math.min(1,(ry-88f)/136f)),bk=Math.max(0,Math.min(1,(88f-ry)/40f)),color=1-pale-bk;int z=0;
+  for(int k=0;k<3;k++){float a=t>>(16-8*k)&255,p=pale*palette[1][k]+bk*palette[0][k]+color*((1-cool)*palette[3][k]+cool*palette[4][k]);z=(z<<8)|Render.clip(Math.round(a+(p-a)*strength));}
+  return z|0xff000000;
+ }
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
  static byte[] raster(int[] pixels,Panel ideal){return raster(pixels,ideal,false);}
  static byte[] raster(int[] pixels,Panel ideal,boolean coolFabric){return raster(pixels,ideal,coolFabric,false,false);}
@@ -280,6 +314,7 @@ final class IdealBrightMixed{
   boolean formal=festivalViolet&&acceptsFormalViolet(pixels,w,h);
   boolean snow=forceSnow||!festivalViolet&&!coolFabric&&acceptsSnowCloth(pixels,w,h);
   boolean mixedViolet=!coolFabric&&!festivalViolet&&!baseOnly&&!snow&&acceptsMixedViolet(pixels,w,h);
+  boolean ruby=!coolFabric&&!snow&&acceptsRubyPortrait(pixels,w,h);
   byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
   int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
   int[] fs=Render.kernels[0];
@@ -296,6 +331,11 @@ final class IdealBrightMixed{
     float coolBlue=coolFabric?ramp((b-r+1)/25f)*ramp((b-g+2)/20f)*ramp((172-yy)/75f):0;
     if(coolFabric)f2=Math.max(f2,(.035f+.045f*2)*coolBlue);
     if(!baseOnly)t=Ultra.rgb(Render.clip(Math.round(l+4f*gold+12f*cyan+2f*coolBlue)),Render.clip(Math.round(u+(palette[2][1]-u)*f+(palette[4][1]-u)*f2)),Render.clip(Math.round(z+(palette[2][2]-z)*f+(palette[4][2]-z)*f2)));
+    float scarlet=ruby?rubyScarletMask(c)*(1-gold):0;
+    float blush=ruby?rubyBlushMask(c):0;
+    if(scarlet>0||blush>0)t=rubyTarget(t,c,palette,scarlet,blush);
+    float porcelain=ruby?IdealNeutralPigment.mask(c)*.5f:0;
+    if(porcelain>0)t=IdealNeutralPigment.target(t,c,palette,porcelain);
     float vr=mixedViolet?formalVioletMask(c):0;
     if(vr>0)t=mixedVioletTarget(t,c,palette,vr);
     float violet=festivalViolet?festivalVioletMask(c):0;
@@ -320,6 +360,8 @@ final class IdealBrightMixed{
     }
     if(festivalViolet){ink=formal?protectFormalViolet(ink,c,rgb,palette,Math.max(violet,rose)):protectFestivalViolet(ink,c,rgb,palette,violet);ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);}
     if(snow)ink=IdealTone.protectWhite(protectSnowCloth(ink,c,rgb,palette,ice,snowPale),yy,rgb,palette,16);
+    if(porcelain>0)ink=IdealNeutralPigment.choose(ink,c,rgb,palette,porcelain);
+    if(ruby)ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);
     raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
     int g1=0,g2=0;if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
     float skin=ramp((r-g-5)/16f)*ramp((45-r+g)/15f)*ramp((g-b+8)/20f)*ramp((42-g+b)/22f)*ramp((yy-80)/40f)*ramp((250-yy)/32f);
@@ -332,6 +374,7 @@ final class IdealBrightMixed{
      float fm=Math.max(vr,neutral);
      ff=ff*(1-fm)+(.65f*vr+.65f*neutral*(1-vr))*ramp((35-Math.max(g1,g2))/30f);
     }
+    ff=Math.max(ff,.65f*Math.max(scarlet,blush)*ramp((35-Math.max(g1,g2))/30f));
     ff=Math.max(ff,(formal?0.45f:0.15f)*Math.max(violet,rose)*ramp((35-Math.max(g1,g2))/30f));
     if(snow)ff=Math.max(ff,0.35f*ice*ramp((35-Math.max(g1,g2))/30f));
     if(snowPale>0)ff=Math.max(ff,0.6f*snowPale*ramp((35-Math.max(g1,g2))/30f));
