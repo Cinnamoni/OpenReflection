@@ -164,12 +164,40 @@ final class IdealFestive {
         int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
         return ramp((g-r-14)/25f)*ramp((b-r-14)/25f)*ramp((y-100)/36f)*ramp((250-y)/25f);
     }
+    /** High-key, predominantly warm illustrations with rose and gold materials,
+     * some cool accents and substantial fine detail rather than large flat fills.
+     * Select using the prepared source only; no image identity or crop coordinates. */
+    static boolean acceptsRoseGold(int[] p,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,rose=0,red=0,gold=0,cyan=0,green=0,blue=0,texture=0;
+        for(int y=step;y<h-step;y+=step){
+            FrameTools.checkpoint(y);
+            for(int x=step;x<w-step;x+=step){
+                int i=y*w+x,c=p[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+                if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+                if(r-g>15&&b-g>0&&r>=b-10&&l>55&&l<238)rose++;
+                if(r-g>32&&r-b>35&&l>48)red++;if(r-g>7&&g-b>17&&l>100)gold++;
+                if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+                if(g-r>8&&g-b>12&&l>40)green++;if(b-r>20&&b-g>12&&l>35)blue++;
+                if(l>25&&l<240&&Math.max(Math.max(Cartoon.distance(c,p[i-step]),Cartoon.distance(c,p[i+step])),Math.max(Cartoon.distance(c,p[i-step*w]),Cartoon.distance(c,p[i+step*w])))>25)texture++;
+            }
+        }
+        return n>0&&100L*dark<=8L*n&&100L*bright>=30L*n&&100L*bright<=70L*n
+            &&100L*muted>=12L*n&&100L*muted<=40L*n&&100L*rose>=15L*n&&100L*rose<=40L*n
+            &&100L*red>=45L*n&&100L*gold>=18L*n&&100L*cyan<=12L*n&&100L*green<=5L*n
+            &&100L*blue<=18L*n&&100L*texture>=25L*n;
+    }
+    static byte[] roseGoldRaster(int[] pixels,Panel ideal){
+        return raster(pixels,ideal,4,11,false,true,false,true);
+    }
     static byte[] raster(int[] pixels,Panel ideal,int route,int festive){
         return raster(pixels,ideal,route,festive,false);
     }
     static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel){return raster(pixels,ideal,route,festive,pastel,false);}
     static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel,boolean richGold){return raster(pixels,ideal,route,festive,pastel,richGold,false);}
     static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel,boolean richGold,boolean warmViolet){
+        return raster(pixels,ideal,route,festive,pastel,richGold,warmViolet,false);
+    }
+    private static byte[] raster(int[] pixels,Panel ideal,int route,int festive,boolean pastel,boolean richGold,boolean warmViolet,boolean roseGold){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         boolean tealScene=route==4&&IdealGold.warmTealScene(pixels,w,h),oliveScene=route==2&&!pastel&&!richGold&&!warmViolet&&IdealGold.acceptsOlivePortrait(pixels,w,h);
         boolean cyanDetailScene=!pastel&&acceptsFestiveCyan(pixels,w,h);
@@ -206,6 +234,15 @@ final class IdealFestive {
                 if(olive>0)t=IdealGold.olivePortraitTarget(t,c,palette,olive,5f);
                 if(autumnWarm>0)t=IdealLight.rainWarmTarget(t,c,palette,autumnWarm,0);
                 if(blush>0)t=IdealGold.autumnBlushTarget(t,c,palette,blush);
+                float localSkin=0,neutral=0;
+                if(roseGold){
+                    float blue=IdealLight.rainBlueMask(c)*.4f;
+                    if(blue>0)t=IdealLight.rainBlueTarget(t,c,palette,blue,.15f,8);
+                    localSkin=IdealWarmToneInk.mask(c);neutral=IdealNeutralPigment.mask(c)*.6f;
+                    if(neutral>0)t=IdealNeutralPigment.target(t,c,palette,neutral);
+                    float lite=4*localSkin+10*ramp((yy-145)/45f)*ramp((249-yy)/20f);
+                    if(lite!=0)t=Ultra.rgb(Render.clip(Math.round((t>>16&255)+lite)),t>>8&255,t&255);
+                }
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
@@ -219,6 +256,19 @@ final class IdealFestive {
                 if(teal>0)ink=IdealTone.protectWhite(IdealGold.protectWarmTeal(ink,c,rgb,palette,teal),yy,rgb,palette,16);
                 if(cyanDetail>0)ink=IdealTone.protectWhite(protectFestiveCyan(ink,c,rgb,palette,cyanDetail),yy,rgb,palette,16);
                 if(oliveScene)ink=IdealTone.protectWhite(IdealGold.protectOlive(ink,c,rgb,palette,olive,blush,65000f),yy,rgb,palette,16);
+                if(roseGold){
+                    if(localSkin>0)ink=IdealWarmToneInk.choose(ink,c,rgb,palette,localSkin);
+                    if(neutral>0)ink=IdealNeutralPigment.choose(ink,c,rgb,palette,neutral);
+                    float cool=ramp((Math.min(c>>8&255,c&255)-(c>>16&255)+9)/18f)*ramp((140-yy)/35f);
+                    if(((ink==2||ink==3||ink==5)&&cool>0)||(ink==1&&yy<115)){
+                        float best=Float.MAX_VALUE;int pick=ink;
+                        for(int k=0;k<6;k++){
+                            float d=IdealWarmToneInk.distance(rgb,palette[k])+100000f*cool*(k==2?1:k==3?.75f:k==5?.75f:0)+(k==1?85000f*ramp((115-yy)/32f):0);
+                            if(d<best){best=d;pick=k;}
+                        }
+                        ink=IdealTone.protectWhite(pick,yy,rgb,palette,16);
+                    }
+                }
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);
@@ -229,7 +279,7 @@ final class IdealFestive {
                 blend=Math.max(blend,.75f*warm);
                 blend=Math.max(blend,0.85f*metal);blend=Math.max(blend,.65f*formalSkin);
                 blend=Math.max(blend,0.3f*teal);blend=Math.max(blend,0.4f*cyanDetail);
-                blend=Math.max(blend,0.85f*Math.max(olive,blush));blend*=ramp((35-Math.max(g1,g2))/30f);
+                blend=Math.max(blend,0.85f*Math.max(olive,blush));if(roseGold)blend=Math.max(blend,.7f)*ramp((90-Math.max(g1,g2))/85f);else blend*=ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
