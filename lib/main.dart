@@ -1068,6 +1068,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       label:Text(openingTransfer?tr('Preparing…'):confirmSend||hardware=='other'?tr('Review photo'):_sendToFrame(hardware),
         textAlign:TextAlign.center)));
 
+  (int,String)? pendingPin;
   Future<void> pin()async{
     if(!ready||!editing)return;
     if(referenceSettings!=null){
@@ -1075,13 +1076,24 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       saveProject();
       return;
     }
-    final ticket=generation,id=project;
+    final request=(generation,project);
+    if(pendingPin==request)return;
+    pendingPin=request;
     final settings={...values};
-    final bytes=await snapshot();
-    if(!mounted||!editing||!ready||ticket!=generation||id!=project||referenceSettings!=null)return;
-    if(bytes==null||bytes.isEmpty){notice(context,tr('Preview unavailable'));return;}
-    setState((){reference=bytes;referenceSettings=settings;split=.5;});
-    saveProject();
+    try{
+      final bytes=await snapshot();
+      if(!mounted||!editing||!ready||request!=(generation,project)||referenceSettings!=null)return;
+      if(bytes==null||bytes.isEmpty){
+        if(ModalRoute.isCurrentOf(context)==true)notice(context,tr('Preview unavailable'));
+        return;
+      }
+      setState((){reference=bytes;referenceSettings=settings;split=.5;});
+      saveProject();
+    }finally{
+      // A repeated tap must not start a second capture that can restore A
+      // after the first capture succeeded and the user explicitly cleared it.
+      if(pendingPin==request)pendingPin=null;
+    }
   }
   Future<void> refreshPinnedProof()async{
     final settings=referenceSettings;
