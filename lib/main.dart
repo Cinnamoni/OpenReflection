@@ -1363,11 +1363,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // An explicit catalogue choice can also be resolved against a newer edit.
     Map<String,num> candidate(int id,[Map<String,num>? current]){
       final base=current??baseline;
-      if(key=='Profile'&&id==0){
-        return {...defaults,for(final field in _framing)
-          field:base[field]!,if(base['Color']==0)'Color':0};
-      }
-      if(key=='Profile')return profileEdit(id,catalog,base);
+      if(key=='Profile')return _selectedProfileEdit(id,catalog,base);
       return {...base,key:id,if(key=='Dither')'PC-98':0};
     }
     final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,
