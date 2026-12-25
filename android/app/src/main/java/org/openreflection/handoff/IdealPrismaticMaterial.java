@@ -40,11 +40,19 @@ final class IdealPrismaticMaterial {
     &&100L*cyan<=25L*n&&100L*green<=5L*n&&100L*gold<=5L*n&&100L*skin<=12L*n&&100L*red<=6L*n&&100L*texture>=15L*n)return 2;
   // Muted cool reflective material with neutral highlights and low warm chroma.
   // Broad source color/texture family: not specific to an image or object.
-  return n>0&&100L*dark>=2L*n&&100L*dark<=25L*n&&100L*bright>=20L*n&&100L*bright<=55L*n
+  if(n>0&&100L*dark>=2L*n&&100L*dark<=25L*n&&100L*bright>=20L*n&&100L*bright<=55L*n
     &&100L*muted>=45L*n&&100L*muted<=85L*n&&100L*neutralCount>=10L*n
     &&100L*blue>=25L*n&&100L*blue<=60L*n&&100L*violet>=8L*n&&100L*violet<=35L*n
     &&100L*cyan<=25L*n&&100L*skin<=15L*n&&100L*green<=5L*n&&100L*red<=6L*n&&100L*gold<=8L*n
-    &&100L*flat>=20L*n&&100L*texture>=15L*n?3:0;
+    &&100L*flat>=20L*n&&100L*texture>=15L*n)return 3;
+  // Low-key complementary illumination: violet and blue coexist with
+  // substantial warm metal/golden skin or vivid rose/red accents.
+  return n>0&&100L*dark>=15L*n&&100L*dark<=42L*n&&100L*deep<20L*n&&100L*bright<=12L*n
+    &&100L*muted>=32L*n&&100L*muted<=65L*n&&100L*skin<=28L*n
+    &&100L*violet>=12L*n&&100L*violet<=30L*n&&100L*blue>=15L*n&&100L*blue<=40L*n
+    &&100L*cyan<=15L*n&&100L*green<=5L*n&&100L*flat>=18L*n&&100L*flat<=55L*n&&100L*texture>=12L*n&&100L*texture<=55L*n
+    &&((100L*gold>=8L*n&&100L*gold<=25L*n&&100L*skin>=8L*n&&100L*red<=12L*n)
+       ||(100L*red>=18L*n&&100L*red<=32L*n&&100L*rose>=22L*n&&100L*rose<=42L*n&&100L*gold<=5L*n))?4:0;
  }
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
  static int lavenderTarget(int t,int c,int[][]pal,float f,float extraRed){
@@ -57,9 +65,9 @@ final class IdealPrismaticMaterial {
     static byte[] raster(int[]pixels,Panel ideal){return raster(pixels,ideal,false);}
     static byte[] raster(int[]pixels,Panel ideal,boolean moon){return raster(pixels,ideal,moon?2:1);}
     static byte[] raster(int[]pixels,Panel ideal,int route){
-        final boolean moon=route==2,reflective=route==3,jitter=moon||reflective;
+        final boolean moon=route==2,reflective=route==3,complementary=route==4,jitter=moon||reflective||complementary;
         int w=FrameTools.width(pixels),h=pixels.length/w;
-        final float pen=75000,whitePen=reflective?100000:moon?115000:110000,neutralStrength=reflective?1.2f:1.4f,skinStrength=.8f,neutralPenalty=3f,greenS=.25f,warmS=.3f,spread=reflective?65:90,compactFloor=reflective?.65f:.9f,roseS=.35f,scarletS=.5f,violetS=moon?.75f:.9f,blueS=reflective?.83f:moon?.85f:.75f,blueGreen=.1f,blueLift=0,violetGuard=.4f,yellowGuard=jitter?900000:500000,darkRedGuard=jitter?150000:100000,greenGuard=jitter?90000:60000,violetRed=moon?.07f:.15f,violetMix=moon?.35f:.5f,blueAttenuation=moon?.3f:.5f;
+        final float pen=75000,whitePen=reflective||complementary?100000:moon?115000:110000,neutralStrength=reflective||complementary?1.2f:1.4f,skinStrength=complementary?.9f:.8f,neutralPenalty=3f,greenS=.25f,warmS=complementary?.6f:.3f,spread=reflective||complementary?65:90,compactFloor=reflective||complementary?.65f:.9f,roseS=.35f,scarletS=.5f,violetS=moon?.75f:.9f,blueS=complementary?.85f:reflective?.83f:moon?.85f:.75f,blueGreen=.1f,blueLift=0,violetGuard=.4f,yellowGuard=jitter?900000:500000,darkRedGuard=complementary?100000:jitter?150000:100000,greenGuard=jitter?90000:60000,violetRed=moon?.07f:.15f,violetMix=moon?.35f:.5f,blueAttenuation=complementary?.55f:moon?.3f:.5f;
         byte[] raw=new byte[pixels.length/2];float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3],pure=jitter?new float[3]:null;
         int[][] palette=new int[6][3];for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
         int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};
@@ -118,12 +126,16 @@ final class IdealPrismaticMaterial {
                 float jit=0;
                 if(jitter){
                     int lg=255;if(x>=rad&&x<w-rad&&y>=rad&&y<h-rad)lg=Math.max(Math.max(Cartoon.distance(c,pixels[i-rad]),Cartoon.distance(c,pixels[i+rad])),Math.max(Cartoon.distance(c,pixels[i-rad*w]),Cartoon.distance(c,pixels[i+rad*w])));
-                    float local=reflective?.15f+(1-.15f)*ramp((30-lg)/26f):.1f+(1-.1f)*ramp((22-lg)/18f);
-                    jit=(reflective?.24f:.32f)*IdealMintGrain.blueNoiseThreshold(x,y)*ramp((20-Math.max(g1,g2))/17f)*ramp((yy-18)/20f)*ramp((246-yy)/30f)*Math.max(.85f,Math.max(hair,.6f*neutral))*local;
+                    float local=complementary?.12f+(1-.12f)*ramp((30-lg)/26f):reflective?.15f+(1-.15f)*ramp((30-lg)/26f):.1f+(1-.1f)*ramp((22-lg)/18f);
+                    jit=(reflective||complementary?.24f:.32f)*IdealMintGrain.blueNoiseThreshold(x,y)*ramp((20-Math.max(g1,g2))/17f)*ramp((yy-18)/20f)*ramp((246-yy)/30f)*Math.max(.85f,Math.max(hair,.6f*neutral))*local;
                 }
+                // In mixed illumination the perturbation follows the source pigment
+                // ray (warm gold, violet, or blue), not an unrelated blue axis.
+                float warmJ=0,violetJ=0;
+                if(complementary){float r0=c>>16&255,g0=c>>8&255,b0=c&255;warmJ=ramp((r0-b0-5)/30f)*ramp((g0-b0+5)/20f);violetJ=.25f*IdealBrightMixed.festivalVioletMask(c);}
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
-                    if(jitter){pure[k]=rgb[k];float axis=yy<110?palette[4][k]-palette[0][k]:palette[1][k]-palette[4][k];rgb[k]=Math.max(0,Math.min(255,rgb[k]+jit*axis));}
+                    if(jitter){pure[k]=rgb[k];float pigment=palette[4][k];if(complementary)pigment+=warmJ*(palette[2][k]-palette[4][k])+violetJ*(palette[3][k]-palette[4][k]);float axis=yy<110?pigment-palette[0][k]:palette[1][k]-pigment;rgb[k]=Math.max(0,Math.min(255,rgb[k]+jit*axis));}
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
                 int ink=IdealTone.protectWhite(protectRain(ideal.choose(key),c,rgb,palette,m,rose,65000f),yy,rgb,palette,16);
@@ -144,6 +156,20 @@ final class IdealPrismaticMaterial {
                     ink=jitter?chosen:IdealTone.protectWhite(chosen,yy,rgb,palette,16);
                 }
                 ink=IdealWarmToneInk.choose(ink,c,rgb,palette,skin);
+                if(complementary&&(ink==4||ink==5)){
+                    // Jointly protect warm shadows from opposing blue/green
+                    // while retaining genuine cooler strands and shadow detail.
+                    float r0=c>>16&255,g0=c>>8&255,b0=c&255;
+                    float wd=ramp((r0-b0-7)/18f)*ramp((g0-b0-1)/12f)*ramp((115-yy)/35f);
+                    if(wd>0){
+                        float best=Float.MAX_VALUE;int chosen=ink;
+                        for(int k=0;k<6;k++){if(k==1&&yy<=68)continue;
+                            float cost=IdealWarmToneInk.distance(rgb,palette[k])+wd*(k==4?40000f:k==5?.6f*40000f:0)+(k==1?100000*ramp((110-yy)/28f):0);
+                            if(cost<best){best=cost;chosen=k;}
+                        }
+                        ink=chosen;
+                    }
+                }
                 if(jitter)for(int k=0;k<3;k++)rgb[k]=pure[k];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float f=Math.min(1,Math.max(compactFloor,Math.max(0.85f*Math.max(Math.max(Math.max(m,deep),rose),.45f*neutral),Math.max(.8f*dark,.6f*gr)))*ramp((spread-Math.max(g1,g2))/Math.max(1,spread-5)));

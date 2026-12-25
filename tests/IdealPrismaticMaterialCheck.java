@@ -42,6 +42,15 @@ final class IdealPrismaticMaterialCheck{
    if(negative)c=Ultra.rgb(Quality.luma(c),Quality.luma(c),Quality.luma(c));p[y*w+x]=c;
   }return p;
  }
+ private static final int[] COMPLEMENTARY={0xff25252c,0xff30313a,0xff353034,0xff2b324c,0xff283149,0xff2a334b,0xff785d91,0xff785f84,0xff8969a4,0xff655078,0xff53608b,0xff5f668e,0xffb99c66,0xffb89a80,0xffd1ac7e,0xffd9bba5,0xffe0d8ca,0xff99958e,0xff79777e,0xff987f78};
+ private static int[] complementary(int w,boolean horizontal,boolean negative){
+  int h=w*4/3,s=Math.max(1,Math.round(w*4/1200f));int[]p=new int[w*h];
+  for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+   int c=COMPLEMENTARY[horizontal?y*COMPLEMENTARY.length/h:x*COMPLEMENTARY.length/w],d=(horizontal?x<w*3/5:y<h*3/5)?0:(x/s+y/s)%2==0?16:-16;
+   c=Ultra.rgb(Render.clip((c>>16&255)+d),Render.clip((c>>8&255)+d),Render.clip((c&255)+d));
+   if(negative)c=Ultra.rgb(Quality.luma(c),Quality.luma(c),Quality.luma(c));p[y*w+x]=c;
+  }return p;
+ }
  public static void main(String[]args){
   Panel ideal=Skipper.ideal();int slot=SpectraLooks.slot(Skipper.IDEAL);Panel[]tables=new Panel[slot+1];tables[slot]=ideal;
   for(int w:new int[]{120,300,600,1200}){
@@ -74,6 +83,15 @@ final class IdealPrismaticMaterialCheck{
     require(Arrays.equals(rm,IdealPrismaticMaterial.raster(room.clone(),ideal.prepareForRaster(room.length),3)),"reflective determinism");
     int blueRoom=0,paperRoom=0;for(int i=0;i<room.length;i++){int inkRoom=Vision.ink(rm,i);require(inkRoom>=0&&inkRoom<6,"six inks");if(inkRoom==4)blueRoom++;if(inkRoom==1&&Quality.luma(room[i])>185)paperRoom++;if(inkRoom==1&&Quality.luma(room[i])<=68)throw new AssertionError("reflective shadow white");}
     require(blueRoom>0&&paperRoom>0,"reflective blue and real glints");
+
+    int[] clash=complementary(w,horizontal,false);
+    require(IdealPrismaticMaterial.route(clash,w,h)==4,"complementary warm/cool illumination "+w);
+    require(IdealPrismaticMaterial.route(complementary(w,horizontal,true),w,h)==0,"gray light control");
+    byte[] cm=IdealPrismaticMaterial.raster(clash.clone(),ideal.prepareForRaster(clash.length),4);
+    require(Arrays.equals(cm,l.renderColor(clash.clone(),tables,Studio.PAPER)),"complementary dispatch");
+    require(Arrays.equals(cm,IdealPrismaticMaterial.raster(clash.clone(),ideal.prepareForRaster(clash.length),4)),"complementary determinism");
+    int goldClash=0,blueClash=0;for(int i=0;i<clash.length;i++){int k=Vision.ink(cm,i);require(k>=0&&k<6,"six inks");if(k==2)goldClash++;if(k==4)blueClash++;if(k==1&&Quality.luma(clash[i])<=68)throw new AssertionError("complementary shadow white");}
+    require(goldClash>0&&blueClash>0,"retain warm gold and blue");
 
    }
 
