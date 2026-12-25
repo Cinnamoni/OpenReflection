@@ -1136,8 +1136,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }finally{if(mounted)setState(()=>comparingInk=false);}
   }
   Future<void> mixer()async{
-    final id=project;
-    final result=await openPage<Map<String,num>>(context,_Mixer({...values}));
+    final id=project,ticket=generation;
+    _MixerRevision? current()=>mounted&&editing&&ready&&project==id?
+      (generation:generation,settings:{...values}):null;
+    final result=await openPage<Map<String,num>>(context,_Mixer({...values},ticket,current));
     // Auto may finish behind Mixer. Apply only the user's mixer deltas to
     // the current edit, and never return them to a different photo.
     if(!mounted||!editing||project!=id||result==null)return;
