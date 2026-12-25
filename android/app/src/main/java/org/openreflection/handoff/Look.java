@@ -229,6 +229,10 @@ class Look {
      final Panel duskMap=map;
      return IdealYellowFeedback.select(pixels,p->renderColor(p,panels,paper,true),p->IdealTexturedDusk.raster(p,duskMap));
     }
+    if(!skipGuardedTrial&&IdealWarmDusk.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+     final Panel warmMap=map;
+     return IdealWarmDusk.select(pixels,p->renderColor(p,panels,paper,true),p->IdealWarmDusk.raster(p,warmMap));
+    }
     int tailored=IdealTailoredNeutral.route(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels));
     if(tailored>0)return IdealTailoredNeutral.raster(pixels,map,tailored);
     if(IdealGoldenStone.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealGoldenStone.raster(pixels,map);
