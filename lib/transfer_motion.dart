@@ -610,12 +610,14 @@ class _ReviewState extends State<Review>
                   Text(tr('Final render ready'),
                       style: Theme.of(context).textTheme.titleMedium),
             ));
-    // Only fade in the new compact status; never crossfade overlapping text,
-    // move the artwork, or animate the layout itself.
-    // Connection steps share the same guide. Keep it visible through NFC,
-    // scan and connection changes; the instruction text updates immediately.
-    return _OperationFade(key: ValueKey(connection?'connection':phase), animate: animate,
-        child: content);
+    // Fade in the status once per attempt, not on each native phase change.
+    // After the entrance the confirmed instructions, progress and result stay
+    // visible; the connection guide and acceptance check animate independently.
+    // A terminal reply is readable immediately even after a very quick attempt.
+    final terminal=phase==TransferPhase.accepted||phase==TransferPhase.failed||
+      phase==TransferPhase.stopped;
+    return _OperationFade(key: ValueKey(attempted?'transfer-attempt-$attempt':'transfer-preview'),
+        animate: animate&&!terminal,child: content);
   }
 
   Widget transferAction() {
