@@ -74,12 +74,14 @@ class _AuditionState extends State<_Audition>{
     bridge.invokeMethod<void>('closeOptions');
     super.dispose();
   }
-  @override Widget build(BuildContext context)=>Scaffold(
+  @override Widget build(BuildContext context){
+    final displayedId=selected,displayedPreview=mainPreview;
+    return Scaffold(
     appBar:AppBar(title:Text(tr('Try options live')),actions:[
       IconButton(tooltip:tr('Full catalogue'),onPressed:openingCatalogue?null:catalogue,icon:const Icon(Icons.grid_view_outlined))]),
     body:SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<_ProofFrame?>(
-        key:ValueKey(selected),future:mainPreview,builder:(_,result){
+        key:ValueKey(displayedId),future:displayedPreview,builder:(_,result){
           final bytes=result.data;
           if(bytes==null||result.connectionState!=ConnectionState.done)return Center(child:result.connectionState==ConnectionState.done?
             TextButton.icon(onPressed:()=>setState((){mainPreview=selectedPreview(selected);}),
@@ -87,7 +89,7 @@ class _AuditionState extends State<_Audition>{
           return InteractiveViewer(transformationController:view,maxScale:8,
             child:bytes.image(fit:BoxFit.contain));
         })))),
-      Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(name(selected),
+      Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(name(displayedId),
         maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,
         style:Theme.of(context).textTheme.titleMedium)),
       SizedBox(height:math.min(148,MediaQuery.sizeOf(context).height*.21),child:ListView.separated(
@@ -111,9 +113,16 @@ class _AuditionState extends State<_Audition>{
       Row(children:[
         Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))),
         const SizedBox(width:8),
-        Expanded(child:FutureBuilder<_ProofFrame?>(future:mainPreview,builder:(_,result)=>FilledButton(
-          onPressed:!openingCatalogue&&result.connectionState==ConnectionState.done&&result.data!=null?()=>Navigator.pop(context,selected):null,
+        Expanded(child:FutureBuilder<_ProofFrame?>(future:displayedPreview,builder:(_,result)=>FilledButton(
+          onPressed:!openingCatalogue&&result.connectionState==ConnectionState.done&&result.data!=null?(){
+            // An enabled action may still be painted when the next option
+            // is selected or the full catalogue starts opening.
+            if(!mounted||openingCatalogue||selected!=displayedId||
+                !identical(mainPreview,displayedPreview)||ModalRoute.isCurrentOf(context)!=true)return;
+            Navigator.pop(context,displayedId);
+          }:null,
           child:Text(tr('Apply'))))),
       ]),
     ]))));
+  }
 }
