@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
+import 'support/focused_auto.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async { await app.loadLanguagePacks(); });
 
-  for(final action in ['Use A','Use B','Swap and edit A','Back'])testWidgets('A/B $action rejects superseded proof with feedback', (tester) async {
+  for(final action in ['Use A','Use B','Swap and edit A','Back'])testWidgets('A/B $action uses the verified Auto result', (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -61,30 +62,48 @@ void main(){
     await tester.pump();await tester.pump(const Duration(milliseconds:50));
     expect(held,1);
     final comparison=find.widgetWithText(AppBar,'Compare');
-    final compare=find.text('A/B');
-    await tester.ensureVisible(compare);await tester.tap(compare);
-    await tester.pump();await tester.pump(const Duration(milliseconds:450));
-    expect(comparison,findsOneWidget);
+    expectAutoFocused(tester);
+    expect(comparison,findsNothing);
+    expect(find.text('A/B'),findsNothing);
     gate.complete(<num>[60,.5,100]);
-    await tester.pumpAndSettle();
+    await closeAutoSuggestions(tester);
     expect(last['Profile'],1);
     expect(last['Brightness'],8);
     expect(last['Color'],0);
     final winner=Map.of(last),count=renders;
+    expect(find.text('Clear A'),findsOneWidget);
+    final compare=find.text('A/B');
+    Future<void> openComparison()async{
+      await tester.ensureVisible(compare);await tester.tap(compare);await tester.pumpAndSettle();
+      expect(comparison,findsOneWidget);
+    }
+    await openComparison();
     if(action=='Back'){await tester.binding.handlePopRoute();}
     else{await tester.tap(find.text(action));}
     await tester.pumpAndSettle();
     expect(comparison,findsNothing);
-    expect(last,winner);expect(renders,count);
-    expect(find.text('Clear A'),findsOneWidget);
-    expect(find.text('The photo changed. Choose an option again.'),action=='Back'?findsNothing:findsOneWidget);
-    await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
-    await tester.ensureVisible(compare);await tester.tap(compare);await tester.pumpAndSettle();
-    expect(comparison,findsOneWidget);
-    await tester.tap(find.text('Use A'));await tester.pumpAndSettle();
-    expect(last,before);expect(renders,count+1);
-    expect(find.text('Pin A'),findsOneWidget);
-    expect(comparison,findsNothing);
+    expect(find.text('The photo changed. Choose an option again.'),findsNothing);
+    if(action=='Use B'){
+      expect(last,winner);expect(renders,count);
+      expect(find.text('Pin A'),findsOneWidget);
+    }else if(action=='Back'){
+      expect(last,winner);expect(renders,count);
+      expect(find.text('Clear A'),findsOneWidget);
+      await openComparison();
+      await tester.tap(find.text('Use A'));await tester.pumpAndSettle();
+      expect(last,before);expect(renders,count+1);
+      expect(find.text('Pin A'),findsOneWidget);
+    }else if(action=='Swap and edit A'){
+      expect(last,before);expect(renders,count+1);
+      expect(find.text('Clear A'),findsOneWidget);
+      await openComparison();
+      await tester.tap(find.text('Use A'));await tester.pumpAndSettle();
+      expect(last,winner);expect(renders,count+2);
+      expect(find.text('Pin A'),findsOneWidget);
+    }else{
+      expect(last,before);expect(renders,count+1);
+      expect(find.text('Pin A'),findsOneWidget);
+    }
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
