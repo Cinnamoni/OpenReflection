@@ -194,7 +194,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         divisions:range[1]-range.first,value:value.clamp(range.first,range[1]).toDouble(),
         semanticFormatterCallback:(v)=>'$label ${format(v.round())}',
         onChanged:(v){
-          final next=v.round();if(next==editor.values[key])return;
+          final next=v.round();if(editor.autoLocked||next==editor.values[key])return;
           if(!editor.dragging)editor.beginDrag(false);
           editor.setState(()=>editor.values[key]=next);
           editor.draft(editor.interactiveWidth);refresh();
