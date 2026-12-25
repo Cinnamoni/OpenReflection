@@ -46,6 +46,8 @@ class _ProofPair extends StatefulWidget{
 }
 
 class _ProofPairState extends State<_ProofPair>{
+  final controlsScroll=ScrollController();
+  @override void dispose(){controlsScroll.dispose();super.dispose();}
   double split=.5,zoom=1,start=1;
   Offset pan=Offset.zero,anchor=Offset.zero,tap=Offset.zero;
   Widget view(_ProofFrame frame)=>Transform.translate(offset:pan,child:Transform.scale(
@@ -54,8 +56,10 @@ class _ProofPairState extends State<_ProofPair>{
     appBar:AppBar(title:Text(tr('Compare')),actions:[
       IconButton(tooltip:tr('Reset zoom'),onPressed:()=>setState((){pan=Offset.zero;zoom=1;split=.5;}),
         icon:const Icon(Icons.zoom_out_map))]),
-    body:SafeArea(child:Column(children:[
-      if(widget.header!=null)widget.header!,
+    body:SafeArea(child:LayoutBuilder(builder:(context,box)=>Column(children:[
+      if(widget.header!=null)ConstrainedBox(
+        constraints:BoxConstraints(maxHeight:box.maxHeight*.30),
+        child:SingleChildScrollView(primary:false,child:widget.header!)),
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
         final centre=Offset(box.maxWidth/2,box.maxHeight/2);
         final native=1200/(box.maxWidth*MediaQuery.devicePixelRatioOf(context));
@@ -93,20 +97,26 @@ class _ProofPairState extends State<_ProofPair>{
               ]))),
         ]));
       })))),
-      Padding(padding:const EdgeInsets.symmetric(vertical:8),
-        child:Text(tr('Drag to compare · Pinch to zoom · Double-tap for 1:1'),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
-      if(widget.details!=null)widget.details!,
-      Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Row(children:[
-        for(int i=0;i<2;i++)Expanded(child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
-          if(widget.showLabels)...[Text(i==0?widget.first:widget.second,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center),
-          const SizedBox(height:6)],
-          SizedBox(width:double.infinity,child:FilledButton.tonal(
-            onPressed:!widget.selectionEnabled?null:()=>widget.onSelect!=null?widget.onSelect!(i):Navigator.pop(context,i),child:Text(tr(i==0?'Use A':'Use B')))),
-        ]))),
-      ])),
-      if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const Icon(Icons.swap_horiz),
-        label:Text(tr('Swap and edit A'))),
-    ])));
+      // Keep the artwork visible when large text or split-screen makes the
+      // controls taller than the viewport. Scroll the controls independently
+      // and start at the actions, so the user can always finish the comparison.
+      ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*(widget.header==null ? .65 : .45)),
+        child:Scrollbar(controller:controlsScroll,child:SingleChildScrollView(controller:controlsScroll,reverse:true,child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Padding(padding:const EdgeInsets.symmetric(vertical:8),
+            child:Text(tr('Drag to compare · Pinch to zoom · Double-tap for 1:1'),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
+          if(widget.details!=null)widget.details!,
+          Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Row(children:[
+            for(int i=0;i<2;i++)Expanded(child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
+              if(widget.showLabels)...[Text(i==0?widget.first:widget.second,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center),
+              const SizedBox(height:6)],
+              SizedBox(width:double.infinity,child:FilledButton.tonal(
+                onPressed:!widget.selectionEnabled?null:()=>widget.onSelect!=null?widget.onSelect!(i):Navigator.pop(context,i),child:Text(tr(i==0?'Use A':'Use B')))),
+            ]))),
+          ])),
+          if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const Icon(Icons.swap_horiz),
+            label:Text(tr('Swap and edit A'))),
+      ])))),
+    ]))));
 }
 
 class _Mixer extends StatefulWidget{
