@@ -967,7 +967,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // An encoder failure can return an empty PNG. Never cache it as a
       // usable preview: the next attempt must ask the renderer again.
       if(mounted&&id==generation&&ready&&bytes!=null&&bytes.isNotEmpty)return savedSnapshot=bytes;
-    }catch(e){error(e);}
+    }catch(_){
+      // The requesting route owns the error, after checking that its edit
+      // and navigation are still current. An obsolete snapshot must not
+      // display a native exception over whatever the user opened next.
+    }
     return null;
   }
   Future<void> sendDirect()async{
