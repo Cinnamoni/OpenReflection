@@ -159,10 +159,9 @@ extension _EditorDrawer on _StudioState {
               if(mounted&&autoVisualFinishing)setState(()=>autoVisualFinishing=false);
             }):null)))))),
         if(failed)TextButton(onPressed:retryEditorPreview,child:Text(tr('Retry preview'))),
-        SizedBox(height:6,child:analysing?Center(child:_OperationFade(
-          key:ValueKey('auto-progress-$autoRun'),animate:motion.animate,
+        SizedBox(height:6,child:analysing?Center(key:ValueKey('auto-progress-$autoRun'),
           child:motion.bar(key:const ValueKey('auto-progress'),label:tr('Auto progress'),
-            value:autoWidth==0?tr('Analysing colours'):'$autoProgressPercent%'))):
+            value:autoWidth==0?tr('Analysing colours'):'$autoProgressPercent%')):
           busy||picking?LinearProgressIndicator(value:_motionEnabled(ctx)&&!economy?null:0.0,semanticsLabel:tr('Rendering preview')):null),
       ])),
       Align(alignment:Alignment.bottomCenter,child:AnimatedContainer(
