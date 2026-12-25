@@ -126,8 +126,17 @@ class _LabState extends State<_Lab>{
 
 extension _Inspection on _StudioState{
   Future<void> laboratory()async{
-    final result=await openPage<_Edit>(context,_Lab({...values},catalog));
-    if(mounted&&result!=null)change({...result,'paper':values['paper']!});
+    final ticket=generation,id=project;
+    final result=await openPage<_Edit>(context,_Lab({...values},catalog),waitForExit:true);
+    if(!mounted||!editing||project!=id||result==null||ModalRoute.isCurrentOf(context)!=true)return;
+    // Lab panels are complete render recipes from the opening edit. Auto
+    // may finish while Lab is open; applying an obsolete panel would
+    // overwrite its result with settings the user did not see updated.
+    if(ticket!=generation){
+      notice(context,tr('The photo changed. Choose an option again.'));
+      return;
+    }
+    change({...result,'paper':values['paper']!});
   }
   Future<void> report()async{
     if(!ready||!editing||openingReport)return;
