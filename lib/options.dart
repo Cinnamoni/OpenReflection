@@ -189,14 +189,18 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       final pool=width==120?widget.shared:null;
       final key=pool==null?'':jsonEncode(args);
       final hit=pool?[key];
-      if(hit!=null)return hit;
+      if(hit!=null&&hit.isNotEmpty)return hit;
+      if(hit!=null)pool?.remove(key);
       final bytes=await bridge.invokeMethod<Uint8List>('optionPreview',args);
-      if(mounted&&pool!=null&&bytes!=null){
+      // A failed encoder may reply with empty bytes. Never hand those to
+      // Image.memory or poison the reusable catalogue thumbnail cache.
+      if(bytes==null||bytes.isEmpty)return null;
+      if(mounted&&pool!=null){
         if(pool.length>=64)pool.remove(pool.keys.first);
         pool[key]=bytes;
       }
       return bytes;
-    }on PlatformException{return null;}
+    }catch(_){return null;}
   }
   Future<void> pump()async{
     if(running||inspecting||!mounted)return;
@@ -217,34 +221,38 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     if(inspecting)return;
     inspecting=true;
     FocusScope.of(context).unfocus();
-    final image=request(id,600);
-    final apply=await showDialog<bool>(context:context,builder:(ctx)=>Dialog(
-      insetPadding:const EdgeInsets.symmetric(horizontal:14,vertical:30),
-      backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
-        child:Column(mainAxisSize:MainAxisSize.min,children:[
-          Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
-          if(note(id).isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(
-            note(id),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
-          const SizedBox(height:12),
-          Flexible(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<Uint8List?>(
-            future:image,builder:(_,snapshot){
-              final bytes=snapshot.data??cache[id];
-              if(bytes==null&&snapshot.connectionState==ConnectionState.done){
-                return Center(child:Text(tr('Preview unavailable')));
-              }
-              return Stack(fit:StackFit.expand,children:[
-                if(bytes!=null)InteractiveViewer(maxScale:8,child:Image.memory(bytes,
-                  fit:BoxFit.fill,filterQuality:FilterQuality.none,gaplessPlayback:true)),
-                if(snapshot.connectionState!=ConnectionState.done)
-                  const Center(child:CircularProgressIndicator()),
-              ]);
-            }))),
-          const SizedBox(height:14),
-          Row(children:[
-            Expanded(child:TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Back')))),
-            Expanded(child:FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply')))),
-          ]),
-        ]))));
+    var image=request(id,600);
+    final apply=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(
+      builder:(_,update)=>FutureBuilder<Uint8List?>(future:image,builder:(_,snapshot){
+        final loading=snapshot.connectionState!=ConnectionState.done;
+        final valid=!loading&&snapshot.data?.isNotEmpty==true;
+        final bytes=valid?snapshot.data:loading?cache[id]:null;
+        return Dialog(
+          insetPadding:const EdgeInsets.symmetric(horizontal:14,vertical:30),
+          backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
+            child:Column(mainAxisSize:MainAxisSize.min,children:[
+              Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
+              if(note(id).isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(
+                note(id),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
+              const SizedBox(height:12),
+              Flexible(child:AspectRatio(aspectRatio:.75,child:
+                !loading&&!valid?Center(child:TextButton.icon(
+                  onPressed:()=>update((){image=request(id,600);}),
+                  icon:const Icon(Icons.refresh),label:Text(tr('Retry preview')))):
+                Stack(fit:StackFit.expand,children:[
+                  if(bytes!=null)InteractiveViewer(maxScale:8,child:Image.memory(bytes,
+                    fit:BoxFit.fill,filterQuality:FilterQuality.none,gaplessPlayback:true)),
+                  if(loading)const Center(child:CircularProgressIndicator()),
+                ]))),
+              const SizedBox(height:14),
+              Row(children:[
+                Expanded(child:TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Back')))),
+                // A plain catalogue tap can select by name; an enlarged
+                // proof must actually finish before it may be applied.
+                Expanded(child:FilledButton(onPressed:valid?()=>Navigator.pop(ctx,true):null,child:Text(tr('Apply')))),
+              ]),
+            ])));
+      })));
     inspecting=false;
     if(!mounted)return;
     if(apply==true){widget.onInspectedSelection?.call();Navigator.pop(context,id);}else{pump();}
