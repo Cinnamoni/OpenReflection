@@ -785,8 +785,7 @@ class _GalleryTransferStage extends StatelessWidget {
       this.caption = 'Final frame preview'});
 
   static const bezel = 7.0;
-  Widget frame(BuildContext context) => Column(children: [
-        Center(
+  Widget hardwareBadge(BuildContext context) => Center(
             child: DecoratedBox(
                 decoration: BoxDecoration(
                     color: surface,
@@ -803,8 +802,17 @@ class _GalleryTransferStage extends StatelessWidget {
                               hardware == 'other' ? tr('Other') : _frames[hardware] ?? tr('Reflection Frame'),
                               style: Theme.of(context).textTheme.bodySmall,
                               textAlign: TextAlign.center)),
-                    ])))),
-        const SizedBox(height: 12),
+                    ]))));
+
+  Widget artworkCaption(BuildContext context) => Text(tr(caption),
+      style: Theme.of(context).textTheme.bodySmall,
+      textAlign: TextAlign.center);
+
+  Widget frame(BuildContext context, {bool compact = false}) => Column(children: [
+        if (!compact) ...[
+          hardwareBadge(context),
+          const SizedBox(height: 12),
+        ],
         Expanded(
             child: _OperationRoom(active: spotlight, animate: animateSpotlight,
               child: Center(
@@ -829,28 +837,61 @@ class _GalleryTransferStage extends StatelessWidget {
                                     child: artwork)))),
                       if (frameLight != null) frameLight!,
                     ]))))),
-        const SizedBox(height: 8),
-        Text(tr(caption),
-            style: Theme.of(context).textTheme.bodySmall,
-            textAlign: TextAlign.center),
+        if (!compact) ...[
+          const SizedBox(height: 8),
+          artworkCaption(context),
+        ],
       ]);
 
-  Widget dock(BuildContext context) => Container(
+  BoxDecoration get dockDecoration => BoxDecoration(
+      color: surface,
+      borderRadius: const BorderRadius.all(Radius.circular(24)),
+      border: Border.all(color: _hairline));
+
+  Widget details(BuildContext context, bool compact) => compact
+      ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          content,
+          const SizedBox(height: 8),
+          artworkCaption(context),
+          const SizedBox(height: 8),
+          hardwareBadge(context),
+        ])
+      : content;
+
+  Widget dock(BuildContext context, {bool compact = false}) => Container(
       key: const ValueKey('gallery-transfer-dock'),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-          color: surface,
-          borderRadius: const BorderRadius.all(Radius.circular(24)),
-          border: Border.all(color: _hairline)),
+      decoration: dockDecoration,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
             child: Align(
                 alignment: Alignment.topCenter,
                 child: SingleChildScrollView(
-                    child: SizedBox(width: double.infinity, child: content)))),
+                    child: SizedBox(width: double.infinity,
+                        child: details(context, compact))))),
         const SizedBox(height: 8),
         action,
       ]));
+
+  // In a short, narrow viewport even the action can wrap to several lines
+  // at large text sizes. Give the remaining space to a single scroll view
+  // so both the artwork and all details can be reached, and keep Send fixed.
+  Widget compactStage(BuildContext context, double frameHeight) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(child: SingleChildScrollView(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            SizedBox(height: math.max(100.0, frameHeight),
+                child: frame(context, compact: true)),
+            const SizedBox(height: 8),
+            Container(padding: const EdgeInsets.all(12),
+                decoration: dockDecoration, child: details(context, true)),
+          ],
+        ))),
+        const SizedBox(height: 8),
+        Container(key: const ValueKey('gallery-transfer-dock'),
+            padding: const EdgeInsets.all(12),
+            decoration: dockDecoration, child: action),
+      ]);
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -858,18 +899,22 @@ class _GalleryTransferStage extends StatelessWidget {
       child: LayoutBuilder(builder: (_, box) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         final wide = box.maxWidth >= 580 && box.maxWidth > box.maxHeight;
-        if (wide) {
-          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Expanded(child: frame(context)),
-            const SizedBox(width: 16),
-            SizedBox(
-                width: math.min(box.maxWidth * .48, 380), child: dock(context)),
-          ]);
-        }
         // Fixed across stages, adaptive to the viewport and accessibility
-        // text size. On small screens the status scrolls, not the action.
+        // text size. In a short window the artwork's metadata must scroll
+        // with the other details, rather than consume the image's space.
         final height = math.min(
             200.0 + math.max(0.0, scale - 1) * 90, box.maxHeight * .57);
+        final frameHeight = wide ? box.maxHeight : box.maxHeight - height - 12;
+        final compact = frameHeight < 104 + scale * 100;
+        if (wide) {
+          return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Expanded(child: frame(context, compact: compact)),
+            const SizedBox(width: 16),
+            SizedBox(width: math.min(box.maxWidth * .48, 380),
+                child: dock(context, compact: compact)),
+          ]);
+        }
+        if (compact) return compactStage(context, frameHeight);
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
