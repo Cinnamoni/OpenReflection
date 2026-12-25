@@ -119,7 +119,7 @@ class _NeonGeometry {
     size = next;
     style = nextStyle;
     final rect = (Offset.zero & next).deflate(NeonFramePainter.spill);
-    path = Path()..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(12)));
+    path = Path()..addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(NeonFramePainter.cornerRadius)));
     metric = path.computeMetrics().first;
     glow = LinearGradient(
       begin: Alignment.topLeft, end: Alignment.bottomRight,
@@ -137,6 +137,8 @@ class _NeonGeometry {
 
 class NeonFramePainter extends CustomPainter {
   static const spill = 18.0;
+  // The on-screen artwork and the perimeter light share this geometry.
+  static const cornerRadius = 12.0;
   static const duration = Duration(milliseconds: 1050);
   static const _lapMicros = 3200000;
   final ValueNotifier<Duration> _clock;

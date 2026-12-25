@@ -308,8 +308,12 @@ void main(){
     expect(painter().waitingForTap,isFalse);
     expect(painter().showsTrail,isTrue);
     expect(painter().glow,0);
+    final roundedArt=find.byWidgetPredicate((w)=>w is ClipRRect&&
+      w.borderRadius==BorderRadius.circular(app.NeonFramePainter.cornerRadius)&&w.clipBehavior==Clip.antiAlias);
     void expectPanelClear(){
       final frame=tester.getRect(find.byType(Texture).first);
+      expect(find.ancestor(of:find.byType(Texture).first,matching:roundedArt),findsOneWidget);
+      expect(find.ancestor(of:lightPaint,matching:roundedArt),findsNothing,reason:'Glow must not be clipped with the artwork');
       expect(frame.height,greaterThan(90));
       expect(frame.bottom,lessThanOrEqualTo(tester.getTopLeft(panel).dy));
       expect(find.ancestor(of:lightPaint,matching:pane),findsOneWidget);
@@ -357,6 +361,7 @@ void main(){
     expect(light,findsOneWidget);
     expect(tester.widget<app.NeonFrame>(light).complete,isTrue);
     expect(painter().glow,greaterThan(0));
+    expectPanelClear();
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds:15));
     expect(find.text('Compare'),findsOneWidget);
