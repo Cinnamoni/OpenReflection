@@ -651,6 +651,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final choices=[for(final rank in best)candidates[rank.id]];
       final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels);
       change(choices.first);
+      results.undoRecorded=!mapEquals(originalSettings,values);
       autoResults=results;autoCompletedRun=run;folded=false;
       autoVisualFinishing=_operationArtworkEnabled(context);
     }catch(e){
