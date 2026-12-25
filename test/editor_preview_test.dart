@@ -322,8 +322,11 @@ void main(){
     }
     expectPanelClear();
     final phase=painter().phase;
-    await tester.drag(handle,const Offset(0,130));
+    expect(handle,findsNothing,reason:'The focused Auto screen locks the drawer');
+    expect(find.text('Reset section'),findsNothing);
+    final lockedPanel=tester.getRect(panel);
     await tester.pump(const Duration(milliseconds:50));
+    expect(tester.getRect(panel),lockedPanel);
     expectPanelClear();
     expect(tester.state(light),same(animation));
     expect(painter().phase,isNot(phase));
@@ -373,7 +376,6 @@ void main(){
     expect(last['fill'],1);
     expect(last['Color'],0);
     expect(last['Brightness'],8);
-    await tap('Compare');
     expect(find.text('Auto suggestions'),findsOneWidget);
     final firstPass=scored.where((m)=>m['previewWidth']==150);
     final middlePass=scored.where((m)=>m['previewWidth']==300);
