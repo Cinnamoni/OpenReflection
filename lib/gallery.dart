@@ -256,24 +256,37 @@ class _GalleryPreview extends StatefulWidget{
   @override State<_GalleryPreview> createState()=>_GalleryPreviewState();
 }
 class _GalleryPreviewState extends State<_GalleryPreview>{
-  bool controls=true;
+  bool controls=true,focusHighlight=false;
   final transform=TransformationController();
+  void toggleControls()=>setState(()=>controls=!controls);
   @override void dispose(){transform.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.black,
     body:Stack(fit:StackFit.expand,children:[
-      GestureDetector(onTap:()=>setState(()=>controls=!controls),
-        child:InteractiveViewer(transformationController:transform,maxScale:10,
-          child:Center(child:AspectRatio(aspectRatio:.75,child:widget.image.image())))),
-      SafeArea(child:Align(alignment:Alignment.topCenter,child:IgnorePointer(ignoring:!controls,
-        child:AnimatedOpacity(opacity:controls?1:0,duration:_motion(context,160),
-          child:Padding(padding:const EdgeInsets.all(12),child:Row(
-            mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-              IconButton.filled(tooltip:tr('Close'),style:IconButton.styleFrom(backgroundColor:Colors.black87,
-                foregroundColor:Colors.white),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_outlined)),
-              IconButton.filled(tooltip:tr('Reset zoom'),style:IconButton.styleFrom(backgroundColor:Colors.black87,
-                foregroundColor:Colors.white),onPressed:()=>transform.value=Matrix4.identity(),
-                icon:const Icon(Icons.fit_screen_outlined)),
-            ])))))),
+      Semantics(container:true,button:true,label:tr(controls?'Hide controls':'Show controls'),
+        onTap:toggleControls,child:FocusableActionDetector(
+          onShowFocusHighlight:(visible)=>setState(()=>focusHighlight=visible),
+          shortcuts:const {
+            SingleActivator(LogicalKeyboardKey.enter):ActivateIntent(),
+            SingleActivator(LogicalKeyboardKey.space):ActivateIntent(),
+          },
+          actions:{ActivateIntent:CallbackAction<ActivateIntent>(onInvoke:(_){toggleControls();return null;})},
+          child:DecoratedBox(position:DecorationPosition.foreground,
+            decoration:BoxDecoration(border:Border.all(width:2,
+              color:focusHighlight?Colors.white:Colors.transparent)),
+            child:GestureDetector(onTap:toggleControls,excludeFromSemantics:true,
+              child:InteractiveViewer(transformationController:transform,maxScale:10,
+                child:Center(child:AspectRatio(aspectRatio:.75,child:widget.image.image()))))))),
+      SafeArea(child:Align(alignment:Alignment.topCenter,child:ExcludeFocus(excluding:!controls,
+        child:ExcludeSemantics(excluding:!controls,child:IgnorePointer(ignoring:!controls,
+          child:AnimatedOpacity(opacity:controls?1:0,duration:_motion(context,160),
+            child:Padding(padding:const EdgeInsets.all(12),child:Row(
+              mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+                IconButton.filled(tooltip:tr('Close'),style:IconButton.styleFrom(backgroundColor:Colors.black87,
+                  foregroundColor:Colors.white),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_outlined)),
+                IconButton.filled(tooltip:tr('Reset zoom'),style:IconButton.styleFrom(backgroundColor:Colors.black87,
+                  foregroundColor:Colors.white),onPressed:()=>transform.value=Matrix4.identity(),
+                  icon:const Icon(Icons.fit_screen_outlined)),
+              ])))))))),
     ]));
 }
 
