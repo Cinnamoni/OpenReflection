@@ -43,14 +43,21 @@ class _ColourComparisonState extends State<ColourComparison>{
     Row(children:[selector(true),const SizedBox(width:8),selector(false)]),
     if(loading)const Padding(padding:EdgeInsets.only(top:6),child:LinearProgressIndicator()),
   ]));
-  @override Widget build(BuildContext context)=>FutureBuilder<List<_ProofFrame?>>(
-    future:pair,builder:(ctx,snapshot){
+  @override Widget build(BuildContext context){
+    final displayedPair=pair,first=a,second=b;
+    return FutureBuilder<List<_ProofFrame?>>(
+    future:displayedPair,builder:(ctx,snapshot){
       final frames=snapshot.data;
       final loading=snapshot.connectionState!=ConnectionState.done;
       if(frames!=null&&frames.every((f)=>f!=null)){
-        return _ProofPair.frames(frames[0]!,frames[1]!,catalogDisplayName('Color',widget.names[a]),catalogDisplayName('Color',widget.names[b]),
+        return _ProofPair.frames(frames[0]!,frames[1]!,catalogDisplayName('Color',widget.names[first]),catalogDisplayName('Color',widget.names[second]),
           allowSwap:false,showLabels:false,selectionEnabled:!loading,header:header(loading),
-          onSelect:(i)=>Navigator.pop(context,i==0?a:b));
+          onSelect:(i){
+            // The prior proof stays visible while a replacement loads,
+            // but neither its stale action nor an unfinished pair may commit.
+            if(!mounted||loading||!identical(pair,displayedPair)||ModalRoute.isCurrentOf(context)!=true)return;
+            Navigator.pop(context,i==0?first:second);
+          });
       }
       return Scaffold(appBar:AppBar(title:Text(tr('Compare colours'))),body:SafeArea(child:Column(children:[
         header(loading),Expanded(child:Center(child:loading?const CircularProgressIndicator():
@@ -58,6 +65,7 @@ class _ColourComparisonState extends State<ColourComparison>{
             icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))))),
       ])));
     });
+  }
 }
 
 class ShadowInspector extends StatefulWidget{
