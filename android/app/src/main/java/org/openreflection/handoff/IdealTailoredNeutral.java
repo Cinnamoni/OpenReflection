@@ -5,7 +5,9 @@ import java.util.Arrays;
 /** Muted, neutral-rich layered material and pale formal illustrations.
  * Local paper-neutral spectral mixture and bounded source luma lift
  * reveal grey cloth folds without reinstating dark paper-white dots.
- * Warm/gold accents and cool-tinted strands retain separate targets. */
+ * Warm/gold accents and cool-tinted strands retain separate targets.
+ * The complementary mixed-light route also uses a stronger cool-yellow
+ * constraint, bounded shadow lift and neutral mixture for blue/rose scenes. */
 final class IdealTailoredNeutral {
  private IdealTailoredNeutral(){}
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
@@ -22,6 +24,8 @@ final class IdealTailoredNeutral {
  if(n==0)return 0;
  boolean pale=100L*dark<=5L*n&&100L*deep<=3L*n&&band(bright,n,40,60)&&band(neutral,n,35,60)&&band(muted,n,80,96)&&band(skin,n,8,22)&&band(gold,n,5,15)&&band(red,n,5,18)&&100L*blue<=3L*n&&100L*cyan<=3L*n&&100L*violet<=3L*n&&100L*green<=3L*n;
  if(pale)return 2;
+ boolean complementary=band(dark,n,20,40)&&band(deep,n,8,24)&&band(bright,n,9,32)&&band(neutral,n,3,20)&&band(muted,n,34,62)&&band(skin,n,8,28)&&band(red,n,16,40)&&band(blue,n,5,35)&&band(cyan,n,7,28)&&100L*green<=4L*n&&100L*gold<=30L*n;
+ if(complementary)return 100L*bright>27L*n?4:3;
  boolean formal=band(dark,n,20,45)&&band(deep,n,4,25)&&band(bright,n,12,35)&&band(neutral,n,18,45)&&band(muted,n,58,85)&&band(skin,n,8,30)&&band(gold,n,4,28)&&band(red,n,3,25)&&100L*blue<=10L*n&&100L*cyan<=12L*n&&100L*violet<=18L*n&&100L*green<=5L*n;
  if(!formal)return 0;
  for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){int i=y*w+x,c=p[i],l=Quality.luma(c),gap=Math.max(Math.max(Cartoon.distance(c,p[i-step]),Cartoon.distance(c,p[i+step])),Math.max(Cartoon.distance(c,p[i-step*w]),Cartoon.distance(c,p[i+step*w])));if(gap>25&&l>25&&l<240)texture++;}}
@@ -29,7 +33,8 @@ final class IdealTailoredNeutral {
  }
  static boolean band(int c,int n,int lo,int hi){return 100L*c>=1L*lo*n&&100L*c<=1L*hi*n;}
  static byte[] raster(int[]p,Panel ideal,int route){
- final float goldS=.12f,redPen=130000,yellowPen=400000,warmPen=15000,compact=.85f,jitter=.24f,violetS=0,whitePen=100000,skinPen=20000,greenPen=15000,blueS=1,liftS=10,roseS=.25f,warmS=.1f,neutralS=.9f,neutralLift=route==2?26:32;
+ final boolean mixed=route>=3;
+ final float goldS=mixed?.14f:.12f,redPen=mixed?450000:130000,yellowPen=route==4?700000:route==3?1200000:400000,warmPen=mixed?17000:15000,compact=mixed?.75f:.85f,jitter=mixed?.18f:.24f,violetS=mixed?.2f:0,whitePen=mixed?110000:100000,skinPen=mixed?18000:20000,greenPen=mixed?14000:15000,blueS=1,liftS=route==4?8:route==3?5:10,roseS=mixed?.12f:.25f,warmS=mixed?.12f:.1f,neutralS=mixed?.55f:.9f,neutralLift=mixed?8:route==2?26:32;
  int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3],pure=new float[3];int[][]pal=new int[6][3];for(int k=0;k<6;k++)for(int j=0;j<3;j++)pal[k][j]=ideal.component(k,j);int[]fs=Render.kernels[0],co={1,0,2,-1,1,1,0,1,1};
  final int rad=Math.max(2,Math.round(w*8/1200f)),size=16384,stride=11;
  int[] keys=new int[size],targets=new int[size];boolean[] valid=new boolean[size];float[] values=new float[size*stride];
