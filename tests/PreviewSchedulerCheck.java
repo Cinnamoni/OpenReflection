@@ -10,6 +10,44 @@ public final class PreviewSchedulerCheck {
         try{if(!latch.await(5,TimeUnit.SECONDS))throw new AssertionError("Preview scheduler timed out");}
         catch(InterruptedException e){throw new AssertionError(e);}
     }
+    // Closing a tool while Auto is scoring must not turn valid candidates
+    // into missing scores. Exercise both running/queued jobs deterministically.
+    private static void closeDuringAuto(){
+        PreviewScheduler scheduler=new PreviewScheduler();
+        CountDownLatch started=new CountDownLatch(1),release=new CountDownLatch(1),done=new CountDownLatch(2);
+        AtomicInteger lostScores=new AtomicInteger(),droppedTools=new AtomicInteger();
+        scheduler.submit(PreviewScheduler.SCORE,"auto/batch",stop->{
+            started.countDown();await(release);
+            if(stop.getAsBoolean())lostScores.incrementAndGet();
+            done.countDown();
+        },()->{lostScores.incrementAndGet();done.countDown();});
+        await(started);
+        scheduler.submit(PreviewScheduler.SCORE,null,stop->{
+            if(stop.getAsBoolean())lostScores.incrementAndGet();
+            done.countDown();
+        },()->{lostScores.incrementAndGet();done.countDown();});
+        scheduler.submit(PreviewScheduler.ADJUST,"mixer",stop->{throw new AssertionError("Closed mixer ran");},droppedTools::incrementAndGet);
+        scheduler.submit(PreviewScheduler.TILE,null,stop->{throw new AssertionError("Closed tile ran");},droppedTools::incrementAndGet);
+        scheduler.closeOptions(false);
+        assert droppedTools.get()==2;
+        release.countDown();await(done);
+        if(lostScores.get()!=0){
+            scheduler.close();
+            throw new AssertionError("Tool dismissal lost "+lostScores.get()+" Auto scoring requests");
+        }
+        CountDownLatch started2=new CountDownLatch(1),release2=new CountDownLatch(1),done2=new CountDownLatch(1);
+        scheduler.submit(PreviewScheduler.SCORE,"auto/batch",stop->{
+            started2.countDown();await(release2);
+            if(stop.getAsBoolean())lostScores.incrementAndGet();
+            done2.countDown();
+        },()->{throw new AssertionError("Running score discarded twice");});
+        await(started2);
+        scheduler.submit(PreviewScheduler.SCORE,null,stop->{throw new AssertionError("Cancelled score ran");},lostScores::incrementAndGet);
+        scheduler.closeOptions(true);
+        release2.countDown();await(done2);
+        assert lostScores.get()==2:"Explicit cancellation must stop active and queued scoring";
+        scheduler.close();
+    }
     public static void main(String[] args){
         PreviewScheduler scheduler=new PreviewScheduler();
         List<String> order=Collections.synchronizedList(new ArrayList<>());
@@ -56,6 +94,7 @@ public final class PreviewSchedulerCheck {
         scheduler.close();
         scheduler.submit(PreviewScheduler.PROOF,null,stop->{throw new AssertionError("Closed scheduler ran");},discard);
         assert dropped.get()==4;
+        closeDuringAuto();
         System.out.println("Preview scheduler: priority, supersession, scoped cancellation and shutdown passed");
     }
 }

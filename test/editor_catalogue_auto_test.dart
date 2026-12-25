@@ -8,9 +8,11 @@ void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async { await app.loadLanguagePacks(); });
 
-  for(final inspect in [false,true])testWidgets(inspect?
-      'Stale enlarged catalogue preview asks for a fresh choice':
-      'Catalogue selection applies to the Auto edit completed behind the picker', (tester) async {
+  for(final action in ['select','inspect','dismiss'])testWidgets(switch(action){
+      'inspect'=>'Stale enlarged catalogue preview asks for a fresh choice',
+      'dismiss'=>'Dismissing the catalogue only closes tool previews while Auto is active',
+      _=>'Catalogue selection applies to the Auto edit completed behind the picker',
+    }, (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -18,6 +20,7 @@ void main(){
     final png=onePixelPng();
     final gate=Completer<List<num>>();
     int held=0;
+    final closeRequests=<Object?>[];
     Map last={};
     Map texture()=>{'texture':1200,'width':1200,'resize':'cached','prepared':true,'processing':10,'display':1};
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -34,6 +37,7 @@ void main(){
         case 'pick':return true;
         case 'source':return [77,800,1000];
         case 'optionPreview':return png;
+        case 'closeOptions':closeRequests.add(call.arguments);return null;
         case 'snapshot':return png;
         case 'render':last=Map.of(call.arguments as Map);return texture();
         case 'smartImage':return [for(final title in ['Contours','Softer tones','Crisper detail'])
@@ -79,18 +83,39 @@ void main(){
     await tester.pump();
     await tester.pump(const Duration(milliseconds:450));
     expect(find.byType(TextField),findsOneWidget);
-    // Auto wins with a different profile while the picker remains open.
+    if(action=='dismiss'){
+      final count=closeRequests.length;
+      await tester.binding.handlePopRoute();await tester.pump();
+      await tester.pump(const Duration(milliseconds:450));
+      expect(find.byType(TextField),findsNothing);
+      // Only the temporary preview route closes. The actual native scheduler
+      // test verifies that this non-explicit close preserves pending scores.
+      expect(closeRequests.length,count+1);
+      expect(closeRequests.last,isNull);
+      expect(find.byTooltip('Cancel Auto'),findsOneWidget);
+      expect(last,before);
+      await tester.binding.handlePopRoute();await tester.pump();
+      await tester.pump(const Duration(milliseconds:450));
+    }
+    // Auto wins with a different profile while the picker remains open (or
+    // after its dismissal, without losing the held score).
     gate.complete(<num>[60,.5,100]);
     await tester.pumpAndSettle();
     expect(last['Profile'],1);
     expect(last['Brightness'],8);
     expect(last['Color'],0);
     final winner=Map.of(last);
+    if(action=='dismiss'){
+      expect(find.byTooltip('Cancel Auto'),findsNothing);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      return;
+    }
     await tester.enterText(find.byType(TextField),'Skipper');
     await tester.pumpAndSettle();
     final match=find.text('Skipper Calibrated');
     expect(match.hitTestable(),findsOneWidget);
-    if(inspect){
+    if(action=='inspect'){
       await tester.longPress(match);
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(FilledButton,'Apply'));
