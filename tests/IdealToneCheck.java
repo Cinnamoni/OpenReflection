@@ -685,6 +685,31 @@ final class IdealToneCheck {
         for(int c:new int[]{0xff000000,0xffffffff,0xff8d8d8d,0xffd0a080,0xff68a87d,0xff10104c})
             assert IdealBlueSnow.target(m,c,0,89)==m:"preserve neutral/dark/other hue";
     }
+    private static void checkPaleStreakGuard(){
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;
+            for(boolean horizontal:new boolean[]{false,true})for(int scene=0;scene<3;scene++){
+                int[] art=new int[w*h];
+                for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                    int band=100*(horizontal?y:x)/(horizontal?h:w);
+                    art[y*w+x]=band<60?(scene==1?Ultra.rgb(40,45,60):Ultra.rgb(210,207,231))
+                        :band<88?(scene==2?Ultra.rgb(190,205,212):Ultra.rgb(190,177,212))
+                        :Ultra.rgb(228,215,218);
+                }
+                assert IdealHighKeySilk.paleSmoothScene(art,w,h)==(scene==0):"pale streak scene "+scene+" "+w;
+            }
+        }
+        int w=16,h=16,x=10,y=8,i=y*w+x;
+        Panel ideal=Skipper.ideal();int[][]pal=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        float[] rgb=new float[3];for(int k=0;k<3;k++)rgb[k]=(pal[1][k]+pal[4][k])*.5f;
+        byte[]raw=new byte[w*h/2];
+        for(int j:new int[]{i-2,i-4})raw[j/2]|=(byte)(Photo.codes[4]<<((j&1)==0?4:0));
+        assert IdealHighKeySilk.streakGuard(4,raw,x,y,1,w,1,rgb,pal)!=4:"repeat should break near choice tie";
+        assert IdealHighKeySilk.streakGuard(4,raw,x,y,1,w,0,rgb,pal)==4:"edge guard";
+        assert IdealHighKeySilk.streakGuard(1,raw,x,y,1,w,1,rgb,pal)==1:"white must not be penalized";
+        assert IdealHighKeySilk.streakGuard(4,new byte[raw.length],x,y,1,w,1,rgb,pal)==4:"no repeat";
+    }
     private static void checkStoneShade(){
         for(int w:new int[]{120,300,600,1200}){
             int h=w*4/3;
@@ -1965,6 +1990,7 @@ final class IdealToneCheck {
         checkPaleViolet();
         checkHighKeySilk();
         checkStoneShade();
+        checkPaleStreakGuard();
         checkBlueSnow();
         checkWarmWater();
         checkFirelight();

@@ -80,13 +80,43 @@ final class IdealHighKeySilk {
         }
         return z|0xff000000;
     }
+    // Flat, high-key lavender/cyan material is particularly sensitive
+    // to periodic dot alignments at reflective viewing distances.
+    static boolean paleSmoothScene(int[]src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,flat=0,bright=0,muted=0,violet=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
+            if(l>100&&l<245){int gap=0;for(int j=0;j<4;j++)gap=Math.max(gap,Cartoon.distance(c,src[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)]));if(gap<10)flat++;}
+        }}
+        return n>0&&100L*flat>=25L*n&&100L*bright>=45L*n&&100L*muted>=50L*n&&100L*violet>=15L*n;
+    }
+    static float paleMask(int c){
+        int r=c>>16&255,g=c>>8&255,b=c&255,y=Quality.luma(c);
+        return ramp((b-r+3)/16f)*ramp((b-g+2)/14f)*ramp((y-105)/40f)*ramp((250-y)/20f)*ramp((55-Cartoon.spread(r,g,b))/26f);
+    }
+    // Break recurring two-, three- and four-pixel minority-pigment alignments
+    // on smooth pale material. Keep luminance error diffusion unchanged.
+    static int streakGuard(int ink,byte[]raw,int x,int y,int dir,int w,float flat,float[]rgb,int[][]pal){
+        if(flat<=0||(ink!=3&&ink!=4))return ink;
+        int i=y*w+x,repeat=0;
+        for(int lag=2;lag<=4;lag++){
+            if(x-dir*lag*2>=0&&x-dir*lag*2<w&&Vision.ink(raw,i-dir*lag)==ink&&Vision.ink(raw,i-dir*lag*2)==ink)repeat++;
+            if(y>=lag*2&&Vision.ink(raw,i-w*lag)==ink&&Vision.ink(raw,i-w*lag*2)==ink)repeat++;
+        }
+        if(repeat==0)return ink;
+        float best=IdealWarmToneInk.distance(rgb,pal[ink])+1200f*flat*Math.min(2,repeat);int out=ink;
+        for(int k=1;k<=4;k++)if(k!=2&&k!=ink){float d=IdealWarmToneInk.distance(rgb,pal[k]);if(d<best){best=d;out=k;}}
+        return out;
+    }
     static byte[] raster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];
         for(int n=0;n<6;n++)for(int k=0;k<3;k++)palette[n][k]=ideal.component(n,k);
-        int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};boolean fabric=fabricScene(pixels,w,h);float strength=.85f;
+        int[] fs=Render.kernels[0],compact={1,0,2,-1,1,1,0,1,1};boolean fabric=fabricScene(pixels,w,h),pale=paleSmoothScene(pixels,w,h);float strength=.85f;
         for(int y=0;y<h;y++){
             FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
@@ -98,10 +128,11 @@ final class IdealHighKeySilk {
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
+                int gap=0;if(fabric||pale){if(x>0&&x<w-1)gap=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)gap=Math.max(gap,Cartoon.distance(pixels[i-w],pixels[i+w]));}
                 int ink=IdealTone.protectWhite(ideal.choose(key),Quality.luma(c),rgb,palette,4);
-                if(!fabric)pixels[i]=Photo.palette[ink];
+                if(pale)ink=streakGuard(ink,raw,x,y,dir,w,paleMask(c)*ramp((20-gap)/18f),rgb,palette);
+                if(!fabric&&!pale)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
-                int gap=0;if(fabric){if(x>0&&x<w-1)gap=Cartoon.distance(pixels[i-1],pixels[i+1]);if(y>0&&y<h-1)gap=Math.max(gap,Cartoon.distance(pixels[i-w],pixels[i+w]));}
                 float mix=strength*Math.max(cool,warm)*ramp((35-gap)/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
@@ -116,7 +147,7 @@ final class IdealHighKeySilk {
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
         }
-        if(fabric)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+        if(fabric||pale)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
 }
