@@ -208,6 +208,9 @@ class Look {
    Pixel.pc(pixels,block,strength);
   }
   byte[] renderColor(int[] pixels,Panel[] panels,int[] paper){
+   return renderColor(pixels,panels,paper,false);
+  }
+  private byte[] renderColor(int[] pixels,Panel[] panels,int[] paper,boolean skipDuskTrial){
    Panel map=renderingTable(panels);
    if(map!=null)map=map.prepareForRaster(pixels.length);
    if(pc){
@@ -218,6 +221,10 @@ class Look {
    // Existing mixed-violet and cyan routes take precedence unchanged.
    if(map!=null&&map.spectraCoordinates()&&!auto&&mode==SkipperHybrid.BALANCED&&
        calibration==SpectraLooks.slot(Skipper.IDEAL)&&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
+    if(!skipDuskTrial&&IdealTexturedDusk.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+     final Panel duskMap=map;
+     return IdealYellowFeedback.select(pixels,p->renderColor(p,panels,paper,true),p->IdealTexturedDusk.raster(p,duskMap));
+    }
     int tailored=IdealTailoredNeutral.route(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels));
     if(tailored>0)return IdealTailoredNeutral.raster(pixels,map,tailored);
     if(IdealGoldenStone.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealGoldenStone.raster(pixels,map);
