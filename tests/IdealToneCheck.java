@@ -113,6 +113,28 @@ final class IdealToneCheck {
         assert IdealLight.duskVioletMask(0xff9646a5)>0;
         assert IdealLight.duskVioletMask(0xff142d7d)==0;
     }
+    private static void checkEveningBlue(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
+            int h=w*4/3;
+            int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                if(band<10)return Ultra.rgb(74+d,132+d,185+d);
+                if(band<12)return Ultra.rgb(130+d,170+d,210+d);
+                if(band<16)return Ultra.rgb(160+d,151+d,167+d);
+                if(band<19)return Ultra.rgb(220+d,217+d,218+d);
+                return Ultra.rgb(30+d,32+d,34+d);
+            });
+            assert IdealLight.acceptsEveningBlue(src,w,h):"smooth mixed blue/cyan";
+            int[] neg=src.clone();Arrays.fill(neg,0xff2656e0);
+            assert !IdealLight.acceptsEveningBlue(neg,w,h):"saturated blue without mixed light";
+            Arrays.fill(neg,0xff779f34);assert !IdealLight.acceptsEveningBlue(neg,w,h):"green negative";
+        }
+        Panel ideal=Skipper.ideal();int[][] pal=new int[6][3];
+        for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+        int c=0xfff5ee99,t=ideal.mapped(IdealLight.target(c));
+        assert IdealLight.eveningGlintTarget(t,c,pal,.8f)!=t;
+        assert IdealLight.warmGlintMask(0xff8aadcf)==0;
+        assert IdealLight.warmGlintMask(0xfff5ee99)>0;
+    }
     private static void checkRainLight(){
         for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})for(int phase=0;phase<4;phase++){
             int h=w*4/3;
@@ -2131,6 +2153,7 @@ final class IdealToneCheck {
         checkCoolLantern();
         checkFormalRoseViolet();
         checkBlueDusk();
+        checkEveningBlue();
         checkSnowCloth();
         checkFestiveCyan();
         checkCoolCloth();

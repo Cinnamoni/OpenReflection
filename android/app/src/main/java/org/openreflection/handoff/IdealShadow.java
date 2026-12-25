@@ -636,6 +636,9 @@ final class IdealShadow {
         int w=FrameTools.width(pixels),h=pixels.length/w;
         // Only unclaimed ordinary/guarded shadow transports use the mixed-light refinement.
         if(light&&((route==1&&!guard)||(route==0&&guard))&&!coolNight&&!deepNavy&&!warmBeam&&!warmFabric&&!forestTexture&&!satinMidtone&&!shadedFoliage&&!paleFabric&&!nightFabric&&IdealLight.acceptsMixedSnow(pixels,w,h))return IdealLight.mixedSnowRaster(pixels,ideal,w,h);
+        // This supplements only the ordinary unclaimed light/shadow paths.
+        // Keep the parent compensation for dark cloth and other materials.
+        boolean evening=light&&!twilight&&(route==0||route==1)&&!guard&&!coolNight&&!deepNavy&&!warmBeam&&!warmFabric&&!forestTexture&&!satinMidtone&&!shadedFoliage&&!paleFabric&&!nightFabric&&IdealLight.acceptsEveningBlue(pixels,w,h);
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
         int[][] palette=new int[6][3];
@@ -653,6 +656,15 @@ final class IdealShadow {
                 float m=warmBeam?coolNightMask(c)*(.30f+.20f*2):deepNavy?deepNavyMask(c):coolNight?coolNightMask(c):0;
                 if(warmBeam)target=warmBeamTarget(target,c,palette,m);
                 else if(coolNight||deepNavy)target=coolNightTarget(target,c,palette,m,deepNavy);
+                float sky=evening?IdealLight.duskBlueMask(c)*ramp((yy-45)/30f):0;
+                // A strong blue/white ray can form visible repeated lines in
+                // saturated midtone sky. Feather its blend before quantization.
+                float skyStrength=evening?1-.5f*ramp((b-g-45)/15f)*ramp((yy-90)/25f)*ramp((210-yy)/40f):1;
+                float violetSky=evening?IdealLight.duskVioletMask(c):0;
+                float warmGlow=evening?IdealLight.warmGlintMask(c)*0.8f:0;
+                if(sky>0)target=IdealLight.duskBlueTarget(target,c,palette,sky*skyStrength);
+                if(violetSky>0)target=IdealLight.duskVioletTarget(target,c,palette,violetSky);
+                if(warmGlow>0)target=IdealLight.eveningGlintTarget(target,c,palette,warmGlow);
                 float blueNight=twilight?blueTwilightMask(c):0;
                 if(blueNight>0){target=blueTwilightTarget(target,c,palette,blueNight);lift*=1-blueNight;}
                 float leaf=shadedFoliage?shadedLeafMask(c):0,rust=shadedFoliage?shadedRustMask(c):0;
@@ -687,7 +699,8 @@ final class IdealShadow {
                 if(shadedFoliage)ink=protectShadedFoliage(ink,c,rgb,palette,leaf,rust);
                 if(paleFabric){ink=protectPaleFabric(ink,c,rgb,palette,pale);ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);}
                 if(nightFabric)ink=IdealGemPortrait.protectNightFabric(ink,c,rgb,palette,nb,ng);
-                if(!satinMidtone&&!paleFabric&&!nightFabric)pixels[i]=Photo.palette[ink];
+                if(evening)ink=IdealTone.protectWhite(IdealLight.protectBlueDusk(ink,c,rgb,palette,sky*skyStrength,violetSky),yy,rgb,palette,16);
+                if(!satinMidtone&&!paleFabric&&!nightFabric&&!evening)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float first=route==0?1:1-(route==5?.28f:.22f)*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;
                 if(forestTexture)other*=1-(.02f+.025f)*f;
@@ -696,6 +709,11 @@ final class IdealShadow {
                 if(coolNight||deepNavy||warmBeam)other*=1-.12f*m;
                 other*=1-.025f*satin;
                 float compact=Math.max(Math.max((.20f+.10f)*satin,.45f*blueNight),0.15f*pale);
+                if(evening){
+                    int gap=0;if(x>0&&x<w-1)gap=Cartoon.distance(pixels[i-1],pixels[i+1]);
+                    if(y>0&&y<h-1)gap=Math.max(gap,Cartoon.distance(pixels[i-w],pixels[i+w]));
+                    compact=Math.max(compact,0.7f*Math.max(sky,violetSky)*ramp((35-gap)/30f));
+                }
                 if(nightFabric&&nb>0){
                     int g1=x>0&&x<w-1?Cartoon.distance(pixels[i-1],pixels[i+1]):0,g2=y>0&&y<h-1?Cartoon.distance(pixels[i-w],pixels[i+w]):0;
                     compact=Math.max(compact,0.12f*nb*ramp((32-Math.max(g1,g2))/26f));
@@ -716,7 +734,7 @@ final class IdealShadow {
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
         }
-        if(satinMidtone||paleFabric||nightFabric)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
+        if(satinMidtone||paleFabric||nightFabric||evening)for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];
         return raw;
     }
 }

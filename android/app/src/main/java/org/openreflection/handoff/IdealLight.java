@@ -605,6 +605,35 @@ final class IdealLight {
         }
         for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(raw,i)];return raw;
     }
+    /** Smooth blue/cyan mid-key light with subdued mixed colors. Existing
+     * night, warm, green and specialized sky transports remain separate. */
+    static boolean acceptsEveningBlue(int[] src,int w,int h){
+        int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,blue=0,cyan=0,green=0,gold=0,flat=0;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int i=y*w+x,c=src[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
+            if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
+            if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
+            if(g-r>8&&g-b>12&&l>40)green++;if(r-g>7&&g-b>17&&l>100)gold++;
+        }}
+        if(!(n>0&&100L*dark<=40L*n&&100L*bright>=8L*n&&100L*bright<=60L*n
+            &&100L*muted>=25L*n&&100L*muted<=80L*n&&100L*blue>=40L*n&&100L*cyan>=25L*n
+            &&100L*green<8L*n&&100L*gold<7L*n))return false;
+        for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
+            int i=y*w+x,c=src[i],l=Quality.luma(c);if(l<=45||l>=240)continue;
+            int gap=0;for(int j=0;j<4;j++)gap=Math.max(gap,Cartoon.distance(c,src[i+(j==0?-step:j==1?step:j==2?-step*w:step*w)]));
+            if(gap<10)flat++;
+        }}
+        return 100L*flat>=40L*n;
+    }
+    // Preserve the yellow-white axis for genuinely warm near-white glints.
+    static int eveningGlintTarget(int target,int c,int[][]pal,float mask){
+        float ye=Math.max(0,Math.min(.90f,(224-(c&255))/160f));int z=0;
+        for(int k=0;k<3;k++){
+            float old=target>>(16-8*k)&255,desired=ye*pal[2][k]+(1-ye)*pal[1][k];
+            z=(z<<8)|Render.clip(Math.round(old+(desired-old)*mask));
+        }
+        return z|0xff000000;
+    }
     static byte[] raster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels);
         if(acceptsRainLight(pixels,w,pixels.length/w))return rainLightRaster(pixels,ideal,w,pixels.length/w);
@@ -617,6 +646,7 @@ final class IdealLight {
         if(acceptsCoolCloth(pixels,w,pixels.length/w))return coolLanternRaster(pixels,ideal,w,pixels.length/w,false);
         if(acceptsClearCyan(pixels,w,pixels.length/w))return clearCyanRaster(pixels,ideal,w,pixels.length/w);
         if(acceptsStoneShade(pixels,w,pixels.length/w))return stoneRaster(pixels,ideal,w,pixels.length/w,false);
+        if(acceptsEveningBlue(pixels,w,pixels.length/w))return IdealShadow.raster(pixels,ideal,true,0);
         for(int y=0;y<pixels.length/w;y++){
             FrameTools.checkpoint(y);
             for(int x=0,i=y*w;x<w;x++,i++)pixels[i]=target(pixels[i]);
