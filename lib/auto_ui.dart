@@ -269,12 +269,12 @@ extension _AutoUI on _StudioState {
       const SizedBox(width:8),
       Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,
         crossAxisAlignment:CrossAxisAlignment.start,children:[
-          // Fade in the instruction once per Auto run. As in Transfer,
-          // confirmed phase labels change immediately without blinking away.
-          Flexible(child:Semantics(liveRegion:true,child:_OperationFade(
-            key:ValueKey('auto-stage-$autoRun'),animate:motion.animate,
+          // As in Transfer, the instruction is readable immediately.
+          // The artwork spotlight and progress sweep carry the motion,
+          // rather than fading out information when the editor locks.
+          Flexible(child:Semantics(key:ValueKey('auto-stage-$autoRun'),liveRegion:true,
             child:Text(stage,maxLines:2,overflow:TextOverflow.ellipsis,
-              style:const TextStyle(fontSize:15,height:1.2,fontWeight:FontWeight.w700))))),
+              style:const TextStyle(fontSize:15,height:1.2,fontWeight:FontWeight.w700)))),
           if(autoWidth!=0)Text('$autoStep / $autoCount',maxLines:1,
             overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall?.copyWith(height:1.2)),
         ])),
