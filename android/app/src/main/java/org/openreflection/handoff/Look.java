@@ -218,6 +218,8 @@ class Look {
    // Existing mixed-violet and cyan routes take precedence unchanged.
    if(map!=null&&map.spectraCoordinates()&&!auto&&mode==SkipperHybrid.BALANCED&&
        calibration==SpectraLooks.slot(Skipper.IDEAL)&&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
+    int tailored=IdealTailoredNeutral.route(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels));
+    if(tailored>0)return IdealTailoredNeutral.raster(pixels,map,tailored);
     if(IdealGoldenStone.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels)))return IdealGoldenStone.raster(pixels,map);
     int lanternGold=IdealLanternGold.route(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels));
     if(lanternGold>0)return IdealLanternGold.raster(pixels,map,lanternGold==2);
