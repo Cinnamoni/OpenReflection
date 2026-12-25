@@ -58,7 +58,8 @@ public final class ShareImport extends Activity {
             else if(!images.isEmpty()){
                 ClipData clip=ClipData.newRawUri("Shared photos",images.get(0));
                 for(int i=1;i<images.size();i++)clip.addItem(new ClipData.Item(images.get(i)));
-                editor.setClipData(clip).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                editor.setClipData(clip);
+                editor.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             }
             try{from.startActivity(editor);}
             catch(SecurityException unreadable){
