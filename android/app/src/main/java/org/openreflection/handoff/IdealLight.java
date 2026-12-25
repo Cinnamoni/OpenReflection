@@ -784,6 +784,7 @@ final class IdealLight {
     }
     static byte[] raster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels);
+        if(IdealCoolKnit.accepts(pixels,w,pixels.length/w))return IdealCoolKnit.raster(pixels,ideal);
         if(acceptsRainLight(pixels,w,pixels.length/w))return rainLightRaster(pixels,ideal,w,pixels.length/w);
         if(acceptsMixedSnow(pixels,w,pixels.length/w))return mixedSnowRaster(pixels,ideal,w,pixels.length/w);
         if(acceptsSnowDusk(pixels,w,pixels.length/w))return snowDuskRaster(pixels,ideal,w,pixels.length/w);
