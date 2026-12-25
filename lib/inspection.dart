@@ -85,7 +85,9 @@ class _ShadowInspectorState extends State<ShadowInspector>{
   }
   Widget legend(Color colour,String label)=>Row(mainAxisSize:MainAxisSize.min,children:[
     Container(width:12,height:12,decoration:BoxDecoration(color:colour,shape:BoxShape.circle)),
-    const SizedBox(width:5),Text(tr(label)),
+    // The Wrap can shrink a legend to the available width, but its text
+    // must also have a finite constraint to wrap at large accessibility sizes.
+    const SizedBox(width:5),Flexible(child:Text(tr(label))),
   ]);
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:Text(tr('Shadow inspection'))),
