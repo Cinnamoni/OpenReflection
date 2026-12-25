@@ -21,6 +21,7 @@ final class IdealHighKeyVividCheck {
    require(!IdealHighKeyVivid.accepts(fixture(w,horizontal,false,true),w,h),"flat gradient control");
    byte[] direct=IdealHighKeyVivid.raster(p.clone(),ideal);
    require(Arrays.equals(direct,IdealLight.raster(p.clone(),ideal)),"ordinary base-light entry uses vivid route");
+   require(Arrays.equals(direct,IdealTone.raster(p.clone(),ideal,22)),"low-light tone entry uses vivid route");
    require(Arrays.equals(direct,IdealHighKeySilk.raster(p.clone(),ideal)),"silk entry uses vivid route");
    require(Arrays.equals(direct,IdealVioletReflection.raster(p.clone(),ideal)),"violet entry uses vivid route");
    for(int i=0;i<p.length;i++)if(Quality.luma(p[i])<64)require(Vision.ink(direct,i)!=1,"protect deep blue shadows");

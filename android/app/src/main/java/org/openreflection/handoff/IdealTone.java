@@ -196,6 +196,8 @@ final class IdealTone {
         if(scene<=0)return ideal.raster(source,100,0);
         int lift=scene&255,cyan=scene>>>8,guard=Math.max(lift,cyan);
         int w=FrameTools.width(source),h=source.length/w;
+        // High-key cool-violet materials may also enter through the low-light tone selector.
+        if(lift>0&&cyan==0&&!saturatedBlue&&IdealHighKeyVivid.accepts(source,w,h))return IdealHighKeyVivid.raster(source,ideal);
         boolean violetSunset=lift>0&&cyan==0&&!saturatedBlue&&acceptsVioletSunset(source,w,h);
         byte[] raw=new byte[source.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
