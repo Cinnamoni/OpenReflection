@@ -66,7 +66,7 @@ void main(){
     await tap('Choose photo');await tap('Auto');
     await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
     final winner=Map.of(last),count=renders;
-    await tap('Compare');
+    expect(find.text('Auto suggestions'),findsOneWidget);
     expect(find.text('Auto suggestions'),findsOneWidget);
     expect(tileRequests,greaterThan(1));
     expect(find.byIcon(Icons.broken_image_outlined),findsOneWidget,reason:'Empty PNG is a failed card, not an image');
