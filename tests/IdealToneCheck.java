@@ -563,6 +563,29 @@ final class IdealToneCheck {
             assert IdealAurora.target(0xffa09080,c,100,210)==0xffa09080;
         assert IdealAurora.target(0xffa09080,0xff3488ad,100,210)!=0xffa09080;
     }
+    private static void checkAmberAtmosphere(){
+        for(int w:new int[]{120,300,600,1200})for(boolean horizontal:new boolean[]{false,true})
+            for(int phase=0;phase<4;phase++){
+                int h=w*4/3;
+                int[] src=SceneFixture.bands(new int[w*h],w,h,phase,horizontal,(band,d)->{
+                    if(band<6)return Ultra.rgb(64+d,49+d,36+d);
+                    if(band<11)return Ultra.rgb(99+d,85+d,69+d);
+                    if(band<18)return Ultra.rgb(171+d,120+d,76+d);
+                    return Ultra.rgb(235+d,210+d,160+d);
+                });
+                assert IdealSunset.route(src,w,0,0,w,h)==3:"amber atmosphere";
+                if(w==120){
+                    Panel ideal=Skipper.ideal();
+                    byte[] a=IdealSunset.raster(src.clone(),ideal,true,3);
+                    byte[] b=IdealSunset.raster(src.clone(),ideal,true,3);
+                    assert Arrays.equals(a,b):"deterministic threshold";
+                    assert !Arrays.equals(a,IdealSunset.raster(src.clone(),ideal,true,1));
+                    for(int i=0;i<src.length;i++)if(Quality.luma(src[i])<64)assert Vision.ink(a,i)!=1;
+                }
+                for(int i=0;i<src.length;i++)if((src[i]>>16&255)>200)src[i]=0xff508ca8;
+                assert IdealSunset.route(src,w,0,0,w,h)!=3:"mixed cool light";
+            }
+    }
     private static void checkBrightWarm(){
         for(int w:new int[]{120,300,600,1200}){
             int h=w*4/3;int[] src=new int[w*h];
@@ -2306,6 +2329,7 @@ final class IdealToneCheck {
         checkBrightNeutralPigment();
         checkWarmVioletMaterial();
         checkShadedFoliage();
+        checkAmberAtmosphere();
         checkPaleFabric();
         checkFestivalViolet();
         checkBacklitBlue();

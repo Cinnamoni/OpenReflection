@@ -33,7 +33,13 @@ final class IdealSunset {
         }
         if(n>0&&100L*dark>=18L*n&&100L*dark<=50L*n&&100L*bright<=18L*n
             &&100L*gold>=22L*n&&100L*warmDark>=18L*n&&100L*red>=10L*n
-            &&100L*cyan<=12L*n&&100L*green<=8L*n&&100L*muted>=20L*n&&100L*muted<=70L*n)return 1;
+            &&100L*cyan<=12L*n&&100L*green<=8L*n&&100L*muted>=20L*n&&100L*muted<=70L*n){
+            // Near-monochromatic amber atmosphere: reduce excess lifted
+            // shadows and disrupt coherent grain in smooth golden gradients.
+            // Exclude mixed cool/green materials from this change.
+            return 100L*warmDark>=30L*n&&100L*gold>=26L*n&&100L*neutral<15L*n
+                &&100L*cyan<3L*n&&100L*green<3L*n?3:1;
+        }
         // A brighter warm scene also contains softer cloth and skin.
         // Retain the old sunset path and select a gentler chromatic
         // shoulder only for substantial mixed warm and neutral material.
@@ -65,6 +71,13 @@ final class IdealSunset {
         return Ultra.rgb(Render.clip(Math.round(l+12*gold)),Render.clip(Math.round(u+(palette[2][1]-u)*f)),
             Render.clip(Math.round(v+(palette[2][2]-v)*f)));
     }
+    // Deterministic, zero-centered threshold perturbation. It affects
+    // only pigment selection, never the continuous error being diffused.
+    private static float decorrelate(int x,int y){
+        int z=x*0x632be5ab^y*0x85157af5;
+        z^=z>>>16;z*=0x7feb352d;z^=z>>>15;z*=0x846ca68b;z^=z>>>16;
+        return ((z>>>8)&65535)/32767.5f-1f;
+    }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){return raster(pixels,ideal,light,route,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean shadedFoliage){
         int w=FrameTools.width(pixels),h=pixels.length/w;
@@ -78,12 +91,17 @@ final class IdealSunset {
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0;
                 int mapped=ideal.mapped(light?IdealLight.target(c):c);
-                int t=route==2?brightTarget(mapped,c,palette):target(mapped,c,palette); float lift=12*ramp((yy-8)/22f)*ramp((100-yy)/35f);float shadow=ramp((95-yy)/50f);
+                int t=route==2?brightTarget(mapped,c,palette):target(mapped,c,palette); float lift=(route==3?11:12)*ramp((yy-8)/22f)*ramp((100-yy)/35f);float shadow=ramp((95-yy)/50f);
+                float noise=0;
+                if(route==3&&x>0&&x<w-1&&y>0&&y<h-1){
+                    int edge=Math.max(Cartoon.distance(pixels[i-1],pixels[i+1]),Cartoon.distance(pixels[i-w],pixels[i+w]));
+                    noise=decorrelate(x,y)*ramp((30-edge)/25f)*goldMask(c)*8f;
+                }
                 float leaf=shadedFoliage?IdealShadow.shadedLeafMask(c):0,rust=shadedFoliage?IdealShadow.shadedRustMask(c):0;
                 if(leaf>0)t=IdealShadow.shadedLeafTarget(t,c,palette,leaf);if(rust>0)t=IdealShadow.shadedRustTarget(t,c,palette,rust);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
-                    key=(key<<6)|((int)rgb[k]>>2);
+                    key=(key<<6)|((k==0&&noise!=0?Render.clip((int)(rgb[k]+noise)):(int)rgb[k])>>2);
                 }
                 int ink=IdealTone.protectWhite(ideal.choose(key),yy,rgb,palette,16);
                 if(shadedFoliage)ink=IdealShadow.protectShadedFoliage(ink,c,rgb,palette,leaf,rust);
@@ -96,13 +114,13 @@ final class IdealSunset {
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
                     float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;
-                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?1-.22f*shadow:1);
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?1-(route==3?0.24f:.22f)*shadow:1);
                 }
                 if(f>0)for(int j=0;j<COMPACT.length;j+=3){
                     int dx=dir*COMPACT[j],dy=COMPACT[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
                     float scale=COMPACT[j+2]/4f*f;float[]dest=dy==0?row:next;
-                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?1-.22f*shadow:1);
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?1-(route==3?0.24f:.22f)*shadow:1);
                 }
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
