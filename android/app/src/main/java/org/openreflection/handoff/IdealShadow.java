@@ -665,6 +665,9 @@ final class IdealShadow {
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone,boolean shadedFoliage){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,forestTexture,satinMidtone,shadedFoliage,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone,boolean shadedFoliage,boolean paleFabric){return raster(pixels,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,forestTexture,satinMidtone,shadedFoliage,paleFabric,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone,boolean shadedFoliage,boolean paleFabric,boolean nightFabric){
+        return IdealYellowFeedback.select(pixels,p->rasterPass(p,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,forestTexture,satinMidtone,shadedFoliage,paleFabric,nightFabric,false),p->rasterPass(p,ideal,light,route,guard,coolNight,deepNavy,warmBeam,warmFabric,forestTexture,satinMidtone,shadedFoliage,paleFabric,nightFabric,true));
+    }
+    private static byte[] rasterPass(int[] pixels,Panel ideal,boolean light,int route,boolean guard,boolean coolNight,boolean deepNavy,boolean warmBeam,boolean warmFabric,boolean forestTexture,boolean satinMidtone,boolean shadedFoliage,boolean paleFabric,boolean nightFabric,boolean yellowFeedback){
         // Keep the selected parent transport for other materials in the scene.
         boolean twilight=route==6||route==7;
         int w=FrameTools.width(pixels),h=pixels.length/w;
@@ -724,6 +727,7 @@ final class IdealShadow {
                     satin=satinMask(c,Math.max(g1,g2));
                     if(satin>0)target=satinTarget(target,c,palette,satin);
                 }
+                float ym=yellowFeedback?IdealYellowFeedback.confidence(target,c,IdealYellowFeedback.mask(c)):0; if(ym>0)target=IdealYellowFeedback.target(target,c,palette,ym);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(target>>(16-8*k)&255)+row[q+k]+(k==0?lift:0)));
                     key=(key<<6)|((int)rgb[k]>>2);
@@ -739,6 +743,7 @@ final class IdealShadow {
                 if(paleFabric){ink=protectPaleFabric(ink,c,rgb,palette,pale);ink=IdealTone.protectWhite(ink,yy,rgb,palette,16);}
                 if(nightFabric)ink=IdealGemPortrait.protectNightFabric(ink,c,rgb,palette,nb,ng);
                 if(evening)ink=IdealTone.protectWhite(IdealLight.protectBlueDusk(ink,c,rgb,palette,sky*skyStrength,violetSky),yy,rgb,palette,16);
+                if(ym>0)ink=IdealYellowFeedback.choose(ink,c,rgb,palette,ym);
                 if(!satinMidtone&&!paleFabric&&!nightFabric&&!evening&&!stone)pixels[i]=Photo.palette[ink];
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 float first=route==0?1:1-(route==5?.28f:.22f)*f,other=route==2?1-.05f*f*(.25f+.75f*cool):1;
@@ -767,13 +772,13 @@ final class IdealShadow {
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
                     float scale=fs[j+2]/16f*(1-compact);
                     float[] dest=dy==0?row:next;
-                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?first:other);
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?first:other)*IdealYellowFeedback.transport(k,ym);
                 }
                 if(compact>0)for(int j=0;j<SATIN_COMPACT.length;j+=3){
                     int dx=dir*SATIN_COMPACT[j],dy=SATIN_COMPACT[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
                     float scale=SATIN_COMPACT[j+2]/4f*compact;float[] dest=dy==0?row:next;
-                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?first:other);
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*(k==0?first:other)*IdealYellowFeedback.transport(k,ym);
                 }
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);

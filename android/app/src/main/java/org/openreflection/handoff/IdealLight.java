@@ -803,6 +803,10 @@ final class IdealLight {
         if(IdealBrightMixed.acceptsBluePortrait(pixels,w,pixels.length/w))return IdealBrightMixed.rasterBluePortrait(pixels,ideal);
         boolean dim=acceptsDimCoolMaterial(pixels,w,pixels.length/w);
         if(dim||acceptsMixedLampPortrait(pixels,w,pixels.length/w))return mixedDimRaster(pixels,ideal,w,pixels.length/w);
+        return IdealYellowFeedback.select(pixels,p->baseRaster(p,ideal),p->IdealYellowFeedback.base(p,ideal));
+    }
+    private static byte[] baseRaster(int[] pixels,Panel ideal){
+        int w=FrameTools.width(pixels);
         for(int y=0;y<pixels.length/w;y++){
             FrameTools.checkpoint(y);
             for(int x=0,i=y*w;x<w;x++,i++)pixels[i]=target(pixels[i]);

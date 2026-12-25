@@ -53,6 +53,9 @@ final class IdealWarmToneInk {
         return rasterBase(pixels,ideal,route);
     }
     static byte[] rasterBase(int[]pixels,Panel ideal,int route){
+        return IdealYellowFeedback.select(pixels,p->rasterPass(p,ideal,route,false),p->rasterPass(p,ideal,route,true));
+    }
+    private static byte[] rasterPass(int[]pixels,Panel ideal,int route,boolean yellowFeedback){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -63,12 +66,12 @@ final class IdealWarmToneInk {
             FrameTools.checkpoint(y);int dir=y%2==0?1:-1;
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0;
-                int base=ideal.mapped(IdealLight.target(c));if(route>0)base=IdealGold.target(base,c,route,palette[2][1],palette[2][2]);if(route==4)base=IdealGold.mixedTarget(base,c,palette[4][1],palette[4][2]);float m=mask(c);int t=target(base,c,palette,m);
+                int base=ideal.mapped(IdealLight.target(c));if(route>0)base=IdealGold.target(base,c,route,palette[2][1],palette[2][2]);if(route==4)base=IdealGold.mixedTarget(base,c,palette[4][1],palette[4][2]);float m=mask(c);int t=target(base,c,palette,m);float ym=yellowFeedback?IdealYellowFeedback.confidence(t,c,IdealYellowFeedback.mask(c)):0;if(ym>0)t=IdealYellowFeedback.target(t,c,palette,ym);
                 for(int k=0;k<3;k++){
                     rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));
                     key=(key<<6)|((int)rgb[k]>>2);
                 }
-                int pick=ideal.choose(key);if(route==4)pick=IdealTone.protectWhite(pick,yy,rgb,palette,4);int ink=choose(pick,c,rgb,palette,m);
+                int pick=ideal.choose(key);if(route==4)pick=IdealTone.protectWhite(pick,yy,rgb,palette,4);int ink=choose(pick,c,rgb,palette,m);if(ym>0)ink=IdealYellowFeedback.choose(ink,c,rgb,palette,ym);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);
@@ -78,13 +81,13 @@ final class IdealWarmToneInk {
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
                     float scale=fs[j+2]/16f*(1-f);float[]dest=dy==0?row:next;
-                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*IdealYellowFeedback.transport(k,ym);
                 }
                 if(f>0)for(int j=0;j<COMPACT.length;j+=3){
                     int dx=dir*COMPACT[j],dy=COMPACT[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;
                     float scale=COMPACT[j+2]/4f*f;float[]dest=dy==0?row:next;
-                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale;
+                    for(int k=0;k<3;k++)dest[q+dx*3+k]+=(rgb[k]-palette[ink][k])*scale*IdealYellowFeedback.transport(k,ym);
                 }
             }
             float[] tmp=row;row=next;next=tmp;Arrays.fill(next,0);
