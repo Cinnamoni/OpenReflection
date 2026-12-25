@@ -100,6 +100,9 @@ class _ReviewState extends State<Review>
   double? secondsLeft;
   late final reveal = _ConfirmedProgress(this);
   late final sweepClock = _SweepClock(this);
+  late final guideSettle=AnimationController(vsync:this,
+    duration:const Duration(milliseconds:220),value:1);
+  Offset? guideFrom;
   Animation<double> get flow => sweepClock.animation;
   final viewer = TransformationController();
   late final MemoryImage image = MemoryImage(widget.image);
@@ -119,11 +122,27 @@ class _ReviewState extends State<Review>
       phase == TransferPhase.connecting ||
       phase == TransferPhase.preparingTransfer ||
       phase == TransferPhase.confirming;
-  bool get connection =>
-      phase == TransferPhase.tap ||
-      phase == TransferPhase.detected ||
-      phase == TransferPhase.connecting ||
-      phase == TransferPhase.preparingTransfer;
+  bool get connection => _isConnectionPhase(phase);
+  Offset guidePosition(TransferPhase at){
+    final target=_connectionPhone(at,animate?flow.value:.5);
+    return animate&&guideFrom!=null
+        ?Offset.lerp(guideFrom!,target,Curves.easeOutCubic.transform(guideSettle.value))!
+        :target;
+  }
+  void syncGuide(){
+    final previous=previousPhase;
+    if(!animate||!connection||previous==null||!_isConnectionPhase(previous)){
+      if(guideFrom!=null){guideFrom=null;guideSettle.value=1;}
+      return;
+    }
+    // After NFC detection, move away once from the last displayed pose.
+    // Scan/connect/prepare share the same destination: do not restart or
+    // move the phone back towards the frame on subsequent native phases.
+    if((previous==TransferPhase.tap)!=(phase==TransferPhase.tap)){
+      guideFrom=guidePosition(previous);
+      guideSettle.forward(from:0);
+    }
+  }
 
   @override
   void initState() {
@@ -190,6 +209,7 @@ class _ReviewState extends State<Review>
   void syncMotion() {
     frameProbe.sync(locked&&progressMotion,View.of(context).display.refreshRate,lightweight:conserve);
     sweepClock.sync(animate && moving);
+    syncGuide();
     final confirmed = attempted ? transferRevealTarget(phase, percent) : 0.0;
     // Only approach confirmed data, never extrapolate. Span slightly more than
     // the polling interval so consecutive acknowledgements form one motion.
@@ -289,6 +309,7 @@ class _ReviewState extends State<Review>
     cadenceClock.stop();
     reveal.dispose();
     sweepClock.dispose();
+    guideSettle.dispose();
     viewer.dispose();
     super.dispose();
   }
@@ -482,7 +503,7 @@ class _ReviewState extends State<Review>
                   child: RepaintBoundary(
                       child: CustomPaint(
                           size: const Size(154, 78),
-                          painter: _ConnectionGuide(flow, phase, _accentInk,
+                          painter: _ConnectionGuide(flow, guideSettle, guideFrom, phase, _accentInk,
                               _secondaryText, surface, animate))))),
           const SizedBox(width: 10),
           Expanded(child: description()),
@@ -591,7 +612,9 @@ class _ReviewState extends State<Review>
             ));
     // Only fade in the new compact status; never crossfade overlapping text,
     // move the artwork, or animate the layout itself.
-    return _OperationFade(key: ValueKey(phase), animate: animate,
+    // Connection steps share the same guide. Keep it visible through NFC,
+    // scan and connection changes; the instruction text updates immediately.
+    return _OperationFade(key: ValueKey(connection?'connection':phase), animate: animate,
         child: content);
   }
 
@@ -882,21 +905,30 @@ class _ConfirmationPulse extends CustomPainter {
       color != old.color || flow != old.flow || animate != old.animate;
 }
 
+bool _isConnectionPhase(TransferPhase phase)=>phase==TransferPhase.tap||
+    phase==TransferPhase.detected||phase==TransferPhase.connecting||phase==TransferPhase.preparingTransfer;
+
+Offset _connectionPhone(TransferPhase phase,double t){
+  if(phase!=TransferPhase.tap)return const Offset(109,23);
+  final approach=.5-.5*math.cos(2*math.pi*t);
+  return Offset(109-39*approach,18-8*approach);
+}
+
 // The NFC mark is schematic (physical corner locations vary with orientation).
 // No hardware-specific position is asserted for the unverified Ringlet.
 class _ConnectionGuide extends CustomPainter {
-  final Animation<double> flow;
+  final Animation<double> flow,settle;
+  final Offset? from;
   final TransferPhase phase;
   final Color accentColor, ink, background;
   final bool animate;
-  _ConnectionGuide(this.flow, this.phase, this.accentColor, this.ink,
-      this.background, this.animate)
-      : super(repaint: animate ? flow : null);
+  _ConnectionGuide(this.flow,this.settle,this.from,this.phase,this.accentColor,this.ink,
+      this.background,this.animate)
+      :super(repaint:animate?Listenable.merge([flow,settle]):null);
   @override
   void paint(Canvas canvas, Size size) {
     final tap = phase == TransferPhase.tap;
     final t = animate ? flow.value : .5;
-    final approach = .5 - .5 * math.cos(2 * math.pi * t);
     final frame = RRect.fromRectAndRadius(
         const Rect.fromLTWH(15, 5, 52, 68), const Radius.circular(6));
     final stroke = Paint()
@@ -919,13 +951,13 @@ class _ConnectionGuide extends CustomPainter {
               ..strokeWidth = 1.5);
       }
     }
-    final phoneX = tap
-        ? 109 - 39 * approach
-        : animate && phase == TransferPhase.detected
-            ? 82 + 27 * approach
-            : 109.0;
+    final target=_connectionPhone(phase,t);
+    final position=animate&&from!=null
+        ?Offset.lerp(from!,target,Curves.easeOutCubic.transform(settle.value))!
+        :target;
+    final phoneX=position.dx;
     final phone = RRect.fromRectAndRadius(
-        Rect.fromLTWH(phoneX, tap ? 18 - 8 * approach : 23, 26, 45),
+        Rect.fromLTWH(phoneX, position.dy, 26, 45),
         const Radius.circular(5));
     canvas.drawRRect(phone, Paint()..color = background);
     canvas.drawRRect(phone, stroke..color = accentColor);
@@ -946,6 +978,7 @@ class _ConnectionGuide extends CustomPainter {
   bool shouldRepaint(_ConnectionGuide old) =>
       phase != old.phase ||
       flow != old.flow ||
+      settle != old.settle || from != old.from ||
       accentColor != old.accentColor ||
       ink != old.ink ||
       background != old.background ||
