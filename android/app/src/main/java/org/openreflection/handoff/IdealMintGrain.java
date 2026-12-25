@@ -60,6 +60,12 @@ final class IdealMintGrain {
   "Tv+HJ+KkAD/6Z9WC6TbR419KC3Go1oqkUXG0FH5ksSSXUiC46jO+XwZ2PP+FNcJ3Sc3svCr6CG/nT/2f2okDnXsSPrpLX8x5GrJKHW+kTRKUrMcj"+
   "VUAP6cQ39aTSDT3NbMHaWpFIHpz0xBO4JNdl8waDmRB72D6NJ3wcPHDoNscq1mvulSLyntkuiKrNJIy87zWD/53hf2wllRyI51We7QaJOhb/bcuG"+
   "MaVmkkwSmy2uUN9DZJ7FXq/RksQNUo9m8laoDHO3OA5avu8HRPtZdiZp1QRivTBXsN1LayzAdh1Q46V5sQveUg==");
+ /** Shared procedural blue-noise threshold; deterministic per coordinate. */
+ static float blueNoiseThreshold(int x,int y){
+  int tile=(x>>6)*0x9e3779b9+(y>>6)*0x85ebca6b;tile^=tile>>>16;
+  int nx=(x+(tile&63))&63,ny=(y+((tile>>>8)&63))&63;
+  return (RANK[ny*64+nx]&255)/127.5f-1;
+ }
  static float ramp(float x){return IdealCyanMaterial.ramp(x);}
  static int route(int[] p,int w,int h){
   int s=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,cyan=0,green=0,muted=0,blue=0,red=0,gold=0,flat=0;
