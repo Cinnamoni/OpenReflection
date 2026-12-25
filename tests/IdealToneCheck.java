@@ -686,6 +686,28 @@ final class IdealToneCheck {
             assert IdealBlueSnow.target(m,c,0,89)==m:"preserve neutral/dark/other hue";
     }
     private static void checkHighKeySilk(){
+        // High-key cool material can use a local pigment ray; overwhelmingly
+        // cyan fields and neutral or warm-only scenes must keep the prior path.
+        for(int w:new int[]{120,300,600,1200}){
+            int h=w*4/3;
+            for(boolean horizontal:new boolean[]{false,true}){
+                for(int scene=0;scene<4;scene++){
+                    int[] art=new int[w*h];
+                    for(int y=0;y<h;y++)for(int x=0;x<w;x++){
+                        int band=100*(horizontal?y:x)/(horizontal?h:w);
+                        art[y*w+x]=band<(scene==1?65:scene==3?40:30)
+                            ?(scene==2?Ultra.rgb(220,195,175):scene==3?Ultra.rgb(175,220,240):Ultra.rgb(100,160,210))
+                            :Ultra.rgb(232,220,225);
+                    }
+                    assert IdealHighKeySilk.fabricScene(art,w,h)==(scene==0):"silk material gate "+scene+" "+w;
+                }
+            }
+        }
+        assert IdealHighKeySilk.coolMask(Ultra.rgb(70,105,165))>.8f;
+        assert IdealHighKeySilk.warmMask(Ultra.rgb(170,90,135))>.8f;
+        for(int c:new int[]{0xff000000,0xffffffff,0xff808080,0xff8eb778}){
+            assert IdealHighKeySilk.coolMask(c)==0&&IdealHighKeySilk.warmMask(c)==0:"silk preserve neutral/green";
+        }
         for(int w:new int[]{120,150,300,600,1200}){
             int h=w*4/3;
             for(boolean horizontal:new boolean[]{false,true}){
