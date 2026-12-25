@@ -52,7 +52,11 @@ class _ProofPairState extends State<_ProofPair>{
   Offset pan=Offset.zero,anchor=Offset.zero,tap=Offset.zero;
   Widget view(_ProofFrame frame)=>Transform.translate(offset:pan,child:Transform.scale(
     scale:zoom,child:frame.image()));
-  @override Widget build(BuildContext context)=>Scaffold(
+  @override Widget build(BuildContext context){
+    // The painted action belongs to this proof, not a callback supplied by
+    // a later widget update while the same comparison state is retained.
+    final onSelect=widget.onSelect;
+    return Scaffold(
     appBar:AppBar(title:Text(tr('Compare')),actions:[
       IconButton(tooltip:tr('Reset zoom'),onPressed:()=>setState((){pan=Offset.zero;zoom=1;split=.5;}),
         icon:const Icon(Icons.zoom_out_map))]),
@@ -110,13 +114,14 @@ class _ProofPairState extends State<_ProofPair>{
               if(widget.showLabels)...[Text(i==0?widget.first:widget.second,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center),
               const SizedBox(height:6)],
               SizedBox(width:double.infinity,child:FilledButton.tonal(
-                onPressed:!widget.selectionEnabled?null:()=>widget.onSelect!=null?widget.onSelect!(i):Navigator.pop(context,i),child:Text(tr(i==0?'Use A':'Use B')))),
+                onPressed:!widget.selectionEnabled?null:()=>onSelect!=null?onSelect(i):Navigator.pop(context,i),child:Text(tr(i==0?'Use A':'Use B')))),
             ]))),
           ])),
           if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const Icon(Icons.swap_horiz),
             label:Text(tr('Swap and edit A'))),
       ])))),
     ]))));
+  }
 }
 
 typedef _MixerRevision=({int generation,_Edit settings});

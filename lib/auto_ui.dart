@@ -490,13 +490,20 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
     return [catalogDisplayName('Profile',profile),catalogDisplayName('Color',c['Color'][e['Color']]),
       catalogDisplayName('Dither',c[profile=='Manga'?'Mono':'Dither'][e['Dither']])].join(' · ');
   }
-  @override Widget build(BuildContext context)=>FutureBuilder<List<_ProofFrame?>>(
-    future:pair,builder:(_,snapshot){
+  @override Widget build(BuildContext context){
+    final displayedPair=pair,first=a,second=b;
+    return FutureBuilder<List<_ProofFrame?>>(
+    future:displayedPair,builder:(_,snapshot){
       final bytes=snapshot.data;
       if(snapshot.connectionState==ConnectionState.done&&bytes!=null&&bytes.every((v)=>v!=null)){
-        return _ProofPair.frames(bytes[0]!,bytes[1]!,label(a),label(b),allowSwap:false,
+        return _ProofPair.frames(bytes[0]!,bytes[1]!,label(first),label(second),allowSwap:false,
           header:header,details:TextButton.icon(onPressed:explain,icon:const Icon(Icons.analytics_outlined),
-            label:Text(tr('Score breakdown'))),onSelect:(i)=>Navigator.pop(context,i==0?a:b));
+            label:Text(tr('Score breakdown'))),onSelect:(i){
+              // Select only the completed pair that supplied these pixels,
+              // even before a changed selector or display mode repaints.
+              if(!mounted||!identical(pair,displayedPair)||ModalRoute.isCurrentOf(context)!=true)return;
+              Navigator.pop(context,i==0?first:second);
+            });
       }
       return Scaffold(appBar:AppBar(title:Text(tr('Compare'))),body:SafeArea(child:Column(children:[
         header,Expanded(child:Center(child:snapshot.connectionState==ConnectionState.done?
@@ -504,4 +511,5 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
             label:Text(tr('Retry preview'))):const CircularProgressIndicator())),
       ])));
     });
+  }
 }
