@@ -79,7 +79,7 @@ void main(){
       if(scenario=='redo')expect(find.byTooltip('Redo'),findsOneWidget);
     }
     final winner=Map.of(last);
-    await tap('Compare');
+    expect(find.text('Auto suggestions'),findsOneWidget);
     await tap('Compare any two');
     expect(find.text('Use B'),findsOneWidget);
     await tap('Use B');
