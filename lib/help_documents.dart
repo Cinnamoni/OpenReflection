@@ -55,14 +55,15 @@ const _helpGroups=<_HelpGroup>[
   _HelpGroup(_HelpText("Edit your picture"),[
     _HelpGuide("auto",_HelpText("Auto: choose a good result"),
       _HelpText("Let the app compare several settings; decide which result you like."),Icons.auto_awesome_outlined,[
-        _HelpPanel(_HelpText("Best score"),Icons.auto_awesome_outlined,"art"),
-        _HelpPanel(_HelpText("Smoothest"),Icons.blur_on,"soft"),
-        _HelpPanel(_HelpText("Most vivid"),Icons.palette_outlined,"bright"),
+        _HelpPanel(_HelpText("Let Auto analyse"),Icons.auto_awesome_outlined,"auto-analysis"),
+        _HelpPanel(_HelpText("Compare alternatives"),Icons.compare_outlined,"auto-ranking"),
+        _HelpPanel(_HelpText("Learn from my choices"),Icons.tune,"auto-learning"),
       ],[
-        _HelpStep(_HelpText("Let Auto analyse"),_HelpText("Open a photo and tap Auto. The app analyses colours, compares profiles and ink patterns, then verifies candidates. Stop cancels the analysis without asking the frame to do anything.")),
-        _HelpStep(_HelpText("Compare alternatives"),_HelpText("The result strip may offer Best score, Error diffusion, Ordered, Smoothest and Most vivid, or fewer distinct alternatives. Tap candidates to inspect their actual look. Scores are estimates, not measurements of your physical frame.")),
+        _HelpStep(_HelpText("Let Auto analyse"),_HelpText("Open a photo and tap Auto. Editing is locked while Auto analyses and verifies candidates. Tap Cancel Auto during analysis to stop.")),
+        _HelpStep(_HelpText("Compare alternatives"),_HelpText("When the best preview is ready, Auto suggestions opens automatically in score order. Tap Apply to choose a candidate, or Compare any two to inspect two previews. Scores are estimates, not physical measurements.")),
         _HelpStep(_HelpText("Tell Auto what matters"),_HelpText("Tools › Auto preferences lets you choose an optimisation preference and Fast, Balanced or Thorough search depth. Thorough checks more options; Fast takes less time.")),
         _HelpStep(_HelpText("Keep settings you like"),_HelpText("Use the locks in Auto preferences for framing, colour table, dithering/profile, brightness or saturation. Framing is normally locked. Unlock only the settings you want Auto to change.")),
+        _HelpStep(_HelpText("Learn from my choices"),_HelpText("In Tools › Auto preferences, optionally enable Learn from my choices. Auto selections adjust future scores by up to 3 points on this device only. Turn it off to stop learning, or use Reset learned preferences to clear what Auto learned. Tap Save preferences and wait for saving to finish.")),
       ],_HelpText("If the best score looks worse to your eyes, choose a different candidate. Art style and viewing distance change what looks best."),warning:false),
     _HelpGuide("profiles",_HelpText("Profiles and colour styles"),
       _HelpText("A profile is a starting recipe, not a permanent edit."),Icons.collections_bookmark_outlined,[
