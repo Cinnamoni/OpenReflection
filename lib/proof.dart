@@ -49,9 +49,13 @@ class _ProofPairState extends State<_ProofPair>{
   final controlsScroll=ScrollController();
   @override void dispose(){controlsScroll.dispose();super.dispose();}
   double split=.5,zoom=1,start=1;
+  // Inspection coordinates are relative to the unzoomed proof. A change
+  // in viewport size (rotation, split screen, text size) must not retain
+  // an absolute offset that can push both proofs outside the new clip.
   Offset pan=Offset.zero,anchor=Offset.zero,tap=Offset.zero;
-  Widget view(_ProofFrame frame)=>Transform.translate(offset:pan,child:Transform.scale(
-    scale:zoom,child:frame.image()));
+  Widget view(_ProofFrame frame,Size size)=>Transform.translate(
+    offset:Offset(pan.dx*size.width,pan.dy*size.height),child:Transform.scale(
+      scale:zoom,child:frame.image()));
   @override Widget build(BuildContext context){
     // The painted action belongs to this proof, not a callback supplied by
     // a later widget update while the same comparison state is retained.
@@ -65,28 +69,28 @@ class _ProofPairState extends State<_ProofPair>{
         constraints:BoxConstraints(maxHeight:box.maxHeight*.30),
         child:SingleChildScrollView(primary:false,child:widget.header!)),
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
-        final centre=Offset(box.maxWidth/2,box.maxHeight/2);
+        final size=box.biggest;
+        Offset normalized(Offset point)=>Offset(point.dx/size.width-.5,point.dy/size.height-.5);
+        Offset bounded(Offset position,double scale){
+          final limit=math.max(0.0,scale-1)/2;
+          return Offset(position.dx.clamp(-limit,limit),position.dy.clamp(-limit,limit));
+        }
         final native=1200/(box.maxWidth*MediaQuery.devicePixelRatioOf(context));
         void pixelZoom()=>setState((){
           final next=(zoom-native).abs()<.01?1.0:native;
-          final offset=tap-centre;
-          final p=offset-(offset-pan)*(next/zoom);
-          final limit=centre*math.max(0.0,next-1);
-          pan=Offset(p.dx.clamp(-limit.dx,limit.dx),p.dy.clamp(-limit.dy,limit.dy));
+          pan=bounded(tap-(tap-pan)*(next/zoom),next);
           zoom=next;
         });
         return ClipRect(child:Stack(fit:StackFit.expand,children:[
           GestureDetector(behavior:HitTestBehavior.opaque,
-            onDoubleTapDown:(d)=>tap=d.localPosition,onDoubleTap:pixelZoom,
-            onScaleStart:(s){start=zoom;anchor=(s.localFocalPoint-centre-pan)/zoom;},
+            onDoubleTapDown:(d)=>tap=normalized(d.localPosition),onDoubleTap:pixelZoom,
+            onScaleStart:(s){start=zoom;anchor=(normalized(s.localFocalPoint)-pan)/zoom;},
             onScaleUpdate:(s)=>setState((){
               zoom=(start*s.scale).clamp(1,10).toDouble();
-              final p=s.localFocalPoint-centre-anchor*zoom;
-              final limit=centre*(zoom-1);
-              pan=Offset(p.dx.clamp(-limit.dx,limit.dx),p.dy.clamp(-limit.dy,limit.dy));
+              pan=bounded(normalized(s.localFocalPoint)-anchor*zoom,zoom);
             }),
             child:Stack(fit:StackFit.expand,children:[
-              view(widget.b),ClipPath(clipper:_Split(split),child:view(widget.a)),
+              view(widget.b,size),ClipPath(clipper:_Split(split),child:view(widget.a,size)),
             ])),
           for(final side in ['A','B'])Positioned(top:8,left:side=='A'?8:null,right:side=='B'?8:null,
             child:IgnorePointer(child:CircleAvatar(radius:15,backgroundColor:Colors.black87,
