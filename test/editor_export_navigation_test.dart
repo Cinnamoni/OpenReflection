@@ -16,7 +16,7 @@ void main(){
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final png=onePixelPng(),export=Completer<bool>(),star=Completer<bool>();
-      int exports=0,sends=0,renders=0,releases=0,stars=0;
+      int batches=0,exports=0,sends=0,renders=0,releases=0,stars=0;
       messenger.setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
           case 'catalog':return {
@@ -35,6 +35,13 @@ void main(){
           case 'saveProject':return true;
           case 'releaseSource':releases++;return true;
           case 'star':stars++;return star.future;
+          case 'batchZip':
+            batches++;
+            final recipe=call.arguments as Map;
+            expect(recipe['zoom'],1);
+            expect(recipe['rotation'],0);
+            expect(recipe.keys.where((k)=>k.toString().startsWith('@')),isEmpty);
+            return 2;
           case 'export':
             exports++;expect(call.arguments,false);
             return exports==1?export.future:true;
@@ -52,6 +59,12 @@ void main(){
       Future<void> startAction(String label)async{
         await tester.tap(menu);await tester.pumpAndSettle();
         await tester.tap(find.text(label));await tester.pumpAndSettle();
+      }
+      if(!review){
+        await startAction('Batch export');
+        await tester.tap(find.descendant(of:find.byType(AlertDialog),matching:find.byType(FilledButton)));
+        await tester.pumpAndSettle();
+        expect(batches,1);expect(renders,renderCount);expect(sends,0);
       }
       await startAction('Export PNG');
       expect(exports,1);

@@ -372,9 +372,11 @@ class _ReaderState extends State<Reader>{
 
 class _Split extends CustomClipper<Path>{
   final double fraction;
-  _Split(this.fraction);
-  @override Path getClip(Size size)=>Path()..addRect(Rect.fromLTWH(0,0,size.width*fraction,size.height));
-  @override bool shouldReclip(_Split old)=>fraction!=old.fraction;
+  final bool horizontal;
+  _Split(this.fraction,{this.horizontal=false});
+  @override Path getClip(Size size)=>Path()..addRect(Rect.fromLTWH(0,0,
+    size.width*(horizontal?1:fraction),size.height*(horizontal?fraction:1)));
+  @override bool shouldReclip(_Split old)=>fraction!=old.fraction||horizontal!=old.horizontal;
 }
 
 class ChartReview extends StatefulWidget{

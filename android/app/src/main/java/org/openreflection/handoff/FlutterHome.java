@@ -43,6 +43,8 @@ public class FlutterHome extends TransferHost {
     private boolean paperProof;
     private int proofLight,proofDistance;
     private MethodChannel.Result picker;
+    private MethodCall batchRecipe;
+    private List<Uri> batchInputs;
     private volatile int revision;
     private int ready = -1;
     private volatile int displayEpoch;
@@ -472,7 +474,7 @@ public class FlutterHome extends TransferHost {
                     android.util.Log.w("OpenReflection","Could not remove old project "+id);
                     continue;
                 }
-                FileMemo.remove(getCacheDir(),id);
+                FileMemo.remove(getCacheDir(),id);RenderDisk.clear(getCacheDir());
                 tags.remove(id);
                 changed=true;
             }
@@ -525,7 +527,7 @@ public class FlutterHome extends TransferHost {
             pruneProjects(projects,next);
             return true;
         }
-        case "removeProject":new Projects(getFilesDir()).delete((String)m.arguments);FileMemo.remove(getCacheDir(),(String)m.arguments);return true;
+        case "removeProject":new Projects(getFilesDir()).delete((String)m.arguments);FileMemo.remove(getCacheDir(),(String)m.arguments);RenderDisk.clear(getCacheDir());return true;
         case "openProject":{
             Projects projects=new Projects(getFilesDir());
             String id=(String)m.arguments;String data=projects.read(id);
@@ -540,6 +542,14 @@ public class FlutterHome extends TransferHost {
             prefs().edit().putString("renderBudget",(String)m.arguments).apply();
             refreshBudget();return true;
         }
+        case "learnAuto":{
+            if(!prefs().getBoolean("learnAuto",false))return false;
+            List<Number> weights=m.argument("weights");
+            if(weights==null||weights.size()!=6)return false;
+            SharedPreferences.Editor editor=prefs().edit();
+            for(int i=0;i<6;i++)editor.putFloat("autoBias"+i,Math.max(-1f,Math.min(1f,weights.get(i).floatValue())));
+            editor.apply();return true;
+        }
         case "setAutoPreferences":{
             String speed=m.argument("speed");
             if(!Arrays.asList("Fast","Balanced","Thorough").contains(speed))throw new IllegalArgumentException();
@@ -548,7 +558,10 @@ public class FlutterHome extends TransferHost {
             if(!Arrays.asList("Balanced","Smooth","Detailed","Colourful","Natural","Night","Illustration").contains(preference)||
                 locks==null||!Arrays.asList("Color","Dither","Brightness","Saturation","Framing").containsAll(locks))
                 throw new IllegalArgumentException("Invalid Auto preferences");
-            return prefs().edit().putString("autoPreference",preference).putString("autoSpeed",speed)
+            SharedPreferences.Editor editor=prefs().edit();
+            if(Boolean.TRUE.equals(m.argument("reset")))for(int i=0;i<6;i++)editor.remove("autoBias"+i);
+            if(m.hasArgument("learn"))editor.putBoolean("learnAuto",Boolean.TRUE.equals(m.argument("learn")));
+            return editor.putString("autoPreference",preference).putString("autoSpeed",speed)
                 .putStringSet("autoLocks",new HashSet<>(locks)).commit();
         }
         case "setAppearance":{
@@ -592,6 +605,10 @@ public class FlutterHome extends TransferHost {
             opts.put("projectLimit",prefs().getInt("projectLimit",0));
             opts.put("constrained",refreshBudget());
             opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
+            opts.put("learnAuto",prefs().getBoolean("learnAuto",false));
+            List<Double> biases=new ArrayList<>();
+            for(int i=0;i<6;i++)biases.add((double)prefs().getFloat("autoBias"+i,0));
+            opts.put("autoBias",biases);
             opts.put("autoSpeed",prefs().getString("autoSpeed","Thorough"));
             opts.put("autoPreference",prefs().getString("autoPreference","Balanced"));
             opts.put("autoLocks",new ArrayList<>(prefs().getStringSet("autoLocks",Collections.singleton("Framing"))));
@@ -717,6 +734,8 @@ public class FlutterHome extends TransferHost {
             code=728;outgoingLook=(String)m.arguments;
             i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
               .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"OpenReflection.orlook");break;
+        case "batchZip":
+            batchRecipe=m;code=731;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);break;
         case "photos":code=726;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,(boolean)m.arguments);break;
         }
         try{startActivityForResult(i,code);}catch(Exception err){picker=null;result.error("picker",err.toString(),null);}
@@ -987,14 +1006,38 @@ public class FlutterHome extends TransferHost {
                 });break;
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
-            case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
+            case "batchZip":case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
             default:submit(result,()->action(call));
         }
     }
     @Override protected void onActivityResult(int request,int code,Intent intent) {
         super.onActivityResult(request,code,intent);
-        if(request<721||request>730||picker==null)return;
+        if(request<721||request>732||picker==null)return;
         MethodChannel.Result result=picker;picker=null;
+        if(request==731||request==732){
+            final MethodCall recipe=batchRecipe;
+            final List<Uri> inputs=batchInputs;
+            batchInputs=null;batchRecipe=null;
+            if(code!=RESULT_OK||intent==null||recipe==null){result.success(null);return;}
+            if(request==731){
+                List<Uri> picked=new ArrayList<>();
+                ClipData clip=intent.getClipData();
+                if(clip!=null){
+                    if(clip.getItemCount()>12){result.error("batch","Choose up to 12 photos",null);return;}
+                    for(int n=0;n<clip.getItemCount();n++)picked.add(clip.getItemAt(n).getUri());
+                }else if(intent.getData()!=null)picked.add(intent.getData());
+                if(picked.isEmpty()){result.success(null);return;}
+                picker=result;batchInputs=picked;batchRecipe=recipe;
+                try{startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("application/zip")
+                    .putExtra(Intent.EXTRA_TITLE,"OpenReflection.zip"),732);}
+                catch(Exception e){picker=null;batchInputs=null;batchRecipe=null;result.error("batch",e.toString(),null);}
+                return;
+            }
+            Uri destination=intent.getData();
+            if(destination==null||inputs==null){result.success(null);return;}
+            submit(result,()->exportBatch(recipe,inputs,destination));return;
+        }
         final String exportProfile=outgoingCalibration;
         outgoingCalibration=null;
         if(code!=RESULT_OK){result.success(DocumentPickerReply.cancelled(request));return;}
@@ -1070,7 +1113,10 @@ public class FlutterHome extends TransferHost {
     // The document picker and Android shares use the same bounded, oriented
     // sRGB decoder and the same renderer/source lifecycle.
     private boolean readPhoto(Uri uri)throws java.io.IOException{
-        Bitmap next=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),
+        replaceSource(decodeInput(uri));return true;
+    }
+    private Bitmap decodeInput(Uri uri)throws java.io.IOException{
+        return ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),
             (decoder,info,src)->{
                 decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
                 int w=info.getSize().getWidth(),h=info.getSize().getHeight();
@@ -1078,7 +1124,31 @@ public class FlutterHome extends TransferHost {
                 decoder.setTargetSize(Math.max(1,(int)(w*ratio)),Math.max(1,(int)(h*ratio)));
                 decoder.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB));
             });
-        replaceSource(next);return true;
+    }
+    private int exportBatch(MethodCall recipe,List<Uri> inputs,Uri destination)throws java.io.IOException{
+        final int ticket=revision;
+        java.io.File temp=java.io.File.createTempFile("batch",".zip",getCacheDir());
+        try{
+            try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(temp))){
+                zip.setLevel(0);
+                int index=0;
+                for(Uri item:inputs){
+                    if(isDestroyed()||revision!=ticket)throw new java.io.IOException("Batch interrupted");
+                    Bitmap image=decodeInput(item);
+                    try{
+                        byte[] raw=(byte[])computePreview(recipe,ticket,1200,image,true,null);
+                        if(raw==null)throw new java.io.IOException("Batch interrupted");
+                        zip.putNextEntry(new java.util.zip.ZipEntry(String.format(Locale.ROOT,"Photo-%02d.png",++index)));
+                        zip.write(png(raw,false));zip.closeEntry();
+                    }finally{image.recycle();}
+                }
+            }
+            try(java.io.OutputStream out=getContentResolver().openOutputStream(destination,"wt")){
+                if(out==null)throw new java.io.IOException("Cannot write ZIP");
+                java.nio.file.Files.copy(temp.toPath(),out);
+            }
+            return inputs.size();
+        }finally{temp.delete();}
     }
     private List<Object> collagePhotos(List<Uri> picked)throws java.io.IOException{
         List<Object> previews=new ArrayList<>();
@@ -1206,8 +1276,9 @@ public class FlutterHome extends TransferHost {
         int[] inks=chart!=null?chart:paper();
         boolean full=width==1200;
         boolean nativeAuto=option&&full&&m.method.equals("scorePreview")&&Boolean.TRUE.equals(m.argument("autoNative"));
-        if(option&&full&&!nativeAuto&&!m.method.equals("inkProof"))throw new IllegalArgumentException();
-        PreviewCache cache=chart!=null?new PreviewCache():option?(full?labCache:width==120?tileCache:width==150?screenCache:optionCache):
+        boolean batch=m.method.equals("batchZip");
+        if(option&&full&&!batch&&!nativeAuto&&!m.method.equals("inkProof"))throw new IllegalArgumentException();
+        PreviewCache cache=batch?new PreviewCache(0,1,false):chart!=null?new PreviewCache():option?(full?labCache:width==120?tileCache:width==150?screenCache:optionCache):
             full?finalCache:width==600?quickCache:width==300?mediumCache:smallCache;
         int height=width*4/3;
         int slot=full?3:width==600?2:1;
@@ -1286,6 +1357,18 @@ public class FlutterHome extends TransferHost {
         long scaled=System.nanoTime();
         cache.hit=false;
 
+        RenderDisk persistent=null;
+        if(!cached&&!constrained&&chart==null&&!shadowProof&&!gamutWarning&&width>=300
+            &&(!option||m.method.equals("optionPreview")||m.method.equals("scorePreview"))){
+            Panel table=v.selectedTable(bank);
+            String recipe=Arrays.asList(getApplicationInfo().sourceDir,width,input.getWidth(),input.getHeight(),
+                v.scale,v.x,v.y,measured,ringlet(),Arrays.toString(inks),new TreeMap<>(settings),
+                table==null?"-":table.contentIdentity()).toString();
+            persistent=new RenderDisk(getCacheDir(),recipe,cache.pixels.length/2,cache.sourceKey());
+            raw=persistent.load();
+            cached=raw!=null;
+            if(cached)cache.memo.save(memoryKey,raw);
+        }
         byte[] shadowMask=null;
         if(!cached){
             if(shadowProof&&(!v.supportsShadowInspection()))throw new IllegalArgumentException("Choose Adaptive with dithering enabled");
@@ -1295,9 +1378,11 @@ public class FlutterHome extends TransferHost {
             if(raw!=null&&ticket==revision){
                 cache.memo.save(memoryKey,raw);
                 if(disk!=null)disk.write(raw);
+                if(persistent!=null)persistent.write(raw);
             }
         }
         if(raw==null||ticket!=revision)return null;
+        if(batch)return raw;
         if(full&&option&&m.hasArgument("labIndex"))lab.set(val(m,"labIndex"),raw);
         int lamp=m.hasArgument("light")?val(m,"light"):0;
         int distanceSim=m.hasArgument("distanceSim")?val(m,"distanceSim"):0;
