@@ -255,6 +255,11 @@ class Look {
     if(!skipGuardedTrial&&!skipOuterTrial&&IdealPastelHue.accepts(stats)){
      return IdealPastelHueProof.select(pixels,p->renderColor(p,panels,paper,false,true));
     }
+    // Mixed warm/cool illustrations can use the hue ray through both
+    // neutral anchors. Preserve the complete prior route on rejection.
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealMixedInk.accepts(stats)){
+     return IdealMixedInkProof.select(pixels,p->renderColor(p,panels,paper,false,true));
+    }
     if(!skipGuardedTrial&&IdealPrismaticMaterial.acceptsIvory(stats)){
      final Panel ivoryMap=map;
      return IdealYellowFeedback.select(pixels,p->renderColor(p,panels,paper,true),p->IdealPrismaticMaterial.ivoryRaster(p,ivoryMap));
