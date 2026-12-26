@@ -7,7 +7,7 @@ import 'support/image_fixture.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  testWidgets('Collage tools remain accessible at narrow width and large text',(tester)async{
+  for(final code in ['en','ar'])testWidgets('Collage tools remain accessible at narrow width and large text ($code)',(tester)async{
     tester.view.physicalSize=const Size(320,640);
     tester.view.devicePixelRatio=1;
     tester.platformDispatcher.textScaleFactorTestValue=2;
@@ -23,8 +23,8 @@ void main(){
       switch(call.method){
         case 'claimLaunchAnimation':return false;
         case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
-          'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'languageCode':'en'};
-        case 'settings':return {'presets':'{}','hardware':'skipper'};
+          'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'languageCode':code};
+        case 'settings':return {'presets':'{}','hardware':'skipper','languageCode':code};
         case 'projects':return [];
         case 'sharedImportCount':return sharedCount;
         case 'importSharedCollage':return [for(int i=1;i<=3;i++){'id':i,'w':2200,'h':800,'png':png}];
@@ -48,7 +48,7 @@ void main(){
       }
       expect(condition(),isTrue);
     }
-    await waitFor(()=>keeps>0&&find.text('Open in editor').evaluate().isNotEmpty);
+    await waitFor(()=>keeps>0&&find.text(app.tr('Open in editor')).evaluate().isNotEmpty);
     await tester.pumpAndSettle();
     expect(tester.takeException(),isNull);
     final board=find.byKey(const Key('collage-board'));
@@ -58,29 +58,47 @@ void main(){
       await tester.tap(finder);await tester.pumpAndSettle();
       expect(tester.takeException(),isNull);
     }
+    expect(app.currentLanguage.code,code);
+    expect(Directionality.of(tester.element(board)),code=='ar'?TextDirection.rtl:TextDirection.ltr);
     expect(tester.getSize(board).shortestSide,greaterThan(0));
-    await tapVisible(find.text('Photo'));
-    await tapVisible(find.byTooltip('Previous position'));
+    await tapVisible(find.text(app.tr('Photo')));
+    final zoom=find.byType(Slider);
+    expect(tester.getSize(zoom).width,greaterThan(120));
+    await tester.tapAt(tester.getCenter(zoom));await tester.pumpAndSettle();
+    expect(tester.widget<Slider>(zoom).value,greaterThan(1));
+    await tapVisible(find.byTooltip(app.tr('Reset')));
+    expect(tester.widget<Slider>(zoom).value,1);
+    // At ordinary size preserve the familiar labelled button.
+    tester.view.physicalSize=const Size(480,840);
+    tester.platformDispatcher.textScaleFactorTestValue=1;
+    await tester.pumpAndSettle();
+    expect(find.text(app.tr('Reset')).hitTestable(),findsOneWidget);
+    expect(tester.takeException(),isNull);
+    tester.view.physicalSize=const Size(320,640);
+    tester.platformDispatcher.textScaleFactorTestValue=2;
+    await tester.pumpAndSettle();
+
+    await tapVisible(find.byTooltip(app.tr('Previous position')));
     expect(find.text('3 / 3'),findsOneWidget);
-    await tapVisible(find.byTooltip('Remove photo'));
+    await tapVisible(find.byTooltip(app.tr('Remove photo')));
     expect(find.text('2 / 2'),findsOneWidget);
-    await tapVisible(find.text('Spacing'));
+    await tapVisible(find.text(app.tr('Spacing')));
     await tapVisible(find.text('Corners'));
     expect(tester.widget<Slider>(find.byType(Slider)).max,80);
     await tester.tapAt(tester.getCenter(find.byType(Slider)));await tester.pumpAndSettle();
     expect(tester.takeException(),isNull);
-    await tapVisible(find.text('Paper'));
+    await tapVisible(find.text(app.tr('Paper')));
     await tester.scrollUntilVisible(find.text('Sand'),120,scrollable:find.descendant(
       of:find.byType(ListView).last,matching:find.byType(Scrollable)));
     await tapVisible(find.text('Sand'));
-    await tapVisible(find.text('Layout'));
+    await tapVisible(find.text(app.tr('Layout')));
     final list=find.byType(ListView).last;
     await tester.scrollUntilVisible(find.text('Pinned'),150,scrollable:find.descendant(
       of:list,matching:find.byType(Scrollable)));
     await tapVisible(find.text('Pinned'));
-    await tapVisible(find.byTooltip('Shuffle'));
+    await tapVisible(find.byTooltip(app.tr('Shuffle')));
     expect(tester.getSize(board).shortestSide,greaterThan(0));
-    await tester.runAsync(()async{await tester.tap(find.text('Open in editor'));});
+    await tester.runAsync(()async{await tester.tap(find.text(app.tr('Open in editor')));});
     await waitFor(()=>designs==1&&renders>0&&sharedCount==null);
     await tester.pumpAndSettle();
     expect(crops.map((c)=>c['id']),[2,3]);
