@@ -35,10 +35,18 @@ final class IdealSoftening {
                 for(int x=0;x<w;x++){
                     int i=row+x,c=p[i];
                     int blurred=binomial(horizontal[a+x],horizontal[b+x],horizontal[i],horizontal[d+x],horizontal[e+x]);
-                    p[i]=(c&0xff000000)|blend(c,blurred,weight,16)<<16|blend(c,blurred,weight,8)<<8|blend(c,blurred,weight,0);
+                    // Preserve high-contrast contours, including isoluminant colour edges.
+                    // Read immutable horizontal samples so worker order cannot affect output.
+                    int edge=Math.max(delta(c,horizontal[i]),delta(c,blurred));
+                    int weightHere=Math.min(weight,Math.max(3,weight*24/(24+Math.max(0,edge-5))));
+                    p[i]=(c&0xff000000)|blend(c,blurred,weightHere,16)<<16|blend(c,blurred,weightHere,8)<<8|blend(c,blurred,weightHere,0);
                 }
             }
         });
+    }
+    private static int delta(int a,int b){
+        return Math.max(Math.abs((a&255)-(b&255)),Math.max(
+            Math.abs(((a>>>8)&255)-((b>>>8)&255)),Math.abs(((a>>>16)&255)-((b>>>16)&255))));
     }
     private static int binomial(int a,int b,int c,int d,int e){
         return channel(a,b,c,d,e,16)<<16|channel(a,b,c,d,e,8)<<8|channel(a,b,c,d,e,0);

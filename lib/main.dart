@@ -307,6 +307,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool autoVisualFinishing=false;
   int autoCompletedRun=-1; // Presentation only: never mark a cancelled or failed run complete.
   _AutoResults? autoResults;
+  bool learnAuto=false;
+  List<double> autoBias=List.filled(6,0.0);
   String autoPreference='Balanced',autoSpeed='Thorough',renderBudget='Balanced';
   bool constrained=false;
   bool get economy=>constrained||renderBudget=='Power saving';
@@ -531,7 +533,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       Map<String,dynamic> scoreArgs(int id,int width)=>{...candidates[id],
         'previewWidth':width,'autoMetrics':true,'autoScene':autoScene,
         if(width==1200)'autoNative':true,
-        if(width!=1200&&(width==600||preference!='Balanced'))'autoDetails':true};
+        if(width!=1200&&(width==600||learnAuto||preference!='Balanced'))'autoDetails':true};
       Future<List<List<num>?>> scoreBatch(List<int> ids,int width)async{
         if(batchSupported&&ids.length>1){
           try{
@@ -569,7 +571,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             final id=batch[j],metrics=rows[j];
             if(metrics!=null&&(metrics.length==3||metrics.length==9)&&metrics.every((n)=>n.isFinite)){
               if(metrics.length==9)criteria[id]=metrics.skip(3).map((n)=>n.toDouble()).toList();
-              ranked.add((id:id,score:autoPreferenceScore(preference,metrics[0].toDouble(),metrics.skip(3).map((n)=>n.toDouble()).toList(),vivid:metrics[2].toDouble()),smooth:metrics[1].toDouble(),
+              ranked.add((id:id,score:personalScore(autoPreferenceScore(preference,metrics[0].toDouble(),metrics.skip(3).map((n)=>n.toDouble()).toList(),vivid:metrics[2].toDouble()),criteria[id]),smooth:metrics[1].toDouble(),
                 vivid:metrics[2].toDouble(),family:family(id)));
             }
             reportStep(i+j+1,start+share*(i+j+1)/ids.length,elapsed:elapsed,
@@ -791,6 +793,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(autoSpeeds.contains(prefs?['autoSpeed']))autoSpeed=prefs!['autoSpeed'] as String;
         if(renderBudgets.contains(prefs?['renderBudget']))renderBudget=prefs!['renderBudget'] as String;
         constrained=prefs?['constrained']==true;
+        learnAuto=prefs?['learnAuto']==true;
+        final bias=prefs?['autoBias'];
+        if(bias is List&&bias.length==6)autoBias=bias.cast<num>().map((n)=>n.toDouble()).toList();
         final preference=prefs?['autoPreference'];
         if(autoPreferences.contains(preference))autoPreference=preference as String;
         final locks=prefs?['autoLocks'];
@@ -1028,6 +1033,21 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // picker returns. Keep the same photo and edit until that reply arrives.
     setState(()=>openingTransfer=true);
     try{
+      if(action=='batchZip'){
+        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+          title:Text(tr('Batch export')),
+          content:Text(tr('Choose up to 12 photos. Apply this look with Fit or Fill to each photo and save a ZIP of PNGs. Rotation, zoom and local masks are excluded.')),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Choose photos'))),
+          ]));
+        if(confirmed!=true||!mounted)return;
+        final recipe={...values,'zoom':1.0,'x':0,'y':0,'rotation':0,'flip':0}
+          ..removeWhere((k,v)=>k.startsWith('@'));
+        final count=await bridge.invokeMethod<int>('batchZip',recipe);
+        if(mounted&&count!=null)notice(context,'$count PNG · ZIP');
+        return;
+      }
       if(await bridge.invokeMethod(action,false)==true&&mounted){
         notice(context,tr(action=='star'?'Saved to Favourites':'PNG exported'));
       }
@@ -1814,6 +1834,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             itemBuilder:(_)=>[
               PopupMenuItem(value:'star',child:Text(tr('Save to Favourites'))),
               PopupMenuItem(value:'export',child:Text(tr('Export PNG'))),
+              PopupMenuItem(value:'batchZip',child:Text(tr('Batch export'))),
             ]),
         ]),
       // Absorbing touches alone does not stop a focused keyboard control.

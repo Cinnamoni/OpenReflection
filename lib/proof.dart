@@ -48,6 +48,7 @@ class _ProofPair extends StatefulWidget{
 class _ProofPairState extends State<_ProofPair>{
   final controlsScroll=ScrollController();
   @override void dispose(){controlsScroll.dispose();super.dispose();}
+  bool horizontal=false;
   double split=.5,zoom=1,start=1;
   // Inspection coordinates are relative to the unzoomed proof. A change
   // in viewport size (rotation, split screen, text size) must not retain
@@ -62,6 +63,9 @@ class _ProofPairState extends State<_ProofPair>{
     final onSelect=widget.onSelect;
     return Scaffold(
     appBar:AppBar(title:Text(tr('Compare')),actions:[
+      IconButton(key:const ValueKey('compare-axis'),tooltip:horizontal?'A | B':'A ↕ B',
+        onPressed:()=>setState((){horizontal=!horizontal;split=.5;}),
+        icon:Icon(horizontal?Icons.vertical_split:Icons.horizontal_split)),
       IconButton(tooltip:tr('Reset zoom'),onPressed:()=>setState((){pan=Offset.zero;zoom=1;split=.5;}),
         icon:const Icon(Icons.zoom_out_map))]),
     body:SafeArea(child:LayoutBuilder(builder:(context,box)=>Column(children:[
@@ -90,18 +94,23 @@ class _ProofPairState extends State<_ProofPair>{
               pan=bounded(normalized(s.localFocalPoint)-anchor*zoom,zoom);
             }),
             child:Stack(fit:StackFit.expand,children:[
-              view(widget.b,size),ClipPath(clipper:_Split(split),child:view(widget.a,size)),
+              view(widget.b,size),ClipPath(clipper:_Split(split,horizontal:horizontal),child:view(widget.a,size)),
             ])),
-          for(final side in ['A','B'])Positioned(top:8,left:side=='A'?8:null,right:side=='B'?8:null,
+          for(final side in ['A','B'])Positioned(top:horizontal&&side=='B'?null:8,bottom:horizontal&&side=='B'?8:null,
+            left:side=='A'||horizontal?8:null,right:side=='B'&&!horizontal?8:null,
             child:IgnorePointer(child:CircleAvatar(radius:15,backgroundColor:Colors.black87,
               child:Text(side,style:const TextStyle(color:accent,fontWeight:FontWeight.bold))))),
-          Positioned(left:split*box.maxWidth-24,top:0,bottom:0,width:48,
+          Positioned(left:horizontal?0:split*box.maxWidth-24,right:horizontal?0:null,
+            top:horizontal?split*box.maxHeight-24:0,bottom:horizontal?null:0,
+            width:horizontal?null:48,height:horizontal?48:null,
             child:GestureDetector(behavior:HitTestBehavior.opaque,
-              onHorizontalDragUpdate:(s)=>setState((){
+              onVerticalDragUpdate:!horizontal?null:(s)=>setState((){
+                split=(split+s.delta.dy/box.maxHeight).clamp(.02,.98);}),
+              onHorizontalDragUpdate:horizontal?null:(s)=>setState((){
                 split=(split+s.delta.dx/box.maxWidth).clamp(.02,.98);}),
               child:Stack(alignment:Alignment.center,children:[
-                Container(width:2,color:Colors.white),
-                const CircleAvatar(radius:17,backgroundColor:accent,child:Icon(Icons.swap_horiz,color:Colors.black)),
+                Container(width:horizontal?null:2,height:horizontal?2:null,color:Colors.white),
+                CircleAvatar(radius:17,backgroundColor:accent,child:Icon(horizontal?Icons.swap_vert:Icons.swap_horiz,color:Colors.black)),
               ]))),
         ]));
       })))),

@@ -197,7 +197,25 @@ class _AutoResults {
 }
 
 extension _AutoUI on _StudioState {
+  double personalScore(double base,List<double>? metrics){
+    if(!learnAuto||metrics==null||metrics.length!=6)return base;
+    double shift=0;
+    for(int i=0;i<6;i++)shift+=autoBias[i]*(metrics[i]-.5);
+    return (base+(shift*5).clamp(-3.0,3.0)).clamp(0.0,100.0).toDouble();
+  }
+
+  Future<void> learnSelection(_AutoResults results,int choice)async{
+    if(!learnAuto)return;
+    final before=results.criteria[results.selected],after=results.criteria[choice];
+    if(before.length!=6||after.length!=6)return;
+    final next=List.generate(6,(i)=>(.85*autoBias[i]+.6*(after[i]-before[i])).clamp(-1.0,1.0).toDouble());
+    try{
+      if(await bridge.invokeMethod<bool>('learnAuto',{'weights':next})==true&&mounted)autoBias=next;
+    }catch(_){/* A preference write must never block editing. */}
+  }
+
   Future<void> configureAuto()async{
+    bool learn=learnAuto,reset=false;
     var preference=autoPreference,speed=autoSpeed;
     final locks={...autoLocks};
     final accepted=await showModalBottomSheet<bool>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
@@ -215,6 +233,12 @@ extension _AutoUI on _StudioState {
             items:[for(final name in autoSpeeds)DropdownMenuItem(value:name,child:Text(tr(name)))],
             onChanged:(v){if(v!=null)update(()=>speed=v);}),
           const SizedBox(height:12),
+          SwitchListTile(contentPadding:EdgeInsets.zero,value:learn,
+            title:Text(tr('Learn from my choices')),
+            subtitle:Text(tr('Use my Auto selections on this device to adjust scores by up to 3 points.')),
+            onChanged:(v)=>update(()=>learn=v)),
+          if(autoBias.any((v)=>v!=0)&&!reset)
+            TextButton(onPressed:()=>update(()=>reset=true),child:Text(tr('Reset learned preferences'))),
           Text(tr('Keep these settings'),style:Theme.of(ctx).textTheme.titleMedium),
           for(final key in autoLockKeys)CheckboxListTile(
             title:Text(tr(key=='Color'?'Colour table':key=='Dither'?'Dithering and profile':key)),
@@ -224,9 +248,9 @@ extension _AutoUI on _StudioState {
         ])))));
     if(accepted==true&&mounted){
       try{
-        if(await bridge.invokeMethod<bool>('setAutoPreferences',{'preference':preference,'locks':locks.toList(),'speed':speed})!=true)
+        if(await bridge.invokeMethod<bool>('setAutoPreferences',{'preference':preference,'locks':locks.toList(),'speed':speed,'learn':learn,'reset':reset})!=true)
           throw StateError(tr('Could not save preferences'));
-        if(mounted)setState((){autoPreference=preference;autoLocks=locks;autoSpeed=speed;});
+        if(mounted)setState((){autoPreference=preference;autoLocks=locks;autoSpeed=speed;learnAuto=learn;if(reset)autoBias=List.filled(6,0.0);});
       }catch(e){error(e);}
     }
   }
@@ -401,6 +425,7 @@ extension _AutoUI on _StudioState {
         remember();
         results.undoRecorded=true;
       }
+      unawaited(learnSelection(results,choice));
       results.selected=choice;
       values={...results.choices[choice]};
       render();

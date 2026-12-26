@@ -21,6 +21,7 @@ final class IdealSofteningCheck {
             int i=w*(h/2)+w/2-1;
             int a=source[i]&255,b=low[i]&255,c=high[i]&255;
             assert c>a&&a<=b&&b<=c;
+            if(w==1200)assert c-a<30:"Adaptive softening must retain the step edge";
             assert high[0]==source[0]&&high[high.length-1]==source[source.length-1];
             int[] fixed=source.clone();Arrays.fill(fixed,0xffb08090);IdealSoftening.apply(fixed,100);
             for(int color:fixed)assert color==0xffb08090;
