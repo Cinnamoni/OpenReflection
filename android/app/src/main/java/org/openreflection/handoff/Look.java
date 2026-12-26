@@ -260,6 +260,11 @@ class Look {
     if(!skipGuardedTrial&&!skipOuterTrial&&IdealMixedInk.accepts(stats)){
      return IdealMixedInkProof.select(pixels,p->renderColor(p,panels,paper,false,true));
     }
+    // Low-gold luminous rose/violet artwork uses a separate source
+    // budget in the same physical mixture engine, after existing routes.
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealMixedInk.acceptsRose(stats)){
+     return IdealMixedInkProof.selectRose(pixels,p->renderColor(p,panels,paper,false,true));
+    }
     if(!skipGuardedTrial&&IdealPrismaticMaterial.acceptsIvory(stats)){
      final Panel ivoryMap=map;
      return IdealYellowFeedback.select(pixels,p->renderColor(p,panels,paper,true),p->IdealPrismaticMaterial.ivoryRaster(p,ivoryMap));

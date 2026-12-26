@@ -67,7 +67,8 @@ final class IdealMixedInkProof {
   }
   return a;
  }
- static String rejection(int[]p,byte[]base,byte[]a){
+ static String rejection(int[]p,byte[]base,byte[]a){return rejection(p,base,a,false);}
+ static String rejection(int[]p,byte[]base,byte[]a,boolean luminousRose){
   int w=FrameTools.width(p),h=p.length/w;
   int[]before=artifacts(p,base),after=artifacts(p,a);
   float unit=p.length/1920000f;
@@ -100,7 +101,13 @@ final class IdealMixedInkProof {
      boolean hueGainBoth=z[0][j]<=b[0][j]+.2&&z[1][j]<=b[1][j]-4&&z[5][j]<=b[5][j]-4;
      boolean hueTradeoff=(hueGainLocal||hueGainBoth)
          &&z[2][j]<=b[2][j]+Math.max(6,.25*b[2][j]);
-     if(!hueTradeoff)return "chroma family "+j+" "+b[2][j]+"/"+z[2][j];
+     // In a luminous rose scene the prior mapped skin can
+     // retain chroma by being much too dark. Prefer the substantially
+     // closer brightness and hue only when the remaining chroma
+     // sacrifice is bounded and the integrated skin hue is retained.
+     boolean luminousSkin=luminousRose&&j==5&&z[0][j]<=.72*b[0][j]
+         &&z[1][j]<=b[1][j]+2&&z[5][j]<=b[5][j]+3&&z[2][j]<=b[2][j]+9;
+     if(!hueTradeoff&&!luminousSkin)return "chroma family "+j+" "+b[2][j]+"/"+z[2][j];
     }
     // A source hue is recovered at normal viewing distance by
     // the integrated pigment mixture, not individual grain cells.
@@ -111,10 +118,25 @@ final class IdealMixedInkProof {
   if(hueSupport>0&&hueGain/hueSupport<-.5)return "aggregate hue";
   return null;
  }
- static byte[] select(int[]pixels,IdealYellowFeedback.Pass parent){
+ static byte[] select(int[]pixels,IdealYellowFeedback.Pass parent){return select(pixels,parent,false);}
+ static byte[] selectRose(int[]pixels,IdealYellowFeedback.Pass parent){
+  int[]source=pixels.clone();byte[]baseline=parent.render(pixels);
+  // Try balanced hue, then recover additional skin chroma, then scarlet
+  // chroma only if the parent proof identifies a colour/quality issue.
+  // All variants must independently pass the same artifact and material
+  // guards. Never escalate a variant that has introduced bad ink.
+  for(int mode=1;mode<=3;mode++){
+   int[]trial=source.clone();byte[]candidate=IdealMixedInk.rasterRose(trial,mode);
+   String why=rejection(source,baseline,candidate,true);
+   if(why==null){System.arraycopy(trial,0,pixels,0,pixels.length);return candidate;}
+   if(why.startsWith("spots ")||why.equals("artifact burden"))break;
+  }
+  return baseline;
+ }
+ private static byte[] select(int[]pixels,IdealYellowFeedback.Pass parent,boolean luminousRose){
   int[]source=pixels.clone();byte[]baseline=parent.render(pixels);
   int[]trial=source.clone();byte[]candidate=IdealMixedInk.raster(trial);
-  if(rejection(source,baseline,candidate)!=null)return baseline;
+  if(rejection(source,baseline,candidate,luminousRose)!=null)return baseline;
   System.arraycopy(trial,0,pixels,0,pixels.length);return candidate;
  }
 }

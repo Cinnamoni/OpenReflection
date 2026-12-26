@@ -26,10 +26,19 @@ final class IdealMixedInk {
   }return best;
  }
  static void weights(int c,float shift,float sat,float cw,float darkGuard,float darkWidth,float[]out,int off,float[]direct){
+  weights(c,shift,sat,cw,darkGuard,darkWidth,out,off,direct,0);
+ }
+ private static void weights(int c,float shift,float sat,float cw,float darkGuard,float darkWidth,float[]out,int off,float[]direct,int roseMode){
+  boolean luminousRose=roseMode>0;
   int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
   float skin=IdealCyanMaterial.ramp((l-95)/30f)*IdealCyanMaterial.ramp((236-l)/25f)*IdealCyanMaterial.ramp((r-g-5)/9f)
       *IdealCyanMaterial.ramp((55-r+g)/15f)*IdealCyanMaterial.ramp((g-b+6)/10f)*IdealCyanMaterial.ramp((43-g+b)/18f);
-  sat+=.35f*skin;cw+=.25f*skin;
+  sat+=(roseMode==1?.45f:roseMode>=2?.65f:.35f)*skin;cw+=(roseMode==1?.5f:roseMode>=2?1f:.25f)*skin;
+  if(roseMode>=3){
+   // Keep the saturated scarlet accents separate from lit pink skin.
+   float red=IdealCyanMaterial.ramp((r-g-25)/20f)*IdealCyanMaterial.ramp((r-b-18)/20f)*IdealCyanMaterial.ramp((g-b+4)/15f);
+   sat+=.2f*red;cw+=.35f*red;
+  }
   float rose=IdealCyanMaterial.ramp((r-g-9)/16f)*IdealCyanMaterial.ramp((b-g-1)/12f)*IdealCyanMaterial.ramp((r-b+12)/18f)*IdealCyanMaterial.ramp((l-60)/35f);
   
   float u=(r-g)*sat,v=(b-g)*sat,y=Math.max(Y[0],Math.min(Y[1],l-shift*IdealCyanMaterial.ramp((l-70)/85f)));
@@ -50,7 +59,7 @@ final class IdealMixedInk {
   // A rose is best represented by somewhat more of the available red
   // pigment, but retain most of its original opponent hue ray. This
   // source-colour blend retains vivid rose fabrics rather than bleaching them.
-  float mix=.55f*rose;
+  float mix=(luminousRose?.45f:.55f)*rose;
   if(mix>0){
    nearest(c,shift,sat,cw,direct);
    float removedWhite=direct[1]*(1-IdealCyanMaterial.ramp((l-darkGuard)/darkWidth));direct[1]-=removedWhite;direct[0]+=removedWhite;
@@ -79,14 +88,18 @@ final class IdealMixedInk {
   }
   Arrays.fill(out,0);out[1]=1-wa-wb;out[p]=wa;out[q]=wb;
  }
- static byte[] raster(int[]p){return raster(p,16f);}
- static byte[] raster(int[]p,float darkWidth){
- final float shift=4f,sat=.75f,cw=.35f,darkGuard=72;
+ static byte[] raster(int[]p){return raster(p,16f,0);}
+ static byte[] raster(int[]p,float darkWidth){return raster(p,darkWidth,0);}
+ static byte[] rasterRose(int[]p){return rasterRose(p,3);}
+ static byte[] rasterRose(int[]p,int mode){return raster(p,24f,mode);}
+ private static byte[] raster(int[]p,float darkWidth,int roseMode){
+ boolean luminousRose=roseMode>0;
+ final float shift=luminousRose?0f:4f,sat=luminousRose?.9f:.75f,cw=luminousRose?.45f:.35f,darkGuard=72;
  int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*6],next=new float[row.length],error=new float[6],direct=new float[6];
  int[]keys=new int[16384];boolean[]valid=new boolean[keys.length];float[]memo=new float[keys.length*6];int[]compact={1,0,2,-1,1,1,0,1,1};
  for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
   int i=y*w+x,c=p[i],z=(x+1)*6,slot=(c*0x9e3779b9>>>18),off=slot*6;
-  if(!valid[slot]||keys[slot]!=c){valid[slot]=true;keys[slot]=c;weights(c,shift,sat,cw,darkGuard,darkWidth,memo,off,direct);}
+  if(!valid[slot]||keys[slot]!=c){valid[slot]=true;keys[slot]=c;weights(c,shift,sat,cw,darkGuard,darkWidth,memo,off,direct,roseMode);}
   int ink=1;float transferred=0;
   for(int k=0;k<6;k++){
    float f=memo[off+k],res=row[z+k];
@@ -110,5 +123,10 @@ final class IdealMixedInk {
   return 100L*s.gold>=12*n&&100L*s.red>=18*n&&100L*s.violet>=4*n
     &&100L*s.bright>=25*n&&100L*s.dark<=20*n&&100L*s.green<=12*n
     &&100L*s.skin>=4*n&&100L*s.muted>=20*n;
+ }
+ static boolean acceptsRose(IdealSamples s){
+  if(s==null||s.n==0)return false;long n=s.n;
+  return 100L*s.rose>=28*n&&100L*s.violet>=8*n&&100L*s.bright>=20*n
+       &&100L*s.dark<=18*n&&100L*s.gold<15*n&&100L*s.skin>=2*n&&100L*s.muted>=10*n;
  }
 }
