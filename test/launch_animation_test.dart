@@ -177,6 +177,30 @@ void main() {
     expect(claims, 1);
   });
 
+  testWidgets('Startup Skip dissolves together with the backdrop, leaving no floating control',
+      (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(root());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 4700));
+    double visibleOpacity(Finder target) => tester.widgetList<FadeTransition>(
+        find.ancestor(of:target,matching:find.byType(FadeTransition)))
+        .fold(1.0,(value,fade)=>value*fade.opacity.value);
+    final backdrop=find.byKey(const ValueKey('startup-backdrop'));
+    expect(visibleOpacity(backdrop),1);
+    expect(visibleOpacity(flight),1);
+    expect(flight.hitTestable(),findsOneWidget);
+    await tester.pump(const Duration(milliseconds:440));
+    expect(visibleOpacity(backdrop),closeTo(.5,.02));
+    expect(visibleOpacity(flight),closeTo(visibleOpacity(backdrop),.01));
+    expect(flight.hitTestable(),findsNothing);
+    expect(find.text('Choose photo').hitTestable(),findsOneWidget);
+    await tester.pump(const Duration(milliseconds:210));
+    await tester.pumpAndSettle();
+    expect(flight,findsNothing);
+    expect(backdrop,findsNothing);
+  });
+
   testWidgets('Interrupting the intro to switch apps skips it on resume',
       (tester) async {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
