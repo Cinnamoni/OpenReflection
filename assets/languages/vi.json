@@ -3,6 +3,9 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Enter a precise value": "Nhập giá trị chính xác",
+    "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "Chạm số trên thanh trượt (Nhập giá trị). Nhập số nguyên trong phạm vi hiển thị bằng các chữ số thông thường của bàn phím, kể cả chữ số Ả Rập, Devanagari hoặc chữ số toàn chiều rộng. Chạm Áp dụng. Không chấp nhận số thập phân hoặc giá trị ngoài phạm vi.",
+    "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "Chạm hai lần vào số trên thanh trượt để khôi phục mặc định nếu được hỗ trợ. Dùng Hoàn tác/Làm lại hoặc Đặt lại mục để so sánh với trạng thái ban đầu.",
     "Compare above and below": "So sánh phía trên và dưới",
     "Choose the divider direction": "Chọn hướng vạch chia",
     "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "Trong màn hình A/B đầy đủ, So sánh màu sắc hoặc So sánh hai tùy chọn bất kỳ của Auto, chạm A ↕ B để so sánh trên dưới hoặc A | B để trở lại trái phải. Kéo vạch chia hoặc chụm hai ngón tay để xem chi tiết; Đặt lại thu phóng đưa ảnh về kích thước vừa khung. So sánh Auto và màu sắc giữ vùng đang xem cùng vị trí vạch chia nếu cần thử lại bản xem trước.",
