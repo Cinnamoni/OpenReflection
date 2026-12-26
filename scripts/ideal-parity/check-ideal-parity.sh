@@ -10,7 +10,7 @@ resources=resources/org/openreflection/handoff
 git archive "$base" "$src/java" "$src/$resources/ideal.bin" "$src/$resources/ideal-yellow-grid.bin.gz" | tar -x -C "$work"
 compare_revision() {
     local root=$1 label=$2
-    javac -encoding UTF-8 -sourcepath "$root/java" -d "$work/$label" tools/ideal-parity/IdealParity.java
+    javac -encoding UTF-8 -sourcepath "$root/java" -d "$work/$label" scripts/ideal-parity/IdealParity.java
     java -Xmx768m -cp "$work/$label:$root/resources" org.openreflection.handoff.IdealParity > "$work/$label.dat"
 }
 compare_revision "$work/$src" original
