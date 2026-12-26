@@ -26,6 +26,8 @@ Already installed? Open **Settings → Software updates**, then tap **Check for 
 
 Each frame transfer needs a new tap. NFC finds the frame; Bluetooth sends the image. Your original photo stays unchanged.
 
+**In development builds after 3.29:** After sending from the editor, use **Add to Favorites** to keep the finished image and protect its linked editable project, or **Save as Profile** to reuse the look on another photo. Saved profiles can also be selected as the default for new photos. These actions are not in the 3.29 APK.
+
 On 3.14 or later, you can also tap **Share → OpenReflection** in your Android gallery or another app. Share one photo to open the current editor, or 2–12 to create a collage. Older releases open Classic Studio. If a shared photo fails to open, update to 3.27 or later and try again.
 
 On 2.76 or later, choose **Other device** as the frame model to export instead. In the review screen, tap **Share image** and use Android’s share sheet to send the prepared PNG to another app. OpenReflection does not transfer it directly to another device.
@@ -39,11 +41,14 @@ On 3.26 or later, to apply the same look to several photos, tap **Done → ⋮ �
 - **Try the Gallery filter (2.97 or later).** Start with Skipper Balanced, then choose **Pro Edit → Looks → Filter → Gallery** for softer colours and warm ivory highlights. Select **Natural** to remove the tint.
 - **Return to a saved project.** Tap **Home** in the editor, then open **Library → Recent**. Tap a project to reopen it, or choose **Continue editing** for the latest one. In **Manage**, version 2.68 or later shows your 24 most recent projects first. Tap **View all** to see older saved projects. On 2.82 or later, search in **Manage** by project or album name, even if you type without accents.
 - **Keep a project easy to find.** On 2.71 or later, open a project’s **⋮** menu in **Recent** and choose **Favourite**. Use the **Favourites** filter in **Manage** to find starred projects.
+- **Manage the whole library (development builds after 3.29).** Tap the **Library** heading with the chevron to browse Recent, Favourites and Sent together. Tap an item for actions, hold to select several, or use **Sort and filter**. Open **Recently deleted** using the trash icon to restore removed items for seven days.
 - **Try another format.** Select **Create collage** on the home screen, or use **Settings → Reading → Open book** to send a page from an EPUB, CBZ or PDF.
 - **Upgrading to 2.73 or later?** OpenReflection no longer reads colour tables from the manufacturer’s app. Saved projects that used a retired colour table or preset can still open: retired tables switch to **Skipper Calibrated**, and retired profiles switch to **Skipper Balanced**. The preview may look different.
 - **Go further when you need to.** Use **Tools → Switch to Pro Edit** for more controls. You don’t need to import a colour table or calibrate your camera to send your first photo.
 
-**Optional storage limit (2.72 or later):** **Settings → Photo library → Auto-delete old projects** is off by default. If enabled, saving or duplicating a project can permanently delete the oldest unstarred projects above the limit. Protect an editable project using **Library → Recent → project ⋮ → Favourite**; starred projects don’t count toward the limit. **Save to Favourites** on the Send screen saves a separate rendered image and does not protect the editable project. Original photos, rendered favourites and sent copies aren’t touched by this setting.
+**Optional storage limit (2.72 or later):** **Settings → Photo library → Auto-delete old projects** is off by default. If enabled, saving or duplicating a project removes the oldest unstarred projects above the limit. On 3.29 or earlier this is permanent; development builds after 3.29 move them to **Recently deleted** for seven days. Protect an editable project using **Library → Recent → project ⋮ → Favourite**; starred projects don’t count toward the limit. On 3.29 or earlier, **Save to Favourites** on the Send screen saves only a separate rendered image. In newer main builds, a rendered favourite linked to an editable project also protects that project. Original photos, rendered favourites and sent copies aren’t touched by project cleanup.
+
+In development builds after 3.29, **Settings → Photo library → Sent history limit** controls how many local Sent records are kept (24 by default, or choose another limit). Older records move to Recently deleted after a new successful recorded transfer.
 
 ## Troubleshooting
 
