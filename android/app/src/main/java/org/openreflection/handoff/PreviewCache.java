@@ -16,6 +16,11 @@ final class PreviewCache {
     }
     String geometry,preparedKey;
     int[] pixels,prepared;
+    private byte[] sourceKey;
+    byte[] sourceKey(){
+        if(sourceKey==null)sourceKey=RenderDisk.pixelKey(pixels);
+        return sourceKey;
+    }
     boolean hit;
     // Serial lane ownership. Processing ends before unpack overwrites this buffer.
     private volatile java.lang.ref.SoftReference<int[]> scratch;
@@ -55,6 +60,6 @@ final class PreviewCache {
             v.ev,v.curve,v.range,v.wr,v.wg,v.wb,v.lightCurve,correct,Arrays.toString(paper)).toString();
     }
     void update(String key,int[] next){
-        geometry=key;pixels=next;prepared=null;preparedKey=null;common.clear();skipper.clear();auto.clear();
+        sourceKey=null;geometry=key;pixels=next;prepared=null;preparedKey=null;common.clear();skipper.clear();auto.clear();
     }
 }

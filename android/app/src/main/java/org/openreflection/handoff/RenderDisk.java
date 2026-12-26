@@ -17,9 +17,22 @@ final class RenderDisk {
         catch(NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}
     }
     RenderDisk(File root, String recipe, int[] pixels){
-        length=pixels.length/2;
+        this(root,recipe,pixels.length/2,pixelKey(pixels));
+    }
+    RenderDisk(File root,String recipe,int size,byte[] source){
+        length=size;
         MessageDigest d=digest();
         d.update(recipe.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        key=d.digest(source);
+        file=new File(new File(root,"render-v1"),new java.math.BigInteger(1,key).toString(16));
+    }
+    static void clear(File root){
+        File[] entries=new File(root,"render-v1").listFiles();
+        if(entries!=null)for(File entry:entries)entry.delete();
+    }
+    static byte[] pixelKey(int[] pixels){
+        MessageDigest d=digest();
+
         ByteBuffer block=ByteBuffer.allocate(16384);
         IntBuffer ints=block.asIntBuffer();
         for(int i=0;i<pixels.length;i+=ints.capacity()){
@@ -27,8 +40,7 @@ final class RenderDisk {
             ints.clear();ints.put(pixels,i,n);
             d.update(block.array(),0,4*n);
         }
-        key=d.digest();
-        file=new File(new File(root,"render-v1"),new java.math.BigInteger(1,key).toString(16));
+        return d.digest();
     }
     private byte[] checksum(byte[] data){
         MessageDigest d=digest();d.update(key);return d.digest(data);

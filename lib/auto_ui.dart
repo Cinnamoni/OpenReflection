@@ -196,19 +196,27 @@ class _AutoResults {
   });
 }
 
+// Only explicit comparisons alter the six quality preferences. A bounded
+// adjustment keeps a learned preference from overriding a large quality gap.
+double personalAutoScore(double base,List<double>? metrics,List<double> bias){
+  if(metrics==null||metrics.length!=6||bias.length!=6)return base;
+  double shift=0;
+  for(int i=0;i<6;i++)shift+=bias[i]*(metrics[i]-.5);
+  return (base+(shift*5).clamp(-3.0,3.0)).clamp(0.0,100.0).toDouble();
+}
+
+List<double> updatedAutoBias(List<double> bias,List<double> before,List<double> after)=>
+  List.generate(6,(i)=>(.85*bias[i]+.6*(after[i]-before[i])).clamp(-1.0,1.0).toDouble());
+
 extension _AutoUI on _StudioState {
-  double personalScore(double base,List<double>? metrics){
-    if(!learnAuto||metrics==null||metrics.length!=6)return base;
-    double shift=0;
-    for(int i=0;i<6;i++)shift+=autoBias[i]*(metrics[i]-.5);
-    return (base+(shift*5).clamp(-3.0,3.0)).clamp(0.0,100.0).toDouble();
-  }
+  double personalScore(double base,List<double>? metrics)=>
+    learnAuto?personalAutoScore(base,metrics,autoBias):base;
 
   Future<void> learnSelection(_AutoResults results,int choice)async{
     if(!learnAuto)return;
     final before=results.criteria[results.selected],after=results.criteria[choice];
     if(before.length!=6||after.length!=6)return;
-    final next=List.generate(6,(i)=>(.85*autoBias[i]+.6*(after[i]-before[i])).clamp(-1.0,1.0).toDouble());
+    final next=updatedAutoBias(autoBias,before,after);
     try{
       if(await bridge.invokeMethod<bool>('learnAuto',{'weights':next})==true&&mounted)autoBias=next;
     }catch(_){/* A preference write must never block editing. */}

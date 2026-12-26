@@ -474,7 +474,7 @@ public class FlutterHome extends TransferHost {
                     android.util.Log.w("OpenReflection","Could not remove old project "+id);
                     continue;
                 }
-                FileMemo.remove(getCacheDir(),id);
+                FileMemo.remove(getCacheDir(),id);RenderDisk.clear(getCacheDir());
                 tags.remove(id);
                 changed=true;
             }
@@ -527,7 +527,7 @@ public class FlutterHome extends TransferHost {
             pruneProjects(projects,next);
             return true;
         }
-        case "removeProject":new Projects(getFilesDir()).delete((String)m.arguments);FileMemo.remove(getCacheDir(),(String)m.arguments);return true;
+        case "removeProject":new Projects(getFilesDir()).delete((String)m.arguments);FileMemo.remove(getCacheDir(),(String)m.arguments);RenderDisk.clear(getCacheDir());return true;
         case "openProject":{
             Projects projects=new Projects(getFilesDir());
             String id=(String)m.arguments;String data=projects.read(id);
@@ -1364,7 +1364,7 @@ public class FlutterHome extends TransferHost {
             String recipe=Arrays.asList(getApplicationInfo().sourceDir,width,input.getWidth(),input.getHeight(),
                 v.scale,v.x,v.y,measured,ringlet(),Arrays.toString(inks),new TreeMap<>(settings),
                 table==null?"-":table.contentIdentity()).toString();
-            persistent=new RenderDisk(getCacheDir(),recipe,cache.pixels);
+            persistent=new RenderDisk(getCacheDir(),recipe,cache.pixels.length/2,cache.sourceKey());
             raw=persistent.load();
             cached=raw!=null;
             if(cached)cache.memo.save(memoryKey,raw);

@@ -90,6 +90,10 @@ void main(){
     await tap(find.text('Fill'));
     await tap(find.text('A/B'));
     expect(compare,findsOneWidget);
+    await tap(find.byKey(const ValueKey('compare-axis')));
+    expect(find.byIcon(Icons.swap_vert),findsOneWidget);
+    await tester.drag(find.byIcon(Icons.swap_vert),const Offset(0,45));
+    await tester.pumpAndSettle();
     await tap(find.text('Use A'));
     expect(last['fill'],0);
     expect(compare,findsNothing);

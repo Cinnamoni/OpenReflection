@@ -3,6 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Personal Auto learns bounded choices and resets to neutral',(){
+    final neutral=List.filled(6,0.0),low=List.filled(6,.1),high=List.filled(6,.9);
+    var bias=neutral;
+    for(int i=0;i<10;i++)bias=app.updatedAutoBias(bias,low,high);
+    expect(bias.every((v)=>v<=1&&v>0),isTrue);
+    expect(app.personalAutoScore(70,high,bias),73);
+    expect(app.personalAutoScore(70,low,bias),67);
+    expect(app.personalAutoScore(70,null,bias),70);
+    expect(app.personalAutoScore(70,high,neutral),70);
+  });
   test('Fast screening is bounded, unique and keeps reserved candidates',(){
     final ids=app.autoScreenIds(130,40,[0,3,97]);
     expect(ids.length,40);
