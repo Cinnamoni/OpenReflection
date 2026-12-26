@@ -263,6 +263,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
   Offset startFocus=_zero,startPoint=_zero;
   double startZoom=1;
   int touched=-1;
+  _Photo? cropPhoto;
+  CollagePrint? cropFrame;
+  void endCropGesture(){touched=-1;cropPhoto=null;cropFrame=null;}
   void update(VoidCallback fn){if(mounted)setState(fn);}
   Future<void> prune()=>bridge.invokeMethod<void>('collageKeep',[for(final photo in model.photos)photo.id]);
   @override void initState(){
@@ -271,6 +274,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
   }
   Future<void> pick(String mode,{List? shared})async{
     if(busy)return;
+    endCropGesture();
     update((){busy=true;status=tr('Opening photos…');});
     final fresh=<_Photo>[];
     try{
@@ -301,12 +305,14 @@ class _LayoutEditorState extends State<LayoutEditor>{
     }
   }
   void remove(){
+    endCropGesture();
     final old=model.photos.removeAt(selected);
     update(()=>selected=math.min(selected,model.photos.length-1));
     WidgetsBinding.instance.addPostFrameCallback((_){old.thumb.dispose();});
     prune();
   }
   void reorder(int direction){
+    endCropGesture();
     update((){
       final next=(selected+direction)%model.count;
       final p=model.photos.removeAt(selected);model.photos.insert(next,p);selected=next;
@@ -314,6 +320,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
   }
   Future<void> finish()async{
     if(busy||current==null)return;
+    endCropGesture();
     update((){busy=true;status=tr('Preparing collage…');});
     final full=<ui.Image>[];
     try{
@@ -351,22 +358,35 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final scale=1200/box.maxWidth;
     return GestureDetector(key:const Key('collage-board'),behavior:HitTestBehavior.opaque,
       onTapUp:(d){
+        if(busy)return;
         if(current==null){pick('New');return;}
         final index=hit(d.localPosition*scale);
         if(index>=0)update((){selected=index;tab=1;});
       },
       onScaleStart:(d){
-        if(current==null)return;
+        endCropGesture();
+        if(busy||current==null)return;
         touched=hit(d.localFocalPoint*scale);
         if(touched<0)return;
         update(()=>selected=touched);
         final frame=model.frames[touched];
+        cropPhoto=current;cropFrame=frame;
         startZoom=current!.zoom;startFocus=current!.crop(frame.photo).center;
         startPoint=frame.local(d.localFocalPoint*scale)-frame.photo.center;
       },
       onScaleUpdate:(d){
-        if(touched<0||current==null)return;
-        final frame=model.frames[touched],p=current!;
+        // A second pointer can change the collage while the original
+        // recognizer remains active. Never crop a different photo or frame
+        // using the old gesture anchor, or index a removed photo.
+        if(busy||touched<0||touched>=model.photos.length||
+            selected!=touched||!identical(current,cropPhoto)){
+          endCropGesture();return;
+        }
+        final frame=model.frames[touched],p=cropPhoto!;
+        if(frame.frame!=cropFrame!.frame||frame.angle!=cropFrame!.angle||
+            frame.photo!=cropFrame!.photo){
+          endCropGesture();return;
+        }
         final point=frame.local(d.localFocalPoint*scale)-frame.photo.center;
         update((){
           p.zoom=(startZoom*d.scale).clamp(1.0,5.0).toDouble();
@@ -375,7 +395,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
           p.focus=p.crop(frame.photo).center;
         });
       },
-      onScaleEnd:(_)=>touched=-1,
+      onScaleEnd:(_)=>endCropGesture(),
       child:ClipRect(child:CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:selected))),
     );
   })));
