@@ -147,7 +147,7 @@ class _HelpStepRow extends StatelessWidget{
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
   'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1], 'transfer':[1,2,3,4,5],
-  'auto':[0,1,4], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2,4],
+  'auto':[0,1,4,5,6,7], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,2,3], 'pro':[0,1,3], 'patterns':[0,1,3],
   'local':[1,2], 'lab':[0,1,2], 'projects':[0,1,3,5,6,4], 'saved':[0,0,1,5],
   'looks':[0,0,1], 'collage':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2],
@@ -954,6 +954,79 @@ class _HelpArt extends CustomPainter{
             final q=Offset(row.right-13,row.bottom-10);
             c.drawCircle(q,6,fill(colors.primary));
             c.drawPath(Path()..moveTo(q.dx-3,q.dy)..lineTo(q.dx-1,q.dy+2)..lineTo(q.dx+3,q.dy-3),line(colors.onPrimary,1.5));
+          }
+        }
+        break;
+      case 'auto-inspect':
+      case 'auto-refine':
+      case 'auto-feedback':
+        plate(c,bounds);
+        final r=bounds.deflate(8);
+        void dash(double y,double l,double right,{Color? ink,double weight=2}){
+          c.drawLine(Offset(l,y),Offset(right,y),line(ink??colors.outline,weight));
+        }
+        if(kind=='auto-inspect'){
+          // One large preview, outlined inspection regions, reference
+          // selector/hold control, and alternative thumbnails.
+          final photo=Rect.fromLTWH(r.left+14,r.top+2,r.width-28,r.height*.58);
+          frame(c,photo);
+          for(final p in [Offset(photo.left+photo.width*.33,photo.top+photo.height*.40),
+              Offset(photo.left+photo.width*.68,photo.top+photo.height*.72)]){
+            c.drawCircle(p,9,line(Colors.white,2.5));
+            c.drawCircle(p,4,line(colors.primary,1.7));
+          }
+          final eye=Offset(r.left+15,photo.bottom+13);
+          c.drawPath(Path()..moveTo(eye.dx-8,eye.dy)..quadraticBezierTo(eye.dx,eye.dy-10,eye.dx+8,eye.dy)
+            ..quadraticBezierTo(eye.dx,eye.dy+10,eye.dx-8,eye.dy)..close(),line(colors.primary,1.6));
+          c.drawCircle(eye,2.7,fill(colors.primary));
+          final reference=Rect.fromLTWH(r.left+28,photo.bottom+5,r.width-28,17);
+          c.drawRRect(rounded(reference,7),fill(colors.surface));
+          dash(reference.center.dy,reference.left+7,reference.right-15);
+          c.drawPath(Path()..moveTo(reference.right-10,reference.center.dy-2)..lineTo(reference.right-6,reference.center.dy+2)
+            ..lineTo(reference.right-2,reference.center.dy-2),line(colors.primary,1.4));
+          final w=(r.width-6)/3,h=r.bottom-photo.bottom-30;
+          for(int i=0;i<3;i++){
+            final t=Rect.fromLTWH(r.left+i*(w+3),photo.bottom+30,w,h);
+            art(c,t.deflate(2),variant:i);
+            c.drawRRect(rounded(t),line(i==1?colors.primary:colors.outlineVariant,i==1?2:1));
+          }
+        }else if(kind=='auto-refine'){
+          // A selected variant, three recipe dropdowns and refined
+          // previews. Illustrative controls, not a promise of colours.
+          final p=Rect.fromLTWH(r.left+24,r.top,r.width-48,48);
+          frame(c,p);
+          for(int i=0;i<3;i++){
+            final y=r.top+57+i*20;
+            final field=Rect.fromLTWH(r.left+4,y,r.width-8,17);
+            c.drawRRect(rounded(field,5),fill(i==1?colors.primaryContainer:colors.surface));
+            c.drawRRect(rounded(field,5),line(colors.outlineVariant));
+            c.drawCircle(Offset(field.left+9,field.center.dy),3.5,fill(colors.primary));
+            dash(field.center.dy,field.left+18,field.right-20);
+            c.drawPath(Path()..moveTo(field.right-13,field.center.dy-2)..lineTo(field.right-8,field.center.dy+3)
+              ..lineTo(field.right-3,field.center.dy-2),line(colors.primary,1.5));
+          }
+          final w=(r.width-6)/3;
+          for(int i=0;i<3;i++){
+            final t=Rect.fromLTWH(r.left+i*(w+3),r.bottom-31,w,31);
+            art(c,t.deflate(2),variant:i);
+            c.drawRRect(rounded(t),line(i==1?colors.primary:colors.outlineVariant,i==1?2:1));
+          }
+        }else{
+          // A real frame is judged first, then the Sent record is rated.
+          final frameRect=Rect.fromLTWH(r.left+9,r.top+3,r.width*.56,r.height*.51);
+          frame(c,frameRect,variant:2);
+          final phone=Rect.fromLTWH(r.right-42,r.top+22,39,66);
+          c.drawRRect(rounded(phone,6),fill(colors.onSurface));
+          c.drawRRect(rounded(phone.deflate(3),4),fill(colors.surface));
+          art(c,phone.deflate(8),variant:2);
+          final sheet=Rect.fromLTWH(r.left,r.top+r.height*.64,r.width,r.height*.36);
+          c.drawRRect(rounded(sheet,7),fill(colors.surface));c.drawRRect(rounded(sheet,7),line(colors.outlineVariant));
+          for(int i=0;i<3;i++){
+            final y=sheet.top+10+i*15;
+            final mark=Offset(sheet.left+12,y);
+            c.drawCircle(mark,4,line(colors.primary,1.4));
+            if(i==0)c.drawCircle(mark,2,fill(colors.primary));
+            dash(y,sheet.left+24,sheet.right-9-i*5);
           }
         }
         break;
