@@ -224,8 +224,11 @@ class Look {
    // Existing mixed-violet and cyan routes take precedence unchanged.
    if(map!=null&&map.spectraCoordinates()&&!auto&&mode==SkipperHybrid.BALANCED&&
        calibration==SpectraLooks.slot(Skipper.IDEAL)&&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
-    // The two outer trials have disjoint source-chroma gates; on rejection
+    // The outer trials have disjoint source-chroma gates; on rejection
     // retain the complete previous guarded rendering path.
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealAmberArchitecture.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+     return IdealAmberArchitecture.select(pixels,p->renderColor(p,panels,paper,false,true));
+    }
     if(!skipGuardedTrial&&!skipOuterTrial&&IdealVioletDuskLandscape.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
      final Panel violetDuskMap=map;
      return IdealVioletDuskLandscape.select(pixels,p->renderColor(p,panels,paper,false,true),violetDuskMap);
