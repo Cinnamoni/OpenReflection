@@ -56,11 +56,11 @@ ThemeData studioTheme(Brightness brightness){
     dividerTheme:const DividerThemeData(space:_inset,thickness:1),
     textTheme:TextTheme(
       headlineSmall:TextStyle(fontSize:26,height:1.18,letterSpacing:-.55,fontWeight:FontWeight.w700,color:colors.onSurface),
-      titleLarge:TextStyle(fontSize:22,height:1.2,letterSpacing:-.45,fontWeight:FontWeight.w600,color:colors.onSurface),
+      titleLarge:TextStyle(fontSize:21,height:1.22,letterSpacing:-.3,fontWeight:FontWeight.w600,color:colors.onSurface),
       titleSmall:TextStyle(fontSize:15,height:1.28,fontWeight:FontWeight.w600,color:colors.onSurface),
       bodySmall:TextStyle(fontSize:14,height:1.35,color:colors.onSurfaceVariant),
       labelMedium:TextStyle(fontSize:14,height:1.24,fontWeight:FontWeight.w500,color:colors.onSurfaceVariant),
-      titleMedium:TextStyle(fontSize:17,letterSpacing:-.2,height:1.25,fontWeight:FontWeight.w600,color:colors.onSurface),
+      titleMedium:TextStyle(fontSize:17,height:1.22,fontWeight:FontWeight.w600,color:colors.onSurface),
       bodyLarge:TextStyle(fontSize:16,height:1.3,color:colors.onSurface),
       bodyMedium:TextStyle(fontSize:15,height:1.3,color:colors.onSurfaceVariant),
       labelLarge:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
@@ -69,7 +69,7 @@ ThemeData studioTheme(Brightness brightness){
     scaffoldBackgroundColor:dark?_canvas:highContrast?Colors.white:const Color(0xfff5f5f7),
     appBarTheme:AppBarTheme(systemOverlayStyle:(dark?SystemUiOverlayStyle.light:SystemUiOverlayStyle.dark).copyWith(
       statusBarColor:Colors.transparent,systemNavigationBarColor:colors.surface),
-      titleTextStyle:TextStyle(fontSize:20,letterSpacing:-.35,
+      titleTextStyle:TextStyle(fontSize:20,letterSpacing:-.45,
         fontWeight:FontWeight.w600,color:colors.onSurface),
       iconTheme:IconThemeData(color:colors.onSurface,size:23),
       backgroundColor:Colors.transparent,surfaceTintColor:Colors.transparent,
