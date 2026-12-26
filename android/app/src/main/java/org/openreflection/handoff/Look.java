@@ -211,16 +211,18 @@ class Look {
    // Apply once to the prepared RGB raster, before any internal trial or
    // pigment selection. Never soften the packed six-ink result.
    if(idealSofteningActive(panels))IdealSoftening.apply(pixels,idealSoftening);
-   return renderIdealTrials(pixels,panels,paper,true);
+   return renderIdealTrials(pixels,panels,paper,true,true);
   }
-  private byte[] renderIdealTrials(int[] pixels,Panel[] panels,int[] paper,boolean lavender){
+  private byte[] renderIdealTrials(int[] pixels,Panel[] panels,int[] paper,boolean lavender,boolean silverIce){
    if(!pc&&!auto&&mode==SkipperHybrid.BALANCED&&calibration==SpectraLooks.slot(Skipper.IDEAL)
        &&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
     Panel map=renderingTable(panels);int w=FrameTools.width(pixels);
     if(map!=null&&map.spectraCoordinates()){
      IdealSamples stats=IdealSamples.read(pixels,w,pixels.length/w);
+     if(silverIce&&IdealSilverIceCoverage.accepts(stats))
+      return IdealSilverIceCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,lavender,false));
      if(lavender&&IdealLavenderCoverage.accepts(stats))
-      return IdealLavenderCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,false));
+      return IdealLavenderCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,false,false));
      if(IdealVioletCoverage.accepts(stats))
       return IdealVioletCoverage.select(pixels,p->renderColor(p,panels,paper,false));
      if(IdealDaylightCoverage.accepts(stats))
