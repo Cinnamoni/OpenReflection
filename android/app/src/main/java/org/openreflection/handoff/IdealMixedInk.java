@@ -157,13 +157,19 @@ final class IdealMixedInk {
  static byte[] rasterVioletSky(int[]p){return raster(p,16f,0,true);}
  private static byte[] raster(int[]p,float darkWidth,int roseMode){return raster(p,darkWidth,roseMode,false);}
  private static byte[] raster(int[]p,float darkWidth,int roseMode,boolean violetGrain){
+ return raster(p,darkWidth,roseMode,violetGrain,false);
+ }
+ static byte[] rasterSaturatedSunset(int[]p){return raster(p,24f,5,false,true);}
+ private static byte[] raster(int[]p,float darkWidth,int roseMode,boolean violetGrain,boolean sunsetDark){
  boolean festivalBlue=roseMode==4,illustratedGold=roseMode==5,luminousRose=roseMode>0&&!festivalBlue&&!illustratedGold;
  final float shift=luminousRose?0f:4f,sat=illustratedGold?.85f:luminousRose?.9f:.75f,cw=festivalBlue?.5f:luminousRose?.45f:.35f,darkGuard=72,jitter=illustratedGold?.015f:.045f;
- int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*6],next=new float[row.length],error=new float[6],direct=new float[6];
+ int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*6],next=new float[row.length],error=new float[6],direct=new float[6],dark=sunsetDark?new float[6]:null;
  int[]keys=new int[16384];boolean[]valid=new boolean[keys.length];float[]memo=new float[keys.length*6];int[]compact={1,0,2,-1,1,1,0,1,1};
  for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
   int i=y*w+x,c=p[i],z=(x+1)*6,slot=(c*0x9e3779b9>>>18),off=slot*6;
-  if(!valid[slot]||keys[slot]!=c){valid[slot]=true;keys[slot]=c;weights(c,shift,sat,cw,darkGuard,darkWidth,memo,off,direct,roseMode);}
+  if(!valid[slot]||keys[slot]!=c){valid[slot]=true;keys[slot]=c;weights(c,shift,sat,cw,darkGuard,darkWidth,memo,off,direct,roseMode);
+  if(sunsetDark){int l=Quality.luma(c);if(l<100){float f=.5f*(1-IdealCyanMaterial.ramp((l-85)/15f));IdealDaylightCoverage.darkWeights(c,.8f,.35f,dark,0);for(int j=0;j<6;j++)memo[off+j]+=f*(dark[j]-memo[off+j]);}}
+ }
   int ink=1;float transferred=0;
   for(int k=0;k<6;k++){
    float f=memo[off+k],res=row[z+k];

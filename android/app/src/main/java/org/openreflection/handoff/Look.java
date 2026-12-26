@@ -238,6 +238,8 @@ class Look {
       return IdealNeonShadowCoverage.select(pixels,p->renderColor(p,panels,paper,false));
      if(IdealWarmGoldCoverage.accepts(stats))
       return IdealWarmGoldCoverage.select(pixels,p->renderColor(p,panels,paper,false));
+     if(IdealSaturatedSunsetCoverage.accepts(stats))
+      return IdealSaturatedSunsetCoverage.select(pixels,p->renderColor(p,panels,paper,false));
     }
    }
    return renderColor(pixels,panels,paper,false);
