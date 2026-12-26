@@ -29,7 +29,7 @@ void main(){
       await tester.pumpAndSettle();
       await fixture.visibleTap(tester,find.byKey(const ValueKey('help-guide-lab')));
       final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-lab')));
-      expect(pager.childrenDelegate.estimatedChildCount,4);
+      expect(pager.childrenDelegate.estimatedChildCount,5);
       final images=<List<int>>[];
       for(final (index,kind) in ['lab-four','lab-sheet','lab-shadow'].indexed){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();

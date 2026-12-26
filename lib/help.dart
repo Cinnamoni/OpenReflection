@@ -146,10 +146,10 @@ class _HelpStepRow extends StatelessWidget{
 
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
-  'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1], 'transfer':[1,2,3,4,5],
+  'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
   'auto':[0,1,4,5,6,7], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2,4],
-  'adjust':[0,1,2,3], 'compare':[0,2,3], 'pro':[0,1,3], 'patterns':[0,1,3],
-  'local':[1,2], 'lab':[0,1,2], 'projects':[0,1,3,5,6,4], 'saved':[0,0,1,5],
+  'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3],
+  'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,4], 'saved':[0,0,1,5],
   'looks':[0,0,1], 'collage':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2],
   'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1],
   'frameprefs':[0,1,2], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
@@ -387,6 +387,92 @@ class _HelpArt extends CustomPainter{
   @override void paint(Canvas c,Size size){
     final bounds=Rect.fromLTWH(2,2,size.width-4,size.height-4);
     switch(kind){
+      case 'smart-framing':
+        // Source with an offset portrait crop, followed by the suggested Fill.
+        plate(c,bounds);
+        final r=bounds.deflate(9);
+        final source=Rect.fromLTWH(r.left,r.top+5,r.width,r.height*.45);
+        art(c,source);
+        final crop=Rect.fromLTWH(source.left+source.width*.43,source.top,source.height*.75,source.height);
+        for(final outside in [Rect.fromLTRB(source.left,source.top,crop.left,source.bottom),
+          Rect.fromLTRB(crop.right,source.top,source.right,source.bottom)]){
+          c.drawRect(outside,fill(Colors.black38));
+        }
+        c.drawRRect(rounded(crop,2),line(Colors.white,2));
+        for(final p in [crop.topLeft,crop.topRight,crop.bottomLeft,crop.bottomRight]){
+          c.drawCircle(p,2.8,fill(colors.primary));c.drawCircle(p,2.8,line(Colors.white,1));
+        }
+        final y=source.bottom+8,x=r.center.dx;
+        c.drawLine(Offset(x,y),Offset(x,y+13),line(colors.primary,2));
+        c.drawPath(Path()..moveTo(x-4,y+9)..lineTo(x,y+13)..lineTo(x+4,y+9),line(colors.primary,2));
+        final h=r.bottom-y-19;
+        final result=Rect.fromCenter(center:Offset(x,y+19+h/2),width:h*.75,height:h);
+        frame(c,result,mode:'fill');
+        break;
+      case 'immersive-inspect':
+        // Close/reset controls sit against a dark, uninterrupted preview.
+        plate(c,bounds);
+        final r=bounds.deflate(10),phone=Rect.fromCenter(center:r.center,width:r.width*.79,height:r.height*.94);
+        c.drawRRect(rounded(phone,9),fill(Colors.black87));
+        final proof=Rect.fromCenter(center:phone.center,width:phone.width-8,height:(phone.width-8)/.75);
+        art(c,proof);
+        for(final x in [phone.left+12,phone.right-12]){
+          c.drawCircle(Offset(x,phone.top+12),7,fill(const Color(0xff333333)));
+        }
+        final a=Offset(phone.left+12,phone.top+12),b=Offset(phone.right-12,phone.top+12);
+        c.drawLine(a-const Offset(3,3),a+const Offset(3,3),line(Colors.white,1.4));
+        c.drawLine(a+const Offset(-3,3),a+const Offset(3,-3),line(Colors.white,1.4));
+        c.drawRect(Rect.fromCenter(center:b,width:7,height:7),line(Colors.white,1.3));
+        final tap=Offset(proof.right-12,proof.bottom-15);
+        c.drawCircle(tap,9,line(Colors.white,2));c.drawCircle(tap,4,fill(colors.primary));
+        c.drawPath(Path()..moveTo(tap.dx+7,tap.dy+7)..lineTo(tap.dx+17,tap.dy+16)
+          ..lineTo(tap.dx+8,tap.dy+19)..close(),fill(Colors.white));
+        break;
+      case 'history-bookmark':
+        // Several saved edit versions; the earlier and current recipes
+        // can both be bookmarked without duplicating the source photograph.
+        plate(c,bounds);
+        final r=bounds.deflate(8),h=(r.height-8)/3;
+        for(int i=0;i<3;i++){
+          final row=Rect.fromLTWH(r.left,r.top+i*(h+4),r.width,h);
+          c.drawRRect(rounded(row),fill(i==2?colors.primaryContainer:colors.surface));
+          c.drawRRect(rounded(row),line(i==2?colors.primary:colors.outlineVariant));
+          art(c,Rect.fromLTWH(row.left+5,row.top+5,(h-10)*.75,h-10),variant:i);
+          final x=row.left+(h-10)*.75+11;
+          c.drawLine(Offset(x,row.top+11),Offset(row.right-20,row.top+11),line(colors.outline,2));
+          c.drawLine(Offset(x,row.top+21),Offset(row.right-29,row.top+21),line(colors.outlineVariant,2));
+          if(i!=1){
+            final flag=Rect.fromLTWH(row.right-14,row.top+4,9,15);
+            c.drawPath(Path()..moveTo(flag.left,flag.top)..lineTo(flag.right,flag.top)
+              ..lineTo(flag.right,flag.bottom)..lineTo(flag.center.dx,flag.bottom-4)
+              ..lineTo(flag.left,flag.bottom)..close(),fill(colors.primary));
+          }
+        }
+        break;
+      case 'lab-accuracy':
+        // Difference map over the source crop with a four-colour legend
+        // and opacity control, deliberately illustrative rather than measured.
+        plate(c,bounds);
+        final r=bounds.deflate(7);
+        final photo=Rect.fromCenter(center:Offset(r.center.dx,r.top+r.height*.32),width:r.width*.73,height:r.height*.61);
+        art(c,photo);
+        const bands=[Color(0xff23855e),Color(0xffe9c43a),Color(0xffed832e),Color(0xffc42e46)];
+        for(int y=0;y<6;y++)for(int x=0;x<5;x++){
+          final w=photo.width/5,h=photo.height/6;
+          final band=(x==3&&y<2)?3:(y==2&&x>1)?2:(x+y)%3==0?1:0;
+          c.drawRect(Rect.fromLTWH(photo.left+x*w,photo.top+y*h,w+.1,h+.1),fill(bands[band].withAlpha(158)));
+        }
+        c.drawRRect(rounded(photo,2),line(colors.outline,1));
+        final sy=photo.bottom+12;
+        c.drawLine(Offset(r.left+8,sy),Offset(r.right-8,sy),line(colors.outlineVariant,3));
+        c.drawLine(Offset(r.left+8,sy),Offset(r.left+r.width*.67,sy),line(colors.primary,3));
+        c.drawCircle(Offset(r.left+r.width*.67,sy),4,fill(colors.primary));
+        for(int i=0;i<4;i++){
+          final x=r.left+(i+.5)*r.width/4,rect=Rect.fromCenter(center:Offset(x,r.bottom-13),width:15,height:13);
+          c.drawRRect(rounded(rect,2),fill(bands[i]));
+          c.drawLine(Offset(x-5,r.bottom-3),Offset(x+5,r.bottom-3),line(colors.outline,1.3));
+        }
+        break;
       case 'fit':case 'fill':
         frame(c,portrait(size),mode:kind);break;
       case 'art':case 'soft':case 'bright':case 'dark':

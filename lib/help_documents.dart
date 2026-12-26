@@ -32,9 +32,11 @@ const _helpGroups=<_HelpGroup>[
       _HelpText("Crop, rotate, flip and adjust the picture without changing the original."),Icons.crop,[
         _HelpPanel(_HelpText("Fit: whole image"),Icons.fit_screen_outlined,"fit"),
         _HelpPanel(_HelpText("Fill: frame covered"),Icons.crop_free,"fill"),
+        _HelpPanel(_HelpText("Smart framing"),Icons.center_focus_strong,"smart-framing"),
       ],[
         _HelpStep(_HelpText("Fit or Fill"),_HelpText("In Frame, Fit keeps the complete image and may leave margins. Fill covers the display but can crop the edges.")),
         _HelpStep(_HelpText("Move and zoom"),_HelpText("In Frame, pinch to zoom and drag to position the picture. Use the rotate and flip controls to correct orientation. The editor keeps the crop in the project.")),
+        _HelpStep(_HelpText("Smart framing"),_HelpText("In Frame, tap Smart framing to suggest a Fill crop around image detail. Check the edges, then drag or pinch to adjust. Undo restores the previous framing.")),
         _HelpStep(_HelpText("Borders and resizing"),_HelpText("Frame options include a border and the Lanczos3 resize setting. Start with the default; add a border for breathing room or remove it for full-bleed artwork.")),
         _HelpStep(_HelpText("See more artwork"),_HelpText("Drag the drawer handle down to collapse controls or up to show more. In other editing sections, zooming inspects detail rather than changing the crop.")),
       ],_HelpText("Illustration: Fit preserves every edge; Fill sacrifices edges to use the whole frame."),warning:false),
@@ -72,6 +74,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpStep(_HelpText("Inspect changes"),_HelpText("In Auto suggestions, swipe across the preview or tap a thumbnail. Choose Previous edit, Original or Recommended, then use Hold to compare. Inspect changes finds up to three different regions. Pinch to inspect and use Reset zoom to return to fit.")),
         _HelpStep(_HelpText("Refine"),_HelpText("Use Refine to choose a goal and evaluate variants. Combine lets you mix compatible Profile, Color and Dither choices; tap Preview. Locks are respected. Tap Apply to use a result, Save as Profile to keep its settings, or Previous suggestions to revisit an earlier set.")),
         _HelpStep(_HelpText("Rate frame result"),_HelpText("Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement.")),
+        _HelpStep(_HelpText("Refresh scores"),_HelpText("If saved Auto scores are out of date after feedback or preference changes, open the suggestions and tap Refresh scores. Your recipes, selected edit and earlier suggestion sets remain available.")),
       ],_HelpText("If the best score looks worse to your eyes, choose a different candidate. Art style and viewing distance change what looks best."),warning:false),
     _HelpGuide("profiles",_HelpText("Profiles and colour styles"),
       _HelpText("A profile is a starting recipe, not a permanent edit."),Icons.collections_bookmark_outlined,[
@@ -126,12 +129,16 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Original / edit"),Icons.visibility_outlined,"compare-original"),
         _HelpPanel(_HelpText("Pin A then compare B"),Icons.compare_outlined,"compare-left-right"),
         _HelpPanel(_HelpText("Compare above and below"),Icons.horizontal_split,"compare-top-bottom"),
+        _HelpPanel(_HelpText("Inspect full screen"),Icons.fullscreen,"immersive-inspect"),
+        _HelpPanel(_HelpText("Bookmark"),Icons.bookmark_outline,"history-bookmark"),
       ],[
         _HelpStep(_HelpText("Use the preview"),_HelpText("E Ink preview shows an estimate of the reflective panel, not a different transfer recipe. The eye/original control and full-screen icon let you check the image without editor chrome.")),
+        _HelpStep(_HelpText("Inspect full screen"),_HelpText("With no pinned A/B reference, tap the artwork once to open an immersive preview. If controls are hidden, tap again to show them; pinch to zoom, use Reset zoom and Close to return. This does not change your crop.")),
         _HelpStep(_HelpText("Zoom and inspect detail"),_HelpText("Outside Frame, pinch to inspect pixels or double-tap to change inspection zoom. Use the loupe magnification menu for 2×, 4× or 8× and hold the preview. Release to return.")),
         _HelpStep(_HelpText("Compare two versions"),_HelpText("Tap Pin A before changing a setting, then compare the pinned and current preview by dragging the split divider or opening A/B. Clear A removes the reference. Compare colours is a dedicated two-table comparison.")),
         _HelpStep(_HelpText("Choose the divider direction"),_HelpText("In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.")),
         _HelpStep(_HelpText("Undo or recover an earlier edit"),_HelpText("Use Undo and Redo for individual changes. Tools › History lets you inspect earlier versions, restore one, or continue a new project from it. None of this changes the original gallery photo.")),
+        _HelpStep(_HelpText("Bookmark"),_HelpText("Open Tools › History and choose the current or an earlier version. Tap Bookmark to keep that recipe, even after later edits; up to 12 per project. Use Remove bookmark to free a slot, or Restore and Branch into new project to reuse an earlier version.")),
       ],_HelpText("The A/B split is a preview aid; only the active edit is sent to the frame."),warning:false),
     _HelpGuide("pro",_HelpText("Quick Edit and advanced tools"),
       _HelpText("Use the simple workflow first; unlock more controls when you need them."),Icons.build_outlined,[
@@ -170,11 +177,13 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Four-way Lab"),Icons.grid_view_outlined,"lab-four"),
         _HelpPanel(_HelpText("Test sheet"),Icons.grid_on,"lab-sheet"),
         _HelpPanel(_HelpText("Shadow inspection"),Icons.zoom_in_outlined,"lab-shadow"),
+        _HelpPanel(_HelpText("Colour accuracy"),Icons.palette_outlined,"lab-accuracy"),
       ],[
         _HelpStep(_HelpText("Compare four options"),_HelpText("In Pro Edit, Tools › Lab opens panels A, B, C and D. Tap a panel to select it, then change its profile, colour or dithering. Pinch or double-tap to inspect all panels together. Use A/B/C/D applies the selected configuration.")),
         _HelpStep(_HelpText("Send a physical comparison"),_HelpText("Lab › Test sheet prepares a four-way comparison to send. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo. Look at the physical frame under normal lighting, then choose what works best.")),
         _HelpStep(_HelpText("Inspect difficult regions"),_HelpText("With Advanced adjustments enabled and an eligible Regional Diffusion colour image, open Tools › Shadow inspection. Blue marks shadow fallback, yellow marks areas just above the cutoff and green marks normal processing. Mark black/white endpoints adds red for those endpoints. The overlay is temporary and is not sent to the frame.")),
         _HelpStep(_HelpText("Use reports as clues"),_HelpText("Pro Edit with Advanced adjustments can show rendering diagnostics, including estimated colour error, pigment use and timing. These are technical indicators, not physical measurements or a verdict on artwork.")),
+        _HelpStep(_HelpText("Colour accuracy"),_HelpText("With Pro Edit and Advanced adjustments enabled, open Tools › Report and expand Colour accuracy. Green marks close matches, yellow moderate differences, orange large differences and red very large differences. Pinch to inspect and adjust overlay opacity when a source crop is available. This estimates differences from the source including your edits, not measurements of the physical frame.")),
       ],_HelpText("Test sheets intentionally show comparisons side by side. Wait for the frame to refresh before judging."),warning:false),
   ]),
   _HelpGroup(_HelpText("Library and more"),[

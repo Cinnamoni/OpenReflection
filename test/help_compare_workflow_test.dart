@@ -36,7 +36,7 @@ void main(){
       await tester.pumpAndSettle();
       await fixture.visibleTap(tester,find.byKey(const ValueKey('help-guide-compare')));
       final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-compare')));
-      expect(pager.childrenDelegate.estimatedChildCount,4);
+      expect(pager.childrenDelegate.estimatedChildCount,6);
       final signatures=<int>{};
       for(final (j,(kind,label)) in panels.indexed){
         pager.controller!.jumpToPage(j+1);await tester.pumpAndSettle();
