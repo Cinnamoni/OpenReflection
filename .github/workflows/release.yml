@@ -211,6 +211,7 @@ jobs:
         with:
           flutter-version: '3.24.5'
           cache: true
+          cache-key: 'flutter-android-sdk-v1-:os:-:channel:-:version:-:arch:-:hash:'
           pub-cache: true
           pub-cache-key: flutter-pub-:os:-:channel:-:version:-:arch:-:hash:-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
       - run: flutter pub get
@@ -276,6 +277,11 @@ jobs:
           if (( ${COMPILE_SECONDS:-0} + SECONDS-started > 60 )); then
             echo "::notice::Android compilation and verification exceeded 60 seconds"
           fi
+      # flutter-action saves the SDK in its post-job step.
+      - name: Compact Android SDK cache after verification
+        if: steps.reuse.outputs.reused != 'true' && steps.flutter_sdk.outputs.CACHE-HIT != 'true'
+        continue-on-error: true
+        run: bash scripts/prepare_widget_sdk_cache.sh android
       - name: Save exact Flutter compilation intermediates
         if: steps.reuse.outputs.reused != 'true' && github.event_name != 'workflow_dispatch' && steps.flutter_compile.outputs.cache-hit != 'true'
         continue-on-error: true
