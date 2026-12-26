@@ -31,7 +31,10 @@ class _LabState extends State<_Lab>{
     }
   }
   @override void dispose(){
-    bridge.invokeMethod('closeOptions');bridge.invokeMethod('clearLab');super.dispose();
+    // Attempt both independent cleanups even if either native reply fails
+    // after the route has closed; never retry against a newer editor.
+    bridge.invokeMethod<void>('closeOptions').catchError((_){});
+    bridge.invokeMethod<void>('clearLab').catchError((_){});super.dispose();
   }
   Future<void> refresh(int i)async{
     final id=++tickets[i];
