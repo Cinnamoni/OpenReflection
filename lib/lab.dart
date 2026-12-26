@@ -109,7 +109,13 @@ class _LabState extends State<_Lab>{
         return GridView.count(crossAxisCount:2,childAspectRatio:.75,physics:const NeverScrollableScrollPhysics(),
           padding:EdgeInsets.zero,children:[for(int i=0;i<4;i++)GestureDetector(
             onTap:()=>selectPanel(i),
-            onDoubleTap:()=>setState((){zoom=zoom==1?1200/(w*MediaQuery.devicePixelRatioOf(context)):1;pan=Offset.zero;}),
+            onDoubleTap:()=>setState((){
+              // A high-density panel can already exceed the native proof
+              // width. Keep the inspection target in the same range as
+              // pinch, never shrinking the four fitted images.
+              zoom=zoom==1?(1200/(w*MediaQuery.devicePixelRatioOf(context))).clamp(1.0,20.0).toDouble():1;
+              pan=Offset.zero;
+            }),
             onScaleStart:(s){start=zoom;anchor=(norm(s.localFocalPoint)-pan)/zoom;},
             onScaleUpdate:(s)=>setState((){
               zoom=(start*s.scale).clamp(1,20).toDouble();
