@@ -148,7 +148,7 @@ class _HelpStepRow extends StatelessWidget{
 const _exampleSteps = <String,List<int>>{
   'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1], 'transfer':[1,2,3,4],
   'auto':[0,1,4], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2,4],
-  'adjust':[0,1,2], 'compare':[0,2], 'pro':[0,1,3], 'patterns':[0,1,3],
+  'adjust':[0,1,2], 'compare':[0,2,3], 'pro':[0,1,3], 'patterns':[0,1,3],
   'local':[1,2], 'lab':[0,1,2], 'projects':[0,1,3], 'saved':[0,0,1,5],
   'looks':[0,0,1], 'collage':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2],
   'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1],
@@ -391,6 +391,61 @@ class _HelpArt extends CustomPainter{
         frame(c,portrait(size),mode:kind);break;
       case 'art':case 'soft':case 'bright':case 'dark':
         frame(c,portrait(size),variant:kind=='soft'?1:kind=='bright'?2:kind=='dark'?3:0);break;
+      case 'compare-original':
+        // Show an original and its processed counterpart as separate
+        // pictures, not an A/B divider. The eye cues the original control.
+        plate(c,bounds);
+        final r=bounds.deflate(8),w=r.width*.60,h=r.height*.49;
+        final original=Rect.fromLTWH(r.left,r.top,w,h);
+        final edited=Rect.fromLTWH(r.right-w,r.bottom-h,w,h);
+        frame(c,original,variant:0);frame(c,edited,variant:2);
+        final eye=Offset(r.center.dx,r.center.dy);
+        c.drawCircle(eye,15,fill(colors.surface));
+        c.drawCircle(eye,15,line(colors.primary));
+        c.drawPath(Path()..moveTo(eye.dx-10,eye.dy)
+          ..quadraticBezierTo(eye.dx,eye.dy-13,eye.dx+10,eye.dy)
+          ..quadraticBezierTo(eye.dx,eye.dy+13,eye.dx-10,eye.dy)
+          ..close(),line(colors.primary,1.6));
+        c.drawCircle(eye,3.5,fill(colors.primary));
+        break;
+      case 'compare-left-right':case 'compare-top-bottom':
+        // A and B depict the same framing, split along the selected axis.
+        final r=portrait(size,fraction:.89),vertical=kind=='compare-top-bottom';
+        frame(c,r);
+        c.save();c.clipRect(vertical?Rect.fromLTRB(r.left,r.center.dy,r.right,r.bottom):
+          Rect.fromLTRB(r.center.dx,r.top,r.right,r.bottom));
+        art(c,r,variant:2);c.restore();
+        final mid=r.center;
+        c.drawLine(vertical?Offset(r.left,mid.dy):Offset(mid.dx,r.top),
+          vertical?Offset(r.right,mid.dy):Offset(mid.dx,r.bottom),line(Colors.white,2));
+        c.drawCircle(mid,8,fill(colors.primaryContainer));
+        final axis=vertical?const Offset(0,1):const Offset(1,0);
+        final cross=vertical?const Offset(1,0):const Offset(0,1);
+        c.drawLine(mid-axis*4,mid+axis*4,line(colors.onPrimaryContainer,1.5));
+        for(final sign in [-1,1]){
+          final tip=mid+axis*(sign*4.0);
+          c.drawLine(tip,tip-axis*(sign*2.0)+cross*2,line(colors.onPrimaryContainer,1.5));
+          c.drawLine(tip,tip-axis*(sign*2.0)-cross*2,line(colors.onPrimaryContainer,1.5));
+        }
+        for(final (label,point) in [('A',r.topLeft+const Offset(12,12)),
+            ('B',vertical?r.bottomLeft+const Offset(12,-12):r.topRight+const Offset(-12,12))]){
+          c.drawCircle(point,8,fill(Colors.black87));
+          // These two simple marks are graphical labels, independent of
+          // fonts and writing direction, like the comparison's A/B badges.
+          c.save();c.translate(point.dx,point.dy);
+          final mark=line(Colors.white,1.4);
+          if(label=='A'){
+            c.drawPath(Path()..moveTo(-3.5,4)..lineTo(0,-4)..lineTo(3.5,4),mark);
+            c.drawLine(const Offset(-2,1),const Offset(2,1),mark);
+          }else{
+            c.drawPath(Path()..moveTo(-3,4)..lineTo(-3,-4)..lineTo(0,-4)
+              ..quadraticBezierTo(4,-4,3,-1)..quadraticBezierTo(2,0,0,0)
+              ..lineTo(-3,0)..moveTo(0,0)..quadraticBezierTo(5,0,3,3)
+              ..quadraticBezierTo(2,4,0,4)..lineTo(-3,4),mark);
+          }
+          c.restore();
+        }
+        break;
       case 'compare':
         final r=portrait(size);
         frame(c,r);
