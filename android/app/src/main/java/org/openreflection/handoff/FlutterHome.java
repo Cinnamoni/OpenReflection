@@ -21,7 +21,7 @@ public class FlutterHome extends TransferHost {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         restoredActivity = savedInstanceState != null;
-        sharedLaunch=this instanceof ShareImport.Editor && ShareImport.ACTION.equals(getIntent().getAction());
+        sharedLaunch=(this instanceof ShareImport||this instanceof ShareImport.Editor) && ShareImport.ACTION.equals(getIntent().getAction());
         shareConsumed=savedInstanceState!=null&&savedInstanceState.getBoolean("sharedImportConsumed");
         if(sharedLaunch&&!shareConsumed){
             ClipData clip=getIntent().getClipData();
