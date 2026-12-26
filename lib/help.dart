@@ -454,6 +454,79 @@ class _HelpArt extends CustomPainter{
         c.drawLine(Offset(r.center.dx,r.top),Offset(r.center.dx,r.bottom),line(Colors.white,2));
         c.drawCircle(r.center,6,fill(Colors.white));
         c.drawLine(r.center-const Offset(3,0),r.center+const Offset(3,0),line(Colors.black,1.4));break;
+      case 'collage-select':
+        // Separate photographs, each visibly selected for one layout.
+        plate(c,bounds);
+        final r=bounds.deflate(9),w=r.width*.68,h=r.height*.37;
+        for(int i=0;i<3;i++){
+          final card=Rect.fromLTWH(i.isEven?r.left:r.right-w,r.top+i*(r.height-h)/2,w,h);
+          frame(c,card,variant:i);
+          final tick=card.topRight+const Offset(-7,7);
+          c.drawCircle(tick,9,fill(colors.primaryContainer));
+          c.drawPath(Path()..moveTo(tick.dx-4,tick.dy)..lineTo(tick.dx-1,tick.dy+3)
+            ..lineTo(tick.dx+4,tick.dy-3),line(colors.onPrimaryContainer,2));
+        }
+        break;
+      case 'collage-layout':case 'collage-editor':
+        // Three chosen photos become a single page. In Layout, the
+        // selected slot has crop handles; in Edit, the whole page is framed.
+        plate(c,bounds);
+        final r=Rect.fromLTWH(bounds.left+19,bounds.top+8,bounds.width-38,bounds.height-46);
+        final paper=const Color(0xfffaf9ed);
+        c.drawRRect(rounded(r,3),fill(paper));
+        final area=r.deflate(5),gap=4.0;
+        final upper=Rect.fromLTWH(area.left,area.top,area.width,area.height*.54-gap/2);
+        final lowerY=upper.bottom+gap,half=(area.width-gap)/2;
+        final left=Rect.fromLTWH(area.left,lowerY,half,area.bottom-lowerY);
+        final right=Rect.fromLTWH(left.right+gap,lowerY,half,left.height);
+        art(c,upper,variant:0);art(c,left,variant:1);art(c,right,variant:2);
+        final controls=Rect.fromLTRB(bounds.left+8,r.bottom+8,bounds.right-8,bounds.bottom-5);
+        if(kind=='collage-layout'){
+          c.drawRRect(rounded(upper,2),line(colors.primary,2));
+          for(final p in [upper.topLeft,upper.topRight,upper.bottomLeft,upper.bottomRight]){
+            c.drawCircle(p,3,fill(colors.primaryContainer));
+            c.drawCircle(p,3,line(colors.primary,1));
+          }
+          // Drag across a selected photo without moving the paper.
+          final mid=upper.center,pen=line(Colors.white,2);
+          c.drawLine(mid-const Offset(15,0),mid+const Offset(15,0),pen);
+          for(final side in [-1,1]){
+            final tip=mid+Offset(side*15.0,0);
+            c.drawPath(Path()..moveTo(tip.dx-side*5,tip.dy-5)..lineTo(tip.dx,tip.dy)
+              ..lineTo(tip.dx-side*5,tip.dy+5),pen);
+          }
+          for(int i=0;i<4;i++){
+            final tile=Rect.fromLTWH(controls.left+i*controls.width/4+2,
+              controls.top,controls.width/4-4,controls.height);
+            c.drawRRect(rounded(tile,4),fill(i==1?colors.primaryContainer:colors.surface));
+            final icon=tile.deflate(5),ink=i==1?colors.onPrimaryContainer:colors.outline;
+            final pen=line(ink,1.4);
+            if(i==0){
+              c.drawRRect(rounded(icon,1),pen);
+              c.drawLine(Offset(icon.center.dx,icon.top),Offset(icon.center.dx,icon.bottom),pen);
+              c.drawLine(Offset(icon.left,icon.center.dy),Offset(icon.right,icon.center.dy),pen);
+            }else if(i==1){
+              c.drawPath(Path()..moveTo(icon.left,icon.top+3)..lineTo(icon.left,icon.bottom)
+                ..lineTo(icon.right-3,icon.bottom)..moveTo(icon.right,icon.bottom-3)
+                ..lineTo(icon.right,icon.top)..lineTo(icon.left+3,icon.top),pen);
+            }else if(i==2){
+              c.drawLine(icon.topLeft,icon.bottomLeft,pen);c.drawLine(icon.topRight,icon.bottomRight,pen);
+              c.drawLine(Offset(icon.left,icon.center.dy),Offset(icon.right,icon.center.dy),pen);
+            }else{
+              c.drawCircle(icon.center,icon.shortestSide/2,pen);
+              c.drawCircle(icon.center,icon.shortestSide/4,fill(ink));
+            }
+          }
+        }else{
+          c.drawRRect(rounded(r.inflate(2),4),line(colors.onSurface,3));
+          // The three editing sliders act on the finished combined image.
+          for(int i=0;i<3;i++){
+            final y=controls.top+(i+.5)*controls.height/3;
+            c.drawLine(Offset(controls.left+5,y),Offset(controls.right-5,y),line(colors.outline,1.6));
+            c.drawCircle(Offset(controls.left+controls.width*[.30,.70,.48][i],y),3.5,fill(colors.primary));
+          }
+        }
+        break;
       case 'gallery':case 'collage':
         gallery(c,bounds,collage:kind=='collage');break;
       case 'solid':case 'ordered':case 'diffused':dots(c,bounds);break;
