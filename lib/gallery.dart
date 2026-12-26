@@ -258,6 +258,30 @@ class _GalleryPreview extends StatefulWidget{
 class _GalleryPreviewState extends State<_GalleryPreview>{
   bool controls=true,focusHighlight=false;
   final transform=TransformationController();
+  Size? viewportSize;
+  Rect fittedProof(Size size){
+    final width=math.min(size.width,size.height*.75);
+    return Rect.fromCenter(center:size.center(Offset.zero),width:width,height:width/.75);
+  }
+  void resizeProof(Size size){
+    final previous=viewportSize;
+    viewportSize=size;
+    if(previous==null||previous==size||previous.isEmpty||size.isEmpty)return;
+    final scale=transform.value.getMaxScaleOnAxis();
+    if(scale<=1){transform.value=Matrix4.identity();return;}
+    // InteractiveViewer stores a translation in logical pixels of its
+    // old scene. Centre the same point of the fitted artwork in the new
+    // scene, then respect the viewer's zero boundary margin.
+    final old=fittedProof(previous),next=fittedProof(size);
+    final focus=transform.toScene(previous.center(Offset.zero));
+    final normalized=Offset((focus.dx-old.left)/old.width,(focus.dy-old.top)/old.height);
+    final target=next.topLeft+Offset(normalized.dx*next.width,normalized.dy*next.height);
+    final shift=size.center(Offset.zero)-target*scale;
+    transform.value=Matrix4.identity()
+      ..translate(shift.dx.clamp(size.width*(1-scale),0.0),
+          shift.dy.clamp(size.height*(1-scale),0.0))
+      ..scale(scale);
+  }
   void toggleControls()=>setState(()=>controls=!controls);
   @override void dispose(){transform.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.black,
@@ -274,8 +298,14 @@ class _GalleryPreviewState extends State<_GalleryPreview>{
             decoration:BoxDecoration(border:Border.all(width:2,
               color:focusHighlight?Colors.white:Colors.transparent)),
             child:GestureDetector(onTap:toggleControls,excludeFromSemantics:true,
-              child:InteractiveViewer(transformationController:transform,maxScale:10,
-                child:Center(child:AspectRatio(aspectRatio:.75,child:widget.image.image()))))))),
+              child:LayoutBuilder(builder:(_,box){
+                final size=box.biggest;
+                resizeProof(size);
+                // Cancel any in-flight pan inertia using old viewport
+                // coordinates without resetting the rebased controller.
+                return InteractiveViewer(key:ValueKey(size),transformationController:transform,maxScale:10,
+                  child:Center(child:AspectRatio(aspectRatio:.75,child:widget.image.image())));
+              }))))),
       SafeArea(child:Align(alignment:Alignment.topCenter,child:ExcludeFocus(excluding:!controls,
         child:ExcludeSemantics(excluding:!controls,child:IgnorePointer(ignoring:!controls,
           child:AnimatedOpacity(opacity:controls?1:0,duration:_motion(context,160),
