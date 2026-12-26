@@ -133,6 +133,7 @@ class _SuggestionsState extends State<_Suggestions>{
   late List<Future<Uint8List?>> tiles;
   final transform=TransformationController();
   final frame=GlobalKey();
+  Size? previewSize;
   final roll=ScrollController();
   final duplicates=<int>{};
   List<Offset> regions=[];
@@ -181,6 +182,23 @@ class _SuggestionsState extends State<_Suggestions>{
     setState(()=>regions=autoRegions(a,b));
     if(regions.isEmpty){notice(context,tr('Similar results'));return;}
     focusRegion(regions.first);
+  }
+
+  void resizePreview(Size size){
+    final previous=previewSize;
+    previewSize=size;
+    if(previous==null||previous==size||previous.isEmpty||size.isEmpty)return;
+    final scale=transform.value.getMaxScaleOnAxis();
+    if(scale<=1){transform.value=Matrix4.identity();return;}
+    // The portrait proof fills this viewport. Rebase its normalized
+    // inspected point instead of retaining translation in old pixels.
+    final focus=transform.toScene(previous.center(Offset.zero));
+    final target=Offset(focus.dx/previous.width*size.width,focus.dy/previous.height*size.height);
+    final shift=size.center(Offset.zero)-target*scale;
+    transform.value=Matrix4.identity()
+      ..translate(shift.dx.clamp(size.width*(1-scale),0.0),
+          shift.dy.clamp(size.height*(1-scale),0.0))
+      ..scale(scale);
   }
 
   void focusRegion(Offset p){
@@ -359,10 +377,15 @@ class _SuggestionsState extends State<_Suggestions>{
           if(context.mounted&&selected!=null)Navigator.pop(context,selected);
         },icon:const Icon(Icons.compare_outlined),label:Text(tr('Compare any two'))),
         SizedBox(height:(MediaQuery.sizeOf(context).height*.38).clamp(142.0,420.0),
-          child:AspectRatio(aspectRatio:.75,child:InteractiveViewer(key:frame,transformationController:transform,
-            maxScale:8,panEnabled:transform.value.getMaxScaleOnAxis()>1.01,
-            onInteractionEnd:(d){swipe(d.velocity.pixelsPerSecond.dx);setState((){});},
-            child:imageFor(holding?before():tiles[index])))),
+          child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(key:frame,builder:(_,box){
+            final size=box.biggest;
+            resizePreview(size);
+            // Cancel the old viewport's gesture inertia when its size changes.
+            return InteractiveViewer(key:ValueKey(size),transformationController:transform,
+              maxScale:8,panEnabled:transform.value.getMaxScaleOnAxis()>1.01,
+              onInteractionEnd:(d){swipe(d.velocity.pixelsPerSecond.dx);setState((){});},
+              child:imageFor(holding?before():tiles[index]));
+          }))),
         Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
           PopupMenuButton<String>(initialValue:reference,onSelected:(v)=>setState((){
             reference=v;regions=[];revision++;
