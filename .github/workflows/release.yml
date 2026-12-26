@@ -88,7 +88,7 @@ jobs:
       matrix:
         # Plan inside each reserved slot, so active runners start immediately.
         # A repository variable can extend capacity up to 24 contiguous slots.
-        shard: ${{ fromJSON(vars.FLUTTER_TEST_SLOTS || '[0,1,2,3,4,5,6,7,8,9]') }}
+        shard: ${{ fromJSON(vars.FLUTTER_TEST_SLOTS || '[0,1,2,3,4,5,6,7]') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -98,7 +98,7 @@ jobs:
       - id: plan
         name: Determine whether this Flutter slot is active
         env:
-          FLUTTER_TEST_SLOTS: ${{ vars.FLUTTER_TEST_SLOTS || '[0,1,2,3,4,5,6,7,8,9]' }}
+          FLUTTER_TEST_SLOTS: ${{ vars.FLUTTER_TEST_SLOTS || '[0,1,2,3,4,5,6,7]' }}
           FLUTTER_TEST_SLOT: ${{ matrix.shard }}
         run: python3 scripts/run_flutter_tests.py --plan --slot "$FLUTTER_TEST_SLOT"
       - run: python3 scripts/test_flutter_ci.py
@@ -239,7 +239,7 @@ jobs:
           GRADLE_OPTS: >-
             -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
             -Dorg.gradle.jvmargs="-Xmx3g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
-            -Dorg.gradle.workers.max=4 -Dorg.gradle.configuration-cache=true
+            -Dorg.gradle.workers.max=4
           OR_VERSION_NAME: ${{ steps.version.outputs.name }}
           OR_VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
