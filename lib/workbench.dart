@@ -744,7 +744,7 @@ extension _EditingTools on _StudioState {
       final previous=List<_Edit>.of(checkpoints);
       bool valid()=>isCurrent()&&editing&&project==sourceProject;
       setState((){
-        finishingEditor=true;
+        finishingEditor=true;savingBookmark=true;
         if(marked<0){checkpoints.add({...all[choice]});}else{checkpoints.removeAt(marked);}
       });
       try{
@@ -752,7 +752,7 @@ extension _EditingTools on _StudioState {
           checkpoints..clear()..addAll(previous);
           notice(context,tr('Could not save project. Please try again.'));
         }
-      }finally{if(mounted)setState(()=>finishingEditor=false);}
+      }finally{if(mounted)setState((){savingBookmark=false;finishingEditor=false;});}
       return;
     }
     if(action=='compare'){
