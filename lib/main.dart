@@ -307,7 +307,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool autoVisualFinishing=false;
   int autoCompletedRun=-1; // Presentation only: never mark a cancelled or failed run complete.
   _AutoResults? autoResults;
-  bool learnAuto=false;
+  bool learnAuto=false,savingAutoPreferences=false;
   List<double> autoBias=List.filled(6,0.0);
   String autoPreference='Balanced',autoSpeed='Thorough',renderBudget='Balanced';
   bool constrained=false;
@@ -320,7 +320,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   Set<String> autoLocks={'Framing'};
   Future<void> smartAuto()async{
-    if(!ready||openingAutoResults||!editing||ModalRoute.isCurrentOf(context)!=true)return;
+    if(!ready||savingAutoPreferences||openingAutoResults||!editing||ModalRoute.isCurrentOf(context)!=true)return;
     final ticket=generation;
     ideaTimer?.cancel();
     unawaited(bridge.invokeMethod<void>('cancelIdeas'));
