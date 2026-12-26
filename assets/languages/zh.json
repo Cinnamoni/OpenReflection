@@ -3,6 +3,12 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Learn from my choices": "根据我的选择学习",
+    "Reset learned preferences": "重置已学习的偏好",
+    "Use my Auto selections on this device to adjust scores by up to 3 points.": "使用我在此设备上的自动优化选择，最多调整 3 分。",
+    "Open a photo and tap Auto. Editing is locked while Auto analyses and verifies candidates. Tap Cancel Auto during analysis to stop.": "打开照片并点击自动优化。分析和验证候选方案时，编辑功能将锁定。分析期间可以点击取消自动优化停止。",
+    "When the best preview is ready, Auto suggestions opens automatically in score order. Tap Apply to choose a candidate, or Compare any two to inspect two previews. Scores are estimates, not physical measurements.": "最佳预览准备好后，会自动打开自动优化推荐并按得分排序。点击应用选择候选方案，或点击任意两项对比查看两项预览。得分是估算值，不是实体屏幕的测量值。",
+    "In Tools › Auto preferences, optionally enable Learn from my choices. Auto selections adjust future scores by up to 3 points on this device only. Turn it off to stop learning, or use Reset learned preferences to clear what Auto learned. Tap Save preferences and wait for saving to finish.": "在工具 › 自动优化首选项中，可选择启用根据我的选择学习。你的选择只会在此设备上调整未来得分，最多 3 分。关闭此选项以停止学习，或使用重置已学习的偏好清除已学习的偏好。点击保存首选项并等待保存完成。",
     "Share from another app": "从其他应用分享",
     "In another Android app, share a photo and choose OpenReflection. If Choose your frame appears, pick a frame and tap Continue. The shared photo opens in the current editor without a second picker. Retry reuses the shared photo when offered. Share 2–12 photos at once to open the collage editor.": "在其他 Android 应用中分享一张照片并选择 OpenReflection。如果出现选择您的相框，请选好相框并点击继续。共享的照片会直接在当前编辑器中打开，无需再次选择。若提供重试，它会重新使用共享的照片。一次分享 2–12 张照片可打开拼贴编辑器。",
     "Export several photos": "批量导出照片",
