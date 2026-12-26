@@ -3,6 +3,12 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Learn from my choices": "التعلم من اختياراتي",
+    "Reset learned preferences": "إعادة ضبط التفضيلات المكتسبة",
+    "Use my Auto selections on this device to adjust scores by up to 3 points.": "استخدم اختياراتي في الوضع التلقائي على هذا الجهاز لتعديل الدرجات بما يصل إلى 3 نقاط.",
+    "Open a photo and tap Auto. Editing is locked while Auto analyses and verifies candidates. Tap Cancel Auto during analysis to stop.": "افتح صورة واضغط على تلقائي. يُقفل التحرير أثناء تحليل الخيارات والتحقق منها. اضغط على إلغاء الوضع التلقائي أثناء التحليل لإيقافه.",
+    "When the best preview is ready, Auto suggestions opens automatically in score order. Tap Apply to choose a candidate, or Compare any two to inspect two previews. Scores are estimates, not physical measurements.": "عندما تصبح أفضل معاينة جاهزة، تُفتح اقتراحات الوضع التلقائي تلقائيًا بترتيب الدرجات. اضغط على تطبيق لاختيار نتيجة أو مقارنة أي صورتين لفحص معاينتين. الدرجات تقديرات وليست قياسات فعلية.",
+    "In Tools › Auto preferences, optionally enable Learn from my choices. Auto selections adjust future scores by up to 3 points on this device only. Turn it off to stop learning, or use Reset learned preferences to clear what Auto learned. Tap Save preferences and wait for saving to finish.": "في الأدوات › تفضيلات الوضع التلقائي يمكنك تفعيل التعلم من اختياراتي. تُعدّل الاختيارات الدرجات المستقبلية بما يصل إلى 3 نقاط على هذا الجهاز فقط. أوقف الخيار لإيقاف التعلم أو استخدم إعادة ضبط التفضيلات المكتسبة لمسح ما تم تعلمه. اضغط على حفظ التفضيلات وانتظر حتى ينتهي الحفظ.",
     "Share from another app": "المشاركة من تطبيق آخر",
     "In another Android app, share a photo and choose OpenReflection. If Choose your frame appears, pick a frame and tap Continue. The shared photo opens in the current editor without a second picker. Retry reuses the shared photo when offered. Share 2–12 photos at once to open the collage editor.": "شارك صورة في تطبيق Android آخر واختر OpenReflection. إذا ظهر اختر إطارك، فاختر إطارًا واضغط متابعة. تُفتح الصورة التي شاركتها مباشرة في المحرر الحالي دون محدد صور آخر. يستخدم إعادة المحاولة الصورة المشتركة نفسها إذا ظهر هذا الخيار. شارك من صورتين إلى 12 صورة دفعة واحدة لفتح محرر الصور المجمعة.",
     "Export several photos": "تصدير عدة صور",

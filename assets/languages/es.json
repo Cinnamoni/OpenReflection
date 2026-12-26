@@ -3,6 +3,12 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Learn from my choices": "Aprender de mis elecciones",
+    "Reset learned preferences": "Restablecer preferencias aprendidas",
+    "Use my Auto selections on this device to adjust scores by up to 3 points.": "Usar mis selecciones de Auto en este dispositivo para ajustar las puntuaciones hasta 3 puntos.",
+    "Open a photo and tap Auto. Editing is locked while Auto analyses and verifies candidates. Tap Cancel Auto during analysis to stop.": "Abre una foto y toca Auto. La edición queda bloqueada mientras Auto analiza y verifica las opciones. Toca Cancelar Auto durante el análisis para detenerlo.",
+    "When the best preview is ready, Auto suggestions opens automatically in score order. Tap Apply to choose a candidate, or Compare any two to inspect two previews. Scores are estimates, not physical measurements.": "Cuando la mejor vista previa esté lista, se abrirá Sugerencias de Auto automáticamente en orden de puntuación. Toca Aplicar para elegir una opción o Comparar dos opciones cualesquiera para examinar dos vistas previas. Las puntuaciones son estimaciones, no mediciones físicas.",
+    "In Tools › Auto preferences, optionally enable Learn from my choices. Auto selections adjust future scores by up to 3 points on this device only. Turn it off to stop learning, or use Reset learned preferences to clear what Auto learned. Tap Save preferences and wait for saving to finish.": "En Herramientas › Preferencias de Auto, puedes activar Aprender de mis elecciones. Tus selecciones de Auto ajustan futuras puntuaciones hasta 3 puntos solo en este dispositivo. Desactívalo para dejar de aprender o usa Restablecer preferencias aprendidas para borrar lo aprendido. Toca Guardar preferencias y espera a que termine el guardado.",
     "Share from another app": "Compartir desde otra app",
     "In another Android app, share a photo and choose OpenReflection. If Choose your frame appears, pick a frame and tap Continue. The shared photo opens in the current editor without a second picker. Retry reuses the shared photo when offered. Share 2–12 photos at once to open the collage editor.": "En otra app de Android, comparte una foto y elige OpenReflection. Si aparece Elige tu marco, selecciona uno y pulsa Continuar. La foto compartida se abre en el editor actual sin otro selector. Reintentar vuelve a utilizar la foto compartida cuando se ofrece. Comparte entre 2 y 12 fotos a la vez para abrir el editor de collages.",
     "Export several photos": "Exportar varias fotos",
