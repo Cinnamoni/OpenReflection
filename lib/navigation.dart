@@ -95,9 +95,10 @@ extension _Navigation on _StudioState {
                 subtitle:fixedOfficial&&key=='Sharpening'?Text(tr('Calibrated Floyd–Steinberg uses 100% strength without damping or sharpening.')):null,
                 onChanged:fixedOfficial?null:(_)=>Navigator.pop(ctx,key));
             }
-            final disabled=(key=='Send'&&(!ready||analysing||openingTransfer))||(key=='Report'&&openingReport)||help!=null||(!ready&&const ['Lab','History','Mixer','Selective','Report','Shadow inspection'].contains(key));
+            final disabled=(key=='Send'&&(!ready||analysing||openingTransfer))||(key=='Report'&&openingReport)||(key=='Auto preferences'&&savingAutoPreferences)||help!=null||(!ready&&const ['Lab','History','Mixer','Selective','Report','Shadow inspection'].contains(key));
             final detail=help??(key=='Edit mode'?(proEdit?'Switch to Quick Edit':'Switch to Pro Edit'):
-                key=='Report'?(openingReport?'Preparing…':'Rendering diagnostics'):null);
+                key=='Report'?(openingReport?'Preparing…':'Rendering diagnostics'):
+                key=='Auto preferences'&&savingAutoPreferences?'Saving…':null);
             final label=isTableBrightness(key)?'Table brightness':key=='Edit mode'?(proEdit?'Pro Edit':'Quick Edit'):key=='Color'?'Color calibration':
               key=='Dither'?'Dithering method':key;
             final changed=modified(key);
