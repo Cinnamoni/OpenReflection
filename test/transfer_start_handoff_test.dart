@@ -31,10 +31,19 @@ void main(){
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     await tester.pumpWidget(MaterialApp(
-      theme:ThemeData(brightness:appearance=='Light'?Brightness.light:Brightness.dark),
+      theme:ThemeData(platform:TargetPlatform.android,brightness:appearance=='Light'?Brightness.light:Brightness.dark),
       builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(disableAnimations:reduced),child:child!),
-      home:app.Review(onePixelPng(),'Review photo',hardware:'skipper',summary:const Text('Image settings'))));
+      home:Builder(builder:(ctx)=>Scaffold(body:TextButton(
+        onPressed:()=>Navigator.of(ctx).push(MaterialPageRoute(builder:(_)=>
+          app.Review(onePixelPng(),'Review photo',hardware:'skipper',summary:const Text('Image settings')))),
+        child:const Text('Open review'))))));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Open review'));await tester.pumpAndSettle();
+    final title=find.widgetWithText(AppBar,'Send photo');
+    expect(title,findsOneWidget);
+    final heading=find.descendant(of:title,matching:find.text('Send photo'));
+    final titleLeft=tester.getRect(heading).left;
+    expect(find.byType(BackButton),findsOneWidget);
     final art=find.byKey(const ValueKey('transfer-artwork'));
     final rect=tester.getRect(art);
     final status=find.byKey(const ValueKey('transfer-status'));
@@ -61,9 +70,12 @@ void main(){
       debugPrint('Transfer first-frame opacity=${opacity()} reduced=$reduced');
       expect(opacity(),closeTo(1,.01));
       expect(tester.getRect(art),rect);
+      expect(tester.getRect(heading).left,closeTo(titleLeft,.01),
+        reason:'The title should stay anchored when transfer hides or restores Back');
     }
     await tester.tap(primary);await tester.pump();
     expect(attempts,1);
+    expect(find.byType(BackButton),findsNothing);
     expect(find.descendant(of:status,matching:find.text('Preparing…')),findsOneWidget);
     check();
     final firstBorder=borderInk();
@@ -101,6 +113,7 @@ void main(){
     expect(borderInk(),idleBorder);
     expect(bezel(),idleBezel);
     expect(find.text('Transfer stopped'),findsOneWidget);
+    expect(find.byType(BackButton),findsOneWidget);
     check();
     await tester.tap(primary);await tester.pump();await tester.pump();
     expect(attempts,2);
