@@ -691,21 +691,35 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   String? notifiedUpdate;
   bool checkingUpdates=false;
+  // A global snackbar outlives editor routes and native document pickers.
+  // Its action must respect the same navigation locks as the editor itself.
+  bool get canViewAutomaticUpdate=>mounted&&!autoLocked&&!openingTransfer&&
+      !returningHome&&!finishingEditor&&!picking&&!openingSettings&&
+      (ModalRoute.isCurrentOf(context)??true);
   Future<void> checkAutomaticUpdates()async{
     if(!mounted||checkingUpdates)return;
     checkingUpdates=true;
     try{
       final update=await updateBridge.invokeMethod<Map>('check',false);
-      if(!mounted||autoLocked||update?['automatic']!=true||update?['supported']!=true)return;
+      if(!canViewAutomaticUpdate||update?['automatic']!=true||update?['supported']!=true)return;
       final version=update?['version'] as String?;
       if(version==null||version==notifiedUpdate)return;
       notifiedUpdate=version;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content:Text('${tr('Update available')} · $version'),
         action:SnackBarAction(label:tr('View update'),onPressed:()async{
-          if(autoLocked)return;
-          await saveProject(flush:true);
-          if(mounted&&!autoLocked)await openPage(context,const SoftwareUpdates());
+          if(!canViewAutomaticUpdate){notifiedUpdate=null;return;}
+          final id=project,ticket=generation,wasEditing=editing;
+          final saved=await saveProject(flush:true);
+          if(!canViewAutomaticUpdate||project!=id||generation!=ticket||editing!=wasEditing){
+            notifiedUpdate=null;return;
+          }
+          if(!saved){
+            notifiedUpdate=null;
+            notice(context,tr('Could not save project. Please try again.'));
+            return;
+          }
+          await openPage(context,const SoftwareUpdates());
         })));
     }catch(_){/* Offline startup and older hosts must remain usable. */}
     finally{checkingUpdates=false;}
