@@ -3,6 +3,7 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.": "Utilisez Mise en page pour choisir un modèle. Dans Photo, sélectionnez une image dans l’aperçu, faites-la glisser pour la repositionner et pincez pour zoomer. Espacement règle les marges, les espaces et les angles ; Papier change le fond. Faites défiler les commandes horizontalement si elles ne tiennent pas toutes.",
     "Enter a precise value": "Saisir une valeur précise",
     "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "Touchez le nombre du curseur (Saisir une valeur). Saisissez un entier dans la plage affichée avec les chiffres habituels de votre clavier, notamment arabes, devanagaris ou pleine chasse. Touchez Appliquer. Les fractions et valeurs hors plage ne sont pas acceptées.",
     "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "Touchez deux fois le nombre du curseur pour rétablir la valeur par défaut lorsque cette fonction est disponible. Utilisez Annuler/Rétablir ou Réinitialiser la section pour comparer au point de départ.",
