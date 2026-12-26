@@ -3,6 +3,12 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Learn from my choices": "Lær av valgene mine",
+    "Reset learned preferences": "Nullstill lærte preferanser",
+    "Use my Auto selections on this device to adjust scores by up to 3 points.": "Bruk mine Auto-valg på denne enheten til å justere poengsummene med opptil 3 poeng.",
+    "Open a photo and tap Auto. Editing is locked while Auto analyses and verifies candidates. Tap Cancel Auto during analysis to stop.": "Åpne et bilde og trykk på Auto. Redigering er låst mens Auto analyserer og kontrollerer alternativene. Trykk på Avbryt Auto under analysen for å stoppe.",
+    "When the best preview is ready, Auto suggestions opens automatically in score order. Tap Apply to choose a candidate, or Compare any two to inspect two previews. Scores are estimates, not physical measurements.": "Når den beste forhåndsvisningen er klar, åpnes Forslag fra Auto automatisk i poengrekkefølge. Trykk på Bruk for å velge et alternativ, eller Sammenlign to valg for å se to forhåndsvisninger. Poengene er anslag, ikke fysiske målinger.",
+    "In Tools › Auto preferences, optionally enable Learn from my choices. Auto selections adjust future scores by up to 3 points on this device only. Turn it off to stop learning, or use Reset learned preferences to clear what Auto learned. Tap Save preferences and wait for saving to finish.": "I Verktøy › Auto-innstillinger kan du aktivere Lær av valgene mine. Auto-valg justerer fremtidige poengsummer med opptil 3 poeng bare på denne enheten. Slå det av for å stoppe læringen, eller bruk Nullstill lærte preferanser for å slette det Auto har lært. Trykk på Lagre innstillinger og vent til lagringen er ferdig.",
     "Share from another app": "Del fra en annen app",
     "In another Android app, share a photo and choose OpenReflection. If Choose your frame appears, pick a frame and tap Continue. The shared photo opens in the current editor without a second picker. Retry reuses the shared photo when offered. Share 2–12 photos at once to open the collage editor.": "Del et bilde i en annen Android-app, og velg OpenReflection. Hvis Velg rammen din vises, velger du en ramme og trykker Fortsett. Det delte bildet åpnes direkte i redigeringsverktøyet uten et nytt bildevalg. Prøv igjen bruker det delte bildet på nytt. Del 2–12 bilder samtidig for å åpne kollasjredigering.",
     "Export several photos": "Eksporter flere bilder",
