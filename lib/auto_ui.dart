@@ -223,6 +223,7 @@ extension _AutoUI on _StudioState {
   }
 
   Future<void> configureAuto()async{
+    if(autoLocked||savingAutoPreferences)return;
     bool learn=learnAuto,reset=false;
     var preference=autoPreference,speed=autoSpeed;
     final locks={...autoLocks};
@@ -255,11 +256,15 @@ extension _AutoUI on _StudioState {
           OutlinedButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
         ])))));
     if(accepted==true&&mounted){
+      // Do not start another Auto analysis or a second preference write
+      // while its native acknowledgement still owns the previous recipe.
+      setState(()=>savingAutoPreferences=true);
       try{
         if(await bridge.invokeMethod<bool>('setAutoPreferences',{'preference':preference,'locks':locks.toList(),'speed':speed,'learn':learn,'reset':reset})!=true)
           throw StateError(tr('Could not save preferences'));
         if(mounted)setState((){autoPreference=preference;autoLocks=locks;autoSpeed=speed;learnAuto=learn;if(reset)autoBias=List.filled(6,0.0);});
       }catch(e){error(e);}
+      finally{if(mounted)setState(()=>savingAutoPreferences=false);}
     }
   }
 
@@ -274,11 +279,11 @@ extension _AutoUI on _StudioState {
     final labelWidth=MediaQuery.textScalerOf(ctx).scale(42)+8;
     final wide=box.maxWidth>=labelWidth+20;
     if(box.maxWidth<labelWidth)return Tooltip(message:'Auto',child:TextButton(
-      onPressed:ready&&!analysing&&!openingTransfer?smartAuto:null,onLongPress:autoLocked?null:timing,
+      onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,onLongPress:autoLocked?null:timing,
       style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
       child:const Icon(Icons.auto_awesome_outlined,size:20)));
     return TextButton(
-      onLongPress:autoLocked?null:timing,onPressed:ready&&!analysing&&!openingTransfer?smartAuto:null,
+      onLongPress:autoLocked?null:timing,onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,
       style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
       child:Row(mainAxisSize:MainAxisSize.min,children:[
         if(wide)...[const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
