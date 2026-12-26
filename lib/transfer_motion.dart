@@ -691,6 +691,11 @@ class _ReviewState extends State<Review>
               ? const Color(0xff050609) : null,
           appBar: AppBar(
               automaticallyImplyLeading: !locked,
+              // The Back action disappears when transfer owns the route.
+              // Keep its original title inset rather than jumping the title
+              // across the toolbar; no hidden action remains interactive.
+              leading: locked && (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
+                  ? const SizedBox.shrink() : null,
               title: Text(done
                   ? tr('Sent photo')
                   : widget.title == 'Review photo'
