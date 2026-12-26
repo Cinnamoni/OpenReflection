@@ -1588,7 +1588,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             ClipRect(child:Align(alignment:Alignment.centerLeft,child:SizedBox(
               width:box.maxWidth,height:box.maxHeight,child:ClipPath(clipper:_Split(split),
                 child:viewport(Image.memory(reference!,fit:BoxFit.fill)))))),
-          if(showOriginal&&hasTexture)...[
+          if(editing&&!autoLocked&&showOriginal&&hasTexture)...[
             IgnorePointer(child:viewport(fastView(box,clean:true))),
             Positioned(top:10,left:0,right:0,child:IgnorePointer(child:Center(
               child:DecoratedBox(decoration:BoxDecoration(color:Colors.black87,borderRadius:_panelRadius),

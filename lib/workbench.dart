@@ -253,6 +253,10 @@ extension _Workbench on _StudioState {
   }
   Future<void> finishEditing()async{
     if(!editing||finishingEditor||returningHome||openingTransfer||picking||autoLocked)return;
+    // A second finger or Back can finish editing while the original-photo
+    // hold or pixel loupe is still active. Never carry that transient overlay
+    // into Ready, even if the original gesture is removed before releasing.
+    endHold();
     setState(()=>finishingEditor=true);
     final id=project;
     try{
