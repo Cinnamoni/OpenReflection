@@ -154,15 +154,31 @@ class _SelectiveState extends State<_Selective>{
         Wrap(spacing:6,children:[for(int i=0;i<3;i++)ChoiceChip(
           showCheckmark:false,label:Text(tr(['Brush','Linear','Radial'][i])),selected:tool==i,
           onSelected:(_){if(tool!=i){setState((){cancelStroke();clear();edit['@tool']=i;property='brightness';});refresh();}})]),
-        Row(children:[
-          PopupMenuButton<String>(initialValue:property,onSelected:(s)=>setState(()=>property=s),
+        LayoutBuilder(builder:(context,box){
+          final label='${tr(property)} ▾',number='${edit[key]}';
+          double width(String value){
+            final painter=TextPainter(text:TextSpan(text:value,style:DefaultTextStyle.of(context).style),
+              textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
+              maxLines:1)..layout();
+            final result=painter.width;painter.dispose();return result;
+          }
+          final compact=width(label)+24+math.max(44,width(number)+8)+120>box.maxWidth;
+          final selector=PopupMenuButton<String>(initialValue:property,onSelected:(s)=>setState(()=>property=s),
             itemBuilder:(_)=>[for(final k in ['brightness','contrast','saturation','feather',if(tool==0)'radius'])
               PopupMenuItem(value:k,child:Text(tr(k)))],
-            child:Padding(padding:const EdgeInsets.all(12),child:Text('${tr(property)} ▾'))),
-          Expanded(child:Slider(value:edit[key]!.toDouble(),min:low,max:high,
-            onChanged:(v){setState((){edit[key]=v.round();touched.add(key);});refresh();})),
-          SizedBox(width:44,child:Text('${edit[key]}')),
-        ])
+            child:Padding(padding:const EdgeInsets.all(12),child:Text(label)));
+          final slider=Slider(value:edit[key]!.toDouble(),min:low,max:high,
+            onChanged:(v){setState((){edit[key]=v.round();touched.add(key);});refresh();});
+          final value=ConstrainedBox(constraints:const BoxConstraints(minWidth:44),
+            child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),
+              child:Text(number,textAlign:TextAlign.end)));
+          // Long labels or large system text must not consume the slider.
+          // Stack the selector and value above a full-width slider only
+          // when the original one-line layout would be too crowded.
+          return compact?Column(children:[
+            Row(children:[Expanded(child:selector),value]),slider,
+          ]):Row(children:[selector,Expanded(child:slider),value]);
+        })
       ])));
   }
 }
