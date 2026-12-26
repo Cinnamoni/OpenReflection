@@ -3,6 +3,9 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Enter a precise value": "输入精确数值",
+    "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "点击滑块上的数值（输入数值）。使用键盘上的常用数字（包括阿拉伯-印度数字、天城文数字或全角数字），输入显示范围内的整数。点击应用。不接受小数或超出范围的数值。",
+    "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "在支持的情况下，双击滑块上的数值可恢复默认值。使用撤销/重做或重置本节与初始状态对比。",
     "Compare above and below": "上下对比",
     "Choose the divider direction": "选择分隔线方向",
     "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "在完整 A/B 界面、比较色彩或自动优化的任意两项对比中，点击 A ↕ B 进行上下对比，或点击 A | B 返回左右对比。拖动分隔线或双指缩放以查看细节；重置缩放可恢复适应画面。自动优化和色彩对比会在重试预览时保留查看区域和分隔线位置。",

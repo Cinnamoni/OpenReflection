@@ -3,6 +3,9 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Enter a precise value": "Saisir une valeur précise",
+    "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "Touchez le nombre du curseur (Saisir une valeur). Saisissez un entier dans la plage affichée avec les chiffres habituels de votre clavier, notamment arabes, devanagaris ou pleine chasse. Touchez Appliquer. Les fractions et valeurs hors plage ne sont pas acceptées.",
+    "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "Touchez deux fois le nombre du curseur pour rétablir la valeur par défaut lorsque cette fonction est disponible. Utilisez Annuler/Rétablir ou Réinitialiser la section pour comparer au point de départ.",
     "Compare above and below": "Comparer en haut et en bas",
     "Choose the divider direction": "Choisir l’orientation du séparateur",
     "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "Dans l’écran A/B complet, Comparer les couleurs ou Comparer deux rendus d’Auto, touchez A ↕ B pour comparer en haut et en bas, ou A | B pour revenir à gauche et à droite. Faites glisser le séparateur ou pincez pour examiner l’image ; Réinitialiser le zoom revient à l’image ajustée. Les comparaisons Auto et de couleurs conservent la zone inspectée et le séparateur si un aperçu doit être relancé.",

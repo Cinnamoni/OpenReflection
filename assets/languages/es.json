@@ -3,6 +3,9 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Enter a precise value": "Introducir un valor exacto",
+    "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "Toca el número del deslizador (Introducir valor). Escribe un número entero dentro del intervalo mostrado con los dígitos habituales de tu teclado, incluidos los arábigos, hindi o de ancho completo. Toca Aplicar. No se aceptan fracciones ni valores fuera del intervalo.",
+    "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "Toca dos veces el número del deslizador para recuperar el valor predeterminado cuando sea posible. Usa Deshacer/Rehacer o Restablecer sección para comparar con el punto de partida.",
     "Compare above and below": "Comparar arriba y abajo",
     "Choose the divider direction": "Elige la dirección del divisor",
     "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "En la pantalla completa A/B, Comparar colores o Comparar dos opciones cualesquiera de Auto, toca A ↕ B para comparar arriba y abajo o A | B para volver a izquierda y derecha. Arrastra el divisor o pellizca para examinar; Restablecer zoom vuelve al tamaño ajustado. Auto y la comparación de colores conservan la zona examinada y el divisor si hay que reintentar una vista previa.",

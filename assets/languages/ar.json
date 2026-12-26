@@ -3,6 +3,9 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Enter a precise value": "إدخال قيمة دقيقة",
+    "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "اضغط على رقم شريط التمرير (إدخال قيمة). أدخل عددًا صحيحًا ضمن النطاق المعروض باستخدام أرقام لوحة المفاتيح المعتادة، بما فيها الأرقام العربية والهندية أو كاملة العرض. اضغط على تطبيق. لا تُقبل الكسور أو القيم خارج النطاق.",
+    "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "اضغط مرتين على رقم شريط التمرير لاستعادة القيمة الافتراضية حيثما كان ذلك مدعومًا. استخدم تراجع/إعادة أو إعادة ضبط القسم للمقارنة بنقطة البداية.",
     "Compare above and below": "المقارنة أعلى وأسفل",
     "Choose the divider direction": "اختيار اتجاه الفاصل",
     "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "في شاشة A/B الكاملة أو مقارنة الألوان أو مقارنة أي صورتين في الوضع التلقائي، اضغط على A ↕ B للمقارنة أعلى وأسفل أو A | B للعودة إلى اليمين واليسار. اسحب الفاصل أو قرّب بإصبعين لفحص التفاصيل؛ يعيد إعادة ضبط التكبير عرض الصورة كاملة. تحافظ مقارنات الوضع التلقائي والألوان على المنطقة التي تفحصها وموضع الفاصل إذا احتاجت المعاينة إلى إعادة المحاولة.",
