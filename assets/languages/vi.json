@@ -3,6 +3,12 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Learn from my choices": "Học từ lựa chọn của tôi",
+    "Reset learned preferences": "Đặt lại tùy chọn đã học",
+    "Use my Auto selections on this device to adjust scores by up to 3 points.": "Dùng các lựa chọn Auto của tôi trên thiết bị này để điều chỉnh điểm tối đa 3 điểm.",
+    "Open a photo and tap Auto. Editing is locked while Auto analyses and verifies candidates. Tap Cancel Auto during analysis to stop.": "Mở ảnh và chạm Auto. Chỉnh sửa bị khóa trong khi Auto phân tích và kiểm tra các phương án. Chạm Hủy Auto trong lúc phân tích để dừng.",
+    "When the best preview is ready, Auto suggestions opens automatically in score order. Tap Apply to choose a candidate, or Compare any two to inspect two previews. Scores are estimates, not physical measurements.": "Khi bản xem trước tốt nhất đã sẵn sàng, Đề xuất Auto tự động mở theo thứ tự điểm. Chạm Áp dụng để chọn một phương án hoặc So sánh hai tùy chọn bất kỳ để xem hai bản xem trước. Điểm là giá trị ước tính, không phải số đo thực tế.",
+    "In Tools › Auto preferences, optionally enable Learn from my choices. Auto selections adjust future scores by up to 3 points on this device only. Turn it off to stop learning, or use Reset learned preferences to clear what Auto learned. Tap Save preferences and wait for saving to finish.": "Trong Công cụ › Tùy chọn Auto, bạn có thể bật Học từ lựa chọn của tôi. Lựa chọn Auto điều chỉnh điểm sau này tối đa 3 điểm, chỉ trên thiết bị này. Tắt tính năng để ngừng học hoặc dùng Đặt lại tùy chọn đã học để xóa phần đã học. Chạm Lưu tùy chọn và đợi lưu xong.",
     "Share from another app": "Chia sẻ từ ứng dụng khác",
     "In another Android app, share a photo and choose OpenReflection. If Choose your frame appears, pick a frame and tap Continue. The shared photo opens in the current editor without a second picker. Retry reuses the shared photo when offered. Share 2–12 photos at once to open the collage editor.": "Trong một ứng dụng Android khác, chia sẻ ảnh và chọn OpenReflection. Nếu Chọn khung của bạn xuất hiện, chọn khung và nhấn Tiếp tục. Ảnh được chia sẻ mở trực tiếp trong trình chỉnh sửa hiện tại mà không cần chọn lại. Thử lại sử dụng lại ảnh đã chia sẻ nếu tùy chọn này xuất hiện. Chia sẻ 2–12 ảnh cùng lúc để mở trình chỉnh sửa ảnh ghép.",
     "Export several photos": "Xuất nhiều ảnh",
