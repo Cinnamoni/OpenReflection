@@ -213,7 +213,7 @@ class Look {
   private byte[] renderColor(int[] pixels,Panel[] panels,int[] paper,boolean skipGuardedTrial){
    return renderColor(pixels,panels,paper,skipGuardedTrial,false);
   }
-  private byte[] renderColor(int[] pixels,Panel[] panels,int[] paper,boolean skipGuardedTrial,boolean skipRainTrial){
+  private byte[] renderColor(int[] pixels,Panel[] panels,int[] paper,boolean skipGuardedTrial,boolean skipOuterTrial){
    Panel map=renderingTable(panels);
    if(map!=null)map=map.prepareForRaster(pixels.length);
    if(pc){
@@ -224,7 +224,13 @@ class Look {
    // Existing mixed-violet and cyan routes take precedence unchanged.
    if(map!=null&&map.spectraCoordinates()&&!auto&&mode==SkipperHybrid.BALANCED&&
        calibration==SpectraLooks.slot(Skipper.IDEAL)&&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
-    if(!skipGuardedTrial&&!skipRainTrial&&IdealRainShadows.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+    // The two outer trials have disjoint source-chroma gates; on rejection
+    // retain the complete previous guarded rendering path.
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealVioletDuskLandscape.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+     final Panel violetDuskMap=map;
+     return IdealVioletDuskLandscape.select(pixels,p->renderColor(p,panels,paper,false,true),violetDuskMap);
+    }
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealRainShadows.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
      final Panel rainMap=map;
      return IdealRainShadows.select(pixels,p->renderColor(p,panels,paper,false,true),rainMap);
     }
