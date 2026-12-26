@@ -3,6 +3,9 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Ideal softening": "Ideal ソフト処理",
+    "Gently blur source colours before dithering for a softer print. Start at 20% and check fine outlines; 0% leaves the original render unchanged.": "ディザリング前に元画像の色をわずかにぼかし、柔らかい仕上がりにします。20%から試し、細い輪郭を確認してください。0%では元の描画結果を維持します。",
+    "Choose Skipper Ideal first": "先に Skipper Ideal を選択してください",
     "Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.": "平坦な領域のドット連鎖を抑え、夜景ポートレートを自動補正する校正済みハイブリッド拡散。Skipper または互換性のあるインポート済みカメラ LUT が必要です。",
     "Smooth shading, fewer dot chains and automatic night portrait recovery; start here.": "滑らかな陰影、少ないドットの連鎖、自動夜景ポートレート補正。まずはこちらから。",
     "Skipper Balanced automatically adapts to cool night scenes, dark cyan and magenta, soft spotlights, warm lamplight and muted sage-green portraits. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.": "Skipper バランスは寒色系の夜景、暗いシアンとマゼンタ、柔らかなスポットライト、暖色の照明、落ち着いたセージグリーンの人物画に自動で適応します。Skipper テクスチャは広い単色領域に、ネオンとパステルバランスは難しい色に適しています。物理的なインク色は増えません。",

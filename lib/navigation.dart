@@ -44,6 +44,7 @@ extension _Navigation on _StudioState {
         const ['People','Nature','Anime'].contains(catalog['Profile'][values['Profile']]));
   }
   String? reason(String key){
+    if(key=='Ideal softening'&&(values['Color']!=41||method!='Skipper Balanced'||values['PC-98']==1))return 'Choose Skipper Ideal first';
     if(!fixedOfficial){
       if(key=='Edges'&&values['Edge damping']==0)return 'Enable edge damping first';
       if((key=='Sharpness'||key=='Adaptive sharpening')&&values['Sharpening']==0)return 'Enable sharpening first';
@@ -55,7 +56,7 @@ extension _Navigation on _StudioState {
     'Frame'=>['Border','Lanczos3'],
     'Looks'=>['Profile','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
     'Color'=>['Color',if(values['Color']!=0)tableBrightnessKey(values['Color']!.toInt()),'Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
-    'Dither'=>['Dither',if(reason('Edge damping')==null||fixedOfficial)'Edge damping','Sharpening',if((method=='Silk'||method=='Adaptive Gradients')&&values['PC-98']!=1)'Softness',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(method=='Adaptive'&&values['PC-98']!=1)'Shadow cutoff',if(!proEdit&&values['PC-98']!=1&&const ['Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method))'Pattern size',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
+    'Dither'=>['Dither',if(reason('Edge damping')==null||fixedOfficial)'Edge damping','Sharpening',if((method=='Silk'||method=='Adaptive Gradients')&&values['PC-98']!=1)'Softness',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(values['Color']==41&&method=='Skipper Balanced'&&values['PC-98']!=1)'Ideal softening',if(method=='Adaptive'&&values['PC-98']!=1)'Shadow cutoff',if(!proEdit&&values['PC-98']!=1&&const ['Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method))'Pattern size',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
     'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity',
       if(proEdit)...['Selective','Exposure','S-curve','Lab range','Text protection']],
     _=>[],

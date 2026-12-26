@@ -12,6 +12,7 @@ String settingTip(String key)=>switch(key){
       'Shadow cutoff'=>'Below this brightness, disable edge damping and sharpening. Colour images use serpentine Floyd–Steinberg at the selected strength.',
       'Strength'=>'Lower the strength to reduce visible dots. Check gradients for banding.',
       'Softness'=>'Soften strong edges and reduce halos before dithering.',
+      'Ideal softening'=>'Gently blur source colours before dithering for a softer print. Start at 20% and check fine outlines; 0% leaves the original render unchanged.',
       'Smoothing'=>'Smooth flat areas while keeping outlines. Check fine lines as you increase it.',
       'Adaptive sharpening'=>'Increase gradually until outlines look crisp. Check for bright halos.',
       'Brightness'=>'Raise to reveal shadows. Check that highlights retain detail.',

@@ -3,6 +3,9 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Ideal softening": "Ideal कोमलता",
+    "Gently blur source colours before dithering for a softer print. Start at 20% and check fine outlines; 0% leaves the original render unchanged.": "डिथरिंग से पहले मूल रंगों को हल्का धुँधला करें ताकि छवि नरम दिखे। 20% से शुरू करें और महीन किनारे जाँचें; 0% पर परिणाम पहले जैसा रहता है।",
+    "Choose Skipper Ideal first": "पहले Skipper Ideal चुनें",
     "Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.": "समतल क्षेत्रों में बिंदु पैटर्न तोड़ने और रात के पोर्ट्रेट की स्वचालित रिकवरी वाला कैलिब्रेटेड हाइब्रिड डिफ्यूज़न। Skipper या संगत आयातित कैमरा LUT आवश्यक है।",
     "Smooth shading, fewer dot chains and automatic night portrait recovery; start here.": "मुलायम छायांकन, कम बिंदु शृंखलाएँ और रात के पोर्ट्रेट की स्वचालित रिकवरी; यहाँ से शुरू करें।",
     "Skipper Balanced automatically adapts to cool night scenes, dark cyan and magenta, soft spotlights, warm lamplight and muted sage-green portraits. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.": "Skipper Balanced ठंडे रात के दृश्यों, गहरे सियान और मैजेंटा, हल्की स्पॉटलाइट, गर्म लैम्प के प्रकाश और मद्धम सेज-हरे पोर्ट्रेट के अनुकूल स्वतः होता है। Skipper Textured बड़े समतल रंगों में मदद करता है; नीऑन और संतुलित पेस्टल कठिन रंगों में मदद करते हैं। कोई प्रोफ़ाइल नई भौतिक स्याही नहीं जोड़ती।",

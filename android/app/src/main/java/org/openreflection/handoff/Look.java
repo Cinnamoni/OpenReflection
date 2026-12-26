@@ -1,6 +1,6 @@
 package org.openreflection.handoff;
 class Look {
-  int softness=35;
+  int softness=35,idealSoftening=0;
   boolean softEdges(){return !auto&&!pc&&(mode==Silk.MODE||mode==GRADIENTS);}
   int adaptiveSharp=0,patternSize=16,smoothing=InkWash.DEFAULT;
   boolean wash(){return !pc&&!auto&&mode==Serpentine.WASH;}
@@ -117,7 +117,7 @@ class Look {
   static final int BASE=15;
   int texture,textureAmount=55;
   static void frameDefault(Look s,boolean available){
-   s.dualNeon=false;s.diffusedLight=false;s.sageScene=SageScene.NONE;s.idealScene=0;s.idealBaseLight=false;s.idealPaleViolet=false;s.idealHighKeySilk=false;s.idealBlueSnow=false;s.idealMist=0;s.idealWarmWater=false;s.idealFirelight=false;s.idealGemPortrait=false;s.idealWarmWood=false;s.idealUniform=false;s.idealAutumnLight=false;s.idealBrightNeutral=false;s.idealWarmViolet=false;s.idealShadedFoliage=false;s.idealPaleFabric=false;s.idealFestivalViolet=false;s.idealBacklitBlue=false;s.idealFestivalNight=false;s.idealAquaGold=0;s.idealCloudSky=false;s.idealWarmCoolCity=false;s.idealVioletReflection=false;s.idealMixedContrast=false;s.idealSunlitLavender=false;s.idealNeutralWash=false;s.idealCoolShadowInk=false;s.idealLowCoolInk=false;s.idealNeutralPigment=false;s.idealWhiteGuard=false;s.idealWarmToneInk=false;s.idealExtendedNeutralPigment=false;s.idealCoolNightInk=false;s.idealDeepNavyInk=false;s.idealRichFestiveGold=false;s.idealSaturatedBlue=false;s.idealWarmBeamInk=false;s.idealSunlitDay=false;s.idealWaterShadowInk=false;s.idealWarmFabricInk=false;s.idealBrightMixed=false;s.idealForestTexture=false;s.idealCoolFabric=false;s.idealSatinMidtone=false;s.idealNeonGlow=false;s.idealMoonlight=false;s.idealAqua=false;s.idealSunset=0;s.idealSpringCel=false;s.idealAurora=false;s.idealPastelFestive=false;s.idealJade=false;s.idealRoseSnow=false;s.idealPaperPortrait=0;s.idealCoolRim=0;s.idealVioletSky=0;s.idealDaylightSky=0;s.idealShadow=0;s.idealGold=0;s.idealFestive=0;s.softness=35;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
+   s.dualNeon=false;s.diffusedLight=false;s.sageScene=SageScene.NONE;s.idealScene=0;s.idealBaseLight=false;s.idealPaleViolet=false;s.idealHighKeySilk=false;s.idealBlueSnow=false;s.idealMist=0;s.idealWarmWater=false;s.idealFirelight=false;s.idealGemPortrait=false;s.idealWarmWood=false;s.idealUniform=false;s.idealAutumnLight=false;s.idealBrightNeutral=false;s.idealWarmViolet=false;s.idealShadedFoliage=false;s.idealPaleFabric=false;s.idealFestivalViolet=false;s.idealBacklitBlue=false;s.idealFestivalNight=false;s.idealAquaGold=0;s.idealCloudSky=false;s.idealWarmCoolCity=false;s.idealVioletReflection=false;s.idealMixedContrast=false;s.idealSunlitLavender=false;s.idealNeutralWash=false;s.idealCoolShadowInk=false;s.idealLowCoolInk=false;s.idealNeutralPigment=false;s.idealWhiteGuard=false;s.idealWarmToneInk=false;s.idealExtendedNeutralPigment=false;s.idealCoolNightInk=false;s.idealDeepNavyInk=false;s.idealRichFestiveGold=false;s.idealSaturatedBlue=false;s.idealWarmBeamInk=false;s.idealSunlitDay=false;s.idealWaterShadowInk=false;s.idealWarmFabricInk=false;s.idealBrightMixed=false;s.idealForestTexture=false;s.idealCoolFabric=false;s.idealSatinMidtone=false;s.idealNeonGlow=false;s.idealMoonlight=false;s.idealAqua=false;s.idealSunset=0;s.idealSpringCel=false;s.idealAurora=false;s.idealPastelFestive=false;s.idealJade=false;s.idealRoseSnow=false;s.idealPaperPortrait=0;s.idealCoolRim=0;s.idealVioletSky=0;s.idealDaylightSky=0;s.idealShadow=0;s.idealGold=0;s.idealFestive=0;s.softness=35;s.idealSoftening=0;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
    s.profile=Profile.STANDARD;s.auto=true;s.mode=BASE;s.calibration=available&&!s.tablesOff?0:-1;
    s.filter=0;s.sat=s.contrast=s.strength=100;s.bright=s.sharp=s.clarity=s.edge=0;
    s.wr=s.wg=s.wb=0;s.block=4;s.portraitEdge=42;s.landscapeEdge=72;s.cartoonEdge=90;s.pc=s.lightCurve=false;s.lanczos=true;s.bands=new int[8];s.basic();
@@ -187,7 +187,7 @@ class Look {
   boolean supportsShadowInspection(){return !pc&&!auto&&mode==REGIONAL&&profile!=Profile.MANGA&&strength>0;}
   int sharpeningCutoff(){return !pc&&!auto&&mode==REGIONAL?Regional.cutoff(shadowCutoff):0;}
   void resetDither(){
-   softness=35;smoothing=InkWash.DEFAULT;auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
+   softness=35;idealSoftening=0;smoothing=InkWash.DEFAULT;auto=true;mode=BASE;profile=Profile.STANDARD;pc=false;strength=100;
   }
   static void applyTable(int[] pixels,Panel map){
    if(map!=null&&map.styles!=null){AdaptiveColour.apply(pixels,map);return;}
@@ -208,7 +208,14 @@ class Look {
    Pixel.pc(pixels,block,strength);
   }
   byte[] renderColor(int[] pixels,Panel[] panels,int[] paper){
+   // Apply once to the prepared RGB raster, before any internal trial or
+   // pigment selection. Never soften the packed six-ink result.
+   if(idealSofteningActive(panels))IdealSoftening.apply(pixels,idealSoftening);
    return renderColor(pixels,panels,paper,false);
+  }
+  boolean idealSofteningActive(Panel[] panels){
+   return idealSoftening>0&&!pc&&!auto&&mode==SkipperHybrid.BALANCED
+       &&calibration==SpectraLooks.slot(Skipper.IDEAL)&&selectedTable(panels)!=null;
   }
   private byte[] renderColor(int[] pixels,Panel[] panels,int[] paper,boolean skipGuardedTrial){
    return renderColor(pixels,panels,paper,skipGuardedTrial,false);
@@ -397,23 +404,25 @@ class Look {
   for(int i:values)out.append(i).append(',');
   for(int v:s.bands)out.append(v).append(',');
   out.append(s.calibration>0?100+s.calibration:s.calibration).append(',');
-  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16||s.texture!=0||s.ev!=0||s.curve!=0||s.range!=0||s.protect)
+  if(s.idealSoftening!=0||s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16||s.texture!=0||s.ev!=0||s.curve!=0||s.range!=0||s.protect)
    out.append(s.ev).append(',').append(s.curve).append(',').append(s.range).append(',').append(s.protect?1:0).append(',');
-  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16||s.texture!=0)out.append(s.texture).append(',').append(s.textureAmount).append(',');
-  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16)out.append(s.patternSize).append(',');
-  if(s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT)out.append(s.smoothing).append(',');
+  if(s.idealSoftening!=0||s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16||s.texture!=0)out.append(s.texture).append(',').append(s.textureAmount).append(',');
+  if(s.idealSoftening!=0||s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT||s.patternSize!=16)out.append(s.patternSize).append(',');
+  if(s.idealSoftening!=0||s.softness!=35||s.adaptiveSharp!=0||s.smoothing!=InkWash.DEFAULT)out.append(s.smoothing).append(',');
   // Field count 39 belongs to legacy projects. Tag the extended format.
-  if(s.softness!=35||s.adaptiveSharp!=0)out.append(s.adaptiveSharp).append(",1,");
-  if(s.softness!=35)out.append(s.softness).append(',');
+  if(s.idealSoftening!=0||s.softness!=35||s.adaptiveSharp!=0)out.append(s.adaptiveSharp).append(",1,");
+  if(s.idealSoftening!=0||s.softness!=35)out.append(s.softness).append(',');
+  if(s.idealSoftening!=0)out.append(s.idealSoftening).append(',');
   return out.toString();
  }
  static void restore(Look s,String data,Panel[] profiles){
   if(data==null)return;
   String[] fields=data.split(",");
-  if(fields.length!=21&&fields.length!=29&&fields.length!=30&&fields.length!=34&&fields.length!=37&&fields.length!=36&&fields.length!=38&&fields.length!=39&&fields.length!=40&&fields.length!=41)return;
+  if(fields.length!=21&&fields.length!=29&&fields.length!=30&&fields.length!=34&&fields.length!=37&&fields.length!=36&&fields.length!=38&&fields.length!=39&&fields.length!=40&&fields.length!=41&&fields.length!=42)return;
   s.basic();
-  s.softness=35;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
-  if(fields.length==41)s.softness=Math.max(0,Math.min(100,Integer.parseInt(fields[40])));
+  s.softness=35;s.idealSoftening=0;s.adaptiveSharp=0;s.smoothing=InkWash.DEFAULT;s.patternSize=16;s.texture=0;s.textureAmount=55;
+  if(fields.length==42)s.idealSoftening=Math.max(0,Math.min(100,Integer.parseInt(fields[41])));
+  if(fields.length>=41)s.softness=Math.max(0,Math.min(100,Integer.parseInt(fields[40])));
   if(fields.length>=40)s.adaptiveSharp=Math.max(0,Math.min(100,Integer.parseInt(fields[38])));
   if(fields.length>=40||fields.length==38)s.smoothing=Math.max(0,Math.min(100,Integer.parseInt(fields[37])));
   if(fields.length==37||fields.length==38||fields.length>=40)s.patternSize=Math.max(4,Math.min(32,Integer.parseInt(fields[36])));

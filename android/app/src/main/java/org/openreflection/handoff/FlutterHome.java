@@ -1188,6 +1188,7 @@ public class FlutterHome extends TransferHost {
         v.clarity=val(m,"Clarity");v.strength=val(m,"Strength");
         v.mat=val(m,"Border")*2;v.textureAmount=val(m,"Texture mix");
         if(m.hasArgument("Adaptive sharpening"))v.adaptiveSharp=Math.max(0,Math.min(100,val(m,"Adaptive sharpening")));
+        if(m.hasArgument("Ideal softening"))v.idealSoftening=Math.max(0,Math.min(100,val(m,"Ideal softening")));
         if(m.hasArgument("Softness"))v.softness=Math.max(0,Math.min(100,val(m,"Softness")));
         if(m.hasArgument("Smoothing"))v.smoothing=Math.max(0,Math.min(100,val(m,"Smoothing")));
         v.patternSize=val(m,"Pattern size");v.lanczos=val(m,"Lanczos3")==1;

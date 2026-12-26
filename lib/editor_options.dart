@@ -24,6 +24,7 @@ Map<String,List<String>> editorOptionControls(String group,String method,{
     'Dither'=>{
       'Texture and detail':[
         if(available('Strength'))'Strength',
+        if(!pc&&color==41&&method=='Skipper Balanced')'Ideal softening',
         if(!pc&&method=='Adaptive')'Shadow cutoff',
         if(!pc&&const ['Silk','Adaptive Gradients'].contains(method))'Softness',
         if(!pc&&method=='Kuwahara + Jarvis')'Smoothing',
@@ -172,7 +173,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
   Widget slider(String key,Map<String,num> base){
     final range=editor.sliders[key]!,value=editor.values[key]!.round();
     final initial=referenceValue(key,base),label=editor.sectionName(key);
-    final percent=isTableBrightness(key)||const ['Strength','Softness','Smoothing','Adaptive sharpening',
+    final percent=isTableBrightness(key)||const ['Strength','Softness','Ideal softening','Smoothing','Adaptive sharpening',
       'Texture mix','Saturation','Contrast'].contains(key);
     String format(int v)=>key=='Edges'&&v==-1?tr('Auto'):'$v${percent?'%':''}';
     void reset()=>change({key:initial});

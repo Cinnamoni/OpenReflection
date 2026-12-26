@@ -3,6 +3,9 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Ideal softening": "Ideal-mykhet",
+    "Gently blur source colours before dithering for a softer print. Start at 20% and check fine outlines; 0% leaves the original render unchanged.": "Gjør kildefargene litt mykere før rasterisering for et mykere trykk. Start på 20 % og sjekk fine konturer. 0 % beholder originalresultatet.",
+    "Choose Skipper Ideal first": "Velg Skipper Ideal først",
     "Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.": "Kalibrert hybriddiffusjon med oppbrutte prikkmønstre i flater og automatisk nattportrettkorrigering. Krever Skipper eller en kompatibel importert kamera-LUT.",
     "Smooth shading, fewer dot chains and automatic night portrait recovery; start here.": "Myke overganger, færre prikkjeder og automatisk nattportrettkorrigering; start her.",
     "Skipper Balanced automatically adapts to cool night scenes, dark cyan and magenta, soft spotlights, warm lamplight and muted sage-green portraits. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.": "Skipper Balansert tilpasser seg automatisk kjølige nattmotiver, mørk cyan og magenta, mykt scenelys, varmt lampelys og portretter med dempet salviegrønt. Skipper Tekstur hjelper med store ensfargede flater; Neon og Pastell balansert hjelper med krevende farger. Ingen profil legger til fysiske blekkfarger.",

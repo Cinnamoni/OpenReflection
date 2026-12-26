@@ -3,6 +3,9 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Ideal softening": "Làm mềm Ideal",
+    "Gently blur source colours before dithering for a softer print. Start at 20% and check fine outlines; 0% leaves the original render unchanged.": "Làm mờ nhẹ màu ảnh gốc trước khi phối điểm để hình ảnh mềm hơn. Bắt đầu ở 20% và kiểm tra đường nét nhỏ; 0% giữ nguyên kết quả ban đầu.",
+    "Choose Skipper Ideal first": "Hãy chọn Skipper Ideal trước",
     "Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.": "Khuếch tán lai đã hiệu chuẩn, phá chuỗi chấm ở vùng phẳng và tự động phục hồi chân dung ban đêm. Cần Skipper hoặc LUT máy ảnh nhập vào tương thích.",
     "Smooth shading, fewer dot chains and automatic night portrait recovery; start here.": "Chuyển sắc mượt, ít chuỗi chấm hơn và tự động phục hồi chân dung ban đêm; bắt đầu tại đây.",
     "Skipper Balanced automatically adapts to cool night scenes, dark cyan and magenta, soft spotlights, warm lamplight and muted sage-green portraits. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.": "Skipper Balanced tự động thích ứng với cảnh đêm tông lạnh, xanh lơ và đỏ tía tối, đèn sân khấu dịu, ánh đèn ấm và chân dung xanh xám dịu. Skipper Textured hỗ trợ vùng màu phẳng rộng; Neon và Pastel cân bằng hỗ trợ các màu khó. Không cấu hình nào thêm mực vật lý.",

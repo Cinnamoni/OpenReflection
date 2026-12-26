@@ -37,6 +37,26 @@ void main(){
     expect(adaptive.toSet().length,adaptive.length);
   });
 
+  test('Ideal softening is opt-in and exclusive to compatible Ideal dithering',(){
+    final colors=List<String>.filled(43,'')..[0]='Off'..[40]='Skipper'..[41]='Ideal'..[42]='Skipper Refined';
+    final catalog={'Profile':['Default','Skipper Balanced','Skipper Ideal'],'Color':colors,
+      'Dither':['Profile default','Skipper Balanced'],'defaultColor':40};
+    final defaults=app.editorDefaults(40);
+    expect(defaults['Ideal softening'],0);
+    final ideal=app.profileEdit(2,catalog,defaults);
+    expect(ideal['Color'],41);
+    expect(ideal['Ideal softening'],0);
+    expect(app.editorOptionControls('Dither','Skipper Balanced',color:41)['Texture and detail'],contains('Ideal softening'));
+    for(final color in [0,40,42]){
+      expect(app.editorOptionControls('Dither','Skipper Balanced',color:color)['Texture and detail'],isNot(contains('Ideal softening')));
+    }
+    expect(app.editorOptionControls('Dither','Skipper Balanced',color:41,pc:true)['Texture and detail'],isNot(contains('Ideal softening')));
+    expect(app.editorOptionControls('Dither','Official',color:41)['Texture and detail'],isNot(contains('Ideal softening')));
+    expect(app.restoreEdit({...ideal,'Ideal softening':38},defaults,catalog)['Ideal softening'],38);
+    expect(app.restoreEdit({...ideal,'Ideal softening':150},defaults,catalog)['Ideal softening'],100);
+    expect(app.restoreEdit(ideal,defaults,catalog)['Ideal softening'],0);
+  });
+
   test('Reference uses existing preset resolver without changing the edit',(){
     final colors=List<String>.filled(41,'')..[0]='Off'..[1]='Standard'..[40]='Skipper';
     final catalog={'Profile':['Default','Skipper Balanced'],'Color':colors,

@@ -3,6 +3,9 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Ideal softening": "تنعيم Ideal",
+    "Gently blur source colours before dithering for a softer print. Start at 20% and check fine outlines; 0% leaves the original render unchanged.": "طمّس ألوان الصورة الأصلية برفق قبل التنقيط للحصول على مظهر أنعم. ابدأ بنسبة 20% وتحقق من الخطوط الدقيقة؛ عند 0% تبقى النتيجة الأصلية دون تغيير.",
+    "Choose Skipper Ideal first": "اختر Skipper Ideal أولاً",
     "Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.": "انتشار هجين معاير يفكك أنماط النقاط في المناطق المسطحة ويستعيد الصور الشخصية الليلية تلقائيًا. يتطلب Skipper أو جدول LUT كاميرا مستوردًا ومتوافقًا.",
     "Smooth shading, fewer dot chains and automatic night portrait recovery; start here.": "تظليل سلس وسلاسل نقاط أقل واستعادة تلقائية للصور الشخصية الليلية؛ ابدأ هنا.",
     "Skipper Balanced automatically adapts to cool night scenes, dark cyan and magenta, soft spotlights, warm lamplight and muted sage-green portraits. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.": "يتكيف Skipper Balanced تلقائيًا مع المشاهد الليلية الباردة والسماوي والأرجواني الداكنين والإضاءة الموضعية الناعمة وضوء المصابيح الدافئ والصور الشخصية باللون الأخضر المريمي الهادئ. يساعد Skipper للملامس في المساحات اللونية المسطحة، ويساعد نيون وباستيل متوازن في الألوان الصعبة. لا يضيف أي ملف أحبارًا مادية.",

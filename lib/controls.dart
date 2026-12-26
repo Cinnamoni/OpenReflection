@@ -116,7 +116,7 @@ extension _Precision on _StudioState {
     final range=sliders[key]!,value=values[key]!.round();
     final title=finish?currentName('Dither'):sectionName(key);
     final label=sectionName(key);
-    final percent=isTableBrightness(key)||const ['Strength','Softness','Smoothing','Adaptive sharpening','Texture mix'].contains(key);
+    final percent=isTableBrightness(key)||const ['Strength','Softness','Ideal softening','Smoothing','Adaptive sharpening','Texture mix'].contains(key);
     final shown=(value==-1&&key=='Edges')?tr('Auto'):range[1]==1?tr(value==1?'On':'Off'):'$value${percent?"%":""}';
     void set(int next,{bool drag=false}){
       // An existing pointer can keep delivering slider updates despite the
@@ -196,6 +196,7 @@ extension _SendSummary on _StudioState {
         for(final key in ['Profile','Color','Dither',if(reason('Strength')==null)'Strength',
           if(commands('Dither').contains('Shadow cutoff'))'Shadow cutoff',
           if(commands('Dither').contains('Softness'))'Softness',
+          if(commands('Dither').contains('Ideal softening'))'Ideal softening',
           if(commands('Dither').contains('Smoothing'))'Smoothing',
           if(reason('Adaptive sharpening')==null)'Adaptive sharpening'])
           ListTile(title:Text(tr(key=='Color'?'Colours':key=='Dither'?'Dithering':key)),
