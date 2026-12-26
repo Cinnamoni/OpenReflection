@@ -211,6 +211,9 @@ class Look {
    return renderColor(pixels,panels,paper,false);
   }
   private byte[] renderColor(int[] pixels,Panel[] panels,int[] paper,boolean skipGuardedTrial){
+   return renderColor(pixels,panels,paper,skipGuardedTrial,false);
+  }
+  private byte[] renderColor(int[] pixels,Panel[] panels,int[] paper,boolean skipGuardedTrial,boolean skipRainTrial){
    Panel map=renderingTable(panels);
    if(map!=null)map=map.prepareForRaster(pixels.length);
    if(pc){
@@ -221,6 +224,10 @@ class Look {
    // Existing mixed-violet and cyan routes take precedence unchanged.
    if(map!=null&&map.spectraCoordinates()&&!auto&&mode==SkipperHybrid.BALANCED&&
        calibration==SpectraLooks.slot(Skipper.IDEAL)&&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
+    if(!skipGuardedTrial&&!skipRainTrial&&IdealRainShadows.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+     final Panel rainMap=map;
+     return IdealRainShadows.select(pixels,p->renderColor(p,panels,paper,false,true),rainMap);
+    }
     if(!skipGuardedTrial&&IdealPrismaticMaterial.acceptsIvory(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
      final Panel ivoryMap=map;
      return IdealYellowFeedback.select(pixels,p->renderColor(p,panels,paper,true),p->IdealPrismaticMaterial.ivoryRaster(p,ivoryMap));
