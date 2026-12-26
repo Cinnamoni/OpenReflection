@@ -60,7 +60,12 @@ class _SelectiveState extends State<_Selective>{
   Offset? gradientStart;
   int get count=>edit['@count']!.toInt();
   int get tool=>edit['@tool']!.toInt();
-  @override void dispose(){timer?.cancel();bridge.invokeMethod<void>('closeOptions');super.dispose();}
+  @override void dispose(){
+    timer?.cancel();
+    // The route is already leaving. A detached native host must not
+    // turn its best-effort cleanup into an unhandled editor error.
+    bridge.invokeMethod<void>('closeOptions').catchError((_){});super.dispose();
+  }
   void refresh(){
     final id=++ticket;timer?.cancel();
     setState((){loading=true;failed=false;});
