@@ -527,6 +527,72 @@ class _HelpArt extends CustomPainter{
           }
         }
         break;
+      case 'local-mixer':
+        // One sampled hue range, with the actual colour-chip/slider
+        // vocabulary of Mixer rather than an unrelated A/B comparison.
+        plate(c,bounds);
+        final r=Rect.fromLTWH(bounds.left+9,bounds.top+7,bounds.width-18,bounds.height*.60);
+        frame(c,r,variant:0);
+        final sample=Offset(r.left+r.width*.72,r.top+r.height*.23);
+        c.drawCircle(sample,10,line(Colors.white,2));
+        c.drawCircle(sample,6,line(Colors.black87,1.2));
+        final swatches=[const Color(0xffff5559),const Color(0xffff963c),const Color(0xffffdd55),
+          const Color(0xff62cc74),const Color(0xff54ddd9),const Color(0xff507bff),
+          const Color(0xffa374ff),const Color(0xfff454ad),const Color(0xffe8aa83)];
+        final area=Rect.fromLTRB(bounds.left+7,r.bottom+6,bounds.right-7,bounds.bottom-4);
+        for(int i=0;i<swatches.length;i++){
+          final center=Offset(area.left+(i+.5)*area.width/swatches.length,area.top+7);
+          c.drawCircle(center,5,fill(swatches[i]));
+          if(i==2){
+            c.drawCircle(center,7,line(colors.primary,1.4));
+            c.drawPath(Path()..moveTo(center.dx-2,center.dy)..lineTo(center.dx,center.dy+2)
+              ..lineTo(center.dx+3,center.dy-2),line(Colors.black,1.3));
+          }
+        }
+        for(int i=0;i<3;i++){
+          final y=area.top+21+i*(area.height-24)/2;
+          c.drawLine(Offset(area.left+4,y),Offset(area.right-4,y),line(colors.outline,1.6));
+          c.drawCircle(Offset(area.left+area.width*[.57,.75,.49][i],y),3.6,fill(colors.primary));
+        }
+        break;
+      case 'local-masks':
+        // Compare the brush's painted path and the direction/extent of
+        // linear and radial masks on the same artwork. These are one
+        // tool at a time, not three simultaneous masks on one picture.
+        plate(c,bounds);
+        final area=bounds.deflate(7),h=(area.height-8)/3;
+        for(int i=0;i<3;i++){
+          final r=Rect.fromLTWH(area.left,area.top+i*(h+4),area.width,h);
+          art(c,r,variant:0);
+          c.save();c.clipRRect(rounded(r,2));
+          final a=Offset(r.left+r.width*.28,r.center.dy);
+          final b=Offset(r.left+r.width*.72,r.center.dy);
+          final mask=colors.primary.withOpacity(.67);
+          if(i==0){
+            final path=Path()..moveTo(a.dx-8,a.dy+8)
+              ..quadraticBezierTo(a.dx+9,a.dy-16,a.dx+23,a.dy-5)
+              ..quadraticBezierTo(a.dx+36,a.dy+10,b.dx,b.dy-8);
+            c.drawPath(path,line(mask,15));
+            c.drawPath(path,line(Colors.white.withOpacity(.9),1.6));
+            c.drawCircle(Offset(b.dx,b.dy-8),4,line(Colors.white,1.6));
+          }else if(i==1){
+            c.drawRect(r,Paint()..shader=LinearGradient(
+              colors:[mask,mask,mask.withOpacity(0)],stops:const [0,.25,.76])
+              .createShader(r));
+            c.drawLine(a,b,line(Colors.white,1.6));
+            for(final p in [a,b])c.drawCircle(p,3,line(Colors.white,1.6));
+          }else{
+            final center=r.center,radius=r.height*.39;
+            c.drawCircle(center,radius,Paint()..shader=RadialGradient(
+              colors:[mask,mask.withOpacity(0)]).createShader(
+                Rect.fromCircle(center:center,radius:radius)));
+            c.drawCircle(center,radius,line(Colors.white,1.5));
+            c.drawLine(center,center+Offset(radius,0),line(Colors.white,1.6));
+            c.drawCircle(center,2.5,fill(Colors.white));
+          }
+          c.restore();c.drawRRect(rounded(r,2),line(colors.outlineVariant,1));
+        }
+        break;
       case 'gallery':case 'collage':
         gallery(c,bounds,collage:kind=='collage');break;
       case 'solid':case 'ordered':case 'diffused':dots(c,bounds);break;

@@ -149,12 +149,12 @@ const _helpGroups=<_HelpGroup>[
       ],_HelpText("Change a single setting, pin the result, and compare at a realistic distance. A pleasing pattern depends on the image."),warning:false),
     _HelpGuide("local",_HelpText("Colour mixer and local adjustments"),
       _HelpText("Refine one colour or part of an image in Pro Edit."),Icons.brush_outlined,[
-        _HelpPanel(_HelpText("Before"),Icons.photo_outlined,"art"),
-        _HelpPanel(_HelpText("Local refinement"),Icons.brush_outlined,"compare"),
+        _HelpPanel(_HelpText("Mixer"),Icons.color_lens_outlined,"local-mixer"),
+        _HelpPanel(_HelpText("Selective"),Icons.brush_outlined,"local-masks"),
       ],[
         _HelpStep(_HelpText("Find the extra tools"),_HelpText("Switch to Pro Edit in Tools. Open Color table options to find Mixer; open Adjust options to find Selective. Exposure, S-curve, Lab range and Text protection are additional adjustments for experienced users. OLED lift is another option for dark artwork.")),
         _HelpStep(_HelpText("Use the colour mixer"),_HelpText("The mixer isolates hue ranges, so you can tune a particular colour without changing every other hue. Pick a range from the preview or selector, make a small change and inspect nearby colours. Apply commits the changes; leaving without applying discards the temporary experiment.")),
-        _HelpStep(_HelpText("Paint or draw a local mask"),_HelpText("Selective offers Brush, Linear and Radial tools. Brush paints a soft region; with Linear or Radial, drag from full effect toward zero. Choose brightness, contrast or saturation; radius and feather control brush size and transition softness where available.")),
+        _HelpStep(_HelpText("Paint or draw a local mask"),_HelpText("Selective offers Brush, Linear and Radial tools. Brush paints a soft region; with Linear or Radial, drag from full effect toward zero. Switching tools clears the current mask. Choose brightness, contrast or saturation; radius and feather control brush size and transition softness where available.")),
         _HelpStep(_HelpText("Review and apply"),_HelpText("Clear mask if placement is wrong. Inspect the full preview rather than only the selected region. Tap Apply to return to the editor with the adjustment; Undo returns to the earlier edit.")),
       ],_HelpText("Local changes can make a face or shadow easier to see without lifting the whole picture. Keep the effect subtle."),warning:false),
     _HelpGuide("lab",_HelpText("Lab, test sheets and diagnostics"),
