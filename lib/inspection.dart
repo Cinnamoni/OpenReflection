@@ -11,6 +11,7 @@ class ColourComparison extends StatefulWidget {
 }
 class _ColourComparisonState extends State<ColourComparison>{
   final textures=_ProofTextures();
+  final viewport=_ProofViewport();
   late int a,b;
   late Future<List<_ProofFrame?>> pair;
   final slots=<String,({int id,Future<_ProofFrame?> future})>{};
@@ -51,7 +52,7 @@ class _ColourComparisonState extends State<ColourComparison>{
       final loading=snapshot.connectionState!=ConnectionState.done;
       if(frames!=null&&frames.every((f)=>f!=null)){
         return _ProofPair.frames(frames[0]!,frames[1]!,catalogDisplayName('Color',widget.names[first]),catalogDisplayName('Color',widget.names[second]),
-          allowSwap:false,showLabels:false,selectionEnabled:!loading,header:header(loading),
+          allowSwap:false,showLabels:false,selectionEnabled:!loading,header:header(loading),viewport:viewport,
           onSelect:(i){
             // The prior proof stays visible while a replacement loads,
             // but neither its stale action nor an unfinished pair may commit.
