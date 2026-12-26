@@ -88,7 +88,8 @@ for name in tracked:
         require(name in reviewed, 'Unreviewed dependency file ' + name)
     language = language_path.fullmatch(name)
     require(p.suffix in {'.java','.xml','.dart','.gradle','.sh','.py','.properties','.md','.yaml',
-                         '.yml','.toml','.sha256','.bat'} or name in {'.gitignore','android/gradlew','docs/Gradle-NOTICE.txt'} or language is not None,
+                         '.yml','.toml','.sha256','.bat'} or name in {'.gitignore','android/gradlew','docs/Gradle-NOTICE.txt',
+                         'scripts/native-ideal/ideal.cpp'} or language is not None,
             'Unexpected asset ' + name)
     source = p.read_text()
     require('\0' not in source, 'Binary data ' + name)
