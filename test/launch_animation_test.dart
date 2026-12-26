@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
@@ -199,6 +200,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(flight,findsNothing);
     expect(backdrop,findsNothing);
+  });
+
+  testWidgets('Keyboard focus stays on Skip until the opaque startup hands off to Home',
+      (tester) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpWidget(root());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds:900));
+    expect(flight,findsOneWidget);
+    bool focusedSkip(){
+      final ctx=FocusManager.instance.primaryFocus?.context;
+      bool skip=false;
+      ctx?.visitAncestorElements((element){
+        if(element.widget.key==const ValueKey('startup-flight')){skip=true;return false;}
+        return true;
+      });
+      return skip;
+    }
+    for(int i=0;i<3;i++){
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);await tester.pump();
+      expect(focusedSkip(),isTrue,reason:'Covered Home controls cannot take keyboard focus');
+    }
+    // Keyboard activation of the only visible control still skips immediately.
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);await tester.pumpAndSettle();
+    expect(flight,findsNothing);
+    expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);await tester.pump();
+    expect(FocusManager.instance.primaryFocus?.context,isNotNull);
+    expect(focusedSkip(),isFalse);
   });
 
   testWidgets('Interrupting the intro to switch apps skips it on resume',
