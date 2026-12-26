@@ -60,9 +60,18 @@ void main(){
     await tester.tap(find.text('Choose photo'));await tester.pumpAndSettle();
     holdAnalysis=true;
     await tester.tap(find.text('Auto'));await tester.pump();
-    await pumpMotion(tester,420);
-    double opacity(String label)=>tester.widgetList<Opacity>(find.ancestor(of:find.text(label),matching:find.byType(Opacity)))
+    double opacityOf(Finder child)=>tester.widgetList<Opacity>(find.ancestor(of:child,matching:find.byType(Opacity)))
       .fold(1.0,(a,b)=>a*b.opacity);
+    double opacity(String label)=>opacityOf(find.text(label));
+    final initialBar=find.byType(app.OperationProgressBar);
+    expect(initialBar,findsOneWidget);
+    expect(find.text('Analysing colours'),findsOneWidget);
+    debugPrint('Auto initial instruction opacity=${opacity('Analysing colours')} bar=${opacityOf(initialBar)} (reduced=$reduced)');
+    expect(opacity('Analysing colours'),closeTo(1,.01),reason:'The focused editor must explain itself on the first frame of Auto.');
+    expect(opacityOf(initialBar),closeTo(1,.01),reason:'The indeterminate cue must be visible immediately.');
+    expect(tester.widget<app.OperationProgressBar>(initialBar).sweep,isTrue);
+    expect(tester.widget<IconButton>(find.byWidgetPredicate((w)=>w is IconButton&&w.tooltip=='Cancel Auto')).onPressed,isNotNull);
+    await pumpMotion(tester,420);
     expect(find.text('Analysing colours'),findsWidgets);
     // Select the actual stage Text widget, not the progress semantic label.
     final first=find.text('Analysing colours');
