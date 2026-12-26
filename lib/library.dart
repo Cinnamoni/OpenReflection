@@ -332,11 +332,15 @@ class _LibraryManagerState extends State<_LibraryManager>{
       builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
         child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(14,0,14,12),children:[
           ListTile(title:Text(one?r['name']:trFormat('{count} selected',{'count':list.length})),
-            leading:one&&tab!=3?SizedBox(width:42,height:56,child:r['kind']=='project'
+            leading:one&&tab!=3?SizedBox(width:48,height:56,child:r['kind']=='project'
               ?studio.projectPreviews.image(r['row'],140,enabled:true)
-              :_SavedPhotoPreview(thumbnail:thumbnails[r['hash']??_identity(r)]??
-                bridge.invokeMethod<Uint8List>('thumb',{'name':r['id'],'stars':r['kind']=='favorite'}),
-                decodeWidth:140,retryKey:const ValueKey('detail-thumb'))):null,
+              :StatefulBuilder(builder:(_,refresh){
+                  final key=r['hash']??_identity(r);
+                  return _SavedPhotoPreview(thumbnail:thumbnails.putIfAbsent(key,()=>
+                    bridge.invokeMethod<Uint8List>('thumb',{'name':r['id'],'stars':r['kind']=='favorite'})),
+                    retry:()=>refresh((){thumbnails.remove(key);}),
+                    decodeWidth:140,retryKey:const ValueKey('detail-thumb'));
+                })):null,
             subtitle:one?Text([_dateLabel(r['date']),...labels(r).values,
               if(r['duration']!=null)'${(r['duration']/1000).toStringAsFixed(1)} s',
               _memoryLabel(r['size']),if(r['linked']==true)tr('Linked project')].join(' · ')):null),
