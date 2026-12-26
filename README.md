@@ -30,6 +30,8 @@ On 3.14 or later, you can also tap **Share → OpenReflection** in your Android 
 
 On 2.76 or later, choose **Other device** as the frame model to export instead. In the review screen, tap **Share image** and use Android’s share sheet to send the prepared PNG to another app. OpenReflection does not transfer it directly to another device.
 
+On 3.26 or later, to apply the same look to several photos, tap **Done → ⋮ → Batch export**, choose up to 12 photos, then save the ZIP of PNGs. Fit or Fill is applied separately to each image; manual zoom, pan, rotation, flip and local masks are not copied.
+
 ## What to try next
 
 - **Choose the look new photos start with.** On 2.62 or later, open **Settings → Editor & rendering → Default profile**. New installs start with **Skipper Balanced**; changing the default won’t affect saved projects.
