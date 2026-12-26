@@ -165,6 +165,9 @@ List<_AutoRank> _autoPicks(List<_AutoRank> ranked){
 List<int> _autoShortlist(List<_AutoRank> ranked,int limit,String Function(int) style,{Iterable<int> reserve=const []}){
   final selected=<int>{};
   void add(int id){if(selected.length<limit)selected.add(id);}
+  if(ranked.isNotEmpty)add(ranked.first.id);
+  // Never let specialist slots evict the current edit.
+  if(ranked.any((r)=>r.id==0))add(0);
   for(final r in ranked.take(5))add(r.id);
   for(final r in _autoPicks(ranked))add(r.id);
   final available=ranked.map((r)=>r.id).toSet();
@@ -184,11 +187,12 @@ class _AutoResults {
   final List<_Edit> choices;
   final List<double> scores;
   final int drafts,checks;
+  final String confidence;
   final List<List<double>> criteria;
   final List<String> labels;
   int selected=0;
   bool undoRecorded=false;
-  _AutoResults(this.choices,this.scores,this.drafts,this.checks,{required this.criteria,this.labels=_autoLabels});
+  _AutoResults(this.choices,this.scores,this.drafts,this.checks,{required this.criteria,this.labels=_autoLabels,this.confidence=''});
   String score(int i)=>'${scores[i].toStringAsFixed(1)}/100';
   List<int> get rankedIds=>List.generate(choices.length,(i)=>i)..sort((a,b){
     final compared=scores[b].compareTo(scores[a]);
@@ -262,7 +266,7 @@ extension _AutoUI on _StudioState {
       try{
         if(await bridge.invokeMethod<bool>('setAutoPreferences',{'preference':preference,'locks':locks.toList(),'speed':speed,'learn':learn,'reset':reset})!=true)
           throw StateError(tr('Could not save preferences'));
-        if(mounted)setState((){autoPreference=preference;autoLocks=locks;autoSpeed=speed;learnAuto=learn;if(reset)autoBias=List.filled(6,0.0);});
+        if(mounted)setState((){autoPreference=preference;autoLocks=locks;autoSpeed=speed;learnAuto=learn;if(reset){autoBias=List.filled(6,0.0);frameBias=const [0,0,0];}});
       }catch(e){error(e);}
       finally{if(mounted)setState(()=>savingAutoPreferences=false);}
     }
@@ -408,6 +412,7 @@ extension _AutoUI on _StudioState {
               final ranking=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                 Text('${results.drafts} ${tr("drafts")} · ${results.checks} ${tr("detailed checks")}',
                   style:TextStyle(color:_accentInk,fontSize:15,fontWeight:FontWeight.w600)),
+                if(results.confidence.isNotEmpty)Text(tr(results.confidence),style:Theme.of(ctx).textTheme.bodySmall),
                 for(final i in results.rankedIds)
                   autoCard(ctx,results,i,previews[i]),
                 const SizedBox(height:12),
@@ -555,6 +560,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
     await showModalBottomSheet<void>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
       builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(16),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          if(result.confidence.isNotEmpty)Text(tr(result.confidence),style:Theme.of(context).textTheme.titleMedium),
           Text(tr('Estimated rendering scores'),style:Theme.of(context).textTheme.titleLarge),
           Text(tr('Relative estimates from the same crop, not physical measurements.')),
           const SizedBox(height:12),
@@ -606,4 +612,50 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
       ])));
     });
   }
+}
+
+const frameRatings=['Looks right','Too dark','Too bright','Too grainy','Lost detail','Too saturated','Washed out'];
+
+// Brightness, chroma and smoothness versus detail. A single vote is
+// deliberately weak. Good results and opposite votes damp past corrections.
+List<double> frameCorrections(String json){
+  final bias=List.filled(3,0.0);
+  double total=2,weight=1;
+  try{
+    final votes=jsonDecode(json) as List;
+    for(final row in votes.take(24)){
+      final i=frameRatings.indexOf(row['rating']);
+      if(i<0)continue;
+      if(i!=0){
+        final axis=i<=2?0:i<=4?2:1;
+        bias[axis]+=weight*((i==1||i==3||i==6)?1:-1);
+      }
+      total+=weight;weight*=.9;
+    }
+  }catch(_){return const [0,0,0];}
+  return [for(final value in bias)value/total];
+}
+
+double framePreferenceShift(List<double> bias,Map<String,num> recipe,List<double>? criteria){
+  if(bias.length!=3)return 0;
+  final light=((recipe['Brightness']??0)/12).clamp(-1,1);
+  final colour=(((recipe['Saturation']??100)-100)/20).clamp(-1,1);
+  final texture=criteria!=null&&criteria.length==6?criteria[4]-criteria[2]:0;
+  return (3*(light*bias[0]+colour*bias[1]+texture*bias[2])).clamp(-3,3).toDouble();
+}
+
+// These are conservative search thresholds, not calibrated probabilities.
+bool autoClearLead(List<double> scores,double margin)=>
+  scores.length>=3&&scores.first>=70&&scores[0]-scores[1]>=margin;
+
+double autoVerifiedScore(double base,List<double> metrics){
+  if(metrics.length==4)return autoNativeScore(base,metrics);
+  if(metrics.length!=5||metrics.any((x)=>!x.isFinite))return base;
+  return autoNativeScore(.75*base+.25*metrics.last.clamp(0,100),metrics.take(4).toList());
+}
+
+List<int> autoNativeCandidates(List<int> ordered,List<int> specialists,int budget){
+  if(ordered.isEmpty||budget<=0)return [];
+  return {ordered.first,if(ordered.contains(0))0,...ordered.take(2),
+    ...specialists.where(ordered.contains),...ordered}.take(budget).toList();
 }

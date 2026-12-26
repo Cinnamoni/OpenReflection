@@ -670,6 +670,26 @@ public class FlutterHome extends TransferHost {
             prefs().edit().putString("renderBudget",(String)m.arguments).apply();
             refreshBudget();return true;
         }
+        case "frameFeedback":{
+            if(!prefs().getBoolean("learnAuto",false))return false;
+            String model=m.argument("frame"),name=m.argument("name"),rating=m.argument("rating");
+            if(!Arrays.asList("skipper","ringlet").contains(model)||
+                !Arrays.asList("Too dark","Too bright","Too grainy","Lost detail","Too saturated","Washed out","Looks right").contains(rating))
+                throw new IllegalArgumentException();
+            java.io.File file=library().image(false,name);
+            if(!file.isFile()||!model.equals(LibraryStore.read(LibraryStore.meta(file)).optString("frame")))return false;
+            // One replaceable vote per sent record. Keep only the last 24
+            // ratings per frame model, never the photo, path or recipe.
+            String key="frameFeedback."+model;
+            org.json.JSONArray old=new org.json.JSONArray(prefs().getString(key,"[]"));
+            org.json.JSONArray next=new org.json.JSONArray();
+            next.put(new org.json.JSONObject().put("id",name).put("rating",rating));
+            for(int i=0;i<old.length()&&next.length()<24;i++){
+                org.json.JSONObject vote=old.getJSONObject(i);
+                if(!name.equals(vote.optString("id")))next.put(vote);
+            }
+            return prefs().edit().putString(key,next.toString()).commit();
+        }
         case "learnAuto":{
             if(!prefs().getBoolean("learnAuto",false))return false;
             List<Number> weights=m.argument("weights");
@@ -687,7 +707,10 @@ public class FlutterHome extends TransferHost {
                 locks==null||!Arrays.asList("Color","Dither","Brightness","Saturation","Framing").containsAll(locks))
                 throw new IllegalArgumentException("Invalid Auto preferences");
             SharedPreferences.Editor editor=prefs().edit();
-            if(Boolean.TRUE.equals(m.argument("reset")))for(int i=0;i<6;i++)editor.remove("autoBias"+i);
+            if(Boolean.TRUE.equals(m.argument("reset"))){
+                for(int i=0;i<6;i++)editor.remove("autoBias"+i);
+                editor.remove("frameFeedback.skipper").remove("frameFeedback.ringlet");
+            }
             if(m.hasArgument("learn"))editor.putBoolean("learnAuto",Boolean.TRUE.equals(m.argument("learn")));
             return editor.putString("autoPreference",preference).putString("autoSpeed",speed)
                 .putStringSet("autoLocks",new HashSet<>(locks)).commit();
@@ -741,6 +764,7 @@ public class FlutterHome extends TransferHost {
             List<Double> biases=new ArrayList<>();
             for(int i=0;i<6;i++)biases.add((double)prefs().getFloat("autoBias"+i,0));
             opts.put("autoBias",biases);
+            opts.put("frameFeedback",prefs().getString("frameFeedback."+prefs().getString("hardware","skipper"),"[]"));
             opts.put("autoSpeed",prefs().getString("autoSpeed","Thorough"));
             opts.put("autoPreference",prefs().getString("autoPreference","Balanced"));
             opts.put("autoLocks",new ArrayList<>(prefs().getStringSet("autoLocks",Collections.singleton("Framing"))));
@@ -1548,9 +1572,12 @@ public class FlutterHome extends TransferHost {
             int left=Math.max(v.mat,Math.round(v.x-halfW)),top=Math.max(v.mat,Math.round(v.y-halfH));
             int right=Math.min(width-v.mat,Math.round(v.x+halfW)),bottom=Math.min(height-v.mat,Math.round(v.y+halfH));
             if(nativeAuto){
-                double[] risk=constrained?AutoArtifacts.measure(cache.pixels,raw,inks,width,left,top,right,bottom):
-                    AutoArtifacts.measure(cache.auto.artifacts(cache.pixels,width,left,top,right,bottom),raw,inks);
-                return rememberScore(scoreKey,Arrays.asList(risk[0],risk[1],risk[2],risk[3]));
+                boolean serial=constrained;
+                double[] risk=AutoArtifacts.verify(cache.pixels,raw,inks,width,left,top,right,bottom,
+                    serial?null:cache.auto.artifacts(cache.pixels,width,left,top,right,bottom),true,!serial);
+                List<Double> nativeMetrics=new ArrayList<>(risk.length);
+                for(double metric:risk)nativeMetrics.add(metric);
+                return rememberScore(scoreKey,nativeMetrics);
             }
             if(Boolean.TRUE.equals(m.argument("autoMetrics"))){
                 PanelFidelity.Scene scene=PanelFidelity.Scene.from(m.argument("autoScene"));
