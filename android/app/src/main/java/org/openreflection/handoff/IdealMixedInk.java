@@ -141,7 +141,9 @@ final class IdealMixedInk {
  static byte[] rasterRose(int[]p,int mode){return raster(p,24f,mode);}
  static byte[] rasterFestivalBlue(int[]p){return raster(p,24f,4);}
  static byte[] rasterIllustratedGold(int[]p){return raster(p,24f,5);}
- private static byte[] raster(int[]p,float darkWidth,int roseMode){
+ static byte[] rasterVioletSky(int[]p){return raster(p,16f,0,true);}
+ private static byte[] raster(int[]p,float darkWidth,int roseMode){return raster(p,darkWidth,roseMode,false);}
+ private static byte[] raster(int[]p,float darkWidth,int roseMode,boolean violetGrain){
  boolean festivalBlue=roseMode==4,illustratedGold=roseMode==5,luminousRose=roseMode>0&&!festivalBlue&&!illustratedGold;
  final float shift=luminousRose?0f:4f,sat=illustratedGold?.85f:luminousRose?.9f:.75f,cw=festivalBlue?.5f:luminousRose?.45f:.35f,darkGuard=72,jitter=illustratedGold?.015f:.045f;
  int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*6],next=new float[row.length],error=new float[6],direct=new float[6];
@@ -157,8 +159,15 @@ final class IdealMixedInk {
   }
   // Redistribute residual into the neutral anchor actually allowed.
   int anchor=memo[off+1]>memo[off]?1:0;error[anchor]+=transferred;
-  float best=-Float.MAX_VALUE;
-  for(int k=0;k<6;k++){if(memo[off+k]<=.00001f)continue;float score=error[k]+jitter*IdealMintGrain.blueNoiseThreshold(x+13*k,y+29*k);if(score>best){best=score;ink=k;}}
+  float best=-Float.MAX_VALUE,localJitter=jitter;
+  if(violetGrain){
+   int r=c>>16&255,g=c>>8&255,b=c&255;
+   int gx=x>0&&x<w-1?Cartoon.distance(p[i-1],p[i+1]):64,gy=y>0&&y<h-1?Cartoon.distance(p[i-w],p[i+w]):64;
+   float flat=IdealCyanMaterial.ramp((30-Math.max(gx,gy))/27f);
+   float violet=IdealCyanMaterial.ramp((b-r+7)/14f)*IdealCyanMaterial.ramp((b-g-8)/16f);
+   localJitter=.045f+.065f*flat*violet;
+  }
+  for(int k=0;k<6;k++){if(memo[off+k]<=.00001f)continue;float score=error[k]+localJitter*IdealMintGrain.blueNoiseThreshold(x+13*k,y+29*k);if(score>best){best=score;ink=k;}}
   error[ink]-=1;
   int[]taps=compact;float div=4;
   for(int j=0;j<taps.length;j+=3){int dx=dir*taps[j],dy=taps[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float f=taps[j+2]/div;float[]d=dy==0?row:next;for(int k=0;k<6;k++)d[z+dx*6+k]+=error[k]*f;}
