@@ -1737,6 +1737,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)finishLaunch();});
         return page;
       }
+      final splashOpacity=flight.drive(CurveTween(curve:StartupMosaicTimeline.fadeCurve))
+          .drive(Tween<double>(begin:1,end:0));
       return Stack(fit:StackFit.expand,children:[
         // Home loads underneath, but don't allow taps or screen-reader
         // focus on controls hidden by the opaque startup splash.
@@ -1747,19 +1749,28 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             child:IgnorePointer(ignoring:covered,child:child));
         }),
         Positioned.fill(child:IgnorePointer(child:ExcludeSemantics(
-          child:FadeTransition(opacity:flight.drive(CurveTween(curve:
-            StartupMosaicTimeline.fadeCurve))
-              .drive(Tween<double>(begin:1,end:0)),
+          child:FadeTransition(opacity:splashOpacity,
             child:DecoratedBox(key:const ValueKey('startup-backdrop'),
               decoration:const BoxDecoration(gradient:RadialGradient(
                 radius:.72,colors:[Color(0xff202b40),Color(0xff161e2e),Color(0xff0b0b0e)])),
               child:RepaintBoundary(child:CustomPaint(painter:_CrystalFlight(flight)))))))),
         Align(alignment:Alignment.bottomCenter,child:SafeArea(child:Padding(
           padding:const EdgeInsets.only(bottom:12),
-          child:TextButton(key:const ValueKey('startup-flight'),onPressed:finishLaunch,
-            style:TextButton.styleFrom(foregroundColor:const Color(0xffe9f5ff),
-              backgroundColor:const Color(0xaf202b40)),
-            child:Text(tr('Skip')))))),
+          child:AnimatedBuilder(animation:flight,
+            child:FadeTransition(opacity:splashOpacity,
+              child:TextButton(key:const ValueKey('startup-flight'),onPressed:finishLaunch,
+                style:TextButton.styleFrom(foregroundColor:const Color(0xffe9f5ff),
+                  backgroundColor:const Color(0xaf202b40)),
+                child:Text(tr('Skip')))),
+            builder:(_,child){
+              // The retiring control belongs to the splash, not to Home.
+              // Fade it with the artwork and free its hit/focus area when
+              // the underlying page first becomes active.
+              final retiring=flight.value*StartupMosaicTimeline.duration.inMilliseconds>
+                  StartupMosaicTimeline.fadeStartsAt;
+              return ExcludeFocus(excluding:retiring,child:ExcludeSemantics(excluding:retiring,
+                child:IgnorePointer(ignoring:retiring,child:child)));
+            })))),
       ]);
     }));
   Widget studioBody(BuildContext context){
