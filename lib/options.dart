@@ -319,6 +319,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         if(!compact)Row(children:[
           const SizedBox(width:_inset),
           Expanded(child:Text(tr(title),style:Theme.of(context).textTheme.titleLarge)),
+          if(profiles&&widget.allowAudition)IconButton(tooltip:tr('Saved looks'),
+            icon:const Icon(Icons.bookmarks_outlined),onPressed:()=>Navigator.pop(context,-3)),
           if(widget.allowAudition)IconButton(tooltip:tr('Try options live'),
             icon:const Icon(Icons.slideshow_outlined),onPressed:()=>Navigator.pop(context,-2)),
           PopupMenuButton<int>(tooltip:tr('Thumbnail size'),initialValue:view,

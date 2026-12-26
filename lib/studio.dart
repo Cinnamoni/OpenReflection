@@ -586,17 +586,19 @@ class _CropSheetState extends State<CropSheet>{
 
 const _framing={'x','y','zoom','flip','rotation','fill','paper','light','distanceSim','Border'};
 
-Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit)async{
+Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit,{String title="Save current look"})async{
     String name='';
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr('Save current look')),content:TextField(autofocus:true,maxLength:40,
+      title:Text(tr(title)),content:TextField(autofocus:true,maxLength:40,
         onChanged:(v)=>name=v.trim(),decoration:InputDecoration(hintText:tr('Preset name'))),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
         TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]));
     if(ok!=true||name.isEmpty)return false;
     if(presets.containsKey(name))throw Exception('Choose a different name');
     final look={...edit}..removeWhere((key,_)=>_framing.contains(key)||key.startsWith('@'));
-    await bridge.invokeMethod('presets',jsonEncode({...presets,name:look}));
+    if(await bridge.invokeMethod('presets',jsonEncode({...presets,name:look}))==false)
+      throw StateError(tr('Could not save profile'));
+    presets[name]=look;
     return true;
 }
 

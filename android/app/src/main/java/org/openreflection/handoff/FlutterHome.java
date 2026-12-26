@@ -573,7 +573,10 @@ public class FlutterHome extends TransferHost {
         case "setDefaultProfile":{
             if(!(m.arguments instanceof String))throw new IllegalArgumentException("Select a profile");
             String name=(String)m.arguments;
-            if(name.isEmpty()||!((List<?>)((Map<?,?>)catalog()).get("Profile")).contains(name))
+            if(name.startsWith("look:")){
+                if(!new org.json.JSONObject(prefs().getString("flutterPresets","{}")).has(name.substring(5)))
+                    throw new IllegalArgumentException("Profile unavailable");
+            }else if(name.isEmpty()||!((List<?>)((Map<?,?>)catalog()).get("Profile")).contains(name))
                 throw new IllegalArgumentException("Profile unavailable");
             return prefs().edit().putString("defaultProfile",name).commit();
         }
@@ -676,6 +679,19 @@ public class FlutterHome extends TransferHost {
         case "thumb":return savedThumbnail(Studio.read(item(m)));
         case "saved":return showSaved(Studio.read(item(m)));
         case "remove":return item(m).delete();
+        case "favoriteTransfer":{
+            String id=(String)m.arguments;
+            Studio.pin(dir(true),target(false));
+            if(!id.isEmpty()){
+                // Retention may have pruned older entries since the editor opened.
+                org.json.JSONObject tags=new org.json.JSONObject(prefs().getString("projectTags","{}"));
+                org.json.JSONObject fields=tags.optJSONObject(id);
+                if(fields==null)fields=new org.json.JSONObject();
+                tags.put(id,fields.put("star",true));
+                return prefs().edit().putString("projectTags",tags.toString()).commit();
+            }
+            return true;
+        }
         case "star":Studio.pin(dir(true),target((boolean)m.arguments));return true;
         case "resume":return openBook(Uri.parse(prefs().getString("recentBook","")));
         case "closeBook":if(book!=null)book.close();book=null;return true;

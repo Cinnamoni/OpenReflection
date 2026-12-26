@@ -1438,6 +1438,12 @@
     "If GitHub releases are inaccessible, the repository may be private. This does not mean you are up to date. While signed in to GitHub, open Settings › Developer settings › Personal access tokens › Fine-grained tokens and create a fine-grained GitHub token. Select only Cinnamoni/OpenReflection and grant Contents: Read-only. Choose an expiry date. No write access is needed.": "如果无法访问 GitHub 发行版，仓库可能是私有的。这并不表示您已经安装了最新版本。登录 GitHub 后，打开 Settings › Developer settings › Personal access tokens › Fine-grained tokens 并创建细粒度 GitHub 令牌。仅选择 Cinnamoni/OpenReflection，并授予 Contents: Read-only 权限。选择有效期。无需写入权限。",
     "Add or remove read-only access": "添加或移除只读访问权限",
     "In Software updates, tap Set up private release access under Read-only GitHub access. Paste the token into the masked field and tap Save. It is encrypted on your phone and is not used for image transfers. Never share the token in chat or screenshots. If it expires, replace it; Remove GitHub access clears it from the app. You can revoke the token in GitHub settings.": "在软件更新中，点击“GitHub 只读访问权限”下的“设置私有发行版访问权限”。将令牌粘贴到隐藏输入框中并点击保存。它在手机上加密保存，不用于图像传输。切勿在聊天或截图中分享令牌。如果令牌过期，请更换；“移除 GitHub 访问权限”可从应用中清除它。您也可以在 GitHub 设置中撤销令牌。",
-    "If you cannot access the release in the app, you can download the matching signed APK from GitHub Releases while signed in and install it over your existing app. A differently signed build or wrong package can prevent updates. Do not uninstall just to bypass this. Use the official compatible ARM64 release; export important looks and calibration LUTs before any reinstall.": "如果无法在应用内访问发行版，可登录 GitHub 后从 Releases 下载签名匹配的 APK，并覆盖安装至现有应用。签名不同的构建版本或错误的软件包可能阻止更新。请勿仅为绕过此限制而卸载应用。请使用官方兼容的 ARM64 发行版，并在重新安装前导出重要的效果和校准 LUT。"
+    "If you cannot access the release in the app, you can download the matching signed APK from GitHub Releases while signed in and install it over your existing app. A differently signed build or wrong package can prevent updates. Do not uninstall just to bypass this. Use the official compatible ARM64 release; export important looks and calibration LUTs before any reinstall.": "如果无法在应用内访问发行版，可登录 GitHub 后从 Releases 下载签名匹配的 APK，并覆盖安装至现有应用。签名不同的构建版本或错误的软件包可能阻止更新。请勿仅为绕过此限制而卸载应用。请使用官方兼容的 ARM64 发行版，并在重新安装前导出重要的效果和校准 LUT。",
+    "Add to Favorites": "添加到收藏夹",
+    "Added to Favorites": "已收藏",
+    "Save as Profile": "保存为配置",
+    "Profile saved": "配置已保存",
+    "Could not save profile": "无法保存配置",
+    "Project metadata not saved": "未保存项目数据"
   }
 }

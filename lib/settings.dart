@@ -133,6 +133,7 @@ class _WorkspaceState extends State<Workspace>{
   Map? profileCatalog;
   String get openingProfileDetail{
     final name=preferredOpeningProfile(settings);
+    if(name.startsWith('look:')&&presets.containsKey(name.substring(5)))return name.substring(5);
     final known=profileCatalog??widget.catalog;
     final selected=known.isEmpty?name:effectiveOpeningProfile(known,name);
     return selected==name?catalogDisplayName('Profile',name):
@@ -152,7 +153,8 @@ class _WorkspaceState extends State<Workspace>{
     if(!mounted||available==null)return;
     final choices=available!;
     final preferred=preferredOpeningProfile(settings);
-    final selected=effectiveOpeningProfile(profileCatalog??widget.catalog,preferred);
+    final selected=preferred.startsWith('look:')&&presets.containsKey(preferred.substring(5))
+      ?preferred:effectiveOpeningProfile(profileCatalog??widget.catalog,preferred);
     final next=await showModalBottomSheet<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
       isScrollControlled:true,showDragHandle:true,backgroundColor:surface,
       builder:(ctx)=>FractionallySizedBox(heightFactor:.86,child:SafeArea(
@@ -163,6 +165,9 @@ class _WorkspaceState extends State<Workspace>{
           if(preferred!=selected)Padding(padding:const EdgeInsets.only(top:8),
             child:Text(tr(selected==_skipperBalanced?'The selected profile is unavailable. New photos use Skipper Balanced instead.':'The selected profile is unavailable. New photos use Classic instead.'))),
           const SizedBox(height:8),
+          for(final name in presets.keys)RadioListTile<String>(
+            title:Text(name),secondary:const Icon(Icons.bookmark_outline),value:'look:$name',groupValue:selected,
+            contentPadding:EdgeInsets.zero,onChanged:(value)=>Navigator.pop(ctx,value)),
           for(final name in choices)RadioListTile<String>(
             title:Text(catalogDisplayName('Profile',name)),value:name,groupValue:selected,
             contentPadding:EdgeInsets.zero,
