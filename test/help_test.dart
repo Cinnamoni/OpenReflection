@@ -28,10 +28,25 @@ void main(){
         expect(find.text('Illustrations are examples, not actual panel output.'),findsOneWidget);
         // At least one illustrated panel and ordinary text are in the actual article.
         expect(find.byKey(const ValueKey('help-visual')),findsOneWidget);
+        final scenes=find.byKey(ValueKey('help-scenes-$id'));
+        expect(scenes,findsOneWidget);
+        final pager=tester.widget<PageView>(scenes);
+        final count=pager.childrenDelegate.estimatedChildCount!;
+        expect(count,greaterThanOrEqualTo(3));
+        for(int panel=1;panel<count;panel++){
+          pager.controller!.jumpToPage(panel);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(),isNull,reason:'$id example $panel');
+        }
+        pager.controller!.jumpToPage(0);
+        await tester.pumpAndSettle();
         final step=find.text('Step by step');
         if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,150,scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
         await tester.ensureVisible(step);await tester.pumpAndSettle();
         expect(tester.takeException(),isNull,reason:id);
+        await tester.tap(find.byKey(const ValueKey('help-read-steps')));
+        await tester.pumpAndSettle();
+        expect(tester.state<ScrollableState>(find.descendant(of:scroll,matching:find.byType(Scrollable)).first).position.pixels,greaterThan(0));
         if(i+1<group.length){
           await visibleTap(tester,find.byKey(const ValueKey('help-next-guide')),
             scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);

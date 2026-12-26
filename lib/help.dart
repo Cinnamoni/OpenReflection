@@ -53,6 +53,7 @@ class _HelpDocumentPage extends StatefulWidget{
 }
 class _HelpDocumentPageState extends State<_HelpDocumentPage>{
   late int position=widget.initial;
+  final stepsKey = GlobalKey();
   final scroll=ScrollController(keepScrollOffset:false);
   @override void dispose(){scroll.dispose();super.dispose();}
   void go(int index){
@@ -66,21 +67,21 @@ class _HelpDocumentPageState extends State<_HelpDocumentPage>{
       appBar:AppBar(title:Text(tr('Help'),maxLines:1,overflow:TextOverflow.ellipsis)),
       body:SafeArea(child:LayoutBuilder(builder:(ctx,box){
         final maxWidth=math.min(700.0,box.maxWidth);
-        return KeyedSubtree(key:ValueKey(guide.id),child:ListView(key:const ValueKey('help-document-scroll'),controller:scroll,
+        return KeyedSubtree(key:ValueKey(guide.id),child:SingleChildScrollView(key:const ValueKey('help-document-scroll'),controller:scroll,
           padding:EdgeInsets.fromLTRB(math.max(16.0,(box.maxWidth-maxWidth)/2+16),12,
             math.max(16.0,(box.maxWidth-maxWidth)/2+16),24),
-          children:[
-            Semantics(header:true,child:Text('$section · ${position+1}/${widget.group.guides.length}',
-              style:text.bodySmall?.copyWith(color:theme.colorScheme.primary,fontWeight:FontWeight.w600))),
-            const SizedBox(height:12),
-            Semantics(header:true,child:Text(guide.title.current,key:ValueKey('help-title-${guide.id}'),
-              style:text.headlineSmall)),
-            const SizedBox(height:8),Text(guide.summary.current,style:text.bodyLarge),
-            const SizedBox(height:18),
-            _HelpVisual(guide.panels),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch, children:[
+            Text('$section · ${position+1}/${widget.group.guides.length}',
+              textAlign:TextAlign.center,style:text.bodySmall?.copyWith(color:_accentInk)),
+            const SizedBox(height:20),
+            _HelpVisual(guide, () {
+              Scrollable.ensureVisible(stepsKey.currentContext!,
+                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds:300),
+                curve: Curves.easeOut);
+            }),
             const SizedBox(height:24),
-            Semantics(header:true,child:Text(tr('Step by step'),style:text.titleLarge)),
-            const SizedBox(height:12),
+            Divider(key:stepsKey),
+            const SizedBox(height:16),
             for(int i=0;i<guide.steps.length;i++)...[
               _HelpStepRow(index:i+1,step:guide.steps[i]),
               if(i!=guide.steps.length-1)const SizedBox(height:18),
@@ -114,7 +115,7 @@ class _HelpDocumentPageState extends State<_HelpDocumentPage>{
               TextButton.icon(key:const ValueKey('help-contents'),onPressed:()=>Navigator.pop(context),
                 icon:const Icon(Icons.list_alt_outlined),label:Text(tr('All help guides'))),
             ]),
-          ]));
+          ])));
       })),
     );
   }
@@ -143,45 +144,152 @@ class _HelpStepRow extends StatelessWidget{
   }
 }
 
-/// Illustration cards adapt to narrow screens and text scaling. Their labels
-/// are ordinary readable widgets rather than text painted into images.
-class _HelpVisual extends StatelessWidget{
-  final List<_HelpPanel> panels;
-  const _HelpVisual(this.panels);
-  @override Widget build(BuildContext context){
-    final text=Theme.of(context).textTheme;
-    return Column(key:const ValueKey('help-visual'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      LayoutBuilder(builder:(ctx,box){
-        final scale=MediaQuery.textScalerOf(ctx).scale(14)/14;
-        final columns=scale>1.45||box.maxWidth<240?1:
-          panels.length==3&&box.maxWidth>=315&&scale<=1.15?3:2;
-        const gap=8.0;
-        final width=(box.maxWidth-gap*(columns-1))/columns;
-        Widget card(_HelpPanel panel)=>Container(padding:const EdgeInsets.all(9),
-          decoration:BoxDecoration(color:surface,borderRadius:_panelRadius,border:Border.all(color:_hairline)),
-          child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            ExcludeSemantics(child:SizedBox(height:columns==1?118:108,
-              child:panel.art=='icon'?Center(child:Icon(panel.icon,color:_accentInk,size:44)):
-                CustomPaint(painter:_HelpArt(panel.art,Theme.of(context).colorScheme)))),
-            const SizedBox(height:8),
-            Text(panel.label.current,textAlign:TextAlign.center,style:text.titleSmall),
-          ]));
-        return Column(children:[
-          for(int start=0;start<panels.length;start+=columns)...[
-            if(start>0)const SizedBox(height:gap),
-            if(columns==1)SizedBox(width:width,child:card(panels[start]))
-            else IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-              for(int col=0;col<columns;col++)...[
-                if(col>0)const SizedBox(width:gap),
-                SizedBox(width:width,child:start+col<panels.length?card(panels[start+col]):null),
-              ],
-            ])),
-          ],
-        ]);
-      }),
-      const SizedBox(height:7),
-      Text(tr('Illustrations are examples, not actual panel output.'),style:text.bodySmall),
+// Zero-based article steps associated with each illustrated example.
+const _exampleSteps = <String,List<int>>{
+  'first':[2,2,3], 'home':[0,1,2], 'frame':[0,1], 'transfer':[1,2,3,4],
+  'auto':[0,1,2], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2],
+  'adjust':[0,1,2], 'compare':[0,2], 'pro':[0,1,3], 'patterns':[0,1,3],
+  'local':[1,2], 'lab':[0,1,2], 'projects':[0,1,3], 'saved':[0,0,1],
+  'looks':[0,0,1], 'collage':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2],
+  'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1],
+  'frameprefs':[0,1,2], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
+};
+
+/// Each guide opens with a framed walkthrough, followed by searchable text.
+class _HelpVisual extends StatefulWidget {
+  final _HelpGuide guide;
+  final VoidCallback read;
+  const _HelpVisual(this.guide, this.read);
+  @override State<_HelpVisual> createState() => _HelpVisualState();
+}
+
+class _HelpVisualState extends State<_HelpVisual> {
+  final pages = PageController();
+  int page = 0;
+  @override void dispose() { pages.dispose(); super.dispose(); }
+
+  void move(int target) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      pages.jumpToPage(target);
+    } else {
+      pages.animateToPage(target, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    }
+  }
+
+  @override Widget build(BuildContext context) {
+    final guide = widget.guide;
+    final text = Theme.of(context).textTheme;
+    final count = guide.panels.length + 1;
+    final label = page == 0 ? guide.summary.current : guide.panels[page-1].label.current;
+    final last = page == count - 1;
+    final detail = page == 0 ? null : guide.steps[_exampleSteps[guide.id]![page-1]];
+    return Column(key: const ValueKey('help-visual'), children: [
+      SizedBox(height: 190, child: PageView.builder(
+        key: ValueKey('help-scenes-${guide.id}'),
+        controller: pages, itemCount: count,
+        onPageChanged: (i) => setState(() => page = i),
+        itemBuilder: (context, i) {
+          final panel = i == 0 ? null : guide.panels[i-1];
+          return Center(child: ExcludeSemantics(child: Container(
+            width: 156, height: 190, padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _accentInk, width: 4)),
+            child: panel == null ? _GuideScene(guide.id) :
+              panel.art == 'icon' ? Icon(panel.icon, size: 80, color: _accentInk) :
+              CustomPaint(painter: _HelpArt(panel.art, Theme.of(context).colorScheme)),
+          )));
+        },
+      )),
+      const SizedBox(height: 24),
+      Semantics(header: true, child: Text(guide.title.current, key: ValueKey('help-title-${guide.id}'),
+        textAlign: TextAlign.center, style: text.headlineSmall)),
+      const SizedBox(height: 14),
+      Semantics(liveRegion: true, child: Text(label, textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 17, height: 1.45))),
+      const SizedBox(height: 10),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        IconButton(tooltip: MaterialLocalizations.of(context).previousPageTooltip,
+          onPressed: page == 0 ? null : () => move(page-1), icon: const Icon(Icons.chevron_left)),
+        for (int i=0; i<count; i++)
+          Container(width: i==page ? 22 : 8, height: 8, margin: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: i==page ? _accentInk : _hairline,
+              borderRadius: BorderRadius.circular(6))),
+        IconButton(tooltip: MaterialLocalizations.of(context).nextPageTooltip,
+          onPressed: last ? null : () => move(page+1), icon: const Icon(Icons.chevron_right)),
+      ]),
+      if (detail != null) ...[
+        const SizedBox(height: 8),
+        Text(detail.title.current, textAlign:TextAlign.center, style:text.titleMedium),
+        const SizedBox(height: 6),
+        Text(detail.body.current, textAlign:TextAlign.center, style:text.bodyMedium?.copyWith(height:1.5)),
+        const SizedBox(height: 12),
+      ],
+      const SizedBox(height: 8),
+      SizedBox(width: double.infinity, child: FilledButton(
+        key: const ValueKey('help-read-steps'), onPressed: widget.read,
+        child: Text(tr('Step by step'), textAlign: TextAlign.center))),
+      const SizedBox(height: 10),
+      Text(tr('Illustrations are examples, not actual panel output.'),
+        textAlign: TextAlign.center, style: text.bodySmall),
     ]);
+  }
+}
+
+/// Fixed design coordinates keep the examples legible across device widths.
+class _GuideScene extends StatelessWidget {
+  final String id;
+  const _GuideScene(this.id);
+
+  @override Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget at(double x, double y, double w, double h, Widget child) =>
+      Positioned(left: x, top: y, width: w, height: h, child: child);
+    Widget picture(String kind, double x, double y, double w, double h) =>
+      at(x,y,w,h,CustomPaint(painter: _HelpArt(kind,scheme)));
+    Widget mark(IconData icon, double x, double y, [double size=36]) =>
+      at(x,y,size,size,DecoratedBox(decoration: BoxDecoration(
+        shape: BoxShape.circle, color: scheme.primaryContainer,
+        border: Border.all(color: surface,width:2)),
+        child: Icon(icon,size:size*.58,color:scheme.onPrimaryContainer)));
+    Widget pair(String a,String b) => Row(children:[
+      for(final kind in [a,b]) Expanded(child:CustomPaint(
+        painter:_HelpArt(kind,scheme),size:const Size(66,88)))]);
+    Widget action(IconData a, IconData b) => at(4,53,124,58,Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween, children:[
+        Icon(a,size:42,color:_accentInk),Icon(Icons.arrow_forward,size:23,color:_accentInk),
+        Icon(b,size:42,color:_accentInk)]));
+    final layers = switch(id) {
+      'first' => [picture('art',14,8,104,139),mark(Icons.add_a_photo_outlined,80,114,48)],
+      'home' => [picture('gallery',3,45,126,86),mark(Icons.home_outlined,44,5,44),mark(Icons.add,48,126)],
+      'frame' => [at(0,30,132,88,pair('fit','fill')),mark(Icons.crop,48,122)],
+      'transfer' => [picture('tap',2,0,128,103),mark(Icons.bluetooth,16,113),mark(Icons.check,80,113)],
+      'auto' => [picture('soft',0,42,50,82),picture('bright',82,42,50,82),picture('art',26,24,80,110),mark(Icons.star,46,4,40)],
+      'profiles' => [picture('soft',0,8,72,98),picture('bright',58,47,74,104),mark(Icons.style_outlined,9,114)],
+      'colours' => [picture('palette',4,0,124,64),mark(Icons.arrow_downward,48,64),picture('inks',4,103,124,60)],
+      'dither' => [picture('art',7,2,95,132),picture('diffused',55,88,76,76),mark(Icons.zoom_in,12,127)],
+      'adjust' => [for(int i=0;i<3;i++)picture(['dark','art','bright'][i],i*44.0,15,44,69),picture('compare',28,78,76,87),mark(Icons.tune,90,116)],
+      'compare' => [picture('compare',5,0,122,141),mark(Icons.history,46,121,40)],
+      'pro' => [picture('art',15,2,102,117),for(int i=0;i<3;i++)mark([Icons.crop,Icons.tune,Icons.science_outlined][i],4+i*44.0,124)],
+      'patterns' => [for(int i=0;i<3;i++)picture(['ordered','diffused','solid'][i],5,3+i*54.0,122,51)],
+      'local' => [picture('art',6,3,120,156),at(33,56,58,58,DecoratedBox(decoration:BoxDecoration(shape:BoxShape.circle,color:Colors.white30,border:Border.all(color:Colors.white,width:2)))),mark(Icons.brush_outlined,71,91,44)],
+      'lab' => [picture('collage',2,4,128,127),mark(Icons.science_outlined,42,112,48)],
+      'projects' => [mark(Icons.folder_open,3,4),picture('gallery',0,43,132,99),mark(Icons.search,83,116,46)],
+      'saved' => [picture('art',2,6,88,114),picture('soft',44,45,88,114),mark(Icons.favorite,5,111,42)],
+      'looks' => [picture('bright',4,6,79,106),picture('palette',47,82,81,77),mark(Icons.bookmark,85,18)],
+      'collage' => [at(1,0,130,54,pair('bright','soft')),picture('collage',4,66,124,98),mark(Icons.arrow_downward,48,39)],
+      'reading' => [picture('page',6,2,120,157),mark(Icons.bookmark_border,86,3),mark(Icons.send_outlined,76,116,44)],
+      'table_styles' => [for(int i=0;i<3;i++)picture(['bright','soft','dark'][i],i*44.0,12,44,73),picture('palette',1,86,130,72)],
+      'calibration' => [picture('chart',4,5,124,102),picture('inks',5,113,122,48),mark(Icons.tune,48,89)],
+      'wizard' => [picture('camera',2,3,128,130),mark(Icons.camera_alt_outlined,44,117,44)],
+      'lut' => [picture('chart',24,4,84,85),action(Icons.download,Icons.upload),picture('inks',10,113,112,51)],
+      'settings' => [for(int i=0;i<3;i++)at(8,12+i*50.0,116,40,DecoratedBox(decoration:BoxDecoration(color:[const Color(0xfff8f6ff),const Color(0xff393548),Colors.black][i],borderRadius:BorderRadius.circular(10),border:Border.all(color:_hairline)),child:Icon([Icons.light_mode_outlined,Icons.dark_mode_outlined,Icons.contrast][i],color:i==0?Colors.black:Colors.white)))],
+      'frameprefs' => [picture('art',12,0,108,133),mark(Icons.settings_outlined,16,117,42),mark(Icons.bluetooth,74,117,42)],
+      'updates' => [mark(Icons.system_update,36,4,60),action(Icons.download,Icons.verified_user_outlined),mark(Icons.check_circle_outline,44,116,44)],
+      'troubleshoot' => [picture('transfer',2,3,128,108),mark(Icons.bluetooth,4,118),mark(Icons.refresh,48,118),mark(Icons.visibility_outlined,92,118)],
+      _ => [mark(Icons.help_outline,32,48,68)],
+    };
+    return FittedBox(fit:BoxFit.contain,child:SizedBox(width:132,height:166,
+      child: Stack(children: layers)));
   }
 }
 
