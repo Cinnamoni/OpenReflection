@@ -235,17 +235,52 @@ class _MixerState extends State<_Mixer>{
         duration:const Duration(milliseconds:200),curve:Curves.easeOut);
     }catch(e){if(valid())notice(context,e);}
   }
+  double _labelWidth(String text,{TextStyle? style}){
+    final painter=TextPainter(text:TextSpan(text:text,
+      style:DefaultTextStyle.of(context).style.merge(style)),
+      textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
+      maxLines:1)..layout();
+    final width=painter.width;painter.dispose();return width;
+  }
   Widget slider(int axis){
-    final name=['Hue','Saturation','Luminance'][axis];
+    final name=tr(['Hue','Saturation','Luminance'][axis]);
     final key='mix${band*3+axis}';
     final value=(edit[key]??0).toDouble(),limit=axis==0?60.0:100.0;
-    return SizedBox(height:44,child:Row(children:[
-      SizedBox(width:94,child:FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,child:Text(tr(name)))),
-      Expanded(child:Slider(value:value,min:-limit,max:limit,label:value.round().toString(),
-        onChanged:(v)=>setState((){edit[key]=v.round();touched.add(key);refresh();}))),
-      SizedBox(width:40,child:Text("${value.round()}${axis==0?'°':''}",textAlign:TextAlign.end)),
-    ]));
+    return LayoutBuilder(builder:(_,box){
+      final labelWidth=math.max(94.0,_labelWidth(name));
+      // Reserve the largest displayed signed number, so dragging cannot
+      // switch layout when crossing into another digit or negative value.
+      final numberWidth=math.max(40.0,_labelWidth(axis==0?'-60°':'-100'));
+      final compact=labelWidth+numberWidth+120>box.maxWidth;
+      final label=Text(name);
+      final number=Text("${value.round()}${axis==0?'°':''}",textAlign:TextAlign.end);
+      final control=Slider(value:value,min:-limit,max:limit,label:value.round().toString(),
+        onChanged:(v)=>setState((){edit[key]=v.round();touched.add(key);refresh();}));
+      return compact?Column(children:[
+        Row(children:[Expanded(child:label),number]),control,
+      ]):ConstrainedBox(constraints:const BoxConstraints(minHeight:44),child:Row(children:[
+        SizedBox(width:labelWidth,child:label),Expanded(child:control),
+        SizedBox(width:numberWidth,child:number),
+      ]));
+    });
   }
+  Widget bandControls()=>LayoutBuilder(builder:(_,box){
+    final gamut=tr('Gamut'),bold=const TextStyle(fontWeight:FontWeight.bold);
+    final bandWidth=labels.map((label)=>_labelWidth(tr(label),style:bold)).reduce(math.max);
+    final compact=bandWidth+48+_labelWidth(gamut)+64>box.maxWidth;
+    final name=Text(tr(labels[band]),style:bold);
+    final reset=IconButton(tooltip:tr('Reset colour'),icon:const Icon(Icons.restart_alt),onPressed:()=>setState((){
+      for(int k=0;k<3;k++){
+        final key='mix${3*band+k}';edit[key]=0;touched.add(key);
+      }
+      refresh();
+    }));
+    final flag=Switch(value:warn,onChanged:(v)=>setState((){warn=v;refresh();}));
+    return compact?Column(children:[
+      Row(children:[Expanded(child:name),reset]),
+      Row(children:[Expanded(child:Text(gamut)),flag]),
+    ]):Row(children:[Expanded(child:name),reset,Text(gamut),flag]);
+  });
   void apply(){
     // A slider can schedule a new preview before the button rebuilds.
     // Only commit a recipe whose latest proof succeeded, including rapid taps.
@@ -271,16 +306,7 @@ class _MixerState extends State<_Mixer>{
               child:IconButton(tooltip:tr(labels[i]),onPressed:()=>selectBand(i),
                 icon:CircleAvatar(radius:17,backgroundColor:Color(colors[i]),
                   child:i==band?const Icon(Icons.check,color:Colors.black):null))))),
-          Row(children:[
-            Expanded(child:Text(labels[band],style:const TextStyle(fontWeight:FontWeight.bold))),
-            IconButton(tooltip:tr('Reset colour'),icon:const Icon(Icons.restart_alt),onPressed:()=>setState((){
-              for(int k=0;k<3;k++){
-                final key='mix${3*band+k}';edit[key]=0;touched.add(key);
-              }
-              refresh();
-            })),
-            Text(tr('Gamut')),Switch(value:warn,onChanged:(v)=>setState((){warn=v;refresh();})),
-          ]),
+          bandControls(),
           for(int k=0;k<3;k++)slider(k),
         ]))),
     ])));
