@@ -316,7 +316,10 @@ class _SuggestionsState extends State<_Suggestions>{
           Text(_recipeTitle(style),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),
           Text(batch.score(i)),
         ])),
-        if(style!=label)TextButton(onPressed:()=>Navigator.pop(context,i),child:Text(tr(label))),
+        if(style!=label)TextButton(
+          // The card shortcut is another Apply control. Do not let the
+          // previous result dismiss the sheet during native refinement.
+          onPressed:working?null:()=>Navigator.pop(context,i),child:Text(tr(label))),
         if(mapEquals(studio.values,batch.choices[i])&&i==batch.choices.indexWhere((row)=>mapEquals(studio.values,row)))Text(tr('Applied')),
         if(duplicates.contains(i))Text(tr('Similar results'),maxLines:1,overflow:TextOverflow.ellipsis),
       ]))));
@@ -364,7 +367,7 @@ class _SuggestionsState extends State<_Suggestions>{
         Text('${batch.drafts} ${tr("drafts")} · ${batch.checks} ${tr("detailed checks")}'),
         if(batch.confidence.isNotEmpty)Text(tr(batch.confidence)),
         Wrap(alignment:WrapAlignment.center,children:[
-          if(batch.scores.isEmpty)TextButton(onPressed:()=>evaluate(batch.choices,'Refresh scores'),child:Text(tr('Refresh scores'))),
+          if(batch.scores.isEmpty)TextButton(onPressed:working?null:()=>evaluate(batch.choices,'Refresh scores'),child:Text(tr('Refresh scores'))),
           TextButton(onPressed:working?null:combine,child:Text(tr('Combine'))),
           TextButton(onPressed:working?null:save,child:Text(tr('Save as Profile'))),
         ]),
