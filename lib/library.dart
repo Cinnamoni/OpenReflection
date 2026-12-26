@@ -107,7 +107,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     });
   }
   Map tags={};
-  bool busy=true;
+  bool busy=true,openingActions=false;
   Object? failure;
   _StudioState get studio=>widget.studio;
   @override void initState(){super.initState();reload(first:true);}
@@ -306,10 +306,20 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }
   }
   Future<void> actions(List<_RowData> list)async{
+    if(!mounted||busy||openingActions||list.isEmpty||ModalRoute.isCurrentOf(context)!=true)return;
+    // A project recipe is loaded lazily. Reserve this action sheet before
+    // awaiting native work so rapid taps cannot open two different edits.
+    openingActions=true;
+    try{await _showActions(list);}
+    finally{openingActions=false;}
+  }
+  Future<void> _showActions(List<_RowData> list)async{
     final one=list.length==1,r=list.first;
     if(one&&tab!=3&&r['kind']=='project'&&r['edit']==null){
+      setState(()=>busy=true);
       try{await prepare(r);}catch(_){/* keep recovery and removal available */}
-      if(!mounted)return;
+      finally{if(mounted)setState(()=>busy=false);}
+      if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
     }
     final edit=r['kind']=='project'||r['linked']==true;
     final choices=<String,IconData>{
