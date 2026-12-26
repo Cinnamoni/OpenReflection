@@ -224,45 +224,47 @@ class Look {
    // Existing mixed-violet and cyan routes take precedence unchanged.
    if(map!=null&&map.spectraCoordinates()&&!auto&&mode==SkipperHybrid.BALANCED&&
        calibration==SpectraLooks.slot(Skipper.IDEAL)&&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
+    int gridWidth=FrameTools.width(pixels);
+    IdealSamples stats=skipGuardedTrial?null:IdealSamples.read(pixels,gridWidth,pixels.length/gridWidth);
     // The outer trials have disjoint source-chroma gates; on rejection
     // retain the complete previous guarded rendering path.
-    if(!skipGuardedTrial&&!skipOuterTrial&&IdealAmberArchitecture.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealAmberArchitecture.accepts(stats)){
      return IdealAmberArchitecture.select(pixels,p->renderColor(p,panels,paper,false,true));
     }
-    if(!skipGuardedTrial&&!skipOuterTrial&&IdealVioletDuskLandscape.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealVioletDuskLandscape.accepts(stats)){
      final Panel violetDuskMap=map;
      return IdealVioletDuskLandscape.select(pixels,p->renderColor(p,panels,paper,false,true),violetDuskMap);
     }
-    if(!skipGuardedTrial&&!skipOuterTrial&&IdealRainShadows.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealRainShadows.accepts(stats)){
      final Panel rainMap=map;
      return IdealRainShadows.select(pixels,p->renderColor(p,panels,paper,false,true),rainMap);
     }
     // Preserve previous outer route precedence even where the source gates overlap.
-    if(!skipGuardedTrial&&!skipOuterTrial&&IdealTwilightWater.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealTwilightWater.accepts(stats)){
      final Panel twilightWaterMap=map;
      return IdealTwilightWater.select(pixels,p->renderColor(p,panels,paper,false,true),twilightWaterMap);
     }
-    if(!skipGuardedTrial&&IdealPrismaticMaterial.acceptsIvory(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+    if(!skipGuardedTrial&&IdealPrismaticMaterial.acceptsIvory(stats)){
      final Panel ivoryMap=map;
      return IdealYellowFeedback.select(pixels,p->renderColor(p,panels,paper,true),p->IdealPrismaticMaterial.ivoryRaster(p,ivoryMap));
     }
-    if(!skipGuardedTrial&&IdealTexturedDusk.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+    if(!skipGuardedTrial&&IdealTexturedDusk.accepts(stats)){
      final Panel duskMap=map;
      return IdealYellowFeedback.select(pixels,p->renderColor(p,panels,paper,true),p->IdealTexturedDusk.raster(p,duskMap));
     }
-    if(!skipGuardedTrial&&IdealWarmDusk.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+    if(!skipGuardedTrial&&IdealWarmDusk.accepts(stats)){
      final Panel warmMap=map;
      return IdealWarmDusk.select(pixels,p->renderColor(p,panels,paper,true),p->IdealWarmDusk.raster(p,warmMap));
     }
-    if(!skipGuardedTrial&&IdealVividLandscape.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+    if(!skipGuardedTrial&&IdealVividLandscape.accepts(stats)){
      final Panel vividMap=map;
      return IdealVividLandscape.select(pixels,p->renderColor(p,panels,paper,true),p->IdealVividLandscape.raster(p,vividMap));
     }
-    if(!skipGuardedTrial&&IdealLuminousGlass.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+    if(!skipGuardedTrial&&IdealLuminousGlass.accepts(stats)){
      final Panel glassMap=map;
      return IdealLuminousGlass.select(pixels,p->renderColor(p,panels,paper,true),p->IdealLuminousGlass.raster(p,glassMap));
     }
-    if(!skipGuardedTrial&&IdealSunlitEmber.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+    if(!skipGuardedTrial&&IdealSunlitEmber.accepts(stats)){
      final Panel sunlitMap=map;
      return IdealSunlitEmber.select(pixels,p->renderColor(p,panels,paper,true),p->IdealSunlitEmber.raster(p,sunlitMap));
     }

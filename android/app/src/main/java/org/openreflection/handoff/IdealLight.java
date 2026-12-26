@@ -976,10 +976,9 @@ final class IdealLight {
     }
     private static byte[] baseRaster(int[] pixels,Panel ideal){
         int w=FrameTools.width(pixels);
-        for(int y=0;y<pixels.length/w;y++){
-            FrameTools.checkpoint(y);
+        RenderWorkers.rows(w,pixels.length/w,y->{
             for(int x=0,i=y*w;x<w;x++,i++)pixels[i]=target(pixels[i]);
-        }
+        });
         return ideal.raster(pixels,100,0);
     }
 }

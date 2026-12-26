@@ -55,17 +55,11 @@ final class IdealTwilightWater{
  }float[]tmp=row;row=next;next=tmp;Arrays.fill(next,0);}
  for(int i=0;i<p.length;i++)p[i]=Photo.palette[Vision.ink(raw,i)];return raw;}
  static boolean accepts(int[]p,int w,int h){
- int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,green=0,cyan=0,gold=0,warm=0,cool=0,red=0,violet=0;
- for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
- int c=p[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
- if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
- if(g-r>8&&g-b>12&&l>40)green++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
- if(r-g>7&&g-b>17&&l>100)gold++;if(l<108&&r-b>10&&g-b>3)warm++;
- if(l<100&&b-r>8&&b-g>3)cool++;if(r-g>32&&r-b>35&&l>48)red++;
- if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
- }}
- return n>0&&100L*dark>=25L*n&&100L*dark<=85L*n&&100L*bright<=25L*n&&100L*muted>=27L*n&&100L*muted<75L*n
- &&(100L*green>=3L*n||100L*cool>=15L*n)&&100L*cyan>=5L*n&&100L*gold>=2L*n&&100L*warm>=3L*n&&100L*red>=2L*n&&100L*violet<15L*n;
+  return accepts(IdealSamples.read(p,w,h));
+ }
+ static boolean accepts(IdealSamples s){
+  return s.n>0&&100L*s.dark>=25L*s.n&&100L*s.dark<=85L*s.n&&100L*s.bright<=25L*s.n&&100L*s.muted>=27L*s.n&&100L*s.muted<75L*s.n
+ &&(100L*s.green>=3L*s.n||100L*s.cool>=15L*s.n)&&100L*s.cyan>=5L*s.n&&100L*s.gold>=2L*s.n&&100L*s.warm>=3L*s.n&&100L*s.red>=2L*s.n&&100L*s.violet<15L*s.n;
  }
  static int family(int c){int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
  if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)return 0;

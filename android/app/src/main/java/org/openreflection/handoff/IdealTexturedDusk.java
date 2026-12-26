@@ -8,17 +8,12 @@ import static org.openreflection.handoff.IdealLight.*;
 final class IdealTexturedDusk{
  private IdealTexturedDusk(){}
  static boolean accepts(int[]src,int w,int h){
- int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,neutral=0,muted=0,cyan=0,gold=0,green=0,red=0;
- for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
- int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);n++;
- if(l<65)dark++;if(l>185)bright++;if(span<12)neutral++;if(span<38)muted++;
- if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
- if(r-g>7&&g-b>17&&l>100)gold++;if(g-r>8&&g-b>12&&l>40)green++;
- if(r-g>32&&r-b>35&&l>48)red++;
- }}
- return n>0&&100L*dark>=30L*n&&100L*dark<=70L*n&&100L*bright<=30L*n
- &&100L*neutral>=20L*n&&100L*muted>=65L*n&&100L*cyan>=10L*n
- &&100L*gold<=8L*n&&100L*green<8L*n&&100L*red<20L*n;
+  return accepts(IdealSamples.read(src,w,h));
+ }
+ static boolean accepts(IdealSamples s){
+  return s.n>0&&100L*s.dark>=30L*s.n&&100L*s.dark<=70L*s.n&&100L*s.bright<=30L*s.n
+ &&100L*s.neutral>=20L*s.n&&100L*s.muted>=65L*s.n&&100L*s.cyan>=10L*s.n
+ &&100L*s.gold<=8L*s.n&&100L*s.green<8L*s.n&&100L*s.red<20L*s.n;
  }
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
  static byte[] raster(int[]pixels,Panel ideal){

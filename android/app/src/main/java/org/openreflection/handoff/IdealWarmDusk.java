@@ -7,17 +7,12 @@ import static org.openreflection.handoff.IdealLight.*;
 final class IdealWarmDusk{
  private IdealWarmDusk(){}
  static boolean accepts(int[]src,int w,int h){
- int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,neutral=0,muted=0,skin=0,cyan=0,blue=0,warmDark=0,red=0,gold=0;
- for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
- int c=src[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);n++;
- if(l<65)dark++;if(l>185)bright++;if(span<12)neutral++;if(span<38)muted++;
- if(r-g>7&&r-g<44&&g-b>-5&&g-b<36&&l>100&&l<238)skin++;
- if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;if(b-r>20&&b-g>12&&l>35)blue++;
- if(l<105&&r-b>9&&g-b>3)warmDark++;if(r-g>32&&r-b>35&&l>48)red++;if(r-g>7&&g-b>17&&l>100)gold++;
- }}
- return n>0&&100L*dark>=25L*n&&100L*dark<=70L*n&&100L*bright<=25L*n&&100L*neutral<20L*n
- &&100L*muted>=45L*n&&100L*skin>=3L*n&&100L*cyan>=2L*n&&100L*blue>=2L*n
- &&100L*warmDark>=3L*n&&100L*red<=35L*n&&100L*gold<=20L*n;
+  return accepts(IdealSamples.read(src,w,h));
+ }
+ static boolean accepts(IdealSamples s){
+  return s.n>0&&100L*s.dark>=25L*s.n&&100L*s.dark<=70L*s.n&&100L*s.bright<=25L*s.n&&100L*s.neutral<20L*s.n
+ &&100L*s.muted>=45L*s.n&&100L*s.skin>=3L*s.n&&100L*s.cyan>=2L*s.n&&100L*s.blue>=2L*s.n
+ &&100L*s.warmDark>=3L*s.n&&100L*s.red<=35L*s.n&&100L*s.gold<=20L*s.n;
  }
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
  static int mixWarmDark(int t,int c,int[][]pal,float f){int y=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;float gold=ramp((g-b-3)/18f),red=1-gold,ly=gold*155+red*85;float black=Math.max(0,Math.min(1,(ly-y)/Math.max(1,ly-48)));int z=0;for(int k=0;k<3;k++){float v=t>>(16-8*k)&255,m=black*pal[0][k]+(1-black)*(gold*pal[2][k]+red*pal[3][k]);z=z<<8|Render.clip(Math.round(v+(m-v)*f));}return z|0xff000000;}
@@ -81,11 +76,27 @@ final class IdealWarmDusk{
  for(int yy=y;yy<Math.min(y+step,h);yy++)for(int xx=x;xx<Math.min(x+step,w);xx++){int i=yy*w+xx,c=p[i],d=Studio.PAPER[Vision.ink(raw,i)];n++;if(gold(c))m++;sr+=c>>16&255;sg+=c>>8&255;sb+=c&255;dr+=d>>16&255;dg+=d>>8&255;db+=d&255;}
  if(m*2<n)continue;double a=(sr-dr)/(double)n,b=(sg-dg)/(double)n,c=(sb-db)/(double)n;sum+=m*(a*a+b*b+c*c);count+=m;
  }}return count==0?0:Math.sqrt(sum/count);}
- static int[] warmSpots(int[]p,byte[]raw){int[]n=new int[4];for(int i=0;i<p.length;i++){int c=p[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),k=Vision.ink(raw,i);
- if(l<108&&r-b>10&&g-b>3){if(k==4)n[0]++;if(k==5)n[1]++;}
- if(l>=95&&l<236&&r-g>=7&&r-g<=50&&g-b>=-5&&g-b<=38){if(k==4)n[2]++;if(k==5)n[3]++;}}
- return n;}
- static byte[] choose(int[]p,byte[]base,byte[]a){int w=FrameTools.width(p),h=p.length/w;int[]b=IdealYellowFeedback.artifacts(p,base,w,h),z=IdealYellowFeedback.artifacts(p,a,w,h);int rem=b[0]-z[0];float unit=p.length/1920000f;
+ static int[] warmSpots(int[] p,byte[] raw){
+  int[] totals=new int[4];
+  RenderWorkers.ranges(p.length,p.length,(start,end)->{
+   int[] counts=new int[4];
+   for(int i=start;i<end;i++){
+    if((i&4095)==0)FrameTools.checkpoint(0);
+    int ink=Vision.ink(raw,i);
+    if(ink!=4&&ink!=5)continue;
+    int c=p[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+    if(l<108&&r-b>10&&g-b>3)counts[ink-4]++;
+    if(l>=95&&l<236&&r-g>=7&&r-g<=50&&g-b>=-5&&g-b<=38)counts[ink-2]++;
+   }
+   synchronized(totals){for(int k=0;k<counts.length;k++)totals[k]+=counts[k];}
+  });
+  return totals;
+ }
+ static byte[] choose(int[]p,byte[]base,byte[]a){
+  int w=FrameTools.width(p);
+  return choose(p,base,a,IdealYellowFeedback.artifacts(p,base,w,p.length/w));
+ }
+ private static byte[] choose(int[]p,byte[]base,byte[]a,int[] baselineCounts){int w=FrameTools.width(p),h=p.length/w;int[]b=baselineCounts,z=IdealYellowFeedback.artifacts(p,a,w,h);int rem=b[0]-z[0];float unit=p.length/1920000f;
  if(b[0]<Math.max(30,Math.round(p.length*(3000f/1920000f)))||rem<.15f*b[0])return base;
  if(z[2]-b[2]>Math.max(2,64*unit)+.02f*rem||z[3]-b[3]>Math.max(2,200*unit)+.06f*rem||z[1]-b[1]>Math.max(2,100*unit)+.02f*rem)return base;
  if(Math.abs(z[4]-b[4])>Math.max(10,240*unit)+.025f*b[4]){double old=goldError(p,base,w,h),now=goldError(p,a,w,h);if(old<=0||now>old*.95)return base;}
@@ -97,9 +108,11 @@ final class IdealWarmDusk{
  static byte[] select(int[]pixels,IdealYellowFeedback.Pass parent,IdealYellowFeedback.Pass guarded){
  int w=FrameTools.width(pixels),h=pixels.length/w;int[]source=pixels.clone();
  byte[]baseline=parent.render(pixels);
- if(IdealYellowGrid.data()==null||IdealYellowFeedback.artifacts(source,baseline,w,h)[0]<Math.max(30,Math.round(pixels.length*(3000f/1920000f))))return baseline;
+ if(IdealYellowGrid.data()==null)return baseline;
+ int[] before=IdealYellowFeedback.artifacts(source,baseline,w,h);
+ if(before[0]<Math.max(30,Math.round(pixels.length*(3000f/1920000f))))return baseline;
  int[]trial=source.clone();byte[]alternative=guarded.render(trial);
- if(choose(source,baseline,alternative)!=alternative)return baseline;
+ if(choose(source,baseline,alternative,before)!=alternative)return baseline;
  System.arraycopy(trial,0,pixels,0,pixels.length);return alternative;
  }
 }

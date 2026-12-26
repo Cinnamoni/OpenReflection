@@ -7,15 +7,11 @@ import static org.openreflection.handoff.IdealLight.*;
 final class IdealVividLandscape{
  private IdealVividLandscape(){}
  static boolean accepts(int[]p,int w,int h){
- int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,cyan=0,blue=0,green=0,gold=0;
- for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
- int c=p[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
- if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
- if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;if(b-r>20&&b-g>12&&l>35)blue++;
- if(g-r>8&&g-b>12&&l>40)green++;if(r-g>7&&g-b>17&&l>100)gold++;
- }}
- return n>0&&100L*dark<15L*n&&100L*bright>=20L*n&&100L*muted<45L*n
- &&100L*cyan>=18L*n&&100L*blue>=12L*n&&100L*green>=8L*n&&100L*gold>=5L*n;
+  return accepts(IdealSamples.read(p,w,h));
+ }
+ static boolean accepts(IdealSamples s){
+  return s.n>0&&100L*s.dark<15L*s.n&&100L*s.bright>=20L*s.n&&100L*s.muted<45L*s.n
+ &&100L*s.cyan>=18L*s.n&&100L*s.blue>=12L*s.n&&100L*s.green>=8L*s.n&&100L*s.gold>=5L*s.n;
  }
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
  static byte[] raster(int[]p,Panel ideal){
@@ -90,7 +86,11 @@ final class IdealVividLandscape{
  /** Use the paper proof, and reject a gain purchased by deteriorating
   * a distinct pigment family or by replacing yellow with white. */
  static byte[] choose(int[]p,byte[]baseline,byte[]alternative){
- int w=FrameTools.width(p),h=p.length/w;int[]b=IdealYellowFeedback.artifacts(p,baseline,w,h),a=IdealYellowFeedback.artifacts(p,alternative,w,h);int rem=b[0]-a[0];float unit=p.length/1920000f;
+  int w=FrameTools.width(p);
+  return choose(p,baseline,alternative,IdealYellowFeedback.artifacts(p,baseline,w,p.length/w));
+ }
+ private static byte[] choose(int[]p,byte[]baseline,byte[]alternative,int[] baselineCounts){
+ int w=FrameTools.width(p),h=p.length/w;int[]b=baselineCounts,a=IdealYellowFeedback.artifacts(p,alternative,w,h);int rem=b[0]-a[0];float unit=p.length/1920000f;
  if(b[0]<Math.max(30,Math.round(p.length*(3000f/1920000f)))||rem<.15f*b[0])return baseline;
  if(a[2]-b[2]>Math.max(2,64*unit)+.02f*rem||a[3]-b[3]>Math.max(2,200*unit)+.06f*rem||a[1]-b[1]>Math.max(2,100*unit)+.02f*rem)return baseline;
  ProofScore.Prepared pp=new ProofScore.Prepared(p,w,0,0,w,h);int[]display=new int[p.length];
@@ -103,9 +103,11 @@ final class IdealVividLandscape{
  }
  static byte[] select(int[]pixels,IdealYellowFeedback.Pass parent,IdealYellowFeedback.Pass guarded){
  int w=FrameTools.width(pixels),h=pixels.length/w;int[]source=pixels.clone();byte[]baseline=parent.render(pixels);
- if(IdealYellowGrid.data()==null||IdealYellowFeedback.artifacts(source,baseline,w,h)[0]<Math.max(30,Math.round(pixels.length*(3000f/1920000f))))return baseline;
+ if(IdealYellowGrid.data()==null)return baseline;
+ int[] before=IdealYellowFeedback.artifacts(source,baseline,w,h);
+ if(before[0]<Math.max(30,Math.round(pixels.length*(3000f/1920000f))))return baseline;
  int[]trial=source.clone();byte[]alternative=guarded.render(trial);
- if(choose(source,baseline,alternative)!=alternative)return baseline;
+ if(choose(source,baseline,alternative,before)!=alternative)return baseline;
  System.arraycopy(trial,0,pixels,0,pixels.length);return alternative;
  }
 }
