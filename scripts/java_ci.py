@@ -57,6 +57,8 @@ GROUPED.update(name.split('.')[0] for name in SPLIT_TASKS)
 
 # Median task seconds from main runs 51883556568, 51881504077, 51879359994.
 WEIGHTS = {
+    # Added in main run 51884465035; also timed in PR run 51884928265.
+    "IdealWarmArmorProofCheck": 24.06,
     "AllTablesCheck": 10.56,
     "AnimeRegionalCheck": 3.08,
     "AutoArtifactsCheck": 0.25,
@@ -229,6 +231,7 @@ WEIGHTS = {
 
 # Source bytes at the timing baseline.
 SOURCE_SIZES = {
+    "IdealWarmArmorProofCheck": 2515,
     "AllTablesCheck": 2487,
     "AnimeRegionalCheck": 1868,
     "AutoArtifactsCheck": 2140,
