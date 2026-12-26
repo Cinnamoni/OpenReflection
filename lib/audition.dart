@@ -71,7 +71,8 @@ class _AuditionState extends State<_Audition>{
   }
   @override void dispose(){
     strip.dispose();view.dispose();textures.close();
-    bridge.invokeMethod<void>('closeOptions');
+    // Disposal is best-effort; active catalogue transitions still await cleanup.
+    bridge.invokeMethod<void>('closeOptions').catchError((_){});
     super.dispose();
   }
   @override Widget build(BuildContext context){
