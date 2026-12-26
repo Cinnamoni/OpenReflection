@@ -3,6 +3,7 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.": "使用“布局”选择模板。在“照片”中，点击预览中的照片，拖动调整位置，双指缩放。“间距”控制边距、间隔和圆角；“纸张”可更改背景。如果控件无法全部显示，请左右滑动。",
     "Enter a precise value": "输入精确数值",
     "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "点击滑块上的数值（输入数值）。使用键盘上的常用数字（包括阿拉伯-印度数字、天城文数字或全角数字），输入显示范围内的整数。点击应用。不接受小数或超出范围的数值。",
     "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "在支持的情况下，双击滑块上的数值可恢复默认值。使用撤销/重做或重置本节与初始状态对比。",

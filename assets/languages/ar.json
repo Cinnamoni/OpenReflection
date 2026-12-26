@@ -3,6 +3,7 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.": "استخدم التخطيط لاختيار قالب. في صورة، اختر صورة في المعاينة واسحب لتغيير موضعها وباعد أو قرّب إصبعين للتكبير أو التصغير. يتحكم التباعد في الهوامش والفجوات والزوايا؛ ويغيّر الورق الخلفية. مرّر عناصر التحكم أفقيًا إذا لم تظهر كلها.",
     "Enter a precise value": "إدخال قيمة دقيقة",
     "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "اضغط على رقم شريط التمرير (إدخال قيمة). أدخل عددًا صحيحًا ضمن النطاق المعروض باستخدام أرقام لوحة المفاتيح المعتادة، بما فيها الأرقام العربية والهندية أو كاملة العرض. اضغط على تطبيق. لا تُقبل الكسور أو القيم خارج النطاق.",
     "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "اضغط مرتين على رقم شريط التمرير لاستعادة القيمة الافتراضية حيثما كان ذلك مدعومًا. استخدم تراجع/إعادة أو إعادة ضبط القسم للمقارنة بنقطة البداية.",

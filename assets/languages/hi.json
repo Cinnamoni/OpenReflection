@@ -3,6 +3,7 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.": "टेम्पलेट चुनने के लिए लेआउट का उपयोग करें। फ़ोटो में पूर्वावलोकन पर तस्वीर चुनें, स्थान बदलने के लिए खींचें और ज़ूम करने के लिए दो उँगलियों से पिंच करें। बीच की दूरी से मार्जिन, अंतर और कोने बदलें; कागज़ से पृष्ठभूमि बदलें। सभी नियंत्रण न दिखें तो बगल में स्वाइप करें।",
     "Enter a precise value": "सटीक मान दर्ज करें",
     "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "स्लाइडर के अंक (मान दर्ज करें) पर टैप करें। दिखाई गई सीमा में एक पूर्णांक अपने कीबोर्ड के सामान्य अंकों में दर्ज करें, जैसे अरबी, देवनागरी या पूर्ण-चौड़ाई वाले अंक। लागू करें पर टैप करें। दशमलव या सीमा से बाहर के मान स्वीकार नहीं होते।",
     "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "जहाँ सुविधा उपलब्ध हो, डिफ़ॉल्ट मान वापस लाने के लिए स्लाइडर के अंक पर दो बार टैप करें। शुरुआती स्थिति से तुलना करने के लिए पूर्ववत करें/फिर से करें या अनुभाग रीसेट करें का उपयोग करें।",

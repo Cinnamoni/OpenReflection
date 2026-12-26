@@ -208,12 +208,12 @@ const _helpGroups=<_HelpGroup>[
       ],_HelpText("A look is a reusable recipe, not a copy of a picture or camera calibration. Export looks before reinstalling the app."),warning:false),
     _HelpGuide("collage",_HelpText("Build a photo collage"),
       _HelpText("Arrange several photos and edit the combined result."),Icons.dashboard_customize_outlined,[
-        _HelpPanel(_HelpText("Choose photos"),Icons.photo_library_outlined,"gallery"),
-        _HelpPanel(_HelpText("Arrange layout"),Icons.dashboard_outlined,"collage"),
-        _HelpPanel(_HelpText("Open in editor"),Icons.edit_outlined,"collage"),
+        _HelpPanel(_HelpText("Choose photos"),Icons.photo_library_outlined,"collage-select"),
+        _HelpPanel(_HelpText("Arrange layout"),Icons.dashboard_outlined,"collage-layout"),
+        _HelpPanel(_HelpText("Open in editor"),Icons.edit_outlined,"collage-editor"),
       ],[
         _HelpStep(_HelpText("Choose several pictures"),_HelpText("Tap Create collage on Home, or share 2–12 photos from another Android app to OpenReflection. The collage editor opens directly. You can add or replace pictures using the collage menu while staying within the limit.")),
-        _HelpStep(_HelpText("Choose a layout and style"),_HelpText("Explore the available layouts. Adjust the spacing and the appearance of your collage. Use the preview to select and reposition or crop a photo within its slot.")),
+        _HelpStep(_HelpText("Choose a layout and style"),_HelpText("Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.")),
         _HelpStep(_HelpText("Open the combined image"),_HelpText("Tap Open in editor. The collage becomes one combined image at the frame’s working resolution. Choose profile, colour and dithering just as you would for a single photo.")),
         _HelpStep(_HelpText("Review and send"),_HelpText("Inspect small details and faces before sending. The combined working copy appears in Recent after editing. The originals remain separate in your phone’s gallery.")),
       ],_HelpText("Use fewer photos if faces or text need to remain readable from a distance."),warning:false),
