@@ -80,6 +80,13 @@ final class IdealSunset {
     }
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route){return raster(pixels,ideal,light,route,false);}
     static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean shadedFoliage){
+        return raster(pixels,ideal,light,route,shadedFoliage,false);
+    }
+    static byte[] refined(int[]pixels,Panel ideal,boolean light,int route,boolean shadedFoliage){
+        if(!light||route!=3||shadedFoliage)return raster(pixels,ideal,light,route,shadedFoliage);
+        return IdealWarmArmorProof.select(pixels,p->raster(p,ideal,true,3,false,false),p->raster(p,ideal,true,3,false,true));
+    }
+    private static byte[] raster(int[] pixels,Panel ideal,boolean light,int route,boolean shadedFoliage,boolean refine){
         int w=FrameTools.width(pixels),h=pixels.length/w;
         byte[] raw=new byte[pixels.length/2];
         float[] row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];
@@ -91,11 +98,11 @@ final class IdealSunset {
             for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
                 int i=y*w+x,q=(x+1)*3,c=pixels[i],yy=Quality.luma(c),key=0;
                 int mapped=ideal.mapped(light?IdealLight.target(c):c);
-                int t=route==2?brightTarget(mapped,c,palette):target(mapped,c,palette); float lift=(route==3?11:12)*ramp((yy-8)/22f)*ramp((100-yy)/35f);float shadow=ramp((95-yy)/50f);
+                int t=route==2?brightTarget(mapped,c,palette):target(mapped,c,palette); float lift=(refine?8:route==3?11:12)*ramp((yy-8)/22f)*ramp((100-yy)/35f);float shadow=ramp((95-yy)/50f);
                 float noise=0;
                 if(route==3&&x>0&&x<w-1&&y>0&&y<h-1){
                     int edge=Math.max(Cartoon.distance(pixels[i-1],pixels[i+1]),Cartoon.distance(pixels[i-w],pixels[i+w]));
-                    noise=decorrelate(x,y)*ramp((30-edge)/25f)*goldMask(c)*8f;
+                    noise=decorrelate(x,y)*ramp((30-edge)/25f)*goldMask(c)*(refine?4f:8f);
                 }
                 float leaf=shadedFoliage?IdealShadow.shadedLeafMask(c):0,rust=shadedFoliage?IdealShadow.shadedRustMask(c):0;
                 if(leaf>0)t=IdealShadow.shadedLeafTarget(t,c,palette,leaf);if(rust>0)t=IdealShadow.shadedRustTarget(t,c,palette,rust);
@@ -104,12 +111,21 @@ final class IdealSunset {
                     key=(key<<6)|((k==0&&noise!=0?Render.clip((int)(rgb[k]+noise)):(int)rgb[k])>>2);
                 }
                 int ink=IdealTone.protectWhite(ideal.choose(key),yy,rgb,palette,16);
+                float warm=0;
+                if(refine){
+                 int r=c>>16&255,g=c>>8&255,b=c&255;
+                 warm=ramp((r-b-6)/18f)*ramp((g-b-2)/15f)*ramp((125-yy)/40f);
+                 if(warm>0&&(ink==4||ink==5)){
+                  float best=Float.MAX_VALUE;int pick=ink;for(int k=0;k<6;k++){if(k==1&&yy<68)continue;float cost=IdealCoolShadowInk.distance(rgb,palette[k])+warm*(k==4?2000f:k==5?6000f:0)+(k==1?30000*ramp((112-yy)/35f):0);if(cost<best){best=cost;pick=k;}}ink=pick;
+                 }
+                }
                 if(shadedFoliage)ink=IdealShadow.protectShadedFoliage(ink,c,rgb,palette,leaf,rust);
                 raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
                 int g1=0,g2=0;
                 if(x>0&&x<w-1)g1=Cartoon.distance(pixels[i-1],pixels[i+1]);
                 if(y>0&&y<h-1)g2=Cartoon.distance(pixels[i-w],pixels[i+w]);
-                float f=Math.max(.4f*Math.max(goldMask(c),coolMask(c)),0.3f*Math.max(leaf,rust))*ramp((35-Math.max(g1,g2))/30f);
+                float f=(refine?Math.max(.7f*Math.max(.3f,Math.max(warm,Math.max(goldMask(c),coolMask(c)))),0.3f*Math.max(leaf,rust)):
+                    Math.max(.4f*Math.max(goldMask(c),coolMask(c)),0.3f*Math.max(leaf,rust)))*ramp((35-Math.max(g1,g2))/30f);
                 for(int j=0;j<fs.length;j+=3){
                     int dx=dir*fs[j],dy=fs[j+1];
                     if(x+dx<0||x+dx>=w||y+dy>=h)continue;

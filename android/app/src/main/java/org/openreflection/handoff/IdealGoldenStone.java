@@ -26,8 +26,10 @@ final class IdealGoldenStone {
   return band(texture,n,15,65);
  }
  static boolean band(int c,int n,int lo,int hi){return 100L*c>=1L*lo*n&&100L*c<=1L*hi*n;}
- static byte[] raster(int[]p,Panel ideal){
- final float goldS=.20f,redPen=150000,yellowPen=400000,warmPen=35000,compact=.85f,jitter=.24f,violetS=0,whitePen=100000,skinPen=40000,greenPen=50000,blueS=1,liftS=6,roseS=.25f,warmS=.1f,stoneWarm=.2f,neutralS=.35f,brightGold=.4f,goldWhite=0,neutralGuard=.05f;
+ static byte[] raster(int[]p,Panel ideal){return raster(p,ideal,35000,.2f,.4f,6,.85f,1);}
+ static byte[] refined(int[]p,Panel ideal){return IdealWarmArmorProof.select(p,q->raster(q,ideal),(q,b)->raster(q,ideal,35000+7000*ramp((IdealWarmArmorProof.warmBlueFraction(q,b)-.01f)/.02f),.28f,.30f,4,.85f,1));}
+ private static byte[] raster(int[]p,Panel ideal,float warmPen,float stoneWarm,float brightGold,float liftS,float compact,float blueS){
+ final float goldS=.20f,redPen=150000,yellowPen=400000,jitter=.24f,violetS=0,whitePen=100000,skinPen=40000,greenPen=50000,roseS=.25f,warmS=.1f,neutralS=.35f,goldWhite=0,neutralGuard=.05f;
  int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3],pure=new float[3];int[][]pal=new int[6][3];for(int k=0;k<6;k++)for(int j=0;j<3;j++)pal[k][j]=ideal.component(k,j);int[]fs=Render.kernels[0],co={1,0,2,-1,1,1,0,1,1};
  final int rad=Math.max(2,Math.round(w*8/1200f)),size=16384,stride=12;
  int[] keys=new int[size],targets=new int[size];boolean[] valid=new boolean[size];float[] values=new float[size*stride];
