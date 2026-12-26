@@ -228,7 +228,9 @@ extension _AutoUI on _StudioState {
     if(!learnAuto||savingAutoPreferences)return;
     final before=results.criteria[results.selected],after=results.criteria[choice];
     if(before.length!=6||after.length!=6)return;
-    final next=updatedAutoBias(autoBias,before,after);
+    // Native preferences store Float32 values. Use the exact persisted
+    // precision in memory too, so reloading cannot expire unchanged scores.
+    final next=List<double>.of(Float32List.fromList(updatedAutoBias(autoBias,before,after)));
     // The recipe applies immediately, but another analysis/refinement must
     // not mix old and newly acknowledged scoring weights in one ranking.
     setState(()=>savingAutoPreferences=true);
