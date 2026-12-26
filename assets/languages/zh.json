@@ -3,6 +3,12 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Share from another app": "从其他应用分享",
+    "In another Android app, share a photo and choose OpenReflection. If Choose your frame appears, pick a frame and tap Continue. The shared photo opens in the current editor without a second picker. Retry reuses the shared photo when offered. Share 2–12 photos at once to open the collage editor.": "在其他 Android 应用中分享一张照片并选择 OpenReflection。如果出现选择您的相框，请选好相框并点击继续。共享的照片会直接在当前编辑器中打开，无需再次选择。若提供重试，它会重新使用共享的照片。一次分享 2–12 张照片可打开拼贴编辑器。",
+    "Export several photos": "批量导出照片",
+    "Tap Done or the checkmark, then open the three-dot menu on Send photo. Choose Batch export, select up to 12 photos, then save the ZIP of PNGs. Fit or Fill is applied separately to each photo. Manual zoom, pan, rotation, flip and local masks are not copied.": "点击完成或勾选图标，再打开 发送照片 页面上的三点菜单。选择 Batch export，选取最多 12 张照片，然后保存包含 PNG 的 ZIP 文件。适应或填充会分别应用于每张照片。手动缩放、平移、旋转、翻转和局部蒙版不会被复制。",
+    "Tap Create collage on Home, or share 2–12 photos from another Android app to OpenReflection. The collage editor opens directly. You can add or replace pictures using the collage menu while staying within the limit.": "在首页点击创建拼贴，或从其他 Android 应用向 OpenReflection 分享 2–12 张照片。拼贴编辑器会直接打开。可在拼贴菜单中添加或替换照片，但不能超过数量限制。",
+    "Choose the Skipper Ideal profile, then open Image finish (Dither in Pro Edit) and its options. Ideal softening appears with the Ideal colour table, Hybrid Diffusion and PC-98 off. Start at 20% and check fine outlines; 0% leaves the original render unchanged. Softening blends source colours before dithering, not after.": "选择 Skipper Ideal 配置，然后打开图像润饰（Pro Edit 中为抖动）及其选项。使用 Ideal 色彩表、混合扩散并关闭 PC-98 时，会显示 Ideal 柔化。从 20% 开始，并检查细小轮廓；0% 保持原有渲染不变。柔化是在抖动之前混合源图像的颜色，而不是之后。",
     "Ideal softening": "Ideal 柔化",
     "Gently blur source colours before dithering for a softer print. Start at 20% and check fine outlines; 0% leaves the original render unchanged.": "在抖动处理前轻微模糊原始颜色，使画面更柔和。建议从 20% 开始并检查细小轮廓；0% 保持原有渲染结果。",
     "Choose Skipper Ideal first": "请先选择 Skipper Ideal",
