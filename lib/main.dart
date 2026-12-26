@@ -38,6 +38,7 @@ part 'motion.dart';
 part 'transfer_motion.dart';
 part 'controls.dart';
 part 'auto_ui.dart';
+part 'auto_suggestions.dart';
 part 'drawer.dart';
 part 'gallery.dart';
 part 'library.dart';
@@ -315,7 +316,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Duration? autoExpectedInterval;
   bool autoVisualFinishing=false;
   int autoCompletedRun=-1; // Presentation only: never mark a cancelled or failed run complete.
-  _AutoResults? autoResults;
+  _AutoResults? autoResults,savedSuggestions;
   bool learnAuto=false,savingAutoPreferences=false;
   List<double> frameBias=const [0,0,0];
   List<double> autoBias=List.filled(6,0.0);
@@ -707,9 +708,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final labels=[keepCurrent?'Recommended':'Best score',
         if(diverse.length==5)..._autoLabels.skip(1) else for(var i=1;i<best.length;i++)'Alternative ${i+1}'];
       final choices=[for(final rank in best)candidates[rank.id]];
-      final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,confidence:confidence,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels);
+      final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,confidence:confidence,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels)
+        ..previous=originalSettings..scene=autoScene..identity=suggestionIdentity(this);
       change(choices.first,fromAuto:true);
       results.undoRecorded=!mapEquals(originalSettings,values);
+      savedSuggestions=results;saveProject();
       autoResults=results;autoCompletedRun=run;autoPresentPending=true;folded=false;
       autoVisualFinishing=_operationArtworkEnabled(context);
     }catch(e){
@@ -1042,7 +1045,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         return;
       }
       if(!mounted)return;
-      project=DateTime.now().microsecondsSinceEpoch.toString();
+      savedSuggestions=null;project=DateTime.now().microsecondsSinceEpoch.toString();
       optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
       inspectMode=false;inspectionZoom=1;inspectionPan=Offset.zero;original=input;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
       texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);

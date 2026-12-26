@@ -208,6 +208,8 @@ public class FlutterHome extends TransferHost {
         out.put("privatePlus",privatePlus!=null);
         out.put("animeCameraImport",privatePlus!=null&&privatePlus.hasCameraInkCoordinates());
         out.put("derivativeBase",derivativeBase());
+        out.put("autoIdentity",getApplicationInfo().sourceDir.hashCode()+"/"+Arrays.hashCode(paper())
+            +"/"+Arrays.hashCode(measured)+"/"+(privatePlus==null?"":privatePlus.contentIdentity()));
         out.put("derivativeBaseIdentity",DerivedTableBank.previewIdentity(derivativePreference(),measured,privatePlus));
         out.put("Dither",modes(ExtraDither.colour));
         out.put("Mono",modes(ExtraDither.mono));
@@ -1537,6 +1539,8 @@ public class FlutterHome extends TransferHost {
         byte[] raw=cache.memo.find(memoryKey,snapshot.generation);
         if(gamutWarning||shadowProof)raw=null;
         else if(raw==null&&disk!=null)raw=disk.load();
+        boolean originalCrop=m.method.equals("optionPreview")&&Boolean.TRUE.equals(m.argument("originalCrop"));
+        if(originalCrop)raw=null;
         boolean cached=raw!=null;
         if(!reused&&(!cached||m.method.equals("scorePreview"))){
             // Lanczos reads directly from the source and never paints a canvas.
@@ -1554,6 +1558,7 @@ public class FlutterHome extends TransferHost {
             }finally{if(canvas!=null)canvas.recycle();}
             cache.update(key,next);
         }
+        if(originalCrop)return savedProofPng(cache.pixels,width,height);
         if(!full){
             float ratio=width/1200f;
             v.x*=ratio;v.y*=ratio;v.scale*=ratio;

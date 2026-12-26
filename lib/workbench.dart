@@ -95,7 +95,7 @@ extension _Workbench on _StudioState {
     final id=project,epoch=original![3],key='$id/$epoch';
     // Reuse identical history fragments. Capture values before awaiting prior writes.
     final state='{"edit":${encodeEdit(values)},"past":[${history.map(encodeEdit).join(',')}],'
-        '"bookmarks":[${checkpoints.map(encodeEdit).join(',')}],"future":[${future.map(encodeEdit).join(',')}],"pin":${jsonEncode(referenceSettings)},"split":${jsonEncode(split)}}';
+        '"auto":${jsonEncode(suggestionState(savedSuggestions))},"bookmarks":[${checkpoints.map(encodeEdit).join(',')}],"future":[${future.map(encodeEdit).join(',')}],"pin":${jsonEncode(referenceSettings)},"split":${jsonEncode(split)}}';
     final renderTicket=generation;
     var thumb=thumbnailGeneration==renderTicket?completedThumbnail:null;
     final token=thumbnailGeneration==renderTicket?thumbnailToken:null;
@@ -155,7 +155,7 @@ extension _Workbench on _StudioState {
   // Prepare the complete working copy before mutating any editor state.
   // A failed source or edit read must never start a render/autosave.
   Future<({List input,_Edit edit,List<_Edit> past,List<_Edit> redo,List<_Edit> bookmarks,
-      _Edit? pin,Uint8List? reference,double split})> _readProjectForResume(String id)async{
+      _AutoResults? suggestions,_Edit? pin,Uint8List? reference,double split})> _readProjectForResume(String id)async{
     final saved=await bridge.invokeMethod<String>('openProject',id);
     if(saved==null||saved.isEmpty)throw StateError('Missing saved project');
     final state=jsonDecode(saved) as Map;
@@ -176,7 +176,7 @@ extension _Workbench on _StudioState {
         if(result!=null&&result.isNotEmpty)proof=result;
       }catch(_){/* The saved edit remains usable without the optional A/B preview. */}
     }
-    return (input:input,edit:edit,past:past,redo:redo,bookmarks:snapshots(state['bookmarks']).take(12).toList(),pin:pin,reference:proof,split:divider);
+    return (suggestions:readSuggestions(state['auto'],this),input:input,edit:edit,past:past,redo:redo,bookmarks:snapshots(state['bookmarks']).take(12).toList(),pin:pin,reference:proof,split:divider);
   }
   Future<void> resumeProject(String id)async{
     if(picking)return;
@@ -188,7 +188,7 @@ extension _Workbench on _StudioState {
       }
       while(mounted){
         ({List input,_Edit edit,List<_Edit> past,List<_Edit> redo,List<_Edit> bookmarks,
-          _Edit? pin,Uint8List? reference,double split}) loaded;
+          _AutoResults? suggestions,_Edit? pin,Uint8List? reference,double split}) loaded;
         try{loaded=await _readProjectForResume(id);}
         catch(_){
           if(!mounted)return;
@@ -210,6 +210,7 @@ extension _Workbench on _StudioState {
         reference=loaded.reference;referenceSettings=loaded.pin;ideas=[];miniatures.clear();
         split=loaded.split;
         editing=true;folded=false;tab='Frame';texture=null;proof=null;render(immediate:true);
+        savedSuggestions=autoResults=loaded.suggestions;
         return;
       }
     }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
@@ -309,7 +310,7 @@ extension _Workbench on _StudioState {
     // after navigating home. The source and current edit were saved first.
     invalidate();
     projectSaveTimer?.cancel();
-    setState((){project='';values={};checkpoints.clear();history.clear();future.clear();reference=null;referenceSettings=null;
+    setState((){savedSuggestions=null;project='';values={};checkpoints.clear();history.clear();future.clear();reference=null;referenceSettings=null;
       original=null;texture=null;proof=null;ideas=[];miniatures.clear();optionCache.clear();editing=false;homeShelf=0;
       completedThumbnail=null;savedProjectThumbnail=null;savedProjectKey=null;savedProjectState=null;
       thumbnailGeneration=-1;thumbnailToken=null;

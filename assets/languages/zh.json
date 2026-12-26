@@ -1480,6 +1480,22 @@
     "Limited verification": "验证有限",
     "Current edit recommended": "推荐保留当前编辑",
     "Clear lead": "明显领先",
-    "Similar results": "结果相近"
+    "Similar results": "结果相近",
+    "No changes": "无更改",
+    "Refine": "微调",
+    "Missing details": "细节缺失",
+    "Skin tones": "肤色",
+    "Weak colours": "颜色过淡",
+    "Incompatible dithering": "抖色方式不兼容",
+    "Combine": "组合",
+    "Preview": "预览",
+    "Previous suggestions": "上一组建议",
+    "Previous edit": "上次编辑",
+    "Inspect changes": "查看变化",
+    "Refresh scores": "刷新评分",
+    "Strong colours": "颜色过浓",
+    "Starting point": "起点",
+    "Dirty shadows": "暗部浑浊",
+    "Hold to compare": "按住对比"
   }
 }

@@ -1480,6 +1480,22 @@
     "Limited verification": "Vérification limitée",
     "Current edit recommended": "Retouche actuelle recommandée",
     "Clear lead": "Nette avance",
-    "Similar results": "Résultats proches"
+    "Similar results": "Résultats proches",
+    "No changes": "Aucun changement",
+    "Refine": "Affiner",
+    "Missing details": "Détails manquants",
+    "Skin tones": "Teintes de peau",
+    "Weak colours": "Couleurs ternes",
+    "Incompatible dithering": "Tramage incompatible",
+    "Combine": "Combiner",
+    "Preview": "Aperçu",
+    "Previous suggestions": "Suggestions précédentes",
+    "Previous edit": "Retouche précédente",
+    "Inspect changes": "Examiner les changements",
+    "Refresh scores": "Actualiser les notes",
+    "Strong colours": "Couleurs intenses",
+    "Starting point": "Point de départ",
+    "Dirty shadows": "Ombres troubles",
+    "Hold to compare": "Maintenir pour comparer"
   }
 }

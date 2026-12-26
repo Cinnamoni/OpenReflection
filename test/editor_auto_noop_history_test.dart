@@ -7,7 +7,7 @@ import 'support/image_fixture.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {await app.loadLanguagePacks();});
-  for(final scenario in ['unchanged','redo','changed'])
+  for(final scenario in ['unchanged','redo','changed','refine'])
   testWidgets('Auto alternatives share one Undo entry ($scenario)',(tester)async{
     tester.view.physicalSize=const Size(360,740);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
@@ -80,6 +80,21 @@ void main(){
     }
     final winner=Map.of(last);
     expect(find.text('Auto suggestions'),findsOneWidget);
+    if(scenario=='refine'){
+      await tap('Refine ▾');await tap('Too dark');
+      expect(find.text('Starting point'),findsOneWidget);
+      expect(last,winner,reason:'Inspecting a refinement is non-destructive');
+      await tester.tap(find.byTooltip('Previous suggestions'));await tester.pumpAndSettle();
+      expect(find.text('Starting point'),findsNothing);
+      await tap('Refine ▾');await tap('Too dark');
+      await tap('Apply');
+      expect(last['Brightness'],winner['Brightness']+6);
+      await tester.tap(undo);await tester.pumpAndSettle();
+      expect(last,initial);
+      expect(tester.widget<IconButton>(undo).onPressed,isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      return;
+    }
     await tap('Compare any two');
     expect(find.text('Use B'),findsOneWidget);
     await tap('Use B');
