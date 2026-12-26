@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-only
 part of 'main.dart';
 
+// A legacy host returns true without a recovery handle.
+void _undoLibraryRemoval(BuildContext context,List<String> tokens,Future<void> Function() refresh){
+  if(tokens.isEmpty||!context.mounted)return;
+  ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(SnackBar(
+    content:Text(tr('Recently deleted')),action:SnackBarAction(label:tr('Undo'),onPressed:()async{
+      try{
+        for(final token in tokens)await bridge.invokeMethod('libraryRestore',token);
+      }catch(e){if(context.mounted)notice(context,e);}
+      finally{if(context.mounted)await refresh();}
+    })));
+}
+
 // Names are scoped by collection. Never infer a project from a matching
 // date, title or thumbnail. Older standalone photos remain independent.
 typedef _RowData=Map<String,dynamic>;
@@ -15,10 +27,12 @@ List<Map<String,dynamic>> libraryRecords(List projects,Map index){
     final id=p[0] as String;
     final row=<String,dynamic>{...?tags[id] as Map?,'id':id,'project':id,'date':p[1],
       'name':_projectTitle(p,tags),'kind':'project','size':p.length>3?p[3]:0,'row':p,'count':0};
+    final created=int.tryParse(id);
+    row['created']=created!=null&&id.length==16?created~/1000:p[1];
     rows.add(row);byId[id]=row;
   }
   final favorites=<String,_RowData>{};
-  final counts=<String,int>{};
+  final counts=<String,int>{},lastSent=<String,int>{};
   for(final raw in index['photos']){
     final r=Map<String,dynamic>.from(raw as Map);
     final p=byId[r['project']];
@@ -36,7 +50,10 @@ List<Map<String,dynamic>> libraryRecords(List projects,Map index){
           p['sent']=r['date'];p['frame']=r['frame'];
         }
       }
-      if(r['hash']!=null)counts.update(r['hash'],(v)=>v+1,ifAbsent:()=>1);
+      if(r['hash']!=null){
+        counts.update(r['hash'],(v)=>v+1,ifAbsent:()=>1);
+        lastSent.update(r['hash'],(v)=>math.max(v,r['date'] as int),ifAbsent:()=>r['date'] as int);
+      }
     }
     rows.add(r);
   }
@@ -44,7 +61,7 @@ List<Map<String,dynamic>> libraryRecords(List projects,Map index){
     final f=favorites[r['hash']];
     r['count']=counts[r['hash']]??0;
     if(f!=null){r['star']=true;r['pin']=f['id'];}
-    if(r['kind']=='sent')r['sent']=r['date'];
+    r['sent']=r['kind']=='sent'?r['date']:lastSent[r['hash']];
   }
   return rows;
 }
@@ -79,6 +96,16 @@ class _LibraryManagerState extends State<_LibraryManager>{
   final filters=<String,String>{};
   String order='Recent';
   List<_RowData> rows=[],trash=[];
+  final offsets=<int,double>{};
+  void switchTab(int next){
+    if(scrolls[tab].hasClients)offsets[tab]=scrolls[tab].offset;
+    setState((){clear();tab=next;});
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||next!=tab||!scrolls[next].hasClients)return;
+      final c=scrolls[next];
+      c.jumpTo((offsets[next]??0.0).clamp(0.0,c.position.maxScrollExtent).toDouble());
+    });
+  }
   Map tags={};
   bool busy=true;
   Object? failure;
@@ -99,6 +126,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
       trash=[for(final r in data['trash']){...Map<String,dynamic>.from(r),
         'name':r['tags']?['name']??_dateLabel(r['date'])}];
       if(first&&widget.select!=null)selected.add(widget.select!);
+      final active={for(final r in rows)r['hash']??_identity(r)};
+      thumbnails.removeWhere((key,_)=>!active.contains(key));
       failure=null;
     }catch(e){failure=e;}
     finally{if(mounted)setState(()=>busy=false);}
@@ -122,7 +151,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     _=>true
   };
   Map<String,String> labels(Map r){
-    final edit=r['edit'];
+    final edit=r['edit']??r['summary'];
     final values=<String,String>{};
     if(edit is Map){
       for(final k in ['Profile','Color','Dither']){
@@ -147,7 +176,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         _=>fields[e.key]==e.value
       });
     }).toList();
-    final field=switch(order){'Size'=>'size','Most sent'=>'count','Recently sent'=>'sent',_=>'date'};
+    final field=switch(order){'Size'=>'size','Most sent'=>'count','Recently sent'=>'sent','Date created'=>'created',_=>'date'};
     list.sort((a,b){
       if(order=='Name')return (a['name'] as String).compareTo(b['name']);
       final cmp=((b[field]??0) as num).compareTo(a[field]??0);
@@ -156,6 +185,19 @@ class _LibraryManagerState extends State<_LibraryManager>{
     return list;
   }
   Future<void> filter()async{
+    // Only fetch recipe fields when filtering the project collection.
+    if(tab!=2&&rows.any((r)=>belongs(r)&&r['kind']=='project'&&r['summary']==null)){
+      setState(()=>busy=true);
+      try{
+        final raw=await bridge.invokeMethod<String>('librarySummaries');
+        final summary=jsonDecode(raw??'{}') as Map;
+        for(final row in rows.where((r)=>r['kind']=='project')){
+          row['summary']=summary[row['id']]??{};
+        }
+      }catch(e){if(mounted)notice(context,e);}
+      finally{if(mounted)setState(()=>busy=false);}
+      if(!mounted)return;
+    }
     final options=<String,Set<String>>{'Favourites':{'Favourites'},'Sent':{'Sent','Never sent'}};
     for(final row in rows.where(belongs)){
       for(final e in labels(row).entries)(options[e.key]??=<String>{}).add(e.value);
@@ -165,7 +207,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         child:ListView(padding:const EdgeInsets.symmetric(horizontal:20),children:[
           Row(children:[Expanded(child:Text(tr('Sort and filter'),style:Theme.of(ctx).textTheme.titleLarge)),
             TextButton(onPressed:(){setState(clear);Navigator.pop(ctx);},child:Text(tr('Clear filters')))]),
-          Wrap(spacing:6,children:[for(final k in ['Recent','Name','Size','Recently sent','Most sent'])
+          Wrap(spacing:6,children:[for(final k in ['Recent','Name','Size',if(tab==0)'Date created','Recently sent','Most sent'])
             ChoiceChip(label:Text(tr(k)),selected:order==k,onSelected:(_){setState(()=>order=k);update((){});})]),
           for(final entry in options.entries)...[
             const Divider(),Text(tr(entry.key)),
@@ -229,7 +271,6 @@ class _LibraryManagerState extends State<_LibraryManager>{
   Future<void> perform(String action,List<_RowData> list)async{
     final r=list.first;
     switch(action){
-      case 'Edit':Navigator.pop(context,r['project']);return;
       case 'Rename':await _editProjectMetadata(context,tags,r['project'],'name');return;
       case 'Send':await send(r);return;
       case 'Save as Profile':await profile(r);return;
@@ -291,13 +332,21 @@ class _LibraryManagerState extends State<_LibraryManager>{
       builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
         child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(14,0,14,12),children:[
           ListTile(title:Text(one?r['name']:trFormat('{count} selected',{'count':list.length})),
+            leading:one&&tab!=3?SizedBox(width:42,height:56,child:r['kind']=='project'
+              ?studio.projectPreviews.image(r['row'],140,enabled:true)
+              :_SavedPhotoPreview(thumbnail:thumbnails[r['hash']??_identity(r)]??
+                bridge.invokeMethod<Uint8List>('thumb',{'name':r['id'],'stars':r['kind']=='favorite'}),
+                decodeWidth:140,retryKey:const ValueKey('detail-thumb'))):null,
             subtitle:one?Text([_dateLabel(r['date']),...labels(r).values,
               if(r['duration']!=null)'${(r['duration']/1000).toStringAsFixed(1)} s',
               _memoryLabel(r['size']),if(r['linked']==true)tr('Linked project')].join(' · ')):null),
           const Divider(),
           for(final e in choices.entries)rowTile(e.value,e.key,()=>Navigator.pop(ctx,e.key))
         ]))));
-    if(choice!=null&&mounted)await run(()=>perform(choice,list));
+    if(choice!=null&&mounted){
+      if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
+      await run(()=>perform(choice,list));
+    }
   }
   Widget tile(_RowData r){
     final id=keyOf(r),checked=selected.contains(id);
@@ -340,7 +389,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(picking)IconButton(tooltip:tr('Select all'),icon:const Icon(Icons.select_all),
           onPressed:()=>setState(()=>selected.addAll(list.map(keyOf))))
         else if(tab!=3)IconButton(tooltip:tr('Recently deleted'),icon:const Icon(Icons.delete_outline),
-          onPressed:busy?null:()=>setState((){clear();tab=3;}))
+          onPressed:busy?null:()=>switchTab(3))
         else if(list.isNotEmpty)TextButton(onPressed:busy?null:()=>run(()=>remove(list)),child:Text(tr('Empty trash')))
       ]),
       bottomNavigationBar:picking?SafeArea(child:Padding(padding:const EdgeInsets.all(12),
@@ -349,7 +398,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(busy)const LinearProgressIndicator(),
         if(tab!=3)...[
           Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
-            selected:tab,enabled:!picking,animate:!studio.economy,onSelected:(i)=>setState((){clear();tab=i;}))),
+            selected:tab,enabled:!picking,animate:!studio.economy,onSelected:switchTab)),
           Padding(padding:const EdgeInsets.all(12),child:Row(children:[
             Expanded(child:TextField(controller:search,enabled:!picking,
               decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
@@ -358,7 +407,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
             IconButton(icon:const Icon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking?null:filter)
           ]))
         ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
-          leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>setState((){clear();tab=widget.start;}))),
+          leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>switchTab(widget.start))),
         if(failure!=null)TextButton(onPressed:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry'))),
         Expanded(child:list.isEmpty?Center(child:Text(busy?'':tr('No matching projects'))):
           GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(12),

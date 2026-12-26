@@ -229,14 +229,18 @@ class _ProjectsPageState extends State<_ProjectsPage>{
     setState(()=>removing=true);
     try{
       final yes=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-        title:Text(trFormat('Delete {count} projects?',{'count':marked.length})),content:Text(tr('This removes saved edits and working copies. Gallery photos stay unchanged.')),
+        title:Text(trFormat('Delete {count} projects?',{'count':marked.length})),content:Text(tr(marked.any((id)=>info(id)['star']==true)?
+          'This includes favourite projects. Saved images remain available.':'This removes saved edits and working copies. Gallery photos stay unchanged.')),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]));
       if(yes!=true||!mounted)return;
       var deleted=false;
+      final tokens=<String>[];
       for(final id in marked.toList()){
         try{
-          if(await bridge.invokeMethod<bool>('removeProject',id)!=true)continue;
+          final removed=await bridge.invokeMethod<Object>('removeProject',id);
+          if(removed!=true&&removed is! String)continue;
+          if(removed is String)tokens.add(removed);
           widget.rows.removeWhere((row)=>row[0]==id);widget.tags.remove(id);marked.remove(id);
           deleted=true;
         }catch(_){/* Keep unsuccessful removals selected so they can be retried. */}
@@ -248,6 +252,15 @@ class _ProjectsPageState extends State<_ProjectsPage>{
             throw StateError('Could not update project labels');
         }catch(_){if(mounted)notice(context,tr('Projects removed, but their labels could not be updated.'));}
       }
+      if(mounted&&tokens.isNotEmpty)_undoLibraryRemoval(context,tokens,()async{
+        final projects=await bridge.invokeMethod<List>('projects',true);
+        final catalog=await bridge.invokeMethod<Map>('catalog');
+        if(!mounted||projects==null||catalog==null)return;
+        setState((){
+          widget.rows..clear()..addAll(projects);
+          widget.tags..clear()..addAll(jsonDecode(catalog['projectTags']));
+        });
+      });
       if(marked.isNotEmpty&&mounted)notice(context,tr('Could not delete some projects. Please try again.'));
     }finally{if(mounted)setState(()=>removing=false);}
   }

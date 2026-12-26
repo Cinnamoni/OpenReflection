@@ -219,7 +219,7 @@ extension _Workbench on _StudioState {
     try{
       if(action=='delete'){
         final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-        title:Text(tr('Delete project?')),content:Text(tr('The photo in your gallery stays unchanged.')),
+        title:Text(tr('Delete project?')),content:Text(tr(tags[id]?['star']==true?'This includes favourite projects. Saved images remain available.':'The photo in your gallery stays unchanged.')),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]));
         if(ok!=true||!mounted)return;
@@ -234,7 +234,11 @@ extension _Workbench on _StudioState {
         return;
       }
       if(action=='delete'){
-        if(await bridge.invokeMethod<bool>('removeProject',id)!=true)throw StateError('Project not removed');
+        final removed=await bridge.invokeMethod<Object>('removeProject',id);
+        if(removed!=true&&removed is! String)throw StateError('Project not removed');
+        if(removed is String&&mounted)_undoLibraryRemoval(context,[removed],()async{
+          await load();if(mounted)await refreshProjects();
+        });
         if(!mounted)return;
         setState((){projects.removeWhere((row)=>row[0]==id);tags.remove(id);});
         try{

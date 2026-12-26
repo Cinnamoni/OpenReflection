@@ -580,6 +580,20 @@ public class FlutterHome extends TransferHost {
             data.put("error",report.mean);return data;
         }
         case "libraryIndex":return library().index();
+        case "librarySummaries":{
+            org.json.JSONObject summaries=new org.json.JSONObject();
+            Projects projects=new Projects(getFilesDir());
+            for(Object row:projects.list(false)){
+                String id=(String)((List<?>)row).get(0);
+                try{
+                    org.json.JSONObject edit=new org.json.JSONObject(projects.read(id)).getJSONObject("edit");
+                    org.json.JSONObject fields=new org.json.JSONObject();
+                    for(String key:new String[]{"Profile","Color","Dither"})fields.put(key,edit.opt(key));
+                    summaries.put(id,fields);
+                }catch(java.io.IOException|org.json.JSONException ignored){/* One unreadable edit must not hide others. */}
+            }
+            return summaries.toString();
+        }
         case "libraryStorage":{
             LibraryStore store=library();
             Map<String,Object> sizes=new LinkedHashMap<>();
@@ -606,7 +620,9 @@ public class FlutterHome extends TransferHost {
             java.io.File f=item(m);
             if(!f.exists())throw new java.io.FileNotFoundException();
             java.io.File side=LibraryStore.meta(f);
-            LibraryStore.write(side,LibraryStore.read(side).put("album",(String)m.argument("album")));
+            org.json.JSONObject info=LibraryStore.read(side);
+            LibraryStore.write(side,info.put("album",(String)m.argument("album")));
+            if(info.has("date"))side.setLastModified(info.getLong("date"));
             return true;
         }
         case "libraryTrash":return library().trash(m.argument("kind"),m.argument("id"));
@@ -633,7 +649,11 @@ public class FlutterHome extends TransferHost {
             pruneProjects(projects,next);
             return true;
         }
-        case "removeProject":library().trash("project",(String)m.arguments);FileMemo.remove(getCacheDir(),(String)m.arguments);RenderDisk.clear(getCacheDir());return true;
+        case "removeProject":{
+            String token=library().trash("project",(String)m.arguments);
+            FileMemo.remove(getCacheDir(),(String)m.arguments);RenderDisk.clear(getCacheDir());
+            return token;
+        }
         case "openProject":{
             Projects projects=new Projects(getFilesDir());
             String id=(String)m.arguments;String data=projects.read(id);
@@ -791,7 +811,7 @@ public class FlutterHome extends TransferHost {
             extraInfo=LibraryStore.read(LibraryStore.meta(f)).toString();
             return showSaved(Studio.read(f));
         }
-        case "remove":library().trash((boolean)m.argument("stars")?"favorite":"sent",m.argument("name"));return true;
+        case "remove":return library().trash((boolean)m.argument("stars")?"favorite":"sent",m.argument("name"));
         case "favoriteTransfer":
             library().record(true,target(false),new org.json.JSONObject(editInfo).put("project",(String)m.arguments));return true;
         case "star":{

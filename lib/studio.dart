@@ -190,8 +190,11 @@ class _LibraryGridState extends State<LibraryGrid>{
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete'))),
         ]));
       if(confirmed!=true||!mounted)return;
-      if(await bridge.invokeMethod<bool>('remove',args(name))!=true)
-        throw StateError('Photo not removed');
+      final removed=await bridge.invokeMethod<Object>('remove',args(name));
+      if(removed!=true&&removed is! String)throw StateError('Photo not removed');
+      if(removed is String&&mounted)_undoLibraryRemoval(context,[removed],()async{
+        widget.onLibraryChanged?.call();await load();
+      });
       if(mounted){
         final previous=files,next=files?.where((photo)=>photo!=name).toList();
         if(previous!=null&&next!=null)gridAnchor.remap(scroll,displayOrder(previous),displayOrder(next));
