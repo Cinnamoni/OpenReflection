@@ -226,6 +226,8 @@ class Look {
       return IdealAutumnWashCoverage.select(pixels,p->renderColor(p,panels,paper,false));
      if(IdealMoonlitCoverage.accepts(stats))
       return IdealMoonlitCoverage.select(pixels,p->renderColor(p,panels,paper,false));
+     if(IdealPalePaperCoverage.accepts(stats))
+      return IdealPalePaperCoverage.select(pixels,p->renderColor(p,panels,paper,false));
     }
    }
    return renderColor(pixels,panels,paper,false);
