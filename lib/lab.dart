@@ -1,5 +1,51 @@
 part of 'main.dart';
 
+// The source crop and difference map share one fitted 3:4 viewport.
+// Inspection is presentation-only: preserve its source point on resize.
+class _ReportAccuracyMap extends StatefulWidget{
+  final Uint8List accuracy;
+  final Uint8List? crop;
+  final double opacity;
+  const _ReportAccuracyMap(this.accuracy,{required this.crop,required this.opacity});
+  @override State<_ReportAccuracyMap> createState()=>_ReportAccuracyMapState();
+}
+class _ReportAccuracyMapState extends State<_ReportAccuracyMap>{
+  final transform=TransformationController();
+  Size? viewportSize;
+  Rect fitted(Size size){
+    final width=math.min(size.width,size.height*.75);
+    return Rect.fromCenter(center:size.center(Offset.zero),width:width,height:width/.75);
+  }
+  void resize(Size size){
+    final previous=viewportSize;
+    viewportSize=size;
+    if(previous==null||previous==size||previous.isEmpty||size.isEmpty)return;
+    final scale=transform.value.getMaxScaleOnAxis();
+    if(scale<=1){transform.value=Matrix4.identity();return;}
+    final old=fitted(previous),next=fitted(size);
+    final focus=transform.toScene(previous.center(Offset.zero));
+    final normalized=Offset((focus.dx-old.left)/old.width,(focus.dy-old.top)/old.height);
+    final target=next.topLeft+Offset(normalized.dx*next.width,normalized.dy*next.height);
+    final shift=size.center(Offset.zero)-target*scale;
+    transform.value=Matrix4.identity()
+      ..translate(shift.dx.clamp(size.width*(1-scale),0.0),
+          shift.dy.clamp(size.height*(1-scale),0.0))
+      ..scale(scale);
+  }
+  @override void dispose(){transform.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>LayoutBuilder(builder:(_,box){
+    final size=box.biggest;
+    resize(size);
+    // Drop an old gesture's inertia when its logical viewport changes.
+    return InteractiveViewer(key:ValueKey(size),transformationController:transform,maxScale:8,
+      child:Stack(fit:StackFit.expand,children:[
+        if(widget.crop!=null)Image.memory(widget.crop!,fit:BoxFit.contain),
+        Opacity(opacity:widget.opacity,child:Image.memory(widget.accuracy,
+          fit:BoxFit.contain,filterQuality:FilterQuality.none)),
+      ]));
+  });
+}
+
 class _Lab extends StatefulWidget{
   final _Edit base;
   final Map catalog;
@@ -206,12 +252,8 @@ extension _Inspection on _StudioState{
                 title:Text(tr('Colour accuracy')),children:[
                   Text(tr('Estimated difference from the source, including your edits. Pinch to inspect.')),
                   StatefulBuilder(builder:(ctx,update)=>Column(children:[
-                    SizedBox(height:300,child:InteractiveViewer(maxScale:8,
-                      child:Stack(fit:StackFit.expand,children:[
-                        if(crop is Uint8List)Image.memory(crop,fit:BoxFit.contain),
-                        Opacity(opacity:opacity,child:Image.memory(data['accuracy'] as Uint8List,
-                          fit:BoxFit.contain,filterQuality:FilterQuality.none)),
-                      ]))),
+                    SizedBox(height:300,child:_ReportAccuracyMap(data['accuracy'] as Uint8List,
+                      crop:crop is Uint8List?crop:null,opacity:opacity)),
                     if(crop is Uint8List)Slider(value:opacity,label:'${(opacity*100).round()}%',
                       semanticFormatterCallback:(v)=>'${tr("Colour accuracy")} ${(v*100).round()}%',
                       onChanged:(v)=>update(()=>opacity=v)),
