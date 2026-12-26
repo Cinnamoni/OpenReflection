@@ -82,6 +82,24 @@ double _linesHeight(BuildContext context,String text,TextStyle style,double widt
   return value;
 }
 
+// Android keyboards in the supported languages can enter native digits
+// and minus signs. Accept their decimal value without accepting fractions,
+// grouping separators or a different radix.
+int? _parseEditorWholeNumber(String input){
+  final normalized=StringBuffer();
+  for(final cp in input.trim().runes){
+    if(cp==0x061c||cp==0x200e||cp==0x200f)continue; // bidi formatting
+    int mapped=cp;
+    for(final zero in const [0x0660,0x06f0,0x0966,0xff10]){
+      if(cp>=zero&&cp<=zero+9){mapped=0x30+cp-zero;break;}
+    }
+    if(cp==0x2212||cp==0xff0d)mapped=0x2d;
+    if(cp==0xff0b)mapped=0x2b;
+    normalized.writeCharCode(mapped);
+  }
+  return int.tryParse(normalized.toString(),radix:10);
+}
+
 extension _Precision on _StudioState {
   Future<void> exactValue(String key,{int? defaultValue})async{
     final range=sliders[key]!,current=values[key]!.round();
@@ -96,7 +114,7 @@ extension _Precision on _StudioState {
           decoration:InputDecoration(labelText:'${range.first} – ${range[1]}',helperText:'${tr("Default")} · ${defaultValue??range.last}'),
           onFieldSubmitted:(_)=>apply(),
           validator:(s){
-            final n=int.tryParse(s?.trim()??'');
+            final n=_parseEditorWholeNumber(s??'');
             if(n==null||n<range.first||n>range[1])return tr('Enter a whole number in range');
             parsed=n;return null;
           })),actions:[
