@@ -284,6 +284,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   final homeBookmarks=List.generate(3,(_)=>_HomeShelfBookmark());
   Map looksBank={};
   Map tags={};
+  final checkpoints=<_Edit>[];
   final history=<Map<String,num>>[];
   // A crop or slider gesture can end at its initial setting. Keep the
   // displaced history until the provisional edit is settled.
@@ -804,7 +805,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           reference=null;
         }
         catalog=data!;selectAppLanguage(savedAppLanguage(catalog));shelf.restore(catalog['optionShelf']);advanced=catalog['advanced']==true;
-        for(final edit in [values,...history,...future,if(referenceSettings!=null)referenceSettings!]){
+        for(final edit in [values,...history,...future,...checkpoints,if(referenceSettings!=null)referenceSettings!]){
           if(edit['Profile']!=null)edit['Profile']=availableProfile(edit['Profile'],catalog);
           if(edit['Color']!=null)edit['Color']=_colourId(edit['Color']!.toInt(),catalog['Color']);
         }
@@ -999,7 +1000,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(!mounted)return;
       project=DateTime.now().microsecondsSinceEpoch.toString();
       optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
-      inspectMode=false;inspectionZoom=1;inspectionPan=Offset.zero;original=input;reference=null;referenceSettings=null;values=edit;history.clear();
+      inspectMode=false;inspectionZoom=1;inspectionPan=Offset.zero;original=input;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
       texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
       return;
     }
@@ -1684,12 +1685,30 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(frameLight!=null)frameLight,
       ]))));
   }
+  bool framing=false;
+  Future<void> suggestCrop()async{
+    if(framing||!ready||autoLocked)return;
+    final ticket=generation,id=project;
+    bool current()=>mounted&&editing&&ready&&ticket==generation&&project==id&&tab=='Frame'&&
+      !autoLocked&&!dragging&&!finishingEditor&&!returningHome&&ModalRoute.isCurrentOf(context)==true;
+    setState(()=>framing=true);
+    try{
+      final offsets=await bridge.invokeListMethod<int>('smartFrame');
+      if(!current())return;
+      if(offsets==null||offsets.length!=2){notice(context,tr('Preview unavailable'));return;}
+      change({'fill':1,'zoom':1,'x':offsets[0],'y':offsets[1]});
+    }catch(e){if(current())error(e);}
+    finally{if(mounted)setState(()=>framing=false);}
+  }
   Widget tools(){
     const reset={'x':0,'y':0,'zoom':1};
     if(tab=='Frame')return Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
       for(final f in ['Fit','Fill'])Flexible(child:ChoiceChip(padding:EdgeInsets.zero,labelPadding:const EdgeInsets.symmetric(horizontal:6),label:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(f))),showCheckmark:false,
         selected:values['fill']==(f=='Fit'?0:1),
         onSelected:(_)=>change({...reset,'fill':f=='Fit'?0:1}))),
+      IconButton(key:const ValueKey('smart-frame'),tooltip:tr('Smart framing'),
+        icon:Icon(framing?Icons.hourglass_top:Icons.center_focus_strong),
+        onPressed:ready&&!framing?suggestCrop:null),
       IconButton(tooltip:tr('Rotate'),icon:const Icon(Icons.rotate_right_outlined),
         onPressed:()=>change({...reset,'rotation':(values['rotation']!+90)%360})),
       IconButton(tooltip:tr('Composition grid'),isSelected:showGrid,icon:const Icon(Icons.grid_3x3),

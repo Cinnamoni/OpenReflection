@@ -95,7 +95,7 @@ extension _Workbench on _StudioState {
     final id=project,epoch=original![3],key='$id/$epoch';
     // Reuse identical history fragments. Capture values before awaiting prior writes.
     final state='{"edit":${encodeEdit(values)},"past":[${history.map(encodeEdit).join(',')}],'
-        '"future":[${future.map(encodeEdit).join(',')}],"pin":${jsonEncode(referenceSettings)},"split":${jsonEncode(split)}}';
+        '"bookmarks":[${checkpoints.map(encodeEdit).join(',')}],"future":[${future.map(encodeEdit).join(',')}],"pin":${jsonEncode(referenceSettings)},"split":${jsonEncode(split)}}';
     final renderTicket=generation;
     var thumb=thumbnailGeneration==renderTicket?completedThumbnail:null;
     final token=thumbnailGeneration==renderTicket?thumbnailToken:null;
@@ -154,7 +154,7 @@ extension _Workbench on _StudioState {
   }
   // Prepare the complete working copy before mutating any editor state.
   // A failed source or edit read must never start a render/autosave.
-  Future<({List input,_Edit edit,List<_Edit> past,List<_Edit> redo,
+  Future<({List input,_Edit edit,List<_Edit> past,List<_Edit> redo,List<_Edit> bookmarks,
       _Edit? pin,Uint8List? reference,double split})> _readProjectForResume(String id)async{
     final saved=await bridge.invokeMethod<String>('openProject',id);
     if(saved==null||saved.isEmpty)throw StateError('Missing saved project');
@@ -176,7 +176,7 @@ extension _Workbench on _StudioState {
         if(result!=null&&result.isNotEmpty)proof=result;
       }catch(_){/* The saved edit remains usable without the optional A/B preview. */}
     }
-    return (input:input,edit:edit,past:past,redo:redo,pin:pin,reference:proof,split:divider);
+    return (input:input,edit:edit,past:past,redo:redo,bookmarks:snapshots(state['bookmarks']).take(12).toList(),pin:pin,reference:proof,split:divider);
   }
   Future<void> resumeProject(String id)async{
     if(picking)return;
@@ -187,7 +187,7 @@ extension _Workbench on _StudioState {
         return;
       }
       while(mounted){
-        ({List input,_Edit edit,List<_Edit> past,List<_Edit> redo,
+        ({List input,_Edit edit,List<_Edit> past,List<_Edit> redo,List<_Edit> bookmarks,
           _Edit? pin,Uint8List? reference,double split}) loaded;
         try{loaded=await _readProjectForResume(id);}
         catch(_){
@@ -204,6 +204,7 @@ extension _Workbench on _StudioState {
         }
         if(!mounted)return;
         optionCache.clear();resetInspection();original=loaded.input;project=id;values=loaded.edit;
+        checkpoints..clear()..addAll(loaded.bookmarks);
         history..clear()..addAll(loaded.past);
         future..clear()..addAll(loaded.redo);
         reference=loaded.reference;referenceSettings=loaded.pin;ideas=[];miniatures.clear();
@@ -308,7 +309,7 @@ extension _Workbench on _StudioState {
     // after navigating home. The source and current edit were saved first.
     invalidate();
     projectSaveTimer?.cancel();
-    setState((){project='';values={};history.clear();future.clear();reference=null;referenceSettings=null;
+    setState((){project='';values={};checkpoints.clear();history.clear();future.clear();reference=null;referenceSettings=null;
       original=null;texture=null;proof=null;ideas=[];miniatures.clear();optionCache.clear();editing=false;homeShelf=0;
       completedThumbnail=null;savedProjectThumbnail=null;savedProjectKey=null;savedProjectState=null;
       thumbnailGeneration=-1;thumbnailToken=null;
@@ -705,17 +706,42 @@ extension _EditingTools on _StudioState {
     bool isCurrent()=>mounted&&ticket==generation&&visit==historyVisit&&!autoLocked;
     final all=[...history,{...values},...future.reversed];
     final current=history.length;
+    final stages=all.length;
+    final detached=checkpoints.where((saved)=>!all.any((edit)=>mapEquals(edit,saved))).toList();
+    int bookmark(_Edit edit)=>checkpoints.indexWhere((saved)=>mapEquals(saved,edit));
     final labels=[for(int i=0;i<all.length;i++)'${i+1} · ${i==0?tr("Start"):describeStage(all[i-1],all[i])}'];
+    for(final edit in detached){
+      all.add(edit);
+      labels.add('${tr("Bookmark")} ${bookmark(edit)+1} · ${describeStage(values,edit)}');
+    }
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,useSafeArea:true,
-      showDragHandle:true,builder:(_)=>_OptionBrowser(tr('History'),labels,current,(i)=>all[i]));
-    if(choice==null||choice==current||!isCurrent())return;
+      showDragHandle:true,builder:(_)=>_OptionBrowser(tr('History'),labels,current,(i)=>all[i],
+        marked:{for(int i=0;i<all.length;i++)if(bookmark(all[i])>=0)i}));
+    if(choice==null||choice<0||!isCurrent())return;
+    final marked=bookmark(all[choice]);
     final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,builder:(ctx)=>
-      SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      SafeArea(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        if(choice!=current)...[
         rowTile(Icons.history_outlined,tr('Restore'),()=>Navigator.pop(ctx,'restore')),
         rowTile(Icons.compare_outlined,tr('Compare with current'),()=>Navigator.pop(ctx,'compare')),
+        ],
         rowTile(Icons.content_copy_outlined,tr('Branch into new project'),()=>Navigator.pop(ctx,'branch')),
-      ])));
+        rowTile(marked<0?Icons.bookmark_add_outlined:Icons.bookmark_remove_outlined,
+          tr(marked<0?'Bookmark':'Remove bookmark'),()=>Navigator.pop(ctx,'bookmark')),
+      ]))));
     if(!isCurrent()||action==null)return;
+    if(action=='bookmark'){
+      if(marked<0&&checkpoints.length>=12){
+        notice(context,tr('Remove a bookmark first. Limit: 12 per project.'));
+        return;
+      }
+      if(marked<0){checkpoints.add({...all[choice]});}else{checkpoints.removeAt(marked);}
+      if(!await saveProject(flush:true)&&isCurrent()){
+        if(marked<0){checkpoints.removeLast();}else{checkpoints.insert(marked,all[choice]);}
+        notice(context,tr('Could not save project. Please try again.'));
+      }
+      return;
+    }
     if(action=='compare'){
       final id=project;
       bool canCompare()=>isCurrent()&&editing&&ready&&id==project&&ModalRoute.isCurrentOf(context)==true;
@@ -740,8 +766,11 @@ extension _EditingTools on _StudioState {
       if(!canCompare()||result!=0)return;
     }
     void restore(){
+      if(choice>=stages){
+        remember();values={...all[choice]};render();return;
+      }
       history..clear()..addAll(all.take(choice));
-      future..clear()..addAll(all.skip(choice+1).toList().reversed);
+      future..clear()..addAll(all.take(stages).skip(choice+1).toList().reversed);
       values={...all[choice]};render();
     }
     if(action=='branch'){

@@ -199,6 +199,20 @@ extension _Inspection on _StudioState{
         builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(tr('Rendering diagnostics'),style:Theme.of(context).textTheme.titleLarge),
+            if(data['accuracy'] is Uint8List&&data['bands'] is List)
+              ExpansionTile(key:const ValueKey('colour-accuracy'),tilePadding:EdgeInsets.zero,
+                title:Text(tr('Colour accuracy')),children:[
+                  Text(tr('Estimated difference from the source, including your edits. Pinch to inspect.')),
+                  SizedBox(height:300,child:InteractiveViewer(maxScale:8,child:Image.memory(
+                    data['accuracy'] as Uint8List,filterQuality:FilterQuality.none))),
+                  for(int i=0;i<4;i++)Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[
+                    Icon(Icons.square,color:const [Color(0xff23855e),Color(0xffe9c43a),Color(0xffed832e),Color(0xffc42e46)][i]),
+                    const SizedBox(width:8),
+                    Expanded(child:Text(tr(['Close','Moderate','Large','Very large'][i]))),
+                    Text('${(data["bands"][i]/1200).toStringAsFixed(1)}%'),
+                  ])),
+                  Text('OKLab · 4×4 · 0.04 / 0.08 / 0.16',style:Theme.of(context).textTheme.bodySmall),
+                ]),
             Center(child:Image.memory(image,height:250,filterQuality:FilterQuality.none)),
             Text(trFormat('Source crop · Pink outside gamut {percent}',{'percent':percent(data['outside'])})),
             Text(trFormat('Blue near black {black} · Yellow near white {white}',{'black':percent(data['black']),'white':percent(data['white'])})),

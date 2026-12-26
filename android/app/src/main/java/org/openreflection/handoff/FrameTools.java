@@ -17,6 +17,10 @@ final class FrameTools {
   return from;
  }
  // Score local contrast, colour and warm areas, then find a high-scoring crop window.
+ static int cropOffset(float focus,float size,int viewport,int mat){
+  int limit=Math.max(0,(int)Math.floor((size-viewport+2*mat)/2));
+  return Math.max(-limit,Math.min(limit,Math.round((.5f-focus)*size)));
+ }
  static float focus(int[] p,int w,int h,float visible,boolean horizontal){
   int n=horizontal?w:h;
   int win=Math.max(1,Math.min(n,Math.round(visible*n)));

@@ -568,8 +568,29 @@ public class FlutterHome extends TransferHost {
             }
             store.tags(after);return true;
         }
+        case "smartFrame":{
+            Bitmap input=source;
+            if(input==null||lastLook==null||ready!=revision)return null;
+            Main.State v=lastLook.copy();
+            v.align(input,true);
+            Bitmap small=Bitmap.createBitmap(120,160,Bitmap.Config.ARGB_8888);
+            int[] pixels=new int[120*160];
+            try{
+                Canvas canvas=new Canvas(small);
+                canvas.drawColor(Color.WHITE);
+                canvas.translate(60,80);
+                canvas.scale((v.flip?-120f:120f)/v.width(input),160f/v.height(input));
+                canvas.rotate(v.rot);
+                canvas.drawBitmap(input,-input.getWidth()/2f,-input.getHeight()/2f,new Paint(Paint.FILTER_BITMAP_FLAG));
+                small.getPixels(pixels,0,120,0,0,120,160);
+            }finally{small.recycle();}
+            float w=v.width(input)*v.scale,h=v.height(input)*v.scale;
+            float x=FrameTools.focus(pixels,120,160,(1200-2*v.mat)/w,true);
+            float y=FrameTools.focus(pixels,120,160,(1600-2*v.mat)/h,false);
+            return Arrays.asList(FrameTools.cropOffset(x,w,1200,v.mat),FrameTools.cropOffset(y,h,1600,v.mat));
+        }
         case "renderReport":{
-            RenderReport report=new RenderReport(resized(),target(false));
+            RenderReport report=new RenderReport(resized(),target(false),paper());
             Bitmap heat=Bitmap.createBitmap(report.heat,300,400,Bitmap.Config.ARGB_8888);
             ByteArrayOutputStream png=new ByteArrayOutputStream();
             heat.compress(Bitmap.CompressFormat.PNG,100,png);heat.recycle();
@@ -577,7 +598,10 @@ public class FlutterHome extends TransferHost {
             data.put("image",png.toByteArray());data.put("counts",report.counts);
             data.put("outside",report.outside);data.put("black",report.clippedBlack);
             data.put("white",report.clippedWhite);data.put("changes",report.changes);
-            data.put("error",report.mean);return data;
+            data.put("error",report.mean);
+            data.put("accuracy",savedProofPng(report.accuracy,300,400));
+            data.put("bands",report.bands);
+            return data;
         }
         case "libraryIndex":return library().index();
         case "librarySummaries":{

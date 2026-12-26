@@ -141,7 +141,8 @@ class _OptionBrowser extends StatefulWidget {
   final bool allowAudition;
   final VoidCallback? onInspectedSelection;
   final String? derivativeBase;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.onInspectedSelection,this.derivativeBase});
+  final Set<int>? marked;
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.marked,this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.onInspectedSelection,this.derivativeBase});
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
@@ -150,7 +151,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   String note(int id)=>optionDescription(widget.category,widget.names[id],derivativeBase:widget.derivativeBase);
   String query='';
   static final _viewPreferences=<String,int>{};
-  late int view=_viewPreferences[widget.category]??
+  late int view=widget.marked!=null?0:_viewPreferences[widget.category]??
     (const ['Profile','Color','Dither'].contains(widget.category)?0:1);
   bool get listTiles=>view==0;
   bool get compactTiles=>view==2;
@@ -337,7 +338,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         if(looks)TextButton.icon(onPressed:()=>Navigator.pop(context,-1),
           icon:const Icon(Icons.add_circle_outline),label:Text(tr('Save current look'))),
         if(!compact&&list.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),
-          child:Align(alignment:Alignment.centerLeft,child:Text(tr('Tap to apply · Hold to enlarge'),
+          child:Align(alignment:Alignment.centerLeft,child:Text(tr(widget.marked!=null?'Tap a version for actions · Hold to enlarge':'Tap to apply · Hold to enlarge'),
             style:Theme.of(context).textTheme.bodySmall))),
         // Keep the same field element when keyboard insets hide the header and
         // collections. Otherwise Flutter may dispose its focused EditableText.
@@ -428,6 +429,9 @@ class _OptionTileState extends State<_OptionTile>{
               if(note.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),
                 child:Text(note,style:_cardDetail.copyWith(color:_secondaryText))),
             ])),
+            if(sheet.widget.marked!=null)Icon(
+              sheet.widget.marked!.contains(id)?Icons.bookmark: selected?Icons.radio_button_checked:Icons.radio_button_unchecked,
+              color:_accentInk,semanticLabel:sheet.widget.marked!.contains(id)?tr('Bookmark'):null),
             if(sheet.personal)IconButton(tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
               onPressed:(){if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();sheet.toggle(id);},
               icon:Icon(sheet.starred(id)?Icons.favorite:Icons.favorite_border,color:_accentInk)),
