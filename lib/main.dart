@@ -238,6 +238,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool changingLanguage=false;
   bool startupFailed=false;
   Timer? ideaTimer;
+  // Background suggestions are optional. A native cancellation may fail
+  // while Android changes activity state; the foreground operation must
+  // still continue and stale suggestions are already generation-checked.
+  void cancelIdeas(){
+    ideaTimer?.cancel();
+    unawaited(bridge.invokeMethod<void>('cancelIdeas').catchError((Object _){}));
+  }
   bool foreground=true;
   bool get canSuggest=>mounted&&foreground&&editing&&ready&&!analysing&&!dragging;
   void scheduleIdeas(){
@@ -322,8 +329,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Future<void> smartAuto()async{
     if(!ready||savingAutoPreferences||openingAutoResults||!editing||ModalRoute.isCurrentOf(context)!=true)return;
     final ticket=generation;
-    ideaTimer?.cancel();
-    unawaited(bridge.invokeMethod<void>('cancelIdeas'));
+    cancelIdeas();
     final run=++autoRun;
     final fast=autoSpeed=='Fast',balanced=autoSpeed=='Balanced';
     final limited=fast||balanced&&(economy||draftCost>95);
@@ -732,7 +738,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       unawaited(refreshBudget());scheduleIdeas();unawaited(checkAutomaticUpdates());
       presentAutoWhenReady();
     }else{
-      ideaTimer?.cancel();bridge.invokeMethod<void>('cancelIdeas');
+      cancelIdeas();
       // 'inactive' can be a transient initial focus change on Android. A
       // genuinely hidden/paused task skips the intro permanently on return.
       if(launching&&(state==AppLifecycleState.hidden||state==AppLifecycleState.paused||
@@ -926,8 +932,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Future<void> refreshDisplay()async{
     final ticket=++generation;
     timer?.cancel();
-    ideaTimer?.cancel();
-    unawaited(bridge.invokeMethod<void>('cancelIdeas'));
+    cancelIdeas();
     pendingWidth=null;
     savedSnapshot=null;
     setState((){busy=true;failed=false;displayRefreshActive=true;});
