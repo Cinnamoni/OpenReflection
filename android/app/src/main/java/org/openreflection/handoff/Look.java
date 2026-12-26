@@ -211,24 +211,26 @@ class Look {
    // Apply once to the prepared RGB raster, before any internal trial or
    // pigment selection. Never soften the packed six-ink result.
    if(idealSofteningActive(panels))IdealSoftening.apply(pixels,idealSoftening);
-   return renderIdealTrials(pixels,panels,paper,true,true,true,true,true);
+   return renderIdealTrials(pixels,panels,paper,true,true,true,true,true,true);
   }
-  private byte[] renderIdealTrials(int[] pixels,Panel[] panels,int[] paper,boolean lavender,boolean silverIce,boolean festiveTeal,boolean darkViolet,boolean paperField){
+  private byte[] renderIdealTrials(int[] pixels,Panel[] panels,int[] paper,boolean lavender,boolean silverIce,boolean festiveTeal,boolean darkViolet,boolean paperField,boolean goldWash){
    if(!pc&&!auto&&mode==SkipperHybrid.BALANCED&&calibration==SpectraLooks.slot(Skipper.IDEAL)
        &&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
     Panel map=renderingTable(panels);int w=FrameTools.width(pixels);
     if(map!=null&&map.spectraCoordinates()){
      IdealSamples stats=IdealSamples.read(pixels,w,pixels.length/w);
+     if(goldWash&&IdealGoldWashCoverage.accepts(stats))
+      return IdealGoldWashCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,lavender,silverIce,festiveTeal,darkViolet,paperField,false));
      if(paperField&&IdealPaperFieldCoverage.accepts(stats))
-      return IdealPaperFieldCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,lavender,silverIce,festiveTeal,darkViolet,false));
+      return IdealPaperFieldCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,lavender,silverIce,festiveTeal,darkViolet,false,false));
      if(darkViolet&&IdealDarkVioletCoverage.accepts(stats))
-      return IdealDarkVioletCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,lavender,silverIce,festiveTeal,false,false));
+      return IdealDarkVioletCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,lavender,silverIce,festiveTeal,false,false,false));
      if(festiveTeal&&IdealFestiveTealCoverage.accepts(stats))
-      return IdealFestiveTealCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,lavender,silverIce,false,false,false));
+      return IdealFestiveTealCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,lavender,silverIce,false,false,false,false));
      if(silverIce&&IdealSilverIceCoverage.accepts(stats))
-      return IdealSilverIceCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,lavender,false,false,false,false));
+      return IdealSilverIceCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,lavender,false,false,false,false,false));
      if(lavender&&IdealLavenderCoverage.accepts(stats))
-      return IdealLavenderCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,false,false,false,false,false));
+      return IdealLavenderCoverage.select(pixels,p->renderIdealTrials(p,panels,paper,false,false,false,false,false,false));
      if(IdealVioletCoverage.accepts(stats))
       return IdealVioletCoverage.select(pixels,p->renderColor(p,panels,paper,false));
      if(IdealDaylightCoverage.accepts(stats))
