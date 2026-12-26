@@ -1685,20 +1685,20 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(frameLight!=null)frameLight,
       ]))));
   }
-  bool framing=false;
+  bool cropPending=false;
   Future<void> suggestCrop()async{
-    if(framing||!ready||autoLocked)return;
+    if(cropPending||!ready||autoLocked)return;
     final ticket=generation,id=project;
     bool current()=>mounted&&editing&&ready&&ticket==generation&&project==id&&tab=='Frame'&&
       !autoLocked&&!dragging&&!finishingEditor&&!returningHome&&ModalRoute.isCurrentOf(context)==true;
-    setState(()=>framing=true);
+    setState(()=>cropPending=true);
     try{
       final offsets=await bridge.invokeListMethod<int>('smartFrame');
       if(!current())return;
       if(offsets==null||offsets.length!=2){notice(context,tr('Preview unavailable'));return;}
       change({'fill':1,'zoom':1,'x':offsets[0],'y':offsets[1]});
     }catch(e){if(current())error(e);}
-    finally{if(mounted)setState(()=>framing=false);}
+    finally{if(mounted)setState(()=>cropPending=false);}
   }
   Widget tools(){
     const reset={'x':0,'y':0,'zoom':1};
@@ -1707,8 +1707,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         selected:values['fill']==(f=='Fit'?0:1),
         onSelected:(_)=>change({...reset,'fill':f=='Fit'?0:1}))),
       IconButton(key:const ValueKey('smart-frame'),tooltip:tr('Smart framing'),
-        icon:Icon(framing?Icons.hourglass_top:Icons.center_focus_strong),
-        onPressed:ready&&!framing?suggestCrop:null),
+        icon:Icon(cropPending?Icons.hourglass_top:Icons.center_focus_strong),
+        onPressed:ready&&!cropPending?suggestCrop:null),
       IconButton(tooltip:tr('Rotate'),icon:const Icon(Icons.rotate_right_outlined),
         onPressed:()=>change({...reset,'rotation':(values['rotation']!+90)%360})),
       IconButton(tooltip:tr('Composition grid'),isSelected:showGrid,icon:const Icon(Icons.grid_3x3),

@@ -581,7 +581,8 @@ public class FlutterHome extends TransferHost {
                 canvas.translate(60,80);
                 canvas.scale((v.flip?-120f:120f)/v.width(input),160f/v.height(input));
                 canvas.rotate(v.rot);
-                canvas.drawBitmap(input,-input.getWidth()/2f,-input.getHeight()/2f,new Paint(Paint.FILTER_BITMAP_FLAG));
+                canvas.drawBitmap(input,null,new RectF(-input.getWidth()/2f,-input.getHeight()/2f,
+                    input.getWidth()/2f,input.getHeight()/2f),new Paint(Paint.FILTER_BITMAP_FLAG));
                 small.getPixels(pixels,0,120,0,0,120,160);
             }finally{small.recycle();}
             float w=v.width(input)*v.scale,h=v.height(input)*v.scale;
@@ -600,6 +601,7 @@ public class FlutterHome extends TransferHost {
             data.put("white",report.clippedWhite);data.put("changes",report.changes);
             data.put("error",report.mean);
             data.put("accuracy",savedProofPng(report.accuracy,300,400));
+            data.put("crop",savedProofPng(report.crop,300,400));
             data.put("bands",report.bands);
             return data;
         }

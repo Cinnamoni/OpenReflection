@@ -194,6 +194,8 @@ extension _Inspection on _StudioState{
         notice(context,tr('Preview unavailable'));return;
       }
       String percent(num n)=>'${(n/19200).toStringAsFixed(1)}%';
+      final crop=data['crop'];
+      double opacity=crop is Uint8List ? .7 : 1.0;
       const names=['Black','White','Yellow','Red','Blue','Green'];
       await showModalBottomSheet<void>(context:context,showDragHandle:true,useSafeArea:true,isScrollControlled:true,
         builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(
@@ -203,8 +205,17 @@ extension _Inspection on _StudioState{
               ExpansionTile(key:const ValueKey('colour-accuracy'),tilePadding:EdgeInsets.zero,
                 title:Text(tr('Colour accuracy')),children:[
                   Text(tr('Estimated difference from the source, including your edits. Pinch to inspect.')),
-                  SizedBox(height:300,child:InteractiveViewer(maxScale:8,child:Image.memory(
-                    data['accuracy'] as Uint8List,filterQuality:FilterQuality.none))),
+                  StatefulBuilder(builder:(ctx,update)=>Column(children:[
+                    SizedBox(height:300,child:InteractiveViewer(maxScale:8,
+                      child:Stack(fit:StackFit.expand,children:[
+                        if(crop is Uint8List)Image.memory(crop,fit:BoxFit.contain),
+                        Opacity(opacity:opacity,child:Image.memory(data['accuracy'] as Uint8List,
+                          fit:BoxFit.contain,filterQuality:FilterQuality.none)),
+                      ]))),
+                    if(crop is Uint8List)Slider(value:opacity,label:'${(opacity*100).round()}%',
+                      semanticFormatterCallback:(v)=>'${tr("Colour accuracy")} ${(v*100).round()}%',
+                      onChanged:(v)=>update(()=>opacity=v)),
+                  ])),
                   for(int i=0;i<4;i++)Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[
                     Icon(Icons.square,color:const [Color(0xff23855e),Color(0xffe9c43a),Color(0xffed832e),Color(0xffc42e46)][i]),
                     const SizedBox(width:8),

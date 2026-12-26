@@ -6,7 +6,7 @@ final class RenderReport {
     final int[] heat=new int[300*400],counts=new int[6];
     int clippedBlack,clippedWhite,outside,changes;
     double mean;
-    final int[] accuracy=new int[300*400],bands=new int[4];
+    final int[] accuracy=new int[300*400],crop=new int[300*400],bands=new int[4];
     static final int[] colors={0xff23855e,0xffe9c43a,0xffed832e,0xffc42e46};
     static int band(double error){return error<.04?0:error<.08?1:error<.16?2:3;}
     RenderReport(int[] src,byte[] packed){this(src,packed,Photo.palette);}
@@ -34,6 +34,7 @@ final class RenderReport {
             mean+=Math.sqrt(Perceptual.distance(sourceLab,Colour.lab(z)));
             int prediction=Ultra.rgb(pr/16,pg/16,pb/16);
             int index=band(Math.sqrt(Perceptual.distance(sourceLab,Colour.lab(prediction))));
+            crop[y/4*300+x/4]=a;
             bands[index]++;
             accuracy[y/4*300+x/4]=colors[index];
             int v=Quality.luma(z)/2;

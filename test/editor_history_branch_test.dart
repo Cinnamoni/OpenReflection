@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -42,6 +43,7 @@ void main(){
         case 'draft':
           return {'texture':300,'width':300,'resize':'cached','prepared':true,
             'processing':10,'display':1};
+        case 'smartFrame':return [-30,0];
         case 'smartImage':return [];
       }
       return null;
@@ -101,6 +103,17 @@ void main(){
     await tester.pump(const Duration(milliseconds:500));
     await tester.pumpAndSettle();
     expect(saves.last['id'],branchId);
+    await tap(find.byKey(const ValueKey('smart-frame')));
+    expect(last['fill'],1);
+    expect(last['x'],-30);
+    await tap(find.byTooltip('Tools'));
+    await tap(find.text('History'));
+    await tap(find.text('1 · Start'));
+    await tap(find.text('Bookmark'));
+    expect(jsonDecode(saves.last['state'] as String)['bookmarks'].length,1);
+    expect(last['x'],-30);
+    await tap(find.byTooltip('Undo'));
+    expect(last['fill'],0);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

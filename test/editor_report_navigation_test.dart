@@ -16,7 +16,7 @@ void main(){
     addTearDown(tester.view.resetDevicePixelRatio);
     final png=onePixelPng();
     final pending=Completer<Map?>();
-    final report={'image':png,'counts':[320000,320000,320000,320000,320000,320000],
+    final report={'image':png,'accuracy':png,'crop':png,'bands':[60000,30000,18000,12000],'counts':[320000,320000,320000,320000,320000,320000],
       'outside':10000,'black':100,'white':100,'changes':20000,'error':.123};
     int reports=0;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
@@ -84,6 +84,9 @@ void main(){
     await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
     await tool('Report');expect(reports,3);
     expect(find.textContaining('Mean weighted OKLab error'),findsOneWidget);
+    await tap(find.text('Colour accuracy'));
+    expect(find.text('Very large'),findsOneWidget);
+    expect(find.text('50.0%'),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
