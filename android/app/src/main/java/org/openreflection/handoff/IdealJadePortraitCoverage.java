@@ -23,6 +23,10 @@ final class IdealJadePortraitCoverage{
   return render(p,greenScale,redScale,whiteBoost,sat,darkSat,darkGreenScale,hard,false);
  }
  static byte[] render(int[]p,float greenScale,float redScale,float whiteBoost,float sat,float darkSat,float darkGreenScale,float hard,boolean warmGold){
+  return render(p,greenScale,redScale,whiteBoost,sat,darkSat,darkGreenScale,hard,warmGold,false);
+ }
+ static byte[] renderFestiveTeal(int[]p){return render(p,.4f,.3f,.25f,.9f,.8f,.2f,.35f,false,true);}
+ private static byte[] render(int[]p,float greenScale,float redScale,float whiteBoost,float sat,float darkSat,float darkGreenScale,float hard,boolean warmGold,boolean festiveTeal){
  int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*6],next=new float[row.length],err=new float[6],direct=new float[6],dark=new float[6];
  int[]keys=new int[16384];boolean[]valid=new boolean[keys.length];float[]memo=new float[keys.length*6];int[]co={1,0,2,-1,1,1,0,1,1};
  for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
@@ -36,7 +40,9 @@ final class IdealJadePortraitCoverage{
   float neutralMask=ramp((24-Cartoon.spread(r,g,b))/13f)*ramp((l-95)/20f)*ramp((245-l)/15f);
   // In warm gold/skin scenes, remove false green from neutral and dark
   // material without suppressing real cyan in the surrounding fabric.
-  float m=warmGold?memo[off+5]*Math.max(Math.max(shade*.93f,blueMask*.5f*ramp((b-g-12)/20f)),neutralMask*.9f)
+  float teal=festiveTeal?ramp((g-r-14)/25f)*ramp((b-r-10)/20f)*ramp((g-b+12)/18f):0f;
+  float m=festiveTeal?memo[off+5]*Math.max(Math.max(shade*.7f*(1-teal),blueMask*.5f*ramp((b-g-12)/20f)),neutralMask*.85f)
+     :warmGold?memo[off+5]*Math.max(Math.max(shade*.93f,blueMask*.5f*ramp((b-g-12)/20f)),neutralMask*.9f)
      :memo[off+5]*greenScale*Math.max(Math.max(shade*.65f,blueMask),neutralMask);
   memo[off+5]-=m;
   // Preserve brightness when substituting a neutral anchor in a nearly neutral source.
@@ -51,11 +57,28 @@ final class IdealJadePortraitCoverage{
   float redMask=ramp((b-r+4)/8f)*ramp((g-r+4)/8f)*ramp((110-l)/8f);
   if(l<108&&b>=r-3&&g>=r-5)redMask+=hard*(1-redMask);m=memo[off+3]*Math.max(shade*redScale,redMask*.98f);memo[off+3]-=m;memo[off]+=m;
   m=memo[off+2]*Math.max(shade,Math.max(blueMask,neutralMask));memo[off+2]-=m;memo[off]+=m*.3f;memo[off+4]+=m*.7f;
+  if(festiveTeal){
+   // Match saturated teal to the physical green/blue edge. Blend the
+   // nearest RGB ratio with the hue-ray ratio; keep neutral anchors for
+   // darker/lighter teal instead of inserting high-contrast white dots.
+   float f=teal*ramp((l-55)/25f)*ramp((165-l)/35f);
+   if(f>0){
+    float ratio=(b-g)/(float)Math.min(-1,r-g);
+    float qHue=IdealDaylightCoverage.clip((40-48*ratio)/(80-24*ratio));
+    float qRgb=IdealDaylightCoverage.clip(((g-112)*-24f+(b-72)*56f)/(24f*24f+56f*56f));
+    float q=qRgb+.25f*(qHue-qRgb),ym=IdealMixedInk.Y[5]*(1-q)+IdealMixedInk.Y[4]*q;
+    float white=IdealDaylightCoverage.clip((l-ym)/(IdealMixedInk.Y[1]-ym))*.5f*ramp((l-115)/25f);
+    float black=IdealDaylightCoverage.clip((ym-l)/(ym-IdealMixedInk.Y[0]));
+    float mass=Math.max(0,1-white-black);
+    for(int j=0;j<6;j++)memo[off+j]*=1-f;
+    memo[off]+=f*black;memo[off+1]+=f*white;memo[off+4]+=f*mass*q;memo[off+5]+=f*mass*(1-q);
+   }
+  }
   m=memo[off]*whiteBoost*ramp((l-175)/55f);memo[off]-=m;memo[off+1]+=m;
  }
  float ex=0;for(int j=0;j<6;j++){float f=memo[off+j],res=row[z+j];if(f<=.00001f){ex+=res;res=0;}err[j]=f+res;}
  int anchor=memo[off+1]>memo[off]?1:0;err[anchor]+=ex;int pick=anchor;float best=-Float.MAX_VALUE;
- for(int j=0;j<6;j++){if(memo[off+j]<=.00001f&&j!=anchor)continue;float score=err[j]+.045f*IdealMintGrain.blueNoiseThreshold(x+13*j,y+29*j);if(score>best){best=score;pick=j;}}
+ for(int j=0;j<6;j++){if(memo[off+j]<=.00001f&&j!=anchor)continue;float score=err[j]+(festiveTeal?.025f:.045f)*IdealMintGrain.blueNoiseThreshold(x+13*j,y+29*j);if(score>best){best=score;pick=j;}}
  err[pick]-=1;
  for(int j=0;j<co.length;j+=3){int dx=dir*co[j],dy=co[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float f=co[j+2]/4f;float[]d=dy==0?row:next;for(int k2=0;k2<6;k2++)d[z+dx*6+k2]+=err[k2]*f;}
  raw[i/2]|=(byte)(Photo.codes[pick]<<((i&1)==0?4:0));
