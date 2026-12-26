@@ -148,7 +148,7 @@ class _HelpStepRow extends StatelessWidget{
 const _exampleSteps = <String,List<int>>{
   'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1], 'transfer':[1,2,3,4],
   'auto':[0,1,4], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2,4],
-  'adjust':[0,1,2], 'compare':[0,2,3], 'pro':[0,1,3], 'patterns':[0,1,3],
+  'adjust':[0,1,2,3], 'compare':[0,2,3], 'pro':[0,1,3], 'patterns':[0,1,3],
   'local':[1,2], 'lab':[0,1,2], 'projects':[0,1,3], 'saved':[0,0,1,5],
   'looks':[0,0,1], 'collage':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2],
   'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1],
@@ -457,6 +457,54 @@ class _HelpArt extends CustomPainter{
       case 'gallery':case 'collage':
         gallery(c,bounds,collage:kind=='collage');break;
       case 'solid':case 'ordered':case 'diffused':dots(c,bounds);break;
+      case 'precision-number':
+        // A slider's number opens a whole-number keypad. Draw the number
+        // and keys as simple graphical digits, independent of locale fonts.
+        plate(c,bounds);
+        final r=bounds.deflate(8),top=r.top;
+        final value=Rect.fromCenter(center:Offset(r.right-22,top+13),width:43,height:22);
+        c.drawRRect(rounded(value,10),fill(colors.primaryContainer));
+        c.drawRRect(rounded(value,10),line(colors.primary));
+        final sliderY=top+35;
+        c.drawLine(Offset(r.left+5,sliderY),Offset(r.right-5,sliderY),line(colors.outlineVariant,3));
+        final knob=Offset(r.left+r.width*.36,sliderY);
+        c.drawCircle(knob,5,fill(colors.primary));
+        // Small seven-segment numerals keep the diagram legible even when
+        // a test or device lacks a particular font.
+        const segments=[0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f];
+        void digit(int n,Offset at,double scale,Color ink){
+          const lines=[
+            [Offset(0,0),Offset(4,0)],[Offset(4,0),Offset(4,5)],
+            [Offset(4,5),Offset(4,10)],[Offset(0,10),Offset(4,10)],
+            [Offset(0,5),Offset(0,10)],[Offset(0,0),Offset(0,5)],
+            [Offset(0,5),Offset(4,5)],
+          ];
+          for(int s=0;s<7;s++)if((segments[n]&(1<<s))!=0){
+            c.drawLine(at+lines[s][0]*scale,at+lines[s][1]*scale,line(ink,math.max(1.0,scale)));
+          }
+        }
+        final number=value.center;
+        c.drawLine(number+const Offset(-13,0),number+const Offset(-7,0),line(colors.onPrimaryContainer,1.6));
+        digit(1,number+const Offset(-4,-6),1.2,colors.onPrimaryContainer);
+        digit(2,number+const Offset(4,-6),1.2,colors.onPrimaryContainer);
+        final arrow=Offset(r.center.dx,sliderY+12);
+        c.drawLine(arrow,arrow+const Offset(0,9),line(colors.primary,1.5));
+        c.drawPath(Path()..moveTo(arrow.dx-4,arrow.dy+5)..lineTo(arrow.dx,arrow.dy+9)
+          ..lineTo(arrow.dx+4,arrow.dy+5),line(colors.primary,1.5));
+        final pad=Rect.fromLTRB(r.left+8,sliderY+25,r.right-8,r.bottom);
+        final kw=(pad.width-6)/3,kh=(pad.height-9)/4;
+        for(int i=0;i<12;i++){
+          final key=Rect.fromLTWH(pad.left+(i%3)*(kw+3),pad.top+(i~/3)*(kh+3),kw,kh);
+          final confirm=i==11;
+          c.drawRRect(rounded(key,4),fill(confirm?colors.primary:colors.surface));
+          c.drawRRect(rounded(key,4),line(colors.outlineVariant));
+          final p=key.center;
+          if(i<9||i==10){digit(i==10?0:i+1,p-const Offset(2,5),1,colors.onSurface);}
+          else if(i==9){c.drawLine(p-const Offset(4,0),p+const Offset(4,0),line(colors.onSurface,1.5));}
+          else{c.drawPath(Path()..moveTo(p.dx-4,p.dy)..lineTo(p.dx-1,p.dy+3)
+            ..lineTo(p.dx+4,p.dy-3),line(colors.onPrimary,1.7));}
+        }
+        break;
       case 'auto-analysis':
         // One picture stays visible while the editor is locked for analysis.
         final r=portrait(size,fraction:.85);
