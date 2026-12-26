@@ -225,13 +225,17 @@ extension _AutoUI on _StudioState {
     learnAuto?personalAutoScore(base,metrics,autoBias):base;
 
   Future<void> learnSelection(_AutoResults results,int choice)async{
-    if(!learnAuto)return;
+    if(!learnAuto||savingAutoPreferences)return;
     final before=results.criteria[results.selected],after=results.criteria[choice];
     if(before.length!=6||after.length!=6)return;
     final next=updatedAutoBias(autoBias,before,after);
+    // The recipe applies immediately, but another analysis/refinement must
+    // not mix old and newly acknowledged scoring weights in one ranking.
+    setState(()=>savingAutoPreferences=true);
     try{
-      if(await bridge.invokeMethod<bool>('learnAuto',{'weights':next})==true&&mounted)setState(()=>autoBias=next);
+      if(await bridge.invokeMethod<bool>('learnAuto',{'weights':next})==true&&mounted)autoBias=next;
     }catch(_){/* A preference write must never block editing. */}
+    finally{if(mounted)setState(()=>savingAutoPreferences=false);}
   }
 
   Future<void> configureAuto()async{
@@ -344,7 +348,7 @@ extension _AutoUI on _StudioState {
     final profile=_recipeTitle(results.labels[i]);
     final animate=motion.animate&&!highContrast;
     final compact=MediaQuery.sizeOf(context).width<350||MediaQuery.textScalerOf(context).scale(16)>22;
-    final canCompare=ready&&!openingAutoResults;
+    final canCompare=ready&&!openingAutoResults&&!savingAutoPreferences;
     // The final scoring label is replaced by a real render instruction.
     // Keep its text and controls readable; animate only the result surface.
     Widget card(double amount,Widget? child)=>Material(animationDuration:Duration.zero,
@@ -390,7 +394,7 @@ extension _AutoUI on _StudioState {
   }
 
   Future<void> compareAuto(_AutoResults results)async{
-    if(!mounted||!ready||openingAutoResults||!editing||!identical(autoResults,results)||
+    if(!mounted||!ready||openingAutoResults||savingAutoPreferences||!editing||!identical(autoResults,results)||
         ModalRoute.isCurrentOf(context)!=true)return;
     final current=_currentSuggestionScores(results,suggestionIdentity(this));
     if(identical(savedSuggestions,results))savedSuggestions=current;
