@@ -228,6 +228,8 @@ class Look {
       return IdealMoonlitCoverage.select(pixels,p->renderColor(p,panels,paper,false));
      if(IdealPalePaperCoverage.accepts(stats))
       return IdealPalePaperCoverage.select(pixels,p->renderColor(p,panels,paper,false));
+     if(IdealVividDayCoverage.accepts(stats))
+      return IdealVividDayCoverage.select(pixels,p->renderColor(p,panels,paper,false));
     }
    }
    return renderColor(pixels,panels,paper,false);
