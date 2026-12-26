@@ -28,7 +28,13 @@ final class IdealMixedInk {
  static void weights(int c,float shift,float sat,float cw,float darkGuard,float darkWidth,float[]out,int off,float[]direct){
   weights(c,shift,sat,cw,darkGuard,darkWidth,out,off,direct,0);
  }
+ static void weightsWarmDaylight(int c,float[]out,int off,float[]direct){
+  weights(c,4,.9f,.35f,72,16,out,off,direct,0,true);
+ }
  private static void weights(int c,float shift,float sat,float cw,float darkGuard,float darkWidth,float[]out,int off,float[]direct,int roseMode){
+  weights(c,shift,sat,cw,darkGuard,darkWidth,out,off,direct,roseMode,false);
+ }
+ private static void weights(int c,float shift,float sat,float cw,float darkGuard,float darkWidth,float[]out,int off,float[]direct,int roseMode,boolean warmRay){
   boolean festivalBlue=roseMode==4,illustratedGold=roseMode==5,luminousRose=roseMode>0&&!festivalBlue&&!illustratedGold;
   int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
   float skin=IdealCyanMaterial.ramp((l-95)/30f)*IdealCyanMaterial.ramp((236-l)/25f)*IdealCyanMaterial.ramp((r-g-5)/9f)
@@ -64,6 +70,10 @@ final class IdealMixedInk {
   if(Math.abs(u)+Math.abs(v)<.01f){
    white=clip((y-Y[0])/(Y[1]-Y[0]),alpha);black=1-white;
   }else for(int i=2;i<6;i++)for(int j=i+1;j<6;j++){
+   // Warm source hue occupies the red/yellow half-plane. For the
+   // independent daylight trial, do not force a cool pigment where
+   // those two pigments and the neutral anchors can represent it.
+   if(warmRay&&((l>=95&&l<236&&r-g>=7&&r-g<=50&&g-b>=0&&g-b<=38)||(l<108&&r-b>10&&g-b>3))&&(i>=4||j>=4))continue;
    float det=U[i]*V[j]-V[i]*U[j],a=(u*V[j]-v*U[j])/det,b0=(v*U[i]-u*V[i])/det;
    if(a<-.00001f||b0<-.00001f)continue;a=Math.max(0,a);b0=Math.max(0,b0);
    float mass=a+b0,dl=a*(Y[i]-Y[0])+b0*(Y[j]-Y[0]),hi=Y[0]+alpha*(Y[1]-Y[0]),dh=dl-alpha*mass*(Y[1]-Y[0]);

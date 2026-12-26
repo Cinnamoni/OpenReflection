@@ -214,8 +214,12 @@ class Look {
    if(!pc&&!auto&&mode==SkipperHybrid.BALANCED&&calibration==SpectraLooks.slot(Skipper.IDEAL)
        &&profile==Profile.ANIME&&tableBrightness==0&&strength>=70){
     Panel map=renderingTable(panels);int w=FrameTools.width(pixels);
-    if(map!=null&&map.spectraCoordinates()&&IdealVioletCoverage.accepts(IdealSamples.read(pixels,w,pixels.length/w))){
-     return IdealVioletCoverage.select(pixels,p->renderColor(p,panels,paper,false));
+    if(map!=null&&map.spectraCoordinates()){
+     IdealSamples stats=IdealSamples.read(pixels,w,pixels.length/w);
+     if(IdealVioletCoverage.accepts(stats))
+      return IdealVioletCoverage.select(pixels,p->renderColor(p,panels,paper,false));
+     if(IdealDaylightCoverage.accepts(stats))
+      return IdealDaylightCoverage.select(pixels,p->renderColor(p,panels,paper,false));
     }
    }
    return renderColor(pixels,panels,paper,false);
