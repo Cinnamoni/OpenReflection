@@ -72,6 +72,28 @@ void main(){
     final useB=find.widgetWithText(FilledButton,'Use B');
     expect(route,findsOneWidget);
     expect(proofs,hasLength(2));
+    // Keep inspecting the same part of the photograph when a new pair is
+    // rendered, including after an unsuccessful proof and retry.
+    final artwork=find.byWidgetPredicate((w)=>w is Texture&&w.textureId==92);
+    final viewport=find.ancestor(of:artwork,matching:find.byWidgetPredicate(
+      (w)=>w is GestureDetector&&w.onScaleStart!=null)).first;
+    Rect area()=>tester.getRect(viewport);
+    Rect pixels()=>tester.getRect(artwork);
+    Offset region(){
+      final bounds=pixels(),centre=area().center;
+      return Offset((centre.dx-bounds.left)/bounds.width,(centre.dy-bounds.top)/bounds.height);
+    }
+    final point=area().topLeft+Offset(area().width*.20,area().height*.25);
+    await tester.tapAt(point);await tester.pump(const Duration(milliseconds:40));
+    await tester.tapAt(point);await tester.pumpAndSettle();
+    final factor=pixels().width/area().width,inspected=region();
+    expect(factor,greaterThan(2));expect(inspected.dx,lessThan(.4));
+    await tester.tap(find.byKey(const ValueKey('compare-axis')));await tester.pumpAndSettle();
+    final divider=find.byIcon(Icons.swap_vert);
+    expect(divider,findsOneWidget);
+    await tester.drag(divider,Offset(0,area().height*.17));await tester.pumpAndSettle();
+    final split=(tester.getCenter(divider).dy-area().top)/area().height;
+    expect(split,greaterThan(.6));
     final oldUse=tester.widget<FilledButton>(useB).onPressed!;
     final bBefore=proofs.last;
     block=true;
@@ -102,6 +124,11 @@ void main(){
     expect(last,winner);
     await tap('Retry preview');
     expect(useB,findsOneWidget);
+    expect(divider,findsOneWidget,reason:'Changing a candidate or simulation must retain the comparison axis');
+    expect(pixels().width/area().width,closeTo(factor,.001));
+    expect(region().dx,closeTo(inspected.dx,.001));
+    expect(region().dy,closeTo(inspected.dy,.001));
+    expect((tester.getCenter(divider).dy-area().top)/area().height,closeTo(split,.001));
     oldUse();await tester.pumpAndSettle();
     expect(route,findsOneWidget,reason:'Old callback cannot approve a later completed proof');
     expect(last,winner);

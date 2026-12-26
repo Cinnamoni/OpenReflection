@@ -516,6 +516,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   late int a,b;
   bool simulated=true;
   final textures=_ProofTextures();
+  final viewport=_ProofViewport();
   final slots=<String,({String key,Future<_ProofFrame?> future})>{};
   late Future<List<_ProofFrame?>> pair;
   @override void initState(){
@@ -593,7 +594,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
     future:displayedPair,builder:(_,snapshot){
       final bytes=snapshot.data;
       if(snapshot.connectionState==ConnectionState.done&&bytes!=null&&bytes.every((v)=>v!=null)){
-        return _ProofPair.frames(bytes[0]!,bytes[1]!,label(first),label(second),allowSwap:false,
+        return _ProofPair.frames(bytes[0]!,bytes[1]!,label(first),label(second),allowSwap:false,viewport:viewport,
           header:header,details:TextButton.icon(onPressed:explain,icon:const Icon(Icons.analytics_outlined),
             label:Text(tr('Score breakdown'))),onSelect:(i){
               // Select only the completed pair that supplied these pixels,
