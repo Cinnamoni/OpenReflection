@@ -1,0 +1,424 @@
+// SPDX-License-Identifier: GPL-3.0-only
+part of 'main.dart';
+
+// Names are scoped by collection. Never infer a project from a matching
+// date, title or thumbnail. Older standalone photos remain independent.
+typedef _RowData=Map<String,dynamic>;
+String _identity(Map r)=>"${r['kind']}/${r['id']}";
+String _dateLabel(int time)=>DateTime.fromMillisecondsSinceEpoch(time).toString().substring(0,16);
+String _memoryLabel(num bytes)=>'${(bytes/1048576).toStringAsFixed(1)} MB';
+
+List<Map<String,dynamic>> libraryRecords(List projects,Map index){
+  final tags=index['tags'] as Map;
+  final rows=<_RowData>[],byId=<String,_RowData>{};
+  for(final p in projects){
+    final id=p[0] as String;
+    final row=<String,dynamic>{...?tags[id] as Map?,'id':id,'project':id,'date':p[1],
+      'name':_projectTitle(p,tags),'kind':'project','size':p.length>3?p[3]:0,'row':p,'count':0};
+    rows.add(row);byId[id]=row;
+  }
+  final favorites=<String,_RowData>{};
+  final counts=<String,int>{};
+  for(final raw in index['photos']){
+    final r=Map<String,dynamic>.from(raw as Map);
+    final p=byId[r['project']];
+    r['linked']=p!=null;
+    r['name']=p?['name']??_dateLabel(r['date']);
+    r['album']??=p?['album'];
+    if(r['kind']=='favorite'){
+      if(r['hash']!=null)favorites[r['hash']]=r;
+      if(p!=null){p['pinned']=true;p['star']=true;}
+      r['star']=true;
+    }else{
+      if(p!=null){
+        p['count']++;
+        if((p['sent']??0)<r['date']){
+          p['sent']=r['date'];p['frame']=r['frame'];
+        }
+      }
+      if(r['hash']!=null)counts.update(r['hash'],(v)=>v+1,ifAbsent:()=>1);
+    }
+    rows.add(r);
+  }
+  for(final r in rows.where((r)=>r['kind']!='project')){
+    final f=favorites[r['hash']];
+    r['count']=counts[r['hash']]??0;
+    if(f!=null){r['star']=true;r['pin']=f['id'];}
+    if(r['kind']=='sent')r['sent']=r['date'];
+  }
+  return rows;
+}
+
+extension _LibraryAccess on _StudioState{
+  Future<void> libraryManager({String? select})async{
+    if(picking||busy||catalog.isEmpty)return;
+    final id=await openPage<String>(context,_LibraryManager(this,homeShelf,select));
+    if(!mounted)return;
+    setState(()=>savedShelfVersion++);
+    await load();
+    if(!mounted)return;
+    await refreshProjects();
+    if(mounted&&id!=null)await resumeProject(id);
+  }
+}
+
+class _LibraryManager extends StatefulWidget{
+  final _StudioState studio;
+  final int start;
+  final String? select;
+  const _LibraryManager(this.studio,this.start,this.select);
+  @override State<_LibraryManager> createState()=>_LibraryManagerState();
+}
+
+class _LibraryManagerState extends State<_LibraryManager>{
+  late int tab=widget.start;
+  final selected=<String>{};
+  final search=TextEditingController();
+  final thumbnails=<String,Future<Uint8List?>>{};
+  final scrolls=List.generate(4,(_)=>ScrollController(keepScrollOffset:false));
+  final filters=<String,String>{};
+  String order='Recent';
+  List<_RowData> rows=[],trash=[];
+  Map tags={};
+  bool busy=true;
+  Object? failure;
+  _StudioState get studio=>widget.studio;
+  @override void initState(){super.initState();reload(first:true);}
+  @override void dispose(){
+    search.dispose();
+    for(final c in scrolls)c.dispose();
+    super.dispose();
+  }
+  Future<void> reload({bool first=false})async{
+    try{
+      final data=jsonDecode((await bridge.invokeMethod<String>('libraryIndex'))!) as Map;
+      final projects=(await bridge.invokeMethod<List>('projects',true))!;
+      if(!mounted)return;
+      rows=libraryRecords(projects,data);
+      tags=data['tags'];
+      trash=[for(final r in data['trash']){...Map<String,dynamic>.from(r),
+        'name':r['tags']?['name']??_dateLabel(r['date'])}];
+      if(first&&widget.select!=null)selected.add(widget.select!);
+      failure=null;
+    }catch(e){failure=e;}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> run(Future<void> Function() work)async{
+    if(busy)return;
+    setState(()=>busy=true);
+    try{await work();}
+    catch(e){if(mounted)notice(context,e);}
+    finally{
+      if(mounted){selected.clear();await reload();}
+    }
+  }
+  void clear(){search.clear();filters.clear();selected.clear();order='Recent';}
+  String keyOf(Map r)=>tab==3?r['token']:_identity(r);
+  void toggle(Map r)=>setState((){if(!selected.remove(keyOf(r)))selected.add(keyOf(r));});
+  bool belongs(Map r)=>switch(tab){
+    0=>r['kind']=='project',
+    1=>r['kind']=='favorite'||r['kind']=='project'&&r['star']==true&&r['pinned']!=true,
+    2=>r['kind']=='sent',
+    _=>true
+  };
+  Map<String,String> labels(Map r){
+    final edit=r['edit'];
+    final values=<String,String>{};
+    if(edit is Map){
+      for(final k in ['Profile','Color','Dither']){
+        final key=k=='Dither'&&values['Profile']=='Manga'?'Mono':k;
+        final names=studio.catalog[key],i=edit[k];
+        if(names is List&&i is int&&i>=0&&i<names.length)values[k]=optionName(k,names[i],true);
+      }
+    }
+    if(r['frame']!=null)values['Frame']=r['frame'];
+    if(r['album']!=null&&r['album']!='')values['Album']=r['album'];
+    return values;
+  }
+  List<_RowData> visible(){
+    final query=_ProjectSearchQuery(search.text.toLowerCase().trim());
+    final list=(tab==3?trash:rows).where((r){
+      if(!belongs(r))return false;
+      final fields=labels(r);
+      if(!query.matches([r['name'],...fields.values,_dateLabel(r['date'])].join(' ')))return false;
+      return filters.entries.every((e)=>switch(e.key){
+        'Favourites'=>r['star']==true,
+        'Sent'=>((r['count']??0)>0)==(e.value=='Sent'),
+        _=>fields[e.key]==e.value
+      });
+    }).toList();
+    final field=switch(order){'Size'=>'size','Most sent'=>'count','Recently sent'=>'sent',_=>'date'};
+    list.sort((a,b){
+      if(order=='Name')return (a['name'] as String).compareTo(b['name']);
+      final cmp=((b[field]??0) as num).compareTo(a[field]??0);
+      return cmp!=0?cmp:keyOf(a).compareTo(keyOf(b));
+    });
+    return list;
+  }
+  Future<void> filter()async{
+    final options=<String,Set<String>>{'Favourites':{'Favourites'},'Sent':{'Sent','Never sent'}};
+    for(final row in rows.where(belongs)){
+      for(final e in labels(row).entries)(options[e.key]??=<String>{}).add(e.value);
+    }
+    await showModalBottomSheet<void>(context:context,showDragHandle:true,isScrollControlled:true,
+      builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:FractionallySizedBox(heightFactor:.72,
+        child:ListView(padding:const EdgeInsets.symmetric(horizontal:20),children:[
+          Row(children:[Expanded(child:Text(tr('Sort and filter'),style:Theme.of(ctx).textTheme.titleLarge)),
+            TextButton(onPressed:(){setState(clear);Navigator.pop(ctx);},child:Text(tr('Clear filters')))]),
+          Wrap(spacing:6,children:[for(final k in ['Recent','Name','Size','Recently sent','Most sent'])
+            ChoiceChip(label:Text(tr(k)),selected:order==k,onSelected:(_){setState(()=>order=k);update((){});})]),
+          for(final entry in options.entries)...[
+            const Divider(),Text(tr(entry.key)),
+            Wrap(spacing:6,children:[for(final v in entry.value)
+              FilterChip(label:Text(entry.key=='Album'?v:tr(v)),selected:filters[entry.key]==v,
+                onSelected:(yes){setState((){if(yes){filters[entry.key]=v;}else{filters.remove(entry.key);}});update((){});})])],
+          FilledButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Done')))
+        ])))));
+    if(mounted&&scrolls[tab].hasClients)scrolls[tab].jumpTo(0);
+  }
+  Future<_RowData> prepare(_RowData r)async{
+    if(r['kind']=='project'&&r['edit']==null){
+      final raw=await bridge.invokeMethod<String>('libraryEdit',r['id']);
+      r['edit']=restoreEdit(jsonDecode(raw!) as Map,studio.defaults,studio.catalog);
+    }
+    return {'id':r['id'],'kind':r['kind'],'edit':r['edit'],
+      'details':jsonEncode({for(final k in ['project','edit','album'])if(r[k]!=null)k:r[k]})};
+  }
+  Future<void> send(_RowData r)async{
+    final bytes=await bridge.invokeMethod<Uint8List>('libraryReview',await prepare(r));
+    if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo',hardware:studio.hardware));
+  }
+  Future<void> profile(_RowData r)async{
+    await prepare(r);
+    final settings=await bridge.invokeMethod<Map>('settings');
+    if(mounted&&r['edit']!=null&&await saveLook(context,jsonDecode(settings!['presets']),Map<String,num>.from(r['edit']),title:'Save as Profile')&&mounted)
+      notice(context,tr('Profile saved'));
+  }
+  Future<bool> confirm(String title,String body)async=>await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    title:Text(tr(title)),content:Text(tr(body)),actions:[
+      TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+      FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]))==true;
+  Future<void> remove(List<_RowData> list,{bool unpin=false})async{
+    final permanent=tab==3;
+    final protected=list.any((r)=>r['star']==true&&r['kind']=='project');
+    if(!unpin&&!await confirm(permanent?'Delete permanently?':'Move to Recently deleted?',
+      permanent?'This cannot be undone.':protected?'This includes favourite projects. Saved images remain available.':
+      'You can restore these items for seven days.'))return;
+    final tokens=<String>[];
+    final targets=<String,_RowData>{};
+    for(final r in list){
+      if(permanent){await bridge.invokeMethod('libraryPurge',r['token']);continue;}
+      if(unpin){
+        if(r['kind']=='project'){
+          for(final f in rows.where((f)=>f['kind']=='favorite'&&f['project']==r['id']))targets[_identity(f)]=f;
+          if(r['pinned']!=true)await _saveProjectField(tags,r['id'],'star',null);
+        }else if(r['pin']!=null){
+          targets["favorite/${r['pin']}"]={'kind':'favorite','id':r['pin']};
+        }else if(r['kind']=='favorite'){targets[_identity(r)]=r;}
+      }else{targets[_identity(r)]=r;}
+    }
+    for(final r in targets.values){
+      final token=await bridge.invokeMethod<String>('libraryTrash',{'kind':r['kind'],'id':r['id']});
+      if(token!=null)tokens.add(token);
+    }
+    if(mounted&&tokens.isNotEmpty)ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(
+      SnackBar(content:Text(tr('Recently deleted')),action:SnackBarAction(label:tr('Undo'),
+        onPressed:()=>run(()async{for(final token in tokens)await bridge.invokeMethod('libraryRestore',token); }))));
+  }
+  Future<void> perform(String action,List<_RowData> list)async{
+    final r=list.first;
+    switch(action){
+      case 'Edit':Navigator.pop(context,r['project']);return;
+      case 'Send':await send(r);return;
+      case 'Save as Profile':await profile(r);return;
+      case 'Duplicate':
+        await bridge.invokeMethod('copyProject',{'id':r['project'],'next':DateTime.now().microsecondsSinceEpoch.toString()});return;
+      case 'Restore':
+        for(final row in list)await bridge.invokeMethod('libraryRestore',row['token']);
+        return;
+      case 'Delete':await remove(list);return;
+      case 'Unfavourite':await remove(list,unpin:true);return;
+      case 'Favourite':
+        for(final row in list)if(row['star']!=true)await bridge.invokeMethod('libraryPin',await prepare(row));
+        return;
+      case 'Set album':
+        final name=await _nameDialog(context,tr('Album name · blank to remove'),initial:r['album']??'');
+        if(name==null)return;
+        for(final row in list){
+          if(row['kind']=='project'){await _saveProjectField(tags,row['id'],'album',name);}
+          else{await bridge.invokeMethod('libraryAlbum',{'name':row['id'],'stars':row['kind']=='favorite','album':name});}
+        }
+        return;
+      case 'Export PNG':case 'Export ZIP':
+        await bridge.invokeMethod('libraryExport',[for(final row in list)await prepare(row)]);return;
+      case 'Compare':
+        final images=<Uint8List>[];
+        for(final row in list){
+          images.add((await bridge.invokeMethod<Uint8List>('libraryProof',await prepare(row)))!);
+          if(!mounted)return;
+        }
+        final choice=await openPage<(int,String)>(context,_CompareSaved(images,list,labels));
+        if(choice!=null&&mounted)await perform(choice.$2,[list[choice.$1]]);
+        return;
+    }
+  }
+  Future<void> actions(List<_RowData> list)async{
+    final one=list.length==1,r=list.first;
+    if(one&&tab!=3&&r['kind']=='project'&&r['edit']==null){
+      try{await prepare(r);}catch(_){/* keep recovery and removal available */}
+      if(!mounted)return;
+    }
+    final edit=r['kind']=='project'||r['linked']==true;
+    final choices=<String,IconData>{
+      if(tab==3)'Restore':Icons.restore
+      else ...{
+        if(one)'Send':Icons.send_outlined,
+        if(one&&edit)'Edit':Icons.edit_outlined,
+        if(list.length>=2&&list.length<=4)'Compare':Icons.compare_outlined,
+        if(list.any((x)=>x['star']!=true))'Favourite':Icons.favorite_border,
+        if(list.any((x)=>x['star']==true))'Unfavourite':Icons.heart_broken_outlined,
+        if(one&&r['edit']!=null)'Save as Profile':Icons.bookmark_add_outlined,
+        'Set album':Icons.folder_outlined,
+        if(one&&edit)'Duplicate':Icons.copy,
+        if(one)'Export PNG':Icons.download_outlined else 'Export ZIP':Icons.archive_outlined,
+      },
+      'Delete':Icons.delete_outline
+    };
+    final choice=await showModalBottomSheet<String>(context:context,showDragHandle:true,isScrollControlled:true,
+      builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
+        child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(14,0,14,12),children:[
+          ListTile(title:Text(one?r['name']:trFormat('{count} selected',{'count':list.length})),
+            subtitle:one?Text([_dateLabel(r['date']),...labels(r).values,
+              if(r['duration']!=null)'${(r['duration']/1000).toStringAsFixed(1)} s',
+              _memoryLabel(r['size']),if(r['linked']==true)tr('Linked project')].join(' · ')):null),
+          const Divider(),
+          for(final e in choices.entries)rowTile(e.value,e.key,()=>Navigator.pop(ctx,e.key))
+        ]))));
+    if(choice!=null&&mounted)await run(()=>perform(choice,list));
+  }
+  Widget tile(_RowData r){
+    final id=keyOf(r),checked=selected.contains(id);
+    Widget artwork;
+    if(tab==3){
+      artwork=Center(child:Padding(padding:const EdgeInsets.all(6),child:Text(
+        '${tr(switch(r["kind"]){"project"=>"Projects","sent"=>"Sent",_=>"Favourites"})}\n${r["name"]}',
+        textAlign:TextAlign.center,maxLines:4,overflow:TextOverflow.ellipsis)));
+    }else if(r['kind']=='project'){
+      artwork=studio.projectPreviews.image(r['row'],280,enabled:true);
+    }else{
+      final hash=r['hash']??id;
+      if(!thumbnails.containsKey(hash)&&thumbnails.length>=64)thumbnails.remove(thumbnails.keys.first);
+      final bytes=thumbnails.putIfAbsent(hash,()=>bridge.invokeMethod<Uint8List>('thumb',
+        {'name':r['id'],'stars':r['kind']=='favorite'}));
+      artwork=_SavedPhotoPreview(thumbnail:bytes,decodeWidth:280,retryKey:ValueKey(id),
+        retry:()=>setState(()=>thumbnails.remove(hash)));
+    }
+    return Material(key:ValueKey('record-$id'),color:surface,borderRadius:BorderRadius.circular(12),
+      clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:()=>toggle(r),
+        onTap:()=>selected.isEmpty?actions([r]):toggle(r),
+        child:Stack(fit:StackFit.expand,children:[
+          Semantics(label:r['name'],selected:checked,child:_projectArtwork(artwork,r['star']==true)),
+          if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:Icon(Icons.check_circle,color:Colors.white))),
+          if(tab!=3&&selected.isEmpty)Positioned(left:0,bottom:0,child:IconButton(
+            tooltip:tr(r['star']==true?'Unfavourite':'Favourite'),
+            icon:_projectActionIcon(r['star']==true?Icons.heart_broken_outlined:Icons.favorite_border),
+            onPressed:()=>run(()=>perform(r['star']==true?'Unfavourite':'Favourite',[r]))))
+        ])));
+  }
+  @override Widget build(BuildContext context){
+    final list=visible(),picks=list.where((r)=>selected.contains(keyOf(r))).toList();
+    final picking=picks.isNotEmpty;
+    return PopScope(canPop:!busy&&!picking,onPopInvokedWithResult:(popped,_){
+      if(!popped&&!busy)setState(selected.clear);
+    },child:Scaffold(appBar:AppBar(
+      leading:picking?IconButton(icon:const Icon(Icons.close),onPressed:()=>setState(selected.clear)):null,
+      title:Text(picking?trFormat('{count} selected',{'count':picks.length}):tr(tab==3?'Recently deleted':'Library')),
+      actions:[
+        if(picking)IconButton(tooltip:tr('Select all'),icon:const Icon(Icons.select_all),
+          onPressed:()=>setState(()=>selected.addAll(list.map(keyOf))))
+        else if(tab!=3)IconButton(tooltip:tr('Recently deleted'),icon:const Icon(Icons.delete_outline),
+          onPressed:busy?null:()=>setState((){clear();tab=3;}))
+        else if(list.isNotEmpty)TextButton(onPressed:busy?null:()=>run(()=>remove(list)),child:Text(tr('Empty trash')))
+      ]),
+      bottomNavigationBar:picking?SafeArea(child:Padding(padding:const EdgeInsets.all(12),
+        child:FilledButton(onPressed:busy?null:()=>actions(picks),child:Text(tr('Actions'))))):null,
+      body:SafeArea(child:AbsorbPointer(absorbing:busy,child:Column(children:[
+        if(busy)const LinearProgressIndicator(),
+        if(tab!=3)...[
+          Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
+            selected:tab,enabled:!picking,animate:!studio.economy,onSelected:(i)=>setState((){clear();tab=i;}))),
+          Padding(padding:const EdgeInsets.all(12),child:Row(children:[
+            Expanded(child:TextField(controller:search,enabled:!picking,
+              decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
+                suffixIcon:filters.isEmpty&&search.text.isEmpty?null:IconButton(icon:const Icon(Icons.clear),onPressed:()=>setState(clear))),
+              onChanged:(_)=>setState((){if(scrolls[tab].hasClients)scrolls[tab].jumpTo(0);}))),
+            IconButton(icon:const Icon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking?null:filter)
+          ]))
+        ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
+          leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>setState((){clear();tab=widget.start;}))),
+        if(failure!=null)TextButton(onPressed:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry'))),
+        Expanded(child:list.isEmpty?Center(child:Text(busy?'':tr('No matching projects'))):
+          GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(12),
+            gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:150,
+              crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:.75),
+            itemCount:list.length,itemBuilder:(_,i)=>tile(list[i])))
+      ])))));
+  }
+}
+
+class _CompareSaved extends StatefulWidget{
+  final List<Uint8List> photos;
+  final List<_RowData> rows;
+  final Map<String,String> Function(Map) labels;
+  const _CompareSaved(this.photos,this.rows,this.labels);
+  @override State<_CompareSaved> createState()=>_CompareSavedState();
+}
+
+class _CompareSavedState extends State<_CompareSaved>{
+  final transform=TransformationController();
+  int current=0;
+  bool slider=false;
+  double split=.5;
+  @override void dispose(){transform.dispose();super.dispose();}
+  Widget photo(int i)=>InteractiveViewer(transformationController:transform,maxScale:10,
+    child:Image.memory(widget.photos[i],fit:BoxFit.contain,gaplessPlayback:true,filterQuality:FilterQuality.low));
+  @override Widget build(BuildContext context){
+    final n=widget.photos.length;
+    final recipes=[for(final row in widget.rows)<String,dynamic>{
+      ...?row['edit'] as Map?,...widget.labels(row)}];
+    final keys=recipes.expand((r)=>r.keys).toSet().where((key)=>
+      !key.startsWith('@')&&recipes.map((r)=>r[key]).toSet().length>1).toList();
+    void choose(String action)=>Navigator.pop(context,(current,action));
+    return Scaffold(appBar:AppBar(title:Text(tr('Compare')),actions:[
+      if(n==2)IconButton(icon:Icon(slider?Icons.grid_view:Icons.compare),tooltip:tr('Compare'),
+        onPressed:()=>setState((){slider=!slider;transform.value=Matrix4.identity();})),
+      IconButton(icon:const Icon(Icons.zoom_out_map),onPressed:()=>transform.value=Matrix4.identity())
+    ]),body:SafeArea(child:Column(children:[
+      Expanded(flex:3,child:slider?LayoutBuilder(builder:(_,box)=>Stack(fit:StackFit.expand,children:[
+        photo(0),ClipRect(clipper:_SplitClip(split),child:photo(1)),
+        Positioned(left:box.maxWidth*split,top:0,bottom:0,child:const VerticalDivider(width:1,color:Colors.white))
+      ])):GridView.count(crossAxisCount:2,childAspectRatio:.75,children:[
+        for(int i=0;i<n;i++)Stack(fit:StackFit.expand,children:[
+          photo(i),Positioned(left:4,top:4,child:ChoiceChip(label:Text(String.fromCharCode(65+i)),
+            selected:i==current,onSelected:(_)=>setState(()=>current=i)))])
+      ])),
+      if(slider)Row(children:[
+        TextButton(onPressed:()=>setState(()=>current=0),child:const Text('A')),
+        Expanded(child:Slider(value:split,onChanged:(v)=>setState(()=>split=v))),
+        TextButton(onPressed:()=>setState(()=>current=1),child:const Text('B'))]),
+      Expanded(child:ListView(padding:const EdgeInsets.symmetric(horizontal:16),children:[
+        for(final key in keys)Text('${tr(key)}  '+[for(int i=0;i<n;i++)'${String.fromCharCode(65+i)}  ${recipes[i][key]??"—"}'].join('   ·   ')),
+        if(keys.isEmpty)Text(tr('No recorded differences'))
+      ])),
+      Wrap(alignment:WrapAlignment.center,children:[
+        if(widget.rows[current]['edit']!=null)TextButton(onPressed:()=>choose('Save as Profile'),child:Text(tr('Save as Profile'))),
+        FilledButton(onPressed:()=>choose('Send'),child:Text('${tr("Send")} ${String.fromCharCode(65+current)}'))])
+    ])));
+  }
+}
+class _SplitClip extends CustomClipper<Rect>{
+  final double split;
+  const _SplitClip(this.split);
+  @override Rect getClip(Size size)=>Rect.fromLTWH(0,0,size.width*split,size.height);
+  @override bool shouldReclip(_SplitClip oldClipper)=>oldClipper.split!=split;
+}

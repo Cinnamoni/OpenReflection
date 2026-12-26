@@ -409,6 +409,8 @@ extension _Workbench on _StudioState {
     ];
     final heading=Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
       Text(tr('Library'),style:theme.textTheme.titleLarge),
+      IconButton(tooltip:tr('Manage library'),icon:const Icon(Icons.dashboard_customize_outlined),
+        onPressed:enabled?()=>libraryManager():null),
       if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
         key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
       if(homeShelf==2&&hardware=='other')Text(tr(_otherSentOnly),
@@ -440,6 +442,7 @@ extension _Workbench on _StudioState {
           _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion-${homeSavedCaches[homeShelf-1].indexVersion}'),
             stars:homeShelf==1,otherDevice:hardware=='other',tileWidth:tileWidth,enabled:enabled,bookmark:homeBookmarks[homeShelf],
             cache:homeSavedCaches[homeShelf-1],revision:savedShelfVersion,
+            onSelect:(name)=>libraryManager(select:homeShelf==1?'favorite/$name':'sent/$name'),
             onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))
         else...[
           if(projectsFailed)_HomeLibraryMessage(
@@ -473,7 +476,7 @@ extension _Workbench on _StudioState {
                 child:Stack(fit:StackFit.expand,children:[
                   Semantics(key:ValueKey('home-open-project-${row[0]}'),
                     label:_projectArtworkLabel(name,starred),button:true,enabled:projectEnabled,explicitChildNodes:true,onTap:open,
-                    child:InkWell(onTap:open,excludeFromSemantics:true,
+                    child:InkWell(onTap:open,onLongPress:projectEnabled?()=>libraryManager(select:'project/${row[0]}'):null,excludeFromSemantics:true,
                       child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.image(row,decodeWidth,enabled:projectEnabled),starred)))),
                   Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
                     child:PopupMenuButton<String>(tooltip:tr('Project options'),enabled:projectEnabled,

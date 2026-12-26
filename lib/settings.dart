@@ -221,6 +221,29 @@ class _WorkspaceState extends State<Workspace>{
   String get projectLimitDetail=>projectLimit==0?tr('Disabled'):
     trFormat('Keep {count} projects + favourites',{'count':projectLimit});
 
+  Future<void> chooseSentLimit()async{
+    final limit=await showModalBottomSheet<int>(context:context,showDragHandle:true,
+      builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
+        for(final n in [12,24,48,100,0])RadioListTile<int>(value:n,groupValue:settings['sentLimit']??24,
+          title:Text(n==0?tr('Unlimited'):'$n'),onChanged:(v)=>Navigator.pop(ctx,v))
+      ])));
+    if(!mounted||limit==null)return;
+    await task(()async{
+      if(await bridge.invokeMethod('sentLimit',limit)!=true)throw StateError(tr('Could not save project limit'));
+      await load();
+    });
+  }
+  Future<void> storageOverview()async{
+    await task(()async{
+      final sizes=await bridge.invokeMethod<Map>('libraryStorage');
+      if(!mounted||sizes==null)return;
+      await showModalBottomSheet<void>(context:context,showDragHandle:true,builder:(ctx)=>SafeArea(
+        child:ListView(shrinkWrap:true,children:[
+          ListTile(title:Text(tr('Storage')),subtitle:Text(tr('Shared images count in each collection.'))),
+          for(final e in sizes.entries)ListTile(title:Text(tr(e.key)),trailing:Text(_memoryLabel(e.value)))
+        ])));
+    });
+  }
   Future<void> chooseProjectLimit()async{
     final form=GlobalKey<FormState>();
     var input=(projectLimit==0?100:projectLimit).toString();
@@ -228,7 +251,7 @@ class _WorkspaceState extends State<Workspace>{
       title:Text(tr('Auto-delete old projects')),
       content:SingleChildScrollView(child:Form(key:form,child:Column(
         mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(tr('After a new project is saved, the oldest projects beyond this limit are permanently deleted. Favourites do not count towards the limit. Original gallery photos and sent photos are never deleted.')),
+        Text(tr('Older projects move to Recently deleted for seven days. Favourites, original photos and Sent are excluded.')),
         const SizedBox(height:16),
         TextFormField(key:const ValueKey('project-limit-input'),initialValue:input,
           decoration:InputDecoration(labelText:tr('Projects to keep')),
@@ -540,6 +563,9 @@ class _WorkspaceState extends State<Workspace>{
               detail:'Keep a local copy of images sent to the frame.'),
             row(Icons.delete_sweep_outlined,'Auto-delete old projects',chooseProjectLimit,
               detail:projectLimitDetail),
+            row(Icons.history,'Sent history limit',chooseSentLimit,
+              detail:settings['sentLimit']==0?tr('Unlimited'):"${settings['sentLimit']??24}"),
+            row(Icons.storage,'Storage',storageOverview),
           ]),
         ];
       case _SettingsCategory.looks:

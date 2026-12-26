@@ -40,6 +40,7 @@ part 'controls.dart';
 part 'auto_ui.dart';
 part 'drawer.dart';
 part 'gallery.dart';
+part 'library.dart';
 part 'collections.dart';
 part 'project_state.dart';
 part 'audition.dart';
