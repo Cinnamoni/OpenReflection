@@ -146,10 +146,10 @@ class _HelpStepRow extends StatelessWidget{
 
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
-  'first':[2,2,3], 'home':[0,1,2], 'frame':[0,1], 'transfer':[1,2,3,4],
-  'auto':[0,1,2], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2],
+  'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1], 'transfer':[1,2,3,4],
+  'auto':[0,1,2], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2], 'compare':[0,2], 'pro':[0,1,3], 'patterns':[0,1,3],
-  'local':[1,2], 'lab':[0,1,2], 'projects':[0,1,3], 'saved':[0,0,1],
+  'local':[1,2], 'lab':[0,1,2], 'projects':[0,1,3], 'saved':[0,0,1,5],
   'looks':[0,0,1], 'collage':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2],
   'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1],
   'frameprefs':[0,1,2], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
@@ -196,7 +196,8 @@ class _HelpVisualState extends State<_HelpVisual> {
               border: Border.all(color: _accentInk, width: 4)),
             child: panel == null ? _GuideScene(guide.id) :
               panel.art == 'icon' ? Icon(panel.icon, size: 80, color: _accentInk) :
-              CustomPaint(painter: _HelpArt(panel.art, Theme.of(context).colorScheme)),
+              CustomPaint(key:ValueKey('help-art-${panel.art}'),
+                painter: _HelpArt(panel.art, Theme.of(context).colorScheme)),
           )));
         },
       )),
@@ -401,6 +402,63 @@ class _HelpArt extends CustomPainter{
       case 'gallery':case 'collage':
         gallery(c,bounds,collage:kind=='collage');break;
       case 'solid':case 'ordered':case 'diffused':dots(c,bounds);break;
+      case 'incoming-share':
+        // A source thumbnail, Android sharing symbol, then the same photo
+        // in the editor; not a second photo picker or an outgoing transfer.
+        plate(c,bounds);
+        final r=bounds.deflate(8),thumb=Rect.fromCenter(center:Offset(r.center.dx,r.top+r.height*.15),
+          width:r.width*.54,height:r.height*.27);
+        art(c,thumb);c.drawRRect(rounded(thumb,3),line(colors.outlineVariant));
+        final centre=Offset(r.center.dx,r.center.dy);
+        final a=centre+const Offset(-17,0),b=centre+const Offset(13,-11),d=centre+const Offset(13,11);
+        c.drawLine(a,b,line(colors.primary,2));c.drawLine(a,d,line(colors.primary,2));
+        for(final point in [a,b,d])c.drawCircle(point,4,fill(colors.primary));
+        final phone=Rect.fromCenter(center:Offset(r.center.dx,r.bottom-r.height*.18),
+          width:r.width*.68,height:r.height*.32);
+        plate(c,phone);art(c,phone.deflate(5));
+        break;
+      case 'batch-export':
+        // Individual photos keep their own framing; an archive contains
+        // multiple PNGs rather than a combined collage.
+        plate(c,bounds);
+        final r=bounds.deflate(8),w=(r.width-8)/3,h=r.height*.34;
+        for(int i=0;i<3;i++){
+          final image=Rect.fromLTWH(r.left+i*(w+4),r.top,w,h);
+          art(c,image,variant:i);c.drawRRect(rounded(image,2),line(colors.outlineVariant));
+        }
+        final middle=Offset(r.center.dx,r.center.dy-2);
+        c.drawLine(middle-const Offset(0,9),middle+const Offset(0,7),line(colors.primary,2));
+        c.drawLine(middle+const Offset(-4,3),middle+const Offset(0,7),line(colors.primary,2));
+        c.drawLine(middle+const Offset(4,3),middle+const Offset(0,7),line(colors.primary,2));
+        final archive=Rect.fromCenter(center:Offset(r.center.dx,r.bottom-r.height*.18),
+          width:r.width*.65,height:r.height*.34);
+        c.drawRRect(rounded(archive,6),fill(colors.primaryContainer));
+        c.drawRRect(rounded(archive,6),line(colors.primary));
+        for(int i=0;i<5;i++)c.drawRect(Rect.fromLTWH(archive.center.dx+(i.isEven?-5:0),
+          archive.top+5+i*4,5,3),fill(colors.onPrimaryContainer));
+        c.drawRRect(rounded(Rect.fromCenter(center:Offset(archive.center.dx,archive.bottom-8),width:9,height:11),3),
+          line(colors.onPrimaryContainer,2));
+        break;
+      case 'ideal-softening':
+        // Show the same illustrative source edge, first crisp, then gently
+        // blended before pigment selection. No simulated ink output is implied.
+        plate(c,bounds);
+        final area=bounds.deflate(8),h=area.height*.39;
+        final before=Rect.fromLTWH(area.left,area.top,area.width,h);
+        final after=Rect.fromLTWH(area.left,area.bottom-h,area.width,h);
+        const ink=Color(0xff465d7d),cream=Color(0xffffd8bd);
+        for(final (r,softened) in [(before,false),(after,true)]){
+          c.save();c.clipRRect(rounded(r,5));
+          c.drawRect(r,Paint()..shader=LinearGradient(colors:[ink,ink,cream,cream],
+            stops:softened?const [0,.39,.61,1]:const [0,.5,.5,1]).createShader(r));
+          c.restore();
+          c.drawRRect(rounded(r,5),line(colors.outlineVariant,1));
+        }
+        final mid=Offset(area.center.dx,(before.bottom+after.top)/2);
+        c.drawLine(mid-const Offset(0,8),mid+const Offset(0,8),line(colors.primary,2));
+        c.drawLine(mid+const Offset(-4,3),mid+const Offset(0,8),line(colors.primary,2));
+        c.drawLine(mid+const Offset(4,3),mid+const Offset(0,8),line(colors.primary,2));
+        break;
       case 'inks':
         plate(c,bounds);final area=bounds.deflate(5);
         final cols=2,w=area.width/cols,h=area.height/3;
