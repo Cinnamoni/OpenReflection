@@ -29,12 +29,21 @@ final class IdealMixedInk {
   weights(c,shift,sat,cw,darkGuard,darkWidth,out,off,direct,0);
  }
  private static void weights(int c,float shift,float sat,float cw,float darkGuard,float darkWidth,float[]out,int off,float[]direct,int roseMode){
-  boolean luminousRose=roseMode>0;
+  boolean festivalBlue=roseMode==4,luminousRose=roseMode>0&&!festivalBlue;
   int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
   float skin=IdealCyanMaterial.ramp((l-95)/30f)*IdealCyanMaterial.ramp((236-l)/25f)*IdealCyanMaterial.ramp((r-g-5)/9f)
       *IdealCyanMaterial.ramp((55-r+g)/15f)*IdealCyanMaterial.ramp((g-b+6)/10f)*IdealCyanMaterial.ramp((43-g+b)/18f);
-  sat+=(roseMode==1?.45f:roseMode>=2?.65f:.35f)*skin;cw+=(roseMode==1?.5f:roseMode>=2?1f:.25f)*skin;
-  if(roseMode>=3){
+  sat+=(festivalBlue?.35f:roseMode==1?.45f:roseMode>=2?.65f:.35f)*skin;
+  cw+=(festivalBlue?.35f:roseMode==1?.5f:roseMode>=2?1f:.25f)*skin;
+  float gold=0,cyan=0,warm=0,neutral=0;
+  if(festivalBlue){
+   gold=IdealCyanMaterial.ramp((g-b-13)/20f)*IdealCyanMaterial.ramp((r-g-5)/12f)*IdealCyanMaterial.ramp((l-95)/25f);
+   sat+=.06f*gold;cw+=.06f*.4f*gold;
+   cyan=IdealCyanMaterial.ramp((g-r-6)/16f)*IdealCyanMaterial.ramp((b-r-8)/16f)*IdealCyanMaterial.ramp((42-Math.abs(b-g))/20f);
+   warm=IdealCyanMaterial.ramp((r-b-6)/14f)*IdealCyanMaterial.ramp((g-b-2)/14f);
+   neutral=IdealCyanMaterial.ramp((20-Cartoon.spread(r,g,b))/15f);
+  }
+  if(roseMode==3){
    // Keep the saturated scarlet accents separate from lit pink skin.
    float red=IdealCyanMaterial.ramp((r-g-25)/20f)*IdealCyanMaterial.ramp((r-b-18)/20f)*IdealCyanMaterial.ramp((g-b+4)/15f);
    sat+=.2f*red;cw+=.35f*red;
@@ -42,6 +51,7 @@ final class IdealMixedInk {
   float rose=IdealCyanMaterial.ramp((r-g-9)/16f)*IdealCyanMaterial.ramp((b-g-1)/12f)*IdealCyanMaterial.ramp((r-b+12)/18f)*IdealCyanMaterial.ramp((l-60)/35f);
   
   float u=(r-g)*sat,v=(b-g)*sat,y=Math.max(Y[0],Math.min(Y[1],l-shift*IdealCyanMaterial.ramp((l-70)/85f)));
+  if(festivalBlue)v*=1-.3f*cyan;
   float alpha=1; // The white guard is applied after the hue solve, to avoid substituting green in warm shadows.
   float black=1,white=0,wa=0,wb=0;int ai=2,bi=3;float best=Float.MAX_VALUE;
   if(Math.abs(u)+Math.abs(v)<.01f){
@@ -65,6 +75,24 @@ final class IdealMixedInk {
    float removedWhite=direct[1]*(1-IdealCyanMaterial.ramp((l-darkGuard)/darkWidth));direct[1]-=removedWhite;direct[0]+=removedWhite;
    for(int k=0;k<6;k++)out[off+k]+=mix*(direct[k]-out[off+k]);
   }
+  if(festivalBlue){
+   // Suppress false green in true blue, but preserve the cyan hue
+   // where a measured blue/green mixture is necessary.
+   float guard=IdealCyanMaterial.ramp((b-r-6)/15f)*IdealCyanMaterial.ramp((b-g-18)/24f)*(1-.85f*cyan);
+   float rm=out[off+5]*.75f*Math.max(guard,neutral*.5f);
+   out[off+5]-=rm;out[off+4]+=rm*(1-neutral);out[off]+=rm*neutral;
+   rm=out[off+4]*cyan*.2f*IdealCyanMaterial.ramp((l-85)/30f);
+   out[off+4]-=rm;out[off+5]+=rm;
+   // Warm shadow clothing and skin must not acquire cool specks.
+   float mask=warm*.6f;
+   rm=out[off+4]*mask;out[off+4]-=rm;out[off]+=rm;
+   rm=out[off+5]*mask;out[off+5]-=rm;out[off]+=rm;
+   // Preserve actual bright highlights without black dots in fireworks.
+   float whiteMask=IdealCyanMaterial.ramp((l-215)/20f)*neutral;
+   rm=out[off]*Math.max(whiteMask,.5f*IdealCyanMaterial.ramp((l-178)/35f));
+   out[off]-=rm;out[off+1]+=rm;
+  }
+
  }
  private static float dot(float ay,float au,float av,float by,float bu,float bv,float cw){return ay*by+cw*(au*bu+av*bv);}
  private static float error(float y,float u,float v,float a,float b,int i,int j,float cw){
@@ -92,9 +120,10 @@ final class IdealMixedInk {
  static byte[] raster(int[]p,float darkWidth){return raster(p,darkWidth,0);}
  static byte[] rasterRose(int[]p){return rasterRose(p,3);}
  static byte[] rasterRose(int[]p,int mode){return raster(p,24f,mode);}
+ static byte[] rasterFestivalBlue(int[]p){return raster(p,24f,4);}
  private static byte[] raster(int[]p,float darkWidth,int roseMode){
- boolean luminousRose=roseMode>0;
- final float shift=luminousRose?0f:4f,sat=luminousRose?.9f:.75f,cw=luminousRose?.45f:.35f,darkGuard=72;
+ boolean festivalBlue=roseMode==4,luminousRose=roseMode>0&&!festivalBlue;
+ final float shift=luminousRose?0f:4f,sat=luminousRose?.9f:.75f,cw=festivalBlue?.5f:luminousRose?.45f:.35f,darkGuard=72;
  int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*6],next=new float[row.length],error=new float[6],direct=new float[6];
  int[]keys=new int[16384];boolean[]valid=new boolean[keys.length];float[]memo=new float[keys.length*6];int[]compact={1,0,2,-1,1,1,0,1,1};
  for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
@@ -123,6 +152,14 @@ final class IdealMixedInk {
   return 100L*s.gold>=12*n&&100L*s.red>=18*n&&100L*s.violet>=4*n
     &&100L*s.bright>=25*n&&100L*s.dark<=20*n&&100L*s.green<=12*n
     &&100L*s.skin>=4*n&&100L*s.muted>=20*n;
+ }
+ static boolean acceptsFestivalBlue(IdealSamples s){
+  if(s==null||s.n==0)return false;long n=s.n;
+  // Mixed bright fireworks and dark blue material; sufficient warm
+  // accents and skin, with no pervasive green source cast.
+  return 100L*s.blue>=35*n&&100L*s.dark>=16*n&&100L*s.dark<=40*n
+    &&100L*s.bright>=12*n&&100L*s.bright<=35*n&&100L*s.cyan>=6*n
+    &&100L*s.gold>=3*n&&100L*s.skin>=2*n&&100L*s.red>=3*n&&100L*s.green<=6*n;
  }
  static boolean acceptsRose(IdealSamples s){
   if(s==null||s.n==0)return false;long n=s.n;
