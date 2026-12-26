@@ -7,12 +7,14 @@ const _helpGroups=<_HelpGroup>[
     _HelpGuide("first",_HelpText("Send your first photo"),
       _HelpText("Connect your frame and create your first picture."),Icons.photo_camera,[
         _HelpPanel(_HelpText("Choose photo"),Icons.photo_library_outlined,"icon"),
+        _HelpPanel(_HelpText("Share from another app"),Icons.share_outlined,"incoming-share"),
         _HelpPanel(_HelpText("Edit and preview"),Icons.tune,"art"),
         _HelpPanel(_HelpText("Send to frame"),Icons.nfc_outlined,"icon"),
       ],[
         _HelpStep(_HelpText("Prepare the phone"),_HelpText("For a direct Skipper or Ringlet transfer, turn on Bluetooth and NFC. Grant Nearby devices permission when Android asks. OpenReflection works with the 13.3-inch Skipper; Ringlet is experimental. Other hands the prepared PNG to another app and does not use direct NFC or Bluetooth transfer.")),
         _HelpStep(_HelpText("Choose the hardware"),_HelpText("On first launch choose your frame model. You can change it in Settings › Frame & transfer › Frame hardware. Tap the globe-shaped Language icon on Home and choose your language. The current choice is marked.")),
         _HelpStep(_HelpText("Open a picture"),_HelpText("Tap Choose photo and select an image using Android’s picker. Use Fit for the whole picture or Fill to cover the frame. Your original photo stays unchanged. If the picker is cancelled, you can choose another photo later. If a photo fails to open, tap Retry or Cancel.")),
+        _HelpStep(_HelpText("Share from another app"),_HelpText("In another Android app, share a photo and choose OpenReflection. If Choose your frame appears, pick a frame and tap Continue. The shared photo opens in the current editor without a second picker. Retry reuses the shared photo when offered. Share 2–12 photos at once to open the collage editor.")),
         _HelpStep(_HelpText("Send it"),_HelpText("Tap Auto if you want a suggestion, or keep the starting look. Tap Done or the checkmark, then Send; follow the NFC prompt and wait until the frame has refreshed. With Other selected, tap Share image and choose the app that handles your device.")),
       ],_HelpText("Direct frame sending needs no separate colour table, internet connection or camera calibration. If you choose Other, the receiving app may have its own requirements."),warning:false),
     _HelpGuide("home",_HelpText("Find your way around Home"),
@@ -89,11 +91,13 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Nearest ink"),Icons.square_outlined,"solid"),
         _HelpPanel(_HelpText("Ordered screen"),Icons.grid_on,"ordered"),
         _HelpPanel(_HelpText("Diffused dots"),Icons.grain_outlined,"diffused"),
+        _HelpPanel(_HelpText("Ideal softening"),Icons.blur_on,"ideal-softening"),
       ],[
         _HelpStep(_HelpText("What dithering means"),_HelpText("Dithering places small dots of the available inks next to one another, so your eye sees additional colours at a distance. The diagrams are illustrative, not actual output from the named algorithms.")),
         _HelpStep(_HelpText("Try a finish"),_HelpText("In Dithering, select Automatic for the profile’s method. Try Regional Diffusion for outlines, Adaptive Screen for smooth fills, Gradient Diffusion or Jarvis–Judice–Ninke for broad gradients, or Hybrid Diffusion with Skipper Balanced.")),
         _HelpStep(_HelpText("Control the dot strength"),_HelpText("The Strength slider changes how much dithering is applied. Lower it if visible grain is distracting, but check for bands or lost detail. Nearest Ink uses solid pigments. Calibrated Floyd–Steinberg uses a fixed full-strength recipe without edge damping or sharpening.")),
         _HelpStep(_HelpText("Only use special controls when needed"),_HelpText("The Dithering options show controls supported by the chosen method: Shadow cutoff, Softness, Smoothing, Pattern size, Edge damping and Sharpening. Other patterns and Experimental methods are opt-in. Try one, compare, and return to Automatic if unsure.")),
+        _HelpStep(_HelpText("Ideal softening"),_HelpText("Choose the Skipper Ideal profile, then open Image finish (Dither in Pro Edit) and its options. Ideal softening appears with the Ideal colour table, Hybrid Diffusion and PC-98 off. Start at 20% and check fine outlines; 0% leaves the original render unchanged. Softening blends source colours before dithering, not after.")),
       ],_HelpText("Inspect the image at its normal viewing distance as well as zoomed in. Small dots can blend beautifully on the actual frame."),warning:false),
     _HelpGuide("adjust",_HelpText("Brightness, contrast and detail"),
       _HelpText("Make small adjustments without over-processing artwork."),Icons.tune,[
@@ -178,12 +182,14 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Editable project"),Icons.edit_outlined,"art"),
         _HelpPanel(_HelpText("Saved favourite"),Icons.favorite,"art"),
         _HelpPanel(_HelpText("Sent copy"),Icons.history_outlined,"art"),
+        _HelpPanel(_HelpText("Export several photos"),Icons.archive_outlined,"batch-export"),
       ],[
         _HelpStep(_HelpText("Save a finished photo"),_HelpText("Once reviewing a finished image, use the Save to Favourites action. A saved photo is a prepared frame-ready image. It is not the editable source project.")),
         _HelpStep(_HelpText("Find sent photos"),_HelpText("Settings › Photo library › Keep sent photos keeps local copies of successful sends when enabled. Home › Sent shows these copies; View all lists the collection. Sharing through another device app does not create a sent entry.")),
         _HelpStep(_HelpText("Recognise the E Ink preview"),_HelpText("Favourites and Sent now show estimated paper colours. The thumbnail blends the pigment dots at small size to resemble normal viewing. Open it for a larger paper-colour preview and zoom to inspect details. Measured colours are used when available, but real light and your panel affect the result.")),
         _HelpStep(_HelpText("Send again or inspect"),_HelpText("Tap a saved photo to review or send it again. Direct sending still needs an NFC tap; Other instead shares through Android. The stored frame-ready image is unchanged by the preview. Deletion from the local collection does not change what is already on the frame.")),
         _HelpStep(_HelpText("Export if needed"),_HelpText("Export PNG saves the prepared image via Android’s file picker. Share hands that PNG to another app. The export and share use the actual prepared colours, not the paper simulation. To keep editable settings for reuse, save a look instead.")),
+        _HelpStep(_HelpText("Export several photos"),_HelpText("Tap Done or the checkmark, then open the three-dot menu on Send photo. Choose Batch export, select up to 12 photos, then save the ZIP of PNGs. Fit or Fill is applied separately to each photo. Manual zoom, pan, rotation, flip and local masks are not copied.")),
       ],_HelpText("Project favourites protect working copies from optional project cleanup; saved photo Favourites are a separate collection."),warning:false),
     _HelpGuide("looks",_HelpText("Save and reuse looks"),
       _HelpText("Save a combination of settings and apply it to another image."),Icons.bookmark_outline,[
@@ -201,7 +207,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Arrange layout"),Icons.dashboard_outlined,"collage"),
         _HelpPanel(_HelpText("Open in editor"),Icons.edit_outlined,"collage"),
       ],[
-        _HelpStep(_HelpText("Choose several pictures"),_HelpText("Tap Create collage on Home. Choose 2–12 photos; you can add or replace pictures using the collage menu while staying within the limit.")),
+        _HelpStep(_HelpText("Choose several pictures"),_HelpText("Tap Create collage on Home, or share 2–12 photos from another Android app to OpenReflection. The collage editor opens directly. You can add or replace pictures using the collage menu while staying within the limit.")),
         _HelpStep(_HelpText("Choose a layout and style"),_HelpText("Explore the available layouts. Adjust the spacing and the appearance of your collage. Use the preview to select and reposition or crop a photo within its slot.")),
         _HelpStep(_HelpText("Open the combined image"),_HelpText("Tap Open in editor. The collage becomes one combined image at the frame’s working resolution. Choose profile, colour and dithering just as you would for a single photo.")),
         _HelpStep(_HelpText("Review and send"),_HelpText("Inspect small details and faces before sending. The combined working copy appears in Recent after editing. The originals remain separate in your phone’s gallery.")),
