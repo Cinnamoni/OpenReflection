@@ -119,6 +119,15 @@ final class IdealMixedInkProof {
   return null;
  }
  static byte[] select(int[]pixels,IdealYellowFeedback.Pass parent){return select(pixels,parent,false);}
+ static byte[] selectIllustratedGold(int[]pixels,IdealYellowFeedback.Pass parent){
+  int[]source=pixels.clone();byte[]baseline=parent.render(pixels);
+  return illustratedGold(pixels,source,baseline);
+ }
+ private static byte[] illustratedGold(int[]pixels,int[]source,byte[]baseline){
+  int[]trial=source.clone();byte[]candidate=IdealMixedInk.rasterIllustratedGold(trial);
+  if(rejection(source,baseline,candidate,false)!=null)return baseline;
+  System.arraycopy(trial,0,pixels,0,pixels.length);return candidate;
+ }
  static byte[] selectFestivalBlue(int[]pixels,IdealYellowFeedback.Pass parent){
   int[]source=pixels.clone();byte[]baseline=parent.render(pixels);
   int[]trial=source.clone();byte[]candidate=IdealMixedInk.rasterFestivalBlue(trial);
@@ -142,7 +151,14 @@ final class IdealMixedInkProof {
  private static byte[] select(int[]pixels,IdealYellowFeedback.Pass parent,boolean luminousRose){
   int[]source=pixels.clone();byte[]baseline=parent.render(pixels);
   int[]trial=source.clone();byte[]candidate=IdealMixedInk.raster(trial);
-  if(rejection(source,baseline,candidate,luminousRose)!=null)return baseline;
+  if(rejection(source,baseline,candidate,luminousRose)!=null){
+   int w=FrameTools.width(source);
+   // A previous accepted mixed-ink result remains exactly unchanged.
+   // Only if it rejected, consider the separately guarded illustrated-gold budget.
+   if(!luminousRose&&IdealMixedInk.acceptsIllustratedGold(IdealSamples.read(source,w,source.length/w)))
+    return illustratedGold(pixels,source,baseline);
+   return baseline;
+  }
   System.arraycopy(trial,0,pixels,0,pixels.length);return candidate;
  }
 }

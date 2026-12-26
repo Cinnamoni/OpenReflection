@@ -29,12 +29,19 @@ final class IdealMixedInk {
   weights(c,shift,sat,cw,darkGuard,darkWidth,out,off,direct,0);
  }
  private static void weights(int c,float shift,float sat,float cw,float darkGuard,float darkWidth,float[]out,int off,float[]direct,int roseMode){
-  boolean festivalBlue=roseMode==4,luminousRose=roseMode>0&&!festivalBlue;
+  boolean festivalBlue=roseMode==4,illustratedGold=roseMode==5,luminousRose=roseMode>0&&!festivalBlue&&!illustratedGold;
   int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
   float skin=IdealCyanMaterial.ramp((l-95)/30f)*IdealCyanMaterial.ramp((236-l)/25f)*IdealCyanMaterial.ramp((r-g-5)/9f)
       *IdealCyanMaterial.ramp((55-r+g)/15f)*IdealCyanMaterial.ramp((g-b+6)/10f)*IdealCyanMaterial.ramp((43-g+b)/18f);
-  sat+=(festivalBlue?.35f:roseMode==1?.45f:roseMode>=2?.65f:.35f)*skin;
-  cw+=(festivalBlue?.35f:roseMode==1?.5f:roseMode>=2?1f:.25f)*skin;
+  sat+=(illustratedGold?.25f:festivalBlue?.35f:roseMode==1?.45f:roseMode>=2?.65f:.35f)*skin;
+  cw+=(illustratedGold?.25f:festivalBlue?.35f:roseMode==1?.5f:roseMode>=2?1f:.25f)*skin;
+  if(illustratedGold){
+   float goldMask=IdealCyanMaterial.ramp((g-b-10)/24f)*IdealCyanMaterial.ramp((r-g-4)/16f)*IdealCyanMaterial.ramp((l-100)/30f);
+   sat+=.05f*goldMask;
+   float blueMaterial=IdealCyanMaterial.ramp((b-r-10)/24f)*IdealCyanMaterial.ramp((b-g-5)/18f);
+   float greenMaterial=IdealCyanMaterial.ramp((g-r-5)/14f)*IdealCyanMaterial.ramp((g-b-5)/14f);
+   sat-=.15f*blueMaterial+(-.15f)*greenMaterial;
+  }
   float gold=0,cyan=0,warm=0,neutral=0;
   if(festivalBlue){
    gold=IdealCyanMaterial.ramp((g-b-13)/20f)*IdealCyanMaterial.ramp((r-g-5)/12f)*IdealCyanMaterial.ramp((l-95)/25f);
@@ -70,10 +77,22 @@ final class IdealMixedInk {
   // pigment, but retain most of its original opponent hue ray. This
   // source-colour blend retains vivid rose fabrics rather than bleaching them.
   float mix=(luminousRose?.45f:.55f)*rose;
+  if(illustratedGold)mix=Math.max(mix,.4f*(IdealMixedInkProof.family(c)==13?IdealCyanMaterial.ramp((l-65)/30f):0));
   if(mix>0){
    nearest(c,shift,sat,cw,direct);
    float removedWhite=direct[1]*(1-IdealCyanMaterial.ramp((l-darkGuard)/darkWidth));direct[1]-=removedWhite;direct[0]+=removedWhite;
    for(int k=0;k<6;k++)out[off+k]+=mix*(direct[k]-out[off+k]);
+  }
+  if(illustratedGold){
+   // Retain sufficient blue and gold material while limiting excessive
+   // green from a physical mixture near neutral and saturated blue.
+   float cool=IdealCyanMaterial.ramp((b-r-5)/15f)*IdealCyanMaterial.ramp((b-g-3)/18f);
+   float cy=IdealCyanMaterial.ramp((g-r-6)/16f)*IdealCyanMaterial.ramp((b-r-8)/16f)*IdealCyanMaterial.ramp((42-Math.abs(b-g))/20f);
+   float neutralGuard=IdealCyanMaterial.ramp((20-Cartoon.spread(r,g,b))/15f);
+   float rm=out[off+5]*Math.max(.2f*Math.max(cool,neutralGuard),.15f*cy);
+   out[off+5]-=rm;out[off+4]+=rm*(1-neutralGuard);out[off]+=rm*neutralGuard;
+   float w=.2f*IdealCyanMaterial.ramp((l-180)/35f);
+   rm=out[off]*w;out[off]-=rm;out[off+1]+=rm;
   }
   if(festivalBlue){
    // Suppress false green in true blue, but preserve the cyan hue
@@ -121,9 +140,10 @@ final class IdealMixedInk {
  static byte[] rasterRose(int[]p){return rasterRose(p,3);}
  static byte[] rasterRose(int[]p,int mode){return raster(p,24f,mode);}
  static byte[] rasterFestivalBlue(int[]p){return raster(p,24f,4);}
+ static byte[] rasterIllustratedGold(int[]p){return raster(p,24f,5);}
  private static byte[] raster(int[]p,float darkWidth,int roseMode){
- boolean festivalBlue=roseMode==4,luminousRose=roseMode>0&&!festivalBlue;
- final float shift=luminousRose?0f:4f,sat=luminousRose?.9f:.75f,cw=festivalBlue?.5f:luminousRose?.45f:.35f,darkGuard=72;
+ boolean festivalBlue=roseMode==4,illustratedGold=roseMode==5,luminousRose=roseMode>0&&!festivalBlue&&!illustratedGold;
+ final float shift=luminousRose?0f:4f,sat=illustratedGold?.85f:luminousRose?.9f:.75f,cw=festivalBlue?.5f:luminousRose?.45f:.35f,darkGuard=72,jitter=illustratedGold?.015f:.045f;
  int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*6],next=new float[row.length],error=new float[6],direct=new float[6];
  int[]keys=new int[16384];boolean[]valid=new boolean[keys.length];float[]memo=new float[keys.length*6];int[]compact={1,0,2,-1,1,1,0,1,1};
  for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
@@ -138,7 +158,7 @@ final class IdealMixedInk {
   // Redistribute residual into the neutral anchor actually allowed.
   int anchor=memo[off+1]>memo[off]?1:0;error[anchor]+=transferred;
   float best=-Float.MAX_VALUE;
-  for(int k=0;k<6;k++){if(memo[off+k]<=.00001f)continue;float score=error[k]+.045f*IdealMintGrain.blueNoiseThreshold(x+13*k,y+29*k);if(score>best){best=score;ink=k;}}
+  for(int k=0;k<6;k++){if(memo[off+k]<=.00001f)continue;float score=error[k]+jitter*IdealMintGrain.blueNoiseThreshold(x+13*k,y+29*k);if(score>best){best=score;ink=k;}}
   error[ink]-=1;
   int[]taps=compact;float div=4;
   for(int j=0;j<taps.length;j+=3){int dx=dir*taps[j],dy=taps[j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float f=taps[j+2]/div;float[]d=dy==0?row:next;for(int k=0;k<6;k++)d[z+dx*6+k]+=error[k]*f;}
@@ -152,6 +172,12 @@ final class IdealMixedInk {
   return 100L*s.gold>=12*n&&100L*s.red>=18*n&&100L*s.violet>=4*n
     &&100L*s.bright>=25*n&&100L*s.dark<=20*n&&100L*s.green<=12*n
     &&100L*s.skin>=4*n&&100L*s.muted>=20*n;
+ }
+ static boolean acceptsIllustratedGold(IdealSamples s){
+  if(s==null||s.n==0)return false;long n=s.n;
+  return 100L*s.bright>=25*n&&100L*s.dark<=15*n&&100L*s.gold>=8*n
+      &&100L*s.red>=12*n&&100L*s.violet>=4*n&&100L*s.blue>=12*n
+      &&100L*s.green<=12*n&&100L*s.skin>=5*n&&100L*s.muted>=20*n;
  }
  static boolean acceptsFestivalBlue(IdealSamples s){
   if(s==null||s.n==0)return false;long n=s.n;
