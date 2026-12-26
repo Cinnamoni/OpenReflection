@@ -3,6 +3,12 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Learn from my choices": "自分の選択から学習",
+    "Reset learned preferences": "学習した設定をリセット",
+    "Use my Auto selections on this device to adjust scores by up to 3 points.": "この端末での自動最適化の選択を使い、スコアを最大 3 点調整します。",
+    "Open a photo and tap Auto. Editing is locked while Auto analyses and verifies candidates. Tap Cancel Auto during analysis to stop.": "写真を開いて自動最適化をタップします。候補の分析・検証中は編集がロックされます。分析中に自動最適化をキャンセルをタップすると停止できます。",
+    "When the best preview is ready, Auto suggestions opens automatically in score order. Tap Apply to choose a candidate, or Compare any two to inspect two previews. Scores are estimates, not physical measurements.": "最適なプレビューが準備できると、自動最適化の提案がスコア順に自動で開きます。適用をタップして候補を選ぶか、任意の 2 つを比較で 2 つのプレビューを確認します。スコアは推定値であり、実測値ではありません。",
+    "In Tools › Auto preferences, optionally enable Learn from my choices. Auto selections adjust future scores by up to 3 points on this device only. Turn it off to stop learning, or use Reset learned preferences to clear what Auto learned. Tap Save preferences and wait for saving to finish.": "ツール › 自動最適化の設定で、必要に応じて自分の選択から学習をオンにします。選択内容に応じて、この端末だけで今後のスコアを最大 3 点調整します。オフにして学習を停止するか、学習した設定をリセットで学習内容を消去できます。設定を保存をタップし、保存が終わるまで待ちます。",
     "Share from another app": "別のアプリから共有",
     "In another Android app, share a photo and choose OpenReflection. If Choose your frame appears, pick a frame and tap Continue. The shared photo opens in the current editor without a second picker. Retry reuses the shared photo when offered. Share 2–12 photos at once to open the collage editor.": "別の Android アプリで写真を共有し、OpenReflection を選びます。フレームを選択が表示された場合はフレームを選び、続けるをタップします。共有した写真は再び選択することなく現在のエディターで開きます。再試行が表示された場合は同じ写真を読み込みます。2〜12 枚を一度に共有するとコラージュエディターが開きます。",
     "Export several photos": "複数の写真をエクスポート",
