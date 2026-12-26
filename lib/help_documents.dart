@@ -172,9 +172,9 @@ const _helpGroups=<_HelpGroup>[
   _HelpGroup(_HelpText("Library and more"),[
     _HelpGuide("projects",_HelpText("Projects, albums and favourites"),
       _HelpText("Keep working copies organised and find older edits."),Icons.folder_open_outlined,[
-        _HelpPanel(_HelpText("Recent"),Icons.history_outlined,"gallery"),
-        _HelpPanel(_HelpText("Manage / search"),Icons.search,"gallery"),
-        _HelpPanel(_HelpText("Favourite project"),Icons.favorite,"art"),
+        _HelpPanel(_HelpText("Recent"),Icons.history_outlined,"projects-recent"),
+        _HelpPanel(_HelpText("Manage / search"),Icons.search,"projects-manage"),
+        _HelpPanel(_HelpText("Favourite project"),Icons.favorite,"projects-favourite"),
       ],[
         _HelpStep(_HelpText("Working copies save locally"),_HelpText("Edits are saved with their source and history so you can continue later. Home › Recent shows your newest projects; the options menu lets you rename, set an album, favourite, duplicate or delete a working copy.")),
         _HelpStep(_HelpText("Find older copies"),_HelpText("Tap Manage. Search for a title or album, filter by favourites, or choose a sort order. The initial Recent scope can show 24 projects; View all opens the remaining projects. Search and filters include older entries.")),
