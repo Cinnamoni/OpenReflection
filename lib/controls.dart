@@ -137,11 +137,13 @@ extension _Precision on _StudioState {
     final percent=isTableBrightness(key)||const ['Strength','Softness','Ideal softening','Smoothing','Adaptive sharpening','Texture mix'].contains(key);
     final shown=(value==-1&&key=='Edges')?tr('Auto'):range[1]==1?tr(value==1?'On':'Off'):'$value${percent?"%":""}';
     void set(int next,{bool drag=false}){
+      // Only magnetise pointer drags. Keep keyboard and +/- steps exact.
+      if(drag&&sliderPointer&&range[1]-range.first>=100&&(next-range.last).abs()<=1)next=range.last;
       // An existing pointer can keep delivering slider updates despite the
       // AbsorbPointer around a saving editor. Keep the settled save stable.
       if(!editing||autoLocked||returningHome||finishingEditor||openingTransfer||picking||values[key]==next)return;
       final was=values[key]!.round();
-      if(drag&&!MediaQuery.disableAnimationsOf(context)&&
+      if(drag&&_motionEnabled(context)&&
           (next==range.last||(was-range.last)*(next-range.last)<0||
             (next-range.first)~/20!=(was-range.first)~/20))HapticFeedback.selectionClick();
       if(!drag){change({key:next});return;}
@@ -179,13 +181,15 @@ extension _Precision on _StudioState {
               Directionality.of(ctx)==TextDirection.rtl,highContrast)))),
             SliderTheme(data:SliderTheme.of(ctx).copyWith(
               activeTrackColor:Colors.transparent,inactiveTrackColor:Colors.transparent,
-              thumbShape:RoundSliderThumbShape(enabledThumbRadius:dragging&&_motionEnabled(ctx)?7:5,elevation:0,pressedElevation:1),
+              thumbShape:SliderComponentShape.noThumb,
               overlayShape:const RoundSliderOverlayShape(overlayRadius:24),
               thumbColor:_accentInk,overlayColor:_accentInk.withAlpha(36)),child:
-            Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
+            Listener(onPointerDown:(_)=>sliderPointer=true,
+              onPointerUp:(_)=>sliderPointer=false,onPointerCancel:(_)=>sliderPointer=false,
+              child:Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
               min:range.first.toDouble(),max:range[1].toDouble(),value:value.toDouble(),
               semanticFormatterCallback:(v)=>'$label ${v.round()}${percent?"%":""}',
-              onChangeEnd:(_){if(dragging&&!returningHome&&!finishingEditor)render();},onChanged:(v)=>set(v.round(),drag:true))),
+              onChangeEnd:(_){if(dragging&&!returningHome&&!finishingEditor)render();},onChanged:(v)=>set(v.round(),drag:true)))),
           ]);
         }))),
         IconButton(tooltip:'$label +1',onPressed:value<range[1]?()=>set(value+1):null,icon:const Icon(Icons.add)),
@@ -328,14 +332,15 @@ class _Graduations extends CustomPainter {
     for(int i=0;i<=divisions;i++){
       final t=i/divisions;
       final major=i%5==0||divisions<=10||i*2==divisions;
-      final half=major?8.0:4.0;
+      final proximity=1.0-(t-value).abs();
+      final half=major?9.0:3.0+2*proximity;
       brush..strokeWidth=major?1.7:1.1
         ..color=t>=math.min(home,value)&&t<=math.max(home,value)?_accentInk:
-          contrast?_primaryText:major?_secondaryText:_primaryText.withAlpha(100);
+          contrast?_primaryText:major?_secondaryText:_primaryText.withAlpha((65+65*proximity).round());
       canvas.drawLine(Offset(x(t),mid-half),Offset(x(t),mid+half),brush);
     }
     canvas.drawCircle(Offset(x(home),mid+14),2.2,brush..color=_primaryText);
-    canvas.drawLine(Offset(x(value),mid-13),Offset(x(value),mid+13),
+    canvas.drawLine(Offset(x(value),mid-15),Offset(x(value),mid+15),
       brush..strokeWidth=3.0..color=_accentInk);
   }
   @override bool shouldRepaint(_Graduations old)=>old.value!=value||old.home!=home||

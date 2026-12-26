@@ -53,10 +53,12 @@ extension _Gallery on _StudioState {
     });
   }
 
-  Future<void> fullPreview()async{
+  Future<void> fullPreview({bool immersive=false})async{
     if(!ready||!editing)return;
     final frame=editorFrame;
-    if(frame!=null)await openPage<void>(context,_GalleryPreview(frame));
+    if(frame!=null)await openPage<void>(context,_GalleryPreview(frame,
+      fromEditor:!economy&&_motionEnabled(context),
+      immersive:immersive&&!MediaQuery.accessibleNavigationOf(context)));
   }
 }
 
@@ -250,13 +252,17 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
   });
 }
 
+final _proofFlight = Object();
+
 class _GalleryPreview extends StatefulWidget{
   final _ProofFrame image;
-  const _GalleryPreview(this.image);
+  final bool fromEditor,immersive;
+  const _GalleryPreview(this.image,{this.fromEditor=false,this.immersive=false});
   @override State<_GalleryPreview> createState()=>_GalleryPreviewState();
 }
 class _GalleryPreviewState extends State<_GalleryPreview>{
-  bool controls=true,focusHighlight=false;
+  bool focusHighlight=false;
+  late bool controls=!widget.immersive;
   final transform=TransformationController();
   Size? viewportSize;
   Rect fittedProof(Size size){
@@ -304,7 +310,10 @@ class _GalleryPreviewState extends State<_GalleryPreview>{
                 // Cancel any in-flight pan inertia using old viewport
                 // coordinates without resetting the rebased controller.
                 return InteractiveViewer(key:ValueKey(size),transformationController:transform,maxScale:10,
-                  child:Center(child:AspectRatio(aspectRatio:.75,child:widget.image.image())));
+                  child:Center(child:widget.fromEditor
+                    ?Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>widget.image.image(),
+                      child:AspectRatio(aspectRatio:.75,child:widget.image.image()))
+                    :AspectRatio(aspectRatio:.75,child:widget.image.image())));
               }))))),
       SafeArea(child:Align(alignment:Alignment.topCenter,child:ExcludeFocus(excluding:!controls,
         child:ExcludeSemantics(excluding:!controls,child:IgnorePointer(ignoring:!controls,

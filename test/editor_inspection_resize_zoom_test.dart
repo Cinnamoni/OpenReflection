@@ -51,6 +51,14 @@ void main(){
       return Offset((centre.dx-bounds.left)/bounds.width,(centre.dy-bounds.top)/bounds.height);
     }
     final portrait=area();
+    if(!pinned){
+      await tester.tapAt(portrait.center);
+      await tester.pump(const Duration(milliseconds:350));await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel("Show controls"),findsOneWidget);
+      await tester.tapAt(tester.getCenter(find.byType(InteractiveViewer)));await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip("Close"));await tester.pumpAndSettle();
+      expect(area(),portrait);expect(renders,count);
+    }
     final point=portrait.topLeft+Offset(portrait.width*.20,portrait.height*.5);
     await tester.tapAt(point);await tester.pump(const Duration(milliseconds:40));
     await tester.tapAt(point);await tester.pumpAndSettle();

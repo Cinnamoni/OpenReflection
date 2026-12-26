@@ -337,7 +337,7 @@ class _ReviewState extends State<Review>
         label = 'Preparing…';
         log = '';
       });
-      if (!widget.autoStart || attempt > 1) HapticFeedback.selectionClick();
+      if ((!widget.autoStart || attempt > 1) && _motionEnabled(context)) HapticFeedback.selectionClick();
       syncMotion();
     } else if (action == 'stop') {
       setState(() => stopping = true);
@@ -380,7 +380,7 @@ class _ReviewState extends State<Review>
       }
       if (done && !wasDone) {
         widget.onLibraryChanged?.call();
-        HapticFeedback.mediumImpact();
+        if(mounted && _motionEnabled(context)) HapticFeedback.mediumImpact();
       }
       if (locked)
         timer = Timer(const Duration(milliseconds: 180), () => run('progress'));
@@ -996,8 +996,7 @@ class _ConfirmationPulse extends CustomPainter {
       : super(repaint: animate ? flow : null);
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawCircle(size.center(Offset.zero), size.width / 2,
-        Paint()..color = color.withAlpha(35));
+    _paintWings(canvas,size,color,animate ? .77+.23*math.cos(flow.value*2*math.pi) : 1);
     canvas.drawArc(
         (Offset.zero & size).deflate(11),
         animate ? flow.value * 2 * math.pi : -.5 * math.pi,

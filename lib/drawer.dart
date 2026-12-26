@@ -146,7 +146,7 @@ extension _EditorDrawer on _StudioState {
     final travel=moving||(protectPreview&&focused)||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal);
     return Stack(children:[
       AnimatedPositioned(duration:travel,
-        curve:Curves.easeOutCubic,left:0,right:0,top:0,bottom:inset,child:Column(children:[
+        curve:_Motion.settle,left:0,right:0,top:0,bottom:inset,child:Column(children:[
         Expanded(child:ClipRect(key:const ValueKey('auto-preview-pane'),
           // The shared glow can spill outside the artwork, never outside
           // its reserved preview pane or over the expanded editor controls.
@@ -169,11 +169,13 @@ extension _EditorDrawer on _StudioState {
       ])),
       Align(alignment:Alignment.bottomCenter,child:AnimatedContainer(
         key:const ValueKey('editor-controls-panel'),
-        duration:travel,curve:Curves.easeOutCubic,
+        duration:travel,curve:_Motion.settle,
         height:extent,clipBehavior:Clip.antiAlias,
         decoration:BoxDecoration(
-          color:surface,
-          borderRadius:const BorderRadius.vertical(top:Radius.circular(16)),
+          color:highContrast||_oled?surface:surface.withAlpha(246),
+          boxShadow:highContrast||_oled?null:const [
+            BoxShadow(color:Color(0x20000000),blurRadius:18,offset:Offset(0,4))],
+          borderRadius:_panelRadius,
           border:Border.all(color:highContrast?_primaryText:_hairline)),
         child:focused?Padding(padding:const EdgeInsets.all(5),child:Center(
           child:analysing?autoStatus(motion):autoBanner(autoResults!,motion))):Column(children:[

@@ -2,6 +2,8 @@ part of 'main.dart';
 
 // Timings are shared by the editor and transfer UI, never by native work.
 abstract final class _Motion {
+  // A quick initial response with a gentle stop inside layout bounds.
+  static const settle = Cubic(.2,.84,.25,1);
   static const instant = 80, fast = 140, normal = 180, emphasis = 240;
   static const progress = 200, phase = 160, flow = 1600;
   // Keep small acknowledgements flowing across the 180 ms transfer poll,
@@ -487,8 +489,7 @@ class _Check extends CustomPainter {
   const _Check(this.fraction, this.color);
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawCircle(size.center(Offset.zero), size.width / 2,
-        Paint()..color = color.withAlpha(40));
+    _paintWings(canvas,size,color, .45+.55*fraction);
     final path = Path()
       ..moveTo(size.width * .25, size.height * .52)
       ..lineTo(size.width * .43, size.height * .70)
@@ -632,3 +633,21 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
           progressMotion,widget.conserve,outgoingSweep));
 }
 
+
+// Two mirrored pairs of translucent facets frame the status glyph.
+void _paintWings(Canvas canvas,Size size,Color color,double spread){
+  canvas.save();
+  canvas.translate(size.width/2,size.height/2);
+  canvas.scale(size.width*spread,size.height);
+  final upper=Path()..moveTo(0,.04)..lineTo(.13,-.28)..lineTo(.48,-.46)
+    ..lineTo(.42,-.08)..lineTo(.22,.08)..close();
+  final lower=Path()..moveTo(0,.04)..lineTo(.32,.02)..lineTo(.42,.29)
+    ..lineTo(.18,.46)..close();
+  final ink=Paint();
+  for(var side=0;side<2;side++){
+    canvas.drawPath(upper,ink..color=color.withAlpha(52));
+    canvas.drawPath(lower,ink..color=color.withAlpha(35));
+    canvas.scale(-1,1);
+  }
+  canvas.restore();
+}
