@@ -3,6 +3,9 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Enter a precise value": "正確な値を入力",
+    "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "スライダーの数値（値を入力）をタップします。表示された範囲内の整数をキーボードの通常の数字で入力します。アラビア・インド数字、デーヴァナーガリー数字、全角数字にも対応しています。適用をタップします。小数や範囲外の値は入力できません。",
+    "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "対応している場合はスライダーの数値をダブルタップすると初期値に戻ります。元に戻す/やり直すやセクションをリセットで開始時の状態と比較できます。",
     "Compare above and below": "上下で比較",
     "Choose the divider direction": "分割方向を選ぶ",
     "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "全画面の A/B、色を比較、または自動最適化の任意の 2 つを比較で A ↕ B をタップすると上下比較、A | B をタップすると左右比較に戻ります。仕切りをドラッグするかピンチして確認します。ズームをリセットで全体表示に戻ります。自動最適化と色の比較では、プレビューを再試行しても確認中の領域と仕切りの位置が保たれます。",
