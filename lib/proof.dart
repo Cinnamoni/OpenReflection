@@ -79,7 +79,10 @@ class _ProofPairState extends State<_ProofPair>{
           final limit=math.max(0.0,scale-1)/2;
           return Offset(position.dx.clamp(-limit,limit),position.dy.clamp(-limit,limit));
         }
-        final native=1200/(box.maxWidth*MediaQuery.devicePixelRatioOf(context));
+        // The proof can already occupy more than 1200 physical pixels on
+        // a high-density phone. Match pinch zoom's bounds: 1:1 inspection
+        // must never shrink either proof below the fitted preview.
+        final native=(1200/(box.maxWidth*MediaQuery.devicePixelRatioOf(context))).clamp(1.0,10.0).toDouble();
         void pixelZoom()=>setState((){
           final next=(zoom-native).abs()<.01?1.0:native;
           pan=bounded(tap-(tap-pan)*(next/zoom),next);
