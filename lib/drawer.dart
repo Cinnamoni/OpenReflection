@@ -139,9 +139,11 @@ extension _EditorDrawer on _StudioState {
     final visible=!folded||moving;
     // Outside Auto the extra tools can still slide over the compact preview.
     final inset=protectPreview||focused?extent:math.min(extent,compact);
-    // Snap both constraints together on entry so the expanded panel cannot
-    // cover the frame during the first frames of analysis.
-    final travel=moving||protectPreview||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal);
+    // Snap both constraints together when Auto takes focus. After the
+    // verified result unlocks, ease the matched preview/drawer bounds
+    // alongside the entering results sheet instead of jumping the artwork.
+    // The sheet opens immediately; this is presentation-only.
+    final travel=moving||(protectPreview&&focused)||!motion.animate?Duration.zero:_motion(ctx,_Motion.normal);
     return Stack(children:[
       AnimatedPositioned(duration:travel,
         curve:Curves.easeOutCubic,left:0,right:0,top:0,bottom:inset,child:Column(children:[

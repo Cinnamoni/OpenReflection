@@ -124,11 +124,32 @@ void main(){
     expect(finalRenders,before+1);
     expect(find.text('Applying best result'),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-complete')),findsNothing);
+    final pane=find.byKey(const ValueKey('auto-preview-pane'));
+    final panel=find.byKey(const ValueKey('editor-controls-panel'));
+    final focusedPane=tester.getRect(pane);
+    void disjoint(){expect(tester.getRect(pane).bottom,lessThanOrEqualTo(tester.getRect(panel).top+.01));}
     render.complete({'texture':33});
     await tester.pump();await tester.pump();
+    // Reduced motion may reach the post-frame presentation callback one
+    // pump later. Observe the first actual unlocked layout, at zero time.
+    for(int i=0;i<5&&find.byKey(const ValueKey('drawerHandle')).evaluate().isEmpty;i++)await tester.pump();
+    expect(find.byKey(const ValueKey('drawerHandle')),findsOneWidget);
+    final firstPane=tester.getRect(pane);
+    if(reduced){expect(firstPane,isNot(focusedPane));}
+    else{expect(firstPane,focusedPane,reason:'Do not jump the artwork when the verified results sheet begins entering');}
+    disjoint();
     expect(find.textContaining('Best score ·'),findsOneWidget);
     expect(find.byKey(const ValueKey('auto-complete')),findsOneWidget);
+    for(int i=0;i<3&&find.text('Auto suggestions').evaluate().isEmpty;i++)await tester.pump();
+    expect(find.text('Auto suggestions'),findsOneWidget,reason:'Do not delay the ranked results for an animation');
+    await pumpMotion(tester,48);
+    final middlePane=tester.getRect(pane);
+    disjoint();
     await tester.pumpAndSettle();
+    final settledPane=tester.getRect(pane);
+    if(reduced){expect(middlePane,settledPane);expect(firstPane,settledPane);}
+    else{expect(middlePane,isNot(firstPane));expect(middlePane,isNot(settledPane));}
+    expect(settledPane,isNot(focusedPane));
     expect(find.text('Auto suggestions'),findsOneWidget);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     expect(tester.widget<TextButton>(find.widgetWithText(TextButton,'Compare')).onPressed,isNotNull);
