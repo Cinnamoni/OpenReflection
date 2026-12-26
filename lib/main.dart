@@ -300,6 +300,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   String tab='Frame',adjust='Brightness';
   bool sliderPointer=false;
   bool editing=false,busy=false,picking=false,failed=false,returningHome=false,finishingEditor=false;
+  bool savingBookmark=false;
   Uint8List? proof;
   Timer? timer;
   int generation=0;
@@ -798,7 +799,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // animation finishes. Persist the same settled crop as Home/Done,
       // rather than temporary overscroll that would shift on reopening.
       if(editing&&(snap.isAnimating||(dragging&&scaleGestureFraming==true)))render();
-      saveProject(flush:true);
+      // The bookmark transaction already owns an immediate flush. A second
+      // lifecycle snapshot could persist its tentative list after rejection.
+      if(!savingBookmark)saveProject(flush:true);
     }
   }
   @override void didHaveMemoryPressure(){
