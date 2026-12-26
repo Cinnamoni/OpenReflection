@@ -3,6 +3,7 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.": "Usa Diseño para elegir una plantilla. En Foto, selecciona una imagen en la vista previa, arrastra para recolocarla y pellizca para ampliar. Espaciado controla los márgenes, huecos y esquinas; Papel cambia el fondo. Desliza lateralmente por los controles si no caben todos.",
     "Enter a precise value": "Introducir un valor exacto",
     "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "Toca el número del deslizador (Introducir valor). Escribe un número entero dentro del intervalo mostrado con los dígitos habituales de tu teclado, incluidos los arábigos, hindi o de ancho completo. Toca Aplicar. No se aceptan fracciones ni valores fuera del intervalo.",
     "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "Toca dos veces el número del deslizador para recuperar el valor predeterminado cuando sea posible. Usa Deshacer/Rehacer o Restablecer sección para comparar con el punto de partida.",
