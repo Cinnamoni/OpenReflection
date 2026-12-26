@@ -21,12 +21,12 @@ Already installed? Open **Settings → Software updates**, then tap **Check for 
 
 1. Tap **Choose photo**. In **Frame**, pick **Fit** to keep the whole picture or **Fill** to cover the screen. Pinch or drag to adjust the crop.
 2. Tap **Auto** for a suggested look, or leave the current look as it is. Wait for the results, then keep the best look, choose another suggestion, or tap **Compare any two** (on older releases, tap **Compare** first). **E Ink preview** is optional: it shows an estimate and doesn’t change what gets sent.
-3. Tap **Send**, allow **Nearby devices** if asked, and confirm with **Send to frame** if a review appears.
+3. Tap **Done** (or the checkmark), then tap **Send to Skipper** (or the button named for your frame). If **Review photo** appears instead, tap it and confirm the send. Allow **Nearby devices** if asked.
 4. Hold the back of your phone against the frame’s NFC corner. Once it detects the frame, move the phone away from the corner but keep it nearby until sending finishes. When the app says **Your frame is refreshing**, wait for the frame to finish before sending another photo.
 
 Each frame transfer needs a new tap. NFC finds the frame; Bluetooth sends the image. Your original photo stays unchanged.
 
-On 3.14 or later, you can also tap **Share → OpenReflection** in your Android gallery or another app. Share one photo to open the current editor, or 2–12 to create a collage. Older releases open Classic Studio.
+On 3.14 or later, you can also tap **Share → OpenReflection** in your Android gallery or another app. Share one photo to open the current editor, or 2–12 to create a collage. Older releases open Classic Studio. If a shared photo fails to open, update to 3.27 or later and try again.
 
 On 2.76 or later, choose **Other device** as the frame model to export instead. In the review screen, tap **Share image** and use Android’s share sheet to send the prepared PNG to another app. OpenReflection does not transfer it directly to another device.
 
