@@ -317,6 +317,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   int autoCompletedRun=-1; // Presentation only: never mark a cancelled or failed run complete.
   _AutoResults? autoResults;
   bool learnAuto=false,savingAutoPreferences=false;
+  List<double> frameBias=const [0,0,0];
   List<double> autoBias=List.filled(6,0.0);
   String autoPreference='Balanced',autoSpeed='Thorough',renderBudget='Balanced';
   bool constrained=false;
@@ -334,7 +335,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     cancelIdeas();
     final run=++autoRun;
     final fast=autoSpeed=='Fast',balanced=autoSpeed=='Balanced';
-    final limited=fast||balanced&&(economy||draftCost>95);
+    final limited=fast||balanced&&economy;
     final preference=autoPreference,locks={...autoLocks},originalSettings={...values};
     autoProgressTimer?.cancel();
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -541,7 +542,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       Map<String,dynamic> scoreArgs(int id,int width)=>{...candidates[id],
         'previewWidth':width,'autoMetrics':true,'autoScene':autoScene,
         if(width==1200)'autoNative':true,
-        if(width!=1200&&(width==600||learnAuto||preference!='Balanced'))'autoDetails':true};
+        if(width!=1200)'autoDetails':true};
       Future<List<List<num>?>> scoreBatch(List<int> ids,int width)async{
         if(batchSupported&&ids.length>1){
           try{
@@ -579,7 +580,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             final id=batch[j],metrics=rows[j];
             if(metrics!=null&&(metrics.length==3||metrics.length==9)&&metrics.every((n)=>n.isFinite)){
               if(metrics.length==9)criteria[id]=metrics.skip(3).map((n)=>n.toDouble()).toList();
-              ranked.add((id:id,score:personalScore(autoPreferenceScore(preference,metrics[0].toDouble(),metrics.skip(3).map((n)=>n.toDouble()).toList(),vivid:metrics[2].toDouble()),criteria[id]),smooth:metrics[1].toDouble(),
+              final quality=autoPreferenceScore(preference,metrics[0].toDouble(),criteria[id]??const [],vivid:metrics[2].toDouble());
+              final shift=learnAuto?framePreferenceShift(frameBias,candidates[id],criteria[id]):0.0;
+              ranked.add((id:id,score:(personalScore(quality,criteria[id])+shift).clamp(0,100).toDouble(),smooth:metrics[1].toDouble(),
                 vivid:metrics[2].toDouble(),family:family(id)));
             }
             reportStep(i+j+1,start+share*(i+j+1)/ids.length,elapsed:elapsed,
@@ -599,38 +602,63 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       for(int i=0;i<originalCount;i++){
         if(!reserved.contains(i))addDraft(controlledAutoDraft(candidates[i],i,text:text));
       }
-      final screenLimit=limited?40:balanced?72:candidates.length;
+      final difficult=text||illustration||violet||analysis['gradient']==true||
+        analysis['skinNatural']==true||autoScene=='night';
+      final screenLimit=limited?(difficult?40:32):balanced?(difficult?72:56):candidates.length;
       await evaluate(autoScreenIds(candidates.length,screenLimit,reserved),150,0,.24);
       if(!current())return;
       final drafts=ranked.length;
-      final shortlist=_autoShortlist(ranked,limited?12:balanced?18:24,styleKey,reserve:reserved);
+      bool clear(double gap)=>autoClearLead([for(final r in ranked.take(3))r.score],gap);
+      final screenLeader=ranked.isEmpty?-1:ranked.first.id;
+      final simple=!difficult&&clear(6);
+      final shortlist=_autoShortlist(ranked,simple?(limited?8:balanced?12:18):limited?12:balanced?18:24,styleKey,reserve:reserved);
       if(shortlist.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
       await evaluate(shortlist,300,.24,.22);
       if(!current())return;
-      final finalists=_autoShortlist(ranked,limited?6:balanced?8:10,styleKey,reserve:reserved.take(1));
+      final steady=simple&&clear(5)&&ranked.first.id==screenLeader;
+      final middleLeader=ranked.isEmpty?-1:ranked.first.id;
+      final finalists=_autoShortlist(ranked,steady?5:limited?6:balanced?7:9,styleKey,reserve:reserved.take(1));
       if(finalists.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
-      // Compare the winning combination with a gentler ink mix and an
-      // alternative detail setting, keeping every other parameter fixed.
-      final winner=candidates[finalists.first];
-      for(final unbound in [
-        if(!text){...winner,'Strength':winner['Strength']! >= 95 ? 88 : 100},
-        {...winner,'Adaptive sharpening':winner['Adaptive sharpening']! >= 20 ? 0 : 30},
-      ]){
-        final variant=autoLockedDraft(unbound,originalSettings,locks);
-        if(!limited&&seen.add(autoDraftKey(variant))){
-          finalists.add(candidates.length);
-          candidates.add(variant);
+      // Use complementary leaders and change just one control per probe.
+      // Do not expand a confident, stable shortlist on a straightforward image.
+      final styles=<String>{};
+      final leaders=ranked.where((r)=>styles.add(styleKey(r.id))).take(3).toList();
+      if(!limited&&!steady){
+        final budget=balanced?2:3;
+        int added=0;
+        for(final leader in leaders){
+          final base=candidates[leader.id];
+          final stats=criteria[leader.id];
+          // Avoid spending probes on already strong runners-up with no
+          // weak diagnostic. Keep one refinement for the provisional leader.
+          if(leader.id!=middleLeader&&leader.score>=90&&stats!=null&&stats.every((v)=>v>=.70))continue;
+          final detail=stats!=null&&stats.length==6&&stats[2]<stats[4];
+          final trial=<String,num>{...base};
+          if(autoScene=='night'&&!locks.contains('Brightness')){
+            trial['Brightness']=(base['Brightness']!+4).clamp(adjustments['Brightness']!.first,adjustments['Brightness']![1]);
+          }else if(text||detail){
+            trial['Adaptive sharpening']=base['Adaptive sharpening']!>=20?0:30;
+          }else{
+            trial['Strength']=base['Strength']!>=95?88:100;
+          }
+          final variant=autoLockedDraft(trial,originalSettings,locks);
+          if(seen.add(autoDraftKey(variant))){
+            finalists.add(candidates.length);
+            candidates.add(variant);
+            if(++added==budget)break;
+          }
         }
       }
       await evaluate(finalists,600,.46,.24);
       if(!current())return;
       if(ranked.isEmpty)throw StateError('Could not score the photo. Try Auto again.');
-      // Carry the five current suggestions and up to three more fidelity
-      // leaders through the same native-raster check. If it is unavailable,
-      // retain the complete 600 px ranking rather than comparing mixed scores.
-      final nativeIds=limited?ranked.take(3).map((r)=>r.id).toList():{..._autoPicks(ranked).map((r)=>r.id),
-        ...reserved.take(1).where((id)=>ranked.any((r)=>r.id==id)),...ranked.map((r)=>r.id)}
-          .take(balanced?6:8).toList();
+      final stable=ranked.first.id==middleLeader&&clear(4);
+      final early=steady&&stable;
+      final nativeLimit=limited?3:early?5:balanced?6:stable&&!difficult?7:8;
+      final nativeIds=autoNativeCandidates([for(final r in ranked)r.id],
+        [for(final r in _autoPicks(ranked))r.id],nativeLimit);
+      int? channels;
+      bool compatible=true;
       final checked=<_AutoRank>[];
       beginStage(1200,nativeIds.length);
       for(int i=0;i<nativeIds.length;){
@@ -644,10 +672,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         final elapsed=Duration(microseconds:stepClock.elapsedMicroseconds~/batch.length);
         for(int j=0;j<batch.length;j++){
           final id=batch[j],risk=rows[j];
-          if(risk!=null&&risk.length==4&&risk.every((v)=>v.isFinite)){
+          if(risk!=null&&(risk.length==4||risk.length==5)&&risk.every((v)=>v.isFinite)){
+            channels??=risk.length;
+            if(channels!=risk.length)compatible=false;
             final draft=ranked.firstWhere((r)=>r.id==id);
             final values=risk.map((v)=>v.toDouble()).toList();
-            checked.add((id:id,score:autoNativeScore(draft.score,values),
+            checked.add((id:id,score:autoVerifiedScore(draft.score,values),
               smooth:draft.smooth-.10*values[0]-.10*values[1],
               vivid:draft.vivid,family:draft.family));
           }
@@ -658,13 +688,26 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         i+=batch.length;
       }
       checked.sort((a,b)=>a.score==b.score?a.id.compareTo(b.id):b.score.compareTo(a.score));
-      final finalRanks=checked.length==nativeIds.length&&(limited||_autoPicks(checked).length==5||_autoPicks(ranked).length<5)?checked:ranked;
+      // A partial result must never put scores from different scales in competition.
+      final verified=compatible&&checked.length==nativeIds.length;
+      final finalRanks=verified?checked:ranked;
+      final baseline=finalRanks.indexWhere((r)=>r.id==0);
+      // Keep a near-tied current edit. Preserve numeric estimates for inspection.
+      final keepCurrent=verified&&channels==5&&baseline>0&&finalRanks.first.score-finalRanks[baseline].score<=.5;
+      if(keepCurrent){
+        finalRanks.insert(0,finalRanks.removeAt(baseline));
+      }
+      final confidence=!verified||channels!=5||baseline<0?'Limited verification':
+        finalRanks.first.id==0?'Current edit recommended':
+        stable&&finalRanks.first.id==middleLeader&&autoClearLead([for(final r in finalRanks)r.score],3)?
+          'Clear lead':'Similar results';
       final diverse=_autoPicks(finalRanks);
       final best=diverse.length==5?diverse:finalRanks.take(5).toList();
       if(best.isEmpty)throw StateError('Could not render suggestions. Try Auto again.');
-      final labels=diverse.length==5?_autoLabels:['Best score',for(var i=1;i<best.length;i++)'Alternative ${i+1}'];
+      final labels=[keepCurrent?'Recommended':'Best score',
+        if(diverse.length==5)..._autoLabels.skip(1) else for(var i=1;i<best.length;i++)'Alternative ${i+1}'];
       final choices=[for(final rank in best)candidates[rank.id]];
-      final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels);
+      final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,confidence:confidence,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels);
       change(choices.first,fromAuto:true);
       results.undoRecorded=!mapEquals(originalSettings,values);
       autoResults=results;autoCompletedRun=run;autoPresentPending=true;folded=false;
@@ -816,6 +859,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(renderBudgets.contains(prefs?['renderBudget']))renderBudget=prefs!['renderBudget'] as String;
         constrained=prefs?['constrained']==true;
         learnAuto=prefs?['learnAuto']==true;
+        frameBias=frameCorrections(prefs?['frameFeedback'] as String? ?? '[]');
         final bias=prefs?['autoBias'];
         if(bias is List&&bias.length==6)autoBias=bias.cast<num>().map((n)=>n.toDouble()).toList();
         final preference=prefs?['autoPreference'];

@@ -271,6 +271,15 @@ class _LibraryManagerState extends State<_LibraryManager>{
   Future<void> perform(String action,List<_RowData> list)async{
     final r=list.first;
     switch(action){
+      case 'Rate frame result':
+        final rating=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+          builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
+            for(final label in frameRatings)ListTile(title:Text(tr(label)),onTap:()=>Navigator.pop(ctx,label))
+          ])));
+        if(!mounted||rating==null)return;
+        final saved=await bridge.invokeMethod<bool>('frameFeedback',{'name':r['id'],'frame':r['frame'],'rating':rating});
+        if(mounted)notice(context,tr(saved==true?'Saved':'Could not save preferences'));
+        return;
       case 'Rename':await _editProjectMetadata(context,tags,r['project'],'name');return;
       case 'Send':await send(r);return;
       case 'Save as Profile':await profile(r);return;
@@ -326,6 +335,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(tab==3)'Restore':Icons.restore
       else ...{
         if(one)'Send':Icons.send_outlined,
+        if(one&&studio.learnAuto&&tab==2&&const ['skipper','ringlet'].contains(r['frame']))
+          'Rate frame result':Icons.rate_review_outlined,
         if(one&&edit)'Edit':Icons.edit_outlined,
         if(one&&edit)'Rename':Icons.drive_file_rename_outline,
         if(list.length>=2&&list.length<=4)'Compare':Icons.compare_outlined,

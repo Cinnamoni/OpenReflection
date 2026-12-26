@@ -1467,6 +1467,19 @@
     "This cannot be undone.": "لا يمكن التراجع عن ذلك.",
     "Move to Recently deleted?": "نقل إلى المحذوفة مؤخرًا؟",
     "You can restore these items for seven days.": "يمكن استعادة العناصر خلال سبعة أيام.",
-    "This includes favourite projects. Saved images remain available.": "يشمل ذلك المشاريع المفضلة. ستبقى الصور المحفوظة متاحة."
+    "This includes favourite projects. Saved images remain available.": "يشمل ذلك المشاريع المفضلة. ستبقى الصور المحفوظة متاحة.",
+    "Rate frame result": "قيّم الصورة على الإطار",
+    "Looks right": "تبدو جيدة",
+    "Too dark": "داكنة جدًا",
+    "Too bright": "ساطعة جدًا",
+    "Too grainy": "محببة جدًا",
+    "Lost detail": "تفاصيل مفقودة",
+    "Too saturated": "ألوان مشبعة جدًا",
+    "Washed out": "ألوان باهتة",
+    "Saved": "تم الحفظ",
+    "Limited verification": "تحقق محدود",
+    "Current edit recommended": "يُوصى بالتعديل الحالي",
+    "Clear lead": "تفوق واضح",
+    "Similar results": "نتائج متقاربة"
   }
 }

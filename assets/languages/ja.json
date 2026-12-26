@@ -1467,6 +1467,19 @@
     "This cannot be undone.": "元に戻せません。",
     "Move to Recently deleted?": "「最近削除した項目」に移動しますか？",
     "You can restore these items for seven days.": "7日間は復元できます。",
-    "This includes favourite projects. Saved images remain available.": "お気に入りのプロジェクトも含まれます。保存済みの画像は残ります。"
+    "This includes favourite projects. Saved images remain available.": "お気に入りのプロジェクトも含まれます。保存済みの画像は残ります。",
+    "Rate frame result": "フレームの表示を評価",
+    "Looks right": "ちょうどよい",
+    "Too dark": "暗すぎる",
+    "Too bright": "明るすぎる",
+    "Too grainy": "粒状感が強い",
+    "Lost detail": "細部がつぶれている",
+    "Too saturated": "彩度が高すぎる",
+    "Washed out": "色が薄い",
+    "Saved": "保存しました",
+    "Limited verification": "限定的な検証",
+    "Current edit recommended": "現在の編集を推奨",
+    "Clear lead": "明確な差あり",
+    "Similar results": "結果はほぼ同じ"
   }
 }

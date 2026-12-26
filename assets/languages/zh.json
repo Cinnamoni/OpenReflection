@@ -1467,6 +1467,19 @@
     "This cannot be undone.": "此操作无法撤销。",
     "Move to Recently deleted?": "移至最近删除？",
     "You can restore these items for seven days.": "七天内可恢复这些项目。",
-    "This includes favourite projects. Saved images remain available.": "包含收藏的项目。已保存的图片仍可用。"
+    "This includes favourite projects. Saved images remain available.": "包含收藏的项目。已保存的图片仍可用。",
+    "Rate frame result": "评价相框显示效果",
+    "Looks right": "效果合适",
+    "Too dark": "太暗",
+    "Too bright": "太亮",
+    "Too grainy": "颗粒感太强",
+    "Lost detail": "细节丢失",
+    "Too saturated": "饱和度过高",
+    "Washed out": "色彩偏淡",
+    "Saved": "已保存",
+    "Limited verification": "验证有限",
+    "Current edit recommended": "推荐保留当前编辑",
+    "Clear lead": "明显领先",
+    "Similar results": "结果相近"
   }
 }

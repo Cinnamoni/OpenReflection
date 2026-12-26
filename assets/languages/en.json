@@ -1467,6 +1467,19 @@
     "This cannot be undone.": "This cannot be undone.",
     "Move to Recently deleted?": "Move to Recently deleted?",
     "You can restore these items for seven days.": "You can restore these items for seven days.",
-    "This includes favourite projects. Saved images remain available.": "This includes favourite projects. Saved images remain available."
+    "This includes favourite projects. Saved images remain available.": "This includes favourite projects. Saved images remain available.",
+    "Rate frame result": "Rate frame result",
+    "Looks right": "Looks right",
+    "Too dark": "Too dark",
+    "Too bright": "Too bright",
+    "Too grainy": "Too grainy",
+    "Lost detail": "Lost detail",
+    "Too saturated": "Too saturated",
+    "Washed out": "Washed out",
+    "Saved": "Saved",
+    "Limited verification": "Limited verification",
+    "Current edit recommended": "Current edit recommended",
+    "Clear lead": "Clear lead",
+    "Similar results": "Similar results"
   }
 }
