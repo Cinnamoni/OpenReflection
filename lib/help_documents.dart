@@ -105,11 +105,13 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Darker"),Icons.brightness_low,"dark"),
         _HelpPanel(_HelpText("Normal"),Icons.brightness_medium,"art"),
         _HelpPanel(_HelpText("Brighter"),Icons.brightness_high,"bright"),
+        _HelpPanel(_HelpText("Enter value"),Icons.pin_outlined,"precision-number"),
       ],[
         _HelpStep(_HelpText("Start with basic adjustments"),_HelpText("In Adjust, choose Brightness to move overall tones, Contrast to separate lights and shadows, and Saturation to change colour intensity. Make small changes and wait for the final preview.")),
         _HelpStep(_HelpText("Recover detail carefully"),_HelpText("Raise brightness slightly for crushed shadows; lower contrast if dark details disappear. If an image looks washed out, try a little more contrast or a different table before increasing saturation.")),
         _HelpStep(_HelpText("Sharpen only as needed"),_HelpText("Sharpness accentuates fine edges, Adaptive sharpening focuses on local edges, and Clarity changes local contrast. Use modest amounts on line art; too much creates halos or noise. The method’s Sharpening switch can bypass sharpening.")),
-        _HelpStep(_HelpText("Reset and undo"),_HelpText("Tap the number to enter a precise slider value; double-tap it to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.")),
+        _HelpStep(_HelpText("Enter a precise value"),_HelpText("Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.")),
+        _HelpStep(_HelpText("Reset and undo"),_HelpText("Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.")),
       ],_HelpText("The phone’s screen is luminous; the frame is reflective. Judge correction with the E Ink preview and an occasional real transfer."),warning:false),
     _HelpGuide("compare",_HelpText("Preview, compare and history"),
       _HelpText("Inspect your image, compare alternatives and recover previous edits."),Icons.compare_outlined,[
