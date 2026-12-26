@@ -3,6 +3,12 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Share from another app": "別のアプリから共有",
+    "In another Android app, share a photo and choose OpenReflection. If Choose your frame appears, pick a frame and tap Continue. The shared photo opens in the current editor without a second picker. Retry reuses the shared photo when offered. Share 2–12 photos at once to open the collage editor.": "別の Android アプリで写真を共有し、OpenReflection を選びます。フレームを選択が表示された場合はフレームを選び、続けるをタップします。共有した写真は再び選択することなく現在のエディターで開きます。再試行が表示された場合は同じ写真を読み込みます。2〜12 枚を一度に共有するとコラージュエディターが開きます。",
+    "Export several photos": "複数の写真をエクスポート",
+    "Tap Done or the checkmark, then open the three-dot menu on Send photo. Choose Batch export, select up to 12 photos, then save the ZIP of PNGs. Fit or Fill is applied separately to each photo. Manual zoom, pan, rotation, flip and local masks are not copied.": "完了またはチェックマークをタップし、写真を送信画面の三点メニューを開きます。Batch export を選択し、最大 12 枚の写真を選んで PNG の ZIP を保存します。全体表示または全面表示は写真ごとに適用されます。手動のズーム、移動、回転、反転、ローカルマスクはコピーされません。",
+    "Tap Create collage on Home, or share 2–12 photos from another Android app to OpenReflection. The collage editor opens directly. You can add or replace pictures using the collage menu while staying within the limit.": "ホームでコラージュを作成をタップするか、別の Android アプリから 2〜12 枚の写真を OpenReflection に共有します。コラージュエディターが直接開きます。上限内でメニューから写真を追加・置換できます。",
+    "Choose the Skipper Ideal profile, then open Image finish (Dither in Pro Edit) and its options. Ideal softening appears with the Ideal colour table, Hybrid Diffusion and PC-98 off. Start at 20% and check fine outlines; 0% leaves the original render unchanged. Softening blends source colours before dithering, not after.": "Skipper Ideal プロファイルを選び、画像の仕上げ（Pro Edit ではディザリング）のオプションを開きます。Ideal カラーテーブルとハイブリッド拡散を選択し、PC-98 をオフにすると、Ideal ソフト処理が表示されます。20% から試し、細い輪郭を確認してください。0% では元のレンダリングが変わりません。ソフト処理はディザリング後ではなく、前に元画像の色をなじませます。",
     "Ideal softening": "Ideal ソフト処理",
     "Gently blur source colours before dithering for a softer print. Start at 20% and check fine outlines; 0% leaves the original render unchanged.": "ディザリング前に元画像の色をわずかにぼかし、柔らかい仕上がりにします。20%から試し、細い輪郭を確認してください。0%では元の描画結果を維持します。",
     "Choose Skipper Ideal first": "先に Skipper Ideal を選択してください",
