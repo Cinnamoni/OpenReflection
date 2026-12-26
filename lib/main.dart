@@ -980,7 +980,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       _Edit edit;
       try{
         input=await _readWorkingSource();
-        edit=openingPhotoDefaults(catalog,openingProfile,look:look);
+        final custom=openingProfile.startsWith('look:')?looksBank[openingProfile.substring(5)]:null;
+        edit=openingPhotoDefaults(catalog,openingProfile,
+          look:look??(custom is Map?Map<String,num>.from(custom):null));
       }catch(_){
         if(await _retryPhotoImport('Try loading the selected image again. Your library has not changed.'))continue;
         // A Ready replacement was saved before the picker. Its native source
@@ -1453,9 +1455,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       ModalRoute<dynamic>? route;
       choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,builder:(ctx){route=ModalRoute.of(ctx);return browser;});
-      if(choice==-2)await route?.completed;
+      if(choice==-2||choice==-3)await route?.completed;
     }
     if(!samePhoto())return;
+    if(choice==-3&&key=='Profile'){await looks();return;}
     if(audition||choice==-2){
       if(ticket!=generation){retryChoice();return;}
       audition=true;

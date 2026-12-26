@@ -61,10 +61,13 @@ class Review extends StatefulWidget {
   final String title;
   final bool extra, autoStart, conserveMotion;
   final String? hardware;
+  final String? completionSummary;
+  final Future<void> Function()? onFavorite;
+  final Future<bool> Function(BuildContext)? onSaveProfile;
   final Widget? summary;
   final VoidCallback? onLibraryChanged;
   const Review(this.image, this.title,
-      {this.summary,
+      {this.summary,this.completionSummary,this.onFavorite,this.onSaveProfile,
       this.extra = true,
       this.autoStart = false,
       this.hardware,
@@ -597,7 +600,51 @@ class _ReviewState extends State<Review>
               filterQuality: FilterQuality.medium,
               semanticLabel: tr('Rendered preview'))));
 
+  bool favorited=false, profileSaved=false;
+
+  Future<void> keepTransfer(bool favorite)async{
+    if(fileActionPending||!done||(favorite?favorited:profileSaved))return;
+    setState(()=>fileActionPending=true);
+    try{
+      if(favorite){
+        await widget.onFavorite!();
+        favorited=true;
+        widget.onLibraryChanged?.call();
+      }else{
+        profileSaved=await widget.onSaveProfile!(context);
+      }
+    }catch(e){
+      if(mounted)notice(context,e);
+    }finally{
+      if(mounted)setState(()=>fileActionPending=false);
+    }
+  }
+
+  Widget completionActions(){
+    Widget button(bool favorite){
+      final saved=favorite?favorited:profileSaved;
+      return OutlinedButton(
+        style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
+          minimumSize:const Size(0,48),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
+        onPressed:fileActionPending||saved?null:()=>keepTransfer(favorite),
+        child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Icon(favorite?(saved?Icons.favorite:Icons.favorite_border):
+            (saved?Icons.check:Icons.bookmark_add_outlined),size:20,color:saved?_transferSuccess:null),
+          Text(tr(favorite?(saved?'Added to Favorites':'Add to Favorites'):
+            (saved?'Profile saved':'Save as Profile')),textAlign:TextAlign.center)
+        ]));
+    }
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      status(),
+      if(widget.completionSummary!=null)
+        Text(widget.completionSummary!,style:Theme.of(context).textTheme.bodySmall,textAlign:TextAlign.center),
+      const SizedBox(height:6),
+      Row(children:[Expanded(child:button(true)),const SizedBox(width:8),Expanded(child:button(false))])
+    ]);
+  }
+
   Widget dockContent() {
+    if(done&&widget.onFavorite!=null&&widget.onSaveProfile!=null)return completionActions();
     final content = attempted
         ? status()
         : ExcludeFocus(
@@ -721,7 +768,7 @@ class _ReviewState extends State<Review>
                                     child: SelectableText(_lastTransferFrames.isEmpty?log:'$log\n\n$_lastTransferFrames'))));
                       },
                       itemBuilder: (_) => [
-                            PopupMenuItem(
+                            if(!done||widget.onFavorite==null)PopupMenuItem(
                                 value: 'star',
                                 child: Text(tr('Save to Favourites'))),
                             PopupMenuItem(

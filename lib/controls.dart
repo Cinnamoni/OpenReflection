@@ -247,8 +247,26 @@ extension _SendSummary on _StudioState {
 
   Future<void> reviewSettings(Uint8List image,{bool autoStart=false,bool seamless=false})async{
     String? target;
+    final recipe=Map<String,num>.of(values);
+    final id=project;
     final page=Review(image,'Review photo',extra:false,autoStart:autoStart&&hardware!='other',
       hardware:hardware,conserveMotion:economy,
+      completionSummary:describe(recipe),
+      onFavorite:()async{
+        if(await bridge.invokeMethod<bool>('favoriteTransfer',id)!=true)
+          throw StateError(tr('Project metadata not saved'));
+        if(mounted&&id.isNotEmpty)setState((){
+          tags[id]={...?tags[id] as Map?,'star':true};
+        });
+      },
+      onSaveProfile:(ctx)async{
+        final data=await bridge.invokeMapMethod<String,dynamic>('settings');
+        if(!ctx.mounted)return false;
+        final saved=jsonDecode(data?['presets']??'{}') as Map;
+        if(!await saveLook(ctx,saved,recipe,title:'Save as Profile'))return false;
+        if(mounted)setState(()=>looksBank=saved);
+        return true;
+      },
       summary:compactSendSummary(()async{
         final key=await selectSendSetting();
         if(mounted&&key!=null){target=key;Navigator.of(context).pop(false);}
