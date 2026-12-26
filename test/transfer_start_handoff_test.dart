@@ -8,8 +8,11 @@ import 'motion_frames.dart';
 import 'transfer_motion_test.dart' show state;
 
 void main(){
+  for(final appearance in ['Dark','Light'])
   for(final reduced in [false,true])
-  testWidgets('Transfer instructions are readable from the first frame of each attempt (reduced=$reduced)',(tester)async{
+  testWidgets('Transfer instructions are readable from the first frame of each attempt ($appearance, reduced=$reduced)',(tester)async{
+    app.appearance.value=appearance;
+    addTearDown(()=>app.appearance.value='Dark');
     tester.view.physicalSize=const Size(390,844);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -28,6 +31,7 @@ void main(){
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     await tester.pumpWidget(MaterialApp(
+      theme:ThemeData(brightness:appearance=='Light'?Brightness.light:Brightness.dark),
       builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(disableAnimations:reduced),child:child!),
       home:app.Review(onePixelPng(),'Review photo',hardware:'skipper',summary:const Text('Image settings'))));
     await tester.pumpAndSettle();
@@ -42,6 +46,14 @@ void main(){
       return ((box.decoration as BoxDecoration).border as Border).top.color;
     }
     final idleBorder=borderInk();
+    BoxDecoration bezel(){
+      final frame=find.byWidgetPredicate((w)=>w is DecoratedBox&&w.decoration is BoxDecoration&&
+        (w.decoration as BoxDecoration).borderRadius==BorderRadius.circular(app.NeonFramePainter.cornerRadius)&&
+        (w.decoration as BoxDecoration).border is Border);
+      expect(frame,findsOneWidget);
+      return tester.widget<DecoratedBox>(frame).decoration as BoxDecoration;
+    }
+    final idleBezel=bezel();
     double opacity()=>tester.widgetList<Opacity>(find.ancestor(of:status,matching:find.byType(Opacity)))
       .fold(1.0,(a,b)=>a*b.opacity);
     void check(){
@@ -55,6 +67,9 @@ void main(){
     expect(find.descendant(of:status,matching:find.text('Preparing…')),findsOneWidget);
     check();
     final firstBorder=borderInk();
+    final firstBezel=bezel();
+    if(reduced){expect(firstBezel,isNot(idleBezel));}
+    else{expect(firstBezel,idleBezel,reason:'The bezel should not jump ahead of the room and dock');}
     if(reduced){expect(firstBorder,isNot(idleBorder));}
     else{expect(firstBorder,idleBorder);}
     expect(tester.widget<OutlinedButton>(stop).onPressed,isNull);
@@ -63,15 +78,28 @@ void main(){
     expect(find.text('Tap your frame'),findsOneWidget);
     check();
     expect(tester.widget<OutlinedButton>(stop).onPressed,isNotNull);
-    await pumpMotion(tester,80);
+    await pumpMotion(tester,32);
+    final middleBezel=bezel();
+    await pumpMotion(tester,48);
     final middleBorder=borderInk();
     await pumpMotion(tester,180);
     final activeBorder=borderInk();
+    final activeBezel=bezel();
+    expect(activeBezel,isNot(idleBezel));
+    if(reduced){expect(middleBezel,activeBezel);expect(firstBezel,activeBezel);}
+    else{expect(middleBezel,isNot(idleBezel));expect(middleBezel,isNot(activeBezel));}
     expect(activeBorder,isNot(idleBorder));
     if(reduced){expect(middleBorder,activeBorder);expect(firstBorder,activeBorder);}
     else{expect(middleBorder,isNot(idleBorder));expect(middleBorder,isNot(activeBorder));}
-    await tester.tap(stop);await tester.pumpAndSettle();
+    await tester.tap(stop);await tester.pump();
+    if(reduced){expect(bezel(),idleBezel);}
+    else{expect(bezel(),activeBezel);}
+    await pumpMotion(tester,32);
+    if(reduced){expect(bezel(),idleBezel);}
+    else{expect(bezel(),isNot(activeBezel));expect(bezel(),isNot(idleBezel));}
+    await tester.pumpAndSettle();
     expect(borderInk(),idleBorder);
+    expect(bezel(),idleBezel);
     expect(find.text('Transfer stopped'),findsOneWidget);
     check();
     await tester.tap(primary);await tester.pump();await tester.pump();
