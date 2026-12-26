@@ -54,7 +54,10 @@ def non_application_change(path):
             or (path.startswith("tests/") and p.suffix == ".java")
             or (path.startswith("test/") and p.suffix == ".dart")
             or path in {"scripts/test-java.sh", "scripts/run_java_tests.py",
-                        "scripts/test_android_ci.py"})
+                        "scripts/test_android_ci.py", "scripts/test_java_ci.py",
+                        "scripts/test_flutter_ci.py", "scripts/run_flutter_tests.py",
+                        "scripts/java_ci.py", "scripts/java_regression_manifest.py",
+                        "scripts/flutter_regression_manifest.py"})
 
 def reusable_paths(paths):
     return bool(paths) and all(non_application_change(p) for p in paths)

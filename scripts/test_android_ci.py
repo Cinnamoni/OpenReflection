@@ -28,7 +28,9 @@ class AndroidCIPolicyTest(unittest.TestCase):
 
     def test_reuse_allowlist(self):
         self.assertTrue(reusable_paths(["README.md", "docs/a.md", "tests/A.java",
-                                        "test/foo_test.dart", "scripts/test-java.sh"]))
+                                        "test/foo_test.dart", "scripts/test-java.sh",
+                                        "scripts/run_flutter_tests.py", "scripts/java_ci.py",
+                                        "scripts/test_flutter_ci.py", "scripts/test_java_ci.py"]))
         for path in ("android/app/src/main/java/A.java", "lib/main.dart",
                      "assets/languages/en.json", "pubspec.yaml", ".github/workflows/release.yml",
                      "scripts/version.py", "scripts/android_ci.py", "LICENSE"):

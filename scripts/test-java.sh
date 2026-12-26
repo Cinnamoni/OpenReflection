@@ -13,7 +13,7 @@ compile() {
   time java -m jdk.compiler/com.sun.tools.javac.Main -sourcepath "$src" -d "$destination" "${files[@]}" tests/LocalEditsReference.java tests/SceneFixture.java tests/JavaCheckBatch.java
 }
 if [[ -n "$cache" ]]; then
-  key=$(python3 scripts/java_ci.py --fingerprint)
+  key=${JAVA_TEST_FINGERPRINT:-$(python3 scripts/java_ci.py --fingerprint)}
   if python3 scripts/java_ci.py --check-cache "$cache" --key "$key"; then
     echo "[java-ci] exact class cache hit"
   else
