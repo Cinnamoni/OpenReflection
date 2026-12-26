@@ -7,14 +7,10 @@ import static org.openreflection.handoff.IdealLight.*;
 final class IdealRainShadows{
  private IdealRainShadows(){}
  static boolean accepts(int[]p,int w,int h){
-  int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,blue=0,cyan=0,gold=0,red=0;
-  for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
-   int c=p[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
-   if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
-   if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
-   if(r-g>7&&g-b>17&&l>100)gold++;if(r-g>32&&r-b>35&&l>48)red++;
-  }}
-  return n>0&&100L*dark>=37L*n&&100L*dark<=82L*n&&100L*bright<=24L*n&&100L*muted>=75L*n&&100L*cyan>=8L*n&&100L*blue>=3L*n&&100L*gold<9L*n&&100L*red<8L*n;
+  return accepts(IdealSamples.read(p,w,h));
+ }
+ static boolean accepts(IdealSamples s){
+  return s.n>0&&100L*s.dark>=37L*s.n&&100L*s.dark<=82L*s.n&&100L*s.bright<=24L*s.n&&100L*s.muted>=75L*s.n&&100L*s.cyan>=8L*s.n&&100L*s.blue>=3L*s.n&&100L*s.gold<9L*s.n&&100L*s.red<8L*s.n;
  }
 
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
@@ -83,7 +79,11 @@ final class IdealRainShadows{
 
  static int redSpots(int[]p,byte[]raw){int n=0,w=FrameTools.width(p);for(int y=0;y<p.length/w;y++){FrameTools.checkpoint(y);for(int x=0;x<w;x++){int i=y*w+x,c=p[i],r=c>>16&255,g=c>>8&255,b=c&255;if(Quality.luma(c)<108&&b>=r-3&&g>=r-5&&Vision.ink(raw,i)==3)n++;}}return n;}
  static byte[] choose(int[]p,byte[]baseline,byte[]alternative){
- int w=FrameTools.width(p),h=p.length/w;int[]b=IdealYellowFeedback.artifacts(p,baseline,w,h),a=IdealYellowFeedback.artifacts(p,alternative,w,h),wb=IdealWarmDusk.warmSpots(p,baseline),wa=IdealWarmDusk.warmSpots(p,alternative);
+  int w=FrameTools.width(p);
+  return choose(p,baseline,alternative,IdealYellowFeedback.artifacts(p,baseline,w,p.length/w));
+ }
+ private static byte[] choose(int[]p,byte[]baseline,byte[]alternative,int[] baselineCounts){
+ int w=FrameTools.width(p),h=p.length/w;int[]b=baselineCounts,a=IdealYellowFeedback.artifacts(p,alternative,w,h),wb=IdealWarmDusk.warmSpots(p,baseline),wa=IdealWarmDusk.warmSpots(p,alternative);
  int oldBurden=0,newBurden=0;for(int i=0;i<4;i++){oldBurden+=b[i]+wb[i];newBurden+=a[i]+wa[i];}int red0=redSpots(p,baseline),red1=redSpots(p,alternative);oldBurden+=red0;newBurden+=red1;
  int rem=oldBurden-newBurden;float unit=p.length/1920000f;
  if(oldBurden<Math.max(3,Math.round(300*unit))||rem<.15f*oldBurden||a[0]>b[0]*.95f||a[2]>b[2]||red1-red0>Math.max(3,100*unit)+.025f*rem)return baseline;
@@ -101,6 +101,6 @@ final class IdealRainShadows{
  int w=FrameTools.width(pixels),h=pixels.length/w;int[]source=pixels.clone();byte[]baseline=parent.render(pixels);
  if(IdealYellowGrid.data()==null)return baseline;int[]b=IdealYellowFeedback.artifacts(source,baseline,w,h);if(b[0]<Math.max(3,Math.round(300*pixels.length/1920000f)))return baseline;
  byte[]alternative=mix(source,baseline,raster(source,ideal));
- if(choose(source,baseline,alternative)!=alternative)return baseline;
+ if(choose(source,baseline,alternative,b)!=alternative)return baseline;
  for(int i=0;i<pixels.length;i++)pixels[i]=Photo.palette[Vision.ink(alternative,i)];return alternative;}
 }

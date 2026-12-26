@@ -6,15 +6,11 @@ import java.util.Arrays;
 final class IdealSunlitEmber{
  private IdealSunlitEmber(){}
  static boolean accepts(int[]p,int w,int h){
- int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,red=0,gold=0,blue=0,cyan=0;
- for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
- int c=p[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
- if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
- if(r-g>32&&r-b>35&&l>48)red++;if(r-g>7&&g-b>17&&l>100)gold++;
- if(b-r>20&&b-g>12&&l>35)blue++;if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
- }}
- return n>0&&100L*dark<12L*n&&100L*bright>=18L*n&&100L*red>=55L*n&&100L*gold>=35L*n
- &&100L*muted<22L*n&&100L*blue<8L*n&&100L*cyan<6L*n;
+  return accepts(IdealSamples.read(p,w,h));
+ }
+ static boolean accepts(IdealSamples s){
+  return s.n>0&&100L*s.dark<12L*s.n&&100L*s.bright>=18L*s.n&&100L*s.red>=55L*s.n&&100L*s.gold>=35L*s.n
+ &&100L*s.muted<22L*s.n&&100L*s.blue<8L*s.n&&100L*s.cyan<6L*s.n;
  }
  static float ramp(float x){return IdealCyanMaterial.ramp(x);}
  static float goldMask(int c){int yy=Quality.luma(c),r=c>>16&255,g=c>>8&255,b=c&255;return ramp((g-b-8)/27f)*ramp((r-g-3)/15f)*ramp((120-(r-g))/48f)*ramp((yy-65)/45f)*ramp((254-yy)/25f);}
@@ -108,7 +104,11 @@ final class IdealSunlitEmber{
   * alternative is considered only where warm/opponent defects decline. */
  static int burden(int[]a,int[]w){int n=0;for(int i=0;i<4;i++)n+=a[i]+w[i];return n;}
  static byte[] choose(int[]p,byte[]baseline,byte[]alternative){
- int w=FrameTools.width(p),h=p.length/w;int[]b=IdealYellowFeedback.artifacts(p,baseline,w,h),a=IdealYellowFeedback.artifacts(p,alternative,w,h),wb=IdealWarmDusk.warmSpots(p,baseline),wa=IdealWarmDusk.warmSpots(p,alternative);
+  int w=FrameTools.width(p);
+  return choose(p,baseline,alternative,IdealYellowFeedback.artifacts(p,baseline,w,p.length/w),IdealWarmDusk.warmSpots(p,baseline));
+ }
+ private static byte[] choose(int[]p,byte[]baseline,byte[]alternative,int[] baselineCounts,int[] beforeWarm){
+ int w=FrameTools.width(p),h=p.length/w;int[]b=baselineCounts,a=IdealYellowFeedback.artifacts(p,alternative,w,h),wb=beforeWarm,wa=IdealWarmDusk.warmSpots(p,alternative);
  int oldBurden=burden(b,wb),rem=oldBurden-burden(a,wa);float unit=p.length/1920000f;
  if(oldBurden<Math.max(3,Math.round(p.length*(300f/1920000f)))||rem<.15f*oldBurden)return baseline;
  for(int i=0;i<4;i++)if(a[i]-b[i]>Math.max(3,100*unit)+.03f*rem||wa[i]-wb[i]>Math.max(3,100*unit)+.03f*rem)return baseline;
@@ -128,10 +128,11 @@ final class IdealSunlitEmber{
  }
  static byte[] select(int[]pixels,IdealYellowFeedback.Pass parent,IdealYellowFeedback.Pass guarded){
  int w=FrameTools.width(pixels),h=pixels.length/w;int[]source=pixels.clone();byte[]baseline=parent.render(pixels);
- int count=burden(IdealYellowFeedback.artifacts(source,baseline,w,h),IdealWarmDusk.warmSpots(source,baseline));
+ int[] before=IdealYellowFeedback.artifacts(source,baseline,w,h),beforeWarm=IdealWarmDusk.warmSpots(source,baseline);
+ int count=burden(before,beforeWarm);
  if(IdealYellowGrid.data()==null||count<Math.max(3,Math.round(pixels.length*(300f/1920000f))))return baseline;
  int[]trial=source.clone();byte[]alternative=guarded.render(trial);
- if(choose(source,baseline,alternative)!=alternative)return baseline;
+ if(choose(source,baseline,alternative,before,beforeWarm)!=alternative)return baseline;
  System.arraycopy(trial,0,pixels,0,pixels.length);return alternative;
  }
 }

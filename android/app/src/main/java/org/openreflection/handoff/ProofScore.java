@@ -12,7 +12,7 @@ final class ProofScore {
         return metrics(source,proof,width,left,top,right,bottom)[0];
     }
     static double[] metrics(int[] source,int[] proof,int width,int left,int top,int right,int bottom){
-        return compare(source,proof,null,PanelFidelity.Scene.GENERAL,width,left,top,right,bottom,null);
+        return compare(source,proof,null,null,PanelFidelity.Scene.GENERAL,width,left,top,right,bottom,null);
     }
 
     /** Source-only crop measurements and a lane-owned exact RGB conversion memo. */
@@ -83,13 +83,13 @@ final class ProofScore {
             int left,int top,int right,int bottom,int lamp,int distance,boolean ringlet,PanelFidelity.Scene scene,int[] display){
         Studio.unpack(raw,inks,display);
         LocalEdits.simulate(display,width,lamp,distance,ringlet);
-        return compare(source,Studio.unpack(raw,Photo.palette),display,scene,width,left,top,right,bottom,null);
+        return compare(source,null,raw,display,scene,width,left,top,right,bottom,null);
     }
     static double[] autoMetrics(Prepared source,byte[] raw,int[] inks,int lamp,int distance,
             boolean ringlet,PanelFidelity.Scene scene,int[] display){
         Studio.unpack(raw,inks,display);
         LocalEdits.simulate(display,source.width,lamp,distance,ringlet);
-        return compare(source.source,Studio.unpack(raw,Photo.palette),display,scene,source.width,
+        return compare(source.source,null,raw,display,scene,source.width,
             source.left,source.top,source.right,source.bottom,source);
     }
 
@@ -97,7 +97,7 @@ final class ProofScore {
         return prepared==null?Quality.luma(source[i]):prepared.luma(i);
     }
 
-    private static double[] compare(int[] source,int[] proof,int[] display,PanelFidelity.Scene scene,int width,
+    private static double[] compare(int[] source,int[] proof,byte[] packed,int[] display,PanelFidelity.Scene scene,int width,
             int left,int top,int right,int bottom,Prepared prepared){
         double panelError=0,chroma=0,missing=0;
         int height=source.length/width;
@@ -124,7 +124,7 @@ final class ProofScore {
                     double noise=0;
                     for(int v=j;v<Math.min(j+4,bottom);v++)
                     for(int u=i;u<Math.min(i+4,right);u++){
-                        int k=v*width+u,a=source[k],b=proof[k];
+                        int k=v*width+u,a=source[k],b=packed==null?proof[k]:Photo.palette[Vision.ink(packed,k)];
                         int r=a>>16&255,g=a>>8&255,z=a&255;
                         int R=b>>16&255,G=b>>8&255,Z=b&255;
                         ar+=r;ag+=g;az+=z;br+=R;bg+=G;bz+=Z;count++;

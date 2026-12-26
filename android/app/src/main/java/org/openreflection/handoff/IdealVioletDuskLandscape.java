@@ -8,18 +8,11 @@ import static org.openreflection.handoff.IdealLight.*;
 final class IdealVioletDuskLandscape{
  private IdealVioletDuskLandscape(){}
  static boolean accepts(int[]p,int w,int h){
- int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,cyan=0,blue=0,green=0,gold=0,violet=0,rose=0,red=0;
- for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
- int c=p[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
- if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
- if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;if(b-r>20&&b-g>12&&l>35)blue++;
- if(g-r>8&&g-b>12&&l>40)green++;if(r-g>7&&g-b>17&&l>100)gold++;
- if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
- if(r-g>12&&b-g>4&&r>=b-10&&l>35&&l<235)rose++;
- if(r-g>32&&r-b>35&&l>48)red++;
- }}
- return n>0&&100L*dark>=15L*n&&100L*dark<=65L*n&&100L*bright<=20L*n&&100L*muted<65L*n
- &&100L*violet>=15L*n&&100L*blue>=10L*n&&100L*rose>=5L*n&&100L*gold<=16L*n&&100L*red>=2L*n&&100L*red<=35L*n;
+  return accepts(IdealSamples.read(p,w,h));
+ }
+ static boolean accepts(IdealSamples s){
+  return s.n>0&&100L*s.dark>=15L*s.n&&100L*s.dark<=65L*s.n&&100L*s.bright<=20L*s.n&&100L*s.muted<65L*s.n
+ &&100L*s.violet>=15L*s.n&&100L*s.blue>=10L*s.n&&100L*s.rose>=5L*s.n&&100L*s.gold<=16L*s.n&&100L*s.red>=2L*s.n&&100L*s.red<=35L*s.n;
  }
  static float ramp(float x){float t=Math.max(0,Math.min(1,x));return t*t*(3-2*t);}
  static byte[] raster(int[]p,Panel ideal){
@@ -105,7 +98,11 @@ final class IdealVioletDuskLandscape{
   for(int j=0;j<bins;j++){sum[0][j]=cnt[j]==0?0:Math.sqrt(sum[0][j]/cnt[j]);sum[1][j]=chromCnt[j]==0?0:sum[1][j]*180/(Math.PI*chromCnt[j]);sum[2][j]=chromCnt[j]==0?0:Math.sqrt(sum[2][j]/chromCnt[j]);}
   return sum;}
  static byte[] choose(int[]p,byte[]baseline,byte[]alternative){
-  int w=FrameTools.width(p),h=p.length/w;int[]b=IdealYellowFeedback.artifacts(p,baseline,w,h),a=IdealYellowFeedback.artifacts(p,alternative,w,h),wb=IdealWarmDusk.warmSpots(p,baseline),wa=IdealWarmDusk.warmSpots(p,alternative);
+  int w=FrameTools.width(p);
+  return choose(p,baseline,alternative,IdealYellowFeedback.artifacts(p,baseline,w,p.length/w));
+ }
+ private static byte[] choose(int[]p,byte[]baseline,byte[]alternative,int[] baselineCounts){
+  int w=FrameTools.width(p),h=p.length/w;int[]b=baselineCounts,a=IdealYellowFeedback.artifacts(p,alternative,w,h),wb=IdealWarmDusk.warmSpots(p,baseline),wa=IdealWarmDusk.warmSpots(p,alternative);
   int oldBurden=0,newBurden=0;for(int i=0;i<4;i++){oldBurden+=b[i]+wb[i];newBurden+=a[i]+wa[i];}int rem=oldBurden-newBurden;float unit=p.length/1920000f;
   if(oldBurden<Math.max(3,Math.round(300*unit))||rem<.12f*oldBurden||a[0]>b[0]*.95f||a[2]>b[2])return baseline;
   for(int i=1;i<4;i++)if(a[i]-b[i]>Math.max(3,100*unit)+.03f*rem)return baseline;
@@ -132,9 +129,11 @@ final class IdealVioletDuskLandscape{
  }
  static byte[] select(int[]pixels,IdealYellowFeedback.Pass parent,Panel ideal){
   int w=FrameTools.width(pixels),h=pixels.length/w;int[]source=pixels.clone();byte[]baseline=parent.render(pixels);
-  if(IdealYellowGrid.data()==null||IdealYellowFeedback.artifacts(source,baseline,w,h)[0]<Math.max(3,Math.round(300*pixels.length/1920000f)))return baseline;
+  if(IdealYellowGrid.data()==null)return baseline;
+ int[] before=IdealYellowFeedback.artifacts(source,baseline,w,h);
+ if(before[0]<Math.max(3,Math.round(300*pixels.length/1920000f)))return baseline;
   int[]trial=source.clone();byte[]alternative=raster(trial,ideal);
-  if(choose(source,baseline,alternative)!=alternative)return baseline;
+  if(choose(source,baseline,alternative,before)!=alternative)return baseline;
   System.arraycopy(trial,0,pixels,0,pixels.length);return alternative;
  }
 }

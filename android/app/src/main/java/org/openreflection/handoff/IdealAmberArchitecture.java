@@ -19,18 +19,12 @@ final class IdealAmberArchitecture{
  return q;
  }
  static boolean accepts(int[]p,int w,int h){
- int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,bright=0,muted=0,warmDark=0,red=0,gold=0,blue=0,cyan=0,violet=0;
- for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
- int c=p[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);n++;
- if(l<65)dark++;if(l>185)bright++;if(Cartoon.spread(r,g,b)<38)muted++;
- if(l<108&&r-b>10&&g-b>3)warmDark++;if(r-g>32&&r-b>35&&l>48)red++;
- if(r-g>7&&g-b>17&&l>100)gold++;if(b-r>20&&b-g>12&&l>35)blue++;
- if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;
- if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)violet++;
- }}
- return n>0&&100L*dark>=30L*n&&100L*dark<=75L*n&&100L*bright>=8L*n&&100L*bright<=40L*n
- &&100L*muted<65L*n&&100L*warmDark>=15L*n&&100L*red>=15L*n&&100L*gold>=15L*n
- &&100L*blue<10L*n&&100L*cyan<=15L*n&&100L*violet<15L*n;
+  return accepts(IdealSamples.read(p,w,h));
+ }
+ static boolean accepts(IdealSamples s){
+  return s.n>0&&100L*s.dark>=30L*s.n&&100L*s.dark<=75L*s.n&&100L*s.bright>=8L*s.n&&100L*s.bright<=40L*s.n
+ &&100L*s.muted<65L*s.n&&100L*s.warm>=15L*s.n&&100L*s.red>=15L*s.n&&100L*s.gold>=15L*s.n
+ &&100L*s.blue<10L*s.n&&100L*s.cyan<=15L*s.n&&100L*s.violet<15L*s.n;
  }
  static int family(int c){int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
  if(r-g>4&&b-g>10&&b>=r-7&&l>35&&l<230)return l>=105?0:1;

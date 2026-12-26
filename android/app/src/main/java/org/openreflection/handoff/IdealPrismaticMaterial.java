@@ -11,16 +11,12 @@ final class IdealPrismaticMaterial {
  /** Cool, pale material with a substantial charcoal component and limited
   * warm chroma. Its luminance family is disjoint from the dusk trial. */
  static boolean acceptsIvory(int[]p,int w,int h){
-  int step=Math.max(1,Math.round(w*4/1200f)),n=0,dark=0,deep=0,bright=0,neutral=0,muted=0,cyan=0,blue=0,gold=0,green=0,red=0;
-  for(int y=step;y<h-step;y+=step){FrameTools.checkpoint(y);for(int x=step;x<w-step;x+=step){
-   int c=p[y*w+x],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b);n++;
-   if(l<65)dark++;if(l<35)deep++;if(l>185)bright++;if(span<12)neutral++;if(span<38)muted++;
-   if(g-r>12&&b-r>12&&Math.abs(b-g)<55&&l>35)cyan++;if(b-r>20&&b-g>12&&l>35)blue++;
-   if(r-g>7&&g-b>17&&l>100)gold++;if(g-r>8&&g-b>12&&l>40)green++;if(r-g>32&&r-b>35&&l>48)red++;
-  }}
-  return n>0&&100L*dark>=2L*n&&100L*dark<=40L*n&&100L*deep<=20L*n
-   &&100L*bright>=32L*n&&100L*bright<=75L*n&&100L*neutral>=28L*n&&100L*muted>=65L*n
-   &&100L*cyan>=3L*n&&100L*blue>=7L*n&&100L*gold<=6L*n&&100L*green<=6L*n&&100L*red<=8L*n;
+  return acceptsIvory(IdealSamples.read(p,w,h));
+ }
+ static boolean acceptsIvory(IdealSamples s){
+  return s.n>0&&100L*s.dark>=2L*s.n&&100L*s.dark<=40L*s.n&&100L*s.deep<=20L*s.n
+   &&100L*s.bright>=32L*s.n&&100L*s.bright<=75L*s.n&&100L*s.neutral>=28L*s.n&&100L*s.muted>=65L*s.n
+   &&100L*s.cyan>=3L*s.n&&100L*s.blue>=7L*s.n&&100L*s.gold<=6L*s.n&&100L*s.green<=6L*s.n&&100L*s.red<=8L*s.n;
  }
  static byte[] ivoryRaster(int[]p,Panel ideal){return raster(p,ideal,6);}
  static int route(int[]p,int w,int h){

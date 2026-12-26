@@ -33,8 +33,21 @@ final class IdealYellowFeedback {
   int w=FrameTools.width(pixels),h=pixels.length/w;byte[]raw=new byte[pixels.length/2];
   float[]row=new float[(w+2)*3],next=new float[row.length],rgb=new float[3];int[][]pal=new int[6][3];
   for(int n=0;n<6;n++)for(int k=0;k<3;k++)pal[n][k]=ideal.component(n,k);
+  // Exact hits only. Error transport and pigment choice stay in scan order.
+  int[] keys=new int[4096],targets=new int[4096];
+  float[] weights=new float[4096];
+  boolean[] valid=new boolean[4096];
   for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
-   int i=y*w+x,p=(x+1)*3,c=pixels[i],t=ideal.mapped(IdealLight.target(c)),key=0;float m=confidence(t,c,mask(c));t=target(t,c,pal,m);
+   int i=y*w+x,p=(x+1)*3,c=pixels[i],key=0,t;
+   int slot=(c*0x9e3779b9)>>>20;
+   float m;
+   if(valid[slot]&&keys[slot]==c){
+    t=targets[slot];m=weights[slot];
+   }else{
+    t=ideal.mapped(IdealLight.target(c));
+    m=confidence(t,c,mask(c));t=target(t,c,pal,m);
+    keys[slot]=c;targets[slot]=t;weights[slot]=m;valid[slot]=true;
+   }
    for(int k=0;k<3;k++){rgb[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[p+k]));key=key<<6|((int)rgb[k]>>2);}
    int pick=ideal.choose(key),ink=choose(pick,c,rgb,pal,m);pixels[i]=Photo.palette[ink];raw[i/2]|=(byte)(Photo.codes[ink]<<((i&1)==0?4:0));
    for(int j=0;j<12;j+=3){int dx=dir*Render.kernels[0][j],dy=Render.kernels[0][j+1];if(x+dx<0||x+dx>=w||y+dy>=h)continue;float scale=Render.kernels[0][j+2]/16f;float[]dest=dy==0?row:next;
@@ -76,9 +89,13 @@ final class IdealYellowFeedback {
     return alternative;
  }
  static int[] artifacts(int[] source,byte[] packed,int w,int h){
-    int[] count=new int[5];
-    for(int y=0;y<h;y++){FrameTools.checkpoint(y);for(int x=0;x<w;x++){
-        int i=y*w+x,c=source[i],ink=Vision.ink(packed,i),r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
+    int[] totals=new int[5];
+    RenderWorkers.ranges(h,(long)w*h,(start,end)->{
+     int[] count=new int[5];
+     for(int y=start;y<end;y++){FrameTools.checkpoint(y);for(int x=0;x<w;x++){
+        int i=y*w+x,ink=Vision.ink(packed,i);
+        if(ink!=1&&ink!=2&&ink!=5)continue;
+        int c=source[i],r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c);
         boolean dark=l<108&&b>=r-3&&g>=r-5;
         boolean blue=l>=108&&b-r>10&&b-g>4;
         boolean neutral=l>=108&&l<235&&Cartoon.spread(r,g,b)<=18;
@@ -88,6 +105,9 @@ final class IdealYellowFeedback {
         // the audit: skin/blush is not counted as a true gold surface.
         boolean skin=l>=95&&l<236&&r-g>=7&&r-g<=50&&g-b>=-5&&g-b<=38;
         if(!dark&&!blue&&!neutral&&!skin&&l>100&&g-b>17&&r-g>7&&ink==2)count[4]++;
-    }}return count;
+     }}
+     synchronized(totals){for(int k=0;k<count.length;k++)totals[k]+=count[k];}
+    });
+    return totals;
  }
 }
