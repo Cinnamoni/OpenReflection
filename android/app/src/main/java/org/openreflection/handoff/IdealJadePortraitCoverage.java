@@ -20,6 +20,9 @@ final class IdealJadePortraitCoverage{
  }
  static float ramp(float x){return IdealCyanMaterial.ramp(x);}
  static byte[] render(int[]p,float greenScale,float redScale,float whiteBoost,float sat,float darkSat,float darkGreenScale,float hard){
+  return render(p,greenScale,redScale,whiteBoost,sat,darkSat,darkGreenScale,hard,false);
+ }
+ static byte[] render(int[]p,float greenScale,float redScale,float whiteBoost,float sat,float darkSat,float darkGreenScale,float hard,boolean warmGold){
  int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*6],next=new float[row.length],err=new float[6],direct=new float[6],dark=new float[6];
  int[]keys=new int[16384];boolean[]valid=new boolean[keys.length];float[]memo=new float[keys.length*6];int[]co={1,0,2,-1,1,1,0,1,1};
  for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
@@ -31,7 +34,10 @@ final class IdealJadePortraitCoverage{
   float shade=ramp((118-l)/22f)*ramp((b-r+7)/14f)*ramp((g-r+7)/14f);
   float blueMask=ramp((b-r-6)/16f)*ramp((b-g-1)/14f);
   float neutralMask=ramp((24-Cartoon.spread(r,g,b))/13f)*ramp((l-95)/20f)*ramp((245-l)/15f);
-  float m=memo[off+5]*greenScale*Math.max(Math.max(shade*.65f,blueMask),neutralMask);
+  // In warm gold/skin scenes, remove false green from neutral and dark
+  // material without suppressing real cyan in the surrounding fabric.
+  float m=warmGold?memo[off+5]*Math.max(Math.max(shade*.93f,blueMask*.5f*ramp((b-g-12)/20f)),neutralMask*.9f)
+     :memo[off+5]*greenScale*Math.max(Math.max(shade*.65f,blueMask),neutralMask);
   memo[off+5]-=m;
   // Preserve brightness when substituting a neutral anchor in a nearly neutral source.
   float n=m*neutralMask;

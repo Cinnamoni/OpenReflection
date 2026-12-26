@@ -26,6 +26,9 @@ final class IdealNeonShadowCoverage{
  }
  static float ramp(float x){return IdealCyanMaterial.ramp(x);}
  static int[] adjust(int[]p,byte[]base,int radius,float strength,float chroma,int cutoff){
+  return adjust(p,base,radius,strength,chroma,cutoff,0);
+ }
+ static int[] adjust(int[]p,byte[]base,int radius,float strength,float chroma,int cutoff,float contrast){
   int w=FrameTools.width(p),h=p.length/w;int[]a=p.clone(),src=new int[w],dst=new int[w];int[]py=new int[6];
   for(int k=0;k<6;k++)py[k]=Quality.luma(Studio.PAPER[k]);
   int top=0,bottom=Math.min(h,radius+1);
@@ -42,7 +45,7 @@ final class IdealNeonShadowCoverage{
     for(;right<nr;right++){ss+=src[right];dd+=dst[right];}
     int i=y*w+x,c=p[i],l=Quality.luma(c);if(l>=cutoff)continue;
     int n=(right-left)*(bottom-top);float mean=ss/(float)n,parent=dd/(float)n;
-    float t=l+(parent-mean)*strength*ramp((cutoff-l)/20f);
+    float t=contrast==0?l+(parent-mean)*strength*ramp((cutoff-l)/20f):l+((parent-mean)*strength+(l-mean)*contrast)*ramp((cutoff-l)/20f);
     float f=1+chroma*ramp((cutoff-l)/30f);
     int r=c>>16&255,g=c>>8&255,b=c&255;
     a[i]=Ultra.rgb(Render.clip(Math.round(t+(r-l)*f)),Render.clip(Math.round(t+(g-l)*f)),Render.clip(Math.round(t+(b-l)*f)));
