@@ -61,7 +61,34 @@ void main(){
     expect(find.text('Done'),findsOneWidget);
     expect(firstFrameOpacities,everyElement(closeTo(1,.01)),
       reason:'The new confirmed status must not disappear at any phase handoff.');
+    final check=find.descendant(of:status,matching:find.byWidgetPredicate((w)=>
+      w is CustomPaint&&w.painter.runtimeType.toString()=='_Check'));
+    double checkFraction(){
+      final dynamic painter=tester.widget<CustomPaint>(check).painter!;
+      return painter.fraction as double;
+    }
+    if(reduced){expect(checkFraction(),1);}
+    else{
+      expect(checkFraction(),lessThan(1));
+      await pumpMotion(tester,80);
+      expect(checkFraction(),greaterThan(0));expect(checkFraction(),lessThan(1));
+    }
     await tester.pumpAndSettle();
+    expect(checkFraction(),1);
+    // Once acceptance has been shown, background/resume isn't a second
+    // acceptance. The completion mark must never become undrawn again.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(checkFraction(),1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(checkFraction(),1,reason:'A completed check must not replay when the app returns');
+    expect(find.text('Photo sent'),findsOneWidget);
+    expect(find.text('Done'),findsOneWidget);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
