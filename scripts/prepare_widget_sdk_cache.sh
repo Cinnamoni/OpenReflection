@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-only
-# Only used for the test-only SDK cache, after all tests on this shard pass.
+# Run after tests or APK verification, before saving the corresponding SDK.
 set -euo pipefail
 root="${FLUTTER_ROOT:?Flutter SDK not installed}"
 test -x "$root/bin/flutter"
 du -sh "$root/.git" "$root/bin/cache" || true
-find "$root/bin/cache/artifacts/engine" -mindepth 1 -maxdepth 1 -type d -name 'android-*' -exec rm -rf {} +
+case "${1:-widget}" in
+  widget) find "$root/bin/cache/artifacts/engine" -mindepth 1 -maxdepth 1 -type d -name 'android-*' -exec rm -rf {} + ;;
+  android) ;; # Keep every Android engine artifact.
+  *) exit 2 ;;
+esac
 rm -rf "$root/bin/cache/flutter_web_sdk"
 
 # Preserve the exact checkout, tag and branch, but avoid transferring the
-# full Flutter Git history to every ephemeral widget-test runner.
+# full Flutter Git history to every ephemeral CI runner.
 if [[ "$(git -C "$root" rev-parse --is-shallow-repository)" == false ]] &&
    [[ "$(git -C "$root" rev-parse HEAD)" == "$(git -C "$root" rev-parse 'refs/tags/3.24.5^{commit}')" ]]; then
   temp="$(mktemp -d)"
