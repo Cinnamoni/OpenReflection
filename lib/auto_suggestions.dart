@@ -3,6 +3,19 @@ part of 'main.dart';
 String suggestionIdentity(_StudioState s)=>jsonEncode([1,s.hardware,s.catalog['autoIdentity'],
   s.catalog['derivativeBaseIdentity'],s.autoPreference]);
 
+// History entries are shallow snapshots, including during a long editing session.
+_AutoResults _snapshot(_AutoResults b,int selected,List<_AutoResults> history)=>
+  _AutoResults(b.choices,b.scores,b.drafts,b.checks,criteria:b.criteria,labels:b.labels,confidence:b.confidence)
+    ..previous=b.previous..scene=b.scene..identity=b.identity..selected=selected..history=history;
+
+String _recipeTitle(String label){
+  final split=label.lastIndexOf(' ');
+  if(split>0&&int.tryParse(label.substring(split+1))!=null){
+    return tr(label.substring(0,split))+label.substring(split);
+  }
+  return tr(label);
+}
+
 Map? suggestionState(_AutoResults? r){
   if(r==null)return null;
   Map pack(_AutoResults b)=>{'recipes':b.choices,'selected':b.selected,'labels':b.labels,
@@ -45,9 +58,10 @@ const _directions={
 
 List<Map<String,num>> autoVariations(Map<String,num> base,String goal,Set<String> locks){
   final rows=[base],keys={autoDraftKey(base)};
-  for(final e in _directions[goal]!.entries){
-    final bounds=adjustments[e.key]??details[e.key]!;
-    for(final step in goal=='Refine'?[1,-1]:[1,2]){
+  final controls=_directions[goal]!;
+  for(final step in goal=='Refine'?[1,-1]:[1,2]){
+    for(final e in controls.entries){
+      final bounds=adjustments[e.key]??details[e.key]!;
       final value=((base[e.key]??bounds[2])+e.value*step).clamp(bounds.first,bounds[1]);
       final edit=autoLockedDraft({...base,e.key:value},base,locks);
       if(keys.add(autoDraftKey(edit)))rows.add(edit);
@@ -180,7 +194,7 @@ class _SuggestionsState extends State<_Suggestions>{
 
   Future<void> evaluate(List<_Edit> rows,String goal)async{
     if(working)return;
-    if(rows.length<2){notice(context,tr('No changes'));return;}
+    if(rows.length<2&&goal!='Refresh scores'){notice(context,tr('No changes'));return;}
     setState(()=>working=true);
     final scores=<double>[],criteria=<List<double>>[];
     final s=studio;
@@ -194,9 +208,9 @@ class _SuggestionsState extends State<_Suggestions>{
           return raw.map((v)=>v.toDouble()).toList();
         }
         final m=await metrics(600);
-        if(!mounted)return;
+        if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
         final risk=await metrics(1200);
-        if(!mounted)return;
+        if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
         final detail=m.skip(3).toList();
         criteria.add(detail);
         final quality=autoPreferenceScore(s.autoPreference,m[0],detail,vivid:m[2]);
@@ -208,7 +222,7 @@ class _SuggestionsState extends State<_Suggestions>{
         labels:refresh?batch.labels:['Starting point',for(int i=1;i<rows.length;i++)'$goal $i'])
         ..scene=batch.scene..identity=suggestionIdentity(s)..previous=batch.previous
         ..selected=refresh?index:1
-        ..history=refresh?batch.history:[batch,...batch.history.take(2)];
+        ..history=refresh?batch.history:[_snapshot(batch,index,[]),...batch.history.take(2)];
       if(!refresh){
         for(int i=2;i<rows.length;i++){if(scores[i]>scores[next.selected])next.selected=i;}
       }
@@ -227,7 +241,7 @@ class _SuggestionsState extends State<_Suggestions>{
       return AlertDialog(title:Text(tr('Combine')),scrollable:true,content:Column(mainAxisSize:MainAxisSize.min,children:[
         for(final k in ids.keys)DropdownButton<int>(isExpanded:true,value:ids[k],
           items:[for(final i in batch.rankedIds)DropdownMenuItem(value:i,
-            child:Text('${tr(k)} · ${tr(batch.labels[i])}',overflow:TextOverflow.ellipsis))],
+            child:Text('${tr(k)} · ${_recipeTitle(batch.labels[i])}',overflow:TextOverflow.ellipsis))],
           onChanged:studio.autoLocks.contains(k)||k=='Profile'&&studio.autoLocks.contains('Dither')?null:
             (v)=>update(()=>ids[k]=v!)),
         if(!compatible)Text(tr('Incompatible dithering')),
@@ -250,8 +264,15 @@ class _SuggestionsState extends State<_Suggestions>{
 
   String explanation(){
     final row=batch.criteria[index];
-    if(row.isEmpty)return tr('Detailed scores unavailable');
+
     const names=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
+
+    final initial=batch.choices.first;
+    if(batch.labels.first=='Starting point'&&index!=0){
+      final changes=[for(final k in edit.keys)if(initial[k]!=edit[k])'${tr(k)} ${initial[k]} → ${edit[k]}'];
+      if(changes.isNotEmpty)return changes.join(' · ');
+    }
+    if(row.isEmpty)return tr('Detailed scores unavailable');
     final best=List.generate(6,(i)=>i)..sort((a,b)=>row[b].compareTo(row[a]));
     return best.take(2).map((i)=>'${tr(names[i])} ${(row[i]*100).round()}/100').join('  ·  ');
   }
@@ -268,22 +289,35 @@ class _SuggestionsState extends State<_Suggestions>{
           icon:const Icon(Icons.zoom_in_outlined)))]);
     });
 
+  String category(int i){
+    final label=batch.labels[i];
+    if(i==0&&label=='Best score')return 'Recommended';
+    if(label=='Smoothest')return 'Smooth';
+    if(label=='Most vivid')return 'Vivid';
+    if(batch.labels.length==5&&batch.labels[1]=='Error diffusion'&&
+        (i==1||i==2)&&batch.criteria[1].length==6&&batch.criteria[2].length==6){
+      double natural(List<double> m)=>(m[0]+m[5])/2-m[2];
+      final first=natural(batch.criteria[1])>=natural(batch.criteria[2]);
+      return (i==1)==first?'Natural':'Detailed';
+    }
+    return label;
+  }
+
   Widget card(int i){
     final selected=index==i;
     final label=batch.labels[i];
-    final style=i==0&&batch.history.isEmpty?'Recommended':switch(label){
-      'Smoothest'=>'Smooth','Most vivid'=>'Vivid','Ordered'=>'Detailed','Error diffusion'=>'Natural',_=>label};
+    final style=category(i);
     return SizedBox(width:136,child:Padding(padding:const EdgeInsets.all(3),child:Material(
       color:selected?_lilacWash:_interactive,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
         side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
         InkWell(onTap:()=>pick(i),child:Column(children:[
           SizedBox(height:82,width:120,child:imageFor(tiles[i],small:true)),
-          Text(tr(style),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),
+          Text(_recipeTitle(style),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),
           Text(batch.score(i)),
         ])),
         if(style!=label)TextButton(onPressed:()=>Navigator.pop(context,i),child:Text(tr(label))),
-        if(mapEquals(studio.values,batch.choices[i])&&i==batch.selected)Text(tr('Applied')),
+        if(mapEquals(studio.values,batch.choices[i])&&i==batch.choices.indexWhere((row)=>mapEquals(studio.values,row)))Text(tr('Applied')),
         if(duplicates.contains(i))Text(tr('Similar results'),maxLines:1,overflow:TextOverflow.ellipsis),
       ]))));
   }
@@ -295,7 +329,10 @@ class _SuggestionsState extends State<_Suggestions>{
         const SizedBox(width:12),Expanded(child:Text(tr('Auto suggestions'),maxLines:1,overflow:TextOverflow.ellipsis,
           style:Theme.of(context).textTheme.titleLarge)),
         if(batch.history.isNotEmpty)IconButton(tooltip:tr('Previous suggestions'),
-          onPressed:working?null:()=>setState(()=>load(batch.history.first)),icon:const Icon(Icons.history)),
+          onPressed:working?null:()=>setState((){
+            final prior=batch.history.first;
+            load(_snapshot(prior,prior.selected,batch.history.skip(1).toList()));
+          }),icon:const Icon(Icons.history)),
         IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_outlined))
       ]),
       Expanded(child:SingleChildScrollView(padding:const EdgeInsets.symmetric(horizontal:12),child:Column(children:[
@@ -319,7 +356,7 @@ class _SuggestionsState extends State<_Suggestions>{
           IconButton(tooltip:tr('Inspect changes'),onPressed:inspect,icon:const Icon(Icons.center_focus_strong)),
           IconButton(tooltip:tr('Reset zoom'),onPressed:()=>setState(()=>transform.value=Matrix4.identity()),
             icon:const Icon(Icons.fit_screen)),
-          for(int i=0;i<regions.length;i++)TextButton(onPressed:()=>focusRegion(regions[i]),child:Text('#${i+1}')),
+          for(int i=0;i<regions.length;i++)TextButton(onPressed:()=>setState(()=>focusRegion(regions[i])),child:Text('#${i+1}')),
         ]),
         Text(explanation(),textAlign:TextAlign.center),
         SingleChildScrollView(controller:roll,scrollDirection:Axis.horizontal,child:Row(
@@ -344,4 +381,3 @@ class _SuggestionsState extends State<_Suggestions>{
     ]);
   }
 }
-

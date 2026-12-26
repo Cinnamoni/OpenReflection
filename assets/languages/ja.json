@@ -1480,6 +1480,22 @@
     "Limited verification": "限定的な検証",
     "Current edit recommended": "現在の編集を推奨",
     "Clear lead": "明確な差あり",
-    "Similar results": "結果はほぼ同じ"
+    "Similar results": "結果はほぼ同じ",
+    "No changes": "変更なし",
+    "Refine": "微調整",
+    "Missing details": "細部が不鮮明",
+    "Skin tones": "肌色",
+    "Weak colours": "色が薄い",
+    "Incompatible dithering": "互換性のないディザリング",
+    "Combine": "組み合わせる",
+    "Preview": "プレビュー",
+    "Previous suggestions": "前の候補",
+    "Previous edit": "前の編集",
+    "Inspect changes": "変更箇所を確認",
+    "Refresh scores": "スコアを更新",
+    "Strong colours": "色が濃い",
+    "Starting point": "開始時点",
+    "Dirty shadows": "濁った暗部",
+    "Hold to compare": "長押しで比較"
   }
 }

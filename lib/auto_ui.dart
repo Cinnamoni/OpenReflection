@@ -341,7 +341,7 @@ extension _AutoUI on _StudioState {
 
   Widget autoBanner(_AutoResults results,AutoProgressVisuals motion){
     final i=results.selected;
-    final profile=tr(results.labels[i]);
+    final profile=_recipeTitle(results.labels[i]);
     final animate=motion.animate&&!highContrast;
     final compact=MediaQuery.sizeOf(context).width<350||MediaQuery.textScalerOf(context).scale(16)>22;
     final canCompare=ready&&!openingAutoResults;
@@ -469,7 +469,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
     return future;
   }
   void refresh(){pair=Future.wait([proof('a',a),proof('b',b)]);}
-  String label(int id)=>'${tr(widget.results.labels[id])} · ${widget.results.score(id)}';
+  String label(int id)=>'${_recipeTitle(widget.results.labels[id])} · ${widget.results.score(id)}';
   Widget selector(bool first)=>Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),
     child:DropdownButtonFormField<int>(isExpanded:true,value:first?a:b,
       decoration:InputDecoration(labelText:first?'A':'B',isDense:true,border:const OutlineInputBorder()),
