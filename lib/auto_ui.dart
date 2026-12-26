@@ -190,15 +190,19 @@ class _AutoResults {
   final String confidence;
   final List<List<double>> criteria;
   final List<String> labels;
+  String scene='',identity='';
+  _Edit previous={};
+  List<_AutoResults> history=[];
   int selected=0;
   bool undoRecorded=false;
   _AutoResults(this.choices,this.scores,this.drafts,this.checks,{required this.criteria,this.labels=_autoLabels,this.confidence=''});
-  String score(int i)=>'${scores[i].toStringAsFixed(1)}/100';
+  String score(int i)=>scores.isEmpty?'—':'${scores[i].toStringAsFixed(1)}/100';
   List<int> get rankedIds=>List.generate(choices.length,(i)=>i)..sort((a,b){
     if(labels.first=='Recommended'&&a!=b){
       if(a==0)return -1;
       if(b==0)return 1;
     }
+    if(scores.isEmpty)return a.compareTo(b);
     final compared=scores[b].compareTo(scores[a]);
     return compared==0?a.compareTo(b):compared;
   });
@@ -390,8 +394,7 @@ extension _AutoUI on _StudioState {
         ModalRoute.isCurrentOf(context)!=true)return;
     setState(()=>openingAutoResults=true);
     final ticket=generation;
-    final previews=[for(final c in results.choices)
-      bridge.invokeMethod<Uint8List>('optionPreview',{...c,'previewWidth':600,'previewPriority':'tile'}).catchError((_)=>null)];
+    var batch=results;
     Future<void> closePreviews()async{
       try{await bridge.invokeMethod<void>('closeOptions');}
       catch(_){/* Route cleanup must not discard a deliberate result choice. */}
@@ -400,104 +403,30 @@ extension _AutoUI on _StudioState {
     try{
       final choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
         isScrollControlled:true,backgroundColor:surface,
-        showDragHandle:true,builder:(ctx)=>FractionallySizedBox(heightFactor:.92,
-          child:SafeArea(child:Padding(padding:const EdgeInsets.fromLTRB(_inset,0,_inset,_inset),
-            child:LayoutBuilder(builder:(ctx,box){
-              final heading=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                Row(children:[
-                  Expanded(child:Text(tr('Auto suggestions'),style:Theme.of(ctx).textTheme.titleLarge)),
-                  IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_outlined)),
-                ]),
-                if(results.choices.length>1)OutlinedButton.icon(onPressed:()async{
-                  final selected=await openPage<int>(ctx,_AutoWorkspace(results,catalog,proEdit));
-                  if(ctx.mounted&&selected!=null)Navigator.pop(ctx,selected);
-                },icon:const Icon(Icons.compare_outlined),label:Text(tr('Compare any two'))),
-              ]);
-              final ranking=Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                Text('${results.drafts} ${tr("drafts")} · ${results.checks} ${tr("detailed checks")}',
-                  style:TextStyle(color:_accentInk,fontSize:15,fontWeight:FontWeight.w600)),
-                if(results.confidence.isNotEmpty)Text(tr(results.confidence),style:Theme.of(ctx).textTheme.bodySmall),
-                for(final i in results.rankedIds)
-                  autoCard(ctx,results,i,previews[i]),
-                const SizedBox(height:12),
-                Text(tr('Auto screens small drafts, checks a diverse shortlist, then ranks detailed previews using scene-adaptive colour, gradients, detail, contrast, grain and neutral accuracy. Tap to zoom.'),
-                  style:Theme.of(ctx).textTheme.bodyMedium),
-              ]);
-              // Keep Compare and Close reachable while browsing all scores.
-              // At large text sizes/short heights, scroll the full sheet.
-              final compact=box.maxHeight<320||MediaQuery.textScalerOf(ctx).scale(16)>25;
-              return compact?SingleChildScrollView(child:Column(
-                crossAxisAlignment:CrossAxisAlignment.stretch,children:[heading,ranking])):
-                Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-                  heading,const SizedBox(height:8),Expanded(child:SingleChildScrollView(child:ranking)),
-                ]);
-            })))));
+        enableDrag:false,builder:(ctx)=>FractionallySizedBox(heightFactor:.96,
+          child:SafeArea(child:_Suggestions(this,results,(next)=>batch=next))));
       // Queue native preview cleanup before rendering, but commit the
       // selected recipe as soon as the sheet returns. Awaiting its reply
       // first allows another edit on the visible editor to discard the choice.
       cleanup=closePreviews();
-      if(!mounted||ticket!=generation||choice==null||choice==results.selected)return;
+      if(!mounted||ticket!=generation||choice==null||(identical(batch,results)&&choice==results.selected&&mapEquals(values,results.choices[choice])))return;
       // When the winner was unchanged, the first real alternative creates
       // an Undo entry. Later choices still belong to the same Auto step.
-      if(!results.undoRecorded&&!mapEquals(values,results.choices[choice])){
+      if(!results.undoRecorded&&!mapEquals(values,batch.choices[choice])){
         remember();
         results.undoRecorded=true;
       }
-      unawaited(learnSelection(results,choice));
-      results.selected=choice;
-      values={...results.choices[choice]};
+      if(identical(batch,results))unawaited(learnSelection(results,choice));
+      batch.undoRecorded=results.undoRecorded;
+      batch.selected=choice;
+      savedSuggestions=batch;
+      values={...batch.choices[choice]};
       render();
-      setState(()=>autoResults=results);
+      setState(()=>autoResults=batch);
     }finally{
       await (cleanup??closePreviews());
       if(mounted)setState(()=>openingAutoResults=false);
     }
-  }
-
-  Widget autoCard(BuildContext ctx,_AutoResults results,int i,Future<Uint8List?> preview){
-    final edit=results.choices[i],selected=i==results.selected;
-    final profile=catalog['Profile'][edit['Profile']];
-    final colour=catalog['Color'][edit['Color']];
-    final mode=catalog[profile=='Manga'?'Mono':'Dither'][edit['Dither']];
-    final caption=optionName('Dither',mode,proEdit);
-    return Padding(padding:const EdgeInsets.only(top:12),child:Semantics(selected:selected,
-      child:Material(clipBehavior:Clip.antiAlias,
-        color:selected?_lilacWash:highContrast?surface:_interactive,
-        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(20),
-          side:BorderSide(color:selected?_accentInk:highContrast?_primaryText:_hairline,width:selected?2:1)),
-        child:InkWell(onTap:()=>Navigator.pop(ctx,i),child:Padding(
-          padding:const EdgeInsets.all(12),child:Row(children:[
-            SizedBox(width:MediaQuery.sizeOf(ctx).width<360?72:92,
-              child:AspectRatio(aspectRatio:.75,child:ClipRRect(borderRadius:BorderRadius.circular(12),
-                child:FutureBuilder<Uint8List?>(future:preview,builder:(_,s){
-                  final bytes=s.data;
-                  return AnimatedSwitcher(duration:economy?Duration.zero:_motion(ctx,100),child:bytes==null||bytes.isEmpty?Center(child:s.connectionState==ConnectionState.done?
-                    const Icon(Icons.broken_image_outlined):const CircularProgressIndicator()):Tooltip(message:tr('Zoom preview'),child:InkWell(onTap:()=>zoomAuto(ctx,bytes),
-                    child:Stack(fit:StackFit.expand,children:[
-                      Image.memory(bytes,fit:BoxFit.cover),
-                      const Positioned(bottom:4,right:4,child:CircleAvatar(radius:14,
-                        backgroundColor:Colors.black87,child:Icon(Icons.zoom_in_outlined,color:Colors.white,size:18))),
-                    ]))));
-                })))),
-            const SizedBox(width:12),
-            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Wrap(spacing:6,runSpacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
-                Text(results.score(i),style:TextStyle(color:_accentInk,fontSize:16,fontWeight:FontWeight.w700)),
-                Text(tr(results.labels[i]),style:TextStyle(fontSize:13,color:_accentInk)),
-              ]),
-              const SizedBox(height:4),
-              Text(catalogDisplayName('Profile',profile),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w600)),
-              Text('${catalogDisplayName('Color',colour)} · $caption',style:Theme.of(ctx).textTheme.bodyMedium),
-              const SizedBox(height:6),
-              Text('${tr("Saturation")} ${edit["Saturation"]}% · ${tr("Strength")} ${edit["Strength"]}%',
-                style:TextStyle(fontSize:13,color:_primaryText)),
-              const SizedBox(height:6),
-              Wrap(spacing:5,crossAxisAlignment:WrapCrossAlignment.center,children:[
-                Icon(selected?Icons.check_circle_outlined:Icons.arrow_forward,size:17,color:_accentInk),
-                Text(tr(selected?'Applied':'Apply'),style:TextStyle(color:_accentInk,fontWeight:FontWeight.w600)),
-              ]),
-            ])),
-          ]))))));
   }
 
   Future<void> zoomAuto(BuildContext ctx,Uint8List bytes)=>showDialog<void>(context:ctx,

@@ -1,0 +1,347 @@
+part of 'main.dart';
+
+String suggestionIdentity(_StudioState s)=>jsonEncode([1,s.hardware,s.catalog['autoIdentity'],
+  s.catalog['derivativeBaseIdentity'],s.autoPreference]);
+
+Map? suggestionState(_AutoResults? r){
+  if(r==null)return null;
+  Map pack(_AutoResults b)=>{'recipes':b.choices,'selected':b.selected,'labels':b.labels,
+    'previous':b.previous,'scene':b.scene,'identity':b.identity,'scores':b.scores,
+    'criteria':b.criteria,'checks':b.checks,'drafts':b.drafts,'confidence':b.confidence};
+  return {...pack(r),'history':r.history.take(3).map(pack).toList()};
+}
+
+_AutoResults? readSuggestions(dynamic data,_StudioState s){
+  if(data is! Map)return null;
+  try{
+    _Edit read(dynamic raw)=>restoreEdit(raw as Map,s.defaults,s.catalog);
+    List<double> numbers(dynamic row)=>(row as List).cast<num>().map((v)=>v.toDouble()).toList();
+    _AutoResults unpack(Map m){
+      final choices=(m['recipes'] as List).map(read).toList();
+      final labels=List<String>.from(m['labels']),id=m['selected'] as int;
+      if(choices.isEmpty||choices.length>5||labels.length!=choices.length||id<0||id>=choices.length)throw const FormatException();
+      final scores=numbers(m['scores']),metrics=(m['criteria'] as List).map(numbers).toList();
+      final valid=suggestionIdentity(s)==m['identity']&&scores.length==choices.length&&
+        metrics.length==choices.length&&metrics.every((v)=>v.isEmpty||v.length==6);
+      return _AutoResults(choices,valid?scores:[],m['drafts'],m['checks'],labels:labels,
+        confidence:valid?m['confidence']:'',criteria:valid?metrics:[for(final _ in choices)<double>[]])
+        ..identity=m['identity']..scene=m['scene']..previous=read(m['previous'])..selected=id;
+    }
+    return unpack(data)..history=(data['history'] as List).take(3).map((m)=>unpack(m)).toList();
+  }catch(_){return null;}
+}
+
+const _directions={
+  'Refine':{'Brightness':4,'Contrast':5,'Saturation':6},
+  'Too dark':{'Brightness':6,'Shadows':10},
+  'Too bright':{'Brightness':-6,'Highlights':-10},
+  'Too grainy':{'Sharpness':-12,'Contrast':-6,'Clarity':-10},
+  'Weak colours':{'Saturation':10},
+  'Strong colours':{'Saturation':-10},
+  'Missing details':{'Sharpness':12,'Clarity':10},
+  'Dirty shadows':{'Shadows':12,'Saturation':-6},
+  'Skin tones':{'Saturation':-6,'Red':-5,'Yellow':-5},
+};
+
+List<Map<String,num>> autoVariations(Map<String,num> base,String goal,Set<String> locks){
+  final rows=[base],keys={autoDraftKey(base)};
+  for(final e in _directions[goal]!.entries){
+    final bounds=adjustments[e.key]??details[e.key]!;
+    for(final step in goal=='Refine'?[1,-1]:[1,2]){
+      final value=((base[e.key]??bounds[2])+e.value*step).clamp(bounds.first,bounds[1]);
+      final edit=autoLockedDraft({...base,e.key:value},base,locks);
+      if(keys.add(autoDraftKey(edit)))rows.add(edit);
+      if(rows.length==5)return rows;
+    }
+  }
+  return rows;
+}
+
+// Average aligned colour differences in a 6 by 8 grid. Avoid adjacent
+// cells so one large edge cannot occupy all three inspection targets.
+List<Offset> autoRegions(Uint8List a,Uint8List b){
+  final totals=List.filled(48,0);
+  for(int i=0;i<90*120;i++){
+    final cell=i~/1350*6+i%90~/15;
+    for(int c=4*i;c<4*i+3;c++)totals[cell]+=(a[c]-b[c]).abs();
+  }
+  final ids=List.generate(48,(i)=>i)..sort((i,j)=>totals[j].compareTo(totals[i]));
+  final points=<Offset>[];
+  for(final i in ids){
+    if(totals[i]<675)break;
+    final p=Offset((i%6+.5)/6,(i~/6+.5)/8);
+    if(points.every((q)=>(p-q).distance>.21))points.add(p);
+    if(points.length==3)break;
+  }
+  return points;
+}
+
+Future<Uint8List?> _sample(Future<Uint8List?> preview)async{
+  try{
+    final bytes=await preview;
+    if(bytes==null||bytes.isEmpty)return null;
+    final codec=await ui.instantiateImageCodec(bytes,targetWidth:90,targetHeight:120);
+    try{
+      final image=(await codec.getNextFrame()).image;
+      try{return (await image.toByteData(format:ui.ImageByteFormat.rawRgba))?.buffer.asUint8List();}
+      finally{image.dispose();}
+    }finally{codec.dispose();}
+  }catch(_){return null;}
+}
+
+class _Suggestions extends StatefulWidget{
+  final _StudioState studio;
+  final _AutoResults initial;
+  final ValueChanged<_AutoResults> onBatch;
+  const _Suggestions(this.studio,this.initial,this.onBatch);
+  @override State<_Suggestions> createState()=>_SuggestionsState();
+}
+
+class _SuggestionsState extends State<_Suggestions>{
+  _StudioState get studio=>widget.studio;
+  late _AutoResults batch;
+  late int index;
+  late List<Future<Uint8List?>> tiles;
+  final transform=TransformationController();
+  final frame=GlobalKey();
+  final roll=ScrollController();
+  final duplicates=<int>{};
+  List<Offset> regions=[];
+  bool working=false,holding=false;
+  String reference='Previous edit';
+  final refs=<String,Future<Uint8List?>>{};
+  int revision=0;
+  _Edit get edit=>batch.choices[index];
+  Future<Uint8List?> preview(_Edit row,{bool original=false})=>
+    bridge.invokeMethod<Uint8List>('optionPreview',{...row,'previewWidth':600,
+      'previewPriority':'tile',if(original)'originalCrop':true}).catchError((_)=>null);
+
+  @override void initState(){super.initState();load(widget.initial);}
+  @override void dispose(){transform.dispose();roll.dispose();super.dispose();}
+
+  void load(_AutoResults next){
+    batch=next;index=batch.selected;
+    revision++;refs.clear();duplicates.clear();regions=[];
+    tiles=batch.choices.map((row)=>preview(row)).toList();
+    unawaited(findSimilar(tiles));
+    widget.onBatch(next);
+    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)reveal();});
+  }
+
+  Future<void> findSimilar(List<Future<Uint8List?>> list)async{
+    final unique=<Uint8List>[];
+    for(final i in batch.rankedIds){
+      final pixels=await _sample(list[i]);
+      if(!mounted||tiles!=list)return;
+      if(pixels==null)continue;
+      if(unique.any((p)=>autoRegions(p,pixels).isEmpty)){
+        setState(()=>duplicates.add(i));
+      }else{unique.add(pixels);}
+    }
+  }
+
+  Future<Uint8List?> before()=>refs.putIfAbsent(reference,()=>reference=='Recommended'?
+    tiles[batch.rankedIds.first]:preview(batch.previous,original:reference=='Original'));
+
+  Future<void> inspect()async{
+    final ticket=++revision;
+    final pair=await Future.wait([_sample(before()),_sample(tiles[index])]);
+    if(!mounted||ticket!=revision)return;
+    final a=pair.first,b=pair.last;
+    if(a==null||b==null){notice(context,tr('Preview unavailable'));return;}
+    setState(()=>regions=autoRegions(a,b));
+    if(regions.isEmpty){notice(context,tr('Similar results'));return;}
+    focusRegion(regions.first);
+  }
+
+  void focusRegion(Offset p){
+    final size=frame.currentContext!.size!;
+    transform.value=Matrix4.diagonal3Values(3,3,1)
+      ..setTranslationRaw((.5-3*p.dx).clamp(-2,0)*size.width,
+        (.5-3*p.dy).clamp(-2,0)*size.height,0);
+  }
+
+  void reveal(){
+    if(roll.hasClients)roll.jumpTo((batch.rankedIds.indexOf(index)*136.0).clamp(0.0,roll.position.maxScrollExtent));
+  }
+  void pick(int i){
+    setState((){index=i;regions=[];revision++;});
+    reveal();
+  }
+  void swipe(double speed){
+    if(speed.abs()<120||transform.value.getMaxScaleOnAxis()>1.01)return;
+    final ids=batch.rankedIds;
+    for(int n=1;n<ids.length;n++){
+      final i=ids[(ids.indexOf(index)+(speed<0?n:-n))%ids.length];
+      if(!duplicates.contains(i)){pick(i);return;}
+    }
+    pick(ids[(ids.indexOf(index)+(speed<0?1:-1))%ids.length]);
+  }
+
+  Future<void> evaluate(List<_Edit> rows,String goal)async{
+    if(working)return;
+    if(rows.length<2){notice(context,tr('No changes'));return;}
+    setState(()=>working=true);
+    final scores=<double>[],criteria=<List<double>>[];
+    final s=studio;
+    try{
+      for(final row in rows){
+        Future<List<double>> metrics(int width)async{
+          final raw=await bridge.invokeListMethod<num>('scorePreview',{...row,
+            'previewWidth':width,'autoScene':batch.scene,'autoMetrics':true,
+            if(width==1200)'autoNative':true else 'autoDetails':true});
+          if(raw==null||!raw.every((v)=>v.isFinite)||!(width==1200?[4,5]:[3,9]).contains(raw.length))throw const FormatException();
+          return raw.map((v)=>v.toDouble()).toList();
+        }
+        final m=await metrics(600);
+        if(!mounted)return;
+        final risk=await metrics(1200);
+        if(!mounted)return;
+        final detail=m.skip(3).toList();
+        criteria.add(detail);
+        final quality=autoPreferenceScore(s.autoPreference,m[0],detail,vivid:m[2]);
+        final shift=s.learnAuto?framePreferenceShift(s.frameBias,row,detail):0.0;
+        scores.add(autoVerifiedScore((s.personalScore(quality,detail)+shift).clamp(0,100).toDouble(),risk));
+      }
+      final refresh=goal=='Refresh scores';
+      final next=_AutoResults(rows,scores,rows.length,rows.length,criteria:criteria,
+        labels:refresh?batch.labels:['Starting point',for(int i=1;i<rows.length;i++)'$goal $i'])
+        ..scene=batch.scene..identity=suggestionIdentity(s)..previous=batch.previous
+        ..selected=refresh?index:1
+        ..history=refresh?batch.history:[batch,...batch.history.take(2)];
+      if(!refresh){
+        for(int i=2;i<rows.length;i++){if(scores[i]>scores[next.selected])next.selected=i;}
+      }
+      setState(()=>load(next));
+    }catch(_){if(mounted)notice(context,tr('Could not render suggestions. Try Auto again.'));}
+    finally{if(mounted)setState(()=>working=false);}
+  }
+
+  Future<void> combine()async{
+    final ids={for(final k in ['Profile','Color','Dither'])k:index};
+    final recipe=await showDialog<_Edit>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
+      final mixed={...edit,for(final k in ids.keys)k:batch.choices[ids[k]!][k]!};
+      final profiles=studio.catalog['Profile'];
+      final compatible=(profiles[mixed['Profile']]=='Manga')==
+        (profiles[batch.choices[ids['Dither']!]['Profile']]=='Manga');
+      return AlertDialog(title:Text(tr('Combine')),scrollable:true,content:Column(mainAxisSize:MainAxisSize.min,children:[
+        for(final k in ids.keys)DropdownButton<int>(isExpanded:true,value:ids[k],
+          items:[for(final i in batch.rankedIds)DropdownMenuItem(value:i,
+            child:Text('${tr(k)} · ${tr(batch.labels[i])}',overflow:TextOverflow.ellipsis))],
+          onChanged:studio.autoLocks.contains(k)||k=='Profile'&&studio.autoLocks.contains('Dither')?null:
+            (v)=>update(()=>ids[k]=v!)),
+        if(!compatible)Text(tr('Incompatible dithering')),
+      ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:compatible?()=>Navigator.pop(ctx,autoLockedDraft(mixed,edit,studio.autoLocks)):null,
+          child:Text(tr('Preview')))]);
+    }));
+    if(mounted&&recipe!=null&&!mapEquals(recipe,edit))await evaluate([edit,recipe],'Combine');
+  }
+
+  Future<void> save()async{
+    final recipe=edit;
+    try{
+      final data=await bridge.invokeMapMethod<String,dynamic>('settings');
+      if(!mounted)return;
+      final saved=jsonDecode(data?['presets']??'{}') as Map;
+      if(await saveLook(context,saved,recipe,title:'Save as Profile')&&mounted)studio.looksBank=saved;
+    }catch(_){if(mounted)notice(context,tr('Could not save profile'));}
+  }
+
+  String explanation(){
+    final row=batch.criteria[index];
+    if(row.isEmpty)return tr('Detailed scores unavailable');
+    const names=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
+    final best=List.generate(6,(i)=>i)..sort((a,b)=>row[b].compareTo(row[a]));
+    return best.take(2).map((i)=>'${tr(names[i])} ${(row[i]*100).round()}/100').join('  ·  ');
+  }
+
+  Widget imageFor(Future<Uint8List?> source,{bool small=false})=>FutureBuilder<Uint8List?>(
+    future:source,builder:(ctx,snapshot){
+      final bytes=snapshot.data;
+      if(bytes==null||bytes.isEmpty)return Center(child:snapshot.connectionState==ConnectionState.done?
+        Icon(small?Icons.broken_image_outlined:Icons.hide_image_outlined):const CircularProgressIndicator());
+      final photo=Image.memory(bytes,fit:BoxFit.contain,gaplessPlayback:true);
+      if(!small)return photo;
+      return Stack(fit:StackFit.expand,children:[photo,Positioned(right:0,bottom:0,
+        child:IconButton.filledTonal(tooltip:tr('Zoom preview'),onPressed:()=>studio.zoomAuto(ctx,bytes),
+          icon:const Icon(Icons.zoom_in_outlined)))]);
+    });
+
+  Widget card(int i){
+    final selected=index==i;
+    final label=batch.labels[i];
+    final style=i==0&&batch.history.isEmpty?'Recommended':switch(label){
+      'Smoothest'=>'Smooth','Most vivid'=>'Vivid','Ordered'=>'Detailed','Error diffusion'=>'Natural',_=>label};
+    return SizedBox(width:136,child:Padding(padding:const EdgeInsets.all(3),child:Material(
+      color:selected?_lilacWash:_interactive,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
+        side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        InkWell(onTap:()=>pick(i),child:Column(children:[
+          SizedBox(height:82,width:120,child:imageFor(tiles[i],small:true)),
+          Text(tr(style),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),
+          Text(batch.score(i)),
+        ])),
+        if(style!=label)TextButton(onPressed:()=>Navigator.pop(context,i),child:Text(tr(label))),
+        if(mapEquals(studio.values,batch.choices[i])&&i==batch.selected)Text(tr('Applied')),
+        if(duplicates.contains(i))Text(tr('Similar results'),maxLines:1,overflow:TextOverflow.ellipsis),
+      ]))));
+  }
+
+  @override Widget build(BuildContext context){
+    final s=studio;
+    return Column(children:[
+      Row(children:[
+        const SizedBox(width:12),Expanded(child:Text(tr('Auto suggestions'),maxLines:1,overflow:TextOverflow.ellipsis,
+          style:Theme.of(context).textTheme.titleLarge)),
+        if(batch.history.isNotEmpty)IconButton(tooltip:tr('Previous suggestions'),
+          onPressed:working?null:()=>setState(()=>load(batch.history.first)),icon:const Icon(Icons.history)),
+        IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_outlined))
+      ]),
+      Expanded(child:SingleChildScrollView(padding:const EdgeInsets.symmetric(horizontal:12),child:Column(children:[
+        if(batch.choices.length>1)OutlinedButton.icon(onPressed:working?null:()async{
+          final selected=await openPage<int>(context,_AutoWorkspace(batch,s.catalog,s.proEdit));
+          if(context.mounted&&selected!=null)Navigator.pop(context,selected);
+        },icon:const Icon(Icons.compare_outlined),label:Text(tr('Compare any two'))),
+        SizedBox(height:(MediaQuery.sizeOf(context).height*.38).clamp(142.0,420.0),
+          child:AspectRatio(aspectRatio:.75,child:InteractiveViewer(key:frame,transformationController:transform,
+            maxScale:8,panEnabled:transform.value.getMaxScaleOnAxis()>1.01,
+            onInteractionEnd:(d){swipe(d.velocity.pixelsPerSecond.dx);setState((){});},
+            child:imageFor(holding?before():tiles[index])))),
+        Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
+          PopupMenuButton<String>(initialValue:reference,onSelected:(v)=>setState((){
+            reference=v;regions=[];revision++;
+          }),itemBuilder:(_)=>[for(final name in ['Previous edit','Original','Recommended'])
+            PopupMenuItem(value:name,child:Text(tr(name)))],
+            child:Padding(padding:const EdgeInsets.all(8),child:Text('${tr(reference)} ▾'))),
+          Listener(onPointerDown:(_)=>setState(()=>holding=true),onPointerUp:(_)=>setState(()=>holding=false),
+            onPointerCancel:(_)=>setState(()=>holding=false),child:Chip(label:Text(tr('Hold to compare')))),
+          IconButton(tooltip:tr('Inspect changes'),onPressed:inspect,icon:const Icon(Icons.center_focus_strong)),
+          IconButton(tooltip:tr('Reset zoom'),onPressed:()=>setState(()=>transform.value=Matrix4.identity()),
+            icon:const Icon(Icons.fit_screen)),
+          for(int i=0;i<regions.length;i++)TextButton(onPressed:()=>focusRegion(regions[i]),child:Text('#${i+1}')),
+        ]),
+        Text(explanation(),textAlign:TextAlign.center),
+        SingleChildScrollView(controller:roll,scrollDirection:Axis.horizontal,child:Row(
+          crossAxisAlignment:CrossAxisAlignment.start,children:[for(final i in batch.rankedIds)card(i)])),
+        Text('${batch.drafts} ${tr("drafts")} · ${batch.checks} ${tr("detailed checks")}'),
+        if(batch.confidence.isNotEmpty)Text(tr(batch.confidence)),
+        Wrap(alignment:WrapAlignment.center,children:[
+          if(batch.scores.isEmpty)TextButton(onPressed:()=>evaluate(batch.choices,'Refresh scores'),child:Text(tr('Refresh scores'))),
+          TextButton(onPressed:working?null:combine,child:Text(tr('Combine'))),
+          TextButton(onPressed:working?null:save,child:Text(tr('Save as Profile'))),
+        ]),
+      ]))),
+      if(working)const LinearProgressIndicator(),
+      Row(children:[
+        Expanded(child:PopupMenuButton<String>(enabled:!working,itemBuilder:(_)=>[
+          for(final goal in _directions.keys)PopupMenuItem(value:goal,child:Text(tr(goal)))],
+          onSelected:(goal)=>evaluate(autoVariations(edit,goal,s.autoLocks),goal),
+          child:Padding(padding:const EdgeInsets.all(12),child:Text('${tr("Refine")} ▾',textAlign:TextAlign.center)))),
+        Expanded(child:FilledButton(onPressed:working?null:()=>Navigator.pop(context,index),child:Text(tr('Apply')))),
+        const SizedBox(width:12)
+      ]),
+    ]);
+  }
+}
+
