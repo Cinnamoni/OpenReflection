@@ -425,23 +425,37 @@ class _OperationFade extends StatelessWidget {
   }
 }
 
-class _OperationCheck extends StatelessWidget {
+class _OperationCheck extends StatefulWidget {
   final Color color;
   final bool animate;
   final double size;
   const _OperationCheck({required this.color, required this.animate,
     required this.size, super.key});
   @override
-  Widget build(BuildContext context) {
-    if (!animate) {
-      return CustomPaint(size: Size.square(size), painter: _Check(1, color));
-    }
-    return TweenAnimationBuilder<double>(
-        duration: const Duration(milliseconds: _Motion.progress),
-        tween: Tween(begin: 0, end: 1), curve: Curves.easeOutCubic,
-        builder: (_, v, __) =>
-            CustomPaint(size: Size.square(size), painter: _Check(v, color)));
+  State<_OperationCheck> createState()=>_OperationCheckState();
+}
+
+class _OperationCheckState extends State<_OperationCheck>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController progress=AnimationController(vsync:this,
+    duration:const Duration(milliseconds:_Motion.progress),
+    value:widget.animate?0:1);
+  @override void initState(){
+    super.initState();
+    if(widget.animate)progress.forward();
   }
+  @override void didUpdateWidget(_OperationCheck oldWidget){
+    super.didUpdateWidget(oldWidget);
+    // A completed operation is not a new acceptance on resume or on
+    // re-enabling motion. Finish any suppressed stroke and never redraw
+    // it from zero during this check's lifetime.
+    if(!widget.animate&&progress.value!=1)progress.value=1;
+  }
+  @override void dispose(){progress.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>AnimatedBuilder(
+    animation:progress,builder:(_,__)=>CustomPaint(
+      size:Size.square(widget.size),
+      painter:_Check(Curves.easeOutCubic.transform(progress.value),widget.color)));
 }
 
 class _Check extends CustomPainter {
