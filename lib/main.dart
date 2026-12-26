@@ -1460,7 +1460,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Widget loupe(Size size){
     final point=lensPoint!;
     final centre=Offset(size.width/2,size.height/2);
-    final sample=editing&&!framing?(point-centre-inspectionPan)/inspectionZoom+centre:point;
+    final sample=editing&&!framing?(point-centre-inspectionOffset(size))/inspectionZoom+centre:point;
     final diameter=math.min(148.0,size.shortestSide*.52);
     final radius=diameter/2;
     final scale=magnification/MediaQuery.devicePixelRatioOf(context);
@@ -1490,12 +1490,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     hideLens();
   }
   // Inspection is viewport state, deliberately absent from values and undo.
+  // Like the full A/B comparison, keep offsets relative to the unzoomed
+  // proof so rotating or resizing the editor preserves its inspected region.
   double inspectionZoom=1,inspectionStart=1;
   Offset inspectionPan=Offset.zero,inspectionAnchor=Offset.zero,inspectionTap=Offset.zero;
   bool showGrid=false;
-  Offset inspectionClamp(Offset pan,Size size,double zoom){
-    final limit=Offset(size.width,size.height)*((zoom-1)/2);
-    return Offset(pan.dx.clamp(-limit.dx,limit.dx).toDouble(),pan.dy.clamp(-limit.dy,limit.dy).toDouble());
+  Offset inspectionOffset(Size size)=>Offset(inspectionPan.dx*size.width,inspectionPan.dy*size.height);
+  Offset inspectionPoint(Offset point,Size size)=>Offset(point.dx/size.width-.5,point.dy/size.height-.5);
+  Offset inspectionClamp(Offset pan,double zoom){
+    final limit=math.max(0.0,zoom-1)/2;
+    return Offset(pan.dx.clamp(-limit,limit),pan.dy.clamp(-limit,limit));
   }
   bool get framing=>editing&&section=='Frame';
   void resetInspection(){inspectionZoom=1;inspectionPan=Offset.zero;}
@@ -1516,18 +1520,17 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
       child:ValueListenableBuilder<int>(valueListenable:previewMotion,builder:(_,__,___)=>LayoutBuilder(builder:(_,box){
       final factor=1200/box.maxWidth;
-      final size=box.biggest,centre=Offset(size.width/2,size.height/2);
+      final size=box.biggest;
       final inspect=editing&&!framing&&!autoLocked;
-      Widget viewport(Widget child)=>inspect?Transform.translate(offset:inspectionPan,
+      Widget viewport(Widget child)=>inspect?Transform.translate(offset:inspectionOffset(size),
         child:Transform.scale(scale:inspectionZoom,child:child)):child;
       return ClipRect(child:Stack(fit:StackFit.expand,children:[
         GestureDetector(
-        onDoubleTapDown:inspect?(d)=>inspectionTap=d.localPosition:null,
+        onDoubleTapDown:inspect?(d)=>inspectionTap=inspectionPoint(d.localPosition,size):null,
         onDoubleTap:inspect?()=>updatePreview((){
           final native=(1200/(size.width*MediaQuery.devicePixelRatioOf(context))).clamp(1.0,10.0).toDouble();
           final next=(inspectionZoom-native).abs()<.01?1.0:native;
-          final offset=inspectionTap-centre;
-          inspectionPan=inspectionClamp(offset-(offset-inspectionPan)*(next/inspectionZoom),size,next);
+          inspectionPan=inspectionClamp(inspectionTap-(inspectionTap-inspectionPan)*(next/inspectionZoom),next);
           inspectionZoom=next;
         }):null,
         onLongPressStart:editing&&ready?(d){
@@ -1546,7 +1549,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(inspect){
             scaleGestureGeneration=generation;
             inspectionStart=inspectionZoom;
-            inspectionAnchor=(s.localFocalPoint-centre-inspectionPan)/inspectionZoom;
+            inspectionAnchor=(inspectionPoint(s.localFocalPoint,size)-inspectionPan)/inspectionZoom;
             return;
           }
           beginDrag(true);scaleGestureGeneration=generation;
@@ -1559,7 +1562,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(inspect){
             updatePreview((){
               inspectionZoom=(inspectionStart*s.scale).clamp(1.0,10.0).toDouble();
-              inspectionPan=inspectionClamp(s.localFocalPoint-centre-inspectionAnchor*inspectionZoom,size,inspectionZoom);
+              inspectionPan=inspectionClamp(inspectionPoint(s.localFocalPoint,size)-inspectionAnchor*inspectionZoom,inspectionZoom);
             });
             return;
           }
