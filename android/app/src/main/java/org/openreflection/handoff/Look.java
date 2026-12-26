@@ -232,6 +232,8 @@ class Look {
       return IdealVividDayCoverage.select(pixels,p->renderColor(p,panels,paper,false));
      if(IdealJadePortraitCoverage.accepts(stats))
       return IdealJadePortraitCoverage.select(pixels,p->renderColor(p,panels,paper,false));
+     if(IdealCelestialBlueCoverage.accepts(stats))
+      return IdealCelestialBlueCoverage.select(pixels,p->renderColor(p,panels,paper,false));
     }
    }
    return renderColor(pixels,panels,paper,false);
