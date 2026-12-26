@@ -167,7 +167,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     schedule?.cancel();
     search.dispose();
     scroll.dispose();
-    bridge.invokeMethod<void>('closeOptions');
+    // Disposal is best-effort; active catalogue transitions still await cleanup.
+    bridge.invokeMethod<void>('closeOptions').catchError((_){});
     super.dispose();
   }
 
