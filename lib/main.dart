@@ -1745,8 +1745,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         AnimatedBuilder(animation:flight,child:page,builder:(_,child){
           final covered=flight.value*StartupMosaicTimeline.duration.inMilliseconds<=
               StartupMosaicTimeline.fadeStartsAt;
-          return ExcludeSemantics(excluding:covered,
-            child:IgnorePointer(ignoring:covered,child:child));
+          return ExcludeFocus(excluding:covered,
+            child:ExcludeSemantics(excluding:covered,
+              child:IgnorePointer(ignoring:covered,child:child)));
         }),
         Positioned.fill(child:IgnorePointer(child:ExcludeSemantics(
           child:FadeTransition(opacity:splashOpacity,
