@@ -40,14 +40,23 @@ final class IdealDaylightCoverage {
   }
   Arrays.fill(out,off,off+6,0);out[off]=Math.max(0,1-wa-wb-wc);out[off+ai]+=wa;out[off+bi]+=wb;out[off+ci]+=wc;
  }
- static byte[] render(int[]p){
+ static byte[] render(int[]p){return render(p,.9f,0);}
+ static byte[] renderAutumnWash(int[]p){return render(p,.85f,.6f);}
+ private static byte[] render(int[]p,float saturation,float whiteBoost){
  final float cw=.35f,darkSat=.8f;final int cut=96;
  int w=FrameTools.width(p),h=p.length/w;byte[]raw=new byte[p.length/2];float[]row=new float[(w+2)*6],next=new float[row.length],err=new float[6],direct=new float[6],dark=new float[6];
  int[]keys=new int[16384];boolean[]valid=new boolean[keys.length];float[]memo=new float[keys.length*6];int[]co={1,0,2,-1,1,1,0,1,1};
  for(int y=0;y<h;y++){FrameTools.checkpoint(y);int dir=y%2==0?1:-1;for(int x=dir==1?0:w-1;x>=0&&x<w;x+=dir){
  int i=y*w+x,c=p[i],l=Quality.luma(c),z=(x+1)*6,k=(c*0x9e3779b9>>>18),off=k*6;
- if(!valid[k]||keys[k]!=c){valid[k]=true;keys[k]=c;IdealMixedInk.weightsWarmDaylight(c,memo,off,direct);
+ if(!valid[k]||keys[k]!=c){valid[k]=true;keys[k]=c;IdealMixedInk.weightsWarmDaylight(c,saturation,memo,off,direct);
    if(l<cut+15){float blend=1-ramp((l-cut)/15f);darkWeights(c,darkSat,cw,dark,0);for(int j=0;j<6;j++)memo[off+j]+=blend*(dark[j]-memo[off+j]);}
+   // For the independent paper-wash budget, bright source material
+   // retains the natural white-paper anchor instead of excessive
+   // high-contrast black stipple. Leave all former modes untouched.
+   if(whiteBoost>0){
+    float paper=memo[off]*whiteBoost*ramp((l-175)/35f);
+    memo[off]-=paper;memo[off+1]+=paper;
+   }
  }
  float ex=0;for(int j=0;j<6;j++){float f=memo[off+j],res=row[z+j];if(f<=.00001f){ex+=res;res=0;}err[j]=f+res;}
  int anchor=memo[off+1]>memo[off]?1:0;err[anchor]+=ex;int pick=anchor;float best=-Float.MAX_VALUE;

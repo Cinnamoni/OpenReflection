@@ -222,6 +222,8 @@ class Look {
       return IdealDaylightCoverage.select(pixels,p->renderColor(p,panels,paper,false));
      if(IdealNightFloor.accepts(stats))
       return IdealNightFloor.select(pixels,p->renderColor(p,panels,paper,false));
+     if(IdealAutumnWashCoverage.accepts(stats))
+      return IdealAutumnWashCoverage.select(pixels,p->renderColor(p,panels,paper,false));
     }
    }
    return renderColor(pixels,panels,paper,false);

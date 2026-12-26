@@ -29,7 +29,10 @@ final class IdealMixedInk {
   weights(c,shift,sat,cw,darkGuard,darkWidth,out,off,direct,0);
  }
  static void weightsWarmDaylight(int c,float[]out,int off,float[]direct){
-  weights(c,4,.9f,.35f,72,16,out,off,direct,0,true);
+  weightsWarmDaylight(c,.9f,out,off,direct);
+ }
+ static void weightsWarmDaylight(int c,float saturation,float[]out,int off,float[]direct){
+  weights(c,4,saturation,.35f,72,16,out,off,direct,0,true);
  }
  private static void weights(int c,float shift,float sat,float cw,float darkGuard,float darkWidth,float[]out,int off,float[]direct,int roseMode){
   weights(c,shift,sat,cw,darkGuard,darkWidth,out,off,direct,roseMode,false);
