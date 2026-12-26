@@ -732,15 +732,27 @@ extension _EditingTools on _StudioState {
       ]))));
     if(!isCurrent()||action==null)return;
     if(action=='bookmark'){
+      if(finishingEditor||!editing||returningHome||openingTransfer||picking)return;
       if(marked<0&&checkpoints.length>=12){
         notice(context,tr('Remove a bookmark first. Limit: 12 per project.'));
         return;
       }
-      if(marked<0){checkpoints.add({...all[choice]});}else{checkpoints.removeAt(marked);}
-      if(!await saveProject(flush:true)&&isCurrent()){
-        if(marked<0){checkpoints.removeLast();}else{checkpoints.insert(marked,all[choice]);}
-        notice(context,tr('Could not save project. Please try again.'));
-      }
+      // A pending bookmark changes the saved recipe list, not the image.
+      // Keep the same save lock as Branch/Done until native acknowledges it,
+      // so a new History visit cannot suppress a failed write's rollback.
+      final sourceProject=project;
+      final previous=List<_Edit>.of(checkpoints);
+      bool valid()=>isCurrent()&&editing&&project==sourceProject;
+      setState((){
+        finishingEditor=true;
+        if(marked<0){checkpoints.add({...all[choice]});}else{checkpoints.removeAt(marked);}
+      });
+      try{
+        if(!await saveProject(flush:true)&&valid()){
+          checkpoints..clear()..addAll(previous);
+          notice(context,tr('Could not save project. Please try again.'));
+        }
+      }finally{if(mounted)setState(()=>finishingEditor=false);}
       return;
     }
     if(action=='compare'){
