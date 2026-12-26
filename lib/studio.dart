@@ -111,10 +111,11 @@ Future<Uint8List?> _readSavedPhoto(BuildContext context,Map args)async{
 
 class LibraryGrid extends StatefulWidget{
   final bool stars,otherDevice;
+  final void Function(String?)? manage;
   final VoidCallback? onLibraryChanged;
   final Map<String,Uint8List> Function()? warmPreviews;
   final ValueChanged<List<String>>? onListLoaded;
-  const LibraryGrid(this.stars,{this.otherDevice=false,this.onLibraryChanged,this.warmPreviews,this.onListLoaded,super.key});
+  const LibraryGrid(this.stars,{this.manage,this.otherDevice=false,this.onLibraryChanged,this.warmPreviews,this.onListLoaded,super.key});
   @override State<LibraryGrid> createState()=>_LibraryGridState();
 }
 class _LibraryGridState extends State<LibraryGrid>{
@@ -225,6 +226,8 @@ class _LibraryGridState extends State<LibraryGrid>{
     final enabled=!loading&&!refreshing;
     return Scaffold(
       appBar:AppBar(title:Text(tr(widget.stars?'Favourites':'Sent photos')),actions:[
+        if(widget.manage!=null)IconButton(tooltip:tr('Manage library'),
+          onPressed:enabled?()=>widget.manage!(null):null,icon:const Icon(Icons.dashboard_customize_outlined)),
         if(data?.isNotEmpty==true)_LibraryBackToTop(key:const ValueKey('saved-back-to-top'),scroll:scroll,enabled:enabled),
         IconButton(tooltip:tr('Refresh photos'),onPressed:enabled?load:null,icon:const Icon(Icons.refresh_rounded)),
       ]),
@@ -280,14 +283,14 @@ class _LibraryGridState extends State<LibraryGrid>{
               itemBuilder:(_,i){
                 final name=ordered[i],title=label(name,i);
                 final VoidCallback? open=enabled?()=>view(name):null;
-                final VoidCallback? delete=enabled?()=>remove(name):null;
+                final VoidCallback? select=enabled&&widget.manage!=null?()=>widget.manage!(name):null;
                 return Material(key:ValueKey('saved-library-photo-$name'),color:surface,
                   shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
                   clipBehavior:Clip.antiAlias,
                   child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                     Expanded(child:Semantics(label:title,button:true,enabled:enabled,
-                      explicitChildNodes:true,onTap:open,onLongPress:delete,
-                      child:InkWell(onTap:open,onLongPress:delete,excludeFromSemantics:true,
+                      explicitChildNodes:true,onTap:open,onLongPress:select,
+                      child:InkWell(onTap:open,onLongPress:select,excludeFromSemantics:true,
                         child:ColoredBox(color:_interactive,child:_SavedPhotoPreview(
                           thumbnail:thumbnail(name),initialBytes:warmBytes[name],
                           decodeWidth:decodeWidth,retryKey:ValueKey('library-retry-thumbnail-$name'),
@@ -299,8 +302,10 @@ class _LibraryGridState extends State<LibraryGrid>{
                             style:Theme.of(context).textTheme.titleSmall))))),
                       PopupMenuButton<String>(key:ValueKey('saved-library-options-$name'),
                         tooltip:tr('Photo options'),enabled:enabled,icon:const Icon(Icons.more_vert),
-                        onSelected:(_)=>remove(name),
-                        itemBuilder:(_)=>[PopupMenuItem(value:'delete',child:Text(tr('Delete')))]),
+                        onSelected:(v){if(v=='manage'){select?.call();}else{remove(name);}},
+                        itemBuilder:(_)=>[
+                          if(select!=null)PopupMenuItem(value:'manage',child:Text(tr('Actions'))),
+                          PopupMenuItem(value:'delete',child:Text(tr('Delete')))]),
                     ]),
                   ]));
               })),

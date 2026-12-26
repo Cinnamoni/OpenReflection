@@ -288,7 +288,9 @@ class _ProjectsPageState extends State<_ProjectsPage>{
         key:const ValueKey('manage-selected-count')):
         Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
       actions:[if(selecting)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline))
-        else if(rows.isNotEmpty)_LibraryBackToTop(key:const ValueKey('manage-back-to-top'),scroll:gridScroll,enabled:!locked)]),
+        else IconButton(tooltip:tr('Manage library'),icon:const Icon(Icons.dashboard_customize_outlined),
+          onPressed:locked?null:()=>Navigator.pop(context,'library')),
+        if(!selecting&&rows.isNotEmpty)_LibraryBackToTop(key:const ValueKey('manage-back-to-top'),scroll:gridScroll,enabled:!locked)]),
       body:SafeArea(child:Column(children:[
         if(locked&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:2),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(

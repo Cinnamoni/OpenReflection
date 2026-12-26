@@ -538,7 +538,36 @@ public class FlutterHome extends TransferHost {
             }
             return show(sheet);
         }
-        case "projectTags":prefs().edit().putString("projectTags",(String)m.arguments).apply();return true;
+        case "projectTags":{
+            LibraryStore store=library();
+            org.json.JSONObject before=store.tags(),after=new org.json.JSONObject((String)m.arguments);
+            // Only explicit heart transitions touch saved pictures. Deleting
+            // a project must leave its earlier snapshots and deliveries alone.
+            for(Iterator<String> it=after.keys();it.hasNext();){
+                String id=it.next();
+                org.json.JSONObject old=before.optJSONObject(id);
+                boolean was=old!=null&&old.optBoolean("star"),now=after.getJSONObject(id).optBoolean("star");
+                if(was||!now)continue;
+                Projects projects=new Projects(getFilesDir());
+                org.json.JSONObject recipe=new org.json.JSONObject(projects.read(id)).getJSONObject("edit");
+                Map<String,Object> values=new HashMap<>(),row=new HashMap<>();
+                for(Iterator<String> keys=recipe.keys();keys.hasNext();){
+                    String key=keys.next();values.put(key,recipe.get(key));
+                }
+                row.put("kind","project");row.put("id",id);row.put("edit",values);
+                store.record(true,libraryRaw(row),new org.json.JSONObject().put("project",id).put("edit",recipe));
+            }
+            for(Iterator<String> it=before.keys();it.hasNext();){
+                String id=it.next();
+                if(!before.getJSONObject(id).optBoolean("star")||
+                    (after.has(id)&&after.getJSONObject(id).optBoolean("star"))||
+                    !new Projects(getFilesDir()).file(id,".json").exists())continue;
+                for(java.io.File f:store.list(true))
+                    if(id.equals(LibraryStore.read(LibraryStore.meta(f)).optString("project")))
+                        store.trash("favorite",f.getName());
+            }
+            store.tags(after);return true;
+        }
         case "renderReport":{
             RenderReport report=new RenderReport(resized(),target(false));
             Bitmap heat=Bitmap.createBitmap(report.heat,300,400,Bitmap.Config.ARGB_8888);

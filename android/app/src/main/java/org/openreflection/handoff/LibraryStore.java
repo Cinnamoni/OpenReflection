@@ -49,7 +49,11 @@ final class LibraryStore {
     }
     File[] list(boolean stars){
         File[] files=Studio.list(folder(stars));
-        if(stars)Arrays.sort(files,Comparator.comparingLong(this::added).reversed());
+        if(stars){
+            Map<File,Long> dates=new HashMap<>();
+            for(File f:files)dates.put(f,added(f));
+            Arrays.sort(files,(a,b)->Long.compare(dates.get(b),dates.get(a)));
+        }
         return files;
     }
     private long added(File f){return meta(f).exists()?meta(f).lastModified():f.lastModified();}
@@ -63,8 +67,9 @@ final class LibraryStore {
         File favorite=image(true,key+".e13");
         if(favorite.exists()&&Arrays.equals(Studio.read(favorite),raw))return favorite;
         for(File f:list(false)){
-            if(!meta(f).exists()||!key.equals(read(meta(f)).optString("hash")))continue;
-            if(Arrays.equals(Studio.read(f),raw))return f;
+            if(meta(f).exists()&&!key.equals(read(meta(f)).optString("hash")))continue;
+            try{if(Arrays.equals(Studio.read(f),raw))return f;}
+            catch(IOException damaged){/* keep unreadable history independent */}
         }
         return null;
     }
@@ -77,10 +82,7 @@ final class LibraryStore {
         if(!dest.exists()){
             folder(star).mkdirs();
             File existing=match(key,raw);
-            if(existing!=null){
-                try{Files.createLink(dest.toPath(),existing.toPath());}
-                catch(IOException|UnsupportedOperationException ignored){/* filesystem without hard links */}
-            }
+            if(existing!=null)RecoveryFiles.linkOrCopy(existing,dest);
             if(!dest.exists())Studio.write(folder(star),raw,dest);
             write(meta(dest),info);
         }else{
@@ -103,10 +105,6 @@ final class LibraryStore {
         if(!key.matches("[a-f0-9-]{36}"))throw new IllegalArgumentException();
         return new File(bin,key);
     }
-    private static void copy(File src,File dst)throws IOException{
-        try{Files.createLink(dst.toPath(),src.toPath());}
-        catch(IOException|UnsupportedOperationException e){Files.copy(src.toPath(),dst.toPath());}
-    }
     // Stage every part before removing anything. The manifest commits the
     // recovery copy. Interrupted copies never replace an active file.
     String trash(String kind,String id)throws Exception{
@@ -117,7 +115,7 @@ final class LibraryStore {
         File dst=entry(UUID.randomUUID().toString());
         if(!dst.mkdirs())throw new IOException();
         try{
-            for(File f:files)if(f.exists())copy(f,new File(dst,f.getName()));
+            RecoveryFiles.stage(files,dst);
             write(new File(dst,"manifest"),rec);
         }catch(Exception e){erase(dst);throw e;}
         for(int i=files.length-1;i>=0;i--)Files.deleteIfExists(files[i].toPath());
@@ -144,15 +142,7 @@ final class LibraryStore {
         JSONObject rec=read(new File(dir,"manifest"));
         String kind=rec.getString("kind"),id=rec.getString("id");
         File[] files=parts(kind,id);
-        for(File f:files){
-            File src=new File(dir,f.getName());
-            if(f.exists()&&(!src.exists()||!Files.isSameFile(f.toPath(),src.toPath())))
-                throw new IOException("An active item already uses this name");
-        }
-        for(File f:files){
-            File src=new File(dir,f.getName());
-            if(src.exists()&&!f.exists())copy(src,f);
-        }
+        RecoveryFiles.restore(files,dir);
         if(kind.equals("project")){
             JSONObject all=tags();all.put(id,rec.optJSONObject("tags"));tags(all);
         }else if(kind.equals("favorite"))mark(read(meta(files[1])).optString("project"),true);

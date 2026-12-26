@@ -230,6 +230,7 @@ extension _Workbench on _StudioState {
       }
       if(action=='star'){
         await _saveProjectField(tags,id,'star',tags[id]?['star']==true?null:true);
+        if(mounted)setState(()=>savedShelfVersion++);
         return;
       }
       if(action=='delete'){
@@ -350,9 +351,11 @@ extension _Workbench on _StudioState {
     if(picking||busy)return;
     setState(()=>picking=true);
     try{
+      final revision=savedShelfVersion;
       final bytes=await _readSavedPhoto(context,{'name':name,'stars':stars});
       if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo',
         onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
+      if(mounted&&revision!=savedShelfVersion)await load();
     }catch(e){if(mounted)error(e);}
     // Returning without starring/sending preserves both the shelf and its
     // cached previews, even after a failed read or a cancelled retry.
@@ -378,6 +381,8 @@ extension _Workbench on _StudioState {
     Future<void> manage()async{
       final id=await openPage<String>(context,_ProjectsPage(projects,tags,projectPreviews));
       if(!mounted)return;
+      setState(()=>savedShelfVersion++);
+      if(id=='library'){await libraryManager();return;}
       if(id!=null){
         // Manage already holds the selected ID. Re-indexing every saved
         // project here delays the editor and disables Home unnecessarily.
@@ -408,9 +413,11 @@ extension _Workbench on _StudioState {
         ],
     ];
     final heading=Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
-      Text(tr('Library'),style:theme.textTheme.titleLarge),
-      IconButton(tooltip:tr('Manage library'),icon:const Icon(Icons.dashboard_customize_outlined),
-        onPressed:enabled?()=>libraryManager():null),
+      Tooltip(message:tr('Manage library'),child:InkWell(
+        onTap:enabled?()=>libraryManager():null,
+        child:Row(mainAxisSize:MainAxisSize.min,children:[
+          Flexible(child:Text(tr('Library'),style:theme.textTheme.titleLarge)),
+          const Icon(Icons.chevron_right,size:20)]))),
       if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
         key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
       if(homeShelf==2&&hardware=='other')Text(tr(_otherSentOnly),
@@ -420,12 +427,21 @@ extension _Workbench on _StudioState {
       projects.isEmpty?null:TextButton(onPressed:projectEnabled?manage:null,child:Text(tr('Manage'))):
       TextButton(onPressed:enabled?()async{
         final cache=homeSavedCaches[homeShelf-1],revision=savedShelfVersion;
+        String? selection;
+        bool launch=false;
         await openPage<void>(context,LibraryGrid(homeShelf==1,otherDevice:hardware=='other',
+          manage:(name){
+            launch=true;
+            if(name!=null)selection=homeShelf==1?'favorite/$name':'sent/$name';
+            Navigator.pop(context);
+          },
           warmPreviews:()=>cache.warmPreviews(revision),
           onListLoaded:(files){
             if(mounted&&savedShelfVersion==revision&&cache.reconcile(revision,files))setState((){});
           },
           onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
+        if(mounted&&launch){await libraryManager(select:selection);}
+        else if(mounted&&revision!=savedShelfVersion){await load();}
       }:null,child:Text(tr('View all')));
     final library=<Widget>[
       if(libraryWidth<300||MediaQuery.textScalerOf(context).scale(16)>20.8)

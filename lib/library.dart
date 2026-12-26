@@ -200,6 +200,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]))==true;
   Future<void> remove(List<_RowData> list,{bool unpin=false})async{
     final permanent=tab==3;
+    if(!permanent&&tab==1)unpin=true;
     final protected=list.any((r)=>r['star']==true&&r['kind']=='project');
     if(!unpin&&!await confirm(permanent?'Delete permanently?':'Move to Recently deleted?',
       permanent?'This cannot be undone.':protected?'This includes favourite projects. Saved images remain available.':
@@ -229,6 +230,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final r=list.first;
     switch(action){
       case 'Edit':Navigator.pop(context,r['project']);return;
+      case 'Rename':await _editProjectMetadata(context,tags,r['project'],'name');return;
       case 'Send':await send(r);return;
       case 'Save as Profile':await profile(r);return;
       case 'Duplicate':
@@ -274,6 +276,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       else ...{
         if(one)'Send':Icons.send_outlined,
         if(one&&edit)'Edit':Icons.edit_outlined,
+        if(one&&edit)'Rename':Icons.drive_file_rename_outline,
         if(list.length>=2&&list.length<=4)'Compare':Icons.compare_outlined,
         if(list.any((x)=>x['star']!=true))'Favourite':Icons.favorite_border,
         if(list.any((x)=>x['star']==true))'Unfavourite':Icons.heart_broken_outlined,
@@ -282,7 +285,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(one&&edit)'Duplicate':Icons.copy,
         if(one)'Export PNG':Icons.download_outlined else 'Export ZIP':Icons.archive_outlined,
       },
-      'Delete':Icons.delete_outline
+      if(tab!=1)'Delete':Icons.delete_outline
     };
     final choice=await showModalBottomSheet<String>(context:context,showDragHandle:true,isScrollControlled:true,
       builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
@@ -317,11 +320,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
       clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:()=>toggle(r),
         onTap:()=>selected.isEmpty?actions([r]):toggle(r),
         child:Stack(fit:StackFit.expand,children:[
-          Semantics(label:r['name'],selected:checked,child:_projectArtwork(artwork,r['star']==true)),
+          Semantics(label:r['name'],selected:checked,child:artwork),
           if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:Icon(Icons.check_circle,color:Colors.white))),
-          if(tab!=3&&selected.isEmpty)Positioned(left:0,bottom:0,child:IconButton(
+          if(tab!=3&&selected.isEmpty)Positioned(right:0,top:0,child:IconButton(
             tooltip:tr(r['star']==true?'Unfavourite':'Favourite'),
-            icon:_projectActionIcon(r['star']==true?Icons.heart_broken_outlined:Icons.favorite_border),
+            icon:_projectActionIcon(r['star']==true?Icons.favorite:Icons.favorite_border),
             onPressed:()=>run(()=>perform(r['star']==true?'Unfavourite':'Favourite',[r]))))
         ])));
   }
