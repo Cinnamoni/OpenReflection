@@ -817,8 +817,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     int? count;
     try{count=await bridge.invokeMethod<int>('sharedImportCount');}
     on MissingPluginException{/* Host predates Android share import. */}
+    catch(e){
+      // Don't briefly offer Home while the share is unresolved, or leave
+      // startup stuck forever if the native lookup failed. Retry the check.
+      if(mounted){setState(()=>startupFailed=true);error(e);}
+      return;
+    }
     if(!mounted)return;
-    sharedImportChecked=true;
+    setState(()=>sharedImportChecked=true);
     if(count==null)return;
     didTour=true;
     if(launching)finishLaunch();
@@ -1747,7 +1753,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       onPressed:(){setState(()=>startupFailed=false);load();},child:Text(tr('Retry')))));
     if(hardware==null)return const Scaffold(body:Center(child:Icon(Icons.photo_outlined,size:48)));
     if(hardware=='')return _FramePicker(onSaved:load);
-    if(receivingShared&&values.isEmpty)return Scaffold(
+    if((!sharedImportChecked||receivingShared)&&values.isEmpty)return Scaffold(
       appBar:AppBar(title:const Text('OpenReflection')),
       body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(
         mainAxisSize:MainAxisSize.min,children:[

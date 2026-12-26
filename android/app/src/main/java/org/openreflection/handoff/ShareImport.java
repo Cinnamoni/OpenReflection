@@ -6,65 +6,84 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Build;
+import java.util.AbstractList;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.Collections;
 
 /** Android share target. Each share gets its own modern editor session. */
-public final class ShareImport extends Activity {
+public final class ShareImport extends FlutterHome {
     static final String ACTION="org.openreflection.handoff.IMPORT_SHARED";
-    static final int MAX_PHOTOS=12;
+    static final int MAX_PHOTOS=SharedPhotoSelection.MAX_PHOTOS;
 
-    // A new, non-exported host owns the renderer and the temporary URI grants.
-    // Never forward sender-supplied Flutter extras, task flags or arbitrary data.
+    // A separate non-exported host is retained for old explicit shares
+    // addressed to Classic Studio and a new share sent to an existing host.
     public static final class Editor extends FlutterHome {}
 
-    static ArrayList<Uri> images(Intent intent){
-        LinkedHashSet<Uri> photos=new LinkedHashSet<>();
-        if(intent==null)return new ArrayList<>();
-        try{
-            String action=intent.getAction();
-            if(!Intent.ACTION_SEND.equals(action)&&!Intent.ACTION_SEND_MULTIPLE.equals(action))return new ArrayList<>();
-            ClipData clip=intent.getClipData();
-            if(clip!=null)for(int i=0;i<clip.getItemCount()&&photos.size()<=MAX_PHOTOS;i++)
-                add(photos,clip.getItemAt(i).getUri());
-            add(photos,intent.getData());
-            if(Intent.ACTION_SEND.equals(action)){
-                Object stream=intent.getParcelableExtra(Intent.EXTRA_STREAM);
-                if(stream instanceof Uri)add(photos,(Uri)stream);
-            }else{
-                ArrayList<?> streams=intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
-                if(streams!=null)for(Object stream:streams){
-                    if(photos.size()>MAX_PHOTOS)break;
-                    if(stream instanceof Uri)add(photos,(Uri)stream);
-                }
-            }
-        }catch(RuntimeException malformed){return new ArrayList<>();}
-        return new ArrayList<>(photos);
+    private static boolean sharing(Intent intent){
+        if(intent==null)return false;
+        String action=intent.getAction();
+        return Intent.ACTION_SEND.equals(action)||Intent.ACTION_SEND_MULTIPLE.equals(action);
     }
-    private static void add(LinkedHashSet<Uri> photos,Uri uri){
-        if(photos.size()<=MAX_PHOTOS&&uri!=null&&"content".equals(uri.getScheme()))photos.add(uri);
+    static ArrayList<Uri> images(Intent intent){
+        if(!sharing(intent))return new ArrayList<>();
+        boolean multiple=Intent.ACTION_SEND_MULTIPLE.equals(intent.getAction());
+        return SharedPhotoSelection.select(multiple,
+            ()->{
+                if(Build.VERSION.SDK_INT>=33){
+                    return multiple?intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM,Uri.class):
+                        Collections.singletonList(intent.getParcelableExtra(Intent.EXTRA_STREAM,Uri.class));
+                }
+                return multiple?intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM):
+                    Collections.singletonList(intent.getParcelableExtra(Intent.EXTRA_STREAM));
+            },
+            ()->{
+                ClipData clip=intent.getClipData();
+                return clip==null?Collections.emptyList():new AbstractList<Uri>(){
+                    @Override public Uri get(int i){return clip.getItemAt(i).getUri();}
+                    @Override public int size(){return clip.getItemCount();}
+                };
+            },
+            ()->Collections.singletonList(intent.getData()),
+            value->value instanceof Uri&&"content".equals(((Uri)value).getScheme())?(Uri)value:null);
+    }
+    private static Intent editorIntent(Activity from,Intent incoming,Class<? extends Activity> target){
+        ArrayList<Uri> images=images(incoming);
+        Intent editor=new Intent(from,target).setAction(ACTION);
+        // Preserve the over-limit sentinel without granting or reading photos.
+        if(images.size()>MAX_PHOTOS)editor.putExtra("tooMany",true);
+        else if(!images.isEmpty()){
+            ClipData clip=ClipData.newRawUri("Shared photos",images.get(0));
+            for(int i=1;i<images.size();i++)clip.addItem(new ClipData.Item(images.get(i)));
+            editor.setClipData(clip);
+            editor.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        }
+        return editor;
     }
     @Override protected void onCreate(Bundle state){
+        // Keep the actual receiving Activity alive for the whole import;
+        // Android's temporary read grant belongs to that Activity stack.
+        // Strip all sender-controlled Flutter extras, flags and arbitrary
+        // data before FlutterActivity reads its launch Intent.
+        setIntent(editorIntent(this,getIntent(),ShareImport.class));
         super.onCreate(state);
-        open(this,getIntent());
+    }
+    @Override public void onNewIntent(Intent intent){
+        // A sender may request singleTop. Never replace the active edit or
+        // hand arbitrary external intent extras to Flutter's embedding.
+        super.onNewIntent(new Intent(this,ShareImport.class));
+        if(sharing(intent))launchEditor(this,intent);
+    }
+    private static void launchEditor(Activity from,Intent incoming){
+        Intent editor=editorIntent(from,incoming,Editor.class);
+        try{from.startActivity(editor);}
+        catch(SecurityException unreadable){
+            from.startActivity(new Intent(from,Editor.class).setAction(ACTION));
+        }
     }
     // Old explicit shares addressed to Classic Studio use the same path.
     static void open(Activity from,Intent intent){
-        try{
-            ArrayList<Uri> images=images(intent);
-            Intent editor=new Intent(from,Editor.class).setAction(ACTION);
-            // Preserve the over-limit sentinel without granting or reading photos.
-            if(images.size()>MAX_PHOTOS)editor.putExtra("tooMany",true);
-            else if(!images.isEmpty()){
-                ClipData clip=ClipData.newRawUri("Shared photos",images.get(0));
-                for(int i=1;i<images.size();i++)clip.addItem(new ClipData.Item(images.get(i)));
-                editor.setClipData(clip);
-                editor.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            }
-            try{from.startActivity(editor);}
-            catch(SecurityException unreadable){
-                from.startActivity(new Intent(from,Editor.class).setAction(ACTION));
-            }
-        }finally{from.finish();}
+        try{launchEditor(from,intent);}
+        finally{from.finish();}
     }
 }

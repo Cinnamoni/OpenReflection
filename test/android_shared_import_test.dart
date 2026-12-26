@@ -24,8 +24,9 @@ void main(){
   late int? remaining;
   late int failures;
   late Completer<bool>? pending;
-  void mock({int? count=1,String device='skipper',int fail=0,Completer<bool>? wait}){
-    calls=[];hardware=device;remaining=count;failures=fail;pending=wait;
+  late Completer<int?>? pendingCount;
+  void mock({int? count=1,String device='skipper',int fail=0,Completer<bool>? wait,Completer<int?>? countWait}){
+    calls=[];hardware=device;remaining=count;failures=fail;pending=wait;pendingCount=countWait;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
       switch(call.method){
@@ -34,7 +35,7 @@ void main(){
         case 'settings':return {'hardware':hardware,'presets':'{}','defaultProfile':'People','proEdit':true};
         case 'setHardware':hardware=call.arguments as String;return true;
         case 'projects':return [];
-        case 'sharedImportCount':return remaining;
+        case 'sharedImportCount':return pendingCount==null?remaining:await pendingCount!.future;
         case 'importSharedPhoto':
           if(failures>0){failures--;throw PlatformException(code:'unreadable');}
           return pending==null?true:await pending!.future;
@@ -66,6 +67,14 @@ void main(){
     expect(target,contains('android.intent.action.SEND'));
     expect(target,contains('android.intent.action.SEND_MULTIPLE'));
     expect(target,contains('android:mimeType="image/*"'));
+    expect(target,isNot(contains('android:noHistory="true"')));
+    expect(target,isNot(contains('Theme.NoDisplay')));
+    expect(target,contains('flutter_deeplinking_enabled'));
+    final native=File('android/app/src/main/java/org/openreflection/handoff/ShareImport.java').readAsStringSync();
+    expect(native,contains('class ShareImport extends FlutterHome'));
+    final create=native.substring(native.indexOf('void onCreate(Bundle state)'));
+    expect(create.indexOf('setIntent(editorIntent'),lessThan(create.indexOf('super.onCreate(state)')),
+      reason:'Only the sanitized intent may reach Flutter while the original Activity holds the grant');
     expect(RegExp(r'android:name="android.intent.action.SEND"').allMatches(xml).length,1);
     expect(RegExp(r'android:name="android.intent.action.SEND_MULTIPLE"').allMatches(xml).length,1);
     expect(xml,contains('android:name="org.openreflection.handoff.ShareImport\$Editor" android:exported="false"'));
@@ -94,6 +103,37 @@ void main(){
     expect(saved['epoch'],7);
     expect(jsonDecode(saved['state'])['edit']['Profile'],1);
     expect(named('importSharedPhoto').length,1);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('A pending share lookup cannot expose Home actions before the automatic import',(tester)async{
+    final lookup=Completer<int?>();
+    size(tester);mock(countWait:lookup);
+    app.main();await tester.pump();await tester.pump(const Duration(milliseconds:400));
+    expect(named('sharedImportCount').length,1);
+    expect(find.byKey(const ValueKey('home-dashboard')),findsNothing);
+    expect(find.byKey(const ValueKey('home-choose-photo')),findsNothing);
+    expect(named('importSharedPhoto'),isEmpty);
+    lookup.complete(1);await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+    expect(named('importSharedPhoto').length,1);
+    expect(named('finishSharedImport').length,1);
+    expect(named('pick'),isEmpty);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('A failed share lookup offers Retry instead of exposing Home or losing the share',(tester)async{
+    final lookup=Completer<int?>();
+    size(tester);mock(countWait:lookup);
+    app.main();await tester.pump();await tester.pump(const Duration(milliseconds:400));
+    lookup.completeError(PlatformException(code:'temporary'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('home-dashboard')),findsNothing);
+    expect(named('finishSharedImport'),isEmpty);
+    pendingCount=null;
+    await tester.tap(find.widgetWithText(FilledButton,'Retry'));await tester.pumpAndSettle();
+    expect(find.text('Done'),findsOneWidget);
+    expect(named('sharedImportCount').length,2);
+    expect(named('importSharedPhoto').length,1);
+    expect(named('finishSharedImport').length,1);
     expect(tester.takeException(),isNull);
   });
   testWidgets('A deferred shared decode keeps Home actions disabled without another picker',(tester)async{
