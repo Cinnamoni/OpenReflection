@@ -268,6 +268,9 @@ class Look {
     if(!skipGuardedTrial&&!skipOuterTrial&&IdealMixedInk.acceptsFestivalBlue(stats)){
      return IdealMixedInkProof.selectFestivalBlue(pixels,p->renderColor(p,panels,paper,false,true));
     }
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealPaperWash.accepts(stats)){
+     return IdealPaperWash.select(pixels,p->renderColor(p,panels,paper,false,true),IdealPaperWash.high(stats));
+    }
     if(!skipGuardedTrial&&IdealPrismaticMaterial.acceptsIvory(stats)){
      final Panel ivoryMap=map;
      return IdealYellowFeedback.select(pixels,p->renderColor(p,panels,paper,true),p->IdealPrismaticMaterial.ivoryRaster(p,ivoryMap));
