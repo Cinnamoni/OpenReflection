@@ -399,39 +399,51 @@ class _LayoutEditorState extends State<LayoutEditor>{
       child:ClipRect(child:CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:selected))),
     );
   })));
+  double _tileWidth(String label,double minimum){
+    final painter=TextPainter(text:TextSpan(text:label,
+      style:DefaultTextStyle.of(context).style.copyWith(fontSize:13)),
+      textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
+      maxLines:1)..layout();
+    final width=math.max(minimum,painter.width+16);
+    painter.dispose();return width;
+  }
   Widget stylePicker()=>ListView.separated(scrollDirection:Axis.horizontal,
     padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
     separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_styles.length,
     itemBuilder:(_,i)=>Semantics(selected:model.style==i,button:true,child:InkWell(
       borderRadius:BorderRadius.circular(14),onTap:()=>update(()=>model.style=i),
-      child:Container(width:84,decoration:BoxDecoration(
+      child:Container(width:_tileWidth(_styles[i],84),decoration:BoxDecoration(
         borderRadius:BorderRadius.circular(14),color:i==model.style?_accentInk.withOpacity(.15):null,
         border:Border.all(color:i==model.style?_accentInk:Colors.transparent)),
         child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
           ClipRRect(borderRadius:BorderRadius.circular(4),child:CustomPaint(
             size:const Size(45,60),painter:_BoardPainter(model,sample:i))),
           const SizedBox(height:5),
-          FittedBox(fit:BoxFit.scaleDown,child:Text(_styles[i],style:TextStyle(color:i==model.style?_accentInk:_secondaryText,fontSize:13))),
+          Text(_styles[i],maxLines:1,style:TextStyle(color:i==model.style?_accentInk:_secondaryText,fontSize:13)),
         ])),
     )));
+  Widget _toolRow(List<Widget> children,{MainAxisAlignment alignment=MainAxisAlignment.spaceBetween})=>LayoutBuilder(builder:(_,box)=>
+    SingleChildScrollView(scrollDirection:Axis.horizontal,child:ConstrainedBox(
+      constraints:BoxConstraints(minWidth:box.maxWidth),
+      child:Row(mainAxisAlignment:alignment,children:children))));
   Widget spacing(){
     final val=[model.margin,model.gap,model.radius][tool];
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-      Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+      _toolRow([
         for(int i=0;i<3;i++)TextButton(onPressed:()=>update(()=>tool=i),
           child:Text(['Margin','Gap','Corners'][i],style:TextStyle(color:tool==i?_accentInk:_secondaryText))),
-      ]),
+      ],alignment:MainAxisAlignment.spaceEvenly),
       Row(children:[
         Expanded(child:Slider(value:val,max:[100.0,58.0,80.0][tool],onChanged:(x)=>update((){
           if(tool==0)model.margin=x;else if(tool==1)model.gap=x;else model.radius=x;
         }))),
-        SizedBox(width:56,child:Text('${val.round()} px')),
+        Padding(padding:const EdgeInsets.only(right:8),child:Text('${val.round()} px')),
       ]),
     ]);
   }
   Widget papers()=>ListView(scrollDirection:Axis.horizontal,children:[
     for(int i=0;i<_papers.length;i++)InkWell(onTap:()=>update(()=>model.paper=i),
-      child:SizedBox(width:82,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+      child:SizedBox(width:_tileWidth(_papers[i],82),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
         Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:Color(_colors[i]),
           border:Border.all(color:i==model.paper?_accentInk:_hairline,width:3)),child:i==model.paper?
             Icon(Icons.check,color:i==1?Colors.white:Colors.black):null),
@@ -442,11 +454,10 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final p=current;
     if(p==null)return Center(child:TextButton(onPressed:()=>pick('New'),child:Text(tr('Choose 2–12 photos'))));
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-      Row(children:[
+      _toolRow([
         IconButton(tooltip:tr('Previous position'),onPressed:()=>reorder(-1),icon:const Icon(Icons.arrow_back)),
         Text('${selected+1} / ${model.count}'),
         IconButton(tooltip:tr('Next position'),onPressed:()=>reorder(1),icon:const Icon(Icons.arrow_forward)),
-        const Spacer(),
         IconButton(tooltip:tr('Replace photo'),onPressed:()=>pick('Replace'),icon:const Icon(Icons.swap_horiz)),
         IconButton(tooltip:tr('Remove photo'),onPressed:model.count>2?remove:null,icon:const Icon(Icons.remove_circle_outline)),
       ]),
@@ -472,26 +483,39 @@ class _LayoutEditorState extends State<LayoutEditor>{
       body:SafeArea(child:AbsorbPointer(absorbing:busy,child:Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),
         child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:board()),
-          SizedBox(height:46,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-            Flexible(child:Text(busy?status:tr(empty?'Sample layout · Choose photos to begin':
-              'Drag to frame · Pinch to zoom'),textAlign:TextAlign.center,
-              style:TextStyle(fontSize:13,color:_secondaryText))),
-            if(model.style>=8)TextButton.icon(icon:const Icon(Icons.shuffle,size:18),
-              onPressed:()=>update(()=>model.seed++),label:Text(tr('Shuffle'))),
-          ])),
+          ConstrainedBox(constraints:const BoxConstraints(minHeight:46),child:Row(
+            mainAxisAlignment:MainAxisAlignment.center,children:[
+              Flexible(child:Text(busy?status:tr(empty?'Sample layout · Choose photos to begin':
+                'Drag to frame · Pinch to zoom'),textAlign:TextAlign.center,
+                style:TextStyle(fontSize:13,color:_secondaryText))),
+              if(model.style>=8)
+                if(MediaQuery.textScalerOf(context).scale(16)>22)
+                  IconButton(tooltip:tr('Shuffle'),icon:const Icon(Icons.shuffle),
+                    onPressed:()=>update(()=>model.seed++))
+                else TextButton.icon(icon:const Icon(Icons.shuffle,size:18),
+                  onPressed:()=>update(()=>model.seed++),label:Text(tr('Shuffle'))),
+            ])),
           Material(color:surface,borderRadius:BorderRadius.circular(24),clipBehavior:Clip.antiAlias,
             child:Column(children:[
-              SizedBox(height:112,child:[stylePicker,cropTools,spacing,papers][tab]()),
+              SizedBox(height:math.max(112,82+MediaQuery.textScalerOf(context).scale(13)*1.3),
+                child:[stylePicker,cropTools,spacing,papers][tab]()),
               Divider(height:1,color:_hairline),
-              Row(children:[
-                for(int i=0;i<4;i++)Expanded(child:InkWell(onTap:()=>update(()=>tab=i),
-                  child:SizedBox(height:62,child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-                    Icon([Icons.dashboard_outlined,Icons.crop,Icons.space_bar,Icons.palette_outlined][i],
-                      color:i==tab?_accentInk:_secondaryText,size:21),
-                    const SizedBox(height:3),Text(tr(['Layout','Photo','Spacing','Paper'][i]),
-                      style:TextStyle(color:i==tab?_accentInk:_secondaryText,fontSize:13)),
-                  ])))),
-              ]),
+              LayoutBuilder(builder:(_,box)=>SingleChildScrollView(
+                scrollDirection:Axis.horizontal,
+                child:Row(children:[
+                  for(int i=0;i<4;i++)Semantics(button:true,selected:i==tab,child:InkWell(
+                    onTap:()=>update(()=>tab=i),
+                    child:ConstrainedBox(constraints:BoxConstraints(minWidth:box.maxWidth/4,minHeight:62),
+                      child:Padding(padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
+                        child:Column(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
+                          Icon([Icons.dashboard_outlined,Icons.crop,Icons.space_bar,Icons.palette_outlined][i],
+                            color:i==tab?_accentInk:_secondaryText,size:21),
+                          const SizedBox(height:3),Text(tr(['Layout','Photo','Spacing','Paper'][i]),
+                            style:TextStyle(color:i==tab?_accentInk:_secondaryText,fontSize:13)),
+                        ]))),
+                  )),
+                ]),
+              )),
             ])),
           const SizedBox(height:10),
           FilledButton.icon(icon:Icon(empty?Icons.collections_outlined:Icons.arrow_forward),
