@@ -147,7 +147,7 @@ class _HelpStepRow extends StatelessWidget{
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
   'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1], 'transfer':[1,2,3,4],
-  'auto':[0,1,2], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2,4],
+  'auto':[0,1,4], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2], 'compare':[0,2], 'pro':[0,1,3], 'patterns':[0,1,3],
   'local':[1,2], 'lab':[0,1,2], 'projects':[0,1,3], 'saved':[0,0,1,5],
   'looks':[0,0,1], 'collage':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2],
@@ -402,6 +402,59 @@ class _HelpArt extends CustomPainter{
       case 'gallery':case 'collage':
         gallery(c,bounds,collage:kind=='collage');break;
       case 'solid':case 'ordered':case 'diffused':dots(c,bounds);break;
+      case 'auto-analysis':
+        // One picture stays visible while the editor is locked for analysis.
+        final r=portrait(size,fraction:.85);
+        frame(c,r);
+        final outline=rounded(r.inflate(5),8);
+        c.drawRRect(outline,line(colors.outlineVariant,2));
+        final trace=Path()..moveTo(outline.left+8,outline.top)
+          ..lineTo(outline.right-8,outline.top)..quadraticBezierTo(outline.right,outline.top,outline.right,outline.top+8)
+          ..lineTo(outline.right,outline.center.dy);
+        c.drawPath(trace,line(colors.primary,3));
+        final badge=Rect.fromCenter(center:Offset(r.center.dx,r.bottom-14),width:r.width*.7,height:18);
+        c.drawRRect(rounded(badge,8),fill(colors.surface));
+        c.drawRRect(rounded(badge.deflate(5),4),fill(colors.outlineVariant));
+        c.drawRRect(rounded(Rect.fromLTWH(badge.left+5,badge.top+5,(badge.width-10)*.65,badge.height-10),4),fill(colors.primary));
+        break;
+      case 'auto-ranking':
+        // Three ranked renditions of the same scene, with a checked winner.
+        plate(c,bounds);
+        final r=bounds.deflate(7),h=(r.height-8)/3;
+        for(int i=0;i<3;i++){
+          final row=Rect.fromLTWH(r.left,r.top+i*(h+4),r.width,h);
+          c.drawRRect(rounded(row,5),fill(i==0?colors.primaryContainer:colors.surface));
+          c.drawRRect(rounded(row,5),line(i==0?colors.primary:colors.outlineVariant));
+          art(c,Rect.fromLTWH(row.left+4,row.top+4,h*.75-6,h-8),variant:i);
+          final x=row.left+h*.75+4;
+          c.drawRRect(rounded(Rect.fromLTWH(x,row.top+9,(row.right-x-7)*(1-i*.20),5),2),fill(colors.primary));
+          c.drawRRect(rounded(Rect.fromLTWH(x,row.top+20,(row.right-x-7)*.63,4),2),fill(colors.outlineVariant));
+          if(i==0){
+            final q=Offset(row.right-13,row.bottom-10);
+            c.drawCircle(q,6,fill(colors.primary));
+            c.drawPath(Path()..moveTo(q.dx-3,q.dy)..lineTo(q.dx-1,q.dy+2)..lineTo(q.dx+3,q.dy-3),line(colors.onPrimary,1.5));
+          }
+        }
+        break;
+      case 'auto-learning':
+        // A deliberate selection feeds a small change to local score weights.
+        plate(c,bounds);
+        final r=bounds.deflate(8);
+        final selected=Rect.fromCenter(center:Offset(r.center.dx,r.top+r.height*.19),width:r.width*.55,height:r.height*.34);
+        frame(c,selected,variant:1);
+        c.drawRRect(rounded(selected.inflate(3),5),line(colors.primary,2));
+        final mid=Offset(r.center.dx,r.center.dy-3);
+        c.drawLine(mid-const Offset(0,8),mid+const Offset(0,8),line(colors.primary,2));
+        c.drawPath(Path()..moveTo(mid.dx-4,mid.dy+3)..lineTo(mid.dx,mid.dy+8)..lineTo(mid.dx+4,mid.dy+3),line(colors.primary,2));
+        for(int i=0;i<3;i++){
+          final y=r.top+r.height*(.65+i*.12);
+          c.drawLine(Offset(r.left+9,y),Offset(r.right-9,y),line(colors.outlineVariant,3));
+          final old=Offset(r.left+r.width*(.38+i*.13),y);
+          final next=old+Offset(i.isEven?8:-6,0);
+          c.drawCircle(old,4,line(colors.outline,1.5));
+          c.drawCircle(next,4,fill(colors.primary));
+        }
+        break;
       case 'incoming-share':
         // A source thumbnail, Android sharing symbol, then the same photo
         // in the editor; not a second photo picker or an outgoing transfer.
