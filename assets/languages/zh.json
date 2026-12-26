@@ -3,6 +3,9 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Compare above and below": "上下对比",
+    "Choose the divider direction": "选择分隔线方向",
+    "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "在完整 A/B 界面、比较色彩或自动优化的任意两项对比中，点击 A ↕ B 进行上下对比，或点击 A | B 返回左右对比。拖动分隔线或双指缩放以查看细节；重置缩放可恢复适应画面。自动优化和色彩对比会在重试预览时保留查看区域和分隔线位置。",
     "Learn from my choices": "根据我的选择学习",
     "Reset learned preferences": "重置已学习的偏好",
     "Use my Auto selections on this device to adjust scores by up to 3 points.": "使用我在此设备上的自动优化选择，最多调整 3 分。",
