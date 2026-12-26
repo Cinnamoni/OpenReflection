@@ -32,6 +32,14 @@ class _ProofTextures {
 }
 
 
+// Inspection is presentation-only. A comparison owner may retain it while
+// requested proof pixels are unavailable, without displaying a stale pair.
+class _ProofViewport{
+  bool horizontal=false;
+  double split=.5,zoom=1;
+  Offset pan=Offset.zero;
+}
+
 class _ProofPair extends StatefulWidget{
   final _ProofFrame a,b;
   final String first,second;
@@ -39,21 +47,30 @@ class _ProofPair extends StatefulWidget{
   final Widget? header;
   final Widget? details;
   final ValueChanged<int>? onSelect;
-  _ProofPair(Uint8List a,Uint8List b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect}):
+  final _ProofViewport? viewport;
+  _ProofPair(Uint8List a,Uint8List b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport}):
     a=_ProofFrame.bytes(a),b=_ProofFrame.bytes(b);
-  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect});
+  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport});
   @override State<_ProofPair> createState()=>_ProofPairState();
 }
 
 class _ProofPairState extends State<_ProofPair>{
   final controlsScroll=ScrollController();
   @override void dispose(){controlsScroll.dispose();super.dispose();}
-  bool horizontal=false;
-  double split=.5,zoom=1,start=1;
+  late final _ProofViewport inspection=widget.viewport??_ProofViewport();
+  bool get horizontal=>inspection.horizontal;
+  set horizontal(bool value)=>inspection.horizontal=value;
+  double get split=>inspection.split;
+  set split(double value)=>inspection.split=value;
+  double get zoom=>inspection.zoom;
+  set zoom(double value)=>inspection.zoom=value;
+  Offset get pan=>inspection.pan;
+  set pan(Offset value)=>inspection.pan=value;
+  double start=1;
   // Inspection coordinates are relative to the unzoomed proof. A change
   // in viewport size (rotation, split screen, text size) must not retain
   // an absolute offset that can push both proofs outside the new clip.
-  Offset pan=Offset.zero,anchor=Offset.zero,tap=Offset.zero;
+  Offset anchor=Offset.zero,tap=Offset.zero;
   Widget view(_ProofFrame frame,Size size)=>Transform.translate(
     offset:Offset(pan.dx*size.width,pan.dy*size.height),child:Transform.scale(
       scale:zoom,child:frame.image()));
