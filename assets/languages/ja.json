@@ -3,6 +3,7 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.": "レイアウトでテンプレートを選びます。写真ではプレビュー上の画像を選び、ドラッグで位置を調整し、ピンチで拡大縮小します。間隔で余白、すき間、角を調整し、用紙で背景を変更します。操作項目が収まらない場合は横にスワイプしてください。",
     "Enter a precise value": "正確な値を入力",
     "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "スライダーの数値（値を入力）をタップします。表示された範囲内の整数をキーボードの通常の数字で入力します。アラビア・インド数字、デーヴァナーガリー数字、全角数字にも対応しています。適用をタップします。小数や範囲外の値は入力できません。",
     "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "対応している場合はスライダーの数値をダブルタップすると初期値に戻ります。元に戻す/やり直すやセクションをリセットで開始時の状態と比較できます。",
