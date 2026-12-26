@@ -274,6 +274,11 @@ class Look {
     if(!skipGuardedTrial&&!skipOuterTrial&&IdealMixedInk.acceptsIllustratedGold(stats)){
      return IdealMixedInkProof.selectIllustratedGold(pixels,p->renderColor(p,panels,paper,false,true));
     }
+    // Warm sunsets and mixed dusk skies retain the previous routes if
+    // the source-constrained pigment coverage cannot improve them.
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealSunsetCoverage.accepts(stats)){
+     return IdealSunsetCoverage.select(pixels,p->renderColor(p,panels,paper,false,true));
+    }
     if(!skipGuardedTrial&&IdealPrismaticMaterial.acceptsIvory(stats)){
      final Panel ivoryMap=map;
      return IdealYellowFeedback.select(pixels,p->renderColor(p,panels,paper,true),p->IdealPrismaticMaterial.ivoryRaster(p,ivoryMap));
