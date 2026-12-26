@@ -818,7 +818,12 @@ class _GalleryTransferStage extends StatelessWidget {
                     aspectRatio: .75,
                     child: Stack(fit: StackFit.expand,
                       clipBehavior: Clip.none, children: [
-                      DecoratedBox(
+                      // Ease the bezel with the dock as the room dims,
+                      // without animating the artwork or delaying transfer.
+                      AnimatedContainer(
+                          duration: animateSpotlight && !highContrast
+                              ? const Duration(milliseconds: _Motion.phase) : Duration.zero,
+                          curve: Curves.easeOutCubic,
                           decoration: BoxDecoration(
                               color: spotlight && !highContrast
                                   ? const Color(0xff171923) : surface,
