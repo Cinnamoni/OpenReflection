@@ -56,7 +56,7 @@ class _SelectiveState extends State<_Selective>{
   String property='brightness';
   Timer? timer;
   int ticket=0;
-  bool drawing=false,loading=false,failed=false;
+  bool strokeActive=false,drawing=false,loading=false,failed=false;
   Offset? gradientStart;
   int get count=>edit['@count']!.toInt();
   int get tool=>edit['@tool']!.toInt();
@@ -81,13 +81,18 @@ class _SelectiveState extends State<_Selective>{
     edit.removeWhere((k,v)=>RegExp(r'^@(x|y|break)\d+$').hasMatch(k));
     edit['@count']=0;
   }
+  // Clearing or changing tools may happen while the recognizer still
+  // owns a pointer. Ignore the rest of that stroke until a new pan begins.
+  void cancelStroke(){strokeActive=false;gradientStart=null;drawing=false;}
   void beginStroke(Offset p,double scale){
+    strokeActive=true;
     if(tool==0){point(p,scale,true);return;}
     // Linear and radial masks need two different points. Until a real drag
     // begins, a tap/cancel must leave both the existing mask and its proof intact.
     gradientStart=p;
   }
   void updateStroke(Offset p,double scale){
+    if(!strokeActive)return;
     final start=gradientStart;
     if(start!=null){
       if(framePoint(start,scale)==framePoint(p,scale))return;
@@ -97,7 +102,8 @@ class _SelectiveState extends State<_Selective>{
     point(p,scale,false);
   }
   void finishStroke(){
-    gradientStart=null;
+    if(!strokeActive)return;
+    strokeActive=false;gradientStart=null;
     if(tool!=0&&!drawing)return;
     setState(()=>drawing=false);
     refresh();
@@ -127,7 +133,7 @@ class _SelectiveState extends State<_Selective>{
     final low=property=='radius'?10.0:property=='feather'?1.0:-60.0;
     final high=property=='radius'?320.0:property=='feather'?100.0:60.0;
     return Scaffold(appBar:AppBar(title:Text(tr('Selective')),actions:[
-      IconButton(tooltip:tr('Clear mask'),icon:const Icon(Icons.layers_clear),onPressed:(){setState(clear);refresh();}),
+      IconButton(tooltip:tr('Clear mask'),icon:const Icon(Icons.layers_clear),onPressed:(){setState((){cancelStroke();clear();});refresh();}),
       TextButton(onPressed:drawing||loading||failed?null:apply,child:Text(tr('Apply')))]),
       body:SafeArea(child:Column(children:[
         Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
@@ -147,7 +153,7 @@ class _SelectiveState extends State<_Selective>{
         Text(tr(tool==0?'Paint on the photo · Soft brush':'Drag from full effect toward zero'),textAlign:TextAlign.center),
         Wrap(spacing:6,children:[for(int i=0;i<3;i++)ChoiceChip(
           showCheckmark:false,label:Text(tr(['Brush','Linear','Radial'][i])),selected:tool==i,
-          onSelected:(_){if(tool!=i){setState((){clear();edit['@tool']=i;property='brightness';});refresh();}})]),
+          onSelected:(_){if(tool!=i){setState((){cancelStroke();clear();edit['@tool']=i;property='brightness';});refresh();}})]),
         Row(children:[
           PopupMenuButton<String>(initialValue:property,onSelected:(s)=>setState(()=>property=s),
             itemBuilder:(_)=>[for(final k in ['brightness','contrast','saturation','feather',if(tool==0)'radius'])
