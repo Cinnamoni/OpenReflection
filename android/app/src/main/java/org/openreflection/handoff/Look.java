@@ -234,6 +234,8 @@ class Look {
       return IdealJadePortraitCoverage.select(pixels,p->renderColor(p,panels,paper,false));
      if(IdealCelestialBlueCoverage.accepts(stats))
       return IdealCelestialBlueCoverage.select(pixels,p->renderColor(p,panels,paper,false));
+     if(IdealNeonShadowCoverage.accepts(stats))
+      return IdealNeonShadowCoverage.select(pixels,p->renderColor(p,panels,paper,false));
     }
    }
    return renderColor(pixels,panels,paper,false);
