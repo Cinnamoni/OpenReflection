@@ -3,6 +3,9 @@
   "name": "English",
   "rtl": false,
   "strings": {
+    "Compare above and below": "Compare above and below",
+    "Choose the divider direction": "Choose the divider direction",
+    "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.",
     "Learn from my choices": "Learn from my choices",
     "Reset learned preferences": "Reset learned preferences",
     "Use my Auto selections on this device to adjust scores by up to 3 points.": "Use my Auto selections on this device to adjust scores by up to 3 points.",

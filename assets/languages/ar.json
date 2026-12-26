@@ -3,6 +3,9 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Compare above and below": "المقارنة أعلى وأسفل",
+    "Choose the divider direction": "اختيار اتجاه الفاصل",
+    "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "في شاشة A/B الكاملة أو مقارنة الألوان أو مقارنة أي صورتين في الوضع التلقائي، اضغط على A ↕ B للمقارنة أعلى وأسفل أو A | B للعودة إلى اليمين واليسار. اسحب الفاصل أو قرّب بإصبعين لفحص التفاصيل؛ يعيد إعادة ضبط التكبير عرض الصورة كاملة. تحافظ مقارنات الوضع التلقائي والألوان على المنطقة التي تفحصها وموضع الفاصل إذا احتاجت المعاينة إلى إعادة المحاولة.",
     "Learn from my choices": "التعلم من اختياراتي",
     "Reset learned preferences": "إعادة ضبط التفضيلات المكتسبة",
     "Use my Auto selections on this device to adjust scores by up to 3 points.": "استخدم اختياراتي في الوضع التلقائي على هذا الجهاز لتعديل الدرجات بما يصل إلى 3 نقاط.",

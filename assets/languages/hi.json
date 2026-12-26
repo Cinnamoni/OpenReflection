@@ -3,6 +3,9 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Compare above and below": "ऊपर और नीचे तुलना करें",
+    "Choose the divider direction": "विभाजक की दिशा चुनें",
+    "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "पूरी A/B स्क्रीन, रंगों की तुलना करें या ऑटो के किन्हीं दो की तुलना करें में ऊपर-नीचे तुलना के लिए A ↕ B या बाएँ-दाएँ लौटने के लिए A | B पर टैप करें। विस्तार देखने के लिए विभाजक खींचें या दो उँगलियों से ज़ूम करें; ज़ूम रीसेट करें पूरी छवि दिखाता है। पूर्वावलोकन दोबारा बनाना पड़े तो ऑटो और रंग तुलना जाँचे जा रहे हिस्से और विभाजक को बनाए रखते हैं।",
     "Learn from my choices": "मेरे चुनावों से सीखें",
     "Reset learned preferences": "सीखी गई प्राथमिकताएँ रीसेट करें",
     "Use my Auto selections on this device to adjust scores by up to 3 points.": "इस डिवाइस पर मेरे ऑटो चुनावों से स्कोर में अधिकतम 3 अंकों का बदलाव करें।",

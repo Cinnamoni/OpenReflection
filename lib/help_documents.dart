@@ -113,12 +113,14 @@ const _helpGroups=<_HelpGroup>[
       ],_HelpText("The phone’s screen is luminous; the frame is reflective. Judge correction with the E Ink preview and an occasional real transfer."),warning:false),
     _HelpGuide("compare",_HelpText("Preview, compare and history"),
       _HelpText("Inspect your image, compare alternatives and recover previous edits."),Icons.compare_outlined,[
-        _HelpPanel(_HelpText("Original / edit"),Icons.visibility_outlined,"compare"),
-        _HelpPanel(_HelpText("Pin A then compare B"),Icons.compare_outlined,"compare"),
+        _HelpPanel(_HelpText("Original / edit"),Icons.visibility_outlined,"compare-original"),
+        _HelpPanel(_HelpText("Pin A then compare B"),Icons.compare_outlined,"compare-left-right"),
+        _HelpPanel(_HelpText("Compare above and below"),Icons.horizontal_split,"compare-top-bottom"),
       ],[
         _HelpStep(_HelpText("Use the preview"),_HelpText("E Ink preview shows an estimate of the reflective panel, not a different transfer recipe. The eye/original control and full-screen icon let you check the image without editor chrome.")),
         _HelpStep(_HelpText("Zoom and inspect detail"),_HelpText("Outside Frame, pinch to inspect pixels or double-tap to change inspection zoom. Use the loupe magnification menu for 2×, 4× or 8× and hold the preview. Release to return.")),
         _HelpStep(_HelpText("Compare two versions"),_HelpText("Tap Pin A before changing a setting, then compare the pinned and current preview by dragging the split divider or opening A/B. Clear A removes the reference. Compare colours is a dedicated two-table comparison.")),
+        _HelpStep(_HelpText("Choose the divider direction"),_HelpText("In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.")),
         _HelpStep(_HelpText("Undo or recover an earlier edit"),_HelpText("Use Undo and Redo for individual changes. Tools › History lets you inspect earlier versions, restore one, or continue a new project from it. None of this changes the original gallery photo.")),
       ],_HelpText("The A/B split is a preview aid; only the active edit is sent to the frame."),warning:false),
     _HelpGuide("pro",_HelpText("Quick Edit and advanced tools"),

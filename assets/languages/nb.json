@@ -3,6 +3,9 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Compare above and below": "Sammenlign over og under",
+    "Choose the divider direction": "Velg delerens retning",
+    "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "I fullskjerms A/B, Sammenlign farger eller Autos Sammenlign to valg trykker du på A ↕ B for å sammenligne over og under, eller A | B for å gå tilbake til venstre og høyre. Dra deleren eller knip for å undersøke bildet; Tilbakestill zoom tilpasser visningen til rammen. Auto og fargesammenligning beholder området du undersøker og deleren hvis en forhåndsvisning må prøves på nytt.",
     "Learn from my choices": "Lær av valgene mine",
     "Reset learned preferences": "Nullstill lærte preferanser",
     "Use my Auto selections on this device to adjust scores by up to 3 points.": "Bruk mine Auto-valg på denne enheten til å justere poengsummene med opptil 3 poeng.",
