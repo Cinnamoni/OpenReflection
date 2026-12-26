@@ -677,6 +677,103 @@ class _HelpArt extends CustomPainter{
           if(i==3)c.drawCircle(pos,7,line(colors.outline,1));
         }
         break;
+      case 'projects-recent':
+      case 'projects-manage':
+      case 'projects-favourite':
+        // Show the distinction between the Home shelf and Manage's
+        // searchable grid, using the same corner badges as project cards.
+        plate(c,bounds);
+        final r=bounds.deflate(7);
+        void heart(Offset center,{bool solid=true,Color? ink}){
+          final p=Path()..moveTo(center.dx,center.dy+4)
+            ..cubicTo(center.dx-12,center.dy-4,center.dx-5,center.dy-9,center.dx,center.dy-4)
+            ..cubicTo(center.dx+5,center.dy-9,center.dx+12,center.dy-4,center.dx,center.dy+4)..close();
+          c.drawPath(p,solid?fill(ink??colors.primary):line(ink??colors.onSurface,1.4));
+        }
+        void card(Rect tile,int variant,{bool favourite=false,bool selected=false,bool menu=false,bool selecting=false}){
+          c.drawRRect(rounded(tile,4),fill(colors.surface));
+          art(c,tile.deflate(2),variant:variant);
+          c.drawRRect(rounded(tile,4),line(selected?colors.primary:colors.outlineVariant,selected?2:1));
+          if(favourite){
+            final center=Offset(tile.right-9,tile.top+10);
+            c.drawCircle(center,8,fill(Colors.black87));
+            c.save();c.translate(center.dx,center.dy);c.scale(.7);
+            heart(Offset.zero,ink:Colors.white);c.restore();
+          }
+          if(menu||selecting){
+            final center=Offset(tile.right-9,tile.bottom-9);
+            c.drawCircle(center,8,fill(Colors.black87));
+            if(selected){
+              c.drawPath(Path()..moveTo(center.dx-4,center.dy)..lineTo(center.dx-1,center.dy+3)
+                ..lineTo(center.dx+4,center.dy-3),line(Colors.white,1.7));
+            }else if(selecting){
+              c.drawCircle(center,4.5,line(Colors.white,1.4));
+            }else{
+              for(int i=-1;i<=1;i++)c.drawCircle(center+Offset(0,i*3.0),1.1,fill(Colors.white));
+            }
+          }
+        }
+        if(kind=='projects-recent'){
+          // Home's segmented tabs and horizontal, caption-free shelf,
+          // with the card's options menu opened over the artwork.
+          final tabs=Rect.fromLTWH(r.left,r.top,r.width,19);
+          c.drawRRect(rounded(tabs,8),fill(colors.surface));
+          c.drawRRect(rounded(Rect.fromLTWH(tabs.left+2,tabs.top+2,tabs.width/3-2,15),6),
+            fill(colors.primaryContainer));
+          for(int i=0;i<3;i++){
+            final x=tabs.left+(i+.5)*tabs.width/3;
+            c.drawLine(Offset(x-11,tabs.center.dy),Offset(x+11,tabs.center.dy),
+              line(i==0?colors.primary:colors.outline,2));
+          }
+          final w=(r.width-6)/3;
+          for(int i=0;i<3;i++)card(Rect.fromLTWH(r.left+i*(w+3),r.top+35,w,54),i,menu:true);
+          final popup=Rect.fromLTWH(r.left+17,r.top+77,r.width-21,r.height-80);
+          c.drawRRect(rounded(popup),fill(colors.surface));
+          c.drawRRect(rounded(popup),line(colors.outlineVariant));
+          for(int i=0;i<3;i++){
+            final y=popup.top+9+i*(popup.height-7)/3;
+            c.drawCircle(Offset(popup.left+9,y),3,fill(colors.primary));
+            c.drawLine(Offset(popup.left+18,y),Offset(popup.right-8-i*4,y),line(colors.outline,2));
+          }
+        }else if(kind=='projects-manage'){
+          // A search field, favourite and sorting/album filters, then
+          // four columns at ordinary text sizes. No captions on images.
+          final search=Rect.fromLTWH(r.left,r.top,r.width,20);
+          c.drawRRect(rounded(search,7),fill(colors.surface));
+          c.drawRRect(rounded(search,7),line(colors.outlineVariant));
+          final glass=Offset(search.left+11,search.center.dy-1);
+          c.drawCircle(glass,4.5,line(colors.primary,1.6));
+          c.drawLine(glass+const Offset(3,3),glass+const Offset(7,7),line(colors.primary,1.6));
+          c.drawLine(Offset(search.left+25,search.center.dy),Offset(search.right-13,search.center.dy),
+            line(colors.outline,2));
+          heart(Offset(r.left+9,r.top+34),solid:false);
+          for(int i=0;i<2;i++){
+            final chip=Rect.fromLTWH(r.left+23+i*(r.width-23)/2,r.top+26,(r.width-23)/2-3,16);
+            c.drawRRect(rounded(chip,6),fill(i==1?colors.primaryContainer:colors.surface));
+            c.drawLine(Offset(chip.left+5,chip.center.dy),Offset(chip.right-5,chip.center.dy),line(colors.outline,1.5));
+          }
+          final w=(r.width-9)/4,h=(r.height-53-6)/3;
+          for(int y=0;y<3;y++)for(int x=0;x<4;x++){
+            card(Rect.fromLTWH(r.left+x*(w+3),r.top+53+y*(h+3),w,h),x+y,
+              favourite:x==0&&y==0,menu:false);
+          }
+        }else{
+          // A heart identifies the favourite itself; the selection
+          // checkmark is a different state on a different project.
+          final bar=Rect.fromLTWH(r.left,r.top,r.width,19);
+          c.drawRRect(rounded(bar,7),fill(colors.surface));
+          c.drawLine(Offset(bar.left+7,bar.center.dy-4),Offset(bar.left+15,bar.center.dy+4),line(colors.onSurface,1.4));
+          c.drawLine(Offset(bar.left+15,bar.center.dy-4),Offset(bar.left+7,bar.center.dy+4),line(colors.onSurface,1.4));
+          c.drawLine(Offset(bar.left+23,bar.center.dy),Offset(bar.right-28,bar.center.dy),line(colors.outline,2));
+          final w=(r.width-8)/2,h=(r.height-32)/2;
+          for(int i=0;i<4;i++)card(Rect.fromLTWH(r.left+(i%2)*(w+8),r.top+26+(i~/2)*(h+5),w,h),i,
+            favourite:i==0,selected:i==3,selecting:true);
+          final x=bar.right-12,y=bar.center.dy;
+          c.drawRRect(rounded(Rect.fromCenter(center:Offset(x,y+2),width:9,height:10),1),line(colors.onSurface,1.4));
+          c.drawLine(Offset(x-6,y-4),Offset(x+6,y-4),line(colors.onSurface,1.4));
+          c.drawLine(Offset(x-2,y-6),Offset(x+2,y-6),line(colors.onSurface,1.4));
+        }
+        break;
       case 'gallery':case 'collage':
         gallery(c,bounds,collage:kind=='collage');break;
       case 'solid':case 'ordered':case 'diffused':dots(c,bounds);break;
