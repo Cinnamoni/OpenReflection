@@ -230,6 +230,8 @@ class Look {
       return IdealPalePaperCoverage.select(pixels,p->renderColor(p,panels,paper,false));
      if(IdealVividDayCoverage.accepts(stats))
       return IdealVividDayCoverage.select(pixels,p->renderColor(p,panels,paper,false));
+     if(IdealJadePortraitCoverage.accepts(stats))
+      return IdealJadePortraitCoverage.select(pixels,p->renderColor(p,panels,paper,false));
     }
    }
    return renderColor(pixels,panels,paper,false);
