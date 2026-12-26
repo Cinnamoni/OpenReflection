@@ -1467,6 +1467,19 @@
     "This cannot be undone.": "No se puede deshacer.",
     "Move to Recently deleted?": "¿Mover a Eliminados recientemente?",
     "You can restore these items for seven days.": "Puedes restaurar estos elementos durante siete días.",
-    "This includes favourite projects. Saved images remain available.": "Se incluyen proyectos favoritos. Las imágenes guardadas seguirán disponibles."
+    "This includes favourite projects. Saved images remain available.": "Se incluyen proyectos favoritos. Las imágenes guardadas seguirán disponibles.",
+    "Rate frame result": "Valorar la imagen del marco",
+    "Looks right": "Se ve bien",
+    "Too dark": "Muy oscura",
+    "Too bright": "Muy clara",
+    "Too grainy": "Demasiado grano",
+    "Lost detail": "Pérdida de detalle",
+    "Too saturated": "Demasiado saturada",
+    "Washed out": "Colores apagados",
+    "Saved": "Guardado",
+    "Limited verification": "Verificación limitada",
+    "Current edit recommended": "Se recomienda la edición actual",
+    "Clear lead": "Ventaja clara",
+    "Similar results": "Resultados similares"
   }
 }

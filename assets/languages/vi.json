@@ -1467,6 +1467,19 @@
     "This cannot be undone.": "Không thể hoàn tác.",
     "Move to Recently deleted?": "Chuyển vào Đã xóa gần đây?",
     "You can restore these items for seven days.": "Bạn có thể khôi phục trong bảy ngày.",
-    "This includes favourite projects. Saved images remain available.": "Bao gồm dự án yêu thích. Ảnh đã lưu vẫn còn."
+    "This includes favourite projects. Saved images remain available.": "Bao gồm dự án yêu thích. Ảnh đã lưu vẫn còn.",
+    "Rate frame result": "Đánh giá ảnh trên khung",
+    "Looks right": "Vừa ý",
+    "Too dark": "Quá tối",
+    "Too bright": "Quá sáng",
+    "Too grainy": "Quá nhiều hạt",
+    "Lost detail": "Mất chi tiết",
+    "Too saturated": "Màu quá đậm",
+    "Washed out": "Màu nhạt",
+    "Saved": "Đã lưu",
+    "Limited verification": "Xác minh hạn chế",
+    "Current edit recommended": "Nên giữ bản chỉnh sửa hiện tại",
+    "Clear lead": "Vượt trội rõ rệt",
+    "Similar results": "Kết quả tương tự"
   }
 }

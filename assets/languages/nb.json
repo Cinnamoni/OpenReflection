@@ -1467,6 +1467,19 @@
     "This cannot be undone.": "Dette kan ikke angres.",
     "Move to Recently deleted?": "Flytte til Nylig slettet?",
     "You can restore these items for seven days.": "Du kan gjenopprette disse elementene i sju dager.",
-    "This includes favourite projects. Saved images remain available.": "Dette omfatter favorittprosjekter. Lagrede bilder forblir tilgjengelige."
+    "This includes favourite projects. Saved images remain available.": "Dette omfatter favorittprosjekter. Lagrede bilder forblir tilgjengelige.",
+    "Rate frame result": "Vurder bildet på rammen",
+    "Looks right": "Ser bra ut",
+    "Too dark": "For mørkt",
+    "Too bright": "For lyst",
+    "Too grainy": "For kornete",
+    "Lost detail": "Tapte detaljer",
+    "Too saturated": "For sterke farger",
+    "Washed out": "Blasse farger",
+    "Saved": "Lagret",
+    "Limited verification": "Begrenset kontroll",
+    "Current edit recommended": "Behold gjeldende redigering",
+    "Clear lead": "Klar favoritt",
+    "Similar results": "Lignende resultater"
   }
 }

@@ -1467,6 +1467,19 @@
     "This cannot be undone.": "Cette action est irréversible.",
     "Move to Recently deleted?": "Déplacer vers les suppressions récentes ?",
     "You can restore these items for seven days.": "Vous avez sept jours pour restaurer ces éléments.",
-    "This includes favourite projects. Saved images remain available.": "Cela inclut des projets favoris. Les images enregistrées restent disponibles."
+    "This includes favourite projects. Saved images remain available.": "Cela inclut des projets favoris. Les images enregistrées restent disponibles.",
+    "Rate frame result": "Évaluer la photo sur le cadre",
+    "Looks right": "Résultat satisfaisant",
+    "Too dark": "Trop sombre",
+    "Too bright": "Trop clair",
+    "Too grainy": "Trop de grain",
+    "Lost detail": "Détails perdus",
+    "Too saturated": "Trop saturé",
+    "Washed out": "Couleurs délavées",
+    "Saved": "Enregistré",
+    "Limited verification": "Vérification limitée",
+    "Current edit recommended": "Retouche actuelle recommandée",
+    "Clear lead": "Nette avance",
+    "Similar results": "Résultats proches"
   }
 }

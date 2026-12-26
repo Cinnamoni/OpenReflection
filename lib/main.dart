@@ -541,7 +541,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       Map<String,dynamic> scoreArgs(int id,int width)=>{...candidates[id],
         'previewWidth':width,'autoMetrics':true,'autoScene':autoScene,
         if(width==1200)'autoNative':true,
-        if(width!=1200&&(width>=300||learnAuto||preference!='Balanced'))'autoDetails':true};
+        if(width!=1200)'autoDetails':true};
       Future<List<List<num>?>> scoreBatch(List<int> ids,int width)async{
         if(batchSupported&&ids.length>1){
           try{
@@ -628,6 +628,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         for(final leader in leaders){
           final base=candidates[leader.id];
           final stats=criteria[leader.id];
+          // Avoid spending probes on already strong runners-up with no
+          // weak diagnostic. Keep one refinement for the provisional leader.
+          if(leader.id!=middleLeader&&leader.score>=90&&stats!=null&&stats.every((v)=>v>=.70))continue;
           final detail=stats!=null&&stats.length==6&&stats[2]<stats[4];
           final trial=<String,num>{...base};
           if(autoScene=='night'&&!locks.contains('Brightness')){

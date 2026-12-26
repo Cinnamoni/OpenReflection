@@ -1467,6 +1467,19 @@
     "This cannot be undone.": "इसे वापस नहीं लिया जा सकता।",
     "Move to Recently deleted?": "हाल ही में हटाए गए में ले जाएँ?",
     "You can restore these items for seven days.": "आप सात दिनों तक इन्हें वापस ला सकते हैं।",
-    "This includes favourite projects. Saved images remain available.": "इसमें पसंदीदा प्रोजेक्ट शामिल हैं। सहेजे गए चित्र उपलब्ध रहेंगे।"
+    "This includes favourite projects. Saved images remain available.": "इसमें पसंदीदा प्रोजेक्ट शामिल हैं। सहेजे गए चित्र उपलब्ध रहेंगे।",
+    "Rate frame result": "फ़्रेम पर चित्र का आकलन करें",
+    "Looks right": "अच्छा है",
+    "Too dark": "बहुत गहरा",
+    "Too bright": "बहुत उजला",
+    "Too grainy": "बहुत दानेदार",
+    "Lost detail": "बारीकियाँ खो गईं",
+    "Too saturated": "रंग बहुत चटकीले हैं",
+    "Washed out": "रंग फीके हैं",
+    "Saved": "सहेजा गया",
+    "Limited verification": "सीमित जाँच",
+    "Current edit recommended": "मौजूदा संपादन सुझाया गया",
+    "Clear lead": "स्पष्ट बढ़त",
+    "Similar results": "मिलते-जुलते परिणाम"
   }
 }
