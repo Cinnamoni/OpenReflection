@@ -3,6 +3,12 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Learn from my choices": "मेरे चुनावों से सीखें",
+    "Reset learned preferences": "सीखी गई प्राथमिकताएँ रीसेट करें",
+    "Use my Auto selections on this device to adjust scores by up to 3 points.": "इस डिवाइस पर मेरे ऑटो चुनावों से स्कोर में अधिकतम 3 अंकों का बदलाव करें।",
+    "Open a photo and tap Auto. Editing is locked while Auto analyses and verifies candidates. Tap Cancel Auto during analysis to stop.": "फ़ोटो खोलें और ऑटो पर टैप करें। विकल्पों के विश्लेषण और जाँच के दौरान संपादन लॉक रहता है। विश्लेषण रोकने के लिए ऑटो रद्द करें पर टैप करें।",
+    "When the best preview is ready, Auto suggestions opens automatically in score order. Tap Apply to choose a candidate, or Compare any two to inspect two previews. Scores are estimates, not physical measurements.": "सबसे अच्छा पूर्वावलोकन तैयार होते ही ऑटो सुझाव स्कोर के क्रम में अपने-आप खुलते हैं। विकल्प चुनने के लिए लागू करें पर टैप करें या दो पूर्वावलोकन देखने के लिए किन्हीं दो की तुलना करें चुनें। स्कोर अनुमान हैं, वास्तविक माप नहीं।",
+    "In Tools › Auto preferences, optionally enable Learn from my choices. Auto selections adjust future scores by up to 3 points on this device only. Turn it off to stop learning, or use Reset learned preferences to clear what Auto learned. Tap Save preferences and wait for saving to finish.": "टूल › ऑटो की प्राथमिकताएँ में चाहें तो मेरे चुनावों से सीखें चालू करें। ऑटो के चुनाव केवल इस डिवाइस पर आगे के स्कोर में अधिकतम 3 अंकों का बदलाव करते हैं। सीखना रोकने के लिए इसे बंद करें या सीखी हुई जानकारी मिटाने के लिए सीखी गई प्राथमिकताएँ रीसेट करें चुनें। प्राथमिकताएँ सहेजें पर टैप करें और सहेजना पूरा होने तक प्रतीक्षा करें।",
     "Share from another app": "दूसरे ऐप से साझा करें",
     "In another Android app, share a photo and choose OpenReflection. If Choose your frame appears, pick a frame and tap Continue. The shared photo opens in the current editor without a second picker. Retry reuses the shared photo when offered. Share 2–12 photos at once to open the collage editor.": "किसी दूसरे Android ऐप में फ़ोटो साझा करें और OpenReflection चुनें। यदि अपना फ़्रेम चुनें दिखाई दे, तो फ़्रेम चुनकर जारी रखें दबाएँ। साझा फ़ोटो बिना किसी दूसरे पिकर के सीधे वर्तमान एडिटर में खुलती है। दोबारा कोशिश करें उपलब्ध होने पर उसी फ़ोटो को फिर लोड करता है। कोलाज एडिटर खोलने के लिए 2–12 फ़ोटो एक साथ साझा करें।",
     "Export several photos": "कई फ़ोटो निर्यात करें",
