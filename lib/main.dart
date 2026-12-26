@@ -297,6 +297,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   set folded(bool value){drawerLevel=value?0:1;drawerDrag=null;}
   bool inspectMode=false;
   String tab='Frame',adjust='Brightness';
+  bool sliderPointer=false;
   bool editing=false,busy=false,picking=false,failed=false,returningHome=false,finishingEditor=false;
   Uint8List? proof;
   Timer? timer;
@@ -1606,9 +1607,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final rounded=frameLight!=null;
     final radius=rounded?BorderRadius.circular(NeonFramePainter.cornerRadius):BorderRadius.zero;
     return TweenAnimationBuilder<double>(key:ValueKey(project),duration:economy?Duration.zero:_motion(context,200),
-      tween:Tween(begin:.96,end:1),curve:Curves.easeOutCubic,
+      tween:Tween(begin:.975,end:1),curve:_Motion.settle,
       builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
-      child:Center(child:AspectRatio(aspectRatio:.75,child:Stack(
+      child:Center(child:HeroMode(enabled:editing&&!economy&&_motionEnabled(context),
+        child:Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>editorFrame?.image()??const SizedBox.shrink(),child:AspectRatio(aspectRatio:.75,child:Stack(
         fit:StackFit.expand,clipBehavior:Clip.none,children:[RepaintBoundary(child:DecoratedBox(
       decoration:BoxDecoration(borderRadius:radius,boxShadow:const [
         BoxShadow(blurRadius:24,offset:Offset(0,6),color:Colors.black54)]),
@@ -1620,6 +1622,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         child:Transform.scale(scale:inspectionZoom,child:child)):child;
       return ClipRect(child:Stack(fit:StackFit.expand,children:[
         GestureDetector(
+        onTap:editing&&ready&&!dragging&&!openingTransfer&&referenceSettings==null
+          ?()=>fullPreview(immersive:true):null,
         onDoubleTapDown:inspect?(d)=>inspectionTap=inspectionPoint(d.localPosition,size):null,
         onDoubleTap:inspect?()=>updatePreview((){
           final native=(1200/(size.width*MediaQuery.devicePixelRatioOf(context))).clamp(1.0,10.0).toDouble();
@@ -1727,7 +1731,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       ]));
     })))),
       if(frameLight!=null)frameLight,
-      ]))));
+      ]))))));
   }
   bool cropPending=false;
   Future<void> suggestCrop()async{
@@ -1789,7 +1793,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }))),
   ]));
 
-  Widget tray()=>Material(color:surface,
+  Widget tray()=>Material(color:Colors.transparent,
     clipBehavior:Clip.antiAlias,borderRadius:_panelRadius,
     child:Column(mainAxisSize:MainAxisSize.min,children:[
             SizedBox(height:controlHeight(context),child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),
@@ -1928,7 +1932,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(MediaQuery.sizeOf(context).width<370&&MediaQuery.textScalerOf(context).scale(16)>22)
             IconButton(tooltip:tr('Done'),icon:const Icon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null)
-          else TextButton(onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:Text(tr('Done'))),
+          else TextButton(style:TextButton.styleFrom(
+            backgroundColor:ready&&!analysing&&!openingTransfer?_lilacWash:null,
+            foregroundColor:_accentInk,shape:const StadiumBorder()),
+            onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:Text(tr('Done'))),
         ]:values.isEmpty?[IconButton(key:const ValueKey('home-language'),
           tooltip:'${tr("Language")}: ${currentLanguage.name}',
           icon:const Icon(Icons.language_rounded),

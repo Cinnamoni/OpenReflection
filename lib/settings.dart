@@ -340,7 +340,9 @@ class _WorkspaceState extends State<Workspace>{
 
   Widget categoryTile(_SettingsCategory page,String detail)=>ListTile(
     key:ValueKey('settings-category-${page.name}'),
-    leading:Icon(page.icon,color:_accentInk,size:24),
+    leading:Container(width:36,height:36,
+      decoration:BoxDecoration(color:_lilacWash,borderRadius:BorderRadius.circular(11)),
+      child:Icon(page.icon,color:_accentInk,size:21)),
     title:Text(tr(page.title)),subtitle:Text(detail),
     trailing:Icon(Icons.chevron_right,color:_secondaryText,size:22),
     onTap:()=>openHit(_SettingsHit(page,'',page.title,'')));

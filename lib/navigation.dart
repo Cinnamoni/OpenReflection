@@ -67,7 +67,7 @@ extension _Navigation on _StudioState {
 
   void selectSection(String name){
     if(autoLocked)return;
-    if(section!=name)HapticFeedback.selectionClick();
+    if(section!=name&&_motionEnabled(context))HapticFeedback.selectionClick();
     setState((){
       if(name=='Frame')resetInspection();
       if(name=='Adjust'){adjust='Brightness';sliderSection='Adjust';}
@@ -185,13 +185,13 @@ extension _Navigation on _StudioState {
     }
     final activeWidth=width(section);
     final start=_sections.takeWhile((key)=>key!=section).fold(0.0,(sum,key)=>sum+width(key));
-    return ColoredBox(color:surface,child:SizedBox(
+    return ColoredBox(color:Colors.transparent,child:SizedBox(
       height:railHeight(context),
       child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Stack(children:[
-        AnimatedPositionedDirectional(duration:_motion(ctx,_Motion.fast),curve:Curves.easeOutCubic,
+        AnimatedPositionedDirectional(duration:_motion(ctx,_Motion.fast),curve:_Motion.settle,
           start:start+2,top:6,bottom:6,width:activeWidth-4,
           child:DecoratedBox(decoration:BoxDecoration(color:_lilacWash,
-            border:Border.all(color:_accentInk),borderRadius:BorderRadius.circular(16)))),
+            border:highContrast?Border.all(color:_primaryText):null,borderRadius:_panelRadius))),
         Row(children:[
         for(final key in _sections)SizedBox(width:width(key),child:Padding(
           padding:const EdgeInsets.symmetric(horizontal:2,vertical:6),
