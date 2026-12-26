@@ -357,11 +357,7 @@ extension _AutoUI on _StudioState {
             icon:const Icon(Icons.close_outlined,size:19)),
         ]));
     final key=ValueKey('auto-results-$autoRun');
-    if(!animate)return KeyedSubtree(key:key,child:card(1,contents));
-    return TweenAnimationBuilder<double>(key:key,
-      duration:const Duration(milliseconds:_Motion.phase),
-      tween:Tween(begin:0.0,end:1.0),curve:Curves.easeOutCubic,
-      builder:(_,amount,child)=>card(amount,child),child:contents);
+    return _OperationEntrance(key:key,animate:animate,child:contents,builder:card);
   }
 
   // Release the lock and open the ranked results exactly once, only after

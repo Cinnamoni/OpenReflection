@@ -409,20 +409,43 @@ class _OperationRoom extends StatelessWidget {
     ]);
 }
 
+// An entrance belongs to the lifetime of the visible surface, not to
+// whether motion is temporarily enabled. Keep the child mounted and finish
+// the entrance if motion is suppressed; do not replay it when resumed.
+class _OperationEntrance extends StatefulWidget {
+  final bool animate;
+  final Widget child;
+  final Widget Function(double,Widget?) builder;
+  const _OperationEntrance({required this.animate,required this.child,
+    required this.builder,super.key});
+  @override State<_OperationEntrance> createState()=>_OperationEntranceState();
+}
+
+class _OperationEntranceState extends State<_OperationEntrance>
+    with SingleTickerProviderStateMixin {
+  late final progress=AnimationController(vsync:this,
+    duration:const Duration(milliseconds:_Motion.phase),value:widget.animate?0:1);
+  @override void initState(){
+    super.initState();
+    if(widget.animate)progress.forward();
+  }
+  @override void didUpdateWidget(_OperationEntrance oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(!widget.animate&&progress.value!=1)progress.value=1;
+  }
+  @override void dispose(){progress.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:progress,
+    child:widget.child,builder:(_,child)=>
+      widget.builder(Curves.easeOutCubic.transform(progress.value),child));
+}
+
 // A single keyed fade never crossfades overlapping labels or shifts the image.
 class _OperationFade extends StatelessWidget {
   final bool animate;
   final Widget child;
   const _OperationFade({required this.animate, required this.child, super.key});
-  @override
-  Widget build(BuildContext context) {
-    if (!animate) return child;
-    return TweenAnimationBuilder<double>(
-        duration: const Duration(milliseconds: _Motion.phase),
-        tween: Tween(begin: 0, end: 1), curve: Curves.easeOutCubic,
-        child: child,
-        builder: (_, opacity, child) => Opacity(opacity: opacity, child: child));
-  }
+  @override Widget build(BuildContext context)=>_OperationEntrance(
+    animate:animate,child:child,builder:(opacity,child)=>Opacity(opacity:opacity,child:child));
 }
 
 class _OperationCheck extends StatefulWidget {

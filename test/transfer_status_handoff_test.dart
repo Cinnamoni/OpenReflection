@@ -114,4 +114,35 @@ void main(){
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for(final reduced in [false,true])
+  testWidgets('Idle transfer summary stays visible on app resume (reduced=$reduced)',(tester)async{
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async=>null);
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    await tester.pumpWidget(MaterialApp(
+      builder:(ctx,child)=>MediaQuery(data:MediaQuery.of(ctx).copyWith(disableAnimations:reduced),child:child!),
+      home:app.Review(onePixelPng(),'Review photo',hardware:'skipper',
+        summary:const Text('Image settings'))));
+    final summary=find.text('Image settings');
+    double opacity()=>tester.widgetList<Opacity>(find.ancestor(of:summary,matching:find.byType(Opacity)))
+      .fold(1.0,(a,b)=>a*b.opacity);
+    expect(opacity(),reduced?1:0);
+    await pumpMotion(tester,48);
+    expect(opacity(),reduced?1:inExclusiveRange(0,1));
+    await tester.pumpAndSettle();
+    expect(opacity(),1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(opacity(),1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(opacity(),1,reason:'The visible summary must not replay its entrance on resume');
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
 }

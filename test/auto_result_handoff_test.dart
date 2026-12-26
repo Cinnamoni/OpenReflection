@@ -155,6 +155,24 @@ void main(){
     expect(tester.widget<TextButton>(find.widgetWithText(TextButton,'Compare')).onPressed,isNotNull);
     expect(opacity(tester.widget<Text>(find.textContaining('Best score ·')).data!),closeTo(1,.01));
     await tester.pumpAndSettle();
+    final completed=find.byKey(const ValueKey('auto-complete'));
+    double checkFraction(){
+      final check=find.descendant(of:completed,matching:find.byWidgetPredicate((w)=>
+        w is CustomPaint&&w.painter.runtimeType.toString()=='_Check'));
+      final dynamic painter=tester.widget<CustomPaint>(check).painter!;
+      return painter.fraction as double;
+    }
+    expect(checkFraction(),1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect(checkFraction(),1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(checkFraction(),1,reason:'Auto completion must not replay on resume');
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
