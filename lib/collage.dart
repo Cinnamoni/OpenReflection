@@ -267,6 +267,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
   CollagePrint? cropFrame;
   void endCropGesture(){touched=-1;cropPhoto=null;cropFrame=null;}
   void update(VoidCallback fn){if(mounted)setState(fn);}
+  void edit(VoidCallback fn){if(!busy)update(fn);}
   Future<void> prune()=>bridge.invokeMethod<void>('collageKeep',[for(final photo in model.photos)photo.id]);
   @override void initState(){
     super.initState();
@@ -305,6 +306,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     }
   }
   void remove(){
+    if(busy)return;
     endCropGesture();
     final old=model.photos.removeAt(selected);
     update(()=>selected=math.min(selected,model.photos.length-1));
@@ -312,6 +314,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     prune();
   }
   void reorder(int direction){
+    if(busy)return;
     endCropGesture();
     update((){
       final next=(selected+direction)%model.count;
@@ -411,7 +414,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
     separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_styles.length,
     itemBuilder:(_,i)=>Semantics(selected:model.style==i,button:true,child:InkWell(
-      borderRadius:BorderRadius.circular(14),onTap:()=>update(()=>model.style=i),
+      borderRadius:BorderRadius.circular(14),onTap:()=>edit(()=>model.style=i),
       child:Container(width:_tileWidth(_styles[i],84),decoration:BoxDecoration(
         borderRadius:BorderRadius.circular(14),color:i==model.style?_accentInk.withOpacity(.15):null,
         border:Border.all(color:i==model.style?_accentInk:Colors.transparent)),
@@ -430,11 +433,11 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final val=[model.margin,model.gap,model.radius][tool];
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
       _toolRow([
-        for(int i=0;i<3;i++)TextButton(onPressed:()=>update(()=>tool=i),
+        for(int i=0;i<3;i++)TextButton(onPressed:()=>edit(()=>tool=i),
           child:Text(['Margin','Gap','Corners'][i],style:TextStyle(color:tool==i?_accentInk:_secondaryText))),
       ],alignment:MainAxisAlignment.spaceEvenly),
       Row(children:[
-        Expanded(child:Slider(value:val,max:[100.0,58.0,80.0][tool],onChanged:(x)=>update((){
+        Expanded(child:Slider(value:val,max:[100.0,58.0,80.0][tool],onChanged:(x)=>edit((){
           if(tool==0)model.margin=x;else if(tool==1)model.gap=x;else model.radius=x;
         }))),
         Padding(padding:const EdgeInsets.only(right:8),child:Text('${val.round()} px')),
@@ -442,7 +445,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     ]);
   }
   Widget papers()=>ListView(scrollDirection:Axis.horizontal,children:[
-    for(int i=0;i<_papers.length;i++)InkWell(onTap:()=>update(()=>model.paper=i),
+    for(int i=0;i<_papers.length;i++)InkWell(onTap:()=>edit(()=>model.paper=i),
       child:SizedBox(width:_tileWidth(_papers[i],82),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
         Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:Color(_colors[i]),
           border:Border.all(color:i==model.paper?_accentInk:_hairline,width:3)),child:i==model.paper?
@@ -463,10 +466,10 @@ class _LayoutEditorState extends State<LayoutEditor>{
       ]),
       Row(children:[
         const SizedBox(width:12),const Icon(Icons.zoom_in,size:21),
-        Expanded(child:Slider(value:p.zoom,min:1,max:5,onChanged:(v)=>update((){
+        Expanded(child:Slider(value:p.zoom,min:1,max:5,onChanged:(v)=>edit((){
           p.zoom=v;p.focus=p.crop(model.frames[selected].photo).center;
         }))),
-        TextButton(onPressed:()=>update(p.reset),child:Text(tr('Reset'))),
+        TextButton(onPressed:()=>edit(p.reset),child:Text(tr('Reset'))),
       ]),
     ]);
   }
@@ -480,7 +483,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
             PopupMenuItem(value:'New',child:Text(tr('Replace all photos'))),
           ]),
       ]),
-      body:SafeArea(child:AbsorbPointer(absorbing:busy,child:Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),
+      // Pointer absorption alone leaves keyboard-focused buttons active.
+      // Freeze all collage tools until the native preparation completes.
+      body:SafeArea(child:ExcludeFocus(excluding:busy,child:AbsorbPointer(absorbing:busy,child:Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),
         child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:board()),
           ConstrainedBox(constraints:const BoxConstraints(minHeight:46),child:Row(
@@ -491,9 +496,9 @@ class _LayoutEditorState extends State<LayoutEditor>{
               if(model.style>=8)
                 if(MediaQuery.textScalerOf(context).scale(16)>22)
                   IconButton(tooltip:tr('Shuffle'),icon:const Icon(Icons.shuffle),
-                    onPressed:()=>update(()=>model.seed++))
+                    onPressed:()=>edit(()=>model.seed++))
                 else TextButton.icon(icon:const Icon(Icons.shuffle,size:18),
-                  onPressed:()=>update(()=>model.seed++),label:Text(tr('Shuffle'))),
+                  onPressed:()=>edit(()=>model.seed++),label:Text(tr('Shuffle'))),
             ])),
           Material(color:surface,borderRadius:BorderRadius.circular(24),clipBehavior:Clip.antiAlias,
             child:Column(children:[
@@ -504,7 +509,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
                 scrollDirection:Axis.horizontal,
                 child:Row(children:[
                   for(int i=0;i<4;i++)Semantics(button:true,selected:i==tab,child:InkWell(
-                    onTap:()=>update(()=>tab=i),
+                    onTap:()=>edit(()=>tab=i),
                     child:ConstrainedBox(constraints:BoxConstraints(minWidth:box.maxWidth/4,minHeight:62),
                       child:Padding(padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
                         child:Column(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
@@ -521,6 +526,6 @@ class _LayoutEditorState extends State<LayoutEditor>{
           FilledButton.icon(icon:Icon(empty?Icons.collections_outlined:Icons.arrow_forward),
             onPressed:busy?null:empty?()=>pick('New'):finish,
             label:Text(tr(empty?'Choose 2–12 photos':'Open in editor'))),
-        ]))))));
+        ])))))));
   }
 }
