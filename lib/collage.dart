@@ -402,14 +402,15 @@ class _LayoutEditorState extends State<LayoutEditor>{
       child:ClipRect(child:CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:selected))),
     );
   })));
-  double _tileWidth(String label,double minimum){
-    final painter=TextPainter(text:TextSpan(text:label,
-      style:DefaultTextStyle.of(context).style.copyWith(fontSize:13)),
+  double _labelWidth(String label,TextStyle style){
+    final painter=TextPainter(text:TextSpan(text:label,style:style),
       textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
       maxLines:1)..layout();
-    final width=math.max(minimum,painter.width+16);
+    final width=painter.width;
     painter.dispose();return width;
   }
+  double _tileWidth(String label,double minimum)=>math.max(minimum,
+    _labelWidth(label,DefaultTextStyle.of(context).style.copyWith(fontSize:13))+16);
   Widget stylePicker()=>ListView.separated(scrollDirection:Axis.horizontal,
     padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
     separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_styles.length,
@@ -464,13 +465,22 @@ class _LayoutEditorState extends State<LayoutEditor>{
         IconButton(tooltip:tr('Replace photo'),onPressed:()=>pick('Replace'),icon:const Icon(Icons.swap_horiz)),
         IconButton(tooltip:tr('Remove photo'),onPressed:model.count>2?remove:null,icon:const Icon(Icons.remove_circle_outline)),
       ]),
-      Row(children:[
-        const SizedBox(width:12),const Icon(Icons.zoom_in,size:21),
-        Expanded(child:Slider(value:p.zoom,min:1,max:5,onChanged:(v)=>edit((){
-          p.zoom=v;p.focus=p.crop(model.frames[selected].photo).center;
-        }))),
-        TextButton(onPressed:()=>edit(p.reset),child:Text(tr('Reset'))),
-      ]),
+      LayoutBuilder(builder:(_,box){
+        final label=tr('Reset');
+        final textStyle=Theme.of(context).textTheme.labelLarge!.merge(
+          TextButtonTheme.of(context).style?.textStyle?.resolve({}));
+        // Reserve space for an operable slider even when a translated
+        // Reset label becomes wide at large system text sizes.
+        final compact=_labelWidth(label,textStyle)+32+120+33>box.maxWidth;
+        return Row(children:[
+          const SizedBox(width:12),const Icon(Icons.zoom_in,size:21),
+          Expanded(child:Slider(value:p.zoom,min:1,max:5,onChanged:(v)=>edit((){
+            p.zoom=v;p.focus=p.crop(model.frames[selected].photo).center;
+          }))),
+          if(compact)IconButton(tooltip:label,onPressed:()=>edit(p.reset),icon:const Icon(Icons.restart_alt_outlined))
+          else TextButton(onPressed:()=>edit(p.reset),child:Text(label)),
+        ]);
+      }),
     ]);
   }
   @override Widget build(BuildContext context){
