@@ -1,7 +1,22 @@
 part of 'main.dart';
 
-String suggestionIdentity(_StudioState s)=>jsonEncode([1,s.hardware,s.catalog['autoIdentity'],
-  s.catalog['derivativeBaseIdentity'],s.autoPreference]);
+// A saved score is valid only for the effective scoring preferences. Raw
+// learned weights have no effect when learning is disabled.
+String suggestionIdentity(_StudioState s)=>jsonEncode([2,s.hardware,s.catalog['autoIdentity'],
+  s.catalog['derivativeBaseIdentity'],s.autoPreference,
+  s.learnAuto?[for(final weight in [...s.autoBias,...s.frameBias])weight==0?0.0:weight]:List.filled(9,0.0)]);
+
+// Keep recipes, selection and undo ownership even when the ranking expires.
+_AutoResults _currentSuggestionScores(_AutoResults b,String identity){
+  final past=[for(final item in b.history)_currentSuggestionScores(item,identity)];
+  final valid=b.identity==identity;
+  if(listEquals(past,b.history)&&(valid||b.scores.isEmpty&&b.confidence.isEmpty&&b.criteria.every((v)=>v.isEmpty)))return b;
+  return _AutoResults(b.choices,valid?b.scores:[],b.drafts,b.checks,
+    criteria:valid?b.criteria:[for(final _ in b.choices)<double>[]],
+    labels:b.labels,confidence:valid?b.confidence:'')
+    ..previous=b.previous..scene=b.scene..identity=b.identity..selected=b.selected
+    ..history=past..undoRecorded=b.undoRecorded;
+}
 
 // History entries are shallow snapshots, including during a long editing session.
 _AutoResults _snapshot(_AutoResults b,int selected,List<_AutoResults> history)=>

@@ -230,7 +230,7 @@ extension _AutoUI on _StudioState {
     if(before.length!=6||after.length!=6)return;
     final next=updatedAutoBias(autoBias,before,after);
     try{
-      if(await bridge.invokeMethod<bool>('learnAuto',{'weights':next})==true&&mounted)autoBias=next;
+      if(await bridge.invokeMethod<bool>('learnAuto',{'weights':next})==true&&mounted)setState(()=>autoBias=next);
     }catch(_){/* A preference write must never block editing. */}
   }
 
@@ -360,7 +360,7 @@ extension _AutoUI on _StudioState {
                 animate:motion.animate,size:22)
             :Icon(Icons.auto_awesome_outlined,color:_accentInk,size:18)),
           const SizedBox(width:8),
-          Expanded(child:Semantics(liveRegion:true,child:Text(busy?tr('Applying best result'):failed?tr('Preview unavailable'):'$profile · ${results.score(i)}',
+          Expanded(child:Semantics(liveRegion:true,child:Text(busy?tr('Applying best result'):failed?tr('Preview unavailable'):'$profile · ${results.identity==suggestionIdentity(this)?results.score(i):'—'}',
             maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600)))),
           if(compact)IconButton(tooltip:tr('Compare'),onPressed:canCompare?()=>compareAuto(results):null,
             icon:const Icon(Icons.compare_outlined))
@@ -392,7 +392,10 @@ extension _AutoUI on _StudioState {
   Future<void> compareAuto(_AutoResults results)async{
     if(!mounted||!ready||openingAutoResults||!editing||!identical(autoResults,results)||
         ModalRoute.isCurrentOf(context)!=true)return;
-    setState(()=>openingAutoResults=true);
+    final current=_currentSuggestionScores(results,suggestionIdentity(this));
+    if(identical(savedSuggestions,results))savedSuggestions=current;
+    results=current;
+    setState((){autoResults=current;openingAutoResults=true;});
     final ticket=generation;
     var batch=results;
     Future<void> closePreviews()async{
