@@ -3,6 +3,9 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Compare above and below": "Comparar arriba y abajo",
+    "Choose the divider direction": "Elige la dirección del divisor",
+    "In the full A/B screen, Compare colours or Auto’s Compare any two, tap A ↕ B for top-and-bottom comparison or A | B to return to left and right. Drag the divider or pinch to inspect; Reset zoom returns to fit. Auto and colour comparisons keep your inspected area and divider if a preview needs retrying.": "En la pantalla completa A/B, Comparar colores o Comparar dos opciones cualesquiera de Auto, toca A ↕ B para comparar arriba y abajo o A | B para volver a izquierda y derecha. Arrastra el divisor o pellizca para examinar; Restablecer zoom vuelve al tamaño ajustado. Auto y la comparación de colores conservan la zona examinada y el divisor si hay que reintentar una vista previa.",
     "Learn from my choices": "Aprender de mis elecciones",
     "Reset learned preferences": "Restablecer preferencias aprendidas",
     "Use my Auto selections on this device to adjust scores by up to 3 points.": "Usar mis selecciones de Auto en este dispositivo para ajustar las puntuaciones hasta 3 puntos.",
