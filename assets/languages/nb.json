@@ -3,6 +3,7 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.": "Bruk Oppsett for å velge en mal. Under Bilde velger du et bilde i forhåndsvisningen, drar for å flytte det og kniper for å zoome. Avstand styrer marger, mellomrom og hjørner; Papir endrer bakgrunnen. Sveip sidelengs gjennom kontrollene hvis ikke alle får plass.",
     "Enter a precise value": "Skriv inn en nøyaktig verdi",
     "Tap the slider number (Enter value). Type a whole number within the displayed range, using your keyboard’s usual digits, including Arabic, Hindi or full-width digits. Tap Apply. Fractions and values outside the range are not accepted.": "Trykk på tallet ved skyveknappen (Skriv inn verdi). Skriv et heltall innenfor området som vises, med tastaturets vanlige sifre, inkludert arabiske, indiske eller fullbreddesifre. Trykk på Bruk. Brøker og verdier utenfor området godtas ikke.",
     "Double-tap the slider number to restore the default where supported. Use Undo/Redo or Reset section to compare with the starting point.": "Dobbelttrykk på tallet ved skyveknappen for å gjenopprette standardverdien der det støttes. Bruk Angre/Gjør om eller Nullstill gruppen for å sammenligne med utgangspunktet.",
