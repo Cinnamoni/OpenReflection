@@ -237,6 +237,11 @@ class Look {
      final Panel rainMap=map;
      return IdealRainShadows.select(pixels,p->renderColor(p,panels,paper,false,true),rainMap);
     }
+    // Preserve previous outer route precedence even where the source gates overlap.
+    if(!skipGuardedTrial&&!skipOuterTrial&&IdealTwilightWater.accepts(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
+     final Panel twilightWaterMap=map;
+     return IdealTwilightWater.select(pixels,p->renderColor(p,panels,paper,false,true),twilightWaterMap);
+    }
     if(!skipGuardedTrial&&IdealPrismaticMaterial.acceptsIvory(pixels,FrameTools.width(pixels),pixels.length/FrameTools.width(pixels))){
      final Panel ivoryMap=map;
      return IdealYellowFeedback.select(pixels,p->renderColor(p,panels,paper,true),p->IdealPrismaticMaterial.ivoryRaster(p,ivoryMap));
