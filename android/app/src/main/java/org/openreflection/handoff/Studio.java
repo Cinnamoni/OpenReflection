@@ -100,7 +100,7 @@ final class Studio {
   write(dir,raw,new File(dir,time+"-"+UUID.randomUUID()+".e13"));
   File[] all=list(dir);for(int i=LIMIT;i<all.length;i++)if(!all[i].delete())throw new IOException();
  }
- private static void write(File dir,byte[] raw,File f)throws IOException{
+ static void write(File dir,byte[] raw,File f)throws IOException{
   if(raw.length!=SIZE)throw new IOException();
   if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
   File tmp=File.createTempFile("photo",".part",dir);

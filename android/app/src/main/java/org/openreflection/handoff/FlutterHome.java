@@ -225,6 +225,45 @@ public class FlutterHome extends TransferHost {
     private SharedPreferences prefs(){return CalibrationPreferences.read(this);}
     private final java.util.concurrent.atomic.AtomicReferenceArray<byte[]> lab=new java.util.concurrent.atomic.AtomicReferenceArray<>(4);
     private byte[] auxiliary,transmitting;
+    private volatile String editInfo="{}",extraInfo="{}",sendInfo="{}";
+    private long startedSend;
+    private List<Map<String,Object>> exportRows;
+    private LibraryStore library(){return new LibraryStore(getFilesDir(),prefs());}
+
+    private byte[] libraryRaw(Map<String,Object> row)throws Exception{
+        String kind=(String)row.get("kind"),id=(String)row.get("id");
+        if(!"project".equals(kind))return Studio.read(library().image("favorite".equals(kind),id));
+        Bitmap input=new Projects(getFilesDir()).open(id);
+        try{
+            MethodCall recipe=new MethodCall("batchZip",row.get("edit"));
+            byte[] raw=(byte[])computePreview(recipe,revision,1200,input,true,null);
+            if(raw==null)throw new java.io.IOException("Preview interrupted");
+            return raw;
+        }finally{input.recycle();}
+    }
+    private Object libraryPreview(Map<String,Object> row,boolean review)throws Exception{
+        byte[] raw=libraryRaw(row);
+        if(review){
+            extraInfo=(String)row.get("details");
+            return showSaved(raw);
+        }
+        return savedProofPng(Studio.preview(raw,paper()),Photo.W,Photo.H);
+    }
+    private int libraryExport(List<Map<String,Object>> rows,Uri uri)throws Exception{
+        try(java.io.OutputStream stream=getContentResolver().openOutputStream(uri,"wt")){
+            if(stream==null)throw new java.io.IOException("Cannot open document");
+            if(rows.size()==1){stream.write(png(libraryRaw(rows.get(0)),false));return 1;}
+            try(java.util.zip.ZipOutputStream zip=new java.util.zip.ZipOutputStream(stream)){
+                zip.setLevel(0);
+                int n=0;
+                for(Map<String,Object> row:rows){
+                    zip.putNextEntry(new java.util.zip.ZipEntry(String.format(Locale.ROOT,"Photo-%03d.png",++n)));
+                    zip.write(png(libraryRaw(row),false));zip.closeEntry();
+                }
+            }
+        }
+        return rows.size();
+    }
     private Book book;
     private Book.Style style;
     private int page;
@@ -290,8 +329,10 @@ public class FlutterHome extends TransferHost {
     }
     @Override void sent(){
         byte[] raw=transmitting;
+        final String info=sendInfo,frame=prefs().getString("hardware","skipper");
+        final long elapsed=android.os.SystemClock.elapsedRealtime()-startedSend;
         if(raw!=null&&prefs().getBoolean("keep",true))worker.execute(()->{
-            try{Studio.save(dir(false),raw,System.currentTimeMillis());}
+            try{library().record(false,raw,new org.json.JSONObject(info).put("duration",elapsed).put("frame",frame));}
             catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"Could not save history",0).show());}
         });
     }
@@ -303,7 +344,7 @@ public class FlutterHome extends TransferHost {
         return stream.toByteArray();
     }
     private Object show(byte[] raw){
-        byte[] preview=png(raw,false);auxiliary=raw;return preview;
+        byte[] preview=png(raw,false);auxiliary=raw;extraInfo="{}";return preview;
     }
     // Saved photos are the exact transmitted wire raster, not the source image.
     // Use the same paper colours as the editor's E Ink preview.
@@ -469,7 +510,7 @@ public class FlutterHome extends TransferHost {
             }
             boolean changed=false;
             for(String id:projects.expired(limit,favourites,saved)){
-                projects.delete(id);
+                library().trash("project",id);
                 if(projects.file(id,".json").exists()){
                     android.util.Log.w("OpenReflection","Could not remove old project "+id);
                     continue;
@@ -497,7 +538,36 @@ public class FlutterHome extends TransferHost {
             }
             return show(sheet);
         }
-        case "projectTags":prefs().edit().putString("projectTags",(String)m.arguments).apply();return true;
+        case "projectTags":{
+            LibraryStore store=library();
+            org.json.JSONObject before=store.tags(),after=new org.json.JSONObject((String)m.arguments);
+            // Only explicit heart transitions touch saved pictures. Deleting
+            // a project must leave its earlier snapshots and deliveries alone.
+            for(Iterator<String> it=after.keys();it.hasNext();){
+                String id=it.next();
+                org.json.JSONObject old=before.optJSONObject(id);
+                boolean was=old!=null&&old.optBoolean("star"),now=after.getJSONObject(id).optBoolean("star");
+                if(was||!now)continue;
+                Projects projects=new Projects(getFilesDir());
+                org.json.JSONObject recipe=new org.json.JSONObject(projects.read(id)).getJSONObject("edit");
+                Map<String,Object> values=new HashMap<>(),row=new HashMap<>();
+                for(Iterator<String> keys=recipe.keys();keys.hasNext();){
+                    String key=keys.next();values.put(key,recipe.get(key));
+                }
+                row.put("kind","project");row.put("id",id);row.put("edit",values);
+                store.record(true,libraryRaw(row),new org.json.JSONObject().put("project",id).put("edit",recipe));
+            }
+            for(Iterator<String> it=before.keys();it.hasNext();){
+                String id=it.next();
+                if(!before.getJSONObject(id).optBoolean("star")||
+                    (after.has(id)&&after.getJSONObject(id).optBoolean("star"))||
+                    !new Projects(getFilesDir()).file(id,".json").exists())continue;
+                for(java.io.File f:store.list(true))
+                    if(id.equals(LibraryStore.read(LibraryStore.meta(f)).optString("project")))
+                        store.trash("favorite",f.getName());
+            }
+            store.tags(after);return true;
+        }
         case "renderReport":{
             RenderReport report=new RenderReport(resized(),target(false));
             Bitmap heat=Bitmap.createBitmap(report.heat,300,400,Bitmap.Config.ARGB_8888);
@@ -509,7 +579,57 @@ public class FlutterHome extends TransferHost {
             data.put("white",report.clippedWhite);data.put("changes",report.changes);
             data.put("error",report.mean);return data;
         }
-        case "projects":return new Projects(getFilesDir()).list(!Boolean.TRUE.equals(m.arguments));
+        case "libraryIndex":return library().index();
+        case "librarySummaries":{
+            org.json.JSONObject summaries=new org.json.JSONObject();
+            Projects projects=new Projects(getFilesDir());
+            for(Object row:projects.list(false)){
+                String id=(String)((List<?>)row).get(0);
+                try{
+                    org.json.JSONObject edit=new org.json.JSONObject(projects.read(id)).getJSONObject("edit");
+                    org.json.JSONObject fields=new org.json.JSONObject();
+                    for(String key:new String[]{"Profile","Color","Dither"})fields.put(key,edit.opt(key));
+                    summaries.put(id,fields);
+                }catch(java.io.IOException|org.json.JSONException ignored){/* One unreadable edit must not hide others. */}
+            }
+            return summaries.toString();
+        }
+        case "libraryStorage":{
+            LibraryStore store=library();
+            Map<String,Object> sizes=new LinkedHashMap<>();
+            sizes.put("Projects",LibraryStore.size(new java.io.File(getFilesDir(),"projects")));
+            sizes.put("Favourites",LibraryStore.size(dir(true)));
+            sizes.put("Sent",LibraryStore.size(dir(false)));
+            sizes.put("Recently deleted",LibraryStore.size(new java.io.File(getFilesDir(),"recently-deleted")));
+            sizes.put("Cache",LibraryStore.size(getCacheDir()));
+            return sizes;
+        }
+        case "sentLimit":{
+            int count=(Integer)m.arguments;
+            if(!Arrays.asList(0,12,24,48,100).contains(count))throw new IllegalArgumentException();
+            return prefs().edit().putInt("sentLimit",count).commit();
+        }
+        case "libraryEdit":return new org.json.JSONObject(new Projects(getFilesDir()).read((String)m.arguments)).getJSONObject("edit").toString();
+        case "libraryReview":case "libraryProof":return libraryPreview((Map<String,Object>)m.arguments,m.method.equals("libraryReview"));
+        case "libraryPin":{
+            Map<String,Object> row=(Map<String,Object>)m.arguments;
+            library().record(true,libraryRaw(row),new org.json.JSONObject((String)row.get("details")));
+            return true;
+        }
+        case "libraryAlbum":{
+            java.io.File f=item(m);
+            if(!f.exists())throw new java.io.FileNotFoundException();
+            java.io.File side=LibraryStore.meta(f);
+            org.json.JSONObject info=LibraryStore.read(side);
+            LibraryStore.write(side,info.put("album",(String)m.argument("album")));
+            if(info.has("date"))side.setLastModified(info.getLong("date"));
+            return true;
+        }
+        case "libraryTrash":return library().trash(m.argument("kind"),m.argument("id"));
+        case "libraryRestore":case "libraryPurge":library().restore((String)m.arguments,m.method.equals("libraryPurge"));return true;
+        case "projects":
+            try{library().deleted(true);}catch(Exception error){android.util.Log.w("OpenReflection","Cleanup deferred",error);}
+            return new Projects(getFilesDir()).list(!Boolean.TRUE.equals(m.arguments));
         case "projectThumb":return new Projects(getFilesDir()).thumbnail((String)m.arguments);
         case "saveProject":{
             if(source==null||val(m,"epoch")!=sourceEpoch)return false;
@@ -517,6 +637,8 @@ public class FlutterHome extends TransferHost {
             String id=m.argument("id");
             boolean added=!projects.file(id,".json").exists();
             projects.save(id,source,m.argument("state"),m.argument("thumb"));
+            editInfo=new org.json.JSONObject().put("project",id)
+                .put("edit",new org.json.JSONObject((String)m.argument("state")).getJSONObject("edit")).toString();
             if(added)pruneProjects(projects,id);
             return true;
         }
@@ -527,11 +649,17 @@ public class FlutterHome extends TransferHost {
             pruneProjects(projects,next);
             return true;
         }
-        case "removeProject":new Projects(getFilesDir()).delete((String)m.arguments);FileMemo.remove(getCacheDir(),(String)m.arguments);RenderDisk.clear(getCacheDir());return true;
+        case "removeProject":{
+            String token=library().trash("project",(String)m.arguments);
+            FileMemo.remove(getCacheDir(),(String)m.arguments);RenderDisk.clear(getCacheDir());
+            return token;
+        }
         case "openProject":{
             Projects projects=new Projects(getFilesDir());
             String id=(String)m.arguments;String data=projects.read(id);
-            replaceSource(projects.open(id));return data;
+            replaceSource(projects.open(id));
+            editInfo=new org.json.JSONObject().put("project",id).put("edit",new org.json.JSONObject(data).getJSONObject("edit")).toString();
+            return data;
         }
         case "manual":return manual(m);
         case "releaseScan":scanPixels=null;sampled=null;sampledPage=-1;return true;
@@ -605,6 +733,7 @@ public class FlutterHome extends TransferHost {
             opts.put("measurementCount",CalibrationPreferences.count(prefs()));
             opts.put("appearance",prefs().getString("appearance","Dark"));
             opts.put("defaultProfile",prefs().getString("defaultProfile",null));
+            opts.put("sentLimit",library().limit());
             opts.put("projectLimit",prefs().getInt("projectLimit",0));
             opts.put("constrained",refreshBudget());
             opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
@@ -674,25 +803,21 @@ public class FlutterHome extends TransferHost {
         }
         case "list":
             List<String> names=new ArrayList<>();
-            for(java.io.File f:Studio.list(dir((boolean)m.arguments)))names.add(f.getName());
+            for(java.io.File f:library().list((boolean)m.arguments))names.add(f.getName());
             return names;
         case "thumb":return savedThumbnail(Studio.read(item(m)));
-        case "saved":return showSaved(Studio.read(item(m)));
-        case "remove":return item(m).delete();
-        case "favoriteTransfer":{
-            String id=(String)m.arguments;
-            Studio.pin(dir(true),target(false));
-            if(!id.isEmpty()){
-                // Retention may have pruned older entries since the editor opened.
-                org.json.JSONObject tags=new org.json.JSONObject(prefs().getString("projectTags","{}"));
-                org.json.JSONObject fields=tags.optJSONObject(id);
-                if(fields==null)fields=new org.json.JSONObject();
-                tags.put(id,fields.put("star",true));
-                return prefs().edit().putString("projectTags",tags.toString()).commit();
-            }
-            return true;
+        case "saved":{
+            java.io.File f=item(m);
+            extraInfo=LibraryStore.read(LibraryStore.meta(f)).toString();
+            return showSaved(Studio.read(f));
         }
-        case "star":Studio.pin(dir(true),target((boolean)m.arguments));return true;
+        case "remove":return library().trash((boolean)m.argument("stars")?"favorite":"sent",m.argument("name"));
+        case "favoriteTransfer":
+            library().record(true,target(false),new org.json.JSONObject(editInfo).put("project",(String)m.arguments));return true;
+        case "star":{
+            boolean extra=(boolean)m.arguments;
+            library().record(true,target(extra),new org.json.JSONObject(extra?extraInfo:editInfo));return true;
+        }
         case "resume":return openBook(Uri.parse(prefs().getString("recentBook","")));
         case "closeBook":if(book!=null)book.close();book=null;return true;
         case "page":
@@ -750,6 +875,12 @@ public class FlutterHome extends TransferHost {
             code=728;outgoingLook=(String)m.arguments;
             i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
               .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE,"OpenReflection.orlook");break;
+        case "libraryExport":
+            exportRows=(List<Map<String,Object>>)m.arguments;
+            code=733;
+            boolean single=exportRows.size()==1;
+            i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType(single?"image/png":"application/zip").putExtra(Intent.EXTRA_TITLE,single?"OpenReflection.png":"OpenReflection.zip");break;
         case "batchZip":
             batchRecipe=m;code=731;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);break;
         case "photos":code=726;i.setType("image/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE,(boolean)m.arguments);break;
@@ -1008,7 +1139,12 @@ public class FlutterHome extends TransferHost {
             case "send":
                 if(otherDevice()){result.error("hardware","Share this image with another app",null);return;}
                 if(sending()){result.error("busy","Already sending",null);return;}
-                try{transmitting=target((boolean)call.arguments);}
+                try{
+                    boolean extra=(boolean)call.arguments;
+                    transmitting=target(extra);
+                    sendInfo=extra?extraInfo:editInfo;
+                    startedSend=android.os.SystemClock.elapsedRealtime();
+                }
                 catch(Exception err){result.error("preview",err.toString(),null);return;}
                 worker.execute(()->{
                     try{
@@ -1022,14 +1158,19 @@ public class FlutterHome extends TransferHost {
                 });break;
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
-            case "batchZip":case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
+            case "libraryExport":case "batchZip":case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
             default:submit(result,()->action(call));
         }
     }
     @Override protected void onActivityResult(int request,int code,Intent intent) {
         super.onActivityResult(request,code,intent);
-        if(request<721||request>732||picker==null)return;
+        if(request<721||request>733||picker==null)return;
         MethodChannel.Result result=picker;picker=null;
+        if(request==733){
+            final List<Map<String,Object>> rows=exportRows;exportRows=null;
+            if(code!=RESULT_OK||intent==null||intent.getData()==null||rows==null){result.success(null);return;}
+            submit(result,()->libraryExport(rows,intent.getData()));return;
+        }
         if(request==731||request==732){
             final MethodCall recipe=batchRecipe;
             final List<Uri> inputs=batchInputs;
@@ -1527,7 +1668,7 @@ public class FlutterHome extends TransferHost {
     }
     private void replaceSource(Bitmap next){
         revision++;displayEpoch++;optionEpoch++;optionWorker.cancelAll();sourceEpoch++;
-        source=next;approved=null;ready=-1;hasSourceTexture=false;
+        source=next;editInfo="{}";approved=null;ready=-1;hasSourceTexture=false;
         drafts.cancelAll();scores.clear();lastLook=null;approvedGeometry=null;analysis=null;
         // replaceSource runs on the final worker. The other two lanes may
         // still be finishing a cancelled request that owns the old arrays.

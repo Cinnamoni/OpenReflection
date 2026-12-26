@@ -508,13 +508,14 @@ const _otherSentEmpty='Shared images are not added to Sent. Save a prepared phot
 /// Saved-photo shelf loads only when selected. The complete collection remains
 /// available through View all, with the same review and send workflow.
 class _HomeSavedPhotos extends StatefulWidget {
+  final ValueChanged<String> onSelect;
   final bool stars,enabled,otherDevice;
   final double tileWidth;
   final ValueChanged<String> onPhoto;
   final _HomeShelfBookmark bookmark;
   final _HomeSavedCache cache;
   final int revision;
-  const _HomeSavedPhotos({super.key,required this.stars,required this.otherDevice,required this.tileWidth,required this.enabled,
+  const _HomeSavedPhotos({required this.onSelect,super.key,required this.stars,required this.otherDevice,required this.tileWidth,required this.enabled,
     required this.onPhoto,required this.bookmark,required this.cache,required this.revision});
   @override State<_HomeSavedPhotos> createState()=>_HomeSavedPhotosState();
 }
@@ -551,6 +552,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
               enabled:widget.enabled,explicitChildNodes:true,
               onTap:widget.enabled?()=>widget.onPhoto(name):null,
               child:InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
+                onLongPress:widget.enabled?()=>widget.onSelect(name):null,
                 excludeFromSemantics:true,
                 child:_SavedPhotoPreview(thumbnail:widget.cache.thumbnail(name),decodeWidth:decodeWidth,initialBytes:widget.cache.ready[name],
                   retryKey:ValueKey('home-retry-thumbnail-$name'),

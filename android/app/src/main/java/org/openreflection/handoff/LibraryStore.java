@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.openreflection.handoff;
+
+import android.content.SharedPreferences;
+import android.util.AtomicFile;
+import org.json.*;
+import java.io.*;
+import java.nio.file.Files;
+import java.util.*;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/** Called on the studio worker. Legacy e13 and project paths stay readable.
+ * Each delivery is a separate directory entry. Hard links share the immutable
+ * packed pixels, so deleting one record cannot invalidate another. */
+final class LibraryStore {
+    private final File root,bin;
+    private final Projects projects;
+    private final SharedPreferences prefs;
+    LibraryStore(File root,SharedPreferences prefs){
+        this.root=root;this.prefs=prefs;projects=new Projects(root);
+        bin=new File(root,"recently-deleted");
+    }
+    private File folder(boolean star){return new File(root,star?"favourites":"sent");}
+    File image(boolean star,String name){
+        if(!name.matches("[a-f0-9-]+[.]e13"))throw new IllegalArgumentException();
+        return new File(folder(star),name);
+    }
+    static File meta(File f){return new File(f+".meta");}
+    static JSONObject read(File f)throws Exception{
+        if(!f.exists()&&!new File(f+".bak").exists())return new JSONObject();
+        return new JSONObject(new String(new AtomicFile(f).readFully(),UTF_8));
+    }
+    static void write(File f,JSONObject data)throws Exception{
+        AtomicFile file=new AtomicFile(f);
+        FileOutputStream out=file.startWrite();
+        try{out.write(data.toString().getBytes(UTF_8));file.finishWrite(out);}
+        catch(Exception e){file.failWrite(out);throw e;}
+    }
+    JSONObject tags()throws Exception{return new JSONObject(prefs.getString("projectTags","{}"));}
+    void tags(JSONObject all)throws Exception{
+        if(!prefs.edit().putString("projectTags",all.toString()).commit())throw new IOException("Project metadata");
+    }
+    void mark(String id,boolean keep)throws Exception{
+        if(id.isEmpty()||!projects.file(id,".json").exists())return;
+        JSONObject all=tags(),fields=all.optJSONObject(id);
+        if(fields==null)fields=new JSONObject();
+        if(keep)fields.put("star",true);else fields.remove("star");
+        all.put(id,fields);tags(all);
+    }
+    File[] list(boolean stars){
+        File[] files=Studio.list(folder(stars));
+        if(stars){
+            Map<File,Long> dates=new HashMap<>();
+            for(File f:files)dates.put(f,added(f));
+            Arrays.sort(files,(a,b)->Long.compare(dates.get(b),dates.get(a)));
+        }
+        return files;
+    }
+    private long added(File f){return meta(f).exists()?meta(f).lastModified():f.lastModified();}
+    private static String hash(byte[] raw)throws Exception{
+        StringBuilder id=new StringBuilder();
+        for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest(raw))
+            id.append(Integer.toHexString((b&255)+256).substring(1));
+        return id.toString();
+    }
+    private File match(String key,byte[] raw)throws Exception{
+        File favorite=image(true,key+".e13");
+        if(favorite.exists()&&Arrays.equals(Studio.read(favorite),raw))return favorite;
+        for(File f:list(false)){
+            if(meta(f).exists()&&!key.equals(read(meta(f)).optString("hash")))continue;
+            try{if(Arrays.equals(Studio.read(f),raw))return f;}
+            catch(IOException damaged){/* keep unreadable history independent */}
+        }
+        return null;
+    }
+    int limit(){return prefs.getInt("sentLimit",24);}
+    void record(boolean star,byte[] raw,JSONObject details)throws Exception{
+        String key=hash(raw);
+        long now=System.currentTimeMillis();
+        File dest=image(star,(star?key:now+"-"+UUID.randomUUID())+".e13");
+        JSONObject info=new JSONObject(details.toString()).put("hash",key).put("date",now);
+        if(!dest.exists()){
+            folder(star).mkdirs();
+            File existing=match(key,raw);
+            if(existing!=null)RecoveryFiles.linkOrCopy(existing,dest);
+            if(!dest.exists())Studio.write(folder(star),raw,dest);
+            write(meta(dest),info);
+        }else{
+            JSONObject old=read(meta(dest));
+            if(!old.has("project")&&info.has("project"))write(meta(dest),info);
+        }
+        if(star)mark(info.optString("project"),true);
+        else if(limit()>0){
+            int kept=1;
+            for(File f:list(false))if(!f.equals(dest)&&kept++>=limit())trash("sent",f.getName());
+        }
+    }
+    private File[] parts(String kind,String id){
+        if(kind.equals("project"))return new File[]{projects.file(id,".png"),projects.file(id,".thumb"),projects.file(id,".json")};
+        if(!kind.equals("favorite")&&!kind.equals("sent"))throw new IllegalArgumentException();
+        File f=image(kind.equals("favorite"),id);
+        return new File[]{meta(f),f};
+    }
+    private File entry(String key){
+        if(!key.matches("[a-f0-9-]{36}"))throw new IllegalArgumentException();
+        return new File(bin,key);
+    }
+    // Stage every part before removing anything. The manifest commits the
+    // recovery copy. Interrupted copies never replace an active file.
+    String trash(String kind,String id)throws Exception{
+        File[] files=parts(kind,id);
+        if(!files[files.length-1].isFile())throw new FileNotFoundException();
+        JSONObject rec=new JSONObject().put("kind",kind).put("id",id).put("date",System.currentTimeMillis());
+        if(kind.equals("project"))rec.put("tags",tags().optJSONObject(id));
+        File dst=entry(UUID.randomUUID().toString());
+        if(!dst.mkdirs())throw new IOException();
+        try{
+            RecoveryFiles.stage(files,dst);
+            write(new File(dst,"manifest"),rec);
+        }catch(Exception e){erase(dst);throw e;}
+        for(int i=files.length-1;i>=0;i--)Files.deleteIfExists(files[i].toPath());
+        if(kind.equals("project")){
+            JSONObject all=tags();all.remove(id);tags(all);
+        }else if(kind.equals("favorite")){
+            String project=read(new File(dst,id+".meta")).optString("project");
+            if(!project.isEmpty()){
+                boolean keep=false;
+                for(File f:list(true))if(project.equals(read(meta(f)).optString("project"))){keep=true;break;}
+                if(!keep)mark(project,false);
+            }
+        }
+        return dst.getName();
+    }
+    private void erase(File dir)throws IOException{
+        File[] parts=dir.listFiles();
+        if(parts!=null)for(File f:parts)Files.deleteIfExists(f.toPath());
+        Files.deleteIfExists(dir.toPath());
+    }
+    void restore(String token,boolean purge)throws Exception{
+        File dir=entry(token);
+        if(purge){erase(dir);return;}
+        JSONObject rec=read(new File(dir,"manifest"));
+        String kind=rec.getString("kind"),id=rec.getString("id");
+        File[] files=parts(kind,id);
+        RecoveryFiles.restore(files,dir);
+        if(kind.equals("project")){
+            JSONObject all=tags();all.put(id,rec.optJSONObject("tags"));tags(all);
+        }else if(kind.equals("favorite"))mark(read(meta(files[1])).optString("project"),true);
+        erase(dir);
+    }
+    JSONArray deleted(boolean clean)throws Exception{
+        JSONArray out=new JSONArray();
+        File[] dirs=bin.listFiles();
+        if(dirs!=null)for(File d:dirs){
+            File file=new File(d,"manifest");
+            if(!file.exists())continue;
+            JSONObject r=read(file);
+            if(clean&&System.currentTimeMillis()-r.getLong("date")>=7L*86400000){erase(d);continue;}
+            out.put(r.put("token",d.getName()).put("size",size(d)));
+        }
+        return out;
+    }
+    static long size(File dir){
+        if(!dir.isDirectory())return dir.length();
+        long bytes=0;File[] children=dir.listFiles();
+        if(children!=null)for(File f:children)bytes+=size(f);
+        return bytes;
+    }
+    String index()throws Exception{
+        JSONObject result=new JSONObject().put("tags",tags()).put("trash",deleted(true)).put("limit",limit());
+        JSONArray rows=new JSONArray();
+        for(boolean star:new boolean[]{true,false})for(File f:list(star)){
+            JSONObject info=read(meta(f));
+            if(!info.has("hash")){
+                // Lazy index only. Never rename, prune or rewrite legacy images.
+                try{
+                    info.put("hash",hash(Studio.read(f))).put("date",f.lastModified());
+                    write(meta(f),info);meta(f).setLastModified(f.lastModified());
+                }catch(IOException bad){info.put("date",f.lastModified());}
+            }
+            rows.put(info.put("kind",star?"favorite":"sent").put("id",f.getName()).put("size",f.length()));
+        }
+        return result.put("photos",rows).toString();
+    }
+}

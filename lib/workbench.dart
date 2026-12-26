@@ -219,7 +219,7 @@ extension _Workbench on _StudioState {
     try{
       if(action=='delete'){
         final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-        title:Text(tr('Delete project?')),content:Text(tr('The photo in your gallery stays unchanged.')),
+        title:Text(tr('Delete project?')),content:Text(tr(tags[id]?['star']==true?'This includes favourite projects. Saved images remain available.':'The photo in your gallery stays unchanged.')),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]));
         if(ok!=true||!mounted)return;
@@ -230,10 +230,15 @@ extension _Workbench on _StudioState {
       }
       if(action=='star'){
         await _saveProjectField(tags,id,'star',tags[id]?['star']==true?null:true);
+        if(mounted)setState(()=>savedShelfVersion++);
         return;
       }
       if(action=='delete'){
-        if(await bridge.invokeMethod<bool>('removeProject',id)!=true)throw StateError('Project not removed');
+        final removed=await bridge.invokeMethod<Object>('removeProject',id);
+        if(removed!=true&&removed is! String)throw StateError('Project not removed');
+        if(removed is String&&mounted)_undoLibraryRemoval(context,[removed],()async{
+          await load();if(mounted)await refreshProjects();
+        });
         if(!mounted)return;
         setState((){projects.removeWhere((row)=>row[0]==id);tags.remove(id);});
         try{
@@ -350,9 +355,11 @@ extension _Workbench on _StudioState {
     if(picking||busy)return;
     setState(()=>picking=true);
     try{
+      final revision=savedShelfVersion;
       final bytes=await _readSavedPhoto(context,{'name':name,'stars':stars});
       if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo',
         onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
+      if(mounted&&revision!=savedShelfVersion)await load();
     }catch(e){if(mounted)error(e);}
     // Returning without starring/sending preserves both the shelf and its
     // cached previews, even after a failed read or a cancelled retry.
@@ -378,6 +385,8 @@ extension _Workbench on _StudioState {
     Future<void> manage()async{
       final id=await openPage<String>(context,_ProjectsPage(projects,tags,projectPreviews));
       if(!mounted)return;
+      setState(()=>savedShelfVersion++);
+      if(id=='library'){await libraryManager();return;}
       if(id!=null){
         // Manage already holds the selected ID. Re-indexing every saved
         // project here delays the editor and disables Home unnecessarily.
@@ -408,7 +417,11 @@ extension _Workbench on _StudioState {
         ],
     ];
     final heading=Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
-      Text(tr('Library'),style:theme.textTheme.titleLarge),
+      Tooltip(message:tr('Manage library'),child:InkWell(
+        onTap:enabled?()=>libraryManager():null,
+        child:Row(mainAxisSize:MainAxisSize.min,children:[
+          Flexible(child:Text(tr('Library'),style:theme.textTheme.titleLarge)),
+          const Icon(Icons.chevron_right,size:20)]))),
       if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
         key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
       if(homeShelf==2&&hardware=='other')Text(tr(_otherSentOnly),
@@ -418,12 +431,21 @@ extension _Workbench on _StudioState {
       projects.isEmpty?null:TextButton(onPressed:projectEnabled?manage:null,child:Text(tr('Manage'))):
       TextButton(onPressed:enabled?()async{
         final cache=homeSavedCaches[homeShelf-1],revision=savedShelfVersion;
+        String? selection;
+        bool launch=false;
         await openPage<void>(context,LibraryGrid(homeShelf==1,otherDevice:hardware=='other',
+          manage:(name){
+            launch=true;
+            if(name!=null)selection=homeShelf==1?'favorite/$name':'sent/$name';
+            Navigator.pop(context);
+          },
           warmPreviews:()=>cache.warmPreviews(revision),
           onListLoaded:(files){
             if(mounted&&savedShelfVersion==revision&&cache.reconcile(revision,files))setState((){});
           },
           onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
+        if(mounted&&launch){await libraryManager(select:selection);}
+        else if(mounted&&revision!=savedShelfVersion){await load();}
       }:null,child:Text(tr('View all')));
     final library=<Widget>[
       if(libraryWidth<300||MediaQuery.textScalerOf(context).scale(16)>20.8)
@@ -440,6 +462,7 @@ extension _Workbench on _StudioState {
           _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion-${homeSavedCaches[homeShelf-1].indexVersion}'),
             stars:homeShelf==1,otherDevice:hardware=='other',tileWidth:tileWidth,enabled:enabled,bookmark:homeBookmarks[homeShelf],
             cache:homeSavedCaches[homeShelf-1],revision:savedShelfVersion,
+            onSelect:(name)=>libraryManager(select:homeShelf==1?'favorite/$name':'sent/$name'),
             onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))
         else...[
           if(projectsFailed)_HomeLibraryMessage(
@@ -473,7 +496,7 @@ extension _Workbench on _StudioState {
                 child:Stack(fit:StackFit.expand,children:[
                   Semantics(key:ValueKey('home-open-project-${row[0]}'),
                     label:_projectArtworkLabel(name,starred),button:true,enabled:projectEnabled,explicitChildNodes:true,onTap:open,
-                    child:InkWell(onTap:open,excludeFromSemantics:true,
+                    child:InkWell(onTap:open,onLongPress:projectEnabled?()=>libraryManager(select:'project/${row[0]}'):null,excludeFromSemantics:true,
                       child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.image(row,decodeWidth,enabled:projectEnabled),starred)))),
                   Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
                     child:PopupMenuButton<String>(tooltip:tr('Project options'),enabled:projectEnabled,
