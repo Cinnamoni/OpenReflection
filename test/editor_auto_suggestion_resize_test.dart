@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+
+void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(()async{await app.loadLanguagePacks();});
+  for(final reduced in [false,true]){
+    testWidgets('Auto suggestions retain inspected artwork when resizing (reduced=$reduced)',(tester)async{
+      tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;
+      tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+      final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAF0lEQVR4nGMMKF/MwMDAwMDAxAAD2FgANjEBci055h0AAAAASUVORK5CYII=');
+      final original=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAF0lEQVR4nGN8HyDEwMDAwMDAxAAD2FgAM6sBWS/iMJoAAAAASUVORK5CYII=');
+      int smartCalls=0,scoreCalls=0,renders=0;
+      Map last={};
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        switch(call.method){
+          case 'catalog':return {'Profile':['Default','Anime','Manga','Standard','People','Nature',
+            for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'],
+            'defaultColor':0,'Color':['Off','Skipper','Cel Colour'],
+            'Dither':['Profile default','Atkinson','Adaptive','Adaptive ordered','',
+              'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
+              'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients','Silk'],
+            'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+            'autoIdentity':'palette-a','derivativeBaseIdentity':'base-a','projectTags':'{}','languageCode':'en'};
+          case 'settings':return {'presets':'{}','hardware':'skipper','learnAuto':false};
+          case 'projects':case 'list':return [];
+          case 'pick':return true;
+          case 'source':return [77,800,1000,1];
+          case 'snapshot':return png;
+          case 'optionPreview':return call.arguments['originalCrop']==true?original:png;
+          case 'inkProof':
+            if(call.arguments['proofSlot']!=null)return {'texture':call.arguments['proofSlot']=='a'?91:92};
+            return png;
+          case 'draft':return {'texture':300};
+          case 'render':renders++;last=Map.of(call.arguments as Map);return {'texture':1200,'thumb':png};
+          case 'saveProject':return true;
+          case 'smartImage':
+            smartCalls++;return [for(final title in ['Contours','Softer tones','Crisper detail'])
+              {'title':title,'profile':'Anime','color':'Skipper','Brightness':title=='Contours'?8:4}];
+          case 'scorePreviewBatch':return null;
+          case 'scorePreview':
+            final m=call.arguments as Map;
+            if(m['autoMetrics']!=true)return 65.0;
+            scoreCalls++;
+            if(m['autoNative']==true)return <num>[0,0,0,0,80];
+            final best=m['Profile']==1&&m['Brightness']==8;
+            const detail=.5;
+            return <num>[best?98:60,.5,100,detail,detail,detail,detail,detail,detail];
+        }
+        return null;
+      });
+      addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+      app.main();await tester.pumpAndSettle();
+      Future<void> tap(Finder f)async{
+        if(f.hitTestable().evaluate().isEmpty)await tester.ensureVisible(f.last);
+        await tester.pumpAndSettle();expect(f.hitTestable(),findsWidgets);
+        await tester.tap(f.hitTestable().last);await tester.pumpAndSettle();
+      }
+      await tap(find.text('Choose photo'));
+      final auto=find.widgetWithText(TextButton,'Auto');
+      await tap(auto);await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
+      expect(find.text('Auto suggestions'),findsOneWidget);
+      final viewer=find.byType(InteractiveViewer);
+      expect(viewer,findsOneWidget);
+      await tester.ensureVisible(viewer);await tester.pumpAndSettle();
+      final image=find.descendant(of:viewer,matching:find.byType(Image)).first;
+      Rect viewport()=>tester.getRect(viewer);
+      Rect pixels()=>tester.getRect(image);
+      double zoom()=>pixels().width/viewport().width;
+      Offset region(){
+        final bounds=pixels(),centre=viewport().center;
+        return Offset((centre.dx-bounds.left)/bounds.width,(centre.dy-bounds.top)/bounds.height);
+      }
+      final centre=viewport().center-const Offset(20,0);
+      final first=await tester.startGesture(centre-const Offset(20,0),pointer:1);
+      final second=await tester.startGesture(centre+const Offset(20,0),pointer:2);
+      await tester.pump();
+      await first.moveTo(centre-const Offset(70,0));await second.moveTo(centre+const Offset(70,0));
+      await tester.pump(const Duration(milliseconds:60));
+      await first.up();await second.up();await tester.pumpAndSettle();
+      final scale=zoom(),inspected=region();
+      expect(scale,greaterThan(1.4));expect(inspected.dx,lessThan(.49));
+      final before=Map.of(last),beforeRenders=renders,scored=scoreCalls,smart=smartCalls;
+      tester.view.physicalSize=const Size(640,360);await tester.pumpAndSettle();
+      expect(zoom(),closeTo(scale,.001));
+      expect(region().dx,closeTo(inspected.dx,.01),reason:'The same area of the Auto result must stay under the viewport center');
+      expect(region().dy,closeTo(inspected.dy,.01));
+      tester.view.physicalSize=const Size(390,844);await tester.pumpAndSettle();
+      expect(region().dx,closeTo(inspected.dx,.01));expect(region().dy,closeTo(inspected.dy,.01));
+      final hold=find.text('Hold to compare');
+      await tester.ensureVisible(hold);await tester.pumpAndSettle();
+      final finger=await tester.startGesture(tester.getCenter(hold));await tester.pumpAndSettle();
+      expect(zoom(),closeTo(scale,.001));expect(region().dx,closeTo(inspected.dx,.01));
+      await finger.up();await tester.pumpAndSettle();
+      expect(region().dx,closeTo(inspected.dx,.01));
+      await tap(find.byTooltip('Reset zoom'));
+      expect(zoom(),closeTo(1,.001));
+      // The layout key still supports source-relative inspection targets.
+      await tap(find.text('Previous edit ▾'));await tap(find.text('Original'));
+      await tap(find.byTooltip('Inspect changes'));
+      for(int i=0;i<10&&find.text('#1').evaluate().isEmpty;i++){
+        await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:25)));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('#1'),findsOneWidget);
+      expect(zoom(),closeTo(3,.001));
+      final target=region();
+      tester.view.physicalSize=const Size(640,360);await tester.pumpAndSettle();
+      expect(region().dx,closeTo(target.dx,.01));expect(region().dy,closeTo(target.dy,.01));
+      tester.view.physicalSize=const Size(390,844);await tester.pumpAndSettle();
+      expect(region().dx,closeTo(target.dx,.01));expect(region().dy,closeTo(target.dy,.01));
+      expect(last,before);expect(renders,beforeRenders);expect(scoreCalls,scored);expect(smartCalls,smart);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+}
