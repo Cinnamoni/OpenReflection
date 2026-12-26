@@ -220,6 +220,8 @@ class Look {
       return IdealVioletCoverage.select(pixels,p->renderColor(p,panels,paper,false));
      if(IdealDaylightCoverage.accepts(stats))
       return IdealDaylightCoverage.select(pixels,p->renderColor(p,panels,paper,false));
+     if(IdealNightFloor.accepts(stats))
+      return IdealNightFloor.select(pixels,p->renderColor(p,panels,paper,false));
     }
    }
    return renderColor(pixels,panels,paper,false);
