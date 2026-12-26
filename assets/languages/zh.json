@@ -3,6 +3,7 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "With Advanced adjustments enabled and an eligible Regional Diffusion colour image, open Tools › Shadow inspection. Blue marks shadow fallback, yellow marks areas just above the cutoff and green marks normal processing. Mark black/white endpoints adds red for those endpoints. The overlay is temporary and is not sent to the frame.": "启用高级调整，并使用适用区域扩散的彩色图像时，打开工具 › 阴影检查。蓝色表示阴影回退，黄色表示略高于阈值的区域，绿色表示正常处理。“标记黑白端点”会用红色标出这些端点。叠加层是临时的，不会发送到相框。",
     "Selective offers Brush, Linear and Radial tools. Brush paints a soft region; with Linear or Radial, drag from full effect toward zero. Switching tools clears the current mask. Choose brightness, contrast or saturation; radius and feather control brush size and transition softness where available.": "局部调整提供画笔、线性和径向工具。画笔涂抹柔和的区域；使用线性或径向工具时，从效果最强的位置拖向效果为零的位置。切换工具会清除当前蒙版。选择亮度、对比度或饱和度；可用时，半径和羽化控制画笔大小和过渡柔和程度。",
     "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.": "使用“布局”选择模板。在“照片”中，点击预览中的照片，拖动调整位置，双指缩放。“间距”控制边距、间隔和圆角；“纸张”可更改背景。如果控件无法全部显示，请左右滑动。",
     "Enter a precise value": "输入精确数值",

@@ -593,6 +593,90 @@ class _HelpArt extends CustomPainter{
           c.restore();c.drawRRect(rounded(r,2),line(colors.outlineVariant,1));
         }
         break;
+      case 'lab-four':case 'lab-sheet':
+        // Lab compares four recipes of the same image, not a photo gallery.
+        // A physical test sheet contains the four matching cropped areas
+        // without the interactive badges or selection border.
+        plate(c,bounds);
+        final sheet=kind=='lab-sheet';
+        final r=Rect.fromLTWH(bounds.left+12,bounds.top+8,bounds.width-24,bounds.height-37);
+        final gap=sheet?0.0:3.0,w=(r.width-gap)/2,h=(r.height-gap)/2;
+        if(sheet)c.drawRRect(rounded(r.inflate(3),4),fill(colors.onSurface));
+        for(int i=0;i<4;i++){
+          final cell=Rect.fromLTWH(r.left+(i%2)*(w+gap),r.top+(i~/2)*(h+gap),w,h);
+          if(sheet){
+            c.save();c.clipRect(cell);art(c,Rect.fromCenter(center:cell.center,
+              width:cell.width*2,height:cell.height*2),variant:i);c.restore();
+          }else{
+            art(c,cell,variant:i);
+            c.drawRRect(rounded(cell,2),line(i==1?colors.primary:colors.outlineVariant,i==1?2:1));
+            final badge=cell.topLeft+const Offset(9,9);
+            c.drawCircle(badge,7,fill(i==1?colors.primaryContainer:Colors.black87));
+            c.save();c.translate(badge.dx,badge.dy);
+            final pen=line(i==1?colors.onPrimaryContainer:Colors.white,1.3);
+            switch(i){
+              case 0:
+                c.drawPath(Path()..moveTo(-3,3.5)..lineTo(0,-3.5)..lineTo(3,3.5),pen);
+                c.drawLine(const Offset(-2,1),const Offset(2,1),pen);break;
+              case 1:
+                c.drawPath(Path()..moveTo(-3,3.5)..lineTo(-3,-3.5)..lineTo(0,-3.5)
+                  ..quadraticBezierTo(4,-3.5,3,-1)..quadraticBezierTo(2,0,0,0)
+                  ..lineTo(-3,0)..moveTo(0,0)..quadraticBezierTo(5,0,3,2.5)
+                  ..quadraticBezierTo(2,3.5,0,3.5)..lineTo(-3,3.5),pen);break;
+              case 2:
+                c.drawPath(Path()..moveTo(3,-2.5)..quadraticBezierTo(-3,-5,-3,0)
+                  ..quadraticBezierTo(-3,5,3,2.5),pen);break;
+              case 3:
+                c.drawPath(Path()..moveTo(-3,-3.5)..lineTo(-3,3.5)..lineTo(-1,3.5)
+                  ..quadraticBezierTo(5,3.5,5,0)..quadraticBezierTo(5,-3.5,-1,-3.5)
+                  ..close(),pen);break;
+            }
+            c.restore();
+          }
+        }
+        final y=r.bottom+14;
+        if(sheet){
+          // A small frame stand distinguishes the physical test from
+          // the interactive comparison screen.
+          c.drawLine(Offset(r.center.dx-18,y),Offset(r.center.dx+18,y),line(colors.outline,3));
+          c.drawLine(Offset(r.center.dx,y-7),Offset(r.center.dx,y),line(colors.outline,3));
+        }else{
+          for(int i=0;i<3;i++){
+            final chip=Rect.fromLTWH(r.left+i*r.width/3+2,y-6,r.width/3-4,14);
+            c.drawRRect(rounded(chip,3),fill(colors.surface));
+            c.drawLine(Offset(chip.left+5,chip.center.dy),Offset(chip.right-7,chip.center.dy),
+              line(colors.outline,1.4));
+            c.drawCircle(Offset(chip.right-7,chip.center.dy),2,fill(colors.primary));
+          }
+        }
+        break;
+      case 'lab-shadow':
+        // Use the actual diagnostic legend colours with a synthetic
+        // artwork. Illustrate local regions, not a predicted physical output.
+        plate(c,bounds);
+        final r=Rect.fromLTWH(bounds.left+15,bounds.top+8,bounds.width-30,bounds.height-46);
+        frame(c,r,variant:3);
+        const blue=Color(0xff3286ff),yellow=Color(0xffffce36),green=Color(0xff35c979),red=Color(0xffef4444);
+        c.save();c.clipRRect(rounded(r,2));
+        c.drawRect(r,fill(green.withOpacity(.58)));
+        final upper=Path()..moveTo(r.left,r.top+r.height*.66)
+          ..lineTo(r.left+r.width*.35,r.top+r.height*.47)..lineTo(r.left+r.width*.63,r.top+r.height*.73)
+          ..lineTo(r.right,r.top+r.height*.55)..lineTo(r.right,r.bottom)
+          ..lineTo(r.left,r.bottom)..close();
+        c.drawPath(upper,fill(blue.withOpacity(.80)));
+        c.drawPath(Path()..moveTo(r.left,r.top+r.height*.66)
+          ..lineTo(r.left+r.width*.35,r.top+r.height*.47)..lineTo(r.left+r.width*.63,r.top+r.height*.73)
+          ..lineTo(r.right,r.top+r.height*.55),line(yellow.withOpacity(.9),5));
+        c.restore();
+        final barY=r.bottom+11;
+        c.drawLine(Offset(r.left,barY),Offset(r.right,barY),line(colors.outline,2));
+        c.drawCircle(Offset(r.left+r.width*.38,barY),4,fill(colors.primary));
+        for(final (i,ink) in [blue,yellow,green,red].indexed){
+          final pos=Offset(r.left+(i+.5)*r.width/4,bounds.bottom-9);
+          c.drawCircle(pos,5,fill(ink));
+          if(i==3)c.drawCircle(pos,7,line(colors.outline,1));
+        }
+        break;
       case 'gallery':case 'collage':
         gallery(c,bounds,collage:kind=='collage');break;
       case 'solid':case 'ordered':case 'diffused':dots(c,bounds);break;

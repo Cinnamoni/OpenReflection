@@ -3,6 +3,7 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "With Advanced adjustments enabled and an eligible Regional Diffusion colour image, open Tools › Shadow inspection. Blue marks shadow fallback, yellow marks areas just above the cutoff and green marks normal processing. Mark black/white endpoints adds red for those endpoints. The overlay is temporary and is not sent to the frame.": "高度な調整を有効にし、Regional Diffusionに対応するカラー画像で、ツール › シャドウの確認を開きます。青はシャドウのフォールバック、黄は閾値のすぐ上、緑は通常処理を示します。黒・白の端点をマークすると端点が赤く表示されます。オーバーレイは一時的で、フレームには送信されません。",
     "Selective offers Brush, Linear and Radial tools. Brush paints a soft region; with Linear or Radial, drag from full effect toward zero. Switching tools clears the current mask. Choose brightness, contrast or saturation; radius and feather control brush size and transition softness where available.": "部分調整にはブラシ、直線、円形があります。ブラシで柔らかい領域を描きます。直線または円形では、効果が最大の位置からゼロになる位置へドラッグします。ツールを切り替えると現在のマスクが消去されます。明るさ、コントラスト、彩度を選び、利用できる場合は半径とぼかしでブラシの大きさと境界の滑らかさを調整します。",
     "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.": "レイアウトでテンプレートを選びます。写真ではプレビュー上の画像を選び、ドラッグで位置を調整し、ピンチで拡大縮小します。間隔で余白、すき間、角を調整し、用紙で背景を変更します。操作項目が収まらない場合は横にスワイプしてください。",
     "Enter a precise value": "正確な値を入力",

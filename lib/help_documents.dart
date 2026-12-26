@@ -159,13 +159,13 @@ const _helpGroups=<_HelpGroup>[
       ],_HelpText("Local changes can make a face or shadow easier to see without lifting the whole picture. Keep the effect subtle."),warning:false),
     _HelpGuide("lab",_HelpText("Lab, test sheets and diagnostics"),
       _HelpText("Compare render settings and learn from a real frame test."),Icons.grid_view_outlined,[
-        _HelpPanel(_HelpText("Four-way Lab"),Icons.grid_view_outlined,"gallery"),
-        _HelpPanel(_HelpText("Test sheet"),Icons.grid_on,"collage"),
-        _HelpPanel(_HelpText("Inspect dots"),Icons.zoom_in_outlined,"diffused"),
+        _HelpPanel(_HelpText("Four-way Lab"),Icons.grid_view_outlined,"lab-four"),
+        _HelpPanel(_HelpText("Test sheet"),Icons.grid_on,"lab-sheet"),
+        _HelpPanel(_HelpText("Shadow inspection"),Icons.zoom_in_outlined,"lab-shadow"),
       ],[
         _HelpStep(_HelpText("Compare four options"),_HelpText("In Pro Edit, Tools › Lab opens panels A, B, C and D. Tap a panel to select it, then change its profile, colour or dithering. Pinch or double-tap to inspect all panels together. Use A/B/C/D applies the selected configuration.")),
         _HelpStep(_HelpText("Send a physical comparison"),_HelpText("Lab › Test sheet prepares a four-way comparison to send. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo. Look at the physical frame under normal lighting, then choose what works best.")),
-        _HelpStep(_HelpText("Inspect difficult regions"),_HelpText("With Advanced adjustments enabled and an eligible Regional Diffusion colour image, Tools › Shadow inspection highlights regions using the shadow fallback, near-threshold areas and normal processing. It is a temporary diagnostic overlay, not coloured pixels sent to the frame.")),
+        _HelpStep(_HelpText("Inspect difficult regions"),_HelpText("With Advanced adjustments enabled and an eligible Regional Diffusion colour image, open Tools › Shadow inspection. Blue marks shadow fallback, yellow marks areas just above the cutoff and green marks normal processing. Mark black/white endpoints adds red for those endpoints. The overlay is temporary and is not sent to the frame.")),
         _HelpStep(_HelpText("Use reports as clues"),_HelpText("Pro Edit with Advanced adjustments can show rendering diagnostics, including estimated colour error, pigment use and timing. These are technical indicators, not physical measurements or a verdict on artwork.")),
       ],_HelpText("Test sheets intentionally show comparisons side by side. Wait for the frame to refresh before judging."),warning:false),
   ]),
