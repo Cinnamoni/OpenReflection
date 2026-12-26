@@ -146,10 +146,10 @@ class _HelpStepRow extends StatelessWidget{
 
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
-  'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1], 'transfer':[1,2,3,4],
+  'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1], 'transfer':[1,2,3,4,5],
   'auto':[0,1,4], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,2,3], 'pro':[0,1,3], 'patterns':[0,1,3],
-  'local':[1,2], 'lab':[0,1,2], 'projects':[0,1,3], 'saved':[0,0,1,5],
+  'local':[1,2], 'lab':[0,1,2], 'projects':[0,1,3,5,6,4], 'saved':[0,0,1,5],
   'looks':[0,0,1], 'collage':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2],
   'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1],
   'frameprefs':[0,1,2], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
@@ -675,6 +675,104 @@ class _HelpArt extends CustomPainter{
           final pos=Offset(r.left+(i+.5)*r.width/4,bounds.bottom-9);
           c.drawCircle(pos,5,fill(ink));
           if(i==3)c.drawCircle(pos,7,line(colors.outline,1));
+        }
+        break;
+      case 'library-unified':
+      case 'library-actions':
+      case 'library-recovery':
+      case 'transfer-keep':
+        // Illustrate the actual library heading/tab controls, multi-item
+        // action sheet, recovery, and the accepted-transfer keep actions.
+        plate(c,bounds);
+        final r=bounds.deflate(8);
+        void stripe(double y,double left,double right,{Color? ink}){
+          c.drawLine(Offset(left,y),Offset(right,y),line(ink??colors.outline,2));
+        }
+        void tile(Rect t,int i,{bool selected=false}){
+          art(c,t,variant:i%4);
+          c.drawRRect(rounded(t),line(selected?colors.primary:colors.outlineVariant,selected?2:1));
+          if(selected){
+            c.drawCircle(t.center,9,fill(colors.primary));
+            c.drawPath(Path()..moveTo(t.center.dx-4,t.center.dy)..lineTo(t.center.dx-1,t.center.dy+3)
+              ..lineTo(t.center.dx+4,t.center.dy-4),line(colors.onPrimary,1.8));
+          }
+        }
+        void heart(Offset o){
+          c.drawPath(Path()..moveTo(o.dx,o.dy+7)..cubicTo(o.dx-15,o.dy-5,o.dx-6,o.dy-12,o.dx,o.dy-5)
+            ..cubicTo(o.dx+6,o.dy-12,o.dx+15,o.dy-5,o.dx,o.dy+7)..close(),fill(colors.primary));
+        }
+        void bookmark(Offset o){
+          c.drawPath(Path()..moveTo(o.dx-7,o.dy-9)..lineTo(o.dx+7,o.dy-9)
+            ..lineTo(o.dx+7,o.dy+9)..lineTo(o.dx,o.dy+4)..lineTo(o.dx-7,o.dy+9)..close(),line(colors.primary,2));
+        }
+        void trash(Offset o){
+          c.drawRRect(rounded(Rect.fromCenter(center:o+const Offset(0,3),width:12,height:13),2),line(colors.onSurface,1.5));
+          stripe(o.dy-5,o.dx-8,o.dx+8,ink:colors.onSurface);
+          stripe(o.dy-8,o.dx-3,o.dx+3,ink:colors.onSurface);
+        }
+        if(kind=='library-unified'){
+          stripe(r.top+6,r.left+6,r.left+54,ink:colors.primary);
+          c.drawPath(Path()..moveTo(r.left+61,r.top+2)..lineTo(r.left+66,r.top+6)
+            ..lineTo(r.left+61,r.top+10),line(colors.primary,1.6));
+          trash(Offset(r.right-11,r.top+6));
+          final tabs=Rect.fromLTWH(r.left,r.top+17,r.width,19);
+          c.drawRRect(rounded(tabs,8),fill(colors.surface));
+          c.drawRRect(rounded(Rect.fromLTWH(tabs.left+2,tabs.top+2,tabs.width/3-2,15),6),fill(colors.primaryContainer));
+          for(int i=0;i<3;i++)stripe(tabs.center.dy,tabs.left+i*tabs.width/3+7,tabs.left+(i+1)*tabs.width/3-7);
+          final search=Rect.fromLTWH(r.left,r.top+41,r.width-25,19);
+          c.drawRRect(rounded(search,6),fill(colors.surface));
+          final o=Offset(search.left+10,search.center.dy-1);
+          c.drawCircle(o,4,line(colors.primary,1.5));
+          c.drawLine(o+const Offset(3,3),o+const Offset(6,6),line(colors.primary,1.5));
+          stripe(search.center.dy,search.left+23,search.right-8);
+          for(int i=0;i<3;i++){
+            final y=search.top+4+i*5;
+            stripe(y,r.right-18,r.right-3);
+            c.drawCircle(Offset(r.right-14+i*4,y),2.5,fill(colors.primary));
+          }
+          final w=(r.width-6)/3,h=(r.height-70)/2;
+          for(int i=0;i<6;i++)tile(Rect.fromLTWH(r.left+(i%3)*(w+3),r.top+65+(i~/3)*(h+4),w,h),i);
+        }else if(kind=='library-actions'){
+          final w=(r.width-6)/3,h=(r.height-38)/2;
+          stripe(r.top+7,r.left+10,r.right-30,ink:colors.primary);
+          for(int i=0;i<6;i++)tile(Rect.fromLTWH(r.left+(i%3)*(w+3),r.top+18+(i~/3)*(h+4),w,h),i,selected:i==0||i==2);
+          final button=Rect.fromLTWH(r.left,r.bottom-17,r.width,17);
+          c.drawRRect(rounded(button,8),fill(colors.primary));
+          stripe(button.center.dy,button.left+25,button.right-25,ink:colors.onPrimary);
+          // Two selected artworks, then the opening action sheet.
+          final sheet=Rect.fromLTWH(r.left+24,r.top+63,r.width-24,64);
+          c.drawRRect(rounded(sheet,8),fill(colors.surface));c.drawRRect(rounded(sheet,8),line(colors.outlineVariant));
+          for(int i=0;i<3;i++){final y=sheet.top+16+i*18;c.drawCircle(Offset(sheet.left+12,y),3,fill(colors.primary));stripe(y,sheet.left+22,sheet.right-8);}
+        }else if(kind=='library-recovery'){
+          trash(Offset(r.left+12,r.top+11));stripe(r.top+10,r.left+28,r.right-8,ink:colors.primary);
+          // Recovery tiles show type/name instead of an artwork thumbnail.
+          final box=Rect.fromLTWH(r.left,r.top+26,r.width,r.height-52);
+          final w=(box.width-6)/2,h=(box.height-6)/2;
+          for(int i=0;i<4;i++){
+            final t=Rect.fromLTWH(box.left+(i%2)*(w+6),box.top+(i~/2)*(h+6),w,h);
+            c.drawRRect(rounded(t),fill(colors.surface));
+            c.drawRRect(rounded(t),line(i==0?colors.primary:colors.outlineVariant,i==0?2:1));
+            stripe(t.center.dy-5,t.left+7,t.right-7);
+            stripe(t.center.dy+5,t.left+12,t.right-12);
+          }
+          final o=Offset(r.center.dx,r.bottom-10);
+          c.drawArc(Rect.fromCenter(center:o,width:20,height:20),-.8,4.6,false,line(colors.primary,2.2));
+          c.drawPath(Path()..moveTo(o.dx-9,o.dy-7)..lineTo(o.dx-10,o.dy+1)..lineTo(o.dx-2,o.dy-1),line(colors.primary,2));
+        }else{
+          final image=Rect.fromCenter(center:Offset(r.center.dx,r.top+40),width:52,height:70);
+          frame(c,image);
+          final check=Offset(r.center.dx,r.top+91);
+          c.drawCircle(check,8,fill(colors.primary));
+          c.drawPath(Path()..moveTo(check.dx-4,check.dy)..lineTo(check.dx-1,check.dy+3)
+            ..lineTo(check.dx+4,check.dy-4),line(colors.onPrimary,1.6));
+          final w=(r.width-6)/2;
+          for(int i=0;i<2;i++){
+            final card=Rect.fromLTWH(r.left+i*(w+6),r.bottom-39,w,39);
+            c.drawRRect(rounded(card,8),fill(colors.surface));c.drawRRect(rounded(card,8),line(colors.primary));
+            final o=Offset(card.center.dx,card.top+15);
+            if(i==0)heart(o);else bookmark(o);
+            stripe(card.bottom-8,card.left+10,card.right-10);
+          }
         }
         break;
       case 'projects-recent':
