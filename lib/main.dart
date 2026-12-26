@@ -692,7 +692,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final finalRanks=verified?checked:ranked;
       final baseline=finalRanks.indexWhere((r)=>r.id==0);
       // Keep a near-tied current edit. Preserve numeric estimates for inspection.
-      if(verified&&channels==5&&baseline>0&&finalRanks.first.score-finalRanks[baseline].score<=.5){
+      final keepCurrent=verified&&channels==5&&baseline>0&&finalRanks.first.score-finalRanks[baseline].score<=.5;
+      if(keepCurrent){
         finalRanks.insert(0,finalRanks.removeAt(baseline));
       }
       final confidence=!verified||channels!=5||baseline<0?'Limited verification':
@@ -702,7 +703,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final diverse=_autoPicks(finalRanks);
       final best=diverse.length==5?diverse:finalRanks.take(5).toList();
       if(best.isEmpty)throw StateError('Could not render suggestions. Try Auto again.');
-      final labels=diverse.length==5?_autoLabels:['Best score',for(var i=1;i<best.length;i++)'Alternative ${i+1}'];
+      final labels=[keepCurrent?'Recommended':'Best score',
+        if(diverse.length==5)..._autoLabels.skip(1) else for(var i=1;i<best.length;i++)'Alternative ${i+1}'];
       final choices=[for(final rank in best)candidates[rank.id]];
       final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,confidence:confidence,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels);
       change(choices.first,fromAuto:true);

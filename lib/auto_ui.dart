@@ -195,6 +195,10 @@ class _AutoResults {
   _AutoResults(this.choices,this.scores,this.drafts,this.checks,{required this.criteria,this.labels=_autoLabels,this.confidence=''});
   String score(int i)=>'${scores[i].toStringAsFixed(1)}/100';
   List<int> get rankedIds=>List.generate(choices.length,(i)=>i)..sort((a,b){
+    if(labels.first=='Recommended'&&a!=b){
+      if(a==0)return -1;
+      if(b==0)return 1;
+    }
     final compared=scores[b].compareTo(scores[a]);
     return compared==0?a.compareTo(b):compared;
   });
