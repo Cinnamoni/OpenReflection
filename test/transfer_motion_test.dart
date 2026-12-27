@@ -240,10 +240,17 @@ void main() {
     final artBounds = tester.getRect(art);
     final room = find.byKey(const ValueKey('operation-room'));
     expect(tester.widget<AnimatedOpacity>(room).opacity, 0);
-    final dockBounds =
-        tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock')));
+    Rect dock() => tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock')));
+    final ready = dock();
+    final primary = tester.getRect(find.byKey(const ValueKey('transfer-primary')));
+    final message = tester.getRect(find.text('Final render ready'));
+    expect(primary.top - message.bottom, inInclusiveRange(0.0, 16.0));
     await tester.tap(find.text('Send to Skipper'));
     await tester.pump();
+    final sending = dock();
+    expect(sending.bottomLeft, ready.bottomLeft);
+    expect(sending.bottomRight, ready.bottomRight);
+    expect(tester.getRect(find.byKey(const ValueKey('transfer-stop'))), primary);
     double fraction() => tester.widget<app.OperationProgressBar>(
         find.byType(app.OperationProgressBar)).progress.value;
     final counter = find.byKey(const ValueKey('transfer-percent'));
@@ -275,8 +282,7 @@ void main() {
     expect(tester.widget<AnimatedOpacity>(room).opacity, 1);
     expect(find.text('50%'), findsOneWidget);
     expect(tester.getRect(art), artBounds);
-    expect(tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock'))),
-        dockBounds);
+    expect(dock(), sending);
     expect(find.byType(ColorFiltered), findsNothing);
     expect(find.text('Done'), findsNothing);
     current = state('Sending photo', 100);
@@ -301,8 +307,9 @@ void main() {
     expect(find.byType(app.OperationProgressBar), findsNothing);
     expect(tester.widget<AnimatedOpacity>(room).opacity, 0);
     expect(tester.getRect(art), artBounds);
-    expect(tester.getRect(find.byKey(const ValueKey('gallery-transfer-dock'))),
-        dockBounds);
+    expect(dock().bottomLeft, ready.bottomLeft);
+    expect(dock().bottomRight, ready.bottomRight);
+    expect(tester.getRect(find.byKey(const ValueKey('transfer-primary'))), primary);
     expect(find.text('Done'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
