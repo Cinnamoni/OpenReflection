@@ -342,8 +342,16 @@ void main(){
     final fav=find.byKey(const ValueKey('home-favourites'));
     final sent=find.byKey(const ValueKey('home-sent'));
     final gallery=find.byKey(const ValueKey('home-saved-gallery'));
-    await tester.tap(fav);await tester.pumpAndSettle();
-    await tester.tap(sent);await tester.pumpAndSettle();
+    Future<void> decoded()async{
+      final images=find.descendant(of:gallery,matching:find.byType(Image));
+      final elements=images.evaluate().toList();
+      await tester.runAsync(()=>Future.wait([
+        for(final element in elements)precacheImage((element.widget as Image).image,element),
+      ]));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(fav);await tester.pumpAndSettle();await decoded();
+    await tester.tap(sent);await tester.pumpAndSettle();await decoded();
     final reads=calls.where((c)=>c.method=='thumb').length;
     expect(calls.where((c)=>c.method=='list').length,2);
     for(int i=0;i<5;i++){
