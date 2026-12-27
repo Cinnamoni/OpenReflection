@@ -108,7 +108,7 @@ void main(){
       expect(find.text('Retry preview').hitTestable(),findsOneWidget);
       expect(back.hitTestable(),findsOneWidget);
       expect(req,fail);
-      await tap(find.text('Retry preview'));
+      await tester.tap(find.text('Retry preview'));await settleCatalogueProof(tester);
       final ready=testerRects(tester,frame,apply,back);
       print('INSPECT $size ready $ready');
       expect(req,ready);
