@@ -146,7 +146,7 @@ extension _Navigation on _StudioState {
       case 'Simulation':await simulation();return;
       case 'Auto preferences':await configureAuto();return;
       case 'Shadow inspection':
-        await openPage<void>(context,ShadowInspector(settings:{...values}));return;
+        await openPage<void>(context,ShadowInspector(settings:{...values},lightweight:economy));return;
       case 'Report':await report();return;
       case 'Saved looks':await looks();return;
       case 'Try options live':
