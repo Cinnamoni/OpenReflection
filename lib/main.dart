@@ -1369,6 +1369,17 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   // settled recipe is submitted, not on every progress update or draft frame.
   final settledEditRevision=ValueNotifier<int>(0);
   int historyMotion=0;
+  Future<void> presentCachedProof(Uint8List cached,int ticket)async{
+    // The context-help miniature may be cached as bytes before Flutter has
+    // decoded it. Keep the currently painted proof while it resolves, and
+    // never let a late miniature replace a newer or completed edit.
+    bool decoded=true;
+    try{
+      await precacheImage(MemoryImage(cached),context,onError:(_,__)=>decoded=false);
+    }catch(_){return;}
+    if(!decoded||!mounted||ticket!=generation||!busy)return;
+    setState((){proof=cached;gpu=false;texture=null;});
+  }
   void render({bool immediate=false,int direction=0}){
     historyMotion=direction;
     final provisionalDrag=_dragHistory;
@@ -1390,7 +1401,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     });
     saveProject();
     final cached=miniatures[jsonEncode(values)];
-    if(cached!=null){proof=cached;gpu=false;texture=null;}else{
+    if(cached!=null){unawaited(presentCachedProof(cached,ticket));}else{
       // A new photo has no previous proof to show during the full render.
       draft(proof==null&&texture==null?300:settledWidth);
     }
