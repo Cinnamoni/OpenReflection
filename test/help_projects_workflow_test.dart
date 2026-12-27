@@ -2,6 +2,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/help_fixture.dart';
@@ -49,17 +50,15 @@ void main(){
         if(index>=2)await fixture.readDetails(tester,app.tr([body,unified,actions,recovery][index-2]));
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
-          final painter=tester.widget<CustomPaint>(art).painter!;
+          await tester.ensureVisible(art);await tester.pumpAndSettle();
+          final boundary=tester.renderObject<RenderRepaintBoundary>(art);
           final bytes=await tester.runAsync(()async{
-            final recorder=ui.PictureRecorder();
-            painter.paint(Canvas(recorder),const Size(132,166));
-            final picture=recorder.endRecording();
-            final image=await picture.toImage(132,166);
+            final image=await boundary.toImage(pixelRatio:1);
             final png=(await image.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List();
             if(Platform.environment['HELP_PREVIEW_DIR'] case final String dir){
               await File('$dir/$code-$kind.png').writeAsBytes(png);
             }
-            image.dispose();picture.dispose();return png;
+            image.dispose();return png;
           });
           images.add(bytes!);
         }
@@ -85,17 +84,15 @@ void main(){
       expect(art,findsOneWidget);
       await fixture.readDetails(tester,app.tr(keep));
       if(code=='en'||code=='nb'){
-        final painter=tester.widget<CustomPaint>(art).painter!;
+        await tester.ensureVisible(art);await tester.pumpAndSettle();
+          final boundary=tester.renderObject<RenderRepaintBoundary>(art);
         final bytes=await tester.runAsync(()async{
-          final recorder=ui.PictureRecorder();
-          painter.paint(Canvas(recorder),const Size(132,166));
-          final picture=recorder.endRecording();
-          final image=await picture.toImage(132,166);
+            final image=await boundary.toImage(pixelRatio:1);
           final png=(await image.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List();
           if(Platform.environment['HELP_PREVIEW_DIR'] case final String dir){
             await File('$dir/$code-transfer-keep.png').writeAsBytes(png);
           }
-          image.dispose();picture.dispose();return png;
+          image.dispose();return png;
         });
         for(final image in images)expect(bytes,isNot(equals(image)));
       }
