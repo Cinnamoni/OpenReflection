@@ -14,7 +14,8 @@ void main(){
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed){
     testWidgets('Local Help illustrates hue ranges and three mask methods ($code)',(tester)async{
       fixture.viewport(tester,const Size(320,780),scale:2);
-      app.selectAppLanguage(code);fixture.mockSettings();
+      app.selectAppLanguage(code);app.appearance.value=i.isEven?'Light':'Dark';
+      fixture.mockSettings(appearance:app.appearance.value);
       final language=app.currentLanguage;
       final direction=language.rtl?TextDirection.rtl:TextDirection.ltr;
       expect(language.strings.containsKey(body),isTrue);
@@ -36,7 +37,17 @@ void main(){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
-        if(index==1)await fixture.readDetails(tester,app.tr(body));
+        if(index==1){
+          final slider=find.descendant(of:art,matching:find.byType(Slider));
+          expect(slider,findsOneWidget);
+          final value=tester.widget<Slider>(slider);
+          expect(value.min,-60);expect(value.max,60);expect(value.value,12);
+          expect(find.descendant(of:art,matching:find.text('${app.tr('brightness')} ▾')),findsOneWidget);
+          expect(find.descendant(of:art,matching:find.byType(ChoiceChip)),findsNWidgets(3));
+          expect(find.descendant(of:art,matching:find.text(app.tr('Retry preview'))),findsNothing);
+          expect(slider.hitTestable(),findsNothing);
+          await fixture.readDetails(tester,app.tr(body));
+        }
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
           await tester.ensureVisible(art);await tester.pumpAndSettle();

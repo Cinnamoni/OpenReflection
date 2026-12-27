@@ -424,8 +424,9 @@ class _HelpUiExample extends StatelessWidget {
             foregroundPainter:_MaskOverlay(const <String,num>{'@tool':0,'@radius':80,'@count':3,
               '@x0':390,'@y0':720,'@break0':1,'@x1':600,'@y1':610,'@x2':790,'@y2':715}),
           )))),
-          Text(tr('Paint on the photo · Soft brush'),textAlign:TextAlign.center),
-          choices(['Brush','Linear','Radial'],'Brush'),slider('brightness',10,min:-100,max:100,suffix:''),
+          _SelectiveStatus(tool:0,failed:false,onRetry:_noop),
+          _SelectiveTools(tool:0,onSelected:(_){}),
+          _SelectiveAdjustment(tool:0,property:'brightness',value:12,onProperty:(_){},onValue:(_){}),
         ],actions:[icon(Icons.layers_clear,tooltip:'Clear mask'),action('Apply')]);
       case ('lab',0):
         return screen(ctx,'Lab',[
