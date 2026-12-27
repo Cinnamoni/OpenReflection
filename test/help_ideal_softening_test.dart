@@ -34,7 +34,7 @@ void main(){
       pager.controller!.jumpToPage(4);await tester.pumpAndSettle();
       final art=find.byKey(const ValueKey('help-art-ideal-softening'));
       expect(art,findsOneWidget);
-      expect(find.text(detail),findsWidgets);
+      await fixture.readDetails(tester,detail);
       expect(tester.takeException(),isNull);
       if(code=='en'||code=='nb'){
         // Inspect the actual painter's pixels: the hard division in the
@@ -99,7 +99,7 @@ void main(){
       expect(pager.childrenDelegate.estimatedChildCount,5);
       pager.controller!.jumpToPage(page);await tester.pumpAndSettle();
       expect(find.byKey(ValueKey('help-art-$kind')),findsOneWidget);
-      expect(find.text(actual),findsWidgets);
+      await fixture.readDetails(tester,actual);
       expect(tester.takeException(),isNull);
       expect(fixture.calls.length,calls,reason:'Help remains offline and read-only');
       await tester.pumpWidget(const SizedBox.shrink());
