@@ -318,6 +318,16 @@ class _LibraryGridState extends State<LibraryGrid>{
   }
 }
 
+// Shared by the reader and its inactive native Help illustration.
+Widget _readerPageNavigation({required int position,required int count,
+    VoidCallback? previous,VoidCallback? jump,VoidCallback? next})=>
+  Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+    IconButton(onPressed:previous,icon:const Icon(Icons.chevron_left)),
+    Flexible(child:TextButton(onPressed:jump,
+      child:Text('$position of $count',textAlign:TextAlign.center))),
+    IconButton(onPressed:next,icon:const Icon(Icons.chevron_right)),
+  ]);
+
 class Reader extends StatefulWidget{
   final Map data;
   const Reader(this.data,{super.key});
@@ -332,7 +342,17 @@ class _ReaderState extends State<Reader>{
     try{
       final next=await bridge.invokeMethod<Map>('page',{
         for(final k in ['mono','manga','size','margin'])k:data[k],'page':index,...changes});
-      if(mounted&&next!=null)setState(()=>data=next);
+      if(!mounted||next==null)return;
+      final bytes=next['preview'] as Uint8List?;
+      if(bytes==null||bytes.isEmpty)throw StateError(tr('Preview unavailable'));
+      // Native PNG bytes are not yet a painted page. Keep the preceding
+      // proof and its page number together, with sending disabled, until
+      // the replacement's first frame is decoded and cacheable.
+      Object? failure;
+      await precacheImage(MemoryImage(bytes),context,onError:(error,_)=>failure=error);
+      if(!mounted)return;
+      if(failure!=null)throw StateError(tr('Preview unavailable'));
+      setState(()=>data=next);
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>loading=false);}
   }
@@ -365,12 +385,11 @@ class _ReaderState extends State<Reader>{
       body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:InteractiveViewer(key:ValueKey(n),maxScale:8,child:Image.memory(data['preview']))),
-          if(loading)const LinearProgressIndicator(),
-          Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-            IconButton(onPressed:loading||n==0?null:()=>page(n-1),icon:const Icon(Icons.chevron_left)),
-            TextButton(onPressed:loading?null:jump,child:Text('${n+1} of ${data['count']}')),
-            IconButton(onPressed:loading||n+1>=data['count']?null:()=>page(n+1),icon:const Icon(Icons.chevron_right)),
-          ]),
+          // A fixed, unobtrusive strip never covers or resizes the page.
+          SizedBox(height:4,child:loading?const LinearProgressIndicator():null),
+          _readerPageNavigation(position:n+1,count:data['count'],
+            previous:loading||n==0?null:()=>page(n-1),jump:loading?null:jump,
+            next:loading||n+1>=data['count']?null:()=>page(n+1)),
           FilledButton(onPressed:loading?null:()async{
             final sent=await openPage<bool>(context,Review(data['preview'],'Page ${n+1}'));
             if(sent==true&&mounted)await page(n+1);

@@ -535,8 +535,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('reading',1):
       case ('reading',2):
         return screen(ctx,'EPUB',[photo(ctx,'page',height:132,width:104),
-          Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-            icon(Icons.chevron_left),Text('3 / 40'),icon(Icons.chevron_right)]),
+          _readerPageNavigation(position:3,count:40,previous:_noop,jump:_noop,next:_noop),
           button('Review page')],actions:[icon(Icons.more_vert)]);
       case ('table_styles',0):
         return paletteRows(ctx,['Warm Portrait','Skin Correction','Amber Boost'],'Color table');
