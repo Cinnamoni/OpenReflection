@@ -205,12 +205,14 @@ class _HelpVisualState extends State<_HelpVisual> {
         itemBuilder:(context,i){
           final panel=i==0?null:guide.panels[i-1];
           final detail=i==0?null:guide.steps[_exampleSteps[guide.id]![i-1]];
+          final uiExample=panel!=null&&_HelpUiExample.supports(guide.id,i-1);
           return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),
             child:SingleChildScrollView(
               key:PageStorageKey('help-slide-scroll-${guide.id}-$i'),
-              padding:const EdgeInsets.all(28),
+              padding:uiExample?const EdgeInsets.symmetric(horizontal:16,vertical:20):const EdgeInsets.all(28),
               child:Column(children:[
-                ExcludeSemantics(child:Container(
+                if(uiExample)_HelpUiExample(guide.id,i-1,panel!)
+                else ExcludeSemantics(child:Container(
                   width:156,height:190,padding:const EdgeInsets.all(8),
                   decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(20),
                     border:Border.all(color:_accentInk,width:4)),
@@ -219,7 +221,7 @@ class _HelpVisualState extends State<_HelpVisual> {
                     CustomPaint(key:ValueKey('help-art-${panel.art}'),
                       painter:_HelpArt(panel.art,Theme.of(context).colorScheme)),
                 )),
-                const SizedBox(height:32),
+                SizedBox(height:uiExample?22:32),
                 Semantics(header:true,child:Text(
                   panel==null?guide.title.current:panel.label.current,
                   key:i==0?ValueKey('help-title-${guide.id}'):null,
