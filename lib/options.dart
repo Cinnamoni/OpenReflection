@@ -225,12 +225,31 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     inspecting=true;
     FocusScope.of(context).unfocus();
     var image=request(id,600);
+    Future<Uint8List?>? reportedAttempt;
+    bool painted=false,decodeFailed=false;
     final apply=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(
-      builder:(_,update)=>FutureBuilder<Uint8List?>(future:image,builder:(_,snapshot){
-        final loading=snapshot.connectionState!=ConnectionState.done;
-        final valid=!loading&&snapshot.data?.isNotEmpty==true;
-        final bytes=valid?snapshot.data:loading?cache[id]:null;
+      builder:(inner,update)=>FutureBuilder<Uint8List?>(future:image,builder:(_,snapshot){
+        final attempt=image;
+        final awaitingReply=snapshot.connectionState!=ConnectionState.done;
+        final received=!awaitingReply&&!decodeFailed&&snapshot.data?.isNotEmpty==true;
+        final valid=received&&painted;
+        final loading=awaitingReply||received&&!painted;
+        final bytes=received?snapshot.data:null;
+        final thumbnail=loading?cache[id]:null;
         final move=!widget.conserveMotion&&_motionEnabled(ctx);
+        void reportFrame({required bool failed}){
+          if(identical(reportedAttempt,attempt))return;
+          reportedAttempt=attempt;
+          // The native reply is only encoded bytes. A fresh frame must
+          // paint before the badge disappears or Apply becomes actionable.
+          WidgetsBinding.instance.addPostFrameCallback((_){
+            if(!inner.mounted||!identical(image,attempt))return;
+            update((){painted=!failed;decodeFailed=failed;});
+          });
+        }
+        void retry()=>update((){
+          painted=false;decodeFailed=false;reportedAttempt=null;image=request(id,600);
+        });
         final header=Column(mainAxisSize:MainAxisSize.min,children:[
           Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
           if(note(id).isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(
@@ -239,10 +258,21 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         final frame=AspectRatio(aspectRatio:.75,child:ClipRRect(
           borderRadius:_cardRadius,child:ColoredBox(color:Color.lerp(_interactive,_lilacWash,.5)!,
             child:Stack(fit:StackFit.expand,children:[
-              if(bytes!=null)InteractiveViewer(maxScale:8,child:Image.memory(bytes,
-                fit:BoxFit.fill,filterQuality:FilterQuality.none,gaplessPlayback:true)),
+              if(thumbnail!=null||bytes!=null)InteractiveViewer(maxScale:8,child:Stack(
+                fit:StackFit.expand,children:[
+                  if(thumbnail!=null&&!identical(thumbnail,bytes))Image.memory(thumbnail,
+                    fit:BoxFit.fill,filterQuality:FilterQuality.none,excludeFromSemantics:true),
+                  if(bytes!=null)Image.memory(bytes,key:ObjectKey(bytes),
+                    fit:BoxFit.fill,filterQuality:FilterQuality.none,
+                    frameBuilder:(_,child,frame,synchronous){
+                      if(frame==null)return const SizedBox.expand();
+                      reportFrame(failed:false);return child;
+                    },errorBuilder:(_,error,stack){
+                      reportFrame(failed:true);return const SizedBox.expand();
+                    }),
+                ])),
               if(!loading&&!valid)Center(child:TextButton(
-                onPressed:()=>update((){image=request(id,600);}),
+                onPressed:retry,
                 child:Column(mainAxisSize:MainAxisSize.min,children:[
                   const Icon(Icons.refresh),Text(tr('Retry preview'),textAlign:TextAlign.center),
                 ]))),
