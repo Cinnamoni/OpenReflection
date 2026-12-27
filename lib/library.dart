@@ -143,6 +143,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
   final search=TextEditingController();
   _SavedThumbnailCache get thumbnails=>studio.libraryPhotoPreviews;
   bool selectionMode=false;
+  // Home may preselect an artwork outside the saved collection filter.
+  // Reveal the collection for that selection only; never edit its browse
+  // preferences just to make the requested artwork actionable.
+  bool temporarySelectionScope=false;
+  void endSelection(){selected.clear();selectionMode=false;temporarySelectionScope=false;}
   final anchors=List.generate(4,(_)=>_LibraryGridAnchor());
   final visibleIds=<int,List<String>>{};
   String thumbnailKey(Map r)=>r['hash'] is String?"raster/${r['hash']}":_identity(r);
@@ -158,7 +163,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(next==3)previousTab=tab;
     if(scrolls[tab].hasClients)offsets[tab]=scrolls[tab].offset;
     setState((){
-      rememberBrowse();selectionMode=false;selected.clear();search.clear();
+      rememberBrowse();endSelection();search.clear();
       tab=next;restoreBrowse();
     });
     WidgetsBinding.instance.addPostFrameCallback((_){
@@ -239,9 +244,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
       confirmedPins.clear();
       trash=[for(final r in data['trash']){...Map<String,dynamic>.from(r),
         'name':r['tags']?['name']??_dateLabel(r['date'])}];
-      if(first&&widget.select!=null){
-        selected.add(widget.select!);selectionMode=true;
-        filters.clear();
+      if(first&&widget.select!=null&&rows.any((r)=>belongs(r)&&keyOf(r)==widget.select)){
+        selected.add(widget.select!);selectionMode=true;temporarySelectionScope=true;
       }
       final active={for(final r in rows.where((r)=>r['kind']!='project'))thumbnailKey(r)};
       thumbnails.retain(active);
@@ -254,6 +258,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(bytes!=null&&bytes.isNotEmpty)thumbnails.seed(key,bytes);
       }
       selected.retainAll({for(final r in (tab==3?trash:rows))keyOf(r)});
+      if(temporarySelectionScope&&selected.isEmpty)endSelection();
       failure=null;loaded=true;
     }catch(e){failure=e;}
     finally{if(mounted)setState(()=>busy=false);}
@@ -264,7 +269,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     try{await work();}
     catch(e){if(mounted)notice(context,e);}
     finally{
-      if(mounted&&ModalRoute.isCurrentOf(context)==true){selected.clear();selectionMode=false;await reload();}
+      if(mounted&&ModalRoute.isCurrentOf(context)==true){endSelection();await reload();}
     }
   }
   void queueFavorites(List<_RowData> list){
@@ -278,7 +283,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final start=!pinning;
     setState((){
       pinQueue.addAll(additions);
-      selected.clear();selectionMode=false;
+      endSelection();
       pinning=true;
     });
     if(start)unawaited(drainFavorites());
@@ -312,12 +317,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
       }
     }
   }
-  void clear(){search.clear();filters.clear();selected.clear();selectionMode=false;order='Recent';rememberBrowse(persist:true);resetGrid();}
+  void clear(){search.clear();filters.clear();endSelection();order='Recent';rememberBrowse(persist:true);resetGrid();}
   String keyOf(Map r)=>tab==3?r['token']:_identity(r);
   void toggle(Map r)=>setState((){
     selectionMode=true;FocusManager.instance.primaryFocus?.unfocus();
     if(!selected.remove(keyOf(r)))selected.add(keyOf(r));
-    if(selected.isEmpty)selectionMode=false;
+    if(selected.isEmpty)endSelection();
   });
   bool belongs(Map r)=>switch(tab){
     0=>r['kind']=='project',
@@ -345,7 +350,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(!belongs(r))return false;
       final fields=labels(r);
       if(!query.matches([r['name'],...fields.values,_dateLabel(r['date'])].join(' ')))return false;
-      return filters.entries.every((e)=>switch(e.key){
+      return temporarySelectionScope||filters.entries.every((e)=>switch(e.key){
         'Favourites'=>r['star']==true,
         'Sent'=>((r['count']??0)>0)==(e.value=='Sent'),
         _=>fields[e.key]==e.value
@@ -605,9 +610,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(visibleIds[tab]!=null)anchors[tab].remap(scrolls[tab],visibleIds[tab]!,ids);
     visibleIds[tab]=ids;
     return PopScope(canPop:!busy&&!pinning&&!picking,onPopInvokedWithResult:(popped,_){
-      if(!popped&&!busy&&!pinning)setState((){selected.clear();selectionMode=false;});
+      if(!popped&&!busy&&!pinning)setState(endSelection);
     },child:Scaffold(appBar:AppBar(
-      leading:picking?IconButton(icon:const Icon(Icons.close),tooltip:tr('Clear selection'),onPressed:()=>setState((){selected.clear();selectionMode=false;})):null,
+      leading:picking?IconButton(icon:const Icon(Icons.close),tooltip:tr('Clear selection'),onPressed:()=>setState(endSelection)):null,
       title:Text(picking?trFormat('{count} selected',{'count':picks.length}):
         pinning?'${tr("Library")} · ${tr("Saving…")}':tr(tab==3?'Recently deleted':'Library'),maxLines:1,overflow:TextOverflow.ellipsis),
       actions:[
@@ -652,7 +657,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
           Padding(padding:const EdgeInsets.all(12),child:Row(children:[
             Expanded(child:TextField(controller:search,enabled:!picking,
               decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
-                suffixIcon:filters.isEmpty&&search.text.isEmpty?null:IconButton(tooltip:tr('Clear filters'),icon:const Icon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
+                suffixIcon:(temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr('Clear filters'),icon:const Icon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
               onChanged:(_)=>setState(resetGrid))),
             IconButton(icon:const Icon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter)
           ]))
