@@ -107,7 +107,16 @@ class _LibraryManagerState extends State<_LibraryManager>{
     });
   }
   Map tags={};
-  bool busy=true,openingActions=false;
+  bool busy=true,openingActions=false,pinning=false;
+  // A project favourite renders a full-size immutable copy. Keep that work
+  // serial on the native worker, without blocking taps on other thumbnails.
+  final pinQueue=<String,_RowData>{};
+  final confirmedPins=<String>{};
+  // Identical deliveries linked to different editable projects still need
+  // independent native acknowledgements to protect both project records.
+  String pinKey(Map r)=>r['kind']=='project'||r['hash']==null?_identity(r):
+    "raster/${r['hash']}/${r['project']??''}";
+  bool isPinned(Map r)=>r['star']==true||confirmedPins.contains(pinKey(r));
   Object? failure;
   _StudioState get studio=>widget.studio;
   @override void initState(){super.initState();reload(first:true);}
@@ -123,6 +132,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(!mounted)return;
       rows=libraryRecords(projects,data);
       tags=data['tags'];
+      confirmedPins.clear();
       trash=[for(final r in data['trash']){...Map<String,dynamic>.from(r),
         'name':r['tags']?['name']??_dateLabel(r['date'])}];
       if(first&&widget.select!=null)selected.add(widget.select!);
@@ -133,12 +143,57 @@ class _LibraryManagerState extends State<_LibraryManager>{
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> run(Future<void> Function() work)async{
-    if(busy)return;
+    if(busy||pinning)return;
     setState(()=>busy=true);
     try{await work();}
     catch(e){if(mounted)notice(context,e);}
     finally{
       if(mounted){selected.clear();await reload();}
+    }
+  }
+  void queueFavorites(List<_RowData> list){
+    if(!mounted||busy)return;
+    final additions=<String,_RowData>{};
+    for(final row in list){
+      final key=pinKey(row);
+      if(!isPinned(row)&&!pinQueue.containsKey(key))additions.putIfAbsent(key,()=>row);
+    }
+    if(additions.isEmpty)return;
+    final start=!pinning;
+    setState((){
+      pinQueue.addAll(additions);
+      selected.clear();
+      pinning=true;
+    });
+    if(start)unawaited(drainFavorites());
+  }
+  Future<void> drainFavorites()async{
+    final failed=<String>{};
+    try{
+      do{
+        while(mounted&&pinQueue.isNotEmpty){
+          final entry=pinQueue.entries.first;
+          var saved=false;
+          try{
+            saved=await bridge.invokeMethod<bool>('libraryPin',await prepare(entry.value))==true;
+          }catch(_){/* Keep this item retryable; continue with other requests. */}
+          if(!mounted)return;
+          setState((){
+            pinQueue.remove(entry.key);
+            if(saved){confirmedPins.add(entry.key);failed.remove(entry.key);}
+            else{failed.add(entry.key);}
+          });
+        }
+        if(!mounted)return;
+        // Coalesce the expensive authoritative index/projects reads. Taps
+        // during this refresh are accepted and processed in the next batch.
+        await reload();
+      }while(mounted&&pinQueue.isNotEmpty);
+    }finally{
+      if(mounted){
+        setState(()=>pinning=false);
+        if(failed.isNotEmpty)notice(context,tr('Could not save favourites'));
+      }
     }
   }
   void clear(){search.clear();filters.clear();selected.clear();order='Recent';}
@@ -185,6 +240,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     return list;
   }
   Future<void> filter()async{
+    if(busy||pinning)return;
     // Only fetch recipe fields when filtering the project collection.
     if(tab!=2&&rows.any((r)=>belongs(r)&&r['kind']=='project'&&r['summary']==null)){
       setState(()=>busy=true);
@@ -290,9 +346,6 @@ class _LibraryManagerState extends State<_LibraryManager>{
         return;
       case 'Delete':await remove(list);return;
       case 'Unfavourite':await remove(list,unpin:true);return;
-      case 'Favourite':
-        for(final row in list)if(row['star']!=true)await bridge.invokeMethod('libraryPin',await prepare(row));
-        return;
       case 'Set album':
         final name=await _nameDialog(context,tr('Album name · blank to remove'),initial:r['album']??'');
         if(name==null)return;
@@ -315,7 +368,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }
   }
   Future<void> actions(List<_RowData> list)async{
-    if(!mounted||busy||openingActions||list.isEmpty||ModalRoute.isCurrentOf(context)!=true)return;
+    if(!mounted||busy||pinning||openingActions||list.isEmpty||
+        list.any((r)=>confirmedPins.contains(pinKey(r)))||ModalRoute.isCurrentOf(context)!=true)return;
     // A project recipe is loaded lazily. Reserve this action sheet before
     // awaiting native work so rapid taps cannot open two different edits.
     openingActions=true;
@@ -370,11 +424,13 @@ class _LibraryManagerState extends State<_LibraryManager>{
         ]))));
     if(choice!=null&&mounted){
       if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
+      if(choice=='Favourite'){queueFavorites(list);return;}
       await run(()=>perform(choice,list));
     }
   }
   Widget tile(_RowData r){
     final id=keyOf(r),checked=selected.contains(id);
+    final pending=pinQueue.containsKey(pinKey(r)),star=isPinned(r);
     Widget artwork;
     if(tab==3){
       artwork=Center(child:Padding(padding:const EdgeInsets.all(6),child:Text(
@@ -391,30 +447,32 @@ class _LibraryManagerState extends State<_LibraryManager>{
         retry:()=>setState(()=>thumbnails.remove(hash)));
     }
     return Material(key:ValueKey('record-$id'),color:surface,borderRadius:BorderRadius.circular(12),
-      clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:()=>toggle(r),
-        onTap:()=>selected.isEmpty?actions([r]):toggle(r),
+      clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning?null:()=>toggle(r),
+        onTap:pinning?null:()=>selected.isEmpty?actions([r]):toggle(r),
         child:Stack(fit:StackFit.expand,children:[
           Semantics(label:r['name'],selected:checked,child:artwork),
           if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:Icon(Icons.check_circle,color:Colors.white))),
           if(tab!=3&&selected.isEmpty)Positioned(right:0,top:0,child:IconButton(
-            tooltip:tr(r['star']==true?'Unfavourite':'Favourite'),
-            icon:_projectActionIcon(r['star']==true?Icons.favorite:Icons.favorite_border),
-            onPressed:()=>run(()=>perform(r['star']==true?'Unfavourite':'Favourite',[r]))))
+            tooltip:tr(pending?'Saving…':star?'Unfavourite':'Favourite'),
+            icon:_projectActionIcon(pending?Icons.hourglass_top:star?Icons.favorite:Icons.favorite_border),
+            onPressed:pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
+              star?()=>run(()=>perform('Unfavourite',[r])):()=>queueFavorites([r])))
         ])));
   }
   @override Widget build(BuildContext context){
     final list=visible(),picks=list.where((r)=>selected.contains(keyOf(r))).toList();
     final picking=picks.isNotEmpty;
-    return PopScope(canPop:!busy&&!picking,onPopInvokedWithResult:(popped,_){
-      if(!popped&&!busy)setState(selected.clear);
+    return PopScope(canPop:!busy&&!pinning&&!picking,onPopInvokedWithResult:(popped,_){
+      if(!popped&&!busy&&!pinning)setState(selected.clear);
     },child:Scaffold(appBar:AppBar(
       leading:picking?IconButton(icon:const Icon(Icons.close),onPressed:()=>setState(selected.clear)):null,
-      title:Text(picking?trFormat('{count} selected',{'count':picks.length}):tr(tab==3?'Recently deleted':'Library')),
+      title:Text(picking?trFormat('{count} selected',{'count':picks.length}):
+        pinning?'${tr("Library")} · ${tr("Saving…")}':tr(tab==3?'Recently deleted':'Library'),maxLines:1,overflow:TextOverflow.ellipsis),
       actions:[
         if(picking)IconButton(tooltip:tr('Select all'),icon:const Icon(Icons.select_all),
           onPressed:()=>setState(()=>selected.addAll(list.map(keyOf))))
         else if(tab!=3)IconButton(tooltip:tr('Recently deleted'),icon:const Icon(Icons.delete_outline),
-          onPressed:busy?null:()=>switchTab(3))
+          onPressed:busy||pinning?null:()=>switchTab(3))
         else if(list.isNotEmpty)TextButton(onPressed:busy?null:()=>run(()=>remove(list)),child:Text(tr('Empty trash')))
       ]),
       bottomNavigationBar:picking?SafeArea(child:Padding(padding:const EdgeInsets.all(12),
@@ -429,7 +487,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
               decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
                 suffixIcon:filters.isEmpty&&search.text.isEmpty?null:IconButton(icon:const Icon(Icons.clear),onPressed:()=>setState(clear))),
               onChanged:(_)=>setState((){if(scrolls[tab].hasClients)scrolls[tab].jumpTo(0);}))),
-            IconButton(icon:const Icon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking?null:filter)
+            IconButton(icon:const Icon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter)
           ]))
         ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
           leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>switchTab(widget.start))),
