@@ -1156,6 +1156,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
 
   Widget readyToSend(BuildContext context)=>_GalleryTransferStage(
     hardware:hardware,
+    reserveCompletion:hardware!='other',completionSummary:hardware!='other'?describe(values):null,snugDock:true,
     artwork:preview(),
     caption:failed?'Preview could not be rendered':busy||picking?'Rendering preview':'Final frame preview',
     content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
