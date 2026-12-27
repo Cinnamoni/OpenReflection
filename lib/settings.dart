@@ -463,7 +463,7 @@ class _WorkspaceState extends State<Workspace>{
           ]),
           section('Diagnostics',[
             if(widget.proof!=null)
-              row(Icons.grid_view_outlined,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!)),
+              row(Icons.grid_view_outlined,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!,lightweight:settings['constrained']==true||settings['renderBudget']=='Power saving')),
                 detail:'Compare colour tables and dithering on the frame.')
             else ListTile(leading:const Icon(Icons.grid_view_outlined),
               title:Text(tr('Six-way test sheet')),

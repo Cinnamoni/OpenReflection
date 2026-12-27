@@ -441,7 +441,14 @@ class _HelpUiExample extends StatelessWidget {
           Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
         ],actions:[icon(Icons.zoom_out_map,tooltip:'Reset zoom'),icon(Icons.grid_on,tooltip:'Test sheet')]);
       case ('lab',1):
-        return screen(ctx,'Lab',[photo(ctx,'lab-sheet',height:126,width:140),button('Test sheet',glyph:Icons.grid_on)]);
+        return screen(ctx,'Test sheet',[
+          Text(tr('Drag to compare the same crop across six rendering settings.'),textAlign:TextAlign.center),
+          const SizedBox(height:8),
+          Align(alignment:Alignment.center,child:SizedBox(width:126,height:168,child:_SheetCropFrame(
+            x:304,y:560,busy:false,animate:false,source:CustomPaint(painter:_HelpArt('art',Theme.of(ctx).colorScheme))))),
+          const SizedBox(height:8),
+          _SheetBuildAction(busy:false,onPressed:_noop),
+        ]);
       case ('lab',2):
         return screen(ctx,'Shadow inspection',[
           diagnosticPreview(ctx,shadow:true),

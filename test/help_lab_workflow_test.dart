@@ -43,6 +43,16 @@ void main(){
               reason:'The compact example must label all four actual Lab panels');
           }
         }
+        if(index==1){
+          final crop=find.descendant(of:art,matching:find.byKey(const ValueKey('sheet-crop-chrome')));
+          expect(crop,findsOneWidget);
+          expect(tester.widget<AnimatedContainer>(crop).duration,Duration.zero);
+          expect(tester.getSize(crop).width,closeTo(126*592/1200,.001));
+          final build=find.descendant(of:art,matching:find.widgetWithText(FilledButton,app.tr('Build sheet')));
+          expect(build,findsOneWidget);
+          expect(build.hitTestable(),findsNothing);
+          expect(find.descendant(of:art,matching:find.text(app.tr('Drag to compare the same crop across six rendering settings.'))),findsOneWidget);
+        }
         if(index==2){
           for(final (label,colour) in [
             ('Shadow fallback',const Color(0xff3286ff)),
