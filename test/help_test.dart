@@ -41,7 +41,13 @@ void main(){
           final example=find.byKey(ValueKey('help-example-$id-${panel-1}'));
           expect(example,conceptual?findsNothing:findsOneWidget,reason:'$id slide $panel');
           if(!conceptual){
-            expect(find.descendant(of:example,matching:find.byType(Text)),findsWidgets);
+            if(id=='compare'&&panel==4){
+              // The fullscreen comparison view intentionally uses icon-only controls.
+              expect(find.descendant(of:example,matching:find.byTooltip(app.tr('Close'))),findsOneWidget);
+              expect(find.descendant(of:example,matching:find.byTooltip(app.tr('Reset zoom'))),findsOneWidget);
+            }else{
+              expect(find.descendant(of:example,matching:find.byType(Text)),findsWidgets);
+            }
             final lock=find.ancestor(of:example,matching:find.byType(IgnorePointer));
             expect(lock.evaluate().any((e)=>(e.widget as IgnorePointer).ignoring),isTrue);
             final focusLock=find.ancestor(of:example,matching:find.byType(ExcludeFocus));
