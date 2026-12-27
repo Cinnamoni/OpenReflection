@@ -32,7 +32,9 @@ void main(){
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed){
     testWidgets('Auto has accurate localized illustrated stages ($code)',(tester)async{
       fixture.viewport(tester,const Size(320,780),scale:2);
-      app.selectAppLanguage(code);fixture.mockSettings();
+      app.selectAppLanguage(code);
+      app.appearance.value=i.isEven?"Light":"Dark";
+      fixture.mockSettings(appearance:app.appearance.value);
       final language=app.currentLanguage;
       final direction=language.rtl?TextDirection.rtl:TextDirection.ltr;
       await tester.pumpWidget(MaterialApp(
@@ -60,6 +62,36 @@ void main(){
           ['Learn from my choices','Save preferences'],['Hold to compare','Previous edit'],
           ['Combine','Save as Profile','Apply'],['Rate frame result']][j];
         for(final label in uiLabels)expect(find.descendant(of:example,matching:find.text(app.tr(label))),findsWidgets);
+        if([1,3,4].contains(j)){
+          final first=find.descendant(of:example,matching:find.byKey(const ValueKey('help-auto-card-0')));
+          final second=find.descendant(of:example,matching:find.byKey(const ValueKey('help-auto-card-1')));
+          expect(first,findsOneWidget);expect(second,findsOneWidget);
+          final a=tester.widget<Material>(first),b=tester.widget<Material>(second);
+          expect(a.shape,isA<RoundedRectangleBorder>());
+          expect(b.shape,isA<RoundedRectangleBorder>());
+          expect((a.shape as RoundedRectangleBorder).side.width,j==3?1:2);
+          expect((b.shape as RoundedRectangleBorder).side.width,j==3?2:1);
+          expect(a.color,isNot(b.color));
+          final selected=j==3?b:a;
+          expect(selected.color,i.isEven?const Color(0xffe5d5ff):const Color(0xff403253));
+          expect(tester.getSize(first).height,closeTo(tester.getSize(second).height,.1));
+          final scores=find.descendant(of:example,matching:find.byWidgetPredicate((w)=>
+            w is Text&&RegExp(r'^\d+\.\d/100$').hasMatch(w.data??'')));
+          expect(scores,findsNWidgets(2));
+          expect(tester.getCenter(scores.at(0)).dy,closeTo(tester.getCenter(scores.at(1)).dy,.1));
+          expect(find.descendant(of:example,matching:find.byTooltip(app.tr('Zoom preview'))),findsNWidgets(2));
+          if(j==4){
+            expect(find.descendant(of:example,matching:find.text(app.tr('Starting point'))),findsOneWidget);
+            expect(find.descendant(of:example,matching:find.text(app.tr('Too dark')+' 1')),findsOneWidget);
+            expect(find.descendant(of:example,matching:find.byTooltip(app.tr('Previous suggestions'))),findsOneWidget);
+          }else{
+            expect(find.descendant(of:first,matching:find.text(app.tr('Recommended'))),findsOneWidget);
+            expect(find.descendant(of:second,matching:find.text(app.tr('Natural'))),findsOneWidget);
+            expect(find.descendant(of:first,matching:find.text(app.tr('Applied'))),findsOneWidget);
+          }
+          expect(find.descendant(of:example,matching:find.byIcon(Icons.check_circle)),findsNothing,
+            reason:'Auto uses one highlighted tile, not Library selection badges');
+        }
         if(j==2)expect(find.descendant(of:example,matching:find.byType(SwitchListTile)),findsOneWidget);
         expect(find.text(app.tr(title)),findsWidgets);
         if(code=='en')expect(find.text(app.tr(body)),findsNothing,reason:'The default tour displays a short caption, not the full paragraph');
