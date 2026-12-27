@@ -385,6 +385,7 @@ extension _Workbench on _StudioState {
     final tileWidth=(libraryWidth-10*(columns-1))/columns;
     final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     Future<void> manage()async{
+      if(await libraryManager(legacyFallback:true)||!mounted)return;
       final id=await openPage<String>(context,_ProjectsPage(projects,tags,projectPreviews));
       if(!mounted)return;
       setState(()=>savedShelfVersion++);
@@ -432,6 +433,7 @@ extension _Workbench on _StudioState {
     final Widget? libraryAction=homeShelf==0?
       projects.isEmpty?null:TextButton(onPressed:projectEnabled?manage:null,child:Text(tr('Manage'))):
       TextButton(onPressed:enabled?()async{
+        if(await libraryManager(legacyFallback:true)||!mounted)return;
         final cache=homeSavedCaches[homeShelf-1],revision=savedShelfVersion;
         String? selection;
         bool launch=false;
@@ -541,10 +543,10 @@ extension _Workbench on _StudioState {
 /// A single, compact row rather than three independent wrapping chips.
 class _HomeLibraryTabs extends StatefulWidget {
   final int selected;
-  final bool enabled,animate;
+  final bool enabled,animate,allProjects;
   final ValueChanged<int> onSelected;
   const _HomeLibraryTabs({required this.selected,required this.enabled,
-    required this.animate,required this.onSelected});
+    required this.animate,required this.onSelected,this.allProjects=false});
   @override State<_HomeLibraryTabs> createState()=>_HomeLibraryTabsState();
 }
 
@@ -572,8 +574,8 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
     });
   }
 
-  static const _labels=['Recent','Favourites','Sent'];
-  static const _full=['Recent projects','Favourites','Sent photos'];
+  List<String> get _labels=>[widget.allProjects?'All projects':'Recent','Favourites','Sent'];
+  List<String> get _full=>[widget.allProjects?'All projects':'Recent projects','Favourites','Sent photos'];
   static const _keys=['home-recent','home-favourites','home-sent'];
 
   @override

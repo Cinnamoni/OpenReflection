@@ -608,6 +608,12 @@ public class FlutterHome extends TransferHost {
             return data;
         }
         case "libraryIndex":return library().index();
+        case "libraryBrowse":{
+            if(!(m.arguments instanceof String)||((String)m.arguments).length()>65536)
+                throw new IllegalArgumentException("Invalid library preferences");
+            org.json.JSONObject browse=new org.json.JSONObject((String)m.arguments);
+            return prefs().edit().putString("libraryBrowse",browse.toString()).commit();
+        }
         case "librarySummaries":{
             org.json.JSONObject summaries=new org.json.JSONObject();
             Projects projects=new Projects(getFilesDir());

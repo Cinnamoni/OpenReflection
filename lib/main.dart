@@ -185,6 +185,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         waitForExit:true);
       if(!currentVisit())return;
       savedShelfVersion++;
+      libraryPhotoPreviews.clear();
       optionCache.clear();miniatures.clear();ideas=[];suggested=-1;
       await load();
       if(!currentVisit())return;
@@ -282,6 +283,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   int projectRefreshEpoch=0;
   final projectPreviews=_ProjectPreviews();
   int homeShelf=0, savedShelfVersion=0;
+  bool openingLibrary=false;
+  final libraryOrders=<int,String>{};
+  final libraryFilters=<int,Map<String,String>>{};
+  final libraryPhotoPreviews=_SavedThumbnailCache(64);
   final homeSavedCaches=[_HomeSavedCache(true),_HomeSavedCache(false)];
   final homeBookmarks=List.generate(3,(_)=>_HomeShelfBookmark());
   Map looksBank={};
@@ -809,7 +814,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // These are reproducible thumbnails/snapshots, not the active proof,
     // comparison reference, original source or persisted project state.
     miniatures.clear();optionCache.clear();savedSnapshot=null;
-    projectPreviews.cache.clear();
+    projectPreviews.cache.clear();libraryPhotoPreviews.clear();
     for(final cache in homeSavedCaches){cache.previews.clear();cache.ready.clear();}
     PaintingBinding.instance.imageCache.clear();
   }
