@@ -36,6 +36,15 @@ void main(){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
+        if(index>0){
+          final layout=find.text(index==1?'Grid':'Columns');
+          expect(layout,findsOneWidget);
+          expect(find.ancestor(of:layout,matching:find.byType(Semantics)).evaluate().any(
+            (e)=>(e.widget as Semantics).properties.selected==true),isTrue);
+          final card=find.ancestor(of:layout,matching:find.byType(AnimatedContainer)).first;
+          expect(tester.widget<AnimatedContainer>(card).duration,Duration.zero);
+          expect(tester.widget<InkWell>(find.descendant(of:card,matching:find.byType(InkWell))).onTap,isNull);
+        }
         if(index==1)await fixture.readDetails(tester,app.tr(body));
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
