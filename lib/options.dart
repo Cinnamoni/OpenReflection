@@ -265,6 +265,9 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   bool get personal=>widget.shelf!=null;
   List<String> get stars=>widget.shelf?.read('stars/${widget.category}')??const [];
   List<String> get recent=>widget.shelf?.read('recent/${widget.category}')??const [];
+  // Keep a browsing session's order stable while a heart is toggled.
+  // The saved priority is still used on a new search, collection or opening.
+  late List<String> orderingStars=List.of(stars);
   bool starred(int id)=>stars.contains(widget.names[id]);
   Future<void> toggle(int id)async{
     final name=widget.names[id] as String;
@@ -277,7 +280,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   }
   void filter(String value){
     if(scroll.hasClients)scroll.jumpTo(0);
-    setState(()=>group=value);
+    setState((){if(group!=value)orderingStars=List.of(stars);group=value;});
   }
   @override Widget build(BuildContext context){
     final list=widget.names;
@@ -303,7 +306,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         if(id==widget.selected)return -30000;
         if(id==widget.recommendation)return -20000;
       }
-      if(starred(id))return -10000+stars.indexOf(name);
+      final ordered=group=='Favourites'?stars:orderingStars;
+      if(ordered.contains(name))return -10000+ordered.indexOf(name);
       if(profiles)return _profiles.indexOf(name);
       if(widget.category=='Dither')return finishRank(name,id);
       if(widget.category=='Color'&&name=='Skipper')return -2;
@@ -347,7 +351,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
           padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(controller:search,
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),hintText:tr('Search options'),
             suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const Icon(Icons.clear),
-              onPressed:(){search.clear();if(scroll.hasClients)scroll.jumpTo(0);setState(()=>query='');}),
+              onPressed:(){search.clear();if(scroll.hasClients)scroll.jumpTo(0);setState((){query='';orderingStars=List.of(stars);});}),
             filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
           onChanged:(s){
@@ -357,6 +361,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
                // A new search starts across the catalogue; a hidden collection
                // (especially empty Favourites) must not silently limit it.
                if(query.isEmpty&&next.isNotEmpty)group='All';
+               if(query!=next)orderingStars=List.of(stars);
                query=next;
              });
           })),
@@ -436,28 +441,17 @@ class _OptionTileState extends State<_OptionTile>{
     final bytes=sheet.cache[id];
     final name=sheet.label(id);
     final note=sheet.compactTiles?'':sheet.note(id);
-    if(sheet.listTiles)return Semantics(selected:selected,button:true,
-      child:Material(color:selected?_lilacWash:highContrast?surface:_interactive,
-        shape:RoundedRectangleBorder(borderRadius:_cardRadius,
-          side:BorderSide(color:selected?_accentInk:_hairline,width:selected||highContrast?2:1)),
-        clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),
-          child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[
-            SizedBox(width:72,height:96,child:ClipRRect(borderRadius:BorderRadius.circular(10),
-              child:_OptionThumbnail(bytes:bytes,failed:sheet.failed.contains(id),conserveMotion:sheet.widget.conserveMotion))),
-            const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-              Text(name,style:_cardTitle.copyWith(color:selected?_accentInk:_primaryText)),
-              if(selected||sheet.widget.recommendation==id)Padding(padding:const EdgeInsets.only(top:3),
-                child:Text(tr(selected?'Selected':'Recommended'),style:TextStyle(color:_accentInk,fontSize:13))),
-              if(note.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),
-                child:Text(note,style:_cardDetail.copyWith(color:_secondaryText))),
-            ])),
-            if(sheet.widget.marked!=null)Icon(
-              sheet.widget.marked!.contains(id)?Icons.bookmark: selected?Icons.radio_button_checked:Icons.radio_button_unchecked,
-              color:_accentInk,semanticLabel:sheet.widget.marked!.contains(id)?tr('Bookmark'):null),
-            if(sheet.personal)IconButton(tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
-              onPressed:(){if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();sheet.toggle(id);},
-              icon:Icon(sheet.starred(id)?Icons.favorite:Icons.favorite_border,color:_accentInk)),
-          ])))));
+    if(sheet.listTiles)return _CatalogueListCard(name:name,note:note,selected:selected,
+      recommended:sheet.widget.recommendation==id,
+      preview:_OptionThumbnail(bytes:bytes,failed:sheet.failed.contains(id),conserveMotion:sheet.widget.conserveMotion),
+      onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),trailing:[
+        if(sheet.widget.marked!=null)Icon(
+          sheet.widget.marked!.contains(id)?Icons.bookmark: selected?Icons.radio_button_checked:Icons.radio_button_unchecked,
+          color:_accentInk,semanticLabel:sheet.widget.marked!.contains(id)?tr('Bookmark'):null),
+        if(sheet.personal)IconButton(tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
+          onPressed:(){if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();sheet.toggle(id);},
+          icon:_CatalogueFavouriteGlyph(starred:sheet.starred(id),animate:!sheet.widget.conserveMotion,color:_accentInk)),
+      ]);
     return Semantics(selected:selected,button:true,
       child:Material(clipBehavior:Clip.antiAlias,color:selected?_lilacWash:highContrast?surface:_interactive,
         shape:RoundedRectangleBorder(borderRadius:_cardRadius,
@@ -472,17 +466,13 @@ class _OptionTileState extends State<_OptionTile>{
                 onPressed:(){
                   if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();
                   sheet.toggle(id);
-                },icon:AnimatedSwitcher(duration:_motion(context,_Motion.fast),switchInCurve:Curves.easeOutBack,
-                  transitionBuilder:(child,a)=>ScaleTransition(scale:a,child:child),
-                  child:Icon(sheet.starred(id)?Icons.favorite:Icons.favorite_border,key:ValueKey(sheet.starred(id)))))),
+                },icon:_CatalogueFavouriteGlyph(starred:sheet.starred(id),animate:!sheet.widget.conserveMotion,
+                  color:sheet.starred(id)?accent:Colors.white))),
               if(sheet.widget.recommendation==id)Positioned(bottom:6,left:6,
                 child:Tooltip(message:tr('Recommended'),child:const CircleAvatar(radius:12,
                   backgroundColor:Colors.black87,child:Icon(Icons.star_rounded,color:accent,size:19)))),
-              if(selected)Positioned(right:8,top:8,child:TweenAnimationBuilder<double>(
-                duration:_motion(context,160),curve:Curves.easeOutBack,
-                tween:Tween(begin:.65,end:1.0),builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
-                child:const CircleAvatar(radius:14,backgroundColor:accent,
-                  child:Icon(Icons.check,size:19,color:Colors.black)))),
+              if(selected)const Positioned(right:8,top:8,child:CircleAvatar(radius:14,backgroundColor:accent,
+                child:Icon(Icons.check,size:19,color:Colors.black))),
             ])),
             Expanded(child:Padding(padding:const EdgeInsets.fromLTRB(9,8,9,6),
               child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -496,3 +486,56 @@ class _OptionTileState extends State<_OptionTile>{
   }
 }
 
+
+// List and thumbnail views share one bounded acknowledgement. On remount,
+// reduced motion or Power saving the glyph is already in its final state.
+class _CatalogueFavouriteGlyph extends StatefulWidget{
+  final bool starred,animate;
+  final Color color;
+  const _CatalogueFavouriteGlyph({required this.starred,required this.animate,required this.color});
+  @override State<_CatalogueFavouriteGlyph> createState()=>_CatalogueFavouriteGlyphState();
+}
+class _CatalogueFavouriteGlyphState extends State<_CatalogueFavouriteGlyph> with SingleTickerProviderStateMixin{
+  late final controller=AnimationController(vsync:this,value:1,duration:const Duration(milliseconds:_Motion.fast));
+  bool get moving=>widget.animate&&_motionEnabled(context);
+  void settle(){controller.stop();controller.value=1;}
+  @override void didChangeDependencies(){super.didChangeDependencies();if(!moving)settle();}
+  @override void didUpdateWidget(covariant _CatalogueFavouriteGlyph old){
+    super.didUpdateWidget(old);
+    if(!moving)settle();
+    else if(old.starred!=widget.starred)controller.forward(from:0);
+  }
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:controller,
+    child:Icon(widget.starred?Icons.favorite:Icons.favorite_border,color:widget.color),
+    builder:(_,child)=>Transform.scale(key:const ValueKey('catalogue-favourite-motion'),
+      scale:.90+.10*_Motion.settle.transform(controller.value),child:child));
+}
+
+// The list view's native artwork, typography and selected state are also
+// used in the inactive Help example. No modal or native request is shared.
+class _CatalogueListCard extends StatelessWidget{
+  final String name,note;
+  final bool selected,recommended;
+  final Widget preview;
+  final List<Widget> trailing;
+  final VoidCallback onTap,onLongPress;
+  const _CatalogueListCard({required this.name,required this.note,required this.selected,
+    required this.recommended,required this.preview,required this.trailing,required this.onTap,required this.onLongPress});
+  @override Widget build(BuildContext context)=>Semantics(selected:selected,button:true,
+    child:Material(color:selected?_lilacWash:highContrast?surface:_interactive,
+      shape:RoundedRectangleBorder(borderRadius:_cardRadius,
+        side:BorderSide(color:selected?_accentInk:_hairline,width:selected||highContrast?2:1)),
+      clipBehavior:Clip.antiAlias,child:InkWell(onTap:onTap,onLongPress:onLongPress,
+        child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[
+          SizedBox(width:72,height:96,child:ClipRRect(borderRadius:BorderRadius.circular(10),child:preview)),
+          const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(name,style:_cardTitle.copyWith(color:selected?_accentInk:_primaryText)),
+            if(selected||recommended)Padding(padding:const EdgeInsets.only(top:3),
+              child:Text(tr(selected?'Selected':'Recommended'),style:TextStyle(color:_accentInk,fontSize:13))),
+            if(note.isNotEmpty)Padding(padding:const EdgeInsets.only(top:4),
+              child:Text(note,style:_cardDetail.copyWith(color:_secondaryText))),
+          ])),
+          ...trailing,
+        ])))));
+}
