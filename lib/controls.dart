@@ -82,6 +82,18 @@ double _linesHeight(BuildContext context,String text,TextStyle style,double widt
   return value;
 }
 
+double _editorOneLineWidth(BuildContext context,Iterable<String> labels,TextStyle style){
+  final measure=TextPainter(textDirection:Directionality.of(context),
+    textScaler:MediaQuery.textScalerOf(context),locale:Localizations.maybeLocaleOf(context),maxLines:1);
+  double width=0;
+  for(final text in labels){
+    measure.text=TextSpan(text:text,style:style);
+    measure.layout();width=math.max(width,measure.width);
+  }
+  measure.dispose();
+  return width.ceilToDouble();
+}
+
 // Keep the numeric pill's width independent of the current value so
 // the adjacent control label does not jump at a sign or digit boundary.
 class _EditorValueLabel extends StatelessWidget{
@@ -93,14 +105,7 @@ class _EditorValueLabel extends StatelessWidget{
   @override Widget build(BuildContext context){
     final resolved=DefaultTextStyle.of(context).style.merge(style)
       .copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]);
-    final measure=TextPainter(textDirection:Directionality.of(context),
-      textScaler:MediaQuery.textScalerOf(context),locale:Localizations.maybeLocaleOf(context),maxLines:1);
-    double width=0;
-    for(final text in boundaries){
-      measure.text=TextSpan(text:text,style:resolved);
-      measure.layout();width=math.max(width,measure.width);
-    }
-    measure.dispose();
+    final width=_editorOneLineWidth(context,boundaries,resolved);
     final label=Text(value,key:ValueKey(value),style:resolved,textAlign:TextAlign.center,
       maxLines:1,softWrap:false);
     return SizedBox(width:width.ceilToDouble(),child:duration==Duration.zero?label:
