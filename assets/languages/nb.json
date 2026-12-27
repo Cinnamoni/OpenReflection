@@ -630,6 +630,8 @@
     "Favourite project": "Favorittprosjekt",
     "Unfavourite": "Fjern fra favoritter",
     "Favourite": "Legg til i favoritter",
+    "Favourite {name}": "Legg {name} til i favoritter",
+    "Remove {name} from favourites": "Fjern {name} fra favoritter",
     "Delete selected": "Slett merkede",
     "Clear selection": "Fjern merking",
     "Clear filters": "Nullstill filtre",
