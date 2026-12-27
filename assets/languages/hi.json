@@ -630,6 +630,8 @@
     "Favourite project": "प्रोजेक्ट को पसंदीदा बनाएँ",
     "Unfavourite": "पसंदीदा से हटाएँ",
     "Favourite": "पसंदीदा",
+    "Favourite {name}": "{name} को पसंदीदा में जोड़ें",
+    "Remove {name} from favourites": "{name} को पसंदीदा से हटाएँ",
     "Delete selected": "चयनित हटाएँ",
     "Clear selection": "चयन साफ़ करें",
     "Clear filters": "फ़िल्टर साफ़ करें",

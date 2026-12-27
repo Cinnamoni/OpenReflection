@@ -507,6 +507,7 @@ class _OptionTileState extends State<_OptionTile>{
     final selected=sheet.widget.selected==id;
     final bytes=sheet.cache[id];
     final name=sheet.label(id);
+    final favouriteLabel=trFormat(sheet.starred(id)?'Remove {name} from favourites':'Favourite {name}',{'name':name});
     final note=sheet.compactTiles?'':sheet.note(id);
     if(sheet.listTiles)return _CatalogueListCard(name:name,note:note,selected:selected,
       recommended:sheet.widget.recommendation==id,
@@ -515,7 +516,7 @@ class _OptionTileState extends State<_OptionTile>{
         if(sheet.widget.marked!=null)Icon(
           sheet.widget.marked!.contains(id)?Icons.bookmark: selected?Icons.radio_button_checked:Icons.radio_button_unchecked,
           color:_accentInk,semanticLabel:sheet.widget.marked!.contains(id)?tr('Bookmark'):null),
-        if(sheet.personal)IconButton(tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
+        if(sheet.personal)IconButton(tooltip:favouriteLabel,
           onPressed:(){if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();sheet.toggle(id);},
           icon:_CatalogueFavouriteGlyph(starred:sheet.starred(id),animate:!sheet.widget.conserveMotion,color:_accentInk)),
       ]);
@@ -528,7 +529,7 @@ class _OptionTileState extends State<_OptionTile>{
             AspectRatio(aspectRatio:.75,child:Stack(fit:StackFit.expand,children:[
               _OptionThumbnail(bytes:bytes,failed:sheet.failed.contains(id),conserveMotion:sheet.widget.conserveMotion),
               if(sheet.personal)Positioned(left:4,top:4,child:IconButton(
-                tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
+                tooltip:favouriteLabel,
                 style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:sheet.starred(id)?accent:Colors.white),
                 onPressed:(){
                   if(!MediaQuery.disableAnimationsOf(context))HapticFeedback.selectionClick();

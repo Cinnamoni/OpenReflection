@@ -630,6 +630,8 @@
     "Favourite project": "Đánh dấu dự án yêu thích",
     "Unfavourite": "Bỏ yêu thích",
     "Favourite": "Yêu thích",
+    "Favourite {name}": "Thêm {name} vào yêu thích",
+    "Remove {name} from favourites": "Bỏ yêu thích {name}",
     "Delete selected": "Xóa mục đã chọn",
     "Clear selection": "Xóa lựa chọn",
     "Clear filters": "Xóa bộ lọc",
