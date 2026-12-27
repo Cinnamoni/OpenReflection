@@ -35,6 +35,42 @@ void main(){
         for(int panel=1;panel<count;panel++){
           pager.controller!.jumpToPage(panel);
           await tester.pumpAndSettle();
+          // All in-app actions use actual localized native controls; the
+          // three physical/external illustrations are intentionally diagrams.
+          final conceptual=(id=='first'&&panel==2)||(id=='colours'&&panel==1)||(id=='dither'&&panel==1);
+          final example=find.byKey(ValueKey('help-example-$id-${panel-1}'));
+          expect(example,conceptual?findsNothing:findsOneWidget,reason:'$id slide $panel');
+          if(!conceptual){
+            expect(find.descendant(of:example,matching:find.byType(Text)),findsWidgets);
+            final lock=find.ancestor(of:example,matching:find.byType(IgnorePointer));
+            expect(lock.evaluate().any((e)=>(e.widget as IgnorePointer).ignoring),isTrue);
+            final focusLock=find.ancestor(of:example,matching:find.byType(ExcludeFocus));
+            expect(focusLock.evaluate().any((e)=>(e.widget as ExcludeFocus).excluding),isTrue);
+            final requiredLabels=const <String,List<String>>{
+              'first/1':['Choose photo','Create collage'],
+              'home/2':['Library','Recent','Favourites','Sent','Manage'],
+              'frame/3':['Fit','Fill'],
+              'transfer/5':['Photo sent','Add to Favorites','Save as Profile','Done'],
+              'profiles/2':['Search options','Skipper Balanced','Skipper Illustration'],
+              'colours/2':['Skipper Calibrated','My Calibration'],
+              'dither/4':['Ideal softening','20%'],
+              'adjust/4':['Brightness','Apply'],
+              'local/2':['Brush','Linear','Radial','Apply'],
+              'projects/4':['Library','Recent','Favourites','Sent'],
+              'projects/6':['Recently deleted','Restore'],
+              'saved/4':['Batch export'],
+              'collage/2':['Layout','Photo','Spacing','Paper','Open in editor'],
+              'wizard/2':['Photograph chart','Choose chart photo'],
+              'lut/3':['Import .bin LUT'],
+              'settings/1':['Light','Dark','OLED'],
+              'frameprefs/2':['Confirm before sending'],
+              'updates/1':['Check for updates'],
+            }['$id/$panel']??const [];
+            for(final label in requiredLabels){
+              expect(find.descendant(of:example,matching:find.text(app.tr(label))),findsWidgets,
+                reason:'$id slide $panel · $label must be visible in the UI example');
+            }
+          }
           expect(tester.takeException(),isNull,reason:'$id example $panel');
         }
         pager.controller!.jumpToPage(0);
