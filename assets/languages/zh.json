@@ -630,6 +630,8 @@
     "Favourite project": "收藏项目",
     "Unfavourite": "取消收藏",
     "Favourite": "收藏",
+    "Favourite {name}": "收藏 {name}",
+    "Remove {name} from favourites": "取消收藏 {name}",
     "Delete selected": "删除所选项",
     "Clear selection": "清除选择",
     "Clear filters": "清除筛选条件",
