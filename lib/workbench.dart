@@ -350,7 +350,7 @@ extension _Workbench on _StudioState {
     if(picking||busy||catalog.isEmpty)return;
     setState(()=>picking=true);
     try{
-      if(await openPage<bool>(context,const LayoutEditor())==true&&mounted)await newPhoto();
+      if(await openPage<bool>(context,LayoutEditor(conserveMotion:economy))==true&&mounted)await newPhoto();
     }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
   }
   Future<void> openSavedPhoto(bool stars,String name)async{

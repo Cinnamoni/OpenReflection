@@ -926,7 +926,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(count==1){
           await newPhoto();
         }else{
-          if(await openPage<bool>(context,LayoutEditor(initialPhotos:photos))==true&&mounted)await newPhoto();
+          if(await openPage<bool>(context,LayoutEditor(initialPhotos:photos,conserveMotion:economy))==true&&mounted)await newPhoto();
         }
         return;
       }
