@@ -211,12 +211,28 @@ class _SuggestionsState extends State<_Suggestions>{
         (.5-3*p.dy).clamp(-2,0)*size.height,0);
   }
 
-  void reveal(){
-    if(roll.hasClients)roll.jumpTo((batch.rankedIds.indexOf(index)*136.0).clamp(0.0,roll.position.maxScrollExtent));
+  void reveal({bool animate=false}){
+    if(!roll.hasClients||!roll.position.hasContentDimensions)return;
+    final position=roll.position;
+    final start=batch.rankedIds.indexOf(index)*136.0;
+    var target=position.pixels;
+    if(position.viewportDimension<136||start<target)target=start;
+    else if(start+136>target+position.viewportDimension)
+      target=start+136-position.viewportDimension;
+    target=target.clamp(position.minScrollExtent,position.maxScrollExtent).toDouble();
+    // Leave already visible comparisons in place. Only reveal the portion
+    // that is outside the filmstrip, not a whole card's worth of neighbours.
+    if((target-position.pixels).abs()<=.01){
+      if(position.isScrollingNotifier.value)roll.jumpTo(target);
+      return;
+    }
+    final duration=animate&&!studio.economy?_motion(context,_Motion.normal):Duration.zero;
+    if(duration==Duration.zero)roll.jumpTo(target);
+    else unawaited(roll.animateTo(target,duration:duration,curve:_Motion.settle));
   }
   void pick(int i){
     setState((){index=i;regions=[];revision++;});
-    reveal();
+    reveal(animate:true);
   }
   void swipe(double speed){
     if(speed.abs()<120||transform.value.getMaxScaleOnAxis()>1.01)return;
@@ -339,30 +355,52 @@ class _SuggestionsState extends State<_Suggestions>{
     return label;
   }
 
-  Widget card(int i){
+  // Measure the tallest caption once for this small, bounded set of
+  // alternatives. Scores remain aligned even when a translated or enlarged
+  // label uses two lines.
+  TextStyle get cardTitleStyle=>Theme.of(context).textTheme.bodyMedium!
+    .copyWith(fontWeight:FontWeight.w700,color:_primaryText);
+  double cardTitleHeight(){
+    var height=0.0;
+    for(final i in batch.rankedIds){
+      final painter=TextPainter(text:TextSpan(text:_recipeTitle(category(i)),style:cardTitleStyle),
+        textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
+        maxLines:2,ellipsis:'…')..layout(maxWidth:118);
+      height=math.max(height,painter.height);painter.dispose();
+    }
+    return height;
+  }
+
+  Widget card(int i,double titleHeight){
     final selected=index==i;
     final label=batch.labels[i];
     final style=category(i);
     return SizedBox(width:136,child:Padding(padding:const EdgeInsets.all(3),child:Material(
-      color:selected?_lilacWash:_interactive,shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
+      key:ValueKey('auto-result-card-$i'),
+      animationDuration:studio.economy?Duration.zero:_motion(context,_Motion.fast),
+      clipBehavior:Clip.antiAlias,color:selected?_lilacWash:_interactive,
+      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
         side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
-      child:Column(mainAxisSize:MainAxisSize.min,children:[
-        InkWell(onTap:()=>pick(i),child:Column(children:[
+      child:Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(
+        mainAxisSize:MainAxisSize.min,children:[
+        Semantics(selected:selected,child:InkWell(onTap:()=>pick(i),child:Column(children:[
           SizedBox(height:82,width:120,child:imageFor(tiles[i],small:true)),
-          Text(_recipeTitle(style),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),
+          const SizedBox(height:4),
+          SizedBox(width:118,height:titleHeight,child:Center(child:Text(_recipeTitle(style),
+            maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:cardTitleStyle))),
           Text(batch.score(i)),
-        ])),
+        ]))),
         if(style!=label)TextButton(
           // The card shortcut is another Apply control. Do not let the
           // previous result dismiss the sheet during native refinement.
-          onPressed:working?null:()=>Navigator.pop(context,i),child:Text(tr(label))),
+          onPressed:working?null:()=>Navigator.pop(context,i),child:Text(tr(label),textAlign:TextAlign.center)),
         if(mapEquals(studio.values,batch.choices[i])&&i==batch.choices.indexWhere((row)=>mapEquals(studio.values,row)))Text(tr('Applied')),
         if(duplicates.contains(i))Text(tr('Similar results'),maxLines:1,overflow:TextOverflow.ellipsis),
-      ]))));
+      ])))));
   }
 
   @override Widget build(BuildContext context){
-    final s=studio;
+    final s=studio,titleHeight=cardTitleHeight();
     return Column(children:[
       Row(children:[
         const SizedBox(width:12),Expanded(child:Text(tr('Auto suggestions'),maxLines:1,overflow:TextOverflow.ellipsis,
@@ -403,8 +441,9 @@ class _SuggestionsState extends State<_Suggestions>{
           for(int i=0;i<regions.length;i++)TextButton(onPressed:()=>setState(()=>focusRegion(regions[i])),child:Text('#${i+1}')),
         ]),
         Text(explanation(),textAlign:TextAlign.center),
-        SingleChildScrollView(controller:roll,scrollDirection:Axis.horizontal,child:Row(
-          crossAxisAlignment:CrossAxisAlignment.start,children:[for(final i in batch.rankedIds)card(i)])),
+        SingleChildScrollView(key:const ValueKey('auto-result-strip'),controller:roll,
+          scrollDirection:Axis.horizontal,child:IntrinsicHeight(child:Row(
+          crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final i in batch.rankedIds)card(i,titleHeight)]))),
         Text('${batch.drafts} ${tr("drafts")} · ${batch.checks} ${tr("detailed checks")}'),
         if(batch.confidence.isNotEmpty)Text(tr(batch.confidence)),
         Wrap(alignment:WrapAlignment.center,children:[
