@@ -199,7 +199,7 @@ void main(){
     expect(thumbs.every((m)=>[0,1,2,4,5,10,24,25,26,27,28,29,30].contains(m['Profile'])),isTrue);
     await tester.enterText(find.byType(TextField),'Anime');await tester.pumpAndSettle();
     expect(find.text('Anime Classic'),findsOneWidget);
-    await tester.longPress(find.text('Anime Classic'));await tester.pumpAndSettle();
+    await tester.longPress(find.text('Anime Classic'));await settleCatalogueProof(tester);
     expect(thumbs.last['previewWidth'],600);expect(thumbs.last['Profile'],1);
     await tap('Back');
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
@@ -262,7 +262,7 @@ void main(){
     savedLooks=jsonEncode(bank);
     await options('Profile');await panelTap('Saved looks','Looks');
     expect(thumbs.last['previewWidth'],120);
-    await tester.longPress(find.text('Legacy'));await tester.pumpAndSettle();
+    await tester.longPress(find.text('Legacy'));await settleCatalogueProof(tester);
     expect(thumbs.last['previewWidth'],600);
     expect(thumbs.last['Brightness'],13);
     expect(thumbs.last['fill'],1);
