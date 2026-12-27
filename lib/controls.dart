@@ -82,6 +82,36 @@ double _linesHeight(BuildContext context,String text,TextStyle style,double widt
   return value;
 }
 
+// Keep the numeric pill's width independent of the current value so
+// the adjacent control label does not jump at a sign or digit boundary.
+class _EditorValueLabel extends StatelessWidget{
+  final String value;
+  final List<String> boundaries;
+  final TextStyle? style;
+  final Duration duration;
+  const _EditorValueLabel(this.value,this.boundaries,{this.style,this.duration=Duration.zero});
+  @override Widget build(BuildContext context){
+    final resolved=DefaultTextStyle.of(context).style.merge(style)
+      .copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]);
+    final measure=TextPainter(textDirection:Directionality.of(context),
+      textScaler:MediaQuery.textScalerOf(context),locale:Localizations.maybeLocaleOf(context),maxLines:1);
+    double width=0;
+    for(final text in boundaries){
+      measure.text=TextSpan(text:text,style:resolved);
+      measure.layout();width=math.max(width,measure.width);
+    }
+    measure.dispose();
+    final label=Text(value,key:ValueKey(value),style:resolved,textAlign:TextAlign.center,
+      maxLines:1,softWrap:false);
+    return SizedBox(width:width.ceilToDouble(),child:duration==Duration.zero?label:
+      AnimatedSwitcher(duration:duration,layoutBuilder:(current,previous)=>Stack(
+        alignment:Alignment.center,children:[
+          for(final outgoing in previous)ExcludeSemantics(child:outgoing),
+          if(current!=null)current,
+        ]),child:label));
+  }
+}
+
 // Android keyboards in the supported languages can enter native digits
 // and minus signs. Accept their decimal value without accepting fractions,
 // grouping separators or a different radix.
@@ -135,7 +165,8 @@ extension _Precision on _StudioState {
     final title=finish?currentName('Dither'):sectionName(key);
     final label=sectionName(key);
     final percent=isTableBrightness(key)||const ['Strength','Softness','Ideal softening','Smoothing','Adaptive sharpening','Texture mix'].contains(key);
-    final shown=(value==-1&&key=='Edges')?tr('Auto'):range[1]==1?tr(value==1?'On':'Off'):'$value${percent?"%":""}';
+    String format(int v)=>(v==-1&&key=='Edges')?tr('Auto'):range[1]==1?tr(v==1?'On':'Off'):'$v${percent?"%":""}';
+    final shown=format(value);
     void set(int next,{bool drag=false}){
       // Only magnetise pointer drags. Keep keyboard and +/- steps exact.
       if(drag&&sliderPointer&&range[1]-range.first>=100&&(next-range.last).abs()<=1)next=range.last;
@@ -168,8 +199,9 @@ extension _Precision on _StudioState {
             foregroundColor:_accentInk,backgroundColor:highContrast?surface:_interactive,
             shape:const StadiumBorder(),side:BorderSide(color:_hairline),
             padding:const EdgeInsets.symmetric(horizontal:14)),
-            child:AnimatedSwitcher(duration:dragging?Duration.zero:_motion(context,_Motion.instant),
-              child:Text(shown,key:ValueKey(shown),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700)))))),
+            child:_EditorValueLabel(shown,[format(range.first),format(range[1])],
+              duration:dragging||economy?Duration.zero:_motion(context,_Motion.instant),
+              style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700))))),
       ])),
       SizedBox(height:48,child:Row(children:[
         IconButton(tooltip:'$label −1',onPressed:value>range.first?()=>set(value-1):null,icon:const Icon(Icons.remove)),
