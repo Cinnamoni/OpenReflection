@@ -533,7 +533,15 @@ void main(){
     expect(find.text('Create a layout'),findsNothing);
     await tap('Open book');await tap('Review page');await back();
     expect(find.text('1 of 2'),findsOneWidget);
-    await tap('Review page');await tester.tap(find.byKey(const ValueKey('transfer-primary')));await tester.pumpAndSettle();await tap('Done');
+    await tap('Review page');await tester.tap(find.byKey(const ValueKey('transfer-primary')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));await tester.pump();
+    // Returning from a successful transfer requests the next native page.
+    // Wait for its actual PNG decoder instead of treating bytes as painted.
+    for(int i=0;i<150&&find.text('2 of 2').evaluate().isEmpty;i++){
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:15)));
+      await tester.pump(const Duration(milliseconds:16));
+    }
+    await tester.pumpAndSettle();
     expect(find.text('2 of 2'),findsOneWidget);await back();await back();
     await tap('Photo library');await tap('Favourites');
     expect(find.text('No favourites yet'),findsOneWidget);await back();await back();
