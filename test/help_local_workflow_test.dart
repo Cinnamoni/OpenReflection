@@ -37,6 +37,24 @@ void main(){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
+        if(index==0){
+          final rail=find.descendant(of:art,matching:find.byWidgetPredicate((w)=>w is ListView&&w.scrollDirection==Axis.horizontal));
+          expect(rail,findsOneWidget);
+          expect(tester.widget<ListView>(rail).itemExtent,56);
+          final red=find.descendant(of:rail,matching:find.byTooltip(app.tr('Red')));
+          expect(red,findsOneWidget);
+          expect(find.descendant(of:red,matching:find.byIcon(Icons.check)),findsOneWidget);
+          expect(red.hitTestable(),findsNothing);
+          final sliders=find.descendant(of:art,matching:find.byType(Slider));
+          expect(sliders,findsNWidgets(3));
+          for(final (axis,limit,value) in [(0,60.0,6.0),(1,100.0,12.0),(2,100.0,0.0)]){
+            final control=tester.widget<Slider>(sliders.at(axis));
+            expect(control.min,-limit);expect(control.max,limit);expect(control.value,value);
+          }
+          expect(find.descendant(of:art,matching:find.byTooltip(app.tr('Reset colour'))),findsOneWidget);
+          expect(tester.widget<Switch>(find.descendant(of:art,matching:find.byType(Switch))).value,false);
+          expect(find.descendant(of:art,matching:find.text(app.tr('Tap the photo to select a colour'))),findsOneWidget);
+        }
         if(index==1){
           final slider=find.descendant(of:art,matching:find.byType(Slider));
           expect(slider,findsOneWidget);

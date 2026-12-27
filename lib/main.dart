@@ -1296,7 +1296,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final id=project,ticket=generation;
     _MixerRevision? current()=>mounted&&editing&&ready&&project==id?
       (generation:generation,settings:{...values}):null;
-    final result=await openPage<Map<String,num>>(context,_Mixer({...values},ticket,current));
+    final result=await openPage<Map<String,num>>(context,_Mixer({...values},ticket,current,lightweight:economy));
     // Auto may finish behind Mixer. Apply only the user's mixer deltas to
     // the current edit, and never return them to a different photo.
     if(!mounted||!editing||project!=id||result==null)return;

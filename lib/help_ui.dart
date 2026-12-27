@@ -414,8 +414,13 @@ class _HelpUiExample extends StatelessWidget {
         ]);
       case ('local',0):
         return screen(ctx,'Mixer',[
-          artwork(ctx,height:82),choices(['Red','Orange','Yellow','Green'],'Red'),
-          slider('Hue',6,min:-60,max:60,suffix:'°'),slider('Saturation',12,min:-100,max:100),
+          artwork(ctx,height:82),Text(tr('Tap the photo to select a colour'),textAlign:TextAlign.center,
+            style:TextStyle(fontSize:13,color:_secondaryText)),
+          _MixerSwatches(selected:0,onSelected:(_){}),
+          _MixerBandControls(band:0,warn:false,onReset:_noop,onWarning:(_){}),
+          _MixerAxis(axis:0,value:6,onChanged:(_){}),
+          _MixerAxis(axis:1,value:12,onChanged:(_){}),
+          _MixerAxis(axis:2,value:0,onChanged:(_){}),
         ],actions:[action('Apply')]);
       case ('local',1):
         return screen(ctx,'Selective',[

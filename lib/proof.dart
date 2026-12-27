@@ -203,13 +203,13 @@ class _Mixer extends StatefulWidget{
   final Map<String,num> initial;
   final int generation;
   final _MixerRevision? Function() current;
-  const _Mixer(this.initial,this.generation,this.current);
+  final bool lightweight;
+  const _Mixer(this.initial,this.generation,this.current,{required this.lightweight});
   @override State<_Mixer> createState()=>_MixerState();
 }
 
 class _MixerState extends State<_Mixer>{
-  static const labels=['Red','Orange','Yellow','Green','Cyan','Blue','Purple','Magenta','Skin'];
-  static const colors=[0xffff5559,0xffff963c,0xffffdd55,0xff62cc74,0xff54ddd9,0xff507bff,0xffa374ff,0xfff454ad,0xffe8aa83];
+  static const labels=_MixerSwatches.labels;
   late final Map<String,num> edit={...widget.initial};
   late int editorGeneration=widget.generation;
   // Keep the proof recipe isolated, but only return controls the user edited.
@@ -240,9 +240,32 @@ class _MixerState extends State<_Mixer>{
       setState((){loading=false;failed=!valid;image=valid?next:null;});
     });
   }
+  void revealBand(int next){
+    if(!scroll.hasClients||!scroll.position.hasContentDimensions)return;
+    final position=scroll.position;
+    const width=_MixerSwatches.extent;
+    final start=next*width;
+    var target=position.pixels;
+    // ListView's logical coordinates increase with the hue index in either
+    // text direction. Leave already visible bands where the user sees them.
+    if(position.viewportDimension<width||start<target)target=start;
+    else if(start+width>target+position.viewportDimension)
+      target=start+width-position.viewportDimension;
+    target=target.clamp(position.minScrollExtent,position.maxScrollExtent).toDouble();
+    if((target-position.pixels).abs()<=.01){
+      // A later selection can interrupt a previous reveal without allowing
+      // the old scroll animation to carry the newly selected swatch away.
+      if(position.isScrollingNotifier.value)scroll.jumpTo(target);
+      return;
+    }
+    final duration=widget.lightweight?Duration.zero:_motion(context,_Motion.normal);
+    if(duration==Duration.zero)scroll.jumpTo(target);
+    else unawaited(scroll.animateTo(target,duration:duration,curve:_Motion.settle));
+  }
   void selectBand(int next){
     selectionRevision++;
     setState(()=>band=next);
+    revealBand(next);
   }
   Future<void> sample(Offset pos,Size size)async{
     if(image==null||loading||failed)return;
@@ -271,56 +294,21 @@ class _MixerState extends State<_Mixer>{
       if(!valid())return;
       if(result==null||result<0||result>=labels.length){notice(context,'Tap an area with more colour');return;}
       setState(()=>band=result);
-      if(scroll.hasClients)scroll.animateTo((result*56.0-90).clamp(0,scroll.position.maxScrollExtent).toDouble(),
-        duration:const Duration(milliseconds:200),curve:Curves.easeOut);
+      revealBand(result);
     }catch(e){if(valid())notice(context,e);}
   }
-  double _labelWidth(String text,{TextStyle? style}){
-    final painter=TextPainter(text:TextSpan(text:text,
-      style:DefaultTextStyle.of(context).style.merge(style)),
-      textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
-      maxLines:1)..layout();
-    final width=painter.width;painter.dispose();return width;
-  }
   Widget slider(int axis){
-    final name=tr(['Hue','Saturation','Luminance'][axis]);
     final key='mix${band*3+axis}';
-    final value=(edit[key]??0).toDouble(),limit=axis==0?60.0:100.0;
-    return LayoutBuilder(builder:(_,box){
-      final labelWidth=math.max(94.0,_labelWidth(name));
-      // Reserve the largest displayed signed number, so dragging cannot
-      // switch layout when crossing into another digit or negative value.
-      final numberWidth=math.max(40.0,_labelWidth(axis==0?'-60°':'-100'));
-      final compact=labelWidth+numberWidth+120>box.maxWidth;
-      final label=Text(name);
-      final number=Text("${value.round()}${axis==0?'°':''}",textAlign:TextAlign.end);
-      final control=Slider(value:value,min:-limit,max:limit,label:value.round().toString(),
-        onChanged:(v)=>setState((){edit[key]=v.round();touched.add(key);refresh();}));
-      return compact?Column(children:[
-        Row(children:[Expanded(child:label),number]),control,
-      ]):ConstrainedBox(constraints:const BoxConstraints(minHeight:44),child:Row(children:[
-        SizedBox(width:labelWidth,child:label),Expanded(child:control),
-        SizedBox(width:numberWidth,child:number),
-      ]));
-    });
+    return _MixerAxis(axis:axis,value:(edit[key]??0).toDouble(),
+      onChanged:(v)=>setState((){edit[key]=v.round();touched.add(key);refresh();}));
   }
-  Widget bandControls()=>LayoutBuilder(builder:(_,box){
-    final gamut=tr('Gamut'),bold=const TextStyle(fontWeight:FontWeight.bold);
-    final bandWidth=labels.map((label)=>_labelWidth(tr(label),style:bold)).reduce(math.max);
-    final compact=bandWidth+48+_labelWidth(gamut)+64>box.maxWidth;
-    final name=Text(tr(labels[band]),style:bold);
-    final reset=IconButton(tooltip:tr('Reset colour'),icon:const Icon(Icons.restart_alt),onPressed:()=>setState((){
+  Widget bandControls()=>_MixerBandControls(band:band,warn:warn,
+    onReset:()=>setState((){
       for(int k=0;k<3;k++){
         final key='mix${3*band+k}';edit[key]=0;touched.add(key);
       }
       refresh();
-    }));
-    final flag=Switch(value:warn,onChanged:(v)=>setState((){warn=v;refresh();}));
-    return compact?Column(children:[
-      Row(children:[Expanded(child:name),reset]),
-      Row(children:[Expanded(child:Text(gamut)),flag]),
-    ]):Row(children:[Expanded(child:name),reset,Text(gamut),flag]);
-  });
+    }),onWarning:(v)=>setState((){warn=v;refresh();}));
   void apply(){
     // A slider can schedule a new preview before the button rebuilds.
     // Only commit a recipe whose latest proof succeeded, including rapid taps.
@@ -341,13 +329,83 @@ class _MixerState extends State<_Mixer>{
         child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(14,4,14,8),child:Column(children:[
           Text(tr(warn?'Pink stripes show estimated out-of-gamut colours':'Tap the photo to select a colour'),
             textAlign:TextAlign.center,style:TextStyle(fontSize:13,color:_secondaryText)),
-          SizedBox(height:54,child:ListView.builder(controller:scroll,scrollDirection:Axis.horizontal,
-            itemExtent:56,itemCount:labels.length,itemBuilder:(_,i)=>Semantics(selected:i==band,
-              child:IconButton(tooltip:tr(labels[i]),onPressed:()=>selectBand(i),
-                icon:CircleAvatar(radius:17,backgroundColor:Color(colors[i]),
-                  child:i==band?const Icon(Icons.check,color:Colors.black):null))))),
+          _MixerSwatches(selected:band,controller:scroll,onSelected:selectBand),
           bandControls(),
           for(int k=0;k<3;k++)slider(k),
         ]))),
     ])));
+}
+
+// Share the actual hue rail with the inactive Help example. Its fixed item
+// extent is also the logical coordinate system for minimal reveal scrolling.
+class _MixerSwatches extends StatelessWidget{
+  static const labels=['Red','Orange','Yellow','Green','Cyan','Blue','Purple','Magenta','Skin'];
+  static const colors=[0xffff5559,0xffff963c,0xffffdd55,0xff62cc74,0xff54ddd9,0xff507bff,0xffa374ff,0xfff454ad,0xffe8aa83];
+  static const extent=56.0;
+  final int selected;
+  final ScrollController? controller;
+  final ValueChanged<int> onSelected;
+  const _MixerSwatches({required this.selected,this.controller,required this.onSelected});
+  @override Widget build(BuildContext context)=>SizedBox(height:54,child:ListView.builder(
+    controller:controller,primary:false,padding:EdgeInsets.zero,scrollDirection:Axis.horizontal,
+    itemExtent:extent,itemCount:labels.length,itemBuilder:(_,i)=>Semantics(selected:i==selected,
+      child:IconButton(tooltip:tr(labels[i]),onPressed:()=>onSelected(i),
+        icon:CircleAvatar(radius:17,backgroundColor:Color(colors[i]),
+          child:i==selected?const Icon(Icons.check,color:Colors.black):null)))));
+}
+
+// These controls are also pictured in the read-only Help example. Keep the
+// existing responsive layout and the signed numeric ranges unchanged.
+double _mixerLabelWidth(BuildContext context,String text,{TextStyle? style}){
+  final painter=TextPainter(text:TextSpan(text:text,
+    style:DefaultTextStyle.of(context).style.merge(style)),
+    textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
+    maxLines:1)..layout();
+  final width=painter.width;painter.dispose();return width;
+}
+class _MixerAxis extends StatelessWidget{
+  final int axis;
+  final double value;
+  final ValueChanged<double> onChanged;
+  const _MixerAxis({required this.axis,required this.value,required this.onChanged});
+  @override Widget build(BuildContext context){
+    final name=tr(['Hue','Saturation','Luminance'][axis]);
+    final limit=axis==0?60.0:100.0;
+    return LayoutBuilder(builder:(_,box){
+      final labelWidth=math.max(94.0,_mixerLabelWidth(context,name));
+      // Reserve the largest displayed signed number, so dragging cannot
+      // switch layout when crossing into another digit or negative value.
+      final numberWidth=math.max(40.0,_mixerLabelWidth(context,axis==0?'-60°':'-100'));
+      final compact=labelWidth+numberWidth+120>box.maxWidth;
+      final label=Text(name);
+      final number=Text("${value.round()}${axis==0?'°':''}",textAlign:TextAlign.end);
+      final control=Slider(value:value,min:-limit,max:limit,label:value.round().toString(),onChanged:onChanged);
+      return compact?Column(children:[
+        Row(children:[Expanded(child:label),number]),control,
+      ]):ConstrainedBox(constraints:const BoxConstraints(minHeight:44),child:Row(children:[
+        SizedBox(width:labelWidth,child:label),Expanded(child:control),
+        SizedBox(width:numberWidth,child:number),
+      ]));
+    });
+  }
+}
+class _MixerBandControls extends StatelessWidget{
+  final int band;
+  final bool warn;
+  final VoidCallback onReset;
+  final ValueChanged<bool> onWarning;
+  const _MixerBandControls({required this.band,required this.warn,required this.onReset,required this.onWarning});
+  @override Widget build(BuildContext context)=>LayoutBuilder(builder:(_,box){
+    final gamut=tr('Gamut'),bold=const TextStyle(fontWeight:FontWeight.bold);
+    final labels=_MixerSwatches.labels;
+    final bandWidth=labels.map((label)=>_mixerLabelWidth(context,tr(label),style:bold)).reduce(math.max);
+    final compact=bandWidth+48+_mixerLabelWidth(context,gamut)+64>box.maxWidth;
+    final name=Text(tr(labels[band]),style:bold);
+    final reset=IconButton(tooltip:tr('Reset colour'),icon:const Icon(Icons.restart_alt),onPressed:onReset);
+    final flag=Switch(value:warn,onChanged:onWarning);
+    return compact?Column(children:[
+      Row(children:[Expanded(child:name),reset]),
+      Row(children:[Expanded(child:Text(gamut)),flag]),
+    ]):Row(children:[Expanded(child:name),reset,Text(gamut),flag]);
+  });
 }
