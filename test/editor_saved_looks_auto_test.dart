@@ -101,6 +101,7 @@ void main(){
       await tester.longPress(match);
       await tester.pump();
       await tester.pump(const Duration(milliseconds:450));
+      await settleCatalogueProof(tester);
       expect(find.widgetWithText(FilledButton,'Apply').hitTestable(),findsOneWidget);
     }
     if(action=='inspect'){
