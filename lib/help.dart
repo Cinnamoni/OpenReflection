@@ -86,10 +86,10 @@ class _HelpDetailsPage extends StatelessWidget {
       body:SafeArea(child:LayoutBuilder(builder:(ctx,box){
         final maxWidth=math.min(700.0,box.maxWidth);
         final inset=math.max(16.0,(box.maxWidth-maxWidth)/2+16);
-        return ListView(
+        return SingleChildScrollView(
           key:const ValueKey('help-document-scroll'),
           padding:EdgeInsets.fromLTRB(inset,12,inset,24),
-          children:[
+          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Semantics(header:true,child:Text(guide.title.current,style:text.headlineSmall)),
             const SizedBox(height:20),
             for(int i=0;i<guide.steps.length;i++)...[
@@ -98,7 +98,7 @@ class _HelpDetailsPage extends StatelessWidget {
             ],
             const SizedBox(height:24),
             _HelpNote(guide),
-          ],
+          ]),
         );
       })),
     );
