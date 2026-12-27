@@ -20,7 +20,8 @@ void main(){
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed){
     testWidgets('Projects Help distinguishes Recent, Manage and favourites ($code)',(tester)async{
       fixture.viewport(tester,const Size(320,780),scale:2);
-      app.selectAppLanguage(code);fixture.mockSettings();
+      app.selectAppLanguage(code);app.appearance.value=i.isEven?"Light":"Dark";
+      fixture.mockSettings(appearance:app.appearance.value);
       final language=app.currentLanguage;
       final direction=language.rtl?TextDirection.rtl:TextDirection.ltr;
       for(final message in [body,unified,actions,recovery,keep,linked,sent])expect(language.strings.containsKey(message),isTrue);
@@ -51,6 +52,19 @@ void main(){
           for(final icon in [Icons.favorite,Icons.hourglass_top,Icons.favorite_border]){
             expect(find.descendant(of:art,matching:find.byIcon(icon)),findsOneWidget);
           }
+        }
+        if(kind=='library-recovery'){
+          // Recovery tiles identify deleted records by collection/title;
+          // unlike the ordinary Library, their artwork is not displayed.
+          expect(find.descendant(of:art,matching:find.text(app.tr('Projects')+'\n'+app.tr('Seascape'))),findsOneWidget);
+          expect(find.descendant(of:art,matching:find.text(app.tr('You can restore these items for seven days.'))),findsOneWidget);
+          expect(find.descendant(of:art,matching:find.byIcon(Icons.restore)),findsOneWidget);
+          expect(find.descendant(of:art,matching:find.byIcon(Icons.check_circle)),findsNothing);
+          final caption=find.byWidgetPredicate((w)=>w is Text&&w.data!=null&&
+            w.data!.contains(app.tr('Library'))&&w.data!.contains(app.tr('Restore'))&&
+            !w.data!.contains(app.tr('Auto-delete old projects')));
+          expect(caption,findsOneWidget,reason:'The compact slide should describe the pictured recovery action');
+          expect(find.text(app.tr(recovery)),findsNothing);
         }
         if(index>=2)await fixture.readDetails(tester,app.tr([body,unified,actions,recovery][index-2]));
         expect(tester.takeException(),isNull);
