@@ -222,18 +222,53 @@ class _HelpUiExample extends StatelessWidget {
         glyph:nfc||!complete&&!retry?Icons.close_rounded:retry?Icons.refresh_rounded:Icons.check_rounded,
         primary:complete||retry),
     ]);
+  // Crop two ranked alternatives from the real result-card layout. Scores
+  // describe this illustrative scene only; no native proof is requested.
+  Widget autoCards(BuildContext ctx,{required bool inspect,required bool refine})=>
+    LayoutBuilder(builder:(context,box){
+      final width=math.min(136.0,box.maxWidth/2);
+      final labels=refine?['Too dark 1','Starting point']:['Recommended','Natural'];
+      final titles=labels.map(_recipeTitle).toList();
+      final inks=refine?['bright','art']:['art','soft'];
+      final scores=refine?['91.0/100','87.3/100']:['94.2/100','91.6/100'];
+      final height=_autoCardTitleHeight(ctx,titles,width:width-18);
+      return IntrinsicHeight(child:Row(mainAxisAlignment:MainAxisAlignment.center,
+        crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          for(int i=0;i<2;i++)_autoResultCard(ctx,
+            materialKey:ValueKey('help-auto-card-$i'),selected:i==(inspect?1:0),
+            title:titles[i],score:scores[i],titleHeight:height,duration:Duration.zero,width:width,
+            artwork:Stack(fit:StackFit.expand,children:[
+              photo(ctx,inks[i],height:82,width:61.5),
+              Positioned(right:0,bottom:0,child:IconButton.filledTonal(
+                tooltip:tr('Zoom preview'),onPressed:_noop,icon:const Icon(Icons.zoom_in_outlined))),
+            ]),
+            onPick:_noop,footer:[
+              if(!refine)TextButton(onPressed:_noop,child:Text(tr(i==0?'Best score':'Error diffusion'),
+                textAlign:TextAlign.center)),
+              if(!refine&&i==0)Text(tr('Applied')),
+            ]),
+        ]));
+    });
   Widget autoSuggestions(BuildContext ctx,{bool inspect=false,bool refine=false})=>screen(ctx,'Auto suggestions',[
     if(!refine)button('Compare any two',glyph:Icons.compare_outlined,primary:false),
-    artwork(ctx,height:96),
-    if(inspect)Wrap(spacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
-      action('Previous edit'),Chip(label:Text(tr('Hold to compare'))),
-      icon(Icons.center_focus_strong,tooltip:'Inspect changes'),icon(Icons.fit_screen,tooltip:'Reset zoom')]),
-    thumbnails(ctx,selection:!inspect),
-    if(!inspect)Text(tr('Recommended'),textAlign:TextAlign.center),
-    if(refine)Wrap(spacing:4,children:[action('Combine'),action('Save as Profile'),action('Refresh scores')]),
+    artwork(ctx,kind:refine?'bright':inspect?'soft':'art',height:96),
+    if(inspect)Wrap(alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,children:[
+      PopupMenuButton<String>(initialValue:'Previous edit',itemBuilder:(_)=>[
+        for(final label in ['Previous edit','Original','Recommended'])PopupMenuItem(value:label,child:Text(tr(label)))],
+        child:Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisSize:MainAxisSize.min,children:[
+          Flexible(child:Text(tr('Previous edit'),textAlign:TextAlign.center)),
+          const Icon(Icons.expand_more,size:16),
+        ]))),
+      Chip(label:Text(tr('Hold to compare'))),
+      Row(mainAxisSize:MainAxisSize.min,children:[
+        icon(Icons.center_focus_strong,tooltip:'Inspect changes'),icon(Icons.fit_screen,tooltip:'Reset zoom'),
+      ])]),
+    autoCards(ctx,inspect:inspect,refine:refine),
+    if(refine)Wrap(spacing:4,children:[action('Combine'),action('Save as Profile')]),
     Row(children:[Expanded(child:TextButton(onPressed:_noop,child:Text(tr('Refine')+' ▾'))),
       Expanded(child:button('Apply'))]),
-  ],actions:[icon(Icons.close_outlined,tooltip:'Close')],back:false);
+  ],actions:[if(refine)icon(Icons.history,tooltip:'Previous suggestions'),
+    icon(Icons.close_outlined,tooltip:'Close')],back:false);
 
   Widget settings(BuildContext ctx,String page,String group,List<Widget> rows)=>
     screen(ctx,page,[_SettingsGroup(group,rows)]);
