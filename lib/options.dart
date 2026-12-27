@@ -230,31 +230,62 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         final loading=snapshot.connectionState!=ConnectionState.done;
         final valid=!loading&&snapshot.data?.isNotEmpty==true;
         final bytes=valid?snapshot.data:loading?cache[id]:null;
+        final move=!widget.conserveMotion&&_motionEnabled(ctx);
+        final header=Column(mainAxisSize:MainAxisSize.min,children:[
+          Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
+          if(note(id).isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(
+            note(id),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
+        ]);
+        final frame=AspectRatio(aspectRatio:.75,child:ClipRRect(
+          borderRadius:_cardRadius,child:ColoredBox(color:Color.lerp(_interactive,_lilacWash,.5)!,
+            child:Stack(fit:StackFit.expand,children:[
+              if(bytes!=null)InteractiveViewer(maxScale:8,child:Image.memory(bytes,
+                fit:BoxFit.fill,filterQuality:FilterQuality.none,gaplessPlayback:true)),
+              if(!loading&&!valid)Center(child:TextButton(
+                onPressed:()=>update((){image=request(id,600);}),
+                child:Column(mainAxisSize:MainAxisSize.min,children:[
+                  const Icon(Icons.refresh),Text(tr('Retry preview'),textAlign:TextAlign.center),
+                ]))),
+              Align(alignment:Alignment.center,child:IgnorePointer(child:AnimatedOpacity(
+                key:const ValueKey('catalogue-proof-busy'),opacity:loading?1:0,
+                duration:move?_motion(ctx,_Motion.fast):Duration.zero,curve:_Motion.settle,
+                child:ExcludeSemantics(excluding:!loading,child:Semantics(
+                  label:tr('Rendering preview'),child:DecoratedBox(
+                    decoration:BoxDecoration(color:surface.withAlpha(235),shape:BoxShape.circle),
+                    child:Padding(padding:const EdgeInsets.all(12),child:SizedBox(width:24,height:24,
+                      child:move?TickerMode(enabled:loading,child:const CircularProgressIndicator(strokeWidth:2.5)):
+                        const Icon(Icons.hourglass_top,size:24))))))))),
+            ]))));
+        final actions=IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Expanded(child:TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Back')))),
+          const SizedBox(width:8),
+          // The enlarged proof must finish before it can be applied.
+          Expanded(child:FilledButton(onPressed:valid?()=>Navigator.pop(ctx,true):null,child:Text(tr('Apply')))),
+        ]));
         return Dialog(
           insetPadding:const EdgeInsets.symmetric(horizontal:14,vertical:30),
           backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
-            child:Column(mainAxisSize:MainAxisSize.min,children:[
-              Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
-              if(note(id).isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(
-                note(id),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
-              const SizedBox(height:12),
-              Flexible(child:AspectRatio(aspectRatio:.75,child:
-                !loading&&!valid?Center(child:TextButton.icon(
-                  onPressed:()=>update((){image=request(id,600);}),
-                  icon:const Icon(Icons.refresh),label:Text(tr('Retry preview')))):
-                Stack(fit:StackFit.expand,children:[
-                  if(bytes!=null)InteractiveViewer(maxScale:8,child:Image.memory(bytes,
-                    fit:BoxFit.fill,filterQuality:FilterQuality.none,gaplessPlayback:true)),
-                  if(loading)const Center(child:CircularProgressIndicator()),
+            child:LayoutBuilder(builder:(context,box){
+              final compact=box.maxHeight<430||MediaQuery.textScalerOf(context).scale(14)>20;
+              if(!compact)return Column(mainAxisSize:MainAxisSize.min,children:[
+                header,const SizedBox(height:12),Flexible(child:frame),
+                const SizedBox(height:14),actions,
+              ]);
+              // At enlarged text sizes or in split-screen, keep artwork
+              // and both actions visible; the full description remains scrollable.
+              final reading=Scrollbar(thumbVisibility:true,child:SingleChildScrollView(primary:true,child:header));
+              final wide=box.maxWidth>=480&&box.maxWidth>box.maxHeight*1.5;
+              return SizedBox(width:box.maxWidth,height:box.maxHeight,child:Column(children:[
+                Expanded(child:wide?Row(children:[
+                  Expanded(child:Center(child:reading)),const SizedBox(width:12),
+                  Expanded(child:Center(child:frame)),
+                ]):LayoutBuilder(builder:(_,body)=>Column(children:[
+                  ConstrainedBox(constraints:BoxConstraints(maxHeight:body.maxHeight*.37),child:reading),
+                  const SizedBox(height:8),Expanded(child:Center(child:frame)),
                 ]))),
-              const SizedBox(height:14),
-              Row(children:[
-                Expanded(child:TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Back')))),
-                // A plain catalogue tap can select by name; an enlarged
-                // proof must actually finish before it may be applied.
-                Expanded(child:FilledButton(onPressed:valid?()=>Navigator.pop(ctx,true):null,child:Text(tr('Apply')))),
-              ]),
-            ])));
+                const SizedBox(height:10),actions,
+              ]));
+            })));
       })));
     inspecting=false;
     if(!mounted)return;
@@ -319,12 +350,18 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     final title=widget.pro?(widget.category=='Color'?'Color calibration':widget.category):
       (_simpleTitles[widget.category]??widget.category);
     final keyboard=MediaQuery.viewInsetsOf(context).bottom;
-    final compact=MediaQuery.sizeOf(context).height-keyboard<480;
+    final available=MediaQuery.sizeOf(context).height-keyboard;
+    final large=MediaQuery.textScalerOf(context).scale(14)>20;
+    final compact=available<480||large&&available<660;
     return Padding(padding:EdgeInsets.only(bottom:keyboard),
       child:FractionallySizedBox(heightFactor:compact?1:.92,child:Column(children:[
-        if(!compact)Row(children:[
+        if(!compact||keyboard==0)Row(children:[
           const SizedBox(width:_inset),
-          Expanded(child:Text(tr(title),style:Theme.of(context).textTheme.titleLarge)),
+          Expanded(child:Text(tr(title),maxLines:compact?1:null,
+            overflow:compact?TextOverflow.ellipsis:null,style:Theme.of(context).textTheme.titleLarge)),
+          if(compact&&personal)PopupMenuButton<String>(tooltip:tr('Filter'),initialValue:group,
+            icon:const Icon(Icons.filter_list),onSelected:filter,
+            itemBuilder:(_)=>[for(final g in groups)CheckedPopupMenuItem(value:g,checked:group==g,child:Text(tr(g)))]),
           if(profiles&&widget.allowAudition)IconButton(tooltip:tr('Saved looks'),
             icon:const Icon(Icons.bookmarks_outlined),onPressed:()=>Navigator.pop(context,-3)),
           if(widget.allowAudition)IconButton(tooltip:tr('Try options live'),
