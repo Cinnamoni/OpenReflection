@@ -790,7 +790,7 @@ class _ReviewState extends State<Review>
                   caption: otherDevice ? 'Final image preview' : 'Final frame preview',
                   reserveCompletion: !otherDevice && widget.onFavorite!=null && widget.onSaveProfile!=null,
                   completionSummary: widget.completionSummary,
-                  snugDock: done,
+                  snugDock: done || (!attempted && widget.summary == null),
                   artwork: artwork(),
                   spotlight: locked && !done,
                   animateSpotlight: animate,
@@ -1013,7 +1013,7 @@ class _GalleryTransferStage extends StatelessWidget {
             Expanded(child: frame(context, compact: compact)),
             const SizedBox(width: 16),
             SizedBox(width: math.min(box.maxWidth * .48, 380),
-                child: dock(context, compact: compact)),
+                child: dock(context, compact: compact, snug: snugDock)),
           ]);
         }
         if (compact) return compactStage(context, frameHeight);
