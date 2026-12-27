@@ -14,7 +14,8 @@ void main(){
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed){
     testWidgets('Lab Help illustrates four-way comparison, test sheet and shadow overlay ($code)',(tester)async{
       fixture.viewport(tester,const Size(320,780),scale:2);
-      app.selectAppLanguage(code);fixture.mockSettings();
+      app.selectAppLanguage(code);app.appearance.value=i.isEven?'Light':'Dark';
+      fixture.mockSettings(appearance:app.appearance.value);
       final language=app.currentLanguage;
       final direction=language.rtl?TextDirection.rtl:TextDirection.ltr;
       expect(language.strings.containsKey(body),isTrue);
@@ -42,7 +43,24 @@ void main(){
               reason:'The compact example must label all four actual Lab panels');
           }
         }
-        if(index==2)await fixture.readDetails(tester,app.tr(body),title:app.tr(title));
+        if(index==2){
+          for(final (label,colour) in [
+            ('Shadow fallback',const Color(0xff3286ff)),
+            ('Just above cutoff',const Color(0xffffce36)),
+            ('Black/white endpoints',Colors.transparent)
+          ]){
+            final marker=find.descendant(of:art,matching:find.byKey(ValueKey('shadow-legend-$label')));
+            expect(marker,findsOneWidget);
+            expect(tester.widget<AnimatedContainer>(marker).duration,Duration.zero);
+            final decoration=tester.widget<AnimatedContainer>(marker).decoration as BoxDecoration;
+            expect(decoration.color,colour);
+            expect(find.descendant(of:art,matching:find.text(app.tr(label))),findsOneWidget);
+          }
+          final checkbox=find.descendant(of:art,matching:find.byType(CheckboxListTile));
+          expect(tester.widget<CheckboxListTile>(checkbox).value,false);
+          expect(checkbox.hitTestable(),findsNothing);
+          await fixture.readDetails(tester,app.tr(body),title:app.tr(title));
+        }
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
           await tester.ensureVisible(art);await tester.pumpAndSettle();

@@ -75,7 +75,8 @@ class _ColourComparisonState extends State<ColourComparison>{
 
 class ShadowInspector extends StatefulWidget{
   final Map<String,num> settings;
-  const ShadowInspector({super.key,required this.settings});
+  final bool lightweight;
+  const ShadowInspector({super.key,required this.settings,this.lightweight=false});
   @override State<ShadowInspector> createState()=>_ShadowInspectorState();
 }
 class _ShadowInspectorState extends State<ShadowInspector>{
@@ -96,12 +97,6 @@ class _ShadowInspectorState extends State<ShadowInspector>{
     setState(()=>cutoff=value);
     debounce=Timer(const Duration(milliseconds:90),(){if(mounted)setState(refresh);});
   }
-  Widget legend(Color colour,String label)=>Row(mainAxisSize:MainAxisSize.min,children:[
-    Container(width:12,height:12,decoration:BoxDecoration(color:colour,shape:BoxShape.circle)),
-    // The Wrap can shrink a legend to the available width, but its text
-    // must also have a finite constraint to wrap at large accessibility sizes.
-    const SizedBox(width:5),Flexible(child:Text(tr(label))),
-  ]);
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:Text(tr('Shadow inspection'))),
     body:SafeArea(child:Column(children:[
@@ -117,23 +112,57 @@ class _ShadowInspectorState extends State<ShadowInspector>{
           TextButton.icon(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))));
       })),
       ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.43),
-        child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(16,8,16,12),child:Column(children:[
-          Row(children:[Expanded(child:Text(tr('Shadow cutoff'))),Text('${cutoff.round()} / 255')]),
-          Slider(value:cutoff,min:16,max:128,divisions:112,onChanged:schedule),
-          SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Show diagnostic overlay')),value:overlay,
-            onChanged:(v)=>setState((){debounce?.cancel();overlay=v;refresh();})),
-          if(overlay)...[
-            Wrap(spacing:12,runSpacing:6,children:[
-              legend(const Color(0xff3286ff),'Shadow fallback'),
-              legend(const Color(0xffffce36),'Just above cutoff'),
-              legend(const Color(0xff35c979),catalogDisplayName('Dither','Adaptive')),
-              if(endpoints)legend(const Color(0xffef4444),'Black/white endpoints'),
-            ]),
-            CheckboxListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Mark black/white endpoints')),value:endpoints,
-              onChanged:(v)=>setState((){debounce?.cancel();endpoints=v==true;refresh();})),
-          ],
-          SizedBox(width:double.infinity,child:FilledButton(
-            onPressed:()=>Navigator.pop(context),child:Text(tr('Done')))),
-        ]))),
+        child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Flexible(child:SingleChildScrollView(padding:const EdgeInsets.fromLTRB(16,8,16,4),
+            child:_ShadowControls(cutoff:cutoff,overlay:overlay,endpoints:endpoints,
+              animate:!widget.lightweight,onCutoff:schedule,
+              onOverlay:(v)=>setState((){debounce?.cancel();overlay=v;refresh();}),
+              onEndpoints:(v)=>setState((){debounce?.cancel();endpoints=v==true;refresh();})))),
+          Padding(padding:const EdgeInsets.fromLTRB(16,0,16,12),
+            child:SizedBox(width:double.infinity,child:FilledButton(
+              onPressed:()=>Navigator.pop(context),child:Text(tr('Done'))))),
+        ])),
     ])));
+}
+
+// Keep the complete diagnostic key in the same compact footprint. Unavailable
+// markings have hollow swatches rather than disappearing and changing the
+// fitted artwork. The endpoint preference remains visible but inactive when
+// the overlay is off. The Help illustration uses these same controls.
+class _ShadowControls extends StatelessWidget{
+  final double cutoff;
+  final bool overlay,endpoints,animate;
+  final ValueChanged<double> onCutoff;
+  final ValueChanged<bool> onOverlay;
+  final ValueChanged<bool?> onEndpoints;
+  const _ShadowControls({required this.cutoff,required this.overlay,required this.endpoints,
+    required this.animate,required this.onCutoff,required this.onOverlay,required this.onEndpoints});
+  Widget legend(BuildContext context,Color colour,String label,bool active)=>Row(children:[
+    AnimatedContainer(key:ValueKey('shadow-legend-$label'),
+      duration:animate?_motion(context,_Motion.fast):Duration.zero,curve:_Motion.settle,
+      width:12,height:12,decoration:BoxDecoration(
+        color:active?colour:Colors.transparent,shape:BoxShape.circle,
+        border:Border.all(color:active?colour:_secondaryText.withAlpha(150)))),
+    const SizedBox(width:5),Expanded(child:Text(tr(label),style:TextStyle(color:_secondaryText))),
+  ]);
+  @override Widget build(BuildContext context)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    Row(children:[Expanded(child:Text(tr('Shadow cutoff'))),Text('${cutoff.round()} / 255')]),
+    Slider(value:cutoff,min:16,max:128,divisions:112,onChanged:onCutoff),
+    SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Show diagnostic overlay')),value:overlay,
+      onChanged:onOverlay),
+    LayoutBuilder(builder:(context,box){
+      final twoColumns=box.maxWidth>=300&&MediaQuery.textScalerOf(context).scale(14)<=19;
+      final width=twoColumns?(box.maxWidth-12)/2:box.maxWidth;
+      return Wrap(spacing:12,runSpacing:6,children:[
+        for(final (colour,label,active) in [
+          (const Color(0xff3286ff),'Shadow fallback',overlay),
+          (const Color(0xffffce36),'Just above cutoff',overlay),
+          (const Color(0xff35c979),catalogDisplayName('Dither','Adaptive'),overlay),
+          (const Color(0xffef4444),'Black/white endpoints',overlay&&endpoints),
+        ])SizedBox(width:width,child:legend(context,colour,label,active)),
+      ]);
+    }),
+    CheckboxListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Mark black/white endpoints')),value:endpoints,
+      onChanged:overlay?onEndpoints:null),
+  ]);
 }
