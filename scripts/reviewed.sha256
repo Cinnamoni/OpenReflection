@@ -20,6 +20,6 @@ f4d918873344526edbda0bd9ab656e1a5b054736629dc878d13d935225e54291  android/app/sr
 491f7dc7f7097f9aafecfab4be5e7b024739dd220ec03470ded6212a8ccd4158  android/app/src/main/java/org/openreflection/handoff/ReleaseCredentials.java
 56c74fbc4816d0ad4dc0d2e74f4ec5d0f5e358ce5a254170bdc13066e457cb7e  android/app/src/main/resources/org/openreflection/handoff/skipper.bin
 12a8b5010aa72d211b4a34f08bf14cb862b3706c62765e5e0c69e8ace4e59d20  android/app/src/main/resources/org/openreflection/handoff/ideal.bin
-b3a57d516e82d83834271997f8b43fb3633a6dae333c5405b5def70e92d44cbc  android/app/src/main/resources/org/openreflection/handoff/refined.bin
-b46396fefa51c1c1e35de1713c620fa069a3457a850425094d51da88a1180fb6  android/app/src/main/resources/org/openreflection/handoff/refined-coverage.bin
+942f455d120a837875670283b9232cf5ec0af8a121e9340028f15c781e338026  android/app/src/main/resources/org/openreflection/handoff/refined.bin
+b4cb7530cbf5402ec9951af7e49a2f3004a5df5d3dd4ba65b561e6e6bc146143  android/app/src/main/resources/org/openreflection/handoff/refined-coverage.bin
 114b6307b5680384d2b4e14bb5e262444811d2d6cc82531794e450d8416e8300  android/app/src/main/resources/org/openreflection/handoff/ideal-yellow-grid.bin.gz
