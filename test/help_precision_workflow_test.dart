@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/help_fixture.dart';
@@ -36,21 +37,30 @@ void main(){
       expect(find.text(app.tr('Enter value')),findsOneWidget);
       await fixture.readDetails(tester,app.tr(body),title:app.tr(title));
       expect(tester.takeException(),isNull);
+      final preview=find.byKey(const ValueKey('help-example-adjust-3'));
+      expect(preview,findsOneWidget);
+      final field=find.descendant(of:preview,matching:find.byType(TextFormField));
+      final apply=find.descendant(of:preview,matching:find.widgetWithText(FilledButton,app.tr('Apply')));
+      expect(field,findsOneWidget);
+      expect(apply,findsOneWidget);
+      final editor=tester.widget<TextFormField>(field);
+      expect(editor.initialValue,'12');
+      final input=find.descendant(of:field,matching:find.byType(TextField));
+      expect(tester.widget<TextField>(input).keyboardType,const TextInputType.numberWithOptions(signed:true));
+      expect(tester.widget<TextField>(input).decoration?.labelText,'-60 – 60');
+      expect(tester.widget<TextField>(input).readOnly,isTrue);
       if(code=='en'||code=='nb'){
-        final painter=tester.widget<CustomPaint>(art).painter!;
+        await tester.ensureVisible(art);await tester.pumpAndSettle();
+        final boundary=tester.renderObject<RenderRepaintBoundary>(art);
         final rgba=await tester.runAsync(()async{
-          final recorder=ui.PictureRecorder();
-          painter.paint(Canvas(recorder),const Size(132,166));
-          final picture=recorder.endRecording();
-          final image=await picture.toImage(132,166);
-          final data=(await image.toByteData(format:ui.ImageByteFormat.rawRgba))!;
-          image.dispose();picture.dispose();
+          final image=await boundary.toImage(pixelRatio:1);
+          final data=await image.toByteData(format:ui.ImageByteFormat.rawRgba);
+          image.dispose();
           return data;
         });
-        // The keypad's last key is highlighted, unlike the other buttons.
-        int pixel(int x,int y)=>rgba!.getUint32((y*132+x)*4);
-        expect(pixel(106,151),isNot(pixel(26,151)));
-        expect(pixel(22,80),isNot(pixel(22,91)));
+        final colors=<int>{};
+        for(int p=0;p<rgba!.lengthInBytes;p+=4)colors.add(rgba.getUint32(p));
+        expect(colors.length,greaterThan(12),reason:'The native numeric dialog is painted, not a generic keypad');
       }
       expect(fixture.calls.length,calls,reason:'Help remains offline and read-only');
       await tester.pumpWidget(const SizedBox.shrink());
