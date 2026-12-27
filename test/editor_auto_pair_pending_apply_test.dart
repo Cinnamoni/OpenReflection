@@ -8,9 +8,14 @@ import 'support/image_fixture.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {await app.loadLanguagePacks();});
+  for(final compact in [false,true])
   for(final scenario in ['candidate','display'])
-  testWidgets('Auto comparison uses only its current verified pair ($scenario)',(tester)async{
-    tester.view.physicalSize=const Size(360,740);tester.view.devicePixelRatio=1;
+  testWidgets('Auto comparison uses only its current verified pair ($scenario, compact=$compact)',(tester)async{
+    tester.view.physicalSize=compact?const Size(390,844):const Size(360,740);tester.view.devicePixelRatio=1;
+    tester.platformDispatcher.textScaleFactorTestValue=compact?2:1;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:compact);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     final png=onePixelPng();
     final pending=Completer<Object?>();
@@ -25,7 +30,7 @@ void main(){
           'Color':['Off','Skipper','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive','Adaptive ordered','',
             'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis','Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients','Silk'],
           'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
-        case 'settings':return {'presets':'{}','hardware':'skipper'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','appearance':compact?'Light':'Dark'};
         case 'projects':case 'list':return [];
         case 'pick':return true;
         case 'source':return [77,800,1000];
@@ -94,6 +99,14 @@ void main(){
     await tester.drag(divider,Offset(0,area().height*.17));await tester.pumpAndSettle();
     final split=(tester.getCenter(divider).dy-area().top)/area().height;
     expect(split,greaterThan(.6));
+    final scaffold=find.ancestor(of:route,matching:find.byType(Scaffold)).first;
+    final frame=find.descendant(of:scaffold,matching:find.byWidgetPredicate(
+      (w)=>w is AspectRatio&&w.aspectRatio==.75));
+    final beforeFrame=tester.getRect(frame);
+    final axis=find.byKey(const ValueKey('compare-axis'));
+    final beforeAxis=tester.getRect(axis);
+    final score=find.text('Score breakdown');
+    final beforeScore=tester.getRect(score);
     final oldUse=tester.widget<FilledButton>(useB).onPressed!;
     final bBefore=proofs.last;
     block=true;
@@ -112,6 +125,16 @@ void main(){
     expect(last,winner);
     expect(renders,count);
     expect(useB,findsNothing);
+    print('AUTO PAIR compact=$compact scenario=$scenario frame before=$beforeFrame pending=${frame.evaluate().length}');
+    expect(frame,findsOneWidget,reason:'Keep the fitted proof footprint during refresh');
+    expect(tester.getRect(frame),beforeFrame);
+    expect(tester.getRect(axis),beforeAxis);
+    expect(tester.getRect(score),beforeScore);
+    expect(tester.widget<IconButton>(axis).onPressed,isNull);
+    expect(tester.widget<IconButton>(find.byWidgetPredicate((w)=>w is IconButton&&w.tooltip=='Reset zoom')).onPressed,isNull);
+    expect(artwork,findsNothing,reason:'Never show stale proof pixels under new labels or display mode');
+    expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==91),findsNothing);
+    expect(find.byType(CircularProgressIndicator),findsOneWidget);
     expect(proofs.length,scenario=='candidate'?3:4);
     final newB=proofs.last;
     if(scenario=='candidate')expect(newB,isNot(bBefore));
@@ -119,11 +142,19 @@ void main(){
     pending.complete(null);
     await tester.pumpAndSettle();
     expect(find.text('Retry preview'),findsOneWidget);
+    expect(tester.getRect(frame),beforeFrame);
+    expect(tester.getRect(axis),beforeAxis);
+    expect(tester.getRect(score),beforeScore);
+    expect(artwork,findsNothing);
     oldUse();await tester.pumpAndSettle();
     expect(route,findsOneWidget);
     expect(last,winner);
     await tap('Retry preview');
     expect(useB,findsOneWidget);
+    expect(tester.getRect(frame),beforeFrame);
+    expect(tester.getRect(axis),beforeAxis);
+    expect(tester.getRect(score),beforeScore);
+    expect(tester.widget<IconButton>(axis).onPressed,isNotNull);
     expect(divider,findsOneWidget,reason:'Changing a candidate or simulation must retain the comparison axis');
     expect(pixels().width/area().width,closeTo(factor,.001));
     expect(region().dx,closeTo(inspected.dx,.001));

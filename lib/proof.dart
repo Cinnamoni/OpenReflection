@@ -41,16 +41,18 @@ class _ProofViewport{
 }
 
 class _ProofPair extends StatefulWidget{
-  final _ProofFrame a,b;
+  final _ProofFrame? a,b;
   final String first,second;
   final bool allowSwap,showLabels,selectionEnabled;
   final Widget? header;
   final Widget? details;
   final ValueChanged<int>? onSelect;
   final _ProofViewport? viewport;
+  final VoidCallback? onRetry;
+  final List<String>? stableLabels;
   _ProofPair(Uint8List a,Uint8List b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport}):
-    a=_ProofFrame.bytes(a),b=_ProofFrame.bytes(b);
-  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport});
+    a=_ProofFrame.bytes(a),b=_ProofFrame.bytes(b),onRetry=null,stableLabels=null;
+  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport,this.onRetry,this.stableLabels});
   @override State<_ProofPair> createState()=>_ProofPairState();
 }
 
@@ -74,16 +76,36 @@ class _ProofPairState extends State<_ProofPair>{
   Widget view(_ProofFrame frame,Size size)=>Transform.translate(
     offset:Offset(pan.dx*size.width,pan.dy*size.height),child:Transform.scale(
       scale:zoom,child:frame.image()));
+  Widget caption(String label){
+    final text=Text(label,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center);
+    final labels=widget.stableLabels;
+    if(labels==null)return text;
+    // A different ranked recipe can have a longer name. Measure the
+    // available candidates once per layout so both action rows stay aligned.
+    return LayoutBuilder(builder:(context,box){
+      final painter=TextPainter(textDirection:Directionality.of(context),
+        textScaler:MediaQuery.textScalerOf(context),maxLines:2,ellipsis:'…');
+      double height=0;
+      for(final name in labels){
+        painter.text=TextSpan(text:name,style:DefaultTextStyle.of(context).style);
+        painter.layout(maxWidth:box.maxWidth);
+        height=math.max(height,painter.height);
+      }
+      painter.dispose();
+      return SizedBox(height:height,child:Center(child:text));
+    });
+  }
   @override Widget build(BuildContext context){
     // The painted action belongs to this proof, not a callback supplied by
     // a later widget update while the same comparison state is retained.
     final onSelect=widget.onSelect;
+    final ready=widget.a!=null&&widget.b!=null;
     return Scaffold(
     appBar:AppBar(title:Text(tr('Compare')),actions:[
       IconButton(key:const ValueKey('compare-axis'),tooltip:horizontal?'A | B':'A ↕ B',
-        onPressed:()=>setState((){horizontal=!horizontal;split=.5;}),
+        onPressed:!ready?null:()=>setState((){horizontal=!horizontal;split=.5;}),
         icon:Icon(horizontal?Icons.vertical_split:Icons.horizontal_split)),
-      IconButton(tooltip:tr('Reset zoom'),onPressed:()=>setState((){pan=Offset.zero;zoom=1;split=.5;}),
+      IconButton(tooltip:tr('Reset zoom'),onPressed:!ready?null:()=>setState((){pan=Offset.zero;zoom=1;split=.5;}),
         icon:const Icon(Icons.zoom_out_map))]),
     body:SafeArea(child:LayoutBuilder(builder:(context,box)=>Column(children:[
       if(widget.header!=null)ConstrainedBox(
@@ -105,6 +127,14 @@ class _ProofPairState extends State<_ProofPair>{
           pan=bounded(tap-(tap-pan)*(next/zoom),next);
           zoom=next;
         });
+        // The old proof belongs to its previous recipe and display mode.
+        // Keep the same frame, but never paint those stale pixels.
+        if(!ready)return DecoratedBox(decoration:BoxDecoration(color:_interactive,
+          borderRadius:_cardRadius,border:Border.all(color:_hairline)),
+          child:Center(child:widget.onRetry!=null?
+            Icon(Icons.broken_image_outlined,color:_secondaryText,
+              semanticLabel:tr('Preview unavailable')):
+            const CircularProgressIndicator()));
         return ClipRect(child:Stack(fit:StackFit.expand,children:[
           GestureDetector(behavior:HitTestBehavior.opaque,
             onDoubleTapDown:(d)=>tap=normalized(d.localPosition),onDoubleTap:pixelZoom,
@@ -114,7 +144,7 @@ class _ProofPairState extends State<_ProofPair>{
               pan=bounded(normalized(s.localFocalPoint)-anchor*zoom,zoom);
             }),
             child:Stack(fit:StackFit.expand,children:[
-              view(widget.b,size),ClipPath(clipper:_Split(split,horizontal:horizontal),child:view(widget.a,size)),
+              view(widget.b!,size),ClipPath(clipper:_Split(split,horizontal:horizontal),child:view(widget.a!,size)),
             ])),
           for(final side in ['A','B'])Positioned(top:horizontal&&side=='B'?null:8,bottom:horizontal&&side=='B'?8:null,
             left:side=='A'||horizontal?8:null,right:side=='B'&&!horizontal?8:null,
@@ -142,13 +172,23 @@ class _ProofPairState extends State<_ProofPair>{
           Padding(padding:const EdgeInsets.symmetric(vertical:8),
             child:Text(tr('Drag to compare · Pinch to zoom · Double-tap for 1:1'),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
           if(widget.details!=null)widget.details!,
-          Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Row(children:[
+          Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:IndexedStack(
+            alignment:Alignment.center,index:ready?0:1,children:[
+              ExcludeFocus(excluding:!ready,child:ExcludeSemantics(excluding:!ready,child:Row(children:[
             for(int i=0;i<2;i++)Expanded(child:Padding(padding:const EdgeInsets.all(4),child:Column(children:[
-              if(widget.showLabels)...[Text(i==0?widget.first:widget.second,maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center),
+              if(widget.showLabels)...[caption(i==0?widget.first:widget.second),
               const SizedBox(height:6)],
               SizedBox(width:double.infinity,child:FilledButton.tonal(
-                onPressed:!widget.selectionEnabled?null:()=>onSelect!=null?onSelect(i):Navigator.pop(context,i),child:Text(tr(i==0?'Use A':'Use B')))),
+                onPressed:!ready||!widget.selectionEnabled?null:()=>onSelect!=null?onSelect(i):Navigator.pop(context,i),child:Text(tr(i==0?'Use A':'Use B')))),
             ]))),
+          ]))),
+          // Reserve the measured action footprint, without presenting
+          // an unverified Use A/B action to touch, keyboard or semantics.
+          if(!ready)Center(heightFactor:1,child:widget.onRetry!=null?
+            TextButton.icon(onPressed:widget.onRetry,icon:const Icon(Icons.refresh),
+              label:Text(tr('Retry preview'),textAlign:TextAlign.center)):
+            Semantics(liveRegion:true,child:Text(tr('Wait for the preview'),
+              textAlign:TextAlign.center,style:TextStyle(color:_secondaryText)))),
           ])),
           if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const Icon(Icons.swap_horiz),
             label:Text(tr('Swap and edit A'))),

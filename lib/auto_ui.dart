@@ -488,9 +488,11 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   Widget get header=>Padding(padding:const EdgeInsets.fromLTRB(12,4,12,4),child:Column(children:[
     Row(children:[selector(true),selector(false)]),
     Wrap(alignment:WrapAlignment.center,spacing:8,children:[
-      ChoiceChip(label:Text(tr('E Ink preview')),selected:simulated,onSelected:(_){
+      // Keep the mode choices the same width in either state so a check
+      // mark cannot reflow the header and resize the inspected artwork.
+      ChoiceChip(label:Text(tr('E Ink preview')),selected:simulated,showCheckmark:false,onSelected:(_){
         if(!simulated)setState((){simulated=true;refresh();});}),
-      ChoiceChip(label:Text(tr('Ink pixels')),selected:!simulated,onSelected:(_){
+      ChoiceChip(label:Text(tr('Ink pixels')),selected:!simulated,showCheckmark:false,onSelected:(_){
         if(simulated)setState((){simulated=false;refresh();});}),
       TextButton.icon(onPressed:()=>setState((){final old=a;a=b;b=old;refresh();}),
         icon:const Icon(Icons.swap_horiz),label:Text(tr('Swap'))),
@@ -537,21 +539,19 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
     return FutureBuilder<List<_ProofFrame?>>(
     future:displayedPair,builder:(_,snapshot){
       final bytes=snapshot.data;
-      if(snapshot.connectionState==ConnectionState.done&&bytes!=null&&bytes.every((v)=>v!=null)){
-        return _ProofPair.frames(bytes[0]!,bytes[1]!,label(first),label(second),allowSwap:false,viewport:viewport,
-          header:header,details:TextButton.icon(onPressed:explain,icon:const Icon(Icons.analytics_outlined),
-            label:Text(tr('Score breakdown'))),onSelect:(i){
-              // Select only the completed pair that supplied these pixels,
-              // even before a changed selector or display mode repaints.
-              if(!mounted||!identical(pair,displayedPair)||ModalRoute.isCurrentOf(context)!=true)return;
-              Navigator.pop(context,i==0?first:second);
-            });
-      }
-      return Scaffold(appBar:AppBar(title:Text(tr('Compare'))),body:SafeArea(child:Column(children:[
-        header,Expanded(child:Center(child:snapshot.connectionState==ConnectionState.done?
-          TextButton.icon(onPressed:()=>setState((){slots.clear();refresh();}),icon:const Icon(Icons.refresh),
-            label:Text(tr('Retry preview'))):const CircularProgressIndicator())),
-      ])));
+      final done=snapshot.connectionState==ConnectionState.done;
+      final ready=done&&bytes!=null&&bytes.every((v)=>v!=null);
+      return _ProofPair.frames(ready?bytes[0]:null,ready?bytes[1]:null,label(first),label(second),
+        allowSwap:false,viewport:viewport,selectionEnabled:ready,
+        stableLabels:widget.results.rankedIds.map(label).toList(),
+        onRetry:done&&!ready?()=>setState((){slots.clear();refresh();}):null,
+        header:header,details:TextButton.icon(onPressed:explain,icon:const Icon(Icons.analytics_outlined),
+          label:Text(tr('Score breakdown'))),onSelect:(i){
+            // Select only the completed pair that supplied these pixels,
+            // even before a changed selector or display mode repaints.
+            if(!ready||!mounted||!identical(pair,displayedPair)||ModalRoute.isCurrentOf(context)!=true)return;
+            Navigator.pop(context,i==0?first:second);
+          });
     });
   }
 }
