@@ -46,6 +46,38 @@ class _ReportAccuracyMapState extends State<_ReportAccuracyMap>{
   });
 }
 
+// Compare the actual ink without a moving shimmer or a flash of the page
+// behind it. The native reply may precede the first paintable PNG frame.
+class _LabWaiting extends StatelessWidget{
+  const _LabWaiting();
+  @override Widget build(BuildContext context)=>ColoredBox(
+    color:highContrast?surface:Color.lerp(_interactive,_lilacWash,.5)!,
+    child:Center(child:Icon(Icons.hourglass_empty_rounded,color:_primaryText)));
+}
+
+// Keep the panel letter readable over either light or dark artwork. In Help
+// this same chrome labels the illustrated four-way comparison.
+class _LabPanelChrome extends StatelessWidget{
+  final int panel;
+  final bool selected;
+  final Widget child;
+  const _LabPanelChrome({required this.panel,required this.selected,required this.child});
+  @override Widget build(BuildContext context)=>ClipRect(child:Stack(fit:StackFit.expand,children:[
+    child,
+    IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
+      border:Border.all(color:selected?_accentInk:highContrast?_primaryText:_hairline,
+        width:selected?3:highContrast?2:1)))),
+    Positioned(left:5,top:5,child:IgnorePointer(child:Container(
+      width:28,height:28,padding:const EdgeInsets.all(4),
+      decoration:BoxDecoration(shape:BoxShape.circle,
+        color:selected?_accentInk:highContrast?Colors.black:const Color(0xb8000000),
+        border:Border.all(color:selected?_onAccent.withAlpha(70):
+          Colors.white.withAlpha(highContrast?255:72),width:highContrast?2:1)),
+      child:Center(child:FittedBox(fit:BoxFit.scaleDown,child:Text('ABCD'[panel],
+        style:TextStyle(color:selected?_onAccent:Colors.white,fontWeight:FontWeight.w600))))))),
+  ]));
+}
+
 class _Lab extends StatefulWidget{
   final _Edit base;
   final Map catalog;
@@ -171,15 +203,17 @@ class _LabState extends State<_Lab>{
               final p=norm(s.localFocalPoint)-anchor*zoom,limit=(zoom-1)/2;
               pan=Offset(p.dx.clamp(-limit,limit),p.dy.clamp(-limit,limit));
             }),
-            child:ClipRect(child:Stack(fit:StackFit.expand,children:[
-              if(failed[i])Center(child:IconButton(
-                tooltip:tr('Retry preview'),onPressed:()=>selectPanel(i),
-                icon:const Icon(Icons.refresh)))else if(images[i]==null)const _LoadingTile()else Transform.translate(offset:Offset(pan.dx*w,pan.dy*h),
-                child:Transform.scale(scale:zoom,child:Image.memory(images[i]!,fit:BoxFit.fill,filterQuality:FilterQuality.none))),
-              IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:active==i?_accentInk:_hairline,width:active==i?3:1)))),
-              IgnorePointer(child:Align(alignment:Alignment.topLeft,child:CircleAvatar(radius:14,backgroundColor:active==i?_accentInk:Colors.black87,
-                child:Text('ABCD'[i],style:TextStyle(color:active==i?_onAccent:Colors.white))))),
-            ])))
+            child:_LabPanelChrome(panel:i,selected:active==i,
+              child:failed[i]?Center(child:IconButton(tooltip:tr('Retry preview'),
+                onPressed:()=>selectPanel(i),icon:const Icon(Icons.refresh))):
+                images[i]==null?const _LabWaiting():Stack(fit:StackFit.expand,children:[
+                  const _LabWaiting(),
+                  Transform.translate(offset:Offset(pan.dx*w,pan.dy*h),
+                    child:Transform.scale(scale:zoom,child:Image.memory(images[i]!,
+                      fit:BoxFit.fill,filterQuality:FilterQuality.none,
+                      frameBuilder:(ctx,child,frame,synchronous)=>frame==null?const SizedBox.expand():
+                        ColoredBox(color:Theme.of(ctx).scaffoldBackgroundColor,child:child)))),
+                ])))
           ]);
       })))),
       Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
