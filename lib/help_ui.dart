@@ -81,15 +81,18 @@ class _HelpUiExample extends StatelessWidget {
   Widget thumbnails(BuildContext ctx,{bool favorite=false,bool selection=false,bool queue=false})=>Row(children:[
     for(int i=0;i<3;i++)Expanded(child:Padding(padding:const EdgeInsets.all(3),child:Stack(children:[
       Container(height:76,decoration:BoxDecoration(color:_interactive,borderRadius:_cardRadius,
-        border:Border.all(color:selection&&i<2?_accentInk:_hairline,width:selection&&i<2?2:1)),
+        border:Border.all(color:_hairline)),
         child:ClipRRect(borderRadius:_cardRadius,child:CustomPaint(
           painter:_HelpArt(['art','soft','bright'][i],Theme.of(ctx).colorScheme),child:const SizedBox.expand()))),
       if(queue)Positioned(right:0,top:0,child:IconButton(
         tooltip:tr(['Unfavourite','Saving…','Favourite'][i]),onPressed:_noop,
         icon:_LibraryFavouriteMark(pending:i==1,starred:i==0,animate:false)))
-      else if((favorite||selection)&&i<2)PositionedDirectional(top:3,end:3,child:Container(
+      else if(selection&&i<2)Positioned.fill(child:ClipRRect(borderRadius:_cardRadius,
+        child:ColoredBox(color:_accentInk.withOpacity(.4),
+          child:const Center(child:Icon(Icons.check_circle,color:Colors.white)))))
+      else if(favorite&&i<2)PositionedDirectional(top:3,end:3,child:Container(
         padding:const EdgeInsets.all(3),decoration:BoxDecoration(color:surface,shape:BoxShape.circle),
-        child:Icon(selection?Icons.check_circle:Icons.favorite,color:_accentInk,size:17))),
+        child:Icon(Icons.favorite,color:_accentInk,size:17))),
     ]))),
   ]);
   Widget libraryTabs(int selected,{bool allProjects=false})=>_HomeLibraryTabs(selected:selected,enabled:true,animate:false,onSelected:(_) {},allProjects:allProjects);
@@ -473,9 +476,13 @@ class _HelpUiExample extends StatelessWidget {
         return screen(ctx,'Library',[libraryTabs(0,allProjects:true),librarySearch(),_libraryBrowseSummary(ctx,_projectCount(3),'Recent'),thumbnails(ctx,queue:true)],status:'Saving…',
           actions:[icon(Icons.checklist,tooltip:'Select projects'),icon(Icons.more_vert,tooltip:'Project options')]);
       case ('projects',4):
-        return screen(ctx,'Library',[thumbnails(ctx,selection:true),
-          button('Actions'),const Divider(),tile('Compare',Icons.compare_outlined),
-          tile('Export ZIP',Icons.archive_outlined),tile('Set album',Icons.folder_outlined)]);
+        return screen(ctx,trFormat('{count} selected',{'count':2}),[
+          _libraryBrowseSummary(ctx,_projectCount(3),'Recent'),thumbnails(ctx,selection:true),
+          _librarySelectionDock(duration:Duration.zero,showFavourite:true,showDelete:true,trash:false,
+            favourite:_noop,delete:_noop,actions:_noop),
+          const Divider(),tile('Compare',Icons.compare_outlined),
+          tile('Export ZIP',Icons.archive_outlined),tile('Set album',Icons.folder_outlined)],
+          actions:[icon(Icons.select_all,tooltip:'Select all')]);
       case ('projects',5):
         return screen(ctx,'Recently deleted',[
           ListTile(contentPadding:EdgeInsets.zero,leading:icon(Icons.photo_library_outlined,tooltip:'Library'),
