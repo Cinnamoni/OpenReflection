@@ -75,12 +75,36 @@ class _AuditionState extends State<_Audition>{
     bridge.invokeMethod<void>('closeOptions').catchError((_){});
     super.dispose();
   }
+  // Measure the same two-line caption treatment for every eligible option.
+  // The proof and thumbnails must not move simply because a name wraps.
+  double captionHeight(BuildContext context,TextStyle style,double width){
+    final measure=TextPainter(textDirection:Directionality.of(context),
+      locale:Localizations.maybeLocaleOf(context),textScaler:MediaQuery.textScalerOf(context),
+      maxLines:2,ellipsis:'…',textHeightBehavior:DefaultTextStyle.of(context).textHeightBehavior);
+    var height=0.0;
+    for(final id in ids){
+      measure.text=TextSpan(text:name(id),style:DefaultTextStyle.of(context).style.merge(style));
+      measure.layout(maxWidth:math.max(1.0,width));
+      height=math.max(height,measure.height);
+    }
+    measure.dispose();
+    return height.ceilToDouble();
+  }
   @override Widget build(BuildContext context){
     final displayedId=selected,displayedPreview=mainPreview;
     return Scaffold(
     appBar:AppBar(title:Text(tr('Try options live')),actions:[
       IconButton(tooltip:tr('Full catalogue'),onPressed:openingCatalogue?null:catalogue,icon:const Icon(Icons.grid_view_outlined))]),
-    body:SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+    body:SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:LayoutBuilder(builder:(context,box){
+      final titleStyle=Theme.of(context).textTheme.titleMedium!;
+      final tileStyle=Theme.of(context).textTheme.bodySmall!;
+      final scale=MediaQuery.textScalerOf(context).scale(12)/12;
+      final tileWidth=math.min(box.maxWidth,math.min(136.0,92.0*math.max(1.0,scale)));
+      final titleHeight=captionHeight(context,titleStyle,box.maxWidth);
+      final tileCaption=captionHeight(context,tileStyle,tileWidth-8);
+      final stripHeight=math.max(math.min(148.0,MediaQuery.sizeOf(context).height*.21),tileCaption+48);
+      final duration=browser.conserveMotion?Duration.zero:_motion(context,_Motion.fast);
+      return Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<_ProofFrame?>(
         key:ValueKey(displayedId),future:displayedPreview,builder:(_,result){
           final bytes=result.data;
@@ -90,24 +114,24 @@ class _AuditionState extends State<_Audition>{
           return InteractiveViewer(transformationController:view,maxScale:8,
             child:bytes.image(fit:BoxFit.contain));
         })))),
-      Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text(name(displayedId),
-        maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,
-        style:Theme.of(context).textTheme.titleMedium)),
-      SizedBox(height:math.min(148,MediaQuery.sizeOf(context).height*.21),child:ListView.separated(
+      Padding(padding:const EdgeInsets.symmetric(vertical:8),child:SizedBox(height:titleHeight,
+        width:double.infinity,child:Center(child:Text(name(displayedId),
+          maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:titleStyle)))),
+      SizedBox(height:stripHeight,child:ListView.separated(
         controller:strip,scrollDirection:Axis.horizontal,itemCount:ids.length,
         separatorBuilder:(_,__)=>const SizedBox(width:8),itemBuilder:(_,index){
           final id=ids[index];
-          return SizedBox(width:92,child:Semantics(selected:id==selected,button:true,
-            child:Material(color:id==selected?_lilacWash:_interactive,
+          return SizedBox(width:tileWidth,child:Semantics(selected:id==selected,button:true,
+            child:Material(animationDuration:duration,color:id==selected?_lilacWash:_interactive,
               shape:RoundedRectangleBorder(borderRadius:_cardRadius,side:BorderSide(
                 color:id==selected?_accentInk:_hairline,width:id==selected?2:1)),clipBehavior:Clip.antiAlias,
               child:InkWell(onTap:()=>select(id),child:Column(children:[
                 Expanded(child:FutureBuilder<Uint8List?>(future:thumbs.putIfAbsent(id,()=>preview(id,120)),
                   builder:(_,result)=>result.data!=null?Image.memory(result.data!,fit:BoxFit.contain):
                     Icon(result.connectionState==ConnectionState.done?Icons.broken_image_outlined:Icons.image_outlined))),
-                Padding(padding:const EdgeInsets.all(4),child:Text(name(id),maxLines:2,
-                  overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,
-                  style:Theme.of(context).textTheme.bodySmall)),
+                Padding(padding:const EdgeInsets.all(4),child:SizedBox(height:tileCaption,
+                  width:tileWidth-8,child:Center(child:Text(name(id),maxLines:2,
+                    overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:tileStyle)))),
               ])))));
         })),
       const SizedBox(height:8),
@@ -124,6 +148,7 @@ class _AuditionState extends State<_Audition>{
           }:null,
           child:Text(tr('Apply'))))),
       ]),
-    ]))));
+    ]);
+    }))));
   }
 }
