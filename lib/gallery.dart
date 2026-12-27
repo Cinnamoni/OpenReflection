@@ -165,10 +165,10 @@ class _HomeArtworkShelf extends StatefulWidget {
   final _HomeShelfBookmark bookmark;
   int get count=>ids.length;
   final double tileWidth,height;
-  final bool enabled,projects;
+  final bool enabled,projects,animate;
   final IndexedWidgetBuilder itemBuilder;
   const _HomeArtworkShelf({super.key,required this.storageId,required this.ids,required this.bookmark,
-    required this.tileWidth,required this.height,required this.enabled,required this.itemBuilder,this.projects=true});
+    required this.tileWidth,required this.height,required this.enabled,required this.itemBuilder,required this.animate,this.projects=true});
   @override State<_HomeArtworkShelf> createState()=>_HomeArtworkShelfState();
 }
 
@@ -214,9 +214,9 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
     final pos=scroll.position,stride=widget.tileWidth+gap;
     final page=math.max(1,((pos.viewportDimension+gap+.01)/stride).floor());
     final target=(pos.pixels+direction*page*stride).clamp(0.0,pos.maxScrollExtent).toDouble();
-    final duration=_motion(context,220);
+    final duration=widget.animate?_motion(context,_Motion.normal):Duration.zero;
     if(duration==Duration.zero)scroll.jumpTo(target);
-    else scroll.animateTo(target,duration:duration,curve:Curves.easeOutCubic);
+    else scroll.animateTo(target,duration:duration,curve:_Motion.settle);
   }
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
     final stride=widget.tileWidth+gap;
@@ -235,21 +235,32 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
         // at an exact boundary should not count a completely hidden image.
         final first=((offset+gap+.01)/stride).floor().clamp(0,widget.count-1)+1;
         final last=((offset+box.maxWidth-.01)/stride).ceil().clamp(first,widget.count);
-        return Row(children:[
-          Expanded(child:Text('$first–$last / ${widget.count}',
-            key:ValueKey(widget.projects?'home-recent-range':'home-saved-range'),style:Theme.of(context).textTheme.bodySmall)),
-          IconButton(key:ValueKey(widget.projects?'home-recent-previous':'home-saved-previous'),
-            tooltip:tr(widget.projects?'Previous projects':'Previous photos'),
-            onPressed:widget.enabled&&offset>.5?()=>advance(-1):null,
-            icon:const Icon(Icons.chevron_left_rounded)),
-          IconButton(key:ValueKey(widget.projects?'home-recent-next':'home-saved-next'),
-            tooltip:tr(widget.projects?'Next projects':'Next photos'),
-            onPressed:widget.enabled&&offset<maxOffset-.5?()=>advance(1):null,
-            icon:const Icon(Icons.chevron_right_rounded)),
-        ]);
+        return _HomeShelfPager(projects:widget.projects,first:first,last:last,count:widget.count,
+          onPrevious:widget.enabled&&offset>.5?()=>advance(-1):null,
+          onNext:widget.enabled&&offset<maxOffset-.5?()=>advance(1):null);
       }),
     ]);
   });
+}
+
+// Also used in the read-only Home guide: the actual range and full-size
+// navigation targets communicate that the artwork strip can be browsed.
+class _HomeShelfPager extends StatelessWidget{
+  final bool projects;
+  final int first,last,count;
+  final VoidCallback? onPrevious,onNext;
+  const _HomeShelfPager({required this.projects,required this.first,required this.last,
+    required this.count,required this.onPrevious,required this.onNext});
+  @override Widget build(BuildContext context)=>Row(children:[
+    Expanded(child:Text('$first–$last / $count',
+      key:ValueKey(projects?'home-recent-range':'home-saved-range'),style:Theme.of(context).textTheme.bodySmall)),
+    IconButton(key:ValueKey(projects?'home-recent-previous':'home-saved-previous'),
+      tooltip:tr(projects?'Previous projects':'Previous photos'),onPressed:onPrevious,
+      icon:const Icon(Icons.chevron_left_rounded)),
+    IconButton(key:ValueKey(projects?'home-recent-next':'home-saved-next'),
+      tooltip:tr(projects?'Next projects':'Next photos'),onPressed:onNext,
+      icon:const Icon(Icons.chevron_right_rounded)),
+  ]);
 }
 
 final _proofFlight = Object();
@@ -536,14 +547,14 @@ const _otherSentEmpty='Shared images are not added to Sent. Save a prepared phot
 /// available through View all, with the same review and send workflow.
 class _HomeSavedPhotos extends StatefulWidget {
   final ValueChanged<String> onSelect;
-  final bool stars,enabled,otherDevice;
+  final bool stars,enabled,otherDevice,animate;
   final double tileWidth;
   final ValueChanged<String> onPhoto;
   final _HomeShelfBookmark bookmark;
   final _HomeSavedCache cache;
   final int revision;
   const _HomeSavedPhotos({required this.onSelect,super.key,required this.stars,required this.otherDevice,required this.tileWidth,required this.enabled,
-    required this.onPhoto,required this.bookmark,required this.cache,required this.revision});
+    required this.onPhoto,required this.bookmark,required this.cache,required this.revision,required this.animate});
   @override State<_HomeSavedPhotos> createState()=>_HomeSavedPhotosState();
 }
 class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
@@ -568,7 +579,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
     final decodeWidth=(widget.tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     return _HomeArtworkShelf(
         storageId:'saved-${widget.stars}',bookmark:widget.bookmark,ids:files,
-        projects:false,enabled:widget.enabled,
+        projects:false,enabled:widget.enabled,animate:widget.animate,
         tileWidth:widget.tileWidth,height:widget.tileWidth*4/3,
         itemBuilder:(_,i){
           final name=files[i];
