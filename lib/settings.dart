@@ -646,7 +646,10 @@ class _WorkspaceState extends State<Workspace>{
           leading:page!=null?BackButton(onPressed:waiting?null:backToIndex):null),
         body:SafeArea(child:Column(children:[
           if(waiting)const LinearProgressIndicator(),
-          Expanded(child:AbsorbPointer(absorbing:waiting,
+          Expanded(child:_SettingsCategoryArrival(page:page,
+            animate:_motionEnabled(context)&&settings['constrained']!=true&&
+              settings['renderBudget']!='Power saving',
+            child:AbsorbPointer(absorbing:waiting,
             child:initialLoading?const SizedBox.shrink():settings.isEmpty?
               Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
                 Text(tr('Could not load settings')),
@@ -662,12 +665,48 @@ class _WorkspaceState extends State<Workspace>{
                   child:Column(children:detail(page))):
                 ListView(key:PageStorageKey('settings-${page.name}'),
                   padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:detail(page)),
-          )),
+          ))),
         ])),
       ));
   }
 }
 
+
+// Settings categories share one route. Give the incoming content a short
+// directional arrival without keeping a second list, its focus, or hidden
+// controls alive. Search anchors and native actions exist on the first frame.
+class _SettingsCategoryArrival extends StatefulWidget {
+  final _SettingsCategory? page;
+  final bool animate;
+  final Widget child;
+  const _SettingsCategoryArrival({required this.page,required this.animate,required this.child});
+  @override State<_SettingsCategoryArrival> createState()=>_SettingsCategoryArrivalState();
+}
+
+class _SettingsCategoryArrivalState extends State<_SettingsCategoryArrival>
+    with SingleTickerProviderStateMixin {
+  late final arrival=AnimationController(vsync:this,value:1,
+    duration:const Duration(milliseconds:_Motion.normal));
+  @override void didUpdateWidget(covariant _SettingsCategoryArrival oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(!widget.animate){
+      if(arrival.value!=1)arrival.value=1;
+    }else if(oldWidget.page!=widget.page)arrival.forward(from:0);
+  }
+  @override void dispose(){arrival.dispose();super.dispose();}
+
+  @override Widget build(BuildContext context){
+    final direction=(Directionality.of(context)==TextDirection.rtl?-1.0:1.0)*
+      (widget.page==null?-1.0:1.0);
+    return ClipRect(child:AnimatedBuilder(animation:arrival,child:widget.child,
+      builder:(_,child){
+        final remaining=1-_Motion.settle.transform(arrival.value);
+        return Transform.translate(offset:Offset(12*remaining*direction,0),
+          child:Opacity(key:const ValueKey('settings-category-arrival'),
+            opacity:1-.18*remaining,child:child));
+      }));
+  }
+}
 
 // Search is derived from the actual current settings rows; hidden controls
 // (including legacy tools and retired options) cannot leak in.
