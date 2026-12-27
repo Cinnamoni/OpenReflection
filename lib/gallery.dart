@@ -57,8 +57,8 @@ extension _Gallery on _StudioState {
     if(!ready||!editing)return;
     final frame=editorFrame;
     if(frame!=null)await openPage<void>(context,_GalleryPreview(frame,
-      fromEditor:!economy&&_motionEnabled(context),
-      immersive:immersive&&!MediaQuery.accessibleNavigationOf(context)));
+      fromEditor:!economy&&_motionEnabled(context),conserveMotion:economy,
+      immersive:immersive&&!MediaQuery.accessibleNavigationOf(context)),conserveMotion:economy);
   }
 }
 
@@ -254,10 +254,17 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
 
 final _proofFlight = Object();
 
+// A quiet glass-like backing leaves a hint of the inspected artwork visible
+// while keeping white glyphs legible even over white, without a blur layer.
+ButtonStyle _galleryChromeStyle()=>IconButton.styleFrom(
+  foregroundColor:Colors.white,backgroundColor:highContrast?Colors.black:const Color(0xb8000000),
+  shape:const CircleBorder(),side:BorderSide(color:Colors.white.withAlpha(highContrast?255:72),
+    width:highContrast?2:1));
+
 class _GalleryPreview extends StatefulWidget{
   final _ProofFrame image;
-  final bool fromEditor,immersive;
-  const _GalleryPreview(this.image,{this.fromEditor=false,this.immersive=false});
+  final bool fromEditor,immersive,conserveMotion;
+  const _GalleryPreview(this.image,{this.fromEditor=false,this.immersive=false,this.conserveMotion=false});
   @override State<_GalleryPreview> createState()=>_GalleryPreviewState();
 }
 class _GalleryPreviewState extends State<_GalleryPreview>{
@@ -317,13 +324,13 @@ class _GalleryPreviewState extends State<_GalleryPreview>{
               }))))),
       SafeArea(child:Align(alignment:Alignment.topCenter,child:ExcludeFocus(excluding:!controls,
         child:ExcludeSemantics(excluding:!controls,child:IgnorePointer(ignoring:!controls,
-          child:AnimatedOpacity(opacity:controls?1:0,duration:_motion(context,160),
+          child:AnimatedOpacity(opacity:controls?1:0,
+            duration:widget.conserveMotion?Duration.zero:_motion(context,controls?_Motion.normal:_Motion.fast),
+            curve:_Motion.settle,
             child:Padding(padding:const EdgeInsets.all(12),child:Row(
               mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-                IconButton.filled(tooltip:tr('Close'),style:IconButton.styleFrom(backgroundColor:Colors.black87,
-                  foregroundColor:Colors.white),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_outlined)),
-                IconButton.filled(tooltip:tr('Reset zoom'),style:IconButton.styleFrom(backgroundColor:Colors.black87,
-                  foregroundColor:Colors.white),onPressed:()=>transform.value=Matrix4.identity(),
+                IconButton.filled(tooltip:tr('Close'),style:_galleryChromeStyle(),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_outlined)),
+                IconButton.filled(tooltip:tr('Reset zoom'),style:_galleryChromeStyle(),onPressed:()=>transform.value=Matrix4.identity(),
                   icon:const Icon(Icons.fit_screen_outlined)),
               ])))))))),
     ]));
