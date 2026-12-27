@@ -517,9 +517,14 @@ class _HelpUiExample extends StatelessWidget {
       case ('collage',1):
       case ('collage',2):
         return screen(ctx,'Collage',[photo(ctx,'collage',height:105,width:102),
-          Row(children:[for(final glyph in [Icons.view_agenda_outlined,Icons.view_column_outlined,Icons.grid_view_outlined])
-            Expanded(child:Container(margin:const EdgeInsets.all(4),padding:const EdgeInsets.all(7),
-              decoration:BoxDecoration(color:_interactive,borderRadius:_cardRadius),child:Icon(glyph)))]),
+          // Native layout thumbnails, not generic icons: the same
+          // artwork samples and selected material used by the live editor.
+          SizedBox(height:math.max(104,76+MediaQuery.textScalerOf(ctx).scale(13)*1.3),
+            child:ListView.separated(scrollDirection:Axis.horizontal,
+              padding:const EdgeInsets.symmetric(horizontal:4,vertical:4),
+              itemCount:3,separatorBuilder:(_,__)=>const SizedBox(width:5),
+              itemBuilder:(_,i)=>_collageLayoutChoice(ctx,_Collage(),i,
+                selected:i==(index==1?0:1),duration:Duration.zero))),
           choices(['Layout','Photo','Spacing','Paper'],index==1?'Layout':'Photo'),
           button('Open in editor',glyph:Icons.arrow_forward)],
           actions:[icon(Icons.add_photo_alternate_outlined,tooltip:'Add photos')]);
