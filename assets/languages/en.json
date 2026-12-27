@@ -630,6 +630,8 @@
     "Favourite project": "Favourite project",
     "Unfavourite": "Unfavourite",
     "Favourite": "Favourite",
+    "Favourite {name}": "Favourite {name}",
+    "Remove {name} from favourites": "Remove {name} from favourites",
     "Delete selected": "Delete selected",
     "Clear selection": "Clear selection",
     "Clear filters": "Clear filters",
