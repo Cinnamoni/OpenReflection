@@ -43,7 +43,7 @@ void main(){
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
         expect(find.text(app.tr(label)),findsWidgets);
-        if(j==2){expect(find.text(app.tr(body)),findsWidgets);}
+        if(j==2){await fixture.readDetails(tester,app.tr(body),title:app.tr(title));}
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
           final painter=tester.widget<CustomPaint>(art).painter!;

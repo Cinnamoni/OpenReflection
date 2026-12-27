@@ -54,7 +54,8 @@ void main(){
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
         expect(find.text(app.tr(title)),findsWidgets);
-        expect(find.text(app.tr(body)),findsWidgets);
+        if(code=='en')expect(find.text(app.tr(body)),findsNothing,reason:'The default tour displays a short caption, not the full paragraph');
+        await fixture.readDetails(tester,app.tr(body),title:app.tr(title));
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
           final painter=tester.widget<CustomPaint>(art).painter!;

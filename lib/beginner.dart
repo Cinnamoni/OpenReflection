@@ -45,6 +45,8 @@ Future<void> playTour(BuildContext context)async{
   await bridge.invokeMethod('setting',{'key':'tourSeen','value':true});
 }
 
+/// The original five-step onboarding tour. Keep it short and independent
+/// of the full, searchable Help guide catalog.
 class WelcomeTour extends StatefulWidget {
   const WelcomeTour({super.key});
   @override State<WelcomeTour> createState()=>_TourState();

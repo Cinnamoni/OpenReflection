@@ -33,8 +33,8 @@ void main(){
       pager.controller!.jumpToPage(4);await tester.pumpAndSettle();
       final art=find.byKey(const ValueKey('help-art-precision-number'));
       expect(art,findsOneWidget);
-      expect(find.text(app.tr(title)),findsWidgets);
-      expect(find.text(app.tr(body)),findsWidgets);
+      expect(find.text(app.tr('Enter value')),findsOneWidget);
+      await fixture.readDetails(tester,app.tr(body),title:app.tr(title));
       expect(tester.takeException(),isNull);
       if(code=='en'||code=='nb'){
         final painter=tester.widget<CustomPaint>(art).painter!;

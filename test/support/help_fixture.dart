@@ -39,6 +39,27 @@ class HelpFixture {
     await tester.ensureVisible(item);await tester.pumpAndSettle();
     await tester.tap(item.hitTestable());await tester.pumpAndSettle(const Duration(milliseconds:250));
   }
+  // Full instructions are intentionally no longer part of the slide.
+  // Assert the same localized article content through its explicit action,
+  // then return to the unchanged illustrated page.
+  Future<void> readDetails(WidgetTester tester,String body,{String? title})async{
+    expect(find.byKey(const ValueKey('help-document-scroll')),findsNothing);
+    await visibleTap(tester,find.byKey(const ValueKey('help-read-steps')));
+    final scroll=find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first;
+    if(title!=null){
+      final heading=find.text(title);
+      if(heading.evaluate().isEmpty)await tester.scrollUntilVisible(heading,180,scrollable:scroll,maxScrolls:100);
+      expect(heading,findsOneWidget);
+    }
+    final detail=find.text(body);
+    if(detail.evaluate().isEmpty)await tester.scrollUntilVisible(detail,180,scrollable:scroll,maxScrolls:100);
+    await tester.ensureVisible(detail);await tester.pumpAndSettle();
+    expect(detail,findsOneWidget);
+    expect(tester.takeException(),isNull);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('help-document-scroll')),findsNothing);
+    expect(find.byKey(const ValueKey('help-visual')),findsOneWidget);
+  }
   static const docs=[
     [('first','Send your first photo'),('home','Find your way around Home'),('frame','Fit, Fill and framing'),('transfer','Send and refresh the frame')],
     [('auto','Auto: choose a good result'),('profiles','Profiles and colour styles'),('colours','Colour tables explained'),('dither','Dithering and smooth gradients'),('adjust','Brightness, contrast and detail'),('compare','Preview, compare and history'),('pro','Quick Edit and advanced tools'),('patterns','Pattern controls and experimental finishes'),('local','Colour mixer and local adjustments'),('lab','Lab, test sheets and diagnostics')],
