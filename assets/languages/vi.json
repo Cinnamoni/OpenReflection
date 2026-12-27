@@ -1521,6 +1521,10 @@
     "Strong colours": "Màu quá đậm",
     "Starting point": "Điểm bắt đầu",
     "Dirty shadows": "Vùng tối bị đục",
-    "Hold to compare": "Giữ để so sánh"
+    "Hold to compare": "Giữ để so sánh",
+    "Skipper Refined": "Skipper Refined",
+    "Experimental spectral profile. Fine-grain six-ink mixtures at its default settings.": "Cấu hình quang phổ thử nghiệm. Phối sáu màu mực hạt mịn với thiết lập mặc định.",
+    "Experimental spectral colour table for hue and brightness. Choose the Skipper Refined profile for its dedicated finish.": "Bảng màu quang phổ thử nghiệm cho sắc độ và độ sáng. Chọn cấu hình Skipper Refined để dùng kiểu hoàn thiện riêng.",
+    "Choose the Skipper Refined profile in Profile or Looks and keep its default settings for the fine-grain six-ink finish. Selecting Skipper Refined only as Color table or Derivative base is not the same recipe. Compare on your own frame.": "Chọn cấu hình Skipper Refined trong Cấu hình hoặc Phong cách và giữ thiết lập mặc định để có kiểu hoàn thiện sáu màu mực hạt mịn. Chỉ chọn Skipper Refined làm Bảng màu hoặc Cơ sở dẫn xuất không phải là cùng một công thức. Hãy so sánh trên khung của bạn."
   }
 }
