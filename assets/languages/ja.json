@@ -1521,6 +1521,10 @@
     "Strong colours": "色が濃い",
     "Starting point": "開始時点",
     "Dirty shadows": "濁った暗部",
-    "Hold to compare": "長押しで比較"
+    "Hold to compare": "長押しで比較",
+    "Skipper Refined": "Skipper Refined",
+    "Experimental spectral profile. Fine-grain six-ink mixtures at its default settings.": "実験的な分光プロファイル。既定の設定で6色インクの細かな混色を使用します。",
+    "Experimental spectral colour table for hue and brightness. Choose the Skipper Refined profile for its dedicated finish.": "色相と明るさのための実験的な分光カラーテーブル。専用の仕上がりには Skipper Refined プロファイルを選びます。",
+    "Choose the Skipper Refined profile in Profile or Looks and keep its default settings for the fine-grain six-ink finish. Selecting Skipper Refined only as Color table or Derivative base is not the same recipe. Compare on your own frame.": "プロファイルまたはルックで Skipper Refined プロファイルを選び、6色インクの細かな粒状仕上げのために既定の設定を保ちます。Skipper Refined をカラーテーブルまたは派生テーブルのベースとして選ぶだけでは同じレシピになりません。自分のフレームで比較してください。"
   }
 }
