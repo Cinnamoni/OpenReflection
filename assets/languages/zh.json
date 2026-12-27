@@ -1521,6 +1521,10 @@
     "Strong colours": "颜色过浓",
     "Starting point": "起点",
     "Dirty shadows": "暗部浑浊",
-    "Hold to compare": "按住对比"
+    "Hold to compare": "按住对比",
+    "Skipper Refined": "Skipper Refined",
+    "Experimental spectral profile. Fine-grain six-ink mixtures at its default settings.": "实验性光谱预设。默认设置下使用细颗粒六色油墨混合。",
+    "Experimental spectral colour table for hue and brightness. Choose the Skipper Refined profile for its dedicated finish.": "用于色相和亮度的实验性光谱色彩表。选择 Skipper Refined 预设可使用其专用效果。",
+    "Choose the Skipper Refined profile in Profile or Looks and keep its default settings for the fine-grain six-ink finish. Selecting Skipper Refined only as Color table or Derivative base is not the same recipe. Compare on your own frame.": "在预设或效果中选择 Skipper Refined 预设，并保留默认设置以获得细颗粒六色油墨效果。仅将 Skipper Refined 选为色彩表或衍生基础色彩表并不等同于该预设方案。请在自己的画框上比较效果。"
   }
 }
