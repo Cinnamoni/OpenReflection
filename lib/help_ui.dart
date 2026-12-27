@@ -100,13 +100,32 @@ class _HelpUiExample extends StatelessWidget {
     Expanded(child:search('Search photos and albums')),
     icon(Icons.tune,tooltip:'Sort and filter'),
   ]);
-  Widget shelf(BuildContext ctx,int selected,{bool favorite=false})=>Column(
+  Widget shelf(BuildContext ctx,int selected)=>Column(
     crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      Row(children:[Expanded(child:title(ctx,'Library')),const Icon(Icons.chevron_right),
-        action(selected==0?'Manage':'View all')]),
-      libraryTabs(selected),const SizedBox(height:6),thumbnails(ctx,favorite:favorite),
-      if(selected==0)TextButton.icon(onPressed:_noop,icon:const Icon(Icons.play_circle_outline),
-        label:Text(tr('Continue editing'))),
+      Row(children:[
+        Expanded(child:Wrap(spacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
+          title(ctx,'Library'),const Icon(Icons.chevron_right,size:20),
+          if(selected==0)Text(_projectCount(6),style:Theme.of(ctx).textTheme.bodySmall),
+        ])),action(selected==0?'Manage':'View all')]),
+      libraryTabs(selected),const SizedBox(height:10),
+      if(selected==0)Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(
+        onPressed:_noop,icon:const Icon(Icons.play_circle_outline,size:20),
+        label:Text(tr('Continue editing')))),
+      const SizedBox(height:4),
+      Row(children:[
+        for(int i=0;i<2;i++)...[
+          if(i>0)const SizedBox(width:10),
+          Expanded(child:AspectRatio(aspectRatio:.75,child:Material(color:surface,
+            shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
+            clipBehavior:Clip.antiAlias,child:Stack(fit:StackFit.expand,children:[
+              CustomPaint(painter:_HelpArt(['art','soft'][i],Theme.of(ctx).colorScheme)),
+              if(selected==0)Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
+                child:IconButton(tooltip:tr('Project options'),onPressed:_noop,
+                  icon:_projectActionIcon(Icons.more_vert)))),
+            ])))),
+        ],
+      ]),
+      _HomeShelfPager(projects:selected==0,first:1,last:2,count:6,onPrevious:null,onNext:_noop),
     ]);
   Widget homeCreate(BuildContext ctx)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     title(ctx,'Create'),const SizedBox(height:8),
@@ -300,7 +319,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('projects',0):
         return screen(ctx,'OpenReflection',[shelf(ctx,0)],back:false);
       case ('home',2):
-        return screen(ctx,'OpenReflection',[shelf(ctx,1,favorite:true)],back:false);
+        return screen(ctx,'OpenReflection',[shelf(ctx,1)],back:false);
       case ('frame',0):
       case ('frame',1):
       case ('frame',2):
