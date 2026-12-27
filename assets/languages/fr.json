@@ -630,6 +630,8 @@
     "Favourite project": "Ajouter le projet aux favoris",
     "Unfavourite": "Retirer des favoris",
     "Favourite": "Favori",
+    "Favourite {name}": "Ajouter {name} aux favoris",
+    "Remove {name} from favourites": "Retirer {name} des favoris",
     "Delete selected": "Supprimer la sélection",
     "Clear selection": "Effacer la sélection",
     "Clear filters": "Effacer les filtres",
