@@ -67,14 +67,14 @@ class _LabPanelChrome extends StatelessWidget{
     IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
       border:Border.all(color:selected?_accentInk:highContrast?_primaryText:_hairline,
         width:selected?3:highContrast?2:1)))),
-    Positioned(left:5,top:5,child:IgnorePointer(child:Container(
+    Positioned(left:5,top:5,child:IgnorePointer(child:ExcludeSemantics(child:Container(
       width:28,height:28,padding:const EdgeInsets.all(4),
       decoration:BoxDecoration(shape:BoxShape.circle,
         color:selected?_accentInk:highContrast?Colors.black:const Color(0xb8000000),
         border:Border.all(color:selected?_onAccent.withAlpha(70):
           Colors.white.withAlpha(highContrast?255:72),width:highContrast?2:1)),
       child:Center(child:FittedBox(fit:BoxFit.scaleDown,child:Text('ABCD'[panel],
-        style:TextStyle(color:selected?_onAccent:Colors.white,fontWeight:FontWeight.w600))))))),
+        style:TextStyle(color:selected?_onAccent:Colors.white,fontWeight:FontWeight.w600)))))))),
   ]));
 }
 
@@ -128,6 +128,7 @@ class _LabState extends State<_Lab>{
     });
   }
   void selectPanel(int i){
+    if(makingSheet)return;
     setState(()=>active=i);
     if(!pending[i]&&images[i]==null)refresh(i);
   }
@@ -188,7 +189,10 @@ class _LabState extends State<_Lab>{
         final w=box.maxWidth/2,h=box.maxHeight/2;
         Offset norm(Offset p)=>Offset(p.dx/w-.5,p.dy/h-.5);
         return GridView.count(crossAxisCount:2,childAspectRatio:.75,physics:const NeverScrollableScrollPhysics(),
-          padding:EdgeInsets.zero,children:[for(int i=0;i<4;i++)GestureDetector(
+          padding:EdgeInsets.zero,children:[for(int i=0;i<4;i++)Semantics(
+            container:true,explicitChildNodes:true,button:true,selected:active==i,
+            label:'ABCD'[i],enabled:!makingSheet,onTap:makingSheet?null:()=>selectPanel(i),
+            child:GestureDetector(excludeFromSemantics:true,
             onTap:()=>selectPanel(i),
             onDoubleTap:()=>setState((){
               // A high-density panel can already exceed the native proof
@@ -210,10 +214,10 @@ class _LabState extends State<_Lab>{
                   const _LabWaiting(),
                   Transform.translate(offset:Offset(pan.dx*w,pan.dy*h),
                     child:Transform.scale(scale:zoom,child:Image.memory(images[i]!,
-                      fit:BoxFit.fill,filterQuality:FilterQuality.none,
+                      fit:BoxFit.fill,filterQuality:FilterQuality.none,excludeFromSemantics:true,
                       frameBuilder:(ctx,child,frame,synchronous)=>frame==null?const SizedBox.expand():
                         ColoredBox(color:Theme.of(ctx).scaffoldBackgroundColor,child:child)))),
-                ])))
+                ]))))
           ]);
       })))),
       Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
