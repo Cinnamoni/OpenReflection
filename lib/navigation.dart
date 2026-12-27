@@ -83,8 +83,12 @@ extension _Navigation on _StudioState {
     }
     final general=group=='Tools';
     final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
-    final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,sheetAnimationStyle:_sheetMotion(context),
-      useSafeArea:true,backgroundColor:surface,builder:(ctx)=>SafeArea(child:ListView(
+    ModalRoute<dynamic>? menuRoute;
+    final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+      sheetAnimationStyle:general&&economy?AnimationStyle.noAnimation:_sheetMotion(context),
+      useSafeArea:true,backgroundColor:surface,builder:(ctx){
+        menuRoute=ModalRoute.of(ctx);
+        return SafeArea(child:ListView(
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
           Padding(padding:const EdgeInsets.fromLTRB(4,0,4,12),
             child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
@@ -118,8 +122,14 @@ extension _Navigation on _StudioState {
               ]),
               onTap:disabled?null:()=>Navigator.pop(ctx,key)));
           }),
-        ])));
+        ]));});
     if(!mounted||selection==null||autoLocked)return;
+    // History and Simulation continue into another sheet. Finish the old
+    // sheet's exit before presenting it, without stacking dimmed surfaces.
+    if(selection=='History'||selection=='Simulation'){
+      await menuRoute?.completed;
+      if(!mounted||!editing||autoLocked||returningHome||openingTransfer||finishingEditor||ModalRoute.isCurrentOf(context)!=true)return;
+    }
     switch(selection){
       case 'Edge damping':case 'Sharpening':
         final enable=!finishSwitch(selection);
