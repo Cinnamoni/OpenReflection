@@ -168,6 +168,10 @@ final class LibraryStore {
     }
     String index()throws Exception{
         JSONObject result=new JSONObject().put("tags",tags()).put("trash",deleted(true)).put("limit",limit());
+        // Browsing preferences are independent of project tags and recipes.
+        // An invalid preference must never prevent the library from opening.
+        try{result.put("browse",new JSONObject(prefs.getString("libraryBrowse","{}")));}
+        catch(JSONException ignored){}
         JSONArray rows=new JSONArray();
         for(boolean star:new boolean[]{true,false})for(File f:list(star)){
             JSONObject info=read(meta(f));

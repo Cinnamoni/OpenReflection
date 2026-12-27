@@ -355,10 +355,13 @@ class _SavedThumbnailCache {
   Future<Uint8List?>? operator [](String name)=>_entries[name]?.future;
   bool containsKey(String name)=>_entries.containsKey(name);
   void seed(String name,Uint8List bytes){
+    if(_entries.containsKey(name)||_evicted.containsKey(name))return;
     _entries[name]=_SavedThumbnailRequest(Future<Uint8List?>.value(bytes),pending:false);
+    trim();
   }
-  Future<Uint8List?> load(String name,bool stars){
-    var entry=_entries.remove(name)??_evicted.remove(name);
+  Future<Uint8List?> load(String name,bool stars,{String? identity}){
+    final key=identity??name;
+    var entry=_entries.remove(key)??_evicted.remove(key);
     if(entry==null){
       final request=bridge.invokeMethod<Uint8List>('thumb',{'name':name,'stars':stars});
       final created=_SavedThumbnailRequest(request);
@@ -367,11 +370,15 @@ class _SavedThumbnailCache {
       // revision change or retry. In either result path drop any retained handle.
       void settled(){
         created.pending=false;
-        if(identical(_evicted[name],created))_evicted.remove(name);
+        if(identical(_evicted[key],created))_evicted.remove(key);
       }
       unawaited(request.then<void>((_)=>settled(),onError:(Object _,StackTrace __)=>settled()));
     }
-    _entries[name]=entry;
+    _entries[key]=entry;
+    trim();
+    return entry.future;
+  }
+  void trim(){
     while(_entries.length>limit){
       final key=_entries.keys.first;
       final item=_entries.remove(key)!;
@@ -380,7 +387,6 @@ class _SavedThumbnailCache {
         while(_evicted.length>pendingLimit){_evicted.remove(_evicted.keys.first);}
       }
     }
-    return entry.future;
   }
   void remove(String name){_entries.remove(name);_evicted.remove(name);}
   void retain(Set<String> names){

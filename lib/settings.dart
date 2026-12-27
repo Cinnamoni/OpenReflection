@@ -1,5 +1,18 @@
 part of 'main.dart';
 
+Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSettings=false})=>
+  showModalBottomSheet<bool>(context:context,showDragHandle:true,isScrollControlled:true,
+    builder:(ctx)=>SafeArea(child:ConstrainedBox(
+      constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
+      child:ListView(shrinkWrap:true,children:[
+        ListTile(title:Text(tr('Storage')),subtitle:Text(tr('Shared images count in each collection.'))),
+        for(final e in sizes.entries)if(e.value is num)
+          ListTile(title:Text(tr(e.key.toString())),trailing:Text(_memoryLabel(e.value))),
+        if(showSettings)Padding(padding:const EdgeInsets.all(16),child:FilledButton.icon(
+          onPressed:()=>Navigator.pop(ctx,true),icon:const Icon(Icons.settings_outlined),
+          label:Text(tr('Photo library')))),
+      ]))));
+
 enum _SettingsCategory {
   appearance('Appearance',Icons.palette_outlined),
   frame('Frame & transfer',Icons.devices_outlined),
@@ -22,7 +35,8 @@ class Workspace extends StatefulWidget{
   final Uint8List? proof;
   final Map catalog;
   final String? initialCategory;
-  const Workspace(this.edit,this.proof,{super.key,this.catalog=const {},this.initialCategory});
+  final bool storageOnly;
+  const Workspace(this.edit,this.proof,{super.key,this.catalog=const {},this.initialCategory,this.storageOnly=false});
   @override State<Workspace> createState()=>_WorkspaceState();
 }
 class _WorkspaceState extends State<Workspace>{
@@ -237,11 +251,7 @@ class _WorkspaceState extends State<Workspace>{
     await task(()async{
       final sizes=await bridge.invokeMethod<Map>('libraryStorage');
       if(!mounted||sizes==null)return;
-      await showModalBottomSheet<void>(context:context,showDragHandle:true,builder:(ctx)=>SafeArea(
-        child:ListView(shrinkWrap:true,children:[
-          ListTile(title:Text(tr('Storage')),subtitle:Text(tr('Shared images count in each collection.'))),
-          for(final e in sizes.entries)ListTile(title:Text(tr(e.key)),trailing:Text(_memoryLabel(e.value)))
-        ])));
+      await _showLibraryStorage(context,sizes);
     });
   }
   Future<void> chooseProjectLimit()async{
@@ -555,7 +565,7 @@ class _WorkspaceState extends State<Workspace>{
         ];
       case _SettingsCategory.library:
         return [
-          section('Photos',[
+          if(!widget.storageOnly)section('Photos',[
             for(final star in [true,false])
               row(star?Icons.favorite_border:Icons.history_outlined,
                 star?'Favourites':'Sent photos',()=>openPage(context,LibraryGrid(star,otherDevice:settings['hardware']=='other'))),
@@ -632,6 +642,7 @@ class _WorkspaceState extends State<Workspace>{
   }
 
   void backToIndex(){
+    if(widget.storageOnly&&!loading){Navigator.pop(context);return;}
     if(!loading&&category!=null)setState((){category=null;target=null;query='';searchController.clear();helpSearchController.clear();});
   }
 
@@ -639,7 +650,7 @@ class _WorkspaceState extends State<Workspace>{
     final page=category;
     final waiting=loading||initialLoading;
     return PopScope(
-      canPop:!loading&&page==null,
+      canPop:!loading&&(page==null||widget.storageOnly),
       onPopInvokedWithResult:(didPop,result){if(!didPop&&!loading)backToIndex();},
       child:Scaffold(
         appBar:AppBar(title:Text(tr(page?.title??'Settings'),maxLines:1,overflow:TextOverflow.ellipsis),

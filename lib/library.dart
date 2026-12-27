@@ -20,6 +20,12 @@ String _identity(Map r)=>"${r['kind']}/${r['id']}";
 String _dateLabel(int time)=>DateTime.fromMillisecondsSinceEpoch(time).toString().substring(0,16);
 String _memoryLabel(num bytes)=>'${(bytes/1048576).toStringAsFixed(1)} MB';
 
+Widget _libraryBrowseSummary(BuildContext context,String count,String order,{bool showSort=true})=>Wrap(
+  alignment:WrapAlignment.spaceBetween,spacing:12,runSpacing:4,children:[
+    Text(count,style:Theme.of(context).textTheme.bodySmall),
+    if(showSort)Text(tr(order),style:Theme.of(context).textTheme.bodySmall),
+  ]);
+
 // Deleted records deliberately show a collection and title, not artwork.
 // The Help illustration uses the same label as the real recovery grid.
 Widget _libraryDeletedLabel(Object? kind,Object? name)=>Center(child:Padding(padding:const EdgeInsets.all(6),
@@ -74,15 +80,32 @@ List<Map<String,dynamic>> libraryRecords(List projects,Map index){
 }
 
 extension _LibraryAccess on _StudioState{
-  Future<void> libraryManager({String? select})async{
-    if(picking||busy||catalog.isEmpty)return;
-    final id=await openPage<String>(context,_LibraryManager(this,homeShelf,select));
-    if(!mounted)return;
-    setState(()=>savedShelfVersion++);
-    await load();
-    if(!mounted)return;
-    await refreshProjects();
-    if(mounted&&id!=null)await resumeProject(id);
+  // Home's recent and saved shelves now enter the same indexed Library.
+  // Older hosts without libraryIndex retain their existing navigation contract.
+  Future<bool> libraryManager({String? select,bool legacyFallback=false})async{
+    if(picking||busy||catalog.isEmpty||openingLibrary)return true;
+    openingLibrary=true;
+    try{
+      String? initialIndex;
+      if(legacyFallback){
+        try{
+          initialIndex=await bridge.invokeMethod<String>('libraryIndex');
+          if(initialIndex==null)return false;
+        }on MissingPluginException{return false;}
+        catch(_){/* An index failure is not an unsupported host. Show retry. */}
+      }
+      if(!mounted||ModalRoute.isCurrentOf(context)!=true)return true;
+      final id=await openPage<String>(context,_LibraryManager(this,homeShelf,select,initialIndex:initialIndex));
+      if(!mounted)return true;
+      setState(()=>savedShelfVersion++);
+      if(id!=null){
+        await resumeProject(id);
+        if(!mounted||editing)return true;
+      }
+      await load();
+      if(mounted)await refreshProjects();
+      return true;
+    }finally{openingLibrary=false;}
   }
 }
 
@@ -90,7 +113,8 @@ class _LibraryManager extends StatefulWidget{
   final _StudioState studio;
   final int start;
   final String? select;
-  const _LibraryManager(this.studio,this.start,this.select);
+  final String? initialIndex;
+  const _LibraryManager(this.studio,this.start,this.select,{this.initialIndex});
   @override State<_LibraryManager> createState()=>_LibraryManagerState();
 }
 
@@ -98,15 +122,26 @@ class _LibraryManagerState extends State<_LibraryManager>{
   late int tab=widget.start;
   final selected=<String>{};
   final search=TextEditingController();
-  final thumbnails=<String,Future<Uint8List?>>{};
+  _SavedThumbnailCache get thumbnails=>studio.libraryPhotoPreviews;
+  bool selectionMode=false;
+  final anchors=List.generate(4,(_)=>_LibraryGridAnchor());
+  final visibleIds=<int,List<String>>{};
+  String thumbnailKey(Map r)=>r['hash'] is String?"raster/${r['hash']}":_identity(r);
+  Future<Uint8List?> photoThumbnail(Map r)=>thumbnails.load(r['id'],r['kind']=='favorite',identity:thumbnailKey(r));
   final scrolls=List.generate(4,(_)=>ScrollController(keepScrollOffset:false));
   final filters=<String,String>{};
   String order='Recent';
   List<_RowData> rows=[],trash=[];
   final offsets=<int,double>{};
+  late int previousTab=widget.start;
   void switchTab(int next){
+    if(next==tab)return;
+    if(next==3)previousTab=tab;
     if(scrolls[tab].hasClients)offsets[tab]=scrolls[tab].offset;
-    setState((){clear();tab=next;});
+    setState((){
+      rememberBrowse();selectionMode=false;selected.clear();search.clear();
+      tab=next;restoreBrowse();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted||next!=tab||!scrolls[next].hasClients)return;
       final c=scrolls[next];
@@ -126,25 +161,80 @@ class _LibraryManagerState extends State<_LibraryManager>{
   bool isPinned(Map r)=>r['star']==true||confirmedPins.contains(pinKey(r));
   Object? failure;
   _StudioState get studio=>widget.studio;
-  @override void initState(){super.initState();reload(first:true);}
+  @override void initState(){super.initState();restoreBrowse();reload(first:true);}
+  void rememberBrowse({bool persist=false}){
+    if(tab==3)return;
+    studio.libraryOrders[tab]=order;
+    studio.libraryFilters[tab]=Map.of(filters);
+    if(persist){
+      final data=jsonEncode({for(final i in studio.libraryOrders.keys)
+        '$i':{'order':studio.libraryOrders[i],'filters':studio.libraryFilters[i]??{}}});
+      unawaited(bridge.invokeMethod<bool>('libraryBrowse',data).then<void>((_) {},
+        onError:(Object _,StackTrace __){}));
+    }
+  }
+  static const orders=['Recent','Oldest first','Name','Size','Date created','Recently sent','Most sent'];
+  void readBrowse(Map data){
+    final raw=data['browse'];
+    if(raw is! Map)return;
+    for(final entry in raw.entries){
+      final i=int.tryParse(entry.key.toString()),value=entry.value;
+      if(i==null||i<0||i>2||value is! Map)continue;
+      final sort=value['order'];
+      if(sort is String&&orders.contains(sort))studio.libraryOrders[i]=sort;
+      final saved=value['filters'];
+      if(saved is Map)studio.libraryFilters[i]={
+        for(final e in saved.entries)
+          if(e.key is String&&e.value is String&&const ['Favourites','Sent','Profile','Color','Dither','Frame','Album'].contains(e.key))
+            e.key as String:e.value as String
+      };
+    }
+    restoreBrowse();
+  }
+  void restoreBrowse(){
+    order=studio.libraryOrders[tab]??'Recent';
+    filters..clear()..addAll(studio.libraryFilters[tab]??const {});
+  }
+  void resetGrid(){
+    anchors[tab].cancel();visibleIds.remove(tab);
+    if(scrolls[tab].hasClients)scrolls[tab].jumpTo(0);
+  }
   @override void dispose(){
-    search.dispose();
+    rememberBrowse();search.dispose();
     for(final c in scrolls)c.dispose();
     super.dispose();
   }
   Future<void> reload({bool first=false})async{
     try{
-      final data=jsonDecode((await bridge.invokeMethod<String>('libraryIndex'))!) as Map;
+      final data=jsonDecode((first?widget.initialIndex:null)??(await bridge.invokeMethod<String>('libraryIndex'))!) as Map;
       final projects=(await bridge.invokeMethod<List>('projects',true))!;
       if(!mounted)return;
+      if(first)readBrowse(data);
       rows=libraryRecords(projects,data);
       tags=data['tags'];
+      // Persisted recipe filters must not produce false empty results.
+      if(studio.libraryFilters.values.any((f)=>f.keys.any((k)=>const ['Profile','Color','Dither'].contains(k)))){
+        try{await loadSummaries();}catch(e){if(mounted)notice(context,e);}
+        if(!mounted)return;
+      }
       confirmedPins.clear();
       trash=[for(final r in data['trash']){...Map<String,dynamic>.from(r),
         'name':r['tags']?['name']??_dateLabel(r['date'])}];
-      if(first&&widget.select!=null)selected.add(widget.select!);
-      final active={for(final r in rows)r['hash']??_identity(r)};
-      thumbnails.removeWhere((key,_)=>!active.contains(key));
+      if(first&&widget.select!=null){
+        selected.add(widget.select!);selectionMode=true;
+        filters.clear();
+      }
+      final active={for(final r in rows.where((r)=>r['kind']!='project'))thumbnailKey(r)};
+      thumbnails.retain(active);
+      // Warm immutable raster thumbnails already painted on the Home shelf.
+      final warm=[for(final cache in studio.homeSavedCaches)cache.warmPreviews(studio.savedShelfVersion)];
+      for(final r in rows.where((r)=>r['kind']!='project')){
+        final key=thumbnailKey(r);
+        if(thumbnails.containsKey(key))continue;
+        final bytes=warm[r['kind']=='favorite'?0:1][r['id']];
+        if(bytes!=null&&bytes.isNotEmpty)thumbnails.seed(key,bytes);
+      }
+      selected.retainAll({for(final r in (tab==3?trash:rows))keyOf(r)});
       failure=null;
     }catch(e){failure=e;}
     finally{if(mounted)setState(()=>busy=false);}
@@ -155,7 +245,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     try{await work();}
     catch(e){if(mounted)notice(context,e);}
     finally{
-      if(mounted){selected.clear();await reload();}
+      if(mounted&&ModalRoute.isCurrentOf(context)==true){selected.clear();selectionMode=false;await reload();}
     }
   }
   void queueFavorites(List<_RowData> list){
@@ -169,7 +259,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final start=!pinning;
     setState((){
       pinQueue.addAll(additions);
-      selected.clear();
+      selected.clear();selectionMode=false;
       pinning=true;
     });
     if(start)unawaited(drainFavorites());
@@ -203,9 +293,13 @@ class _LibraryManagerState extends State<_LibraryManager>{
       }
     }
   }
-  void clear(){search.clear();filters.clear();selected.clear();order='Recent';}
+  void clear(){search.clear();filters.clear();selected.clear();selectionMode=false;order='Recent';rememberBrowse(persist:true);resetGrid();}
   String keyOf(Map r)=>tab==3?r['token']:_identity(r);
-  void toggle(Map r)=>setState((){if(!selected.remove(keyOf(r)))selected.add(keyOf(r));});
+  void toggle(Map r)=>setState((){
+    selectionMode=true;FocusManager.instance.primaryFocus?.unfocus();
+    if(!selected.remove(keyOf(r)))selected.add(keyOf(r));
+    if(selected.isEmpty)selectionMode=false;
+  });
   bool belongs(Map r)=>switch(tab){
     0=>r['kind']=='project',
     1=>r['kind']=='favorite'||r['kind']=='project'&&r['star']==true&&r['pinned']!=true,
@@ -241,10 +335,21 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final field=switch(order){'Size'=>'size','Most sent'=>'count','Recently sent'=>'sent','Date created'=>'created',_=>'date'};
     list.sort((a,b){
       if(order=='Name')return (a['name'] as String).compareTo(b['name']);
+      if(order=='Oldest first'){
+        final cmp=(a['date'] as num).compareTo(b['date'] as num);
+        return cmp!=0?cmp:keyOf(a).compareTo(keyOf(b));
+      }
       final cmp=((b[field]??0) as num).compareTo(a[field]??0);
       return cmp!=0?cmp:keyOf(a).compareTo(keyOf(b));
     });
     return list;
+  }
+  Future<void> loadSummaries()async{
+    final raw=await bridge.invokeMethod<String>('librarySummaries');
+    final summary=jsonDecode(raw??'{}') as Map;
+    for(final row in rows.where((r)=>r['kind']=='project')){
+      row['summary']=summary[row['id']]??{};
+    }
   }
   Future<void> filter()async{
     if(busy||pinning)return;
@@ -252,11 +357,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(tab!=2&&rows.any((r)=>belongs(r)&&r['kind']=='project'&&r['summary']==null)){
       setState(()=>busy=true);
       try{
-        final raw=await bridge.invokeMethod<String>('librarySummaries');
-        final summary=jsonDecode(raw??'{}') as Map;
-        for(final row in rows.where((r)=>r['kind']=='project')){
-          row['summary']=summary[row['id']]??{};
-        }
+        await loadSummaries();
       }catch(e){if(mounted)notice(context,e);}
       finally{if(mounted)setState(()=>busy=false);}
       if(!mounted)return;
@@ -270,7 +371,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         child:ListView(padding:const EdgeInsets.symmetric(horizontal:20),children:[
           Row(children:[Expanded(child:Text(tr('Sort and filter'),style:Theme.of(ctx).textTheme.titleLarge)),
             TextButton(onPressed:(){setState(clear);Navigator.pop(ctx);},child:Text(tr('Clear filters')))]),
-          Wrap(spacing:6,children:[for(final k in ['Recent','Name','Size',if(tab==0)'Date created','Recently sent','Most sent'])
+          Wrap(spacing:6,children:[for(final k in ['Recent','Oldest first','Name','Size',if(tab==0)'Date created','Recently sent','Most sent'])
             ChoiceChip(label:Text(tr(k)),selected:order==k,onSelected:(_){setState(()=>order=k);update((){});})]),
           for(final entry in options.entries)...[
             const Divider(),Text(tr(entry.key)),
@@ -279,7 +380,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
                 onSelected:(yes){setState((){if(yes){filters[entry.key]=v;}else{filters.remove(entry.key);}});update((){});})])],
           FilledButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Done')))
         ])))));
-    if(mounted&&scrolls[tab].hasClients)scrolls[tab].jumpTo(0);
+    if(mounted){rememberBrowse(persist:true);resetGrid();}
   }
   Future<_RowData> prepare(_RowData r)async{
     if(r['kind']=='project'&&r['edit']==null){
@@ -292,6 +393,16 @@ class _LibraryManagerState extends State<_LibraryManager>{
   Future<void> send(_RowData r)async{
     final bytes=await bridge.invokeMethod<Uint8List>('libraryReview',await prepare(r));
     if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo',hardware:studio.hardware));
+  }
+  Future<void> preview(_RowData r)async{
+    final bytes=await bridge.invokeMethod<Uint8List>('libraryProof',await prepare(r));
+    if(!mounted)return;
+    if(bytes==null||bytes.isEmpty)throw StateError(tr('Preview unavailable'));
+    final choice=await openPage<String>(context,_LibraryPreview(bytes,r['name'],
+      editable:r['kind']=='project'||r['linked']==true,details:labels(r).values.join(' · ')));
+    if(!mounted)return;
+    if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
+    if(choice=='Send')await send(r);
   }
   Future<void> profile(_RowData r)async{
     await prepare(r);
@@ -345,6 +456,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         return;
       case 'Rename':await _editProjectMetadata(context,tags,r['project'],'name');return;
       case 'Send':await send(r);return;
+      case 'Preview':await preview(r);return;
       case 'Save as Profile':await profile(r);return;
       case 'Duplicate':
         await bridge.invokeMethod('copyProject',{'id':r['project'],'next':DateTime.now().microsecondsSinceEpoch.toString()});return;
@@ -399,6 +511,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(one&&studio.learnAuto&&tab==2&&const ['skipper','ringlet'].contains(r['frame']))
           'Rate frame result':Icons.rate_review_outlined,
         if(one&&edit)'Edit':Icons.edit_outlined,
+        if(one)'Preview':Icons.fullscreen,
         if(one&&edit)'Rename':Icons.drive_file_rename_outline,
         if(list.length>=2&&list.length<=4)'Compare':Icons.compare_outlined,
         if(list.any((x)=>x['star']!=true))'Favourite':Icons.favorite_border,
@@ -417,9 +530,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
             leading:one&&tab!=3?SizedBox(width:48,height:56,child:r['kind']=='project'
               ?studio.projectPreviews.image(r['row'],140,enabled:true)
               :StatefulBuilder(builder:(_,refresh){
-                  final key=r['hash']??_identity(r);
-                  return _SavedPhotoPreview(thumbnail:thumbnails.putIfAbsent(key,()=>
-                    bridge.invokeMethod<Uint8List>('thumb',{'name':r['id'],'stars':r['kind']=='favorite'})),
+                  final key=thumbnailKey(r);
+                  return _SavedPhotoPreview(thumbnail:photoThumbnail(r),
                     retry:()=>refresh((){thumbnails.remove(key);}),
                     decodeWidth:140,retryKey:const ValueKey('detail-thumb'));
                 })):null,
@@ -435,29 +547,28 @@ class _LibraryManagerState extends State<_LibraryManager>{
       await run(()=>perform(choice,list));
     }
   }
-  Widget tile(_RowData r){
+  Widget tile(_RowData r,int decodeWidth){
     final id=keyOf(r),checked=selected.contains(id);
     final pending=pinQueue.containsKey(pinKey(r)),star=isPinned(r);
     Widget artwork;
     if(tab==3){
       artwork=_libraryDeletedLabel(r['kind'],r['name']);
     }else if(r['kind']=='project'){
-      artwork=studio.projectPreviews.image(r['row'],280,enabled:true);
+      artwork=studio.projectPreviews.image(r['row'],decodeWidth,enabled:true);
     }else{
-      final hash=r['hash']??id;
-      if(!thumbnails.containsKey(hash)&&thumbnails.length>=64)thumbnails.remove(thumbnails.keys.first);
-      final bytes=thumbnails.putIfAbsent(hash,()=>bridge.invokeMethod<Uint8List>('thumb',
-        {'name':r['id'],'stars':r['kind']=='favorite'}));
-      artwork=_SavedPhotoPreview(thumbnail:bytes,decodeWidth:280,retryKey:ValueKey(id),
+      final hash=thumbnailKey(r);
+      artwork=_SavedPhotoPreview(thumbnail:photoThumbnail(r),decodeWidth:decodeWidth,retryKey:ValueKey(id),
         retry:()=>setState(()=>thumbnails.remove(hash)));
     }
     return Material(key:ValueKey('record-$id'),color:surface,borderRadius:BorderRadius.circular(12),
       clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning?null:()=>toggle(r),
-        onTap:pinning?null:()=>selected.isEmpty?actions([r]):toggle(r),
+        onTap:pinning?null:()=>selectionMode?toggle(r):actions([r]),
         child:Stack(fit:StackFit.expand,children:[
           Semantics(label:r['name'],selected:checked,child:artwork),
           if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:Icon(Icons.check_circle,color:Colors.white))),
-          if(tab!=3&&selected.isEmpty)Positioned(right:0,top:0,child:IconButton(
+          if(tab!=3&&r['kind']=='project'&&(r['count']??0)>0)
+            const Positioned(bottom:5,left:5,child:IgnorePointer(child:Icon(Icons.check_circle,color:Colors.white,size:18))),
+          if(tab!=3&&!selectionMode)Positioned(right:0,top:0,child:IconButton(
             tooltip:tr(pending?'Saving…':star?'Unfavourite':'Favourite'),
             icon:_LibraryFavouriteMark(pending:pending,starred:star,animate:!studio.economy),
             onPressed:pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
@@ -466,44 +577,111 @@ class _LibraryManagerState extends State<_LibraryManager>{
   }
   @override Widget build(BuildContext context){
     final list=visible(),picks=list.where((r)=>selected.contains(keyOf(r))).toList();
-    final picking=picks.isNotEmpty;
+    final picking=selectionMode||picks.isNotEmpty;
+    final ids=list.map(keyOf).toList();
+    if(visibleIds[tab]!=null)anchors[tab].remap(scrolls[tab],visibleIds[tab]!,ids);
+    visibleIds[tab]=ids;
     return PopScope(canPop:!busy&&!pinning&&!picking,onPopInvokedWithResult:(popped,_){
-      if(!popped&&!busy&&!pinning)setState(selected.clear);
+      if(!popped&&!busy&&!pinning)setState((){selected.clear();selectionMode=false;});
     },child:Scaffold(appBar:AppBar(
-      leading:picking?IconButton(icon:const Icon(Icons.close),onPressed:()=>setState(selected.clear)):null,
+      leading:picking?IconButton(icon:const Icon(Icons.close),tooltip:tr('Clear selection'),onPressed:()=>setState((){selected.clear();selectionMode=false;})):null,
       title:Text(picking?trFormat('{count} selected',{'count':picks.length}):
         pinning?'${tr("Library")} · ${tr("Saving…")}':tr(tab==3?'Recently deleted':'Library'),maxLines:1,overflow:TextOverflow.ellipsis),
       actions:[
         if(picking)IconButton(tooltip:tr('Select all'),icon:const Icon(Icons.select_all),
           onPressed:()=>setState(()=>selected.addAll(list.map(keyOf))))
-        else if(tab!=3)IconButton(tooltip:tr('Recently deleted'),icon:const Icon(Icons.delete_outline),
-          onPressed:busy||pinning?null:()=>switchTab(3))
+        else if(tab!=3)...[
+          _LibraryBackToTop(scroll:scrolls[tab],enabled:!busy&&!pinning),
+          IconButton(tooltip:tr('Select projects'),icon:const Icon(Icons.checklist),
+            onPressed:busy||pinning||list.isEmpty?null:()=>setState((){FocusManager.instance.primaryFocus?.unfocus();selectionMode=true;})),
+          PopupMenuButton<String>(tooltip:tr('Project options'),enabled:!busy&&!pinning,
+            onSelected:(value)async{
+              if(value=='trash'){switchTab(3);return;}
+              await run(()async{
+                final sizes=await bridge.invokeMethod<Map>('libraryStorage');
+                if(!mounted)return;
+                final settings=await _showLibraryStorage(context,sizes??{},showSettings:true);
+                if(settings==true&&mounted)await openPage(context,Workspace(null,null,
+                  catalog:studio.catalog,initialCategory:'library',storageOnly:true));
+              });
+            },
+            itemBuilder:(_)=>[
+              PopupMenuItem(value:'storage',child:Text(tr('Storage'))),
+              PopupMenuItem(value:'trash',child:Text(tr('Recently deleted'))),
+            ]),
+        ]
         else if(list.isNotEmpty)TextButton(onPressed:busy?null:()=>run(()=>remove(list)),child:Text(tr('Empty trash')))
       ]),
       bottomNavigationBar:picking?SafeArea(child:Padding(padding:const EdgeInsets.all(12),
-        child:FilledButton(onPressed:busy?null:()=>actions(picks),child:Text(tr('Actions'))))):null,
+        child:Row(children:[
+          if(tab!=3)IconButton(tooltip:tr('Favourite'),icon:const Icon(Icons.favorite_border),
+            onPressed:busy||picks.isEmpty||picks.every(isPinned)?null:()=>queueFavorites(picks)),
+          if(tab!=1)IconButton(tooltip:tr(tab==3?'Restore':'Delete selected'),
+            icon:Icon(tab==3?Icons.restore:Icons.delete_outline),
+            onPressed:busy||picks.isEmpty?null:()=>run(()=>perform(tab==3?'Restore':'Delete',picks))),
+          Expanded(child:FilledButton(onPressed:busy||picks.isEmpty?null:()=>actions(picks),child:Text(tr('Actions')))),
+        ]))):null,
       body:SafeArea(child:AbsorbPointer(absorbing:busy,child:Column(children:[
-        if(busy)const LinearProgressIndicator(),
+        if(busy&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(),
         if(tab!=3)...[
           Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
-            selected:tab,enabled:!picking,animate:!studio.economy,onSelected:switchTab)),
+            selected:tab,enabled:!picking,animate:!studio.economy,onSelected:switchTab,allProjects:true)),
           Padding(padding:const EdgeInsets.all(12),child:Row(children:[
             Expanded(child:TextField(controller:search,enabled:!picking,
               decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
-                suffixIcon:filters.isEmpty&&search.text.isEmpty?null:IconButton(icon:const Icon(Icons.clear),onPressed:()=>setState(clear))),
-              onChanged:(_)=>setState((){if(scrolls[tab].hasClients)scrolls[tab].jumpTo(0);}))),
+                suffixIcon:filters.isEmpty&&search.text.isEmpty?null:IconButton(tooltip:tr('Clear filters'),icon:const Icon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
+              onChanged:(_)=>setState(resetGrid))),
             IconButton(icon:const Icon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter)
           ]))
         ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
-          leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>switchTab(widget.start))),
+          leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
+        if(tab==2&&studio.hardware=='other')Text(tr(_otherSentOnly),key:const ValueKey('library-direct-sent-only')),
+        if(!busy&&!picking)Padding(padding:const EdgeInsets.symmetric(horizontal:16),
+          child:SizedBox(width:double.infinity,child:_libraryBrowseSummary(context,
+            tab==0?_projectCount(list.length):'${list.length} ${tr(list.length==1?'photo':'photos')}',
+            order,showSort:tab!=3))),
         if(failure!=null)TextButton(onPressed:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry'))),
-        Expanded(child:list.isEmpty?Center(child:Text(busy?'':tr('No matching projects'))):
-          GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(12),
-            gridDelegate:const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent:150,
-              crossAxisSpacing:8,mainAxisSpacing:8,childAspectRatio:.75),
-            itemCount:list.length,itemBuilder:(_,i)=>tile(list[i])))
+        Expanded(child:list.isEmpty?Center(child:Text(busy?'':tr(
+          search.text.isNotEmpty||filters.isNotEmpty?'No matching projects':
+          tab==0?'No recent projects':tab==1?'No favourites yet':tab==2?'No sent photos yet':'Recently deleted'))):
+          LayoutBuilder(builder:(ctx,box){
+            const gap=8.0;
+            final width=math.max(1.0,box.maxWidth-24);
+            final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+            final columns=math.max(1,math.min(4,((width+gap)/(math.max(64.0,64*scale)+gap)).floor()));
+            final tileWidth=(width-gap*(columns-1))/columns;
+            final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
+            final height=math.max(100.0,tileWidth*4/3);
+            anchors[tab].layout(scrolls[tab],columns,height+gap);
+            return GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(12),
+              gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
+                crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
+              itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth));
+          }))
       ])))));
   }
+}
+
+/// A proof is read on demand, not during thumbnail browsing. Keep editing
+/// and transfer as explicit actions so opening a proof cannot send a photo.
+class _LibraryPreview extends StatelessWidget{
+  final Uint8List bytes;
+  final String name,details;
+  final bool editable;
+  const _LibraryPreview(this.bytes,this.name,{required this.editable,required this.details});
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis)),
+    body:SafeArea(child:Column(children:[
+      Expanded(child:InteractiveViewer(maxScale:10,child:Center(child:Image.memory(bytes,
+        fit:BoxFit.contain,filterQuality:FilterQuality.low)))),
+      if(details.isNotEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(details,textAlign:TextAlign.center)),
+      Padding(padding:const EdgeInsets.all(12),child:Wrap(spacing:12,runSpacing:8,children:[
+        if(editable)OutlinedButton.icon(onPressed:()=>Navigator.pop(context,'Edit'),
+          icon:const Icon(Icons.edit_outlined),label:Text(tr('Edit'))),
+        FilledButton.icon(onPressed:()=>Navigator.pop(context,'Send'),
+          icon:const Icon(Icons.send_outlined),label:Text(tr('Send'))),
+      ]))
+    ])));
 }
 
 /// A confirmed pin changes the glyph immediately, then gives just the small

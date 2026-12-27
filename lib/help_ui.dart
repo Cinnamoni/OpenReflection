@@ -92,7 +92,7 @@ class _HelpUiExample extends StatelessWidget {
         child:Icon(selection?Icons.check_circle:Icons.favorite,color:_accentInk,size:17))),
     ]))),
   ]);
-  Widget libraryTabs(int selected)=>_HomeLibraryTabs(selected:selected,enabled:true,animate:false,onSelected:(_){});
+  Widget libraryTabs(int selected,{bool allProjects=false})=>_HomeLibraryTabs(selected:selected,enabled:true,animate:false,onSelected:(_) {},allProjects:allProjects);
   Widget librarySearch()=>Row(children:[
     Expanded(child:search('Search photos and albums')),
     icon(Icons.tune,tooltip:'Sort and filter'),
@@ -459,11 +459,10 @@ class _HelpUiExample extends StatelessWidget {
           ]),
         ]);
       case ('projects',1):
-        return screen(ctx,'Projects',[
-          Row(children:[Expanded(child:search('Search photos and albums')),icon(Icons.favorite_border,tooltip:'Favourites')]),
-          Row(children:[Expanded(child:Text(tr('Recent')+' ▾')),action('View all')]),
-          thumbnails(ctx),
-        ]);
+        return screen(ctx,'Library',[
+          libraryTabs(0,allProjects:true),librarySearch(),
+          choices(['Recent','Name','Size'],'Recent'),thumbnails(ctx),
+        ],actions:[icon(Icons.checklist,tooltip:'Select projects'),icon(Icons.more_vert,tooltip:'Project options')]);
       case ('projects',2):
         return screen(ctx,'Recent projects',[
           thumbnails(ctx,favorite:true),
@@ -471,8 +470,8 @@ class _HelpUiExample extends StatelessWidget {
           tile('Favourite',Icons.favorite_border),tile('Select for deletion',Icons.delete_outline),
         ]);
       case ('projects',3):
-        return screen(ctx,'Library',[libraryTabs(0),librarySearch(),thumbnails(ctx,queue:true)],status:'Saving…',
-          actions:[icon(Icons.delete_outline,tooltip:'Recently deleted')]);
+        return screen(ctx,'Library',[libraryTabs(0,allProjects:true),librarySearch(),_libraryBrowseSummary(ctx,_projectCount(3),'Recent'),thumbnails(ctx,queue:true)],status:'Saving…',
+          actions:[icon(Icons.checklist,tooltip:'Select projects'),icon(Icons.more_vert,tooltip:'Project options')]);
       case ('projects',4):
         return screen(ctx,'Library',[thumbnails(ctx,selection:true),
           button('Actions'),const Divider(),tile('Compare',Icons.compare_outlined),
