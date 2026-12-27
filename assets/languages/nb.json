@@ -1521,6 +1521,10 @@
     "Strong colours": "Sterke farger",
     "Starting point": "Utgangspunkt",
     "Dirty shadows": "Urene skygger",
-    "Hold to compare": "Hold for å sammenligne"
+    "Hold to compare": "Hold for å sammenligne",
+    "Skipper Refined": "Skipper Refined",
+    "Experimental spectral profile. Fine-grain six-ink mixtures at its default settings.": "Eksperimentell spektralprofil. Finkornede blandinger av seks pigmenter med standardinnstillingene.",
+    "Experimental spectral colour table for hue and brightness. Choose the Skipper Refined profile for its dedicated finish.": "Eksperimentell spektral fargetabell for kulør og lysstyrke. Velg profilen Skipper Refined for den tilpassede finishen.",
+    "Choose the Skipper Refined profile in Profile or Looks and keep its default settings for the fine-grain six-ink finish. Selecting Skipper Refined only as Color table or Derivative base is not the same recipe. Compare on your own frame.": "Velg profilen Skipper Refined i Profil eller Stiler, og behold standardinnstillingene for den finkornede finishen med seks pigmenter. Å velge Skipper Refined bare som Fargetabell eller Grunnlag for avledede fargetabeller er ikke den samme oppskriften. Sammenlign på din egen ramme."
   }
 }
