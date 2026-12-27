@@ -355,52 +355,26 @@ class _SuggestionsState extends State<_Suggestions>{
     return label;
   }
 
-  // Measure the tallest caption once for this small, bounded set of
-  // alternatives. Scores remain aligned even when a translated or enlarged
-  // label uses two lines.
-  TextStyle get cardTitleStyle=>Theme.of(context).textTheme.bodyMedium!
-    .copyWith(fontWeight:FontWeight.w700,color:_primaryText);
-  double cardTitleHeight(){
-    var height=0.0;
-    for(final i in batch.rankedIds){
-      final painter=TextPainter(text:TextSpan(text:_recipeTitle(category(i)),style:cardTitleStyle),
-        textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
-        maxLines:2,ellipsis:'…')..layout(maxWidth:118);
-      height=math.max(height,painter.height);painter.dispose();
-    }
-    return height;
-  }
-
   Widget card(int i,double titleHeight){
     final selected=index==i;
     final label=batch.labels[i];
     final style=category(i);
-    return SizedBox(width:136,child:Padding(padding:const EdgeInsets.all(3),child:Material(
-      key:ValueKey('auto-result-card-$i'),
-      animationDuration:studio.economy?Duration.zero:_motion(context,_Motion.fast),
-      clipBehavior:Clip.antiAlias,color:selected?_lilacWash:_interactive,
-      shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
-        side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
-      child:Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(
-        mainAxisSize:MainAxisSize.min,children:[
-        Semantics(selected:selected,child:InkWell(onTap:()=>pick(i),child:Column(children:[
-          SizedBox(height:82,width:120,child:imageFor(tiles[i],small:true)),
-          const SizedBox(height:4),
-          SizedBox(width:118,height:titleHeight,child:Center(child:Text(_recipeTitle(style),
-            maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:cardTitleStyle))),
-          Text(batch.score(i)),
-        ]))),
+    return _autoResultCard(context,materialKey:ValueKey('auto-result-card-$i'),
+      selected:selected,title:_recipeTitle(style),score:batch.score(i),titleHeight:titleHeight,
+      duration:studio.economy?Duration.zero:_motion(context,_Motion.fast),
+      artwork:imageFor(tiles[i],small:true),onPick:()=>pick(i),footer:[
         if(style!=label)TextButton(
           // The card shortcut is another Apply control. Do not let the
           // previous result dismiss the sheet during native refinement.
           onPressed:working?null:()=>Navigator.pop(context,i),child:Text(tr(label),textAlign:TextAlign.center)),
         if(mapEquals(studio.values,batch.choices[i])&&i==batch.choices.indexWhere((row)=>mapEquals(studio.values,row)))Text(tr('Applied')),
         if(duplicates.contains(i))Text(tr('Similar results'),maxLines:1,overflow:TextOverflow.ellipsis),
-      ])))));
+      ]);
   }
 
   @override Widget build(BuildContext context){
-    final s=studio,titleHeight=cardTitleHeight();
+    final s=studio,titleHeight=_autoCardTitleHeight(context,
+      batch.rankedIds.map((i)=>_recipeTitle(category(i))));
     return Column(children:[
       Row(children:[
         const SizedBox(width:12),Expanded(child:Text(tr('Auto suggestions'),maxLines:1,overflow:TextOverflow.ellipsis,
@@ -464,3 +438,41 @@ class _SuggestionsState extends State<_Suggestions>{
     ]);
   }
 }
+
+// The live result filmstrip and offline Help use the same card surface,
+// caption sizing, selection border and typography. Help supplies its own
+// illustrated artwork and inert actions; this helper never renders a proof.
+TextStyle _autoCardTitleStyle(BuildContext context)=>Theme.of(context).textTheme.bodyMedium!
+  .copyWith(fontWeight:FontWeight.w700,color:_primaryText);
+
+double _autoCardTitleHeight(BuildContext context,Iterable<String> titles,{double width=118}){
+  var height=0.0;
+  for(final title in titles){
+    final painter=TextPainter(text:TextSpan(text:title,style:_autoCardTitleStyle(context)),
+      textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
+      maxLines:2,ellipsis:'…')..layout(maxWidth:width);
+    height=math.max(height,painter.height);painter.dispose();
+  }
+  return height;
+}
+
+Widget _autoResultCard(BuildContext context,{
+  required Key materialKey,required bool selected,required String title,required String score,
+  required double titleHeight,required Duration duration,required Widget artwork,
+  required VoidCallback onPick,required List<Widget> footer,double width=136,
+})=>SizedBox(width:width,child:Padding(padding:const EdgeInsets.all(3),child:Material(
+  key:materialKey,animationDuration:duration,clipBehavior:Clip.antiAlias,
+  color:selected?_lilacWash:_interactive,
+  shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
+    side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
+  child:Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(
+    mainAxisSize:MainAxisSize.min,children:[
+    Semantics(selected:selected,child:InkWell(onTap:onPick,child:Column(children:[
+      SizedBox(height:82,width:width-16,child:artwork),
+      const SizedBox(height:4),
+      SizedBox(width:width-18,height:titleHeight,child:Center(child:Text(title,
+        maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:_autoCardTitleStyle(context)))),
+      Text(score),
+    ]))),
+    ...footer,
+  ])))));
