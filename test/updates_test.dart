@@ -87,6 +87,71 @@ void main(){
     expect(calls,isNot(contains('install')));
     expect(tester.takeException(),isNull);
   });
+  testWidgets('Short release notes align with other update cards',(tester)async{
+    tester.view.physicalSize=const Size(360,740);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.updateBridge,(call)async=>{'automatic':true,
+      'installed':'3.35','version':'3.36','size':10485760,'downloaded':0,
+      'phase':'idle','supported':true,'notes':'Fixes.'});
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.updateBridge,null));
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+      home:const app.SoftwareUpdates()));
+    await tester.pumpAndSettle();
+    final status=tester.getRect(find.text('Update available'));
+    await tester.scrollUntilVisible(find.byType(SelectableText),120,scrollable:find.byType(Scrollable).first);
+    final notes=tester.getRect(find.byType(SelectableText));
+    expect(notes.left,closeTo(status.left,.01));
+    expect(notes.right,closeTo(status.right,.01));
+  });
+
+  for(final reduced in [false,true]){
+    testWidgets('Download progress follows acknowledged bytes without jumping or delaying readiness: reduced=$reduced',(tester)async{
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      const size=10485760;
+      var received=size~/5;
+      var phase='downloading';
+      messenger.setMockMethodCallHandler(app.updateBridge,(call)async=>{'automatic':true,
+        'installed':'3.35','version':'3.36','size':size,'downloaded':received,
+        'phase':phase,'supported':true,'notes':'Test release'});
+      addTearDown(()=>messenger.setMockMethodCallHandler(app.updateBridge,null));
+      await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.light),
+        builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(
+          disableAnimations:reduced),child:child!),home:const app.SoftwareUpdates()));
+      await tester.pump();
+      final bar=find.byType(LinearProgressIndicator);
+      double value()=>tester.widget<LinearProgressIndicator>(bar).value!;
+      expect(value(),closeTo(.2,.001));
+      received=size*6~/10;
+      await tester.pump(const Duration(milliseconds:350));await tester.pump();
+      expect(find.text('6.0 MB / 10.0 MB'),findsOneWidget);
+      expect(tester.widget<LinearProgressIndicator>(bar).semanticsValue,'60%');
+      if(reduced){
+        expect(value(),closeTo(.6,.001));
+      }else{
+        expect(value(),closeTo(.2,.001));
+        await tester.pump(const Duration(milliseconds:70));
+        expect(value(),greaterThan(.2));expect(value(),lessThan(.6));
+        await tester.pump(const Duration(milliseconds:180));
+        expect(value(),closeTo(.6,.001));
+      }
+      // A restart is a real status regression, never animate through bytes
+      // that are no longer present.
+      received=size~/10;
+      await tester.pump(const Duration(milliseconds:350));await tester.pump();
+      expect(value(),closeTo(.1,.001));
+      expect(tester.widget<LinearProgressIndicator>(bar).semanticsValue,'10%');
+      received=size;phase='ready';
+      await tester.pump(const Duration(milliseconds:350));await tester.pump();
+      expect(find.text('Update verified and ready to install.'),findsOneWidget);
+      expect(find.text('Install update'),findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byKey(primary)).onPressed,isNotNull);
+      expect(bar,findsNothing);
+      expect(tester.takeException(),isNull);
+    });
+  }
+
   testWidgets('A private or inaccessible release does not report up to date or allow stale downloads',(tester)async{
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final calls=<String>[];
