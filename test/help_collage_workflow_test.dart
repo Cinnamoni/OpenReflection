@@ -14,7 +14,7 @@ void main(){
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed){
     testWidgets('Collage Help illustrates selection, arrangement and editing ($code)',(tester)async{
       fixture.viewport(tester,const Size(320,780),scale:2);
-      app.selectAppLanguage(code);fixture.mockSettings();
+      app.selectAppLanguage(code);fixture.mockSettings(appearance:i.isEven?'Light':'Dark');
       final language=app.currentLanguage;
       final direction=language.rtl?TextDirection.rtl:TextDirection.ltr;
       expect(language.strings.containsKey(body),isTrue);
@@ -24,6 +24,7 @@ void main(){
         builder:(_,child)=>Directionality(textDirection:direction,child:child!),
         home:const app.Workspace(null,null)));
       await tester.pumpAndSettle();
+      expect(app.appearance.value,i.isEven?'Light':'Dark');
       await fixture.visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
       final calls=fixture.calls.length;
       await tester.enterText(find.byKey(const ValueKey('help-search')),app.tr(title));
@@ -36,14 +37,36 @@ void main(){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
-        if(index>0){
-          final layout=find.text(index==1?'Grid':'Columns');
+        if(index==1){
+          final layout=find.text('Grid');
           expect(layout,findsOneWidget);
           expect(find.ancestor(of:layout,matching:find.byType(Semantics)).evaluate().any(
             (e)=>(e.widget as Semantics).properties.selected==true),isTrue);
           final card=find.ancestor(of:layout,matching:find.byType(AnimatedContainer)).first;
           expect(tester.widget<AnimatedContainer>(card).duration,Duration.zero);
           expect(tester.widget<InkWell>(find.descendant(of:card,matching:find.byType(InkWell))).onTap,isNull);
+        }
+        if(index==2){
+          // Photo is a real per-photo crop tool, not another template strip.
+          expect(find.text('Columns'),findsNothing);
+          expect(find.text('Grid'),findsNothing);
+          expect(find.text('2 / 4'),findsOneWidget);
+          for(final label in ['Previous position','Next position','Replace photo','Remove photo']){
+            expect(find.byTooltip(app.tr(label)),findsOneWidget);
+          }
+          final slider=find.byType(Slider);
+          expect(slider,findsOneWidget);expect(tester.widget<Slider>(slider).min,1);
+          expect(tester.widget<Slider>(slider).max,5);
+          expect(tester.widget<Slider>(slider).value,1.6);
+          expect(find.byIcon(Icons.zoom_in),findsOneWidget);
+          expect(find.text(app.tr('Reset')).evaluate().isNotEmpty||
+            find.byTooltip(app.tr('Reset')).evaluate().isNotEmpty,isTrue);
+          final photo=find.text(app.tr('Photo'));
+          expect(find.ancestor(of:photo,matching:find.byType(Semantics)).evaluate().any(
+            (e)=>(e.widget as Semantics).properties.selected==true),isTrue);
+          // The user can read the guide but cannot crop or remove a photo.
+          expect(find.ancestor(of:slider,matching:find.byType(IgnorePointer)).evaluate().any(
+            (e)=>(e.widget as IgnorePointer).ignoring),isTrue);
         }
         if(index==1)await fixture.readDetails(tester,app.tr(body));
         expect(tester.takeException(),isNull);
