@@ -1817,9 +1817,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     clipBehavior:Clip.antiAlias,borderRadius:_panelRadius,
     child:Column(mainAxisSize:MainAxisSize.min,children:[
             SizedBox(height:controlHeight(context),child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),
-              child:Center(child:AnimatedSwitcher(duration:_motion(context,100),
-                switchInCurve:Curves.easeOutCubic,switchOutCurve:Curves.easeInCubic,
-                child:KeyedSubtree(key:ValueKey(tab),child:optionsBar()))))),
+              child:Center(child:_EditorTrayReveal(tab:tab,animate:!economy&&!highContrast,
+                child:optionsBar())))),
             inlineHint(),
             Divider(height:1,color:_hairline),
             sectionBar(),
