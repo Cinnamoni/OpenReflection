@@ -43,80 +43,85 @@ class _HelpGroup {
   const _HelpGroup(this.title,this.guides);
 }
 
-/// An offline article with native illustrations, real text, and reader
-/// navigation within its category. No webview, assets or permissions needed.
-class _HelpDocumentPage extends StatefulWidget{
+/// A short, offline slide tour, with the complete article available on demand.
+class _HelpDocumentPage extends StatefulWidget {
   final _HelpGroup group;
   final int initial;
   const _HelpDocumentPage(this.group,this.initial);
   @override State<_HelpDocumentPage> createState()=>_HelpDocumentPageState();
 }
-class _HelpDocumentPageState extends State<_HelpDocumentPage>{
+class _HelpDocumentPageState extends State<_HelpDocumentPage> {
   late int position=widget.initial;
-  final stepsKey = GlobalKey();
-  final scroll=ScrollController(keepScrollOffset:false);
-  @override void dispose(){scroll.dispose();super.dispose();}
+
   void go(int index){
     if(index<0||index>=widget.group.guides.length)return;
     setState(()=>position=index);
   }
+
   @override Widget build(BuildContext context){
-    final guide=widget.group.guides[position],theme=Theme.of(context),text=theme.textTheme;
-    final section=widget.group.title.current;
+    final guide=widget.group.guides[position];
+    final hasNext=position+1<widget.group.guides.length;
     return Scaffold(
       appBar:AppBar(title:Text(tr('Help'),maxLines:1,overflow:TextOverflow.ellipsis)),
+      body:SafeArea(child:_HelpVisual(
+        key:ValueKey(guide.id),guide:guide,
+        hasNextGuide:hasNext,
+        previousGuide:position>0?()=>go(position-1):null,
+        finish:hasNext?()=>go(position+1):()=>Navigator.pop(context),
+        read:()=>openPage<void>(context,_HelpDetailsPage(guide)),
+      )),
+    );
+  }
+}
+
+/// Keep the complete searchable guide and warnings, but never repeat them
+/// beneath the introductory slides. Opening Help itself stays read-only.
+class _HelpDetailsPage extends StatelessWidget {
+  final _HelpGuide guide;
+  const _HelpDetailsPage(this.guide);
+  @override Widget build(BuildContext context){
+    final theme=Theme.of(context),text=theme.textTheme;
+    return Scaffold(
+      appBar:AppBar(title:Text(tr('Step by step'))),
       body:SafeArea(child:LayoutBuilder(builder:(ctx,box){
         final maxWidth=math.min(700.0,box.maxWidth);
-        return KeyedSubtree(key:ValueKey(guide.id),child:SingleChildScrollView(key:const ValueKey('help-document-scroll'),controller:scroll,
-          padding:EdgeInsets.fromLTRB(math.max(16.0,(box.maxWidth-maxWidth)/2+16),12,
-            math.max(16.0,(box.maxWidth-maxWidth)/2+16),24),
-          child:Column(crossAxisAlignment:CrossAxisAlignment.stretch, children:[
-            Text('$section · ${position+1}/${widget.group.guides.length}',
-              textAlign:TextAlign.center,style:text.bodySmall?.copyWith(color:_accentInk)),
+        final inset=math.max(16.0,(box.maxWidth-maxWidth)/2+16);
+        return ListView(
+          key:const ValueKey('help-document-scroll'),
+          padding:EdgeInsets.fromLTRB(inset,12,inset,24),
+          children:[
+            Semantics(header:true,child:Text(guide.title.current,style:text.headlineSmall)),
             const SizedBox(height:20),
-            _HelpVisual(guide, () {
-              Scrollable.ensureVisible(stepsKey.currentContext!,
-                duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds:300),
-                curve: Curves.easeOut);
-            }),
-            const SizedBox(height:24),
-            Divider(key:stepsKey),
-            const SizedBox(height:16),
             for(int i=0;i<guide.steps.length;i++)...[
               _HelpStepRow(index:i+1,step:guide.steps[i]),
               if(i!=guide.steps.length-1)const SizedBox(height:18),
             ],
             const SizedBox(height:24),
-            Container(padding:const EdgeInsets.all(14),
-              decoration:BoxDecoration(color:surface,borderRadius:_panelRadius,
-                border:Border.all(color:guide.warning?theme.colorScheme.error:_hairline)),
-              child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                Icon(guide.warning?Icons.info_outline:Icons.lightbulb_outline,
-                  color:guide.warning?theme.colorScheme.error:theme.colorScheme.primary,size:23),
-                const SizedBox(width:12),
-                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  Semantics(header:true,child:Text(tr(guide.warning?'Important':'Good to know'),style:text.titleSmall)),
-                  const SizedBox(height:5),Text(guide.tip.current,style:text.bodyMedium),
-                ])),
-              ])),
-            const SizedBox(height:20),
-            const Divider(),
-            if(position+1<widget.group.guides.length)...[
-              Text(tr('Next guide'),style:text.bodySmall),
-              const SizedBox(height:4),
-              ListTile(key:const ValueKey('help-next-guide'),contentPadding:EdgeInsets.zero,
-                leading:Icon(widget.group.guides[position+1].icon,color:theme.colorScheme.primary),
-                title:Text(widget.group.guides[position+1].title.current),
-                trailing:const Icon(Icons.chevron_right),onTap:()=>go(position+1)),
-            ],
-            Wrap(spacing:8,runSpacing:4,children:[
-              if(position>0)TextButton.icon(key:const ValueKey('help-previous-guide'),onPressed:()=>go(position-1),
-                icon:const Icon(Icons.chevron_left),label:Text(tr('Previous guide'))),
-              TextButton.icon(key:const ValueKey('help-contents'),onPressed:()=>Navigator.pop(context),
-                icon:const Icon(Icons.list_alt_outlined),label:Text(tr('All help guides'))),
-            ]),
-          ])));
+            _HelpNote(guide),
+          ],
+        );
       })),
+    );
+  }
+}
+class _HelpNote extends StatelessWidget {
+  final _HelpGuide guide;
+  const _HelpNote(this.guide);
+  @override Widget build(BuildContext context){
+    final theme=Theme.of(context);
+    return Container(padding:const EdgeInsets.all(14),
+      decoration:BoxDecoration(color:surface,borderRadius:_panelRadius,
+        border:Border.all(color:guide.warning?theme.colorScheme.error:_hairline)),
+      child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Icon(guide.warning?Icons.info_outline:Icons.lightbulb_outline,
+          color:guide.warning?theme.colorScheme.error:theme.colorScheme.primary,size:23),
+        const SizedBox(width:12),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Semantics(header:true,child:Text(tr(guide.warning?'Important':'Good to know'),style:theme.textTheme.titleSmall)),
+          const SizedBox(height:5),
+          Text(guide.tip.current,style:theme.textTheme.bodyMedium),
+        ])),
+      ]),
     );
   }
 }
@@ -155,83 +160,108 @@ const _exampleSteps = <String,List<int>>{
   'frameprefs':[0,1,2], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
 };
 
-/// Each guide opens with a framed walkthrough, followed by searchable text.
-class _HelpVisual extends StatefulWidget {
-  final _HelpGuide guide;
-  final VoidCallback read;
-  const _HelpVisual(this.guide, this.read);
-  @override State<_HelpVisual> createState() => _HelpVisualState();
+// Reuse localized sentences: do not truncate a word, invent translations
+// or duplicate the full article in the slide. Include CJK, Arabic and Hindi
+// sentence terminators alongside Latin punctuation.
+String _helpCaption(String body){
+  final boundary=RegExp(r'[.!?](?=\s|$)|[。！？؟।]').firstMatch(body);
+  return boundary==null?body:body.substring(0,boundary.end);
 }
 
+/// The original Getting Started layout: centered framed art, one heading,
+/// one caption, progress dots and a primary Next button.
+class _HelpVisual extends StatefulWidget {
+  final _HelpGuide guide;
+  final VoidCallback read,finish;
+  final VoidCallback? previousGuide;
+  final bool hasNextGuide;
+  const _HelpVisual({super.key,required this.guide,required this.read,required this.finish,
+    required this.hasNextGuide,this.previousGuide});
+  @override State<_HelpVisual> createState()=>_HelpVisualState();
+}
 class _HelpVisualState extends State<_HelpVisual> {
-  final pages = PageController();
-  int page = 0;
-  @override void dispose() { pages.dispose(); super.dispose(); }
+  final pages=PageController(keepPage:false);
+  int page=0;
+  @override void dispose(){pages.dispose();super.dispose();}
 
-  void move(int target) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+  void move(int target){
+    if(!pages.hasClients)return;
+    if(MediaQuery.disableAnimationsOf(context)){
       pages.jumpToPage(target);
-    } else {
-      pages.animateToPage(target, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+    }else{
+      pages.animateToPage(target,duration:const Duration(milliseconds:250),curve:Curves.easeOut);
     }
   }
 
-  @override Widget build(BuildContext context) {
-    final guide = widget.guide;
-    final text = Theme.of(context).textTheme;
-    final count = guide.panels.length + 1;
-    final label = page == 0 ? guide.summary.current : guide.panels[page-1].label.current;
-    final last = page == count - 1;
-    final detail = page == 0 ? null : guide.steps[_exampleSteps[guide.id]![page-1]];
-    return Column(key: const ValueKey('help-visual'), children: [
-      SizedBox(height: 190, child: PageView.builder(
-        key: ValueKey('help-scenes-${guide.id}'),
-        controller: pages, itemCount: count,
-        onPageChanged: (i) => setState(() => page = i),
-        itemBuilder: (context, i) {
-          final panel = i == 0 ? null : guide.panels[i-1];
-          return Center(child: ExcludeSemantics(child: Container(
-            width: 156, height: 190, padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: surface, borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: _accentInk, width: 4)),
-            child: panel == null ? _GuideScene(guide.id) :
-              panel.art == 'icon' ? Icon(panel.icon, size: 80, color: _accentInk) :
-              CustomPaint(key:ValueKey('help-art-${panel.art}'),
-                painter: _HelpArt(panel.art, Theme.of(context).colorScheme)),
-          )));
+  @override Widget build(BuildContext context){
+    final guide=widget.guide;
+    final count=guide.panels.length+1;
+    final last=page==count-1;
+    return Column(key:const ValueKey('help-visual'),children:[
+      Expanded(child:PageView.builder(
+        key:ValueKey('help-scenes-${guide.id}'),
+        controller:pages,itemCount:count,
+        onPageChanged:(i)=>setState(()=>page=i),
+        itemBuilder:(context,i){
+          final panel=i==0?null:guide.panels[i-1];
+          final detail=i==0?null:guide.steps[_exampleSteps[guide.id]![i-1]];
+          return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:620),
+            child:SingleChildScrollView(
+              key:PageStorageKey('help-slide-scroll-${guide.id}-$i'),
+              padding:const EdgeInsets.all(28),
+              child:Column(children:[
+                ExcludeSemantics(child:Container(
+                  width:156,height:190,padding:const EdgeInsets.all(8),
+                  decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(20),
+                    border:Border.all(color:_accentInk,width:4)),
+                  child:panel==null?_GuideScene(guide.id):
+                    panel.art=='icon'?Icon(panel.icon,size:80,color:_accentInk):
+                    CustomPaint(key:ValueKey('help-art-${panel.art}'),
+                      painter:_HelpArt(panel.art,Theme.of(context).colorScheme)),
+                )),
+                const SizedBox(height:32),
+                Semantics(header:true,child:Text(
+                  panel==null?guide.title.current:panel.label.current,
+                  key:i==0?ValueKey('help-title-${guide.id}'):null,
+                  textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineSmall)),
+                const SizedBox(height:14),
+                Text(detail==null?guide.summary.current:_helpCaption(detail.body.current),
+                  textAlign:TextAlign.center,style:const TextStyle(fontSize:17,height:1.45)),
+                if(i==0)...[
+                  const SizedBox(height:12),
+                  Text(tr('Illustrations are examples, not actual panel output.'),
+                    textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall),
+                  if(guide.warning)...[
+                    const SizedBox(height:16),
+                    _HelpNote(guide),
+                  ],
+                ],
+              ]),
+            ),
+          ));
         },
       )),
-      const SizedBox(height: 24),
-      Semantics(header: true, child: Text(guide.title.current, key: ValueKey('help-title-${guide.id}'),
-        textAlign: TextAlign.center, style: text.headlineSmall)),
-      const SizedBox(height: 14),
-      Semantics(liveRegion: true, child: Text(label, textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 17, height: 1.45))),
-      const SizedBox(height: 10),
-      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-        IconButton(tooltip: MaterialLocalizations.of(context).previousPageTooltip,
-          onPressed: page == 0 ? null : () => move(page-1), icon: const Icon(Icons.chevron_left)),
-        for (int i=0; i<count; i++)
-          Container(width: i==page ? 22 : 8, height: 8, margin: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: i==page ? _accentInk : _hairline,
-              borderRadius: BorderRadius.circular(6))),
-        IconButton(tooltip: MaterialLocalizations.of(context).nextPageTooltip,
-          onPressed: last ? null : () => move(page+1), icon: const Icon(Icons.chevron_right)),
-      ]),
-      if (detail != null) ...[
-        const SizedBox(height: 8),
-        Text(detail.title.current, textAlign:TextAlign.center, style:text.titleMedium),
-        const SizedBox(height: 6),
-        Text(detail.body.current, textAlign:TextAlign.center, style:text.bodyMedium?.copyWith(height:1.5)),
-        const SizedBox(height: 12),
-      ],
-      const SizedBox(height: 8),
-      SizedBox(width: double.infinity, child: FilledButton(
-        key: const ValueKey('help-read-steps'), onPressed: widget.read,
-        child: Text(tr('Step by step'), textAlign: TextAlign.center))),
-      const SizedBox(height: 10),
-      Text(tr('Illustrations are examples, not actual panel output.'),
-        textAlign: TextAlign.center, style: text.bodySmall),
+      Semantics(label:'${page+1}/$count',child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+        for(int i=0;i<count;i++)Container(width:i==page?22:8,height:8,margin:const EdgeInsets.all(4),
+          decoration:BoxDecoration(color:i==page?_accentInk:_hairline,borderRadius:BorderRadius.circular(6))),
+      ])),
+      Padding(padding:const EdgeInsets.fromLTRB(20,12,20,4),child:Row(children:[
+        if(page>0||widget.previousGuide!=null)...[
+          IconButton(
+            key:page==0?const ValueKey('help-previous-guide'):const ValueKey('help-previous-slide'),
+            tooltip:page==0?tr('Previous guide'):MaterialLocalizations.of(context).previousPageTooltip,
+            onPressed:page==0?widget.previousGuide:()=>move(page-1),
+            icon:const Icon(Icons.arrow_back)),
+          const SizedBox(width:8),
+        ],
+        Expanded(child:FilledButton(
+          key:last?ValueKey(widget.hasNextGuide?'help-next-guide':'help-contents'):const ValueKey('help-next-slide'),
+          onPressed:last?widget.finish:()=>move(page+1),
+          child:Text(tr(last?(widget.hasNextGuide?'Next guide':'All help guides'):'Next'),textAlign:TextAlign.center))),
+      ])),
+      TextButton(key:const ValueKey('help-read-steps'),onPressed:widget.read,
+        child:Text(tr('Step by step'),textAlign:TextAlign.center)),
+      const SizedBox(height:8),
     ]);
   }
 }
