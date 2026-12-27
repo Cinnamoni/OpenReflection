@@ -254,3 +254,32 @@ class _DrawerContentTransitionState extends State<_DrawerContentTransition>{
     },
   );
 }
+
+
+// Only the active section may paint interactive controls. Cross-fading
+// entire control trees overlays old Fit/Fill, sliders and option buttons
+// on the new row; a quick single-layer reveal keeps input immediate.
+class _EditorTrayReveal extends StatefulWidget{
+  final String tab;
+  final bool animate;
+  final Widget child;
+  const _EditorTrayReveal({required this.tab,required this.animate,required this.child});
+  @override State<_EditorTrayReveal> createState()=>_EditorTrayRevealState();
+}
+class _EditorTrayRevealState extends State<_EditorTrayReveal> with SingleTickerProviderStateMixin{
+  late final controller=AnimationController(vsync:this,value:1,
+    duration:const Duration(milliseconds:_Motion.fast));
+  bool get moving=>widget.animate&&_motionEnabled(context);
+  void settle(){controller.stop();controller.value=1;}
+  @override void didChangeDependencies(){super.didChangeDependencies();if(!moving)settle();}
+  @override void didUpdateWidget(covariant _EditorTrayReveal old){
+    super.didUpdateWidget(old);
+    if(!moving)settle();
+    else if(old.tab!=widget.tab)controller.forward(from:0);
+  }
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:controller,
+    child:KeyedSubtree(key:ValueKey(widget.tab),child:widget.child),
+    builder:(_,child)=>Opacity(key:const ValueKey('editor-options-reveal'),
+      opacity:.72+.28*_Motion.settle.transform(controller.value),child:child));
+}
