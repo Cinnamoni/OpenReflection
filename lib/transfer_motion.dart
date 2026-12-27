@@ -16,6 +16,9 @@ enum TransferPhase {
   other,
 }
 
+TextStyle? _transferKeepLabel(BuildContext context)=>Theme.of(context).textTheme.labelMedium
+    ?.copyWith(fontWeight:FontWeight.w600);
+
 TransferPhase transferPhase({
   required bool busy,
   required bool preparing,
@@ -624,12 +627,13 @@ class _ReviewState extends State<Review>
     Widget button(bool favorite){
       final saved=favorite?favorited:profileSaved;
       return OutlinedButton(
-        style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
+        style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6,vertical:6),
+          textStyle:_transferKeepLabel(context),
           minimumSize:const Size(0,48),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
         onPressed:fileActionPending||saved?null:()=>keepTransfer(favorite),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
           Icon(favorite?(saved?Icons.favorite:Icons.favorite_border):
-            (saved?Icons.check:Icons.bookmark_add_outlined),size:20,color:saved?_transferSuccess:null),
+            (saved?Icons.check:Icons.bookmark_add_outlined),size:18,color:saved?_transferSuccess:null),
           Text(tr(favorite?(saved?'Added to Favorites':'Add to Favorites'):
             (saved?'Profile saved':'Save as Profile')),textAlign:TextAlign.center)
         ]));
@@ -639,7 +643,8 @@ class _ReviewState extends State<Review>
       if(widget.completionSummary!=null)
         Text(widget.completionSummary!,style:Theme.of(context).textTheme.bodySmall,textAlign:TextAlign.center),
       const SizedBox(height:6),
-      Row(children:[Expanded(child:button(true)),const SizedBox(width:8),Expanded(child:button(false))])
+      IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,
+        children:[Expanded(child:button(true)),const SizedBox(width:8),Expanded(child:button(false))]))
     ]);
   }
 
@@ -783,6 +788,9 @@ class _ReviewState extends State<Review>
               child: _GalleryTransferStage(
                   hardware: hardware,
                   caption: otherDevice ? 'Final image preview' : 'Final frame preview',
+                  reserveCompletion: !otherDevice && widget.onFavorite!=null && widget.onSaveProfile!=null,
+                  completionSummary: widget.completionSummary,
+                  snugDock: done,
                   artwork: artwork(),
                   spotlight: locked && !done,
                   animateSpotlight: animate,
@@ -823,6 +831,8 @@ class _GalleryTransferStage extends StatelessWidget {
   final Widget artwork, content, action;
   final Widget? frameLight;
   final bool spotlight, animateSpotlight;
+  final bool reserveCompletion,snugDock;
+  final String? completionSummary;
   final String caption;
   const _GalleryTransferStage(
       {required this.hardware,
@@ -832,6 +842,9 @@ class _GalleryTransferStage extends StatelessWidget {
       this.frameLight,
       this.spotlight = false,
       this.animateSpotlight = true,
+      this.reserveCompletion=false,
+      this.snugDock=false,
+      this.completionSummary,
       this.caption = 'Final frame preview'});
 
   static const bezel = 7.0;
@@ -924,18 +937,42 @@ class _GalleryTransferStage extends StatelessWidget {
         ])
       : content;
 
-  Widget dock(BuildContext context, {bool compact = false}) => dockPanel(
-      key: const ValueKey('gallery-transfer-dock'),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-            child: Align(
-                alignment: Alignment.topCenter,
-                child: SingleChildScrollView(
-                    child: SizedBox(width: double.infinity,
-                        child: details(context, compact))))),
-        const SizedBox(height: 8),
-        action,
-      ]));
+  Widget dock(BuildContext context, {bool compact = false,bool snug=false}) {
+    final scroll=SingleChildScrollView(child:SizedBox(width:double.infinity,
+      child:details(context,compact)));
+    final panel=dockPanel(key:const ValueKey('gallery-transfer-dock'),
+      child:Column(mainAxisSize:snug?MainAxisSize.min:MainAxisSize.max,
+        crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          if(snug)Flexible(child:scroll)else Expanded(child:Align(alignment:Alignment.topCenter,child:scroll)),
+          const SizedBox(height:8),action,
+        ]));
+    // Keep the shared artwork rectangle through the transfer phases, but do
+    // not stretch the Ready panel's contents apart just to fill its reserve.
+    return snug?Align(alignment:Alignment.bottomCenter,child:panel):panel;
+  }
+
+  double completionHeight(BuildContext context,double width){
+    final theme=Theme.of(context).textTheme;
+    double textHeight(String text,TextStyle? style,double available){
+      final painter=TextPainter(text:TextSpan(text:text,style:style),
+        textScaler:MediaQuery.textScalerOf(context),textDirection:Directionality.of(context))
+        ..layout(maxWidth:math.max(1,available));
+      final height=painter.height;painter.dispose();return height;
+    }
+    // Reserve for the longest of the initial and acknowledged action labels
+    // before entering the transfer, so success cannot clip or jump the frame.
+    final inside=width-26; // 12dp padding and 1dp border on both sides.
+    final status=math.max(42.0,
+      textHeight(tr('Photo sent'),theme.titleMedium?.copyWith(fontWeight:FontWeight.w700),inside-54)+4+
+      textHeight(tr('Your frame is refreshing.'),theme.bodySmall,inside-54));
+    final summary=completionSummary==null?0.0:textHeight(completionSummary!,theme.bodySmall,inside);
+    final labels=['Add to Favorites','Added to Favorites','Save as Profile','Profile saved'];
+    final buttonText=labels.map((s)=>textHeight(tr(s),_transferKeepLabel(context),(inside-8)/2-12))
+      .reduce(math.max);
+    final buttons=math.max(48.0,18+12+buttonText);
+    final primary=math.max(56.0,textHeight(tr('Done'),theme.labelLarge,inside-64)+24);
+    return 26+status+summary+6+buttons+8+primary+2;
+  }
 
   // In a short, narrow viewport even the action can wrap to several lines
   // at large text sizes. Give the remaining space to a single scroll view
@@ -965,10 +1002,12 @@ class _GalleryTransferStage extends StatelessWidget {
         // Fixed across stages, adaptive to the viewport and accessibility
         // text size. In a short window the artwork's metadata must scroll
         // with the other details, rather than consume the image's space.
-        final height = math.min(
-            200.0 + math.max(0.0, scale - 1) * 90, box.maxHeight * .57);
+        final standard=200.0+math.max(0.0,scale-1)*90;
+        final desired=reserveCompletion&&!wide?math.max(standard,completionHeight(context,box.maxWidth)):standard;
+        final height=math.min(desired,box.maxHeight*.57);
         final frameHeight = wide ? box.maxHeight : box.maxHeight - height - 12;
-        final compact = frameHeight < 104 + scale * 100;
+        final compact = frameHeight < 104 + scale * 100 ||
+            (!wide&&reserveCompletion&&desired>height+.1);
         if (wide) {
           return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Expanded(child: frame(context, compact: compact)),
@@ -983,7 +1022,7 @@ class _GalleryTransferStage extends StatelessWidget {
             children: [
               Expanded(child: frame(context)),
               const SizedBox(height: 12),
-              SizedBox(height: height, child: dock(context)),
+              SizedBox(height:height,child:dock(context,snug:snugDock)),
             ]);
       }));
 }
