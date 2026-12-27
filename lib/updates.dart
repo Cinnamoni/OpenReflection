@@ -96,13 +96,14 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
           style:FilledButton.styleFrom(minimumSize:const Size(0,52),padding:buttonSpacing),
           onPressed:updateAvailable?(canCheck?()=>action(ready?'install':'download'):null):check,
           icon:Icon(!updateAvailable?Icons.refresh:ready?Icons.system_update_alt:Icons.download),
-          label:updateAvailable?Text(tr(ready?'Install update':'Download update'),textAlign:TextAlign.center):checkLabel),
+          label:updateAvailable?_UpdatePrimaryLabel(ready:ready):checkLabel),
       ]),
       body:SafeArea(bottom:false,child:ListView(padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:[
-        if(unavailable)_SettingsGroup('Status',[
-          ListTile(leading:const Icon(Icons.error_outline),title:Text(tr('Update service unavailable. Try again.'))),
-        ])
-        else if(data.isNotEmpty||requesting)_SettingsGroup('Status',[
+        if(unavailable||data.isNotEmpty||requesting)
+          _UpdateStatusSize(key:const ValueKey('updates-status-size'),
+            child:unavailable?_SettingsGroup('Status',[
+              ListTile(leading:const Icon(Icons.error_outline),title:Text(tr('Update service unavailable. Try again.'))),
+            ]):_SettingsGroup('Status',[
           Padding(padding:const EdgeInsets.all(_inset),child:Column(
             crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Text(statusText,style:Theme.of(context).textTheme.titleMedium),
@@ -121,7 +122,7 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
                 'Android will ask you to confirm installation. Your app data is kept.')),
             ]
           ])),
-        ]),
+        ])),
         _SettingsGroup('Updates',[
           SwitchListTile(secondary:const Icon(Icons.update),title:Text(tr('Automatic update checks')),
             subtitle:Text(tr('Check GitHub daily when the app is opened.')),
@@ -149,6 +150,33 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
 }
 
 
+
+// Replace the real status immediately; ease only the changing card height.
+// Omit AnimatedSize entirely for reduced motion (its zero-duration controller
+// can otherwise request layout while the render object is laying itself out).
+class _UpdateStatusSize extends StatelessWidget{
+  final Widget child;
+  const _UpdateStatusSize({super.key,required this.child});
+  @override Widget build(BuildContext context)=>!_motionEnabled(context)?child:
+    AnimatedSize(duration:const Duration(milliseconds:_Motion.fast),
+      curve:_Motion.settle,alignment:Alignment.topCenter,child:child);
+}
+
+// The primary action stays anchored even when a translated label wraps onto
+// more lines than the next phase's label. Only the current label is exposed.
+class _UpdatePrimaryLabel extends StatelessWidget{
+  final bool ready;
+  const _UpdatePrimaryLabel({required this.ready});
+  @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
+    final style=DefaultTextStyle.of(ctx).style;
+    final download=tr('Download update'),install=tr('Install update');
+    final height=math.max(_linesHeight(ctx,download,style,box.maxWidth),
+      _linesHeight(ctx,install,style,box.maxWidth)).ceilToDouble();
+    return ConstrainedBox(constraints:BoxConstraints(minHeight:height),
+      child:Align(alignment:Alignment.center,widthFactor:1,heightFactor:1,
+        child:Text(ready?install:download,textAlign:TextAlign.center)));
+  });
+}
 
 /// Ease only between confirmed download reports. The byte count and the
 /// accessible percentage still reflect the latest native status immediately.
