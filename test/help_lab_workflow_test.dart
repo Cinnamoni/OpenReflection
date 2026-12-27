@@ -35,7 +35,7 @@ void main(){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
-        if(index==2)expect(find.text(app.tr(body)),findsWidgets);
+        if(index==2)await fixture.readDetails(tester,app.tr(body),title:app.tr(title));
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
           final painter=tester.widget<CustomPaint>(art).painter!;
