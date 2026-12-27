@@ -118,7 +118,7 @@ void main(){
     expect(match.hitTestable(),findsOneWidget);
     if(action=='inspect'){
       await tester.longPress(match);
-      await tester.pumpAndSettle();
+      await settleCatalogueProof(tester);
       await tester.tap(find.widgetWithText(FilledButton,'Apply'));
       await tester.pumpAndSettle();
       expect(last['Color'],1);
