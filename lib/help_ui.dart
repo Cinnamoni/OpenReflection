@@ -164,14 +164,8 @@ class _HelpUiExample extends StatelessWidget {
     crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[Expanded(child:Text(tr(active)+' · '+tr('Options'),
         style:Theme.of(ctx).textTheme.titleLarge)),icon(Icons.slideshow_outlined,tooltip:'Try options live')]),
-      Row(children:[for(final name in ['Profile','Color table','Dithering'])
-        Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:TextButton(
-          style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:8),
-            minimumSize:const Size(0,48),shape:RoundedRectangleBorder(borderRadius:_cardRadius),
-            backgroundColor:active==name?_lilacWash:Colors.transparent,
-            foregroundColor:active==name?_accentInk:_primaryText),
-          onPressed:_noop,child:Text(tr(name),textAlign:TextAlign.center)))),
-      ]),
+      _optionGroupTabs(selected:active=='Profile'?'Looks':active=='Color table'?'Color':'Dither',
+        animate:false,onSelected:(_){}),
       const Divider(height:12),...items,
       Row(children:[Expanded(child:button('Reset adjustments',primary:false)),const SizedBox(width:8),
         Expanded(child:button('Done'))]),
