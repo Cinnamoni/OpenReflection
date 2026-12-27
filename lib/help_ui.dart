@@ -29,7 +29,8 @@ class _HelpUiExample extends StatelessWidget {
       FilledButton.icon(onPressed:_noop,icon:Icon(glyph),label:Text(tr(label),textAlign:TextAlign.center))):
     (glyph==null?OutlinedButton(onPressed:_noop,child:Text(tr(label),textAlign:TextAlign.center)):
       OutlinedButton.icon(onPressed:_noop,icon:Icon(glyph),label:Text(tr(label),textAlign:TextAlign.center)));
-  Widget action(String label)=>TextButton(onPressed:_noop,child:Text(tr(label),textAlign:TextAlign.center));
+  Widget action(String label)=>ConstrainedBox(constraints:const BoxConstraints(maxWidth:120),
+    child:TextButton(onPressed:_noop,child:Text(tr(label),textAlign:TextAlign.center)));
   Widget title(BuildContext ctx,String label)=>Text(tr(label),style:Theme.of(ctx).textTheme.titleLarge);
   Widget header(BuildContext ctx,String label,{List<Widget> actions=const [],bool back=true})=>
     Row(children:[
@@ -119,9 +120,9 @@ class _HelpUiExample extends StatelessWidget {
         const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5),Text(tr('Auto')),
       ])))),
     icon(Icons.tune_rounded,tooltip:'Tools'),
-    TextButton(onPressed:_noop,style:TextButton.styleFrom(backgroundColor:_lilacWash,
-      padding:const EdgeInsets.symmetric(horizontal:10),foregroundColor:_accentInk,shape:const StadiumBorder()),
-      child:Text(tr('Done'))),
+    Flexible(child:TextButton(onPressed:_noop,style:TextButton.styleFrom(backgroundColor:_lilacWash,
+      padding:const EdgeInsets.symmetric(horizontal:6),foregroundColor:_accentInk,shape:const StadiumBorder()),
+      child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr('Done'))))),
   ]);
   Widget rail(String selected,{bool pro=false})=>Row(children:[
     for(final section in _sections)Expanded(child:Container(
