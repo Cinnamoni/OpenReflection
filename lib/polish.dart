@@ -2,15 +2,6 @@ part of 'main.dart';
 
 
 
-class _LoadingTile extends StatelessWidget{
-  const _LoadingTile();
-  @override Widget build(BuildContext context)=>TweenAnimationBuilder<double>(
-    tween:Tween(begin:-2.0,end:2.0),duration:_motion(context,850),
-    builder:(_,v,child)=>DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
-      begin:Alignment(v-1,-1),end:Alignment(v+1,1),
-      colors:[_interactive,_lilacWash,_interactive]))));
-}
-
 String _guide(String name){
   if(name=='Fractal Adaptive')return tr('Photo patterns shrink around detail. Start with a 16 px maximum.');
   if(name=='Fractal Miniature')return tr('Repeats a silhouette of the photo. Try 24–32 px for clearer copies.');

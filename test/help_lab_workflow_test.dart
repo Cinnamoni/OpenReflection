@@ -36,6 +36,12 @@ void main(){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
+        if(index==0){
+          for(final letter in ['A','B','C','D']){
+            expect(find.descendant(of:art,matching:find.text(letter)),findsOneWidget,
+              reason:'The compact example must label all four actual Lab panels');
+          }
+        }
         if(index==2)await fixture.readDetails(tester,app.tr(body),title:app.tr(title));
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
