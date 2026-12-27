@@ -367,6 +367,20 @@ class _HelpUiExample extends StatelessWidget {
         return paletteRows(ctx,['Skipper Balanced','Skipper Illustration','Skipper Textured'],'Profile');
       case ('profiles',2):
         return paletteRows(ctx,['Portrait','Landscape','Skipper Night Portrait'],'Profile');
+      case ('profiles',3):
+        return screen(ctx,'Profile',[
+          TextFormField(initialValue:tr('Skipper Refined'),readOnly:true,
+            decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),
+              hintText:tr('Search options'),filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
+              border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))),
+          choices(['All','Favourites','Recent'],'All'),
+          const SizedBox(height:8),
+          _CatalogueListCard(name:tr('Skipper Refined'),note:optionDescription('Profile','Skipper Refined'),
+            selected:true,recommended:false,preview:CustomPaint(painter:_HelpArt('soft',Theme.of(ctx).colorScheme)),
+            onTap:_noop,onLongPress:_noop,trailing:[
+              IconButton(onPressed:_noop,icon:_CatalogueFavouriteGlyph(starred:false,animate:false,color:_accentInk)),
+            ]),
+        ]);
       case ('colours',1):
         return paletteRows(ctx,['Skipper Calibrated','My Calibration','Imported LUT'],'Color table');
       case ('dither',1):
