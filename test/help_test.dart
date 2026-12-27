@@ -23,7 +23,6 @@ void main(){
       for(int i=0;i<group.length;i++){
         final (id,title)=group[i];
         final heading=find.byKey(ValueKey('help-title-$id'));
-        final scroll=find.byKey(const ValueKey('help-document-scroll'));
         expect(heading,findsOneWidget);expect(tester.widget<Text>(heading).data,title);
         expect(find.text('Illustrations are examples, not actual panel output.'),findsOneWidget);
         // At least one illustrated panel and ordinary text are in the actual article.
@@ -40,21 +39,30 @@ void main(){
         }
         pager.controller!.jumpToPage(0);
         await tester.pumpAndSettle();
-        final step=find.text('Step by step');
-        if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,150,scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
-        await tester.ensureVisible(step);await tester.pumpAndSettle();
-        expect(tester.takeException(),isNull,reason:id);
-        await tester.tap(find.byKey(const ValueKey('help-read-steps')));
-        await tester.pumpAndSettle();
-        expect(tester.state<ScrollableState>(find.descendant(of:scroll,matching:find.byType(Scrollable)).first).position.pixels,greaterThan(0));
+        expect(find.byKey(const ValueKey('help-document-scroll')),findsNothing);
+        // The old Getting Started pattern: a primary Next button, not an
+        // entire article underneath the illustration.
+        await visibleTap(tester,find.byKey(const ValueKey('help-next-slide')));
+        expect(pager.controller!.page,closeTo(1,0.01));
+        await visibleTap(tester,find.byKey(const ValueKey('help-previous-slide')));
+        expect(pager.controller!.page,closeTo(0,0.01));
+        expect(find.text('Step by step'),findsOneWidget);
+        await visibleTap(tester,find.byKey(const ValueKey('help-read-steps')));
+        final scroll=find.byKey(const ValueKey('help-document-scroll'));
+        expect(scroll,findsOneWidget);
+        final position=tester.state<ScrollableState>(find.descendant(of:scroll,matching:find.byType(Scrollable)).first).position;
+        expect(position.pixels,closeTo(0,0.01));
+        expect(find.text(title),findsOneWidget);
+        await tester.pageBack();await tester.pumpAndSettle();
+        expect(scroll,findsNothing);
+        expect(pager.controller!.page,closeTo(0,0.01));
+        pager.controller!.jumpToPage(count-1);await tester.pumpAndSettle();
         if(i+1<group.length){
-          await visibleTap(tester,find.byKey(const ValueKey('help-next-guide')),
-            scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
-          final position=tester.state<ScrollableState>(find.descendant(of:scroll,matching:find.byType(Scrollable)).first).position;
-          expect(position.pixels,closeTo(0,0.01));
+          await visibleTap(tester,find.byKey(const ValueKey('help-next-guide')));
+          final nextPager=tester.widget<PageView>(find.byKey(ValueKey('help-scenes-${group[i+1].$1}')));
+          expect(nextPager.controller!.page,closeTo(0,0.01));
         }else{
-          await visibleTap(tester,find.byKey(const ValueKey('help-contents')),
-            scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
+          await visibleTap(tester,find.byKey(const ValueKey('help-contents')));
         }
       }
     }
