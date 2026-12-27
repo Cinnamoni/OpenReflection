@@ -89,6 +89,9 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
   _StudioState get editor=>widget.owner;
   late String group=widget.initial;
   final scrolls=<String,ScrollController>{};
+  // In the compact sheet, the header and tabs scroll with each group's
+  // separately keyed list. Keep the highlight state across that reparenting.
+  final tabSurface=GlobalKey();
   bool opening=false;
 
   ScrollController scrollFor(String name)=>scrolls.putIfAbsent(name,(){
@@ -116,7 +119,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
     editor.selectSection(next);
     setState(()=>group=next);
   }
-  String groupLabel(String key)=>tr(switch(key){'Looks'=>'Profile','Color'=>'Color table',_=>'Dithering'});
+  String groupLabel(String key)=>_optionGroupLabel(key);
   String selectionKey(String key)=>key=='Looks'?'Profile':key;
   String selectionLabel(String key)=>tr(switch(key){'Profile'=>'Profile','Color'=>'Color table','Dither'=>'Dithering method',_=>key});
 
@@ -265,15 +268,8 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         else ...[sectionTitle(entry.key),for(final key in entry.value)control(key,base)],
       ],
     ];
-    final tabs=Row(children:[
-      for(final name in _optionPanelGroups)Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),
-        child:Semantics(selected:group==name,child:TextButton(key:ValueKey('option-tab-$name'),
-          style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:8),
-            minimumSize:const Size(48,48),shape:RoundedRectangleBorder(borderRadius:_cardRadius),
-            backgroundColor:group==name?_lilacWash:Colors.transparent,
-            foregroundColor:group==name?_accentInk:_primaryText),
-          onPressed:()=>selectGroup(name),child:Text(groupLabel(name),textAlign:TextAlign.center))))),
-    ]);
+    final tabs=KeyedSubtree(key:tabSurface,child:_optionGroupTabs(
+      selected:group,animate:!editor.economy,onSelected:selectGroup));
     final footer=Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[
       Expanded(child:OutlinedButton(onPressed:reset.entries.any((e)=>editor.values[e.key]!=e.value)?()=>change(reset):null,
         child:Text(tr('Reset adjustments'),textAlign:TextAlign.center))),
@@ -297,3 +293,32 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
   }
 }
 
+
+// Use the same single, directional selection surface in the live option
+// sheet and its read-only Help crop. The new settings are available in
+// the first frame, independent of the highlight's short visual transition.
+String _optionGroupLabel(String key)=>tr(switch(key){
+  'Looks'=>'Profile','Color'=>'Color table',_=>'Dithering',
+});
+
+Widget _optionGroupTabs({required String selected,required bool animate,
+  required ValueChanged<String> onSelected})=>LayoutBuilder(builder:(ctx,box){
+  final width=box.maxWidth/_optionPanelGroups.length;
+  final start=_optionPanelGroups.indexOf(selected)*width;
+  return Stack(children:[
+    AnimatedPositionedDirectional(duration:animate?_motion(ctx,_Motion.fast):Duration.zero,
+      curve:_Motion.settle,start:start+2,width:width-4,top:0,bottom:0,
+      child:DecoratedBox(key:const ValueKey('option-tab-highlight'),
+        decoration:BoxDecoration(color:_lilacWash,borderRadius:_cardRadius,
+          border:highContrast?Border.all(color:_primaryText):null))),
+    IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      for(final name in _optionPanelGroups)Expanded(child:Padding(
+        padding:const EdgeInsets.symmetric(horizontal:2),
+        child:Semantics(selected:selected==name,child:TextButton(key:ValueKey('option-tab-$name'),
+          style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:8),
+            minimumSize:const Size(48,48),shape:RoundedRectangleBorder(borderRadius:_cardRadius),
+            backgroundColor:Colors.transparent,foregroundColor:selected==name?_accentInk:_primaryText),
+          onPressed:()=>onSelected(name),child:Text(_optionGroupLabel(name),textAlign:TextAlign.center))))),
+    ])),
+  ]);
+});
