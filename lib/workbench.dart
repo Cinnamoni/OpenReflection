@@ -461,10 +461,13 @@ extension _Workbench on _StudioState {
           animate:!economy,onSelected:(index){
             if(homeShelf!=index){HapticFeedback.selectionClick();setState(()=>homeShelf=index);}
           }),
-        const SizedBox(height:10),
+        // Use the existing shelf separator for an in-flight Recent
+        // refresh, so the resume action and artwork do not jump on return.
+        SizedBox(height:10,child:homeShelf==0&&projectsLoading&&projects.isNotEmpty?
+          const Align(alignment:Alignment.center,child:LinearProgressIndicator(minHeight:2)):null),
         if(homeShelf!=0)
           _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion-${homeSavedCaches[homeShelf-1].indexVersion}'),
-            stars:homeShelf==1,otherDevice:hardware=='other',tileWidth:tileWidth,enabled:enabled,bookmark:homeBookmarks[homeShelf],
+            stars:homeShelf==1,otherDevice:hardware=='other',tileWidth:tileWidth,enabled:enabled,animate:!economy,bookmark:homeBookmarks[homeShelf],
             cache:homeSavedCaches[homeShelf-1],revision:savedShelfVersion,
             onSelect:(name)=>libraryManager(select:homeShelf==1?'favorite/$name':'sent/$name'),
             onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))
@@ -481,15 +484,14 @@ extension _Workbench on _StudioState {
             const _HomeLibraryMessage(icon:Icons.history_outlined,title:'No recent projects',
               detail:'New projects appear here after editing.')
           else if(projects.isNotEmpty)...[
-            if(projectsLoading)const LinearProgressIndicator(minHeight:2),
-            if(projectsFailed||projectsLoading)const SizedBox(height:8),
+            if(projectsFailed)const SizedBox(height:8),
             if(!splitLayout)...[resume,const SizedBox(height:4)],
           _HomeArtworkShelf(
             key:ValueKey('recent-shelf-${projects.first[0]}-${projects.first[1]}'),
             storageId:'recent-${projects.first[0]}-${projects.first[1]}',
             ids:[for(final row in projects)row[0] as String],bookmark:homeBookmarks[0],
             tileWidth:tileWidth,height:tileWidth*4/3,
-            enabled:projectEnabled,itemBuilder:(ctx,i){
+            enabled:projectEnabled,animate:!economy,itemBuilder:(ctx,i){
               final row=projects[i] as List;
               final String name=_projectTitle(row,tags);
               final starred=tags[row[0]]?['star']==true;
