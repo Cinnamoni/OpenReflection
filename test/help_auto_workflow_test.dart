@@ -92,6 +92,13 @@ void main(){
           expect(find.descendant(of:example,matching:find.byIcon(Icons.check_circle)),findsNothing,
             reason:'Auto uses one highlighted tile, not Library selection badges');
         }
+        if(j==5){
+          final caption=find.byWidgetPredicate((w)=>w is Text&&w.data!=null&&
+            w.data!.contains(app.tr('Library'))&&w.data!.contains(app.tr('Sent'))&&
+            w.data!.contains(app.tr('Rate frame result')));
+          expect(caption,findsOneWidget,reason:'The compact slide must explain the pictured Library route');
+          expect(find.text(app.tr(body)),findsNothing);
+        }
         if(j==2)expect(find.descendant(of:example,matching:find.byType(SwitchListTile)),findsOneWidget);
         expect(find.text(app.tr(title)),findsWidgets);
         if(code=='en')expect(find.text(app.tr(body)),findsNothing,reason:'The default tour displays a short caption, not the full paragraph');

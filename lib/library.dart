@@ -20,6 +20,13 @@ String _identity(Map r)=>"${r['kind']}/${r['id']}";
 String _dateLabel(int time)=>DateTime.fromMillisecondsSinceEpoch(time).toString().substring(0,16);
 String _memoryLabel(num bytes)=>'${(bytes/1048576).toStringAsFixed(1)} MB';
 
+// Deleted records deliberately show a collection and title, not artwork.
+// The Help illustration uses the same label as the real recovery grid.
+Widget _libraryDeletedLabel(Object? kind,Object? name)=>Center(child:Padding(padding:const EdgeInsets.all(6),
+  child:Text('${tr(switch(kind){"project"=>"Projects","sent"=>"Sent",_=>"Favourites"})}\n$name',
+    textAlign:TextAlign.center,maxLines:4,overflow:TextOverflow.ellipsis)));
+
+
 List<Map<String,dynamic>> libraryRecords(List projects,Map index){
   final tags=index['tags'] as Map;
   final rows=<_RowData>[],byId=<String,_RowData>{};
@@ -433,9 +440,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final pending=pinQueue.containsKey(pinKey(r)),star=isPinned(r);
     Widget artwork;
     if(tab==3){
-      artwork=Center(child:Padding(padding:const EdgeInsets.all(6),child:Text(
-        '${tr(switch(r["kind"]){"project"=>"Projects","sent"=>"Sent",_=>"Favourites"})}\n${r["name"]}',
-        textAlign:TextAlign.center,maxLines:4,overflow:TextOverflow.ellipsis)));
+      artwork=_libraryDeletedLabel(r['kind'],r['name']);
     }else if(r['kind']=='project'){
       artwork=studio.projectPreviews.image(r['row'],280,enabled:true);
     }else{
