@@ -501,7 +501,9 @@ class _HelpUiExample extends StatelessWidget {
         return screen(ctx,'Send photo',[artwork(ctx),tile('Save to Favourites',Icons.favorite_border),
           tile('Export PNG',Icons.download_outlined)],actions:[icon(Icons.more_vert)]);
       case ('saved',2):
-        return screen(ctx,'Library',[libraryTabs(2),librarySearch(),thumbnails(ctx)]);
+        return screen(ctx,'Seascape',[artwork(ctx,height:132),
+          _libraryProofActions(editable:true,edit:_noop,send:_noop)],
+          actions:[_libraryProofReset(_noop)]);
       case ('saved',3):
         return screen(ctx,'Send photo',[artwork(ctx,height:82),
           Align(alignment:AlignmentDirectional.centerEnd,child:Material(color:surface,

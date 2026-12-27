@@ -142,6 +142,15 @@ void main(){
       saved.controller!.jumpToPage(1);await tester.pumpAndSettle();
       await fixture.readDetails(tester,app.tr(linked));
       saved.controller!.jumpToPage(3);await tester.pumpAndSettle();
+      // The sent-copy example now illustrates the actual linked proof
+      // viewer and its return-to-fit action, not only the collection grid.
+      final proofReset=find.byWidgetPredicate((w)=>w is IconButton&&w.tooltip==app.tr('Reset zoom'));
+      expect(proofReset,findsOneWidget);
+      expect(find.byIcon(Icons.fit_screen_outlined),findsOneWidget);
+      expect(find.ancestor(of:proofReset,matching:find.byType(IgnorePointer)).evaluate().any(
+        (e)=>(e.widget as IgnorePointer).ignoring),isTrue);
+      expect(find.ancestor(of:find.text(app.tr('Edit')),matching:find.byWidgetPredicate((w)=>w is OutlinedButton)),findsOneWidget);
+      expect(find.ancestor(of:find.text(app.tr('Send')),matching:find.byWidgetPredicate((w)=>w is FilledButton)),findsOneWidget);
       await fixture.readDetails(tester,app.tr(sent));
       expect(tester.takeException(),isNull);
       expect(fixture.calls.length,calls);

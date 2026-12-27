@@ -690,23 +690,44 @@ class _LibraryManagerState extends State<_LibraryManager>{
 
 /// A proof is read on demand, not during thumbnail browsing. Keep editing
 /// and transfer as explicit actions so opening a proof cannot send a photo.
-class _LibraryPreview extends StatelessWidget{
+Widget _libraryProofReset(VoidCallback reset)=>IconButton(
+  tooltip:tr('Reset zoom'),onPressed:reset,icon:const Icon(Icons.fit_screen_outlined));
+
+Widget _libraryProofActions({required bool editable,required VoidCallback edit,required VoidCallback send})=>
+  Padding(padding:const EdgeInsets.all(12),child:Wrap(spacing:12,runSpacing:8,children:[
+    if(editable)OutlinedButton.icon(onPressed:edit,icon:const Icon(Icons.edit_outlined),label:Text(tr('Edit'))),
+    FilledButton.icon(onPressed:send,icon:const Icon(Icons.send_outlined),label:Text(tr('Send'))),
+  ]));
+
+class _LibraryPreview extends StatefulWidget{
   final Uint8List bytes;
   final String name,details;
   final bool editable;
   const _LibraryPreview(this.bytes,this.name,{required this.editable,required this.details});
+  @override State<_LibraryPreview> createState()=>_LibraryPreviewState();
+}
+
+class _LibraryPreviewState extends State<_LibraryPreview>{
+  var transform=TransformationController();
+  void resetZoom(){
+    final previous=transform;
+    // Replace the scene's controller and viewer together. A fling from
+    // the old inspection cannot move the newly fitted artwork afterwards.
+    setState(()=>transform=TransformationController());
+    WidgetsBinding.instance.addPostFrameCallback((_)=>previous.dispose());
+  }
+  @override void dispose(){transform.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis)),
+    appBar:AppBar(title:Text(widget.name,maxLines:1,overflow:TextOverflow.ellipsis),actions:[
+      _libraryProofReset(resetZoom),
+    ]),
     body:SafeArea(child:Column(children:[
-      Expanded(child:InteractiveViewer(maxScale:10,child:Center(child:Image.memory(bytes,
-        fit:BoxFit.contain,filterQuality:FilterQuality.low)))),
-      if(details.isNotEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(details,textAlign:TextAlign.center)),
-      Padding(padding:const EdgeInsets.all(12),child:Wrap(spacing:12,runSpacing:8,children:[
-        if(editable)OutlinedButton.icon(onPressed:()=>Navigator.pop(context,'Edit'),
-          icon:const Icon(Icons.edit_outlined),label:Text(tr('Edit'))),
-        FilledButton.icon(onPressed:()=>Navigator.pop(context,'Send'),
-          icon:const Icon(Icons.send_outlined),label:Text(tr('Send'))),
-      ]))
+      Expanded(child:InteractiveViewer(key:ObjectKey(transform),transformationController:transform,
+        maxScale:10,child:Center(child:Image.memory(widget.bytes,
+          fit:BoxFit.contain,filterQuality:FilterQuality.low)))),
+      if(widget.details.isNotEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(widget.details,textAlign:TextAlign.center)),
+      _libraryProofActions(editable:widget.editable,edit:()=>Navigator.pop(context,'Edit'),
+        send:()=>Navigator.pop(context,'Send'))
     ])));
 }
 
