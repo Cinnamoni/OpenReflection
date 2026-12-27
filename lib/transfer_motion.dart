@@ -948,7 +948,10 @@ class _GalleryTransferStage extends StatelessWidget {
         ]));
     // Keep the shared artwork rectangle through the transfer phases, but do
     // not stretch the Ready panel's contents apart just to fill its reserve.
-    return snug?Align(alignment:Alignment.bottomCenter,child:panel):panel;
+    // Keep the same animated surface mounted when the dock expands for
+    // sending or becomes snug at acceptance. Otherwise its border starts
+    // directly at the new colour rather than easing with the frame.
+    return Align(alignment:Alignment.bottomCenter,child:panel);
   }
 
   double completionHeight(BuildContext context,double width){
