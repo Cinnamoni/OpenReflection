@@ -20,15 +20,18 @@ void main(){
     for(final group in docs){
       await visibleTap(tester,find.byKey(ValueKey('help-guide-${group.first.$1}')));
       for(int i=0;i<group.length;i++){
-        final scroll=find.byKey(const ValueKey('help-document-scroll'));
         final heading=find.byKey(ValueKey('help-title-${group[i].$1}'));
         expect(heading,findsOneWidget);
         final visual=find.byKey(const ValueKey('help-visual'));
-        if(visual.evaluate().isEmpty)await tester.scrollUntilVisible(visual,150,scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
         expect(visual,findsOneWidget);
         expect(tester.takeException(),isNull,reason:group[i].$1);
+        final pager=tester.widget<PageView>(find.byKey(ValueKey('help-scenes-${group[i].$1}')));
+        for(int page=1;page<pager.childrenDelegate.estimatedChildCount!;page++){
+          pager.controller!.jumpToPage(page);await tester.pumpAndSettle();
+          expect(tester.takeException(),isNull,reason:'${group[i].$1} slide $page');
+        }
         final end=find.byKey(ValueKey(i+1<group.length?'help-next-guide':'help-contents'));
-        await visibleTap(tester,end,scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
+        await visibleTap(tester,end);
         expect(tester.takeException(),isNull,reason:group[i].$1);
       }
     }
@@ -43,7 +46,7 @@ void main(){
     await visibleTap(tester,result);
     // Settings search highlights the relevant article row inside Help.
     await visibleTap(tester,find.widgetWithText(ListTile,'Mål et kalibreringsark'));
-    final scroll=find.byKey(const ValueKey('help-document-scroll'));
+    final scroll=find.byKey(const PageStorageKey('help-slide-scroll-wizard-0'));
     expect(find.byKey(const ValueKey('help-title-wizard')),findsOneWidget);
     expect(find.text('Mål et kalibreringsark'),findsOneWidget);
     final semantics=tester.ensureSemantics();
@@ -52,10 +55,11 @@ void main(){
       await expectLater(tester,meetsGuideline(androidTapTargetGuideline));
     }finally{semantics.dispose();}
     final warning=find.text('Ikke fotografer hjelpeillustrasjonen. Bruk det ekte testarket som kalibreringsskjermen lager.');
-    await tester.scrollUntilVisible(warning,220,scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
+    if(warning.evaluate().isEmpty)await tester.scrollUntilVisible(warning,220,scrollable:find.descendant(of:scroll,matching:find.byType(Scrollable)).first);
+    await tester.ensureVisible(warning);await tester.pumpAndSettle();
     expect(warning,findsOneWidget);expect(tester.takeException(),isNull);
     await tester.pageBack();await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('help-document-scroll')),findsNothing);
+    expect(scroll,findsNothing);
   });
   testWidgets('Help leaves the original interactive tour available',(tester)async{
     viewport(tester,const Size(360,780));await openSettings(tester);
@@ -65,6 +69,25 @@ void main(){
     await tester.tap(find.text('Skip'));await tester.pumpAndSettle();
     expect(find.byType(app.WelcomeTour),findsNothing);
     expect(find.text('Send your first photo'),findsOneWidget);
+  });
+  testWidgets('Getting started uses the original five short slides and Get started action',(tester)async{
+    viewport(tester,const Size(360,780));await openSettings(tester);
+    await visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
+    await visibleTap(tester,find.text('Getting started'));
+    expect(find.byType(app.WelcomeTour),findsOneWidget);
+    final tour=find.descendant(of:find.byType(app.WelcomeTour),matching:find.byType(PageView));
+    expect(tester.widget<PageView>(tour).childrenDelegate.estimatedChildCount,5);
+    const headings=['Choose photo','Frame your photo','Try a look','Check the preview','Send to frame'];
+    for(int i=0;i<headings.length;i++){
+      expect(find.text(headings[i]),findsOneWidget);
+      expect(find.text('Skip'),findsOneWidget);
+      expect(find.byKey(const ValueKey('help-read-steps')),findsNothing);
+      await visibleTap(tester,find.text(i==headings.length-1?'Get started':'Next'));
+    }
+    expect(find.byType(app.WelcomeTour),findsNothing);
+    expect(find.text('Send your first photo'),findsOneWidget);
+    expect(calls.where((c)=>c.method=='setting'&&c.arguments['key']=='tourSeen').length,1);
+    expect(tester.takeException(),isNull);
   });
   for(final code in ['en','nb','zh','hi','es','ar','fr','ja','vi']){
     testWidgets('Animation timing help is searchable and readable ($code)',(tester)async{
@@ -92,6 +115,8 @@ void main(){
       await tester.enterText(search,heading);await tester.pumpAndSettle();
       expect(article,findsOneWidget,reason:language.code);
       await visibleTap(tester,article);
+      expect(find.byKey(const ValueKey('help-document-scroll')),findsNothing);
+      await visibleTap(tester,find.byKey(const ValueKey('help-read-steps')));
       final step=find.text(heading);
       final scroll=find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first;
       if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,200,scrollable:scroll,maxScrolls:100);
@@ -133,6 +158,8 @@ void main(){
         final result=find.byKey(ValueKey('help-guide-${guide.$1}'));
         expect(result,findsOneWidget);
         await visibleTap(tester,result);
+        expect(find.byKey(const ValueKey('help-document-scroll')),findsNothing);
+        await visibleTap(tester,find.byKey(const ValueKey('help-read-steps')));
         final scroll=find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first;
         final step=find.text(heading);
         if(step.evaluate().isEmpty)await tester.scrollUntilVisible(step,180,scrollable:scroll,maxScrolls:100);
