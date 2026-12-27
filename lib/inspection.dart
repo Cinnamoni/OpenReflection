@@ -40,10 +40,14 @@ class _ColourComparisonState extends State<ColourComparison>{
     items:[for(final id in available)DropdownMenuItem(value:id,
       child:Text(catalogDisplayName('Color',widget.names[id]),maxLines:1,overflow:TextOverflow.ellipsis))],
     onChanged:(id){if(id!=null)setState((){if(first){a=id;}else{b=id;}refresh();});}));
-  Widget header(bool loading)=>Padding(padding:const EdgeInsets.fromLTRB(12,4,12,8),child:Column(children:[
-    Row(children:[selector(true),const SizedBox(width:8),selector(false)]),
-    if(loading)const Padding(padding:EdgeInsets.only(top:6),child:LinearProgressIndicator()),
-  ]));
+  Widget header(bool loading)=>Stack(children:[
+    Padding(padding:const EdgeInsets.fromLTRB(12,4,12,8),
+      child:Row(children:[selector(true),const SizedBox(width:8),selector(false)])),
+    // Use the header's existing bottom inset for progress. Growing the
+    // selector row during a refresh moves the zoomed artwork and divider.
+    if(loading)const Positioned(left:12,right:12,bottom:2,height:4,
+      child:LinearProgressIndicator()),
+  ]);
   @override Widget build(BuildContext context){
     final displayedPair=pair,first=a,second=b;
     return FutureBuilder<List<_ProofFrame?>>(
