@@ -426,10 +426,14 @@ class _HelpUiExample extends StatelessWidget {
         ],actions:[icon(Icons.layers_clear,tooltip:'Clear mask'),action('Apply')]);
       case ('lab',0):
         return screen(ctx,'Lab',[
-          for(int i=0;i<2;i++)Row(children:[
-            for(int j=0;j<2;j++)Expanded(child:Padding(padding:const EdgeInsets.all(3),
-              child:artwork(ctx,kind:['art','bright','soft','dark'][i*2+j],height:82))),
-          ]),
+          Align(alignment:Alignment.center,child:SizedBox(width:123,child:Column(children:[
+            for(int i=0;i<2;i++)Row(children:[
+              for(int j=0;j<2;j++)Expanded(child:AspectRatio(aspectRatio:.75,
+                child:_LabPanelChrome(panel:i*2+j,selected:i==0&&j==0,
+                  child:CustomPaint(painter:_HelpArt(
+                    ['art','bright','soft','dark'][i*2+j],Theme.of(ctx).colorScheme))))),
+            ]),
+          ]))),
           Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
         ],actions:[icon(Icons.zoom_out_map,tooltip:'Reset zoom'),icon(Icons.grid_on,tooltip:'Test sheet')]);
       case ('lab',1):
