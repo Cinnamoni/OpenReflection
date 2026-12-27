@@ -670,6 +670,7 @@ extension _EditingTools on _StudioState {
     // settings, never an older copy of the whole image edit.
     final selected=<String,num>{'light':values['light']??0,'distanceSim':values['distanceSim']??0};
     final choice=await showModalBottomSheet<_Edit>(context:context,showDragHandle:true,useSafeArea:true,
+      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),
       builder:(ctx)=>StatefulBuilder(builder:(_,update)=>SingleChildScrollView(
         padding:const EdgeInsets.fromLTRB(18,0,18,30),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(tr('Frame simulation'),style:Theme.of(ctx).textTheme.titleLarge),
@@ -719,12 +720,21 @@ extension _EditingTools on _StudioState {
       all.add(edit);
       labels.add('${tr("Bookmark")} ${bookmark(edit)+1} · ${describeStage(values,edit)}');
     }
+    ModalRoute<dynamic>? stagesRoute;
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,useSafeArea:true,
-      showDragHandle:true,builder:(_)=>_OptionBrowser(tr('History'),labels,current,(i)=>all[i],
-        conserveMotion:economy,marked:{for(int i=0;i<all.length;i++)if(bookmark(all[i])>=0)i}));
+      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),
+      showDragHandle:true,builder:(ctx){
+        stagesRoute=ModalRoute.of(ctx);
+        return _OptionBrowser(tr('History'),labels,current,(i)=>all[i],
+          conserveMotion:economy,marked:{for(int i=0;i<all.length;i++)if(bookmark(all[i])>=0)i});
+      });
     if(choice==null||choice<0||!isCurrent())return;
+    // Do not mount a second moving sheet above the history grid.
+    await stagesRoute?.completed;
+    if(!isCurrent()||!editing||returningHome||openingTransfer||finishingEditor||picking||ModalRoute.isCurrentOf(context)!=true)return;
     final marked=bookmark(all[choice]);
-    final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,builder:(ctx)=>
+    final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),builder:(ctx)=>
       SafeArea(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         if(choice!=current)...[
         rowTile(Icons.history_outlined,tr('Restore'),()=>Navigator.pop(ctx,'restore')),
