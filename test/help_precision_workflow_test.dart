@@ -13,7 +13,8 @@ void main(){
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed){
     testWidgets('Precision Help explains localized input with a unique keypad ($code)',(tester)async{
       fixture.viewport(tester,const Size(320,780),scale:2);
-      app.selectAppLanguage(code);fixture.mockSettings();
+      app.selectAppLanguage(code);app.appearance.value=i.isEven?"Light":"Dark";
+      fixture.mockSettings(appearance:app.appearance.value);
       final language=app.currentLanguage;
       final direction=language.rtl?TextDirection.rtl:TextDirection.ltr;
       expect(language.strings.containsKey(title),isTrue);
@@ -31,6 +32,16 @@ void main(){
       await fixture.visibleTap(tester,find.byKey(const ValueKey('help-guide-adjust')));
       final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-adjust')));
       expect(pager.childrenDelegate.estimatedChildCount,5);
+      final widths=<double>[];
+      for(final (index,value) in ['-12','0','12'].indexed){
+        pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
+        final example=find.byKey(ValueKey('help-example-adjust-$index'));
+        final button=find.descendant(of:example,matching:find.widgetWithText(TextButton,value));
+        expect(button,findsOneWidget);
+        widths.add(tester.getSize(button).width);
+      }
+      expect(widths[1],closeTo(widths[0],.1));
+      expect(widths[2],closeTo(widths[0],.1));
       pager.controller!.jumpToPage(4);await tester.pumpAndSettle();
       final art=find.byKey(const ValueKey('help-art-precision-number'));
       expect(art,findsOneWidget);
