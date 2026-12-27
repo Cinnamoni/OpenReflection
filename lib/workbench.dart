@@ -717,7 +717,7 @@ extension _EditingTools on _StudioState {
     }
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,useSafeArea:true,
       showDragHandle:true,builder:(_)=>_OptionBrowser(tr('History'),labels,current,(i)=>all[i],
-        marked:{for(int i=0;i<all.length;i++)if(bookmark(all[i])>=0)i}));
+        conserveMotion:economy,marked:{for(int i=0;i<all.length;i++)if(bookmark(all[i])>=0)i}));
     if(choice==null||choice<0||!isCurrent())return;
     final marked=bookmark(all[choice]);
     final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,builder:(ctx)=>
