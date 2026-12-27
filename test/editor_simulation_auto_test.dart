@@ -81,7 +81,11 @@ void main(){
     await tester.pump(const Duration(milliseconds:100));
     await tester.tap(simulation);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds:450));
+    // Preserve the same 450ms budget while advancing both the outgoing
+    // Tools sheet and the incoming Simulation sheet on successive frames.
+    for(int frame=0;frame<9;frame++){
+      await tester.pump(const Duration(milliseconds:50));
+    }
     expect(find.text('Frame simulation'),findsOneWidget);
     await tester.tap(find.widgetWithText(ChoiceChip,'Warm'));
     await tester.pump();
