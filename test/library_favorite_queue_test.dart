@@ -8,6 +8,62 @@ import 'support/home_refinement_fixture.dart';
 
 void main(){
   final f=HomeRefinementFixture();
+  for(final reduced in [false,true]){
+    testWidgets('Favourite confirmation has a stable target and immediate acknowledged mark: reduced=$reduced',(tester)async{
+      tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      f.size(tester,const Size(390,844));f.mock();app.main();await tester.pumpAndSettle();
+      final gate=Completer<bool>();
+      bool committed=false;
+      final sent={'kind':'sent','id':'s','date':1700000000000,'hash':'same','size':100};
+      f.messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        switch(call.method){
+          case 'projects':case 'list':return [];
+          case 'libraryIndex':return jsonEncode({'tags':{},'trash':[],'photos':[sent,
+            if(committed){...sent,'kind':'favorite','id':'f'}]});
+          case 'libraryPin':committed=await gate.future;return committed;
+          case 'thumb':return f.png;
+        }
+        return null;
+      });
+      await tester.tap(find.byTooltip('Manage library'));await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-sent')));await tester.pumpAndSettle();
+      final tile=find.byKey(const ValueKey('record-sent/s'));
+      final star=find.descendant(of:tile,matching:find.byType(IconButton));
+      Finder glyph(IconData data)=>find.descendant(of:star,matching:find.byIcon(data));
+      final scale=find.descendant(of:star,matching:find.byKey(const ValueKey('library-favourite-motion')));
+      final target=tester.getRect(star);
+      expect(glyph(Icons.favorite_border),findsOneWidget);
+      await tester.tap(star);await tester.pump();
+      expect(glyph(Icons.hourglass_top),findsOneWidget);
+      expect(glyph(Icons.favorite),findsNothing);
+      expect(tester.widget<IconButton>(star).tooltip,'Saving…');
+      expect(tester.getRect(star),target);
+      await tester.pump(const Duration(milliseconds:150));
+      expect(glyph(Icons.favorite),findsNothing);
+      gate.complete(true);await tester.pump();await tester.pump();
+      expect(glyph(Icons.favorite),findsOneWidget);
+      expect(glyph(Icons.hourglass_top),findsNothing);
+      expect(tester.widget<IconButton>(star).tooltip,'Unfavourite');
+      expect(tester.getRect(star),target);
+      expect(tester.widget<Icon>(glyph(Icons.favorite)).color,app.accent);
+      expect(scale,findsOneWidget);
+      double visualScale()=>tester.widget<Transform>(scale).transform.storage[0];
+      if(reduced){
+        expect(visualScale(),1);
+      }else{
+        expect(visualScale(),lessThan(1));
+        await tester.pump(const Duration(milliseconds:95));
+        expect(visualScale(),greaterThan(1));
+      }
+      await tester.pumpAndSettle();
+      expect(visualScale(),closeTo(1,.001));
+      expect(tester.getRect(star),target);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   testWidgets('Library accepts several favourites while the first full-size render is pending',(tester)async{
     f.size(tester,const Size(390,844));f.mock();app.main();await tester.pumpAndSettle();
     final gates={for(final id in ['a','b','c'])id:Completer<bool>()};
