@@ -558,13 +558,26 @@ class _HelpUiExample extends StatelessWidget {
         return settings(ctx,'Camera calibration','Guided calibration',[
           tile('Start calibration wizard',Icons.auto_awesome_outlined,detail:'Guided transfer, capture and saving.')]);
       case ('wizard',0):
-        return screen(ctx,'Camera calibration',[Text('2 / 4 · '+tr('Transfer sheet 1')),
-          const LinearProgressIndicator(value:.5),tile('Chart is already displayed',Icons.check),
-          button('Review calibration chart',glyph:Icons.grid_on)]);
+        return screen(ctx,'Camera calibration',[
+          const _CalibrationStageHeader(hardware:'skipper',position:2,count:4,
+            label:'Transfer sheet 1',animate:false),
+          Text(tr('Send the calibration chart to the frame.')),
+          const SizedBox(height:8),
+          _calibrationAction('Chart is already displayed',Icons.check,_noop),
+          const SizedBox(height:8),
+          _SettingsActions([_calibrationAction('Review calibration chart',Icons.grid_on,_noop,primary:true)]),
+        ],actions:[icon(Icons.restart_alt,tooltip:'Restart calibration')]);
       case ('wizard',1):
-        return screen(ctx,'Camera calibration',[Text('3 / 4 · '+tr('Capture sheet 1')),
-          const LinearProgressIndicator(value:.75),photo(ctx,'camera',height:100,width:120),
-          button('Photograph chart',glyph:Icons.photo_camera_outlined),button('Choose chart photo',primary:false)]);
+        return screen(ctx,'Camera calibration',[
+          const _CalibrationStageHeader(hardware:'skipper',position:3,count:4,
+            label:'Capture sheet 1',animate:false),
+          Text(tr('Wait until the frame has fully refreshed. Keep all four rings visible and avoid glare.')),
+          const SizedBox(height:12),
+          _calibrationAction('Choose chart photo',Icons.photo_library_outlined,_noop),
+          _calibrationAction('Transfer chart again',Icons.nfc,_noop),
+          const SizedBox(height:8),
+          _SettingsActions([_calibrationAction('Photograph chart',Icons.photo_camera_outlined,_noop,primary:true)]),
+        ],actions:[icon(Icons.restart_alt,tooltip:'Restart calibration')]);
       case ('wizard',2):
         return screen(ctx,'Check colours',[photo(ctx,'inks',height:96,width:160),
           action('View patch confidence'),button('Apply calibration')]);
