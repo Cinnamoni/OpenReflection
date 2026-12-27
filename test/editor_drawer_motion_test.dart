@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+import 'support/image_fixture.dart';
+
+void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(()async{await app.loadLanguagePacks();});
+  for(final reduced in [false,true]){
+    testWidgets('Drawer content follows its collapse and reopen without exposing hidden controls (reduced=$reduced)',(tester)async{
+      tester.view.physicalSize=const Size(360,740);tester.view.devicePixelRatio=1;
+      tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final png=onePixelPng();
+      int renders=0,drafts=0;
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        switch(call.method){
+          case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],'defaultColor':1,
+            'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],'Texture':['Off'],
+            'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+          case 'settings':return {'presets':'{}','hardware':'skipper','proEdit':true};
+          case 'projects':case 'list':return [];
+          case 'pick':return true;
+          case 'source':return [77,800,1000,1];
+          case 'saveProject':return true;
+          case 'snapshot':return png;
+          case 'draft':drafts++;return {'texture':300};
+          case 'render':renders++;return {'texture':1200,'thumb':png};
+        }
+        return null;
+      });
+      addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-choose-photo')));await tester.pumpAndSettle();
+      final panel=find.byKey(const ValueKey('editor-controls-panel'));
+      final fit=find.descendant(of:panel,matching:find.text('Fit'));
+      final body=find.byKey(const ValueKey('drawer-content-opacity'));
+      final art=find.byType(Texture).first;
+      final stableArt=tester.getRect(art),stablePanel=tester.getRect(panel);
+      final rendering=renders,drafting=drafts;
+      expect(stablePanel.height,greaterThan(70));
+      expect(fit.hitTestable(),findsOneWidget);
+      await tester.tap(find.byTooltip('Hide controls'));await tester.pump();
+      if(reduced){
+        expect(fit,findsNothing);
+        expect(tester.getSize(panel).height,closeTo(70,.1));
+        await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
+      }else{
+        expect(tester.getSize(panel).height,closeTo(stablePanel.height,1));
+        expect(fit,findsOneWidget,reason:'Do not remove the controls while the drawer is still present.');
+        expect(fit.hitTestable(),findsNothing);
+        final lock=find.ancestor(of:fit,matching:find.byType(ExcludeFocus));
+        expect(lock.evaluate().any((e)=>(e.widget as ExcludeFocus).excluding),isTrue);
+        final semantics=find.ancestor(of:fit,matching:find.byType(ExcludeSemantics));
+        expect(semantics.evaluate().any((e)=>(e.widget as ExcludeSemantics).excluding),isTrue);
+        expect(tester.widget<Opacity>(body).opacity,closeTo(1,.01));
+        await tester.pump(const Duration(milliseconds:55));
+        expect(tester.getSize(panel).height,inExclusiveRange(70,stablePanel.height));
+        final midway=tester.widget<Opacity>(body).opacity;
+        expect(midway,inExclusiveRange(0,1));
+        // Reopen mid-collapse: retain one subtree and continue from its
+        // current presentation, not a jump or a second set of controls.
+        await tester.tap(find.byTooltip('Show controls'));await tester.pump();
+        expect(fit,findsOneWidget);
+        expect(tester.widget<Opacity>(body).opacity,closeTo(midway,.02));
+        await tester.pumpAndSettle();
+        expect(fit.hitTestable(),findsOneWidget);
+        expect(tester.widget<Opacity>(body).opacity,1);
+        await tester.tap(find.byTooltip('Hide controls'));await tester.pumpAndSettle();
+        expect(fit,findsNothing);
+        expect(tester.getSize(panel).height,closeTo(70,.1));
+        await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
+      }
+      expect(tester.getRect(art),stableArt);
+      expect(tester.getRect(panel),stablePanel);
+      expect(fit.hitTestable(),findsOneWidget);
+      // The expanded controls must also stay in their outgoing layout,
+      // not swap to the compact tray before the larger surface closes.
+      await tester.drag(find.byKey(const ValueKey('drawerHandle')),const Offset(0,-110));
+      await tester.pumpAndSettle();
+      final expanded=find.descendant(of:panel,matching:find.text('Reset section'));
+      expect(expanded,findsOneWidget);
+      expect(tester.getSize(panel).height,greaterThan(stablePanel.height));
+      await tester.tap(find.byTooltip('Hide controls'));await tester.pump();
+      if(reduced){
+        expect(expanded,findsNothing);
+      }else{
+        expect(expanded,findsOneWidget);
+        expect(expanded.hitTestable(),findsNothing);
+      }
+      await tester.pumpAndSettle();
+      expect(expanded,findsNothing);
+      expect(tester.getSize(panel).height,closeTo(70,.1));
+      await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
+      expect(tester.getRect(panel),stablePanel);
+      expect(tester.getRect(art),stableArt);
+      expect(renders,rendering);expect(drafts,drafting);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+}
