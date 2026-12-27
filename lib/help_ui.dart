@@ -173,7 +173,8 @@ class _HelpUiExample extends StatelessWidget {
   Widget slider(String label,double v,{double min=0,double max=100,String suffix='%'})=>Column(children:[
     Row(children:[Expanded(child:Text(tr(label))),
       TextButton(onPressed:_noop,style:TextButton.styleFrom(backgroundColor:_interactive,
-        foregroundColor:_accentInk,shape:const StadiumBorder()),child:Text('${v.round()}$suffix')),
+        foregroundColor:_accentInk,shape:const StadiumBorder()),
+        child:_EditorValueLabel('${v.round()}$suffix',['${min.round()}$suffix','${max.round()}$suffix'])),
       icon(Icons.restart_alt_outlined,tooltip:'Reset'),icon(Icons.info_outline,tooltip:'Help'),
     ]),
     Slider(min:min,max:max,value:v,onChanged:(_){}),
@@ -475,8 +476,17 @@ class _HelpUiExample extends StatelessWidget {
           button('Actions'),const Divider(),tile('Compare',Icons.compare_outlined),
           tile('Export ZIP',Icons.archive_outlined),tile('Set album',Icons.folder_outlined)]);
       case ('projects',5):
-        return screen(ctx,'Recently deleted',[thumbnails(ctx,selection:true),tile('Restore',Icons.restore),
-          tile('Delete',Icons.delete_outline)],actions:[action('Empty trash')]);
+        return screen(ctx,'Recently deleted',[
+          ListTile(contentPadding:EdgeInsets.zero,leading:icon(Icons.photo_library_outlined,tooltip:'Library'),
+            title:Text(tr('You can restore these items for seven days.'))),
+          Row(children:[
+            for(final (kind,name) in [('project',tr('Seascape')),('sent',tr('Photo')+' 2')])
+              Expanded(child:Padding(padding:const EdgeInsets.all(3),child:Material(color:surface,
+                borderRadius:BorderRadius.circular(12),clipBehavior:Clip.antiAlias,
+                child:AspectRatio(aspectRatio:.75,child:_libraryDeletedLabel(kind,name))))),
+          ]),
+          bottomSheet(ctx,'Seascape',[tile('Restore',Icons.restore,selected:true),tile('Delete',Icons.delete_outline)]),
+        ],actions:[action('Empty trash')]);
       case ('saved',0):
         return screen(ctx,'OpenReflection',[shelf(ctx,0)]);
       case ('saved',1):
