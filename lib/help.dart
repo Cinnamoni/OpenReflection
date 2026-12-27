@@ -163,9 +163,18 @@ const _exampleSteps = <String,List<int>>{
 // Reuse localized sentences: do not truncate a word, invent translations
 // or duplicate the full article in the slide. Include CJK, Arabic and Hindi
 // sentence terminators alongside Latin punctuation.
-String _helpCaption(String body){
-  final boundary=RegExp(r'[.!?](?=\s|$)|[。！？؟।]').firstMatch(body);
-  return boundary==null?body:body.substring(0,boundary.end);
+// These two illustrated actions occur later in their full articles.
+// Show the relevant existing translation, not the introductory sentence.
+int _captionSentence(String art)=>switch(art){
+  'auto-feedback'=>1,
+  'library-recovery'=>2,
+  _=>0,
+};
+String _helpCaption(String body,{int sentence=0}){
+  final boundaries=RegExp(r'[.!?](?=\s|$)|[。！？؟।]').allMatches(body).toList();
+  if(boundaries.isEmpty)return body;
+  final i=sentence<boundaries.length?sentence:0;
+  return body.substring(i==0?0:boundaries[i-1].end,boundaries[i].end).trim();
 }
 
 /// The original Getting Started layout: centered framed art, one heading,
@@ -227,7 +236,7 @@ class _HelpVisualState extends State<_HelpVisual> {
                   key:i==0?ValueKey('help-title-${guide.id}'):null,
                   textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineSmall)),
                 const SizedBox(height:14),
-                Text(detail==null?guide.summary.current:_helpCaption(detail.body.current),
+                Text(detail==null?guide.summary.current:_helpCaption(detail.body.current,sentence:_captionSentence(panel!.art)),
                   textAlign:TextAlign.center,style:const TextStyle(fontSize:17,height:1.45)),
                 if(i==0)...[
                   const SizedBox(height:12),
