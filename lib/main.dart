@@ -1477,7 +1477,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         candidate(i).entries.every((e)=>base[e.key]==e.value));
       final choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,
-        builder:(_)=>_OptionBrowser('Looks',names,selected,candidate,onInspectedSelection:()=>inspected=true));
+        builder:(_)=>_OptionBrowser('Looks',names,selected,candidate,conserveMotion:economy,onInspectedSelection:()=>inspected=true));
       if(!samePhoto()||choice==null)return;
       if(choice<0){
         // Save the edit the user actually has when choosing Save current look.
@@ -1514,7 +1514,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       return {...base,key:id,if(key=='Dither')'PC-98':0};
     }
     final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,
-      shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true,
+      shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true,conserveMotion:economy,
       onInspectedSelection:()=>inspected=true,
       derivativeBase:catalog['derivativeBase'] as String?);
     int? choice;
