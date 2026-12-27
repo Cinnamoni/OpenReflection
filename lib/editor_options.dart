@@ -215,7 +215,8 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
       }));
   }
   Widget control(String key,Map<String,num> base){
-    if(key=='Filter'||key=='Texture')return optionChoice(key,base);
+    if(key=='Filter'||key=='Texture')return Padding(
+      padding:const EdgeInsets.symmetric(vertical:4),child:optionChoice(key,base));
     if(key=='Saved looks'||key=='Mixer')return ListTile(contentPadding:EdgeInsets.zero,
       title:Text(tr(key)),trailing:const Icon(Icons.chevron_right),onTap:()=>action(key));
     if(_finishSwitches.contains(key))return toggle(key,base);
