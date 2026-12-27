@@ -567,7 +567,8 @@ class _CameraComparisonState extends State<_CameraComparison>{
 
 class CropSheet extends StatefulWidget{
   final Uint8List image;
-  const CropSheet(this.image,{super.key});
+  final bool lightweight;
+  const CropSheet(this.image,{super.key,this.lightweight=false});
   @override State<CropSheet> createState()=>_CropSheetState();
 }
 class _CropSheetState extends State<CropSheet>{
@@ -589,8 +590,14 @@ class _CropSheetState extends State<CropSheet>{
   }
   @override Widget build(BuildContext context)=>PopScope(canPop:!busy,child:Scaffold(
     appBar:AppBar(title:Text(tr('Test sheet'))),body:SafeArea(child:Padding(
-      padding:const EdgeInsets.all(_inset),child:Column(children:[
-        Text(tr('Drag to compare the same crop across six rendering settings.')),
+      padding:const EdgeInsets.all(_inset),child:LayoutBuilder(builder:(context,viewport)=>Column(children:[
+        // Long translations and accessibility text must not consume the
+        // crop. Let the instruction scroll on particularly short screens.
+        ConstrainedBox(constraints:BoxConstraints(maxHeight:viewport.maxHeight*.30),
+          child:SingleChildScrollView(primary:false,child:Text(
+            tr('Drag to compare the same crop across six rendering settings.'),
+            textAlign:TextAlign.center))),
+        const SizedBox(height:8),
         Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
           final scale=box.maxWidth/1200;
           void move(Offset p){
@@ -600,15 +607,87 @@ class _CropSheetState extends State<CropSheet>{
             });
           }
           return GestureDetector(onPanUpdate:busy?null:(d)=>move(d.localPosition),onTapUp:busy?null:(d)=>move(d.localPosition),
-            child:Stack(fit:StackFit.expand,children:[
-              Image.memory(widget.image),
-              Positioned(left:x*scale,top:y*scale,width:592*scale,height:480*scale,
-                child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:accent,width:3),
-                  boxShadow:const [BoxShadow(color:Colors.black54,spreadRadius:500,blurStyle:BlurStyle.outer)]))),
-            ]));
+            child:_SheetCropFrame(x:x,y:y,busy:busy,animate:!widget.lightweight,
+              source:Image.memory(widget.image,fit:BoxFit.fill)));
         })))),
-        FilledButton(onPressed:busy?null:buildSheet,child:Text(tr(busy?'Rendering six tiles…':'Build sheet'))),
-      ])))));
+        const SizedBox(height:8),
+        _SheetBuildAction(busy:busy,onPressed:busy?null:buildSheet),
+      ]))))));
+}
+
+// The crop is expressed in the same frame coordinates as the native request.
+// A true cutout shades only the outside rather than a huge blurred shadow.
+class _SheetCropFrame extends StatelessWidget{
+  final double x,y;
+  final bool busy,animate;
+  final Widget source;
+  const _SheetCropFrame({required this.x,required this.y,required this.busy,
+    required this.animate,required this.source});
+  @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
+    final scale=box.maxWidth/1200;
+    final rect=Rect.fromLTWH(x*scale,y*scale,592*scale,480*scale);
+    return ClipRect(child:Stack(fit:StackFit.expand,children:[
+      source,
+      CustomPaint(painter:_SheetCropShade(rect)),
+      Positioned(left:rect.left,top:rect.top,width:rect.width,height:rect.height,
+        child:AnimatedContainer(key:const ValueKey('sheet-crop-chrome'),
+          duration:animate?_motion(context,_Motion.normal):Duration.zero,curve:_Motion.settle,
+          decoration:BoxDecoration(color:busy?accent.withAlpha(32):Colors.transparent,
+            border:Border.all(color:busy?accent:Colors.white70,width:2)),
+          child:CustomPaint(painter:_SheetCropCorners(_accentInk)))),
+    ]));
+  });
+}
+class _SheetCropShade extends CustomPainter{
+  final Rect crop;
+  const _SheetCropShade(this.crop);
+  @override void paint(Canvas canvas,Size size){
+    final mask=Path()..fillType=PathFillType.evenOdd
+      ..addRect(Offset.zero&size)..addRect(crop);
+    canvas.drawPath(mask,Paint()..color=Colors.black54);
+  }
+  @override bool shouldRepaint(_SheetCropShade old)=>old.crop!=crop;
+}
+class _SheetCropCorners extends CustomPainter{
+  final Color colour;
+  const _SheetCropCorners(this.colour);
+  @override void paint(Canvas canvas,Size size){
+    if(size.shortestSide<4)return;
+    final rect=(Offset.zero&size).deflate(1.5);
+    final length=math.min(12.0,rect.shortestSide*.25);
+    final paint=Paint()..color=colour..strokeWidth=3..strokeCap=StrokeCap.round..style=PaintingStyle.stroke;
+    for(final (point,dx,dy) in [(rect.topLeft,1,1),(rect.topRight,-1,1),
+      (rect.bottomLeft,1,-1),(rect.bottomRight,-1,-1)]){
+      canvas.drawPath(Path()..moveTo(point.dx+dx*length,point.dy)..lineTo(point.dx,point.dy)
+        ..lineTo(point.dx,point.dy+dy*length),paint);
+    }
+  }
+  @override bool shouldRepaint(_SheetCropCorners old)=>old.colour!=colour;
+}
+
+// Both labels use the same full-width action footprint, even if the
+// localized rendering label wraps at large text sizes.
+class _SheetBuildAction extends StatelessWidget{
+  final bool busy;
+  final VoidCallback? onPressed;
+  const _SheetBuildAction({required this.busy,required this.onPressed});
+  @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
+    final style=Theme.of(context).filledButtonTheme.style?.textStyle?.resolve({})??
+      Theme.of(context).textTheme.labelLarge??DefaultTextStyle.of(context).style;
+    double height(String label){
+      final p=TextPainter(text:TextSpan(text:tr(label),style:style),
+        textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context))
+        ..layout(maxWidth:math.max(1,box.maxWidth-32));
+      final result=p.height.ceilToDouble();p.dispose();return result;
+    }
+    // Like Material's scaled button padding, let the label use the
+    // available height at large text while keeping the 52 dp touch target.
+    final vertical=12*(2-MediaQuery.textScalerOf(context).scale(16)/16).clamp(0.0,1.0);
+    final extent=math.max(52.0,math.max(height('Build sheet'),height('Rendering six tiles…'))+2*vertical);
+    return SizedBox(width:double.infinity,height:extent,child:FilledButton(
+      style:FilledButton.styleFrom(padding:EdgeInsets.symmetric(horizontal:16,vertical:vertical)),
+      onPressed:onPressed,child:Text(tr(busy?'Rendering six tiles…':'Build sheet'),textAlign:TextAlign.center)));
+  });
 }
 
 
