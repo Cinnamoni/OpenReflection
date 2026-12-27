@@ -152,7 +152,7 @@ class _HelpStepRow extends StatelessWidget{
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
   'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
-  'auto':[0,1,4,5,6,7], 'profiles':[0,1,2], 'colours':[0,1], 'dither':[0,1,2,4],
+  'auto':[0,1,4,5,6,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,4], 'saved':[0,0,1,5],
   'looks':[0,0,1], 'collage':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2],
