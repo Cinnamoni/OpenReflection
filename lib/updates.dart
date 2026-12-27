@@ -112,7 +112,7 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
               const SizedBox(height:12),
               Text('OpenReflection ${data['version']} · ${megabytes(size)}'),
               if(data['phase']=='downloading')...[
-                const SizedBox(height:_gap),LinearProgressIndicator(value:progress),
+                const SizedBox(height:_gap),_UpdateDownloadProgress(value:progress),
                 const SizedBox(height:_gap),
                 Text('${megabytes(received)} / ${megabytes(size)}'),
               ],
@@ -134,7 +134,8 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
         ]),
         if(!unavailable&&!checkFailed&&data['version']!=null)_SettingsGroup('Release notes',[
           Padding(padding:const EdgeInsets.all(_inset),
-            child:SelectableText((data['notes'] as String?)?.isNotEmpty==true?data['notes'] as String:tr('No release notes provided'))),
+            child:SizedBox(width:double.infinity,child:SelectableText(
+              (data['notes'] as String?)?.isNotEmpty==true?data['notes'] as String:tr('No release notes provided')))),
         ]),
         _SettingsGroup('Read-only GitHub access',[
           ListTile(leading:const Icon(Icons.lock_outline),title:Text(tr(data['authenticated']==true?'Private release access token saved':'Set up private release access')),
@@ -147,6 +148,46 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
   }
 }
 
+
+
+/// Ease only between confirmed download reports. The byte count and the
+/// accessible percentage still reflect the latest native status immediately.
+/// A restarted download or reduced-motion setting snaps to the real value.
+class _UpdateDownloadProgress extends StatefulWidget{
+  final double? value;
+  const _UpdateDownloadProgress({required this.value});
+  @override State<_UpdateDownloadProgress> createState()=>_UpdateDownloadProgressState();
+}
+class _UpdateDownloadProgressState extends State<_UpdateDownloadProgress>
+    with SingleTickerProviderStateMixin{
+  late final AnimationController animation=AnimationController(vsync:this,value:widget.value??0);
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    if(!_motionEnabled(context)){
+      animation.stop();
+      animation.value=widget.value??0;
+    }
+  }
+  @override void didUpdateWidget(covariant _UpdateDownloadProgress old){
+    super.didUpdateWidget(old);
+    final next=widget.value;
+    if(next==old.value)return;
+    if(next==null||old.value==null||next<old.value!||!_motionEnabled(context)){
+      animation.stop();
+      animation.value=next??0;
+    }else{
+      animation.animateTo(next,duration:_motion(context,_Motion.normal),curve:_Motion.settle);
+    }
+  }
+  @override void dispose(){animation.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final value=widget.value;
+    if(value==null)return const LinearProgressIndicator();
+    final percent=MaterialLocalizations.of(context).formatDecimal((value*100).round());
+    return AnimatedBuilder(animation:animation,builder:(_,__)=>LinearProgressIndicator(
+      value:animation.value,semanticsValue:'$percent%'));
+  }
+}
 
 class _UpdateCredentialDialog extends StatefulWidget{
   const _UpdateCredentialDialog();
