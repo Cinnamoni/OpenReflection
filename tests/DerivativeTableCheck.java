@@ -74,9 +74,11 @@ final class DerivativeTableCheck {
    assert before.derivativeBase.equals(resolved)&&before.derivativeParent==bank.base;
    assert bank.matches(samples,imported,choice);
    assert !bank.matches(samples,imported,choice.equals("Ideal")?"Skipper":"Ideal");
-   if(!resolved.equals("Ideal"))verify(bank,bank.base);
+   if(!bank.base.spectraCoordinates())verify(bank,bank.base);
    else{
-    assert bank.base==Skipper.ideal();
+    if(resolved.equals("Ideal"))assert bank.base==Skipper.ideal();
+    if(resolved.equals("Skipper Refined"))assert bank.base==Skipper.refined();
+    if(resolved.equals("Imported"))assert bank.base==imported;
     for(int id:DERIVATIVES){
      PanelBank snapshot=bank.bank(id,false);
      Panel derivative=snapshot.panels[id];

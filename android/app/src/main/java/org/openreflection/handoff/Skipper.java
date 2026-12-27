@@ -16,7 +16,7 @@ final class Skipper {
         static final Panel TABLE=load("ideal.bin",CameraLut.INTERPOLATE|CameraLut.EXACT);
     }
     private static final class RefinedHolder {
-        static final Panel TABLE=load("refined.bin",CameraLut.FLAGS);
+        static final Panel TABLE=load("refined.bin",CameraLut.INTERPOLATE|CameraLut.EXACT);
     }
     static Panel ideal(){return IdealHolder.TABLE;}
     static Panel refined(){return RefinedHolder.TABLE;}

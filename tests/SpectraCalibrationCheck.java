@@ -19,8 +19,8 @@ final class SpectraCalibrationCheck {
             Panel table=panels[slot];
             assert panels[24]==Skipper.table();
             assert SpectraLooks.label(slot,panels).equals(id==41?"Ideal":"Skipper Refined");
-            assert table.spectraCoordinates()==(id==41);
-            assert table.hasCameraInkCoordinates()==(id==42);
+            assert table.spectraCoordinates();
+            assert !table.hasCameraInkCoordinates();
             for(int endpoint:new int[]{0,1}){
                 int[] patch=new int[src.length];
                 Arrays.fill(patch,Photo.palette[endpoint]);
@@ -48,15 +48,16 @@ final class SpectraCalibrationCheck {
         Panel ideal=Skipper.ideal();
         for(int c:new int[]{0xff000000,0xff4488ee,0xffffffff})
             assert ideal.brightness(15).mapped(c)==ideal.mapped(ideal.brightness(15).compensate(c));
-        for(boolean pc:new boolean[]{false,true}){
+        for(int id:new int[]{41,42})for(boolean pc:new boolean[]{false,true}){
             Look look=new Look();
             look.pc=pc;
             look.profile=pc?Profile.STANDARD:Profile.MANGA;
             look.mode=Look.OFFICIAL;
             look.auto=false;
             look.block=4;
-            Panel[] panels=bank.bank(25,false).panels;
-            look.selectTable(25);
+            int slot=SpectraLooks.slot(id);
+            Panel[] panels=bank.bank(slot,false).panels;
+            look.selectTable(slot);
             byte[] output=look.renderColor(src.clone(),panels,Studio.PAPER);
             look.selectTable(-1);
             assert Arrays.equals(output,look.renderColor(src.clone(),panels,Studio.PAPER));
