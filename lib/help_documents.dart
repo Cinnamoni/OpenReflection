@@ -81,11 +81,13 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Balanced"),Icons.balance,"art"),
         _HelpPanel(_HelpText("Illustration"),Icons.palette_outlined,"bright"),
         _HelpPanel(_HelpText("Portrait / landscape"),Icons.landscape_outlined,"soft"),
+        _HelpPanel(_HelpText("Skipper Refined"),Icons.auto_awesome_outlined,"refined-profile"),
       ],[
         _HelpStep(_HelpText("Choose a profile"),_HelpText("Open Profile in Quick Edit or Looks in Pro Edit. A profile combines existing settings for a type of image. Skipper Balanced is a good general starting point; try Skipper Illustration for drawn art, Portrait for people or Landscape for scenery.")),
         _HelpStep(_HelpText("Explore the picker"),_HelpText("Tap the profile choice or its options button. The options panel contains Profile, Color table and Dithering tabs, with common adjustments. Browse the full catalogue using search or categories; hold thumbnails for descriptions.")),
         _HelpStep(_HelpText("Try difficult scenes"),_HelpText("Skipper Balanced automatically adapts to cool night scenes, dark cyan and magenta, soft spotlights, warm lamplight and muted sage-green portraits. Skipper Textured helps with broad flat colours; Neon and Pastel Balanced help with difficult hues. No profile adds physical inks.")),
         _HelpStep(_HelpText("Set the default"),_HelpText("New photos start with Skipper Balanced unless you choose another Default profile in Settings › Editor & rendering. Tools › Reset restores the complete Skipper Balanced recipe and initial framing. Saved projects keep their own settings; Undo or History can recover an earlier edit.")),
+        _HelpStep(_HelpText("Skipper Refined"),_HelpText("Choose the Skipper Refined profile in Profile or Looks and keep its default settings for the fine-grain six-ink finish. Selecting Skipper Refined only as Color table or Derivative base is not the same recipe. Compare on your own frame.")),
       ],_HelpText("Start with Balanced and change one ingredient at a time before comparing. The visual examples illustrate style, not panel measurements."),warning:false),
     _HelpGuide("colours",_HelpText("Colour tables explained"),
       _HelpText("Understand the six inks and how colour mapping affects pictures."),Icons.palette_outlined,[
