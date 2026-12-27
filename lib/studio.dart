@@ -5,9 +5,10 @@ void notice(BuildContext context,Object text){
     ..clearSnackBars()..showSnackBar(SnackBar(content:Text(text.toString())));
 }
 
-Future<T?> openPage<T>(BuildContext context,Widget child,{bool waitForExit=false})async{
+Future<T?> openPage<T>(BuildContext context,Widget child,{bool waitForExit=false,bool conserveMotion=false})async{
   final route=PageRouteBuilder<T>(
-    transitionDuration:_motion(context,_Motion.emphasis),reverseTransitionDuration:_motion(context,_Motion.fast),
+    transitionDuration:conserveMotion?Duration.zero:_motion(context,_Motion.emphasis),
+    reverseTransitionDuration:conserveMotion?Duration.zero:_motion(context,_Motion.fast),
     pageBuilder:(_,a,b)=>child,transitionsBuilder:(_,a,b,page)=>FadeTransition(
       opacity:a.drive(CurveTween(curve:Curves.easeOut)),child:SlideTransition(position:Tween<Offset>(begin:const Offset(0,.025),end:Offset.zero)
         .animate(a.drive(CurveTween(curve:_Motion.settle))),child:page)));
