@@ -389,7 +389,8 @@ class _WorkspaceState extends State<Workspace>{
     await openPage<void>(context,_CalibrationWizard(
       hardware:settings['hardware'] as String? ?? '',
       saved:settings['calibrationDraft'] as String? ?? '',
-      banks:(settings['banks'] as List? ?? []).cast<String>()));
+      banks:(settings['banks'] as List? ?? []).cast<String>(),
+      lightweight:settings['constrained']==true||settings['renderBudget']=='Power saving'));
     if(mounted)await load();
   });
 
