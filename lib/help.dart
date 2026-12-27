@@ -404,13 +404,19 @@ class _HelpArt extends CustomPainter{
     }
     c.drawRRect(rounded(r,3),line(colors.outlineVariant,1));
   }
-  void gallery(Canvas c,Rect r,{bool collage=false}){
+  void gallery(Canvas c,Rect r,{bool collage=false,int selected=-1}){
     plate(c,r);
     final area=r.deflate(5);
     final columns=collage?2:3,rows=collage?2:2;
     final gap=3.0,w=(area.width-gap*(columns-1))/columns,h=(area.height-gap*(rows-1))/rows;
     for(int y=0;y<rows;y++)for(int x=0;x<columns;x++){
-      art(c,Rect.fromLTWH(area.left+x*(w+gap),area.top+y*(h+gap),w,h),variant:(x+y*columns)%4);
+      final tile=Rect.fromLTWH(area.left+x*(w+gap),area.top+y*(h+gap),w,h);
+      final i=x+y*columns;
+      art(c,tile,variant:i%4);
+      if(i==selected){
+        c.drawRRect(rounded(tile,2),line(Colors.black54,2.4));
+        c.drawRRect(rounded(tile,2),line(accent,1.4));
+      }
     }
   }
   void dots(Canvas c,Rect r){
@@ -1001,6 +1007,8 @@ class _HelpArt extends CustomPainter{
         break;
       case 'gallery':case 'collage':
         gallery(c,bounds,collage:kind=='collage');break;
+      case 'collage-photo':
+        gallery(c,bounds,collage:true,selected:1);break;
       case 'solid':case 'ordered':case 'diffused':dots(c,bounds);break;
       case 'precision-number':
         // A slider's number opens a whole-number keypad. Draw the number
