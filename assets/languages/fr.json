@@ -1521,6 +1521,10 @@
     "Strong colours": "Couleurs intenses",
     "Starting point": "Point de départ",
     "Dirty shadows": "Ombres troubles",
-    "Hold to compare": "Maintenir pour comparer"
+    "Hold to compare": "Maintenir pour comparer",
+    "Skipper Refined": "Skipper Refined",
+    "Experimental spectral profile. Fine-grain six-ink mixtures at its default settings.": "Profil spectral expérimental. Mélanges à grain fin de six encres avec ses réglages par défaut.",
+    "Experimental spectral colour table for hue and brightness. Choose the Skipper Refined profile for its dedicated finish.": "Table de couleurs spectrale expérimentale pour la teinte et la luminosité. Choisissez le profil Skipper Refined pour sa finition dédiée.",
+    "Choose the Skipper Refined profile in Profile or Looks and keep its default settings for the fine-grain six-ink finish. Selecting Skipper Refined only as Color table or Derivative base is not the same recipe. Compare on your own frame.": "Choisissez le profil Skipper Refined dans Profil ou Rendus et gardez ses réglages par défaut pour la finition à grain fin à six encres. Choisir Skipper Refined uniquement comme Table de couleurs ou Base dérivée ne donne pas la même recette. Comparez sur votre cadre."
   }
 }
