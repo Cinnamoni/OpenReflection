@@ -407,6 +407,15 @@ void main(){
     })),isTrue);
     expect(scored.where((m)=>m['autoMetrics']==true).every((m)=>m['autoScene']=='illustration'),isTrue);
     expect(finalPass.length,inInclusiveRange(5,12));
+    // The native proof bytes arrive before Flutter's real PNG decoder.
+    // The five existing Zoom assertions apply to painted proof thumbnails.
+    final rankedPhotos=find.descendant(of:find.byKey(const ValueKey('auto-result-strip')),
+      matching:find.byType(Image));
+    expect(rankedPhotos,findsNWidgets(5));
+    for(final element in rankedPhotos.evaluate()){
+      await tester.runAsync(()=>precacheImage((element.widget as Image).image,element));
+    }
+    await tester.pumpAndSettle();
     expect(find.byTooltip('Zoom preview'),findsNWidgets(5));
     for(final label in ['Error diffusion','Ordered','Smoothest','Most vivid']){
       expect(find.text(label),findsWidgets);
