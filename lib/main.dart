@@ -1701,7 +1701,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               position:Tween(begin:Offset(historyMotion*.035,0),end:Offset.zero).animate(a),child:child)),
             layoutBuilder:(active,old)=>Stack(fit:StackFit.expand,children:[...old,if(active!=null)active]),
             child:texture!=null?Texture(key:ValueKey(texture),textureId:texture!,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium)
-              :Image.memory(proof!,key:ObjectKey(proof),fit:BoxFit.fill,gaplessPlayback:true,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium))),
+              // Keep the byte-backed Image state across successive drafts and
+              // final replies. Its gapless playback can retain the actual
+              // painted proof until the new PNG decodes, without fading to
+              // an empty frame. The enclosing project key still resets it
+              // for a different photo.
+              :Image.memory(proof!,key:const ValueKey('editor-byte-proof'),fit:BoxFit.fill,gaplessPlayback:true,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium))),
           if(editing&&!autoLocked&&reference!=null)
             ClipRect(child:Align(alignment:Alignment.centerLeft,child:SizedBox(
               width:box.maxWidth,height:box.maxHeight,child:ClipPath(clipper:_Split(split),
