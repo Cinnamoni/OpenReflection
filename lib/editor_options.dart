@@ -180,20 +180,44 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
       'Texture mix','Saturation','Contrast'].contains(key);
     String format(int v)=>key=='Edges'&&v==-1?tr('Auto'):'$v${percent?'%':''}';
     void reset()=>change({key:initial});
+    final boundaryLabels=[format(range.first),format(range[1])];
+    final actions=[
+      Tooltip(message:'$label · ${tr('Enter value')}',child:GestureDetector(onDoubleTap:reset,
+        child:TextButton(onPressed:()async{
+          finishDrag();await editor.exactValue(key,defaultValue:initial);refresh();
+        },style:TextButton.styleFrom(backgroundColor:_interactive,foregroundColor:_accentInk,
+          shape:const StadiumBorder()),child:_EditorValueLabel(format(value),boundaryLabels)))),
+      IconButton(tooltip:'$label · ${tr('Reset')}',onPressed:value==initial?null:reset,
+        icon:const Icon(Icons.restart_alt_outlined)),
+      IconButton(tooltip:'$label · ${tr('Help')}',onPressed:()=>editor.helpFor(key),
+        icon:const Icon(Icons.info_outline)),
+    ];
     return Padding(key:ValueKey('option-control-$key'),padding:const EdgeInsets.symmetric(vertical:2),child:Column(children:[
-      Row(children:[
-        Expanded(child:Row(children:[changed(key,base),Flexible(child:Text(label,
-          style:Theme.of(context).textTheme.titleSmall))])),
-        Tooltip(message:'$label · ${tr('Enter value')}',child:GestureDetector(onDoubleTap:reset,
-          child:TextButton(onPressed:()async{
-            finishDrag();await editor.exactValue(key,defaultValue:initial);refresh();
-          },style:TextButton.styleFrom(backgroundColor:_interactive,foregroundColor:_accentInk,
-            shape:const StadiumBorder()),child:_EditorValueLabel(format(value),[format(range.first),format(range[1])])))),
-        IconButton(tooltip:'$label · ${tr('Reset')}',onPressed:value==initial?null:reset,
-          icon:const Icon(Icons.restart_alt_outlined)),
-        IconButton(tooltip:'$label · ${tr('Help')}',onPressed:()=>editor.helpFor(key),
-          icon:const Icon(Icons.info_outline)),
-      ]),
+      LayoutBuilder(builder:(ctx,box){
+        final theme=Theme.of(ctx);
+        final titleStyle=theme.textTheme.titleSmall??const TextStyle(fontSize:15);
+        final valueStyle=(theme.textTheme.labelLarge??const TextStyle()).merge(
+          theme.textButtonTheme.style?.textStyle?.resolve({}))
+          .copyWith(fontFeatures:const [ui.FontFeature.tabularFigures()]);
+        final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
+        // Reserve the larger endpoint plus generous button padding and the
+        // two unchanged 48dp touch targets before letting a label share a row.
+        // At ordinary scale keep the compact arrangement; at large scale
+        // make room for a whole label instead of squeezing letters beside it.
+        final labelWidth=_editorOneLineWidth(ctx,[label],titleStyle);
+        final actionWidth=2*_target+math.max(_target,_editorOneLineWidth(ctx,boundaryLabels,valueStyle)+32);
+        final stacked=scale>1.35&&labelWidth+14+actionWidth+8>box.maxWidth;
+        final title=Row(children:[
+          SizedBox(width:14,child:changed(key,base)),
+          Expanded(child:Text(label,style:titleStyle)),
+        ]);
+        if(stacked)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          title,const SizedBox(height:4),
+          Align(alignment:AlignmentDirectional.centerEnd,
+            child:Wrap(alignment:WrapAlignment.end,crossAxisAlignment:WrapCrossAlignment.center,children:actions)),
+        ]);
+        return Row(children:[Expanded(child:title),...actions]);
+      }),
       Slider(key:ValueKey('option-slider-$key'),min:range.first.toDouble(),max:range[1].toDouble(),
         divisions:range[1]-range.first,value:value.clamp(range.first,range[1]).toDouble(),
         semanticFormatterCallback:(v)=>'$label ${format(v.round())}',
