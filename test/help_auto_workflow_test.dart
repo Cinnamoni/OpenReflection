@@ -2,6 +2,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/help_fixture.dart';
@@ -53,17 +54,22 @@ void main(){
         pager.controller!.jumpToPage(j+1);await tester.pumpAndSettle();
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
+        final example=find.byKey(ValueKey('help-example-auto-$j'));
+        expect(example,findsOneWidget);
+        final uiLabels=[['Comparing profiles'],['Auto suggestions','Compare any two','Apply'],
+          ['Learn from my choices','Save preferences'],['Hold to compare','Previous edit'],
+          ['Combine','Save as Profile','Apply'],['Rate frame result']][j];
+        for(final label in uiLabels)expect(find.descendant(of:example,matching:find.text(app.tr(label))),findsWidgets);
+        if(j==2)expect(find.descendant(of:example,matching:find.byType(SwitchListTile)),findsOneWidget);
         expect(find.text(app.tr(title)),findsWidgets);
         if(code=='en')expect(find.text(app.tr(body)),findsNothing,reason:'The default tour displays a short caption, not the full paragraph');
         await fixture.readDetails(tester,app.tr(body),title:app.tr(title));
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
-          final painter=tester.widget<CustomPaint>(art).painter!;
+          await tester.ensureVisible(art);await tester.pumpAndSettle();
+          final boundary=tester.renderObject<RenderRepaintBoundary>(art);
           final signature=await tester.runAsync(()async{
-            final recorder=ui.PictureRecorder();
-            painter.paint(Canvas(recorder),const Size(132,166));
-            final picture=recorder.endRecording();
-            final image=await picture.toImage(132,166);
+            final image=await boundary.toImage(pixelRatio:1);
             final data=(await image.toByteData(format:ui.ImageByteFormat.rawRgba))!;
             final colors=<int>{};
             int hash=17;
@@ -76,7 +82,7 @@ void main(){
               final png=(await image.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List();
               await File('$dir/$code-$kind.png').writeAsBytes(png);
             }
-            image.dispose();picture.dispose();
+            image.dispose();
             return hash;
           });
           illustrations.add(signature!);

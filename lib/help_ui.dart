@@ -1,0 +1,610 @@
+// SPDX-License-Identifier: GPL-3.0-only
+part of 'main.dart';
+
+/// Read-only crops of the current native UI. Use the live app theme, controls,
+/// translations, icons and reusable widgets, not screenshots containing
+/// English text or private photos. No preview calls app state or the bridge.
+/// Outside Help these controls are interactive; here they are illustrations.
+class _HelpUiExample extends StatelessWidget {
+  final String guide;
+  final int index;
+  final _HelpPanel panel;
+  const _HelpUiExample(this.guide,this.index,this.panel);
+
+  static bool supports(String guide,int index)=>
+    // These examples explain physical colour or Android's external share
+    // sheet, not an in-app control.
+    !(guide=='first'&&index==1||guide=='colours'&&index==0||
+      guide=='dither'&&index==0);
+
+  static void _noop(){}
+  static bool preservesPainter(String kind)=>const [
+    'compare-original','compare-left-right','compare-top-bottom','ideal-softening',
+  ].contains(kind);
+
+  Widget icon(IconData glyph,{String? tooltip})=>IconButton(
+    tooltip:tooltip==null?null:tr(tooltip),onPressed:_noop,icon:Icon(glyph));
+  Widget button(String label,{IconData? glyph,bool primary=true})=>primary?
+    (glyph==null?FilledButton(onPressed:_noop,child:Text(tr(label),textAlign:TextAlign.center)):
+      FilledButton.icon(onPressed:_noop,icon:Icon(glyph),label:Text(tr(label),textAlign:TextAlign.center))):
+    (glyph==null?OutlinedButton(onPressed:_noop,child:Text(tr(label),textAlign:TextAlign.center)):
+      OutlinedButton.icon(onPressed:_noop,icon:Icon(glyph),label:Text(tr(label),textAlign:TextAlign.center)));
+  Widget action(String label)=>ConstrainedBox(constraints:const BoxConstraints(maxWidth:120),
+    child:TextButton(onPressed:_noop,child:Text(tr(label),textAlign:TextAlign.center)));
+  Widget title(BuildContext ctx,String label)=>Text(tr(label),style:Theme.of(ctx).textTheme.titleLarge);
+  Widget header(BuildContext ctx,String label,{List<Widget> actions=const [],bool back=true})=>
+    Row(children:[
+      if(label=='OpenReflection')icon(Icons.settings_outlined,tooltip:'Settings')
+      else if(back)icon(Icons.arrow_back),
+      Expanded(child:Text(tr(label),style:Theme.of(ctx).appBarTheme.titleTextStyle,
+        maxLines:2,overflow:TextOverflow.ellipsis)),
+      ...actions,
+      if(label=='OpenReflection'&&actions.isEmpty)icon(Icons.language_rounded,tooltip:'Language'),
+    ]);
+  Widget screen(BuildContext ctx,String label,List<Widget> children,{List<Widget> actions=const [],bool back=true})=>
+    Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+      header(ctx,label,actions:actions,back:back),
+      Padding(padding:const EdgeInsets.fromLTRB(10,4,10,10),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:children)),
+    ]);
+  Widget tile(String label,IconData glyph,{String? detail,Widget? trailing,bool selected=false})=>ListTile(
+    contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:1),
+    leading:Icon(glyph,color:_accentInk),title:Text(tr(label)),
+    subtitle:detail==null?null:Text(tr(detail)),trailing:trailing??const Icon(Icons.chevron_right),
+    selected:selected,selectedTileColor:_lilacWash,onTap:_noop);
+  Widget toggle(String label,IconData glyph,{bool value=true,String? detail})=>SwitchListTile(
+    contentPadding:const EdgeInsets.symmetric(horizontal:4),
+    secondary:Icon(glyph,color:_accentInk),title:Text(tr(label)),subtitle:detail==null?null:Text(tr(detail)),
+    value:value,onChanged:(_){});
+  Widget radio(String label,String selected)=>RadioListTile<String>(
+    title:Text(tr(label)),value:label,groupValue:selected,onChanged:(_){},
+    contentPadding:const EdgeInsets.symmetric(horizontal:4));
+  Widget search(String label)=>TextField(readOnly:true,decoration:InputDecoration(
+    prefixIcon:const Icon(Icons.search),hintText:tr(label),isDense:true));
+  Widget choices(List<String> labels,String selected)=>Wrap(spacing:6,runSpacing:4,children:[
+    for(final label in labels)ChoiceChip(label:Text(tr(label)),selected:label==selected,
+      showCheckmark:false,onSelected:(_){})]);
+  Widget photo(BuildContext ctx,String kind,{double height=112,double width=132,bool originalPainter=false})=>
+    Align(alignment:Alignment.center,child:SizedBox(width:width,height:height,
+      child:CustomPaint(key:originalPainter?ValueKey('help-art-$kind'):null,
+        painter:_HelpArt(kind,Theme.of(ctx).colorScheme))));
+  Widget artwork(BuildContext ctx,{String kind='art',double height=112})=>
+    photo(ctx,kind,height:height,width:height*.75);
+  Widget diagnosticPreview(BuildContext ctx,{required bool shadow})=>Align(
+    alignment:Alignment.center,child:SizedBox(height:126,width:96,child:CustomPaint(
+      painter:_HelpArt('art',Theme.of(ctx).colorScheme),
+      foregroundPainter:_HelpDiagnosticSample(shadow),
+    )));
+  Widget thumbnails(BuildContext ctx,{bool favorite=false,bool selection=false})=>Row(children:[
+    for(int i=0;i<3;i++)Expanded(child:Padding(padding:const EdgeInsets.all(3),child:Stack(children:[
+      Container(height:76,decoration:BoxDecoration(color:_interactive,borderRadius:_cardRadius,
+        border:Border.all(color:selection&&i<2?_accentInk:_hairline,width:selection&&i<2?2:1)),
+        child:ClipRRect(borderRadius:_cardRadius,child:CustomPaint(
+          painter:_HelpArt(['art','soft','bright'][i],Theme.of(ctx).colorScheme),child:const SizedBox.expand()))),
+      if((favorite||selection)&&i<2)PositionedDirectional(top:3,end:3,child:Container(
+        padding:const EdgeInsets.all(3),decoration:BoxDecoration(color:surface,shape:BoxShape.circle),
+        child:Icon(selection?Icons.check_circle:Icons.favorite,color:_accentInk,size:17))),
+    ]))),
+  ]);
+  Widget libraryTabs(int selected)=>_HomeLibraryTabs(selected:selected,enabled:true,animate:false,onSelected:(_){});
+  Widget librarySearch()=>Row(children:[
+    Expanded(child:search('Search photos and albums')),
+    icon(Icons.tune,tooltip:'Sort and filter'),
+  ]);
+  Widget shelf(BuildContext ctx,int selected,{bool favorite=false})=>Column(
+    crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Row(children:[Expanded(child:title(ctx,'Library')),const Icon(Icons.chevron_right),
+        action(selected==0?'Manage':'View all')]),
+      libraryTabs(selected),const SizedBox(height:6),thumbnails(ctx,favorite:favorite),
+      if(selected==0)TextButton.icon(onPressed:_noop,icon:const Icon(Icons.play_circle_outline),
+        label:Text(tr('Continue editing'))),
+    ]);
+  Widget homeCreate(BuildContext ctx)=>Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    title(ctx,'Create'),const SizedBox(height:8),
+    for(final (label,detail,glyph,primary) in [
+      ('Choose photo','Single photo',Icons.add_photo_alternate_outlined,true),
+      ('Create collage','2–12 photos',Icons.dashboard_outlined,false),
+    ])Padding(padding:const EdgeInsets.only(bottom:6),child:Material(
+      color:primary&&!highContrast&&!_oled?_lilacWash:surface,
+      shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:primary?_accentInk:_hairline)),
+      child:ListTile(leading:Container(width:34,height:34,decoration:BoxDecoration(
+        color:primary?_accentInk:_interactive,borderRadius:BorderRadius.circular(11)),
+        child:Icon(glyph,color:primary?_onAccent:_accentInk,size:22)),
+        title:Text(tr(label),style:Theme.of(ctx).textTheme.titleSmall),
+        subtitle:Text(tr(detail)),onTap:_noop))),
+  ]);
+  Widget editorBar()=>Row(children:[
+    icon(Icons.home_outlined,tooltip:'Home'),icon(Icons.undo_outlined,tooltip:'Undo'),
+    Expanded(child:TextButton(onPressed:_noop,style:TextButton.styleFrom(padding:EdgeInsets.zero),
+      child:FittedBox(fit:BoxFit.scaleDown,child:Row(mainAxisSize:MainAxisSize.min,children:[
+        const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5),Text(tr('Auto')),
+      ])))),
+    icon(Icons.tune_rounded,tooltip:'Tools'),
+    Flexible(child:TextButton(onPressed:_noop,style:TextButton.styleFrom(backgroundColor:_lilacWash,
+      padding:const EdgeInsets.symmetric(horizontal:6),foregroundColor:_accentInk,shape:const StadiumBorder()),
+      child:FittedBox(fit:BoxFit.scaleDown,child:Text(tr('Done'))))),
+  ]);
+  Widget rail(String selected,{bool pro=false})=>Row(children:[
+    for(final section in _sections)Expanded(child:Container(
+      padding:const EdgeInsets.symmetric(vertical:6,horizontal:1),
+      decoration:BoxDecoration(color:selected==section?_lilacWash:Colors.transparent,borderRadius:_panelRadius),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Icon(categories[section],size:21,color:selected==section?_accentInk:_primaryText),
+        const SizedBox(height:4),
+        Text(tr(!pro&&section=='Looks'?'Profile':!pro&&section=='Dither'?'Dithering':section),
+          textAlign:TextAlign.center,style:TextStyle(fontSize:11,height:1.1,fontWeight:FontWeight.w600,
+            color:selected==section?_accentInk:_primaryText)),
+      ]))),
+  ]);
+  Widget editor(BuildContext ctx,String section,List<Widget> controls,{String kind='art',bool pro=false})=>
+    Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      editorBar(),artwork(ctx,kind:kind,height:96),const SizedBox(height:6),
+      Padding(padding:const EdgeInsets.symmetric(horizontal:10),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:controls)),
+      const Divider(height:10),rail(section,pro:pro),
+    ]);
+  Widget frameControls(String selected,{bool smart=false})=>Row(children:[
+    for(final label in ['Fit','Fill'])Flexible(child:ChoiceChip(
+      padding:EdgeInsets.zero,labelPadding:const EdgeInsets.symmetric(horizontal:6),
+      label:FittedBox(fit:BoxFit.scaleDown,child:Text(tr(label))),showCheckmark:false,
+      selected:label==selected,onSelected:(_){})),
+    for(final (glyph,label) in [(Icons.center_focus_strong,'Smart framing'),(Icons.rotate_right_outlined,'Rotate'),
+      (Icons.grid_3x3,'Composition grid'),(Icons.flip_outlined,'Mirror')])
+      Expanded(child:IconButton(tooltip:tr(label),padding:EdgeInsets.zero,
+        style:IconButton.styleFrom(backgroundColor:smart&&label=='Smart framing'?_lilacWash:null),
+        icon:Icon(glyph),onPressed:_noop)),
+  ]);
+  Widget options(BuildContext ctx,String active,List<Widget> items)=>Column(
+    crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Row(children:[Expanded(child:Text(tr(active)+' · '+tr('Options'),
+        style:Theme.of(ctx).textTheme.titleLarge)),icon(Icons.slideshow_outlined,tooltip:'Try options live')]),
+      Row(children:[for(final name in ['Profile','Color table','Dithering'])
+        Expanded(child:Padding(padding:const EdgeInsets.symmetric(horizontal:2),child:TextButton(
+          style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:8),
+            minimumSize:const Size(0,48),shape:RoundedRectangleBorder(borderRadius:_cardRadius),
+            backgroundColor:active==name?_lilacWash:Colors.transparent,
+            foregroundColor:active==name?_accentInk:_primaryText),
+          onPressed:_noop,child:Text(tr(name),textAlign:TextAlign.center)))),
+      ]),
+      const Divider(height:12),...items,
+      Row(children:[Expanded(child:button('Reset adjustments',primary:false)),const SizedBox(width:8),
+        Expanded(child:button('Done'))]),
+    ]);
+  Widget slider(String label,double v,{double min=0,double max=100,String suffix='%'})=>Column(children:[
+    Row(children:[Expanded(child:Text(tr(label))),
+      TextButton(onPressed:_noop,style:TextButton.styleFrom(backgroundColor:_interactive,
+        foregroundColor:_accentInk,shape:const StadiumBorder()),child:Text('${v.round()}$suffix')),
+      icon(Icons.restart_alt_outlined,tooltip:'Reset'),icon(Icons.info_outline,tooltip:'Help'),
+    ]),
+    Slider(min:min,max:max,value:v,onChanged:(_){}),
+  ]);
+  Widget bottomSheet(BuildContext ctx,String label,List<Widget> items)=>Column(
+    crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Center(child:Container(width:32,height:4,margin:const EdgeInsets.symmetric(vertical:8),
+        decoration:BoxDecoration(color:_hairline,borderRadius:BorderRadius.circular(8)))),
+      if(label.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:title(ctx,label)),
+      ...items,
+    ]);
+  Widget transferProgress(BuildContext ctx,{bool nfc=false,bool retry=false,bool complete=false,bool keep=false})=>
+    screen(ctx,'Send photo',[
+      artwork(ctx,height:88),
+      if(nfc)...[
+        Row(children:[photo(ctx,'tap',width:86,height:70),
+          Expanded(child:Text(tr('Tap your frame'),style:Theme.of(ctx).textTheme.titleMedium))]),
+        Text(tr('Waiting for NFC'),style:Theme.of(ctx).textTheme.bodySmall?.copyWith(color:_accentInk)),
+      ]else if(retry)...[
+        Text(tr('Check Bluetooth and NFC, then send again with a fresh tap.')),
+      ]else if(complete)...[
+        Row(children:[Icon(Icons.check_circle_outline,color:_transferSuccess,size:32),
+          const SizedBox(width:8),Expanded(child:title(ctx,'Photo sent'))]),
+        Text(tr('Your frame is refreshing.')),
+        if(keep)Row(children:[
+          for(final (label,glyph) in [('Add to Favorites',Icons.favorite_border),('Save as Profile',Icons.bookmark_add_outlined)])
+            Expanded(child:Padding(padding:const EdgeInsets.all(3),child:OutlinedButton(
+              style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:6),
+                shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
+              onPressed:_noop,child:Column(mainAxisSize:MainAxisSize.min,children:[
+                Icon(glyph,size:18),Text(tr(label),textAlign:TextAlign.center)])))),
+        ]),
+      ]else...[
+        Text(tr('Sending photo'),style:Theme.of(ctx).textTheme.titleMedium),
+        Text('64%',style:Theme.of(ctx).textTheme.headlineSmall),
+        OperationProgressBar(progress:const AlwaysStoppedAnimation<double>(.64),color:_accentInk,track:_hairline),
+      ],
+      const SizedBox(height:8),
+      button(nfc||!complete&&!retry?'Stop transfer':retry?'Retry':'Done',
+        glyph:nfc||!complete&&!retry?Icons.close_rounded:retry?Icons.refresh_rounded:Icons.check_rounded,
+        primary:complete||retry),
+    ]);
+  Widget autoSuggestions(BuildContext ctx,{bool inspect=false,bool refine=false})=>screen(ctx,'Auto suggestions',[
+    if(!refine)button('Compare any two',glyph:Icons.compare_outlined,primary:false),
+    artwork(ctx,height:96),
+    if(inspect)Wrap(spacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
+      action('Previous edit'),Chip(label:Text(tr('Hold to compare'))),
+      icon(Icons.center_focus_strong,tooltip:'Inspect changes'),icon(Icons.fit_screen,tooltip:'Reset zoom')]),
+    thumbnails(ctx,selection:!inspect),
+    if(!inspect)Text(tr('Recommended'),textAlign:TextAlign.center),
+    if(refine)Wrap(spacing:4,children:[action('Combine'),action('Save as Profile'),action('Refresh scores')]),
+    Row(children:[Expanded(child:TextButton(onPressed:_noop,child:Text(tr('Refine')+' ▾'))),
+      Expanded(child:button('Apply'))]),
+  ],actions:[icon(Icons.close_outlined,tooltip:'Close')],back:false);
+
+  Widget settings(BuildContext ctx,String page,String group,List<Widget> rows)=>
+    screen(ctx,page,[_SettingsGroup(group,rows)]);
+  // Catalogue rows use its actual searchable list presentation.
+  Widget paletteRows(BuildContext ctx,List<String> names,String active)=>screen(ctx,
+    active=='Color table'?'Color calibration':active,[
+      search('Search options'),choices(['All','Favourites','Recent'],'All'),
+      for(int i=0;i<names.length;i++)ListTile(
+        contentPadding:const EdgeInsets.symmetric(horizontal:4),
+        leading:SizedBox(width:34,height:44,child:CustomPaint(
+          painter:_HelpArt(['art','bright','soft'][i%3],Theme.of(ctx).colorScheme))),
+        title:Text(tr(names[i])),selected:i==0,selectedTileColor:_lilacWash,
+        trailing:icon(Icons.favorite_border,tooltip:'Favourites'),onTap:_noop),
+    ],actions:[icon(Icons.close,tooltip:'Close')]);
+  Widget compare(BuildContext ctx,String kind,bool horizontal)=>screen(ctx,'Compare',[
+    photo(ctx,kind,height:154,width:116,originalPainter:true),
+    Row(children:[Expanded(child:button('Use A',primary:false)),const SizedBox(width:6),Expanded(child:button('Use B',primary:false))])
+  ],actions:[icon(horizontal?Icons.vertical_split:Icons.horizontal_split,tooltip:horizontal?'A | B':'A ↕ B'),
+    icon(Icons.zoom_out_map,tooltip:'Reset zoom')]);
+
+  Widget content(BuildContext ctx){
+    switch((guide,index)){
+      case ('first',0):
+      case ('home',0):
+        return screen(ctx,'OpenReflection',[homeCreate(ctx)],actions:[icon(Icons.language_rounded,tooltip:'Language')],back:false);
+      case ('first',2):
+        return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const Icon(Icons.expand_more))]);
+      case ('first',3):
+        return screen(ctx,'Send photo',[artwork(ctx),button(_sendToFrame('skipper'),glyph:Icons.nfc_outlined)]);
+      case ('home',1):
+      case ('projects',0):
+        return screen(ctx,'OpenReflection',[shelf(ctx,0)],back:false);
+      case ('home',2):
+        return screen(ctx,'OpenReflection',[shelf(ctx,1,favorite:true)],back:false);
+      case ('frame',0):
+      case ('frame',1):
+      case ('frame',2):
+        return editor(ctx,'Frame',[frameControls(index==0?'Fit':'Fill',smart:index==2)],
+          kind:index==0?'fit':'fill');
+      case ('transfer',0):
+      case ('troubleshoot',0):
+        return transferProgress(ctx,nfc:true);
+      case ('transfer',1):
+        return transferProgress(ctx);
+      case ('transfer',2):
+        return transferProgress(ctx,complete:true);
+      case ('transfer',3):
+        return screen(ctx,'Send photo',[artwork(ctx),button('Share image',glyph:Icons.share_outlined)],
+          actions:[icon(Icons.share_outlined,tooltip:'Share image')]);
+      case ('transfer',4):
+        return transferProgress(ctx,complete:true,keep:true);
+      case ('auto',0):
+        return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          editorBar(),artwork(ctx,height:100),Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+            Row(children:[const Icon(Icons.auto_awesome_outlined,size:19),const SizedBox(width:8),
+              Expanded(child:Text(tr('Comparing profiles'))),const Text('48%'),icon(Icons.close_outlined,tooltip:'Cancel Auto')]),
+            OperationProgressBar(progress:const AlwaysStoppedAnimation<double>(.48),color:_accentInk,track:_hairline),
+          ]))]);
+      case ('auto',1):
+        return autoSuggestions(ctx);
+      case ('auto',2):
+        return bottomSheet(ctx,'Auto preferences',[
+          toggle('Learn from my choices',Icons.tune,detail:'Use my Auto selections on this device to adjust scores by up to 3 points.'),
+          action('Reset learned preferences'),button('Save preferences'),
+        ]);
+      case ('auto',3):
+        return autoSuggestions(ctx,inspect:true);
+      case ('auto',4):
+        return autoSuggestions(ctx,refine:true);
+      case ('auto',5):
+        return screen(ctx,'Library',[libraryTabs(2),thumbnails(ctx),
+          bottomSheet(ctx,'',[tile('Send',Icons.send_outlined),
+            tile('Rate frame result',Icons.rate_review_outlined,selected:true),
+            tile('Edit',Icons.edit_outlined)]),
+        ]);
+      case ('profiles',0):
+        return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const Icon(Icons.expand_more))]);
+      case ('profiles',1):
+        return paletteRows(ctx,['Skipper Balanced','Skipper Illustration','Skipper Textured'],'Profile');
+      case ('profiles',2):
+        return paletteRows(ctx,['Portrait','Landscape','Skipper Night Portrait'],'Profile');
+      case ('colours',1):
+        return paletteRows(ctx,['Skipper Calibrated','My Calibration','Imported LUT'],'Color table');
+      case ('dither',1):
+      case ('dither',2):
+        return options(ctx,'Dithering',[
+          tile(index==1?'Adaptive Screen':'Hybrid Diffusion',Icons.grain_outlined,selected:true),
+          photo(ctx,panel.art,height:58,width:210),
+          if(index==2)slider('Strength',100),
+        ]);
+      case ('dither',3):
+        return options(ctx,'Dithering',[
+          tile('Hybrid Diffusion',Icons.grain_outlined),slider('Ideal softening',20),
+          photo(ctx,'ideal-softening',height:92,width:94,originalPainter:true),
+        ]);
+      case ('adjust',0):
+      case ('adjust',1):
+      case ('adjust',2):
+        return editor(ctx,'Adjust',[slider('Brightness',index==0?-12:index==1?0:12,min:-60,max:60,suffix:'')],
+          kind:panel.art);
+      case ('adjust',3):
+        return SizedBox(height:244,child:AlertDialog(
+          insetPadding:const EdgeInsets.all(8),scrollable:true,title:Text(tr('Brightness')),
+          content:TextFormField(readOnly:true,initialValue:'12',
+            keyboardType:const TextInputType.numberWithOptions(signed:true),
+            decoration:InputDecoration(labelText:'-60 – 60',helperText:tr('Default')+' · 0')),
+          actions:[action('Cancel'),button('Apply')]));
+      case ('compare',0):
+        return Column(children:[editorBar(),photo(ctx,'compare-original',height:144,width:116,originalPainter:true),
+          Row(children:[Expanded(child:button('Hold for original',primary:false)),icon(Icons.compare_outlined)]),
+          rail('Frame')]);
+      case ('compare',1):
+      case ('compare',2):
+        return compare(ctx,panel.art,index==2);
+      case ('compare',3):
+        return ColoredBox(color:Colors.black,child:Stack(children:[
+          Center(child:Padding(padding:const EdgeInsets.symmetric(vertical:24),child:artwork(ctx,height:196))),
+          Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+            IconButton.filled(tooltip:tr('Close'),style:IconButton.styleFrom(backgroundColor:Colors.black87,
+              foregroundColor:Colors.white),onPressed:_noop,icon:const Icon(Icons.close_outlined)),
+            IconButton.filled(tooltip:tr('Reset zoom'),style:IconButton.styleFrom(backgroundColor:Colors.black87,
+              foregroundColor:Colors.white),onPressed:_noop,icon:const Icon(Icons.fit_screen_outlined)),
+          ])),
+        ]));
+      case ('compare',4):
+        return screen(ctx,'History',[
+          tile('Bookmark',Icons.bookmark_outline),tile('Restore',Icons.restart_alt_outlined),
+          tile('Branch into new project',Icons.copy_outlined),
+        ]);
+      case ('pro',0):
+      case ('pro',1):
+        return Column(children:[editorBar(),bottomSheet(ctx,'Tools',[
+          tile(index==0?'Pro Edit':'Quick Edit',Icons.tune_outlined),
+          tile('History',Icons.history_outlined),
+          tile('Auto preferences',Icons.auto_awesome_outlined),
+        ]),rail('Looks',pro:index==1)]);
+      case ('pro',2):
+        return bottomSheet(ctx,'Tools',[tile('Lab',Icons.grid_view_outlined),
+          tile('Simulation',Icons.light_mode_outlined),tile('Report',Icons.analytics_outlined)]);
+      case ('patterns',0):
+      case ('patterns',1):
+      case ('patterns',2):
+        return options(ctx,'Dithering',[
+          tile(['Regional Diffusion','Adaptive Screen','Nearest Ink'][index],Icons.grain_outlined),
+          photo(ctx,panel.art,width:210,height:74),
+          if(index<2)slider('Strength',100),
+        ]);
+      case ('local',0):
+        return screen(ctx,'Mixer',[
+          artwork(ctx,height:82),choices(['Red','Orange','Yellow','Green'],'Red'),
+          slider('Hue',6,min:-60,max:60,suffix:'°'),slider('Saturation',12,min:-100,max:100),
+        ],actions:[action('Apply')]);
+      case ('local',1):
+        return screen(ctx,'Selective',[
+          Align(alignment:Alignment.center,child:SizedBox(width:100,height:133,child:ClipRect(child:CustomPaint(
+            painter:_HelpArt('art',Theme.of(ctx).colorScheme),
+            foregroundPainter:_MaskOverlay(const <String,num>{'@tool':0,'@radius':80,'@count':3,
+              '@x0':390,'@y0':720,'@break0':1,'@x1':600,'@y1':610,'@x2':790,'@y2':715}),
+          )))),
+          Text(tr('Paint on the photo · Soft brush'),textAlign:TextAlign.center),
+          choices(['Brush','Linear','Radial'],'Brush'),slider('brightness',10,min:-100,max:100,suffix:''),
+        ],actions:[icon(Icons.layers_clear,tooltip:'Clear mask'),action('Apply')]);
+      case ('lab',0):
+        return screen(ctx,'Lab',[
+          for(int i=0;i<2;i++)Row(children:[
+            for(int j=0;j<2;j++)Expanded(child:Padding(padding:const EdgeInsets.all(3),
+              child:artwork(ctx,kind:['art','bright','soft','dark'][i*2+j],height:82))),
+          ]),
+          Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
+        ],actions:[icon(Icons.zoom_out_map,tooltip:'Reset zoom'),icon(Icons.grid_on,tooltip:'Test sheet')]);
+      case ('lab',1):
+        return screen(ctx,'Lab',[photo(ctx,'lab-sheet',height:126,width:140),button('Test sheet',glyph:Icons.grid_on)]);
+      case ('lab',2):
+        return screen(ctx,'Shadow inspection',[
+          diagnosticPreview(ctx,shadow:true),
+          Row(children:[Expanded(child:Text(tr('Shadow cutoff'))),const Text('64 / 255')]),
+          Slider(value:64,min:16,max:128,divisions:112,onChanged:(_){}),
+          toggle('Show diagnostic overlay',Icons.layers_outlined),
+          CheckboxListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Mark black/white endpoints')),value:true,onChanged:(_){}),
+          button('Done'),
+        ]);
+      case ('lab',3):
+        return screen(ctx,'Rendering diagnostics',[
+          ExpansionTile(title:Text(tr('Colour accuracy')),initiallyExpanded:true,children:[
+            diagnosticPreview(ctx,shadow:false),
+            Slider(value:.7,onChanged:(_){}),
+            for(int i=0;i<4;i++)Row(children:[
+              Icon(Icons.square,size:14,color:const [Color(0xff23855e),Color(0xffe9c43a),Color(0xffed832e),Color(0xffc42e46)][i]),
+              const SizedBox(width:6),Expanded(child:Text(tr(['Close','Moderate','Large','Very large'][i]))),
+            ]),
+          ]),
+        ]);
+      case ('projects',1):
+        return screen(ctx,'Projects',[
+          Row(children:[Expanded(child:search('Search photos and albums')),icon(Icons.favorite_border,tooltip:'Favourites')]),
+          Row(children:[Expanded(child:Text(tr('Recent')+' ▾')),action('View all')]),
+          thumbnails(ctx),
+        ]);
+      case ('projects',2):
+        return screen(ctx,'Recent projects',[
+          thumbnails(ctx,favorite:true),
+          tile('Rename',Icons.drive_file_rename_outline),tile('Set album',Icons.folder_outlined),
+          tile('Favourite',Icons.favorite_border),tile('Select for deletion',Icons.delete_outline),
+        ]);
+      case ('projects',3):
+        return screen(ctx,'Library',[libraryTabs(0),librarySearch(),thumbnails(ctx)],
+          actions:[icon(Icons.delete_outline,tooltip:'Recently deleted')]);
+      case ('projects',4):
+        return screen(ctx,'Library',[thumbnails(ctx,selection:true),
+          button('Actions'),const Divider(),tile('Compare',Icons.compare_outlined),
+          tile('Export ZIP',Icons.archive_outlined),tile('Set album',Icons.folder_outlined)]);
+      case ('projects',5):
+        return screen(ctx,'Recently deleted',[thumbnails(ctx,selection:true),tile('Restore',Icons.restore),
+          tile('Delete',Icons.delete_outline)],actions:[action('Empty trash')]);
+      case ('saved',0):
+        return screen(ctx,'OpenReflection',[shelf(ctx,0)]);
+      case ('saved',1):
+        return screen(ctx,'Send photo',[artwork(ctx),tile('Save to Favourites',Icons.favorite_border),
+          tile('Export PNG',Icons.download_outlined)],actions:[icon(Icons.more_vert)]);
+      case ('saved',2):
+        return screen(ctx,'Library',[libraryTabs(2),librarySearch(),thumbnails(ctx)]);
+      case ('saved',3):
+        return screen(ctx,'Send photo',[artwork(ctx,height:82),
+          Align(alignment:AlignmentDirectional.centerEnd,child:Material(color:surface,
+            elevation:3,borderRadius:_cardRadius,child:Column(mainAxisSize:MainAxisSize.min,
+              crossAxisAlignment:CrossAxisAlignment.start,children:[
+                for(final label in ['Save to Favourites','Export PNG','Batch export'])
+                  PopupMenuItem<String>(value:label,child:Text(tr(label))),
+              ])))],actions:[icon(Icons.more_vert)]);
+      case ('looks',0):
+      case ('looks',1):
+        return options(ctx,'Profile',[tile('Saved looks',Icons.bookmarks_outlined),
+          tile('Save current look',Icons.add_circle_outline)]);
+      case ('looks',2):
+        return settings(ctx,'Saved looks','Presets',[tile('Import .orlook',Icons.file_open_outlined),
+          tile('Export .orlook',Icons.ios_share)]);
+      case ('collage',0):
+        return screen(ctx,'Collage',[photo(ctx,'collage',height:140,width:120),
+          button('Choose 2–12 photos',glyph:Icons.collections_outlined)]);
+      case ('collage',1):
+      case ('collage',2):
+        return screen(ctx,'Collage',[photo(ctx,'collage',height:105,width:102),
+          Row(children:[for(final glyph in [Icons.view_agenda_outlined,Icons.view_column_outlined,Icons.grid_view_outlined])
+            Expanded(child:Container(margin:const EdgeInsets.all(4),padding:const EdgeInsets.all(7),
+              decoration:BoxDecoration(color:_interactive,borderRadius:_cardRadius),child:Icon(glyph)))]),
+          choices(['Layout','Photo','Spacing','Paper'],index==1?'Layout':'Photo'),
+          button('Open in editor',glyph:Icons.arrow_forward)],
+          actions:[icon(Icons.add_photo_alternate_outlined,tooltip:'Add photos')]);
+      case ('reading',0):
+        return settings(ctx,'Reading','Books',[tile('Open book',Icons.menu_book_outlined,detail:'EPUB, CBZ or PDF'),
+          tile('Continue reading',Icons.bookmark_border)]);
+      case ('reading',1):
+      case ('reading',2):
+        return screen(ctx,'EPUB',[photo(ctx,'page',height:132,width:104),
+          Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
+            icon(Icons.chevron_left),Text('3 / 40'),icon(Icons.chevron_right)]),
+          button('Review page')],actions:[icon(Icons.more_vert)]);
+      case ('table_styles',0):
+        return paletteRows(ctx,['Warm Portrait','Skin Correction','Amber Boost'],'Color table');
+      case ('table_styles',1):
+        return paletteRows(ctx,['Natural Vivid','Illustration Vivid','Soft Pastel'],'Color table');
+      case ('table_styles',2):
+        return paletteRows(ctx,['Night Lift','Neon Contrast','Adaptive Blend'],'Color table');
+      case ('calibration',0):
+        return paletteRows(ctx,['Skipper Calibrated','My Calibration','Uncalibrated'],'Color table');
+      case ('calibration',1):
+        return settings(ctx,'Camera calibration','Guided calibration',[
+          tile('Start calibration wizard',Icons.auto_awesome_outlined,detail:'Guided transfer, capture and saving.')]);
+      case ('wizard',0):
+        return screen(ctx,'Camera calibration',[Text('2 / 4 · '+tr('Transfer sheet 1')),
+          const LinearProgressIndicator(value:.5),tile('Chart is already displayed',Icons.check),
+          button('Review calibration chart',glyph:Icons.grid_on)]);
+      case ('wizard',1):
+        return screen(ctx,'Camera calibration',[Text('3 / 4 · '+tr('Capture sheet 1')),
+          const LinearProgressIndicator(value:.75),photo(ctx,'camera',height:100,width:120),
+          button('Photograph chart',glyph:Icons.photo_camera_outlined),button('Choose chart photo',primary:false)]);
+      case ('wizard',2):
+        return screen(ctx,'Check colours',[photo(ctx,'inks',height:96,width:160),
+          action('View patch confidence'),button('Apply calibration')]);
+      case ('lut',0):
+        return settings(ctx,'Camera calibration','Calibration status',[
+          tile('My Calibration',Icons.check_circle_outline),tile('Use My Calibration on this photo',Icons.photo_outlined)]);
+      case ('lut',1):
+        return settings(ctx,'Camera calibration','Calibration profiles',[tile('Export active LUT (.bin)',Icons.file_download_outlined)]);
+      case ('lut',2):
+        return settings(ctx,'Colour tables','Imported LUT',[tile('Import .bin LUT',Icons.file_open_outlined,detail:'EI41 v1 · 64³')]);
+      case ('settings',0):
+        return bottomSheet(ctx,'Theme',[
+          for(final mode in ['Light','Dark','OLED'])ListTile(
+            leading:Container(width:42,height:42,decoration:BoxDecoration(
+              borderRadius:BorderRadius.circular(12),border:Border.all(color:_hairline),
+              color:mode=='Light'?const Color(0xfff6f4fa):mode=='OLED'?Colors.black:const Color(0xff302c3b)),
+              child:Icon(mode=='Light'?Icons.light_mode_outlined:mode=='Dark'?Icons.dark_mode_outlined:Icons.contrast,
+                color:mode=='Light'?const Color(0xff63329e):accent)),
+            title:Text(tr(mode)),selected:appearance.value==mode,
+            subtitle:mode=='OLED'?Text(tr('Pure black backgrounds')):null,
+            trailing:appearance.value==mode?Icon(Icons.check_rounded,color:_accentInk):null,onTap:_noop),
+        ]);
+      case ('settings',1):
+        return settings(ctx,'Appearance','Display',[tile('Theme',Icons.palette_outlined,detail:appearance.value),
+          toggle('High contrast',Icons.contrast,detail:'Increase contrast for text and controls.')]);
+      case ('settings',2):
+        return settings(ctx,'Editor & rendering','Performance',
+          [for(final style in renderBudgets)radio(style,'Balanced')]);
+      case ('frameprefs',0):
+        return settings(ctx,'Frame & transfer','Frame',[tile('Frame hardware',Icons.devices_outlined,
+          detail:'Skipper')]);
+      case ('frameprefs',1):
+        return settings(ctx,'Frame & transfer','Transfer',[toggle('Confirm before sending',Icons.check_circle_outline,
+          detail:'Review the image before sending it to the frame.')]);
+      case ('frameprefs',2):
+        return settings(ctx,'Frame & transfer','Transfer',[toggle('Fast Bluetooth transfer',Icons.bluetooth,
+          detail:'Use the faster transfer mode when available.')]);
+      case ('updates',0):
+        return screen(ctx,'Software updates',[button('Check for updates',glyph:Icons.system_update_outlined),
+          toggle('Automatic update checks',Icons.update)]);
+      case ('updates',1):
+        return screen(ctx,'Software updates',[button('Download update',glyph:Icons.file_download_outlined),
+          const LinearProgressIndicator(value:.6)]);
+      case ('updates',2):
+        return screen(ctx,'Software updates',[button('Install update',glyph:Icons.install_mobile_outlined)]);
+      case ('updates',3):
+        return screen(ctx,'Software updates',[tile('Set up private release access',Icons.lock_outline),
+          tile('Remove GitHub access',Icons.link_off)]);
+      case ('troubleshoot',1):
+        return transferProgress(ctx,retry:true);
+      case ('troubleshoot',2):
+        return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined),
+          tile('Skipper Calibrated',Icons.palette_outlined)]);
+      default:
+        return photo(ctx,panel.art);
+    }
+  }
+
+  @override Widget build(BuildContext context){
+    // Examples are deliberately noninteractive, even for keyboard and screen
+    // readers; the real caption and detailed guide remain accessible. Clamp
+    // only the illustration's scale so the actual UI crop remains recognizable.
+    final scale=math.min(1.15,MediaQuery.textScalerOf(context).scale(16)/16);
+    return ExcludeSemantics(child:ExcludeFocus(excluding:true,child:IgnorePointer(child:
+      ConstrainedBox(constraints:const BoxConstraints(maxWidth:360),
+        child:MediaQuery(data:MediaQuery.of(context).copyWith(textScaler:TextScaler.linear(scale)),
+          child:Builder(builder:(ctx)=>RepaintBoundary(
+            key:preservesPainter(panel.art)?ValueKey('help-ui-$guide-$index'):ValueKey('help-art-${panel.art}'),
+            child:Material(
+              key:ValueKey('help-example-$guide-$index'),color:Theme.of(ctx).scaffoldBackgroundColor,
+              shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18),side:BorderSide(color:_hairline)),
+              clipBehavior:Clip.antiAlias,
+              child:content(ctx),
+            ),
+          ))),
+      ))));
+  }
+}
+
+class _HelpDiagnosticSample extends CustomPainter {
+  final bool shadow;
+  const _HelpDiagnosticSample(this.shadow);
+  @override void paint(Canvas c,Size size){
+    final rect=Offset.zero&size;
+    if(shadow){
+      c.drawRect(rect,Paint()..color=const Color(0x7835c979));
+      final p=Path()..moveTo(0,size.height*.66)..lineTo(size.width*.35,size.height*.46)
+        ..lineTo(size.width*.63,size.height*.73)..lineTo(size.width,size.height*.55)
+        ..lineTo(size.width,size.height)..lineTo(0,size.height)..close();
+      c.drawPath(p,Paint()..color=const Color(0xb03286ff));
+      c.drawPath(Path()..moveTo(0,size.height*.66)..lineTo(size.width*.35,size.height*.46)
+        ..lineTo(size.width*.63,size.height*.73)..lineTo(size.width,size.height*.55),
+        Paint()..color=const Color(0xffffce36)..style=PaintingStyle.stroke..strokeWidth=4);
+    }else{
+      const colours=[Color(0x8823855e),Color(0x88e9c43a),Color(0x88ed832e),Color(0x88c42e46)];
+      final w=size.width/5,h=size.height/6;
+      for(int y=0;y<6;y++)for(int x=0;x<5;x++){
+        final band=x==3&&y<2?3:y==2&&x>1?2:(x+y)%3==0?1:0;
+        c.drawRect(Rect.fromLTWH(x*w,y*h,w+.1,h+.1),Paint()..color=colours[band]);
+      }
+    }
+  }
+  @override bool shouldRepaint(covariant _HelpDiagnosticSample old)=>old.shadow!=shadow;
+}

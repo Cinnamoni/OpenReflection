@@ -2,6 +2,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'support/help_fixture.dart';
@@ -59,12 +60,10 @@ void main(){
         await fixture.readDetails(tester,app.tr(body));
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
-          final painter=tester.widget<CustomPaint>(art).painter!;
+          await tester.ensureVisible(art);await tester.pumpAndSettle();
+          final boundary=tester.renderObject<RenderRepaintBoundary>(art);
           final signature=await tester.runAsync(()async{
-            final recorder=ui.PictureRecorder();
-            painter.paint(Canvas(recorder),const Size(132,166));
-            final picture=recorder.endRecording();
-            final image=await picture.toImage(132,166);
+            final image=await boundary.toImage(pixelRatio:1);
             final data=(await image.toByteData(format:ui.ImageByteFormat.rawRgba))!;
             final colors=<int>{};
             int hash=17;
@@ -76,7 +75,7 @@ void main(){
               final png=(await image.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List();
               await File('$dir/$code-$kind.png').writeAsBytes(png);
             }
-            image.dispose();picture.dispose();return hash;
+            image.dispose();return hash;
           });
           signatures.add(signature!);
         }
