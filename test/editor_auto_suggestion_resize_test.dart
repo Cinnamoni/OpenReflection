@@ -9,7 +9,8 @@ void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
   for(final reduced in [false,true]){
-    testWidgets('Auto suggestions retain inspected artwork when resizing (reduced=$reduced)',(tester)async{
+    for(final moving in [false,true]){
+    testWidgets('Auto suggestions retain inspected artwork when resizing (reduced=$reduced,moving=$moving)',(tester)async{
       tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;
       tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -85,10 +86,22 @@ void main(){
       await first.moveTo(centre-const Offset(70,0));await second.moveTo(centre+const Offset(70,0));
       await tester.pump(const Duration(milliseconds:60));
       await first.up();await second.up();await tester.pumpAndSettle();
+      if(moving){
+        // Resize while the old InteractiveViewer is still decelerating.
+        await tester.fling(viewer,const Offset(32,0),600);
+        await tester.pump(const Duration(milliseconds:16));
+      }
+      final photoState=tester.state(image);
       final scale=zoom(),inspected=region();
       expect(scale,greaterThan(1.4));expect(inspected.dx,lessThan(.49));
       final before=Map.of(last),beforeRenders=renders,scored=scoreCalls,smart=smartCalls;
-      tester.view.physicalSize=const Size(640,360);await tester.pumpAndSettle();
+      tester.view.physicalSize=const Size(640,360);await tester.pump();
+      expect(find.descendant(of:viewer,matching:find.byType(Image)),findsOneWidget,
+        reason:'The already rendered artwork must not flash to a loading spinner');
+      expect(tester.state(image),same(photoState));
+      expect(region().dx,closeTo(inspected.dx,.01));
+      expect(region().dy,closeTo(inspected.dy,.01));
+      await tester.pump(const Duration(milliseconds:250));
       expect(zoom(),closeTo(scale,.001));
       expect(region().dx,closeTo(inspected.dx,.01),reason:'The same area of the Auto result must stay under the viewport center');
       expect(region().dy,closeTo(inspected.dy,.01));
@@ -120,5 +133,6 @@ void main(){
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });
+    }
   }
 }
