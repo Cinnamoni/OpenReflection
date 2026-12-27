@@ -5,7 +5,8 @@ part of 'main.dart';
 class _CalibrationWizard extends StatefulWidget{
   final String hardware,saved;
   final List<String> banks;
-  const _CalibrationWizard({required this.hardware,required this.saved,required this.banks});
+  final bool lightweight;
+  const _CalibrationWizard({required this.hardware,required this.saved,required this.banks,required this.lightweight});
   @override State<_CalibrationWizard> createState()=>_CalibrationWizardState();
 }
 class _CalibrationWizardState extends State<_CalibrationWizard>{
@@ -92,10 +93,7 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
     if(mounted)Navigator.pop(context);
   }
   Widget action(String name,IconData icon,Future<void> Function() callback,{bool primary=false}){
-    final label=Text(tr(name));
-    return Padding(padding:const EdgeInsets.symmetric(vertical:4),child:primary?
-      FilledButton.icon(onPressed:busy?null:()=>run(callback),icon:Icon(icon),label:label):
-      OutlinedButton.icon(onPressed:busy?null:()=>run(callback),icon:Icon(icon),label:label));
+    return _calibrationAction(name,icon,busy?null:()=>run(callback),primary:primary);
   }
   List<Widget> captureActions(int page)=>[
     Text(tr('Wait until the frame has fully refreshed. Keep all four rings visible and avoid glare.')),
@@ -109,6 +107,8 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
       3:'Transfer sheet 2',4:'Capture sheet 2',6:'Save calibration'};
     final position=stages.indexOf(step).clamp(0,stages.length-1);
     final theme=Theme.of(context).textTheme;
+    final animate=_motionEnabled(context)&&!widget.lightweight;
+
     return PopScope(canPop:!busy,child:Scaffold(
       appBar:AppBar(title:Text(tr('Camera calibration')),actions:[
         IconButton(tooltip:tr('Restart calibration'),onPressed:busy?null:()=>run(restart),icon:const Icon(Icons.restart_alt))]),
@@ -119,14 +119,12 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
         else if(step==6)action('Save calibration profile',Icons.bookmark_add_outlined,()=>finish(save:true),primary:true),
       ]),
       body:SafeArea(bottom:false,child:Column(children:[
-        if(busy)const LinearProgressIndicator(),
+        // Native work is separate from the stage counter. Keep the
+        // instructions and the action in place while a request is pending.
+        SizedBox(height:4,child:busy?const LinearProgressIndicator():null),
         Expanded(child:ListView(padding:const EdgeInsets.all(16),children:[
-          Text(_frames[widget.hardware]??widget.hardware,style:theme.bodySmall),
-          const SizedBox(height:8),
-          LinearProgressIndicator(value:(position+1)/stages.length,semanticsLabel:tr('Calibration progress')),
-          const SizedBox(height:12),
-          Text('${position+1} / ${stages.length} · ${tr(labels[step]!)}',style:theme.titleLarge),
-          const SizedBox(height:16),
+          _CalibrationStageHeader(hardware:widget.hardware,position:position+1,
+            count:stages.length,label:labels[step]!,animate:animate),
           if(step==0)...[
             Text(tr('Use even diffuse light, avoid reflections and keep the same lighting for both sheets.')),
             _SettingsGroup('Manual calibration mode',[RadioListTile<bool>(value:false,groupValue:professional,title:Text(tr('Standard')),
@@ -152,4 +150,39 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
         ])),
       ]))));
   }
+}
+
+// The same stage and button controls are used in the read-only Help example.
+class _CalibrationStageHeader extends StatelessWidget{
+  final String hardware,label;
+  final int position,count;
+  final bool animate;
+  const _CalibrationStageHeader({required this.hardware,required this.position,
+    required this.count,required this.label,required this.animate});
+  @override Widget build(BuildContext context){
+    final progress=position/count;
+    final theme=Theme.of(context).textTheme;
+    Widget stageProgress(double value)=>LinearProgressIndicator(
+      value:value,semanticsLabel:tr('Calibration progress'),
+      semanticsValue:'$position / $count');
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Text(_frames[hardware]??hardware,style:theme.bodySmall),
+      const SizedBox(height:8),
+      if(animate)TweenAnimationBuilder<double>(
+        tween:Tween(begin:progress,end:progress),
+        duration:const Duration(milliseconds:_Motion.normal),
+        curve:_Motion.settle,builder:(_,value,__)=>stageProgress(value),
+      )else stageProgress(progress),
+      const SizedBox(height:12),
+      Text('$position / $count · ${tr(label)}',style:theme.titleLarge),
+      const SizedBox(height:16),
+    ]);
+  }
+}
+
+Widget _calibrationAction(String name,IconData icon,VoidCallback? onPressed,{bool primary=false}){
+  final label=Text(tr(name));
+  return Padding(padding:const EdgeInsets.symmetric(vertical:4),child:primary?
+    FilledButton.icon(onPressed:onPressed,icon:Icon(icon),label:label):
+    OutlinedButton.icon(onPressed:onPressed,icon:Icon(icon),label:label));
 }
