@@ -41,6 +41,15 @@ Map<String,num> migrateLook(Map input,Map catalog,{Map<String,num>? current}){
   final colour=result['Color']?.toInt();
   final colours=catalog['Color'] as List;
   if(colour!=null)result['Color']=_colourId(colour,colours);
+  // Older looks can also refer to retired creative finishes. Resolve only
+  // explicitly saved IDs; a partial look must keep the current finish.
+  for(final key in ['Texture','Filter']){
+    final value=result[key];
+    if(value==null)continue;
+    final names=catalog[key] as List?;
+    final id=value.isFinite?value.toInt():-1;
+    result[key]=names!=null&&id>=0&&id<names.length&&names[id]!=''?id:0;
+  }
   final id=result['Dither']?.toInt();
   // Older saved looks can omit Profile. Validate their finish against
   // the profile they will actually be applied to, not the colour default.
