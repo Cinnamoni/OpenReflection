@@ -102,9 +102,9 @@ Widget _projectArtwork(Widget image,bool starred)=>Stack(fit:StackFit.expand,chi
 ]);
 
 /// Compact, high-contrast control on artwork, with a separate 48dp touch target.
-Widget _projectActionIcon(IconData icon)=>DecoratedBox(
+Widget _projectActionIcon(IconData icon,{Color foreground=Colors.white})=>DecoratedBox(
   decoration:const BoxDecoration(color:Colors.black87,shape:BoxShape.circle),
-  child:Padding(padding:const EdgeInsets.all(5),child:Icon(icon,size:18,color:Colors.white)));
+  child:Padding(padding:const EdgeInsets.all(5),child:Icon(icon,size:18,color:foreground)));
 
 /// Captions stay off the artwork. Instead show the name and filing status
 /// when the user opens the action menu for a particular working copy.
