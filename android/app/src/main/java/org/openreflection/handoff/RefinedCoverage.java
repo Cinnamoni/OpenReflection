@@ -43,6 +43,11 @@ final class RefinedCoverage {
             LO[c] = i; XL[c] = hi-c; XH[c] = c-lo; WIDTH[c] = hi-lo;
         }
     }
+    private static float neutralWhite(byte[] data, int y) {
+        int i = LO[y], p = (i*(N*N+N+1))*INKS;
+        return ((data[p+1]&255)*XL[y] +
+            (data[p+(N*N+N+1)*INKS+1]&255)*XH[y])/(255f*WIDTH[y]);
+    }
     /** Interpolate byte-normalized coverage in the original RGB grid.
      * Denominator is at most 125*255; integer sums remain exact. */
     static void weights(int c, float[] out, int off) {
@@ -50,10 +55,7 @@ final class RefinedCoverage {
         byte[] data = Table.DATA;
         if (r == g && g == b) {
             // A diagonal-only sample keeps neutral source exactly achromatic.
-            int i = LO[r], p = (i*(N*N+N+1))*INKS;
-            float f = ((data[p+1]&255)*XL[r] +
-                (data[p+(N*N+N+1)*INKS+1]&255)*XH[r])/(255f*WIDTH[r]);
-            if (r <= 64) f = 0;
+            float f = neutralWhite(data, r);
             Arrays.fill(out, off, off+INKS, 0f);
             out[off] = 1f-f; out[off+1] = f;
             return;
@@ -70,9 +72,20 @@ final class RefinedCoverage {
                    +s11*((data[q+v+u]&255)*b0+(data[q+v+u+INKS]&255)*b1);
             out[off+k]=sum*scale;
         }
-        // Never diffuse a new paper-white speck into a source-deep shadow.
-        if (Quality.luma(c) <= 64) {
-            out[off] += out[off+1]; out[off+1]=0f;
+        // Deep chromatic shadows still prohibit paper-white specks. Very
+        // near-neutral shadows may use only their small LUT-defined neutral
+        // budget, smoothly fading to zero by a spread of twelve RGB codes.
+        int luma=Quality.luma(c);
+        if (luma<=64) {
+            int spread=Math.max(r,Math.max(g,b))-Math.min(r,Math.min(g,b));
+            float limit=0f;
+            if (spread<12) {
+                float t=(12-spread)/12f;
+                limit=neutralWhite(data,luma)*t*t*(3f-2f*t);
+            }
+            float white=Math.min(out[off+1],limit);
+            out[off]+=out[off+1]-white;
+            out[off+1]=white;
         }
     }
     static byte[] raster(int[] p) { return raster(p, true); }
