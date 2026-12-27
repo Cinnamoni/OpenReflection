@@ -12,11 +12,11 @@ class HelpFixture {
   }
   late final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final calls=<MethodCall>[];
-  void mockSettings(){
+  void mockSettings({String appearance="Dark"}){
     calls.clear();
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
-      if(call.method=='settings')return {'hardware':'skipper','presets':'{}','appearance':'Dark'};
+      if(call.method=='settings')return {'hardware':'skipper','presets':'{}','appearance':appearance};
       if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Skipper'],'Dither':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'defaultColor':1};
       if(call.method=='setting')return true;
       return null;
