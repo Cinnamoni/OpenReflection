@@ -1521,6 +1521,10 @@
     "Strong colours": "ألوان قوية",
     "Starting point": "نقطة البداية",
     "Dirty shadows": "ظلال عكرة",
-    "Hold to compare": "اضغط مطولًا للمقارنة"
+    "Hold to compare": "اضغط مطولًا للمقارنة",
+    "Skipper Refined": "Skipper Refined",
+    "Experimental spectral profile. Fine-grain six-ink mixtures at its default settings.": "ملف تعريف طيفي تجريبي. يمزج ستة أحبار بحبيبات دقيقة عند الإعدادات الافتراضية.",
+    "Experimental spectral colour table for hue and brightness. Choose the Skipper Refined profile for its dedicated finish.": "جدول ألوان طيفي تجريبي للصبغة والسطوع. اختر ملف التعريف Skipper Refined للحصول على مظهره الخاص.",
+    "Choose the Skipper Refined profile in Profile or Looks and keep its default settings for the fine-grain six-ink finish. Selecting Skipper Refined only as Color table or Derivative base is not the same recipe. Compare on your own frame.": "اختر ملف التعريف Skipper Refined في ملف التعريف أو المظاهر واحتفظ بإعداداته الافتراضية للحصول على مظهر دقيق الحبيبات بستة أحبار. اختيار Skipper Refined فقط كـجدول الألوان أو أساس الاشتقاق ليس الوصفة نفسها. قارن على إطارك."
   }
 }
