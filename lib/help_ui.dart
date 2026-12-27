@@ -444,10 +444,8 @@ class _HelpUiExample extends StatelessWidget {
       case ('lab',2):
         return screen(ctx,'Shadow inspection',[
           diagnosticPreview(ctx,shadow:true),
-          Row(children:[Expanded(child:Text(tr('Shadow cutoff'))),const Text('64 / 255')]),
-          Slider(value:64,min:16,max:128,divisions:112,onChanged:(_){}),
-          toggle('Show diagnostic overlay',Icons.layers_outlined),
-          CheckboxListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Mark black/white endpoints')),value:true,onChanged:(_){}),
+          _ShadowControls(cutoff:64,overlay:true,endpoints:false,animate:false,
+            onCutoff:(_){},onOverlay:(_){},onEndpoints:(_){}),
           button('Done'),
         ]);
       case ('lab',3):
