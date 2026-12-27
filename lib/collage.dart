@@ -281,6 +281,64 @@ Widget _collageLayoutChoice(BuildContext context,_Collage model,int i,
     preview:ClipRRect(borderRadius:BorderRadius.circular(4),child:CustomPaint(
       size:const Size(45,60),painter:_BoardPainter(model,sample:i))));
 
+Widget _collageToolRow(List<Widget> children,{MainAxisAlignment alignment=MainAxisAlignment.spaceBetween})=>
+  LayoutBuilder(builder:(_,box)=>SingleChildScrollView(scrollDirection:Axis.horizontal,
+    child:ConstrainedBox(constraints:BoxConstraints(minWidth:box.maxWidth),
+      child:Row(mainAxisAlignment:alignment,children:children))));
+
+Widget _collageCropControls({required int position,required int count,required double zoom,
+    required VoidCallback previous,required VoidCallback next,required VoidCallback replace,
+    required VoidCallback? remove,required ValueChanged<double> onZoom,required VoidCallback reset})=>
+  Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+    _collageToolRow([
+      IconButton(tooltip:tr('Previous position'),onPressed:previous,icon:const Icon(Icons.arrow_back)),
+      Text('$position / $count'),
+      IconButton(tooltip:tr('Next position'),onPressed:next,icon:const Icon(Icons.arrow_forward)),
+      IconButton(tooltip:tr('Replace photo'),onPressed:replace,icon:const Icon(Icons.swap_horiz)),
+      IconButton(tooltip:tr('Remove photo'),onPressed:remove,icon:const Icon(Icons.remove_circle_outline)),
+    ]),
+    LayoutBuilder(builder:(context,box){
+      final label=tr('Reset');
+      final textStyle=Theme.of(context).textTheme.labelLarge!.merge(
+        TextButtonTheme.of(context).style?.textStyle?.resolve({}));
+      final painter=TextPainter(text:TextSpan(text:label,style:textStyle),
+        textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
+        maxLines:1)..layout();
+      // Reserve room for an operable slider when translated Reset is wide.
+      final compact=painter.width+32+120+33>box.maxWidth;
+      painter.dispose();
+      return Row(children:[
+        const SizedBox(width:12),const Icon(Icons.zoom_in,size:21),
+        Expanded(child:Slider(value:zoom,min:1,max:5,onChanged:onZoom)),
+        if(compact)IconButton(tooltip:label,onPressed:reset,icon:const Icon(Icons.restart_alt_outlined))
+        else TextButton(onPressed:reset,child:Text(label)),
+      ]);
+    }),
+  ]);
+
+// The native dock is also used as an inert example in Help, so its
+// illustrated tab, position controls and compact Reset cannot drift.
+Widget _collageToolDock(BuildContext context,{required Widget tools,required int tab,
+    required ValueChanged<int> onTab})=>Material(color:surface,borderRadius:BorderRadius.circular(24),
+  clipBehavior:Clip.antiAlias,child:Column(children:[
+    SizedBox(height:math.max(112,82+MediaQuery.textScalerOf(context).scale(13)*1.3),child:tools),
+    Divider(height:1,color:_hairline),
+    LayoutBuilder(builder:(_,box)=>SingleChildScrollView(scrollDirection:Axis.horizontal,
+      child:Row(children:[
+        for(int i=0;i<4;i++)Semantics(button:true,selected:i==tab,child:InkWell(
+          onTap:()=>onTab(i),child:ConstrainedBox(constraints:BoxConstraints(minWidth:box.maxWidth/4,minHeight:62),
+            child:Padding(padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
+              child:Column(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
+                Icon([Icons.dashboard_outlined,Icons.crop,Icons.space_bar,Icons.palette_outlined][i],
+                  color:i==tab?_accentInk:_secondaryText,size:21),
+                const SizedBox(height:3),Text(tr(['Layout','Photo','Spacing','Paper'][i]),
+                  style:TextStyle(color:i==tab?_accentInk:_secondaryText,fontSize:13)),
+              ]))),
+        )),
+      ]),
+    )),
+  ]));
+
 class LayoutEditor extends StatefulWidget{
   final List? initialPhotos;
   final bool conserveMotion;
@@ -444,27 +502,16 @@ class _LayoutEditorState extends State<LayoutEditor>{
       child:ClipRect(child:CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:selected))),
     );
   })));
-  double _labelWidth(String label,TextStyle style){
-    final painter=TextPainter(text:TextSpan(text:label,style:style),
-      textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
-      maxLines:1)..layout();
-    final width=painter.width;
-    painter.dispose();return width;
-  }
   Duration get choiceMotion=>widget.conserveMotion?Duration.zero:_motion(context,_Motion.fast);
   Widget stylePicker()=>ListView.separated(scrollDirection:Axis.horizontal,
     padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
     separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_styles.length,
     itemBuilder:(_,i)=>_collageLayoutChoice(context,model,i,selected:model.style==i,
       duration:choiceMotion,onTap:()=>edit(()=>model.style=i)));
-  Widget _toolRow(List<Widget> children,{MainAxisAlignment alignment=MainAxisAlignment.spaceBetween})=>LayoutBuilder(builder:(_,box)=>
-    SingleChildScrollView(scrollDirection:Axis.horizontal,child:ConstrainedBox(
-      constraints:BoxConstraints(minWidth:box.maxWidth),
-      child:Row(mainAxisAlignment:alignment,children:children))));
   Widget spacing(){
     final val=[model.margin,model.gap,model.radius][tool];
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-      _toolRow([
+      _collageToolRow([
         for(int i=0;i<3;i++)TextButton(onPressed:()=>edit(()=>tool=i),
           child:Text(['Margin','Gap','Corners'][i],style:TextStyle(color:tool==i?_accentInk:_secondaryText))),
       ],alignment:MainAxisAlignment.spaceEvenly),
@@ -488,31 +535,11 @@ class _LayoutEditorState extends State<LayoutEditor>{
   Widget cropTools(){
     final p=current;
     if(p==null)return Center(child:TextButton(onPressed:()=>pick('New'),child:Text(tr('Choose 2–12 photos'))));
-    return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-      _toolRow([
-        IconButton(tooltip:tr('Previous position'),onPressed:()=>reorder(-1),icon:const Icon(Icons.arrow_back)),
-        Text('${selected+1} / ${model.count}'),
-        IconButton(tooltip:tr('Next position'),onPressed:()=>reorder(1),icon:const Icon(Icons.arrow_forward)),
-        IconButton(tooltip:tr('Replace photo'),onPressed:()=>pick('Replace'),icon:const Icon(Icons.swap_horiz)),
-        IconButton(tooltip:tr('Remove photo'),onPressed:model.count>2?remove:null,icon:const Icon(Icons.remove_circle_outline)),
-      ]),
-      LayoutBuilder(builder:(_,box){
-        final label=tr('Reset');
-        final textStyle=Theme.of(context).textTheme.labelLarge!.merge(
-          TextButtonTheme.of(context).style?.textStyle?.resolve({}));
-        // Reserve space for an operable slider even when a translated
-        // Reset label becomes wide at large system text sizes.
-        final compact=_labelWidth(label,textStyle)+32+120+33>box.maxWidth;
-        return Row(children:[
-          const SizedBox(width:12),const Icon(Icons.zoom_in,size:21),
-          Expanded(child:Slider(value:p.zoom,min:1,max:5,onChanged:(v)=>edit((){
-            p.zoom=v;p.focus=p.crop(model.frames[selected].photo).center;
-          }))),
-          if(compact)IconButton(tooltip:label,onPressed:()=>edit(p.reset),icon:const Icon(Icons.restart_alt_outlined))
-          else TextButton(onPressed:()=>edit(p.reset),child:Text(label)),
-        ]);
-      }),
-    ]);
+    return _collageCropControls(position:selected+1,count:model.count,zoom:p.zoom,
+      previous:()=>reorder(-1),next:()=>reorder(1),replace:()=>pick('Replace'),
+      remove:model.count>2?remove:null,onZoom:(v)=>edit((){
+        p.zoom=v;p.focus=p.crop(model.frames[selected].photo).center;
+      }),reset:()=>edit(p.reset));
   }
   @override Widget build(BuildContext context){
     final empty=current==null;
@@ -541,28 +568,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
                 else TextButton.icon(icon:const Icon(Icons.shuffle,size:18),
                   onPressed:()=>edit(()=>model.seed++),label:Text(tr('Shuffle'))),
             ])),
-          Material(color:surface,borderRadius:BorderRadius.circular(24),clipBehavior:Clip.antiAlias,
-            child:Column(children:[
-              SizedBox(height:math.max(112,82+MediaQuery.textScalerOf(context).scale(13)*1.3),
-                child:[stylePicker,cropTools,spacing,papers][tab]()),
-              Divider(height:1,color:_hairline),
-              LayoutBuilder(builder:(_,box)=>SingleChildScrollView(
-                scrollDirection:Axis.horizontal,
-                child:Row(children:[
-                  for(int i=0;i<4;i++)Semantics(button:true,selected:i==tab,child:InkWell(
-                    onTap:()=>edit(()=>tab=i),
-                    child:ConstrainedBox(constraints:BoxConstraints(minWidth:box.maxWidth/4,minHeight:62),
-                      child:Padding(padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
-                        child:Column(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
-                          Icon([Icons.dashboard_outlined,Icons.crop,Icons.space_bar,Icons.palette_outlined][i],
-                            color:i==tab?_accentInk:_secondaryText,size:21),
-                          const SizedBox(height:3),Text(tr(['Layout','Photo','Spacing','Paper'][i]),
-                            style:TextStyle(color:i==tab?_accentInk:_secondaryText,fontSize:13)),
-                        ]))),
-                  )),
-                ]),
-              )),
-            ])),
+          _collageToolDock(context,tools:[stylePicker,cropTools,spacing,papers][tab](),
+            tab:tab,onTab:(i)=>edit(()=>tab=i)),
           const SizedBox(height:10),
           FilledButton.icon(icon:Icon(empty?Icons.collections_outlined:Icons.arrow_forward),
             onPressed:busy?null:empty?()=>pick('New'):finish,
