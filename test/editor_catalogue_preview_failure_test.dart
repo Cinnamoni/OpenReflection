@@ -81,7 +81,7 @@ void main(){
       expect(find.text('Retry preview'),findsOneWidget);
       expect(tester.widget<FilledButton>(apply).onPressed,isNull);
       expect(last['Profile'],0);
-      await tap(find.text('Retry preview'));
+      await tester.tap(find.text('Retry preview'));await settleCatalogueProof(tester);
       expect(proofs,2);
       expect(find.text('Retry preview'),findsNothing);
       expect(tester.widget<FilledButton>(apply).onPressed,isNotNull);
