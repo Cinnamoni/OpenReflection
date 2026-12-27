@@ -53,6 +53,22 @@ void main(){
             expect(find.descendant(of:art,matching:find.byIcon(icon)),findsOneWidget);
           }
         }
+        if(kind=='library-actions'){
+          final dock=find.descendant(of:art,matching:find.byKey(const ValueKey('library-selection-dock-motion')));
+          expect(dock,findsOneWidget);
+          expect(tester.widget<Transform>(dock).transform.storage[13],0);
+          for(final glyph in [Icons.favorite_border,Icons.delete_outline]){
+            expect(find.descendant(of:dock,matching:find.byIcon(glyph)),findsOneWidget);
+          }
+          expect(find.descendant(of:dock,matching:find.widgetWithText(FilledButton,app.tr('Actions'))),findsOneWidget);
+          expect(find.descendant(of:art,matching:find.text(app.trFormat('{count} selected',{'count':2}))),findsOneWidget);
+          expect(find.descendant(of:art,matching:find.byIcon(Icons.check_circle)),findsNWidgets(2));
+          for(final el in find.descendant(of:art,matching:find.byIcon(Icons.check_circle)).evaluate()){
+            expect((el.widget as Icon).color,Colors.white);
+          }
+          expect(find.ancestor(of:dock,matching:find.byType(IgnorePointer)).evaluate().any(
+            (e)=>(e.widget as IgnorePointer).ignoring),isTrue);
+        }
         if(kind=='library-recovery'){
           // Recovery tiles identify deleted records by collection/title;
           // unlike the ordinary Library, their artwork is not displayed.
