@@ -46,7 +46,7 @@ void main(){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
-        if(index>=2)expect(find.text(app.tr([body,unified,actions,recovery][index-2])),findsWidgets);
+        if(index>=2)await fixture.readDetails(tester,app.tr([body,unified,actions,recovery][index-2]));
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
           final painter=tester.widget<CustomPaint>(art).painter!;
@@ -70,8 +70,7 @@ void main(){
         expect(images[0],isNot(equals(images[2])));
         for(int i=0;i<images.length;i++)for(int j=0;j<i;j++)expect(images[i],isNot(equals(images[j])));
       }
-      await fixture.visibleTap(tester,find.byKey(const ValueKey('help-contents')),
-        scrollable:find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first);
+      await tester.pageBack();await tester.pumpAndSettle();
       final list=find.byKey(const PageStorageKey('settings-help'));
       final position=tester.state<ScrollableState>(find.descendant(of:list,matching:find.byType(Scrollable)).first).position;
       position.jumpTo(0);await tester.pumpAndSettle();
@@ -84,7 +83,7 @@ void main(){
       transfer.controller!.jumpToPage(5);await tester.pumpAndSettle();
       final art=find.byKey(const ValueKey('help-art-transfer-keep'));
       expect(art,findsOneWidget);
-      expect(find.text(app.tr(keep)),findsWidgets);
+      await fixture.readDetails(tester,app.tr(keep));
       if(code=='en'||code=='nb'){
         final painter=tester.widget<CustomPaint>(art).painter!;
         final bytes=await tester.runAsync(()async{
@@ -100,8 +99,7 @@ void main(){
         });
         for(final image in images)expect(bytes,isNot(equals(image)));
       }
-      await fixture.visibleTap(tester,find.byKey(const ValueKey('help-contents')),
-        scrollable:find.descendant(of:find.byKey(const ValueKey('help-document-scroll')),matching:find.byType(Scrollable)).first);
+      await tester.pageBack();await tester.pumpAndSettle();
       tester.state<ScrollableState>(find.descendant(of:find.byKey(const PageStorageKey('settings-help')),matching:find.byType(Scrollable)).first).position.jumpTo(0);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('help-search')),findsOneWidget);
@@ -110,9 +108,9 @@ void main(){
       await fixture.visibleTap(tester,find.byKey(const ValueKey('help-guide-saved')));
       final saved=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-saved')));
       saved.controller!.jumpToPage(1);await tester.pumpAndSettle();
-      expect(find.text(app.tr(linked)),findsWidgets);
+      await fixture.readDetails(tester,app.tr(linked));
       saved.controller!.jumpToPage(3);await tester.pumpAndSettle();
-      expect(find.text(app.tr(sent)),findsWidgets);
+      await fixture.readDetails(tester,app.tr(sent));
       expect(tester.takeException(),isNull);
       expect(fixture.calls.length,calls);
       await tester.pumpWidget(const SizedBox.shrink());
