@@ -139,10 +139,11 @@ class _OptionBrowser extends StatefulWidget {
   final Map<String,Uint8List>? shared;
   final int? recommendation;
   final bool allowAudition;
+  final bool conserveMotion;
   final VoidCallback? onInspectedSelection;
   final String? derivativeBase;
   final Set<int>? marked;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.marked,this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.onInspectedSelection,this.derivativeBase});
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.marked,this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.conserveMotion=false,this.onInspectedSelection,this.derivativeBase});
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
@@ -398,6 +399,28 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       ])));
   }
 }
+// The native PNG reply is not a decoded frame. Keep a quiet, stable
+// placeholder until Flutter can paint it and reveal only fresh decoded images.
+class _OptionThumbnail extends StatelessWidget{
+  final Uint8List? bytes;
+  final bool failed,conserveMotion;
+  const _OptionThumbnail({required this.bytes,required this.failed,required this.conserveMotion});
+  @override Widget build(BuildContext context){
+    if(failed)return const Center(child:Icon(Icons.broken_image_outlined));
+    final data=bytes;
+    final duration=conserveMotion?Duration.zero:_motion(context,_Motion.fast);
+    return ColoredBox(color:Color.lerp(_interactive,_lilacWash,.5)!,
+      child:data==null?const SizedBox.expand():Image.memory(data,
+        fit:BoxFit.fill,filterQuality:FilterQuality.low,excludeFromSemantics:true,
+        frameBuilder:(_,child,frame,synchronous){
+          if(frame==null)return const SizedBox.expand();
+          if(synchronous||duration==Duration.zero)return child;
+          return TweenAnimationBuilder<double>(tween:Tween(begin:0,end:1),
+            duration:duration,curve:_Motion.settle,
+            builder:(_,opacity,image)=>Opacity(opacity:opacity,child:image),child:child);
+        }));
+  }
+}
 class _OptionTile extends StatefulWidget{
   final _OptionBrowserState owner;
   final int id;
@@ -420,8 +443,7 @@ class _OptionTileState extends State<_OptionTile>{
         clipBehavior:Clip.antiAlias,child:InkWell(onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),
           child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[
             SizedBox(width:72,height:96,child:ClipRRect(borderRadius:BorderRadius.circular(10),
-              child:bytes!=null?Image.memory(bytes,fit:BoxFit.fill,filterQuality:FilterQuality.low,excludeFromSemantics:true):
-                sheet.failed.contains(id)?const Center(child:Icon(Icons.broken_image_outlined)):const _LoadingTile())),
+              child:_OptionThumbnail(bytes:bytes,failed:sheet.failed.contains(id),conserveMotion:sheet.widget.conserveMotion))),
             const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Text(name,style:_cardTitle.copyWith(color:selected?_accentInk:_primaryText)),
               if(selected||sheet.widget.recommendation==id)Padding(padding:const EdgeInsets.only(top:3),
@@ -443,10 +465,7 @@ class _OptionTileState extends State<_OptionTile>{
         child:InkWell(onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),
           child:Column(children:[
             AspectRatio(aspectRatio:.75,child:Stack(fit:StackFit.expand,children:[
-              if(bytes!=null)Image.memory(bytes,fit:BoxFit.fill,filterQuality:FilterQuality.low,
-                excludeFromSemantics:true)
-              else if(sheet.failed.contains(id))const Center(child:Icon(Icons.broken_image_outlined))
-              else const _LoadingTile(),
+              _OptionThumbnail(bytes:bytes,failed:sheet.failed.contains(id),conserveMotion:sheet.widget.conserveMotion),
               if(sheet.personal)Positioned(left:4,top:4,child:IconButton(
                 tooltip:sheet.starred(id)?'Remove $name from favourites':'Favourite $name',
                 style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:sheet.starred(id)?accent:Colors.white),
