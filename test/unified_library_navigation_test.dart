@@ -40,7 +40,7 @@ void main(){
     await tester.tap(find.text('Manage'));await tester.pumpAndSettle();
     expect(indexes,1);
     expect(find.text('Library').hitTestable(),findsOneWidget);
-    expect(find.text('All projects'),findsOneWidget);
+    expect(tester.widget<Semantics>(find.byKey(const ValueKey('home-recent'))).properties.label,'All projects');
     expect(find.text('30 projects'),findsOneWidget);
     expect(find.byKey(const ValueKey('record-project/a')),findsOneWidget);
     expect(find.byKey(const ValueKey('manage-project-grid')),findsNothing);

@@ -616,7 +616,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
           Expanded(child:FilledButton(onPressed:busy||picks.isEmpty?null:()=>actions(picks),child:Text(tr('Actions')))),
         ]))):null,
       body:SafeArea(child:AbsorbPointer(absorbing:busy,child:Column(children:[
-        if(busy)const LinearProgressIndicator(),
+        if(busy&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(),
         if(tab!=3)...[
           Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
             selected:tab,enabled:!picking,animate:!studio.economy,onSelected:switchTab,allProjects:true)),

@@ -574,7 +574,7 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
     });
   }
 
-  List<String> get _labels=>[widget.allProjects?'All projects':'Recent','Favourites','Sent'];
+  List<String> get _labels=>[widget.allProjects?'Projects':'Recent','Favourites','Sent'];
   List<String> get _full=>[widget.allProjects?'All projects':'Recent projects','Favourites','Sent photos'];
   static const _keys=['home-recent','home-favourites','home-sent'];
 
