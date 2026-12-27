@@ -48,6 +48,9 @@ void main(){
       expect(first.length,3);
       first[2].complete(png);await tester.pumpAndSettle();
       expect(retry,findsNothing);
+      final image=find.descendant(of:tile,matching:find.byType(Image));
+      await tester.runAsync(()=>precacheImage(tester.widget<Image>(image).image,tester.element(image)));
+      await tester.pumpAndSettle();
       expect(placeholder,findsNothing);
     }finally{
       if(!others.isCompleted)others.complete(png);

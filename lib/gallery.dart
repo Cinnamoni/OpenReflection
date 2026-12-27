@@ -395,17 +395,22 @@ class _SavedPhotoPreview extends StatelessWidget{
     required this.retry,required this.retryKey,this.retryAlignment=Alignment.bottomRight,this.initialBytes});
   @override Widget build(BuildContext context)=>FutureBuilder<Uint8List?>(future:thumbnail,initialData:initialBytes,
     builder:(_,state){
+      const waiting=Center(child:Icon(Icons.hourglass_empty_rounded));
       Widget unavailable()=>Stack(fit:StackFit.expand,children:[
         const Center(child:Icon(Icons.broken_image_outlined)),
         Align(alignment:retryAlignment,child:IconButton(key:retryKey,
           tooltip:tr('Retry thumbnail'),onPressed:retry,icon:const Icon(Icons.refresh_rounded))),
       ]);
       if(state.connectionState!=ConnectionState.done&&initialBytes==null)
-        return const Center(child:Icon(Icons.hourglass_empty_rounded));
+        return waiting;
       final bytes=state.data;
       if(state.hasError||bytes==null||bytes.isEmpty)return unavailable();
       return Image.memory(bytes,fit:BoxFit.contain,cacheWidth:decodeWidth,
-        excludeFromSemantics:true,errorBuilder:(_,__,___)=>unavailable());
+        excludeFromSemantics:true,errorBuilder:(_,__,___)=>unavailable(),
+        // Native bytes can arrive before the decoder has a paintable frame.
+        // Keep the existing plate until that frame, then paint immediately:
+        // repeated fades on a scrolling shelf would obscure ready artwork.
+        frameBuilder:(_,child,frame,synchronous)=>frame==null?waiting:child);
     });
 }
 
