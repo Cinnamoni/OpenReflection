@@ -1098,7 +1098,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     HapticFeedback.selectionClick();
     setState(()=>openingTransfer=true);
     try{
-      await saveProject(flush:true);
+      // Settings can still update the current edit on the Ready screen
+      // (for example, applying My Calibration). Never send a photo whose
+      // editable recipe could not be saved.
+      if(!await saveProject(flush:true)){
+        if(mounted&&!editing&&ticket==generation)notice(context,tr('Could not save project. Please try again.'));
+        return;
+      }
+      if(!mounted||!ready||editing||ticket!=generation)return;
       final bytes=await snapshot();
       if(!mounted||!ready||editing||ticket!=generation)return;
       if(bytes==null){notice(context,tr('Preview unavailable'));return;}
