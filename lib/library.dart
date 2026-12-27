@@ -454,7 +454,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:Icon(Icons.check_circle,color:Colors.white))),
           if(tab!=3&&selected.isEmpty)Positioned(right:0,top:0,child:IconButton(
             tooltip:tr(pending?'Saving…':star?'Unfavourite':'Favourite'),
-            icon:_projectActionIcon(pending?Icons.hourglass_top:star?Icons.favorite:Icons.favorite_border),
+            icon:_LibraryFavouriteMark(pending:pending,starred:star,animate:!studio.economy),
             onPressed:pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
               star?()=>run(()=>perform('Unfavourite',[r])):()=>queueFavorites([r])))
         ])));
@@ -499,6 +499,40 @@ class _LibraryManagerState extends State<_LibraryManager>{
             itemCount:list.length,itemBuilder:(_,i)=>tile(list[i])))
       ])))));
   }
+}
+
+/// A confirmed pin changes the glyph immediately, then gives just the small
+/// artwork badge a soft acknowledgement. Pending and failed saves never
+/// display a filled heart, and the surrounding touch target does not move.
+class _LibraryFavouriteMark extends StatefulWidget{
+  final bool pending,starred,animate;
+  const _LibraryFavouriteMark({required this.pending,required this.starred,this.animate=true});
+  @override State<_LibraryFavouriteMark> createState()=>_LibraryFavouriteMarkState();
+}
+class _LibraryFavouriteMarkState extends State<_LibraryFavouriteMark> with SingleTickerProviderStateMixin{
+  late final AnimationController pulse=AnimationController(vsync:this,value:1,
+    duration:const Duration(milliseconds:_Motion.normal));
+  static final motion=TweenSequence<double>([
+    TweenSequenceItem(tween:Tween(begin:.94,end:1.12).chain(CurveTween(curve:Curves.easeOutCubic)),weight:40),
+    TweenSequenceItem(tween:Tween(begin:1.12,end:1.0).chain(CurveTween(curve:_Motion.settle)),weight:60),
+  ]);
+  bool get enabled=>widget.animate&&_motionEnabled(context);
+  void settle(){pulse.stop();pulse.value=1;}
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    if(!enabled)settle();
+  }
+  @override void didUpdateWidget(covariant _LibraryFavouriteMark old){
+    super.didUpdateWidget(old);
+    if(!enabled||widget.pending||!widget.starred)settle();
+    else if(old.pending&&!widget.pending&&widget.starred)pulse.forward(from:0);
+  }
+  @override void dispose(){pulse.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:pulse,
+    child:_projectActionIcon(widget.pending?Icons.hourglass_top:widget.starred?Icons.favorite:Icons.favorite_border,
+      foreground:!widget.pending&&widget.starred&&!highContrast?accent:Colors.white),
+    builder:(_,child)=>Transform.scale(key:const ValueKey('library-favourite-motion'),
+      scale:motion.evaluate(pulse),child:child));
 }
 
 class _CompareSaved extends StatefulWidget{

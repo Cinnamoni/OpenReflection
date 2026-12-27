@@ -32,18 +32,21 @@ class _HelpUiExample extends StatelessWidget {
   Widget action(String label)=>ConstrainedBox(constraints:const BoxConstraints(maxWidth:120),
     child:TextButton(onPressed:_noop,child:Text(tr(label),textAlign:TextAlign.center)));
   Widget title(BuildContext ctx,String label)=>Text(tr(label),style:Theme.of(ctx).textTheme.titleLarge);
-  Widget header(BuildContext ctx,String label,{List<Widget> actions=const [],bool back=true})=>
+  Widget header(BuildContext ctx,String label,{List<Widget> actions=const [],bool back=true,String? status})=>
     Row(children:[
       if(label=='OpenReflection')icon(Icons.settings_outlined,tooltip:'Settings')
       else if(back)icon(Icons.arrow_back),
-      Expanded(child:Text(tr(label),style:Theme.of(ctx).appBarTheme.titleTextStyle,
-        maxLines:2,overflow:TextOverflow.ellipsis)),
+      Expanded(child:status==null?Text(tr(label),style:Theme.of(ctx).appBarTheme.titleTextStyle,
+        maxLines:2,overflow:TextOverflow.ellipsis):Wrap(children:[
+          Text(tr(label),style:Theme.of(ctx).appBarTheme.titleTextStyle),
+          Text(' · ${tr(status)}',style:Theme.of(ctx).appBarTheme.titleTextStyle),
+        ])),
       ...actions,
       if(label=='OpenReflection'&&actions.isEmpty)icon(Icons.language_rounded,tooltip:'Language'),
     ]);
-  Widget screen(BuildContext ctx,String label,List<Widget> children,{List<Widget> actions=const [],bool back=true})=>
+  Widget screen(BuildContext ctx,String label,List<Widget> children,{List<Widget> actions=const [],bool back=true,String? status})=>
     Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
-      header(ctx,label,actions:actions,back:back),
+      header(ctx,label,actions:actions,back:back,status:status),
       Padding(padding:const EdgeInsets.fromLTRB(10,4,10,10),
         child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:children)),
     ]);
@@ -75,13 +78,16 @@ class _HelpUiExample extends StatelessWidget {
       painter:_HelpArt('art',Theme.of(ctx).colorScheme),
       foregroundPainter:_HelpDiagnosticSample(shadow),
     )));
-  Widget thumbnails(BuildContext ctx,{bool favorite=false,bool selection=false})=>Row(children:[
+  Widget thumbnails(BuildContext ctx,{bool favorite=false,bool selection=false,bool queue=false})=>Row(children:[
     for(int i=0;i<3;i++)Expanded(child:Padding(padding:const EdgeInsets.all(3),child:Stack(children:[
       Container(height:76,decoration:BoxDecoration(color:_interactive,borderRadius:_cardRadius,
         border:Border.all(color:selection&&i<2?_accentInk:_hairline,width:selection&&i<2?2:1)),
         child:ClipRRect(borderRadius:_cardRadius,child:CustomPaint(
           painter:_HelpArt(['art','soft','bright'][i],Theme.of(ctx).colorScheme),child:const SizedBox.expand()))),
-      if((favorite||selection)&&i<2)PositionedDirectional(top:3,end:3,child:Container(
+      if(queue)Positioned(right:0,top:0,child:IconButton(
+        tooltip:tr(['Unfavourite','Saving…','Favourite'][i]),onPressed:_noop,
+        icon:_LibraryFavouriteMark(pending:i==1,starred:i==0,animate:false)))
+      else if((favorite||selection)&&i<2)PositionedDirectional(top:3,end:3,child:Container(
         padding:const EdgeInsets.all(3),decoration:BoxDecoration(color:surface,shape:BoxShape.circle),
         child:Icon(selection?Icons.check_circle:Icons.favorite,color:_accentInk,size:17))),
     ]))),
@@ -433,7 +439,7 @@ class _HelpUiExample extends StatelessWidget {
           tile('Favourite',Icons.favorite_border),tile('Select for deletion',Icons.delete_outline),
         ]);
       case ('projects',3):
-        return screen(ctx,'Library',[libraryTabs(0),librarySearch(),thumbnails(ctx)],
+        return screen(ctx,'Library',[libraryTabs(0),librarySearch(),thumbnails(ctx,queue:true)],status:'Saving…',
           actions:[icon(Icons.delete_outline,tooltip:'Recently deleted')]);
       case ('projects',4):
         return screen(ctx,'Library',[thumbnails(ctx,selection:true),

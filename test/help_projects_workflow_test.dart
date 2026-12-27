@@ -47,6 +47,11 @@ void main(){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
+        if(kind=='library-unified'){
+          for(final icon in [Icons.favorite,Icons.hourglass_top,Icons.favorite_border]){
+            expect(find.descendant(of:art,matching:find.byIcon(icon)),findsOneWidget);
+          }
+        }
         if(index>=2)await fixture.readDetails(tester,app.tr([body,unified,actions,recovery][index-2]));
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
