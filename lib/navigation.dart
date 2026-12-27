@@ -187,8 +187,10 @@ extension _Navigation on _StudioState {
     final start=_sections.takeWhile((key)=>key!=section).fold(0.0,(sum,key)=>sum+width(key));
     return ColoredBox(color:Colors.transparent,child:SizedBox(
       height:railHeight(context),
-      child:SingleChildScrollView(scrollDirection:Axis.horizontal,child:Stack(children:[
-        AnimatedPositionedDirectional(duration:_motion(ctx,_Motion.fast),curve:_Motion.settle,
+      child:_SectionRailViewport(selected:section,start:start,width:activeWidth,
+        trackWidth:_sections.fold(0.0,(sum,key)=>sum+width(key)),viewport:box.maxWidth,
+        animate:!economy,child:Stack(children:[
+        AnimatedPositionedDirectional(duration:economy?Duration.zero:_motion(ctx,_Motion.fast),curve:_Motion.settle,
           start:start+2,top:6,bottom:6,width:activeWidth-4,
           child:DecoratedBox(decoration:BoxDecoration(color:_lilacWash,
             border:highContrast?Border.all(color:_primaryText):null,borderRadius:_panelRadius))),
@@ -203,7 +205,7 @@ extension _Navigation on _StudioState {
             onLongPress:()=>helpFor(key),onPressed:()=>selectSection(key),
             child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
               SizedBox(width:42,child:Stack(alignment:Alignment.center,children:[
-                AnimatedScale(scale:key==section?1.08:1,duration:_motion(ctx,_Motion.fast),
+                AnimatedScale(scale:key==section?1.08:1,duration:economy?Duration.zero:_motion(ctx,_Motion.fast),
                   curve:Curves.easeOutBack,child:Icon(categories[key],size:23)),
                 if(modified(key))Positioned(right:0,top:0,child:_ChangeDot(active:key==section)),
               ])),
@@ -215,3 +217,61 @@ extension _Navigation on _StudioState {
   });
 }
 
+
+// Keep the selected section visible on narrow screens and with large text.
+// A deliberate swipe is not a selection change and must remain undisturbed.
+class _SectionRailViewport extends StatefulWidget {
+  final String selected;
+  final double start,width,trackWidth,viewport;
+  final bool animate;
+  final Widget child;
+  const _SectionRailViewport({required this.selected,required this.start,
+    required this.width,required this.trackWidth,required this.viewport,
+    required this.animate,required this.child});
+  @override State<_SectionRailViewport> createState()=>_SectionRailViewportState();
+}
+
+class _SectionRailViewportState extends State<_SectionRailViewport> {
+  final scroll=ScrollController(keepScrollOffset:false);
+  ({String selected,TextDirection direction,double start,double width,
+    double track,double viewport})? layout;
+
+  @override void dispose(){scroll.dispose();super.dispose();}
+
+  void revealSelection(BuildContext context){
+    final next=(selected:widget.selected,direction:Directionality.of(context),
+      start:widget.start,width:widget.width,track:widget.trackWidth,
+      viewport:widget.viewport);
+    final previous=layout;
+    if(previous==next)return;
+    layout=next;
+    final sameGeometry=previous!=null&&previous.direction==next.direction&&
+      previous.track==next.track&&previous.viewport==next.viewport;
+    final duration=widget.animate&&sameGeometry&&previous.selected!=next.selected
+      ?_motion(context,_Motion.fast):Duration.zero;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||layout!=next||!scroll.hasClients||
+          !scroll.position.hasContentDimensions)return;
+      final position=scroll.position;
+      var target=position.pixels;
+      if(next.width>next.viewport||next.start<target)target=next.start;
+      else if(next.start+next.width>target+next.viewport)
+        target=next.start+next.width-next.viewport;
+      target=target.clamp(position.minScrollExtent,position.maxScrollExtent).toDouble();
+      if((target-position.pixels).abs()<=.01){
+        // Stop an interrupted reveal if the new selection is already visible.
+        if(sameGeometry&&previous.selected!=next.selected&&position.isScrollingNotifier.value)
+          scroll.jumpTo(target);
+        return;
+      }
+      if(duration==Duration.zero)scroll.jumpTo(target);
+      else unawaited(scroll.animateTo(target,duration:duration,curve:_Motion.settle));
+    });
+  }
+
+  @override Widget build(BuildContext context){
+    revealSelection(context);
+    return SingleChildScrollView(key:const ValueKey('editor-section-rail'),
+      controller:scroll,scrollDirection:Axis.horizontal,child:widget.child);
+  }
+}
