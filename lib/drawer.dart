@@ -205,15 +205,52 @@ extension _EditorDrawer on _StudioState {
                       borderRadius:BorderRadius.circular(4)))))),
                 Expanded(child:drawerHeader()),
               ])))),
-          if(visible)Expanded(child:SingleChildScrollView(primary:false,child:Column(children:[
-            if(analysing)autoStatus(motion)
-            else if(autoResults!=null)autoBanner(autoResults!,motion)
-            else if(drawerLevel==2)summary(),
-            tray(),
-            if(drawerLevel==2||moving&&extent>compact)expandedTools(),
-          ]))),
+          Expanded(child:_DrawerContentTransition(
+            visible:visible,duration:travel,
+            child:visible?SingleChildScrollView(primary:false,child:Column(children:[
+              if(analysing)autoStatus(motion)
+              else if(autoResults!=null)autoBanner(autoResults!,motion)
+              else if(drawerLevel==2)summary(),
+              tray(),
+              if(drawerLevel==2||moving&&extent>compact)expandedTools(),
+            ])):null,
+          )),
         ]))),
     ]);
   }));
 }
 
+
+/// Keep the outgoing compact or expanded controls attached to the closing
+/// card until its bounds settle. A hidden tray stops receiving pointer,
+/// keyboard and accessibility actions immediately, even during the fade.
+/// Reversing mid-transition uses the same subtree and current opacity.
+class _DrawerContentTransition extends StatefulWidget{
+  final bool visible;
+  final Duration duration;
+  final Widget? child;
+  const _DrawerContentTransition({required this.visible,required this.duration,required this.child});
+  @override State<_DrawerContentTransition> createState()=>_DrawerContentTransitionState();
+}
+class _DrawerContentTransitionState extends State<_DrawerContentTransition>{
+  Widget? retained;
+  @override void initState(){super.initState();retained=widget.child;}
+  @override void didUpdateWidget(covariant _DrawerContentTransition old){
+    super.didUpdateWidget(old);
+    if(widget.child!=null)retained=widget.child;
+    else if(widget.duration==Duration.zero)retained=null;
+  }
+  @override Widget build(BuildContext context)=>TweenAnimationBuilder<double>(
+    tween:Tween(begin:widget.visible?1.0:0.0,end:widget.visible?1.0:0.0),
+    duration:widget.duration,curve:_Motion.settle,child:retained,
+    onEnd:(){
+      if(!widget.visible&&retained!=null)setState(()=>retained=null);
+    },
+    builder:(_,opacity,child){
+      if(child==null||!widget.visible&&opacity<=0)return const SizedBox.shrink();
+      return ExcludeFocus(excluding:!widget.visible,child:ExcludeSemantics(excluding:!widget.visible,
+        child:IgnorePointer(ignoring:!widget.visible,child:Opacity(
+          key:const ValueKey('drawer-content-opacity'),opacity:opacity,child:child))));
+    },
+  );
+}
