@@ -134,6 +134,9 @@ class _SuggestionsState extends State<_Suggestions>{
   final transform=TransformationController();
   final frame=GlobalKey();
   Size? previewSize;
+  // Keep the resolved proof and decoded image when the gesture surface
+  // is replaced to cancel inertia during a resize.
+  final previewImageKey=GlobalKey();
   final roll=ScrollController();
   final duplicates=<int>{};
   List<Offset> regions=[];
@@ -310,8 +313,8 @@ class _SuggestionsState extends State<_Suggestions>{
     return best.take(2).map((i)=>'${tr(names[i])} ${(row[i]*100).round()}/100').join('  ·  ');
   }
 
-  Widget imageFor(Future<Uint8List?> source,{bool small=false})=>FutureBuilder<Uint8List?>(
-    future:source,builder:(ctx,snapshot){
+  Widget imageFor(Future<Uint8List?> source,{bool small=false,Key? key})=>FutureBuilder<Uint8List?>(
+    key:key,future:source,builder:(ctx,snapshot){
       final bytes=snapshot.data;
       if(bytes==null||bytes.isEmpty)return Center(child:snapshot.connectionState==ConnectionState.done?
         Icon(small?Icons.broken_image_outlined:Icons.hide_image_outlined):const CircularProgressIndicator());
@@ -384,7 +387,7 @@ class _SuggestionsState extends State<_Suggestions>{
             return InteractiveViewer(key:ValueKey(size),transformationController:transform,
               maxScale:8,panEnabled:transform.value.getMaxScaleOnAxis()>1.01,
               onInteractionEnd:(d){swipe(d.velocity.pixelsPerSecond.dx);setState((){});},
-              child:imageFor(holding?before():tiles[index]));
+              child:imageFor(holding?before():tiles[index],key:previewImageKey));
           }))),
         Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
           PopupMenuButton<String>(initialValue:reference,onSelected:(v)=>setState((){
