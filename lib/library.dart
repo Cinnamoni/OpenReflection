@@ -26,6 +26,25 @@ Widget _libraryBrowseSummary(BuildContext context,String count,String order,{boo
     if(showSort)Text(tr(order),style:Theme.of(context).textTheme.bodySmall),
   ]);
 
+// The same contextual dock appears in the live Library and its read-only
+// Help illustration. Only the inner controls settle; the dock always
+// reserves its complete height, independently of selection count.
+Widget _librarySelectionDock({required Duration duration,required bool showFavourite,
+    required bool showDelete,required bool trash,VoidCallback? favourite,
+    VoidCallback? delete,VoidCallback? actions})=>Material(
+  color:surface,borderRadius:const BorderRadius.vertical(top:Radius.circular(20)),
+  clipBehavior:Clip.antiAlias,child:SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),
+    child:TweenAnimationBuilder<double>(tween:Tween(begin:0,end:1),duration:duration,curve:_Motion.settle,
+      builder:(_,value,child)=>Transform.translate(
+        key:const ValueKey('library-selection-dock-motion'),
+        offset:Offset(0,6*(1-value)),child:Opacity(opacity:.8+.2*value,child:child)),
+      child:Row(children:[
+        if(showFavourite)IconButton(tooltip:tr('Favourite'),icon:const Icon(Icons.favorite_border),onPressed:favourite),
+        if(showDelete)IconButton(tooltip:tr(trash?'Restore':'Delete selected'),
+          icon:Icon(trash?Icons.restore:Icons.delete_outline),onPressed:delete),
+        Expanded(child:FilledButton(onPressed:actions,child:Text(tr('Actions')))),
+      ])))));
+
 // Deleted records deliberately show a collection and title, not artwork.
 // The Help illustration uses the same label as the real recovery grid.
 Widget _libraryDeletedLabel(Object? kind,Object? name)=>Center(child:Padding(padding:const EdgeInsets.all(6),
@@ -149,7 +168,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     });
   }
   Map tags={};
-  bool busy=true,openingActions=false,pinning=false;
+  bool busy=true,openingActions=false,pinning=false,loaded=false;
   // A project favourite renders a full-size immutable copy. Keep that work
   // serial on the native worker, without blocking taps on other thumbnails.
   final pinQueue=<String,_RowData>{};
@@ -235,7 +254,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(bytes!=null&&bytes.isNotEmpty)thumbnails.seed(key,bytes);
       }
       selected.retainAll({for(final r in (tab==3?trash:rows))keyOf(r)});
-      failure=null;
+      failure=null;loaded=true;
     }catch(e){failure=e;}
     finally{if(mounted)setState(()=>busy=false);}
   }
@@ -369,8 +388,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
     await showModalBottomSheet<void>(context:context,showDragHandle:true,isScrollControlled:true,
       builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:FractionallySizedBox(heightFactor:.72,
         child:ListView(padding:const EdgeInsets.symmetric(horizontal:20),children:[
-          Row(children:[Expanded(child:Text(tr('Sort and filter'),style:Theme.of(ctx).textTheme.titleLarge)),
-            TextButton(onPressed:(){setState(clear);Navigator.pop(ctx);},child:Text(tr('Clear filters')))]),
+          // At large text or in a long translation, allow the clear
+          // action to take its own line rather than crowding out the title.
+          Wrap(alignment:WrapAlignment.spaceBetween,crossAxisAlignment:WrapCrossAlignment.center,
+            spacing:8,runSpacing:4,children:[
+              Text(tr('Sort and filter'),style:Theme.of(ctx).textTheme.titleLarge),
+              TextButton(onPressed:(){setState(clear);Navigator.pop(ctx);},child:Text(tr('Clear filters')))]),
           Wrap(spacing:6,children:[for(final k in ['Recent','Oldest first','Name','Size',if(tab==0)'Date created','Recently sent','Most sent'])
             ChoiceChip(label:Text(tr(k)),selected:order==k,onSelected:(_){setState(()=>order=k);update((){});})]),
           for(final entry in options.entries)...[
@@ -612,17 +635,17 @@ class _LibraryManagerState extends State<_LibraryManager>{
         ]
         else if(list.isNotEmpty)TextButton(onPressed:busy?null:()=>run(()=>remove(list)),child:Text(tr('Empty trash')))
       ]),
-      bottomNavigationBar:picking?SafeArea(child:Padding(padding:const EdgeInsets.all(12),
-        child:Row(children:[
-          if(tab!=3)IconButton(tooltip:tr('Favourite'),icon:const Icon(Icons.favorite_border),
-            onPressed:busy||picks.isEmpty||picks.every(isPinned)?null:()=>queueFavorites(picks)),
-          if(tab!=1)IconButton(tooltip:tr(tab==3?'Restore':'Delete selected'),
-            icon:Icon(tab==3?Icons.restore:Icons.delete_outline),
-            onPressed:busy||picks.isEmpty?null:()=>run(()=>perform(tab==3?'Restore':'Delete',picks))),
-          Expanded(child:FilledButton(onPressed:busy||picks.isEmpty?null:()=>actions(picks),child:Text(tr('Actions')))),
-        ]))):null,
+      bottomNavigationBar:picking?_librarySelectionDock(
+        duration:studio.economy?Duration.zero:_motion(context,_Motion.fast),
+        showFavourite:tab!=3,showDelete:tab!=1,trash:tab==3,
+        favourite:busy||picks.isEmpty||picks.every(isPinned)?null:()=>queueFavorites(picks),
+        delete:busy||picks.isEmpty?null:()=>run(()=>perform(tab==3?'Restore':'Delete',picks)),
+        actions:busy||picks.isEmpty?null:()=>actions(picks)):null,
       body:SafeArea(child:AbsorbPointer(absorbing:busy,child:Column(children:[
-        if(busy&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(),
+        // A permanent progress gutter cannot shift the first row of
+        // artwork when metadata or a native action is requested.
+        SizedBox(height:4,child:busy&&(ModalRoute.isCurrentOf(context)??true)?
+          const LinearProgressIndicator():null),
         if(tab!=3)...[
           Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
             selected:tab,enabled:!picking,animate:!studio.economy,onSelected:switchTab,allProjects:true)),
@@ -636,7 +659,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
         ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
           leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
         if(tab==2&&studio.hardware=='other')Text(tr(_otherSentOnly),key:const ValueKey('library-direct-sent-only')),
-        if(!busy&&!picking)Padding(padding:const EdgeInsets.symmetric(horizontal:16),
+        // The collection count and sort remain useful context while
+        // the app bar identifies the selection. Retain their footprint
+        // through any refresh of an already loaded collection.
+        if(loaded||!busy)Padding(padding:const EdgeInsets.symmetric(horizontal:16),
           child:SizedBox(width:double.infinity,child:_libraryBrowseSummary(context,
             tab==0?_projectCount(list.length):'${list.length} ${tr(list.length==1?'photo':'photos')}',
             order,showSort:tab!=3))),
