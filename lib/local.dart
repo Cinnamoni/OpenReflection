@@ -135,12 +135,10 @@ class _SelectiveState extends State<_Selective>{
   }
   @override Widget build(BuildContext context){
     final key='@$property';
-    final low=property=='radius'?10.0:property=='feather'?1.0:-60.0;
-    final high=property=='radius'?320.0:property=='feather'?100.0:60.0;
     return Scaffold(appBar:AppBar(title:Text(tr('Selective')),actions:[
       IconButton(tooltip:tr('Clear mask'),icon:const Icon(Icons.layers_clear),onPressed:(){setState((){cancelStroke();clear();});refresh();}),
       TextButton(onPressed:drawing||loading||failed?null:apply,child:Text(tr('Apply')))]),
-      body:SafeArea(child:Column(children:[
+      body:SafeArea(child:LayoutBuilder(builder:(context,viewport)=>Column(children:[
         Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
           final scale=box.maxWidth/1200;
           return GestureDetector(onPanDown:(e)=>beginStroke(e.localPosition,scale),
@@ -150,42 +148,105 @@ class _SelectiveState extends State<_Selective>{
             child:ClipRect(child:CustomPaint(foregroundPainter:drawing?_MaskOverlay(edit):null,
               child:Image.memory(photo,fit:BoxFit.fill,gaplessPlayback:true))));
         })))),
-        if(loading)const LinearProgressIndicator(minHeight:3),
-        if(failed)Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-          Flexible(child:Text(tr('Preview unavailable'),textAlign:TextAlign.center)),
-          TextButton(onPressed:refresh,child:Text(tr('Retry preview'))),
-        ]),
-        Text(tr(tool==0?'Paint on the photo · Soft brush':'Drag from full effect toward zero'),textAlign:TextAlign.center),
-        Wrap(spacing:6,children:[for(int i=0;i<3;i++)ChoiceChip(
-          showCheckmark:false,label:Text(tr(['Brush','Linear','Radial'][i])),selected:tool==i,
-          onSelected:(_){if(tool!=i){setState((){cancelStroke();clear();edit['@tool']=i;property='brightness';});refresh();}})]),
-        LayoutBuilder(builder:(context,box){
-          final label='${tr(property)} ▾',number='${edit[key]}';
-          double width(String value){
-            final painter=TextPainter(text:TextSpan(text:value,style:DefaultTextStyle.of(context).style),
-              textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
-              maxLines:1)..layout();
-            final result=painter.width;painter.dispose();return result;
-          }
-          final compact=width(label)+24+math.max(44,width(number)+8)+120>box.maxWidth;
-          final selector=PopupMenuButton<String>(initialValue:property,onSelected:(s)=>setState(()=>property=s),
-            itemBuilder:(_)=>[for(final k in ['brightness','contrast','saturation','feather',if(tool==0)'radius'])
-              PopupMenuItem(value:k,child:Text(tr(k)))],
-            child:Padding(padding:const EdgeInsets.all(12),child:Text(label)));
-          final slider=Slider(value:edit[key]!.toDouble(),min:low,max:high,
-            onChanged:(v){setState((){edit[key]=v.round();touched.add(key);});refresh();});
-          final value=ConstrainedBox(constraints:const BoxConstraints(minWidth:44),
-            child:Padding(padding:const EdgeInsets.symmetric(horizontal:4),
-              child:Text(number,textAlign:TextAlign.end)));
-          // Long labels or large system text must not consume the slider.
-          // Stack the selector and value above a full-width slider only
-          // when the original one-line layout would be too crowded.
-          return compact?Column(children:[
-            Row(children:[Expanded(child:selector),value]),slider,
-          ]):Row(children:[selector,Expanded(child:slider),value]);
-        })
-      ])));
+        // Keep the proof's coordinate system fixed across pending and
+        // failed refreshes, including when the next stroke supersedes one.
+        SizedBox(height:3,child:loading?const LinearProgressIndicator(minHeight:3):null),
+        _SelectiveStatus(tool:tool,failed:failed,onRetry:refresh),
+        ConstrainedBox(constraints:BoxConstraints(maxHeight:viewport.maxHeight*.45),
+          child:SingleChildScrollView(primary:false,child:Column(children:[
+        _SelectiveTools(tool:tool,onSelected:(i){
+          if(tool!=i){setState((){cancelStroke();clear();edit['@tool']=i;property='brightness';});refresh();}
+        }),
+        _SelectiveAdjustment(tool:tool,property:property,value:edit[key]!,
+          onProperty:(s)=>setState(()=>property=s),
+          onValue:(v){setState((){edit[key]=v.round();touched.add(key);});refresh();}),
+          ]))),
+      ]))));
   }
+}
+
+// The visible status is either the instruction or the retry action. Measure
+// both with the actual localized text and system text scale, without leaving
+// a hidden Retry button in the widget, focus or accessibility tree.
+class _SelectiveStatus extends StatelessWidget{
+  final int tool;
+  final bool failed;
+  final VoidCallback onRetry;
+  const _SelectiveStatus({required this.tool,required this.failed,required this.onRetry});
+  @override Widget build(BuildContext context)=>Padding(
+    padding:const EdgeInsets.symmetric(horizontal:8),child:LayoutBuilder(builder:(context,box){
+      final instructions=['Paint on the photo · Soft brush','Drag from full effect toward zero'];
+      final style=DefaultTextStyle.of(context).style;
+      final buttonStyle=Theme.of(context).textButtonTheme.style?.textStyle?.resolve({})??
+        Theme.of(context).textTheme.labelLarge??style;
+      double height(String label,TextStyle textStyle,double width){
+        final painter=TextPainter(text:TextSpan(text:tr(label),style:textStyle),
+          textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context))..layout(maxWidth:math.max(1,width));
+        final result=painter.height.ceilToDouble();painter.dispose();return result;
+      }
+      final half=box.maxWidth/2;
+      double retryHeight(double width)=>math.max(_target,height('Retry preview',buttonStyle,width-16)+16);
+      final rowHeight=math.max(height('Preview unavailable',style,half),retryHeight(half));
+      final stackedHeight=height('Preview unavailable',style,box.maxWidth)+retryHeight(box.maxWidth);
+      final stack=stackedHeight<rowHeight;
+      final statusHeight=math.max(stack?stackedHeight:rowHeight,
+        instructions.map((label)=>height(label,style,box.maxWidth)).reduce(math.max));
+      final error=Text(tr('Preview unavailable'),textAlign:TextAlign.center);
+      final retry=TextButton(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:8,vertical:8)),
+        onPressed:onRetry,child:Text(tr('Retry preview'),textAlign:TextAlign.center));
+      return SizedBox(height:statusHeight,child:Center(child:failed?(stack?
+        Column(mainAxisSize:MainAxisSize.min,children:[error,retry]):
+        Row(children:[Expanded(child:error),Expanded(child:retry)])):
+        Text(tr(instructions[tool==0?0:1]),textAlign:TextAlign.center)));
+    }));
+}
+
+class _SelectiveTools extends StatelessWidget{
+  final int tool;
+  final ValueChanged<int> onSelected;
+  const _SelectiveTools({required this.tool,required this.onSelected});
+  @override Widget build(BuildContext context)=>Wrap(spacing:6,children:[
+    for(int i=0;i<3;i++)ChoiceChip(showCheckmark:false,label:Text(tr(['Brush','Linear','Radial'][i])),
+      selected:tool==i,onSelected:(_)=>onSelected(i)),
+  ]);
+}
+
+// The real property control and its Help example have identical ranges and
+// keep the value readout wide enough for negative and three-digit values.
+class _SelectiveAdjustment extends StatelessWidget{
+  final int tool;
+  final String property;
+  final num value;
+  final ValueChanged<String> onProperty;
+  final ValueChanged<double> onValue;
+  const _SelectiveAdjustment({required this.tool,required this.property,required this.value,
+    required this.onProperty,required this.onValue});
+  @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
+    final low=property=='radius'?10.0:property=='feather'?1.0:-60.0;
+    final high=property=='radius'?320.0:property=='feather'?100.0:60.0;
+    final label='${tr(property)} ▾',number='$value';
+    const properties=['brightness','contrast','saturation','feather','radius'];
+    double width(String value){
+      final painter=TextPainter(text:TextSpan(text:value,style:DefaultTextStyle.of(context).style),
+        textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
+        maxLines:1)..layout();
+      final result=painter.width;painter.dispose();return result;
+    }
+    final selectorWidth=properties.map((p)=>width('${tr(p)} ▾')).reduce(math.max)+24;
+    final numberWidth=math.max(44.0,[-60,320,value].map((v)=>width('$v')).reduce(math.max)+8);
+    final compact=selectorWidth+numberWidth+120>box.maxWidth;
+    final selector=PopupMenuButton<String>(initialValue:property,onSelected:onProperty,
+      itemBuilder:(_)=>[for(final k in properties)if(tool==0||k!='radius')
+        PopupMenuItem(value:k,child:Text(tr(k)))],
+      child:Padding(padding:const EdgeInsets.all(12),child:Text(label)));
+    final slider=Slider(value:value.toDouble(),min:low,max:high,onChanged:onValue);
+    final readout=SizedBox(width:numberWidth,child:Padding(
+      padding:const EdgeInsets.symmetric(horizontal:4),child:Text(number,textAlign:TextAlign.end)));
+    // Stack only when the widest available labels would crowd the slider.
+    return compact?Column(children:[
+      Row(children:[Expanded(child:selector),readout]),slider,
+    ]):Row(children:[SizedBox(width:selectorWidth,child:selector),Expanded(child:slider),readout]);
+  });
 }
 
 class _MaskOverlay extends CustomPainter{
