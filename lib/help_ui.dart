@@ -516,16 +516,18 @@ class _HelpUiExample extends StatelessWidget {
           button('Choose 2–12 photos',glyph:Icons.collections_outlined)]);
       case ('collage',1):
       case ('collage',2):
-        return screen(ctx,'Collage',[photo(ctx,'collage',height:105,width:102),
-          // Native layout thumbnails, not generic icons: the same
-          // artwork samples and selected material used by the live editor.
-          SizedBox(height:math.max(104,76+MediaQuery.textScalerOf(ctx).scale(13)*1.3),
-            child:ListView.separated(scrollDirection:Axis.horizontal,
-              padding:const EdgeInsets.symmetric(horizontal:4,vertical:4),
-              itemCount:3,separatorBuilder:(_,__)=>const SizedBox(width:5),
-              itemBuilder:(_,i)=>_collageLayoutChoice(ctx,_Collage(),i,
-                selected:i==(index==1?0:1),duration:Duration.zero))),
-          choices(['Layout','Photo','Spacing','Paper'],index==1?'Layout':'Photo'),
+        final arranging=index==1;
+        return screen(ctx,'Collage',[photo(ctx,arranging?'collage':'collage-photo',height:105,width:102),
+          _collageToolDock(ctx,tab:arranging?0:1,onTab:(_){},
+            tools:arranging?
+              ListView.separated(scrollDirection:Axis.horizontal,
+                padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
+                itemCount:3,separatorBuilder:(_,__)=>const SizedBox(width:5),
+                itemBuilder:(_,i)=>_collageLayoutChoice(ctx,_Collage(),i,
+                  selected:i==0,duration:Duration.zero)):
+              _collageCropControls(position:2,count:4,zoom:1.6,
+                previous:_noop,next:_noop,replace:_noop,remove:_noop,
+                onZoom:(_){},reset:_noop)),
           button('Open in editor',glyph:Icons.arrow_forward)],
           actions:[icon(Icons.add_photo_alternate_outlined,tooltip:'Add photos')]);
       case ('reading',0):
