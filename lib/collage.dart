@@ -240,9 +240,51 @@ class _BoardPainter extends CustomPainter{
   }
 }
 
+// The same compact material choice is used by layout, paper and the
+// read-only Help illustration. Only its decoration animates; the artwork,
+// tap target and selected recipe change immediately.
+class _CollageChoiceTile extends StatelessWidget{
+  final String label;
+  final double width;
+  final bool selected;
+  final Duration duration;
+  final Widget preview;
+  final VoidCallback? onTap;
+  const _CollageChoiceTile({required this.label,required this.width,required this.selected,
+    required this.duration,required this.preview,this.onTap});
+  @override Widget build(BuildContext context)=>Semantics(selected:selected,button:onTap!=null,
+    child:AnimatedContainer(width:width,duration:duration,curve:_Motion.settle,
+      decoration:BoxDecoration(borderRadius:BorderRadius.circular(14),
+        color:selected?_lilacWash:_interactive,
+        border:Border.all(color:selected?_accentInk:_hairline)),
+      child:Material(type:MaterialType.transparency,borderRadius:BorderRadius.circular(13),
+        clipBehavior:Clip.antiAlias,child:InkWell(onTap:onTap,
+          child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+            preview,const SizedBox(height:5),
+            Text(label,maxLines:1,style:TextStyle(color:selected?_accentInk:_secondaryText,fontSize:13)),
+          ])))));
+}
+
+double _collageChoiceWidth(BuildContext context,String label,double minimum){
+  final painter=TextPainter(text:TextSpan(text:label,
+    style:DefaultTextStyle.of(context).style.copyWith(fontSize:13)),
+    textDirection:Directionality.of(context),textScaler:MediaQuery.textScalerOf(context),
+    maxLines:1)..layout();
+  final width=math.max(minimum,painter.width+16);
+  painter.dispose();return width;
+}
+
+Widget _collageLayoutChoice(BuildContext context,_Collage model,int i,
+    {required bool selected,required Duration duration,VoidCallback? onTap})=>
+  _CollageChoiceTile(label:_styles[i],width:_collageChoiceWidth(context,_styles[i],84),
+    selected:selected,duration:duration,onTap:onTap,
+    preview:ClipRRect(borderRadius:BorderRadius.circular(4),child:CustomPaint(
+      size:const Size(45,60),painter:_BoardPainter(model,sample:i))));
+
 class LayoutEditor extends StatefulWidget{
   final List? initialPhotos;
-  const LayoutEditor({super.key,this.initialPhotos});
+  final bool conserveMotion;
+  const LayoutEditor({super.key,this.initialPhotos,this.conserveMotion=false});
   @override State<LayoutEditor> createState()=>_LayoutEditorState();
 }
 
@@ -409,23 +451,12 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final width=painter.width;
     painter.dispose();return width;
   }
-  double _tileWidth(String label,double minimum)=>math.max(minimum,
-    _labelWidth(label,DefaultTextStyle.of(context).style.copyWith(fontSize:13))+16);
+  Duration get choiceMotion=>widget.conserveMotion?Duration.zero:_motion(context,_Motion.fast);
   Widget stylePicker()=>ListView.separated(scrollDirection:Axis.horizontal,
     padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
     separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_styles.length,
-    itemBuilder:(_,i)=>Semantics(selected:model.style==i,button:true,child:InkWell(
-      borderRadius:BorderRadius.circular(14),onTap:()=>edit(()=>model.style=i),
-      child:Container(width:_tileWidth(_styles[i],84),decoration:BoxDecoration(
-        borderRadius:BorderRadius.circular(14),color:i==model.style?_accentInk.withOpacity(.15):null,
-        border:Border.all(color:i==model.style?_accentInk:Colors.transparent)),
-        child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-          ClipRRect(borderRadius:BorderRadius.circular(4),child:CustomPaint(
-            size:const Size(45,60),painter:_BoardPainter(model,sample:i))),
-          const SizedBox(height:5),
-          Text(_styles[i],maxLines:1,style:TextStyle(color:i==model.style?_accentInk:_secondaryText,fontSize:13)),
-        ])),
-    )));
+    itemBuilder:(_,i)=>_collageLayoutChoice(context,model,i,selected:model.style==i,
+      duration:choiceMotion,onTap:()=>edit(()=>model.style=i)));
   Widget _toolRow(List<Widget> children,{MainAxisAlignment alignment=MainAxisAlignment.spaceBetween})=>LayoutBuilder(builder:(_,box)=>
     SingleChildScrollView(scrollDirection:Axis.horizontal,child:ConstrainedBox(
       constraints:BoxConstraints(minWidth:box.maxWidth),
@@ -445,15 +476,15 @@ class _LayoutEditorState extends State<LayoutEditor>{
       ]),
     ]);
   }
-  Widget papers()=>ListView(scrollDirection:Axis.horizontal,children:[
-    for(int i=0;i<_papers.length;i++)InkWell(onTap:()=>edit(()=>model.paper=i),
-      child:SizedBox(width:_tileWidth(_papers[i],82),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-        Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:Color(_colors[i]),
-          border:Border.all(color:i==model.paper?_accentInk:_hairline,width:3)),child:i==model.paper?
-            Icon(Icons.check,color:i==1?Colors.white:Colors.black):null),
-        const SizedBox(height:7),Text(_papers[i],style:const TextStyle(fontSize:13)),
-      ]))),
-  ]);
+  Widget papers()=>ListView.separated(scrollDirection:Axis.horizontal,
+    padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
+    separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_papers.length,
+    itemBuilder:(_,i)=>_CollageChoiceTile(label:_papers[i],
+      width:_collageChoiceWidth(context,_papers[i],82),
+      selected:model.paper==i,duration:choiceMotion,onTap:()=>edit(()=>model.paper=i),
+      preview:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:Color(_colors[i]),
+        border:Border.all(color:model.paper==i?_accentInk:_hairline,width:3)),child:model.paper==i?
+          Icon(Icons.check,color:i==1?Colors.white:Colors.black):null)));
   Widget cropTools(){
     final p=current;
     if(p==null)return Center(child:TextButton(onPressed:()=>pick('New'),child:Text(tr('Choose 2–12 photos'))));
