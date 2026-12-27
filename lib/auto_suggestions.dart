@@ -332,13 +332,23 @@ class _SuggestionsState extends State<_Suggestions>{
   Widget imageFor(Future<Uint8List?> source,{bool small=false,Key? key})=>FutureBuilder<Uint8List?>(
     key:key,future:source,builder:(ctx,snapshot){
       final bytes=snapshot.data;
+      if(small){
+        // The candidate's native bytes and its first decoded frame arrive
+        // separately. Keep the same quiet plate (and no Zoom action) until
+        // actual pixels can paint; a new future must not show an old recipe.
+        Widget waiting()=>ColoredBox(color:highContrast?surface:Color.lerp(_interactive,_lilacWash,.5)!,
+          child:Center(child:Icon(Icons.hourglass_empty_rounded,color:_primaryText)));
+        if(snapshot.connectionState!=ConnectionState.done)return waiting();
+        if(bytes==null||bytes.isEmpty)return const Center(child:Icon(Icons.broken_image_outlined));
+        return Image.memory(bytes,fit:BoxFit.contain,
+          frameBuilder:(_,child,frame,synchronous)=>frame==null?waiting():
+            Stack(fit:StackFit.expand,children:[child,Positioned(right:0,bottom:0,
+              child:IconButton.filledTonal(tooltip:tr('Zoom preview'),onPressed:()=>studio.zoomAuto(ctx,bytes),
+                icon:const Icon(Icons.zoom_in_outlined)))]));
+      }
       if(bytes==null||bytes.isEmpty)return Center(child:snapshot.connectionState==ConnectionState.done?
-        Icon(small?Icons.broken_image_outlined:Icons.hide_image_outlined):const CircularProgressIndicator());
-      final photo=Image.memory(bytes,fit:BoxFit.contain,gaplessPlayback:true);
-      if(!small)return photo;
-      return Stack(fit:StackFit.expand,children:[photo,Positioned(right:0,bottom:0,
-        child:IconButton.filledTonal(tooltip:tr('Zoom preview'),onPressed:()=>studio.zoomAuto(ctx,bytes),
-          icon:const Icon(Icons.zoom_in_outlined)))]);
+        const Icon(Icons.hide_image_outlined):const CircularProgressIndicator());
+      return Image.memory(bytes,fit:BoxFit.contain,gaplessPlayback:true);
     });
 
   String category(int i){
