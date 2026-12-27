@@ -20,6 +20,12 @@ String _identity(Map r)=>"${r['kind']}/${r['id']}";
 String _dateLabel(int time)=>DateTime.fromMillisecondsSinceEpoch(time).toString().substring(0,16);
 String _memoryLabel(num bytes)=>'${(bytes/1048576).toStringAsFixed(1)} MB';
 
+Widget _libraryBrowseSummary(BuildContext context,String count,String order,{bool showSort=true})=>Wrap(
+  alignment:WrapAlignment.spaceBetween,spacing:12,runSpacing:4,children:[
+    Text(count,style:Theme.of(context).textTheme.bodySmall),
+    if(showSort)Text(tr(order),style:Theme.of(context).textTheme.bodySmall),
+  ]);
+
 // Deleted records deliberately show a collection and title, not artwork.
 // The Help illustration uses the same label as the real recovery grid.
 Widget _libraryDeletedLabel(Object? kind,Object? name)=>Center(child:Padding(padding:const EdgeInsets.all(6),
@@ -631,9 +637,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
           leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
         if(tab==2&&studio.hardware=='other')Text(tr(_otherSentOnly),key:const ValueKey('library-direct-sent-only')),
         if(!busy&&!picking)Padding(padding:const EdgeInsets.symmetric(horizontal:16),
-          child:Align(alignment:AlignmentDirectional.centerStart,child:Text(
+          child:SizedBox(width:double.infinity,child:_libraryBrowseSummary(context,
             tab==0?_projectCount(list.length):'${list.length} ${tr(list.length==1?'photo':'photos')}',
-            style:Theme.of(context).textTheme.bodySmall))),
+            order,showSort:tab!=3))),
         if(failure!=null)TextButton(onPressed:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry'))),
         Expanded(child:list.isEmpty?Center(child:Text(busy?'':tr(
           search.text.isNotEmpty||filters.isNotEmpty?'No matching projects':

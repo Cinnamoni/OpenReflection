@@ -470,7 +470,7 @@ class _HelpUiExample extends StatelessWidget {
           tile('Favourite',Icons.favorite_border),tile('Select for deletion',Icons.delete_outline),
         ]);
       case ('projects',3):
-        return screen(ctx,'Library',[libraryTabs(0,allProjects:true),librarySearch(),thumbnails(ctx,queue:true)],status:'Saving…',
+        return screen(ctx,'Library',[libraryTabs(0,allProjects:true),librarySearch(),_libraryBrowseSummary(ctx,_projectCount(3),'Recent'),thumbnails(ctx,queue:true)],status:'Saving…',
           actions:[icon(Icons.checklist,tooltip:'Select projects'),icon(Icons.more_vert,tooltip:'Project options')]);
       case ('projects',4):
         return screen(ctx,'Library',[thumbnails(ctx,selection:true),
