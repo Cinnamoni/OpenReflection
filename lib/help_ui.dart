@@ -382,10 +382,8 @@ class _HelpUiExample extends StatelessWidget {
         return ColoredBox(color:Colors.black,child:Stack(children:[
           Center(child:Padding(padding:const EdgeInsets.symmetric(vertical:24),child:artwork(ctx,height:196))),
           Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-            IconButton.filled(tooltip:tr('Close'),style:IconButton.styleFrom(backgroundColor:Colors.black87,
-              foregroundColor:Colors.white),onPressed:_noop,icon:const Icon(Icons.close_outlined)),
-            IconButton.filled(tooltip:tr('Reset zoom'),style:IconButton.styleFrom(backgroundColor:Colors.black87,
-              foregroundColor:Colors.white),onPressed:_noop,icon:const Icon(Icons.fit_screen_outlined)),
+            IconButton.filled(tooltip:tr('Close'),style:_galleryChromeStyle(),onPressed:_noop,icon:const Icon(Icons.close_outlined)),
+            IconButton.filled(tooltip:tr('Reset zoom'),style:_galleryChromeStyle(),onPressed:_noop,icon:const Icon(Icons.fit_screen_outlined)),
           ])),
         ]));
       case ('compare',4):
