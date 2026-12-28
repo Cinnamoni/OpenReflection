@@ -141,9 +141,18 @@ extension _Precision on _StudioState {
     final id=project;
     final form=GlobalKey<FormState>();
     int parsed=current;
-    final answer=await showDialog<int>(context:context,builder:(ctx){
+    Widget dialog(BuildContext ctx){
       void apply(){if(form.currentState!.validate())Navigator.pop(ctx,parsed);}
-      return AlertDialog(scrollable:true,title:Text(sectionName(key)),content:Form(key:form,
+      // Keep the numeric input and its actions visible above the keyboard
+      // at accessible text sizes, using the same compact dialog geometry
+      // as the Saved looks name field.
+      final compact=MediaQuery.textScalerOf(ctx).scale(16)>20||MediaQuery.sizeOf(ctx).width<340;
+      return AlertDialog(scrollable:true,
+        insetPadding:compact?const EdgeInsets.symmetric(horizontal:16,vertical:12):null,
+        titlePadding:compact?const EdgeInsets.fromLTRB(16,16,16,8):null,
+        contentPadding:compact?const EdgeInsets.symmetric(horizontal:16,vertical:8):null,
+        titleTextStyle:compact?Theme.of(ctx).textTheme.titleMedium:null,
+        title:Text(sectionName(key)),content:Form(key:form,
         child:TextFormField(autofocus:true,initialValue:'$current',
           keyboardType:TextInputType.numberWithOptions(signed:range.first<0),
           decoration:InputDecoration(labelText:'${range.first} – ${range[1]}',helperText:'${tr("Default")} · ${defaultValue??range.last}'),
@@ -156,7 +165,13 @@ extension _Precision on _StudioState {
             TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
             FilledButton(onPressed:apply,child:Text(tr('Apply'))),
           ]);
-    });
+    }
+    final navigator=Navigator.of(context,rootNavigator:true);
+    final answer=await (economy||!_motionEnabled(context)?
+      navigator.push<int>(_InstantDialogRoute<int>(context:context,builder:dialog,
+        themes:InheritedTheme.capture(from:context,to:navigator.context),
+        barrierColor:Theme.of(context).dialogTheme.barrierColor??Colors.black54)):
+      showDialog<int>(context:context,builder:dialog));
     if(!mounted||!editing||project!=id||answer==null||autoLocked)return;
     // Auto may finish behind the dialog. Compare against the current edit,
     // not the initial text, so Apply can deliberately restore the old value.
