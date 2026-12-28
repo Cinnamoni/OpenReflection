@@ -446,17 +446,25 @@ class _LibraryManagerState extends State<_LibraryManager>{
     return {'id':r['id'],'kind':r['kind'],'edit':r['edit'],
       'details':jsonEncode({for(final k in ['project','edit','album'])if(r[k]!=null)k:r[k]})};
   }
-  Future<void> send(_RowData r)async{
+  bool get currentLibrary=>mounted&&ModalRoute.isCurrentOf(context)==true;
+  Future<void> send(_RowData r,{Future<dynamic>? actionExit})async{
     final bytes=await bridge.invokeMethod<Uint8List>('libraryReview',await prepare(r));
-    if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo',hardware:studio.hardware));
+    // Read the approved image while the action sheet closes, but only
+    // present it once the previous surface has completely left.
+    await actionExit;
+    if(currentLibrary&&bytes!=null)await openPage(context,
+      Review(bytes,'Saved photo',hardware:studio.hardware,conserveMotion:studio.economy),
+      conserveMotion:studio.economy,sideTransition:true,waitForExit:true);
   }
-  Future<void> preview(_RowData r)async{
+  Future<void> preview(_RowData r,{Future<dynamic>? actionExit})async{
     final bytes=await bridge.invokeMethod<Uint8List>('libraryProof',await prepare(r));
-    if(!mounted)return;
+    await actionExit;
+    if(!currentLibrary)return;
     if(bytes==null||bytes.isEmpty)throw StateError(tr('Preview unavailable'));
     final choice=await openPage<String>(context,_LibraryPreview(bytes,r['name'],
-      editable:r['kind']=='project'||r['linked']==true,details:labels(r).values.join(' · ')));
-    if(!mounted)return;
+      editable:r['kind']=='project'||r['linked']==true,details:labels(r).values.join(' · ')),
+      conserveMotion:studio.economy,sideTransition:true,waitForExit:true);
+    if(!currentLibrary)return;
     if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
     if(choice=='Send')await send(r);
   }
@@ -498,7 +506,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       SnackBar(content:Text(tr('Recently deleted')),action:SnackBarAction(label:tr('Undo'),
         onPressed:()=>run(()async{for(final token in tokens)await bridge.invokeMethod('libraryRestore',token); }))));
   }
-  Future<void> perform(String action,List<_RowData> list)async{
+  Future<void> perform(String action,List<_RowData> list,{Future<dynamic>? actionExit})async{
     final r=list.first;
     switch(action){
       case 'Rate frame result':
@@ -511,8 +519,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(mounted)notice(context,tr(saved==true?'Saved':'Could not save preferences'));
         return;
       case 'Rename':await _editProjectMetadata(context,tags,r['project'],'name');return;
-      case 'Send':await send(r);return;
-      case 'Preview':await preview(r);return;
+      case 'Send':await send(r,actionExit:actionExit);return;
+      case 'Preview':await preview(r,actionExit:actionExit);return;
       case 'Save as Profile':await profile(r);return;
       case 'Duplicate':
         await bridge.invokeMethod('copyProject',{'id':r['project'],'next':DateTime.now().microsecondsSinceEpoch.toString()});return;
@@ -537,8 +545,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
           images.add((await bridge.invokeMethod<Uint8List>('libraryProof',await prepare(row)))!);
           if(!mounted)return;
         }
-        final choice=await openPage<(int,String)>(context,_CompareSaved(images,list,labels));
-        if(choice!=null&&mounted)await perform(choice.$2,[list[choice.$1]]);
+        await actionExit;
+        if(!currentLibrary)return;
+        final choice=await openPage<(int,String)>(context,_CompareSaved(images,list,labels),
+          conserveMotion:studio.economy,sideTransition:true,waitForExit:true);
+        if(choice!=null&&currentLibrary)await perform(choice.$2,[list[choice.$1]]);
         return;
     }
   }
@@ -579,8 +590,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
       },
       if(tab!=1)'Delete':Icons.delete_outline
     };
+    ModalRoute<dynamic>? actionRoute;
     final choice=await showModalBottomSheet<String>(context:context,showDragHandle:true,isScrollControlled:true,
-      builder:(ctx)=>SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
+      sheetAnimationStyle:studio.economy?AnimationStyle.noAnimation:_sheetMotion(context),
+      builder:(ctx){
+        actionRoute=ModalRoute.of(ctx);
+        return SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
         child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(14,0,14,12),children:[
           ListTile(title:Text(one?r['name']:trFormat('{count} selected',{'count':list.length})),
             leading:one&&tab!=3?SizedBox(width:48,height:56,child:r['kind']=='project'
@@ -596,11 +611,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
               _memoryLabel(r['size']),if(r['linked']==true)tr('Linked project')].join(' · ')):null),
           const Divider(),
           for(final e in choices.entries)rowTile(e.value,e.key,()=>Navigator.pop(ctx,e.key))
-        ]))));
+        ])));
+      });
     if(choice!=null&&mounted){
       if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
       if(choice=='Favourite'){queueFavorites(list);return;}
-      await run(()=>perform(choice,list));
+      await run(()=>perform(choice,list,actionExit:actionRoute?.completed));
     }
   }
   Widget tile(_RowData r,int decodeWidth,{VoidCallback? focusGallery,bool gallerySide=false,
