@@ -97,6 +97,7 @@ void main(){
     pending.complete(null);await tester.pumpAndSettle();
     final retry=find.text('Retry preview');
     expect(retry,findsOneWidget);
+    expect(find.byKey(const ValueKey('audition-pending-art')),findsNothing,reason:'A failed proof never masquerades as a ready thumbnail');
     oldApply();await tester.pumpAndSettle();
     expect(audition,findsOneWidget);expect(last,before);
     await tap(retry);
