@@ -176,7 +176,7 @@ extension _EditorDrawer on _StudioState {
           boxShadow:highContrast||_oled?null:const [
             BoxShadow(color:Color(0x20000000),blurRadius:18,offset:Offset(0,4))],
           borderRadius:_panelRadius,
-          border:Border.all(color:highContrast?_primaryText:_hairline)),
+          border:Border.all(color:highContrast?_primaryText:proEdit?_accentInk.withAlpha(120):_hairline)),
         child:focused?Padding(padding:const EdgeInsets.all(5),child:Center(
           child:analysing?autoStatus(motion):autoBanner(autoResults!,motion))):Column(children:[
           Semantics(container:true,explicitChildNodes:true,label:tr('Editing drawer'),
@@ -201,7 +201,7 @@ extension _EditorDrawer on _StudioState {
                 GestureDetector(behavior:HitTestBehavior.opaque,
                   onTap:()=>snapDrawer(drawerLevel==2?1:drawerLevel+1),
                   child:SizedBox(height:20,width:double.infinity,child:Center(child:Container(
-                    width:32,height:4,decoration:BoxDecoration(color:highContrast?_primaryText:_secondaryText,
+                    width:32,height:4,decoration:BoxDecoration(color:highContrast?_primaryText:proEdit?_accentInk:_secondaryText,
                       borderRadius:BorderRadius.circular(4)))))),
                 Expanded(child:drawerHeader()),
               ])))),
