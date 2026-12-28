@@ -462,7 +462,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(!currentLibrary)return;
     if(bytes==null||bytes.isEmpty)throw StateError(tr('Preview unavailable'));
     final choice=await openPage<String>(context,_LibraryPreview(bytes,r['name'],
-      editable:r['kind']=='project'||r['linked']==true,details:labels(r).values.join(' · ')),
+      editable:r['kind']=='project'||r['linked']==true,details:labels(r).values.join(' · '),
+      conserveMotion:studio.economy),
       conserveMotion:studio.economy,sideTransition:true,waitForExit:true);
     if(!currentLibrary)return;
     if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
@@ -903,22 +904,50 @@ Widget _libraryProofActions({required bool editable,required VoidCallback edit,r
 class _LibraryPreview extends StatefulWidget{
   final Uint8List bytes;
   final String name,details;
-  final bool editable;
-  const _LibraryPreview(this.bytes,this.name,{required this.editable,required this.details});
+  final bool editable,conserveMotion;
+  const _LibraryPreview(this.bytes,this.name,{required this.editable,required this.details,this.conserveMotion=false});
   @override State<_LibraryPreview> createState()=>_LibraryPreviewState();
 }
 
-class _LibraryPreviewState extends State<_LibraryPreview>{
+class _LibraryPreviewState extends State<_LibraryPreview> with SingleTickerProviderStateMixin{
   var transform=TransformationController();
   final detailsScroll=ScrollController();
-  void resetZoom(){
-    final previous=transform;
-    // Replace the scene's controller and viewer together. A fling from
-    // the old inspection cannot move the newly fitted artwork afterwards.
-    setState(()=>transform=TransformationController());
-    WidgetsBinding.instance.addPostFrameCallback((_)=>previous.dispose());
+  final imageKey=GlobalKey();
+  int resetTicket=0;
+  Matrix4Tween? resetTween;
+  late final AnimationController resetMotion=AnimationController(vsync:this)..addListener((){
+    final value=resetMotion.value;
+    transform.value=value>=1?Matrix4.identity():resetTween!.transform(_Motion.settle.transform(value));
+  });
+  void stopReset(){
+    resetTicket++;
+    if(resetMotion.isAnimating)resetMotion.stop();
   }
-  @override void dispose(){transform.dispose();detailsScroll.dispose();super.dispose();}
+  bool get animate=>!widget.conserveMotion&&_motionEnabled(context);
+  void resetZoom(){
+    stopReset();
+    final start=Matrix4.copy(transform.value),ticket=resetTicket;
+    final duration=animate?const Duration(milliseconds:_Motion.normal):Duration.zero;
+    // Recreate the gesture surface to stop old pan inertia, but retain
+    // the image state and pixels throughout the return to fit.
+    final previous=transform;
+    setState(()=>transform=TransformationController(
+      duration==Duration.zero?Matrix4.identity():start));
+    WidgetsBinding.instance.addPostFrameCallback((_)=>previous.dispose());
+    if(duration==Duration.zero||start.isIdentity())return;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||ticket!=resetTicket)return;
+      if(!animate){transform.value=Matrix4.identity();return;}
+      resetTween=Matrix4Tween(begin:start,end:Matrix4.identity());
+      resetMotion.duration=duration;
+      resetMotion.forward(from:0);
+    });
+  }
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    if(resetMotion.isAnimating&&!animate){stopReset();transform.value=Matrix4.identity();}
+  }
+  @override void dispose(){resetMotion.dispose();transform.dispose();detailsScroll.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:Text(widget.name,maxLines:1,overflow:TextOverflow.ellipsis),actions:[
       _libraryProofReset(resetZoom),
@@ -934,9 +963,10 @@ class _LibraryPreviewState extends State<_LibraryPreview>{
       // Keep artwork and transfer actions visible, even when the complete
       // saved recipe or album wraps across many lines at enlarged text.
       return Flex(direction:wide?Axis.horizontal:Axis.vertical,children:[
-        Expanded(child:InteractiveViewer(key:ObjectKey(transform),transformationController:transform,
-          maxScale:10,child:Center(child:Image.memory(widget.bytes,
-            fit:BoxFit.contain,filterQuality:FilterQuality.low)))),
+        Expanded(child:Listener(onPointerDown:(_)=>stopReset(),child:InteractiveViewer(
+          key:ObjectKey(transform),transformationController:transform,
+          maxScale:10,child:Center(child:Image.memory(widget.bytes,key:imageKey,
+            fit:BoxFit.contain,filterQuality:FilterQuality.low))))),
         if(wide)...[
           VerticalDivider(width:1,color:_hairline),
           SizedBox(width:math.min(340.0,space.maxWidth*.48),child:Column(children:[
