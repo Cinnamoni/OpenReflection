@@ -4,6 +4,7 @@ String collectionFor(String category,String name){
   if(category=='Profile'){
     if(const ['Default','Skipper Balanced','Skipper Refined'].contains(name))return 'Everyday';
     if(name.startsWith('Skipper '))return 'Skipper';
+    if(name==_photosOptimized)return 'Photography';
     if(const [_animeOptimized,'Anime','Cel Shade','Manga','Graphic Art'].contains(name))return 'Illustration';
   }
   if(category=='Color'&&const ['Ideal','Skipper Refined'].contains(name))return 'Experimental';

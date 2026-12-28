@@ -404,7 +404,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('profiles',1):
         return paletteRows(ctx,['Anime','Skipper Balanced','Skipper Illustration'],'Profile');
       case ('profiles',2):
-        return paletteRows(ctx,['Portrait','Landscape','Skipper Night Portrait'],'Profile');
+        return paletteRows(ctx,['Photos','Portrait','Landscape'],'Profile');
       case ('profiles',3):
         return screen(ctx,'Profile',[
           TextFormField(initialValue:tr('Skipper Balanced'),readOnly:true,
