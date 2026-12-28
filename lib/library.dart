@@ -876,7 +876,7 @@ Widget _libraryProofReset(VoidCallback reset)=>IconButton(
   tooltip:tr('Reset zoom'),onPressed:reset,icon:const Icon(Icons.fit_screen_outlined));
 
 Widget _libraryProofActions({required bool editable,required VoidCallback edit,required VoidCallback send})=>
-  Padding(padding:const EdgeInsets.all(12),child:Wrap(spacing:12,runSpacing:8,children:[
+  Padding(padding:const EdgeInsets.all(12),child:Wrap(alignment:WrapAlignment.center,spacing:12,runSpacing:8,children:[
     if(editable)OutlinedButton.icon(onPressed:edit,icon:const Icon(Icons.edit_outlined),label:Text(tr('Edit'))),
     FilledButton.icon(onPressed:send,icon:const Icon(Icons.send_outlined),label:Text(tr('Send'))),
   ]));
@@ -891,6 +891,7 @@ class _LibraryPreview extends StatefulWidget{
 
 class _LibraryPreviewState extends State<_LibraryPreview>{
   var transform=TransformationController();
+  final detailsScroll=ScrollController();
   void resetZoom(){
     final previous=transform;
     // Replace the scene's controller and viewer together. A fling from
@@ -898,19 +899,39 @@ class _LibraryPreviewState extends State<_LibraryPreview>{
     setState(()=>transform=TransformationController());
     WidgetsBinding.instance.addPostFrameCallback((_)=>previous.dispose());
   }
-  @override void dispose(){transform.dispose();super.dispose();}
+  @override void dispose(){transform.dispose();detailsScroll.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:Text(widget.name,maxLines:1,overflow:TextOverflow.ellipsis),actions:[
       _libraryProofReset(resetZoom),
     ]),
-    body:SafeArea(child:Column(children:[
-      Expanded(child:InteractiveViewer(key:ObjectKey(transform),transformationController:transform,
-        maxScale:10,child:Center(child:Image.memory(widget.bytes,
-          fit:BoxFit.contain,filterQuality:FilterQuality.low)))),
-      if(widget.details.isNotEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(widget.details,textAlign:TextAlign.center)),
-      _libraryProofActions(editable:widget.editable,edit:()=>Navigator.pop(context,'Edit'),
-        send:()=>Navigator.pop(context,'Send'))
-    ])));
+    body:SafeArea(child:LayoutBuilder(builder:(ctx,space){
+      final wide=space.maxWidth>=520&&space.maxWidth>space.maxHeight*1.5;
+      final details=Scrollbar(controller:detailsScroll,thumbVisibility:true,
+        child:SingleChildScrollView(key:const ValueKey('library-preview-details'),controller:detailsScroll,
+          primary:false,padding:const EdgeInsets.all(12),
+          child:Text(widget.details,textAlign:TextAlign.center)));
+      final actions=_libraryProofActions(editable:widget.editable,edit:()=>Navigator.pop(context,'Edit'),
+        send:()=>Navigator.pop(context,'Send'));
+      // Keep artwork and transfer actions visible, even when the complete
+      // saved recipe or album wraps across many lines at enlarged text.
+      return Flex(direction:wide?Axis.horizontal:Axis.vertical,children:[
+        Expanded(child:InteractiveViewer(key:ObjectKey(transform),transformationController:transform,
+          maxScale:10,child:Center(child:Image.memory(widget.bytes,
+            fit:BoxFit.contain,filterQuality:FilterQuality.low)))),
+        if(wide)...[
+          VerticalDivider(width:1,color:_hairline),
+          SizedBox(width:math.min(340.0,space.maxWidth*.48),child:Column(children:[
+            Expanded(child:widget.details.isEmpty?const SizedBox.shrink():Center(child:details)),
+            actions,
+          ])),
+        ]else...[
+          if(widget.details.isNotEmpty)ConstrainedBox(
+            constraints:BoxConstraints(maxHeight:math.min(160.0,space.maxHeight*.26)),
+            child:details),
+          actions,
+        ]
+      ]);
+    })));
 }
 
 /// A confirmed pin changes the glyph immediately, then gives just the small
