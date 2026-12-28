@@ -1,6 +1,7 @@
 part of 'main.dart';
 
 const _optionPanelGroups=['Looks','Color','Dither'];
+const _hybridSerpentine='Skipper Balanced Serpentine';
 const _finishSwitches=['Edge damping','Sharpening','Smart strength','PC-98'];
 
 // Presentation only: order by visible impact, and use the same existing
@@ -284,9 +285,19 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
       pc:editor.values['PC-98']==1,edgeDamping:editor.finishSwitch('Edge damping'),
       sharpening:editor.finishSwitch('Sharpening'),texture:editor.values['Texture']!=0,
       color:editor.values['Color']!.toInt());
-    final reset={for(final key in resetKeys(groups))key:referenceValue(key,base)};
+    final reset=<String,num>{for(final key in resetKeys(groups))key:referenceValue(key,base)};
+    final dithers=editor.options('Dither');
+    final hybridId=dithers.indexOf(_skipperBalanced),serpentineId=dithers.indexOf(_hybridSerpentine);
+    final hybridSwitch=group=='Dither'&&editor.values['PC-98']!=1&&hybridId>=0&&serpentineId>=0&&
+      (editor.method==_skipperBalanced||editor.method==_hybridSerpentine);
+    if(hybridSwitch&&editor.method==_hybridSerpentine)reset['Dither']=hybridId;
     final contents=<Widget>[
       optionChoice(selectionKey(group),base),
+      if(hybridSwitch)SwitchListTile(key:const ValueKey('option-control-Serpentine only'),
+        contentPadding:EdgeInsets.zero,title:Text(tr('Serpentine only')),
+        subtitle:Text(tr('Keep colour calibration, without hybrid mixing.')),
+        value:editor.method==_hybridSerpentine,
+        onChanged:editor.autoLocked?null:(on)=>change({'Dither':on?serpentineId:hybridId})),
       if(group=='Looks')...[sectionTitle('Colour and dithering'),component('Color',base),component('Dither',base)],
       if(group=='Color'&&(editor.catalog['Color'] as List).where((n)=>n!='').length>1)ListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Compare colours')),
         leading:Icon(Icons.compare_outlined,color:_accentInk),trailing:const Icon(Icons.chevron_right),

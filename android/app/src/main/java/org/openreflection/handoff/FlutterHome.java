@@ -135,7 +135,7 @@ public class FlutterHome extends TransferHost {
         names.add("Official");
         if(ids==ExtraDither.colour){names.add(SkipperHybrid.BALANCED_NAME);names.add(SkipperHybrid.STRONGER_NAME);}
         Collections.addAll(names,ExperimentalDither.names);
-        if(ids==ExtraDither.colour){names.add(SkipperHybrid.NIGHT_NAME);Collections.addAll(names,NeonGamut.names);Collections.addAll(names,PastelGamut.names);} // append, preserve old picker IDs
+        if(ids==ExtraDither.colour){names.add(SkipperHybrid.NIGHT_NAME);Collections.addAll(names,NeonGamut.names);Collections.addAll(names,PastelGamut.names);names.add(SkipperHybrid.SERPENTINE_NAME);} // append, preserve old picker IDs
         return names;
     }
     private volatile Panel privatePlus;

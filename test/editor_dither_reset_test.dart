@@ -19,7 +19,7 @@ void main(){
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
         case 'catalog':return {'optionShelf':'{}','Profile':['Default','Anime','Skipper Balanced','Skipper Ideal'],
-          'defaultColor':40,'Color':colors,'Dither':['Profile default','Skipper Balanced','Official'],
+          'defaultColor':40,'Color':colors,'Dither':['Profile default','Skipper Balanced','Official','Skipper Balanced Serpentine'],
           'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
         case 'settings':return {'presets':'{}','hardware':'skipper','proEdit':true,'defaultProfile':'Skipper Ideal'};
         case 'projects':case 'list':return [];
@@ -44,6 +44,19 @@ void main(){
     expect(last['Ideal softening'],0);
     await tap(find.text('Dither'));
     await tap(find.byTooltip('Dither options'));
+    final serpentine=find.byKey(const ValueKey('option-control-Serpentine only'));
+    expect(tester.widget<SwitchListTile>(serpentine).value,isFalse);
+    final original=Map.of(last);
+    await tap(serpentine);
+    expect(last['Dither'],3);
+    expect(last['Color'],original['Color']);
+    expect(last['Profile'],original['Profile']);
+    expect(last['Strength'],original['Strength']);
+    expect(tester.widget<SwitchListTile>(serpentine).value,isTrue);
+    expect(find.byKey(const ValueKey('option-slider-Ideal softening')),findsNothing);
+    await tap(serpentine);
+    expect(last['Dither'],1);
+    expect(tester.widget<SwitchListTile>(serpentine).value,isFalse);
     final slider=find.byKey(const ValueKey('option-slider-Ideal softening'));
     if(slider.hitTestable().evaluate().isEmpty){
       final panel=find.byKey(const ValueKey('option-panel-Dither'));

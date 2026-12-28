@@ -213,6 +213,10 @@ final class SkipperHybridCheck {
         assert Serpentine.fromPicker(ExtraDither.colour,n+10)==SkipperHybrid.STRONGER;
         int night=n+11+ExperimentalDither.names.length;
         assert Serpentine.fromPicker(ExtraDither.colour,night)==SkipperHybrid.NIGHT_PORTRAIT;
+        int serpentine=night+NeonGamut.names.length+PastelGamut.names.length+1;
+        assert Serpentine.fromPicker(ExtraDither.colour,serpentine)==SkipperHybrid.SERPENTINE_ONLY;
+        assert Serpentine.fromPicker(ExtraDither.colour,serpentine+1)==-1;
+        assert Serpentine.fromPicker(ExtraDither.mono,serpentine)==-1;
         assert Serpentine.fromPicker(ExtraDither.mono,ExtraDither.mono.length+Serpentine.names.length+9+ExperimentalDither.names.length)==-1;
         assert Serpentine.fromPicker(ExtraDither.mono,ExtraDither.mono.length+Serpentine.names.length+9)==ExperimentalDither.FIRST;
         int approx=0;
@@ -237,6 +241,18 @@ final class SkipperHybridCheck {
         assert !Arrays.equals(render(source,Look.SKIPPER_IDEAL_PROFILE,n+9,ideal,idealSlot),balanced);
         assert !Arrays.equals(render(source,Look.SKIPPER_REFINED_PROFILE,n+9,refined,refinedSlot),balanced);
         assert !Arrays.equals(balanced,strong)&&!Arrays.equals(balanced,stock);
+        // The override is exactly calibrated FS for each selected table,
+        // even when the original hybrid would route to a spectral trial.
+        assert Arrays.equals(render(source,first+1,serpentine,skipper,slot),skipper.raster(source.clone(),100,0));
+        assert Arrays.equals(render(source,Look.SKIPPER_IDEAL_PROFILE,serpentine,ideal,idealSlot),ideal.raster(source.clone(),100,0));
+        assert Arrays.equals(render(source,Look.SKIPPER_REFINED_PROFILE,serpentine,refined,refinedSlot),refined.raster(source.clone(),100,0));
+        assert !Arrays.equals(balanced,render(source,first+1,serpentine,skipper,slot));
+        Look override=new Look();Look.frameDefault(override,true);override.selectEditorProfile(first+1,serpentine);
+        override.selectTable(slot);override.strength=45;
+        Panel[] bank=new Panel[slot+1];bank[slot]=skipper;
+        assert Arrays.equals(override.renderColor(source.clone(),bank,Studio.PAPER),skipper.raster(source.clone(),45,0));
+        Look restored=new Look();Look.restore(restored,Look.encodeLook(override),bank);
+        assert restored.mode==SkipperHybrid.SERPENTINE_ONLY&&restored.strength==45;
         assert Arrays.equals(stock,render(source,anime,approx,skipper,slot));
         Panel other=Prism.base();
         assert Arrays.equals(render(source,first+1,n+9,other,0),render(source,anime,approx,other,0));

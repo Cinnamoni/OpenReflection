@@ -353,6 +353,15 @@ class Look {
     preparePC(pixels,panels);
     return Render.raster(pixels,5,strength,edge);
    }
+   // Explicit serpentine retains the selected LUT but bypasses hybrid,
+   // ordered and scene-specific pigment postpasses.
+   if(!auto&&mode==SkipperHybrid.SERPENTINE_ONLY){
+    Quality.adaptive(pixels,profile==Profile.MANGA?adaptiveSharp:Silk.detail(adaptiveSharp),sharpeningCutoff());
+    if(map!=null&&map.styles!=null&&!map.spectraCoordinates()){
+     applyTable(pixels,map);map=map.forMappedTargets();
+    }
+    return map==null?Render.raster(pixels,1,strength,0):map.raster(pixels,strength,0);
+   }
    // Independent spectral Ideal routes retain full-strength diffusion.
    // Existing mixed-violet and cyan routes take precedence unchanged.
    if(map!=null&&map.spectraCoordinates()&&!auto&&mode==SkipperHybrid.BALANCED&&

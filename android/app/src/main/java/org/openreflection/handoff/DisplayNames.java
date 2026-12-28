@@ -59,6 +59,7 @@ final class DisplayNames {
             case "Silk":return "Silk Diffusion";
             case "Gradient":return "Contour Diffusion";
             case "Skipper Balanced":return "Hybrid Diffusion";
+            case "Skipper Balanced Serpentine":return "Hybrid Diffusion · Serpentine";
             case "Neon Balance":return "Neon";
             case "Pastel Balance":return "Pastel Balanced";
             case "Skipper Stronger Fills":return "Hybrid Diffusion Plus";

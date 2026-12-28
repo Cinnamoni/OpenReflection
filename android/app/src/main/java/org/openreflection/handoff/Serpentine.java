@@ -19,6 +19,10 @@ final class Serpentine {
   int old=all.length;
   all=java.util.Arrays.copyOf(all,old+ExperimentalDither.names.length);
   for(int j=0;j<ExperimentalDither.names.length;j++)all[old+j]=ExperimentalDither.FIRST+j;
+  if(order==ExtraDither.colour){
+   all=java.util.Arrays.copyOf(all,all.length+1);
+   all[all.length-1]=SkipperHybrid.SERPENTINE_ONLY;
+  }
   return all;
  }
  // The two regional options and a retired ID precede these new Flutter options.
@@ -44,6 +48,8 @@ final class Serpentine {
    return NeonGamut.FIDELITY+experimental-ExperimentalDither.names.length-1;
   if(choices==ExtraDither.colour&&experimental>ExperimentalDither.names.length+NeonGamut.names.length&&experimental<=ExperimentalDither.names.length+NeonGamut.names.length+PastelGamut.names.length)
    return PastelGamut.FIDELITY+experimental-ExperimentalDither.names.length-NeonGamut.names.length-1;
+  if(choices==ExtraDither.colour&&experimental==ExperimentalDither.names.length+NeonGamut.names.length+PastelGamut.names.length+1)
+   return SkipperHybrid.SERPENTINE_ONLY;
   return n>=3&&n<3+names.length?FIRST+n-3:-1;
  }
  static boolean valid(int mode){return mode>=FIRST&&mode<FIRST+names.length;}

@@ -5,7 +5,8 @@ import java.util.Arrays;
 
 /** Calibrated serpentine diffusion with flat-only ink-choice jitter. */
 final class SkipperHybrid {
-    static final int BALANCED=106,STRONGER=107,NIGHT_PORTRAIT=118;
+    static final int BALANCED=106,STRONGER=107,NIGHT_PORTRAIT=118,SERPENTINE_ONLY=125;
+    static final String SERPENTINE_NAME="Skipper Balanced Serpentine";
     static final String BALANCED_NAME="Skipper Balanced",STRONGER_NAME="Skipper Stronger Fills",NIGHT_NAME="Skipper Night Portrait";
     private static final int SHADOW_LIMIT=64, EXCLUDE_NEARBY=81, RADIUS=3, CHROMA_FLAG=64;
     private static final int[] DX={1,-1,0,1},DY={0,1,1,1};
