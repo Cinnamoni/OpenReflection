@@ -36,13 +36,14 @@ On 3.26 or later, to apply the same look to several photos, tap **Done → ⋮ �
 
 ## What to try next
 
-- **Choose the look new photos start with.** On 2.62 or later, open **Settings → Editor & rendering → Default profile**. New installs start with **Skipper Balanced**; changing the default won’t affect saved projects.
+- **Choose the look new photos start with.** On 2.62 or later, open **Settings → Editor & rendering → Default profile**. On 3.46 or later, new installs start with the new **Skipper Balanced** (formerly Skipper Refined); the original Balanced is now **Skipper Legacy**. Your saved default and projects keep their existing recipes.
 - **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Illustration** (called **Skipper Anime** before 2.63).
 - **Refine an Auto result (3.31 or later).** In **Auto suggestions**, tap a thumbnail, use **Refine** to explore an adjustment or **Combine** to mix compatible options, then **Apply**. Scores are relative estimates, not physical measurements. On 3.30 or later, if **Learn from my choices** is enabled in **Auto preferences**, open **Library → Sent**, tap a direct delivery and choose **Rate frame result** after the frame refreshes.
-- **Try the Gallery filter (2.97 or later).** Start with Skipper Legacy, then choose **Pro Edit → Looks → Filter → Gallery** for softer colours and warm ivory highlights. Select **Natural** to remove the tint.
+- **Try the Gallery filter (2.97 or later).** Start with Skipper Legacy (Skipper Balanced before 3.46), then choose **Pro Edit → Looks → Filter → Gallery** for softer colours and warm ivory highlights. Select **Natural** to remove the tint.
 - **Return to a saved project.** Tap **Home** in the editor, then choose **Continue editing** for the latest one. On 3.40 or later, **Manage** beside Recent opens **Library → All projects**: tap any saved project and choose **Edit**. Search by project or album name, even without accents. On older versions, tap a project in **Recent** to reopen it. On 2.68–3.39, **Manage** shows the 24 most recent projects first; **View all** reveals older ones, and search is available from 2.82.
 - **Keep a project easy to find.** On 3.40 or later, tap the heart on a project in **All projects**. Use **Sort and filter → Favourites** to find starred editable projects. On 2.71–3.39, choose **Favourite** in a project’s **⋮** menu in **Recent** and use the **Favourites** filter in **Manage**.
 - **Manage the whole library (3.30 or later).** Tap the **Library** heading with the chevron to browse projects, Favourites and Sent together. On 3.40 or later, **View all** opens the matching collection; tap an image for **Preview**, **Edit** or **Send** when available. Hold to select several, or use **Sort and filter**. On 3.35 or later, tap several hearts without waiting; an hourglass means that favourite is saving. To restore removed items for seven days, open **Recently deleted** in the Library’s **⋮** menu (trash icon on 3.30–3.39).
+- **Browse favourite photos in a gallery (3.46 or later).** In **Library → Favourites**, tap **Gallery view** (carousel icon), swipe through the photos and tap the centre photo for actions. Tap **Grid view** to return.
 - **Try another format.** Select **Create collage** on the home screen, or use **Settings → Reading → Open book** to send a page from an EPUB, CBZ or PDF.
 - **Upgrading to 2.73 or later?** OpenReflection no longer reads colour tables from the manufacturer’s app. Saved projects that used a retired colour table or preset can still open: retired tables switch to **Skipper Legacy**, and retired profiles switch to **Skipper Legacy**. The preview may look different.
 - **Go further when you need to.** Use **Tools → Switch to Pro Edit** for more controls. You don’t need to import a colour table or calibrate your camera to send your first photo.
@@ -71,7 +72,7 @@ Still stuck? [Report a problem](https://github.com/Cinnamoni/OpenReflection/issu
 
 ## Choose a colour style
 
-Profiles, colour tables and dithering methods have distinct names in both Quick and Pro Edit. Search using the current or previous labels. Existing saved projects, looks and favourites keep their original identifiers.
+Profiles, colour tables and dithering methods have distinct names in both Quick and Pro Edit. The following Skipper names apply from 3.46: Legacy (previously Balanced profile / Skipper Calibrated table), Balanced (previously Refined) and Quality (previously Ideal). Search using the current or previous labels. Existing saved projects, looks and favourites keep their original identifiers.
 
 Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail to see its features, best uses, strengths and trade-offs alongside a rendered preview of your image. Select **Uncalibrated** to bypass colour calibration.
 
