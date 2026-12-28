@@ -453,8 +453,8 @@ extension _AutoUI on _StudioState {
 class _AutoWorkspace extends StatefulWidget {
   final _AutoResults results;
   final Map catalog;
-  final bool pro;
-  const _AutoWorkspace(this.results,this.catalog,this.pro);
+  final bool pro,conserveMotion;
+  const _AutoWorkspace(this.results,this.catalog,this.pro,{this.conserveMotion=false});
   @override State<_AutoWorkspace> createState()=>_AutoWorkspaceState();
 }
 class _AutoWorkspaceState extends State<_AutoWorkspace>{
@@ -544,7 +544,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
       final done=snapshot.connectionState==ConnectionState.done;
       final ready=done&&bytes!=null&&bytes.every((v)=>v!=null);
       return _ProofPair.frames(ready?bytes[0]:null,ready?bytes[1]:null,label(first),label(second),
-        allowSwap:false,viewport:viewport,selectionEnabled:ready,
+        allowSwap:false,viewport:viewport,selectionEnabled:ready,conserveMotion:widget.conserveMotion,
         stableLabels:widget.results.rankedIds.map(label).toList(),
         onRetry:done&&!ready?()=>setState((){slots.clear();refresh();}):null,
         header:header,details:TextButton.icon(onPressed:explain,icon:const Icon(Icons.analytics_outlined),
