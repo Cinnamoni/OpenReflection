@@ -61,13 +61,21 @@ extension _EditorOptions on _StudioState{
   Future<void> editorOptions(String group)async{
     // The same live editor preview remains behind the sheet. Dedicated tools
     // close it before opening their existing routes.
+    final sourceProject=project;
+    ModalRoute<dynamic>? panelRoute;
     final selection=await showModalBottomSheet<String>(context:context,
       isScrollControlled:true,useSafeArea:true,showDragHandle:true,
       barrierColor:Colors.transparent,backgroundColor:surface,
-      sheetAnimationStyle:_sheetMotion(context),
-      builder:(_)=>_EditorOptionsPanel(owner:this,initial:group));
+      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),
+      builder:(ctx){panelRoute=ModalRoute.of(ctx);return _EditorOptionsPanel(owner:this,initial:group);});
     if(!mounted)return;
     if(dragging)render(); // Also settle an interrupted drag on back/dismiss.
+    if(selection==null)return;
+    // Dedicated tools replace the panel rather than covering its exiting
+    // controls with a second moving sheet or a translucent page.
+    await panelRoute?.completed;
+    if(!mounted||!editing||project!=sourceProject||autoLocked||returningHome||
+        finishingEditor||openingTransfer||picking||ModalRoute.isCurrentOf(context)!=true)return;
     switch(selection){
       case 'Saved looks':await looks();return;
       case 'Mixer':if(ready)await mixer();else notice(context,tr('Wait for the preview'));return;
