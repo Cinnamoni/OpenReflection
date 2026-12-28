@@ -142,6 +142,8 @@ String optionDescription(String category,String name,{String? derivativeBase}){
 }
 
 const _ditherDetails={
+  _grayDither:'Neutral luminance conversion and fine-grain binary diffusion.',
+  _oneBitDither:'A binary ink mask with a selectable foreground colour.',
   'Riemersma':'Experimental · Hilbert-curve diffusion with a weighted history of recent errors.',
   'Heckbert':'Experimental · Three-neighbour raster-scan diffusion.',
   'Burkes':'Experimental · Wide seven-neighbour two-row diffusion.',

@@ -3,6 +3,13 @@ part of 'main.dart';
 // Filter by name, preserving IDs for shared looks, undo and old projects.
 const _animeOptimized='Anime Optimized';
 const _photosOptimized='Photos';
+const _grayscaleProfile='Grayscale';
+const _oneBitProfile='1-bit Colour';
+const _grayDither='Grayscale Diffusion';
+const _oneBitDither='1-bit Colour';
+const _binaryInkNames=['Black','Red','Yellow','Green','Blue'];
+bool binaryInkDither(String method)=>method==_oneBitDither||method=='Pocket 1-bit';
+String binaryInkName(num? value)=>_binaryInkNames[(value??0).round().clamp(0,_binaryInkNames.length-1).toInt()];
 const _skipperAnime='Skipper Anime';
 const _skipperBalanced='Skipper Balanced';
 const _skipperStronger='Skipper Stronger Fills';
@@ -25,7 +32,7 @@ const _skipperMethods={
   'Pastel Balance':'Pastel Balance',
   'Pastel Silk':'Pastel Silk',
 };
-const _profiles=['Default',_photosOptimized,_animeOptimized,'Anime',_skipperAnime,_skipperBalanced,_skipperIdeal,_skipperRefined,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default',_photosOptimized,_animeOptimized,_grayscaleProfile,_oneBitProfile,'Anime',_skipperAnime,_skipperBalanced,_skipperIdeal,_skipperRefined,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
@@ -45,6 +52,17 @@ const _sceneRecipes={
 };
 
 Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
+  if(name==_grayscaleProfile||name==_oneBitProfile){
+    final profile=(catalog['Profile'] as List).indexOf(name);
+    final mode=(catalog['Dither'] as List).indexOf(name==_grayscaleProfile?_grayDither:_oneBitDither);
+    if(profile<1||mode<1)return null;
+    return {...base,'Profile':profile,'Color':0,'Dither':mode,'PC-98':0,
+      'Saturation':0,'Contrast':100,'Brightness':0,'Clarity':0,
+      'Strength':100,'Smart strength':0,'Edge damping':0,'Sharpening':0,
+      'Sharpness':0,'Adaptive sharpening':0,'Ideal softening':0,
+      '1-bit ink':(base['1-bit ink']??0).round().clamp(0,4)};
+  }
+
   if(name==_photosOptimized){
     final profile=(catalog['Profile'] as List).indexOf(name);
     final colour=(catalog['Color'] as List).indexOf('Skipper Refined');
@@ -173,7 +191,7 @@ String _family(String name){
   final n=name.toLowerCase();
   if(['adaptive','adaptive ordered','profile default','default'].contains(n))return 'Recommended';
   if(RegExp('bayer|ordered|checker|triple|matrix|coarse|cluster').hasMatch(n))return 'Ordered';
-  if(n=='official'||_skipperMethods.containsKey(name))return 'Error diffusion';
+  if(n=='official'||name==_oneBitDither||_skipperMethods.containsKey(name))return 'Error diffusion';
   if(RegExp('sierra|stucki|floyd|atkinson|gradient|diffusion|serpentine|ostromoukhov|jarvis|burkes').hasMatch(n))return 'Error diffusion';
   if(RegExp('fractal|fingerprint|honeycomb|sakura|star|stippl|tone|pocket|dot|rosette|truchet|diagonal').hasMatch(n))return 'Artistic';
   return 'Other';

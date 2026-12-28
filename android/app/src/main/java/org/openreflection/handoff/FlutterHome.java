@@ -152,6 +152,8 @@ public class FlutterHome extends TransferHost {
         if(ids==ExtraDither.colour){names.add(SkipperHybrid.BALANCED_NAME);names.add(SkipperHybrid.STRONGER_NAME);}
         Collections.addAll(names,ExperimentalDither.names);
         if(ids==ExtraDither.colour){names.add(SkipperHybrid.NIGHT_NAME);Collections.addAll(names,NeonGamut.names);Collections.addAll(names,PastelGamut.names);} // append, preserve old picker IDs
+        names.add(MonochromePreset.GRAY_DITHER);
+        names.add(MonochromePreset.BIT_DITHER);
         return names;
     }
     private volatile Panel privatePlus;
@@ -204,6 +206,8 @@ public class FlutterHome extends TransferHost {
         profiles.add("Skipper Refined"); // Look.SKIPPER_REFINED_PROFILE
         profiles.add(AnimePreset.NAME); // appended; existing IDs stay stable
         profiles.add(PhotosPreset.NAME); // appended after Anime
+        profiles.add(MonochromePreset.GRAYSCALE);
+        profiles.add(MonochromePreset.BIT_COLOUR);
         out.put("full",full);
         colors.add("Off");
         colors.add(""); // retired ID 1
@@ -1526,11 +1530,19 @@ public class FlutterHome extends TransferHost {
         FrameTools.checkpoint(0);
         // Photos preserves the normal photographic preparation and uses the
         // dedicated six-pigment coverage only for the selected compatible finish.
-        final int requestedProfile=val(m,"Profile");
-        Main.State v=requestedProfile==PhotosPreset.ID?new Main.State(){
+        final int requestedProfile=val(m,"Profile"),requestedFinish=val(m,"Dither");
+        final int binary=MonochromePreset.finish(requestedProfile,requestedFinish);
+        final int oneBitInk=m.hasArgument("1-bit ink")?val(m,"1-bit ink"):0;
+        final boolean tintedPocket=oneBitInk!=0&&MonochromePreset.pocket(requestedProfile,requestedFinish);
+        Main.State v=binary!=MonochromePreset.NONE||tintedPocket||requestedProfile==PhotosPreset.ID?new Main.State(){
             @Override byte[] renderColor(int[] pixels,Panel[] panels,int[] paper){
-                byte[] coverage=PhotosPreset.renderIfApplicable(this,pixels,panels);
-                return coverage!=null?coverage:super.renderColor(pixels,panels,paper);
+                if(binary!=MonochromePreset.NONE&&!pc){
+                    if(adaptiveSharp>0&&!sharpeningOff)Quality.adaptive(pixels,Silk.detail(adaptiveSharp),sharpeningCutoff());
+                    return BinaryInk.raster(pixels,binary==MonochromePreset.GRAY?0:oneBitInk,strength);
+                }
+                byte[] coverage=requestedProfile==PhotosPreset.ID?PhotosPreset.renderIfApplicable(this,pixels,panels):null;
+                byte[] raw=coverage!=null?coverage:super.renderColor(pixels,panels,paper);
+                return tintedPocket&&pocket()?BinaryInk.tintPocket(pixels,raw,oneBitInk):raw;
             }
         }:new Main.State();
         // The review page passes a snapshot, never installing a provisional scan.
@@ -1546,7 +1558,7 @@ public class FlutterHome extends TransferHost {
         v.oled=m.hasArgument("OLED lift")?val(m,"OLED lift"):0;
         if(m.hasArgument("Shadow cutoff"))v.shadowCutoff=val(m,"Shadow cutoff");
         v.smartStrength=m.hasArgument("Smart strength")&&val(m,"Smart strength")==1;
-        v.selectEditorProfile(PhotosPreset.rendererProfile(AnimePreset.rendererProfile(requestedProfile)),val(m,"Dither"));
+        v.selectEditorProfile(MonochromePreset.rendererProfile(PhotosPreset.rendererProfile(AnimePreset.rendererProfile(requestedProfile))),MonochromePreset.rendererDither(requestedProfile,requestedFinish));
         for(int k=0;k<27;k++){
             Number amount=m.argument("mix"+k);
             if(amount!=null&&amount.intValue()!=0){
@@ -1592,6 +1604,7 @@ public class FlutterHome extends TransferHost {
         String key=Arrays.asList(sourceEpoch,input.getGenerationId(),width,v.rot,v.flip,v.scale,v.x,v.y,v.mat,v.lanczos).toString();
         boolean reused=key.equals(cache.geometry);
         Map<Object,Object> settings=new HashMap<>((Map<?,?>)m.arguments);
+        if(binary!=MonochromePreset.COLOUR&&!tintedPocket)settings.remove("1-bit ink");
         // Display-only choices never alter the six-pigment raster.
         settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("autoDetails");settings.remove("autoNative");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");

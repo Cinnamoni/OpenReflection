@@ -87,7 +87,7 @@ String preferredOpeningProfile(Map? preferences){
 }
 
 bool _needsRecipe(String name)=>_sceneRecipes.containsKey(name)||
-    name==_photosOptimized||name==_animeOptimized||name==_skipperAnime||_skipperMethods.containsKey(name);
+    name==_grayscaleProfile||name==_oneBitProfile||name==_photosOptimized||name==_animeOptimized||name==_skipperAnime||_skipperMethods.containsKey(name);
 
 List<String> openingProfileChoices(Map catalog){
   final profiles=catalog['Profile'] as List? ?? const [];

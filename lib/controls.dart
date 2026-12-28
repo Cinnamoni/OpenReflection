@@ -17,6 +17,8 @@ String _optionNote(String category,String name){
   }));
   if(category=='Dither'&&_ditherDetails.containsKey(name))return tr(_ditherDetails[name]!);
   if(category=='Dither')return switch(name){
+    _grayDither=>tr('Smooth black-and-white tones without coloured specks.'),
+    _oneBitDither=>tr('White paper and one selected physical ink.'),
     'Official'=>tr('Serpentine Floyd–Steinberg at 100% with the selected colour table. No edge damping or sharpening.'),
     'Profile default'=>tr('Uses the image profile’s finish.'),
     'Silk'=>tr('Soft tones and reduced colour noise.'),
@@ -42,6 +44,8 @@ String _optionNote(String category,String name){
     'Default'=>'Balanced starting point.',
     'Anime'=>'Bold colours and fine outlines.',
     _photosOptimized=>'Natural colour and fine texture for real photographs.',
+    _grayscaleProfile=>'Smooth black-and-white tones without coloured specks.',
+    _oneBitProfile=>'White paper and one selected physical ink.',
     _animeOptimized=>'Fine-grain colour and clean outlines for anime artwork.',
     _skipperBalanced=>'Smooth shading, fewer dot chains and automatic night portrait recovery.',
     _skipperIdeal=>'Experimental spectral model with scene-aware pigment selection.',

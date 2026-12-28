@@ -1728,6 +1728,21 @@
     "Photographic tone preparation and fine-grain six-pigment diffusion.": "Xử lý tông ảnh và khuếch tán sáu sắc tố hạt mịn.",
     "Photographs, travel, family portraits and everyday scenes.": "Ảnh chụp, du lịch, chân dung gia đình và cảnh đời thường.",
     "Natural skin tones, detailed shadows and realistic textures.": "Tông da tự nhiên, bóng đổ chi tiết và kết cấu chân thực.",
-    "Less stylised colour and contrast than illustration profiles.": "Màu sắc và độ tương phản ít cách điệu hơn hồ sơ tranh minh họa."
+    "Less stylised colour and contrast than illustration profiles.": "Màu sắc và độ tương phản ít cách điệu hơn hồ sơ tranh minh họa.",
+    "Grayscale": "Thang độ xám",
+    "1-bit Colour": "Màu 1 bit",
+    "Grayscale Diffusion": "Khuếch tán thang xám",
+    "1-bit ink": "Mực 1 bit",
+    "Choose 1-bit Colour first": "Trước tiên chọn Màu 1 bit",
+    "Smooth black-and-white tones without coloured specks.": "Tông đen trắng mượt mà không có chấm màu.",
+    "White paper and one selected physical ink.": "Giấy trắng và một màu mực vật lý được chọn.",
+    "Neutral luminance conversion and fine-grain binary diffusion.": "Chuyển đổi độ sáng trung tính và khuếch tán nhị phân hạt mịn.",
+    "Black-and-white photographs, drawings and monochrome graphics.": "Ảnh đen trắng, tranh vẽ và đồ họa đơn sắc.",
+    "Fine tonal separation with no coloured pigments.": "Phân tách tông mịn mà không dùng sắc tố màu.",
+    "Displays grey tones as black and white dots.": "Hiển thị tông xám bằng các chấm đen và trắng.",
+    "A binary ink mask with a selectable foreground colour.": "Mặt nạ mực nhị phân có thể chọn màu tiền cảnh.",
+    "Two-colour graphics, duotone art and monochrome illustrations.": "Đồ họa hai màu, nghệ thuật duotone và minh họa đơn sắc.",
+    "Only paper white and the selected ink are rendered.": "Chỉ hiển thị màu trắng giấy và màu mực được chọn.",
+    "Lighter inks such as yellow have less visible contrast.": "Mực sáng như màu vàng có độ tương phản nhìn thấy thấp hơn."
   }
 }

@@ -2,10 +2,10 @@ part of 'main.dart';
 
 String collectionFor(String category,String name){
   if(category=='Profile'){
-    if(const ['Default','Skipper Balanced','Skipper Refined'].contains(name))return 'Everyday';
+    if(const ['Default','Skipper Balanced','Skipper Refined',_grayscaleProfile].contains(name))return 'Everyday';
     if(name.startsWith('Skipper '))return 'Skipper';
     if(name==_photosOptimized)return 'Photography';
-    if(const [_animeOptimized,'Anime','Cel Shade','Manga','Graphic Art'].contains(name))return 'Illustration';
+    if(const [_animeOptimized,_oneBitProfile,'Anime','Cel Shade','Manga','Graphic Art'].contains(name))return 'Illustration';
   }
   if(category=='Color'&&const ['Ideal','Skipper Refined'].contains(name))return 'Experimental';
   if(category=='Color'&&['Cel Colour','Pastel Wash','Poster Colour'].contains(name))return 'Illustration';
@@ -35,7 +35,7 @@ extension _Collections on _StudioState{
       'Frame'=>['x','y','zoom','rotation','flip','fill','Border','Lanczos3'],
       'Looks'=>['Profile','Filter','Texture','Texture mix'],
       'Color'=>['Color',...tableLevels.keys,'OLED lift','Saturation',...details.keys.skip(7),for(int i=0;i<27;i++)'mix$i'],
-      'Dither'=>['Dither','Edge damping','Sharpening','Smoothing','Softness','Ideal softening','Strength','Shadow cutoff','Edges','Smart strength','Pattern size','PC-98','Pixel size'],
+      'Dither'=>['Dither','1-bit ink','Edge damping','Sharpening','Smoothing','Softness','Ideal softening','Strength','Shadow cutoff','Edges','Smart strength','Pattern size','PC-98','Pixel size'],
       _=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity','Exposure','S-curve','Lab range','Text protection'],
     };
   bool modified(String key){
