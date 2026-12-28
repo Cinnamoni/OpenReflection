@@ -145,17 +145,29 @@ class _LibraryManagerState extends State<_LibraryManager>{
   bool selectionMode=false;
   bool favouriteGallery=false;
   String? galleryFocusedId;
+  static const gridPadding=12.0,gridGap=8.0;
   bool get showingGallery=>tab==1&&favouriteGallery&&!selectionMode&&selected.isEmpty;
   void restoreGalleryGrid(){
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted||tab!=1||showingGallery||!scrolls[1].hasClients)return;
-      final c=scrolls[1];
-      c.jumpTo((offsets[1]??0.0).clamp(0.0,c.position.maxScrollExtent).toDouble());
+      final c=scrolls[1],ids=visibleIds[1]??const <String>[];
+      final target=anchors[1].revealIndexOffset(c,offsets[1]??0.0,
+        ids.indexOf(galleryFocusedId??''),padding:gridPadding,gap:gridGap);
+      anchors[1].cancel();
+      offsets[1]=target;c.jumpTo(target);
     });
   }
   void toggleGallery(){
     FocusManager.instance.primaryFocus?.unfocus();
-    if(scrolls[1].hasClients)offsets[1]=scrolls[1].offset;
+    if(scrolls[1].hasClients){
+      final c=scrolls[1],ids=visibleIds[1]??const <String>[];
+      offsets[1]=c.offset;
+      if(!favouriteGallery){
+        final index=anchors[1].visibleIndex(c,ids.length,ids.indexOf(galleryFocusedId??''),
+          padding:gridPadding,gap:gridGap);
+        if(index!=null)galleryFocusedId=ids[index];
+      }
+    }
     setState(()=>favouriteGallery=!favouriteGallery);
     if(!favouriteGallery)restoreGalleryGrid();
   }
@@ -724,15 +736,15 @@ class _LibraryManagerState extends State<_LibraryManager>{
             artwork:(i,decodeWidth,active,focus,motion)=>tile(list[i],decodeWidth,
               gallerySide:!active,focusGallery:active?null:focus,galleryMotion:motion,galleryIndex:i)):
           LayoutBuilder(builder:(ctx,box){
-            const gap=8.0;
-            final width=math.max(1.0,box.maxWidth-24);
+            const gap=gridGap;
+            final width=math.max(1.0,box.maxWidth-gridPadding*2);
             final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
             final columns=math.max(1,math.min(4,((width+gap)/(math.max(64.0,64*scale)+gap)).floor()));
             final tileWidth=(width-gap*(columns-1))/columns;
             final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
             final height=math.max(100.0,tileWidth*4/3);
             anchors[tab].layout(scrolls[tab],columns,height+gap);
-            return GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(12),
+            return GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(gridPadding),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
                 crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
               itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth));
