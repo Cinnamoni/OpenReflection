@@ -68,6 +68,12 @@ void main(){
     final semantics=tester.ensureSemantics();
     try{
     final controller=tester.widget<PageView>(pages).controller!;
+    Matrix4 pose(String id)=>tester.widget<Transform>(find.byKey(
+      ValueKey('favourites-gallery-transform-$id'))).transform;
+    final originalSide=pose('favorite/f2');
+    expect(originalSide.entry(0,2),lessThan(-.7));
+    expect(originalSide.entry(2,3),greaterThan(0));
+    expect(pose('favorite/f1').entry(0,2),0);
     final sizeBefore=tester.getSize(record('favorite/f1'));
     final beforeWrites=List.of(writes);
     Finder heart(String id)=>find.descendant(of:record(id),matching:find.byWidgetPredicate((w)=>w is IconButton&&w.tooltip=='Unfavourite'));
@@ -90,6 +96,13 @@ void main(){
     final values=<double>[];
     values.add(opacity('favorite/f1'));
     await page(.25);values.add(opacity('favorite/f1'));
+    if(reduced||power){
+      expect(pose('favorite/f1').entry(0,2),0);
+      expect(pose('favorite/f2').entry(0,2),closeTo(originalSide.entry(0,2),.001));
+    }else{
+      expect(pose('favorite/f1').entry(0,2),greaterThan(0));
+      expect(pose('favorite/f2').entry(0,2),inExclusiveRange(originalSide.entry(0,2),0));
+    }
     // Reversing towards the same artwork restores its badge continuously.
     await page(.1);final reversed=opacity('favorite/f1');
     await page(.25);expect(opacity('favorite/f1'),closeTo(values[1],.001));
@@ -109,6 +122,10 @@ void main(){
     values.add(opacity('favorite/f2'));
     print('GALLERY focus opacity $values');
     expect(count(),'2 of 3');
+    expect(pose('favorite/f1').entry(0,2),greaterThan(.7));
+    expect(pose('favorite/f1').entry(2,3),greaterThan(0));
+    expect(pose('favorite/f2').entry(0,2),closeTo(0,.001));
+    expect(pose('favorite/f2').entry(2,3),closeTo(0,.001));
     expect(tester.getSize(record('favorite/f2')),sizeBefore);
     expect(tester.getSize(heart('favorite/f2')),const Size(48,48));
     expect(find.byTooltip('Unfavourite').hitTestable(),findsOneWidget);

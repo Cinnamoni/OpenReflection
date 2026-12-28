@@ -65,8 +65,19 @@ void main(){
     expect(count(),'1 of 3');
     final nextTransform=find.byKey(const ValueKey('favourites-gallery-transform-favorite/f2'));
     final transform=tester.widget<Transform>(nextTransform).transform;
-    expect(transform.entry(3,2),reduced?0.0:greaterThan(.001));
-    expect(transform.entry(0,2).abs(),reduced?0.0:greaterThan(.1));
+    // Reduced motion keeps the same settled 3D composition.
+    expect(transform.entry(3,2),greaterThan(.001));
+    expect(transform.entry(0,2).abs(),greaterThan(.7));
+    expect(transform.entry(2,3),greaterThan(0));
+    final centre=tester.widget<Transform>(find.byKey(
+      const ValueKey('favourites-gallery-transform-favorite/f1'))).transform;
+    expect(centre.entry(0,2),0);
+    expect(centre.entry(2,3),0);
+    final sideBounds=tester.getRect(record('favorite/f2'));
+    final centreBounds=tester.getRect(record('favorite/f1'));
+    expect(sideBounds.width,lessThan(centreBounds.width*.8));
+    expect(sideBounds.intersect(tester.getRect(pages)).width,greaterThan(20),
+      reason:'The turned cover must remain visible within the stage');
     expect(arrow('Previous photo').onPressed,isNull);
     await tester.tap(find.byTooltip('Next photo'));await tester.pumpAndSettle();
     expect(count(),'2 of 3');
