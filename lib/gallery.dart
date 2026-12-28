@@ -321,10 +321,47 @@ class _GalleryPreview extends StatefulWidget{
   const _GalleryPreview(this.image,{this.fromEditor=false,this.immersive=false,this.conserveMotion=false});
   @override State<_GalleryPreview> createState()=>_GalleryPreviewState();
 }
-class _GalleryPreviewState extends State<_GalleryPreview>{
+class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProviderStateMixin{
   bool focusHighlight=false;
   late bool controls=!widget.immersive;
-  final transform=TransformationController();
+  var transform=TransformationController();
+  final artworkKey=GlobalKey();
+  int resetTicket=0;
+  bool resetting=false;
+  Matrix4Tween? resetTween;
+  late final AnimationController resetMotion=AnimationController(vsync:this)..addListener((){
+    final value=resetMotion.value;
+    transform.value=value>=1?Matrix4.identity():resetTween!.transform(_Motion.settle.transform(value));
+    if(value>=1)resetting=false;
+  });
+  bool get animate=>!widget.conserveMotion&&_motionEnabled(context);
+  void stopReset(){
+    resetTicket++;
+    resetting=false;
+    if(resetMotion.isAnimating)resetMotion.stop();
+  }
+  void resetZoom(){
+    stopReset();
+    final previous=transform,start=Matrix4.copy(transform.value),ticket=resetTicket;
+    final duration=animate?const Duration(milliseconds:_Motion.normal):Duration.zero;
+    resetting=duration!=Duration.zero&&!start.isIdentity();
+    // Isolate old gesture inertia before easing the same proof back to fit.
+    // Retain its Hero and texture/image subtree when the viewer changes.
+    setState(()=>transform=TransformationController(resetting?start:Matrix4.identity()));
+    WidgetsBinding.instance.addPostFrameCallback((_)=>previous.dispose());
+    if(!resetting)return;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||ticket!=resetTicket)return;
+      if(!animate){stopReset();transform.value=Matrix4.identity();return;}
+      resetTween=Matrix4Tween(begin:start,end:Matrix4.identity());
+      resetMotion.duration=duration;
+      resetMotion.forward(from:0);
+    });
+  }
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    if(resetting&&!animate){stopReset();transform.value=Matrix4.identity();}
+  }
   Size? viewportSize;
   Rect fittedProof(Size size){
     final width=math.min(size.width,size.height*.75);
@@ -334,6 +371,7 @@ class _GalleryPreviewState extends State<_GalleryPreview>{
     final previous=viewportSize;
     viewportSize=size;
     if(previous==null||previous==size||previous.isEmpty||size.isEmpty)return;
+    if(resetting){stopReset();transform.value=Matrix4.identity();return;}
     final scale=transform.value.getMaxScaleOnAxis();
     if(scale<=1){transform.value=Matrix4.identity();return;}
     // InteractiveViewer stores a translation in logical pixels of its
@@ -350,7 +388,7 @@ class _GalleryPreviewState extends State<_GalleryPreview>{
       ..scale(scale);
   }
   void toggleControls()=>setState(()=>controls=!controls);
-  @override void dispose(){transform.dispose();super.dispose();}
+  @override void dispose(){resetMotion.dispose();transform.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.black,
     body:Stack(fit:StackFit.expand,children:[
       Semantics(container:true,button:true,label:tr(controls?'Hide controls':'Show controls'),
@@ -370,11 +408,12 @@ class _GalleryPreviewState extends State<_GalleryPreview>{
                 resizeProof(size);
                 // Cancel any in-flight pan inertia using old viewport
                 // coordinates without resetting the rebased controller.
-                return InteractiveViewer(key:ValueKey(size),transformationController:transform,maxScale:10,
-                  child:Center(child:widget.fromEditor
+                return Listener(onPointerDown:(_)=>stopReset(),child:InteractiveViewer(
+                  key:ValueKey((size,transform)),transformationController:transform,maxScale:10,
+                  child:Center(child:KeyedSubtree(key:artworkKey,child:widget.fromEditor
                     ?Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>widget.image.image(),
                       child:AspectRatio(aspectRatio:.75,child:widget.image.image()))
-                    :AspectRatio(aspectRatio:.75,child:widget.image.image())));
+                    :AspectRatio(aspectRatio:.75,child:widget.image.image())))));
               }))))),
       SafeArea(child:Align(alignment:Alignment.topCenter,child:ExcludeFocus(excluding:!controls,
         child:ExcludeSemantics(excluding:!controls,child:IgnorePointer(ignoring:!controls,
@@ -384,7 +423,7 @@ class _GalleryPreviewState extends State<_GalleryPreview>{
             child:Padding(padding:const EdgeInsets.all(12),child:Row(
               mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
                 IconButton.filled(tooltip:tr('Close'),style:_galleryChromeStyle(),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_outlined)),
-                IconButton.filled(tooltip:tr('Reset zoom'),style:_galleryChromeStyle(),onPressed:()=>transform.value=Matrix4.identity(),
+                IconButton.filled(tooltip:tr('Reset zoom'),style:_galleryChromeStyle(),onPressed:resetZoom,
                   icon:const Icon(Icons.fit_screen_outlined)),
               ])))))))),
     ]));
