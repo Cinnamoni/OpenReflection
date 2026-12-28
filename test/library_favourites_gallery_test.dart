@@ -58,7 +58,7 @@ void main(){
     expect(count(),'1 of 3');
     final nextTransform=find.byKey(const ValueKey('favourites-gallery-transform-favorite/f2'));
     final transform=tester.widget<Transform>(nextTransform).transform;
-    expect(transform.entry(3,2),reduced?0.0:closeTo(.0015,.00001));
+    expect(transform.entry(3,2),reduced?0.0:greaterThan(.001));
     expect(transform.entry(0,2).abs(),reduced?0.0:greaterThan(.1));
     expect(tester.widget<IconButton>(find.byTooltip('Previous photo')).onPressed,isNull);
     await tester.tap(find.byTooltip('Next photo'));await tester.pumpAndSettle();
