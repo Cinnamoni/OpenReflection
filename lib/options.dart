@@ -227,7 +227,10 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     var image=request(id,600);
     Future<Uint8List?>? reportedAttempt;
     bool painted=false,decodeFailed=false;
-    final apply=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(
+    ModalRoute<dynamic>? inspectionRoute;
+    Widget inspection(BuildContext ctx){
+      inspectionRoute=ModalRoute.of(ctx);
+      return StatefulBuilder(
       builder:(inner,update)=>FutureBuilder<Uint8List?>(future:image,builder:(_,snapshot){
         final attempt=image;
         final awaitingReply=snapshot.connectionState!=ConnectionState.done;
@@ -348,10 +351,23 @@ class _OptionBrowserState extends State<_OptionBrowser>{
                 const SizedBox(height:10),actions,
               ]));
             })));
-      })));
+      }));
+    }
+    final navigator=Navigator.of(context,rootNavigator:true);
+    final apply=await (widget.conserveMotion||!_motionEnabled(context)?
+      navigator.push<bool>(_InstantDialogRoute<bool>(context:context,builder:inspection,
+        themes:InheritedTheme.capture(from:context,to:navigator.context),
+        barrierColor:Theme.of(context).dialogTheme.barrierColor??Colors.black54)):
+      showDialog<bool>(context:context,builder:inspection));
+    // The enlarged proof and catalogue are separate surfaces. Allow the
+    // dialog to leave completely before applying its recipe or closing the
+    // catalogue, otherwise the edited artwork changes under two moving layers.
+    await inspectionRoute?.completed;
     inspecting=false;
     if(!mounted)return;
-    if(apply==true){widget.onInspectedSelection?.call();Navigator.pop(context,id);}else{pump();}
+    if(apply==true&&ModalRoute.isCurrentOf(context)==true){
+      widget.onInspectedSelection?.call();Navigator.pop(context,id);
+    }else{pump();}
   }
 
   String group='All';
