@@ -138,6 +138,57 @@ void main() {
     expect(find.text('Stop transfer'), findsOneWidget);
   });
 
+  testWidgets('NFC arms only after the tap instruction has been drawn',
+      (tester) async {
+    final calls = <String>[];
+    final send = Completer<Map<String, Object>>();
+    var permissionGranted = false;
+    var armed = false;
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge, (call) async {
+      calls.add(call.method);
+      if (call.method == 'send') return send.future;
+      if (call.method == 'stop') {
+        return state('Transfer stopped', -1, busy: false);
+      }
+      if (call.method == 'armNfc') {
+        expect(find.text(
+            'Hold the back of your phone against the NFC mark until it vibrates.'),
+            findsOneWidget);
+        armed = true;
+      }
+      return {
+        ...state(permissionGranted
+            ? 'Tap the NFC corner of your frame'
+            : 'Allow nearby devices', -1),
+        'nfcArmed': armed,
+      };
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(app.bridge, null));
+    await tester.pumpWidget(MaterialApp(
+        home: app.Review(onePixelPng(), 'Review photo', hardware: 'skipper')));
+    await tester.pumpAndSettle();
+    expect(calls, isNot(contains('armNfc')));
+    await tester.tap(find.byKey(const ValueKey('transfer-primary')));
+    await tester.pump();
+    expect(calls, ['send']);
+    send.complete({...state('Allow nearby devices', -1), 'nfcArmed': false});
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 180));
+    expect(calls, isNot(contains('armNfc')));
+    permissionGranted = true;
+    await tester.pump(const Duration(milliseconds: 180));
+    await tester.pump();
+    await tester.pump();
+    expect(armed, isTrue);
+    await tester.pump(const Duration(milliseconds: 180));
+    expect(calls.where((method) => method == 'armNfc'), hasLength(1));
+    await tester.tap(find.byKey(const ValueKey('transfer-stop')));
+    await tester.pumpAndSettle();
+    expect(calls.last, 'stop');
+  });
+
   testWidgets(
       'review controls fit a small phone with large text and reduced motion',
       (tester) async {

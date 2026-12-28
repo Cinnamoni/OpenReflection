@@ -385,8 +385,21 @@ class _ReviewState extends State<Review>
         widget.onLibraryChanged?.call();
         if(mounted && _motionEnabled(context)) HapticFeedback.mediumImpact();
       }
-      if (locked)
+      if (locked) {
+        // The native transport publishes the tap phase before it reads a tag.
+        // Arm only after Flutter has actually drawn the instruction, never
+        // during preparation or behind a different route.
+        if (phase == TransferPhase.tap && state['nfcArmed'] == false) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted || id != epoch || !foreground || !locked ||
+                phase != TransferPhase.tap ||
+                ModalRoute.of(context)?.isCurrent != true) return;
+            unawaited(run('armNfc'));
+          });
+          WidgetsBinding.instance.ensureVisualUpdate();
+        }
         timer = Timer(const Duration(milliseconds: 180), () => run('progress'));
+      }
     } catch (e) {
       if (!mounted || id != epoch) return;
       setState(() {

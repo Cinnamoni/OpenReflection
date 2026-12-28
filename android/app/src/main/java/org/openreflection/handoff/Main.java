@@ -1099,6 +1099,10 @@ public class Main extends Activity {
   super.onRequestPermissionsResult(request,names,grants);
   transport.permission(request);
  }
+ @Override protected void onResume(){
+  super.onResume();
+  transport.resume();
+ }
  @Override protected void onPause(){
   if(stage!=null)stage.cancelTap();
   transport.pause();

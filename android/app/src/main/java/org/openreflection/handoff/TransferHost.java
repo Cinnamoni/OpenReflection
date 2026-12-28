@@ -26,12 +26,14 @@ abstract class TransferHost extends FlutterActivity {
         if (sending()) return;
         accepted = false;
         progress = -1;
-        transport.start(encoded);
+        transport.start(encoded, true);
     }
     final void cancelTransfer() { transport.cancel(); }
+    final void armTransferTap() { transport.armTap(); }
     final Map<String,Object> transferState() {
         Map<String,Object> state = new HashMap<>();
         state.put("busy", sending());
+        state.put("nfcArmed", transport.tapArmed());
         state.put("percent", progress);
         state.put("text", status);
         state.put("accepted", accepted);
@@ -41,6 +43,10 @@ abstract class TransferHost extends FlutterActivity {
     @Override public void onRequestPermissionsResult(int request, String[] names, int[] grants) {
         super.onRequestPermissionsResult(request, names, grants);
         transport.permission(request);
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        transport.resume();
     }
     @Override protected void onPause() {
         transport.pause();
