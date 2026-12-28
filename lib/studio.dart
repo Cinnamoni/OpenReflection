@@ -756,8 +756,8 @@ const _framing={'x','y','zoom','flip','rotation','fill','paper','light','distanc
 
 // Retain the Material dialog's theming, focus traversal and barrier when
 // motion is suppressed, instead of mounting a second custom overlay.
-class _InstantLookDialogRoute extends DialogRoute<bool>{
-  _InstantLookDialogRoute({required super.context,required super.builder,
+class _InstantDialogRoute<T> extends DialogRoute<T>{
+  _InstantDialogRoute({required super.context,required super.builder,
     required super.themes,required super.barrierColor}):
     super(traversalEdgeBehavior:TraversalEdgeBehavior.closedLoop);
   @override Duration get transitionDuration=>Duration.zero;
@@ -787,7 +787,7 @@ Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit,
       onChanged:(v)=>name=v.trim(),onCancel:()=>Navigator.pop(ctx),onSave:()=>Navigator.pop(ctx,true));
     final navigator=Navigator.of(context,rootNavigator:true);
     final ok=await (conserveMotion||!_motionEnabled(context)?
-      navigator.push<bool>(_InstantLookDialogRoute(context:context,builder:dialog,
+      navigator.push<bool>(_InstantDialogRoute<bool>(context:context,builder:dialog,
         themes:InheritedTheme.capture(from:context,to:navigator.context),
         barrierColor:Theme.of(context).dialogTheme.barrierColor??Colors.black54)):
       showDialog<bool>(context:context,builder:dialog));
