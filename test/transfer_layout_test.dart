@@ -20,7 +20,7 @@ void main(){
       addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
       await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
         home:app.Review(onePixelPng(),'Review photo',hardware:'skipper',extra:false,
-        completionSummary:'Skipper Balanced · Skipper Calibrated · Regional Diffusion',
+        completionSummary:'Skipper Balanced · Skipper Legacy · Regional Diffusion',
         onFavorite:()async{},onSaveProfile:(_)async=>true)));
       await tester.pumpAndSettle();
       final art=find.byKey(const ValueKey('transfer-artwork'));
@@ -107,7 +107,7 @@ void main(){
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
       home:app.Review(onePixelPng(),'Review photo',hardware:'skipper',extra:false,
-        completionSummary:'Skipper Balanced · Skipper Calibrated · Regional Diffusion',
+        completionSummary:'Skipper Balanced · Skipper Legacy · Regional Diffusion',
         onFavorite:()async{},onSaveProfile:(_)async=>true)));
     await tester.pumpAndSettle();
     final primary=find.byKey(const ValueKey('transfer-primary'));

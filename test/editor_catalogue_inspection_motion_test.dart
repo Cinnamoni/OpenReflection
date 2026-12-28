@@ -55,7 +55,7 @@ void main(){
       await tap(find.text('Profile'));await tap(find.byTooltip('Profile options'));
       await tap(find.byKey(const ValueKey('option-choice-Profile')));
       await tester.enterText(find.byType(TextField),'Skipper Refined');await tester.pumpAndSettle();
-      final option=find.text('Skipper Refined');
+      final option=find.text('Skipper Balanced');
       await tester.ensureVisible(option.last);await tester.pumpAndSettle();
       final nativeThumbs=thumbs,nativeRenders=renders;
       await tester.longPress(option.last);await tester.pump();

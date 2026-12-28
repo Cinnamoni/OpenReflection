@@ -369,20 +369,20 @@ class _HelpUiExample extends StatelessWidget {
         return paletteRows(ctx,['Portrait','Landscape','Skipper Night Portrait'],'Profile');
       case ('profiles',3):
         return screen(ctx,'Profile',[
-          TextFormField(initialValue:tr('Skipper Refined'),readOnly:true,
+          TextFormField(initialValue:tr('Skipper Balanced'),readOnly:true,
             decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),
               hintText:tr('Search options'),filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
               border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))),
           choices(['All','Favourites','Recent'],'All'),
           const SizedBox(height:8),
-          _CatalogueListCard(name:tr('Skipper Refined'),note:optionDescription('Profile','Skipper Refined'),
+          _CatalogueListCard(name:tr('Skipper Balanced'),note:optionDescription('Profile','Skipper Refined'),
             selected:true,recommended:false,preview:CustomPaint(painter:_HelpArt('soft',Theme.of(ctx).colorScheme)),
             onTap:_noop,onLongPress:_noop,trailing:[
               IconButton(onPressed:_noop,icon:_CatalogueFavouriteGlyph(starred:false,animate:false,color:_accentInk)),
             ]),
         ]);
       case ('colours',1):
-        return paletteRows(ctx,['Skipper Calibrated','My Calibration','Imported LUT'],'Color table');
+        return paletteRows(ctx,['Skipper Legacy','My Calibration','Imported LUT'],'Color table');
       case ('dither',1):
       case ('dither',2):
         return options(ctx,'Dithering',[
@@ -597,7 +597,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('table_styles',2):
         return paletteRows(ctx,['Night Lift','Neon Contrast','Adaptive Blend'],'Color table');
       case ('calibration',0):
-        return paletteRows(ctx,['Skipper Calibrated','My Calibration','Uncalibrated'],'Color table');
+        return paletteRows(ctx,['Skipper Legacy','My Calibration','Uncalibrated'],'Color table');
       case ('calibration',1):
         return settings(ctx,'Camera calibration','Guided calibration',[
           tile('Start calibration wizard',Icons.auto_awesome_outlined,detail:'Guided transfer, capture and saving.')]);
@@ -674,7 +674,7 @@ class _HelpUiExample extends StatelessWidget {
         return transferProgress(ctx,retry:true);
       case ('troubleshoot',2):
         return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined),
-          tile('Skipper Calibrated',Icons.palette_outlined)]);
+          tile('Skipper Legacy',Icons.palette_outlined)]);
       default:
         return photo(ctx,panel.art);
     }

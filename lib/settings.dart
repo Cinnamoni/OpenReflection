@@ -151,7 +151,7 @@ class _WorkspaceState extends State<Workspace>{
     final known=profileCatalog??widget.catalog;
     final selected=known.isEmpty?name:effectiveOpeningProfile(known,name);
     return selected==name?catalogDisplayName('Profile',name):
-      selected==_skipperBalanced?tr('Skipper Balanced (selected profile unavailable)'):tr('Classic (selected profile unavailable)');
+      trFormat('{profile} (selected profile unavailable)',{'profile':catalogDisplayName('Profile',selected)});
   }
   Future<void> chooseDefaultProfile()async{
     // Settings can change the availability of optional profiles while open.
@@ -177,7 +177,7 @@ class _WorkspaceState extends State<Workspace>{
           const SizedBox(height:8),
           Text(tr('Used for new photos only. Saved projects and looks keep their own settings.')),
           if(preferred!=selected)Padding(padding:const EdgeInsets.only(top:8),
-            child:Text(tr(selected==_skipperBalanced?'The selected profile is unavailable. New photos use Skipper Balanced instead.':'The selected profile is unavailable. New photos use Classic instead.'))),
+            child:Text(trFormat('The selected profile is unavailable. New photos use {profile} instead.',{'profile':catalogDisplayName('Profile',selected)}))),
           const SizedBox(height:8),
           for(final name in presets.keys)RadioListTile<String>(
             title:Text(name),secondary:const Icon(Icons.bookmark_outline),value:'look:$name',groupValue:selected,

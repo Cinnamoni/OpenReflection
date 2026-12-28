@@ -7,7 +7,7 @@ import 'support/help_fixture.dart';
 
 void main(){
   final fixture=HelpFixture();
-  const body="Choose the Skipper Ideal profile, then open Image finish (Dither in Pro Edit) and its options. Ideal softening appears with the Ideal colour table, Hybrid Diffusion and PC-98 off. Start at 20% and check fine outlines; 0% leaves the original render unchanged. Softening blends source colours before dithering, not after.";
+  const body="Choose the Skipper Quality profile, then open Image finish (Dither in Pro Edit) and its options. Ideal softening appears with the Skipper Quality colour table, Hybrid Diffusion and PC-98 off. Start at 20% and check fine outlines; 0% leaves the original render unchanged. Softening blends source colours before dithering, not after.";
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed){
     testWidgets('Ideal softening has a distinct localized walkthrough ($code)',(tester)async{
       fixture.viewport(tester,const Size(320,780),scale:2);
@@ -16,7 +16,7 @@ void main(){
       final direction=language.rtl?TextDirection.rtl:TextDirection.ltr;
       expect(language.strings.containsKey(body),isTrue);
       final detail=app.tr(body);
-      for(final label in ['Skipper Ideal','Ideal softening','Hybrid Diffusion','PC-98']){
+      for(final label in ['Skipper Quality','Ideal softening','Hybrid Diffusion','PC-98']){
         expect(detail,contains(app.tr(label)),reason:'$code: match actual menu labels');
       }
       await tester.pumpWidget(MaterialApp(

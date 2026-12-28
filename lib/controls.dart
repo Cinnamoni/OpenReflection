@@ -41,8 +41,8 @@ String _optionNote(String category,String name){
   if(category=='Profile')return tr(switch(name){
     'Default'=>'Balanced starting point.',
     'Anime'=>'Bold colours and fine outlines.',
-    _skipperBalanced=>'Smooth shading, fewer dot chains and automatic night portrait recovery; start here.',
-    _skipperIdeal=>_colourGuides['Ideal']!,
+    _skipperBalanced=>'Smooth shading, fewer dot chains and automatic night portrait recovery.',
+    _skipperIdeal=>'Experimental spectral model with scene-aware pigment selection.',
     _skipperRefined=>'Experimental spectral profile. Fine-grain six-ink mixtures at its default settings.',
     _skipperStronger=>'Stronger dot breakup for broad, flat colours.',
     _skipperNightPortrait=>'Guarded night shadows with gentle skin-tone recovery.',

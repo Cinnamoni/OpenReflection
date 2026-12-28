@@ -6,9 +6,9 @@ import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
 
 Map<String,dynamic> catalog(){
-  final colors=List<String>.filled(41,'');
-  colors[0]='Off';colors[40]='Skipper';
-  return {'Profile':['Default','Anime','Cel Shade','Skipper Balanced','',''],
+  final colors=List<String>.filled(43,'');
+  colors[0]='Off';colors[40]='Skipper';colors[42]='Skipper Refined';
+  return {'Profile':['Default','Anime','Cel Shade','Skipper Balanced','Skipper Refined',''],
     'Color':colors,'Dither':['Profile default','Skipper Balanced','Official'],
     'defaultColor':40,'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
     'full':[1]};
@@ -20,12 +20,13 @@ void main(){
   test('Fresh images use the complete Skipper Balanced recipe',(){
     final c=catalog();
     final profile=app.preferredOpeningProfile({});
-    expect(profile,'Skipper Balanced');
+    expect(profile,'Skipper Refined');
+    expect(app.preferredOpeningProfile({'defaultProfile':'Skipper Balanced'}),'Skipper Balanced');
     final base=app.editorDefaults(40);
     final edit=app.openingPhotoDefaults(c,profile);
     expect(edit,app.sceneRecipe(profile,c,base));
-    expect(edit['Profile'],3);
-    expect(edit['Color'],40);
+    expect(edit['Profile'],4);
+    expect(edit['Color'],42);
     expect(edit['Dither'],1);
     expect(edit['Strength'],100);
     expect(edit['Edge damping'],0);
@@ -35,10 +36,10 @@ void main(){
   });
   test('Explicit choices are by name and legacy colour settings do not override the starting profile',(){
     final c=catalog();
-    expect(app.preferredOpeningProfile({'calibrationOff':true}),'Skipper Balanced');
+    expect(app.preferredOpeningProfile({'calibrationOff':true}),'Skipper Refined');
     expect(app.preferredOpeningProfile({'defaultProfile':'Default','calibrationOff':true}),'Default');
-    expect(app.preferredOpeningProfile({'startOfficial':true,'officialAvailable':true}),'Skipper Balanced');
-    expect(app.preferredOpeningProfile({'startOfficial':true,'officialAvailable':false}),'Skipper Balanced');
+    expect(app.preferredOpeningProfile({'startOfficial':true,'officialAvailable':true}),'Skipper Refined');
+    expect(app.preferredOpeningProfile({'startOfficial':true,'officialAvailable':false}),'Skipper Refined');
     expect(app.preferredOpeningProfile({'defaultProfile':'Anime','calibrationOff':true}),'Anime');
     expect(app.openingPhotoDefaults(c,'Default'),app.editorDefaults(40));
     final anime=app.openingPhotoDefaults(c,'Anime');
@@ -54,7 +55,7 @@ void main(){
   });
   test('Unavailable recipes fall back without modifying the saved preference',(){
     final c=catalog();
-    expect(app.openingProfileChoices(c),['Default','Anime','Skipper Balanced','Cel Shade']);
+    expect(app.openingProfileChoices(c),['Default','Anime','Skipper Balanced','Skipper Refined','Cel Shade']);
     expect(app.openingPhotoDefaults(c,'Unknown'),app.resetPhotoDefaults(c));
     expect(app.openingPhotoDefaults(c,'Official'),app.resetPhotoDefaults(c));
     c['Dither']=['Profile default','Official'];
@@ -110,7 +111,7 @@ void main(){
     expect(find.text('Skipper Balanced'),findsOneWidget);
     await tester.tap(find.text('Default profile'));await tester.pumpAndSettle();
     final selected=find.widgetWithText(RadioListTile<String>,'Skipper Balanced');
-    expect(tester.widget<RadioListTile<String>>(selected).groupValue,'Skipper Balanced');
+    expect(tester.widget<RadioListTile<String>>(selected).groupValue,'Skipper Refined');
     await tester.tap(find.widgetWithText(RadioListTile<String>,'Anime Classic'));await tester.pumpAndSettle();
     expect(preference,'Anime');
     expect(writes,1);
@@ -152,7 +153,7 @@ void main(){
     app.main();await tester.pumpAndSettle();
     Future<void> tap(Finder finder)async{await tester.tap(finder);await tester.pumpAndSettle();}
     await tap(find.text('Choose photo'));
-    expect(last['Profile'],3);expect(last['Color'],40);expect(last['Dither'],1);
+    expect(last['Profile'],4);expect(last['Color'],42);expect(last['Dither'],1);
     await tap(find.text('Done'));
     await tap(find.byTooltip('Home'));
     await tap(find.byTooltip('Settings'));

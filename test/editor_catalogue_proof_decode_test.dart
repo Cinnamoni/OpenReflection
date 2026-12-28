@@ -121,7 +121,7 @@ void main(){
     await tap(find.byKey(const ValueKey('option-choice-Profile')));
     await tester.enterText(find.byType(TextField),'Skipper Refined');await tester.pumpAndSettle();
     await work();
-    final tile=find.text('Skipper Refined');
+    final tile=find.text('Skipper Balanced');
     await tester.ensureVisible(tile.last);await tester.pumpAndSettle();
     final beforeThumbs=thumbs,beforeRenders=renders;
     await tester.longPress(tile.last);await tester.pump();await tester.pump(const Duration(milliseconds:350));

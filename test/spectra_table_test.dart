@@ -24,8 +24,9 @@ void main(){
       expect(restoreEdit(migrateLook(settings,catalog),editorDefaults(40),catalog)['Color'],table);
     }
     expect(openingProfileChoices(catalog),['Default','Anime','Skipper Balanced','Skipper Ideal','Skipper Refined']);
-    expect(preferredOpeningProfile({}),'Skipper Balanced');
-    expect(resetPhotoDefaults(catalog)['Color'],40);
+    expect(preferredOpeningProfile({}),'Skipper Refined');
+    expect(preferredOpeningProfile({'defaultProfile':'Skipper Balanced'}),'Skipper Balanced');
+    expect(resetPhotoDefaults(catalog)['Color'],42);
     expect(skipperAutoDrafts(catalog,base).every((e)=>e['Color']==40),isTrue);
     colors[41]='';
     expect(openingProfileChoices(catalog),isNot(contains('Skipper Ideal')));

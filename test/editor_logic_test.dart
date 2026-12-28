@@ -75,8 +75,8 @@ void main(){
     expect(app.unavailableControl('Edges','Kuwahara + Jarvis'),isNull);
   });
   test('Quick and Pro use the same display names and preserve finish priority',(){
-    expect(app.optionName('Color','Skipper',false),'Skipper Calibrated');
-    expect(app.optionName('Color','Skipper',true),'Skipper Calibrated');
+    expect(app.optionName('Color','Skipper',false),'Skipper Legacy');
+    expect(app.optionName('Color','Skipper',true),'Skipper Legacy');
     expect(app.optionName('Dither','Adaptive ordered',false),'Adaptive Screen');
     expect(app.optionName('Dither','Adaptive',true),'Regional Diffusion');
     expect(app.optionName('Dither','Adaptive',false),'Regional Diffusion');

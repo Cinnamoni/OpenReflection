@@ -197,9 +197,9 @@ void main(){
     });
     await tester.pumpWidget(const MaterialApp(home:app.Workspace(null,null,initialCategory:'tables')));
     await tester.pumpAndSettle();
-    expect(find.text('Skipper Calibrated'),findsOneWidget);
+    expect(find.text('Skipper Legacy'),findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('derivative-base-setting')));await tester.pumpAndSettle();
-    expect(find.text('Selected base unavailable. Using Skipper Calibrated instead.').hitTestable(),findsOneWidget);
+    expect(find.text('Selected base unavailable. Using Skipper Legacy instead.').hitTestable(),findsOneWidget);
     final radios=find.byType(RadioListTile<String>);
     expect(tester.widgetList<RadioListTile<String>>(radios).map((x)=>x.value),
       ['Automatic','Skipper','Ideal','Skipper Refined']);

@@ -475,7 +475,7 @@ void main(){
     await tester.pump(const Duration(seconds:5));
     await tester.pumpAndSettle();
     debugPrint('Auto, alternatives and undo passed');
-    for(final text in ['Classic','Anime Classic','Colours','Uncalibrated','Skipper Calibrated']){
+    for(final text in ['Classic','Anime Classic','Colours','Uncalibrated','Skipper Legacy']){
       await tap(text);
     }
     await tester.tap(find.byTooltip('Compare colours'));
@@ -486,7 +486,7 @@ void main(){
     await tap('Use B');
     expect(last['Color'],2);
     await tap('Illustration Vivid');
-    await tap('Skipper Calibrated');
+    await tap('Skipper Legacy');
     await expandControls();
     await tester.tap(find.byTooltip('Image finish · Automatic'));
     await tester.pumpAndSettle();

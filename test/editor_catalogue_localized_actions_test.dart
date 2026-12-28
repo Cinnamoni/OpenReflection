@@ -11,15 +11,15 @@ void main(){
   setUpAll(()async{await app.loadLanguagePacks();});
   tearDown(()=>app.selectAppLanguage('en'));
   const labels={
-    'en':['Favourite Skipper Refined','Remove Skipper Refined from favourites'],
-    'nb':['Legg Skipper Refined til i favoritter','Fjern Skipper Refined fra favoritter'],
-    'es':['Añadir Skipper Refined a favoritos','Quitar Skipper Refined de favoritos'],
-    'fr':['Ajouter Skipper Refined aux favoris','Retirer Skipper Refined des favoris'],
-    'ar':['إضافة Skipper Refined إلى المفضلة','إزالة Skipper Refined من المفضلة'],
-    'hi':['Skipper Refined को पसंदीदा में जोड़ें','Skipper Refined को पसंदीदा से हटाएँ'],
-    'ja':['Skipper Refined をお気に入りに追加','Skipper Refined をお気に入りから削除'],
-    'vi':['Thêm Skipper Refined vào yêu thích','Bỏ yêu thích Skipper Refined'],
-    'zh':['收藏 Skipper Refined','取消收藏 Skipper Refined'],
+    'en':['Favourite Skipper Balanced','Remove Skipper Balanced from favourites'],
+    'nb':['Legg Skipper Balansert til i favoritter','Fjern Skipper Balansert fra favoritter'],
+    'es':['Añadir Skipper Balanced a favoritos','Quitar Skipper Balanced de favoritos'],
+    'fr':['Ajouter Skipper Balanced aux favoris','Retirer Skipper Balanced des favoris'],
+    'ar':['إضافة Skipper Balanced إلى المفضلة','إزالة Skipper Balanced من المفضلة'],
+    'hi':['Skipper Balanced को पसंदीदा में जोड़ें','Skipper Balanced को पसंदीदा से हटाएँ'],
+    'ja':['Skipper バランス をお気に入りに追加','Skipper バランス をお気に入りから削除'],
+    'vi':['Thêm Skipper Balanced vào yêu thích','Bỏ yêu thích Skipper Balanced'],
+    'zh':['收藏 Skipper 均衡','取消收藏 Skipper 均衡'],
   };
   for(final entry in labels.entries){
     testWidgets('Catalogue favourite action labels match the active language in both views: ${entry.key}',(tester)async{

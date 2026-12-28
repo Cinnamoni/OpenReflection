@@ -1,8 +1,8 @@
 part of 'main.dart';
 
 const _colourGuides={
-  'Ideal':'Experimental optical model. Uses full Floyd–Steinberg diffusion in colour. Bypassed for Manga and PC-98.',
-  'Skipper Refined':'Experimental spectral colour table for hue and brightness. Choose the Skipper Refined profile for its dedicated finish.',
+  'Ideal':'Experimental optical colour model. Use the Skipper Quality profile for its scene-aware finish. Bypassed for Manga and PC-98.',
+  'Skipper Refined':'Experimental spectral colour table for hue and brightness. Choose the Skipper Balanced profile for its dedicated finish.',
   'My Frame':'Personal camera measurements. Change measurements in Settings.',
   'Skipper':'Independent Skipper camera calibration with smoother gradients and preserved midtone detail.',
   'Skin Natural':'Soften red and yellow casts while preserving skin detail.',
