@@ -304,12 +304,23 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(mounted&&ModalRoute.isCurrentOf(context)==true){endSelection();await reload();}
     }
   }
+  Future<void> batchProfile(List<_RowData> list)async{
+    final profiles=studio.catalog['Profile'] as List;
+    final id=await showModalBottomSheet<int>(context:context,showDragHandle:true,
+      builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
+        ListTile(title:Text(tr('Prepare favourites')),subtitle:Text(tr('Keep each project’s framing and save new images to Favourites.'))),
+        for(int i=1;i<profiles.length;i++)if(profiles[i]!='')ListTile(title:Text(optionName('Profile',profiles[i],studio.proEdit)),
+          onTap:()=>Navigator.pop(ctx,i))
+      ])));
+    if(!mounted||id==null||busy||pinning)return;
+    queueFavorites([for(final r in list){...r,'batchProfile':id}]);
+  }
   void queueFavorites(List<_RowData> list){
     if(!mounted||busy)return;
     final additions=<String,_RowData>{};
     for(final row in list){
       final key=pinKey(row);
-      if(!isPinned(row)&&!pinQueue.containsKey(key))additions.putIfAbsent(key,()=>row);
+      if((row['batchProfile']!=null||!isPinned(row))&&!pinQueue.containsKey(key))additions.putIfAbsent(key,()=>row);
     }
     if(additions.isEmpty)return;
     final start=!pinning;
@@ -328,7 +339,14 @@ class _LibraryManagerState extends State<_LibraryManager>{
           final entry=pinQueue.entries.first;
           var saved=false;
           try{
-            saved=await bridge.invokeMethod<bool>('libraryPin',await prepare(entry.value))==true;
+            final row=entry.value;
+            await prepare(row);
+            if(row['batchProfile']!=null){
+              final original=Map<String,num>.from(row['edit']);
+              row['edit']={...profileEdit(row['batchProfile'],studio.catalog,{...studio.defaults}),
+                for(final key in _framing)if(original.containsKey(key))key:original[key]!};
+            }
+            saved=await bridge.invokeMethod<bool>('libraryPin',await prepare(row))==true;
           }catch(_){/* Keep this item retryable; continue with other requests. */}
           if(!mounted)return;
           setState((){
@@ -579,6 +597,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final choices=<String,IconData>{
       if(tab==3)'Restore':Icons.restore
       else ...{
+        if(!one&&tab==0)'Prepare favourites':Icons.collections_outlined,
         if(one)'Send':Icons.send_outlined,
         if(one&&studio.learnAuto&&tab==2&&const ['skipper','ringlet'].contains(r['frame']))
           'Rate frame result':Icons.rate_review_outlined,
@@ -620,6 +639,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       });
     if(choice!=null&&mounted){
       if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
+      if(choice=='Prepare favourites'){await actionRoute?.completed;if(mounted)await batchProfile(list);return;}
       if(choice=='Favourite'){queueFavorites(list);return;}
       await run(()=>perform(choice,list,actionExit:actionRoute?.completed));
     }
@@ -691,6 +711,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
       title:Text(picking?trFormat('{count} selected',{'count':picks.length}):
         pinning?'${tr("Library")} · ${tr("Saving…")}':tr(tab==3?'Recently deleted':'Library'),maxLines:1,overflow:TextOverflow.ellipsis),
       actions:[
+        if(pinning&&pinQueue.length>1)TextButton(onPressed:()=>setState((){
+          final active=pinQueue.keys.first;pinQueue.removeWhere((k,_)=>k!=active);
+        }),child:Text('${tr("Cancel")} (${pinQueue.length-1})')),
         if(picking)IconButton(tooltip:tr('Select all'),icon:const Icon(Icons.select_all),
           onPressed:()=>setState(()=>selected.addAll(list.map(keyOf))))
         else if(tab!=3)...[
