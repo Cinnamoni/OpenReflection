@@ -227,7 +227,7 @@ class _HelpUiExample extends StatelessWidget {
         IconButton(tooltip:'$label −1',onPressed:_noop,icon:const Icon(Icons.remove)),
         Expanded(child:Stack(alignment:Alignment.center,children:[
           Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_Graduations(
-            (value+60)/120,.5,120,Directionality.of(ctx)==TextDirection.rtl,highContrast)))),
+            (value+60)/120,.5,120,Directionality.of(ctx)==TextDirection.rtl,highContrast,_accentInk)))),
           SliderTheme(data:SliderTheme.of(ctx).copyWith(
             activeTrackColor:Colors.transparent,inactiveTrackColor:Colors.transparent,
             thumbShape:SliderComponentShape.noThumb,

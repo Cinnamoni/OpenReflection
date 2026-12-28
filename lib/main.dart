@@ -96,16 +96,17 @@ void main(){
   runApp(ValueListenableBuilder<bool>(valueListenable:contrastMode,
   builder:(_,contrast,child)=>ValueListenableBuilder<String>(valueListenable:appearance,
   builder:(_,mode,child)=>ValueListenableBuilder<String>(valueListenable:appLanguageCode,
-  builder:(_,language,child)=>MaterialApp(
+  builder:(_,language,child)=>ValueListenableBuilder<bool>(valueListenable:_proEditorActive,
+  builder:(_,proEditor,child)=>MaterialApp(
   debugShowCheckedModeBanner:false,
-  theme:studioTheme(mode=='Light'?Brightness.light:Brightness.dark),
+  theme:studioTheme(mode=='Light'?Brightness.light:Brightness.dark,proEditor:proEditor),
   themeAnimationDuration:Duration.zero,
   locale:widgetLocale,
   supportedLocales:widgetLocales,
   localizationsDelegates:GlobalMaterialLocalizations.delegates,
   builder:(_,child)=>Directionality(textDirection:currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr,child:child??const SizedBox.shrink()),
   home:const Studio(),
-)))));
+))))));
 }
 
 
@@ -162,7 +163,16 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   double split=.5;
   Map catalog={};
   String openingProfile=_skipperRefined;
-  bool advanced=false,proEdit=false,confirmSend=false,openingTransfer=false;
+  bool advanced=false,confirmSend=false,openingTransfer=false;
+  bool _proEdit=false,_editorAccentSuspended=false;
+  bool get proEdit=>_proEdit;
+  set proEdit(bool value){
+    _proEdit=value;
+    _publishEditorAccent();
+  }
+  void _publishEditorAccent(){
+    if(identical(_accentOwner,this))_proEditorActive.value=editing&&proEdit&&!_editorAccentSuspended;
+  }
   bool openingSelective=false,openingReport=false;
   int historyVisit=0;
   String sliderSection='Adjust';
@@ -313,7 +323,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool inspectMode=false;
   String tab='Frame',adjust='Brightness';
   bool sliderPointer=false;
-  bool editing=false,busy=false,picking=false,failed=false,returningHome=false,finishingEditor=false;
+  bool _editing=false;
+  bool get editing=>_editing;
+  set editing(bool value){
+    _editing=value;
+    _publishEditorAccent();
+  }
+  bool busy=false,picking=false,failed=false,returningHome=false,finishingEditor=false;
   bool savingBookmark=false;
   Uint8List? proof;
   Timer? timer;
@@ -750,6 +766,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   };
   @override void initState(){
     super.initState();
+    _accentOwner=this;
+    // A replaced Studio may have left a Pro route behind. Reset after the
+    // mounting frame, without notifying an ancestor during build.
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(mounted)_publishEditorAccent();
+    });
     WidgetsBinding.instance.addObserver(this);
     SchedulerBinding.instance.addTimingsCallback(trackPreviewFrames);
     final life=WidgetsBinding.instance.lifecycleState;
@@ -830,6 +852,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     PaintingBinding.instance.imageCache.clear();
   }
   @override void dispose(){
+    if(identical(_accentOwner,this)){
+      _accentOwner=null;
+      // Ancestor listeners can still be mounted during disposal.
+      WidgetsBinding.instance.addPostFrameCallback((_){
+        if(_accentOwner==null)_proEditorActive.value=false;
+      });
+    }
     ideaTimer?.cancel();autoProgressTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     SchedulerBinding.instance.removeTimingsCallback(trackPreviewFrames);
@@ -1118,7 +1147,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       await menuExit;
       if(!mounted||!foreground||!ready||!editing||ticket!=generation||
           id!=project||ModalRoute.isCurrentOf(context)!=true)return;
-      await reviewSettings(image,autoStart:!confirmSend);
+      // Direct Send keeps the edit open underneath Review. The transfer
+      // itself still uses the regular app palette; restore Pro on return.
+      _editorAccentSuspended=true;
+      _publishEditorAccent();
+      try{await reviewSettings(image,autoStart:!confirmSend);}
+      finally{
+        _editorAccentSuspended=false;
+        if(mounted)_publishEditorAccent();
+      }
     }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
   Future<void> review()async{
@@ -1638,13 +1675,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       Positioned(left:point.dx<size.width/2?size.width-diameter:0,
         top:point.dy<size.height/2?size.height-diameter:0,
         child:Container(width:diameter,height:diameter,
-          foregroundDecoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:accent,width:3)),
+          foregroundDecoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:_proEditorActive.value?_accentInk:accent,width:3)),
           child:ClipOval(child:ColoredBox(color:surface,child:Stack(children:[
             if(lensImage!=null)Positioned(
               left:radius-(x+.5)*scale,top:radius-(y+.5)*scale,
               width:1200*scale,height:1600*scale,
               child:lensImage!.image())
-            else const Center(child:Icon(Icons.zoom_in_outlined,color:accent)),
+            else Center(child:Icon(Icons.zoom_in_outlined,color:_proEditorActive.value?_accentInk:accent)),
             Align(alignment:const Alignment(0,.82),child:Chip(
               visualDensity:VisualDensity.compact,label:Text('$magnification×'))),
           ]))))),
@@ -1789,7 +1826,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 });
               },child:Stack(alignment:Alignment.center,children:[
                 Container(width:2,color:Colors.white),
-                const CircleAvatar(radius:16,backgroundColor:accent,child:Icon(Icons.swap_horiz,color:Colors.black)),
+                CircleAvatar(radius:16,backgroundColor:_proEditorActive.value?_accentInk:accent,
+                  child:Icon(Icons.swap_horiz,color:_proEditorActive.value?_onAccent:Colors.black)),
               ]))),
           ],
           if(editing&&!autoLocked&&referenceSettings!=null)
@@ -2002,7 +2040,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         actions:editing?[
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),
             onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const Icon(Icons.redo_outlined)),
-          IconButton(tooltip:tr('Tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:const Icon(Icons.tune_rounded)),
+          IconButton(tooltip:tr('Tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:Icon(Icons.tune_rounded,color:proEdit?_accentInk:null)),
           if(MediaQuery.sizeOf(context).width<370&&MediaQuery.textScalerOf(context).scale(16)>22)
             IconButton(tooltip:tr('Done'),icon:const Icon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null)

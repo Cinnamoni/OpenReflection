@@ -5,6 +5,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Pro editor uses accessible teal while all appearance surfaces remain unchanged',(){
+    final original=app.appearance.value;
+    final oldContrast=app.contrastMode.value;
+    addTearDown((){
+      app.appearance.value=original;
+      app.contrastMode.value=oldContrast;
+    });
+    double contrast(Color foreground,Color background){
+      final a=foreground.computeLuminance(),b=background.computeLuminance();
+      return a>b?(a+.05)/(b+.05):(b+.05)/(a+.05);
+    }
+    for(final mode in ['Light','Dark','OLED']){
+      app.appearance.value=mode;
+      for(final highContrast in [false,true]){
+        app.contrastMode.value=highContrast;
+        final brightness=mode=='Light'?Brightness.light:Brightness.dark;
+        final quick=app.studioTheme(brightness);
+        final pro=app.studioTheme(brightness,proEditor:true);
+        final color=pro.colorScheme.primary;
+        expect(color,mode=='Light'?const Color(0xff16675f):const Color(0xff76d3c3));
+        expect(quick.colorScheme.primary,mode=='Light'?const Color(0xff6436a1):app.accent);
+        expect(pro.colorScheme.surface,quick.colorScheme.surface);
+        expect(pro.scaffoldBackgroundColor,quick.scaffoldBackgroundColor);
+        expect(pro.colorScheme.error,quick.colorScheme.error);
+        expect(pro.sliderTheme.thumbColor,color);
+        expect(pro.progressIndicatorTheme.color,color);
+        expect(contrast(color,pro.colorScheme.surface),greaterThanOrEqualTo(4.5));
+        expect(contrast(color,pro.colorScheme.onPrimary),greaterThanOrEqualTo(4.5));
+      }
+    }
+  });
   test('Retired slots migrate to Skipper while preserving independent choices',(){
     final colors=List<String>.filled(41,'')..[0]='Off'..[18]='Portrait Soft'..[35]='Imported'..[39]='My Frame'..[40]='Skipper';
     final profiles=List<String>.filled(37,'')..[0]='Default'..[34]='Skipper Balanced';

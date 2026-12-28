@@ -309,7 +309,12 @@ void main(){
     });
     app.main();await tester.pumpAndSettle();
     Future<void> press(Finder item)async{await tester.tap(item);await tester.pumpAndSettle();}
+    const quickAccent=app.accent;
+    const proAccent=Color(0xff76d3c3);
+    Color currentAccent(Finder element)=>Theme.of(tester.element(element)).colorScheme.primary;
+    expect(currentAccent(find.text('Choose photo')),quickAccent);
     await press(find.text('Choose photo'));
+    expect(currentAccent(find.byTooltip('Tools')),quickAccent);
     await press(find.text('Fill'));
     expect(last['fill'],1);
     await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
@@ -324,11 +329,24 @@ void main(){
     expect(find.text('Lab'),findsNothing);
     await press(find.text('Switch to Pro Edit'));
     expect(pro,isTrue);expect(last,beforeMode);
+    expect(currentAccent(find.byTooltip('Tools')),proAccent);
+    final panel=tester.widget<AnimatedContainer>(find.byKey(const ValueKey('editor-controls-panel')));
+    expect(((panel.decoration as BoxDecoration).border as Border).top.color,proAccent.withAlpha(120));
+    await press(find.byTooltip('Tools'));
+    expect(currentAccent(find.text('Switch to Quick Edit')),proAccent);
+    await press(find.text('Switch to Quick Edit'));
+    expect(pro,isFalse);expect(last,beforeMode);
+    expect(currentAccent(find.byTooltip('Tools')),quickAccent);
+    await press(find.byTooltip('Tools'));
+    await press(find.text('Switch to Pro Edit'));
+    expect(pro,isTrue);expect(last,beforeMode);
+    expect(currentAccent(find.byTooltip('Tools')),proAccent);
     await press(find.text('Dither'));await press(find.byTooltip('Dither options'));
     expect(find.text('Viewing distance'),findsNothing);
     // Automatic has no adjustable smart strength; unsupported controls are hidden.
     expect(find.text('Smart strength'),findsNothing);
     expect(find.byKey(const ValueKey('option-slider-Strength')),findsOneWidget);
+    expect(currentAccent(find.byKey(const ValueKey('option-slider-Strength'))),proAccent);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await press(find.byTooltip('Undo'));expect(last['fill'],0);
     // Home is available directly in the editor, without pressing Done.
@@ -340,8 +358,10 @@ void main(){
     expect(jsonDecode(saved!['state'])['edit']['fill'],0);
     await press(find.byTooltip('Home'));
     expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
+    expect(currentAccent(find.byKey(const ValueKey('home-dashboard'))),quickAccent);
     expect(writes.length,afterEdit,reason:'An unchanged exit does not rewrite the project');
     await press(find.text('Continue editing'));
+    expect(currentAccent(find.byTooltip('Tools')),proAccent);
     expect(last['fill'],0);
     await press(find.byTooltip('Redo'));
     expect(last['fill'],1);
@@ -349,7 +369,9 @@ void main(){
     await press(find.byTooltip('Tools'));
     await press(find.text('Send'));
     expect(directSends,1);
+    expect(currentAccent(find.text('Done').last),quickAccent);
     await press(find.text('Done').last);
+    expect(currentAccent(find.byTooltip('Tools')),proAccent);
     expect(directSends,1);
     // If the native source cannot be saved, stay in the editor rather than discard edits.
     rejectSave=true;
