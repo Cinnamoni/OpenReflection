@@ -48,8 +48,15 @@ void main(){
     final position=find.byKey(const ValueKey('favourites-gallery-position'));
     Finder record(String id)=>find.byKey(ValueKey('record-$id'));
     String? count()=>tester.widget<Text>(position).data;
+    IconButton arrow(String tooltip)=>tester.widget<IconButton>(
+      find.byWidgetPredicate((w)=>w is IconButton&&w.tooltip==tooltip));
+    Future<void> tab(String id)async{
+      final target=find.byKey(ValueKey('home-$id'));
+      await tester.ensureVisible(target);await tester.pumpAndSettle();
+      await tester.tap(target);await tester.pumpAndSettle();
+    }
     expect(toggle,findsNothing);
-    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tab('favourites');
     expect(gallery,findsNothing,reason:'Grid is the default');
     expect(record('favorite/f1'),findsOneWidget);
     expect(record('project/c'),findsOneWidget,reason:'Legacy starred editable projects remain visible');
@@ -60,13 +67,13 @@ void main(){
     final transform=tester.widget<Transform>(nextTransform).transform;
     expect(transform.entry(3,2),reduced?0.0:greaterThan(.001));
     expect(transform.entry(0,2).abs(),reduced?0.0:greaterThan(.1));
-    expect(tester.widget<IconButton>(find.byTooltip('Previous photo')).onPressed,isNull);
+    expect(arrow('Previous photo').onPressed,isNull);
     await tester.tap(find.byTooltip('Next photo'));await tester.pumpAndSettle();
     expect(count(),'2 of 3');
     // Dragging drives the same index; a settled card opens the existing actions.
     await tester.drag(pages,const Offset(-210,0));await tester.pumpAndSettle();
     expect(count(),'3 of 3');
-    expect(tester.widget<IconButton>(find.byTooltip('Next photo')).onPressed,isNull);
+    expect(arrow('Next photo').onPressed,isNull);
     await tester.tap(find.byTooltip('Previous photo'));await tester.pumpAndSettle();
     await tester.tap(record('favorite/f2'));await tester.pumpAndSettle();
     expect(find.text('Preview'),findsOneWidget);
@@ -80,9 +87,9 @@ void main(){
     expect(record('favorite/f2'),findsOneWidget);
     await tester.tap(toggle);await tester.pumpAndSettle();
     expect(count(),'2 of 3');
-    await tester.tap(find.byKey(const ValueKey('home-sent')));await tester.pumpAndSettle();
+    await tab('sent');
     expect(toggle,findsNothing);
-    await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
+    await tab('favourites');
     expect(count(),'2 of 3');
     // A filtered collection re-centres the same image, not its old position.
     await tester.enterText(find.byType(TextField),'Kimono');await tester.pumpAndSettle();
