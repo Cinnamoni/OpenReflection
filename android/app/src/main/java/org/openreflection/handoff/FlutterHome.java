@@ -787,6 +787,42 @@ public class FlutterHome extends TransferHost {
             if(limit<0||limit>10000)throw new IllegalArgumentException("Invalid project limit");
             return prefs().edit().putInt("projectLimit",limit).commit();
         }
+        case "saveWorkspace":{
+            String label=(String)m.arguments;
+            org.json.JSONObject all=new org.json.JSONObject(prefs().getString("frameWorkspaces","{}"));
+            if(label.trim().isEmpty()||all.has(label))throw new IllegalArgumentException("Choose a different name");
+            org.json.JSONObject snapshot=new org.json.JSONObject().put("model",prefs().getString("hardware","skipper"))
+                .put("camera",prefs().getBoolean("measured",false)?new org.json.JSONArray(paper()):new org.json.JSONArray())
+                .put("profile",prefs().getString("defaultProfile",null)).put("base",derivativePreference())
+                .put("fast",prefs().getBoolean("fast",true)).put("confirm",prefs().getBoolean("confirmSend",false));
+            return prefs().edit().putString("frameWorkspaces",all.put(label,snapshot).toString()).commit();
+        }
+        case "openWorkspace":{
+            org.json.JSONObject snapshot=new org.json.JSONObject(prefs().getString("frameWorkspaces","{}")).getJSONObject((String)m.arguments);
+            String model=snapshot.getString("model"),previous=prefs().getString("hardware","skipper");
+            org.json.JSONArray colors=snapshot.getJSONArray("camera");
+            int count=colors.length();
+            if(count!=0&&!CalibrationSheet.validLength(count))throw new IllegalArgumentException("Invalid frame calibration");
+            SharedPreferences.Editor change=prefs().edit();
+            if(!model.equals(previous)){
+                if(prefs().getBoolean("measured",false))change.putString("camera."+previous,new org.json.JSONArray(paper()).toString());
+                else change.remove("camera."+previous);
+            }
+            for(int i=0;i<CalibrationSheet.PROFESSIONAL;i++){
+                if(i<count)change.putInt("ink"+i,colors.getInt(i));else change.remove("ink"+i);
+            }
+            boolean ok=change.putString("hardware",model).putBoolean("measured",count>0).putBoolean("mix51",count>=51)
+                .putInt("measurementCount",count==0?6:count).putString("defaultProfile",snapshot.optString("profile",null))
+                .putString("derivativeBasePreference",snapshot.getString("base")).putBoolean("fast",snapshot.getBoolean("fast"))
+                .putBoolean("confirmSend",snapshot.getBoolean("confirm")).commit();
+            resetTables();return ok;
+        }
+        case "profileManager":{
+            SharedPreferences.Editor change=prefs().edit().putString("flutterPresets",m.argument("profiles"))
+                .putString("profileNotes",m.argument("notes"));
+            if(m.hasArgument("default"))change.putString("defaultProfile",m.argument("default"));
+            return change.commit();
+        }
         case "setHardware":return selectHardware((String)m.arguments);
         case "removePlus":return changePlus(null,true);
         case "settings":
@@ -820,6 +856,8 @@ public class FlutterHome extends TransferHost {
             Collections.sort(banks);opts.put("banks",banks);
             opts.put("proEdit",prefs().getBoolean("proEdit",prefs().getBoolean("advanced",false)));
             opts.put("recent",prefs().contains("recentBook"));
+            opts.put("workspaces",prefs().getString("frameWorkspaces","{}"));
+            opts.put("profileNotes",prefs().getString("profileNotes","{}"));
             opts.put("presets",prefs().getString("flutterPresets","{}"));return opts;
         case "calibrationDraft":{
             String draftKey="calibrationDraft."+prefs().getString("hardware","");
