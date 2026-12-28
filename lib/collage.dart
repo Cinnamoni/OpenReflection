@@ -319,9 +319,13 @@ Widget _collageCropControls({required int position,required int count,required d
 // The native dock is also used as an inert example in Help, so its
 // illustrated tab, position controls and compact Reset cannot drift.
 Widget _collageToolDock(BuildContext context,{required Widget tools,required int tab,
-    required ValueChanged<int> onTab})=>Material(color:surface,borderRadius:BorderRadius.circular(24),
+    required ValueChanged<int> onTab,bool bounded=false}){
+  final content=SizedBox(height:math.max(112,82+MediaQuery.textScalerOf(context).scale(13)*1.3),child:tools);
+  return Material(color:surface,borderRadius:BorderRadius.circular(24),
   clipBehavior:Clip.antiAlias,child:Column(children:[
-    SizedBox(height:math.max(112,82+MediaQuery.textScalerOf(context).scale(13)*1.3),child:tools),
+    // In short wide windows, the active controls can scroll vertically;
+    // the tab rail stays in reach and never covers the composition.
+    if(bounded)Expanded(child:Center(child:SingleChildScrollView(key:ValueKey(tab),child:content))) else content,
     Divider(height:1,color:_hairline),
     LayoutBuilder(builder:(_,box)=>SingleChildScrollView(scrollDirection:Axis.horizontal,
       child:Row(children:[
@@ -338,6 +342,7 @@ Widget _collageToolDock(BuildContext context,{required Widget tools,required int
       ]),
     )),
   ]));
+}
 
 class LayoutEditor extends StatefulWidget{
   final List? initialPhotos;
@@ -553,27 +558,50 @@ class _LayoutEditorState extends State<LayoutEditor>{
       ]),
       // Pointer absorption alone leaves keyboard-focused buttons active.
       // Freeze all collage tools until the native preparation completes.
-      body:SafeArea(child:ExcludeFocus(excluding:busy,child:AbsorbPointer(absorbing:busy,child:Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),
-        child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Expanded(child:board()),
-          ConstrainedBox(constraints:const BoxConstraints(minHeight:46),child:Row(
+      body:SafeArea(child:ExcludeFocus(excluding:busy,child:Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),
+        child:LayoutBuilder(builder:(context,box){
+          final wide=box.maxWidth>=500&&box.maxWidth>box.maxHeight*1.25;
+          Widget statusRow()=>ConstrainedBox(constraints:const BoxConstraints(minHeight:46),child:Row(
             mainAxisAlignment:MainAxisAlignment.center,children:[
               Flexible(child:Text(busy?status:tr(empty?'Sample layout · Choose photos to begin':
                 'Drag to frame · Pinch to zoom'),textAlign:TextAlign.center,
                 style:TextStyle(fontSize:13,color:_secondaryText))),
               if(model.style>=8)
-                if(MediaQuery.textScalerOf(context).scale(16)>22)
+                if(MediaQuery.textScalerOf(context).scale(16)>22||wide)
                   IconButton(tooltip:tr('Shuffle'),icon:const Icon(Icons.shuffle),
-                    onPressed:()=>edit(()=>model.seed++))
+                    onPressed:busy?null:()=>edit(()=>model.seed++))
                 else TextButton.icon(icon:const Icon(Icons.shuffle,size:18),
-                  onPressed:()=>edit(()=>model.seed++),label:Text(tr('Shuffle'))),
-            ])),
-          _collageToolDock(context,tools:[stylePicker,cropTools,spacing,papers][tab](),
-            tab:tab,onTab:(i)=>edit(()=>tab=i)),
-          const SizedBox(height:10),
-          FilledButton.icon(icon:Icon(empty?Icons.collections_outlined:Icons.arrow_forward),
+                  onPressed:busy?null:()=>edit(()=>model.seed++),label:Text(tr('Shuffle'))),
+            ]));
+          final dock=_collageToolDock(context,tools:[stylePicker,cropTools,spacing,papers][tab](),
+            tab:tab,onTab:(i)=>edit(()=>tab=i),bounded:wide);
+          final action=FilledButton.icon(icon:Icon(empty?Icons.collections_outlined:Icons.arrow_forward),
             onPressed:busy?null:empty?()=>pick('New'):finish,
-            label:Text(tr(empty?'Choose 2–12 photos':'Open in editor'))),
-        ])))))));
+            label:Text(tr(empty?'Choose 2–12 photos':'Open in editor'),textAlign:TextAlign.center));
+          if(wide){
+            // Reserve the caption area throughout tool and preparation
+            // changes; the 3:4 board never shrinks when the status wraps.
+            final captionHeight=math.min(box.maxHeight*.34,
+              math.max(48.0,MediaQuery.textScalerOf(context).scale(13)*2.8));
+            return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Expanded(flex:2,child:Column(children:[
+                Expanded(child:AbsorbPointer(absorbing:busy,child:board())),
+                // Preparation locks the tools, but long translated progress
+                // messages may still be scrolled to read them in full.
+                SizedBox(height:captionHeight,child:Center(child:SingleChildScrollView(
+                  key:ValueKey(busy),child:statusRow()))),
+              ])),
+              const SizedBox(width:12),
+              Expanded(flex:3,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Expanded(child:AbsorbPointer(absorbing:busy,child:dock)),
+                const SizedBox(height:10),
+                action,
+              ])),
+            ]);
+          }
+          return AbsorbPointer(absorbing:busy,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Expanded(child:board()),statusRow(),dock,const SizedBox(height:10),action,
+          ]));
+        }))))));
   }
 }
