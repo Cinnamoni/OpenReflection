@@ -424,6 +424,22 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       return id*2;
     }
     ids.sort((a,b)=>rank(a).compareTo(rank(b)));
+    // Stable legacy keys remain searchable, but a unique exact current
+    // name should not be hidden below an alias-only selected or starred
+    // option. Keep collection eligibility and all other ordering intact.
+    String normalized(String value)=>value.toLowerCase().trim().replaceAll(RegExp(r'\s+'),' ');
+    final exactQuery=normalized(query);
+    if(curated&&exactQuery.isNotEmpty){
+      final visible=ids.where((id)=>normalized(label(id))==exactQuery).toList();
+      // Accept the canonical current English name in other app languages
+      // as well, but never override an exact visible localized match.
+      final exact=visible.isNotEmpty?visible:ids.where((id)=>
+        normalized(_catalogNames[widget.category]?[list[id]]??list[id] as String)==exactQuery).toList();
+      if(exact.length==1){
+        ids.remove(exact.single);
+        ids.insert(0,exact.single);
+      }
+    }
     final looks=widget.category=='Looks';
     final title=widget.pro?(widget.category=='Color'?'Color calibration':widget.category):
       (_simpleTitles[widget.category]??widget.category);
