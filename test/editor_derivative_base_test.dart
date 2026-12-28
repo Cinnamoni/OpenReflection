@@ -121,7 +121,7 @@ void main(){
     expect(restored,isNotEmpty);
     expect(restored.every((bytes)=>listEquals(bytes,png)),isTrue);
     await tap(find.text('Use B'));
-    expect(app.optionDescription('Color','Portrait Soft',derivativeBase:'Ideal'),endsWith('Based on Ideal'));
+    expect(app.optionDescription('Color','Portrait Soft',derivativeBase:'Ideal'),endsWith('Based on Skipper Quality'));
     expect(app.optionDescription('Color','Skipper',derivativeBase:'Ideal'),isNot(contains('Based on')));
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
