@@ -68,27 +68,62 @@ class _TourState extends State<WelcomeTour>{
     void close()=>Navigator.pop(context);
     return Scaffold(appBar:AppBar(title:Text(tr('Getting started')),automaticallyImplyLeading:false,
       actions:[TextButton(onPressed:close,child:Text(tr('Skip')))]),
-      body:SafeArea(child:Column(children:[
-        Expanded(child:PageView.builder(controller:pages,itemCount:steps.length,
-          onPageChanged:(i)=>setState(()=>page=i),itemBuilder:(_,i){
-            final step=steps[i];
-            return Center(child:SingleChildScrollView(padding:const EdgeInsets.all(28),child:Column(children:[
-              Container(width:156,height:190,decoration:BoxDecoration(color:surface,
-                border:Border.all(color:_accentInk,width:4),borderRadius:BorderRadius.circular(20)),
-                child:Icon(step.$1,size:80,color:_accentInk)),
-              const SizedBox(height:32),
-              Text(tr(step.$2),textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height:14),
-              Text(tr(step.$3),textAlign:TextAlign.center,style:const TextStyle(fontSize:17,height:1.45))
-            ])));
-          })),
-        Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-          for(int i=0;i<steps.length;i++)Container(width:i==page?22:8,height:8,margin:const EdgeInsets.all(4),
-            decoration:BoxDecoration(color:i==page?_accentInk:_hairline,borderRadius:BorderRadius.circular(6)))
-        ]),
-        Padding(padding:const EdgeInsets.all(20),child:SizedBox(width:double.infinity,
-          child:FilledButton(onPressed:last?close:(){pages.nextPage(duration:const Duration(milliseconds:250),curve:Curves.easeOut);},
-            child:Text(tr(last?'Get started':'Next')))))
-      ])));
+      body:SafeArea(child:LayoutBuilder(builder:(context,viewport){
+        // Preserve the original portrait tour. In a short, wide window put
+        // the same framed icon beside the scrollable text, not above it.
+        final wide=viewport.maxWidth>=520&&viewport.maxHeight<420;
+        return Column(children:[
+          Expanded(child:PageView.builder(controller:pages,itemCount:steps.length,
+            onPageChanged:(i)=>setState(()=>page=i),itemBuilder:(context,i){
+              final step=steps[i];
+              Widget illustration(double width,double height)=>ExcludeSemantics(child:Container(
+                width:width,height:height,decoration:BoxDecoration(color:surface,
+                  border:Border.all(color:_accentInk,width:4),borderRadius:BorderRadius.circular(20)),
+                child:Icon(step.$1,size:math.min(80,width*.55),color:_accentInk)));
+              Widget copy(TextAlign align)=>Column(
+                mainAxisSize:MainAxisSize.min,crossAxisAlignment:wide?CrossAxisAlignment.start:CrossAxisAlignment.center,
+                children:[
+                  Semantics(header:true,child:Text(tr(step.$2),textAlign:align,style:Theme.of(context).textTheme.headlineSmall)),
+                  SizedBox(height:wide?8:14),
+                  Text(tr(step.$3),textAlign:align,style:const TextStyle(fontSize:17,height:1.45)),
+                ]);
+              if(wide)return LayoutBuilder(builder:(context,box){
+                final height=math.min(190.0,math.max(0.0,box.maxHeight-16));
+                return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:720),
+                  child:Padding(padding:const EdgeInsets.symmetric(horizontal:28,vertical:8),
+                    child:Row(children:[
+                      illustration(height*156/190,height),
+                      const SizedBox(width:24),
+                      Expanded(child:SingleChildScrollView(
+                        key:PageStorageKey('tour-slide-scroll-$i'),child:copy(TextAlign.start))),
+                    ]))));
+              });
+              return Center(child:SingleChildScrollView(
+                key:PageStorageKey('tour-slide-scroll-$i'),padding:const EdgeInsets.all(28),
+                child:Column(children:[illustration(156,190),const SizedBox(height:32),copy(TextAlign.center)])));
+            })),
+          Semantics(label:'${page+1}/${steps.length}',child:AnimatedBuilder(
+            animation:pages,builder:(context,_){
+              // Read the actual page position during both swipes and Next.
+              // The sum of the dot widths remains fixed throughout a slide.
+              final position=_motionEnabled(context)&&pages.hasClients&&pages.position.hasContentDimensions?
+                (pages.page??page.toDouble()):page.toDouble();
+              return Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+                for(int i=0;i<steps.length;i++)() {
+                  final weight=(1-(position-i).abs()).clamp(0.0,1.0).toDouble();
+                  return Container(key:ValueKey('tour-dot-$i'),width:8+14*weight,height:8,
+                    margin:const EdgeInsets.all(4),decoration:BoxDecoration(
+                      color:Color.lerp(_hairline,_accentInk,weight),borderRadius:BorderRadius.circular(6)));
+                }(),
+              ]);
+            })),
+          Padding(padding:EdgeInsets.symmetric(horizontal:20,vertical:wide?8:20),child:SizedBox(width:double.infinity,
+            child:FilledButton(onPressed:last?close:(){
+              if(!pages.hasClients)return;
+              if(!_motionEnabled(context)){pages.jumpToPage(page+1);}
+              else{pages.animateToPage(page+1,duration:_motion(context,_Motion.emphasis),curve:_Motion.settle);}
+            },child:Text(tr(last?'Get started':'Next'),textAlign:TextAlign.center))))
+        ]);
+      })));
   }
 }
