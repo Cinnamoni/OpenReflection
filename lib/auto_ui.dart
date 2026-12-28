@@ -245,7 +245,8 @@ extension _AutoUI on _StudioState {
     bool learn=learnAuto,reset=false;
     var preference=autoPreference,speed=autoSpeed;
     final locks={...autoLocks};
-    final accepted=await showModalBottomSheet<bool>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
+    final accepted=await showModalBottomSheet<bool>(context:context,
+      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
       builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:SingleChildScrollView(
         padding:const EdgeInsets.all(_inset),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(tr('Auto preferences'),style:Theme.of(ctx).textTheme.titleLarge),
