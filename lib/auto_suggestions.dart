@@ -140,7 +140,7 @@ class _SuggestionsState extends State<_Suggestions>{
   final roll=ScrollController();
   final duplicates=<int>{};
   List<Offset> regions=[];
-  bool working=false,holding=false;
+  bool working=false,holding=false,comparing=false;
   String reference='Previous edit';
   final refs=<String,Future<Uint8List?>>{};
   int revision=0;
@@ -382,10 +382,37 @@ class _SuggestionsState extends State<_Suggestions>{
       ]);
   }
 
+  Future<void> comparePair()async{
+    if(working||comparing)return;
+    setState(()=>comparing=true);
+    int? selected;
+    try{
+      // A nested comparison contains dense controls above another sheet.
+      // Use an opaque navigation edge instead of fading those controls
+      // through each other; retain the app's shared ease and durations.
+      final direction=Directionality.of(context),snap=studio.economy;
+      final route=PageRouteBuilder<int>(
+        transitionDuration:snap?Duration.zero:_motion(context,_Motion.emphasis),
+        reverseTransitionDuration:snap?Duration.zero:_motion(context,_Motion.fast),
+        pageBuilder:(_,a,b)=>_AutoWorkspace(batch,studio.catalog,studio.proEdit),
+        transitionsBuilder:(_,a,b,page)=>SlideTransition(textDirection:direction,
+          position:Tween<Offset>(begin:const Offset(1,0),end:Offset.zero)
+            .animate(a.drive(CurveTween(curve:_Motion.settle))),child:page));
+      selected=await Navigator.push<int>(context,route);
+      await route.completed;
+    }finally{
+      if(mounted)setState(()=>comparing=false);
+    }
+    // Let the comparison page finish before the results sheet exits.
+    // Keep the sheet inert during the handoff so Back or another tap
+    // cannot discard the verified choice while its route is closing.
+    if(mounted&&selected!=null&&ModalRoute.isCurrentOf(context)==true)Navigator.pop(context,selected);
+  }
+
   @override Widget build(BuildContext context){
     final s=studio,titleHeight=_autoCardTitleHeight(context,
       batch.rankedIds.map((i)=>_recipeTitle(category(i))));
-    return Column(children:[
+    return PopScope(canPop:!comparing,child:AbsorbPointer(absorbing:comparing,child:Column(children:[
       Row(children:[
         const SizedBox(width:12),Expanded(child:Text(tr('Auto suggestions'),maxLines:1,overflow:TextOverflow.ellipsis,
           style:Theme.of(context).textTheme.titleLarge)),
@@ -397,10 +424,8 @@ class _SuggestionsState extends State<_Suggestions>{
         IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_outlined))
       ]),
       Expanded(child:SingleChildScrollView(padding:const EdgeInsets.symmetric(horizontal:12),child:Column(children:[
-        if(batch.choices.length>1)OutlinedButton.icon(onPressed:working?null:()async{
-          final selected=await openPage<int>(context,_AutoWorkspace(batch,s.catalog,s.proEdit));
-          if(context.mounted&&selected!=null)Navigator.pop(context,selected);
-        },icon:const Icon(Icons.compare_outlined),label:Text(tr('Compare any two'))),
+        if(batch.choices.length>1)OutlinedButton.icon(onPressed:working||comparing?null:comparePair,
+          icon:const Icon(Icons.compare_outlined),label:Text(tr('Compare any two'))),
         SizedBox(height:(MediaQuery.sizeOf(context).height*.38).clamp(142.0,420.0),
           child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(key:frame,builder:(_,box){
             final size=box.biggest;
@@ -445,7 +470,7 @@ class _SuggestionsState extends State<_Suggestions>{
         Expanded(child:FilledButton(onPressed:working?null:()=>Navigator.pop(context,index),child:Text(tr('Apply')))),
         const SizedBox(width:12)
       ]),
-    ]);
+    ])));
   }
 }
 
