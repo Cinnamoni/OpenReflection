@@ -7,12 +7,14 @@ import 'support/image_fixture.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  for(final colour in [false,true])testWidgets(
-      '${colour?'Colour comparison':'A/B'} retains its inspected region after the viewport rotates',(tester)async{
+  for(final (colour,reduced,power) in [(false,false,false),(true,false,false),(false,true,false),(true,false,true),(false,false,true)])testWidgets(
+      '${colour?'Colour comparison':'A/B'} retains its inspected region after the viewport rotates (reduced=$reduced,power=$power)',(tester)async{
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final png=onePixelPng();
     int snapshots=0;
     final proofs=<Map>[];
@@ -22,7 +24,7 @@ void main(){
       switch(call.method){
         case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper','Cel Colour'],'defaultColor':1,
           'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'languageCode':'en'};
-        case 'settings':return {'presets':'{}','hardware':'skipper','proEdit':colour};
+        case 'settings':return {'presets':'{}','hardware':'skipper','proEdit':colour,if(power)'renderBudget':'Power saving'};
         case 'inkProof':proofs.add(Map.of(call.arguments as Map));return {'texture':call.arguments['proofSlot']=='a'?91:92};
         case 'projects':case 'list':return [];
         case 'pick':return true;
@@ -54,7 +56,11 @@ void main(){
       expect(last['fill'],1);
       await tap(find.text('A/B'));
     }
-    expect(find.widgetWithText(AppBar,'Compare'),findsOneWidget);
+    final comparison=find.widgetWithText(AppBar,'Compare');
+    expect(comparison,findsOneWidget);
+    final route=ModalRoute.of(tester.element(comparison))!;
+    expect(route.transitionDuration,reduced||power?Duration.zero:const Duration(milliseconds:240));
+    expect(route.reverseTransitionDuration,reduced||power?Duration.zero:const Duration(milliseconds:140));
     final artwork=colour?find.byType(Texture).first:find.byType(Image).first;
     final viewport=find.ancestor(of:artwork,matching:find.byWidgetPredicate(
       (w)=>w is GestureDetector&&w.onScaleStart!=null)).first;
@@ -94,8 +100,29 @@ void main(){
     expect(region().dx,closeTo(inspected.dx,.001));
     expect(region().dy,closeTo(inspected.dy,.001));
     expect(pixels().width/area().width,closeTo(factor,.001));
-    await tap(find.byTooltip('Reset zoom'));
+    final requests=(snapshots,proofs.length);
+    final reset=find.byTooltip('Reset zoom');
+    await tester.tap(reset);await tester.pump();
+    await tester.pump(const Duration(milliseconds:50));
+    final intermediate=pixels().width/area().width;
+    print('COMPARE reset start=$factor intermediate=$intermediate reduced=$reduced power=$power');
+    if(reduced||power){expect(pixels(),area());}
+    else{
+      expect(intermediate,inExclusiveRange(1,factor),reason:'Reset zoom should ease from the inspected area to the fitted artwork');
+      // The user can take over the viewport during the reset, rather than
+      // fighting an animation that continues after a new gesture.
+      final gesture=await tester.startGesture(area().topLeft+Offset(area().width*.15,area().height*.5));
+      await gesture.moveBy(const Offset(25,0));await tester.pump();
+      final takenOver=pixels();
+      await tester.pump(const Duration(milliseconds:250));
+      expect(pixels(),takenOver);
+      await gesture.up();await tester.pumpAndSettle();
+      await tap(reset);
+    }
+    await tester.pumpAndSettle();
     expect(pixels(),area());
+    expect((snapshots,proofs.length),requests,reason:'Zoom animation never requests another proof');
+    expect(last,before,reason:'Zoom animation never changes the edit');
     await tap(find.text(colour?'Use A':'Use B'));
     expect(find.widgetWithText(AppBar,'Compare'),findsNothing);
     expect(last,before);
