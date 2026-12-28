@@ -866,14 +866,30 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
               child:SizedBox(width:width,height:height,child:RepaintBoundary(
                 child:widget.artwork(i,decodeWidth,i==index,()=>focus(i),animate?pages:null))),
               builder:(_,child){
-                final page=pages.hasClients&&pages.position.hasContentDimensions?pages.page??index.toDouble():index.toDouble();
+                // Reduced motion and power saving stop the interpolated
+                // transition, not the gallery's spatial composition.
+                final page=animate&&pages.hasClients&&pages.position.hasContentDimensions?
+                  pages.page??index.toDouble():index.toDouble();
                 final delta=(i-page).clamp(-1.0,1.0).toDouble();
-                final depth=animate?delta.abs():0.0;
-                return Transform(key:ValueKey('favourites-gallery-transform-${widget.ids[i]}'),
-                  alignment:Alignment.center,
-                  transform:Matrix4.identity()..setEntry(3,2,animate ? .0015 : 0.0)
-                    ..rotateY(animate?(rtl?-1:1)*delta*-.52:0.0),
-                  child:Transform.scale(scale:1-depth*.15,child:child));
+                final depth=Curves.easeOutCubic.transform(delta.abs());
+                final side=delta.sign*(rtl?-1:1);
+                final perspective=.70/width;
+                final retreat=width*.18*depth;
+                // Perspective scales with artwork size and the side cards
+                // recede along Z rather than simply shrinking in 2D.
+                final matrix=Matrix4.identity();
+                if(depth>0){
+                  matrix..setEntry(3,2,perspective)
+                    ..setEntry(2,3,retreat)
+                    ..setEntry(3,3,1+perspective*retreat)
+                    ..rotateY(-side*depth*.96);
+                }
+                // Bring the distant covers into view, leaving room around
+                // the active artwork during the middle of a swipe.
+                final inset=Curves.easeInOut.transform(((delta.abs()-.55)/.45).clamp(0.0,1.0).toDouble());
+                return Transform.translate(offset:Offset(-side*width*.23*inset,0),
+                  child:Transform(key:ValueKey('favourites-gallery-transform-${widget.ids[i]}'),
+                    alignment:Alignment.center,transform:matrix,child:child));
               }));
           }))))),
         if(box.maxHeight>=48)SizedBox(height:48,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
