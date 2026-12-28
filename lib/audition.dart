@@ -82,6 +82,32 @@ class _AuditionState extends State<_Audition>{
     bridge.invokeMethod<void>('closeOptions').catchError((_){});
     super.dispose();
   }
+  Widget pendingProof(int id)=>FutureBuilder<Uint8List?>(
+    key:ValueKey(id),future:thumbs[id],builder:(ctx,result){
+      final preview=result.data;
+      final moving=!browser.conserveMotion&&_motionEnabled(ctx);
+      // A tapped filmstrip card already has a recipe-specific preview.
+      // Reuse it while the large proof loads; never imply that a previous
+      // option is the selected one, or request another thumbnail.
+      return Stack(fit:StackFit.expand,children:[
+        if(preview!=null)Image.memory(preview,
+          key:const ValueKey('audition-pending-art'),fit:BoxFit.contain,
+          filterQuality:FilterQuality.medium,excludeFromSemantics:true,
+          errorBuilder:(_,__,___)=>const SizedBox.shrink()),
+        Align(alignment:preview==null?Alignment.center:Alignment.bottomCenter,
+          child:Padding(padding:const EdgeInsets.all(8),child:Semantics(liveRegion:true,
+            child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:8),
+              decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(20),
+                border:Border.all(color:_hairline)),
+              child:Row(mainAxisSize:MainAxisSize.min,children:[
+                ExcludeSemantics(child:SizedBox.square(dimension:18,child:moving?
+                  const CircularProgressIndicator(key:ValueKey('audition-pending-indicator'),strokeWidth:2):
+                  const Icon(Icons.hourglass_empty_rounded,key:ValueKey('audition-pending-indicator'),size:18))),
+                const SizedBox(width:8),
+                Flexible(child:Text(tr('Preparing…'),style:Theme.of(ctx).textTheme.bodySmall)),
+              ]))))),
+      ]);
+    });
   // Measure the same two-line caption treatment for every eligible option.
   // The proof and thumbnails must not move simply because a name wraps.
   double captionHeight(BuildContext context,TextStyle style,double width){
@@ -115,9 +141,9 @@ class _AuditionState extends State<_Audition>{
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<_ProofFrame?>(
         key:ValueKey(displayedId),future:displayedPreview,builder:(_,result){
           final bytes=result.data;
-          if(bytes==null||result.connectionState!=ConnectionState.done)return Center(child:result.connectionState==ConnectionState.done?
-            TextButton.icon(onPressed:()=>setState((){mainPreview=selectedPreview(selected);}),
-              icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))):const CircularProgressIndicator());
+          if(result.connectionState!=ConnectionState.done)return pendingProof(displayedId);
+          if(bytes==null)return Center(child:TextButton.icon(onPressed:()=>setState((){mainPreview=selectedPreview(selected);}),
+              icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))));
           return InteractiveViewer(transformationController:view,maxScale:8,
             child:bytes.image(fit:BoxFit.contain));
         })))),
