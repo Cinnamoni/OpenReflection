@@ -251,8 +251,9 @@ class _OptionBrowserState extends State<_OptionBrowser>{
           painted=false;decodeFailed=false;reportedAttempt=null;image=request(id,600);
         });
         final details=catalogDetails(widget.category,widget.names[id]);
-        final header=Column(mainAxisSize:MainAxisSize.min,children:[
-          Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
+        final titleStyle=Theme.of(ctx).textTheme.titleMedium;
+        final title=Semantics(header:true,child:Text(label(id),textAlign:TextAlign.center,style:titleStyle));
+        final description=Column(mainAxisSize:MainAxisSize.min,children:[
           if(note(id).isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(
             note(id),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
           if(details!=null)...[
@@ -266,6 +267,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
                 ])),
           ],
         ]);
+        final header=Column(mainAxisSize:MainAxisSize.min,children:[title,description]);
         final frame=AspectRatio(aspectRatio:.75,child:ClipRRect(
           borderRadius:_cardRadius,child:ColoredBox(color:Color.lerp(_interactive,_lilacWash,.5)!,
             child:Stack(fit:StackFit.expand,children:[
@@ -312,16 +314,35 @@ class _OptionBrowserState extends State<_OptionBrowser>{
                 header,const SizedBox(height:12),Flexible(child:frame),
                 const SizedBox(height:14),actions,
               ]);
-              // At enlarged text sizes or in split-screen, keep artwork
-              // and both actions visible; the full description remains scrollable.
-              final reading=Scrollbar(thumbVisibility:true,child:SingleChildScrollView(primary:true,child:header));
+              // Keep the inspected recipe's name in view while its longer
+              // description scrolls. On very short viewports, retain the
+              // original single scroll area rather than shrinking the text
+              // or hiding the artwork and both actions.
+              final scaler=MediaQuery.textScalerOf(context);
+              final minimumReading=math.max(36.0,scaler.scale(15)*1.3);
+              double headingHeight(double width){
+                final measure=TextPainter(text:TextSpan(text:label(id),style:titleStyle),
+                  textDirection:Directionality.of(context),textScaler:scaler,textAlign:TextAlign.center)
+                  ..layout(maxWidth:width);
+                final height=measure.height;measure.dispose();return height;
+              }
+              Widget scrollDescription(Widget child)=>Scrollbar(thumbVisibility:true,
+                child:SingleChildScrollView(primary:true,child:child));
+              Widget reading()=>LayoutBuilder(builder:(_,space){
+                final pin=details!=null&&space.maxHeight>=headingHeight(space.maxWidth)+minimumReading+4;
+                if(!pin)return scrollDescription(header);
+                return Column(mainAxisSize:MainAxisSize.min,children:[
+                  title,Divider(height:4,thickness:1,color:_hairline),
+                  Flexible(child:scrollDescription(description)),
+                ]);
+              });
               final wide=box.maxWidth>=480&&box.maxWidth>box.maxHeight*1.5;
               return SizedBox(width:box.maxWidth,height:box.maxHeight,child:Column(children:[
                 Expanded(child:wide?Row(children:[
-                  Expanded(child:Center(child:reading)),const SizedBox(width:12),
+                  Expanded(child:Center(child:reading())),const SizedBox(width:12),
                   Expanded(child:Center(child:frame)),
                 ]):LayoutBuilder(builder:(_,body)=>Column(children:[
-                  ConstrainedBox(constraints:BoxConstraints(maxHeight:body.maxHeight*.37),child:reading),
+                  ConstrainedBox(constraints:BoxConstraints(maxHeight:body.maxHeight*.37),child:reading()),
                   const SizedBox(height:8),Expanded(child:Center(child:frame)),
                 ]))),
                 const SizedBox(height:10),actions,
