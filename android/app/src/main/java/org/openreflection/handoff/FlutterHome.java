@@ -21,18 +21,33 @@ public class FlutterHome extends TransferHost {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         restoredActivity = savedInstanceState != null;
-        sharedLaunch=(this instanceof ShareImport||this instanceof ShareImport.Editor) && ShareImport.ACTION.equals(getIntent().getAction());
+        sharedLaunch=(this instanceof ShareImport||this instanceof ShareImport.Editor) &&
+            (ShareImport.ACTION.equals(getIntent().getAction())||
+                (savedInstanceState!=null&&savedInstanceState.containsKey("pendingSharedCount")));
         shareConsumed=savedInstanceState!=null&&savedInstanceState.getBoolean("sharedImportConsumed");
         if(sharedLaunch&&!shareConsumed){
-            ClipData clip=getIntent().getClipData();
-            if(clip!=null)for(int i=0;i<clip.getItemCount();i++)sharedPhotos.add(clip.getItemAt(i).getUri());
-            sharedCount=getIntent().getBooleanExtra("tooMany",false)?ShareImport.MAX_PHOTOS+1:sharedPhotos.size();
+            // Android may recreate the share host using an already normalized
+            // Intent. Restore only data saved after sanitizing the original
+            // sender payload, not arbitrary external extras.
+            if(savedInstanceState!=null&&savedInstanceState.containsKey("pendingSharedCount")){
+                ArrayList<Uri> pending=savedInstanceState.getParcelableArrayList("pendingSharedPhotos");
+                if(pending!=null)sharedPhotos.addAll(pending);
+                sharedCount=savedInstanceState.getInt("pendingSharedCount");
+            }else{
+                ClipData clip=getIntent().getClipData();
+                if(clip!=null)for(int i=0;i<clip.getItemCount();i++)sharedPhotos.add(clip.getItemAt(i).getUri());
+                sharedCount=getIntent().getBooleanExtra("tooMany",false)?ShareImport.MAX_PHOTOS+1:sharedPhotos.size();
+            }
         }
         super.onCreate(savedInstanceState);
     }
     @Override public void onSaveInstanceState(Bundle state){
         super.onSaveInstanceState(state);
         state.putBoolean("sharedImportConsumed",shareConsumed);
+        if(sharedLaunch&&!shareConsumed){
+            state.putParcelableArrayList("pendingSharedPhotos",new ArrayList<>(sharedPhotos));
+            state.putInt("pendingSharedCount",sharedCount);
+        }
     }
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor();

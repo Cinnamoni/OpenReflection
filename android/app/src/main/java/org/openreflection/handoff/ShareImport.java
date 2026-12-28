@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Build;
 import java.util.AbstractList;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 
@@ -15,6 +16,7 @@ import java.util.Collections;
 public final class ShareImport extends FlutterHome {
     static final String ACTION="org.openreflection.handoff.IMPORT_SHARED";
     static final int MAX_PHOTOS=SharedPhotoSelection.MAX_PHOTOS;
+    private final ArrayDeque<Intent> incomingEditors=new ArrayDeque<>();
 
     // A separate non-exported host is retained for old explicit shares
     // addressed to Classic Studio and a new share sent to an existing host.
@@ -71,11 +73,24 @@ public final class ShareImport extends FlutterHome {
     @Override public void onNewIntent(Intent intent){
         // A sender may request singleTop. Never replace the active edit or
         // hand arbitrary external intent extras to Flutter's embedding.
+        Intent initial=getIntent();
         super.onNewIntent(new Intent(this,ShareImport.class));
-        if(sharing(intent))launchEditor(this,intent);
+        // Preserve the original sanitized launch when the embedding handles
+        // another incoming Intent; the new image receives its own editor.
+        setIntent(initial);
+        if(sharing(intent))incomingEditors.addLast(editorIntent(this,intent,Editor.class));
+    }
+    @Override protected void onPostResume(){
+        super.onPostResume();
+        // onNewIntent can run while this Activity is paused. Start the
+        // separate editor once Android has actually resumed its receiver,
+        // rather than attempting a foreground launch from a paused task.
+        while(!incomingEditors.isEmpty())startEditor(this,incomingEditors.removeFirst());
     }
     private static void launchEditor(Activity from,Intent incoming){
-        Intent editor=editorIntent(from,incoming,Editor.class);
+        startEditor(from,editorIntent(from,incoming,Editor.class));
+    }
+    private static void startEditor(Activity from,Intent editor){
         try{from.startActivity(editor);}
         catch(SecurityException unreadable){
             from.startActivity(new Intent(from,Editor.class).setAction(ACTION));

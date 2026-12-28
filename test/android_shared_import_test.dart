@@ -82,6 +82,19 @@ void main(){
     expect(classic,contains('android.intent.action.VIEW'));
     expect(classic,contains('application/pdf'));
   });
+  test('Pending Android share state survives Activity recreation without trusting sender extras',(){
+    final host=File('android/app/src/main/java/org/openreflection/handoff/FlutterHome.java').readAsStringSync();
+    expect(host,contains('savedInstanceState.containsKey("pendingSharedCount")'));
+    expect(host,contains('savedInstanceState.getParcelableArrayList("pendingSharedPhotos")'));
+    expect(host,contains('state.putParcelableArrayList("pendingSharedPhotos"'));
+    expect(host,contains('state.putInt("pendingSharedCount",sharedCount)'));
+    expect(host,contains('if(sharedLaunch&&!shareConsumed)'));
+    final native=File('android/app/src/main/java/org/openreflection/handoff/ShareImport.java').readAsStringSync();
+    expect(native,contains('setIntent(initial);'));
+    expect(native,contains('incomingEditors.addLast(editorIntent'));
+    expect(native,contains('void onPostResume()'));
+    expect(native,contains('startEditor(this,incomingEditors.removeFirst())'));
+  });
   testWidgets('Shared image uses current opening profile, renders and saves like Home', (tester)async{
     size(tester);mock();
     app.main();await tester.pumpAndSettle();
@@ -113,10 +126,13 @@ void main(){
     expect(find.byKey(const ValueKey('home-dashboard')),findsNothing);
     expect(find.byKey(const ValueKey('home-choose-photo')),findsNothing);
     expect(named('importSharedPhoto'),isEmpty);
+    expect(named('projects'),isEmpty,reason:'Do not queue project I/O before a pending share');
     lookup.complete(1);await tester.pumpAndSettle();
     expect(find.text('Done'),findsOneWidget);
     expect(named('importSharedPhoto').length,1);
     expect(named('finishSharedImport').length,1);
+    expect(named('projects').length,1);
+    expect(calls.indexWhere((c)=>c.method=='projects'),greaterThan(calls.indexWhere((c)=>c.method=='importSharedPhoto')));
     expect(named('pick'),isEmpty);
     expect(tester.takeException(),isNull);
   });
@@ -128,10 +144,12 @@ void main(){
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-dashboard')),findsNothing);
     expect(named('finishSharedImport'),isEmpty);
+    expect(named('projects'),isEmpty);
     pendingCount=null;
     await tester.tap(find.widgetWithText(FilledButton,'Retry'));await tester.pumpAndSettle();
     expect(find.text('Done'),findsOneWidget);
     expect(named('sharedImportCount').length,2);
+    expect(named('projects').length,1);
     expect(named('importSharedPhoto').length,1);
     expect(named('finishSharedImport').length,1);
     expect(tester.takeException(),isNull);
@@ -147,6 +165,7 @@ void main(){
     expect(find.byType(CircularProgressIndicator),findsOneWidget);
     expect(named('source'),isEmpty);
     expect(named('pick'),isEmpty);
+    expect(named('projects'),isEmpty,reason:'The shared decode has priority over the library');
     reply.complete(true);await tester.pumpAndSettle();
     expect(find.text('Done'),findsOneWidget);
     expect(named('finishSharedImport').length,1);
