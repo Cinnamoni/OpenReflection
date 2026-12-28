@@ -81,10 +81,11 @@ class _LabPanelChrome extends StatelessWidget{
 class _Lab extends StatefulWidget{
   final _Edit base;
   final Map catalog;
-  const _Lab(this.base,this.catalog);
+  final bool conserveMotion;
+  const _Lab(this.base,this.catalog,{this.conserveMotion=false});
   @override State<_Lab> createState()=>_LabState();
 }
-class _LabState extends State<_Lab>{
+class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
   final images=List<Uint8List?>.filled(4,null);
   final configs=<_Edit>[];
   final tickets=List<int>.filled(4,0);
@@ -94,6 +95,28 @@ class _LabState extends State<_Lab>{
   bool makingSheet=false;
   double zoom=1,start=1;
   Offset pan=Offset.zero,anchor=Offset.zero;
+  double resetFromZoom=1;
+  Offset resetFromPan=Offset.zero;
+  late final AnimationController resetMotion=AnimationController(vsync:this,
+    duration:const Duration(milliseconds:_Motion.normal))..addListener((){
+      final value=_Motion.settle.transform(resetMotion.value);
+      setState((){
+        zoom=1+(resetFromZoom-1)*(1-value);
+        pan=resetFromPan*(1-value);
+      });
+    });
+  bool get animate=>!widget.conserveMotion&&_motionEnabled(context);
+  void stopReset(){if(resetMotion.isAnimating)resetMotion.stop();}
+  void resetZoom(){
+    stopReset();
+    if(!animate||zoom==1){setState((){zoom=1;pan=Offset.zero;});return;}
+    resetFromZoom=zoom;resetFromPan=pan;
+    resetMotion.forward(from:0);
+  }
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    if(resetMotion.isAnimating&&!animate){stopReset();zoom=1;pan=Offset.zero;}
+  }
   List options(String key,_Edit config)=>widget.catalog[key=='Dither'&&widget.catalog['Profile'][config['Profile']]=='Manga'?'Mono':key];
   List<int> ids(String key,_Edit config){
     final names=options(key,config);
@@ -112,7 +135,7 @@ class _LabState extends State<_Lab>{
     // Attempt both independent cleanups even if either native reply fails
     // after the route has closed; never retry against a newer editor.
     bridge.invokeMethod<void>('closeOptions').catchError((_){});
-    bridge.invokeMethod<void>('clearLab').catchError((_){});super.dispose();
+    bridge.invokeMethod<void>('clearLab').catchError((_){});resetMotion.dispose();super.dispose();
   }
   Future<void> refresh(int i)async{
     final id=++tickets[i];
@@ -142,7 +165,14 @@ class _LabState extends State<_Lab>{
   }
   Future<void> sheet()async{
     if(makingSheet||images.contains(null))return;
-    setState(()=>makingSheet=true);
+    // A reset already requested by the user defines the fitted sheet,
+    // never a crop sampled in the middle of its presentation animation.
+    final settling=resetMotion.isAnimating;
+    stopReset();
+    setState((){
+      if(settling){zoom=1;pan=Offset.zero;}
+      makingSheet=true;
+    });
     bool current()=>mounted&&ModalRoute.isCurrentOf(context)==true;
     try{
       final x=(600-pan.dx*1200/zoom).round().clamp(300,900);
@@ -174,7 +204,7 @@ class _LabState extends State<_Lab>{
     final compact=width<340||width<440*scale&&scale>1.25||
       currentLanguage.code!='en'&&width<440;
     return Scaffold(appBar:AppBar(title:Text(tr('Lab')),actions:[
-      IconButton(tooltip:tr('Reset zoom'),onPressed:makingSheet?null:()=>setState((){zoom=1;pan=Offset.zero;}),icon:const Icon(Icons.zoom_out_map)),
+      IconButton(tooltip:tr('Reset zoom'),onPressed:makingSheet?null:resetZoom,icon:const Icon(Icons.zoom_out_map)),
       if(compact)...[
         IconButton(tooltip:sheetLabel,onPressed:canMakeSheet?sheet:null,
           icon:Icon(makingSheet?Icons.hourglass_top:Icons.grid_view_outlined)),
@@ -192,7 +222,7 @@ class _LabState extends State<_Lab>{
           padding:EdgeInsets.zero,children:[for(int i=0;i<4;i++)Semantics(
             container:true,explicitChildNodes:true,button:true,selected:active==i,
             label:'ABCD'[i],enabled:!makingSheet,onTap:makingSheet?null:()=>selectPanel(i),
-            child:GestureDetector(excludeFromSemantics:true,
+            child:Listener(onPointerDown:(_)=>stopReset(),child:GestureDetector(excludeFromSemantics:true,
             onTap:()=>selectPanel(i),
             onDoubleTap:()=>setState((){
               // A high-density panel can already exceed the native proof
@@ -201,7 +231,7 @@ class _LabState extends State<_Lab>{
               zoom=zoom==1?(1200/(w*MediaQuery.devicePixelRatioOf(context))).clamp(1.0,20.0).toDouble():1;
               pan=Offset.zero;
             }),
-            onScaleStart:(s){start=zoom;anchor=(norm(s.localFocalPoint)-pan)/zoom;},
+            onScaleStart:(s){stopReset();start=zoom;anchor=(norm(s.localFocalPoint)-pan)/zoom;},
             onScaleUpdate:(s)=>setState((){
               zoom=(start*s.scale).clamp(1,20).toDouble();
               final p=norm(s.localFocalPoint)-anchor*zoom,limit=(zoom-1)/2;
@@ -217,7 +247,7 @@ class _LabState extends State<_Lab>{
                       fit:BoxFit.fill,filterQuality:FilterQuality.none,excludeFromSemantics:true,
                       frameBuilder:(ctx,child,frame,synchronous)=>frame==null?const SizedBox.expand():
                         ColoredBox(color:Theme.of(ctx).scaffoldBackgroundColor,child:child)))),
-                ]))))
+                ])))))
           ]);
       })))),
       Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
@@ -252,7 +282,7 @@ class _LabState extends State<_Lab>{
 extension _Inspection on _StudioState{
   Future<void> laboratory()async{
     final ticket=generation,id=project;
-    final result=await openPage<_Edit>(context,_Lab({...values},catalog),waitForExit:true,conserveMotion:economy,sideTransition:true);
+    final result=await openPage<_Edit>(context,_Lab({...values},catalog,conserveMotion:economy),waitForExit:true,conserveMotion:economy,sideTransition:true);
     if(!mounted||!editing||project!=id||result==null||ModalRoute.isCurrentOf(context)!=true)return;
     // Lab panels are complete render recipes from the opening edit. Auto
     // may finish while Lab is open; applying an obsolete panel would
