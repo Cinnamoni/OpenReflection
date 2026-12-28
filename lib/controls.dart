@@ -320,7 +320,7 @@ extension _SendSummary on _StudioState {
     final id=project,ticket=generation;
     final page=Review(image,'Review photo',extra:false,autoStart:autoStart&&hardware!='other',
       hardware:hardware,conserveMotion:economy,
-      completionSummary:describe(recipe),
+      completionSummary:describe(recipe),allowRating:learnAuto,
       onFavorite:()async{
         if(await bridge.invokeMethod<bool>('favoriteTransfer',id)!=true)
           throw StateError(tr('Project metadata not saved'));

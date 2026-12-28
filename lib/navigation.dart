@@ -123,11 +123,25 @@ extension _Navigation on _StudioState {
               ]),
               onTap:disabled?null:()=>Navigator.pop(ctx,key)));
           }),
+          if(general)Wrap(spacing:6,children:[
+            for(final key in (proEdit?['Looks','Color','Dither','Adjust']:['Frame','Looks','Adjust']))
+              ActionChip(avatar:Icon(categories[key],size:18),label:Text(railName(key)),
+                onPressed:()=>Navigator.pop(ctx,'jump/$key')),
+            if(!proEdit)ActionChip(avatar:const Icon(Icons.auto_awesome,size:18),label:Text(tr('Auto')),
+              onPressed:ready?()=>Navigator.pop(ctx,'jump/Auto'):null),
+          ]),
         ]));});
     if(!mounted||selection==null||autoLocked)return;
     // Dedicated tools replace the outgoing menu. Wait for its exit
     // before opening another sheet or page, without stacking moving
     // controls or continuing against a different photo.
+    if(selection.startsWith('jump/')){
+      await menuRoute?.completed;
+      if(!mounted||!editing||project!=sourceProject||autoLocked||!foreground||ModalRoute.isCurrentOf(context)!=true)return;
+      final key=selection.substring(5);
+      if(key=='Auto'){if(ready)await smartAuto();}else{selectSection(key);}
+      return;
+    }
     if(const ['History','Simulation','Auto preferences','Lab','Shadow inspection','Report','Selective'].contains(selection)){
       await menuRoute?.completed;
       if(!mounted||!editing||!foreground||project!=sourceProject||autoLocked||returningHome||

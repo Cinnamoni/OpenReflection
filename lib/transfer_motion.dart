@@ -62,7 +62,7 @@ double transferRevealTarget(TransferPhase phase, int confirmedPercent) =>
 class Review extends StatefulWidget {
   final Uint8List image;
   final String title;
-  final bool extra, autoStart, conserveMotion;
+  final bool extra, autoStart, conserveMotion,allowRating;
   final String? hardware;
   final String? completionSummary;
   final Future<void> Function()? onFavorite;
@@ -70,7 +70,7 @@ class Review extends StatefulWidget {
   final Widget? summary;
   final VoidCallback? onLibraryChanged;
   const Review(this.image, this.title,
-      {this.summary,this.completionSummary,this.onFavorite,this.onSaveProfile,
+      {this.allowRating=false,this.summary,this.completionSummary,this.onFavorite,this.onSaveProfile,
       this.extra = true,
       this.autoStart = false,
       this.hardware,
@@ -603,7 +603,20 @@ class _ReviewState extends State<Review>
               filterQuality: FilterQuality.medium,
               semanticLabel: tr('Rendered preview'))));
 
-  bool favorited=false, profileSaved=false;
+  bool favorited=false, profileSaved=false,rated=false;
+  Future<void> rateResult()async{
+    final rating=await showModalBottomSheet<String>(context:context,builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
+      for(final value in frameRatings)ListTile(title:Text(tr(value)),onTap:()=>Navigator.pop(ctx,value))
+    ])));
+    if(!mounted||rating==null)return;
+    setState(()=>fileActionPending=true);
+    try{
+      final name=await bridge.invokeMethod<String>('ratingTarget');
+      final ok=name!=null&&await bridge.invokeMethod<bool>('frameFeedback',{'name':name,'frame':hardware,'rating':rating})==true;
+      if(mounted){rated=ok;notice(context,tr(ok?'Saved':'Could not save preferences'));}
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>fileActionPending=false);}
+  }
 
   Future<void> keepTransfer(bool favorite)async{
     if(fileActionPending||!done||(favorite?favorited:profileSaved))return;
@@ -754,6 +767,8 @@ class _ReviewState extends State<Review>
                       ? tr(otherDevice ? 'Share photo' : 'Send photo')
                       : tr(widget.title)),
               actions: [
+                if(done&&widget.allowRating)IconButton(tooltip:tr('Rate frame result'),onPressed:fileActionPending||rated?null:rateResult,
+                  icon:Icon(rated?Icons.check:Icons.rate_review_outlined)),
                 if (!locked && !otherDevice) shareAction(),
                 if (!locked)
                   PopupMenuButton<String>(

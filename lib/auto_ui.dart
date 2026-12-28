@@ -242,7 +242,7 @@ extension _AutoUI on _StudioState {
 
   Future<void> configureAuto()async{
     if(autoLocked||savingAutoPreferences)return;
-    bool learn=learnAuto,reset=false;
+    bool review=reviewAuto,learn=learnAuto,reset=false;
     var preference=autoPreference,speed=autoSpeed;
     final locks={...autoLocks};
     final accepted=await showModalBottomSheet<bool>(context:context,
@@ -261,6 +261,10 @@ extension _AutoUI on _StudioState {
             items:[for(final name in autoSpeeds)DropdownMenuItem(value:name,child:Text(tr(name)))],
             onChanged:(v){if(v!=null)update(()=>speed=v);}),
           const SizedBox(height:12),
+          SwitchListTile(contentPadding:EdgeInsets.zero,value:review,
+            title:Text(tr('Review before applying')),
+            subtitle:Text(tr('Keep the current edit until you tap Apply.')),
+            onChanged:(v)=>update(()=>review=v)),
           SwitchListTile(contentPadding:EdgeInsets.zero,value:learn,
             title:Text(tr('Learn from my choices')),
             subtitle:Text(tr('Use my Auto selections on this device to adjust scores by up to 3 points.')),
@@ -279,9 +283,9 @@ extension _AutoUI on _StudioState {
       // while its native acknowledgement still owns the previous recipe.
       setState(()=>savingAutoPreferences=true);
       try{
-        if(await bridge.invokeMethod<bool>('setAutoPreferences',{'preference':preference,'locks':locks.toList(),'speed':speed,'learn':learn,'reset':reset})!=true)
+        if(await bridge.invokeMethod<bool>('setAutoPreferences',{'preference':preference,'locks':locks.toList(),'speed':speed,'learn':learn,'review':review,'reset':reset})!=true)
           throw StateError(tr('Could not save preferences'));
-        if(mounted)setState((){autoPreference=preference;autoLocks=locks;autoSpeed=speed;learnAuto=learn;if(reset){autoBias=List.filled(6,0.0);frameBias=const [0,0,0];}});
+        if(mounted)setState((){autoPreference=preference;autoLocks=locks;autoSpeed=speed;reviewAuto=review;learnAuto=learn;if(reset){autoBias=List.filled(6,0.0);frameBias=const [0,0,0];}});
       }catch(e){error(e);}
       finally{if(mounted)setState(()=>savingAutoPreferences=false);}
     }

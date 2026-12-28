@@ -228,6 +228,8 @@ public class FlutterHome extends TransferHost {
     private final java.util.concurrent.atomic.AtomicReferenceArray<byte[]> lab=new java.util.concurrent.atomic.AtomicReferenceArray<>(4);
     private byte[] auxiliary,transmitting;
     private volatile String editInfo="{}",extraInfo="{}",sendInfo="{}";
+    private volatile String ratingTarget;
+    private volatile long sendGeneration;
     private long startedSend;
     private List<Map<String,Object>> exportRows;
     private LibraryStore library(){return new LibraryStore(getFilesDir(),prefs());}
@@ -333,8 +335,10 @@ public class FlutterHome extends TransferHost {
         byte[] raw=transmitting;
         final String info=sendInfo,frame=prefs().getString("hardware","skipper");
         final long elapsed=android.os.SystemClock.elapsedRealtime()-startedSend;
+        final long generation=sendGeneration;
         if(raw!=null&&prefs().getBoolean("keep",true))worker.execute(()->{
-            try{library().record(false,raw,new org.json.JSONObject(info).put("duration",elapsed).put("frame",frame));}
+            try{String saved=library().record(false,raw,new org.json.JSONObject(info).put("duration",elapsed).put("frame",frame));
+                if(generation==sendGeneration)ratingTarget=saved;}
             catch(Exception e){runOnUiThread(()->android.widget.Toast.makeText(this,"Could not save history",0).show());}
         });
     }
@@ -704,6 +708,7 @@ public class FlutterHome extends TransferHost {
             prefs().edit().putString("renderBudget",(String)m.arguments).apply();
             refreshBudget();return true;
         }
+        case "ratingTarget":return ratingTarget;
         case "frameFeedback":{
             if(!prefs().getBoolean("learnAuto",false))return false;
             String model=m.argument("frame"),name=m.argument("name"),rating=m.argument("rating");
@@ -745,6 +750,7 @@ public class FlutterHome extends TransferHost {
                 for(int i=0;i<6;i++)editor.remove("autoBias"+i);
                 editor.remove("frameFeedback.skipper").remove("frameFeedback.ringlet");
             }
+            if(m.hasArgument("review"))editor.putBoolean("reviewAuto",Boolean.TRUE.equals(m.argument("review")));
             if(m.hasArgument("learn"))editor.putBoolean("learnAuto",Boolean.TRUE.equals(m.argument("learn")));
             return editor.putString("autoPreference",preference).putString("autoSpeed",speed)
                 .putStringSet("autoLocks",new HashSet<>(locks)).commit();
@@ -794,6 +800,7 @@ public class FlutterHome extends TransferHost {
             opts.put("projectLimit",prefs().getInt("projectLimit",0));
             opts.put("constrained",refreshBudget());
             opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
+            opts.put("reviewAuto",prefs().getBoolean("reviewAuto",false));
             opts.put("learnAuto",prefs().getBoolean("learnAuto",false));
             List<Double> biases=new ArrayList<>();
             for(int i=0;i<6;i++)biases.add((double)prefs().getFloat("autoBias"+i,0));
@@ -1199,6 +1206,7 @@ public class FlutterHome extends TransferHost {
                 if(sending()){result.error("busy","Already sending",null);return;}
                 try{
                     boolean extra=(boolean)call.arguments;
+                    sendGeneration++;ratingTarget=null;
                     transmitting=target(extra);
                     sendInfo=extra?extraInfo:editInfo;
                     startedSend=android.os.SystemClock.elapsedRealtime();
