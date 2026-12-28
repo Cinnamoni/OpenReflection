@@ -558,7 +558,7 @@ class _CameraComparisonState extends State<_CameraComparison>{
         ),
       )))),
       Slider(value:split,onChanged:(v)=>setState(()=>split=v),
-        semanticFormatterCallback:(v)=>'${(100*v).round()} percent Skipper Calibrated'),
+        semanticFormatterCallback:(v)=>'${(100*v).round()} percent Skipper Legacy'),
       Text(tr('Both previews simulate the photographed inks.'),textAlign:TextAlign.center),
       FilledButton(onPressed:()=>Navigator.pop(context,true),child:Text(tr('Apply calibration'))),
     ])),

@@ -9,9 +9,9 @@ final class DisplayNames {
             case "Default":return "Classic";
             case "Anime":return "Anime Classic";
             case "Skipper Anime":return "Skipper Illustration";
-            case "Skipper Balanced":return "Skipper Balanced";
-            case "Skipper Ideal":return "Skipper Ideal";
-            case "Skipper Refined":return "Skipper Refined";
+            case "Skipper Balanced":return "Skipper Legacy";
+            case "Skipper Ideal":return "Skipper Quality";
+            case "Skipper Refined":return "Skipper Balanced";
             case "Neon Balance":return "Neon";
             case "Pastel Balance":return "Pastel Balanced";
             case "Skipper Stronger Fills":return "Skipper Textured";
@@ -30,7 +30,9 @@ final class DisplayNames {
         }
         if(tab==5)switch(name){
             case "Off":return "Uncalibrated";
-            case "Skipper":return "Skipper Calibrated";
+            case "Skipper":return "Skipper Legacy";
+            case "Ideal":return "Skipper Quality";
+            case "Skipper Refined":return "Skipper Balanced";
             case "My Frame":return "My Calibration";
             case "Imported":return "Imported LUT";
             case "Portrait Soft":return "Warm Portrait";

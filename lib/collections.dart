@@ -2,7 +2,7 @@ part of 'main.dart';
 
 String collectionFor(String category,String name){
   if(category=='Profile'){
-    if(const ['Default','Skipper Balanced'].contains(name))return 'Everyday';
+    if(const ['Default','Skipper Balanced','Skipper Refined'].contains(name))return 'Everyday';
     if(name.startsWith('Skipper '))return 'Skipper';
     if(const ['Anime','Cel Shade','Manga','Graphic Art'].contains(name))return 'Illustration';
   }

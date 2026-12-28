@@ -86,8 +86,8 @@ void main(){
     }
     await openTables();
     expect(find.text('My Calibration'),findsOneWidget);
-    await choose('Ideal',current:'Automatic');
-    expect(changes,['Ideal']);expect(find.text('Ideal'),findsOneWidget);
+    await choose('Skipper Quality',current:'Automatic');
+    expect(changes,['Ideal']);expect(find.text('Skipper Quality'),findsOneWidget);
     await back();await back();
     expect(renderBases.last,'Ideal');expect(renders.last,original);
     expect(proofRequests,hasLength(1),reason:'Refresh on Settings return');
@@ -107,7 +107,7 @@ void main(){
     await tap(find.text('Fill'));
     await tap(find.widgetWithText(TextButton,'Done'));
     await openTables();
-    expect(find.text('Ideal'),findsOneWidget);
+    expect(find.text('Skipper Quality'),findsOneWidget);
     await choose('Automatic',current:'Ideal');
     await back();await back();
     expect(changes,['Ideal','Automatic']);
@@ -121,7 +121,7 @@ void main(){
     expect(restored,isNotEmpty);
     expect(restored.every((bytes)=>listEquals(bytes,png)),isTrue);
     await tap(find.text('Use B'));
-    expect(app.optionDescription('Color','Portrait Soft',derivativeBase:'Ideal'),endsWith('Based on Ideal'));
+    expect(app.optionDescription('Color','Portrait Soft',derivativeBase:'Ideal'),endsWith('Based on Skipper Quality'));
     expect(app.optionDescription('Color','Skipper',derivativeBase:'Ideal'),isNot(contains('Based on')));
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -197,9 +197,9 @@ void main(){
     });
     await tester.pumpWidget(const MaterialApp(home:app.Workspace(null,null,initialCategory:'tables')));
     await tester.pumpAndSettle();
-    expect(find.text('Skipper Calibrated'),findsOneWidget);
+    expect(find.text('Skipper Legacy'),findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('derivative-base-setting')));await tester.pumpAndSettle();
-    expect(find.text('Selected base unavailable. Using Skipper Calibrated instead.').hitTestable(),findsOneWidget);
+    expect(find.text('Selected base unavailable. Using Skipper Legacy instead.').hitTestable(),findsOneWidget);
     final radios=find.byType(RadioListTile<String>);
     expect(tester.widgetList<RadioListTile<String>>(radios).map((x)=>x.value),
       ['Automatic','Skipper','Ideal','Skipper Refined']);

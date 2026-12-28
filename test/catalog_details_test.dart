@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async {await app.loadLanguagePacks();});
+  test('Each visible profile and available colour table has complete guidance',(){
+    final profiles=['Default','Anime','Skipper Anime','Skipper Balanced','Skipper Ideal',
+      'Skipper Refined','Skipper Stronger Fills','Neon Balance','Pastel Balance','Cel Shade',
+      'People','Nature','Seascape','Manga','Golden Hour','Woodland','Blossom','Backlight','Graphic Art'];
+    final colours=['Off','Skipper','Ideal','Skipper Refined','My Frame','Imported',
+      'Portrait Soft','Landscape','Cel Colour','Pastel Wash','Night Glow','Adaptive','Reduced',
+      'Amber Light','Leaf Green','Petal Pink','Shadow Detail','Neon Contrast','Poster Colour','Skin Natural'];
+    expect(app.catalogOptionIds('Profile',profiles),hasLength(19));
+    expect(app.catalogOptionIds('Profile',[...profiles,'City Lights']),hasLength(19));
+    expect(app.catalogDetails('Profile','City Lights'),isNotNull);
+    expect(app.catalogOptionIds('Color',colours),hasLength(colours.length));
+    for(final (category,names) in [('Profile',profiles),('Color',colours)]){
+      for(final name in names){
+        final detail=app.catalogDetails(category,name);
+        expect(detail,isNotNull,reason:'$category: $name');
+        for(final value in [detail!.features,detail!.bestFor,detail!.strengths,detail!.tradeOffs]){
+          expect(value.trim(),isNotEmpty,reason:'$category: $name');
+          for(final pack in app.availableLanguages){
+            expect(pack.strings.containsKey(value),isTrue,reason:pack.code);
+          }
+        }
+      }
+    }
+    expect(app.catalogDetails('Dither','Skipper Balanced'),isNull);
+  });
+  test('Renaming changes labels only; saved recipes and LUT identities remain distinct',(){
+    app.selectAppLanguage('en');
+    expect(app.catalogDisplayName('Profile','Skipper Balanced'),'Skipper Legacy');
+    expect(app.catalogDisplayName('Profile','Skipper Refined'),'Skipper Balanced');
+    expect(app.catalogDisplayName('Profile','Skipper Ideal'),'Skipper Quality');
+    expect(app.catalogDisplayName('Color','Skipper'),'Skipper Legacy');
+    expect(app.catalogDisplayName('Color','Skipper Refined'),'Skipper Balanced');
+    expect(app.catalogDisplayName('Color','Ideal'),'Skipper Quality');
+    expect(app.optionMatches('Color','Skipper','Skipper Calibrated'),isTrue);
+    expect(app.optionMatches('Profile','Skipper Refined','Skipper Refined'),isTrue);
+    expect(app.optionMatches('Profile','Skipper Ideal','Skipper Quality'),isTrue);
+    expect(app.preferredOpeningProfile({'defaultProfile':'Skipper Balanced'}),'Skipper Balanced');
+    expect(app.preferredOpeningProfile({'defaultProfile':'Skipper Refined'}),'Skipper Refined');
+    expect(app.preferredOpeningProfile({}),'Skipper Refined');
+  });
+}

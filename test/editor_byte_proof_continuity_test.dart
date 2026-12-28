@@ -127,7 +127,7 @@ void main(){
         await tap(find.byTooltip('Profile options'));
         await tap(find.byKey(const ValueKey('option-choice-Profile')));
         await tester.enterText(find.byType(TextField),'Skipper Refined');
-        await tester.pumpAndSettle();await tap(find.text('Skipper Refined'));
+        await tester.pumpAndSettle();await tap(find.text('Skipper Balanced'));
       }else{
         editor.change(<String,num>{'Profile':2});await tester.pump();
       }

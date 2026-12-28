@@ -47,13 +47,13 @@ void main(){
       await tap(find.byKey(const ValueKey('option-choice-Profile')));
       await tap(find.byTooltip('Thumbnail size'));await tap(find.text(grid?'Large thumbnails':'List view'));
       if(searchOnly){await tester.enterText(find.byType(TextField),'Skipper Refined');await tester.pumpAndSettle();}
-      final favourite=find.byTooltip('Favourite Skipper Refined');
+      final favourite=find.byTooltip('Favourite Skipper Balanced');
       if(favourite.evaluate().isEmpty)await tester.scrollUntilVisible(favourite,150,scrollable:find.byType(Scrollable).last);
       await tester.ensureVisible(favourite);await tester.pumpAndSettle();
       expect(favourite.hitTestable(),findsOneWidget);
       final buttonBefore=tester.getRect(favourite),beforeRender=renders,beforePreviews=previews;
       await tester.tap(favourite);await tester.pump();await tester.pump();
-      final selected=find.byTooltip('Remove Skipper Refined from favourites');
+      final selected=find.byTooltip('Remove Skipper Balanced from favourites');
       expect(selected,findsOneWidget);
       final heart=find.descendant(of:selected,matching:find.byIcon(Icons.favorite));
       final outline=find.descendant(of:selected,matching:find.byIcon(Icons.favorite_border));

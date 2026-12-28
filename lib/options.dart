@@ -250,10 +250,21 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         void retry()=>update((){
           painted=false;decodeFailed=false;reportedAttempt=null;image=request(id,600);
         });
+        final details=catalogDetails(widget.category,widget.names[id]);
         final header=Column(mainAxisSize:MainAxisSize.min,children:[
           Text(label(id),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.titleMedium),
           if(note(id).isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(
             note(id),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
+          if(details!=null)...[
+            const SizedBox(height:12),
+            for(final (heading,body) in [('Key features',details.features),('Best for',details.bestFor),
+              ('Strengths',details.strengths),('Trade-offs',details.tradeOffs)])
+              Padding(padding:const EdgeInsets.only(bottom:8),child:Column(
+                crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  Text(tr(heading),style:Theme.of(ctx).textTheme.titleSmall),
+                  Text(tr(body),style:TextStyle(color:_secondaryText)),
+                ])),
+          ],
         ]);
         final frame=AspectRatio(aspectRatio:.75,child:ClipRRect(
           borderRadius:_cardRadius,child:ColoredBox(color:Color.lerp(_interactive,_lilacWash,.5)!,
@@ -296,7 +307,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
           insetPadding:const EdgeInsets.symmetric(horizontal:14,vertical:30),
           backgroundColor:surface,child:Padding(padding:const EdgeInsets.all(14),
             child:LayoutBuilder(builder:(context,box){
-              final compact=box.maxHeight<430||MediaQuery.textScalerOf(context).scale(14)>20;
+              final compact=details!=null||box.maxHeight<430||MediaQuery.textScalerOf(context).scale(14)>20;
               if(!compact)return Column(mainAxisSize:MainAxisSize.min,children:[
                 header,const SizedBox(height:12),Flexible(child:frame),
                 const SizedBox(height:14),actions,

@@ -44,7 +44,7 @@ extension _Navigation on _StudioState {
         const ['People','Nature','Anime'].contains(catalog['Profile'][values['Profile']]));
   }
   String? reason(String key){
-    if(key=='Ideal softening'&&(values['Color']!=41||method!='Skipper Balanced'||values['PC-98']==1))return 'Choose Skipper Ideal first';
+    if(key=='Ideal softening'&&(values['Color']!=41||method!='Skipper Balanced'||values['PC-98']==1))return 'Choose Skipper Quality first';
     if(!fixedOfficial){
       if(key=='Edges'&&values['Edge damping']==0)return 'Enable edge damping first';
       if((key=='Sharpness'||key=='Adaptive sharpening')&&values['Sharpening']==0)return 'Enable sharpening first';

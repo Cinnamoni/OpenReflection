@@ -8,9 +8,9 @@ const _catalogNames={
     'Default':'Classic',
     'Anime':'Anime Classic',
     'Skipper Anime':'Skipper Illustration',
-    'Skipper Balanced':'Skipper Balanced',
-    'Skipper Ideal':'Skipper Ideal',
-    'Skipper Refined':'Skipper Refined',
+    'Skipper Balanced':'Skipper Legacy',
+    'Skipper Ideal':'Skipper Quality',
+    'Skipper Refined':'Skipper Balanced',
     'Skipper Stronger Fills':'Skipper Textured',
     'Skipper Night Portrait':'Skipper Night Portrait',
     'Cel Shade':'Cel Animation',
@@ -27,7 +27,9 @@ const _catalogNames={
   },
   'Color':{
     'Off':'Uncalibrated',
-    'Skipper':'Skipper Calibrated',
+    'Skipper':'Skipper Legacy',
+    'Ideal':'Skipper Quality',
+    'Skipper Refined':'Skipper Balanced',
     'My Frame':'My Calibration',
     'Imported':'Imported LUT',
     'Portrait Soft':'Warm Portrait',
@@ -115,6 +117,7 @@ bool optionMatches(String category,String name,String query){
       if(name=='Adaptive')'Adaptive regional',
     ],
     if(category=='Color'&&name=='Reduced')'Balanced',
+    if(category=='Color'&&name=='Skipper')'Skipper Calibrated',
   ];
   final words=query.toLowerCase().trim().split(RegExp(r'\s+'));
   final searchable=aliases.join(' ').toLowerCase();
@@ -154,7 +157,7 @@ const _ditherDetails={
   'Skipper Balanced':'Calibrated hybrid diffusion with flat-area dot breakup and automatic night portrait recovery. Requires Skipper or a compatible imported camera LUT.',
   'Skipper Stronger Fills':'Calibrated hybrid diffusion with stronger flat-area dot breakup. Requires Skipper or a compatible imported camera LUT.',
   'Skipper Night Portrait':'Guarded Skipper hybrid with optional warm skin-tone recovery in cool night scenes. Requires Skipper or a compatible imported camera LUT.',
-  'Violet Fidelity':'Source-hue gamut projection for extreme purple and magenta; retains Skipper Balanced outside violet-heavy scenes.',
+  'Violet Fidelity':'Source-hue gamut projection for extreme purple and magenta; retains Skipper Legacy outside violet-heavy scenes.',
   'Neon Balance':'Adapts dark cyan and magenta scenes, and balances violet hue and contrast in saturated artwork.',
   'Neon Pop':'Prioritizes overall perceptual colour error with dispersed calibrated ink fractions in violet-heavy scenes.',
   'Pastel Fidelity':'Hue-preserving, paper-first mixtures with edge-aware 2×2 microtile diffusion for high-key illustrations.',

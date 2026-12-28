@@ -39,12 +39,12 @@ On 3.26 or later, to apply the same look to several photos, tap **Done → ⋮ �
 - **Choose the look new photos start with.** On 2.62 or later, open **Settings → Editor & rendering → Default profile**. New installs start with **Skipper Balanced**; changing the default won’t affect saved projects.
 - **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Illustration** (called **Skipper Anime** before 2.63).
 - **Refine an Auto result (3.31 or later).** In **Auto suggestions**, tap a thumbnail, use **Refine** to explore an adjustment or **Combine** to mix compatible options, then **Apply**. Scores are relative estimates, not physical measurements. On 3.30 or later, if **Learn from my choices** is enabled in **Auto preferences**, open **Library → Sent**, tap a direct delivery and choose **Rate frame result** after the frame refreshes.
-- **Try the Gallery filter (2.97 or later).** Start with Skipper Balanced, then choose **Pro Edit → Looks → Filter → Gallery** for softer colours and warm ivory highlights. Select **Natural** to remove the tint.
+- **Try the Gallery filter (2.97 or later).** Start with Skipper Legacy, then choose **Pro Edit → Looks → Filter → Gallery** for softer colours and warm ivory highlights. Select **Natural** to remove the tint.
 - **Return to a saved project.** Tap **Home** in the editor, then choose **Continue editing** for the latest one. On 3.40 or later, **Manage** beside Recent opens **Library → All projects**: tap any saved project and choose **Edit**. Search by project or album name, even without accents. On older versions, tap a project in **Recent** to reopen it. On 2.68–3.39, **Manage** shows the 24 most recent projects first; **View all** reveals older ones, and search is available from 2.82.
 - **Keep a project easy to find.** On 3.40 or later, tap the heart on a project in **All projects**. Use **Sort and filter → Favourites** to find starred editable projects. On 2.71–3.39, choose **Favourite** in a project’s **⋮** menu in **Recent** and use the **Favourites** filter in **Manage**.
 - **Manage the whole library (3.30 or later).** Tap the **Library** heading with the chevron to browse projects, Favourites and Sent together. On 3.40 or later, **View all** opens the matching collection; tap an image for **Preview**, **Edit** or **Send** when available. Hold to select several, or use **Sort and filter**. On 3.35 or later, tap several hearts without waiting; an hourglass means that favourite is saving. To restore removed items for seven days, open **Recently deleted** in the Library’s **⋮** menu (trash icon on 3.30–3.39).
 - **Try another format.** Select **Create collage** on the home screen, or use **Settings → Reading → Open book** to send a page from an EPUB, CBZ or PDF.
-- **Upgrading to 2.73 or later?** OpenReflection no longer reads colour tables from the manufacturer’s app. Saved projects that used a retired colour table or preset can still open: retired tables switch to **Skipper Calibrated**, and retired profiles switch to **Skipper Balanced**. The preview may look different.
+- **Upgrading to 2.73 or later?** OpenReflection no longer reads colour tables from the manufacturer’s app. Saved projects that used a retired colour table or preset can still open: retired tables switch to **Skipper Legacy**, and retired profiles switch to **Skipper Legacy**. The preview may look different.
 - **Go further when you need to.** Use **Tools → Switch to Pro Edit** for more controls. You don’t need to import a colour table or calibrate your camera to send your first photo.
 
 **Optional storage limit (2.72 or later):** **Settings → Photo library → Auto-delete old projects** is off by default. If enabled, saving or duplicating a project removes the oldest unstarred projects above the limit. On 3.29 or earlier this is permanent; 3.30 or later moves them to **Recently deleted** for seven days. Protect an editable project by tapping its heart in **Library → All projects** (3.40 or later), or choose **Favourite** in its **⋮** menu in **Recent** (2.72–3.39); starred projects don’t count toward the limit. On 3.29 or earlier, **Save to Favourites** on the Send screen saves only a separate rendered image. On 3.30 or later, a rendered favourite linked to an editable project also protects that project. Original photos, rendered favourites and sent copies aren’t touched by project cleanup.
@@ -73,11 +73,11 @@ Still stuck? [Report a problem](https://github.com/Cinnamoni/OpenReflection/issu
 
 Profiles, colour tables and dithering methods have distinct names in both Quick and Pro Edit. Search using the current or previous labels. Existing saved projects, looks and favourites keep their original identifiers.
 
-Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a description. Select **Uncalibrated** to bypass colour calibration.
+Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail to see its features, best uses, strengths and trade-offs alongside a rendered preview of your image. Select **Uncalibrated** to bypass colour calibration.
 
 | Style | Try it with | What changes |
 |---|---|---|
-| **Skipper Calibrated** | Everyday images | Independent camera-calibrated colour table |
+| **Skipper Legacy** | Everyday images | Independent camera-calibrated colour table |
 | **Warm Portrait** | Faces and family photos | Softer contrast and gentler skin tones |
 | **Natural Vivid** | Forests, coastline and sky | More separation between dark and light areas and stronger greens and blues |
 | **Illustration Vivid** | Anime and graphic art | Bolder pinks, violets and reds |
@@ -85,9 +85,9 @@ Open **Colours** in Quick Edit or **Color** in Pro Edit. Hold a thumbnail for a 
 | **Adaptive Blend** | Mixed scenes | Blends the six local styles using neighbourhood colour, brightness and detail |
 | **Night Lift** | City lights and dark illustrations | More visible shadow detail and brighter coloured lights |
 
-Skipper Calibrated is the default colour table, and new photos normally start with Skipper Balanced. Change the default profile in **Settings → Editor & rendering → Default profile**. Existing projects retain their numeric settings; retired colour IDs migrate to Skipper, and retired profile IDs migrate to Skipper Balanced. On 3.12 or later, use **Settings → Colour tables → Derivative base** to select the LUT used by all creative colour tables. **Automatic** keeps the existing behavior (My Calibration when available, otherwise Skipper Calibrated). You can also choose Skipper Calibrated, Ideal, Skipper Refined, My Calibration or an imported LUT when available. Creative tables are reusable adjustments to that base, so a changed base changes their next render; the picker shows the effective base. Standalone tables and saved rendered copies are unchanged. Ideal- and Refined-based styles inherit their respective LUTs, not their separate rendering algorithms.
+New photos normally start with Skipper Balanced (the former Skipper Refined profile, using LUT 42). Skipper Legacy is the independent camera-calibrated base, still used for the Classic baseline and automatic derivative base when no personal calibration is available. Change the default profile in **Settings → Editor & rendering → Default profile**. Explicitly saved default-profile preferences retain their recipe identity, and existing projects retain their numeric settings; retired colour IDs migrate to Skipper, and retired profile IDs migrate to Skipper Legacy. On 3.12 or later, use **Settings → Colour tables → Derivative base** to select the LUT used by all creative colour tables. **Automatic** keeps the existing behavior (My Calibration when available, otherwise Skipper Legacy). You can also choose Skipper Legacy, Skipper Quality, Skipper Balanced, My Calibration or an imported LUT when available. Creative tables are reusable adjustments to that base, so a changed base changes their next render; the picker shows the effective base. Standalone tables and saved rendered copies are unchanged. Quality- and Balanced-based styles inherit their respective LUTs, not their separate rendering algorithms.
 
-The **Experimental** collection in Colours or Color includes **Ideal** (a datasheet-based optical model) and **Skipper Refined**. On 3.41 or later, choose **Profile → Skipper Refined** and keep its default settings to try the independent spectral LUT with compact six-pigment error diffusion designed for fine grain and fewer stray pigments. Other compatible rendering modes can use its portable spectral LUT with Floyd–Steinberg diffusion. Both spectral tables are bypassed in Manga and PC-98. These are optional simulations, not fresh physical panel measurements; Skipper Balanced remains the default.
+The **Experimental** collection in Colours or Color includes **Skipper Quality** (formerly Ideal, a datasheet-based optical model) and **Skipper Balanced** (formerly Skipper Refined). Choose **Profile → Skipper Balanced** and keep its default settings to try the independent spectral LUT with compact six-pigment error diffusion designed for fine grain and fewer stray pigments. Other compatible rendering modes can use its portable spectral LUT with Floyd–Steinberg diffusion. Both spectral tables are bypassed in Manga and PC-98. These spectral models are not fresh physical panel measurements. Use Skipper Quality for its scene-aware optical recipe or Skipper Legacy for the original camera-calibrated hybrid recipe.
 
 ### Sharpen line art
 
@@ -105,9 +105,9 @@ For anime or drawn artwork, choose **Kuwahara + Jarvis**. Open the sliders besid
 
 Try **Jarvis–Judice–Ninke** for broad gradients, **Sierra · Serpentine** for fine contours, or **Ostromoukhov · Spectra** for tone-dependent diffusion. The latter interpolates sampled weights from [Ostromoukhov’s variable-coefficient method](https://www.iro.umontreal.ca/~ostrom/publications/pdf/SIGGRAPH01_varcoeffED.pdf) and uses the target luminance to share one kernel across the colour channels. All three use the selected calibration before diffusion and support Manga Mono in black and white.
 
-## Skipper Calibrated colour table
+## Skipper Legacy colour table
 
-**Skipper Calibrated** is a standalone table derived from a real Skipper panel camera calibration, independent of My Calibration and Imported LUT. Select it under **Color calibration → Skipper Calibrated**, start at table brightness 0%, and try **Regional Diffusion** in both Quick and Pro Edit. It uses exact trilinear interpolation, bounded OKLab residual regularisation, soft colour compression, a monotonic neutral curve and a limited simulator-validated correction for pigment averages. The original six ink anchors and all selectors are unchanged. The LUT is not a vendor table or a new pigment model. Physical colour accuracy still depends on panel and light; the simulator is not a fresh physical measurement.
+**Skipper Legacy** is a standalone table derived from a real Skipper panel camera calibration, independent of My Calibration and Imported LUT. Select it under **Color calibration → Skipper Legacy**, start at table brightness 0%, and try **Regional Diffusion** in both Quick and Pro Edit. It uses exact trilinear interpolation, bounded OKLab residual regularisation, soft colour compression, a monotonic neutral curve and a limited simulator-validated correction for pigment averages. The original six ink anchors and all selectors are unchanged. The LUT is not a vendor table or a new pigment model. Physical colour accuracy still depends on panel and light; the simulator is not a fresh physical measurement.
 
 The bundled resource is an ordinary OpenReflection camera EI41 snapshot (64³, ORC1 flags 7). To regenerate it from your own original Skipper Pro export, with NumPy and SciPy installed:
 
@@ -122,16 +122,16 @@ The source camera export is not bundled. See `scripts/skipper-metrics.md` for th
 
 ## Skipper Illustration
 
-Choose **Profile → Skipper Illustration** for Anime Classic processing with Regional Diffusion at strength 100. It selects the built-in Skipper Calibrated colour table, or keeps **Imported LUT** if you already selected a compatible OpenReflection camera LUT. Framing and existing image adjustments are preserved.
+Choose **Profile → Skipper Illustration** for Anime Classic processing with Regional Diffusion at strength 100. It selects the built-in Skipper Legacy colour table, or keeps **Imported LUT** if you already selected a compatible OpenReflection camera LUT. Framing and existing image adjustments are preserved.
 
-On 2.83 or later, these **Profile** shortcuts use Skipper Calibrated or keep a compatible selected Imported LUT:
+On 2.83 or later, these **Profile** shortcuts use Skipper Legacy or keep a compatible selected Imported LUT:
 
-- **Skipper Balanced**: start here for most photos. It adapts to dark cyan and magenta scenes and can recover skin tones and shadows in cool night portraits.
+- **Skipper Legacy** (formerly Skipper Balanced): It adapts to dark cyan and magenta scenes and can recover skin tones and shadows in cool night portraits.
 - **Skipper Textured**: adds more texture across large, flat areas of colour.
 - **Neon**: try it for artwork with intense purples, pinks or neon lighting.
 - **Pastel Balanced**: try it for light lavender, pink and cyan artwork.
 
-If you used **Skipper Night Portrait**, it now opens as **Skipper Balanced**. Older Neon and Pastel presets are grouped under **Neon** and **Pastel Balanced**. Saved adjustments are kept, but your preview may look different. The presets work with the frame’s existing inks; simulated colour results are not measurements from a physical frame.
+If you used **Skipper Night Portrait**, it now opens as **Skipper Legacy**. Older Neon and Pastel presets are grouped under **Neon** and **Pastel Balanced**. Saved adjustments are kept, but your preview may look different. The presets work with the frame’s existing inks; simulated colour results are not measurements from a physical frame.
 
 ## Imported colour table
 

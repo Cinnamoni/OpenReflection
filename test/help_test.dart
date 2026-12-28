@@ -58,7 +58,7 @@ void main(){
               'frame/3':['Fit','Fill'],
               'transfer/5':['Photo sent','Add to Favorites','Save as Profile','Done'],
               'profiles/2':['Search options','Skipper Balanced','Skipper Illustration'],
-              'colours/2':['Skipper Calibrated','My Calibration'],
+              'colours/2':['Skipper Legacy','My Calibration'],
               'dither/4':['Ideal softening','20%'],
               'adjust/4':['Brightness','Apply'],
               'local/2':['Brush','Linear','Radial','Apply'],

@@ -52,15 +52,16 @@ void main(){
     final previous=app.norwegian;
     app.norwegian=false;
     addTearDown(()=>app.norwegian=previous);
-    expect(app.optionDescription('Color','Adaptive',derivativeBase:'Skipper'),endsWith('Based on Skipper Calibrated'));
+    expect(app.optionDescription('Color','Adaptive',derivativeBase:'Skipper'),endsWith('Based on Skipper Legacy'));
     expect(app.optionDescription('Color','Reduced',derivativeBase:'My Frame'),endsWith('Based on My Calibration'));
-    expect(app.optionDescription('Color','Landscape',derivativeBase:'Skipper'),endsWith('Based on Skipper Calibrated'));
+    expect(app.optionDescription('Color','Landscape',derivativeBase:'Skipper'),endsWith('Based on Skipper Legacy'));
     for(final standalone in ['Skipper','My Frame','Imported','Off']){
       expect(app.optionDescription('Color',standalone,derivativeBase:'Skipper'),isNot(contains('Based on')));
     }
     app.norwegian=true;
     expect(app.optionName('Dither','Skipper Balanced',false),'Hybriddiffusjon');
-    expect(app.optionName('Profile','Skipper Balanced',true),'Skipper Balansert');
+    expect(app.optionName('Profile','Skipper Balanced',true),'Skipper Legacy');
+    expect(app.optionName('Profile','Skipper Refined',true),'Skipper Balansert');
     expect(app.optionDescription('Color','Adaptive',derivativeBase:'My Frame'),endsWith('Basert på Min kalibrering'));
     expect(app.optionMatches('Profile','People','Portrett'),isTrue);
     expect(app.optionMatches('Profile','People','Portrait'),isTrue);

@@ -114,7 +114,7 @@ void main(){
     }
     await tester.enterText(find.byType(TextField),'Skipper');
     await tester.pumpAndSettle();
-    final match=find.text('Skipper Calibrated');
+    final match=find.text('Skipper Legacy');
     expect(match.hitTestable(),findsOneWidget);
     if(action=='inspect'){
       await tester.longPress(match);

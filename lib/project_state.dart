@@ -80,7 +80,7 @@ String preferredOpeningProfile(Map? preferences){
   if(saved is String&&saved.isNotEmpty)return _retiredProfiles.contains(saved)?_skipperBalanced:consolidatedProfile(saved);
   // Legacy calibration toggles must not silently replace the starting profile.
   // An explicit new-photo profile is still a deliberate user preference.
-  return _skipperBalanced;
+  return _skipperRefined;
 }
 
 bool _needsRecipe(String name)=>_sceneRecipes.containsKey(name)||
@@ -123,17 +123,18 @@ Map<String,num> openingPhotoDefaults(Map catalog,String profile,{Map<String,num>
   return profileEdit((catalog['Profile'] as List).indexOf(selected),catalog,base);
 }
 
-// A missing or retired preferred recipe should use Balanced if supported.
+// A missing preference uses the new Balanced, then Legacy if unavailable.
 String effectiveOpeningProfile(Map catalog,String profile){
   profile=consolidatedProfile(profile);
   final choices=openingProfileChoices(catalog);
   if(choices.contains(profile))return profile;
-  return choices.contains(_skipperBalanced)?_skipperBalanced:'Default';
+  return choices.contains(_skipperRefined)?_skipperRefined:
+      choices.contains(_skipperBalanced)?_skipperBalanced:'Default';
 }
 
 // Keep the neutral defaults separate: those are also used for migration,
 // explicit Classic, section resets and saved looks. Only full Reset uses this.
-Map<String,num> resetPhotoDefaults(Map catalog)=>openingPhotoDefaults(catalog,_skipperBalanced);
+Map<String,num> resetPhotoDefaults(Map catalog)=>openingPhotoDefaults(catalog,_skipperRefined);
 
 // Night Portrait and Balanced now use the same scene-aware base.
 int _consolidatedNightId(String category,int id,List names){

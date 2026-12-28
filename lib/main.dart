@@ -31,6 +31,7 @@ part 'help.dart';
 part 'help_ui.dart';
 part 'help_documents.dart';
 part 'catalog_names.dart';
+part 'catalog_details.dart';
 part 'sharing.dart';
 part 'organise.dart';
 
@@ -159,7 +160,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Map<String,num>? referenceSettings;
   double split=.5;
   Map catalog={};
-  String openingProfile=_skipperBalanced;
+  String openingProfile=_skipperRefined;
   bool advanced=false,proEdit=false,confirmSend=false,openingTransfer=false;
   bool openingSelective=false,openingReport=false;
   int historyVisit=0;

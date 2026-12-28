@@ -32,7 +32,7 @@ void main(){
       await tester.pumpWidget(MaterialApp(theme:app.studioTheme(appearance=='Light'?Brightness.light:Brightness.dark),
         builder:(context,child)=>MediaQuery(data:MediaQuery.of(context).copyWith(disableAnimations:reduced),child:child!),
         home:app.Review(onePixelPng(),'Review photo',hardware:'skipper',extra:false,
-          completionSummary:'Skipper Balanced · Skipper Calibrated · Regional Diffusion',
+          completionSummary:'Skipper Balanced · Skipper Legacy · Regional Diffusion',
           onFavorite:()async{favourites++;},onSaveProfile:(_)async{profiles++;return true;})));
       await tester.pumpAndSettle();
       final art=find.byKey(const ValueKey('transfer-artwork'));
