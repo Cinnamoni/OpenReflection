@@ -598,10 +598,27 @@ class _HelpUiExample extends StatelessWidget {
           ),
         ],actions:[icon(Icons.checklist,tooltip:'Select projects'),icon(Icons.more_vert,tooltip:'Project options')]);
       case ('looks',0):
+        return options(ctx,'Profile',[tile('Saved looks',Icons.bookmarks_outlined)]);
       case ('looks',1):
-        return options(ctx,'Profile',[tile('Saved looks',Icons.bookmarks_outlined),
-          tile('Save current look',Icons.add_circle_outline)]);
+        return SizedBox(height:268,child:_lookNameDialog(ctx,title:'Save current look',
+          onChanged:(_){},onCancel:_noop,onSave:_noop,readOnly:true));
       case ('looks',2):
+        // The saved catalogue can use its native list view. Show real
+        // recipe cards with invented look names and offline sample art.
+        return bottomSheet(ctx,'',[
+          Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
+            Expanded(child:title(ctx,'Looks')),icon(Icons.view_list_outlined,tooltip:'Thumbnail size'),
+          ])),
+          TextButton.icon(onPressed:_noop,icon:const Icon(Icons.add_circle_outline),label:Text(tr('Save current look'))),
+          Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Text(tr('Tap to apply · Hold to enlarge'),
+            style:Theme.of(ctx).textTheme.bodySmall)),
+          for(final (label,art,selected) in [('Warm','soft',true),('Cool','bright',false)])
+            Padding(padding:const EdgeInsets.fromLTRB(12,8,12,4),child:_CatalogueListCard(
+              name:tr(label),note:'',selected:selected,recommended:false,trailing:const [],
+              preview:CustomPaint(painter:_HelpArt(art,Theme.of(ctx).colorScheme)),
+              onTap:_noop,onLongPress:_noop)),
+        ]);
+      case ('looks',3):
         return settings(ctx,'Saved looks','Presets',[tile('Import .orlook',Icons.file_open_outlined),
           tile('Export .orlook',Icons.ios_share)]);
       case ('collage',0):

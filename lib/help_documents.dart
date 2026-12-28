@@ -228,6 +228,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Current edit"),Icons.tune,"art"),
         _HelpPanel(_HelpText("Save look"),Icons.bookmark_add_outlined,"icon"),
         _HelpPanel(_HelpText("Apply to another"),Icons.photo_library_outlined,"gallery"),
+        _HelpPanel(_HelpText("Share or keep a backup"),Icons.ios_share,"look-backup"),
       ],[
         _HelpStep(_HelpText("Save a good recipe"),_HelpText("In Profile/Looks options, open Saved looks and save the current look under a name. Settings › Saved looks also offers Save current look when a photo is open.")),
         _HelpStep(_HelpText("Apply a look"),_HelpText("Open a different photo, then select a saved look from the editor or Settings. Check the preview and adjust the new image if needed. The look controls rendering settings; it does not carry over the original photograph or its crop.")),

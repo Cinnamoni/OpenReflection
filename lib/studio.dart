@@ -763,21 +763,28 @@ class _InstantLookDialogRoute extends DialogRoute<bool>{
   @override Duration get transitionDuration=>Duration.zero;
 }
 
+// The name dialog is also the inert Help example. Keep the labels,
+// compact keyboard layout and real input footprint identical.
+Widget _lookNameDialog(BuildContext ctx,{required String title,
+    required ValueChanged<String> onChanged,required VoidCallback onCancel,
+    required VoidCallback onSave,bool readOnly=false}){
+  final compact=MediaQuery.textScalerOf(ctx).scale(16)>20||MediaQuery.sizeOf(ctx).width<340;
+  return AlertDialog(scrollable:true,
+    insetPadding:compact?const EdgeInsets.symmetric(horizontal:16,vertical:12):null,
+    titlePadding:compact?const EdgeInsets.fromLTRB(16,16,16,8):null,
+    contentPadding:compact?const EdgeInsets.symmetric(horizontal:16,vertical:8):null,
+    titleTextStyle:compact?Theme.of(ctx).textTheme.titleMedium:null,
+    title:Text(tr(title)),content:TextField(autofocus:!readOnly,readOnly:readOnly,maxLength:40,
+      onChanged:onChanged,decoration:InputDecoration(hintText:tr('Preset name'))),
+    actions:[TextButton(onPressed:onCancel,child:Text(tr('Cancel'))),
+      TextButton(onPressed:onSave,child:Text(tr('Save')))]);
+}
+
 Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit,
     {String title="Save current look",bool conserveMotion=false})async{
     String name='';
-    Widget dialog(BuildContext ctx){
-      final compact=MediaQuery.textScalerOf(ctx).scale(16)>20||MediaQuery.sizeOf(ctx).width<340;
-      return AlertDialog(scrollable:true,
-        insetPadding:compact?const EdgeInsets.symmetric(horizontal:16,vertical:12):null,
-        titlePadding:compact?const EdgeInsets.fromLTRB(16,16,16,8):null,
-        contentPadding:compact?const EdgeInsets.symmetric(horizontal:16,vertical:8):null,
-        titleTextStyle:compact?Theme.of(ctx).textTheme.titleMedium:null,
-        title:Text(tr(title)),content:TextField(autofocus:true,maxLength:40,
-          onChanged:(v)=>name=v.trim(),decoration:InputDecoration(hintText:tr('Preset name'))),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-          TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]);
-    }
+    Widget dialog(BuildContext ctx)=>_lookNameDialog(ctx,title:title,
+      onChanged:(v)=>name=v.trim(),onCancel:()=>Navigator.pop(ctx),onSave:()=>Navigator.pop(ctx,true));
     final navigator=Navigator.of(context,rootNavigator:true);
     final ok=await (conserveMotion||!_motionEnabled(context)?
       navigator.push<bool>(_InstantLookDialogRoute(context:context,builder:dialog,
