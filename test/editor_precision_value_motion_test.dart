@@ -60,8 +60,34 @@ void main(){
       final track=tester.getRect(slider);
       for(final value in [-60,9,10,0]){
         await tap(entry);await tester.pump(const Duration(milliseconds:450));await tester.pumpAndSettle();
-        await tester.enterText(find.byType(TextFormField),'$value');
-        await tester.tap(find.widgetWithText(FilledButton,'Apply'));await tester.pumpAndSettle();
+        final dialog=find.byType(AlertDialog);
+        final route=ModalRoute.of(tester.element(dialog))!;
+        final field=find.byType(TextFormField),apply=find.widgetWithText(FilledButton,'Apply');
+        final enter=route.transitionDuration,exit=route.reverseTransitionDuration;
+        if(large&&value==-60){
+          // The numeric keyboard consumes real viewport height on a phone.
+          tester.view.viewInsets=const FakeViewPadding(bottom:320);
+          addTearDown(tester.view.resetViewInsets);
+          await tester.pumpAndSettle();
+          print('NUMBER keyboard dialog=${tester.getRect(dialog)} field=${tester.getRect(field)} apply=${tester.getRect(apply)} enter=$enter exit=$exit');
+          expect(field.hitTestable(),findsOneWidget);
+          expect(apply.hitTestable(),findsOneWidget);
+          final before=Map.of(last);
+          await tester.enterText(field,'999');await tester.tap(apply);await tester.pumpAndSettle();
+          final validation=find.text('Enter a whole number in range');
+          expect(validation,findsOneWidget);
+          expect(last,before);
+          // An invalid value must leave both the input and retry action
+          // reachable, even while the keyboard keeps the viewport short.
+          await tester.ensureVisible(field);await tester.pumpAndSettle();
+          expect(field.hitTestable(),findsOneWidget);
+          expect(apply.hitTestable(),findsOneWidget);
+        }
+        expect(enter,reduced||power?Duration.zero:const Duration(milliseconds:150));
+        expect(exit,reduced||power?Duration.zero:const Duration(milliseconds:150));
+        await tester.enterText(field,'$value');
+        await tester.tap(apply);await tester.pumpAndSettle();
+        if(large&&value==-60){tester.view.resetViewInsets();await tester.pumpAndSettle();}
         await tester.ensureVisible(entry);await tester.pumpAndSettle();
         final current=tester.getRect(entry);
         debugPrint('Value $value: width ${current.width} (initial ${initial.width})');
