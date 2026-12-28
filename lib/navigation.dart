@@ -93,13 +93,6 @@ extension _Navigation on _StudioState {
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
           Padding(padding:const EdgeInsets.fromLTRB(4,0,4,12),
             child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
-          if(general)Wrap(spacing:6,children:[
-            for(final key in (proEdit?['Looks','Color','Dither','Adjust']:['Frame','Looks','Adjust']))
-              ActionChip(avatar:Icon(categories[key],size:18),label:Text(railName(key)),
-                onPressed:()=>Navigator.pop(ctx,'jump/$key')),
-            if(!proEdit)ActionChip(avatar:const Icon(Icons.auto_awesome,size:18),label:Text(tr('Auto')),
-              onPressed:ready?()=>Navigator.pop(ctx,'jump/Auto'):null),
-          ]),
           for(final key in items)Builder(builder:(_){
             final help=reason(key);
             if(key=='Edge damping'||key=='Sharpening'){
@@ -130,6 +123,13 @@ extension _Navigation on _StudioState {
               ]),
               onTap:disabled?null:()=>Navigator.pop(ctx,key)));
           }),
+          if(general)Wrap(spacing:6,children:[
+            for(final key in (proEdit?['Looks','Color','Dither','Adjust']:['Frame','Looks','Adjust']))
+              ActionChip(avatar:Icon(categories[key],size:18),label:Text(railName(key)),
+                onPressed:()=>Navigator.pop(ctx,'jump/$key')),
+            if(!proEdit)ActionChip(avatar:const Icon(Icons.auto_awesome,size:18),label:Text(tr('Auto')),
+              onPressed:ready?()=>Navigator.pop(ctx,'jump/Auto'):null),
+          ]),
         ]));});
     if(!mounted||selection==null||autoLocked)return;
     // Dedicated tools replace the outgoing menu. Wait for its exit
