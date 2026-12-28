@@ -495,6 +495,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
           TextButton(onPressed:working?null:save,child:Text(tr('Save as Profile'))),
         ]),
       ]))),
+      if(s.reviewAuto)TextButton(onPressed:working?null:()=>Navigator.pop(context),child:Text(tr('Keep current edit'))),
       if(working)const LinearProgressIndicator(),
       Row(children:[
         Expanded(child:PopupMenuButton<String>(enabled:!working,itemBuilder:(_)=>[

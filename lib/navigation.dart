@@ -93,6 +93,13 @@ extension _Navigation on _StudioState {
         shrinkWrap:true,padding:const EdgeInsets.fromLTRB(12,0,12,12),children:[
           Padding(padding:const EdgeInsets.fromLTRB(4,0,4,12),
             child:Text(railName(group),style:Theme.of(ctx).textTheme.titleLarge)),
+          if(general)Wrap(spacing:6,children:[
+            for(final key in (proEdit?['Looks','Color','Dither','Adjust']:['Frame','Looks','Adjust']))
+              ActionChip(avatar:Icon(categories[key],size:18),label:Text(railName(key)),
+                onPressed:()=>Navigator.pop(ctx,'jump/$key')),
+            if(!proEdit)ActionChip(avatar:const Icon(Icons.auto_awesome,size:18),label:Text(tr('Auto')),
+              onPressed:ready?()=>Navigator.pop(ctx,'jump/Auto'):null),
+          ]),
           for(final key in items)Builder(builder:(_){
             final help=reason(key);
             if(key=='Edge damping'||key=='Sharpening'){
@@ -128,6 +135,13 @@ extension _Navigation on _StudioState {
     // Dedicated tools replace the outgoing menu. Wait for its exit
     // before opening another sheet or page, without stacking moving
     // controls or continuing against a different photo.
+    if(selection.startsWith('jump/')){
+      await menuRoute?.completed;
+      if(!mounted||!editing||project!=sourceProject||autoLocked||!foreground||ModalRoute.isCurrentOf(context)!=true)return;
+      final key=selection.substring(5);
+      if(key=='Auto'){if(ready)await smartAuto();}else{selectSection(key);}
+      return;
+    }
     if(const ['History','Simulation','Auto preferences','Lab','Shadow inspection','Report','Selective'].contains(selection)){
       await menuRoute?.completed;
       if(!mounted||!editing||!foreground||project!=sourceProject||autoLocked||returningHome||

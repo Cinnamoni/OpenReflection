@@ -331,7 +331,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool autoVisualFinishing=false;
   int autoCompletedRun=-1; // Presentation only: never mark a cancelled or failed run complete.
   _AutoResults? autoResults,savedSuggestions;
-  bool learnAuto=false,savingAutoPreferences=false;
+  bool reviewAuto=false,learnAuto=false,savingAutoPreferences=false;
   List<double> frameBias=const [0,0,0];
   List<double> autoBias=List.filled(6,0.0);
   String autoPreference='Balanced',autoSpeed='Thorough',renderBudget='Balanced';
@@ -724,7 +724,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final choices=[for(final rank in best)candidates[rank.id]];
       final results=_AutoResults(choices,[for(final r in best)r.score],drafts,ranked.length,confidence:confidence,criteria:[for(final r in best)criteria[r.id]??const <double>[]],labels:labels)
         ..previous=originalSettings..scene=autoScene..identity=suggestionIdentity(this);
-      change(choices.first,fromAuto:true);
+      if(!reviewAuto)change(choices.first,fromAuto:true);
       results.undoRecorded=!mapEquals(originalSettings,values);
       savedSuggestions=results;saveProject();
       autoResults=results;autoCompletedRun=run;autoPresentPending=true;folded=false;
@@ -877,6 +877,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(autoSpeeds.contains(prefs?['autoSpeed']))autoSpeed=prefs!['autoSpeed'] as String;
         if(renderBudgets.contains(prefs?['renderBudget']))renderBudget=prefs!['renderBudget'] as String;
         constrained=prefs?['constrained']==true;
+        reviewAuto=prefs?['reviewAuto']==true;
         learnAuto=prefs?['learnAuto']==true;
         frameBias=frameCorrections(prefs?['frameFeedback'] as String? ?? '[]');
         final bias=prefs?['autoBias'];

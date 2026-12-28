@@ -74,7 +74,7 @@ final class LibraryStore {
         return null;
     }
     int limit(){return prefs.getInt("sentLimit",24);}
-    void record(boolean star,byte[] raw,JSONObject details)throws Exception{
+    String record(boolean star,byte[] raw,JSONObject details)throws Exception{
         String key=hash(raw);
         long now=System.currentTimeMillis();
         File dest=image(star,(star?key:now+"-"+UUID.randomUUID())+".e13");
@@ -94,6 +94,7 @@ final class LibraryStore {
             int kept=1;
             for(File f:list(false))if(!f.equals(dest)&&kept++>=limit())trash("sent",f.getName());
         }
+        return dest.getName();
     }
     private File[] parts(String kind,String id){
         if(kind.equals("project"))return new File[]{projects.file(id,".png"),projects.file(id,".thumb"),projects.file(id,".json")};
