@@ -9,7 +9,8 @@ import 'support/home_refinement_fixture.dart';
 
 void main(){
   final f=HomeRefinementFixture();
-  for(final large in [false,true])testWidgets('Unified Library preview resets an inspected image without requesting pixels again (large=$large)',(tester)async{
+  for(final mode in [(false,false,false),(true,false,false),(false,true,false),(false,false,true)])testWidgets('Unified Library preview resets an inspected image without requesting pixels again (large=${mode.$1},power=${mode.$2},wide=${mode.$3})',(tester)async{
+    final (large,power,wide)=mode;
     f.size(tester,large?const Size(320,640):const Size(390,844));
     tester.platformDispatcher.textScaleFactorTestValue=large?2:1;
     tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:large);
@@ -23,7 +24,7 @@ void main(){
         case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
           'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
           'projectTags':'{}','languageCode':'en'};
-        case 'settings':return {'presets':'{}','hardware':'skipper','appearance':large?'Light':'Dark'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','appearance':large||wide?'Light':'Dark',if(power)'renderBudget':'Power saving'};
         case 'projects':return [['a',1700000000000,f.png,100,1]];
         case 'libraryIndex':return jsonEncode({'tags':{'a':{'name':'Sunflower study'}},'photos':[],'trash':[]});
         case 'list':return [];
@@ -44,6 +45,7 @@ void main(){
     await tap(find.text('Manage'));
     await tap(find.byKey(const ValueKey('record-project/a')));
     await tap(find.text('Preview'));
+    if(wide){tester.view.physicalSize=const Size(640,360);await tester.pumpAndSettle();}
     final viewer=find.byType(InteractiveViewer);
     final art=find.descendant(of:viewer,matching:find.byType(Image));
     final edit=find.ancestor(of:find.text('Edit'),matching:find.byWidgetPredicate((w)=>w is OutlinedButton)).first,
@@ -52,6 +54,7 @@ void main(){
     await tester.runAsync(()=>precacheImage(tester.widget<Image>(art).image,tester.element(art)));
     await tester.pumpAndSettle();
     final fitted=tester.getRect(art),viewport=tester.getRect(viewer);
+    final imageState=tester.state(art);
     final editBounds=tester.getRect(edit),sendBounds=tester.getRect(send);
     Future<int> imagePixels()async=>(await tester.runAsync(()async{
       final layer=tester.binding.renderViews.first.debugLayer! as OffsetLayer;
@@ -80,7 +83,24 @@ void main(){
     expect(reset.hitTestable(),findsOneWidget,reason:'The preview needs a predictable return-to-fit action after pinch and pan');
     expect(tester.getSize(reset).shortestSide,greaterThanOrEqualTo(48));
     for(int i=0;i<2;i++){
+      final beforeReset=tester.getRect(art).width;
       await tester.tap(reset);await tester.pump();
+      expect(tester.state(art),same(imageState));
+      if(!large&&!power){
+        await tester.pump();await tester.pump(const Duration(milliseconds:50));
+        final mid=tester.getRect(art).width;
+        expect(tester.getRect(viewer),viewport);
+        expect(tester.getRect(edit),editBounds);expect(tester.getRect(send),sendBounds);
+        print('LIBRARY RESET from=$beforeReset at50ms=$mid fitted=${fitted.width}');
+        expect(mid,inExclusiveRange(fitted.width,beforeReset),reason:'Normal motion eases inspection back to fit');
+        final finger=await tester.startGesture(viewport.center);
+        await finger.moveBy(const Offset(16,0));await tester.pump();
+        final takeover=tester.getRect(art);
+        await tester.pump(const Duration(milliseconds:250));
+        expect(tester.getRect(art),takeover,reason:'A new touch cancels the reset motion');
+        await finger.up();await tester.pumpAndSettle();
+        await tester.tap(reset);await tester.pumpAndSettle();
+      }
       expect(tester.getRect(art),fitted);
       expect(await imagePixels(),fittedPixels,reason:'Reset must paint the same proof without a blank frame');
       expect(tester.getRect(viewer),viewport);
@@ -99,6 +119,7 @@ void main(){
         await tester.pump(const Duration(milliseconds:16));
       }
     }
+    if(wide){tester.view.physicalSize=const Size(390,844);await tester.pumpAndSettle();}
     await tester.pageBack();await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('record-project/a')),findsOneWidget);
     expect(proofs,1);expect(reviews,0);expect(pins,0);
