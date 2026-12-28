@@ -64,6 +64,12 @@ void main(){
   test('Android image shares have one modern target; classic book filters remain',(){
     final xml=File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
     final target=RegExp(r'<activity android:name="org.openreflection.handoff.ShareImport"[^>]*>.*?</activity>',dotAll:true).firstMatch(xml)!.group(0)!;
+    // Two sends may differ only in EXTRA_STREAM. Each needs a fresh editor
+    // even when a previous task is still showing its photo.
+    expect(target,contains('android:documentLaunchMode="always"'));
+    expect(target,contains('android:autoRemoveFromRecents="true"'));
+    expect(target,isNot(contains('android:launchMode="singleTask"')));
+    expect(RegExp('android:documentLaunchMode="always"').allMatches(xml).length,1);
     expect(target,contains('android.intent.action.SEND'));
     expect(target,contains('android.intent.action.SEND_MULTIPLE'));
     expect(target,contains('android:mimeType="image/*"'));
@@ -93,6 +99,11 @@ void main(){
     expect(native,contains('setIntent(initial);'));
     expect(native,contains('incomingEditors.addLast(editorIntent'));
     expect(native,contains('void onPostResume()'));
+    final delivery=native.substring(native.indexOf('void onNewIntent('),native.indexOf('void onPause()'));
+    expect(delivery,contains('dispatchPendingShares();'));
+    final resume=native.substring(native.indexOf('void onPostResume()'),native.indexOf('void dispatchPendingShares()'));
+    expect(resume,contains('dispatchPendingShares();'));
+    expect(native,contains('if(!resumed||isFinishing()||isDestroyed())return;'));
     expect(native,contains('startEditor(this,incomingEditors.removeFirst())'));
     expect(native,contains('state.getParcelableArrayList("queuedSharedEditors")'));
     expect(native,contains('state.putParcelableArrayList("queuedSharedEditors"'));
