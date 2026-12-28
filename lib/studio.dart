@@ -421,6 +421,11 @@ class ChartReview extends StatefulWidget{
 }
 class _ChartReviewState extends State<ChartReview>{
   late Map report=Map.of(widget.data);
+  final reportScroll=ScrollController();
+  @override void dispose(){reportScroll.dispose();super.dispose();}
+  void showReportStart(){
+    if(reportScroll.hasClients)reportScroll.jumpTo(0);
+  }
   Int32List? get colors=>report['colors'] as Int32List?;
   int get page=>(report['page'] as int?)??-1;
   bool get correctPage=>widget.requiredPage==null?page!=1:page==widget.requiredPage;
@@ -450,10 +455,12 @@ class _ChartReviewState extends State<ChartReview>{
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>working=false);}
   }
-  void reset(bool six)=>setState((){taps.clear();clearReport();direct=six;});
+  void reset(bool six){
+    setState((){taps.clear();clearReport();direct=six;});showReportStart();
+  }
   Future<void> sample(Offset p)async{
     if(working||taps.length>=names.length)return;
-    setState((){clearReport();taps.add(p);});
+    setState((){clearReport();taps.add(p);});showReportStart();
     if(taps.length!=names.length)return;
     setState(()=>working=true);
     try{
@@ -476,40 +483,68 @@ class _ChartReviewState extends State<ChartReview>{
       (report['message'] is String?tr(report['message'] as String):null) ??
       (direct?trFormat('Tap the {color} square in the first row',{'color':name}):
         trFormat('Tap the centre of the {ring} ring',{'ring':name}));
+    final photo=Center(child:AspectRatio(aspectRatio:widget.data['ratio'],
+      child:LayoutBuilder(builder:(_,box)=>GestureDetector(onTapUp:(d)=>sample(
+        Offset(d.localPosition.dx/box.maxWidth,d.localPosition.dy/box.maxHeight)),
+        child:Stack(fit:StackFit.expand,children:[
+          Image.memory(widget.data['photo'],fit:BoxFit.fill),
+          for(int i=0;i<points.length~/2;i++)
+            Positioned(left:points[2*i]*box.maxWidth-3,top:points[2*i+1]*box.maxHeight-3,
+              child:IgnorePointer(child:Container(width:6,height:6,decoration:BoxDecoration(
+                shape:BoxShape.circle,color:i<scores.length&&scores[i]<55?Colors.orange:Colors.white,
+                border:Border.all(color:Colors.black))))),
+          for(final p in taps)Positioned(left:p.dx*box.maxWidth-8,top:p.dy*box.maxHeight-8,
+            child:const Icon(Icons.adjust,size:16,color:Colors.cyan)),
+        ])))));
+    final details=Scrollbar(controller:reportScroll,thumbVisibility:true,child:SingleChildScrollView(
+      controller:reportScroll,padding:const EdgeInsets.symmetric(horizontal:4),child:Column(
+        mainAxisSize:MainAxisSize.min,children:[
+          Semantics(liveRegion:true,child:Text(status,textAlign:TextAlign.center)),
+          if(valid)_calibrationSwatches(colors!),
+          if(quality.length==4)_CalibrationQuality(quality,scores)
+          else if(valid)_PanelReport(colors!),
+          Wrap(alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,children:[
+            TextButton(onPressed:working?null:()=>reset(false),child:Text(tr('4 rings'))),
+            if(!fullRequired)TextButton(onPressed:working?null:()=>reset(true),child:Text(tr('6 inks'))),
+            IconButton(onPressed:working||taps.isEmpty?null:(){
+              setState((){taps.removeLast();clearReport();});showReportStart();
+            },icon:const Icon(Icons.undo_outlined)),
+          ]),
+        ])));
+    final action=FilledButton(onPressed:canApply?()=>Navigator.pop(context,true):null,
+      child:Text(tr(widget.requiredPage==0?'Accept sheet 1 and continue':widget.requiredPage==1?
+        'Apply Professional calibration':'Apply calibration'),textAlign:TextAlign.center));
     return Scaffold(appBar:AppBar(title:Text(tr('Check colours')),actions:[
         if(widget.edit!=null)TextButton(onPressed:canApply?compare:null,child:Text(tr('Preview photo'))),
-      ]),body:SafeArea(
-      child:Padding(padding:const EdgeInsets.all(_inset),child:Column(children:[
-        Expanded(child:Center(child:AspectRatio(aspectRatio:widget.data['ratio'],
-          child:LayoutBuilder(builder:(_,box)=>GestureDetector(onTapUp:(d)=>sample(
-            Offset(d.localPosition.dx/box.maxWidth,d.localPosition.dy/box.maxHeight)),
-            child:Stack(fit:StackFit.expand,children:[
-              Image.memory(widget.data['photo'],fit:BoxFit.fill),
-              for(int i=0;i<points.length~/2;i++)
-                Positioned(left:points[2*i]*box.maxWidth-3,top:points[2*i+1]*box.maxHeight-3,
-                  child:IgnorePointer(child:Container(width:6,height:6,decoration:BoxDecoration(
-                    shape:BoxShape.circle,color:i<scores.length&&scores[i]<55?Colors.orange:Colors.white,
-                    border:Border.all(color:Colors.black))))),
-              for(final p in taps)Positioned(left:p.dx*box.maxWidth-8,top:p.dy*box.maxHeight-8,
-                child:const Icon(Icons.adjust,size:16,color:Colors.cyan)),
-            ])))))),
-        const SizedBox(height:12),
-        Text(status,textAlign:TextAlign.center,maxLines:3,overflow:TextOverflow.ellipsis),
-        if(valid)Row(children:[for(final c in colors!.take(6))Expanded(child:Container(height:28,color:Color(c)))]),
-        if(quality.length==4)_CalibrationQuality(quality,scores)
-        else if(valid)_PanelReport(colors!),
-        Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-          TextButton(onPressed:working?null:()=>reset(false),child:Text(tr('4 rings'))),
-          if(!fullRequired)TextButton(onPressed:working?null:()=>reset(true),child:Text(tr('6 inks'))),
-          IconButton(onPressed:working||taps.isEmpty?null:()=>setState((){taps.removeLast();clearReport();}),
-            icon:const Icon(Icons.undo_outlined)),
-        ]),
-        FilledButton(onPressed:canApply?()=>Navigator.pop(context,true):null,
-          child:Text(tr(widget.requiredPage==0?'Accept sheet 1 and continue':widget.requiredPage==1?
-            'Apply Professional calibration':'Apply calibration'))),
-      ]))));
+      ]),body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),
+        child:LayoutBuilder(builder:(context,box){
+          final wide=box.maxWidth>=500&&box.maxWidth>box.maxHeight*1.25;
+          if(wide)return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Expanded(child:photo),const SizedBox(width:12),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              Expanded(child:details),const SizedBox(height:8),action,
+            ])),
+          ]);
+          // Keep a measurable photograph even with long reports at large
+          // text sizes. The compact report area stays fixed as samples arrive,
+          // so the taps still refer to the same chart on screen.
+          final compact=box.maxHeight<580||MediaQuery.textScalerOf(context).scale(16)>22;
+          final reportLimit=box.maxHeight*.46;
+          return Column(children:[
+            Expanded(child:photo),const SizedBox(height:12),
+            if(compact)SizedBox(height:reportLimit,child:details)
+            else ConstrainedBox(constraints:BoxConstraints(maxHeight:reportLimit),child:details),
+            action,
+          ]);
+        }))));
   }
 }
+
+// Shared with the read-only Help example; the six swatches remain the
+// actual measured colours without decorative tint or blending.
+Widget _calibrationSwatches(List<int> colors)=>Row(children:[
+  for(final c in colors.take(6))Expanded(child:Container(height:28,color:Color(c))),
+]);
 
 class _CalibrationQuality extends StatelessWidget {
   final Int32List quality,scores;
