@@ -813,7 +813,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
                     ..rotateY(animate?(rtl?-1:1)*delta*-.52:0.0),
                   child:Transform.scale(scale:1-depth*.15,child:child));
               }));
-          })))),
+          }))))),
         if(box.maxHeight>=48)SizedBox(height:48,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
           IconButton(tooltip:tr('Previous photo'),onPressed:index==0?null:()=>focus(index-1),
             icon:Icon(rtl?Icons.chevron_right:Icons.chevron_left)),
