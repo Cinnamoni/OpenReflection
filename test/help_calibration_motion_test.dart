@@ -49,6 +49,21 @@ void main(){
         expect(find.byIcon(Icons.restart_alt),findsOneWidget);
         expect(tester.takeException(),isNull);
       }
+      pager.controller!.jumpToPage(3);await tester.pumpAndSettle();
+      final example=find.byKey(const ValueKey('help-example-wizard-2'));
+      expect(example,findsOneWidget);
+      expect(find.descendant(of:example,matching:find.byKey(const ValueKey('help-art-chart-measured'))),findsOneWidget);
+      for(final text in [app.tr('All 60 patches measured'),'${app.tr('Marker IDs')} · 100/100',
+        '${app.tr('Lighting')} · 92/100','${app.tr('Sampling')} · 89/100',
+        '${app.tr('Mixtures')} · 94/100',app.tr('View patch confidence'),app.tr('Apply calibration')]){
+        expect(find.descendant(of:example,matching:find.text(text)),findsOneWidget);
+      }
+      final quality=find.descendant(of:example,matching:find.byType(LinearProgressIndicator));
+      expect(quality,findsNWidgets(4));
+      expect(quality.evaluate().map((e)=>(e.widget as LinearProgressIndicator).value),[1,.92,.89,.94]);
+      final confidence=find.descendant(of:example,matching:find.text(app.tr('View patch confidence')));
+      expect(confidence.hitTestable(),findsNothing,reason:'A Help measurement is a sample only');
+      expect(tester.takeException(),isNull);
       expect(fixture.calls.length,calls);
       await tester.pumpWidget(const SizedBox.shrink());
     });
