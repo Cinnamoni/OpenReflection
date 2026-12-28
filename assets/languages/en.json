@@ -3,6 +3,11 @@
   "name": "English",
   "rtl": false,
   "strings": {
+    "Gallery view": "Gallery view",
+    "Grid view": "Grid view",
+    "Previous photo": "Previous photo",
+    "Next photo": "Next photo",
+    "{current} of {total}": "{current} of {total}",
     "Smart framing": "Smart framing",
     "Inspect full screen": "Inspect full screen",
     "Bookmark": "Bookmark",

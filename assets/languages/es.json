@@ -3,6 +3,11 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Gallery view": "Vista de galería",
+    "Grid view": "Vista de cuadrícula",
+    "Previous photo": "Foto anterior",
+    "Next photo": "Foto siguiente",
+    "{current} of {total}": "{current} de {total}",
     "Smart framing": "Encuadre inteligente",
     "Inspect full screen": "Inspeccionar a pantalla completa",
     "Bookmark": "Marcador",
