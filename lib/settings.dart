@@ -36,7 +36,8 @@ class Workspace extends StatefulWidget{
   final Map catalog;
   final String? initialCategory;
   final bool storageOnly;
-  const Workspace(this.edit,this.proof,{super.key,this.catalog=const {},this.initialCategory,this.storageOnly=false});
+  final bool homeLibrary;
+  const Workspace(this.edit,this.proof,{super.key,this.catalog=const {},this.initialCategory,this.homeLibrary=false,this.storageOnly=false});
   @override State<Workspace> createState()=>_WorkspaceState();
 }
 class _WorkspaceState extends State<Workspace>{
@@ -569,7 +570,10 @@ class _WorkspaceState extends State<Workspace>{
           if(!widget.storageOnly)section('Photos',[
             for(final star in [true,false])
               row(star?Icons.favorite_border:Icons.history_outlined,
-                star?'Favourites':'Sent photos',()=>openPage(context,LibraryGrid(star,otherDevice:settings['hardware']=='other'))),
+                star?'Favourites':'Sent photos',(){
+                  if(widget.homeLibrary){Navigator.pop(context,star?'library-favourites':'library-sent');return;}
+                  openPage(context,LibraryGrid(star,otherDevice:settings['hardware']=='other'));
+                }),
           ]),
           section('Storage',[
             toggle('keep','Keep sent photos',Icons.save_outlined,

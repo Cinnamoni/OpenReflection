@@ -143,7 +143,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
   final search=TextEditingController();
   _SavedThumbnailCache get thumbnails=>studio.libraryPhotoPreviews;
   bool selectionMode=false;
-  bool favouriteGallery=false;
+  bool favouriteGallery=false,direct=false,immersive=false;
+  bool get full=>immersive&&showingGallery;
   String? galleryFocusedId;
   static const gridPadding=12.0,gridGap=8.0;
   bool get showingGallery=>tab==1&&favouriteGallery&&!selectionMode&&selected.isEmpty;
@@ -169,6 +170,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       }
     }
     setState(()=>favouriteGallery=!favouriteGallery);
+    rememberBrowse(persist:true);
     if(!favouriteGallery)restoreGalleryGrid();
   }
   // Home may preselect an artwork outside the saved collection filter.
@@ -219,7 +221,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     studio.libraryOrders[tab]=order;
     studio.libraryFilters[tab]=Map.of(filters);
     if(persist){
-      final data=jsonEncode({for(final i in studio.libraryOrders.keys)
+      final data=jsonEncode({'direct':direct,'gallery':favouriteGallery,'focus':galleryFocusedId,for(final i in studio.libraryOrders.keys)
         '$i':{'order':studio.libraryOrders[i],'filters':studio.libraryFilters[i]??{}}});
       unawaited(bridge.invokeMethod<bool>('libraryBrowse',data).then<void>((_) {},
         onError:(Object _,StackTrace __){}));
@@ -229,6 +231,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
   void readBrowse(Map data){
     final raw=data['browse'];
     if(raw is! Map)return;
+    direct=raw['direct']==true;favouriteGallery=raw['gallery']==true;
+    if(raw['focus'] is String)galleryFocusedId=raw['focus'];
     for(final entry in raw.entries){
       final i=int.tryParse(entry.key.toString()),value=entry.value;
       if(i==null||i<0||i>2||value is! Map)continue;
@@ -252,7 +256,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(scrolls[tab].hasClients)scrolls[tab].jumpTo(0);
   }
   @override void dispose(){
-    rememberBrowse();search.dispose();
+    rememberBrowse(persist:loaded&&favouriteGallery);search.dispose();
     for(final c in scrolls)c.dispose();
     super.dispose();
   }
@@ -657,12 +661,20 @@ class _LibraryManagerState extends State<_LibraryManager>{
           toggle(r);
           if(wasGallery)restoreGalleryGrid();
         },
-        onTap:pinning?null:focusGallery??(()=>selectionMode?toggle(r):actions([r])),
+        onTap:pinning?null:focusGallery??(() {
+          if(selectionMode){toggle(r);return;}
+          if(tab==3||(!direct&&!full)){actions([r]);return;}
+          if(tab==0){Navigator.pop(context,r['project']);return;}
+          run(()=>preview(r));
+        }),
         child:Stack(fit:StackFit.expand,children:[
           Semantics(label:r['name'],selected:checked||showingGallery&&!gallerySide,child:artwork),
           if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:Icon(Icons.check_circle,color:Colors.white))),
           if(tab!=3&&r['kind']=='project'&&(r['count']??0)>0)
             const Positioned(bottom:5,left:5,child:IgnorePointer(child:Icon(Icons.check_circle,color:Colors.white,size:18))),
+          if(tab!=3&&!selectionMode&&!gallerySide&&(direct||full))
+            Positioned(right:0,bottom:0,child:IconButton(tooltip:tr('Project options'),
+              icon:_projectActionIcon(Icons.more_horiz),onPressed:()=>actions([r]))),
           if(tab!=3&&!selectionMode&&!gallerySide)Positioned(right:0,top:0,child:favouriteButton())
         ])));
   }
@@ -672,9 +684,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final ids=list.map(keyOf).toList();
     if(visibleIds[tab]!=null)anchors[tab].remap(scrolls[tab],visibleIds[tab]!,ids);
     visibleIds[tab]=ids;
-    return PopScope(canPop:!busy&&!pinning&&!picking,onPopInvokedWithResult:(popped,_){
-      if(!popped&&!busy&&!pinning)setState(endSelection);
-    },child:Scaffold(appBar:AppBar(
+    return PopScope(canPop:!full&&!busy&&!pinning&&!picking,onPopInvokedWithResult:(popped,_){
+      if(!popped&&!busy&&!pinning){if(full){setState(()=>immersive=false);}else{setState(endSelection);}}
+    },child:Scaffold(appBar:full?null:AppBar(
       leading:picking?IconButton(icon:const Icon(Icons.close),tooltip:tr('Clear selection'),onPressed:()=>setState(endSelection)):null,
       title:Text(picking?trFormat('{count} selected',{'count':picks.length}):
         pinning?'${tr("Library")} · ${tr("Saving…")}':tr(tab==3?'Recently deleted':'Library'),maxLines:1,overflow:TextOverflow.ellipsis),
@@ -682,6 +694,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(picking)IconButton(tooltip:tr('Select all'),icon:const Icon(Icons.select_all),
           onPressed:()=>setState(()=>selected.addAll(list.map(keyOf))))
         else if(tab!=3)...[
+          if(showingGallery)IconButton(tooltip:tr('Full screen'),icon:const Icon(Icons.fullscreen),onPressed:list.isEmpty?null:(){FocusManager.instance.primaryFocus?.unfocus();setState(()=>immersive=true);}),
           if(!showingGallery)_LibraryBackToTop(scroll:scrolls[tab],enabled:!busy&&!pinning),
           IconButton(tooltip:tr('Select projects'),icon:const Icon(Icons.checklist),
             onPressed:busy||pinning||list.isEmpty?null:(){
@@ -691,6 +704,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
             }),
           PopupMenuButton<String>(tooltip:tr('Project options'),enabled:!busy&&!pinning,
             onSelected:(value)async{
+              if(value=='direct'){setState(()=>direct=!direct);rememberBrowse(persist:true);return;}
               if(value=='trash'){switchTab(3);return;}
               await run(()async{
                 final sizes=await bridge.invokeMethod<Map>('libraryStorage');
@@ -701,6 +715,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
               });
             },
             itemBuilder:(_)=>[
+              CheckedPopupMenuItem(value:'direct',checked:direct,child:Text(tr('Open on tap'))),
               PopupMenuItem(value:'storage',child:Text(tr('Storage'))),
               PopupMenuItem(value:'trash',child:Text(tr('Recently deleted'))),
             ]),
@@ -776,6 +791,20 @@ class _LibraryManagerState extends State<_LibraryManager>{
                 crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
               itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth));
           });
+        if(full){
+          return Column(children:[
+            Row(children:[
+              IconButton(tooltip:tr('Close'),icon:const Icon(Icons.fullscreen_exit),onPressed:()=>setState(()=>immersive=false)),
+              const Spacer(),
+              TextButton.icon(icon:const Icon(Icons.send_outlined),label:Text(tr('Send')),
+                onPressed:list.isEmpty||pinning?null:(){
+                  final target=ids.indexOf(galleryFocusedId??'');
+                  if(target>=0)run(()=>send(list[target]));
+                }),
+            ]),
+            Expanded(child:content),
+          ]);
+        }
         return Flex(direction:wide?Axis.horizontal:Axis.vertical,
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           if(wide)SizedBox(width:math.min(260.0,box.maxWidth*.4),
@@ -979,10 +1008,15 @@ class _LibraryPreviewState extends State<_LibraryPreview> with SingleTickerProvi
       // Keep artwork and transfer actions visible, even when the complete
       // saved recipe or album wraps across many lines at enlarged text.
       return Flex(direction:wide?Axis.horizontal:Axis.vertical,children:[
-        Expanded(child:Listener(onPointerDown:(_)=>stopReset(),child:InteractiveViewer(
+        Expanded(child:GestureDetector(onDoubleTap:(){
+          stopReset();
+          if(!transform.value.isIdentity()){resetZoom();return;}
+          final size=imageKey.currentContext?.size;
+          if(size!=null)transform.value=Matrix4.identity()..translate(-size.width,-size.height)..scale(3.0);
+        },child:Listener(onPointerDown:(_)=>stopReset(),child:InteractiveViewer(
           key:ObjectKey(transform),transformationController:transform,
           maxScale:10,child:Center(child:Image.memory(widget.bytes,key:imageKey,
-            fit:BoxFit.contain,filterQuality:FilterQuality.low))))),
+            fit:BoxFit.contain,filterQuality:FilterQuality.low)))))),
         if(wide)...[
           VerticalDivider(width:1,color:_hairline),
           SizedBox(width:math.min(340.0,space.maxWidth*.48),child:Column(children:[

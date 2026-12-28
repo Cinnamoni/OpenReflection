@@ -405,13 +405,18 @@ extension _Workbench on _StudioState {
       child:TextButton.icon(
         key:const ValueKey('home-continue-project'),
         onPressed:projectEnabled?()=>resumeProject(projects.first[0]):null,
-        icon:const Icon(Icons.play_circle_outline,size:20),
+        icon:projects.isEmpty?const Icon(Icons.play_circle_outline,size:20):
+          ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:30,height:40,
+            child:projectPreviews.image(projects.first,decodeWidth,enabled:projectEnabled))),
         label:Text(tr('Continue editing'))));
     final creation=<Widget>[
         Wrap(spacing:10,runSpacing:3,crossAxisAlignment:WrapCrossAlignment.center,children:[
           Text(tr('Create'),style:theme.textTheme.titleLarge),
           if(_frames[hardware]!=null)
-            Text(tr(_frames[hardware]!),style:theme.textTheme.bodySmall),
+            TextButton.icon(onPressed:enabled?()async{
+              if(await openPage<bool>(context,_FramePicker(current:hardware))==true&&mounted)await load();
+            }:null,icon:const Icon(Icons.photo_size_select_actual_outlined,size:16),
+              label:Text(tr(_frames[hardware]!),style:theme.textTheme.bodySmall)),
         ]),
         const SizedBox(height:10),
         homeActions(context),
@@ -520,7 +525,7 @@ extension _Workbench on _StudioState {
             }),
           ],
         ],
-        if(proEdit&&looksBank.isNotEmpty)...[
+        if(looksBank.isNotEmpty)...[
           const SizedBox(height:10),
           Text(tr('Favourite looks'),style:theme.textTheme.titleMedium),
           Wrap(spacing:8,children:[for(final name in looksBank.keys)ActionChip(label:Text(name),

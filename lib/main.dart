@@ -182,7 +182,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final snap=await snapshot();
       // The photo or screen may have changed while the snapshot was pending.
       if(!currentVisit())return;
-      final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog,initialCategory:destination),
+      final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog,initialCategory:destination,homeLibrary:values.isEmpty),
         waitForExit:true);
       if(!currentVisit())return;
       savedShelfVersion++;
@@ -192,6 +192,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(!currentVisit())return;
       if(reference==null&&referenceSettings!=null)await refreshPinnedProof();
       if(!currentVisit())return;
+      if(values.isEmpty&&(output=='library-favourites'||output=='library-sent')){
+        setState(()=>homeShelf=output=='library-favourites'?1:2);
+        await libraryManager();
+        return;
+      }
       if(output=='myFrame'&&values.isNotEmpty&&_colourId(39,catalog['Color'])==39){
         change({'Color':39,'paper':1});
       }else if(output is Map){

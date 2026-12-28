@@ -659,7 +659,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
       title:widget.stars?'No favourites yet':'No sent photos yet',
       detail:widget.stars?'Save a favourite from a photo preview.':widget.otherDevice?_otherSentEmpty:'Photos sent to your frame appear here.');}
     final decodeWidth=(widget.tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
-    return _HomeArtworkShelf(
+    final shelf=_HomeArtworkShelf(
         storageId:'saved-${widget.stars}',bookmark:widget.bookmark,ids:files,
         projects:false,enabled:widget.enabled,animate:widget.animate,
         tileWidth:widget.tileWidth,height:widget.tileWidth*4/3,
@@ -678,5 +678,11 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
                   retryKey:ValueKey('home-retry-thumbnail-$name'),
                   retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null)))));
         });
+    if(widget.stars)return shelf;
+    return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      TextButton.icon(icon:const Icon(Icons.history),label:Text(tr('Last sent')),
+        onPressed:widget.enabled?()=>widget.onPhoto(files.first):null),
+      shelf,
+    ]);
   });
 }
