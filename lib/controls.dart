@@ -247,10 +247,15 @@ extension _SendSummary on _StudioState {
     if(!sliders.containsKey(key))browse();
   }
 
-  Future<String?> selectSendSetting() => showModalBottomSheet<String>(
-    context: context, showDragHandle: true, useSafeArea: true,
-    sheetAnimationStyle: _sheetMotion(context),
-    builder: (ctx) => SafeArea(child: SingleChildScrollView(
+  Future<String?> selectSendSetting({BuildContext? from}) async {
+    final presentingContext=from??context;
+    ModalRoute<dynamic>? route;
+    final key=await showModalBottomSheet<String>(
+    context: presentingContext, showDragHandle: true, useSafeArea: true,
+    sheetAnimationStyle: economy?AnimationStyle.noAnimation:_sheetMotion(presentingContext),
+    builder: (ctx) {
+      route=ModalRoute.of(ctx);
+      return SafeArea(child: SingleChildScrollView(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         for(final key in ['Profile','Color','Dither',if(reason('Strength')==null)'Strength',
           if(commands('Dither').contains('Shadow cutoff'))'Shadow cutoff',
@@ -263,7 +268,12 @@ extension _SendSummary on _StudioState {
               key=='Shadow cutoff'?'${values[key]!.round()} / 255':'${values[key]!.round()}%',
               style:TextStyle(color:_accentInk)),trailing:const Icon(Icons.chevron_right),
             onTap:()=>Navigator.pop(ctx,key)),
-      ]))));
+      ])));
+    });
+    // Let the chooser leave completely before editing or navigating Review.
+    if(key!=null)await route?.completed;
+    return key;
+  }
 
   Widget compactSendSummary(VoidCallback? select) => Tooltip(
     message:tr('Image settings'),
@@ -282,14 +292,17 @@ extension _SendSummary on _StudioState {
         ]))));
 
   Future<void> editSendSummary()async{
+    final id=project,ticket=generation;
     final key=await selectSendSetting();
-    if(mounted&&key!=null)editSetting(key);
+    if(mounted&&foreground&&key!=null&&id==project&&ticket==generation&&
+        !editing&&!openingTransfer&&!picking&&!returningHome&&
+        ModalRoute.isCurrentOf(context)==true)editSetting(key);
   }
 
   Future<void> reviewSettings(Uint8List image,{bool autoStart=false,bool seamless=false})async{
     String? target;
     final recipe=Map<String,num>.of(values);
-    final id=project;
+    final id=project,ticket=generation;
     final page=Review(image,'Review photo',extra:false,autoStart:autoStart&&hardware!='other',
       hardware:hardware,conserveMotion:economy,
       completionSummary:describe(recipe),
@@ -308,20 +321,26 @@ extension _SendSummary on _StudioState {
         if(mounted)setState(()=>looksBank=saved);
         return true;
       },
-      summary:compactSendSummary(()async{
-        final key=await selectSendSetting();
-        if(mounted&&key!=null){target=key;Navigator.of(context).pop(false);}
-      }));
+      summary:Builder(builder:(reviewContext)=>compactSendSummary(()async{
+        final key=await selectSendSetting(from:reviewContext);
+        if(mounted&&foreground&&reviewContext.mounted&&key!=null&&
+            id==project&&ticket==generation&&ModalRoute.isCurrentOf(reviewContext)==true){
+          target=key;Navigator.of(reviewContext).pop(false);
+        }
+      })));
     if(seamless){
       // Ready and transfer share the same artwork rectangle. No route slide
       // or artificial delay before calling the native send method.
-      await Navigator.of(context).push<bool>(PageRouteBuilder<bool>(
+      final route=PageRouteBuilder<bool>(
         transitionDuration:Duration.zero,reverseTransitionDuration:Duration.zero,
-        pageBuilder:(_,__,___)=>page));
+        pageBuilder:(_,__,___)=>page);
+      await Navigator.of(context).push<bool>(route);
+      if(target!=null)await route.completed;
     }else{
-      await openPage<bool>(context,page,conserveMotion:economy,sideTransition:true);
+      await openPage<bool>(context,page,conserveMotion:economy,sideTransition:true,waitForExit:true);
     }
-    if(mounted&&target!=null)editSetting(target!);
+    if(mounted&&foreground&&target!=null&&id==project&&ticket==generation&&
+        !returningHome&&!picking&&ModalRoute.isCurrentOf(context)==true)editSetting(target!);
   }
 
 }
