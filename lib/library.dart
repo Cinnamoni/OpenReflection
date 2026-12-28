@@ -991,31 +991,72 @@ class _CompareSavedState extends State<_CompareSaved>{
     final keys=recipes.expand((r)=>r.keys).toSet().where((key)=>
       !key.startsWith('@')&&recipes.map((r)=>r[key]).toSet().length>1).toList();
     void choose(String action)=>Navigator.pop(context,(current,action));
+    final artwork=slider?LayoutBuilder(builder:(_,box)=>Stack(fit:StackFit.expand,children:[
+        photo(0),ClipRect(clipper:_SplitClip(split),child:photo(1)),
+        Positioned(left:box.maxWidth*split,top:0,bottom:0,child:const VerticalDivider(width:1,color:Colors.white))
+      ])):Padding(padding:const EdgeInsets.symmetric(horizontal:8),
+        child:LayoutBuilder(builder:(_,box){
+          const gap=6.0;
+          final rows=(n+1)~/2;
+          // Fit every selected photo at once rather than scrolling through
+          // cropped tiles. Keep the natural portrait ratio when it fits.
+          final height=math.max(0.0,math.min((box.maxWidth-gap)/2/.75,
+            (box.maxHeight-gap*(rows-1))/rows));
+          final labelWidth=math.max(48.0,MediaQuery.textScalerOf(context).scale(14)+32);
+          final compact=(height<180||MediaQuery.textScalerOf(context).scale(14)>20)&&
+            (box.maxWidth-gap)/2>=labelWidth+40;
+          return Center(child:SizedBox(height:height*rows+gap*(rows-1),
+            child:GridView.builder(primary:false,padding:EdgeInsets.zero,
+              physics:const NeverScrollableScrollPhysics(),itemCount:n,
+              gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,
+                crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
+              itemBuilder:(_,i){
+                final selected=i==current;
+                final label=ChoiceChip(label:Text(String.fromCharCode(65+i)),
+                  selected:selected,showCheckmark:!compact,
+                  side:compact?BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1):null,
+                  onSelected:(_)=>setState(()=>current=i));
+                // Compact labels sit beside rather than over the image,
+                // preserving the complete proof at accessible text sizes.
+                if(compact)return Row(children:[
+                  SizedBox(width:labelWidth,child:Center(child:label)),Expanded(child:photo(i))
+                ]);
+                return Stack(fit:StackFit.expand,children:[
+                  photo(i),PositionedDirectional(start:4,top:4,child:label)
+                ]);
+              })));
+        }));
+    final sliderControls=Row(children:[
+      TextButton(onPressed:()=>setState(()=>current=0),child:const Text('A')),
+      Expanded(child:Slider(value:split,onChanged:(v)=>setState(()=>split=v))),
+      TextButton(onPressed:()=>setState(()=>current=1),child:const Text('B'))]);
+    final differences=ListView(padding:const EdgeInsets.symmetric(horizontal:16),children:[
+      for(final key in keys)Text('${tr(key)}  '+[for(int i=0;i<n;i++)'${String.fromCharCode(65+i)}  ${recipes[i][key]??"—"}'].join('   ·   ')),
+      if(keys.isEmpty)Text(tr('No recorded differences'))
+    ]);
+    final actions=Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:4,children:[
+      if(widget.rows[current]['edit']!=null)TextButton(onPressed:()=>choose('Save as Profile'),child:Text(tr('Save as Profile'))),
+      FilledButton(onPressed:()=>choose('Send'),child:Text('${tr("Send")} ${String.fromCharCode(65+current)}'))]);
     return Scaffold(appBar:AppBar(title:Text(tr('Compare')),actions:[
       if(n==2)IconButton(icon:Icon(slider?Icons.grid_view:Icons.compare),tooltip:tr('Compare'),
         onPressed:()=>setState((){slider=!slider;transform.value=Matrix4.identity();})),
       IconButton(icon:const Icon(Icons.zoom_out_map),onPressed:()=>transform.value=Matrix4.identity())
-    ]),body:SafeArea(child:Column(children:[
-      Expanded(flex:3,child:slider?LayoutBuilder(builder:(_,box)=>Stack(fit:StackFit.expand,children:[
-        photo(0),ClipRect(clipper:_SplitClip(split),child:photo(1)),
-        Positioned(left:box.maxWidth*split,top:0,bottom:0,child:const VerticalDivider(width:1,color:Colors.white))
-      ])):GridView.count(crossAxisCount:2,childAspectRatio:.75,children:[
-        for(int i=0;i<n;i++)Stack(fit:StackFit.expand,children:[
-          photo(i),Positioned(left:4,top:4,child:ChoiceChip(label:Text(String.fromCharCode(65+i)),
-            selected:i==current,onSelected:(_)=>setState(()=>current=i)))])
-      ])),
-      if(slider)Row(children:[
-        TextButton(onPressed:()=>setState(()=>current=0),child:const Text('A')),
-        Expanded(child:Slider(value:split,onChanged:(v)=>setState(()=>split=v))),
-        TextButton(onPressed:()=>setState(()=>current=1),child:const Text('B'))]),
-      Expanded(child:ListView(padding:const EdgeInsets.symmetric(horizontal:16),children:[
-        for(final key in keys)Text('${tr(key)}  '+[for(int i=0;i<n;i++)'${String.fromCharCode(65+i)}  ${recipes[i][key]??"—"}'].join('   ·   ')),
-        if(keys.isEmpty)Text(tr('No recorded differences'))
-      ])),
-      Wrap(alignment:WrapAlignment.center,children:[
-        if(widget.rows[current]['edit']!=null)TextButton(onPressed:()=>choose('Save as Profile'),child:Text(tr('Save as Profile'))),
-        FilledButton(onPressed:()=>choose('Send'),child:Text('${tr("Send")} ${String.fromCharCode(65+current)}'))])
-    ])));
+    ]),body:SafeArea(child:LayoutBuilder(builder:(_,space){
+      final wide=space.maxWidth>=520&&space.maxWidth>space.maxHeight*1.5;
+      if(wide)return Row(children:[
+        Expanded(child:Column(children:[Expanded(child:artwork),if(slider)sliderControls])),
+        VerticalDivider(width:1,color:_hairline),
+        SizedBox(width:math.min(340.0,space.maxWidth*.42),child:Column(children:[
+          Expanded(child:differences),actions,
+        ]))
+      ]);
+      return Column(children:[
+        Expanded(flex:3,child:artwork),
+        if(slider)sliderControls,
+        Expanded(child:differences),
+        actions,
+      ]);
+    })));
   }
 }
 class _SplitClip extends CustomClipper<Rect>{
