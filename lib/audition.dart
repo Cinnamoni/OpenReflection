@@ -48,18 +48,25 @@ class _AuditionState extends State<_Audition>{
     });
   }
   Future<void> catalogue()async{
-    if(openingCatalogue)return;
+    bool canPresent(){
+      final life=WidgetsBinding.instance.lifecycleState;
+      return mounted&&(life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached)&&
+        ModalRoute.isCurrentOf(context)==true;
+    }
+    if(openingCatalogue||!canPresent())return;
     setState(()=>openingCatalogue=true);
     try{
       try{await bridge.invokeMethod<void>('closeOptions');}
       catch(_){
-        if(mounted&&ModalRoute.isCurrentOf(context)==true)
-          notice(context,tr('Could not open catalogue. Try again.'));
+        if(canPresent())notice(context,tr('Could not open catalogue. Try again.'));
         return;
       }
-      if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
+      // Native cleanup can finish after Android loses foreground focus.
+      // Keep the current audition and let a fresh tap reopen the catalogue.
+      if(!canPresent())return;
       ModalRoute<dynamic>? route;
       final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,
+        sheetAnimationStyle:browser.conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
         useSafeArea:true,showDragHandle:true,builder:(ctx){route=ModalRoute.of(ctx);return _OptionBrowser(
           browser.category,browser.names,selected,browser.settings,
           shelf:browser.shelf,pro:browser.pro,shared:browser.shared,recommendation:browser.recommendation,conserveMotion:browser.conserveMotion,derivativeBase:browser.derivativeBase);});
