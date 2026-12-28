@@ -9,12 +9,13 @@ import 'support/image_fixture.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  for(final fail in [false,true])testWidgets(
-      'Delayed Saved looks ${fail?"failure":"result"} cannot interrupt another tool',(tester)async{
+  for(final background in [false,true])for(final fail in [false,true])testWidgets(
+      'Delayed Saved looks ${fail?"failure":"result"} cannot interrupt another tool or backgrounded editor (background=$background)',(tester)async{
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final png=onePixelPng();
     final pending=Completer<Map<String,dynamic>>();
     final settings={'presets':jsonEncode({'Warm proof':{'Brightness':13}}),
@@ -40,6 +41,7 @@ void main(){
       return null;
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    addTearDown(()=>tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
     app.main();await tester.pumpAndSettle();
     Future<void> tap(Finder finder)async{
       await tester.ensureVisible(finder.last);await tester.pumpAndSettle();
@@ -65,16 +67,26 @@ void main(){
     await openLooks();
     expect(requests,1);
     expect(find.text('Warm proof'),findsNothing);
-    await tap(find.byTooltip('Tools'));
-    expect(find.text('History'),findsOneWidget);
+    if(background){
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);await tester.pump();
+    }else{
+      await tap(find.byTooltip('Tools'));
+      expect(find.text('History'),findsOneWidget);
+    }
     if(fail){pending.completeError(StateError('Settings unavailable'));}
     else{pending.complete(settings);}
     await tester.pumpAndSettle();
     expect(find.text('Warm proof'),findsNothing);
     expect(find.textContaining('Settings unavailable'),findsNothing);
-    expect(find.text('History'),findsOneWidget);
     expect(last,before);
-    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    if(background){
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pumpAndSettle();
+      expect(find.text('Warm proof'),findsNothing);
+      expect(find.textContaining('Settings unavailable'),findsNothing);
+    }else{
+      expect(find.text('History'),findsOneWidget);
+      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    }
     await openLooks();
     await tap(find.text('Warm proof'));
     expect(last['Brightness'],13);
