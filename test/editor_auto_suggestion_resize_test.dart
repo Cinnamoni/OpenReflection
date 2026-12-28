@@ -8,16 +8,16 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  for(final reduced in [false,true]){
+  for(final (reduced,power) in [(false,false),(true,false),(false,true)]){
     for(final moving in [false,true]){
-    testWidgets('Auto suggestions retain inspected artwork when resizing (reduced=$reduced,moving=$moving)',(tester)async{
+    testWidgets('Auto suggestions retain inspected artwork when resizing (reduced=$reduced,power=$power,moving=$moving)',(tester)async{
       tester.view.physicalSize=const Size(390,844);tester.view.devicePixelRatio=1;
       tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
       final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAF0lEQVR4nGMMKF/MwMDAwMDAxAAD2FgANjEBci055h0AAAAASUVORK5CYII=');
       final original=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAF0lEQVR4nGN8HyDEwMDAwMDAxAAD2FgAM6sBWS/iMJoAAAAASUVORK5CYII=');
-      int smartCalls=0,scoreCalls=0,renders=0;
+      int smartCalls=0,scoreCalls=0,renders=0,previews=0;
       Map last={};
       final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -30,12 +30,12 @@ void main(){
               'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients','Silk'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
             'autoIdentity':'palette-a','derivativeBaseIdentity':'base-a','projectTags':'{}','languageCode':'en'};
-          case 'settings':return {'presets':'{}','hardware':'skipper','learnAuto':false};
+          case 'settings':return {'presets':'{}','hardware':'skipper','learnAuto':false,if(power)'renderBudget':'Power saving'};
           case 'projects':case 'list':return [];
           case 'pick':return true;
           case 'source':return [77,800,1000,1];
           case 'snapshot':return png;
-          case 'optionPreview':return call.arguments['originalCrop']==true?original:png;
+          case 'optionPreview':previews++;return call.arguments['originalCrop']==true?original:png;
           case 'inkProof':
             if(call.arguments['proofSlot']!=null)return {'texture':call.arguments['proofSlot']=='a'?91:92};
             return png;
@@ -113,8 +113,38 @@ void main(){
       expect(zoom(),closeTo(scale,.001));expect(region().dx,closeTo(inspected.dx,.01));
       await finger.up();await tester.pumpAndSettle();
       expect(region().dx,closeTo(inspected.dx,.01));
-      await tap(find.byTooltip('Reset zoom'));
+      await tester.ensureVisible(viewer);await tester.pumpAndSettle();
+      expect(viewer.hitTestable(),findsOneWidget);
+      if(moving){
+        // Start a new fling immediately before resetting, so the reset owns
+        // the viewport rather than competing with old gesture inertia.
+        await tester.fling(viewer,const Offset(25,0),600);
+        await tester.pump(const Duration(milliseconds:16));
+      }
+      final beforeReset=zoom(),previewCount=previews;
+      final reset=find.byTooltip('Reset zoom');
+      expect(reset.hitTestable(),findsOneWidget);
+      await tester.tap(reset);await tester.pump();await tester.pump();
+      await tester.pump(const Duration(milliseconds:50));
+      final mid=zoom();
+      print('AUTO RESET from=$beforeReset at50ms=$mid reduced=$reduced power=$power');
+      expect(tester.state(image),same(photoState));
+      if(reduced||power){expect(mid,closeTo(1,.001));}
+      else{
+        expect(mid,inExclusiveRange(1,beforeReset));
+        final point=viewport().center-const Offset(20,0);
+        final finger=await tester.startGesture(point);
+        await finger.moveBy(const Offset(25,0));await tester.pump();
+        final takeover=pixels();
+        await tester.pump(const Duration(milliseconds:250));
+        expect(pixels(),takeover,reason:'A new gesture cancels the reset animation immediately');
+        await finger.up();await tester.pumpAndSettle();
+        await tap(reset);
+      }
+      await tester.pumpAndSettle();
       expect(zoom(),closeTo(1,.001));
+      expect(tester.state(image),same(photoState),reason:'Reset must retain the already decoded artwork');
+      expect(previews,previewCount,reason:'Reset never requests another proof');
       // The layout key still supports source-relative inspection targets.
       await tap(find.text('Previous edit ▾'));await tap(find.text('Original'));
       await tap(find.byTooltip('Inspect changes'));

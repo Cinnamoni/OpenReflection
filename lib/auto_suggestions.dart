@@ -126,12 +126,45 @@ class _Suggestions extends StatefulWidget{
   @override State<_Suggestions> createState()=>_SuggestionsState();
 }
 
-class _SuggestionsState extends State<_Suggestions>{
+class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderStateMixin{
   _StudioState get studio=>widget.studio;
   late _AutoResults batch;
   late int index;
   late List<Future<Uint8List?>> tiles;
   final transform=TransformationController();
+  int gestureEpoch=0,resetTicket=0;
+  Matrix4Tween? resetTween;
+  late final AnimationController resetMotion=AnimationController(vsync:this)..addListener((){
+    final value=resetMotion.value;
+    transform.value=value>=1?Matrix4.identity():resetTween!.transform(_Motion.settle.transform(value));
+    if(value>=1&&mounted)setState((){});
+  });
+  void stopReset(){
+    resetTicket++;
+    if(resetMotion.isAnimating)resetMotion.stop();
+  }
+  void resetZoom(){
+    stopReset();
+    final duration=studio.economy?Duration.zero:_motion(context,_Motion.normal);
+    final start=Matrix4.copy(transform.value),ticket=resetTicket;
+    // Replace only the gesture surface, not the decoded artwork. This
+    // removes old InteractiveViewer inertia before we drive the transform.
+    setState((){
+      gestureEpoch++;
+      if(duration==Duration.zero||start.isIdentity())transform.value=Matrix4.identity();
+    });
+    if(duration==Duration.zero||start.isIdentity())return;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||ticket!=resetTicket)return;
+      if(studio.economy||!_motionEnabled(context)){
+        setState(()=>transform.value=Matrix4.identity());
+        return;
+      }
+      resetTween=Matrix4Tween(begin:start,end:Matrix4.identity());
+      resetMotion.duration=duration;
+      resetMotion.forward(from:0);
+    });
+  }
   final frame=GlobalKey();
   Size? previewSize;
   // Keep the resolved proof and decoded image when the gesture surface
@@ -150,9 +183,16 @@ class _SuggestionsState extends State<_Suggestions>{
       'previewPriority':'tile',if(original)'originalCrop':true}).catchError((_)=>null);
 
   @override void initState(){super.initState();load(widget.initial);}
-  @override void dispose(){transform.dispose();roll.dispose();super.dispose();}
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    if(resetMotion.isAnimating&&(studio.economy||!_motionEnabled(context))){
+      stopReset();transform.value=Matrix4.identity();
+    }
+  }
+  @override void dispose(){resetMotion.dispose();transform.dispose();roll.dispose();super.dispose();}
 
   void load(_AutoResults next){
+    stopReset();
     batch=next;index=batch.selected;
     revision++;refs.clear();duplicates.clear();regions=[];
     tiles=batch.choices.map((row)=>preview(row)).toList();
@@ -191,6 +231,7 @@ class _SuggestionsState extends State<_Suggestions>{
     final previous=previewSize;
     previewSize=size;
     if(previous==null||previous==size||previous.isEmpty||size.isEmpty)return;
+    stopReset();
     final scale=transform.value.getMaxScaleOnAxis();
     if(scale<=1){transform.value=Matrix4.identity();return;}
     // The portrait proof fills this viewport. Rebase its normalized
@@ -205,6 +246,7 @@ class _SuggestionsState extends State<_Suggestions>{
   }
 
   void focusRegion(Offset p){
+    stopReset();
     final size=frame.currentContext!.size!;
     transform.value=Matrix4.diagonal3Values(3,3,1)
       ..setTranslationRaw((.5-3*p.dx).clamp(-2,0)*size.width,
@@ -231,6 +273,7 @@ class _SuggestionsState extends State<_Suggestions>{
     else unawaited(roll.animateTo(target,duration:duration,curve:_Motion.settle));
   }
   void pick(int i){
+    stopReset();
     setState((){index=i;regions=[];revision++;});
     reveal(animate:true);
   }
@@ -384,6 +427,7 @@ class _SuggestionsState extends State<_Suggestions>{
 
   Future<void> comparePair()async{
     if(working||comparing)return;
+    stopReset();
     setState(()=>comparing=true);
     int? selected;
     try{
@@ -421,10 +465,10 @@ class _SuggestionsState extends State<_Suggestions>{
             final size=box.biggest;
             resizePreview(size);
             // Cancel the old viewport's gesture inertia when its size changes.
-            return InteractiveViewer(key:ValueKey(size),transformationController:transform,
+            return Listener(onPointerDown:(_)=>stopReset(),child:InteractiveViewer(key:ValueKey((size,gestureEpoch)),transformationController:transform,
               maxScale:8,panEnabled:transform.value.getMaxScaleOnAxis()>1.01,
               onInteractionEnd:(d){swipe(d.velocity.pixelsPerSecond.dx);setState((){});},
-              child:imageFor(holding?before():tiles[index],key:previewImageKey));
+              child:imageFor(holding?before():tiles[index],key:previewImageKey)));
           }))),
         Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
           PopupMenuButton<String>(initialValue:reference,onSelected:(v)=>setState((){
@@ -435,7 +479,7 @@ class _SuggestionsState extends State<_Suggestions>{
           Listener(onPointerDown:(_)=>setState(()=>holding=true),onPointerUp:(_)=>setState(()=>holding=false),
             onPointerCancel:(_)=>setState(()=>holding=false),child:Chip(label:Text(tr('Hold to compare')))),
           IconButton(tooltip:tr('Inspect changes'),onPressed:inspect,icon:const Icon(Icons.center_focus_strong)),
-          IconButton(tooltip:tr('Reset zoom'),onPressed:()=>setState(()=>transform.value=Matrix4.identity()),
+          IconButton(tooltip:tr('Reset zoom'),onPressed:resetZoom,
             icon:const Icon(Icons.fit_screen)),
           for(int i=0;i<regions.length;i++)TextButton(onPressed:()=>setState(()=>focusRegion(regions[i])),child:Text('#${i+1}')),
         ]),
