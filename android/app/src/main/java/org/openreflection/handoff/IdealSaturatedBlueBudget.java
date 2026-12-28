@@ -25,9 +25,12 @@ final class IdealSaturatedBlueBudget {
   }}return a;
  }
  static boolean noNewArtifacts(int[]p,byte[]base,byte[]a){
-  int[]b=IdealMixedInkProof.artifacts(p,base),z=IdealMixedInkProof.artifacts(p,a);
+  return noNewArtifacts(p.length,IdealMixedInkProof.artifacts(p,base),IdealMixedInkProof.artifacts(p,a));
+ }
+ static boolean noNewArtifacts(IdealProofContext proof){return noNewArtifacts(proof.source.length,proof.beforeMixed(),proof.afterMixed());}
+ private static boolean noNewArtifacts(int n,int[]b,int[]z){
   for(int j=0;j<b.length;j++){
-   float allowance=j==2?0:Math.max(3,100*p.length/1920000f)+.03f*b[j];
+   float allowance=j==2?0:Math.max(3,100*n/1920000f)+.03f*b[j];
    if(z[j]>b[j]+allowance)return false;
   }return true;
  }

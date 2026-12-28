@@ -64,8 +64,10 @@ final class IdealCoolWatercolorCoverage{
  }float[]tmp=row;row=next;next=tmp;Arrays.fill(next,0);}
  for(int i=0;i<p.length;i++)p[i]=Photo.palette[Vision.ink(raw,i)];return raw;}
  static boolean improved(int[]source,byte[]base,byte[]candidate){
-  if(Arrays.equals(base,candidate)||!IdealSaturatedBlueBudget.noNewArtifacts(source,base,candidate))return false;
-  if(IdealNightFloor.rejection(source,base,candidate)!=null||IdealPastelHueProof.rejection(source,base,candidate)!=null||IdealMixedInkProof.rejection(source,base,candidate)!=null)return false;
+  if(Arrays.equals(base,candidate))return false;
+  IdealProofContext proof=new IdealProofContext(source,base,candidate);
+  if(!IdealSaturatedBlueBudget.noNewArtifacts(proof))return false;
+  if(IdealNightFloor.rejection(source,base,candidate)!=null||IdealPastelHueProof.rejection(proof)!=null||IdealMixedInkProof.rejection(proof)!=null)return false;
   int w=FrameTools.width(source),h=source.length/w,b=IdealLuminousGlass.glints(source,base,w,h),a=IdealLuminousGlass.glints(source,candidate,w,h);
   return b-a<=Math.max(10,100*source.length/1920000f)+.015f*b;
  }

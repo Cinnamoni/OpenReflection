@@ -68,9 +68,11 @@ final class IdealMixedInkProof {
   return a;
  }
  static String rejection(int[]p,byte[]base,byte[]a){return rejection(p,base,a,false);}
- static String rejection(int[]p,byte[]base,byte[]a,boolean luminousRose){
+ static String rejection(int[]p,byte[]base,byte[]a,boolean luminousRose){return rejection(p,base,a,luminousRose,null);}
+ static String rejection(IdealProofContext proof){return rejection(proof.source,proof.baseline,proof.candidate,false,proof);}
+ private static String rejection(int[]p,byte[]base,byte[]a,boolean luminousRose,IdealProofContext proof){
   int w=FrameTools.width(p),h=p.length/w;
-  int[]before=artifacts(p,base),after=artifacts(p,a);
+  int[]before=proof==null?artifacts(p,base):proof.beforeMixed(),after=proof==null?artifacts(p,a):proof.afterMixed();
   float unit=p.length/1920000f;
   // Require the alternative to actually remove incompatible pigments.
   // Deep shadow whites must not increase, and none of the individual
@@ -83,8 +85,11 @@ final class IdealMixedInkProof {
    if(j==9)allowance=Math.max(8,150*unit)+.035f*before[j];
    if(after[j]>before[j]+allowance)return "spots "+j+" "+before[j]+"/"+after[j];
   }
-  ProofScore.Prepared pp=new ProofScore.Prepared(p,w,0,0,w,h);int[]display=new int[p.length];
-  double[]x=ProofScore.autoMetrics(pp,base,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display),y=ProofScore.autoMetrics(pp,a,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display);
+  double[]x,y;
+  if(proof==null){
+   ProofScore.Prepared pp=new ProofScore.Prepared(p,w,0,0,w,h);int[]display=new int[p.length];
+   x=ProofScore.autoMetrics(pp,base,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display);y=ProofScore.autoMetrics(pp,a,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display);
+  }else{double[][]v=proof.scores();x=v[0];y=v[1];}
   if(y[0]-x[0]<.13||100*(y[1]-x[1])<.12)return "score "+(y[0]-x[0])+"/"+(100*(y[1]-x[1]));
   double[][]b=material(p,base),z=material(p,a);double hueGain=0,hueSupport=0;
   for(int j=0;j<14;j++){

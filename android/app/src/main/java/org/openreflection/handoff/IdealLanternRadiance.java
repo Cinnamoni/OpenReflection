@@ -58,8 +58,10 @@ final class IdealLanternRadiance {
  }
 
  static boolean improved(int[]source,byte[]baseline,byte[]candidate){
-  if(Arrays.equals(baseline,candidate)||!IdealSaturatedBlueBudget.noNewArtifacts(source,baseline,candidate))return false;
-  if(IdealNightFloor.rejection(source,baseline,candidate)!=null||IdealPastelHueProof.rejection(source,baseline,candidate)!=null||IdealMixedInkProof.rejection(source,baseline,candidate)!=null)return false;
+  if(Arrays.equals(baseline,candidate))return false;
+  IdealProofContext proof=new IdealProofContext(source,baseline,candidate);
+  if(!IdealSaturatedBlueBudget.noNewArtifacts(proof))return false;
+  if(IdealNightFloor.rejection(source,baseline,candidate)!=null||IdealPastelHueProof.rejection(proof)!=null||IdealMixedInkProof.rejection(proof)!=null)return false;
   int w=FrameTools.width(source),h=source.length/w,b=IdealLuminousGlass.glints(source,baseline,w,h),a=IdealLuminousGlass.glints(source,candidate,w,h);
   return b-a<=Math.max(10,100*source.length/1920000f)+.015f*b;
  }

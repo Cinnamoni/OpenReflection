@@ -65,11 +65,12 @@ final class IdealGreenWashCoverage {
   return repair(source,trial,6,0,.35f,.5f,1);
  }
  static boolean improved(int[]source,byte[]baseline,byte[]candidate){
-  return !Arrays.equals(baseline,candidate)
-    &&IdealSaturatedBlueBudget.noNewArtifacts(source,baseline,candidate)
+  if(Arrays.equals(baseline,candidate))return false;
+  IdealProofContext proof=new IdealProofContext(source,baseline,candidate);
+  return IdealSaturatedBlueBudget.noNewArtifacts(proof)
     &&IdealNightFloor.rejection(source,baseline,candidate)==null
-    &&IdealPastelHueProof.rejection(source,baseline,candidate)==null
-    &&IdealMixedInkProof.rejection(source,baseline,candidate)==null;
+    &&IdealPastelHueProof.rejection(proof)==null
+    &&IdealMixedInkProof.rejection(proof)==null;
  }
  static byte[] select(int[]pixels,IdealYellowFeedback.Pass parent){
   int[]source=pixels.clone();byte[]baseline=parent.render(pixels);

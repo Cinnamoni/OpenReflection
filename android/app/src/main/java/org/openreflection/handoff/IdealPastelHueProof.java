@@ -66,15 +66,20 @@ final class IdealPastelHueProof {
   }
   return a;
  }
- static String rejection(int[]p,byte[]base,byte[]a){
+ static String rejection(int[]p,byte[]base,byte[]a){return rejection(p,base,a,null);}
+ static String rejection(IdealProofContext proof){return rejection(proof.source,proof.baseline,proof.candidate,proof);}
+ private static String rejection(int[]p,byte[]base,byte[]a,IdealProofContext proof){
   int w=FrameTools.width(p),h=p.length/w;
   int[]before=artifacts(p,base),after=artifacts(p,a);
   float unit=p.length/1920000f;
   // Do not sacrifice a small dark detail or put visibly dark/coloured
   // flecks into bright paper to improve the global average.
   for(int j=0;j<before.length;j++)if(after[j]>before[j]+Math.max(3,150*unit)+.05f*before[j])return "spots "+j;
-  ProofScore.Prepared pp=new ProofScore.Prepared(p,w,0,0,w,h);int[]display=new int[p.length];
-  double[]x=ProofScore.autoMetrics(pp,base,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display),y=ProofScore.autoMetrics(pp,a,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display);
+  double[]x,y;
+  if(proof==null){
+   ProofScore.Prepared pp=new ProofScore.Prepared(p,w,0,0,w,h);int[]display=new int[p.length];
+   x=ProofScore.autoMetrics(pp,base,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display);y=ProofScore.autoMetrics(pp,a,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display);
+  }else{double[][]v=proof.scores();x=v[0];y=v[1];}
   if(y[0]-x[0]<.10||100*(y[1]-x[1])<.15)return "score "+(y[0]-x[0])+"/"+(100*(y[1]-x[1]));
   double[][]b=material(p,base),z=material(p,a);double hueGain=0,hueSupport=0;
   for(int j=0;j<10;j++){

@@ -15,9 +15,11 @@ final class IdealCoolRainCoverage {
     &&100L*s.skin<=15*n&&100L*s.green<=6*n&&100L*s.gold<=6*n&&100L*s.red<=6*n&&100L*s.muted>=12*n;
  }
  static boolean improved(int[]source,byte[]base,byte[]candidate){
-  if(Arrays.equals(base,candidate)||!IdealSaturatedBlueBudget.noNewArtifacts(source,base,candidate))return false;
-  if(IdealMixedInkProof.rejection(source,base,candidate)!=null||IdealNightFloor.rejection(source,base,candidate)!=null
-    ||IdealPastelHueProof.rejection(source,base,candidate)!=null)return false;
+  if(Arrays.equals(base,candidate))return false;
+  IdealProofContext proof=new IdealProofContext(source,base,candidate);
+  if(!IdealSaturatedBlueBudget.noNewArtifacts(proof))return false;
+  if(IdealMixedInkProof.rejection(proof)!=null||IdealNightFloor.rejection(source,base,candidate)!=null
+    ||IdealPastelHueProof.rejection(proof)!=null)return false;
   int w=FrameTools.width(source),h=source.length/w;
   int before=IdealLuminousGlass.glints(source,base,w,h),after=IdealLuminousGlass.glints(source,candidate,w,h);
   return before-after<=Math.max(10,100*source.length/1920000f)+.015f*before;
