@@ -81,6 +81,13 @@ void main(){
     await tap(sheet);
     expect(sheets,2);
     expect(find.byKey(const ValueKey('transfer-primary')),findsOneWidget);
+    expect(find.widgetWithText(AppBar,'A · B / C · D'),findsOneWidget);
+    expect(find.text('Final render ready'),findsOneWidget);
+    expect(find.text('Final frame preview'),findsOneWidget);
+    expect(find.ancestor(of:find.text('Send to Skipper'),matching:find.byWidgetPredicate((w)=>w is FilledButton)),findsOneWidget);
+    expect(find.byTooltip('Share image'),findsOneWidget);
+    expect(find.byKey(const ValueKey('sheet-crop-chrome')),findsNothing);
+    expect(find.widgetWithText(FilledButton,'Build sheet'),findsNothing);
     await tester.pageBack();await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar,'Lab'),findsOneWidget);
     expect(tester.widget<TextButton>(sheet).onPressed,isNotNull);
