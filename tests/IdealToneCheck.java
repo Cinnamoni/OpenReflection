@@ -2332,11 +2332,18 @@ final class IdealToneCheck {
         assert Vision.ink(tuned,0)==0&&Vision.ink(tuned,1)==1;
         for(int i=0;i<src.length;i++)
             if(Quality.luma(src[i])<64)assert Vision.ink(tuned,i)!=1;
-        // Explicit Official/other modes and brightness override retain the
-        // calibrated table's exact existing full-strength rendering.
-        for(int mode:new int[]{Look.OFFICIAL,Look.ORDERED,ExperimentalDither.FIRST}){
+        // Official keeps the calibrated baseline. Manual finishes must
+        // honour their own method, even on a scene that qualifies for Ideal.
+        q=look(slot,Look.OFFICIAL);q.configureNeonScene(src,0,0,w,h,bank);
+        assert Arrays.equals(plain,q.renderColor(src.clone(),bank,Studio.PAPER));
+        byte[] previous=plain;
+        for(int mode:new int[]{Look.ORDERED,ExperimentalDither.FIRST}){
             q=look(slot,mode);q.configureNeonScene(src,0,0,w,h,bank);
-            assert Arrays.equals(plain,q.renderColor(src.clone(),bank,Studio.PAPER));
+            byte[] manual=q.renderColor(src.clone(),bank,Studio.PAPER);
+            assert !Arrays.equals(plain,manual)&&!Arrays.equals(tuned,manual);
+            assert !Arrays.equals(previous,manual);
+            assert Arrays.equals(manual,q.renderColor(src.clone(),bank,Studio.PAPER));
+            previous=manual;
         }
         q=look(slot,SkipperHybrid.BALANCED);q.tableBrightness=5;
         q.configureNeonScene(src,0,0,w,h,bank);
