@@ -6,7 +6,8 @@ part of 'main.dart';
 class ColourComparison extends StatefulWidget {
   final List<String> names;
   final Map<String,num> settings;
-  const ColourComparison({super.key,required this.names,required this.settings});
+  final bool conserveMotion;
+  const ColourComparison({super.key,required this.names,required this.settings,this.conserveMotion=false});
   @override State<ColourComparison> createState()=>_ColourComparisonState();
 }
 class _ColourComparisonState extends State<ColourComparison>{
@@ -56,7 +57,7 @@ class _ColourComparisonState extends State<ColourComparison>{
       final loading=snapshot.connectionState!=ConnectionState.done;
       if(frames!=null&&frames.every((f)=>f!=null)){
         return _ProofPair.frames(frames[0]!,frames[1]!,catalogDisplayName('Color',widget.names[first]),catalogDisplayName('Color',widget.names[second]),
-          allowSwap:false,showLabels:false,selectionEnabled:!loading,header:header(loading),viewport:viewport,
+          allowSwap:false,showLabels:false,selectionEnabled:!loading,header:header(loading),viewport:viewport,conserveMotion:widget.conserveMotion,
           onSelect:(i){
             // The prior proof stays visible while a replacement loads,
             // but neither its stale action nor an unfinished pair may commit.
