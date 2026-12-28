@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart' show SpringDescription;
 import 'package:flutter/foundation.dart' show listEquals,mapEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart' show Ticker, TickerProvider, SchedulerBinding;
