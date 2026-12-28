@@ -68,7 +68,10 @@ void main(){
         await tester.scrollUntilVisible(tile,150,scrollable:find.byType(Scrollable).last);
       }
       expect(tile.hitTestable(),findsOneWidget);
-      await tester.tap(tile);await tester.pump();await tester.pump(const Duration(milliseconds:450));
+      await tester.tap(tile);await tester.pump();
+      // Deliver the same 450ms budget across the exiting menu and
+      // entering Lab page rather than advancing only the first animation.
+      for(int frame=0;frame<9;frame++)await tester.pump(const Duration(milliseconds:50));
       expect(lab,findsOneWidget);
     }
     expectAutoFocused(tester);
