@@ -296,6 +296,40 @@ class _WorkspaceState extends State<Workspace>{
       await load();
     }):null);
 
+  Map get workspaceList=>jsonDecode(settings['workspaces']??'{}');
+  Map get notes=>jsonDecode(settings['profileNotes']??'{}');
+  void manageProfile(String name,String action)=>task(()async{
+    final profiles=Map.of(presets),meta=notes;
+    String? opening;
+    if(action=='Rename'||action=='Duplicate'){
+      final next=await _nameDialog(context,tr(action),initial:name);
+      if(next==null||next.trim().isEmpty||next==name)return;
+      if(profiles.containsKey(next))throw StateError(tr('Choose a different name'));
+      profiles[next]=profiles[name];
+      if(meta.containsKey(name))meta[next]=meta[name];
+      if(action=='Rename'){
+        profiles.remove(name);meta.remove(name);
+        if(settings['defaultProfile']=='look:$name')opening='look:$next';
+      }
+    }else if(action=='Description'){
+      final detail=await _nameDialog(context,tr(action),initial:meta[name]??'');
+      if(detail==null)return;
+      meta[name]=detail;
+    }else if(action=='Default profile'){opening='look:$name';}
+    else if(action=='Move to top'){
+      final rest=Map.of(profiles)..remove(name);
+      profiles..clear()..[name]=presets[name]..addAll(rest);
+    }else if(action=='Update from current edit'){
+      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(name),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(action)))]));
+      if(ok!=true)return;
+      profiles[name]=Map.of(widget.edit!)..removeWhere((k,_)=>_framing.contains(k)||k.startsWith('@'));
+    }
+    if(await bridge.invokeMethod<bool>('profileManager',{'profiles':jsonEncode(profiles),
+      'notes':jsonEncode(meta),if(opening!=null)'default':opening})!=true)throw StateError(tr('Could not save profile'));
+    await load();
+  });
   void storePreset()=>task(()async{
     if(await saveLook(context,presets,widget.edit!) && mounted)await load();
   });
@@ -435,6 +469,25 @@ class _WorkspaceState extends State<Workspace>{
         return [
           section('Frame',[
             row(Icons.devices_outlined,'Frame hardware',chooseHardware,detail:tr(_frames[settings['hardware']]??'Choose your frame')),
+          ]),
+          section('Frame workspaces',[
+            row(Icons.add,'Save current workspace',()=>task(()async{
+              final name=await _nameDialog(context,tr('Workspace name'));
+              if(name==null||name.isEmpty)return;
+              if(await bridge.invokeMethod<bool>('saveWorkspace',name)!=true)throw StateError(tr('Could not save preferences'));
+              await load();
+            }),detail:'Frame, calibration, default profile and transfer settings'),
+            for(final name in workspaceList.keys)ListTile(leading:const Icon(Icons.devices),
+              title:Text(name),subtitle:Text(tr(_frames[workspaceList[name]['model']]??'')),
+              onTap:()=>task(()async{
+                final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(name),
+                  content:Text(tr('Replace active frame settings and calibration with this workspace?')),
+                  actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+                  FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply')))]));
+                if(ok!=true)return;
+                if(await bridge.invokeMethod<bool>('openWorkspace',name)!=true)throw StateError(tr('Could not save preferences'));
+                await load();
+              })),
           ]),
           section('Transfer',[
             if(settings['hardware']=='other')
@@ -596,8 +649,12 @@ class _WorkspaceState extends State<Workspace>{
             if(presets.isEmpty)ListTile(leading:const Icon(Icons.bookmark_border),
               title:Text(tr('No saved looks')),subtitle:Text(tr('Save a look in the editor or import a preset.'))),
             for(final name in presets.keys)
-              ListTile(leading:const Icon(Icons.bookmark_outline),title:Text(name),
-                subtitle:hasEdit?null:Text(tr('Open a photo to apply this look.')),
+              ListTile(leading:PopupMenuButton<String>(tooltip:tr('Profile options'),
+                  icon:Icon(settings['defaultProfile']=='look:$name'?Icons.star:Icons.more_vert),
+                  onSelected:(a)=>manageProfile(name,a),itemBuilder:(_)=>[
+                    for(final a in ['Rename','Duplicate','Description','Move to top','Default profile',if(hasEdit)'Update from current edit'])
+                      PopupMenuItem(value:a,child:Text(tr(a)))]),title:Text(name),
+                subtitle:notes[name]!=null?Text(notes[name]):hasEdit?null:Text(tr('Open a photo to apply this look.')),
                 onTap:hasEdit?()=>Navigator.pop(context,presets[name]):null,
                 trailing:IconButton(tooltip:tr('Delete look'),icon:const Icon(Icons.delete_outline),
                   onPressed:()=>task(()async{
