@@ -202,6 +202,7 @@ public class FlutterHome extends TransferHost {
         Collections.addAll(profiles,PastelGamut.names);
         profiles.add("Skipper Ideal"); // Look.SKIPPER_IDEAL_PROFILE
         profiles.add("Skipper Refined"); // Look.SKIPPER_REFINED_PROFILE
+        profiles.add(AnimePreset.NAME); // appended; existing IDs stay stable
         out.put("full",full);
         colors.add("Off");
         colors.add(""); // retired ID 1
@@ -1536,7 +1537,7 @@ public class FlutterHome extends TransferHost {
         v.oled=m.hasArgument("OLED lift")?val(m,"OLED lift"):0;
         if(m.hasArgument("Shadow cutoff"))v.shadowCutoff=val(m,"Shadow cutoff");
         v.smartStrength=m.hasArgument("Smart strength")&&val(m,"Smart strength")==1;
-        v.selectEditorProfile(val(m,"Profile"),val(m,"Dither"));
+        v.selectEditorProfile(AnimePreset.rendererProfile(val(m,"Profile")),val(m,"Dither"));
         for(int k=0;k<27;k++){
             Number amount=m.argument("mix"+k);
             if(amount!=null&&amount.intValue()!=0){

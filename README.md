@@ -37,7 +37,7 @@ On 3.26 or later, to apply the same look to several photos, tap **Done → ⋮ �
 ## What to try next
 
 - **Choose the look new photos start with.** On 2.62 or later, open **Settings → Editor & rendering → Default profile**. On 3.46 or later, new installs start with the new **Skipper Balanced** (formerly Skipper Refined); the original Balanced is now **Skipper Legacy**. Your saved default and projects keep their existing recipes.
-- **Try a different look.** Open **Looks** to compare presets. For an illustration on a Skipper, try **Profile → Skipper Illustration** (called **Skipper Anime** before 2.63).
+- **Try a different look.** Open **Looks** to compare presets. For anime-style artwork, try **Profile → Anime** for fine-grain spectral diffusion. **Anime Classic** and **Skipper Illustration** remain separate choices; the latter was called **Skipper Anime** before 2.63.
 - **Refine an Auto result (3.31 or later).** In **Auto suggestions**, tap a thumbnail, use **Refine** to explore an adjustment or **Combine** to mix compatible options, then **Apply**. Scores are relative estimates, not physical measurements. On 3.53 or later, turn on **Tools → Auto preferences → Review before applying** to keep the current edit until you tap **Apply** (or choose **Keep current edit**). If **Learn from my choices** is enabled, use **Rate frame result** after the frame refreshes, directly on the success screen from 3.53 or in **Library → Sent** from 3.30.
 - **Try the Gallery filter (2.97 or later).** Start with Skipper Legacy (Skipper Balanced before 3.46), then choose **Pro Edit → Looks → Filter → Gallery** for softer colours and warm ivory highlights. Select **Natural** to remove the tint.
 - **Return to a saved project.** Tap **Home** in the editor, then choose **Continue editing** for the latest one. From 3.53, tap the frame name beside **Create** to choose a frame, or **Last sent** in the Sent shelf to reopen the most recent sent photo. On 3.40 or later, **Manage** beside Recent opens **Library → All projects**: tap any saved project and choose **Edit**. Search by project or album name, even without accents. On older versions, tap a project in **Recent** to reopen it. On 2.68–3.39, **Manage** shows the 24 most recent projects first; **View all** reveals older ones, and search is available from 2.82.
@@ -126,6 +126,8 @@ python3 scripts/generate-skipper.py OpenReflection-Skipper-Pro.bin "$out/standar
 The source camera export is not bundled. See `scripts/skipper-metrics.md` for the original generation's numerical checks and simulator results.
 
 ## Skipper Illustration
+
+Choose **Profile → Anime** for a dedicated illustration recipe using the Skipper Balanced spectral table and Hybrid Diffusion at 100%, with restrained colour/detail adjustments. Existing profiles and saved edits are not changed.
 
 Choose **Profile → Skipper Illustration** for Anime Classic processing with Regional Diffusion at strength 100. It selects the built-in Skipper Legacy colour table, or keeps **Imported LUT** if you already selected a compatible OpenReflection camera LUT. Framing and existing image adjustments are preserved.
 

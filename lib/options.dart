@@ -1,6 +1,7 @@
 part of 'main.dart';
 
 // Filter by name, preserving IDs for shared looks, undo and old projects.
+const _animeOptimized='Anime Optimized';
 const _skipperAnime='Skipper Anime';
 const _skipperBalanced='Skipper Balanced';
 const _skipperStronger='Skipper Stronger Fills';
@@ -23,7 +24,7 @@ const _skipperMethods={
   'Pastel Balance':'Pastel Balance',
   'Pastel Silk':'Pastel Silk',
 };
-const _profiles=['Default','Anime',_skipperAnime,_skipperBalanced,_skipperIdeal,_skipperRefined,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default',_animeOptimized,'Anime',_skipperAnime,_skipperBalanced,_skipperIdeal,_skipperRefined,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','Graphic Art'];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
@@ -43,6 +44,18 @@ const _sceneRecipes={
 };
 
 Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
+  if(name==_animeOptimized){
+    final profile=(catalog['Profile'] as List).indexOf(name);
+    final colour=(catalog['Color'] as List).indexOf('Skipper Refined');
+    final mode=(catalog['Dither'] as List).indexOf('Skipper Balanced');
+    if(profile<1||colour<1||mode<1)return null;
+    return {...base,'Profile':profile,'Color':colour,'Dither':mode,'PC-98':0,
+      'Saturation':105,'Contrast':104,'Brightness':0,'Clarity':6,
+      'Strength':100,'Smart strength':0,'Edge damping':0,'Sharpening':0,
+      'Sharpness':0,'Adaptive sharpening':0,'Ideal softening':0,
+      tableBrightnessKey(colour):0};
+  }
+
   if(name==_skipperAnime||_skipperMethods.containsKey(name)){
     final profile=(catalog['Profile'] as List).indexOf(name);
     final colours=catalog['Color'] as List;

@@ -7,6 +7,7 @@ const _catalogNames={
     'Pastel Balance':'Pastel Balanced',
     'Default':'Classic',
     'Anime':'Anime Classic',
+    _animeOptimized:'Anime',
     'Skipper Anime':'Skipper Illustration',
     'Skipper Balanced':'Skipper Legacy',
     'Skipper Ideal':'Skipper Quality',
@@ -105,6 +106,8 @@ const _formerDitherNames={'Profile default':'Automatic','Adaptive':'Detailed',
   'Adaptive ordered':'Clean','No Dithering':'Solid colours'};
 
 String catalogDisplayName(String category,String name){
+  // User-authored saved-look names are literal, not catalogue labels.
+  if(category=='Looks')return name;
   final label=_catalogNames[category]?[name];
   return tr(label??name);
 }
