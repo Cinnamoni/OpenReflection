@@ -646,8 +646,14 @@ class _HelpUiExample extends StatelessWidget {
           _SettingsActions([_calibrationAction('Photograph chart',Icons.photo_camera_outlined,_noop,primary:true)]),
         ],actions:[icon(Icons.restart_alt,tooltip:'Restart calibration')]);
       case ('wizard',2):
-        return screen(ctx,'Check colours',[photo(ctx,'inks',height:96,width:160),
-          action('View patch confidence'),button('Apply calibration')]);
+        return screen(ctx,'Check colours',[
+          photo(ctx,'chart-measured',height:120,width:90,originalPainter:true),
+          const SizedBox(height:8),
+          Text(tr('All 60 patches measured'),textAlign:TextAlign.center),
+          _calibrationSwatches(const [0xff303030,0xffe0dfd2,0xffd3b447,0xffa94845,0xff4a6582,0xff54704b]),
+          _CalibrationQuality(Int32List.fromList([100,92,89,94]),Int32List.fromList(List.filled(60,90))),
+          button('Apply calibration'),
+        ]);
       case ('lut',0):
         return settings(ctx,'Camera calibration','Calibration status',[
           tile('My Calibration',Icons.check_circle_outline),tile('Use My Calibration on this photo',Icons.photo_outlined)]);
