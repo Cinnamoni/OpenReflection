@@ -48,7 +48,14 @@ extension _Sharing on _WorkspaceState{
       SafeArea(child:ListView(shrinkWrap:true,children:[for(final key in presets.keys)
         ListTile(title:Text(key),onTap:()=>Navigator.pop(ctx,key))])));
     if(name==null)return;
-    final settings=portableLook(presets[name],widget.catalog);
+    // Export the effective creative finishes of an older local look.
+    // Keep the stored recipe untouched and incoming .orlook validation strict.
+    final local=Map.of(presets[name] as Map);
+    for(final key in ['Texture','Filter']){
+      final value=local[key];
+      if(value is num)local[key]=_creativeFinishId(value,widget.catalog[key] as List?);
+    }
+    final settings=portableLook(local,widget.catalog);
     await bridge.invokeMethod('exportLook',jsonEncode({'format':'orlook-1','name':name,'settings':settings}));
   }
 }
