@@ -517,13 +517,39 @@ class _HelpUiExample extends StatelessWidget {
           Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
         ],actions:[icon(Icons.zoom_out_map,tooltip:'Reset zoom'),icon(Icons.grid_on,tooltip:'Test sheet')]);
       case ('lab',1):
-        return screen(ctx,'Test sheet',[
-          Text(tr('Drag to compare the same crop across six rendering settings.'),textAlign:TextAlign.center),
-          const SizedBox(height:8),
-          Align(alignment:Alignment.center,child:SizedBox(width:126,height:168,child:_SheetCropFrame(
-            x:304,y:560,busy:false,animate:false,source:CustomPaint(painter:_HelpArt('art',Theme.of(ctx).colorScheme))))),
-          const SizedBox(height:8),
-          _SheetBuildAction(busy:false,onPressed:_noop),
+        // Lab goes straight to the four-way Review result, not the
+        // separate Settings six-way crop picker. Reuse the real frame
+        // and dock widgets without invoking the transfer or native bridge.
+        final stage=_GalleryTransferStage(
+            hardware:'skipper',animateSpotlight:false,snugDock:true,
+            artwork:Directionality(textDirection:TextDirection.ltr,child:Column(
+              children:[for(final row in ['ab','cd'])Expanded(child:Row(children:[
+                for(final letter in row.split(''))Expanded(child:CustomPaint(
+                  key:ValueKey('help-lab-sheet-crop-$letter'),
+                  painter:_HelpArt('lab-crop-$letter',Theme.of(ctx).colorScheme),
+                  child:const SizedBox.expand())),
+              ]))])),
+            content:Text(tr('Final render ready'),style:Theme.of(ctx).textTheme.titleMedium),
+            action:FilledButton.icon(
+              style:FilledButton.styleFrom(minimumSize:const Size(0,56),
+                shape:const StadiumBorder(),padding:const EdgeInsets.symmetric(horizontal:16,vertical:12)),
+              onPressed:_noop,icon:const Icon(Icons.nfc_outlined),
+              label:Text(_sendToFrame('skipper'),textAlign:TextAlign.center)),
+        );
+        // Preserve the real chrome in a compact crop of Review, without
+        // reserving the empty space needed for later transfer phases.
+        return Column(mainAxisSize:MainAxisSize.min,children:[
+          header(ctx,'A · B / C · D',actions:[icon(Icons.share_outlined,tooltip:'Share image'),
+            icon(Icons.more_vert)]),
+          Padding(padding:const EdgeInsets.fromLTRB(16,4,16,12),child:Column(
+            crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+              SizedBox(height:310,child:stage.frame(ctx)),
+              const SizedBox(height:12),
+              stage.dockPanel(key:const ValueKey('gallery-transfer-dock'),child:Column(
+                crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                  stage.content,const SizedBox(height:8),stage.action,
+                ])),
+            ])),
         ]);
       case ('lab',2):
         return screen(ctx,'Shadow inspection',[
