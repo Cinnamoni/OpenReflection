@@ -392,9 +392,13 @@ class _ReaderState extends State<Reader>{
           final field=size?'size':'margin';
           page(n,{field:(data[field]+(k.endsWith('+')?1:-1)*(size?4:12)).clamp(size?24:0,size?90:132)});
         },itemBuilder:(_)=>_readerMenuItems(data['type'],mono:data['mono'],manga:data['manga']))]),
-      body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),child:Column(
-        crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Expanded(child:InteractiveViewer(key:ValueKey(n),maxScale:8,child:Image.memory(data['preview']))),
+      body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),child:LayoutBuilder(builder:(context,box){
+        // Preserve the full page height on short, wide screens. Keep the
+        // viewer in the same flex slot when rotating, so its page identity
+        // and zoom are not reset merely by moving the controls.
+        final wide=box.maxWidth>=440&&box.maxWidth>box.maxHeight;
+        final controls=Column(mainAxisSize:MainAxisSize.min,
+          crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           // A fixed, unobtrusive strip never covers or resizes the page.
           SizedBox(height:4,child:loading?const LinearProgressIndicator():null),
           _readerPageNavigation(position:n+1,count:data['count'],
@@ -404,7 +408,19 @@ class _ReaderState extends State<Reader>{
             final sent=await openPage<bool>(context,Review(data['preview'],'Page ${n+1}'));
             if(sent==true&&mounted)await page(n+1);
           },child:Text(tr('Review page'))),
-        ])))));
+        ]);
+        return Flex(direction:wide?Axis.horizontal:Axis.vertical,
+          crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Expanded(child:InteractiveViewer(key:ValueKey(n),maxScale:8,child:Image.memory(data['preview']))),
+          if(wide)const SizedBox(width:12),
+          if(wide)SizedBox(width:math.min(240.0,box.maxWidth*.40),
+            child:Center(child:DecoratedBox(decoration:BoxDecoration(color:surface,
+              border:Border.all(color:_hairline),borderRadius:_panelRadius),
+              child:SingleChildScrollView(padding:const EdgeInsets.all(12),
+                child:controls))))
+          else controls,
+        ]);
+      })))));
   }
 }
 
