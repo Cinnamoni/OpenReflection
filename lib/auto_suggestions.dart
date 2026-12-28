@@ -446,22 +446,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   @override Widget build(BuildContext context){
     final s=studio,titleHeight=_autoCardTitleHeight(context,
       batch.rankedIds.map((i)=>_recipeTitle(category(i))));
-    return PopScope(canPop:!comparing,child:AbsorbPointer(absorbing:comparing,child:Column(children:[
-      Row(children:[
-        const SizedBox(width:12),Expanded(child:Text(tr('Auto suggestions'),maxLines:1,overflow:TextOverflow.ellipsis,
-          style:Theme.of(context).textTheme.titleLarge)),
-        if(batch.history.isNotEmpty)IconButton(tooltip:tr('Previous suggestions'),
-          onPressed:working?null:()=>setState((){
-            final prior=batch.history.first;
-            load(_snapshot(prior,prior.selected,batch.history.skip(1).toList()));
-          }),icon:const Icon(Icons.history)),
-        IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_outlined))
-      ]),
-      Expanded(child:SingleChildScrollView(padding:const EdgeInsets.symmetric(horizontal:12),child:Column(children:[
-        if(batch.choices.length>1)OutlinedButton.icon(onPressed:working||comparing?null:comparePair,
-          icon:const Icon(Icons.compare_outlined),label:Text(tr('Compare any two'))),
-        SizedBox(height:(MediaQuery.sizeOf(context).height*.38).clamp(142.0,420.0),
-          child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(key:frame,builder:(_,box){
+    final preview=Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(key:frame,builder:(_,box){
             final size=box.biggest;
             resizePreview(size);
             // Cancel the old viewport's gesture inertia when its size changes.
@@ -469,43 +454,89 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
               maxScale:8,panEnabled:transform.value.getMaxScaleOnAxis()>1.01,
               onInteractionEnd:(d){swipe(d.velocity.pixelsPerSecond.dx);setState((){});},
               child:imageFor(holding?before():tiles[index],key:previewImageKey)));
-          }))),
-        Wrap(crossAxisAlignment:WrapCrossAlignment.center,children:[
-          PopupMenuButton<String>(initialValue:reference,onSelected:(v)=>setState((){
-            reference=v;regions=[];revision++;
-          }),itemBuilder:(_)=>[for(final name in ['Previous edit','Original','Recommended'])
-            PopupMenuItem(value:name,child:Text(tr(name)))],
-            child:Padding(padding:const EdgeInsets.all(8),child:Text('${tr(reference)} ▾'))),
-          Listener(onPointerDown:(_)=>setState(()=>holding=true),onPointerUp:(_)=>setState(()=>holding=false),
-            onPointerCancel:(_)=>setState(()=>holding=false),child:Chip(label:Text(tr('Hold to compare')))),
-          IconButton(tooltip:tr('Inspect changes'),onPressed:inspect,icon:const Icon(Icons.center_focus_strong)),
-          IconButton(tooltip:tr('Reset zoom'),onPressed:resetZoom,
-            icon:const Icon(Icons.fit_screen)),
-          for(int i=0;i<regions.length;i++)TextButton(onPressed:()=>setState(()=>focusRegion(regions[i])),child:Text('#${i+1}')),
+          })));
+    final heading=Row(children:[
+      IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded)),
+      Expanded(child:Text(tr('Auto suggestions'),textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,
+        style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),
+      if(batch.history.isNotEmpty)IconButton(tooltip:tr('Previous suggestions'),
+        onPressed:working?null:()=>setState((){
+          final prior=batch.history.first;
+          load(_snapshot(prior,prior.selected,batch.history.skip(1).toList()));
+        }),icon:const Icon(Icons.history)),
+      PopupMenuButton<String>(tooltip:tr('More options'),enabled:!working,icon:const Icon(Icons.more_horiz_rounded),
+        onSelected:(choice){
+          if(choice=='Combine')combine();
+          if(choice=='Save as Profile')save();
+        },itemBuilder:(_)=>[
+          PopupMenuItem<String>(enabled:false,child:Text([
+            explanation(),if(batch.confidence.isNotEmpty)tr(batch.confidence),
+            '${batch.drafts} ${tr("drafts")} · ${batch.checks} ${tr("detailed checks")}'
+          ].join('\n'))),
+          const PopupMenuDivider(),
+          for(final action in ['Combine','Save as Profile'])PopupMenuItem(value:action,child:Text(tr(action))),
         ]),
-        Text(explanation(),textAlign:TextAlign.center),
-        SingleChildScrollView(key:const ValueKey('auto-result-strip'),controller:roll,
-          scrollDirection:Axis.horizontal,child:IntrinsicHeight(child:Row(
-          crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final i in batch.rankedIds)card(i,titleHeight)]))),
-        Text('${batch.drafts} ${tr("drafts")} · ${batch.checks} ${tr("detailed checks")}'),
-        if(batch.confidence.isNotEmpty)Text(tr(batch.confidence)),
-        Wrap(alignment:WrapAlignment.center,children:[
-          if(batch.scores.isEmpty)TextButton(onPressed:working?null:()=>evaluate(batch.choices,'Refresh scores'),child:Text(tr('Refresh scores'))),
-          TextButton(onPressed:working?null:combine,child:Text(tr('Combine'))),
-          TextButton(onPressed:working?null:save,child:Text(tr('Save as Profile'))),
-        ]),
-      ]))),
-      if(s.reviewAuto)TextButton(onPressed:working?null:()=>Navigator.pop(context),child:Text(tr('Keep current edit'))),
-      if(working)const LinearProgressIndicator(),
-      Row(children:[
-        Expanded(child:PopupMenuButton<String>(enabled:!working,itemBuilder:(_)=>[
-          for(final goal in _directions.keys)PopupMenuItem(value:goal,child:Text(tr(goal)))],
-          onSelected:(goal)=>evaluate(autoVariations(edit,goal,s.autoLocks),goal),
-          child:Padding(padding:const EdgeInsets.all(12),child:Text('${tr("Refine")} ▾',textAlign:TextAlign.center)))),
-        Expanded(child:FilledButton(onPressed:working?null:()=>Navigator.pop(context,index),child:Text(tr('Apply')))),
-        const SizedBox(width:12)
-      ]),
-    ])));
+    ]);
+    final tools=Row(children:[
+      Expanded(child:PopupMenuButton<String>(initialValue:reference,onSelected:(v)=>setState((){
+        reference=v;regions=[];revision++;
+      }),itemBuilder:(_)=>[for(final name in ['Previous edit','Original','Recommended'])
+        PopupMenuItem(value:name,child:Text(tr(name)))],
+        child:SizedBox(height:48,child:Center(child:Text('${tr(reference)} ▾',maxLines:1,overflow:TextOverflow.ellipsis))))),
+      Expanded(child:Listener(onPointerDown:(_)=>setState(()=>holding=true),onPointerUp:(_)=>setState(()=>holding=false),
+        onPointerCancel:(_)=>setState(()=>holding=false),child:Container(height:44,alignment:Alignment.center,
+          decoration:BoxDecoration(color:holding?_lilacWash:_interactive,borderRadius:BorderRadius.circular(22)),
+          child:Text(tr('Hold to compare'),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,
+            style:Theme.of(context).textTheme.labelMedium)))),
+      IconButton(tooltip:tr('Inspect changes'),onPressed:inspect,icon:const Icon(Icons.center_focus_strong)),
+      IconButton(tooltip:tr('Reset zoom'),onPressed:resetZoom,icon:const Icon(Icons.fit_screen)),
+    ]);
+    Widget action(String label,VoidCallback? onTap)=>Expanded(child:TextButton(onPressed:onTap,
+      child:Text(tr(label),maxLines:1,overflow:TextOverflow.ellipsis)));
+    final utilities=Row(children:[
+      if(batch.choices.length>1)action('Compare any two',working?null:comparePair),
+      if(batch.scores.isEmpty)action('Refresh scores',working?null:()=>evaluate(batch.choices,'Refresh scores'))
+      else if(regions.isEmpty)Expanded(child:Text(explanation(),maxLines:2,overflow:TextOverflow.ellipsis,
+        textAlign:TextAlign.end,style:Theme.of(context).textTheme.bodySmall)),
+      for(int i=0;i<regions.length;i++)action('#${i+1}',()=>setState(()=>focusRegion(regions[i]))),
+    ]);
+    final dock=Row(children:[
+      if(s.reviewAuto)action('Keep current edit',working?null:()=>Navigator.pop(context)),
+      Expanded(child:PopupMenuButton<String>(enabled:!working,itemBuilder:(_)=>[
+        for(final goal in _directions.keys)PopupMenuItem(value:goal,child:Text(tr(goal)))],
+        onSelected:(goal)=>evaluate(autoVariations(edit,goal,s.autoLocks),goal),
+        child:Container(height:48,alignment:Alignment.center,decoration:BoxDecoration(color:_interactive,
+          borderRadius:BorderRadius.circular(24)),child:Text('${tr("Refine")} ▾',maxLines:1,overflow:TextOverflow.ellipsis)))),
+      const SizedBox(width:10),
+      Expanded(child:FilledButton(style:FilledButton.styleFrom(minimumSize:const Size(0,48)),
+        onPressed:working?null:()=>Navigator.pop(context,index),child:Text(tr('Apply'),maxLines:1,overflow:TextOverflow.ellipsis))),
+    ]);
+    return PopScope(canPop:!comparing,child:AbsorbPointer(absorbing:comparing,child:LayoutBuilder(builder:(ctx,box){
+      final wide=box.maxWidth>=500&&box.maxWidth>box.maxHeight;
+      final strip=SingleChildScrollView(key:const ValueKey('auto-result-strip'),controller:roll,
+        scrollDirection:Axis.horizontal,child:IntrinsicHeight(child:Row(
+          crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final i in batch.rankedIds)card(i,titleHeight)])));
+      final panel=Column(mainAxisSize:MainAxisSize.min,children:[
+        SizedBox(height:48,child:tools),
+        SizedBox(height:48,child:utilities),
+        Flexible(child:strip),
+        SizedBox(height:6,child:working?const Center(child:LinearProgressIndicator()):null),
+        SizedBox(height:50,child:dock),
+      ]);
+      return Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:Flex(
+        direction:wide?Axis.horizontal:Axis.vertical,children:[
+          if(!wide)SizedBox(height:48,child:heading),
+          Expanded(child:preview),
+          if(wide)const SizedBox(width:12),
+          SizedBox(width:wide?box.maxWidth*.55:null,
+            height:wide?null:math.min(box.maxHeight*.57,MediaQuery.textScalerOf(ctx).scale(14)>18?460.0:392.0),
+            child:Column(mainAxisAlignment:MainAxisAlignment.end,children:[
+              if(wide)SizedBox(height:48,child:heading),
+              Flexible(child:panel),
+            ])),
+        ]));
+    })));
+
   }
 }
 
@@ -535,7 +566,7 @@ Widget _autoResultCard(BuildContext context,{
   color:selected?_lilacWash:_interactive,
   shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14),
     side:BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1)),
-  child:Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(
+  child:Padding(padding:const EdgeInsets.symmetric(vertical:6),child:FittedBox(alignment:Alignment.topCenter,fit:BoxFit.scaleDown,child:SizedBox(width:width-10,child:Column(
     mainAxisSize:MainAxisSize.min,children:[
     Semantics(selected:selected,child:InkWell(onTap:onPick,child:Column(children:[
       SizedBox(height:82,width:width-16,child:artwork),
@@ -545,4 +576,4 @@ Widget _autoResultCard(BuildContext context,{
       Text(score),
     ]))),
     ...footer,
-  ])))));
+  ])))))));
