@@ -1483,7 +1483,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     openingLooks=true;
     final projectId=project;
     bool samePhoto()=>mounted&&editing&&project==projectId&&!autoLocked;
-    bool foreground()=>samePhoto()&&!autoLocked&&ModalRoute.isCurrentOf(context)==true;
+    bool foreground()=>samePhoto()&&this.foreground&&!returningHome&&!openingTransfer&&
+      !finishingEditor&&!picking&&ModalRoute.isCurrentOf(context)==true;
     try{
       final data=await bridge.invokeMapMethod<String,dynamic>('settings');
       // The settings read can outlive the editor's original menu. Do not
@@ -1502,14 +1503,22 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }
       final selected=List.generate(names.length,(i)=>i).indexWhere((i)=>
         candidate(i).entries.every((e)=>base[e.key]==e.value));
+      ModalRoute<dynamic>? looksRoute;
       final choice=await showModalBottomSheet<int>(context:context,
         sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,
-        builder:(_)=>_OptionBrowser('Looks',names,selected,candidate,conserveMotion:economy,onInspectedSelection:()=>inspected=true));
+        builder:(ctx){
+          looksRoute=ModalRoute.of(ctx);
+          return _OptionBrowser('Looks',names,selected,candidate,conserveMotion:economy,onInspectedSelection:()=>inspected=true);
+        });
       if(!samePhoto()||choice==null)return;
       if(choice<0){
-        // Save the edit the user actually has when choosing Save current look.
-        if(await saveLook(context,saved,{...values})&&samePhoto()){
+        // Capture the edit at the explicit selection, but let the browser
+        // finish closing before focusing the name field and its keyboard.
+        final edit={...values};
+        await looksRoute?.completed;
+        if(!foreground())return;
+        if(await saveLook(context,saved,edit,conserveMotion:economy)&&samePhoto()){
           ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(
             SnackBar(content:Text(tr('Look saved'))));
         }
