@@ -119,6 +119,49 @@ class _LibraryGridAnchor {
     final anchor=_browsing(scroll,previous);
     if(anchor!=null)_restore(scroll,anchor);
   }
+  // The Gallery and grid share record identities. Prefer the remembered
+  // focused item when its row is still visible; otherwise begin at a visible
+  // row (including a tall card which cannot fit entirely in the viewport).
+  int? visibleIndex(ScrollController scroll,int count,int preferred,{required double padding,required double gap}){
+    final geometry=_geometry;
+    if(count==0||geometry==null||!scroll.hasClients||!scroll.position.hasContentDimensions)return null;
+    final viewport=scroll.position.viewportDimension;
+    if(viewport<=0)return null;
+    final offset=scroll.offset.clamp(0.0,scroll.position.maxScrollExtent).toDouble();
+    final height=geometry.stride-gap,last=(count-1)~/geometry.columns;
+    double overlap(int row){
+      final top=padding+row*geometry.stride;
+      return math.max(0.0,math.min(top+height,offset+viewport)-math.max(top,offset));
+    }
+    if(preferred>=0&&preferred<count&&overlap(preferred~/geometry.columns)>=math.min(height,viewport)-.5){
+      return preferred;
+    }
+    final first=((offset-padding)/geometry.stride).ceil().clamp(0,last);
+    if(overlap(first)>=height-.5)return first*geometry.columns;
+    final nearest=((offset+viewport/2-padding-height/2)/geometry.stride).round().clamp(0,last);
+    return nearest*geometry.columns;
+  }
+
+  // Keep the grid's previous viewport if the focused card fits there.
+  // Otherwise reveal that row, or centre a card taller than the available
+  // height, using the latest column geometry after the grid is laid out.
+  double revealIndexOffset(ScrollController scroll,double remembered,int index,{required double padding,required double gap}){
+    final pos=scroll.position,geometry=_geometry;
+    var target=remembered.clamp(0.0,pos.maxScrollExtent).toDouble();
+    if(index>=0&&geometry!=null&&pos.hasContentDimensions){
+      final height=geometry.stride-gap,top=padding+(index~/geometry.columns)*geometry.stride;
+      final bottom=top+height,viewport=pos.viewportDimension;
+      if(height>viewport){
+        if(top>target||bottom<target+viewport)target=top+(height-viewport)/2;
+      }else if(top<target){
+        target=top-padding;
+      }else if(bottom>target+viewport){
+        target=bottom+padding-viewport;
+      }
+    }
+    return target.clamp(0.0,pos.maxScrollExtent).toDouble();
+  }
+
   /// Preserve the first visible photo rather than its old numeric index.
   /// If it vanished, prefer the next surviving neighbour, then the previous.
   void remap(ScrollController scroll,List<String> before,List<String> after){
