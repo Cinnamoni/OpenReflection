@@ -1105,8 +1105,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
   Future<void> review()async{
-    if(!ready||analysing||openingTransfer)return;
-    final ticket=generation;
+    if(!ready||analysing||openingTransfer||!foreground)return;
+    final ticket=generation,id=project;
+    bool current()=>mounted&&foreground&&ready&&!editing&&!returningHome&&!picking&&
+      ticket==generation&&id==project&&ModalRoute.isCurrentOf(context)==true;
     HapticFeedback.selectionClick();
     setState(()=>openingTransfer=true);
     try{
@@ -1114,12 +1116,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // (for example, applying My Calibration). Never send a photo whose
       // editable recipe could not be saved.
       if(!await saveProject(flush:true)){
-        if(mounted&&!editing&&ticket==generation)notice(context,tr('Could not save project. Please try again.'));
+        if(current())notice(context,tr('Could not save project. Please try again.'));
         return;
       }
-      if(!mounted||!ready||editing||ticket!=generation)return;
+      if(!current())return;
       final bytes=await snapshot();
-      if(!mounted||!ready||editing||ticket!=generation)return;
+      // A completed save or encoding request belongs to the Ready visit
+      // that requested it. Like Tools → Send, do not open Review or start
+      // NFC behind an inactive app or an unrelated route.
+      if(!current())return;
       if(bytes==null){notice(context,tr('Preview unavailable'));return;}
       unawaited(precacheImage(MemoryImage(bytes),context));
       await reviewSettings(bytes,autoStart:!confirmSend,seamless:true);
