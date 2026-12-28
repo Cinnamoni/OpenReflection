@@ -1267,7 +1267,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final b=await snapshot();
       if(!valid())return;
       if(b==null||b.isEmpty){notice(context,tr('Preview unavailable'));return;}
-      final choice=await openPage<int>(context,_ProofPair(a,b,describe(settings),describe(current)),waitForExit:true);
+      final choice=await openPage<int>(context,_ProofPair(a,b,describe(settings),describe(current),conserveMotion:economy),waitForExit:true,conserveMotion:economy);
       if(choice==null||!canPresent())return;
       // Auto may finish behind an open comparison. Its old proofs no longer
       // match the current edit: retain both recipes and explain how to retry.
@@ -1291,7 +1291,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final ticket=generation,id=project;
     setState(()=>comparingInk=true);
     try{
-      final chosen=await openPage<int>(context,ColourComparison(names:names,settings:{...values}),waitForExit:true,conserveMotion:economy);
+      final chosen=await openPage<int>(context,ColourComparison(names:names,settings:{...values},conserveMotion:economy),waitForExit:true,conserveMotion:economy);
       if(!mounted||!editing||project!=id||chosen==null)return;
       // Both comparison proofs depict the opening recipe. Auto can finish
       // behind the route; ask for a fresh choice rather than silently losing

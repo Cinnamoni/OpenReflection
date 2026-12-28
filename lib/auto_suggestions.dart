@@ -388,7 +388,7 @@ class _SuggestionsState extends State<_Suggestions>{
     int? selected;
     try{
       // Keep dense nested controls separated by a clear navigation edge.
-      selected=await openPage<int>(context,_AutoWorkspace(batch,studio.catalog,studio.proEdit),
+      selected=await openPage<int>(context,_AutoWorkspace(batch,studio.catalog,studio.proEdit,conserveMotion:studio.economy),
         waitForExit:true,conserveMotion:studio.economy,sideTransition:true);
     }finally{
       if(mounted)setState(()=>comparing=false);
