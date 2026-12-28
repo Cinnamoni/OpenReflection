@@ -71,13 +71,16 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
     'Edges':recipe.edges,'Adaptive sharpening':recipe.adaptive,
     'Smart strength':(recipe.mode=='Adaptive'||recipe.mode.startsWith('Adaptive '))?1:0};
 }
-List<int> _profileIds(List names)=>[
-  for(final name in _profiles)if(names.contains(name))names.indexOf(name),
+// Quick Edit exposes the two current Skipper profiles, not the older
+// internal "Skipper Balanced" key (whose display name is Skipper Legacy).
+const _quickProfiles=[_skipperRefined,_skipperIdeal];
+List<int> _profileIds(List names,{bool pro=true})=>[
+  for(final name in (pro?_profiles:_quickProfiles))if(names.contains(name))names.indexOf(name),
 ];
 
 // Hide redundant variants without changing stable native catalog IDs.
 const _hiddenDitherVariants={_skipperNightPortrait,'Violet Fidelity','Neon Pop','Pastel Fidelity','Pastel Silk'};
-List<int> catalogOptionIds(String category,List names)=>category=='Profile'?_profileIds(names):
+List<int> catalogOptionIds(String category,List names,{bool pro=true})=>category=='Profile'?_profileIds(names,pro:pro):
   [for(int i=0;i<names.length;i++)if(names[i]!=''&&(category!='Dither'||!_hiddenDitherVariants.contains(names[i])))i];
 String consolidatedProfile(String name)=>switch(name){
   _skipperNightPortrait=>_skipperBalanced,
@@ -144,6 +147,8 @@ class _OptionBrowser extends StatefulWidget {
   final String? derivativeBase;
   final Set<int>? marked;
   const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.marked,this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.conserveMotion=false,this.onInspectedSelection,this.derivativeBase});
+  bool get quickProfile=>category=='Profile'&&!pro;
+  List<int> get availableIds=>catalogOptionIds(category,names,pro:pro);
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
@@ -395,9 +400,12 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     final list=widget.names;
     final profiles=widget.category=='Profile';
     final curated=['Profile','Color','Dither'].contains(widget.category);
-    final groups=['All','Favourites','Recent',if(widget.recommendation!=null)'Recommended',
+    final available=widget.availableIds;
+    final groups=['All','Favourites','Recent',
+      if(widget.recommendation!=null&&(!widget.quickProfile||available.contains(widget.recommendation)))'Recommended',
       if(curated)for(final g in (profiles?['Everyday','Skipper','Photography','Illustration','External calibrations']:['Everyday','Photography','Illustration','Error diffusion','Ordered','Artistic','Technical','Other','Experimental']))
-        if(list.any((name)=>name!=''&&collectionFor(widget.category,name)==g))g];
+        if(widget.quickProfile?available.any((i)=>collectionFor(widget.category,list[i])==g):
+          list.any((name)=>name!=''&&collectionFor(widget.category,name)==g))g];
     bool include(int i){
       final name=list[i] as String;
       if(name.isEmpty)return false;
@@ -407,7 +415,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       if(group=='Recommended')return widget.recommendation==i;
       return group=='All'||collectionFor(widget.category,name)==group;
     }
-    final ids=catalogOptionIds(widget.category,list).where(include).toList();
+    final ids=available.where(include).toList();
     int rank(int id){
       final name=list[id] as String;
       if(group=='Recent')return recent.indexOf(name);
@@ -458,7 +466,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             itemBuilder:(_)=>[for(final g in groups)CheckedPopupMenuItem(value:g,checked:group==g,child:Text(tr(g)))]),
           if(profiles&&widget.allowAudition)IconButton(tooltip:tr('Saved looks'),
             icon:const Icon(Icons.bookmarks_outlined),onPressed:()=>Navigator.pop(context,-3)),
-          if(widget.allowAudition)IconButton(tooltip:tr('Try options live'),
+          if(widget.allowAudition&&(!widget.quickProfile||available.isNotEmpty))IconButton(tooltip:tr('Try options live'),
             icon:const Icon(Icons.slideshow_outlined),onPressed:()=>Navigator.pop(context,-2)),
           PopupMenuButton<int>(tooltip:tr('Thumbnail size'),initialValue:view,
             icon:Icon(listTiles?Icons.view_list_outlined:compactTiles?Icons.grid_view_outlined:Icons.apps),
@@ -504,7 +512,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
               onSelected:(_)=>filter(g)))])),
         Expanded(child:ids.isEmpty?Center(child:Padding(padding:const EdgeInsets.all(16),
           child:Text(tr(looks&&list.isEmpty?'Save your first look to preview it on any photo.':
-            query.isNotEmpty?'No matching options':group=='Favourites'?'Tap the heart on an option to save it here.':'No recent choices yet.'),
+            query.isNotEmpty||available.isEmpty?'No matching options':group=='Favourites'?'Tap the heart on an option to save it here.':'No recent choices yet.'),
             textAlign:TextAlign.center))):
           listTiles?ListView.separated(key:const ValueKey('option-list'),controller:scroll,
             padding:const EdgeInsets.fromLTRB(12,8,12,24),

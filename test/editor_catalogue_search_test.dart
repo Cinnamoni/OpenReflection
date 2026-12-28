@@ -25,7 +25,7 @@ void main(){
             'defaultColor':0,'Color':['Off','Skipper','Cel Colour'],
             'Dither':['Profile default','Atkinson','Adaptive','Adaptive ordered'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
-        case 'settings':return {'presets':'{}','hardware':'skipper'};
+        case 'settings':return {'proEdit':true,'presets':'{}','hardware':'skipper'};
         case 'projects':case 'list':return [];
         case 'pick':return true;
         case 'source':return [77,800,1000];
@@ -48,8 +48,8 @@ void main(){
       await tester.pumpAndSettle();
     }
     await tap(find.text('Choose photo'));
-    await tap(find.text('Profile'));
-    await tap(find.byTooltip('Profile options'));
+    await tap(find.text('Looks'));
+    await tap(find.byTooltip('Looks options'));
 
     for(final entry in [
       (group:'Looks',key:'Profile',query:'ANIME',alias:'anime classic',label:'Anime Classic',id:1),

@@ -23,7 +23,7 @@ void main(){
           'Color':['Off','Skipper','Skipper Refined','Ideal'],'defaultColor':1,
           'Dither':['Profile default','Skipper Balanced'],'Mono':['Profile default'],
           'Texture':['Off'],'Filter':['Natural'],'languageCode':code};
-        case 'settings':return {'hardware':'skipper','presets':'{}','defaultProfile':'Skipper Balanced'};
+        case 'settings':return {'proEdit':true,'hardware':'skipper','presets':'{}','defaultProfile':'Skipper Balanced'};
         case 'projects':case 'list':return [];
         case 'pick':return true;
         case 'source':return [77,800,1000,1];
@@ -47,8 +47,8 @@ void main(){
     await tap(find.byKey(const ValueKey('home-choose-photo')));
     expect(last['Profile'],1,reason:'Existing selected Legacy retains its original ID');
     final before=Map.of(last);
-    await tap(find.text(app.tr('Profile')));
-    await tap(find.byTooltip('${app.tr('Profile')} options'));
+    await tap(find.text(app.tr('Looks')));
+    await tap(find.byTooltip('${app.tr('Looks')} options'));
     await tap(find.byKey(const ValueKey('option-choice-Profile')));
     final field=find.byKey(const ValueKey('option-search'));
     final textField=find.descendant(of:field,matching:find.byType(TextField));

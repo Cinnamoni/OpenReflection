@@ -22,7 +22,7 @@ void main(){
         case 'catalog':return {'optionShelf':'{}','Profile':['Default','Anime'],'Color':['Off','Skipper','Amber Light'],
           'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
           'Texture':['Off'],'Filter':['Natural'],'languageCode':'en'};
-        case 'settings':return {'hardware':'skipper','presets':'{}',if(power)'renderBudget':'Power saving'};
+        case 'settings':return {'proEdit':true,'hardware':'skipper','presets':'{}',if(power)'renderBudget':'Power saving'};
         case 'projects':case 'list':return [];
         case 'pick':return true;
         case 'source':return [77,800,1000,1];
@@ -46,7 +46,7 @@ void main(){
     await tap(find.byKey(const ValueKey('home-choose-photo')));
     await tap(find.text('Fill'));
     final before=Map.of(last),beforeRenders=renders;
-    await tap(find.text('Profile'));await tap(find.byTooltip('Profile options'));
+    await tap(find.text('Looks'));await tap(find.byTooltip('Looks options'));
     await tap(find.byKey(const ValueKey('option-choice-Profile')));
     await tester.enterText(find.byType(TextField),'Anime');await tester.pumpAndSettle();
     final option=find.text('Anime Classic');

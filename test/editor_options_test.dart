@@ -2,6 +2,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
+  test('Quick Edit exposes exactly the current Skipper profile IDs',(){
+    const names=['Default','Skipper Ideal','People','Skipper Balanced','',
+      'Manga','Skipper Refined','Anime','Skipper Stronger Fills'];
+    final quick=app.catalogOptionIds('Profile',names,pro:false);
+    expect(quick,[6,1],reason:'Use stable renderer IDs, not the display alias of Skipper Legacy');
+    expect(quick.map((id)=>app.optionName('Profile',names[id],false)),
+      ['Skipper Balanced','Skipper Quality']);
+    expect(app.catalogOptionIds('Profile',names,pro:true),
+      app.catalogOptionIds('Profile',names));
+    expect(app.catalogOptionIds('Profile',names,pro:true),
+      containsAll([0,1,2,3,5,6,7,8]));
+    expect(app.catalogOptionIds('Profile',['Default','Skipper Balanced'],pro:false),isEmpty);
+    expect(app.catalogOptionIds('Dither',['Profile default','Adaptive'],pro:false),[0,1]);
+  });
+
   test('Profile and colour refinements have stable impact order',(){
     final profile=app.editorOptionControls('Looks','Adaptive');
     expect(profile['Refine image'],['Brightness','Contrast','Saturation']);

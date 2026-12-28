@@ -30,7 +30,7 @@ void main(){
     messenger.setMockMethodCallHandler(app.bridge,(call) async {
       switch(call.method){
         case 'catalog':return catalog;
-        case 'settings':return {'presets':'{}','hardware':'skipper'};
+        case 'settings':return {'proEdit':true,'presets':'{}','hardware':'skipper'};
         case 'setting':return true;
         case 'projects':case 'list':return [];
         case 'pick':return true;
@@ -70,8 +70,8 @@ void main(){
       await tester.pumpAndSettle();
     }
     await tap(find.text('Choose photo'));
-    await tap(find.text('Profile'));
-    await tap(find.byTooltip('Profile options'));
+    await tap(find.text('Looks'));
+    await tap(find.byTooltip('Looks options'));
     await tap(find.byTooltip('Try options live'));
     final audition=find.widgetWithText(AppBar,'Try options live');
     expect(audition,findsOneWidget);
