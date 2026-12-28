@@ -100,6 +100,26 @@ void main(){
         tester.view.physicalSize=const Size(780,390);await tester.pumpAndSettle();
         expect(galleryController().page,closeTo(n-1,.01));
       }
+      final priorSize=tester.view.physicalSize;
+      final controller=galleryController();
+      tester.view.physicalSize=const Size(640,360);await tester.pumpAndSettle();
+      final bounds=tester.getRect(record(n-1));
+      print('GALLERY landscape large=$large power=$power art=$bounds stage=${tester.getRect(pages)}');
+      expect(bounds.height,greaterThanOrEqualTo(180),reason:'Leave enough landscape height for actual artwork');
+      expect(galleryController(),same(controller),reason:'Rotation must not restart browsing');
+      expect(galleryController().page,closeTo(n-1,.01));
+      expect(toggle.hitTestable(),findsOneWidget);
+      expect(find.byType(TextField).hitTestable(),findsOneWidget);
+      expect(find.byTooltip('Sort and filter').hitTestable(),findsOneWidget);
+      expect(find.byTooltip('Previous photo').hitTestable(),findsOneWidget);
+      await tester.tap(find.byTooltip('Previous photo'));await tester.pumpAndSettle();
+      expect(galleryController().page,closeTo(n-2,.01));
+      expect(tester.widget<Text>(position).data,'${n-1} of $n');
+      await tester.tap(find.byTooltip('Next photo'));await tester.pumpAndSettle();
+      expect(galleryController().page,closeTo(n-1,.01));
+      expect(tester.widget<Text>(position).data,'$n of $n');
+      tester.view.physicalSize=priorSize;await tester.pumpAndSettle();
+      expect(galleryController(),same(controller));
       await tester.longPress(record(n-1));await tester.pumpAndSettle();
       expect(pages,findsNothing);expect(find.text('1 selected'),findsOneWidget);
       expect(visible(),contains(n-1),reason:'Long press must reveal the newly selected item in the grid');
