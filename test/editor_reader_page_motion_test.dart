@@ -99,6 +99,15 @@ void main(){
     expect(find.text('1 of 3'),findsOneWidget,reason:'Keep the page number attached to visible pixels');
     expect(tester.widget<FilledButton>(review).onPressed,isNull);
     await tester.runAsync(()=>precacheImage(MemoryImage(next),tester.element(route)));
+    // The Reader's own image listener can still be delivering its callback
+    // on a busy CI worker. Give the real decoder a bounded opportunity to
+    // finish before advancing fake time with pumpAndSettle.
+    for(int i=0;i<150&&tester.widget<FilledButton>(review).onPressed==null;i++){
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:15)));
+      await tester.pump(const Duration(milliseconds:16));
+    }
+    expect(tester.widget<FilledButton>(review).onPressed,isNotNull,
+      reason:'Reader must unlock after the new page is decoded');
     await tester.pumpAndSettle();
     expect(tester.getRect(viewport),bounds);
     expect(find.text('2 of 3'),findsOneWidget);
