@@ -34,11 +34,15 @@ final class SpectraCalibrationCheck {
             look.strength=0;
             int[] expected=src.clone();
             byte[] raw=table.brightness(12).raster(expected,100,0);
+            int[] nearest=src.clone();
+            byte[] zero=table.brightness(12).raster(nearest,0,0);
+            assert !Arrays.equals(raw,zero);
             for(int mode:new int[]{Look.OFFICIAL,SkipperHybrid.BALANCED,ExperimentalDither.FIRST,Look.ORDERED}){
                 look.mode=mode;
                 int[] actual=src.clone();
-                assert Arrays.equals(raw,look.renderColor(actual,panels,Studio.PAPER));
-                assert Arrays.equals(expected,actual);
+                boolean fixed=mode==Look.OFFICIAL||mode==SkipperHybrid.BALANCED;
+                assert Arrays.equals(fixed?raw:zero,look.renderColor(actual,panels,Studio.PAPER));
+                assert Arrays.equals(fixed?expected:nearest,actual);
             }
             Look restored=new Look();
             Look.restore(restored,Look.encodeLook(look),panels);
