@@ -797,7 +797,7 @@ extension _EditingTools on _StudioState {
         notice(context,tr('Preview unavailable'));
         return;
       }
-      final result=await openPage<int>(context,_ProofPair(a,b,labels[choice],labels[current],allowSwap:false),
+      final result=await openPage<int>(context,_ProofPair(a,b,labels[choice],labels[current],allowSwap:false,conserveMotion:economy),
         conserveMotion:economy);
       if(!canCompare()||result!=0)return;
     }
