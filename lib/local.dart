@@ -138,8 +138,8 @@ class _SelectiveState extends State<_Selective>{
     return Scaffold(appBar:AppBar(title:Text(tr('Selective')),actions:[
       IconButton(tooltip:tr('Clear mask'),icon:const Icon(Icons.layers_clear),onPressed:(){setState((){cancelStroke();clear();});refresh();}),
       TextButton(onPressed:drawing||loading||failed?null:apply,child:Text(tr('Apply')))]),
-      body:SafeArea(child:LayoutBuilder(builder:(context,viewport)=>Column(children:[
-        Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
+      body:SafeArea(child:LayoutBuilder(builder:(context,viewport){
+        final canvas=Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
           final scale=box.maxWidth/1200;
           return GestureDetector(onPanDown:(e)=>beginStroke(e.localPosition,scale),
             onPanUpdate:(e)=>updateStroke(e.localPosition,scale),
@@ -147,21 +147,46 @@ class _SelectiveState extends State<_Selective>{
             onPanCancel:finishStroke,
             child:ClipRect(child:CustomPaint(foregroundPainter:drawing?_MaskOverlay(edit):null,
               child:Image.memory(photo,fit:BoxFit.fill,gaplessPlayback:true))));
-        })))),
+        }))));
         // Keep the proof's coordinate system fixed across pending and
         // failed refreshes, including when the next stroke supersedes one.
-        SizedBox(height:3,child:loading?const LinearProgressIndicator(minHeight:3):null),
-        _SelectiveStatus(tool:tool,failed:failed,onRetry:refresh),
-        ConstrainedBox(constraints:BoxConstraints(maxHeight:viewport.maxHeight*.45),
-          child:SingleChildScrollView(primary:false,child:Column(children:[
-        _SelectiveTools(tool:tool,onSelected:(i){
-          if(tool!=i){setState((){cancelStroke();clear();edit['@tool']=i;property='brightness';});refresh();}
-        }),
-        _SelectiveAdjustment(tool:tool,property:property,value:edit[key]!,
-          onProperty:(s)=>setState(()=>property=s),
-          onValue:(v){setState((){edit[key]=v.round();touched.add(key);});refresh();}),
-          ]))),
-      ]))));
+        final progress=SizedBox(height:3,child:loading?const LinearProgressIndicator(minHeight:3):null);
+        final status=_SelectiveStatus(tool:tool,failed:failed,onRetry:refresh);
+        final controls=Column(children:[
+          _SelectiveTools(tool:tool,onSelected:(i){
+            if(tool!=i){setState((){cancelStroke();clear();edit['@tool']=i;property='brightness';});refresh();}
+          }),
+          _SelectiveAdjustment(tool:tool,property:property,value:edit[key]!,
+            onProperty:(s)=>setState(()=>property=s),
+            onValue:(v){setState((){edit[key]=v.round();touched.add(key);});refresh();}),
+        ]);
+        // On a short viewport or at enlarged text, reserve one bounded
+        // control dock rather than letting the instruction strip and
+        // controls independently consume the drawing surface. The status
+        // stays above the independently scrollable tools and can itself
+        // scroll if an exceptionally long translation exceeds its space.
+        Widget dock(double height)=>SizedBox(height:height,child:Column(children:[
+          progress,
+          ConstrainedBox(constraints:BoxConstraints(maxHeight:math.max(0.0,height-83)),
+            child:SingleChildScrollView(primary:false,child:status)),
+          Expanded(child:SingleChildScrollView(primary:false,child:controls)),
+        ]));
+        final wide=viewport.maxWidth>=480&&viewport.maxWidth>viewport.maxHeight*1.35;
+        final compact=MediaQuery.textScalerOf(context).scale(16)>20&&viewport.maxHeight<700;
+        return Flex(direction:wide?Axis.horizontal:Axis.vertical,children:[
+          canvas,
+          if(wide)SizedBox(width:math.min(320.0,viewport.maxWidth*.46),
+            child:DecoratedBox(decoration:BoxDecoration(
+              border:BorderDirectional(start:BorderSide(color:_hairline))),
+              child:dock(viewport.maxHeight)))
+          else if(compact)dock(viewport.maxHeight*.55)
+          else...[
+            progress,status,
+            ConstrainedBox(constraints:BoxConstraints(maxHeight:viewport.maxHeight*.45),
+              child:SingleChildScrollView(primary:false,child:controls)),
+          ],
+        ]);
+      })));
   }
 }
 
