@@ -43,22 +43,57 @@ class _ProofViewport{
 class _ProofPair extends StatefulWidget{
   final _ProofFrame? a,b;
   final String first,second;
-  final bool allowSwap,showLabels,selectionEnabled;
+  final bool allowSwap,showLabels,selectionEnabled,conserveMotion;
   final Widget? header;
   final Widget? details;
   final ValueChanged<int>? onSelect;
   final _ProofViewport? viewport;
   final VoidCallback? onRetry;
   final List<String>? stableLabels;
-  _ProofPair(Uint8List a,Uint8List b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport}):
+  _ProofPair(Uint8List a,Uint8List b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport,this.conserveMotion=false}):
     a=_ProofFrame.bytes(a),b=_ProofFrame.bytes(b),onRetry=null,stableLabels=null;
-  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport,this.onRetry,this.stableLabels});
+  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport,this.onRetry,this.stableLabels,this.conserveMotion=false});
   @override State<_ProofPair> createState()=>_ProofPairState();
 }
 
-class _ProofPairState extends State<_ProofPair>{
+class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMixin{
   final controlsScroll=ScrollController();
-  @override void dispose(){controlsScroll.dispose();super.dispose();}
+  late final AnimationController settling=AnimationController(vsync:this)..addListener((){
+    final t=_Motion.settle.transform(settling.value);
+    setState((){
+      zoom=resetZoomStart+(1-resetZoomStart)*t;
+      pan=Offset.lerp(resetPanStart,Offset.zero,t)!;
+      split=resetSplitStart+(.5-resetSplitStart)*t;
+    });
+  });
+  double resetZoomStart=1,resetSplitStart=.5;
+  Offset resetPanStart=Offset.zero;
+  void stopReset(){if(settling.isAnimating)settling.stop();}
+  void resetInspection(){
+    stopReset();
+    final duration=widget.conserveMotion?Duration.zero:_motion(context,_Motion.normal);
+    if(duration==Duration.zero||(zoom==1&&pan==Offset.zero&&split==.5)){
+      setState((){pan=Offset.zero;zoom=1;split=.5;});
+      return;
+    }
+    resetZoomStart=zoom;resetPanStart=pan;resetSplitStart=split;
+    settling.duration=duration;
+    settling.forward(from:0);
+  }
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    if(settling.isAnimating&&!_motionEnabled(context)){
+      settling.stop();zoom=1;pan=Offset.zero;split=.5;
+    }
+  }
+  @override void didUpdateWidget(covariant _ProofPair oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(settling.isAnimating&&(widget.conserveMotion||!identical(oldWidget.a,widget.a)||!identical(oldWidget.b,widget.b))){
+      settling.stop();
+      if(widget.conserveMotion){zoom=1;pan=Offset.zero;split=.5;}
+    }
+  }
+  @override void dispose(){settling.dispose();controlsScroll.dispose();super.dispose();}
   late final _ProofViewport inspection=widget.viewport??_ProofViewport();
   bool get horizontal=>inspection.horizontal;
   set horizontal(bool value)=>inspection.horizontal=value;
@@ -103,9 +138,9 @@ class _ProofPairState extends State<_ProofPair>{
     return Scaffold(
     appBar:AppBar(title:Text(tr('Compare')),actions:[
       IconButton(key:const ValueKey('compare-axis'),tooltip:horizontal?'A | B':'A ↕ B',
-        onPressed:!ready?null:()=>setState((){horizontal=!horizontal;split=.5;}),
+        onPressed:!ready?null:(){stopReset();setState((){horizontal=!horizontal;split=.5;});},
         icon:Icon(horizontal?Icons.vertical_split:Icons.horizontal_split)),
-      IconButton(tooltip:tr('Reset zoom'),onPressed:!ready?null:()=>setState((){pan=Offset.zero;zoom=1;split=.5;}),
+      IconButton(tooltip:tr('Reset zoom'),onPressed:!ready?null:resetInspection,
         icon:const Icon(Icons.zoom_out_map))]),
     body:SafeArea(child:LayoutBuilder(builder:(context,box)=>Column(children:[
       if(widget.header!=null)ConstrainedBox(
@@ -122,11 +157,11 @@ class _ProofPairState extends State<_ProofPair>{
         // a high-density phone. Match pinch zoom's bounds: 1:1 inspection
         // must never shrink either proof below the fitted preview.
         final native=(1200/(box.maxWidth*MediaQuery.devicePixelRatioOf(context))).clamp(1.0,10.0).toDouble();
-        void pixelZoom()=>setState((){
+        void pixelZoom(){stopReset();setState((){
           final next=(zoom-native).abs()<.01?1.0:native;
           pan=bounded(tap-(tap-pan)*(next/zoom),next);
           zoom=next;
-        });
+        });}
         // The old proof belongs to its previous recipe and display mode.
         // Keep the same frame, but never paint those stale pixels.
         if(!ready)return DecoratedBox(decoration:BoxDecoration(color:_interactive,
@@ -138,7 +173,7 @@ class _ProofPairState extends State<_ProofPair>{
         return ClipRect(child:Stack(fit:StackFit.expand,children:[
           GestureDetector(behavior:HitTestBehavior.opaque,
             onDoubleTapDown:(d)=>tap=normalized(d.localPosition),onDoubleTap:pixelZoom,
-            onScaleStart:(s){start=zoom;anchor=(normalized(s.localFocalPoint)-pan)/zoom;},
+            onScaleStart:(s){stopReset();start=zoom;anchor=(normalized(s.localFocalPoint)-pan)/zoom;},
             onScaleUpdate:(s)=>setState((){
               zoom=(start*s.scale).clamp(1,10).toDouble();
               pan=bounded(normalized(s.localFocalPoint)-anchor*zoom,zoom);
@@ -154,6 +189,8 @@ class _ProofPairState extends State<_ProofPair>{
             top:horizontal?split*box.maxHeight-24:0,bottom:horizontal?null:0,
             width:horizontal?null:48,height:horizontal?48:null,
             child:GestureDetector(behavior:HitTestBehavior.opaque,
+              onVerticalDragStart:horizontal?(_)=>stopReset():null,
+              onHorizontalDragStart:horizontal?null:(_)=>stopReset(),
               onVerticalDragUpdate:!horizontal?null:(s)=>setState((){
                 split=(split+s.delta.dy/box.maxHeight).clamp(.02,.98);}),
               onHorizontalDragUpdate:horizontal?null:(s)=>setState((){
