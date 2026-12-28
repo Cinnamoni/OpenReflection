@@ -754,13 +754,36 @@ class _SheetBuildAction extends StatelessWidget{
 
 const _framing={'x','y','zoom','flip','rotation','fill','paper','light','distanceSim','Border'};
 
-Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit,{String title="Save current look"})async{
+// Retain the Material dialog's theming, focus traversal and barrier when
+// motion is suppressed, instead of mounting a second custom overlay.
+class _InstantLookDialogRoute extends DialogRoute<bool>{
+  _InstantLookDialogRoute({required super.context,required super.builder,
+    required super.themes,required super.barrierColor}):
+    super(traversalEdgeBehavior:TraversalEdgeBehavior.closedLoop);
+  @override Duration get transitionDuration=>Duration.zero;
+}
+
+Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit,
+    {String title="Save current look",bool conserveMotion=false})async{
     String name='';
-    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-      title:Text(tr(title)),content:TextField(autofocus:true,maxLength:40,
-        onChanged:(v)=>name=v.trim(),decoration:InputDecoration(hintText:tr('Preset name'))),
-      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-        TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]));
+    Widget dialog(BuildContext ctx){
+      final compact=MediaQuery.textScalerOf(ctx).scale(16)>20||MediaQuery.sizeOf(ctx).width<340;
+      return AlertDialog(scrollable:true,
+        insetPadding:compact?const EdgeInsets.symmetric(horizontal:16,vertical:12):null,
+        titlePadding:compact?const EdgeInsets.fromLTRB(16,16,16,8):null,
+        contentPadding:compact?const EdgeInsets.symmetric(horizontal:16,vertical:8):null,
+        titleTextStyle:compact?Theme.of(ctx).textTheme.titleMedium:null,
+        title:Text(tr(title)),content:TextField(autofocus:true,maxLength:40,
+          onChanged:(v)=>name=v.trim(),decoration:InputDecoration(hintText:tr('Preset name'))),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]);
+    }
+    final navigator=Navigator.of(context,rootNavigator:true);
+    final ok=await (conserveMotion||!_motionEnabled(context)?
+      navigator.push<bool>(_InstantLookDialogRoute(context:context,builder:dialog,
+        themes:InheritedTheme.capture(from:context,to:navigator.context),
+        barrierColor:Theme.of(context).dialogTheme.barrierColor??Colors.black54)):
+      showDialog<bool>(context:context,builder:dialog));
     if(ok!=true||name.isEmpty)return false;
     if(presets.containsKey(name))throw Exception('Choose a different name');
     final look={...edit}..removeWhere((key,_)=>_framing.contains(key)||key.startsWith('@'));
