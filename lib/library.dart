@@ -712,38 +712,48 @@ class _LibraryManagerState extends State<_LibraryManager>{
         favourite:busy||picks.isEmpty||picks.every(isPinned)?null:()=>queueFavorites(picks),
         delete:busy||picks.isEmpty?null:()=>run(()=>perform(tab==3?'Restore':'Delete',picks)),
         actions:busy||picks.isEmpty?null:()=>actions(picks)):null,
-      body:SafeArea(child:AbsorbPointer(absorbing:busy,child:Column(children:[
-        // A permanent progress gutter cannot shift the first row of
-        // artwork when metadata or a native action is requested.
-        SizedBox(height:4,child:busy&&(ModalRoute.isCurrentOf(context)??true)?
-          const LinearProgressIndicator():null),
-        if(tab!=3)...[
-          Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
-            selected:tab,enabled:!picking,animate:!studio.economy,onSelected:switchTab,allProjects:true)),
-          Padding(padding:const EdgeInsets.all(12),child:Row(children:[
-            Expanded(child:TextField(controller:search,enabled:!picking,
+      body:SafeArea(child:AbsorbPointer(absorbing:busy,child:LayoutBuilder(builder:(ctx,box){
+        // Let the artwork occupy the full height on short wide displays.
+        // Keep the same Gallery element and controller while the browse
+        // controls move, so the focused photo remains in place.
+        final wide=showingGallery&&box.maxWidth>=560&&box.maxWidth>box.maxHeight*1.4;
+        final searchField=TextField(controller:search,enabled:!picking,
               decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
                 suffixIcon:(temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr('Clear filters'),icon:const Icon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
-              onChanged:(_)=>setState(resetGrid))),
+              onChanged:(_)=>setState(resetGrid));
+        final searchActions=<Widget>[
             IconButton(icon:const Icon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter),
             if(tab==1&&!picking)IconButton(
               key:const ValueKey('library-favourites-gallery-toggle'),
               tooltip:tr(favouriteGallery?'Grid view':'Gallery view'),
               icon:Icon(favouriteGallery?Icons.grid_view_outlined:Icons.view_carousel_outlined),
               onPressed:pinning?null:toggleGallery)
-          ]))
-        ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
-          leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
-        if(tab==2&&studio.hardware=='other')Text(tr(_otherSentOnly),key:const ValueKey('library-direct-sent-only')),
-        // The collection count and sort remain useful context while
-        // the app bar identifies the selection. Retain their footprint
-        // through any refresh of an already loaded collection.
-        if(loaded||!busy)Padding(padding:const EdgeInsets.symmetric(horizontal:16),
-          child:SizedBox(width:double.infinity,child:_libraryBrowseSummary(context,
-            tab==0?_projectCount(list.length):'${list.length} ${tr(list.length==1?'photo':'photos')}',
-            order,showSort:tab!=3))),
-        if(failure!=null)TextButton(onPressed:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry'))),
-        Expanded(child:list.isEmpty?Center(child:Text(busy?'':tr(
+        ];
+        final header=Column(mainAxisSize:MainAxisSize.min,children:[
+          // A permanent progress gutter cannot shift the first row of
+          // artwork when metadata or a native action is requested.
+          SizedBox(height:4,child:busy&&(ModalRoute.isCurrentOf(context)??true)?
+            const LinearProgressIndicator():null),
+          if(tab!=3)...[
+            Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
+              selected:tab,enabled:!picking,animate:!studio.economy,onSelected:switchTab,allProjects:true)),
+            Padding(padding:const EdgeInsets.all(12),child:wide?
+              Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                searchField,Row(mainAxisAlignment:MainAxisAlignment.end,children:searchActions),
+              ]):Row(children:[Expanded(child:searchField),...searchActions]))
+          ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
+            leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
+          if(tab==2&&studio.hardware=='other')Text(tr(_otherSentOnly),key:const ValueKey('library-direct-sent-only')),
+          // The collection count and sort remain useful context while
+          // the app bar identifies the selection. Retain their footprint
+          // through any refresh of an already loaded collection.
+          if(loaded||!busy)Padding(padding:const EdgeInsets.symmetric(horizontal:16),
+            child:SizedBox(width:double.infinity,child:_libraryBrowseSummary(context,
+              tab==0?_projectCount(list.length):'${list.length} ${tr(list.length==1?'photo':'photos')}',
+              order,showSort:tab!=3))),
+          if(failure!=null)TextButton(onPressed:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry'))),
+        ]);
+        final content=list.isEmpty?Center(child:Text(busy?'':tr(
           search.text.isNotEmpty||filters.isNotEmpty?'No matching projects':
           tab==0?'No recent projects':tab==1?'No favourites yet':tab==2?'No sent photos yet':'Recently deleted'))):
           showingGallery?_FavouriteGallery(
@@ -764,8 +774,17 @@ class _LibraryManagerState extends State<_LibraryManager>{
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
                 crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
               itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth));
-          }))
-      ])))));
+          });
+        return Flex(direction:wide?Axis.horizontal:Axis.vertical,
+          crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          if(wide)SizedBox(width:math.min(260.0,box.maxWidth*.4),
+            child:DecoratedBox(decoration:BoxDecoration(
+              border:BorderDirectional(end:BorderSide(color:_hairline))),
+              child:SingleChildScrollView(child:header)))
+          else header,
+          Expanded(child:content),
+        ]);
+      })))));
   }
 }
 
