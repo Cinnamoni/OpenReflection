@@ -25,8 +25,8 @@ void main(){
       final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
-          case 'catalog':return {'optionShelf':'{}','Profile':['Default','Anime'],'Color':['Off','Skipper'],
-            'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'languageCode':'en'};
+          case 'catalog':return {'optionShelf':'{}','Profile':['Default','Anime','Skipper Ideal'],'Color':['Off','Skipper','Ideal'],
+            'defaultColor':1,'Dither':['Profile default','Adaptive','Skipper Balanced'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'languageCode':'en'};
           case 'settings':return {'hardware':'skipper','presets':'{}','appearance':large?'Light':'Dark','confirmSend':true,
             if(power)'renderBudget':'Power saving'};
           case 'projects':case 'list':return [];

@@ -6,6 +6,8 @@ import 'package:openreflection_flutter/main.dart' as app;
 import 'support/image_fixture.dart';
 
 void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(()async{await app.loadLanguagePacks();});
   testWidgets('Quick Edit limits the picker and audition without changing the active profile; Pro restores all choices',(tester)async{
     tester.view.physicalSize=const Size(390,844);
     tester.view.devicePixelRatio=1;
