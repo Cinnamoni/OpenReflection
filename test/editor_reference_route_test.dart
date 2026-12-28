@@ -9,11 +9,14 @@ import 'support/image_fixture.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  testWidgets('A/B cannot interrupt a tool opened while its proof is pending',(tester)async{
+  for(final background in [false,true])
+  testWidgets('A/B cannot interrupt a tool or backgrounded editor while its proof is pending (background=$background)',(tester)async{
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(()=>tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
     final png=onePixelPng();
     final pending=Completer<Uint8List?>();
     int snapshots=0;
@@ -55,14 +58,25 @@ void main(){
     expect(comparison,findsNothing);
     // This is a route change, not a photo/edit change. The older request
     // must not put an A/B screen over the user's new Tools sheet.
-    await tap(find.byTooltip('Tools'));
-    expect(find.text('History'),findsOneWidget);
-    pending.complete(png);
-    await tester.pumpAndSettle();
-    expect(comparison,findsNothing);
-    expect(find.text('History'),findsOneWidget);
-    expect(last,before);
-    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    if(background){
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      pending.complete(png);await tester.pumpAndSettle();
+      expect(comparison,findsNothing,reason:'A pending A/B proof must not navigate in the background');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(comparison,findsNothing,reason:'Returning must not present a stale comparison');
+      expect(last,before);
+    }else{
+      await tap(find.byTooltip('Tools'));
+      expect(find.text('History'),findsOneWidget);
+      pending.complete(png);
+      await tester.pumpAndSettle();
+      expect(comparison,findsNothing);
+      expect(find.text('History'),findsOneWidget);
+      expect(last,before);
+      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    }
     expect(find.text('Clear A'),findsOneWidget);
     // A fresh tap can use the already valid cached snapshot.
     await tap(find.text('A/B'));
@@ -72,5 +86,6 @@ void main(){
     expect(last['fill'],0);
     expect(find.text('Pin A'),findsOneWidget);
     expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }
