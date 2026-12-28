@@ -72,7 +72,12 @@ void main(){
         await tester.ensureVisible(finder.last);
         await tester.pump(const Duration(milliseconds:100));
         expect(finder.last.hitTestable(),findsOneWidget);
-        await tester.tap(finder.last);await tester.pump();await tester.pump(const Duration(milliseconds:450));
+        await tester.tap(finder.last);await tester.pump();
+        // The panel exits before Mixer enters. Retain the same timing
+        // budget while delivering actual successive animation frames.
+        for(int frame=0;frame<9;frame++){
+          await tester.pump(const Duration(milliseconds:50));
+        }
       }
       await tap(find.byTooltip('Color options'));
       final panel=find.byKey(const ValueKey('option-panel-Color'));
