@@ -59,7 +59,8 @@ void main(){
         sheetDurations.add(tester.widget<BottomSheet>(sheet).animationController!.duration!);
       }
       Future<void> handoff(String group,Finder action,Finder incoming,{bool fullPage=false,double scrollDelta=150})async{
-        final panel=find.byKey(ValueKey('option-panel-$group'),skipOffstage:false);
+        final panel=group=='Adjust'?find.byType(BottomSheet,skipOffstage:false):
+          find.byKey(ValueKey('option-panel-$group'),skipOffstage:false);
         if(action.evaluate().isEmpty){
           await tester.scrollUntilVisible(action,scrollDelta,scrollable:find.descendant(of:panel,matching:find.byType(Scrollable)).first);
         }
@@ -95,8 +96,13 @@ void main(){
       await handoff('Color',find.text('Compare colours'),find.byType(app.ColourComparison,skipOffstage:false),fullPage:true,scrollDelta:-150);
       await openPanel('Looks');
       await handoff('Looks',find.byTooltip('Try options live'),find.widgetWithText(AppBar,'Try options live',skipOffstage:false),fullPage:true,scrollDelta:-150);
+      await openPanel('Adjust');
+      await handoff('Adjust',find.text('Selective'),find.widgetWithText(AppBar,'Selective',skipOffstage:false),fullPage:true);
+      await openPanel('Frame');
+      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet),findsNothing);
       print('TOOL overlaps=$overlaps sheets=$sheetDurations pages=$pageDurations');
-      expect(overlaps,[false,false,false,false]);
+      expect(overlaps,[false,false,false,false,false]);
       expect(sheetDurations,everyElement(reduced||power?Duration.zero:const Duration(milliseconds:180)));
       expect(pageDurations,everyElement(reduced||power?Duration.zero:const Duration(milliseconds:240)));
       expect(last,before);expect(renders,beforeRenders);expect(drafts,beforeDrafts);expect(saves,beforeSaves);

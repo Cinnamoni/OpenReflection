@@ -87,6 +87,8 @@ void main(){
       await tester.scrollUntilVisible(item,150,scrollable:find.byType(Scrollable).last);
     }
     await tap(item);
+    // The options sheet exits before the Selective route enters.
+    await tester.pumpAndSettle();
     final route=find.widgetWithText(AppBar,'Selective');
     expect(route,findsOneWidget);
     await tester.drag(find.byType(Image).last,const Offset(40,35));
