@@ -39,6 +39,22 @@ void main(){
         final button=find.descendant(of:example,matching:find.widgetWithText(TextButton,value));
         expect(button,findsOneWidget);
         widths.add(tester.getSize(button).width);
+        final control=find.descendant(of:example,matching:find.byKey(const ValueKey('help-direct-brightness')));
+        expect(control,findsOneWidget);
+        Finder inside(Finder matching)=>find.descendant(of:control,matching:matching);
+        final brightness=app.tr('Brightness');
+        expect(inside(find.text(brightness)),findsOneWidget);
+        expect(inside(find.byIcon(Icons.expand_more)),findsOneWidget);
+        expect(inside(find.byTooltip('$brightness −1')),findsOneWidget);
+        expect(inside(find.byTooltip('$brightness +1')),findsOneWidget);
+        expect(inside(find.byTooltip('$brightness · ${app.tr('Enter value')}')),findsOneWidget);
+        expect(inside(find.byIcon(Icons.restart_alt_outlined)),findsNothing);
+        expect(inside(find.byIcon(Icons.info_outline)),findsNothing);
+        final slider=tester.widget<Slider>(inside(find.byType(Slider)));
+        expect(slider.min,-60);expect(slider.max,60);expect(slider.value,double.parse(value));
+        final ticks=inside(find.byWidgetPredicate((w)=>w is CustomPaint&&w.painter?.runtimeType.toString()=='_Graduations'));
+        expect(ticks,findsOneWidget);
+        expect(tester.takeException(),isNull);
       }
       expect(widths[1],closeTo(widths[0],.1));
       expect(widths[2],closeTo(widths[0],.1));
