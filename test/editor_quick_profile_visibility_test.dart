@@ -72,7 +72,12 @@ void main(){
     expect(row('Classic'),findsNothing);
     await tap(find.widgetWithText(ChoiceChip,'Recent'));
     expect(row('Anime Classic'),findsNothing);
-    await tap(find.widgetWithText(ChoiceChip,'All'));
+    final all=find.widgetWithText(ChoiceChip,'All');
+    if(all.evaluate().isEmpty){
+      final filters=find.byWidgetPredicate((w)=>w is ListView&&w.scrollDirection==Axis.horizontal);
+      await tester.drag(filters,const Offset(250,0));await tester.pumpAndSettle();
+    }
+    await tap(all);
     await tap(find.byTooltip('Try options live'));
     final strip=find.byWidgetPredicate((w)=>w is ListView&&w.scrollDirection==Axis.horizontal);
     expect(find.descendant(of:strip,matching:find.text('Classic')),findsNothing);
