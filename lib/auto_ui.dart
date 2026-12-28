@@ -410,7 +410,8 @@ extension _AutoUI on _StudioState {
     }
     Future<void>? cleanup;
     try{
-      final choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
+      final choice=await showModalBottomSheet<int>(context:context,
+        sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),useSafeArea:true,
         isScrollControlled:true,backgroundColor:surface,
         enableDrag:false,builder:(ctx)=>FractionallySizedBox(heightFactor:.96,
           child:SafeArea(child:_Suggestions(this,results,(next)=>batch=next))));
