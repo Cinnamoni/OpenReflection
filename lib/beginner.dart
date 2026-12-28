@@ -102,21 +102,7 @@ class _TourState extends State<WelcomeTour>{
                 key:PageStorageKey('tour-slide-scroll-$i'),padding:const EdgeInsets.all(28),
                 child:Column(children:[illustration(156,190),const SizedBox(height:32),copy(TextAlign.center)])));
             })),
-          Semantics(label:'${page+1}/${steps.length}',child:AnimatedBuilder(
-            animation:pages,builder:(context,_){
-              // Read the actual page position during both swipes and Next.
-              // The sum of the dot widths remains fixed throughout a slide.
-              final position=_motionEnabled(context)&&pages.hasClients&&pages.position.hasContentDimensions?
-                (pages.page??page.toDouble()):page.toDouble();
-              return Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-                for(int i=0;i<steps.length;i++)() {
-                  final weight=(1-(position-i).abs()).clamp(0.0,1.0).toDouble();
-                  return Container(key:ValueKey('tour-dot-$i'),width:8+14*weight,height:8,
-                    margin:const EdgeInsets.all(4),decoration:BoxDecoration(
-                      color:Color.lerp(_hairline,_accentInk,weight),borderRadius:BorderRadius.circular(6)));
-                }(),
-              ]);
-            })),
+          _TourPageDots(controller:pages,page:page,count:steps.length,keyPrefix:'tour-dot'),
           Padding(padding:EdgeInsets.symmetric(horizontal:20,vertical:wide?8:20),child:SizedBox(width:double.infinity,
             child:FilledButton(onPressed:last?close:(){
               if(!pages.hasClients)return;
@@ -126,4 +112,27 @@ class _TourState extends State<WelcomeTour>{
         ]);
       })));
   }
+}
+
+// Getting Started and its illustrated Help pages use the same page-position
+// acknowledgement. Read the actual swipe rather than starting a second timer.
+class _TourPageDots extends StatelessWidget{
+  final PageController controller;
+  final int page,count;
+  final String keyPrefix;
+  const _TourPageDots({required this.controller,required this.page,required this.count,required this.keyPrefix});
+  @override Widget build(BuildContext context)=>Semantics(label:'${page+1}/$count',
+    child:AnimatedBuilder(animation:controller,builder:(context,_){
+      final actual=_motionEnabled(context)&&controller.hasClients&&controller.position.hasContentDimensions?
+        (controller.page??page.toDouble()):page.toDouble();
+      final position=actual.clamp(0.0,count-1.0);
+      return Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+        for(int i=0;i<count;i++)() {
+          final weight=(1-(position-i).abs()).clamp(0.0,1.0).toDouble();
+          return Container(key:ValueKey('$keyPrefix-$i'),width:8+14*weight,height:8,
+            margin:const EdgeInsets.all(4),decoration:BoxDecoration(
+              color:Color.lerp(_hairline,_accentInk,weight),borderRadius:BorderRadius.circular(6)));
+        }(),
+      ]);
+    }));
 }

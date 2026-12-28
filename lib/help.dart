@@ -195,10 +195,10 @@ class _HelpVisualState extends State<_HelpVisual> {
 
   void move(int target){
     if(!pages.hasClients)return;
-    if(MediaQuery.disableAnimationsOf(context)){
+    if(!_motionEnabled(context)){
       pages.jumpToPage(target);
     }else{
-      pages.animateToPage(target,duration:const Duration(milliseconds:250),curve:Curves.easeOut);
+      pages.animateToPage(target,duration:_motion(context,_Motion.emphasis),curve:_Motion.settle);
     }
   }
 
@@ -252,29 +252,43 @@ class _HelpVisualState extends State<_HelpVisual> {
           ));
         },
       )),
-      Semantics(label:'${page+1}/$count',child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-        for(int i=0;i<count;i++)Container(width:i==page?22:8,height:8,margin:const EdgeInsets.all(4),
-          decoration:BoxDecoration(color:i==page?_accentInk:_hairline,borderRadius:BorderRadius.circular(6))),
-      ])),
+      _TourPageDots(controller:pages,page:page,count:count,keyPrefix:'help-dot'),
       Padding(padding:const EdgeInsets.fromLTRB(20,12,20,4),child:Row(children:[
-        if(page>0||widget.previousGuide!=null)...[
-          IconButton(
-            key:page==0?const ValueKey('help-previous-guide'):const ValueKey('help-previous-slide'),
-            tooltip:page==0?tr('Previous guide'):MaterialLocalizations.of(context).previousPageTooltip,
-            onPressed:page==0?widget.previousGuide:()=>move(page-1),
-            icon:const Icon(Icons.arrow_back)),
-          const SizedBox(width:8),
-        ],
+        // Keep the primary action anchored from the first slide onwards.
+        // A disabled back button communicates the start without moving Next.
+        IconButton(
+          key:page==0?ValueKey(widget.previousGuide!=null?'help-previous-guide':'help-previous-disabled'):
+            const ValueKey('help-previous-slide'),
+          tooltip:page==0?tr('Previous guide'):MaterialLocalizations.of(context).previousPageTooltip,
+          onPressed:page==0?widget.previousGuide:()=>move(page-1),
+          icon:const Icon(Icons.arrow_back)),
+        const SizedBox(width:8),
         Expanded(child:FilledButton(
           key:last?ValueKey(widget.hasNextGuide?'help-next-guide':'help-contents'):const ValueKey('help-next-slide'),
           onPressed:last?widget.finish:()=>move(page+1),
-          child:Text(tr(last?(widget.hasNextGuide?'Next guide':'All help guides'):'Next'),textAlign:TextAlign.center))),
+          child:_HelpPrimaryLabel(last:last,hasNextGuide:widget.hasNextGuide))),
       ])),
       TextButton(key:const ValueKey('help-read-steps'),onPressed:widget.read,
         child:Text(tr('Step by step'),textAlign:TextAlign.center)),
       const SizedBox(height:8),
     ]);
   }
+}
+
+// Localized final actions can wrap onto more lines than Next. Reserve
+// the measured height for both labels without exposing a hidden second label.
+class _HelpPrimaryLabel extends StatelessWidget{
+  final bool last,hasNextGuide;
+  const _HelpPrimaryLabel({required this.last,required this.hasNextGuide});
+  @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
+    final style=DefaultTextStyle.of(ctx).style;
+    final next=tr('Next'),end=tr(hasNextGuide?'Next guide':'All help guides');
+    final height=math.max(_linesHeight(ctx,next,style,box.maxWidth),
+      _linesHeight(ctx,end,style,box.maxWidth)).ceilToDouble();
+    return ConstrainedBox(constraints:BoxConstraints(minHeight:height),
+      child:Align(alignment:Alignment.center,widthFactor:1,heightFactor:1,
+        child:Text(last?end:next,textAlign:TextAlign.center)));
+  });
 }
 
 /// Fixed design coordinates keep the examples legible across device widths.
