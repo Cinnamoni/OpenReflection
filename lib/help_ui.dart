@@ -556,6 +556,29 @@ class _HelpUiExample extends StatelessWidget {
                 for(final label in ['Save to Favourites','Export PNG','Batch export'])
                   PopupMenuItem<String>(value:label,child:Text(tr(label))),
               ])))],actions:[icon(Icons.more_vert)]);
+      case ('saved',4):
+        return screen(ctx,'Library',[
+          libraryTabs(1,allProjects:true),
+          Row(children:[
+            Expanded(child:search('Search photos and albums')),
+            icon(Icons.tune,tooltip:'Sort and filter'),
+            icon(Icons.grid_view_outlined,tooltip:'Grid view'),
+          ]),
+          _libraryBrowseSummary(ctx,'3 ${tr('photos')}','Recent'),
+          // Use the live perspective browser with offline sample artwork,
+          // not a generic image of a carousel or a second Library state.
+          SizedBox(height:268,child:_FavouriteGallery(
+            ids:const ['help-first','help-centre','help-last'],focusedId:'help-centre',
+            animate:true,onFocus:(_){},artwork:(i,_,active,__,___)=>Material(
+              color:surface,borderRadius:BorderRadius.circular(12),clipBehavior:Clip.antiAlias,
+              child:Stack(fit:StackFit.expand,children:[
+                CustomPaint(painter:_HelpArt(['art','soft','bright'][i],Theme.of(ctx).colorScheme)),
+                if(active)Positioned(right:0,top:0,child:IconButton(
+                  tooltip:tr('Unfavourite'),onPressed:_noop,
+                  icon:const _LibraryFavouriteMark(pending:false,starred:true,animate:false))),
+              ]))),
+          ),
+        ],actions:[icon(Icons.checklist,tooltip:'Select projects'),icon(Icons.more_vert,tooltip:'Project options')]);
       case ('looks',0):
       case ('looks',1):
         return options(ctx,'Profile',[tile('Saved looks',Icons.bookmarks_outlined),
