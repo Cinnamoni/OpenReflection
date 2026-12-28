@@ -86,8 +86,8 @@ void main(){
     }
     await openTables();
     expect(find.text('My Calibration'),findsOneWidget);
-    await choose('Ideal',current:'Automatic');
-    expect(changes,['Ideal']);expect(find.text('Ideal'),findsOneWidget);
+    await choose('Skipper Quality',current:'Automatic');
+    expect(changes,['Ideal']);expect(find.text('Skipper Quality'),findsOneWidget);
     await back();await back();
     expect(renderBases.last,'Ideal');expect(renders.last,original);
     expect(proofRequests,hasLength(1),reason:'Refresh on Settings return');
@@ -107,7 +107,7 @@ void main(){
     await tap(find.text('Fill'));
     await tap(find.widgetWithText(TextButton,'Done'));
     await openTables();
-    expect(find.text('Ideal'),findsOneWidget);
+    expect(find.text('Skipper Quality'),findsOneWidget);
     await choose('Automatic',current:'Ideal');
     await back();await back();
     expect(changes,['Ideal','Automatic']);

@@ -8,11 +8,13 @@ void main(){
   test('Each visible profile and available colour table has complete guidance',(){
     final profiles=['Default','Anime','Skipper Anime','Skipper Balanced','Skipper Ideal',
       'Skipper Refined','Skipper Stronger Fills','Neon Balance','Pastel Balance','Cel Shade',
-      'People','Nature','Seascape','Manga','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'];
+      'People','Nature','Seascape','Manga','Golden Hour','Woodland','Blossom','Backlight','Graphic Art'];
     final colours=['Off','Skipper','Ideal','Skipper Refined','My Frame','Imported',
       'Portrait Soft','Landscape','Cel Colour','Pastel Wash','Night Glow','Adaptive','Reduced',
       'Amber Light','Leaf Green','Petal Pink','Shadow Detail','Neon Contrast','Poster Colour','Skin Natural'];
-    expect(app.catalogOptionIds('Profile',profiles),hasLength(profiles.length));
+    expect(app.catalogOptionIds('Profile',profiles),hasLength(19));
+    expect(app.catalogOptionIds('Profile',[...profiles,'City Lights']),hasLength(19));
+    expect(app.catalogDetails('Profile','City Lights'),isNotNull);
     expect(app.catalogOptionIds('Color',colours),hasLength(colours.length));
     for(final (category,names) in [('Profile',profiles),('Color',colours)]){
       for(final name in names){
