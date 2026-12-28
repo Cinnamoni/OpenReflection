@@ -94,7 +94,11 @@ void main(){
     expect(item.hitTestable(),findsOneWidget);
     await tester.tap(item);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds:450));
+    // Keep the same 450ms budget while advancing the outgoing and
+    // incoming sheets on successive frames.
+    for(int frame=0;frame<9;frame++){
+      await tester.pump(const Duration(milliseconds:50));
+    }
     final match=find.text('Warm proof');
     expect(match.hitTestable(),findsOneWidget);
     if(action=='inspect'){
