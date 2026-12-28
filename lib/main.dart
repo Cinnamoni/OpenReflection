@@ -1080,9 +1080,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }
     return null;
   }
-  Future<void> sendDirect()async{
+  Future<void> sendDirect({Future<dynamic>? menuExit})async{
     if(!ready||analysing||openingTransfer)return;
-    final ticket=generation;
+    final ticket=generation,id=project;
     HapticFeedback.selectionClick();
     setState(()=>openingTransfer=true);
     try{
@@ -1096,6 +1096,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(!mounted||!ready||!editing||ticket!=generation)return;
       if(image==null){notice(context,tr('Preview unavailable'));return;}
       unawaited(precacheImage(MemoryImage(image),context));
+      // Save and prepare the approved image while Tools exits, but do
+      // not present or auto-start Transfer behind the departing menu.
+      await menuExit;
+      if(!mounted||!foreground||!ready||!editing||ticket!=generation||
+          id!=project||ModalRoute.isCurrentOf(context)!=true)return;
       await reviewSettings(image,autoStart:!confirmSend);
     }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
