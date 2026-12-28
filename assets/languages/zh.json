@@ -3,6 +3,11 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Gallery view": "画廊视图",
+    "Grid view": "网格视图",
+    "Previous photo": "上一张照片",
+    "Next photo": "下一张照片",
+    "{current} of {total}": "第 {current} 张，共 {total} 张",
     "Smart framing": "智能构图",
     "Inspect full screen": "全屏查看",
     "Bookmark": "书签",

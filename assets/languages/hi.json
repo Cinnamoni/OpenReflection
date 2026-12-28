@@ -3,6 +3,11 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Gallery view": "गैलरी दृश्य",
+    "Grid view": "ग्रिड दृश्य",
+    "Previous photo": "पिछली फ़ोटो",
+    "Next photo": "अगली फ़ोटो",
+    "{current} of {total}": "{total} में से {current}",
     "Smart framing": "स्मार्ट फ़्रेमिंग",
     "Inspect full screen": "पूर्ण स्क्रीन में देखें",
     "Bookmark": "बुकमार्क",

@@ -3,6 +3,11 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Gallery view": "Gallerivisning",
+    "Grid view": "Rutenettvisning",
+    "Previous photo": "Forrige bilde",
+    "Next photo": "Neste bilde",
+    "{current} of {total}": "{current} av {total}",
     "Smart framing": "Smart beskjæring",
     "Inspect full screen": "Inspiser i fullskjerm",
     "Bookmark": "Bokmerke",

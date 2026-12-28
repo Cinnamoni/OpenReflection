@@ -3,6 +3,11 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Gallery view": "Vue galerie",
+    "Grid view": "Vue grille",
+    "Previous photo": "Photo précédente",
+    "Next photo": "Photo suivante",
+    "{current} of {total}": "{current} sur {total}",
     "Smart framing": "Cadrage intelligent",
     "Inspect full screen": "Inspecter en plein écran",
     "Bookmark": "Signet",

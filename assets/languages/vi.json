@@ -3,6 +3,11 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Gallery view": "Chế độ thư viện ảnh",
+    "Grid view": "Chế độ lưới",
+    "Previous photo": "Ảnh trước",
+    "Next photo": "Ảnh tiếp theo",
+    "{current} of {total}": "{current} trên {total}",
     "Smart framing": "Căn khung thông minh",
     "Inspect full screen": "Kiểm tra toàn màn hình",
     "Bookmark": "Đánh dấu",

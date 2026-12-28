@@ -3,6 +3,11 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Gallery view": "ギャラリー表示",
+    "Grid view": "グリッド表示",
+    "Previous photo": "前の写真",
+    "Next photo": "次の写真",
+    "{current} of {total}": "{total}枚中{current}枚目",
     "Smart framing": "スマート構図",
     "Inspect full screen": "全画面で確認",
     "Bookmark": "ブックマーク",

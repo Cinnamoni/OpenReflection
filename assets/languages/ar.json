@@ -3,6 +3,11 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Gallery view": "عرض المعرض",
+    "Grid view": "عرض الشبكة",
+    "Previous photo": "الصورة السابقة",
+    "Next photo": "الصورة التالية",
+    "{current} of {total}": "{current} من {total}",
     "Smart framing": "تأطير ذكي",
     "Inspect full screen": "فحص ملء الشاشة",
     "Bookmark": "علامة مرجعية",

@@ -143,6 +143,22 @@ class _LibraryManagerState extends State<_LibraryManager>{
   final search=TextEditingController();
   _SavedThumbnailCache get thumbnails=>studio.libraryPhotoPreviews;
   bool selectionMode=false;
+  bool favouriteGallery=false;
+  String? galleryFocusedId;
+  bool get showingGallery=>tab==1&&favouriteGallery&&!selectionMode&&selected.isEmpty;
+  void restoreGalleryGrid(){
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||tab!=1||showingGallery||!scrolls[1].hasClients)return;
+      final c=scrolls[1];
+      c.jumpTo((offsets[1]??0.0).clamp(0.0,c.position.maxScrollExtent).toDouble());
+    });
+  }
+  void toggleGallery(){
+    FocusManager.instance.primaryFocus?.unfocus();
+    if(scrolls[1].hasClients)offsets[1]=scrolls[1].offset;
+    setState(()=>favouriteGallery=!favouriteGallery);
+    if(!favouriteGallery)restoreGalleryGrid();
+  }
   // Home may preselect an artwork outside the saved collection filter.
   // Reveal the collection for that selection only; never edit its browse
   // preferences just to make the requested artwork actionable.
@@ -220,7 +236,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     filters..clear()..addAll(studio.libraryFilters[tab]??const {});
   }
   void resetGrid(){
-    anchors[tab].cancel();visibleIds.remove(tab);
+    anchors[tab].cancel();visibleIds.remove(tab);offsets[tab]=0;
     if(scrolls[tab].hasClients)scrolls[tab].jumpTo(0);
   }
   @override void dispose(){
@@ -575,7 +591,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       await run(()=>perform(choice,list));
     }
   }
-  Widget tile(_RowData r,int decodeWidth){
+  Widget tile(_RowData r,int decodeWidth,{VoidCallback? focusGallery,bool gallerySide=false}){
     final id=keyOf(r),checked=selected.contains(id);
     final pending=pinQueue.containsKey(pinKey(r)),star=isPinned(r);
     Widget artwork;
@@ -589,14 +605,18 @@ class _LibraryManagerState extends State<_LibraryManager>{
         retry:()=>setState(()=>thumbnails.remove(hash)));
     }
     return Material(key:ValueKey('record-$id'),color:surface,borderRadius:BorderRadius.circular(12),
-      clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning?null:()=>toggle(r),
-        onTap:pinning?null:()=>selectionMode?toggle(r):actions([r]),
+      clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning||gallerySide?null:(){
+          final wasGallery=showingGallery;
+          toggle(r);
+          if(wasGallery)restoreGalleryGrid();
+        },
+        onTap:pinning?null:focusGallery??(()=>selectionMode?toggle(r):actions([r])),
         child:Stack(fit:StackFit.expand,children:[
-          Semantics(label:r['name'],selected:checked,child:artwork),
+          Semantics(label:r['name'],selected:checked||showingGallery&&!gallerySide,child:artwork),
           if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:Icon(Icons.check_circle,color:Colors.white))),
           if(tab!=3&&r['kind']=='project'&&(r['count']??0)>0)
             const Positioned(bottom:5,left:5,child:IgnorePointer(child:Icon(Icons.check_circle,color:Colors.white,size:18))),
-          if(tab!=3&&!selectionMode)Positioned(right:0,top:0,child:IconButton(
+          if(tab!=3&&!selectionMode&&!gallerySide)Positioned(right:0,top:0,child:IconButton(
             tooltip:tr(pending?'Saving…':star?'Unfavourite':'Favourite'),
             icon:_LibraryFavouriteMark(pending:pending,starred:star,animate:!studio.economy),
             onPressed:pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
@@ -619,9 +639,13 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(picking)IconButton(tooltip:tr('Select all'),icon:const Icon(Icons.select_all),
           onPressed:()=>setState(()=>selected.addAll(list.map(keyOf))))
         else if(tab!=3)...[
-          _LibraryBackToTop(scroll:scrolls[tab],enabled:!busy&&!pinning),
+          if(!showingGallery)_LibraryBackToTop(scroll:scrolls[tab],enabled:!busy&&!pinning),
           IconButton(tooltip:tr('Select projects'),icon:const Icon(Icons.checklist),
-            onPressed:busy||pinning||list.isEmpty?null:()=>setState((){FocusManager.instance.primaryFocus?.unfocus();selectionMode=true;})),
+            onPressed:busy||pinning||list.isEmpty?null:(){
+              final wasGallery=showingGallery;
+              setState((){FocusManager.instance.primaryFocus?.unfocus();selectionMode=true;});
+              if(wasGallery)restoreGalleryGrid();
+            }),
           PopupMenuButton<String>(tooltip:tr('Project options'),enabled:!busy&&!pinning,
             onSelected:(value)async{
               if(value=='trash'){switchTab(3);return;}
@@ -659,7 +683,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
               decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
                 suffixIcon:(temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr('Clear filters'),icon:const Icon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
               onChanged:(_)=>setState(resetGrid))),
-            IconButton(icon:const Icon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter)
+            IconButton(icon:const Icon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter),
+            if(tab==1&&!picking)IconButton(
+              key:const ValueKey('library-favourites-gallery-toggle'),
+              tooltip:tr(favouriteGallery?'Grid view':'Gallery view'),
+              icon:Icon(favouriteGallery?Icons.grid_view_outlined:Icons.view_carousel_outlined),
+              onPressed:pinning?null:toggleGallery)
           ]))
         ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
           leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
@@ -675,6 +704,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
         Expanded(child:list.isEmpty?Center(child:Text(busy?'':tr(
           search.text.isNotEmpty||filters.isNotEmpty?'No matching projects':
           tab==0?'No recent projects':tab==1?'No favourites yet':tab==2?'No sent photos yet':'Recently deleted'))):
+          showingGallery?_FavouriteGallery(
+            ids:ids,focusedId:galleryFocusedId,animate:!studio.economy,
+            onFocus:(id)=>galleryFocusedId=id,
+            artwork:(i,decodeWidth,active,focus)=>tile(list[i],decodeWidth,
+              gallerySide:!active,focusGallery:active?null:focus)):
           LayoutBuilder(builder:(ctx,box){
             const gap=8.0;
             final width=math.max(1.0,box.maxWidth-24);
@@ -690,6 +724,107 @@ class _LibraryManagerState extends State<_LibraryManager>{
               itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth));
           }))
       ])))));
+  }
+}
+
+/// A lazy, snapping perspective browser over the same stable record IDs
+/// as the grid. Only the transforms repaint while a gesture is in flight.
+class _FavouriteGallery extends StatefulWidget{
+  final List<String> ids;
+  final String? focusedId;
+  final bool animate;
+  final ValueChanged<String> onFocus;
+  final Widget Function(int index,int decodeWidth,bool active,VoidCallback focus) artwork;
+  const _FavouriteGallery({required this.ids,required this.focusedId,required this.animate,
+    required this.onFocus,required this.artwork});
+  @override State<_FavouriteGallery> createState()=>_FavouriteGalleryState();
+}
+
+class _FavouriteGalleryState extends State<_FavouriteGallery>{
+  static const fraction=.64;
+  late int index;
+  late final PageController pages;
+  int revision=0;
+  bool remapping=false;
+  @override void initState(){
+    super.initState();
+    index=math.max(0,widget.ids.indexOf(widget.focusedId??''));
+    pages=PageController(initialPage:index,viewportFraction:fraction,keepPage:false);
+    widget.onFocus(widget.ids[index]);
+  }
+  @override void didUpdateWidget(covariant _FavouriteGallery oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(listEquals(oldWidget.ids,widget.ids))return;
+    final id=oldWidget.ids[index.clamp(0,oldWidget.ids.length-1).toInt()];
+    final found=widget.ids.indexOf(id);
+    index=found>=0?found:index.clamp(0,widget.ids.length-1).toInt();
+    widget.onFocus(widget.ids[index]);
+    remapping=true;
+    final target=index,token=++revision;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||token!=revision)return;
+      if(pages.hasClients)pages.jumpToPage(target);
+      remapping=false;
+    });
+  }
+  @override void dispose(){pages.dispose();super.dispose();}
+  bool get motion=>widget.animate&&_motionEnabled(context);
+  void focus(int target){
+    if(remapping||!pages.hasClients||target<0||target>=widget.ids.length)return;
+    if(motion){
+      pages.animateToPage(target,duration:const Duration(milliseconds:280),curve:Curves.easeOutCubic);
+    }else{
+      pages.jumpToPage(target);
+    }
+  }
+  @override Widget build(BuildContext context){
+    final animate=motion,rtl=Directionality.of(context)==TextDirection.rtl;
+    return LayoutBuilder(builder:(ctx,box){
+      // Limit the stage on wide/landscape displays so neighbours remain
+      // visible even when the portrait artwork is constrained by height.
+      final stageWidth=math.min(box.maxWidth,math.max(1.0,(box.maxHeight-48)*2.1));
+      return Column(key:const ValueKey('library-favourites-gallery'),children:[
+        Expanded(child:Center(child:SizedBox(width:stageWidth,child:PageView.builder(
+          key:const ValueKey('favourites-gallery-pages'),controller:pages,itemCount:widget.ids.length,
+          onPageChanged:(next){
+            if(remapping||next<0||next>=widget.ids.length)return;
+            setState(()=>index=next);
+            widget.onFocus(widget.ids[next]);
+          },
+          findChildIndexCallback:(key){
+            if(key is! ValueKey<String>)return null;
+            final i=widget.ids.indexOf(key.value);
+            return i<0?null:i;
+          },
+          itemBuilder:(_,i)=>LayoutBuilder(key:ValueKey(widget.ids[i]),builder:(ctx,card){
+            final width=math.max(1.0,math.min(card.maxWidth-12,(card.maxHeight-12)*.75));
+            final height=width*4/3;
+            final decodeWidth=(width*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
+            return Center(child:AnimatedBuilder(animation:pages,
+              child:SizedBox(width:width,height:height,child:RepaintBoundary(
+                child:widget.artwork(i,decodeWidth,i==index,()=>focus(i)))),
+              builder:(_,child){
+                final page=pages.hasClients&&pages.position.hasContentDimensions?pages.page??index.toDouble():index.toDouble();
+                final delta=(i-page).clamp(-1.0,1.0).toDouble();
+                final depth=animate?delta.abs():0.0;
+                return Transform(key:ValueKey('favourites-gallery-transform-${widget.ids[i]}'),
+                  alignment:Alignment.center,
+                  transform:Matrix4.identity()..setEntry(3,2,animate ? .0015 : 0.0)
+                    ..rotateY(animate?(rtl?-1:1)*delta*-.52:0.0),
+                  child:Transform.scale(scale:1-depth*.15,child:child));
+              }));
+          }))))),
+        if(box.maxHeight>=48)SizedBox(height:48,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          IconButton(tooltip:tr('Previous photo'),onPressed:index==0?null:()=>focus(index-1),
+            icon:Icon(rtl?Icons.chevron_right:Icons.chevron_left)),
+          Flexible(child:Semantics(liveRegion:true,child:Text(trFormat('{current} of {total}',{'current':index+1,'total':widget.ids.length}),
+            key:const ValueKey('favourites-gallery-position'),textAlign:TextAlign.center,
+            style:Theme.of(context).textTheme.labelLarge))),
+          IconButton(tooltip:tr('Next photo'),onPressed:index==widget.ids.length-1?null:()=>focus(index+1),
+            icon:Icon(rtl?Icons.chevron_left:Icons.chevron_right))
+        ]))
+      ]);
+    });
   }
 }
 
