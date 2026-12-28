@@ -86,7 +86,7 @@ extension _Navigation on _StudioState {
     final sourceProject=project;
     ModalRoute<dynamic>? menuRoute;
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
-      sheetAnimationStyle:general&&economy?AnimationStyle.noAnimation:_sheetMotion(context),
+      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),
       useSafeArea:true,backgroundColor:surface,builder:(ctx){
         menuRoute=ModalRoute.of(ctx);
         return SafeArea(child:ListView(
@@ -128,7 +128,7 @@ extension _Navigation on _StudioState {
     // Dedicated tools replace the outgoing menu. Wait for its exit
     // before opening another sheet or page, without stacking moving
     // controls or continuing against a different photo.
-    if(const ['History','Simulation','Auto preferences','Lab','Shadow inspection','Report'].contains(selection)){
+    if(const ['History','Simulation','Auto preferences','Lab','Shadow inspection','Report','Selective'].contains(selection)){
       await menuRoute?.completed;
       if(!mounted||!editing||!foreground||project!=sourceProject||autoLocked||returningHome||
           openingTransfer||finishingEditor||picking||ModalRoute.isCurrentOf(context)!=true)return;
