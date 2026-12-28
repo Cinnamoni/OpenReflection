@@ -10,6 +10,11 @@ int _colourId(int id,List names){
   return 0;
 }
 
+int _creativeFinishId(num value,List? names){
+  final id=value.isFinite?value.toInt():-1;
+  return names!=null&&id>=0&&id<names.length&&names[id]!=''?id:0;
+}
+
 // A project may predate an option or contain a retired catalogue index.
 // Normalise each snapshot before it can reach a slider or preview.
 Map<String,num> restoreEdit(Map source,Map<String,num> base,Map catalog){
@@ -46,9 +51,7 @@ Map<String,num> migrateLook(Map input,Map catalog,{Map<String,num>? current}){
   for(final key in ['Texture','Filter']){
     final value=result[key];
     if(value==null)continue;
-    final names=catalog[key] as List?;
-    final id=value.isFinite?value.toInt():-1;
-    result[key]=names!=null&&id>=0&&id<names.length&&names[id]!=''?id:0;
+    result[key]=_creativeFinishId(value,catalog[key] as List?);
   }
   final id=result['Dither']?.toInt();
   // Older saved looks can omit Profile. Validate their finish against
