@@ -23,7 +23,7 @@ const _colourGuides={
 };
 const _simpleTitles={'Profile':'Image type','Color':'Colours','Dither':'Image finish','OLED lift':'Brighten dark artwork','Strength':'Pattern intensity','Clarity':'Detail contrast'};
 const _firstFinishes=['Profile default','Adaptive','Adaptive ordered',
-  _grayDither,_oneBitDither,'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16','Adaptive Gradients','Silk'];
+  'Floyd–Steinberg','Bayer 8 × 8','Atkinson','Sierra-3 RGB','No Dithering','Bayer 16 × 16','Adaptive Gradients','Silk',_grayDither,_oneBitDither];
 
 // Quick and Pro Edit share one set of names. Keep the old signature for callers.
 String optionName(String category,String name,bool pro)=>catalogDisplayName(category,name);
