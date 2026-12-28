@@ -141,7 +141,7 @@ extension _Navigation on _StudioState {
             'Adaptive sharpening':5,
           if(enable&&selection=='Edge damping'&&(values['Edges']??-1)<=0)'Edges':70});
         return;
-      case 'Send':await sendDirect();return;
+      case 'Send':await sendDirect(menuExit:menuRoute?.completed);return;
       case 'Edit mode':
         final next=!proEdit;
         try{
