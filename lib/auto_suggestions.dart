@@ -387,19 +387,9 @@ class _SuggestionsState extends State<_Suggestions>{
     setState(()=>comparing=true);
     int? selected;
     try{
-      // A nested comparison contains dense controls above another sheet.
-      // Use an opaque navigation edge instead of fading those controls
-      // through each other; retain the app's shared ease and durations.
-      final direction=Directionality.of(context),snap=studio.economy;
-      final route=PageRouteBuilder<int>(
-        transitionDuration:snap?Duration.zero:_motion(context,_Motion.emphasis),
-        reverseTransitionDuration:snap?Duration.zero:_motion(context,_Motion.fast),
-        pageBuilder:(_,a,b)=>_AutoWorkspace(batch,studio.catalog,studio.proEdit),
-        transitionsBuilder:(_,a,b,page)=>SlideTransition(textDirection:direction,
-          position:Tween<Offset>(begin:const Offset(1,0),end:Offset.zero)
-            .animate(a.drive(CurveTween(curve:_Motion.settle))),child:page));
-      selected=await Navigator.push<int>(context,route);
-      await route.completed;
+      // Keep dense nested controls separated by a clear navigation edge.
+      selected=await openPage<int>(context,_AutoWorkspace(batch,studio.catalog,studio.proEdit),
+        waitForExit:true,conserveMotion:studio.economy,sideTransition:true);
     }finally{
       if(mounted)setState(()=>comparing=false);
     }
