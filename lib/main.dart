@@ -213,6 +213,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   int suggested=-1;
   bool didTour=false,launching=true,launchClaimResolved=false,launchStarted=false;
   bool sharedImportChecked=false,receivingShared=false,sharedImportPaused=false;
+  bool initialProjectsRequested=false;
   late final AnimationController flight;
   Future<void> claimLaunch()async{
     // Native Android makes the claim once per cold process, including when
@@ -755,7 +756,6 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     });
     snap=AnimationController(vsync:this,duration:const Duration(milliseconds:150));
     load().whenComplete(checkAutomaticUpdates);
-    refreshProjects();
   }
   String? notifiedUpdate;
   bool checkingUpdates=false;
@@ -889,9 +889,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(!sliders.containsKey(adjust))adjust='Brightness';
       });
       await receiveSharedImport();
+      // Project indexing and shared decoding use the same native worker.
+      // Give the incoming photo priority over the initial library refresh.
+      if(mounted&&sharedImportChecked&&!initialProjectsRequested){
+        initialProjectsRequested=true;
+        refreshProjects();
+      }
       await maybeTour();
     } catch(e){
-      if(mounted&&(hardware==null||hardware==''))setState((){startupFailed=true;});
+      if(mounted&&(!sharedImportChecked||hardware==null||hardware==''))setState((){startupFailed=true;});
       error(e);
     }
   }
