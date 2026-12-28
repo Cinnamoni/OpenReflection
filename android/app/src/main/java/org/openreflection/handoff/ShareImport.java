@@ -68,7 +68,17 @@ public final class ShareImport extends FlutterHome {
         // Strip all sender-controlled Flutter extras, flags and arbitrary
         // data before FlutterActivity reads its launch Intent.
         setIntent(editorIntent(this,getIntent(),ShareImport.class));
+        if(state!=null){
+            ArrayList<Intent> pending=state.getParcelableArrayList("queuedSharedEditors");
+            if(pending!=null)incomingEditors.addAll(pending);
+        }
         super.onCreate(state);
+    }
+    @Override public void onSaveInstanceState(Bundle state){
+        super.onSaveInstanceState(state);
+        // Only the sanitized internal intents can enter this queue.
+        if(!incomingEditors.isEmpty())
+            state.putParcelableArrayList("queuedSharedEditors",new ArrayList<>(incomingEditors));
     }
     @Override public void onNewIntent(Intent intent){
         // A sender may request singleTop. Never replace the active edit or
@@ -80,7 +90,7 @@ public final class ShareImport extends FlutterHome {
         setIntent(initial);
         if(sharing(intent))incomingEditors.addLast(editorIntent(this,intent,Editor.class));
     }
-    @Override protected void onPostResume(){
+    @Override public void onPostResume(){
         super.onPostResume();
         // onNewIntent can run while this Activity is paused. Start the
         // separate editor once Android has actually resumed its receiver,

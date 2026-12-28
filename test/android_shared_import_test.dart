@@ -25,7 +25,7 @@ void main(){
   late int failures;
   late Completer<bool>? pending;
   late Completer<int?>? pendingCount;
-  void mock({int? count=1,String device='skipper',int fail=0,Completer<bool>? wait,Completer<int?>? countWait}){
+  void mock({int? count=1,String device='skipper',int fail=0,Completer<bool>? wait,Completer<int?>? countWait,Completer<List<dynamic>>? projectsWait}){
     calls=[];hardware=device;remaining=count;failures=fail;pending=wait;pendingCount=countWait;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       calls.add(call);
@@ -34,7 +34,7 @@ void main(){
         case 'catalog':return catalogue;
         case 'settings':return {'hardware':hardware,'presets':'{}','defaultProfile':'People','proEdit':true};
         case 'setHardware':hardware=call.arguments as String;return true;
-        case 'projects':return [];
+        case 'projects':return projectsWait==null?[]:await projectsWait.future;
         case 'sharedImportCount':return pendingCount==null?remaining:await pendingCount!.future;
         case 'importSharedPhoto':
           if(failures>0){failures--;throw PlatformException(code:'unreadable');}
@@ -94,6 +94,8 @@ void main(){
     expect(native,contains('incomingEditors.addLast(editorIntent'));
     expect(native,contains('void onPostResume()'));
     expect(native,contains('startEditor(this,incomingEditors.removeFirst())'));
+    expect(native,contains('state.getParcelableArrayList("queuedSharedEditors")'));
+    expect(native,contains('state.putParcelableArrayList("queuedSharedEditors"'));
   });
   testWidgets('Shared image uses current opening profile, renders and saves like Home', (tester)async{
     size(tester);mock();
@@ -169,6 +171,19 @@ void main(){
     reply.complete(true);await tester.pumpAndSettle();
     expect(find.text('Done'),findsOneWidget);
     expect(named('finishSharedImport').length,1);
+    expect(tester.takeException(),isNull);
+  });
+  testWidgets('A slow project index does not block the shared image editor',(tester)async{
+    final index=Completer<List<dynamic>>();
+    size(tester);mock(projectsWait:index);
+    app.main();await tester.pumpAndSettle();
+    expect(named('importSharedPhoto').length,1);
+    expect(named('render'),isNotEmpty);
+    expect(named('finishSharedImport').length,1);
+    expect(named('projects').length,1);
+    expect(find.text('Done'),findsOneWidget);
+    index.complete([]);
+    await tester.pumpAndSettle();
     expect(tester.takeException(),isNull);
   });
   testWidgets('First-ever share waits for frame choice and then enters the editor', (tester)async{
