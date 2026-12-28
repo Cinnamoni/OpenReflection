@@ -41,6 +41,7 @@ String _optionNote(String category,String name){
   if(category=='Profile')return tr(switch(name){
     'Default'=>'Balanced starting point.',
     'Anime'=>'Bold colours and fine outlines.',
+    _photosOptimized=>'Natural colour and fine texture for real photographs.',
     _animeOptimized=>'Fine-grain colour and clean outlines for anime artwork.',
     _skipperBalanced=>'Smooth shading, fewer dot chains and automatic night portrait recovery.',
     _skipperIdeal=>'Experimental spectral model with scene-aware pigment selection.',

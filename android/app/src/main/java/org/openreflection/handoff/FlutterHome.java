@@ -203,6 +203,7 @@ public class FlutterHome extends TransferHost {
         profiles.add("Skipper Ideal"); // Look.SKIPPER_IDEAL_PROFILE
         profiles.add("Skipper Refined"); // Look.SKIPPER_REFINED_PROFILE
         profiles.add(AnimePreset.NAME); // appended; existing IDs stay stable
+        profiles.add(PhotosPreset.NAME); // appended after Anime
         out.put("full",full);
         colors.add("Off");
         colors.add(""); // retired ID 1
@@ -1523,7 +1524,15 @@ public class FlutterHome extends TransferHost {
         long start=System.nanoTime();
         if(ticket!=revision)return null;
         FrameTools.checkpoint(0);
-        Main.State v=new Main.State();
+        // Photos preserves the normal photographic preparation and uses the
+        // dedicated six-pigment coverage only for the selected compatible finish.
+        final int requestedProfile=val(m,"Profile");
+        Main.State v=requestedProfile==PhotosPreset.ID?new Main.State(){
+            @Override byte[] renderColor(int[] pixels,Panel[] panels,int[] paper){
+                byte[] coverage=PhotosPreset.renderIfApplicable(this,pixels,panels);
+                return coverage!=null?coverage:super.renderColor(pixels,panels,paper);
+            }
+        }:new Main.State();
         // The review page passes a snapshot, never installing a provisional scan.
         int[] chart=option&&width==600&&m.method.equals("optionPreview")?m.argument("chartSamples"):null;
         PanelBank snapshot=bank(chart==null?SpectraLooks.slot(val(m,"Color")):0,false);
@@ -1537,7 +1546,7 @@ public class FlutterHome extends TransferHost {
         v.oled=m.hasArgument("OLED lift")?val(m,"OLED lift"):0;
         if(m.hasArgument("Shadow cutoff"))v.shadowCutoff=val(m,"Shadow cutoff");
         v.smartStrength=m.hasArgument("Smart strength")&&val(m,"Smart strength")==1;
-        v.selectEditorProfile(AnimePreset.rendererProfile(val(m,"Profile")),val(m,"Dither"));
+        v.selectEditorProfile(PhotosPreset.rendererProfile(AnimePreset.rendererProfile(requestedProfile)),val(m,"Dither"));
         for(int k=0;k<27;k++){
             Number amount=m.argument("mix"+k);
             if(amount!=null&&amount.intValue()!=0){
