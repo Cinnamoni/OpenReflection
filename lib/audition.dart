@@ -14,8 +14,9 @@ class _AuditionState extends State<_Audition>{
   final thumbs=<int,Future<Uint8List?>>{};
   late Future<_ProofFrame?> mainPreview;
   bool openingCatalogue=false;
-  final ScrollController strip=ScrollController();
+  final ScrollController strip=ScrollController(),wideControls=ScrollController();
   final TransformationController view=TransformationController();
+  final proofViewKey=GlobalKey();
   _OptionBrowser get browser=>widget.browser;
   String name(int id)=>optionName(browser.category,browser.names[id],browser.pro);
   @override void initState(){
@@ -77,7 +78,7 @@ class _AuditionState extends State<_Audition>{
     }finally{if(mounted)setState(()=>openingCatalogue=false);}
   }
   @override void dispose(){
-    strip.dispose();view.dispose();textures.close();
+    strip.dispose();wideControls.dispose();view.dispose();textures.close();
     // Disposal is best-effort; active catalogue transitions still await cleanup.
     bridge.invokeMethod<void>('closeOptions').catchError((_){});
     super.dispose();
@@ -132,13 +133,16 @@ class _AuditionState extends State<_Audition>{
       final titleStyle=Theme.of(context).textTheme.titleMedium!;
       final tileStyle=Theme.of(context).textTheme.bodySmall!;
       final scale=MediaQuery.textScalerOf(context).scale(12)/12;
-      final tileWidth=math.min(box.maxWidth,math.min(136.0,92.0*math.max(1.0,scale)));
-      final titleHeight=captionHeight(context,titleStyle,box.maxWidth);
+      // A short wide window is best used side by side. Reserving the
+      // filmstrip below the photo can leave no proof at large text sizes.
+      final wide=box.maxWidth>=520&&box.maxWidth>box.maxHeight*1.5;
+      final controlsWidth=wide?math.min(420.0,box.maxWidth*.57):box.maxWidth;
+      final tileWidth=math.min(controlsWidth,math.min(136.0,92.0*math.max(1.0,scale)));
+      final titleHeight=captionHeight(context,titleStyle,controlsWidth);
       final tileCaption=captionHeight(context,tileStyle,tileWidth-8);
       final stripHeight=math.max(math.min(148.0,MediaQuery.sizeOf(context).height*.21),tileCaption+48);
       final duration=browser.conserveMotion?Duration.zero:_motion(context,_Motion.fast);
-      return Column(children:[
-      Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:FutureBuilder<_ProofFrame?>(
+      final proof=Center(key:proofViewKey,child:AspectRatio(aspectRatio:.75,child:FutureBuilder<_ProofFrame?>(
         key:ValueKey(displayedId),future:displayedPreview,builder:(_,result){
           final bytes=result.data;
           if(result.connectionState!=ConnectionState.done)return pendingProof(displayedId);
@@ -146,11 +150,11 @@ class _AuditionState extends State<_Audition>{
               icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))));
           return InteractiveViewer(transformationController:view,maxScale:8,
             child:bytes.image(fit:BoxFit.contain));
-        })))),
-      Padding(padding:const EdgeInsets.symmetric(vertical:8),child:SizedBox(height:titleHeight,
+        })));
+      final title=Padding(padding:const EdgeInsets.symmetric(vertical:8),child:SizedBox(height:titleHeight,
         width:double.infinity,child:Center(child:Text(name(displayedId),
-          maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:titleStyle)))),
-      SizedBox(height:stripHeight,child:ListView.separated(
+          maxLines:2,textAlign:TextAlign.center,overflow:TextOverflow.ellipsis,style:titleStyle))));
+      final filmstrip=ListView.separated(
         controller:strip,scrollDirection:Axis.horizontal,itemCount:ids.length,
         separatorBuilder:(_,__)=>const SizedBox(width:8),itemBuilder:(_,index){
           final id=ids[index];
@@ -166,9 +170,8 @@ class _AuditionState extends State<_Audition>{
                   width:tileWidth-8,child:Center(child:Text(name(id),maxLines:2,
                     overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:tileStyle)))),
               ])))));
-        })),
-      const SizedBox(height:8),
-      Row(children:[
+        });
+      final actions=Row(children:[
         Expanded(child:OutlinedButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))),
         const SizedBox(width:8),
         Expanded(child:FutureBuilder<_ProofFrame?>(future:displayedPreview,builder:(_,result)=>FilledButton(
@@ -180,8 +183,28 @@ class _AuditionState extends State<_Audition>{
             Navigator.pop(context,displayedId);
           }:null,
           child:Text(tr('Apply'))))),
-      ]),
-    ]);
+      ]);
+      if(wide)return Row(children:[
+        Expanded(child:proof),
+        const SizedBox(width:12),
+        SizedBox(width:controlsWidth,child:Column(children:[
+          Expanded(child:LayoutBuilder(builder:(context,available){
+            // Keep the action row visible; if a very short window cannot
+            // contain the complete controls, scroll only the title and strip.
+            return Scrollbar(controller:wideControls,thumbVisibility:true,child:
+              SingleChildScrollView(controller:wideControls,primary:false,child:Column(children:[
+                title,
+                SizedBox(height:math.max(tileCaption+48,
+                  math.min(148.0,available.maxHeight-titleHeight-16)),child:filmstrip),
+              ])));
+          })),
+          const SizedBox(height:8),actions,
+        ])),
+      ]);
+      return Column(children:[
+        Expanded(child:proof),title,SizedBox(height:stripHeight,child:filmstrip),
+        const SizedBox(height:8),actions,
+      ]);
     }))));
   }
 }
