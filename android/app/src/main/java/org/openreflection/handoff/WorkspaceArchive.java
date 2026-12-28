@@ -15,8 +15,8 @@ final class WorkspaceArchive {
     }
     static final String[] folders={"projects","favourites","sent"};
     static boolean valid(String p){
-        return p.matches("projects/[0-9]+\\.(png|json|thumb)")||
-            p.matches("(sent|favourites)/[a-zA-Z0-9_-]+\\.e13(\\.meta)?")||
+        return p.matches("projects/[0-9]{12,20}\\.(png|json|thumb)")||
+            p.matches("(sent|favourites)/[a-f0-9-]+\\.e13(\\.meta)?")||
             p.equals("lut/"+PlusPack.NAME)||p.equals("settings/data.json");
     }
     static boolean allowed(String k){
@@ -63,7 +63,10 @@ final class WorkspaceArchive {
                 ZipEntry entry=in.getNextEntry();
                 if(entry==null)throw new IOException("Incomplete backup");
                 String path=entry.getName();
-                if(path.equals("OpenReflection-v1"))break;
+                if(path.equals("OpenReflection-v1")){
+                    if(in.read()!=-1||in.getNextEntry()!=null)throw new IOException("Invalid archive footer");
+                    break;
+                }
                 if(!valid(path)||files.containsKey(path)||files.size()>=50000)throw new IOException("Invalid backup");
                 File temp=new File(stage,"item"+files.size());files.put(path,temp);
                 try(OutputStream out=new FileOutputStream(temp)){
@@ -102,6 +105,14 @@ final class WorkspaceArchive {
                     }
                     continue;
                 }
+                if(path.startsWith("lut/")){
+                    try(InputStream lut=new FileInputStream(f)){PlusPack.install(stage,lut);}
+                    if(!new File(stage,PlusPack.NAME).delete())throw new IOException("LUT verification failed");
+                }
+                if(path.endsWith(".meta")){
+                    if(!files.containsKey(path.substring(0,path.length()-5))||f.length()>(16L<<20))throw new IOException("Invalid photo metadata");
+                    new JSONObject(new String(Files.readAllBytes(f.toPath()),"UTF-8"));
+                }
                 if(path.startsWith("projects/")){
                     String base=path.substring(0,path.lastIndexOf('.'));
                     for(String ext:new String[]{".png",".json"})if(!files.containsKey(base+ext))throw new IOException("Incomplete project");
@@ -117,6 +128,6 @@ final class WorkspaceArchive {
             }
             if(!edit.commit())throw new IOException("Settings not saved");
         }catch(Exception err){for(File f:installed)f.delete();throw err;}
-        finally{for(File f:files.values())f.delete();stage.delete();}
+        finally{new File(stage,PlusPack.NAME).delete();for(File f:files.values())f.delete();stage.delete();}
     }
 }
