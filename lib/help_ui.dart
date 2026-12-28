@@ -627,6 +627,18 @@ class _HelpUiExample extends StatelessWidget {
         return settings(ctx,'Reading','Books',[tile('Open book',Icons.menu_book_outlined,detail:'EPUB, CBZ or PDF'),
           tile('Continue reading',Icons.bookmark_border)]);
       case ('reading',1):
+        return screen(ctx,'EPUB',[
+          Stack(alignment:AlignmentDirectional.topStart,children:[
+            SizedBox(width:104,child:photo(ctx,'page',height:132,width:104)),
+            Align(alignment:AlignmentDirectional.topEnd,child:Material(
+              key:const ValueKey('help-reader-menu'),color:surface,elevation:3,
+              borderRadius:_cardRadius,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:220),
+                child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,
+                  children:_readerMenuItems('EPUB',mono:true,manga:false))))),
+          ]),
+          _readerPageNavigation(position:3,count:40,previous:_noop,jump:_noop,next:_noop),
+          button('Review page'),
+        ],actions:[icon(Icons.more_vert)]);
       case ('reading',2):
         return screen(ctx,'EPUB',[photo(ctx,'page',height:132,width:104),
           _readerPageNavigation(position:3,count:40,previous:_noop,jump:_noop,next:_noop),
