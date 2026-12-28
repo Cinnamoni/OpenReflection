@@ -658,15 +658,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
       artwork=_SavedPhotoPreview(thumbnail:photoThumbnail(r),decodeWidth:decodeWidth,retryKey:ValueKey(id),
         retry:()=>setState(()=>thumbnails.remove(hash)));
     }
-    Widget favouriteButton(){
-      final button=IconButton(
-        tooltip:tr(pending?'Saving…':star?'Unfavourite':'Favourite'),
-        icon:_LibraryFavouriteMark(pending:pending,starred:star,animate:!studio.economy),
-        onPressed:pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
-          star?()=>run(()=>perform('Unfavourite',[r])):()=>queueFavorites([r]));
+    Widget galleryChrome(Widget button){
       if(galleryMotion==null||galleryIndex==null)return button;
-      // Keep the heart with the focused artwork, not the page-change
-      // threshold. At the handoff neither moving card has a visible badge.
+      // Keep both action badges with the focused artwork, not the
+      // page-change threshold. Neither can be tapped at the handoff.
       return AnimatedBuilder(animation:galleryMotion,child:button,builder:(_,child){
         final page=galleryMotion.hasClients&&galleryMotion.position.hasContentDimensions?
           galleryMotion.page??galleryIndex.toDouble():galleryIndex.toDouble();
@@ -675,6 +670,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
           ignoring:visibility<.5,child:Opacity(opacity:visibility,child:child)));
       });
     }
+    Widget favouriteButton()=>galleryChrome(IconButton(
+      tooltip:tr(pending?'Saving…':star?'Unfavourite':'Favourite'),
+      icon:_LibraryFavouriteMark(pending:pending,starred:star,animate:!studio.economy),
+      onPressed:pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
+        star?()=>run(()=>perform('Unfavourite',[r])):()=>queueFavorites([r])));
     return Material(key:ValueKey('record-$id'),color:surface,borderRadius:BorderRadius.circular(12),
       clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning||gallerySide?null:(){
           final wasGallery=showingGallery;
@@ -693,8 +693,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(tab!=3&&r['kind']=='project'&&(r['count']??0)>0)
             const Positioned(bottom:5,left:5,child:IgnorePointer(child:Icon(Icons.check_circle,color:Colors.white,size:18))),
           if(tab!=3&&!selectionMode&&!gallerySide&&(direct||full))
-            Positioned(right:0,bottom:0,child:IconButton(tooltip:tr('Project options'),
-              icon:_projectActionIcon(Icons.more_horiz),onPressed:()=>actions([r]))),
+            Positioned(right:0,bottom:0,child:galleryChrome(IconButton(tooltip:tr('Project options'),
+              icon:_projectActionIcon(Icons.more_horiz),onPressed:()=>actions([r])))),
           if(tab!=3&&!selectionMode&&!gallerySide)Positioned(right:0,top:0,child:favouriteButton())
         ])));
   }
@@ -841,6 +841,22 @@ class _LibraryManagerState extends State<_LibraryManager>{
   }
 }
 
+// A critically damped spring settles finger-driven pages without a bounce.
+// The arrow curve samples the same zero-velocity spring over a bounded time,
+// so a button press has the same unhurried arrival as a released swipe.
+class _CoverFlowPhysics extends ScrollPhysics {
+  const _CoverFlowPhysics({super.parent});
+  @override _CoverFlowPhysics applyTo(ScrollPhysics? ancestor)=>
+    _CoverFlowPhysics(parent:buildParent(ancestor));
+  @override SpringDescription get spring=>
+    const SpringDescription(mass:1,stiffness:400,damping:40);
+}
+class _CoverFlowArrival extends Curve {
+  const _CoverFlowArrival();
+  static double response(double t)=>1-(1+t)*math.exp(-t);
+  @override double transformInternal(double t)=>response(t*7.2)/response(7.2);
+}
+
 /// A lazy, snapping perspective browser over the same stable record IDs
 /// as the grid. Only the transforms repaint while a gesture is in flight.
 class _FavouriteGallery extends StatefulWidget{
@@ -858,7 +874,8 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
   static const fraction=.64;
   late int index;
   late final PageController pages;
-  int revision=0;
+  int revision=0,navigationTicket=0;
+  int? destination;
   bool remapping=false;
   @override void initState(){
     super.initState();
@@ -868,7 +885,11 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
   }
   @override void didUpdateWidget(covariant _FavouriteGallery oldWidget){
     super.didUpdateWidget(oldWidget);
-    if(listEquals(oldWidget.ids,widget.ids))return;
+    if(listEquals(oldWidget.ids,widget.ids)){
+      if(oldWidget.animate&&!widget.animate)settleWithoutMotion();
+      return;
+    }
+    destination=null;navigationTicket++;
     final id=oldWidget.ids[index.clamp(0,oldWidget.ids.length-1).toInt()];
     final found=widget.ids.indexOf(id);
     index=found>=0?found:index.clamp(0,widget.ids.length-1).toInt();
@@ -881,15 +902,41 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
       remapping=false;
     });
   }
-  @override void dispose(){pages.dispose();super.dispose();}
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    if(!motion)settleWithoutMotion();
+  }
+  @override void dispose(){navigationTicket++;pages.dispose();super.dispose();}
   bool get motion=>widget.animate&&_motionEnabled(context);
+  void settleWithoutMotion(){
+    final target=destination,ticket=navigationTicket;
+    if(target==null)return;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(mounted&&!motion&&ticket==navigationTicket)focus(target);
+    });
+  }
+  void releaseArrowIntent(){
+    if(destination==null)return;
+    navigationTicket++;
+    setState(()=>destination=null);
+  }
+  void step(int delta)=>focus((destination??index)+delta);
   void focus(int target){
     if(remapping||!pages.hasClients||target<0||target>=widget.ids.length)return;
-    if(motion){
-      pages.animateToPage(target,duration:const Duration(milliseconds:280),curve:Curves.easeOutCubic);
-    }else{
+    final ticket=++navigationTicket;
+    if(!motion){
+      if(destination!=null)setState(()=>destination=null);
       pages.jumpToPage(target);
+      return;
     }
+    setState(()=>destination=target);
+    // Retarget from the live scroll offset rather than the last completed
+    // page. Rapid taps accumulate and a new touch immediately owns the page.
+    final distance=(target-(pages.page??index.toDouble())).abs();
+    final duration=Duration(milliseconds:(360+math.max(0,distance-1)*60).round().clamp(360,440).toInt());
+    unawaited(pages.animateToPage(target,duration:duration,curve:const _CoverFlowArrival()).whenComplete((){
+      if(mounted&&ticket==navigationTicket)setState(()=>destination=null);
+    }));
   }
   @override Widget build(BuildContext context){
     final animate=motion,rtl=Directionality.of(context)==TextDirection.rtl;
@@ -898,8 +945,9 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
       // visible even when the portrait artwork is constrained by height.
       final stageWidth=math.min(box.maxWidth,math.max(1.0,(box.maxHeight-48)*2.1));
       return Column(key:const ValueKey('library-favourites-gallery'),children:[
-        Expanded(child:Center(child:SizedBox(width:stageWidth,child:PageView.builder(
+        Expanded(child:Center(child:SizedBox(width:stageWidth,child:Listener(onPointerDown:(_)=>releaseArrowIntent(),child:PageView.builder(
           key:const ValueKey('favourites-gallery-pages'),controller:pages,itemCount:widget.ids.length,
+          physics:animate?const _CoverFlowPhysics():null,
           onPageChanged:(next){
             if(remapping||next<0||next>=widget.ids.length)return;
             setState(()=>index=next);
@@ -923,10 +971,14 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
                 final page=animate&&pages.hasClients&&pages.position.hasContentDimensions?
                   pages.page??index.toDouble():index.toDouble();
                 final delta=(i-page).clamp(-1.0,1.0).toDouble();
-                final depth=Curves.easeOutCubic.transform(delta.abs());
+                final distance=delta.abs();
+                // Flat tangents at both endpoints: the centre does not
+                // abruptly tip away, and a side cover unfolds continuously
+                // into the full-size image. Both input paths use live page.
+                final depth=distance*distance*(3-2*distance);
                 final side=delta.sign*(rtl?-1:1);
                 final perspective=.70/width;
-                final retreat=width*.18*depth;
+                final retreat=width*.20*depth;
                 // Perspective scales with artwork size and the side cards
                 // recede along Z rather than simply shrinking in 2D.
                 final matrix=Matrix4.identity();
@@ -936,21 +988,29 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
                     ..setEntry(3,3,1+perspective*retreat)
                     ..rotateY(-side*depth*.96);
                 }
-                // Bring the distant covers into view, leaving room around
-                // the active artwork during the middle of a swipe.
-                final inset=Curves.easeInOut.transform(((delta.abs()-.55)/.45).clamp(0.0,1.0).toDouble());
-                return Transform.translate(offset:Offset(-side*width*.23*inset,0),
+                // Bring only the distant neighbours inward. The two
+                // exchanging covers retain a small gap at mid-swipe rather
+                // than meeting as an open book or obscuring each other.
+                final nearEdge=((distance-.6)/.4).clamp(0.0,1.0).toDouble();
+                final inset=nearEdge*nearEdge*(3-2*nearEdge);
+                return Transform.translate(offset:Offset(-side*width*.23*inset,width*.032*depth),
                   child:Transform(key:ValueKey('favourites-gallery-transform-${widget.ids[i]}'),
-                    alignment:Alignment.center,transform:matrix,child:child));
+                    alignment:Alignment.center,transform:matrix,
+                    child:DecoratedBox(decoration:BoxDecoration(
+                      borderRadius:BorderRadius.circular(12),
+                      boxShadow:animate&&!highContrast?[BoxShadow(
+                        color:Colors.black.withOpacity(.16-.09*depth),
+                        blurRadius:10,offset:const Offset(0,4))]:null),
+                      child:child)));
               }));
-          }))))),
+          })))))),
         if(box.maxHeight>=48)SizedBox(height:48,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-          IconButton(tooltip:tr('Previous photo'),onPressed:index==0?null:()=>focus(index-1),
+          IconButton(tooltip:tr('Previous photo'),onPressed:(destination??index)==0?null:()=>step(-1),
             icon:Icon(rtl?Icons.chevron_right:Icons.chevron_left)),
           Flexible(child:Semantics(liveRegion:true,child:Text(trFormat('{current} of {total}',{'current':index+1,'total':widget.ids.length}),
             key:const ValueKey('favourites-gallery-position'),textAlign:TextAlign.center,
             style:Theme.of(context).textTheme.labelLarge))),
-          IconButton(tooltip:tr('Next photo'),onPressed:index==widget.ids.length-1?null:()=>focus(index+1),
+          IconButton(tooltip:tr('Next photo'),onPressed:(destination??index)==widget.ids.length-1?null:()=>step(1),
             icon:Icon(rtl?Icons.chevron_left:Icons.chevron_right))
         ]))
       ]);
