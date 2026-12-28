@@ -63,7 +63,7 @@ void main(){
               'adjust/4':['Brightness','Apply'],
               'local/2':['Brush','Linear','Radial','Apply'],
               'projects/4':['Library','Recent','Favourites','Sent'],
-              'projects/6':['Recently deleted','Restore'],
+              'projects/7':['Recently deleted','Restore'],
               'saved/4':['Batch export'],
               'collage/2':['Layout','Photo','Spacing','Paper','Open in editor'],
               'wizard/2':['Photograph chart','Choose chart photo'],
