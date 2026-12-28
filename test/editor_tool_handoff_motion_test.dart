@@ -17,7 +17,7 @@ void main(){
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       final png=onePixelPng();
-      int renders=0,drafts=0,saves=0;
+      int renders=0,drafts=0,saves=0,lookWrites=0;
       Map last={};
       final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -38,6 +38,7 @@ void main(){
           case 'snapshot':return png;
           case 'smartImage':return [];
           case 'saveProject':saves++;return true;
+          case 'presets':lookWrites++;return true;
         }
         return null;
       });
@@ -86,6 +87,40 @@ void main(){
       }
       await openPanel('Looks');
       await handoff('Looks',find.text('Saved looks'),find.text('Warm proof',skipOffstage:false));
+      await openPanel('Looks');
+      await tap(find.text('Saved looks'));
+      final savedSheet=find.byType(BottomSheet,skipOffstage:false);
+      final nameDialog=find.byType(AlertDialog,skipOffstage:false);
+      final saveLook=find.text('Save current look');
+      await tester.ensureVisible(saveLook);await tester.pumpAndSettle();
+      expect(saveLook.hitTestable(),findsOneWidget);
+      await tester.tap(saveLook);await tester.pump();
+      bool nameOverlap=savedSheet.evaluate().isNotEmpty&&nameDialog.evaluate().isNotEmpty;
+      for(int i=0;i<13;i++){
+        await tester.pump(const Duration(milliseconds:35));
+        nameOverlap|=savedSheet.evaluate().isNotEmpty&&nameDialog.evaluate().isNotEmpty;
+      }
+      await tester.pumpAndSettle();
+      expect(nameDialog,findsOneWidget);expect(savedSheet,findsNothing);
+      final nameRoute=ModalRoute.of(tester.element(nameDialog))!;
+      print('LOOK name overlap=$nameOverlap enter=${nameRoute.transitionDuration} exit=${nameRoute.reverseTransitionDuration}');
+      expect(nameOverlap,isFalse,reason:'Saved looks must leave before showing the name dialog');
+      expect(nameRoute.transitionDuration,reduced||power?Duration.zero:const Duration(milliseconds:150));
+      expect(nameRoute.reverseTransitionDuration,reduced||power?Duration.zero:const Duration(milliseconds:150));
+      expect(tester.widget<TextField>(find.byType(TextField)).autofocus,isTrue);
+      if(large){
+        // The keyboard comes up only after the outgoing catalogue is gone.
+        tester.view.viewInsets=const FakeViewPadding(bottom:320);
+        addTearDown(tester.view.resetViewInsets);
+        await tester.pumpAndSettle();
+        print('LOOK keyboard dialog=${tester.getRect(nameDialog)} field=${tester.getRect(find.byType(TextField))} save=${tester.getRect(find.widgetWithText(TextButton,'Save'))}');
+        expect(find.byType(TextField).hitTestable(),findsOneWidget);
+        expect(find.widgetWithText(TextButton,'Save').hitTestable(),findsOneWidget);
+      }
+      await tester.enterText(find.byType(TextField),'Cancelled name');
+      await tap(find.widgetWithText(TextButton,'Cancel'));
+      if(large){tester.view.resetViewInsets();await tester.pumpAndSettle();}
+      expect(lookWrites,0);expect(nameDialog,findsNothing);
       await openPanel('Color');
       final advanced=find.text('Advanced colour'),colorPanel=find.byKey(const ValueKey('option-panel-Color'));
       if(advanced.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(advanced,150,
