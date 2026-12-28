@@ -464,8 +464,11 @@ class Look {
    if(calibration==SpectraLooks.slot(Skipper.REFINED)&&!auto&&mode==SkipperHybrid.BALANCED&&
        profile==Profile.ANIME&&tableBrightness==0&&strength>=70&&map!=null&&map==Skipper.refined())
     return RefinedCoverage.raster(pixels);
+   // Only Automatic and the original Hybrid recipe keep the spectral
+   // baseline. A user-selected method must reach its own renderer.
    if(map!=null&&(map.spectraCoordinates()||
-       calibration==SpectraLooks.slot(Skipper.REFINED)&&profile!=Profile.MANGA))
+       calibration==SpectraLooks.slot(Skipper.REFINED)&&profile!=Profile.MANGA)&&
+       (auto||mode==SkipperHybrid.BALANCED))
     return map.raster(pixels,100,0);
    if(officialDither()){
     if(map!=null&&map.styles!=null){
@@ -477,6 +480,17 @@ class Look {
    }
    if(wash())InkWash.filter(pixels,smoothing);
    Quality.adaptive(pixels,profile==Profile.MANGA?adaptiveSharp:Silk.detail(adaptiveSharp),sharpeningCutoff());
+   if(!auto&&map!=null&&map.spectraCoordinates()){
+    // Native diffusion uses the actual spectral coordinates. Other
+    // methods operate on a nominal RGB equivalent of calibrated ink
+    // mixtures, never on the three affine channels as though they were RGB.
+    if(strength==0||mode>=0&&mode<=3||mode==5)
+     return SpectralManual.diffuse(pixels,map,mode,strength,edges());
+    SpectralManual.nominal(pixels,map);
+    map=null; // The selected colour table has already been applied.
+    if(SkipperHybrid.valid(mode))
+     return SkipperHybrid.raster(pixels,Panel.mappedTargets(),mode,strength,shadowCutoff);
+   }
    if(strength==0){
     applyTable(pixels,map);
     return profile==Profile.MANGA?ScreenTone.raster(pixels,5,0,true):Render.raster(pixels,5,0,0,true);

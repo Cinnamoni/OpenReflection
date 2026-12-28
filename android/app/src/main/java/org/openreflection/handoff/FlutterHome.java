@@ -1506,6 +1506,9 @@ public class FlutterHome extends TransferHost {
         settings.remove("deferThumbnail");settings.remove("proofSession");settings.remove("proofSlot");settings.remove("previewChannel");settings.remove("previewPriority");settings.remove("shadowEndpoints");settings.remove("shadowOverlay");
 
         settings.put("prismRevision",20);
+        Panel manualTable=v.selectedTable(bank);
+        if(!v.auto&&!v.pc&&v.mode!=SkipperHybrid.BALANCED&&manualTable!=null&&manualTable.spectraCoordinates())
+            settings.put("spectralManualRevision",1);
         if(v.mode==NeonGamut.BALANCE||v.calibration==SpectraLooks.slot(Skipper.ID)&&v.mode==SkipperHybrid.BALANCED)
             settings.put("skipperNeonRevision",1);
         if(SkipperHybrid.valid(v.mode)&&v.mode!=SkipperHybrid.STRONGER&&v.mode!=SkipperHybrid.NIGHT_PORTRAIT)

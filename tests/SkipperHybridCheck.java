@@ -241,6 +241,40 @@ final class SkipperHybridCheck {
         Panel other=Prism.base();
         assert Arrays.equals(render(source,first+1,n+9,other,0),render(source,anime,approx,other,0));
         assert Arrays.equals(render(source,first+4,night,other,0),render(source,anime,approx,other,0));
+        // Explicit dithering must no longer collapse to the same full-strength
+        // spectral baseline for either of the two spectral profiles.
+        int floyd=0,serpentine=0,atkinson=0,stucki=0,nearest=0,bayer=0;
+        int[] choices=ExtraDither.colour;
+        for(int i=0;i<choices.length;i++){
+            if(choices[i]==0)floyd=i;
+            if(choices[i]==1)serpentine=i;
+            if(choices[i]==2)atkinson=i;
+            if(choices[i]==3)stucki=i;
+            if(choices[i]==5)nearest=i;
+            if(choices[i]==4)bayer=i;
+        }
+        for(int recipe:new int[]{Look.SKIPPER_IDEAL_PROFILE,Look.SKIPPER_REFINED_PROFILE}){
+            Panel spectral=recipe==Look.SKIPPER_IDEAL_PROFILE?ideal:refined;
+            int spectralSlot=recipe==Look.SKIPPER_IDEAL_PROFILE?idealSlot:refinedSlot;
+            byte[] alternating=render(source,recipe,serpentine,spectral,spectralSlot);
+            assert Arrays.equals(alternating,spectral.raster(source.clone(),100,0));
+            assert !Arrays.equals(alternating,render(source,recipe,floyd,spectral,spectralSlot));
+            assert !Arrays.equals(alternating,render(source,recipe,atkinson,spectral,spectralSlot));
+            assert !Arrays.equals(alternating,render(source,recipe,stucki,spectral,spectralSlot));
+            assert Arrays.equals(render(source,recipe,nearest,spectral,spectralSlot),spectral.raster(source.clone(),0,0));
+            byte[] ordered=render(source,recipe,bayer,spectral,spectralSlot);
+            assert !Arrays.equals(ordered,alternating);
+            assert Arrays.equals(ordered,render(source,recipe,bayer,spectral,spectralSlot));
+            SpectralManual.Bridge bridge=new SpectralManual.Bridge(spectral);
+            for(int ink=0;ink<6;ink++){
+                int anchor=Ultra.rgb(spectral.component(ink,0),spectral.component(ink,1),spectral.component(ink,2));
+                assert bridge.convert(anchor)==InkModel.rgb[ink]:"Spectral pigment anchor changed";
+            }
+            Look look=new Look();Look.frameDefault(look,true);look.selectEditorProfile(recipe,serpentine);
+            look.selectTable(spectralSlot);look.finishControls(0,false);look.strength=45;
+            Panel[] bank=new Panel[spectralSlot+1];bank[spectralSlot]=spectral;
+            assert Arrays.equals(look.renderColor(source.clone(),bank,Studio.PAPER),spectral.raster(source.clone(),45,0));
+        }
         checkShadowPixels(source,balanced,glint);
         checkShadowPixels(source,strong,glint);
         assert Vision.ink(balanced,10)==0&&Vision.ink(balanced,20)==1;
