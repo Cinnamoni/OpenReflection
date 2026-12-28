@@ -48,17 +48,23 @@ void main(){
       await tester.tap(primary);await tester.pump();
       expect(sends,1);expect(find.text('Preparing…'),findsWidgets);
       expect(tester.getRect(art),artwork);expect(tester.getRect(stop),action);
-      expect(tester.getRect(dock).height,greaterThan(ready.height),reason:'Busy content needs the reserved dock height');
+      expect(tester.getRect(dock).height,greaterThan(ready.height),reason:'Preparing needs more space than the ready label');
       final first=border();
       if(reduced)expect(first,isNot(idle));
       else expect(first,idle,reason:'The ready dock must not jump straight to its active border');
-      expect(tester.state(dock),same(stateAtReady),reason:'The snug-to-full layout should not recreate the surface');
+      expect(tester.state(dock),same(stateAtReady),reason:'Changing dock height should not recreate the surface');
       send.complete(state('Sending photo',35));await tester.pump();
       expect(find.text('Sending photo'),findsOneWidget);
       await pumpMotion(tester,55);
       final mid=border();
       await pumpMotion(tester,220);
       final active=border();
+      final progress=tester.getRect(find.byType(app.OperationProgressBar));
+      final stopRect=tester.getRect(stop);
+      expect(stopRect.top-progress.bottom,inInclusiveRange(0.0,12.0),
+        reason:'Progress and Stop transfer must not be separated by unused dock space');
+      expect(tester.getRect(art),artwork);
+      expect(stopRect,action);
       expect(active,isNot(idle));
       if(reduced)expect(mid,active);
       else{expect(mid,isNot(idle));expect(mid,isNot(active));}
