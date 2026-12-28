@@ -21,7 +21,7 @@ void main(){
         case 'catalog':return {
           'optionShelf':jsonEncode({'stars/Profile':['Default','Skipper Balanced'],
             'recent/Profile':['Anime','Skipper Balanced']}),
-          'Profile':['Default','Anime','Skipper Balanced','Skipper Ideal','Skipper Refined','People'],
+          'Profile':['Default','Anime','Skipper Balanced','Skipper Ideal','Skipper Refined','People','Future Anime'],
           'Color':['Off','Skipper','Ideal','Skipper Refined'],'defaultColor':1,
           'Dither':['Profile default','Adaptive','Skipper Balanced'],
           'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'languageCode':'en'};
@@ -58,6 +58,8 @@ void main(){
     expect(row('Classic'),findsNothing);
     expect(row('Skipper Legacy'),findsNothing);
     expect(row('Anime Classic'),findsNothing);
+    await tester.enterText(find.byType(TextField),'Future Anime');await tester.pumpAndSettle();
+    expect(row('Future Anime'),findsOneWidget,reason:'New profiles need no Quick Edit allowlist entry');
     await tester.enterText(find.byType(TextField),'Classic');await tester.pumpAndSettle();
     expect(find.text('No matching options'),findsOneWidget);
     await tap(find.byTooltip('Clear search'));
@@ -77,11 +79,13 @@ void main(){
     await tap(find.byTooltip('Full catalogue'));
     expect(row('Skipper Legacy'),findsNothing);
     expect(row('Skipper Quality'),findsOneWidget);
+    await tester.enterText(find.byType(TextField),'Future Anime');await tester.pumpAndSettle();
+    expect(row('Future Anime'),findsOneWidget);
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await tap(find.text('Cancel'));
     expect(last,before);
     expect(previews,isNotEmpty);
-    expect(previews.every((id)=>id==3||id==4),isTrue);
+    expect(previews.every((id)=>id==3||id==4||id==6),isTrue);
     await tap(find.byKey(const ValueKey('option-done')));
     await tap(find.byTooltip('Tools'));
     await tap(find.text('Switch to Pro Edit'));

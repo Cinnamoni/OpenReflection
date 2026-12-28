@@ -71,12 +71,33 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
     'Edges':recipe.edges,'Adaptive sharpening':recipe.adaptive,
     'Smart strength':(recipe.mode=='Adaptive'||recipe.mode.startsWith('Adaptive '))?1:0};
 }
-// Quick Edit exposes the two current Skipper profiles, not the older
-// internal "Skipper Balanced" key (whose display name is Skipper Legacy).
-const _quickProfiles=[_skipperRefined,_skipperIdeal];
-List<int> _profileIds(List names,{bool pro=true})=>[
-  for(final name in (pro?_profiles:_quickProfiles))if(names.contains(name))names.indexOf(name),
-];
+// Freeze the legacy classification at the current generation. Do not
+// derive it from _profiles: future registered profiles are active by default.
+// The older internal "Skipper Balanced" key is displayed as Skipper Legacy.
+const _legacyProfiles={
+  'Default','Anime',_skipperAnime,_skipperBalanced,_skipperStronger,
+  'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape',
+  'Manga','Golden Hour','Woodland','Blossom','Backlight','Graphic Art',
+};
+// Already hidden renderer slots and consolidated variants are not Legacy
+// picker entries. Preserve their existing visibility in both editors.
+const _hiddenProfileVariants={
+  'Standard','Painting','Night','Architecture','Sunset','Snow','Macro',
+  'Food','Watercolour','Comics','Document','Neon','Orchid','RGB full',
+  'Lab full','Lab errRGB full','Kuwahara','City Lights',_skipperNightPortrait,
+  'Violet Fidelity','Neon Pop','Pastel Fidelity','Pastel Silk',
+};
+List<int> _profileIds(List names,{bool pro=true}){
+  bool eligible(String name)=>name.isNotEmpty&&!_retiredProfiles.contains(name)&&
+    !_hiddenProfileVariants.contains(name)&&(pro||!_legacyProfiles.contains(name));
+  // Keep familiar ordering and native IDs, then append any newly registered
+  // profile automatically, without a second Quick Edit registration.
+  final ordered=<String>{
+    if(!pro)...[_skipperRefined,_skipperIdeal],
+    ..._profiles,...names.whereType<String>(),
+  };
+  return [for(final name in ordered)if(eligible(name)&&names.contains(name))names.indexOf(name)];
+}
 
 // Hide redundant variants without changing stable native catalog IDs.
 const _hiddenDitherVariants={_skipperNightPortrait,'Violet Fidelity','Neon Pop','Pastel Fidelity','Pastel Silk'};
@@ -425,7 +446,10 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       }
       final ordered=group=='Favourites'?stars:orderingStars;
       if(ordered.contains(name))return -10000+ordered.indexOf(name);
-      if(profiles)return _profiles.indexOf(name);
+      if(profiles){
+        final order=_profiles.indexOf(name);
+        return order<0?_profiles.length+id:order;
+      }
       if(widget.category=='Dither')return finishRank(name,id);
       if(widget.category=='Color'&&name=='Skipper')return -2;
       if(widget.category=='Color'&&name=='Adaptive')return -1;

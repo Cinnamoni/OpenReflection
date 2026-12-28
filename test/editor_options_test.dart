@@ -2,19 +2,38 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 
 void main(){
-  test('Quick Edit exposes exactly the current Skipper profile IDs',(){
+  test('Quick Edit hides legacy profiles and automatically includes new profile IDs',(){
     const names=['Default','Skipper Ideal','People','Skipper Balanced','',
-      'Manga','Skipper Refined','Anime','Skipper Stronger Fills'];
+      'Manga','Skipper Refined','Anime','Skipper Stronger Fills',
+      'Future Anime','Future Landscape','Skipper Night Portrait','Standard+','City Lights','Standard'];
     final quick=app.catalogOptionIds('Profile',names,pro:false);
-    expect(quick,[6,1],reason:'Use stable renderer IDs, not the display alias of Skipper Legacy');
+    expect(quick,[6,1,9,10],reason:'Use stable renderer IDs, not the display alias of Skipper Legacy');
     expect(quick.map((id)=>app.optionName('Profile',names[id],false)),
-      ['Skipper Balanced','Skipper Quality']);
+      ['Skipper Balanced','Skipper Quality','Future Anime','Future Landscape']);
     expect(app.catalogOptionIds('Profile',names,pro:true),
       app.catalogOptionIds('Profile',names));
     expect(app.catalogOptionIds('Profile',names,pro:true),
-      containsAll([0,1,2,3,5,6,7,8]));
+      containsAll([0,1,2,3,5,6,7,8,9,10]));
+    expect(app.catalogOptionIds('Profile',names,pro:true).toSet().intersection({11,12,13,14}),isEmpty);
     expect(app.catalogOptionIds('Profile',['Default','Skipper Balanced'],pro:false),isEmpty);
+    expect(app.catalogOptionIds('Profile',['Default','Future Profile'],pro:false),[1]);
     expect(app.catalogOptionIds('Dither',['Profile default','Adaptive'],pro:false),[0,1]);
+  });
+
+  test('Existing native profiles are classified without resurrecting retired variants',(){
+    const native=['Default','Standard','Nature','Anime','People','Manga','Painting',
+      'Night','Architecture','Sunset','Seascape','Snow','Macro','Food','Watercolour',
+      'Comics','Document','Neon','Orchid','RGB full','Lab full','Lab errRGB full',
+      'Kuwahara','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights',
+      'Graphic Art','','','','Skipper Anime','Skipper Balanced','Skipper Stronger Fills',
+      '','Skipper Night Portrait','Violet Fidelity','Neon Balance','Neon Pop',
+      'Pastel Fidelity','Pastel Balance','Pastel Silk','Skipper Ideal','Skipper Refined'];
+    expect(app.catalogOptionIds('Profile',native,pro:false).map((id)=>native[id]),
+      ['Skipper Refined','Skipper Ideal']);
+    expect(app.catalogOptionIds('Profile',native,pro:true).map((id)=>native[id]),
+      ['Default','Anime','Skipper Anime','Skipper Balanced','Skipper Ideal','Skipper Refined',
+       'Skipper Stronger Fills','Neon Balance','Pastel Balance','Cel Shade','People','Nature',
+       'Seascape','Manga','Golden Hour','Woodland','Blossom','Backlight','Graphic Art']);
   });
 
   test('Profile and colour refinements have stable impact order',(){
