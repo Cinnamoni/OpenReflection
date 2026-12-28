@@ -16,7 +16,9 @@ void main(){
       fixture.viewport(tester,const Size(320,780),scale:2);
       app.selectAppLanguage(code);app.appearance.value=i.isEven?'Light':'Dark';
       fixture.mockSettings(appearance:app.appearance.value);
+      const sheetBody='Lab › Test sheet prepares a four-way comparison to send. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo. Look at the physical frame under normal lighting, then choose what works best.';
       final language=app.currentLanguage;
+      expect(language.strings.containsKey(sheetBody),isTrue);
       final direction=language.rtl?TextDirection.rtl:TextDirection.ltr;
       expect(language.strings.containsKey(body),isTrue);
       for(final label in ['Advanced adjustments','Tools','Shadow inspection','Mark black/white endpoints'])expect(app.tr(body),contains(app.tr(label)));
@@ -44,14 +46,35 @@ void main(){
           }
         }
         if(index==1){
-          final crop=find.descendant(of:art,matching:find.byKey(const ValueKey('sheet-crop-chrome')));
-          expect(crop,findsOneWidget);
-          expect(tester.widget<AnimatedContainer>(crop).duration,Duration.zero);
-          expect(tester.getSize(crop).width,closeTo(126*592/1200,.001));
-          final build=find.descendant(of:art,matching:find.widgetWithText(FilledButton,app.tr('Build sheet')));
-          expect(build,findsOneWidget);
-          expect(build.hitTestable(),findsNothing);
-          expect(find.descendant(of:art,matching:find.text(app.tr('Drag to compare the same crop across six rendering settings.'))),findsOneWidget);
+          // The four-way result is a single sheet of matching crops.
+          // Its pixels retain A/B/C/D order in RTL, with no panel chrome.
+          final crops=[for(final letter in ['a','b','c','d'])
+            find.descendant(of:art,matching:find.byKey(ValueKey('help-lab-sheet-crop-$letter')))];
+          for(final crop in crops)expect(crop,findsOneWidget);
+          final rects=crops.map(tester.getRect).toList();
+          for(final rect in rects){
+            expect(rect.width,closeTo(rects.first.width,.0001));
+            expect(rect.height,closeTo(rects.first.height,.0001));
+            expect(rect.width/rect.height,closeTo(.75,.001));
+          }
+          expect(rects[0].width,greaterThan(54));
+          expect((rects[0].topRight-rects[1].topLeft).distance,lessThan(.0001));
+          expect((rects[0].bottomLeft-rects[2].topLeft).distance,lessThan(.0001));
+          expect((rects[1].bottomLeft-rects[3].topLeft).distance,lessThan(.0001));
+          for(final letter in ['A','B','C','D'])expect(find.descendant(of:art,matching:find.text(letter)),findsNothing);
+          for(final label in ['A · B / C · D','Final frame preview','Final render ready']){
+            expect(find.descendant(of:art,matching:find.text(app.tr(label))),findsOneWidget);
+          }
+          final send=find.ancestor(of:find.descendant(of:art,matching:find.text('${app.tr('Send to')} Skipper')),matching:find.byWidgetPredicate((w)=>w is FilledButton));
+          expect(send,findsOneWidget);expect(send.hitTestable(),findsNothing);
+          expect(find.descendant(of:art,matching:find.byTooltip(app.tr('Share image'))),findsOneWidget);
+          final dock=find.descendant(of:art,matching:find.byKey(const ValueKey('gallery-transfer-dock')));
+          expect(dock,findsOneWidget);
+          expect(tester.widget<AnimatedContainer>(dock).duration,Duration.zero);
+          expect(find.descendant(of:art,matching:find.byKey(const ValueKey('sheet-crop-chrome'))),findsNothing);
+          expect(find.descendant(of:art,matching:find.widgetWithText(FilledButton,app.tr('Build sheet'))),findsNothing);
+          expect(find.descendant(of:art,matching:find.text(app.tr('Drag to compare the same crop across six rendering settings.'))),findsNothing);
+          await fixture.readDetails(tester,app.tr(sheetBody),title:app.tr('Send a physical comparison'));
         }
         if(index==2){
           for(final (label,colour) in [
@@ -77,6 +100,23 @@ void main(){
           final boundary=tester.renderObject<RenderRepaintBoundary>(art);
           final bytes=await tester.runAsync(()async{
             final image=await boundary.toImage(pixelRatio:1);
+            if(index==1){
+              final origin=tester.getTopLeft(art);
+              final a=tester.getRect(find.byKey(const ValueKey('help-lab-sheet-crop-a'))).shift(-origin);
+              final d=tester.getRect(find.byKey(const ValueKey('help-lab-sheet-crop-d'))).shift(-origin);
+              final rgba=(await image.toByteData(format:ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
+              for(final (point,axis) in [(Offset(a.right,a.center.dy),const Offset(3,0)),
+                (Offset(a.center.dx,a.bottom),const Offset(0,3)),(Offset(d.center.dx,d.top),const Offset(0,3)),
+                (Offset(d.left,d.center.dy),const Offset(3,0))]){
+                int at(Offset p)=>(p.dy.floor()*image.width+p.dx.floor())*4;
+                final i=at(point),before=at(point-axis),after=at(point+axis);
+                for(int c=0;c<3;c++){
+                  final ends=[rgba[before+c],rgba[after+c]]..sort();
+                  expect(rgba[i+c],inInclusiveRange(ends.first-8,ends.last+8),
+                    reason:'Seam pixels come from adjoining artwork, not blank gutters');
+                }
+              }
+            }
             final png=(await image.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List();
             if(Platform.environment['HELP_PREVIEW_DIR'] case final String dir){
               await File('$dir/$code-$kind.png').writeAsBytes(png);
