@@ -1251,7 +1251,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   bool comparingReference=false;
   Future<void> compare()async{
-    if(!ready||!editing||comparingReference||openingSettings||referenceSettings==null)return;
+    if(!ready||!editing||!foreground||comparingReference||openingSettings||referenceSettings==null)return;
     final ticket=generation,id=project,current={...values},expectedSettings=referenceSettings;
     setState(()=>comparingReference=true);
     try{
@@ -1260,15 +1260,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(a==null||settings==null||!identical(settings,expectedSettings))return;
       // A new tool can become frontmost without changing the edit. Do
       // not let a delayed snapshot navigate over that tool.
-      bool foreground()=>mounted&&editing&&project==id&&ModalRoute.isCurrentOf(context)==true;
-      bool valid()=>foreground()&&ready&&generation==ticket&&
+      bool canPresent()=>mounted&&foreground&&editing&&project==id&&ModalRoute.isCurrentOf(context)==true;
+      bool valid()=>canPresent()&&ready&&generation==ticket&&
           identical(reference,a)&&identical(referenceSettings,settings);
       if(!valid())return;
       final b=await snapshot();
       if(!valid())return;
       if(b==null||b.isEmpty){notice(context,tr('Preview unavailable'));return;}
       final choice=await openPage<int>(context,_ProofPair(a,b,describe(settings),describe(current)),waitForExit:true);
-      if(choice==null||!foreground())return;
+      if(choice==null||!canPresent())return;
       // Auto may finish behind an open comparison. Its old proofs no longer
       // match the current edit: retain both recipes and explain how to retry.
       if(!valid()){
