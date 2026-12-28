@@ -231,7 +231,7 @@ extension _Precision on _StudioState {
           return Stack(alignment:Alignment.center,children:[
             Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_Graduations(
               (value-range.first)/(range[1]-range.first),fraction,range[1]-range.first,
-              Directionality.of(ctx)==TextDirection.rtl,highContrast)))),
+              Directionality.of(ctx)==TextDirection.rtl,highContrast,_accentInk)))),
             SliderTheme(data:SliderTheme.of(ctx).copyWith(
               activeTrackColor:Colors.transparent,inactiveTrackColor:Colors.transparent,
               thumbShape:SliderComponentShape.noThumb,
@@ -393,7 +393,8 @@ class _Graduations extends CustomPainter {
   final double value,home;
   final int steps;
   final bool rtl,contrast;
-  const _Graduations(this.value,this.home,this.steps,this.rtl,this.contrast);
+  final Color ink;
+  const _Graduations(this.value,this.home,this.steps,this.rtl,this.contrast,this.ink);
   @override void paint(Canvas canvas,Size size){
     final width=size.width-48;
     if(width<=0)return;
@@ -407,16 +408,16 @@ class _Graduations extends CustomPainter {
       final proximity=1.0-(t-value).abs();
       final half=major?9.0:3.0+2*proximity;
       brush..strokeWidth=major?1.7:1.1
-        ..color=t>=math.min(home,value)&&t<=math.max(home,value)?_accentInk:
+        ..color=t>=math.min(home,value)&&t<=math.max(home,value)?ink:
           contrast?_primaryText:major?_secondaryText:_primaryText.withAlpha((65+65*proximity).round());
       canvas.drawLine(Offset(x(t),mid-half),Offset(x(t),mid+half),brush);
     }
     canvas.drawCircle(Offset(x(home),mid+14),2.2,brush..color=_primaryText);
     canvas.drawLine(Offset(x(value),mid-15),Offset(x(value),mid+15),
-      brush..strokeWidth=3.0..color=_accentInk);
+      brush..strokeWidth=3.0..color=ink);
   }
   @override bool shouldRepaint(_Graduations old)=>old.value!=value||old.home!=home||
-    old.steps!=steps||old.rtl!=rtl||old.contrast!=contrast;
+    old.steps!=steps||old.rtl!=rtl||old.contrast!=contrast||old.ink!=ink;
 }
 
 
