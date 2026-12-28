@@ -790,7 +790,9 @@ class _ReviewState extends State<Review>
                   caption: otherDevice ? 'Final image preview' : 'Final frame preview',
                   reserveCompletion: !otherDevice && widget.onFavorite!=null && widget.onSaveProfile!=null,
                   completionSummary: widget.completionSummary,
-                  snugDock: done || (!attempted && widget.summary == null),
+                  // Keep the artwork reserve, but fit native status and progress
+                  // closely around their actual content and the action.
+                  snugDock: attempted || done || widget.summary == null,
                   artwork: artwork(),
                   spotlight: locked && !done,
                   animateSpotlight: animate,
@@ -947,9 +949,9 @@ class _GalleryTransferStage extends StatelessWidget {
           const SizedBox(height:8),action,
         ]));
     // Keep the shared artwork rectangle through the transfer phases, but do
-    // not stretch the Ready panel's contents apart just to fill its reserve.
-    // Keep the same animated surface mounted when the dock expands for
-    // sending or becomes snug at acceptance. Otherwise its border starts
+    // not stretch the status and action apart just to fill its reserve.
+    // Keep the same animated surface mounted as the dock changes height.
+    // Otherwise its border starts
     // directly at the new colour rather than easing with the frame.
     return Align(alignment:Alignment.bottomCenter,child:panel);
   }
