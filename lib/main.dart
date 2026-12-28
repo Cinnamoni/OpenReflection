@@ -1543,7 +1543,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     int? choice;
     if(!audition){
       ModalRoute<dynamic>? route;
-      choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),isScrollControlled:true,
+      choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,builder:(ctx){route=ModalRoute.of(ctx);return browser;});
       if(choice==-2||choice==-3)await route?.completed;
     }
