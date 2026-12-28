@@ -333,6 +333,19 @@ Widget _readerPageNavigation({required int position,required int count,
     IconButton(onPressed:next,icon:const Icon(Icons.chevron_right)),
   ]);
 
+// The actual reader menu also supplies the inert Help illustration, so
+// supported page options, order and check states cannot drift apart.
+List<PopupMenuEntry<String>> _readerMenuItems(String type,{required bool mono,required bool manga})=>[
+  CheckedPopupMenuItem(value:'mono',checked:mono,child:const Text('Monochrome')),
+  CheckedPopupMenuItem(value:'manga',checked:manga,child:const Text('Manga')),
+  if(type=='EPUB')...[
+    PopupMenuItem(value:'size+',child:Text(tr('Larger text'))),
+    PopupMenuItem(value:'size-',child:Text(tr('Smaller text'))),
+  ],
+  PopupMenuItem(value:'margin+',child:Text(tr('Wider margins'))),
+  PopupMenuItem(value:'margin-',child:Text(tr('Narrower margins'))),
+];
+
 class Reader extends StatefulWidget{
   final Map data;
   const Reader(this.data,{super.key});
@@ -378,15 +391,7 @@ class _ReaderState extends State<Reader>{
           final size=k.startsWith('size');
           final field=size?'size':'margin';
           page(n,{field:(data[field]+(k.endsWith('+')?1:-1)*(size?4:12)).clamp(size?24:0,size?90:132)});
-        },itemBuilder:(_)=>[
-          for(final k in ['mono','manga'])CheckedPopupMenuItem(value:k,checked:data[k],
-            child:Text(k=='mono'?'Monochrome':'Manga')),
-          if(data['type']=='EPUB')...[
-            PopupMenuItem(value:'size+',child:Text(tr('Larger text'))),
-            PopupMenuItem(value:'size-',child:Text(tr('Smaller text')))],
-          PopupMenuItem(value:'margin+',child:Text(tr('Wider margins'))),
-          PopupMenuItem(value:'margin-',child:Text(tr('Narrower margins'))),
-        ])]),
+        },itemBuilder:(_)=>_readerMenuItems(data['type'],mono:data['mono'],manga:data['manga']))]),
       body:SafeArea(child:Padding(padding:const EdgeInsets.all(_inset),child:Column(
         crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:InteractiveViewer(key:ValueKey(n),maxScale:8,child:Image.memory(data['preview']))),
