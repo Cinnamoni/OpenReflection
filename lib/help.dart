@@ -746,6 +746,16 @@ class _HelpArt extends CustomPainter{
           c.restore();c.drawRRect(rounded(r,2),line(colors.outlineVariant,1));
         }
         break;
+      case 'lab-crop-a':case 'lab-crop-b':case 'lab-crop-c':case 'lab-crop-d':
+        // The native Lab sheet copies the same central half-width and
+        // half-height region from each portrait proof. No interactive
+        // badge, gutter or border belongs in the rendered pixels.
+        final variant=const {'lab-crop-a':0,'lab-crop-b':2,'lab-crop-c':1,'lab-crop-d':3}[kind]!;
+        final cell=Offset.zero&size;
+        c.save();c.clipRect(cell);
+        art(c,Rect.fromCenter(center:cell.center,width:cell.width*2,height:cell.height*2),variant:variant);
+        c.restore();
+        break;
       case 'lab-four':case 'lab-sheet':
         // Lab compares four recipes of the same image, not a photo gallery.
         // A physical test sheet contains the four matching cropped areas
