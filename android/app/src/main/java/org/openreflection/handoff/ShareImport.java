@@ -18,6 +18,8 @@ public final class ShareImport extends FlutterHome {
     static final int MAX_PHOTOS=SharedPhotoSelection.MAX_PHOTOS;
     private final ArrayDeque<Intent> incomingEditors=new ArrayDeque<>();
 
+    private boolean resumed;
+
     // A separate non-exported host is retained for old explicit shares
     // addressed to Classic Studio and a new share sent to an existing host.
     public static final class Editor extends FlutterHome {}
@@ -88,13 +90,24 @@ public final class ShareImport extends FlutterHome {
         // Preserve the original sanitized launch when the embedding handles
         // another incoming Intent; the new image receives its own editor.
         setIntent(initial);
-        if(sharing(intent))incomingEditors.addLast(editorIntent(this,intent,Editor.class));
+        if(sharing(intent)){
+            incomingEditors.addLast(editorIntent(this,intent,Editor.class));
+            dispatchPendingShares();
+        }
+    }
+    @Override protected void onPause(){
+        resumed=false;
+        super.onPause();
     }
     @Override public void onPostResume(){
         super.onPostResume();
-        // onNewIntent can run while this Activity is paused. Start the
-        // separate editor once Android has actually resumed its receiver,
-        // rather than attempting a foreground launch from a paused task.
+        resumed=true;
+        dispatchPendingShares();
+    }
+    // Normal shares have a fresh document task. If Android delivers to the
+    // existing host, drain on either arrival or resume, whichever comes last.
+    private void dispatchPendingShares(){
+        if(!resumed||isFinishing()||isDestroyed())return;
         while(!incomingEditors.isEmpty())startEditor(this,incomingEditors.removeFirst());
     }
     private static void launchEditor(Activity from,Intent incoming){
