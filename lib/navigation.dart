@@ -83,6 +83,7 @@ extension _Navigation on _StudioState {
     }
     final general=group=='Tools';
     final items=general?['Edit mode','Send','History','Auto preferences',if(advanced&&method=='Adaptive'&&values['PC-98']!=1&&catalog['Profile'][values['Profile']]!='Manga'&&values['Strength']!>0)'Shadow inspection',if(proEdit)...['Lab','Simulation',if(advanced)'Report'],'Reset']:[...commands(group),if(const ['Looks','Color','Dither'].contains(group))'Try options live','Reset section'];
+    final sourceProject=project;
     ModalRoute<dynamic>? menuRoute;
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
       sheetAnimationStyle:general&&economy?AnimationStyle.noAnimation:_sheetMotion(context),
@@ -124,11 +125,13 @@ extension _Navigation on _StudioState {
           }),
         ]));});
     if(!mounted||selection==null||autoLocked)return;
-    // History and Simulation continue into another sheet. Finish the old
-    // sheet's exit before presenting it, without stacking dimmed surfaces.
-    if(selection=='History'||selection=='Simulation'){
+    // Dedicated tools replace the outgoing menu. Wait for its exit
+    // before opening another sheet or page, without stacking moving
+    // controls or continuing against a different photo.
+    if(const ['History','Simulation','Auto preferences','Lab','Shadow inspection','Report'].contains(selection)){
       await menuRoute?.completed;
-      if(!mounted||!editing||autoLocked||returningHome||openingTransfer||finishingEditor||ModalRoute.isCurrentOf(context)!=true)return;
+      if(!mounted||!editing||!foreground||project!=sourceProject||autoLocked||returningHome||
+          openingTransfer||finishingEditor||picking||ModalRoute.isCurrentOf(context)!=true)return;
     }
     switch(selection){
       case 'Edge damping':case 'Sharpening':
@@ -156,7 +159,7 @@ extension _Navigation on _StudioState {
       case 'Simulation':await simulation();return;
       case 'Auto preferences':await configureAuto();return;
       case 'Shadow inspection':
-        await openPage<void>(context,ShadowInspector(settings:{...values},lightweight:economy));return;
+        await openPage<void>(context,ShadowInspector(settings:{...values},lightweight:economy),conserveMotion:economy,sideTransition:true);return;
       case 'Report':await report();return;
       case 'Saved looks':await looks();return;
       case 'Try options live':
