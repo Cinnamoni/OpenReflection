@@ -70,6 +70,17 @@ void main(){
       expect(find.text('Auto suggestions'),findsOneWidget);
       final viewer=find.byType(InteractiveViewer);
       expect(viewer,findsOneWidget);
+      void checkFit(){
+        final strip=find.byKey(const ValueKey('auto-result-strip'));
+        final apply=find.widgetWithText(FilledButton,'Apply');
+        expect(apply.hitTestable(),findsOneWidget);
+        expect(viewer.hitTestable(),findsOneWidget);
+        expect(tester.getRect(strip).overlaps(tester.getRect(viewer)),isFalse);
+        expect(tester.getRect(strip).bottom,lessThanOrEqualTo(tester.getRect(apply).top));
+        expect(find.ancestor(of:strip,matching:find.byWidgetPredicate((w)=>
+          w is SingleChildScrollView&&w.scrollDirection==Axis.vertical)),findsNothing);
+      }
+      checkFit();
       await tester.ensureVisible(viewer);await tester.pumpAndSettle();
       final image=find.descendant(of:viewer,matching:find.byType(Image)).first;
       Rect viewport()=>tester.getRect(viewer);
@@ -155,7 +166,7 @@ void main(){
       expect(find.text('#1'),findsOneWidget);
       expect(zoom(),closeTo(3,.001));
       final target=region();
-      tester.view.physicalSize=const Size(640,360);await tester.pumpAndSettle();
+      tester.view.physicalSize=const Size(640,360);await tester.pumpAndSettle();checkFit();
       expect(region().dx,closeTo(target.dx,.01));expect(region().dy,closeTo(target.dy,.01));
       tester.view.physicalSize=const Size(390,844);await tester.pumpAndSettle();
       expect(region().dx,closeTo(target.dx,.01));expect(region().dy,closeTo(target.dy,.01));
