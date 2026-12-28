@@ -330,6 +330,23 @@ class _WorkspaceState extends State<Workspace>{
       'notes':jsonEncode(meta),if(opening!=null)'default':opening})!=true)throw StateError(tr('Could not save profile'));
     await load();
   });
+  void backupWorkspace(bool restore)=>task(()async{
+    final groups={'projects','favourites','sent','lut','settings'};
+    final selected={...groups};
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,refresh)=>AlertDialog(
+      title:Text(tr(restore?'Restore workspace':'Back up workspace')),
+      content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(tr(restore?'Only open your own backups. Existing files or conflicting settings stop the restore.':
+          'This unencrypted ZIP contains private images, projects and settings. Store it securely.')),
+        if(restore)for(final group in groups)CheckboxListTile(title:Text(tr(group)),value:selected.contains(group),
+          onChanged:(on)=>refresh((){if(on==true){selected.add(group);}else{selected.remove(group);}})),
+      ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:selected.isEmpty?null:()=>Navigator.pop(ctx,true),child:Text(tr('Continue')))])));
+    if(ok!=true)return;
+    if(await bridge.invokeMethod<bool>(restore?'workspaceRestore':'workspaceSave',selected.toList())!=true)return;
+    await load();
+    if(mounted)notice(context,tr(restore?'Workspace restored. Restart the app to refresh all views.':'Backup saved'));
+  });
   void storePreset()=>task(()async{
     if(await saveLook(context,presets,widget.edit!) && mounted)await load();
   });
@@ -627,6 +644,10 @@ class _WorkspaceState extends State<Workspace>{
                   if(widget.homeLibrary){Navigator.pop(context,star?'library-favourites':'library-sent');return;}
                   openPage(context,LibraryGrid(star,otherDevice:settings['hardware']=='other'));
                 }),
+          ]),
+          if(widget.homeLibrary)section('Workspace',[
+            row(Icons.archive_outlined,'Back up workspace',()=>backupWorkspace(false)),
+            row(Icons.restore,'Restore workspace',()=>backupWorkspace(true)),
           ]),
           section('Storage',[
             toggle('keep','Keep sent photos',Icons.save_outlined,

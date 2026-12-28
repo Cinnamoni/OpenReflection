@@ -43,6 +43,7 @@ public class FlutterHome extends TransferHost {
     private boolean paperProof;
     private int proofLight,proofDistance;
     private MethodChannel.Result picker;
+    private List<String> restoreGroups;
     private MethodCall batchRecipe;
     private List<Uri> batchInputs;
     private volatile int revision;
@@ -967,6 +968,10 @@ public class FlutterHome extends TransferHost {
             code=725;extraExport=(boolean)m.arguments;
             i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/png")
               .putExtra(Intent.EXTRA_TITLE,"OpenReflection.png");break;
+        case "workspaceSave":
+            code=734;i=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("application/zip").putExtra(Intent.EXTRA_TITLE,"OpenReflection.zip");break;
+        case "workspaceRestore":code=735;restoreGroups=(List<String>)m.arguments;break;
         case "importPlus":code=729;break;
         case "exportCalibrationLut":
             code=730;outgoingCalibration=(String)m.arguments;
@@ -1262,14 +1267,29 @@ public class FlutterHome extends TransferHost {
                 });break;
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
-            case "libraryExport":case "batchZip":case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
+            case "workspaceSave":case "workspaceRestore":case "libraryExport":case "batchZip":case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
             default:submit(result,()->action(call));
         }
     }
     @Override protected void onActivityResult(int request,int code,Intent intent) {
         super.onActivityResult(request,code,intent);
-        if(request<721||request>733||picker==null)return;
+        if(request<721||request>735||picker==null)return;
         MethodChannel.Result result=picker;picker=null;
+        if(request==734||request==735){
+            final List<String> groups=restoreGroups;restoreGroups=null;
+            if(code!=RESULT_OK||intent==null||intent.getData()==null){result.success(null);return;}
+            final Uri uri=intent.getData();
+            submit(result,()->{
+                WorkspaceArchive archive=new WorkspaceArchive(getFilesDir(),getNoBackupFilesDir(),getCacheDir(),prefs());
+                if(request==734){
+                    try(java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")){archive.save(out);}
+                }else{
+                    try(java.io.InputStream in=getContentResolver().openInputStream(uri)){archive.restore(in,groups);}
+                    privatePlus=PlusPack.load(getNoBackupFilesDir());resetTables();
+                }
+                return true;
+            });return;
+        }
         if(request==733){
             final List<Map<String,Object>> rows=exportRows;exportRows=null;
             if(code!=RESULT_OK||intent==null||intent.getData()==null||rows==null){result.success(null);return;}
