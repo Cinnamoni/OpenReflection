@@ -319,7 +319,7 @@ extension _SendSummary on _StudioState {
         transitionDuration:Duration.zero,reverseTransitionDuration:Duration.zero,
         pageBuilder:(_,__,___)=>page));
     }else{
-      await openPage<bool>(context,page);
+      await openPage<bool>(context,page,conserveMotion:economy,sideTransition:true);
     }
     if(mounted&&target!=null)editSetting(target!);
   }
