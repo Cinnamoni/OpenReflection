@@ -386,14 +386,19 @@ class _HelpArt extends CustomPainter{
   }
   static const pigments=[Color(0xff151515),Color(0xfff6f4e9),Color(0xffd83b35),
     Color(0xffe5c63d),Color(0xff378752),Color(0xff3765ad)];
-  void chart(Canvas c,Rect r){
+  void chart(Canvas c,Rect r,{int rows=5,bool measured=false}){
     c.drawRRect(rounded(r,3),fill(const Color(0xfff6f4e9)));
     final pad=r.shortestSide*.16,area=r.deflate(pad);
-    for(int y=0;y<5;y++)for(int x=0;x<6;x++){
-      final w=area.width/6,h=area.height/5;
+    for(int y=0;y<rows;y++)for(int x=0;x<6;x++){
+      final w=area.width/6,h=area.height/rows;
       final a=pigments[(x+y)%6],b=pigments[(x+2*y+1)%6];
       final patch=Rect.fromLTWH(area.left+x*w,area.top+y*h,w-1,h-1);
       c.drawRect(patch,fill(Color.lerp(a,b,y==0?0:.35)!));
+      if(measured){
+        final dot=math.max(.8,math.min(w,h)*.15);
+        c.drawCircle(patch.center,dot+0.5,fill(Colors.black));
+        c.drawCircle(patch.center,dot,fill(Colors.white));
+      }
     }
     final radius=math.max(2.0,pad*.29);
     for(final offset in [r.topLeft,r.topRight,r.bottomLeft,r.bottomRight]){
@@ -1259,6 +1264,8 @@ class _HelpArt extends CustomPainter{
             fill(pigments[y<4?(x+y)%2==0?5:1:y<8?(x+y)%3==0?3:4:(x+y)%2==0?0:4]));
         }
         c.drawLine(Offset(left.right+2,r.center.dy),Offset(right.left-2,r.center.dy),line(colors.primary,2));break;
+      case 'chart-measured':
+        chart(c,portrait(size,fraction:.94),rows:10,measured:true);break;
       case 'chart':case 'camera':
         final r=portrait(size,fraction:kind=='camera' ? .72 : .94);chart(c,r);
         if(kind=='camera'){
