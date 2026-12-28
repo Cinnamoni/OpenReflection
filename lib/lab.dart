@@ -252,7 +252,7 @@ class _LabState extends State<_Lab>{
 extension _Inspection on _StudioState{
   Future<void> laboratory()async{
     final ticket=generation,id=project;
-    final result=await openPage<_Edit>(context,_Lab({...values},catalog),waitForExit:true);
+    final result=await openPage<_Edit>(context,_Lab({...values},catalog),waitForExit:true,conserveMotion:economy,sideTransition:true);
     if(!mounted||!editing||project!=id||result==null||ModalRoute.isCurrentOf(context)!=true)return;
     // Lab panels are complete render recipes from the opening edit. Auto
     // may finish while Lab is open; applying an obsolete panel would
@@ -282,6 +282,7 @@ extension _Inspection on _StudioState{
       double opacity=crop is Uint8List ? .7 : 1.0;
       const names=['Black','White','Yellow','Red','Blue','Green'];
       await showModalBottomSheet<void>(context:context,showDragHandle:true,useSafeArea:true,isScrollControlled:true,
+        sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),
         builder:(_)=>SafeArea(child:SingleChildScrollView(padding:const EdgeInsets.all(20),child:Column(
           crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(tr('Rendering diagnostics'),style:Theme.of(context).textTheme.titleLarge),
