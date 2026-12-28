@@ -11,8 +11,8 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  for(final reduced in [false,true])testWidgets('Book page keeps the real previous proof until the next page paints (reduced=$reduced)',(tester)async{
-    tester.view.physicalSize=reduced?const Size(320,640):const Size(390,844);
+  for(final wide in [false,true])for(final reduced in [false,true])testWidgets('Book page keeps the real previous proof until the next page paints (wide=$wide, reduced=$reduced)',(tester)async{
+    tester.view.physicalSize=wide?const Size(640,360):reduced?const Size(320,640):const Size(390,844);
     tester.view.devicePixelRatio=1;
     tester.platformDispatcher.textScaleFactorTestValue=reduced?2:1;
     tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
@@ -54,8 +54,24 @@ void main(){
     final nextButton=find.widgetWithIcon(IconButton,Icons.chevron_right);
     await tester.runAsync(()=>precacheImage(tester.widget<Image>(current).image,tester.element(current)));
     await tester.pumpAndSettle();
+    if(wide){
+      final viewerState=tester.state(viewport);
+      tester.view.physicalSize=const Size(390,844);
+      await tester.pumpAndSettle();
+      expect(tester.state(viewport),same(viewerState),reason:'Rotation must not recreate the zoom viewer');
+      expect(find.text('1 of 3'),findsOneWidget);
+      tester.view.physicalSize=const Size(640,360);
+      await tester.pumpAndSettle();
+      expect(tester.state(viewport),same(viewerState));
+      expect(requests,isEmpty,reason:'Changing the controls must not render another page');
+    }
     final bounds=tester.getRect(viewport),reviewBounds=tester.getRect(review);
-    final sample=bounds.center+const Offset(0,40);
+    print('Reader wide=$wide reduced=$reduced viewport=$bounds action=$reviewBounds');
+    if(wide){
+      expect(bounds.height,greaterThanOrEqualTo(240),reason:'Use the height of the landscape screen for the page');
+      expect(bounds.right,lessThan(reviewBounds.left),reason:'Put navigation beside, not underneath, the page');
+    }
+    final sample=bounds.center+Offset(0,wide?-40:40);
     Future<Color> color()async=> (await tester.runAsync(()async{
       final layer=tester.binding.renderViews.first.debugLayer! as OffsetLayer;
       final image=await layer.toImage(Rect.fromLTWH(sample.dx,sample.dy,1,1));
