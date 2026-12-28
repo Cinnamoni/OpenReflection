@@ -201,6 +201,44 @@ class _HelpUiExample extends StatelessWidget {
     ]),
     Slider(min:min,max:max,value:v,onChanged:(_){}),
   ]);
+  // The direct Adjust control differs from the expanded options panel:
+  // tap the number for exact entry, double-tap to reset, long-press the
+  // heading for Help, and use the same graduated track and ±1 buttons.
+  Widget brightnessControl(BuildContext ctx,int value){
+    final label=tr('Brightness');
+    return Column(key:const ValueKey('help-direct-brightness'),children:[
+      Row(children:[
+        Expanded(child:TextButton(
+          style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:6),foregroundColor:_primaryText),
+          onPressed:_noop,onLongPress:_noop,child:Row(children:[
+            if(value!=0)const Padding(padding:EdgeInsets.only(right:6),child:_ChangeDot(active:false)),
+            Flexible(child:Text(label,maxLines:2,overflow:TextOverflow.ellipsis,
+              style:const TextStyle(fontSize:16,height:1.1))),
+            Icon(Icons.expand_more,size:20,color:_accentInk),
+          ]))),
+        Tooltip(message:'$label · ${tr('Enter value')}',child:TextButton(onPressed:_noop,
+          style:TextButton.styleFrom(foregroundColor:_accentInk,backgroundColor:highContrast?surface:_interactive,
+            shape:const StadiumBorder(),side:BorderSide(color:_hairline),
+            padding:const EdgeInsets.symmetric(horizontal:14)),
+          child:_EditorValueLabel('$value',['-60','60'],duration:Duration.zero,
+            style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700)))),
+      ]),
+      SizedBox(height:48,child:Row(children:[
+        IconButton(tooltip:'$label −1',onPressed:_noop,icon:const Icon(Icons.remove)),
+        Expanded(child:Stack(alignment:Alignment.center,children:[
+          Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_Graduations(
+            (value+60)/120,.5,120,Directionality.of(ctx)==TextDirection.rtl,highContrast)))),
+          SliderTheme(data:SliderTheme.of(ctx).copyWith(
+            activeTrackColor:Colors.transparent,inactiveTrackColor:Colors.transparent,
+            thumbShape:SliderComponentShape.noThumb,
+            overlayShape:const RoundSliderOverlayShape(overlayRadius:24),
+            thumbColor:_accentInk,overlayColor:_accentInk.withAlpha(36)),
+            child:Slider(min:-60,max:60,value:value.toDouble(),onChanged:(_){})),
+        ])),
+        IconButton(tooltip:'$label +1',onPressed:_noop,icon:const Icon(Icons.add)),
+      ])),
+    ]);
+  }
   Widget bottomSheet(BuildContext ctx,String label,List<Widget> items)=>Column(
     crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Center(child:Container(width:32,height:4,margin:const EdgeInsets.symmetric(vertical:8),
@@ -398,7 +436,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('adjust',0):
       case ('adjust',1):
       case ('adjust',2):
-        return editor(ctx,'Adjust',[slider('Brightness',index==0?-12:index==1?0:12,min:-60,max:60,suffix:'')],
+        return editor(ctx,'Adjust',[brightnessControl(ctx,index==0?-12:index==1?0:12)],
           kind:panel.art);
       case ('adjust',3):
         return SizedBox(height:244,child:AlertDialog(
