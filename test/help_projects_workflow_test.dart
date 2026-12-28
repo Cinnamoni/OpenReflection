@@ -42,9 +42,9 @@ void main(){
       await tester.pumpAndSettle();
       await fixture.visibleTap(tester,find.byKey(const ValueKey('help-guide-projects')));
       final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-projects')));
-      expect(pager.childrenDelegate.estimatedChildCount,7);
+      expect(pager.childrenDelegate.estimatedChildCount,8);
       final images=<List<int>>[];
-      for(final (index,kind) in ['projects-recent','projects-manage','projects-favourite','library-unified','library-actions','library-recovery'].indexed){
+      for(final (index,kind) in ['projects-recent','projects-manage','projects-favourite','library-unified','library-actions','library-compare','library-recovery'].indexed){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
@@ -69,6 +69,12 @@ void main(){
           expect(find.ancestor(of:dock,matching:find.byType(IgnorePointer)).evaluate().any(
             (e)=>(e.widget as IgnorePointer).ignoring),isTrue);
         }
+        if(kind=='library-compare'){
+          expect(find.descendant(of:art,matching:find.widgetWithText(ChoiceChip,'A')),findsOneWidget);
+          expect(find.descendant(of:art,matching:find.widgetWithText(ChoiceChip,'B')),findsOneWidget);
+          expect(find.descendant(of:art,matching:find.byKey(const ValueKey('library-difference-Brightness'))),findsOneWidget);
+          expect(find.descendant(of:art,matching:find.widgetWithText(FilledButton,'${app.tr('Send')} A')).hitTestable(),findsNothing);
+        }
         if(kind=='library-recovery'){
           // Recovery tiles identify deleted records by collection/title;
           // unlike the ordinary Library, their artwork is not displayed.
@@ -82,7 +88,7 @@ void main(){
           expect(caption,findsOneWidget,reason:'The compact slide should describe the pictured recovery action');
           expect(find.text(app.tr(recovery)),findsNothing);
         }
-        if(index>=2)await fixture.readDetails(tester,app.tr([body,unified,actions,recovery][index-2]));
+        if(index>=2)await fixture.readDetails(tester,app.tr([body,unified,actions,actions,recovery][index-2]));
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
           await tester.ensureVisible(art);await tester.pumpAndSettle();

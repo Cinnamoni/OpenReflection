@@ -196,6 +196,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Favourite project"),Icons.favorite,"projects-favourite"),
         _HelpPanel(_HelpText("Library"),Icons.photo_library_outlined,"library-unified"),
         _HelpPanel(_HelpText("Actions"),Icons.check_circle_outline,"library-actions"),
+        _HelpPanel(_HelpText("Compare"),Icons.compare_outlined,"library-compare"),
         _HelpPanel(_HelpText("Recently deleted"),Icons.restore,"library-recovery"),
       ],[
         _HelpStep(_HelpText("Working copies save locally"),_HelpText("Edits are saved with their source and history so you can continue later. Home › Recent shows your newest projects; the options menu lets you rename, set an album, favourite, duplicate or delete a working copy.")),

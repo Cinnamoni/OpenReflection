@@ -968,6 +968,58 @@ class _LibraryFavouriteMarkState extends State<_LibraryFavouriteMark> with Singl
       scale:motion.evaluate(pulse),child:child));
 }
 
+// Keep each value attached to its artwork identity, rather than asking the
+// reader to untangle one long line when translations or text size wrap it.
+class _LibraryDifferenceRow extends StatelessWidget{
+  final String field;
+  final List<String> values;
+  final int selected;
+  const _LibraryDifferenceRow(this.field,this.values,this.selected,{super.key});
+  @override Widget build(BuildContext context){
+    final label=tr(field),style=Theme.of(context).textTheme;
+    return Padding(padding:const EdgeInsets.only(bottom:10),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Padding(padding:const EdgeInsets.only(bottom:6),child:Text(label,style:style.titleSmall)),
+        LayoutBuilder(builder:(ctx,box){
+          // Wide normal text can show all four cells; at larger text or narrow
+          // side panels preserve room for each complete value and its letter.
+          const space=6.0;
+          final letterWidth=_editorOneLineWidth(ctx,const ['A','B','C','D'],style.labelLarge!);
+          final wordWidth=_editorOneLineWidth(ctx,values.expand((v)=>v.split(RegExp(r'\s+'))),style.bodyMedium!);
+          final minimum=math.max(math.max(84.0,MediaQuery.textScalerOf(ctx).scale(15)*3.6),
+            letterWidth+wordWidth+19);
+          // Prefer complete columns in pairs. Long album/profile names get
+          // wider cells rather than being broken into a letter per line.
+          final columns=[values.length,if(values.length>2)2,1].firstWhere(
+            (n)=>(box.maxWidth-space*(n-1))/n>=minimum,orElse:()=>1);
+          final width=(box.maxWidth-space*(columns-1))/columns;
+          return Wrap(spacing:space,runSpacing:space,children:[
+            for(int i=0;i<values.length;i++)Semantics(
+              key:ValueKey('library-difference-$field-$i'),
+              label:'$label, ${String.fromCharCode(65+i)}, ${values[i]}',
+              selected:selected==i,excludeSemantics:true,
+              child:SizedBox(width:width,child:Container(
+                padding:const EdgeInsets.symmetric(horizontal:6,vertical:6),
+                decoration:BoxDecoration(color:selected==i?_lilacWash:surface,
+                  borderRadius:BorderRadius.circular(10),
+                  border:Border.all(color:selected==i?_accentInk:_hairline)),
+                child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text(String.fromCharCode(65+i),style:style.labelLarge?.copyWith(
+                    color:selected==i?_accentInk:_secondaryText)),
+                  const SizedBox(width:5),
+                  Expanded(child:Text(values[i],style:style.bodyMedium?.copyWith(color:_primaryText))),
+                ])))),
+          ]);
+        }),
+      ]));
+  }
+}
+
+ChoiceChip _libraryComparisonChoice(int i,{required bool selected,required bool compact,required ValueChanged<bool> onSelected})=>
+  ChoiceChip(label:Text(String.fromCharCode(65+i)),selected:selected,showCheckmark:!compact,
+    side:compact?BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1):null,
+    onSelected:onSelected);
+
 class _CompareSaved extends StatefulWidget{
   final List<Uint8List> photos;
   final List<_RowData> rows;
@@ -1012,9 +1064,7 @@ class _CompareSavedState extends State<_CompareSaved>{
                 crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
               itemBuilder:(_,i){
                 final selected=i==current;
-                final label=ChoiceChip(label:Text(String.fromCharCode(65+i)),
-                  selected:selected,showCheckmark:!compact,
-                  side:compact?BorderSide(color:selected?_accentInk:_hairline,width:selected?2:1):null,
+                final label=_libraryComparisonChoice(i,selected:selected,compact:compact,
                   onSelected:(_)=>setState(()=>current=i));
                 // Compact labels sit beside rather than over the image,
                 // preserving the complete proof at accessible text sizes.
@@ -1031,7 +1081,9 @@ class _CompareSavedState extends State<_CompareSaved>{
       Expanded(child:Slider(value:split,onChanged:(v)=>setState(()=>split=v))),
       TextButton(onPressed:()=>setState(()=>current=1),child:const Text('B'))]);
     final differences=ListView(padding:const EdgeInsets.symmetric(horizontal:16),children:[
-      for(final key in keys)Text('${tr(key)}  '+[for(int i=0;i<n;i++)'${String.fromCharCode(65+i)}  ${recipes[i][key]??"—"}'].join('   ·   ')),
+      for(final key in keys)_LibraryDifferenceRow(key,
+        [for(int i=0;i<n;i++)'${recipes[i][key]??"—"}'],current,
+        key:ValueKey('library-difference-$key')),
       if(keys.isEmpty)Text(tr('No recorded differences'))
     ]);
     final actions=Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:4,children:[

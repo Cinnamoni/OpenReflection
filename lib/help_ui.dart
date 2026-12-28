@@ -528,6 +528,24 @@ class _HelpUiExample extends StatelessWidget {
           tile('Export ZIP',Icons.archive_outlined),tile('Set album',Icons.folder_outlined)],
           actions:[icon(Icons.select_all,tooltip:'Select all')]);
       case ('projects',5):
+        return screen(ctx,'Compare',[
+          Row(children:[
+            for(int i=0;i<2;i++)Expanded(child:Row(children:[
+              SizedBox(width:48,child:Center(child:_libraryComparisonChoice(i,
+                selected:i==0,compact:true,onSelected:(_){}))),
+              Expanded(child:AspectRatio(aspectRatio:.75,
+                child:CustomPaint(painter:_HelpArt(['art','soft'][i],Theme.of(ctx).colorScheme)))),
+              const SizedBox(width:4),
+            ])),
+          ]),
+          const SizedBox(height:12),
+          const _LibraryDifferenceRow('Brightness',['0','15'],0,key:ValueKey('library-difference-Brightness')),
+          Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:4,children:[
+            TextButton(onPressed:_noop,child:Text(tr('Save as Profile'))),
+            FilledButton(onPressed:_noop,child:Text('${tr('Send')} A')),
+          ]),
+        ],actions:[icon(Icons.compare,tooltip:'Compare'),icon(Icons.zoom_out_map)]);
+      case ('projects',6):
         return screen(ctx,'Recently deleted',[
           ListTile(contentPadding:EdgeInsets.zero,leading:icon(Icons.photo_library_outlined,tooltip:'Library'),
             title:Text(tr('You can restore these items for seven days.'))),
