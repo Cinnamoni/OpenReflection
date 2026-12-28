@@ -1281,7 +1281,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final ticket=generation,id=project;
     setState(()=>comparingInk=true);
     try{
-      final chosen=await openPage<int>(context,ColourComparison(names:names,settings:{...values}),waitForExit:true);
+      final chosen=await openPage<int>(context,ColourComparison(names:names,settings:{...values}),waitForExit:true,conserveMotion:economy);
       if(!mounted||!editing||project!=id||chosen==null)return;
       // Both comparison proofs depict the opening recipe. Auto can finish
       // behind the route; ask for a fresh choice rather than silently losing
@@ -1297,7 +1297,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final id=project,ticket=generation;
     _MixerRevision? current()=>mounted&&editing&&ready&&project==id?
       (generation:generation,settings:{...values}):null;
-    final result=await openPage<Map<String,num>>(context,_Mixer({...values},ticket,current,lightweight:economy));
+    final result=await openPage<Map<String,num>>(context,_Mixer({...values},ticket,current,lightweight:economy),conserveMotion:economy);
     // Auto may finish behind Mixer. Apply only the user's mixer deltas to
     // the current edit, and never return them to a different photo.
     if(!mounted||!editing||project!=id||result==null)return;
@@ -1492,7 +1492,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }
       final selected=List.generate(names.length,(i)=>i).indexWhere((i)=>
         candidate(i).entries.every((e)=>base[e.key]==e.value));
-      final choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:_sheetMotion(context),isScrollControlled:true,
+      final choice=await showModalBottomSheet<int>(context:context,
+        sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,
         builder:(_)=>_OptionBrowser('Looks',names,selected,candidate,conserveMotion:economy,onInspectedSelection:()=>inspected=true));
       if(!samePhoto()||choice==null)return;
@@ -1546,7 +1547,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(audition||choice==-2){
       if(ticket!=generation){retryChoice();return;}
       audition=true;
-      choice=await openPage<int>(context,_Audition(browser),waitForExit:true);
+      choice=await openPage<int>(context,_Audition(browser),waitForExit:true,conserveMotion:economy);
     }
     if(choice==null||choice<0||choice>=list.length||!samePhoto())return;
     final name=list[choice] as String;
