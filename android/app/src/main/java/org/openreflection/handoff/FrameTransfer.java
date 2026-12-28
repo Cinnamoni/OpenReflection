@@ -24,10 +24,13 @@ final class FrameTransfer {
     private final StringBuilder log = new StringBuilder();
     private Attempt current;
     private FrameReader reader;
-    private final Runnable release = () -> {
-        if (reader != null) reader.close();
+    private boolean foreground;
+    private void disarm() {
+        if (reader != null) reader.disarm();
         reader = null;
-    };
+        if (foreground) FrameReader.suppress(host);
+        else FrameReader.restore(host);
+    }
 
     FrameTransfer(Activity host, Observer observer) {
         this.host = host;
@@ -35,13 +38,23 @@ final class FrameTransfer {
     }
     boolean busy() { return current != null; }
     String report() { return log.toString(); }
-    void start(byte[] image) {
+    void start(byte[] image) { start(image, false); }
+    void start(byte[] image, boolean waitForTapScreen) {
         if (busy()) return;
-        main.removeCallbacks(release);
-        release.run();
+        disarm();
         log.setLength(0);
-        current = new Attempt(image);
+        current = new Attempt(image, waitForTapScreen);
         current.guard(current::prepare);
+    }
+    boolean tapArmed() { return reader != null; }
+    void armTap() {
+        if (foreground && busy() && current.step == Step.TAP && reader == null)
+            current.guard(current::arm);
+    }
+    void resume() {
+        foreground = true;
+        if (reader == null) FrameReader.suppress(host);
+        if (busy() && !current.waitForTapScreen) armTap();
     }
     void permission(int request) {
         if (request != REQUEST || !busy() || current.step != Step.PERMISSION) return;
@@ -50,9 +63,9 @@ final class FrameTransfer {
     }
     void cancel() { if (busy()) current.end(false, "Transfer stopped"); }
     void pause() {
+        foreground = false;
         if (busy() && current.step != Step.PERMISSION) current.end(false, "Transfer paused");
-        main.removeCallbacks(release);
-        release.run();
+        disarm();
     }
 
     private enum Step { PERMISSION, TAP, SCAN, CONNECT, DISCOVER, MTU, SUBSCRIBE, UPLOAD }
@@ -72,7 +85,11 @@ final class FrameTransfer {
         private UploadSession session;
         private UploadSession.Stage stage;
 
-        Attempt(byte[] image) { this.image = image; }
+        private final boolean waitForTapScreen;
+        Attempt(byte[] image, boolean waitForTapScreen) {
+            this.image = image;
+            this.waitForTapScreen = waitForTapScreen;
+        }
         void guard(Runnable action) {
             if (current != this) return;
             try { action.run(); }
@@ -109,6 +126,10 @@ final class FrameTransfer {
                 return;
             }
             enter(Step.TAP, "Tap the NFC corner of your frame", 45);
+            if (!waitForTapScreen) armTap();
+        }
+        void arm() {
+            deadline(45);
             reader = new FrameReader(host);
             try { reader.start(value -> post(() -> tapped(value))); }
             catch (IllegalStateException e) { end(false, "Enable NFC and retry"); }
@@ -122,6 +143,7 @@ final class FrameTransfer {
                     .vibrate(VibrationEffect.createOneShot(65, VibrationEffect.DEFAULT_AMPLITUDE));
             } catch (RuntimeException ignored) {}
             enter(Step.SCAN, "Move your phone away from the NFC corner", 15);
+            disarm();
             scanner.startScan(Collections.emptyList(), new ScanSettings.Builder()
                 .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), scan);
         }
@@ -264,8 +286,7 @@ final class FrameTransfer {
                 try { link.close(); } catch (RuntimeException ignored) {}
                 link = null;
             }
-            if (success) main.postDelayed(release, 4000);
-            else release.run();
+            disarm();
             if (!success && usedFast && !text.equals("Transfer paused") && !text.equals("Transfer stopped"))
                 prefs.edit().putBoolean("fast", false).apply();
             log.append(text);

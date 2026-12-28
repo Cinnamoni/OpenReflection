@@ -95,10 +95,10 @@ public final class CalibrationCamera extends Activity implements SurfaceHolder.C
     }
 
     @Override protected void onResume(){
-        super.onResume();resumed=true;prepare();
+        super.onResume();FrameReader.suppress(this);resumed=true;prepare();
     }
     @Override protected void onPause(){
-        resumed=false;stop();super.onPause();
+        resumed=false;stop();FrameReader.restore(this);super.onPause();
     }
     @Override protected void onDestroy(){
         stop();super.onDestroy();

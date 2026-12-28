@@ -1280,6 +1280,7 @@ public class FlutterHome extends TransferHost {
                         });
                     }catch(Exception err){runOnUiThread(()->result.error("send",err.toString(),null));}
                 });break;
+            case "armNfc":armTransferTap();result.success(transferState());break;
             case "progress":result.success(transferState());break;
             case "stop":cancelTransfer();result.success(transferState());break;
             case "workspaceSave":case "workspaceRestore":case "libraryExport":case "batchZip":case "exportCalibrationLut":case "importPlus":case "importLook":case "exportLook":case "book":case "camera":case "sample":case "export":case "photos":launch(call,result);break;
