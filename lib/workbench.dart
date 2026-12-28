@@ -733,9 +733,11 @@ extension _EditingTools on _StudioState {
     await stagesRoute?.completed;
     if(!isCurrent()||!editing||returningHome||openingTransfer||finishingEditor||picking||ModalRoute.isCurrentOf(context)!=true)return;
     final marked=bookmark(all[choice]);
+    ModalRoute<dynamic>? actionRoute;
     final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,
-      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),builder:(ctx)=>
-      SafeArea(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),builder:(ctx){
+      actionRoute=ModalRoute.of(ctx);
+      return SafeArea(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         if(choice!=current)...[
         rowTile(Icons.history_outlined,tr('Restore'),()=>Navigator.pop(ctx,'restore')),
         rowTile(Icons.compare_outlined,tr('Compare with current'),()=>Navigator.pop(ctx,'compare')),
@@ -743,7 +745,8 @@ extension _EditingTools on _StudioState {
         rowTile(Icons.content_copy_outlined,tr('Branch into new project'),()=>Navigator.pop(ctx,'branch')),
         rowTile(marked<0?Icons.bookmark_add_outlined:Icons.bookmark_remove_outlined,
           tr(marked<0?'Bookmark':'Remove bookmark'),()=>Navigator.pop(ctx,'bookmark')),
-      ]))));
+      ])));
+    });
     if(!isCurrent()||action==null)return;
     if(action=='bookmark'){
       if(finishingEditor||!editing||returningHome||openingTransfer||picking)return;
@@ -771,25 +774,31 @@ extension _EditingTools on _StudioState {
     }
     if(action=='compare'){
       final id=project;
-      bool canCompare()=>isCurrent()&&editing&&ready&&id==project&&ModalRoute.isCurrentOf(context)==true;
+      bool canCompare()=>isCurrent()&&editing&&foreground&&ready&&id==project&&
+        !returningHome&&!openingTransfer&&!finishingEditor&&!picking&&ModalRoute.isCurrentOf(context)==true;
+      // Native proofs can prepare during the exit, but neither a fast
+      // cached proof nor an error should cover the moving action sheet.
+      if(!canCompare())return;
       Uint8List? a,b;
       try{
         a=await bridge.invokeMethod<Uint8List>('inkProof',all[choice]);
-        // The history menu is already closed while native proof work runs.
         // Never pair an old history state with a newer editor generation
         // or interrupt a different tool that the user has since opened.
         if(!canCompare())return;
         if(a!=null&&a.isNotEmpty)b=await snapshot();
       }catch(_){
+        await actionRoute?.completed;
         if(canCompare())notice(context,tr('Preview unavailable'));
         return;
       }
+      await actionRoute?.completed;
       if(!canCompare())return;
       if(a==null||a.isEmpty||b==null||b.isEmpty){
         notice(context,tr('Preview unavailable'));
         return;
       }
-      final result=await openPage<int>(context,_ProofPair(a,b,labels[choice],labels[current],allowSwap:false));
+      final result=await openPage<int>(context,_ProofPair(a,b,labels[choice],labels[current],allowSwap:false),
+        conserveMotion:economy);
       if(!canCompare()||result!=0)return;
     }
     void restore(){

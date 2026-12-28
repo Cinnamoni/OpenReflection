@@ -9,12 +9,14 @@ void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {await app.loadLanguagePacks();});
 
-  testWidgets('History compare does not appear on top of a newly opened editor tool',
+  for(final background in [false,true])
+  testWidgets('History compare cannot interrupt a new tool or backgrounded editor (background=$background)',
       (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final png=onePixelPng();
     final pending=Completer<Uint8List?>();
     Map last={};
@@ -48,6 +50,7 @@ void main(){
       return null;
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    addTearDown(()=>tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
     app.main();await tester.pumpAndSettle();
 
     Future<void> tap(Finder finder)async{
@@ -72,16 +75,25 @@ void main(){
     await openHistoryCompare();
     expect(comparisons,1);
     expect(compare,findsNothing);
-    // No edit or project change: a second sheet becomes frontmost while
-    // the native proof is still in flight.
-    await tap(find.byTooltip('Tools'));
-    expect(find.text('History'),findsOneWidget);
-    pending.complete(png);
-    await tester.pumpAndSettle();
-    expect(compare,findsNothing,reason:'A delayed History comparison cannot interrupt another tool');
-    expect(find.text('History'),findsOneWidget);
-    expect(last,before);
-    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    // No edit or project change: a second sheet becomes frontmost or
+    // the app leaves the foreground while native proof work is pending.
+    if(background){
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);await tester.pump();
+      pending.complete(png);await tester.pumpAndSettle();
+      expect(compare,findsNothing,reason:'A delayed proof cannot present a page in the background');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pumpAndSettle();
+      expect(compare,findsNothing,reason:'Returning must not reopen the stale comparison');
+      expect(last,before);
+    }else{
+      await tap(find.byTooltip('Tools'));
+      expect(find.text('History'),findsOneWidget);
+      pending.complete(png);
+      await tester.pumpAndSettle();
+      expect(compare,findsNothing,reason:'A delayed History comparison cannot interrupt another tool');
+      expect(find.text('History'),findsOneWidget);
+      expect(last,before);
+      await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    }
     await openHistoryCompare();
     expect(comparisons,2);
     expect(compare,findsOneWidget);

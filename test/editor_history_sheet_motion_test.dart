@@ -17,7 +17,7 @@ void main(){
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
       final png=onePixelPng();
-      int renders=0,drafts=0,saves=0;
+      int renders=0,drafts=0,saves=0,proofs=0;
       Map last={};
       final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -31,6 +31,7 @@ void main(){
           case 'render':renders++;last=Map.of(call.arguments as Map);return {'texture':1200};
           case 'draft':drafts++;return {'texture':300};
           case 'optionPreview':case 'snapshot':return png;
+          case 'inkProof':proofs++;return png;
           case 'smartImage':return [];
           case 'saveProject':saves++;return true;
         }
@@ -77,8 +78,23 @@ void main(){
       await handoff(start);
       expect(find.text('Restore').hitTestable(),findsOneWidget);
       record();
+      final compare=find.widgetWithText(AppBar,'Compare',skipOffstage:false);
+      await tester.tap(find.text('Compare with current'));await tester.pump();
+      expect(proofs,1,reason:'Proof preparation need not wait for a decorative exit');
+      bool overlap=sheets.evaluate().isNotEmpty&&compare.evaluate().isNotEmpty;
+      for(int i=0;i<13;i++){
+        await tester.pump(const Duration(milliseconds:35));
+        overlap|=sheets.evaluate().isNotEmpty&&compare.evaluate().isNotEmpty;
+      }
+      await tester.pumpAndSettle();
+      expect(compare,findsOneWidget);expect(sheets,findsNothing);
+      final comparisonRoute=ModalRoute.of(tester.element(compare))!;
+      print('HISTORY compare overlap=$overlap enter=${comparisonRoute.transitionDuration} exit=${comparisonRoute.reverseTransitionDuration}');
+      expect(overlap,isFalse,reason:'The history action menu must finish closing before the comparison enters');
+      expect(comparisonRoute.transitionDuration,reduced||power?Duration.zero:const Duration(milliseconds:240));
+      expect(comparisonRoute.reverseTransitionDuration,reduced||power?Duration.zero:const Duration(milliseconds:140));
       await tester.binding.handlePopRoute();await tester.pumpAndSettle();
-      expect(sheets,findsNothing);
+      expect(compare,findsNothing);
 
       await tap(find.byTooltip('Tools'));record();
       await handoff(find.text('Simulation'));
