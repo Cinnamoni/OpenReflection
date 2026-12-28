@@ -476,9 +476,9 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     final title=widget.pro?(widget.category=='Color'?'Color calibration':widget.category):
       (_simpleTitles[widget.category]??widget.category);
     final keyboard=MediaQuery.viewInsetsOf(context).bottom;
-    final available=MediaQuery.sizeOf(context).height-keyboard;
+    final availableHeight=MediaQuery.sizeOf(context).height-keyboard;
     final large=MediaQuery.textScalerOf(context).scale(14)>20;
-    final compact=available<480||large&&available<660;
+    final compact=availableHeight<480||large&&availableHeight<660;
     return Padding(padding:EdgeInsets.only(bottom:keyboard),
       child:FractionallySizedBox(heightFactor:compact?1:.92,child:Column(children:[
         if(!compact||keyboard==0)Row(children:[
