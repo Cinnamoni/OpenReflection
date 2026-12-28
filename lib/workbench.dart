@@ -655,7 +655,7 @@ extension _EditingTools on _StudioState {
       if(bytes==null||bytes.isEmpty){notice(context,tr('Preview unavailable'));return;}
       _SelectiveRevision? current()=>mounted&&editing&&ready&&id==project?
         (generation:generation,settings:{...values}):null;
-      final result=await openPage<_SelectiveRevision>(context,_Selective(baseline,bytes,ticket,current));
+      final result=await openPage<_SelectiveRevision>(context,_Selective(baseline,bytes,ticket,current),conserveMotion:economy);
       if(result==null||!mounted||!editing||id!=project)return;
       if(!ready||generation!=result.generation){
         notice(context,tr('The photo changed. Choose an option again.'));return;
