@@ -9,8 +9,8 @@ import 'support/image_fixture.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  for(final compact in [false,true]){
-    testWidgets('Selective artwork and brush coordinates remain steady through preview states (compact=$compact)',(tester)async{
+  for(final wide in [false,true])for(final compact in [false,true]){
+    testWidgets('Selective artwork and brush coordinates remain steady through preview states (wide=$wide,compact=$compact)',(tester)async{
       tester.view.physicalSize=const Size(480,840);
       tester.view.devicePixelRatio=1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -65,7 +65,7 @@ void main(){
       if(item.hitTestable().evaluate().isEmpty)await tester.scrollUntilVisible(item,150,scrollable:find.byType(Scrollable).last);
       await tap(item);
       expect(find.widgetWithText(AppBar,'Selective'),findsOneWidget);
-      tester.view.physicalSize=compact?const Size(320,640):const Size(360,740);
+      tester.view.physicalSize=wide?const Size(640,360):compact?const Size(320,640):const Size(360,740);
       tester.platformDispatcher.textScaleFactorTestValue=compact?2:1;
       await tester.pumpAndSettle();
       final image=find.byType(Image).last;
@@ -73,7 +73,9 @@ void main(){
       final initial=tester.getRect(image);
       final slider=find.byType(Slider).last;
       final sliderRect=tester.getRect(slider);
-      expect(initial.height,greaterThan(60));
+      print('SELECTIVE wide=$wide compact=$compact artwork=$initial controls=$sliderRect');
+      expect(initial.height,greaterThan(wide?260:compact?240:60));
+      if(wide)expect(initial.right,lessThan(sliderRect.left),reason:'Artwork remains beside the brush controls');
       final before=Map.of(last),beforeRender=renders;
       void stable(String state){
         print('SELECTIVE compact=$compact $state baseline=$initial actual=${tester.getRect(image)}');
