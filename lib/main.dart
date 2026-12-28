@@ -447,6 +447,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         add(primary,mode:mode,smart:true);
       }
       if(!text){
+        if(illustration&&values['Color']!=0){
+          final anime=sceneRecipe(_animeOptimized,catalog,primary);
+          if(anime!=null)addDraft(anime);
+        }
         add({...primary,'Saturation':105,'Contrast':102,'Brightness':0,'Sharpness':0,
           'Adaptive sharpening':5,'Clarity':3},mode:'Silk',strength:100);
         // Each scene gets one complete first-pass draft, then competes

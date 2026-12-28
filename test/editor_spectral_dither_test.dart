@@ -7,7 +7,7 @@ import 'support/image_fixture.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  for(final profile in ['Skipper Refined','Skipper Ideal']){
+  for(final profile in ['Skipper Refined','Skipper Ideal','Anime Optimized']){
     testWidgets('$profile keeps its colour table when selecting manual dithering',(tester)async{
       tester.view.physicalSize=const Size(390,844);
       tester.view.devicePixelRatio=1;
@@ -19,7 +19,7 @@ void main(){
       final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
-          case 'catalog':return {'optionShelf':'{}','Profile':['Default','Anime','Skipper Balanced','Skipper Ideal','Skipper Refined'],
+          case 'catalog':return {'optionShelf':'{}','Profile':['Default','Anime','Skipper Balanced','Skipper Ideal','Skipper Refined','Anime Optimized'],
             'defaultColor':40,'Color':colors,'Dither':['Profile default','Skipper Balanced','Floyd–Steinberg','Atkinson'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
           case 'settings':return {'presets':'{}','hardware':'skipper','proEdit':true,'defaultProfile':profile};
@@ -42,7 +42,7 @@ void main(){
       await tap(find.byKey(const ValueKey('home-choose-photo')));
       await tap(find.text('Fill'));
       expect(last['Dither'],1);
-      expect(last['Color'],profile=='Skipper Refined'?42:41);
+      expect(last['Color'],profile=='Skipper Ideal'?41:42);
       final baseline=Map.of(last);
       await tap(find.text('Dither'));
       await tap(find.byTooltip('Dither options'));

@@ -402,7 +402,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('profiles',0):
         return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const Icon(Icons.expand_more))]);
       case ('profiles',1):
-        return paletteRows(ctx,['Skipper Balanced','Skipper Illustration','Skipper Textured'],'Profile');
+        return paletteRows(ctx,['Anime','Skipper Balanced','Skipper Illustration'],'Profile');
       case ('profiles',2):
         return paletteRows(ctx,['Portrait','Landscape','Skipper Night Portrait'],'Profile');
       case ('profiles',3):

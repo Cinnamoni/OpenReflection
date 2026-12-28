@@ -7,6 +7,7 @@ typedef CatalogDetails = ({String features,String bestFor,String strengths,Strin
 
 const _profileDetails=<String,CatalogDetails>{
   'Default':(features:'Classic finish with neutral editing controls.',bestFor:'Everyday images and manual editing.',strengths:'A predictable starting point that preserves the image character.',tradeOffs:'Less specialised handling of difficult colours and lighting.'),
+  _animeOptimized:(features:'Fine-grain six-pigment diffusion with restrained colour adjustments.',bestFor:'Anime, cartoons and drawn artwork.',strengths:'Smooth gradients, natural skin colour and clean linework.',tradeOffs:'Designed for illustrations rather than photographic textures.'),
   'Anime':(features:'Anime-specific colour preparation and outline enhancement.',bestFor:'Anime, cartoons and drawn artwork.',strengths:'Expressive colours and defined line art.',tradeOffs:'Can simplify subtle photographic texture.'),
   'Skipper Anime':(features:'Camera-calibrated colours and full-strength Regional Diffusion.',bestFor:'Illustrations, large colour fills and green gradients.',strengths:'Smooth fills and controlled gradients with protected contours.',tradeOffs:'Diffusion patterns may remain visible in uniform areas.'),
   'Skipper Balanced':(features:'Camera-calibrated hybrid diffusion, dot breakup and scene-aware night recovery.',bestFor:'Photographs, illustrations and mixed lighting.',strengths:'Versatile shading and fewer conspicuous dot chains.',tradeOffs:'Specialised spectral recipes may suit difficult colours better.'),

@@ -8,6 +8,7 @@ final class DisplayNames {
         if(tab==1)switch(name){
             case "Default":return "Classic";
             case "Anime":return "Anime Classic";
+            case AnimePreset.NAME:return "Anime";
             case "Skipper Anime":return "Skipper Illustration";
             case "Skipper Balanced":return "Skipper Legacy";
             case "Skipper Ideal":return "Skipper Quality";

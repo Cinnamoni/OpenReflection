@@ -1718,6 +1718,11 @@
     "The built-in Skipper Legacy calibration softens excessive red in skin, helps pink petals stay rose-coloured and adjusts warm cream and crimson shades without a separate texture pass. Profiles using Skipper Legacy share this correction automatically. Imported LUT and My Calibration remain separate. The six-ink panel still cannot reproduce every vivid pink or red.": "内蔵 Skipper Legacy キャリブレーションは肌の過度な赤みを抑え、ピンクの花びらの色を保ち、別のテクスチャ処理なしに暖色系のクリーム色と深紅を調整します。Skipper Legacy を使用するプロファイルにこの補正が自動で適用されます。「インポートした LUT」と「マイキャリブレーション」は別のままです。6 色インクのパネルですべての鮮やかなピンクや赤を再現できるわけではありません。",
     "Try Warm Portrait for faces, Natural Vivid for nature, Illustration Vivid for bold art, Soft Pastel for gentle tones, Adaptive Blend for mixed scenes or Night Lift for dark scenes. By default, creative tables use My Calibration if available, otherwise Skipper Legacy. Choose their base in Settings › Colour tables.": "顔には暖色ポートレート、自然にはナチュラルビビッド、大胆な作品にはイラストビビッド、穏やかな色にはソフトパステル、混合場面には適応ブレンド、暗い場面には夜景の明るさ補正を試してください。デフォルトでは、マイキャリブレーションが利用可能なら使用し、なければ Skipper Legacy を使用します。設定 › カラーテーブルでベースを選択できます。",
     "Tap the profile choice or its options button. The options panel contains Profile, Color table and Dithering tabs, with common adjustments. Browse the full catalogue using search or categories; hold thumbnails for descriptions, key features, best uses, strengths and trade-offs.": "プロファイルの選択項目かオプションボタンをタップします。オプションパネルにはプロファイル、カラーテーブル、ディザリングのタブと一般的な調整項目があります。検索やカテゴリですべての項目を閲覧でき、長押しで説明を表示します。 主な機能、おすすめの画像、長所と注意点を確認できます。",
-    "In Library › Favourites, tap Gallery view (carousel icon), swipe through the photos and tap the centre photo for actions; tap Grid view to return.": "ライブラリ › お気に入りでギャラリー表示（カルーセルアイコン）をタップし、スワイプして写真を閲覧し、中央の写真をタップして操作を選び、グリッド表示をタップして戻ります。"
+    "In Library › Favourites, tap Gallery view (carousel icon), swipe through the photos and tap the centre photo for actions; tap Grid view to return.": "ライブラリ › お気に入りでギャラリー表示（カルーセルアイコン）をタップし、スワイプして写真を閲覧し、中央の写真をタップして操作を選び、グリッド表示をタップして戻ります。",
+    "Anime": "アニメ",
+    "Fine-grain colour and clean outlines for anime artwork.": "アニメイラスト向けの細かな粒状表現と明瞭な輪郭。",
+    "Fine-grain six-pigment diffusion with restrained colour adjustments.": "6色の顔料による微細な拡散処理と控えめな色調整。",
+    "Smooth gradients, natural skin colour and clean linework.": "滑らかなグラデーション、自然な肌色、すっきりした線画。",
+    "Designed for illustrations rather than photographic textures.": "写真の質感よりもイラスト向けに設計されています。"
   }
 }
