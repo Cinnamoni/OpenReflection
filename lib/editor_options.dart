@@ -23,6 +23,7 @@ Map<String,List<String>> editorOptionControls(String group,String method,{
     },
     'Dither'=>{
       'Texture and detail':[
+        if(!pc&&binaryInkDither(method))'1-bit ink',
         if(available('Strength'))'Strength',
         if(!pc&&color==41&&method=='Skipper Balanced')'Ideal softening',
         if(!pc&&method=='Adaptive')'Shadow cutoff',
@@ -249,7 +250,32 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         if(enable&&key=='Edge damping'&&(editor.values['Edges']??-1)<=0)'Edges':70,
       }));
   }
+  Widget binaryInkPicker(Map<String,num> base){
+    const colours=[Color(0xff303030),Color(0xffb04040),Color(0xffe0c040),
+      Color(0xff407048),Color(0xff405880)];
+    final selected=(editor.values['1-bit ink']??0).round().clamp(0,4);
+    return Padding(key:const ValueKey('option-control-1-bit ink'),
+      padding:const EdgeInsets.symmetric(vertical:8),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[changed('1-bit ink',base),
+          Expanded(child:Text(tr('1-bit ink'),style:Theme.of(context).textTheme.titleSmall))]),
+        const SizedBox(height:6),
+        Wrap(spacing:8,runSpacing:6,children:[
+          for(int i=0;i<_binaryInkNames.length;i++)ChoiceChip(
+            key:ValueKey('binary-ink-$i'),selected:selected==i,
+            avatar:Container(width:18,height:18,decoration:BoxDecoration(
+              color:colours[i],shape:BoxShape.circle,border:Border.all(color:_hairline))),
+            label:Text(tr(_binaryInkNames[i])),
+            onSelected:(on){if(on)change({'1-bit ink':i});}),
+        ]),
+        const SizedBox(height:4),
+        Text(tr('White paper and one selected physical ink.'),
+          style:Theme.of(context).textTheme.bodySmall),
+      ]));
+  }
+
   Widget control(String key,Map<String,num> base){
+    if(key=='1-bit ink')return binaryInkPicker(base);
     if(key=='Filter'||key=='Texture')return Padding(
       padding:const EdgeInsets.symmetric(vertical:4),child:optionChoice(key,base));
     if(key=='Saved looks'||key=='Mixer')return ListTile(contentPadding:EdgeInsets.zero,

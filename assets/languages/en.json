@@ -1728,6 +1728,21 @@
     "Photographic tone preparation and fine-grain six-pigment diffusion.": "Photographic tone preparation and fine-grain six-pigment diffusion.",
     "Photographs, travel, family portraits and everyday scenes.": "Photographs, travel, family portraits and everyday scenes.",
     "Natural skin tones, detailed shadows and realistic textures.": "Natural skin tones, detailed shadows and realistic textures.",
-    "Less stylised colour and contrast than illustration profiles.": "Less stylised colour and contrast than illustration profiles."
+    "Less stylised colour and contrast than illustration profiles.": "Less stylised colour and contrast than illustration profiles.",
+    "Grayscale": "Grayscale",
+    "1-bit Colour": "1-bit Colour",
+    "Grayscale Diffusion": "Grayscale Diffusion",
+    "1-bit ink": "1-bit ink",
+    "Choose 1-bit Colour first": "Choose 1-bit Colour first",
+    "Smooth black-and-white tones without coloured specks.": "Smooth black-and-white tones without coloured specks.",
+    "White paper and one selected physical ink.": "White paper and one selected physical ink.",
+    "Neutral luminance conversion and fine-grain binary diffusion.": "Neutral luminance conversion and fine-grain binary diffusion.",
+    "Black-and-white photographs, drawings and monochrome graphics.": "Black-and-white photographs, drawings and monochrome graphics.",
+    "Fine tonal separation with no coloured pigments.": "Fine tonal separation with no coloured pigments.",
+    "Displays grey tones as black and white dots.": "Displays grey tones as black and white dots.",
+    "A binary ink mask with a selectable foreground colour.": "A binary ink mask with a selectable foreground colour.",
+    "Two-colour graphics, duotone art and monochrome illustrations.": "Two-colour graphics, duotone art and monochrome illustrations.",
+    "Only paper white and the selected ink are rendered.": "Only paper white and the selected ink are rendered.",
+    "Lighter inks such as yellow have less visible contrast.": "Lighter inks such as yellow have less visible contrast."
   }
 }

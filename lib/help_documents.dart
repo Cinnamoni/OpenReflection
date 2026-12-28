@@ -84,6 +84,8 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Skipper Balanced"),Icons.auto_awesome_outlined,"refined-profile"),
       ],[
         _HelpStep(_HelpText("Choose a profile"),_HelpText("Open Profile in Quick Edit or Looks in Pro Edit. A profile combines existing settings for a type of image. Skipper Balanced is a good general starting point; try Skipper Illustration for drawn art, Portrait for people or Landscape for scenery.")),
+        _HelpStep(_HelpText("Grayscale"),_HelpText("Smooth black-and-white tones without coloured specks.")),
+        _HelpStep(_HelpText("1-bit Colour"),_HelpText("White paper and one selected physical ink.")),
         _HelpStep(_HelpText("Photos"),_HelpText("Natural colour and fine texture for real photographs.")),
         _HelpStep(_HelpText("Anime"),_HelpText("Fine-grain colour and clean outlines for anime artwork.")),
         _HelpStep(_HelpText("Explore the picker"),_HelpText("Tap the profile choice or its options button. The options panel contains Profile, Color table and Dithering tabs, with common adjustments. Browse the full catalogue using search or categories; hold thumbnails for descriptions, key features, best uses, strengths and trade-offs.")),

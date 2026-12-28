@@ -1728,6 +1728,21 @@
     "Photographic tone preparation and fine-grain six-pigment diffusion.": "摄影色调处理和六色颜料细颗粒扩散。",
     "Photographs, travel, family portraits and everyday scenes.": "照片、旅行、家庭人像和日常场景。",
     "Natural skin tones, detailed shadows and realistic textures.": "自然肤色、丰富的阴影细节和真实纹理。",
-    "Less stylised colour and contrast than illustration profiles.": "相比插画配置，色彩和对比度更少风格化。"
+    "Less stylised colour and contrast than illustration profiles.": "相比插画配置，色彩和对比度更少风格化。",
+    "Grayscale": "灰度",
+    "1-bit Colour": "1 位彩色",
+    "Grayscale Diffusion": "灰度扩散",
+    "1-bit ink": "1 位颜料",
+    "Choose 1-bit Colour first": "请先选择 1 位彩色",
+    "Smooth black-and-white tones without coloured specks.": "平滑的黑白色调，无彩色斑点。",
+    "White paper and one selected physical ink.": "白色纸面和一种选定的物理颜料。",
+    "Neutral luminance conversion and fine-grain binary diffusion.": "中性亮度转换和细颗粒二值扩散。",
+    "Black-and-white photographs, drawings and monochrome graphics.": "黑白照片、绘画和单色图形。",
+    "Fine tonal separation with no coloured pigments.": "不使用彩色颜料的细腻阶调分离。",
+    "Displays grey tones as black and white dots.": "以黑白像素点显示灰度。",
+    "A binary ink mask with a selectable foreground colour.": "可选择前景色的二值颜料遮罩。",
+    "Two-colour graphics, duotone art and monochrome illustrations.": "双色图形、双色调艺术和单色插画。",
+    "Only paper white and the selected ink are rendered.": "仅呈现纸白和所选颜料。",
+    "Lighter inks such as yellow have less visible contrast.": "黄色等浅色颜料的可见对比度较低。"
   }
 }

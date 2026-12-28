@@ -1728,6 +1728,21 @@
     "Photographic tone preparation and fine-grain six-pigment diffusion.": "معالجة درجات الصور الفوتوغرافية وانتشار دقيق بستة أصباغ.",
     "Photographs, travel, family portraits and everyday scenes.": "الصور الفوتوغرافية والسفر وصور العائلة والمشاهد اليومية.",
     "Natural skin tones, detailed shadows and realistic textures.": "ألوان بشرة طبيعية وظلال مفصلة وملامس واقعية.",
-    "Less stylised colour and contrast than illustration profiles.": "ألوان وتباين أقل تنميقًا من ملفات الرسوم التوضيحية."
+    "Less stylised colour and contrast than illustration profiles.": "ألوان وتباين أقل تنميقًا من ملفات الرسوم التوضيحية.",
+    "Grayscale": "تدرج رمادي",
+    "1-bit Colour": "لون 1 بت",
+    "Grayscale Diffusion": "انتشار التدرج الرمادي",
+    "1-bit ink": "حبر 1 بت",
+    "Choose 1-bit Colour first": "اختر لون 1 بت أولاً",
+    "Smooth black-and-white tones without coloured specks.": "درجات سوداء وبيضاء سلسة دون بقع ملونة.",
+    "White paper and one selected physical ink.": "ورق أبيض وصبغة مادية واحدة مختارة.",
+    "Neutral luminance conversion and fine-grain binary diffusion.": "تحويل محايد للسطوع وانتشار ثنائي دقيق الحبيبات.",
+    "Black-and-white photographs, drawings and monochrome graphics.": "صور فوتوغرافية بالأبيض والأسود ورسومات أحادية اللون.",
+    "Fine tonal separation with no coloured pigments.": "فصل دقيق للدرجات دون أصباغ ملونة.",
+    "Displays grey tones as black and white dots.": "يعرض الدرجات الرمادية كنقاط سوداء وبيضاء.",
+    "A binary ink mask with a selectable foreground colour.": "قناع حبر ثنائي مع لون أمامي قابل للاختيار.",
+    "Two-colour graphics, duotone art and monochrome illustrations.": "رسومات ثنائية اللون وفن ثنائي الدرجات ورسوم أحادية اللون.",
+    "Only paper white and the selected ink are rendered.": "يتم عرض بياض الورق والحبر المختار فقط.",
+    "Lighter inks such as yellow have less visible contrast.": "الأحبار الفاتحة مثل الأصفر ذات تباين مرئي أقل."
   }
 }

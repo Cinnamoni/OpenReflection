@@ -1728,6 +1728,21 @@
     "Photographic tone preparation and fine-grain six-pigment diffusion.": "Preparación tonal fotográfica y difusión de grano fino con seis pigmentos.",
     "Photographs, travel, family portraits and everyday scenes.": "Fotografías, viajes, retratos familiares y escenas cotidianas.",
     "Natural skin tones, detailed shadows and realistic textures.": "Tonos de piel naturales, sombras detalladas y texturas realistas.",
-    "Less stylised colour and contrast than illustration profiles.": "Color y contraste menos estilizados que en los perfiles de ilustración."
+    "Less stylised colour and contrast than illustration profiles.": "Color y contraste menos estilizados que en los perfiles de ilustración.",
+    "Grayscale": "Escala de grises",
+    "1-bit Colour": "Color de 1 bit",
+    "Grayscale Diffusion": "Difusión en escala de grises",
+    "1-bit ink": "Tinta de 1 bit",
+    "Choose 1-bit Colour first": "Elige primero Color de 1 bit",
+    "Smooth black-and-white tones without coloured specks.": "Tonos en blanco y negro suaves sin puntos de color.",
+    "White paper and one selected physical ink.": "Papel blanco y una tinta física seleccionada.",
+    "Neutral luminance conversion and fine-grain binary diffusion.": "Conversión de luminancia neutra y difusión binaria de grano fino.",
+    "Black-and-white photographs, drawings and monochrome graphics.": "Fotografías en blanco y negro, dibujos y gráficos monocromos.",
+    "Fine tonal separation with no coloured pigments.": "Separación tonal fina sin pigmentos de color.",
+    "Displays grey tones as black and white dots.": "Muestra los tonos grises como puntos blancos y negros.",
+    "A binary ink mask with a selectable foreground colour.": "Una máscara de tinta binaria con un color de primer plano seleccionable.",
+    "Two-colour graphics, duotone art and monochrome illustrations.": "Gráficos de dos colores, arte en duotono e ilustraciones monocromas.",
+    "Only paper white and the selected ink are rendered.": "Solo se representan el blanco del papel y la tinta seleccionada.",
+    "Lighter inks such as yellow have less visible contrast.": "Las tintas claras, como la amarilla, tienen menos contraste visible."
   }
 }

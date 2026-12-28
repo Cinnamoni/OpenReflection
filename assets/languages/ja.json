@@ -1728,6 +1728,21 @@
     "Photographic tone preparation and fine-grain six-pigment diffusion.": "写真向けのトーン調整と6色顔料の微細な拡散処理。",
     "Photographs, travel, family portraits and everyday scenes.": "写真、旅行、家族のポートレート、日常の風景。",
     "Natural skin tones, detailed shadows and realistic textures.": "自然な肌色、細部の残る影、リアルな質感。",
-    "Less stylised colour and contrast than illustration profiles.": "イラスト向けプロファイルよりも控えめな色彩とコントラスト。"
+    "Less stylised colour and contrast than illustration profiles.": "イラスト向けプロファイルよりも控えめな色彩とコントラスト。",
+    "Grayscale": "グレースケール",
+    "1-bit Colour": "1ビットカラー",
+    "Grayscale Diffusion": "グレースケール拡散",
+    "1-bit ink": "1ビットインク",
+    "Choose 1-bit Colour first": "先に1ビットカラーを選択",
+    "Smooth black-and-white tones without coloured specks.": "色付きの斑点がない滑らかな白黒の階調。",
+    "White paper and one selected physical ink.": "白い紙と選択した1色の物理顔料。",
+    "Neutral luminance conversion and fine-grain binary diffusion.": "中立的な輝度変換と微細な二値拡散。",
+    "Black-and-white photographs, drawings and monochrome graphics.": "白黒写真、描画、モノクログラフィック。",
+    "Fine tonal separation with no coloured pigments.": "色付き顔料を使わない細やかな階調表現。",
+    "Displays grey tones as black and white dots.": "灰色の階調を黒と白の点で表現します。",
+    "A binary ink mask with a selectable foreground colour.": "前景色を選べる二値インクマスク。",
+    "Two-colour graphics, duotone art and monochrome illustrations.": "2色のグラフィック、デュオトーンアート、モノクロイラスト。",
+    "Only paper white and the selected ink are rendered.": "紙の白と選択したインクのみを描画します。",
+    "Lighter inks such as yellow have less visible contrast.": "黄色などの明るいインクは見た目のコントラストが低くなります。"
   }
 }

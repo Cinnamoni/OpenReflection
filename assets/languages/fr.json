@@ -1728,6 +1728,21 @@
     "Photographic tone preparation and fine-grain six-pigment diffusion.": "Préparation tonale photographique et diffusion à grain fin de six pigments.",
     "Photographs, travel, family portraits and everyday scenes.": "Photographies, voyages, portraits de famille et scènes du quotidien.",
     "Natural skin tones, detailed shadows and realistic textures.": "Teintes de peau naturelles, ombres détaillées et textures réalistes.",
-    "Less stylised colour and contrast than illustration profiles.": "Couleurs et contraste moins stylisés que dans les profils d’illustration."
+    "Less stylised colour and contrast than illustration profiles.": "Couleurs et contraste moins stylisés que dans les profils d’illustration.",
+    "Grayscale": "Niveaux de gris",
+    "1-bit Colour": "Couleur 1 bit",
+    "Grayscale Diffusion": "Diffusion en niveaux de gris",
+    "1-bit ink": "Encre 1 bit",
+    "Choose 1-bit Colour first": "Choisissez d’abord Couleur 1 bit",
+    "Smooth black-and-white tones without coloured specks.": "Tons noir et blanc doux sans points colorés.",
+    "White paper and one selected physical ink.": "Papier blanc et une encre physique sélectionnée.",
+    "Neutral luminance conversion and fine-grain binary diffusion.": "Conversion de luminance neutre et diffusion binaire à grain fin.",
+    "Black-and-white photographs, drawings and monochrome graphics.": "Photographies noir et blanc, dessins et graphismes monochromes.",
+    "Fine tonal separation with no coloured pigments.": "Séparation tonale fine sans pigments colorés.",
+    "Displays grey tones as black and white dots.": "Affiche les tons gris sous forme de points noirs et blancs.",
+    "A binary ink mask with a selectable foreground colour.": "Un masque d’encre binaire avec une couleur de premier plan sélectionnable.",
+    "Two-colour graphics, duotone art and monochrome illustrations.": "Graphismes bicolores, art en bichromie et illustrations monochromes.",
+    "Only paper white and the selected ink are rendered.": "Seuls le blanc du papier et l’encre sélectionnée sont rendus.",
+    "Lighter inks such as yellow have less visible contrast.": "Les encres claires, comme le jaune, ont un contraste visible plus faible."
   }
 }

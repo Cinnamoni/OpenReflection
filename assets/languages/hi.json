@@ -1728,6 +1728,21 @@
     "Photographic tone preparation and fine-grain six-pigment diffusion.": "फ़ोटोग्राफ़िक टोन की तैयारी और छह रंगद्रव्यों का महीन प्रसार।",
     "Photographs, travel, family portraits and everyday scenes.": "तस्वीरें, यात्रा, पारिवारिक पोर्ट्रेट और रोज़मर्रा के दृश्य।",
     "Natural skin tones, detailed shadows and realistic textures.": "प्राकृतिक त्वचा के रंग, बारीक छायाएँ और वास्तविक बनावट।",
-    "Less stylised colour and contrast than illustration profiles.": "चित्रण प्रोफ़ाइल की तुलना में कम शैलीबद्ध रंग और कंट्रास्ट।"
+    "Less stylised colour and contrast than illustration profiles.": "चित्रण प्रोफ़ाइल की तुलना में कम शैलीबद्ध रंग और कंट्रास्ट।",
+    "Grayscale": "ग्रे स्केल",
+    "1-bit Colour": "1-बिट रंग",
+    "Grayscale Diffusion": "ग्रे स्केल प्रसार",
+    "1-bit ink": "1-बिट स्याही",
+    "Choose 1-bit Colour first": "पहले 1-बिट रंग चुनें",
+    "Smooth black-and-white tones without coloured specks.": "रंगीन धब्बों के बिना मुलायम श्वेत-श्याम टोन।",
+    "White paper and one selected physical ink.": "सफ़ेद कागज़ और चुना हुआ एक भौतिक रंगद्रव्य।",
+    "Neutral luminance conversion and fine-grain binary diffusion.": "तटस्थ चमक रूपांतरण और महीन बाइनरी प्रसार।",
+    "Black-and-white photographs, drawings and monochrome graphics.": "श्वेत-श्याम तस्वीरें, चित्र और एकरंगी ग्राफ़िक्स।",
+    "Fine tonal separation with no coloured pigments.": "रंगीन रंगद्रव्यों के बिना बारीक टोन विभाजन।",
+    "Displays grey tones as black and white dots.": "ग्रे टोन काले और सफ़ेद बिंदुओं के रूप में दिखाता है।",
+    "A binary ink mask with a selectable foreground colour.": "चुने जा सकने वाले अग्रभूमि रंग के साथ बाइनरी स्याही मास्क।",
+    "Two-colour graphics, duotone art and monochrome illustrations.": "दो रंगों वाले ग्राफ़िक्स, डुओटोन कला और एकरंगी चित्र।",
+    "Only paper white and the selected ink are rendered.": "केवल कागज़ का सफ़ेद और चुनी हुई स्याही दिखाई जाती है।",
+    "Lighter inks such as yellow have less visible contrast.": "पीली जैसी हल्की स्याही में दृश्य कंट्रास्ट कम होता है।"
   }
 }
