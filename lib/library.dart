@@ -591,7 +591,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
       await run(()=>perform(choice,list));
     }
   }
-  Widget tile(_RowData r,int decodeWidth,{VoidCallback? focusGallery,bool gallerySide=false}){
+  Widget tile(_RowData r,int decodeWidth,{VoidCallback? focusGallery,bool gallerySide=false,
+      PageController? galleryMotion,int? galleryIndex}){
     final id=keyOf(r),checked=selected.contains(id);
     final pending=pinQueue.containsKey(pinKey(r)),star=isPinned(r);
     Widget artwork;
@@ -603,6 +604,23 @@ class _LibraryManagerState extends State<_LibraryManager>{
       final hash=thumbnailKey(r);
       artwork=_SavedPhotoPreview(thumbnail:photoThumbnail(r),decodeWidth:decodeWidth,retryKey:ValueKey(id),
         retry:()=>setState(()=>thumbnails.remove(hash)));
+    }
+    Widget favouriteButton(){
+      final button=IconButton(
+        tooltip:tr(pending?'Saving…':star?'Unfavourite':'Favourite'),
+        icon:_LibraryFavouriteMark(pending:pending,starred:star,animate:!studio.economy),
+        onPressed:pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
+          star?()=>run(()=>perform('Unfavourite',[r])):()=>queueFavorites([r]));
+      if(galleryMotion==null||galleryIndex==null)return button;
+      // Keep the heart with the focused artwork, not the page-change
+      // threshold. At the handoff neither moving card has a visible badge.
+      return AnimatedBuilder(animation:galleryMotion,child:button,builder:(_,child){
+        final page=galleryMotion.hasClients&&galleryMotion.position.hasContentDimensions?
+          galleryMotion.page??galleryIndex.toDouble():galleryIndex.toDouble();
+        final visibility=Curves.easeInOut.transform((1-2*(page-galleryIndex).abs()).clamp(0.0,1.0));
+        return ExcludeSemantics(excluding:visibility<.5,child:IgnorePointer(
+          ignoring:visibility<.5,child:Opacity(opacity:visibility,child:child)));
+      });
     }
     return Material(key:ValueKey('record-$id'),color:surface,borderRadius:BorderRadius.circular(12),
       clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning||gallerySide?null:(){
@@ -616,11 +634,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:Icon(Icons.check_circle,color:Colors.white))),
           if(tab!=3&&r['kind']=='project'&&(r['count']??0)>0)
             const Positioned(bottom:5,left:5,child:IgnorePointer(child:Icon(Icons.check_circle,color:Colors.white,size:18))),
-          if(tab!=3&&!selectionMode&&!gallerySide)Positioned(right:0,top:0,child:IconButton(
-            tooltip:tr(pending?'Saving…':star?'Unfavourite':'Favourite'),
-            icon:_LibraryFavouriteMark(pending:pending,starred:star,animate:!studio.economy),
-            onPressed:pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
-              star?()=>run(()=>perform('Unfavourite',[r])):()=>queueFavorites([r])))
+          if(tab!=3&&!selectionMode&&!gallerySide)Positioned(right:0,top:0,child:favouriteButton())
         ])));
   }
   @override Widget build(BuildContext context){
@@ -707,8 +721,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
           showingGallery?_FavouriteGallery(
             ids:ids,focusedId:galleryFocusedId,animate:!studio.economy,
             onFocus:(id)=>galleryFocusedId=id,
-            artwork:(i,decodeWidth,active,focus)=>tile(list[i],decodeWidth,
-              gallerySide:!active,focusGallery:active?null:focus)):
+            artwork:(i,decodeWidth,active,focus,motion)=>tile(list[i],decodeWidth,
+              gallerySide:!active,focusGallery:active?null:focus,galleryMotion:motion,galleryIndex:i)):
           LayoutBuilder(builder:(ctx,box){
             const gap=8.0;
             final width=math.max(1.0,box.maxWidth-24);
@@ -734,7 +748,7 @@ class _FavouriteGallery extends StatefulWidget{
   final String? focusedId;
   final bool animate;
   final ValueChanged<String> onFocus;
-  final Widget Function(int index,int decodeWidth,bool active,VoidCallback focus) artwork;
+  final Widget Function(int index,int decodeWidth,bool active,VoidCallback focus,PageController? motion) artwork;
   const _FavouriteGallery({required this.ids,required this.focusedId,required this.animate,
     required this.onFocus,required this.artwork});
   @override State<_FavouriteGallery> createState()=>_FavouriteGalleryState();
@@ -802,7 +816,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
             final decodeWidth=(width*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
             return Center(child:AnimatedBuilder(animation:pages,
               child:SizedBox(width:width,height:height,child:RepaintBoundary(
-                child:widget.artwork(i,decodeWidth,i==index,()=>focus(i)))),
+                child:widget.artwork(i,decodeWidth,i==index,()=>focus(i),animate?pages:null))),
               builder:(_,child){
                 final page=pages.hasClients&&pages.position.hasContentDimensions?pages.page??index.toDouble():index.toDouble();
                 final delta=(i-page).clamp(-1.0,1.0).toDouble();
