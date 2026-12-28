@@ -34,7 +34,7 @@ void main(){
           case 'catalog':return {'optionShelf':'{}','Profile':['Default','Anime','Manga','Seascape'],
             'defaultColor':1,'Color':['Off','Skipper','Amber Light'],'Dither':['Profile default','Atkinson','Adaptive','Adaptive ordered'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
-          case 'settings':return {'presets':'{}','hardware':'skipper','appearance':large?'Light':'Dark','renderBudget':power?'Power saving':'Balanced'};
+          case 'settings':return {'proEdit':true,'presets':'{}','hardware':'skipper','appearance':large?'Light':'Dark','renderBudget':power?'Power saving':'Balanced'};
           case 'setting':case 'saveProject':return true;
           case 'projects':case 'list':return [];
           case 'pick':return true;
@@ -58,8 +58,8 @@ void main(){
         await tester.tap(f.hitTestable().last);await tester.pumpAndSettle();
       }
       await tap(find.text('Choose photo'));
-      await tap(find.text('Profile'));
-      await tap(find.byTooltip('Profile options'));
+      await tap(find.text('Looks'));
+      await tap(find.byTooltip('Looks options'));
       await tap(find.byTooltip('Try options live'));
       expect(find.widgetWithText(AppBar,'Try options live'),findsOneWidget);
       final strip=find.byWidgetPredicate((w)=>w is ListView&&w.scrollDirection==Axis.horizontal);

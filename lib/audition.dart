@@ -22,12 +22,13 @@ class _AuditionState extends State<_Audition>{
   @override void initState(){
     super.initState();
     selected=browser.selected;
-    final available=catalogOptionIds(browser.category,browser.names);
+    final available=browser.availableIds;
     final stars=browser.shelf?.read('stars/${browser.category}')??[];
     final recents=browser.shelf?.read('recent/${browser.category}')??[];
-    ids=<int>{selected,for(final n in [...stars,...recents])
+    ids=<int>{if(!browser.quickProfile||available.contains(selected))selected,for(final n in [...stars,...recents])
       ...available.where((i)=>browser.names[i]==n),...available}.toList();
-    // The selected ID can be legacy, but never a retired or invalid slot.
+    // Preserve the selected legacy ID in Pro Edit, but never surface it
+    // as an audition choice in Quick Edit.
     ids=ids.where((i)=>i>=0&&i<browser.names.length&&browser.names[i]!='').toList();
     if(!ids.contains(selected))selected=ids.first;
     mainPreview=selectedPreview(selected);

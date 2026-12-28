@@ -25,7 +25,7 @@ void main(){
             'defaultColor':1,'Color':['Off','Skipper','Amber Light'],'Dither':['Profile default','Atkinson','Adaptive',
               'Adaptive ordered','Serpentine Jarvis','No Dithering'],'Mono':['Profile default'],
             'Texture':['Off'],'Filter':['Natural'],'full':[4]};
-          case 'settings':return {'presets':'{}','hardware':'skipper','proEdit':route=='Selective'||route=='Lab'};
+          case 'settings':return {'presets':'{}','hardware':'skipper','proEdit':true};
           case 'projects':case 'list':return [];
           case 'pick':return true;
           case 'source':return [77,800,1000,1];
@@ -51,7 +51,7 @@ void main(){
       }
       await tap(find.text('Choose photo'));
       if(route=='catalogue'||route=='audition'){
-        await tap(find.text('Profile'));await tap(find.byTooltip('Profile options'));
+        await tap(find.text('Looks'));await tap(find.byTooltip('Looks options'));
         if(route=='catalogue'){
           await tap(find.byKey(const ValueKey('option-choice-Profile')));
           expect(find.byType(TextField),findsOneWidget);

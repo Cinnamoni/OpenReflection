@@ -1580,6 +1580,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(!samePhoto())return;
     if(choice==-3&&key=='Profile'){await looks();return;}
     if(audition||choice==-2){
+      if(browser.quickProfile&&browser.availableIds.isEmpty)return;
       if(ticket!=generation){retryChoice();return;}
       audition=true;
       choice=await openPage<int>(context,_Audition(browser),waitForExit:true,conserveMotion:economy);

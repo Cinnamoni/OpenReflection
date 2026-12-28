@@ -28,7 +28,7 @@ void main(){
           case 'catalog':return {'optionShelf':'{}','Profile':['Default','Anime'],
             'Color':['Off','Skipper'],'defaultColor':1,'Dither':['Profile default','Adaptive'],
             'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'languageCode':'en'};
-          case 'settings':return {'hardware':'skipper','presets':'{}','appearance':grid?'Light':'Dark',
+          case 'settings':return {'proEdit':true,'hardware':'skipper','presets':'{}','appearance':grid?'Light':'Dark',
             if(power)'renderBudget':'Power saving'};
           case 'projects':case 'list':return [];
           case 'pick':return true;
@@ -50,8 +50,8 @@ void main(){
         await tester.tap(f.last);await tester.pumpAndSettle();
       }
       await tap(find.byKey(const ValueKey('home-choose-photo')));
-      await tap(find.text('Profile'));
-      await tap(find.byTooltip('Profile options'));
+      await tap(find.text('Looks'));
+      await tap(find.byTooltip('Looks options'));
       await tap(find.byKey(const ValueKey('option-choice-Profile')));
       await tap(find.byTooltip('Thumbnail size'));
       await tap(find.text(grid?'Large thumbnails':'List view'));

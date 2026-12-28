@@ -25,7 +25,7 @@ void main(){
           'defaultColor':1,'Color':['Off','Skipper','Amber Light'],
           'Dither':['Profile default','Atkinson','Adaptive','Adaptive ordered','Serpentine Jarvis','No Dithering'],
           'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'full':[4]};
-        case 'settings':return {'presets':'{}','hardware':'skipper'};
+        case 'settings':return {'proEdit':true,'presets':'{}','hardware':'skipper'};
         case 'setting':case 'saveProject':return true;
         case 'projects':case 'list':return [];
         case 'pick':return true;
@@ -55,8 +55,8 @@ void main(){
       await tester.tap(f.last);await tester.pumpAndSettle();
     }
     await tap(find.text('Choose photo'));
-    await tap(find.text('Profile'));
-    await tap(find.byTooltip('Profile options'));
+    await tap(find.text('Looks'));
+    await tap(find.byTooltip('Looks options'));
     await tap(find.byTooltip('Try options live'));
     final audition=find.widgetWithText(AppBar,'Try options live');
     final apply=find.widgetWithText(FilledButton,'Apply');

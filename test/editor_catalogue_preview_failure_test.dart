@@ -23,7 +23,7 @@ void main(){
         case 'catalog':return {'optionShelf':'{}','Profile':['Default','Anime','Manga','People','Nature'],
           'Color':['Off','Skipper','Cel Colour'],'defaultColor':1,'Dither':['Profile default','Adaptive'],
           'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural']};
-        case 'settings':return {'hardware':'skipper','presets':'{}'};
+        case 'settings':return {'proEdit':true,'hardware':'skipper','presets':'{}'};
         case 'projects':case 'list':return [];
         case 'pick':return true;
         case 'source':return [77,800,1000];
@@ -52,8 +52,8 @@ void main(){
       await tester.tap(f.last);await tester.pumpAndSettle();
     }
     await tap(find.text('Choose photo'));
-    await tap(find.text('Profile'));
-    await tap(find.byTooltip('Profile options'));
+    await tap(find.text('Looks'));
+    await tap(find.byTooltip('Looks options'));
     final choice=find.byKey(const ValueKey('option-choice-Profile'));
     await tap(choice);
     final match=find.text('Anime Classic');

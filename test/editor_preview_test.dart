@@ -40,7 +40,7 @@ void main(){
       .setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
           case 'optionShelf':shelf=call.arguments as String;return null;
-          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'],'defaultColor':0,
+          case 'catalog':return {'optionShelf':shelf,'Profile':['Default','Anime','Manga','Standard','People','Nature',for(int i=0;i<18;i++)i==4?'Seascape':'','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'],'defaultColor':0,
             'Color':['Off','Skipper','Cel Colour'],'Dither':['Profile default','Atkinson','Adaptive','Adaptive ordered','',
               'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
               'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients','Silk'],
@@ -157,7 +157,10 @@ void main(){
     await expandControls();
     expect(find.textContaining('Fill crops the edges'),findsOneWidget);
     await compactControls();
-    thumbs.clear();await tap('Profile');await options('Profile');
+    // Full catalogue exercises now run in Pro Edit.
+    await tester.tap(find.byTooltip('Tools'));await tester.pumpAndSettle();
+    await tap('Switch to Pro Edit');
+    thumbs.clear();await tap('Looks');await options('Looks');
     expect(find.text('Ideas'),findsNothing);
     // Profile, colour and dithering options share a single sheet. Switching
     // between them alone does not mutate the current edit or render a proof.
@@ -216,7 +219,7 @@ void main(){
     await tap('Cancel');
     expect(last,old);expect(finals,beforeBrowse);
     nativeProofs=true;
-    await options('Profile');await tester.tap(find.byTooltip('Try options live'));await tester.pumpAndSettle();await tap('Anime Classic');
+    await options('Looks');await tester.tap(find.byTooltip('Try options live'));await tester.pumpAndSettle();await tap('Anime Classic');
     expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==901),findsOneWidget);
     final auditionSession=proofRequests.last['proofSession'];
     await tap('Apply');
@@ -234,10 +237,10 @@ void main(){
     expect(last,old);expect(finals,beforeInspect);
     await tester.tap(find.byTooltip('Reset inspection zoom'));await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Hide controls'));await tester.pumpAndSettle();
-    expect(find.byTooltip('Image type · Classic'),findsNothing);
+    expect(find.byTooltip('Profile · Classic'),findsNothing);
     await tester.tap(find.byTooltip('Show controls'));await tester.pumpAndSettle();
     await expandControls();
-    await tester.tap(find.byTooltip('Image type · Classic'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Profile · Classic'));await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Favourite Anime Classic'));await tester.pumpAndSettle();
     expect(jsonDecode(shelf)['stars/Profile'],['Anime']);
     await tap('Favourites');
@@ -250,6 +253,9 @@ void main(){
     await tester.binding.handlePopRoute();await tester.pumpAndSettle();
     await compactControls();
     expect(jsonDecode(shelf)['stars/Profile'],isEmpty);
+    await tester.tap(find.byTooltip('Tools'));await tester.pumpAndSettle();
+    await tap('Switch to Quick Edit');
+
     await options('Profile');await panelTap('Saved looks','Looks');
     expect(find.textContaining('Save your first'),findsOneWidget);
     await tap('Save current look');
@@ -475,7 +481,12 @@ void main(){
     await tester.pump(const Duration(seconds:5));
     await tester.pumpAndSettle();
     debugPrint('Auto, alternatives and undo passed');
-    for(final text in ['Classic','Anime Classic','Colours','Uncalibrated','Skipper Legacy']){
+    await tester.tap(find.byTooltip('Tools'));await tester.pumpAndSettle();
+    await tap('Switch to Pro Edit');
+    await tap('Classic');await tap('Anime Classic');
+    await tester.tap(find.byTooltip('Tools'));await tester.pumpAndSettle();
+    await tap('Switch to Quick Edit');
+    for(final text in ['Colours','Uncalibrated','Skipper Legacy']){
       await tap(text);
     }
     await tester.tap(find.byTooltip('Compare colours'));
