@@ -575,5 +575,6 @@ Widget _autoResultCard(BuildContext context,{
         maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:_autoCardTitleStyle(context)))),
       Text(score),
     ]))),
-    ...footer,
+    SizedBox(height:48,child:FittedBox(fit:BoxFit.scaleDown,child:SizedBox(width:width-12,
+      child:Column(mainAxisSize:MainAxisSize.min,children:footer)))),
   ])))))));
