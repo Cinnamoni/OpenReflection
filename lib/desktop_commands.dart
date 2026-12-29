@@ -143,6 +143,7 @@ extension _DesktopCommands on _StudioState{
           ()=>desktopCloseTab(project):null),
       DesktopCommand('folder','File','Import image folder',run:available&&!busy&&!catalog.isEmpty?desktopChooseImageFolder:null),
       DesktopCommand('collage','File','Create collage',run:homeReady?()=>createCollage():null),
+      DesktopCommand('batchWorkspace','File','Batch processing',run:available&&!busy&&!catalog.isEmpty?desktopBatchWorkspace:null),
       DesktopCommand('paste','Edit','Paste photo',shortcut:const SingleActivator(LogicalKeyboardKey.keyV,control:true),
         run:available&&!busy&&!catalog.isEmpty?()=>pick(selected:()async{
           final imported=await bridge.invokeMethod<bool>('pastePhoto');

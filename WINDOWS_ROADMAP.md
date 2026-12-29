@@ -173,9 +173,9 @@ not authorize unrelated changes or bypass normal review and CI.
 | 112 | 3 | Quick-access favourite tools | Planned | No complete implementation identified in the baseline. |
 | 113 | 3 | Recently used commands | Phase 3 follow-up — implemented, verification pending | Bounded, deduplicated desktop-local command IDs persist across restarts; recent commands appear in the desktop menu and search palette, filter disabled commands, and ignore retired or malformed IDs. Physical Windows validation pending. |
 | 114 | 3 | Context-sensitive menus | Phase 3 merged — partial | Proof and Library context menus added to existing shared action menus. |
-| 115 | 6 | Dedicated batch processing workspace | Planned | No complete implementation identified in the baseline. |
-| 116 | 6 | Persistent processing queue | Planned | No complete implementation identified in the baseline. |
-| 117 | 6 | Per-image progress indicators | Planned | No complete implementation identified in the baseline. |
+| 115 | 6 | Dedicated batch processing workspace | Phase 6 — implemented, verification pending | Dedicated Windows File → Batch processing workspace accepts an independent selection of up to 256 images and a destination folder; shared exact batch renderer writes collision-safe PNGs without changing the current edit. Physical Windows validation pending. |
+| 116 | 6 | Persistent processing queue | Phase 6 — implemented, verification pending | Windows-local atomic queue retains paths, frozen recipes, catalogue identity and acknowledged terminal state; interrupted renders are explicitly marked on reopen rather than silently treated as completed. Physical Windows validation pending. |
+| 117 | 6 | Per-image progress indicators | Phase 6 — implemented, verification pending | Each queue row shows actual queued, rendering, completed, failed or interrupted state; overall completed count and per-image rendering indicator reflect native acknowledgments. Physical Windows validation pending. |
 | 118 | 6 | Pause, resume and cancel processing | Planned | No complete implementation identified in the baseline. |
 | 119 | 6 | Apply different profiles to individual images | Planned | No complete implementation identified in the baseline. |
 | 120 | 6 | Batch rename | Planned | No complete implementation identified in the baseline. |

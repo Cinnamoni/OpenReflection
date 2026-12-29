@@ -152,6 +152,17 @@ class WindowsFileActions {
     Future<List<String>?>? selection;
     Object? cancelled=false;
     switch(method){
+      case 'chooseBatchPhotos':
+        final selected=await _choose(images,'Photos (PNG, JPEG, BMP, GIF)',multiple:true);
+        return selected==null?null:checkedPhotoPaths(selected,max:256);
+      case 'renderBatchItem':
+        final argsMap=args as Map;
+        final paths=checkedPhotoPaths([argsMap['source']],max:1);
+        final folder=argsMap['folder'];
+        if(folder is! String||folder.isEmpty)throw ArgumentError('Invalid output folder');
+        final result=await request('renderBatchItem',argsMap['recipe'],paths:[paths.single,folder]);
+        if(result is String&&result.isNotEmpty)lastExportPath=result;
+        return result;
       case 'chooseFolder':
         return picker.invokeMethod<String>('chooseFolder');
       case 'chooseImageFolder':
