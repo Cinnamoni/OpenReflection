@@ -1752,13 +1752,13 @@
     "Lighter inks such as yellow have less visible contrast.": "Las tintas claras, como la amarilla, tienen menos contraste visible.",
     "1-bit threshold": "Umbral de 1 bit",
     "Invert 1-bit": "Invertir 1 bit",
-    "Manga": "Manga",
     "Line art": "Dibujo lineal",
     "Inverted": "Invertido",
     "Preserve smooth photographic tones.": "Conserva los tonos fotográficos suaves.",
     "Clean pale paper and retain mid-tone screens.": "Limpia el papel claro y conserva las tramas de medios tonos.",
     "Keep strokes dark and suppress faint background texture.": "Mantiene los trazos oscuros y reduce la textura tenue del fondo.",
     "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "Elige Foto, Manga o Dibujo lineal en las opciones de tramado. Invertir 1 bit intercambia papel y tinta.",
-    "Swap paper white and the selected ink without changing the dithering pattern.": "Intercambia el blanco del papel y la tinta elegida sin cambiar el patrón de tramado."
+    "Swap paper white and the selected ink without changing the dithering pattern.": "Intercambia el blanco del papel y la tinta elegida sin cambiar el patrón de tramado.",
+    "Manga threshold": "Manga"
   }
 }

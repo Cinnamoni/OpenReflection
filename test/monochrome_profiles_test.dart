@@ -52,7 +52,7 @@ void main(){
     expect(()=>app.portableLook({...blue,'1-bit ink':5},c),throwsFormatException);
     expect(app.restoreEdit({...blue,'1-bit ink':20},app.editorDefaults(40),c)['1-bit ink'],4);
     expect(app.binaryInkName(4),'Blue');
-    expect(app.binaryThresholdName(0),'Photo');expect(app.binaryThresholdName(1),'Manga');expect(app.binaryThresholdName(2),'Line art');
+    expect(app.binaryThresholdName(0),'Photo');expect(app.binaryThresholdName(1),'Manga threshold');expect(app.binaryThresholdName(2),'Line art');
     final names=c['Dither'] as List;
     names.remove('1-bit Colour');
     expect(app.openingProfileChoices(c),isNot(contains('1-bit Colour')));
@@ -76,7 +76,7 @@ void main(){
     for(final profile in ['Grayscale','1-bit Colour']){
       final d=app.catalogDetails('Profile',profile)!;
       for(final pack in app.availableLanguages){
-        for(final key in [profile,'1-bit ink','1-bit threshold','Invert 1-bit','Photo','Manga','Line art','Inverted',d.features,d.bestFor,d.strengths,d.tradeOffs]){
+        for(final key in [profile,'1-bit ink','1-bit threshold','Invert 1-bit','Photo','Manga threshold','Line art','Inverted',d.features,d.bestFor,d.strengths,d.tradeOffs]){
           expect(pack.strings.containsKey(key),isTrue,reason:'${pack.code}: $key');
         }
       }
