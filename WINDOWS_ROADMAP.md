@@ -49,9 +49,9 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 32 | 3 | Ctrl/Shift multiple-item selection | Phase 3 merged | Ctrl toggle and Shift inclusive visible Library range selection. |
 | 33 | 3 | Full keyboard navigation | Phase 3 merged — partial | Keyboard command scope and menus; full traversal audit pending. |
 | 34 | 3 | Customisable keyboard shortcuts | Planned | No complete implementation identified in the baseline. |
-| 35 | 4 | Side-by-side original and rendered preview | Planned | No complete implementation identified in the baseline. |
-| 36 | 4 | Synchronised zoom and pan | Planned | No complete implementation identified in the baseline. |
-| 37 | 4 | Horizontal and vertical comparison modes | Planned | No complete implementation identified in the baseline. |
+| 35 | 4 | Side-by-side original and rendered preview | Phase 4 started — partial | Read-only Windows View → Compare original and rendered opens the existing synchronized split comparison of the uncropped source and current approved render. True side-by-side panes and crop-matched source proof are still pending. |
+| 36 | 4 | Synchronised zoom and pan | Phase 4 started — partial | Shared _ProofPair viewport supports synchronized split inspection; dedicated simultaneous side-by-side panes remain pending. |
+| 37 | 4 | Horizontal and vertical comparison modes | Phase 4 started — partial | The shared comparison surface can switch its horizontal/vertical split axis, but separate side-by-side display modes are still pending. |
 | 38 | 4 | Detachable preview window | Planned | No complete implementation identified in the baseline. |
 | 39 | 4 | Second-monitor support | Planned | No complete implementation identified in the baseline. |
 | 40 | 4 | RGB and luminance histogram | Planned | No complete implementation identified in the baseline. |
@@ -205,3 +205,8 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 
 - Clipboard and Explorer integration merged in PR #533 at e2c0a7d; GitHub Actions 52552961945 passed all 18 applicable jobs. Three local headless desktop smoke runs: 3.25s, 3.03s and 3.40s (median 3.25s; not interactive Windows latency).
 - Folder / export follow-up adds folder enumeration, filename validation, preference round-trip and collision-safe exact PNG tests. Native dialog and actual export interaction require physical Windows verification.
+
+## Phase 4 incremental verification
+
+- First inspection slice: Windows View/context menu opens read-only Original versus Rendered using the existing split viewport. The source remains unprocessed and is not yet crop-matched; the two images must not be presented as pixel-aligned when framing differs.
+- Neither the shared renderer nor Android project, recipe, LUT or profile state is changed. Confirm source and proof decode, dialog focus, and physical Windows presentation before declaring this milestone complete.

@@ -129,6 +129,26 @@ extension _DesktopStudioWorkspace on _StudioState{
     unawaited(bridge.invokeMethod<bool>('saveDesktopLayout',jsonEncode(desktopLayout.toJson())).then<void>((_){}).catchError((Object _){}));
   }
 
+  /// Read-only source/proof inspection. This never mutates the edit recipe.
+  /// The source is the unprocessed image (not the cropped canvas); its
+  /// framing differs from the rendered 1200 × 1600 image when cropped.
+  Future<void> desktopCompareOriginal()async{
+    if(!_desktop||!desktopCommandsAvailable||!editing||!ready||original==null||
+      original!.length<=4||original![4] is! Uint8List||comparingReference)return;
+    final ticket=generation,id=project,source=original![4] as Uint8List;
+    setState(()=>comparingReference=true);
+    try{
+      final rendered=await _comparisonSnapshot();
+      if(!mounted||!foreground||!ready||generation!=ticket||project!=id||
+        !editing||ModalRoute.isCurrentOf(context)!=true)return;
+      if(rendered==null){notice(context,tr('Preview unavailable'));return;}
+      await openPage<void>(context,_ProofPair.frames(
+        _ProofFrame.bytes(source),_ProofFrame.bytes(rendered),
+        tr('Original'),tr('Rendered'),allowSwap:false,selectionEnabled:false,
+        conserveMotion:motionConserve),waitForExit:true,conserveMotion:motionConserve);
+    }finally{if(mounted)setState(()=>comparingReference=false);}
+  }
+
   Widget adaptiveEditorCanvas()=>!_desktop?editorCanvas():LayoutBuilder(builder:(ctx,box){
     if(!DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){
       return editorCanvas();
