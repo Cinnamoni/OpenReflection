@@ -3,6 +3,8 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Open tabs": "Pestañas abiertas",
+    "Close tab": "Cerrar pestaña",
     "Customise toolbar": "Personalizar barra de herramientas",
     "Show toolbar": "Mostrar barra de herramientas",
     "Move up": "Mover arriba",

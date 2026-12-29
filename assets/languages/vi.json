@@ -3,6 +3,8 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Open tabs": "Các thẻ đang mở",
+    "Close tab": "Đóng thẻ",
     "Customise toolbar": "Tuỳ chỉnh thanh công cụ",
     "Show toolbar": "Hiện thanh công cụ",
     "Move up": "Di chuyển lên",

@@ -3,6 +3,8 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Open tabs": "已打开的标签页",
+    "Close tab": "关闭标签页",
     "Customise toolbar": "自定义工具栏",
     "Show toolbar": "显示工具栏",
     "Move up": "上移",
