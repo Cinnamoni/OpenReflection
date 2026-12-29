@@ -3,6 +3,8 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Favourite commands": "पसंदीदा कमांड",
+    "Choose up to six favourite commands": "अधिकतम छह पसंदीदा कमांड चुनें",
     "Keyboard shortcuts": "कीबोर्ड शॉर्टकट",
     "Command": "कमांड",
     "Modifiers": "संशोधक कुंजियाँ",

@@ -206,6 +206,25 @@ final class DesktopHost extends Context {
                 write(new File(home,"desktop-visual.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
+            case "desktopFavouriteCommands":{
+                File file=new File(home,"desktop-favourite-commands.json");
+                return file.isFile()&&file.length()<=1024?Files.readString(file.toPath()):null;
+            }
+            case "saveDesktopFavouriteCommands":{
+                if(!(m.arguments instanceof String json)||json.length()>1024)
+                    throw new IllegalArgumentException("Invalid favourite desktop commands");
+                JSONArray input=new JSONArray(json);
+                if(input.length()>6)throw new IllegalArgumentException("Too many favourite commands");
+                Set<String> unique=new HashSet<>();
+                for(int i=0;i<input.length();i++){
+                    Object value=input.get(i);
+                    if(!(value instanceof String id)||!id.matches("[A-Za-z][A-Za-z0-9-]{0,63}")
+                        ||id.equals("palette")||id.equals("favouriteCommands")||!unique.add(id))
+                        throw new IllegalArgumentException("Invalid favourite command ID");
+                }
+                write(new File(home,"desktop-favourite-commands.json"),input.toString().getBytes(StandardCharsets.UTF_8));
+                return true;
+            }
             case "desktopShortcuts":{
                 File file=new File(home,"desktop-shortcuts.json");
                 return file.isFile()&&file.length()<=8192?Files.readString(file.toPath()):null;
@@ -510,6 +529,22 @@ final class DesktopHost extends Context {
             throw new AssertionError("Invalid desktop layout accepted");
         }catch(IllegalArgumentException expected){/* Preserve last valid layout. */}
         if(!saved.equals(action(new MethodCall("desktopLayout",null))))throw new AssertionError("Invalid layout replaced preferences");
+        var favourites=new JSONArray(List.of("open","grid","auto"));
+        if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopFavouriteCommands",favourites.toString()))))
+            throw new AssertionError("Favourite command save");
+        var favouriteHost=new DesktopHost(home);
+        try{
+            if(!favourites.similar(new JSONArray((String)favouriteHost.action(new MethodCall("desktopFavouriteCommands",null)))))
+                throw new AssertionError("Favourite commands restart");
+            for(var invalid:List.of(new JSONArray(List.of("open","open")),new JSONArray(List.of("favouriteCommands")))){
+                try{
+                    favouriteHost.action(new MethodCall("saveDesktopFavouriteCommands",invalid.toString()));
+                    throw new AssertionError("Invalid favourite commands accepted");
+                }catch(IllegalArgumentException expected){/* Preserve existing favourites. */}
+            }
+            if(!favourites.similar(new JSONArray((String)favouriteHost.action(new MethodCall("desktopFavouriteCommands",null)))))
+                throw new AssertionError("Invalid favourite commands replaced preferences");
+        }finally{favouriteHost.worker.shutdownNow();}
         var shortcutBindings=new JSONObject().put("open","Ctrl+Shift+O").put("help","Off");
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopShortcuts",shortcutBindings.toString()))))
             throw new AssertionError("Desktop shortcut save");
@@ -544,7 +579,7 @@ final class DesktopHost extends Context {
             new WorkspaceArchive(home,home,cache,prefs()).save(archive);
             try(var zip=new java.util.zip.ZipInputStream(new ByteArrayInputStream(archive.toByteArray()))){
                 for(var entry=zip.getNextEntry();entry!=null;entry=zip.getNextEntry())
-                    if((entry.getName().contains("desktop-recent-commands")||entry.getName().contains("desktop-shortcuts")))throw new AssertionError("Local history in archive");
+                    if((entry.getName().contains("desktop-recent-commands")||entry.getName().contains("desktop-shortcuts")||entry.getName().contains("desktop-favourite-commands")))throw new AssertionError("Local history in archive");
             }
         }finally{reopened.worker.shutdownNow();}
         Map<?,?> catalog=(Map<?,?>)catalog();

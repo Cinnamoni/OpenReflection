@@ -82,6 +82,28 @@ class DesktopShortcutBindings {
   ];
 }
 
+/// A bounded list of user-selected command IDs; independent from recent
+/// history and shortcut preferences. Resolve afresh against the command
+/// registry so a saved favourite cannot bypass the current context.
+class DesktopFavouriteCommands {
+  static const limit=6;
+  static bool eligible(DesktopCommand command)=>command.id!='palette'&&command.id!='favouriteCommands';
+  static List<String> restore(Object? value,Iterable<DesktopCommand> commands){
+    if(value is! List)return [];
+    final known=commands.where(eligible).map((c)=>c.id).toSet();
+    final result=<String>[];
+    for(final id in value){
+      if(result.length>=limit)break;
+      if(id is String&&known.contains(id)&&!result.contains(id))result.add(id);
+    }
+    return result;
+  }
+  static List<DesktopCommand> resolve(List<String> ids,Iterable<DesktopCommand> commands){
+    final byId={for(final c in commands.where(eligible))c.id:c};
+    return [for(final id in restore(ids,commands))byId[id]!];
+  }
+}
+
 /// Desktop-local recent command history. IDs are stable while labels can be
 /// localized; disabled commands are never invoked by the history UI.
 class DesktopCommandHistory {
@@ -206,7 +228,74 @@ extension _DesktopCommands on _StudioState{
       DesktopCommand('palette','Help','Search commands',shortcut:const SingleActivator(LogicalKeyboardKey.keyK,control:true),
         run:available?openDesktopCommandPalette:null),
       DesktopCommand('shortcuts','Help','Keyboard shortcuts',run:available&&desktopShortcutsRestored&&!desktopShortcutsSaving?openDesktopShortcuts:null),
+      DesktopCommand('favouriteCommands','Help','Favourite commands',
+        run:available&&desktopFavouritesRestored&&!desktopFavouritesSaving?openDesktopFavouriteCommands:null),
     ];
+  }
+
+  Future<void> restoreDesktopFavourites()async{
+    Object? saved;
+    try{
+      final raw=await bridge.invokeMethod<String>('desktopFavouriteCommands');
+      if(raw!=null&&raw.length<=1024)saved=jsonDecode(raw);
+    }catch(_){/* Local preferences must not prevent editing. */}
+    if(mounted)setState((){
+      desktopFavouriteIds=DesktopFavouriteCommands.restore(saved,desktopDefaultCommands());
+      desktopFavouritesRestored=true;
+    });
+  }
+
+  Future<void> openDesktopFavouriteCommands()async{
+    if(!desktopCommandsAvailable||!desktopFavouritesRestored||desktopFavouritesSaving)return;
+    final commands=desktopDefaultCommands().where(DesktopFavouriteCommands.eligible).toList();
+    final selected=List<String>.of(desktopFavouriteIds);
+    ModalRoute<dynamic>? route;
+    final applied=await showDialog<List<String>>(context:context,builder:(ctx){
+      route=ModalRoute.of(ctx);
+      return StatefulBuilder(builder:(ctx,update)=>AlertDialog(
+        title:Text(tr('Favourite commands')),
+        content:SizedBox(width:440,height:360,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text('${tr('Choose up to six favourite commands')} · ${selected.length}/${DesktopFavouriteCommands.limit}'),
+          const SizedBox(height:8),
+          Expanded(child:ListView(children:[
+            for(final command in commands)CheckboxListTile(
+              key:ValueKey('windows-favourite-choice-${command.id}'),
+              title:Text(tr(command.label)),subtitle:Text(tr(command.menu)),
+              value:selected.contains(command.id),
+              onChanged:selected.contains(command.id)||selected.length<DesktopFavouriteCommands.limit?
+                (value)=>update((){
+                  if(value==true&&!selected.contains(command.id))selected.add(command.id);
+                  if(value==false)selected.remove(command.id);
+                }):null),
+          ])),
+        ])),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(key:const ValueKey('windows-favourite-save'),onPressed:()=>Navigator.pop(ctx,List<String>.of(selected)),
+            child:Text(tr('Save')))],
+      ));
+    });
+    await route?.completed;
+    if(applied==null||!mounted||!desktopCommandsAvailable||desktopFavouritesSaving)return;
+    setState(()=>desktopFavouritesSaving=true);
+    try{
+      if(await bridge.invokeMethod<bool>('saveDesktopFavouriteCommands',jsonEncode(applied))!=true)
+        throw StateError('Could not save favourite commands');
+      if(mounted)setState(()=>desktopFavouriteIds=applied);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>desktopFavouritesSaving=false);}
+  }
+
+  Widget desktopFavouriteStrip(List<DesktopCommand> favourites){
+    return SizedBox(key:const ValueKey('windows-favourite-strip'),height:40,
+      child:SingleChildScrollView(scrollDirection:Axis.horizontal,
+        child:Row(children:[
+          Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Text(tr('Favourites'),
+            style:Theme.of(context).textTheme.labelMedium)),
+          for(final command in favourites)TextButton(
+            key:ValueKey('windows-favourite-command-${command.id}'),
+            onPressed:command.enabled?()=>desktopExecuteCommand(command):null,
+            child:Text(tr(command.label))),
+        ])));
   }
 
   Future<void> restoreDesktopShortcuts()async{
@@ -471,6 +560,7 @@ extension _DesktopCommands on _StudioState{
       if(box.maxWidth<1080||MediaQuery.textScalerOf(ctx).scale(16)>20.8)return child;
       final commands=desktopCommands();
       final recent=desktopRecentCommands.available(commands);
+      final favourites=DesktopFavouriteCommands.resolve(desktopFavouriteIds,commands);
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         MenuBar(key:const ValueKey('windows-command-menu'),style:const MenuStyle(
           elevation:WidgetStatePropertyAll(0)),children:[
@@ -485,6 +575,7 @@ extension _DesktopCommands on _StudioState{
                 MenuItemButton(shortcut:command.shortcut,onPressed:command.enabled?()=>desktopExecuteCommand(command):null,child:Text(tr(command.label))),
             ],child:Text(tr(menu))),
         ]),
+        if(favourites.isNotEmpty&&box.maxHeight>=680)desktopFavouriteStrip(favourites),
         Expanded(child:child),
       ]);
     });
@@ -517,6 +608,10 @@ extension _DesktopCommands on _StudioState{
             hintText:tr('Search commands')),onChanged:(value)=>update(()=>search=value)),
           Expanded(child:ListView(children:[
             if(search.trim().isEmpty)...[
+              for(final command in DesktopFavouriteCommands.resolve(desktopFavouriteIds,commands).where((c)=>c.enabled))ListTile(
+                key:ValueKey('windows-favourite-palette-${command.id}'),
+                title:Text(tr(command.label)),subtitle:Text(tr('Favourites')),
+                onTap:()=>Navigator.pop(ctx,command.id)),
               for(final command in desktopRecentCommands.available(commands))ListTile(
                 key:ValueKey('windows-recent-command-${command.id}'),
                 leading:const _StudioIcon(Icons.history,size:18),

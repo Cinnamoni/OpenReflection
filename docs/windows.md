@@ -126,6 +126,11 @@ commands as Android buttons. Recent commands keep the last eight distinct
 command IDs across launches, excluding commands unavailable in the current
 context from the menu and palette. History is stored in the local
 `desktop-recent-commands.json` file, not in portable workspace archives.
+Open Help → Favourite commands (also searchable with Ctrl+K) to select up
+to six quick-access actions. These appear in a compact strip when the window
+has room, and at the top of the unfiltered command palette. The actions are
+guarded just like the normal commands; unavailable tools cannot run. The
+selection persists locally in `desktop-favourite-commands.json`.
 Open Help → Keyboard shortcuts (also searchable through Ctrl+K) to change,
 disable or reset a desktop command binding. Conflicting or invalid bindings
 are rejected; Ctrl+K remains the recovery route and Escape still exits the

@@ -170,7 +170,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 109 | 3 | Searchable command palette | Phase 3 merged | Searchable command palette (Ctrl+K). |
 | 110 | 3 | Searchable profiles and colour tables | Existing source | lib/options.dart / lib/editor_options.dart: searchable shared catalogue. |
 | 111 | 3 | Customisable toolbar | Planned | No complete implementation identified in the baseline. |
-| 112 | 3 | Quick-access favourite tools | Planned | No complete implementation identified in the baseline. |
+| 112 | 3 | Quick-access favourite tools | Phase 3 follow-up — implemented, verification pending | Up to six favourite commands selected through Help or the command palette, persisted locally; wide desktop quick-access strip and palette invoke the same guarded registry, with unavailable actions disabled. Physical Windows input validation pending. |
 | 113 | 3 | Recently used commands | Phase 3 follow-up — implemented, verification pending | Bounded, deduplicated desktop-local command IDs persist across restarts; recent commands appear in the desktop menu and search palette, filter disabled commands, and ignore retired or malformed IDs. Physical Windows validation pending. |
 | 114 | 3 | Context-sensitive menus | Phase 3 merged — partial | Proof and Library context menus added to existing shared action menus. |
 | 115 | 6 | Dedicated batch processing workspace | Phase 6 — implemented, verification pending | Dedicated Windows File → Batch processing workspace accepts an independent selection of up to 256 images and a destination folder; shared exact batch renderer writes collision-safe PNGs without changing the current edit. Physical Windows validation pending. |

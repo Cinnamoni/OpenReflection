@@ -352,6 +352,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool desktopRecentCommandsRestored=false;
   Map<String,String> desktopShortcutOverrides={};
   bool desktopShortcutsRestored=false,desktopShortcutsSaving=false;
+  List<String> desktopFavouriteIds=[];
+  bool desktopFavouritesRestored=false,desktopFavouritesSaving=false;
   bool desktopFocusMode=false;
   bool desktopHistoryVisible=false;
   _Edit? desktopAdjustmentClipboard;
@@ -850,6 +852,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       unawaited(restoreDesktopFilePreferences());
       unawaited(restoreDesktopRecentCommands());
       unawaited(restoreDesktopShortcuts());
+      unawaited(restoreDesktopFavourites());
       WindowsFileActions.picker.setMethodCallHandler((call)async{
         if(!mounted)return;
         if(call.method=='filesDropped')unawaited(desktopFilesDropped(call.arguments));

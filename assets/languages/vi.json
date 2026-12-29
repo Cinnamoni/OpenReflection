@@ -3,6 +3,8 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Favourite commands": "Lệnh yêu thích",
+    "Choose up to six favourite commands": "Chọn tối đa sáu lệnh yêu thích",
     "Keyboard shortcuts": "Phím tắt",
     "Command": "Lệnh",
     "Modifiers": "Phím bổ trợ",
