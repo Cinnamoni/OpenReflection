@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show SynchronousFuture;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/desktop_bridge.dart';
 
@@ -13,7 +14,8 @@ class _Transport extends Fake implements Process {
   final exited=Completer<int>();
   final _requests=Queue<Map>();
   Completer<void>? _available;
-  _Transport(){
+  final Future<int>? observedExit;
+  _Transport({this.observedExit}){
     // Drain input even if the worker dies before writing its first request.
     // An unlistened single-subscription controller never completes close().
     input.stream.transform(utf8.decoder).transform(const LineSplitter()).listen((line){
@@ -26,7 +28,7 @@ class _Transport extends Fake implements Process {
   @override late final IOSink stdin=IOSink(input.sink);
   @override Stream<List<int>> get stdout=>output.stream;
   @override Stream<List<int>> get stderr=>diagnostic.stream;
-  @override Future<int> get exitCode=>exited.future;
+  @override Future<int> get exitCode=>observedExit??exited.future;
   int kills=0;
   @override bool kill([ProcessSignal signal=ProcessSignal.sigterm]){
     kills++;
@@ -121,8 +123,25 @@ void main(){
     pipe.exited.complete(17);
     final worker=DesktopWorker.forTesting(()async=>pipe);
     await expectLater(worker.call('catalog',null).timeout(const Duration(seconds:2)),throwsStateError);
+    // Process.exitCode is asynchronous: a write can race the exit
+    // notification. The first write must still settle, and subsequent
+    // requests cannot be queued once the failure has been observed.
+    await Future<void>.delayed(Duration.zero);
+    final submitted=pipe._requests.length;
     await expectLater(worker.call('settings',null),throwsStateError);
+    await Future<void>.delayed(Duration.zero);
     expect(pipe.kills,1);
-    expect(pipe._requests,isEmpty,reason:'Never enqueue on an already dead process');
+    expect(pipe._requests.length,submitted);
+  });
+
+  test('A known exit during setup prevents enqueueing any request',()async{
+    final pipe=_Transport(observedExit:SynchronousFuture<int>(17));
+    addTearDown(pipe.dispose);
+    final worker=DesktopWorker.forTesting(()async=>pipe);
+    await expectLater(worker.call('catalog',null).timeout(const Duration(seconds:2)),throwsStateError);
+    await expectLater(worker.call('settings',null),throwsStateError);
+    await Future<void>.delayed(Duration.zero);
+    expect(pipe.kills,1);
+    expect(pipe._requests,isEmpty,reason:'Never enqueue after the exit callback has run');
   });
 }

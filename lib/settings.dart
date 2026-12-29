@@ -467,9 +467,11 @@ class _WorkspaceState extends State<Workspace>{
     _SettingsGroup(title,items,description:description,
       target:target?.page==category&&target?.group==title?target:null,anchor:targetKey);
 
+  String categoryTitle(_SettingsCategory page)=>_desktop&&page==_SettingsCategory.camera?
+    'Colour calibration workspace':page.title;
   List<_SettingsHit> get searchable=>[
-    for(final page in _SettingsCategory.values)if(!_desktop||!const [_SettingsCategory.reading,_SettingsCategory.updates,_SettingsCategory.camera].contains(page))...[
-      _SettingsHit(page,'',page.title,''),
+    for(final page in _SettingsCategory.values)if(!_desktop||!const [_SettingsCategory.reading,_SettingsCategory.updates].contains(page))...[
+      _SettingsHit(page,'',categoryTitle(page),''),
       for(final group in detail(page).whereType<_SettingsGroup>())
         for(final item in group.items)
           if(_settingsLabel(item).isNotEmpty)
@@ -509,9 +511,9 @@ class _WorkspaceState extends State<Workspace>{
     leading:Container(width:36,height:36,
       decoration:BoxDecoration(color:_lilacWash,borderRadius:BorderRadius.circular(11)),
       child:_StudioIcon(page.icon,color:_accentInk,size:21)),
-    title:Text(tr(page.title)),subtitle:Text(detail),
+    title:Text(tr(categoryTitle(page))),subtitle:Text(detail),
     trailing:_StudioIcon(Icons.chevron_right,color:_secondaryText,size:22),
-    onTap:()=>openHit(_SettingsHit(page,'',page.title,'')));
+    onTap:()=>openHit(_SettingsHit(page,'',categoryTitle(page),'')));
 
   List<Widget> index()=>[
     section('General',[
@@ -522,7 +524,7 @@ class _WorkspaceState extends State<Workspace>{
     ]),
     section('Colour & calibration',[
       categoryTile(_SettingsCategory.tables,tr('Startup, calibration and imported LUTs')),
-      if(!_desktop)categoryTile(_SettingsCategory.camera,calibrationStatus),
+      categoryTile(_SettingsCategory.camera,calibrationStatus),
     ]),
     section('Library & reading',[
       categoryTile(_SettingsCategory.library,tr('Favourites and sent photos')),
@@ -575,6 +577,49 @@ class _WorkspaceState extends State<Workspace>{
       ]));
     if(ok==true){await bridge.invokeMethod('apply',false);await load();}
   });
+
+  void openLutInspector()=>task(()async{
+    final fresh=await bridge.invokeMethod<Map>('catalog');
+    if(!mounted)return;
+    if(fresh==null||fresh['Color'] is! List||catalogOptionIds('Color',fresh['Color']).isEmpty)
+      throw StateError(tr('Colour tables unavailable'));
+    await openPage<void>(context,DesktopLutInspector(fresh),waitForExit:true);
+  });
+
+  Future<void> enterMeasuredInks()async{
+    if(loading)return;
+    final form=GlobalKey<FormState>(),entries=List<String>.filled(6,'');
+    const names=['Black','White','Yellow','Red','Blue','Green'];
+    int? parse(String v){
+      final text=v.trim().replaceFirst(RegExp(r'^#'),'');
+      return RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(text)?int.parse(text,radix:16):null;
+    }
+    final samples=await showDialog<Int32List>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Enter measured inks')),scrollable:true,
+      content:Form(key:form,child:SizedBox(width:400,child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('Enter six measured sRGB values in RGB hex format from the physical frame under even lighting. Applying replaces the active calibration; save the current profile first if needed.')),
+        for(int i=0;i<names.length;i++)TextFormField(
+          key:ValueKey('windows-measured-ink-$i'),decoration:InputDecoration(labelText:tr(names[i]),hintText:'RRGGBB'),
+          onChanged:(v)=>entries[i]=v,validator:(v)=>parse(v??'')==null?tr('Enter six hexadecimal digits'):null),
+      ]))),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:(){
+          if(form.currentState?.validate()!=true)return;
+          final rgb=entries.map((v)=>parse(v)!).toList();
+          if([0,8,16].any((shift)=>((rgb[1]>>shift)&255)-((rgb[0]>>shift)&255)<40)){
+            notice(ctx,tr('Retake the calibration chart in even light'));return;
+          }
+          Navigator.pop(ctx,Int32List.fromList(rgb.map((v)=>0xff000000|v).toList()));
+        },child:Text(tr('Apply calibration'))),
+      ]));
+    if(!mounted||samples==null)return;
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('desktopApplyMeasuredInks',samples)!=true)
+        throw StateError(tr('Could not apply calibration'));
+      await load();
+    });
+  }
 
   List<Widget> detail(_SettingsCategory page){
     switch(page){
@@ -652,6 +697,17 @@ class _WorkspaceState extends State<Workspace>{
             settings['renderBudget'] as String? ?? 'Balanced',loading?null:(value)=>task(()async{
               if(value!=null){await bridge.invokeMethod('setRenderBudget',value);await load();}
             }))),
+          if(_desktop)section('Image cache budget',[
+            for(final mib in desktopCacheBudgets)RadioListTile<int>(
+              key:ValueKey('desktop-cache-budget-$mib'),
+              title:Text('$mib MiB'),value:mib,groupValue:_desktopCacheMiB,
+              onChanged:loading?null:(value)=>task(()async{
+                if(value==null)return;
+                if(await bridge.invokeMethod<bool>('saveDesktopCacheMiB',value)!=true)
+                  throw StateError(tr('Could not save preferences'));
+                if(mounted)setState(()=>_applyDesktopCacheBudget(value));
+              })),
+          ],description:'Limit cached decoded images; visible previews and rendering quality are unchanged.'),
           section('Animations',_animationModeRows(animationMode,loading?null:(value)=>task(()async{
             if(value==null)return;
             if(await bridge.invokeMethod<bool>('setAnimationMode',value)!=true)
@@ -661,6 +717,10 @@ class _WorkspaceState extends State<Workspace>{
         ];
       case _SettingsCategory.tables:
         return [
+          if(_desktop)section('Colour analysis',[
+            row(Icons.analytics_outlined,'LUT comparison and analysis',openLutInspector),
+            row(Icons.color_lens_outlined,'Colour calibration workspace',()=>setState(()=>category=_SettingsCategory.camera)),
+          ]),
           section('Derivative base',[
             ListTile(key:const ValueKey('derivative-base-setting'),leading:const _StudioIcon(Icons.account_tree_outlined),
               title:Text(derivativeLabel(derivativeBase)),
@@ -689,6 +749,25 @@ class _WorkspaceState extends State<Workspace>{
             if(measured&&hasEdit)
               row(Icons.photo_outlined,'Use My Calibration on this photo',()=>Navigator.pop(context,'myFrame')),
           ]),
+          if(_desktop)...[
+            section('Measure and analyse',[
+              row(Icons.grid_on,'Review calibration chart',reviewChart,
+                detail:'Show the chart for external measurement.'),
+              row(Icons.edit_outlined,'Enter measured inks',enterMeasuredInks,
+                detail:'Six measured sRGB ink values from the physical frame'),
+              row(Icons.analytics_outlined,'LUT comparison and analysis',openLutInspector),
+            ]),
+            section('Colour table management',[
+              row(Icons.account_tree_outlined,'Derivative base',chooseDerivativeBase,detail:derivativeDetail),
+              row(Icons.file_open_outlined,'Import .bin LUT',()=>task(()async{
+                if(await bridge.invokeMethod<bool>('importPlus')==true)await load();
+              }),detail:'EI41 v1 · 64³'),
+              if(settings['privatePlus']==true)
+                row(Icons.delete_outline,'Remove imported LUT',()=>task(()async{
+                  await bridge.invokeMethod('removePlus');await load();
+                })),
+            ]),
+          ]else...[
           section('Guided calibration',[
             row(Icons.auto_awesome_outlined,
               (settings['calibrationDraft'] as String? ?? '').isNotEmpty?'Resume calibration wizard':'Start calibration wizard',
@@ -715,6 +794,7 @@ class _WorkspaceState extends State<Workspace>{
             if(professionalCalibration&&firstCalibrationSheet!=null)
               row(Icons.restart_alt_outlined,'Restart two-sheet calibration',()=>setState(()=>firstCalibrationSheet=null)),
           ],description:'Wait for the frame to refresh. Keep all four rings visible in even, diffuse light. Use the same lighting for both sheets.'),
+          ],
           section('Calibration profiles',[
             if(measured)row(Icons.bookmark_add_outlined,'Save calibration profile',saveCalibration),
             if(measured)row(Icons.file_download_outlined,'Export active LUT (.bin)',()=>exportCalibration(),
@@ -857,7 +937,7 @@ class _WorkspaceState extends State<Workspace>{
       canPop:!loading&&!profileMenuPending&&(page==null||widget.storageOnly),
       onPopInvokedWithResult:(didPop,result){if(!didPop&&!loading)backToIndex();},
       child:_desktopActions(Scaffold(
-        appBar:AppBar(title:Text(tr(page?.title??'Settings'),maxLines:1,overflow:TextOverflow.ellipsis),
+        appBar:AppBar(title:Text(tr(page==null?'Settings':categoryTitle(page)),maxLines:1,overflow:TextOverflow.ellipsis),
           leading:page!=null?BackButton(onPressed:waiting?null:backToIndex):null),
         body:SafeArea(child:Column(children:[
           if(loading||initialLoading)const LinearProgressIndicator(),

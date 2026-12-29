@@ -102,12 +102,22 @@ List<int> desktopDitherComparisonIds(Map catalog,Map<String,num> edit){
   return preferred.where(ids.contains).toList();
 }
 
+List<int> desktopColourComparisonIds(Map catalog,Map<String,num> edit){
+  final names=catalog['Color'];
+  if(names is! List)return [];
+  final ids=catalogOptionIds('Color',names);
+  return <int>{if(edit['Color']!=null)edit['Color']!.toInt(),...ids}.where(ids.contains).toList();
+}
+
 class _Lab extends StatefulWidget{
   final _Edit base;
   final Map catalog;
-  final bool conserveMotion,ditherOnly;
+  final bool conserveMotion,ditherOnly,colourOnly;
+  bool get fixedOnly=>ditherOnly||colourOnly;
+  String get comparisonKey=>colourOnly?'Color':'Dither';
+  String get comparisonId=>colourOnly?'colour':'dither';
   final bool Function(Uint8List?)? validateProof;
-  const _Lab(this.base,this.catalog,{this.conserveMotion=false,this.ditherOnly=false,this.validateProof});
+  const _Lab(this.base,this.catalog,{this.conserveMotion=false,this.ditherOnly=false,this.colourOnly=false,this.validateProof});
   @override State<_Lab> createState()=>_LabState();
 }
 class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
@@ -150,11 +160,11 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
   }
   @override void initState(){
     super.initState();
-    if(widget.ditherOnly){
-      for(final method in desktopDitherComparisonIds(widget.catalog,widget.base).take(4)){
+    if(widget.fixedOnly){
+      for(final method in (widget.colourOnly?desktopColourComparisonIds(widget.catalog,widget.base):desktopDitherComparisonIds(widget.catalog,widget.base)).take(4)){
         // All non-method settings stay exactly fixed. Lab uses raw ink
         // proofs (paper=0) consistently; the editor's display is untouched.
-        configs.add({...widget.base,'paper':0,'Dither':method});
+        configs.add({...widget.base,'paper':0,widget.comparisonKey:method});
         refresh(configs.length-1);
       }
       return;
@@ -182,7 +192,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     if(!mounted||id!=tickets[i])return;
     setState((){
       pending[i]=false;failed[i]=bytes==null||bytes.isEmpty||
-        widget.ditherOnly&&widget.validateProof?.call(bytes)!=true;
+        widget.fixedOnly&&widget.validateProof?.call(bytes)!=true;
       images[i]=failed[i]?null:bytes;
     });
   }
@@ -196,7 +206,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     // frame. Only approve the panel and proof that the button represented.
     if(!mounted||ModalRoute.isCurrentOf(context)!=true||makingSheet||
         active!=panel||tickets[panel]!=revision||pending[panel]||
-        failed[panel]||images[panel]==null||widget.ditherOnly&&!decoded[panel])return;
+        failed[panel]||images[panel]==null||widget.fixedOnly&&!decoded[panel])return;
     Navigator.pop(context,{...configs[panel]});
   }
   Future<void> sheet()async{
@@ -227,18 +237,19 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
   }
   String methodLabel(int panel){
     final config=configs[panel];
-    return catalogDisplayName('Dither',options('Dither',config)[config['Dither']!.toInt()]);
+    final key=widget.comparisonKey;
+    return catalogDisplayName(key,options(key,config)[config[key]!.toInt()]);
   }
   List<int> choices(String key,int panel){
     final list=ids(key,configs[panel]);
-    if(!widget.ditherOnly)return list;
-    final used={for(int i=0;i<configs.length;i++)if(i!=panel)configs[i]['Dither']!.toInt()};
+    if(!widget.fixedOnly)return list;
+    final used={for(int i=0;i<configs.length;i++)if(i!=panel)configs[i][widget.comparisonKey]!.toInt()};
     return list.where((id)=>!used.contains(id)).toList();
   }
   // A candidate is usable only after its current PNG actually paints.
   // Decode errors become panel-specific retries instead of enabling Apply.
   void proofDecoded(int i,int ticket,bool ok){
-    if(!widget.ditherOnly||!mounted||ticket!=tickets[i]||images[i]==null)return;
+    if(!widget.fixedOnly||!mounted||ticket!=tickets[i]||images[i]==null)return;
     if(ok&&decoded[i])return;
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted||ticket!=tickets[i]||images[i]==null)return;
@@ -250,7 +261,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     final ticket=tickets[i];
     return Image.memory(images[i]!,fit:BoxFit.fill,filterQuality:FilterQuality.none,
       excludeFromSemantics:true,
-      errorBuilder:widget.ditherOnly?(ctx,error,stack){
+      errorBuilder:widget.fixedOnly?(ctx,error,stack){
         proofDecoded(i,ticket,false);return const _LabWaiting();
       }:null,
       frameBuilder:(ctx,child,frame,synchronous){
@@ -265,7 +276,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     final sheetLabel=tr(makingSheet?'Preparing…':'Test sheet');
     final useLabel=trFormat('Use {panel}',{'panel':"ABCD"[active]});
     final canMakeSheet=!makingSheet&&!images.contains(null);
-    final canApply=!makingSheet&&images[active]!=null&&(!widget.ditherOnly||decoded[active]);
+    final canApply=!makingSheet&&images[active]!=null&&(!widget.fixedOnly||decoded[active]);
     final width=MediaQuery.sizeOf(context).width;
     final scale=MediaQuery.textScalerOf(context).scale(16)/16;
     // Reserve the navigation/title space at narrow widths and larger text.
@@ -273,17 +284,17 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     // labels as tooltips instead of overflowing or clipping the toolbar.
     final compact=width<340||width<440*scale&&scale>1.25||
       currentLanguage.code!='en'&&width<440;
-    return Scaffold(appBar:AppBar(title:Text(tr(widget.ditherOnly?'Compare dithering methods':'Lab')),actions:[
+    return Scaffold(appBar:AppBar(title:Text(tr(widget.colourOnly?'Compare colour tables':widget.ditherOnly?'Compare dithering methods':'Lab')),actions:[
       IconButton(tooltip:tr('Reset zoom'),onPressed:makingSheet?null:resetZoom,icon:const _StudioIcon(Icons.zoom_out_map)),
       if(compact)...[
-        if(!widget.ditherOnly)IconButton(tooltip:sheetLabel,onPressed:canMakeSheet?sheet:null,
+        if(!widget.fixedOnly)IconButton(tooltip:sheetLabel,onPressed:canMakeSheet?sheet:null,
           icon:_StudioIcon(makingSheet?Icons.hourglass_top:Icons.grid_view_outlined)),
-        IconButton(key:widget.ditherOnly?const ValueKey('windows-dither-apply'):null,
+        IconButton(key:widget.fixedOnly?ValueKey('windows-${widget.comparisonId}-apply'):null,
           tooltip:useLabel,onPressed:canApply?()=>applyPanel(panel,revision):null,
           icon:const _StudioIcon(Icons.check)),
       ]else...[
-        if(!widget.ditherOnly)TextButton(onPressed:canMakeSheet?sheet:null,child:Text(sheetLabel)),
-        TextButton(key:widget.ditherOnly?const ValueKey('windows-dither-apply'):null,
+        if(!widget.fixedOnly)TextButton(onPressed:canMakeSheet?sheet:null,child:Text(sheetLabel)),
+        TextButton(key:widget.fixedOnly?ValueKey('windows-${widget.comparisonId}-apply'):null,
           onPressed:canApply?()=>applyPanel(panel,revision):null,child:Text(useLabel)),
       ],
     ]),body:SafeArea(child:AbsorbPointer(absorbing:makingSheet,child:Column(children:[
@@ -292,12 +303,12 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
         Offset norm(Offset p)=>Offset(p.dx/w-.5,p.dy/h-.5);
         return GridView.count(crossAxisCount:2,childAspectRatio:.75,physics:const NeverScrollableScrollPhysics(),
           padding:EdgeInsets.zero,children:[for(int i=0;i<configs.length;i++)Semantics(
-            key:widget.ditherOnly?ValueKey('windows-dither-panel-$i'):null,
+            key:widget.fixedOnly?ValueKey('windows-${widget.comparisonId}-panel-$i'):null,
             container:true,explicitChildNodes:true,button:true,selected:active==i,
-            label:widget.ditherOnly?'${"ABCD"[i]} · ${methodLabel(i)}':'ABCD'[i],
+            label:widget.fixedOnly?'${"ABCD"[i]} · ${methodLabel(i)}':'ABCD'[i],
             enabled:!makingSheet,onTap:makingSheet?null:()=>selectPanel(i),
             child:Listener(onPointerDown:(_)=>stopReset(),child:GestureDetector(excludeFromSemantics:true,
-            behavior:widget.ditherOnly?HitTestBehavior.opaque:HitTestBehavior.deferToChild,
+            behavior:widget.fixedOnly?HitTestBehavior.opaque:HitTestBehavior.deferToChild,
             onTap:()=>selectPanel(i),
             onDoubleTap:()=>setState((){
               // A high-density panel can already exceed the native proof
@@ -312,7 +323,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
               final p=norm(s.localFocalPoint)-anchor*zoom,limit=(zoom-1)/2;
               pan=Offset(p.dx.clamp(-limit,limit),p.dy.clamp(-limit,limit));
             }),
-            child:_LabPanelChrome(panel:i,selected:active==i,label:widget.ditherOnly?methodLabel(i):null,
+            child:_LabPanelChrome(panel:i,selected:active==i,label:widget.fixedOnly?methodLabel(i):null,
               child:failed[i]?Center(child:IconButton(tooltip:tr('Retry preview'),
                 onPressed:()=>selectPanel(i),icon:const _StudioIcon(Icons.refresh))):
                 images[i]==null?const _LabWaiting():Stack(fit:StackFit.expand,children:[
@@ -322,22 +333,22 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
                 ])))))
           ]);
       })))),
-      if(widget.ditherOnly)Wrap(alignment:WrapAlignment.center,spacing:6,runSpacing:4,children:[
+      if(widget.fixedOnly)Wrap(alignment:WrapAlignment.center,spacing:6,runSpacing:4,children:[
         for(int i=0;i<configs.length;i++)Tooltip(message:methodLabel(i),
-          child:ChoiceChip(key:ValueKey('windows-select-dither-panel-$i'),
+          child:ChoiceChip(key:ValueKey('windows-select-${widget.comparisonId}-panel-$i'),
             label:Text('ABCD'[i]),selected:active==i,
             onSelected:makingSheet?null:(_)=>selectPanel(i))),
       ]),
       Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
-      for(final key in widget.ditherOnly?['Dither']:['Profile','Color','Dither'])Padding(padding:const EdgeInsets.symmetric(horizontal:14),
-        child:DropdownButton<int>(key:widget.ditherOnly?const ValueKey('windows-dither-choices'):null,
+      for(final key in widget.fixedOnly?[widget.comparisonKey]:['Profile','Color','Dither'])Padding(padding:const EdgeInsets.symmetric(horizontal:14),
+        child:DropdownButton<int>(key:widget.fixedOnly?ValueKey('windows-${widget.comparisonId}-choices'):null,
           isExpanded:true,value:choices(key,panel).contains(config[key])?config[key]!.toInt():null,
           hint:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[config[key]!.toInt()])}'),
           items:[for(final id in choices(key,panel))
             DropdownMenuItem<int>(value:id,child:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[id])}',overflow:TextOverflow.ellipsis))],
           onChanged:makingSheet?null:(index){
             if(index==null||makingSheet||!choices(key,active).contains(index))return;
-            if(widget.ditherOnly&&index==configs[active]['Dither'])return;
+            if(widget.fixedOnly&&index==configs[active][widget.comparisonKey])return;
             setState((){
               if(key=='Profile'){
                 // Use the same preset resolver as the editor: scene recipes
@@ -349,7 +360,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
                 config[key]=index;
                 // As in the live editor, changing only the colour table
                 // must not switch the chosen pixel/dithering mode off.
-                if(key=='Dither'&&!widget.ditherOnly)config['PC-98']=0;
+                if(key=='Dither'&&!widget.fixedOnly)config['PC-98']=0;
               }
               images[active]=null;
             });
@@ -374,6 +385,22 @@ extension _Inspection on _StudioState{
     final method=result['Dither']?.toInt();
     if(method!=null&&desktopDitherComparisonIds(catalog,values).contains(method)&&method!=values['Dither'])
       change({'Dither':method});
+  }
+  bool get canCompareColour=>_desktop&&ready&&editing&&desktopCommandsAvailable&&!dragging&&
+    values['PC-98']!=1&&(catalog['Profile'] as List)[values['Profile']!.toInt()]!='Manga'&&
+    desktopColourComparisonIds(catalog,values).length>=2;
+  Future<void> desktopCompareColour()async{
+    if(!canCompareColour)return;
+    final ticket=generation,id=project;
+    final result=await openPage<_Edit>(context,_Lab({...values},catalog,conserveMotion:motionConserve,
+      colourOnly:true,validateProof:_comparisonPngIntact),waitForExit:true,conserveMotion:motionConserve);
+    if(!mounted||!foreground||!editing||project!=id||result==null||ModalRoute.isCurrentOf(context)!=true)return;
+    if(ticket!=generation){
+      notice(context,tr('The photo changed. Choose an option again.'));return;
+    }
+    final table=result['Color']?.toInt();
+    if(table!=null&&desktopColourComparisonIds(catalog,values).contains(table)&&table!=values['Color'])
+      change({'Color':table});
   }
   Future<void> laboratory()async{
     final ticket=generation,id=project;
@@ -446,4 +473,117 @@ extension _Inspection on _StudioState{
     }catch(e){if(valid())error(e);}
     finally{if(mounted)setState(()=>openingReport=false);}
   }
+}
+
+/// Sample the active native LUT grid without converting abstract ink
+/// coordinates to display RGB or writing the renderer's current recipe.
+class DesktopLutSlice {
+  final List<int> targets;
+  final bool coordinates,adaptive;
+  const DesktopLutSlice(this.targets,this.coordinates,this.adaptive);
+  static DesktopLutSlice decode(String? raw){
+    final value=jsonDecode(raw??'null');
+    if(value is! Map||value['coordinates'] is! bool||value['adaptive'] is! bool||
+        value['targets'] is! List)throw const FormatException('Invalid LUT slice');
+    final targets=value['targets'] as List;
+    if(targets.length!=81||targets.any((v)=>v is! int||v<0||v>0xffffff))
+      throw const FormatException('Invalid LUT targets');
+    return DesktopLutSlice(List<int>.unmodifiable(targets),value['coordinates'],value['adaptive']);
+  }
+  static int input(int axis,int level,int cell){
+    final c=List<int>.filled(3,0);
+    c[axis]=level;c[(axis+1)%3]=((cell%9)*255+4)~/8;c[(axis+2)%3]=((cell~/9)*255+4)~/8;
+    return c[0]<<16|c[1]<<8|c[2];
+  }
+  double? meanAbsoluteDifference(DesktopLutSlice other){
+    if(coordinates||other.coordinates)return null;
+    int difference=0;
+    for(int i=0;i<targets.length;i++){
+      for(final shift in [0,8,16]){
+        difference+=(((targets[i]>>shift)&255)-((other.targets[i]>>shift)&255)).abs();
+      }
+    }
+    return difference/(targets.length*3);
+  }
+}
+
+class DesktopLutInspector extends StatefulWidget{
+  final Map catalog;
+  const DesktopLutInspector(this.catalog,{super.key});
+  @override State<DesktopLutInspector> createState()=>_DesktopLutInspectorState();
+}
+class _DesktopLutInspectorState extends State<DesktopLutInspector>{
+  late final ids=catalogOptionIds('Color',widget.catalog['Color'] as List);
+  late int a=ids.first,b=ids.last;
+  int axis=2,level=128,cell=40,revision=0;
+  bool busy=true,failed=false;
+  DesktopLutSlice? left,right;
+  @override void initState(){super.initState();refresh();}
+  Future<void> refresh()async{
+    final ticket=++revision;
+    setState((){busy=true;failed=false;left=null;right=null;});
+    final requestAxis=axis,requestLevel=level;
+    Future<DesktopLutSlice> sample(int id)async=>DesktopLutSlice.decode(
+      await bridge.invokeMethod<String>('desktopLutSlice',{'id':id,'axis':requestAxis,'level':requestLevel}));
+    try{
+      final pair=await Future.wait([sample(a),sample(b)]);
+      if(mounted&&ticket==revision)setState((){left=pair[0];right=pair[1];busy=false;});
+    }catch(_){if(mounted&&ticket==revision)setState((){failed=true;busy=false;});}
+  }
+  String hex(int c)=>'#${c.toRadixString(16).padLeft(6,'0').toUpperCase()}';
+  String tuple(int c)=>'${c>>16&255}, ${c>>8&255}, ${c&255}';
+  String name(int id)=>catalogDisplayName('Color',widget.catalog['Color'][id]);
+  Widget grid(DesktopLutSlice? data,{required bool input}){
+    final title=input?'Input RGB':data?.coordinates==true?'Ink coordinates (false colour)':'RGB target';
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Text(tr(title),style:Theme.of(context).textTheme.titleSmall),
+      if(data?.adaptive==true)Text(tr('Adaptive base grid · scene-dependent rendering may differ')),
+      const SizedBox(height:6),
+      AspectRatio(aspectRatio:1,child:GridView.count(crossAxisCount:9,
+        physics:const NeverScrollableScrollPhysics(),padding:EdgeInsets.zero,
+        children:[for(int i=0;i<81;i++)Builder(builder:(_){
+          final value=input?DesktopLutSlice.input(axis,level,i):data!.targets[i];
+          return Semantics(selected:cell==i,button:true,label:tuple(value),
+            child:Tooltip(message:tuple(value),child:InkWell(onTap:()=>setState(()=>cell=i),
+              child:Container(decoration:BoxDecoration(color:Color(0xff000000|value),
+                border:Border.all(color:cell==i?Colors.white:Colors.black26,width:cell==i?3:.5))))));
+        })])),
+      const SizedBox(height:8),
+      SelectableText(input?hex(DesktopLutSlice.input(axis,level,cell)):
+        data!.coordinates?tuple(data.targets[cell]):hex(data.targets[cell])),
+    ]);
+  }
+  Widget picker(int selected,ValueChanged<int> onChange,String label)=>DropdownButtonFormField<int>(
+    key:ValueKey('lut-picker-$label'),value:selected,isExpanded:true,
+    decoration:InputDecoration(labelText:label),
+    items:[for(final id in ids)DropdownMenuItem(value:id,child:Text(name(id),overflow:TextOverflow.ellipsis))],
+    onChanged:(v){if(v!=null&&v!=selected){setState(()=>onChange(v));refresh();}});
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:Text(tr('LUT comparison and analysis'))),
+    body:SafeArea(child:ListView(padding:const EdgeInsets.all(16),children:[
+      Text(tr('Explore a 9 × 9 input slice through the actual native colour tables. Targets are before dithering; false colours encode ink coordinates, not measured appearance.')),
+      const SizedBox(height:12),
+      picker(a,(v)=>a=v,'A'),picker(b,(v)=>b=v,'B'),
+      Wrap(spacing:6,children:[for(int i=0;i<3;i++)ChoiceChip(label:Text(['R','G','B'][i]),
+        selected:axis==i,onSelected:(_){if(axis!=i){setState(()=>axis=i);refresh();}})]),
+      DropdownButton<int>(key:const ValueKey('lut-slice-level'),value:level,
+        items:[for(final v in <int>{0,32,64,96,128,160,192,224,255})DropdownMenuItem(value:v,child:Text('${['R','G','B'][axis]} = $v'))],
+        onChanged:(v){if(v!=null&&v!=level){setState(()=>level=v);refresh();}}),
+      if(busy)const LinearProgressIndicator(),
+      if(failed)TextButton(onPressed:refresh,child:Text(tr('Retry'))),
+      if(left!=null&&right!=null)LayoutBuilder(builder:(ctx,box){
+        final cards=[grid(null,input:true),grid(left,input:false),grid(right,input:false)];
+        if(box.maxWidth<570)return Column(children:[for(final card in cards)Padding(padding:const EdgeInsets.only(bottom:16),child:card)]);
+        return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          for(final card in cards)Expanded(child:Padding(padding:const EdgeInsets.all(8),child:card)),
+        ]);
+      }),
+      if(left!=null&&right!=null)...[
+        Text('${tr('Selected input')}: ${tuple(DesktopLutSlice.input(axis,level,cell))}'),
+        Text('A · ${name(a)}: ${tuple(left!.targets[cell])}'),
+        Text('B · ${name(b)}: ${tuple(right!.targets[cell])}'),
+        if(left!.meanAbsoluteDifference(right!) case final double delta)
+          Text('${tr('Mean absolute RGB channel difference on this slice')}: ${delta.toStringAsFixed(2)} / 255'),
+      ],
+    ])));
 }

@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:convert';
+import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(()async{await app.loadLanguagePacks();});
+  testWidgets('Inspect real native slice replies and update slice without edit writes',(tester)async{
+    final calls=<Map>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      expect(call.method,'desktopLutSlice');
+      calls.add(Map.of(call.arguments as Map));
+      return jsonEncode({'targets':List<int>.filled(81,0x123456),
+        'coordinates':call.arguments['id']==40,'adaptive':false});
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    tester.view.physicalSize=const Size(1280,850);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final names=List<String>.filled(41,'');names[0]='Off';names[40]='Skipper';
+    await tester.pumpWidget(MaterialApp(home:app.DesktopLutInspector({'Color':names})));
+    await tester.pumpAndSettle();
+    expect(calls.length,2);
+    expect(find.text('Ink coordinates (false colour)'),findsOneWidget);
+    await tester.tap(find.widgetWithText(ChoiceChip,'R'));await tester.pumpAndSettle();
+    expect(calls.length,4);
+    expect(calls.last['axis'],0);
+    expect(tester.takeException(),isNull);
+  });
+
+  testWidgets('Windows calibration workspace validates explicit six-ink measurement',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    final applied=<Int32List>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      if(call.method=='settings')return {'presets':'{}','hardware':'skipper','animationMode':'Off','measured':applied.isNotEmpty};
+      if(call.method=='desktopApplyMeasuredInks'){applied.add(call.arguments as Int32List);return true;}
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    tester.view.physicalSize=const Size(1280,850);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(home:app.Workspace(null,null,initialCategory:'camera')));
+    await tester.pumpAndSettle();
+    expect(find.text('Colour calibration workspace'),findsOneWidget);
+    await tester.tap(find.text('Enter measured inks'));await tester.pumpAndSettle();
+    expect(applied,isEmpty);
+    await tester.tap(find.text('Apply calibration'));await tester.pumpAndSettle();
+    expect(applied,isEmpty);
+    final values=['303030','E0E0E0','E0C040','B04040','405880','407048'];
+    for(int i=0;i<6;i++){
+      final field=find.byKey(ValueKey('windows-measured-ink-$i'));
+      await tester.ensureVisible(field);await tester.enterText(field,values[i]);
+    }
+    await tester.tap(find.text('Apply calibration'));await tester.pumpAndSettle();
+    expect(applied.single.map((v)=>v&0xffffff),values.map((v)=>int.parse(v,radix:16)));
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+  });
+}
