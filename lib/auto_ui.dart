@@ -564,6 +564,27 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
 
 const frameRatings=['Looks right','Too dark','Too bright','Too grainy','Lost detail','Too saturated','Washed out'];
 
+// Both entry points teach the same seven local ratings. Present the same
+// compact, scrollable sheet and return only after it has actually exited.
+Future<String?> _chooseFrameRating(BuildContext context,{required bool conserveMotion})async{
+  ModalRoute<dynamic>? route;
+  final rating=await showModalBottomSheet<String>(context:context,showDragHandle:true,
+    isScrollControlled:true,
+    sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
+    builder:(ctx){
+      route=ModalRoute.of(ctx);
+      return SafeArea(child:ConstrainedBox(
+        constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
+        child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(14,0,14,12),children:[
+          Padding(padding:const EdgeInsets.fromLTRB(16,0,16,8),
+            child:Text(tr('Rate frame result'),style:Theme.of(ctx).textTheme.titleMedium)),
+          for(final label in frameRatings)ListTile(title:Text(tr(label)),onTap:()=>Navigator.pop(ctx,label)),
+        ])));
+    });
+  await route?.completed;
+  return rating;
+}
+
 // Brightness, chroma and smoothness versus detail. A single vote is
 // deliberately weak. Good results and opposite votes damp past corrections.
 List<double> frameCorrections(String json){

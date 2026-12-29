@@ -643,16 +643,21 @@ class _ReviewState extends State<Review>
 
   bool favorited=false, profileSaved=false,rated=false;
   Future<void> rateResult()async{
-    final rating=await showModalBottomSheet<String>(context:context,builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
-      for(final value in frameRatings)ListTile(title:Text(tr(value)),onTap:()=>Navigator.pop(ctx,value))
-    ])));
-    if(!mounted||rating==null)return;
+    if(fileActionPending||rated||!done||!foreground||ModalRoute.isCurrentOf(context)!=true)return;
+    final frame=hardware;
     setState(()=>fileActionPending=true);
     try{
+      final rating=await _chooseFrameRating(context,conserveMotion:reduced);
+      if(!mounted||rating==null)return;
+      // A chosen rating is an explicit action even if the app goes inactive
+      // during the short exit. Persist it, but don't surface stale messages.
       final name=await bridge.invokeMethod<String>('ratingTarget');
-      final ok=name!=null&&await bridge.invokeMethod<bool>('frameFeedback',{'name':name,'frame':hardware,'rating':rating})==true;
-      if(mounted){rated=ok;notice(context,tr(ok?'Saved':'Could not save preferences'));}
-    }catch(e){if(mounted)notice(context,e);}
+      final ok=name!=null&&await bridge.invokeMethod<bool>('frameFeedback',{'name':name,'frame':frame,'rating':rating})==true;
+      if(mounted){
+        rated=ok;
+        if(foreground&&ModalRoute.isCurrentOf(context)==true)notice(context,tr(ok?'Saved':'Could not save preferences'));
+      }
+    }catch(e){if(mounted&&foreground&&ModalRoute.isCurrentOf(context)==true)notice(context,e);}
     finally{if(mounted)setState(()=>fileActionPending=false);}
   }
 
