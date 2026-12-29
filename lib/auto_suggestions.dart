@@ -126,7 +126,7 @@ class _Suggestions extends StatefulWidget{
   @override State<_Suggestions> createState()=>_SuggestionsState();
 }
 
-class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderStateMixin{
+class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderStateMixin,WidgetsBindingObserver{
   _StudioState get studio=>widget.studio;
   late _AutoResults batch;
   late int index;
@@ -174,6 +174,8 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   final duplicates=<int>{};
   List<Offset> regions=[];
   bool working=false,holding=false,comparing=false,menuActionPending=false;
+  bool referenceFocused=false,referenceFocusHighlight=false;
+  int? referencePointer;
   String reference='Previous edit';
   final refs=<String,Future<Uint8List?>>{};
   final failedRefs=<String>{};
@@ -183,17 +185,59 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     bridge.invokeMethod<Uint8List>('optionPreview',{...row,'previewWidth':600,
       'previewPriority':'tile',if(original)'originalCrop':true}).catchError((_)=>null);
 
-  @override void initState(){super.initState();load(widget.initial);}
+  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);load(widget.initial);}
   @override void didChangeDependencies(){
     super.didChangeDependencies();
     if(resetMotion.isAnimating&&(studio.motionConserve||!_motionEnabled(context))){
       stopReset();transform.value=Matrix4.identity();
     }
   }
-  @override void dispose(){resetMotion.dispose();transform.dispose();roll.dispose();super.dispose();}
+  @override void dispose(){WidgetsBinding.instance.removeObserver(this);resetMotion.dispose();transform.dispose();roll.dispose();super.dispose();}
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state!=AppLifecycleState.resumed&&holding&&mounted)setState(clearReference);
+  }
+
+  // Pointer users retain immediate press/release. Keyboard and accessible
+  // activation toggle the same cached reference without needing a hold.
+  void clearReference(){holding=false;referencePointer=null;}
+  void toggleReference(){
+    if(!currentMenuVisit||comparing||menuActionPending||referencePointer!=null)return;
+    if(!holding)before(retry:true);
+    setState(()=>holding=!holding);
+  }
+  void startReference(PointerDownEvent event){
+    if(!currentMenuVisit||comparing||menuActionPending||referencePointer!=null)return;
+    before(retry:true);
+    setState((){referencePointer=event.pointer;holding=true;});
+  }
+  void endReference(PointerEvent event){
+    if(referencePointer==event.pointer)setState(clearReference);
+  }
+  Widget referenceControl(BuildContext context)=>Semantics(
+    container:true,label:tr('Hold to compare'),button:true,toggled:holding,
+    focusable:true,focused:referenceFocused,onTap:toggleReference,
+    child:ExcludeSemantics(child:FocusableActionDetector(
+      onFocusChange:(focused){if(mounted)setState((){
+        referenceFocused=focused;
+        if(!focused&&referencePointer==null)holding=false;
+      });},
+      onShowFocusHighlight:(visible){if(mounted)setState(()=>referenceFocusHighlight=visible);},
+      shortcuts:const {
+        SingleActivator(LogicalKeyboardKey.enter,includeRepeats:false):ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space,includeRepeats:false):ActivateIntent(),
+      },
+      actions:{ActivateIntent:CallbackAction<ActivateIntent>(onInvoke:(_){toggleReference();return null;})},
+      child:Listener(onPointerDown:startReference,onPointerUp:endReference,onPointerCancel:endReference,
+        child:DecoratedBox(key:const ValueKey('auto-reference-focus-outline'),position:DecorationPosition.foreground,
+          decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),
+            border:Border.all(color:referenceFocusHighlight?_accentInk:Colors.transparent,width:2)),
+          child:Container(height:44,alignment:Alignment.center,
+            decoration:BoxDecoration(color:holding?_lilacWash:_interactive,borderRadius:BorderRadius.circular(22)),
+            child:Text(tr('Hold to compare'),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,
+              style:Theme.of(context).textTheme.labelMedium)))))));
 
   void load(_AutoResults next){
-    stopReset();
+    stopReset();clearReference();
     batch=next;index=batch.selected;
     revision++;refs.clear();failedRefs.clear();duplicates.clear();regions=[];
     tiles=batch.choices.map((row)=>preview(row)).toList();
@@ -305,7 +349,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   }
   void pick(int i){
     stopReset();
-    setState((){index=i;regions=[];revision++;});
+    setState((){if(referencePointer==null)holding=false;index=i;regions=[];revision++;});
     reveal(animate:true);
   }
   void swipe(double speed){
@@ -321,7 +365,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   Future<void> evaluate(List<_Edit> rows,String goal)async{
     if(working)return;
     if(rows.length<2&&goal!='Refresh scores'){notice(context,tr('No changes'));return;}
-    setState(()=>working=true);
+    setState((){clearReference();working=true;});
     final scores=<double>[],criteria=<List<double>>[];
     final s=studio;
     try{
@@ -360,7 +404,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   bool get currentMenuVisit=>mounted&&studio.foreground&&ModalRoute.isCurrentOf(context)==true;
   Future<void> menuAction(String choice,Future<dynamic>? exit)async{
     if(working||comparing||menuActionPending)return;
-    setState(()=>menuActionPending=true);
+    setState((){clearReference();menuActionPending=true;});
     _Edit? recipe;
     try{
       // A dialog needs its own clear surface after the popup departs.
@@ -484,7 +528,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   Future<void> comparePair()async{
     if(working||comparing)return;
     stopReset();
-    setState(()=>comparing=true);
+    setState((){clearReference();comparing=true;});
     int? selected;
     try{
       // Keep dense nested controls separated by a clear navigation edge.
@@ -533,15 +577,11 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     ]);
     final tools=Row(children:[
       Expanded(child:PopupMenuButton<String>(initialValue:reference,onSelected:(v)=>setState((){
-        reference=v;regions=[];revision++;
+        clearReference();reference=v;regions=[];revision++;
       }),itemBuilder:(_)=>[for(final name in ['Previous edit','Original','Recommended'])
         PopupMenuItem(value:name,child:Text(tr(name)))],
         child:SizedBox(height:48,child:Center(child:Text('${tr(reference)} ▾',maxLines:1,overflow:TextOverflow.ellipsis))))),
-      Expanded(child:Listener(onPointerDown:(_){before(retry:true);setState(()=>holding=true);},onPointerUp:(_)=>setState(()=>holding=false),
-        onPointerCancel:(_)=>setState(()=>holding=false),child:Container(height:44,alignment:Alignment.center,
-          decoration:BoxDecoration(color:holding?_lilacWash:_interactive,borderRadius:BorderRadius.circular(22)),
-          child:Text(tr('Hold to compare'),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,
-            style:Theme.of(context).textTheme.labelMedium)))),
+      Expanded(child:referenceControl(context)),
       IconButton(tooltip:tr('Inspect changes'),onPressed:inspect,icon:const Icon(Icons.center_focus_strong)),
       IconButton(tooltip:tr('Reset zoom'),onPressed:resetZoom,icon:const Icon(Icons.fit_screen)),
     ]);
