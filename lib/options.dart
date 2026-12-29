@@ -18,15 +18,17 @@ String binaryInkName(num? value)=>_binaryInkNames[(value??0).round().clamp(0,_bi
 const _skipperAnime='Skipper Anime';
 const _skipperBalanced='Skipper Balanced';
 const _skipperStronger='Skipper Stronger Fills';
+const _skipperVivid='Skipper Vivid';
 const _skipperIdeal='Skipper Ideal';
 const _skipperRefined='Skipper Refined';
-const _skipperExperimentalTables={_skipperIdeal:'Ideal',_skipperRefined:'Skipper Refined'};
+const _skipperExperimentalTables={_skipperIdeal:'Ideal',_skipperVivid:'Ideal',_skipperRefined:'Skipper Refined'};
 const _skipperNightPortrait='Skipper Night Portrait';
 const _neonProfiles=['Violet Fidelity','Neon Balance','Neon Pop'];
 const _pastelProfiles=['Pastel Fidelity','Pastel Balance','Pastel Silk'];
 const _skipperMethods={
   _skipperBalanced:_skipperBalanced,
   _skipperIdeal:_skipperBalanced,
+  _skipperVivid:'Official',
   _skipperRefined:_skipperBalanced,
   _skipperStronger:_skipperStronger,
   _skipperNightPortrait:_skipperNightPortrait,
@@ -37,7 +39,7 @@ const _skipperMethods={
   'Pastel Balance':'Pastel Balance',
   'Pastel Silk':'Pastel Silk',
 };
-const _profiles=['Default',_photosOptimized,_animeOptimized,_grayscaleProfile,_oneBitProfile,'Anime',_skipperAnime,_skipperBalanced,_skipperIdeal,_skipperRefined,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
+const _profiles=['Default',_photosOptimized,_animeOptimized,_grayscaleProfile,_oneBitProfile,'Anime',_skipperAnime,_skipperBalanced,_skipperIdeal,_skipperVivid,_skipperRefined,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
   'Golden Hour','Woodland','Blossom','Backlight','Graphic Art',_artProfile];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
@@ -159,7 +161,7 @@ List<int> _profileIds(List names,{bool pro=true}){
   // Keep familiar ordering and native IDs, then append any newly registered
   // profile automatically, without a second Quick Edit registration.
   final ordered=<String>{
-    if(!pro)...[_skipperRefined,_skipperIdeal],
+    if(!pro)...[_skipperRefined,_skipperIdeal,_skipperVivid],
     ..._profiles,...names.whereType<String>(),
   };
   return [for(final name in ordered)if(eligible(name)&&names.contains(name))names.indexOf(name)];

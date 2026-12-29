@@ -23,6 +23,19 @@ const artSettings={'Profile':50,'Color':42,'Dither':2,'Filter':10,'Texture':0,
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('Skipper Vivid matches Quality with calibrated Floyd–Steinberg',(){
+    final c=artCatalogue();
+    c['Profile']=[...(c['Profile'] as List),'Skipper Vivid'];
+    final base=app.editorDefaults(40);
+    final quality=app.sceneRecipe('Skipper Ideal',c,base)!;
+    final vivid=app.sceneRecipe('Skipper Vivid',c,base)!;
+    expect(vivid,{...quality,'Profile':51,'Dither':2});
+    expect(vivid['Color'],41);
+    expect(app.openingProfileChoices(c),contains('Skipper Vivid'));
+    for(final pro in [false,true]){
+      expect(app.catalogOptionIds('Profile',c['Profile'],pro:pro),contains(51));
+    }
+  });
   setUpAll(()async{await app.loadLanguagePacks();});
   test('Art resolves a museum recipe without moving existing IDs or the opening default',(){
     final c=artCatalogue();
