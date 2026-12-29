@@ -83,8 +83,12 @@ void main(){
     expect(theme.colorScheme.primary,desktop?const Color(0xff005fb8):app.accent);
     expect(theme.visualDensity.vertical,desktop?-1:0);
     final choose=find.byKey(const ValueKey('home-choose-photo'));
-    expect(find.descendant(of:choose,matching:find.byIcon(desktop?
-      FluentIcons.image_add_24_regular:Icons.add_photo_alternate_outlined)),findsOneWidget);
+    final glyph=desktop?FluentIcons.image_add_24_regular:Icons.add_photo_alternate_outlined;
+    final chosenIcon=find.descendant(of:choose,matching:find.byIcon(glyph));
+    expect(chosenIcon,findsOneWidget);
+    // Shared callers and accessibility tests can inspect the actual Icon
+    // contract, including the runtime-resolved glyph.
+    expect(tester.widget<Icon>(chosenIcon).icon,glyph);
     expect(find.descendant(of:choose,matching:find.byIcon(desktop?
       Icons.add_photo_alternate_outlined:FluentIcons.image_add_24_regular)),findsNothing);
     if(desktop){
