@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+import 'support/help_fixture.dart';
+
+void main(){
+  final f=HelpFixture();
+  const refreshBody='If saved Auto scores are out of date after feedback or preference changes, open the suggestions and tap Refresh scores. Your recipes, selected edit and earlier suggestion sets remain available.';
+  const frameBody='Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.';
+  for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed)
+  testWidgets('Windows Auto Help teaches local score refresh instead of frame rating ($code)',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    final wide=i.isEven,light=i.isEven;
+    f.viewport(tester,wide?const Size(980,660):const Size(360,620),scale:wide?1:2);
+    app.selectAppLanguage(code);app.appearance.value=light?'Light':'Dark';
+    addTearDown(()=>app.selectAppLanguage('en'));
+    f.mockSettings(appearance:light?'Light':'Dark');
+    await tester.pumpWidget(MaterialApp(theme:app.studioTheme(light?Brightness.light:Brightness.dark),
+      builder:(_,child)=>Directionality(textDirection:code=='ar'?TextDirection.rtl:TextDirection.ltr,child:child!),
+      home:const app.Workspace(null,null)));
+    await tester.pumpAndSettle();
+    await f.visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
+    final calls=f.calls.length;
+    final search=find.byKey(const ValueKey('help-search'));
+    await tester.enterText(search,app.tr('Learn from my choices'));await tester.pumpAndSettle();
+    await f.visibleTap(tester,find.byKey(const ValueKey('help-guide-auto')));
+    final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-auto')));
+    expect(pager.childrenDelegate.estimatedChildCount,7,reason:'Keep all relevant Auto illustrations');
+    pager.controller!.jumpToPage(3);await tester.pumpAndSettle();
+    final learning=find.byKey(const ValueKey('help-example-auto-2'));
+    expect(find.descendant(of:learning,matching:find.text(app.tr('Learn from my choices'))),findsOneWidget);
+    expect(find.descendant(of:learning,matching:find.text(app.tr('Save preferences'))),findsOneWidget);
+    pager.controller!.jumpToPage(6);await tester.pumpAndSettle();
+    final example=find.byKey(const ValueKey('help-example-auto-5'));
+    Future<void> capture(String phase)async{
+      final dir=Platform.environment['OPENREFLECTION_WINDOWS_AUTO_CAPTURE'];
+      if(dir==null||!['en','nb'].contains(code))return;
+      await tester.ensureVisible(example);await tester.pumpAndSettle();
+      await tester.runAsync(()async{
+        final layer=tester.binding.renderViews.first.debugLayer! as OffsetLayer;
+        final image=await layer.toImage(Offset.zero&tester.view.physicalSize);
+        try{await File('$dir/$code-$phase.png').writeAsBytes((await image.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List());}
+        finally{image.dispose();}
+      });
+    }
+    await capture('panel');
+    expect(example,findsOneWidget);
+    final insideRefresh=find.descendant(of:example,matching:find.text(app.tr('Refresh scores')));
+    expect(insideRefresh,findsOneWidget,reason:'Show the actual stale-score refresh action');
+    expect(insideRefresh.hitTestable(),findsNothing,reason:'Help cannot execute a live render');
+    expect(find.descendant(of:example,matching:find.text(app.tr('Compare any two'))),findsOneWidget);
+    expect(find.descendant(of:example,matching:find.text(app.tr('Apply'))),findsOneWidget);
+    expect(find.descendant(of:example,matching:find.text('—')),findsNWidgets(2));
+    expect(find.descendant(of:example,matching:find.text(app.tr('Rate frame result'))),findsNothing);
+    expect(find.byKey(const ValueKey('help-art-auto-refresh')),findsOneWidget);
+    expect(find.byKey(const ValueKey('help-art-auto-feedback')),findsNothing);
+    await f.readDetails(tester,app.tr(refreshBody),title:app.tr('Refresh scores'));
+    await f.visibleTap(tester,find.byKey(const ValueKey('help-read-steps')));
+    expect(find.text(app.tr(frameBody)),findsNothing);
+    expect(find.text(app.tr('Rate frame result')),findsNothing);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('help-visual')),findsOneWidget);
+    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    if(search.evaluate().isEmpty)await tester.scrollUntilVisible(search,-140,scrollable:find.byType(Scrollable).first);
+    await tester.ensureVisible(search);await tester.pumpAndSettle();
+    expect(search,findsOneWidget);
+    // Help search matches words across all languages. Use the precise
+    // English frame-only phrase rather than generic translated words.
+    await tester.enterText(search,'Rate frame result');await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('help-guide-auto')),findsNothing,
+      reason:'Removed physical rating must no longer match the Windows Auto guide');
+    await tester.enterText(search,app.tr('Refresh scores'));await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('help-guide-auto')),findsOneWidget);
+    expect(f.calls.length,calls);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+  });
+  testWidgets('Auto Help search remains platform-specific in the same process',(tester)async{
+    f.viewport(tester,const Size(390,844));
+    app.selectAppLanguage('en');app.appearance.value='Dark';
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    Future<void> check(TargetPlatform platform,bool includesRating)async{
+      debugDefaultTargetPlatformOverride=platform;
+      f.mockSettings();
+      await tester.pumpWidget(MaterialApp(key:ValueKey(platform),home:const app.Workspace(null,null)));
+      await tester.pumpAndSettle();
+      await f.visibleTap(tester,find.byKey(const ValueKey('settings-category-help')));
+      await tester.enterText(find.byKey(const ValueKey('help-search')),'Rate frame result');await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('help-guide-auto')),includesRating?findsOneWidget:findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    }
+    await check(TargetPlatform.android,true);
+    await check(TargetPlatform.windows,false);
+    debugDefaultTargetPlatformOverride=null;
+  });
+}
