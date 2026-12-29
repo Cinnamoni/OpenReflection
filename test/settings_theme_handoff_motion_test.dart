@@ -52,7 +52,7 @@ void main(){
       await tester.ensureVisible(item.last);await tester.pumpAndSettle();
       await tester.tap(item.last);await tester.pumpAndSettle();
     }
-    await tap(find.byTooltip('Settings'));
+    await tap(find.byTooltip(desktop?'Settings (Ctrl+Comma)':'Settings').first);
     await tap(find.byKey(const ValueKey('settings-category-appearance')));
     final theme=find.text('Theme');
     final sheet=find.byType(BottomSheet,skipOffstage:false);

@@ -84,7 +84,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 23 | 3 | Middle-mouse-button panning | Phase 3 merged | Middle mouse drag pans proof inspection without modifying the recipe. |
 | 24 | 3 | Right-click context menus throughout the app | Phase 3 merged — partial | Right-click context actions for proof and Library records; remaining screens pending. |
 | 25 | 3 | Hover states for interactive elements | Partial baseline | Shared Flutter Material controls provide hover feedback; full desktop hover review pending. |
-| 26 | 3 | Tooltips with keyboard shortcuts | Phase 3 merged — partial | Menu bar displays shortcut labels; per-control shortcut tooltip coverage pending. |
+| 26 | 3 | Tooltips with keyboard shortcuts | Implemented — physical Windows verification pending | Claim #557: matching Home/editor/Ready controls show current effective shortcut (including remaps), omit unassigned/unavailable chords, preserve Android and control labels. Actual desktop remap, disabled and hover regressions. |
 | 27 | 3 | Double-click sliders to reset values | Existing source | lib/controls.dart: precisionControl resets with double tap. |
 | 28 | 3 | Scroll wheel adjustment of sliders | Phase 3 merged | Desktop adjustment wheel uses the existing exact value setter. |
 | 29 | 3 | Shift modifier for fine adjustments | Phase 3 merged | Shift plus wheel uses single-step adjustments. |

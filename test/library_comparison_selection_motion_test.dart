@@ -49,7 +49,7 @@ void main(){
       return null;
     });
     app.main();await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Manage library'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip(desktop?'Manage library (Ctrl+L)':'Manage library'));await tester.pumpAndSettle();
     await tester.longPress(find.byKey(const ValueKey('record-project/a')));await tester.pumpAndSettle();
     for(final id in ids.skip(1)){
       await tester.tap(find.byKey(ValueKey('record-project/$id')));await tester.pumpAndSettle();
