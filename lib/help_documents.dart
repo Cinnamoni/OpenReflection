@@ -313,10 +313,10 @@ const _helpGroups=<_HelpGroup>[
       _HelpText("Make the app comfortable to use on your phone."),Icons.settings_outlined,[
         _HelpPanel(_HelpText("Light / Dark / OLED"),Icons.palette_outlined,"icon"),
         _HelpPanel(_HelpText("High contrast"),Icons.contrast,"icon"),
-        _HelpPanel(_HelpText("Performance"),Icons.speed_outlined,"icon"),
+        _HelpPanel(_HelpText("Rendering budget"),Icons.speed_outlined,"icon"),
       ],[
         _HelpStep(_HelpText("Appearance"),_HelpText("Settings › Appearance › Theme offers Light, Dark and OLED. OLED uses black where supported; High contrast increases text and control separation. Android’s text size and motion settings affect layout and animations.")),
-        _HelpStep(_HelpText("Preview performance"),_HelpText("Settings › Editor & rendering › Performance offers Power saving, Balanced and Performance. Power saving uses lighter previews and less background work. Balanced adapts to latency; Performance favours larger previews when possible.")),
+        _HelpStep(_HelpText("Preview performance"),_HelpText("Settings › Editor & rendering › Rendering budget controls preview detail and background work. Power saving uses lighter previews; Balanced adapts to latency; Performance favours larger previews. Animations are separate: Off, Minimal, Adaptive or Full.")),
         _HelpStep(_HelpText("Keep the controls simple"),_HelpText("Default profile controls the initial recipe for new photos. Advanced adjustments and Pro Edit give more options but are not needed for most pictures. Search Settings for an unfamiliar label instead of opening every category.")),
         _HelpStep(_HelpText("Device conditions"),_HelpText("Battery saver, available memory and device temperature can limit preview speed. A smaller interactive draft does not mean the final transfer is reduced to that size. The final image is rendered for the target frame.")),
       ],_HelpText("If editing feels slow, try Balanced or Power saving before reducing image quality controls."),warning:false),

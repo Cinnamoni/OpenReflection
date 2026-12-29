@@ -196,7 +196,7 @@ class _HelpVisualState extends State<_HelpVisual> {
 
   void move(int target){
     if(!pages.hasClients)return;
-    if(!_motionEnabled(context)){
+    if(!_decorativeMotionEnabled(context)){
       pages.jumpToPage(target);
     }else{
       pages.animateToPage(target,duration:_motion(context,_Motion.emphasis),curve:_Motion.settle);

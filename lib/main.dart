@@ -12,6 +12,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'editor_change.dart';
 import 'editor_render_budget.dart';
+import 'animation_policy.dart';
 
 part 'studio.dart';
 part 'settings.dart';
@@ -105,7 +106,7 @@ void main(){
   locale:widgetLocale,
   supportedLocales:widgetLocales,
   localizationsDelegates:GlobalMaterialLocalizations.delegates,
-  builder:(_,child)=>Directionality(textDirection:currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr,child:child??const SizedBox.shrink()),
+  builder:(_,child)=>_MotionScope(child:Directionality(textDirection:currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr,child:child??const SizedBox.shrink())),
   home:const Studio(),
 ))))));
 }
@@ -236,12 +237,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     on MissingPluginException{/* Older hosts allow the Dart startup once. */}
     if(!mounted||!launching)return;
     launchClaimResolved=true;
-    if(allow==false||!_motionEnabled(context)){finishLaunch();return;}
+    if(allow==false){finishLaunch();return;}
     startLaunchIfReady();
   }
   void startLaunchIfReady(){
-    if(!mounted||!launching||launchStarted||!launchClaimResolved||!foreground)return;
-    if(!_motionEnabled(context)){finishLaunch();return;}
+    if(!mounted||!launching||launchStarted||!launchClaimResolved||!motionSettingsKnown||!foreground)return;
+    if(!_decorativeMotionEnabled(context)){finishLaunch();return;}
     launchStarted=true;
     flight.forward();
   }
@@ -356,11 +357,19 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   String autoPreference='Balanced',autoSpeed='Thorough',renderBudget='Balanced';
   bool constrained=false;
   bool get economy=>constrained||renderBudget=='Power saving';
+  bool get motionConserve=>_visualConserve(economy);
+  bool motionSettingsKnown=false;
+  void motionChanged(){if(mounted)setState((){});}
   Future<void> refreshBudget()async{
     try{
       final low=await bridge.invokeMethod<bool>('refreshBudget');
       if(mounted&&low!=null&&low!=constrained)setState(()=>constrained=low);
+      if(_animationPolicy.mode!=null){
+        final pressure=await bridge.invokeMethod<bool>('refreshMotionBudget');
+        if(mounted&&pressure!=null)_updateMotionPressure(pressure);
+      }
     }on PlatformException{/* Keep the last budget if the device is unavailable. */}
+    on MissingPluginException{/* Older hosts do not publish separate motion pressure. */}
   }
   Set<String> autoLocks={'Framing'};
   Future<void> smartAuto()async{
@@ -779,6 +788,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     });
     WidgetsBinding.instance.addObserver(this);
     SchedulerBinding.instance.addTimingsCallback(trackPreviewFrames);
+    _motionLevel.addListener(motionChanged);
     final life=WidgetsBinding.instance.lifecycleState;
     foreground=life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached;
     flight=AnimationController(vsync:this,duration:StartupMosaicTimeline.duration)
@@ -849,6 +859,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }
   }
   @override void didHaveMemoryPressure(){
+    _updateMotionPressure(true);
     // These are reproducible thumbnails/snapshots, not the active proof,
     // comparison reference, original source or persisted project state.
     miniatures.clear();optionCache.clear();savedSnapshot=null;
@@ -867,6 +878,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     ideaTimer?.cancel();autoProgressTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     SchedulerBinding.instance.removeTimingsCallback(trackPreviewFrames);
+    _motionLevel.removeListener(motionChanged);
     previewMotion.dispose();sliderMotion.dispose();settledEditRevision.dispose();
     projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();super.dispose();
   }
@@ -882,6 +894,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(languageLoad!=null)await languageLoad;
       if(!mounted)return;
       _readAppearance(prefs);
+      _readMotionSettings(prefs);motionSettingsKnown=true;startLaunchIfReady();
       final model=prefs?['hardware'];
       if(!_frames.containsKey(model)){
         setState((){
@@ -936,7 +949,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }
       await maybeTour();
     } catch(e){
-      if(mounted&&(!sharedImportChecked||hardware==null||hardware==''))setState((){startupFailed=true;});
+      if(mounted&&(!sharedImportChecked||hardware==null||hardware=='')){
+        motionSettingsKnown=true;finishLaunch();setState(()=>startupFailed=true);
+      }
       error(e);
     }
   }
@@ -983,7 +998,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(count==1){
           await newPhoto();
         }else{
-          if(await openPage<bool>(context,LayoutEditor(initialPhotos:photos,conserveMotion:economy))==true&&mounted)await newPhoto();
+          if(await openPage<bool>(context,LayoutEditor(initialPhotos:photos,conserveMotion:motionConserve))==true&&mounted)await newPhoto();
         }
         return;
       }
@@ -1078,8 +1093,17 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   int get interactiveWidth=>previewBudget.interactive(economy:economy,performance:renderBudget=='Performance');
   int get settledWidth=>previewBudget.settled(economy:economy,performance:renderBudget=='Performance');
   void trackPreviewFrames(List<ui.FrameTiming> frames){
-    if(!mounted||!editing||!foreground||(!dragging&&!busy))return;
-    for(final frame in frames)previewBudget.observeFrame(frame.buildDuration,frame.rasterDuration);
+    if(!mounted||!foreground)return;
+    if(_animationPolicy.mode=='Adaptive'&&!launching){
+      final hz=View.of(context).display.refreshRate;
+      for(final frame in frames){
+        _animationPolicy.observeFrame(frame.buildDuration,frame.rasterDuration,hz);
+      }
+      _publishMotionLevel();
+    }
+    if(editing&&(dragging||busy)){
+      for(final frame in frames)previewBudget.observeFrame(frame.buildDuration,frame.rasterDuration);
+    }
   }
   void acceptThumbnail(Map? result,int ticket){
     completedThumbnail=result?['thumb'] is Uint8List?result!['thumb'] as Uint8List:null;
@@ -1327,7 +1351,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final b=await snapshot();
       if(!valid())return;
       if(b==null||b.isEmpty){notice(context,tr('Preview unavailable'));return;}
-      final choice=await openPage<int>(context,_ProofPair(a,b,describe(settings),describe(current),conserveMotion:economy),waitForExit:true,conserveMotion:economy);
+      final choice=await openPage<int>(context,_ProofPair(a,b,describe(settings),describe(current),conserveMotion:motionConserve),waitForExit:true,conserveMotion:motionConserve);
       if(choice==null||!canPresent())return;
       // Auto may finish behind an open comparison. Its old proofs no longer
       // match the current edit: retain both recipes and explain how to retry.
@@ -1351,7 +1375,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final ticket=generation,id=project;
     setState(()=>comparingInk=true);
     try{
-      final chosen=await openPage<int>(context,ColourComparison(names:names,settings:{...values},conserveMotion:economy),waitForExit:true,conserveMotion:economy);
+      final chosen=await openPage<int>(context,ColourComparison(names:names,settings:{...values},conserveMotion:motionConserve),waitForExit:true,conserveMotion:motionConserve);
       if(!mounted||!editing||project!=id||chosen==null)return;
       // Both comparison proofs depict the opening recipe. Auto can finish
       // behind the route; ask for a fresh choice rather than silently losing
@@ -1367,7 +1391,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final id=project,ticket=generation;
     _MixerRevision? current()=>mounted&&editing&&ready&&project==id?
       (generation:generation,settings:{...values}):null;
-    final result=await openPage<Map<String,num>>(context,_Mixer({...values},ticket,current,lightweight:economy),conserveMotion:economy);
+    final result=await openPage<Map<String,num>>(context,_Mixer({...values},ticket,current,lightweight:motionConserve),conserveMotion:motionConserve);
     // Auto may finish behind Mixer. Apply only the user's mixer deltas to
     // the current edit, and never return them to a different photo.
     if(!mounted||!editing||project!=id||result==null)return;
@@ -1486,6 +1510,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(result is Map){
           finalTime=metrics(result,clock);
           if(result['constrained'] is bool)constrained=result['constrained'] as bool;
+          if(result['motionConstrained'] is bool)_updateMotionPressure(result['motionConstrained'] as bool);
         }
         setState((){
           displayResult(result);acceptThumbnail(result is Map?result:null,ticket);
@@ -1565,12 +1590,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         candidate(i).entries.every((e)=>base[e.key]==e.value));
       ModalRoute<dynamic>? looksRoute;
       final choice=await showModalBottomSheet<int>(context:context,
-        sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
+        sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,
         builder:(ctx){
           looksRoute=ModalRoute.of(ctx);
-          final options=_OptionBrowser('Looks',names,selected,candidate,conserveMotion:economy,onInspectedSelection:()=>inspected=true);
-          return economy?options:_depthEntrance(looksRoute?.animation,options,sheet:true);
+          final options=_OptionBrowser('Looks',names,selected,candidate,conserveMotion:motionConserve,onInspectedSelection:()=>inspected=true);
+          return motionConserve?options:_depthEntrance(looksRoute?.animation,options,sheet:true);
         });
       if(!samePhoto()||choice==null)return;
       if(choice<0){
@@ -1579,7 +1604,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         final edit={...values};
         await looksRoute?.completed;
         if(!foreground())return;
-        if(await saveLook(context,saved,edit,conserveMotion:economy)&&samePhoto()){
+        if(await saveLook(context,saved,edit,conserveMotion:motionConserve)&&samePhoto()){
           ScaffoldMessenger.of(context)..clearSnackBars()..showSnackBar(
             SnackBar(content:Text(tr('Look saved'))));
         }
@@ -1612,14 +1637,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       return {...base,key:id,if(key=='Dither')'PC-98':0};
     }
     final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,
-      shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true,conserveMotion:economy,
+      shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true,conserveMotion:motionConserve,
       onInspectedSelection:()=>inspected=true,
       derivativeBase:catalog['derivativeBase'] as String?);
     int? choice;
     if(!audition){
       ModalRoute<dynamic>? route;
-      choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
-        useSafeArea:true,showDragHandle:true,backgroundColor:surface,builder:(ctx){route=ModalRoute.of(ctx);return economy?browser:_depthEntrance(route?.animation,browser,sheet:true);});
+      choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
+        useSafeArea:true,showDragHandle:true,backgroundColor:surface,builder:(ctx){route=ModalRoute.of(ctx);return motionConserve?browser:_depthEntrance(route?.animation,browser,sheet:true);});
       if(choice==-2||choice==-3)await route?.completed;
     }
     if(!samePhoto())return;
@@ -1628,7 +1653,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(browser.quickProfile&&browser.availableIds.isEmpty)return;
       if(ticket!=generation){retryChoice();return;}
       audition=true;
-      choice=await openPage<int>(context,_Audition(browser),waitForExit:true,conserveMotion:economy);
+      choice=await openPage<int>(context,_Audition(browser),waitForExit:true,conserveMotion:motionConserve);
     }
     if(choice==null||choice<0||choice>=list.length||!samePhoto())return;
     final name=list[choice] as String;
@@ -1720,10 +1745,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // is present. Idle editing still exposes every pixel of the actual crop.
     final rounded=frameLight!=null;
     final radius=rounded?BorderRadius.circular(NeonFramePainter.cornerRadius):BorderRadius.zero;
-    return TweenAnimationBuilder<double>(key:ValueKey(project),duration:economy?Duration.zero:_motion(context,200),
+    return TweenAnimationBuilder<double>(key:ValueKey(project),duration:motionConserve?Duration.zero:_motion(context,200),
       tween:Tween(begin:.975,end:1),curve:_Motion.settle,
       builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
-      child:Center(child:HeroMode(enabled:editing&&!economy&&_motionEnabled(context),
+      child:Center(child:HeroMode(enabled:editing&&!motionConserve&&_decorativeMotionEnabled(context),
         child:Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>editorFrame?.image()??const SizedBox.shrink(),child:AspectRatio(aspectRatio:.75,child:Stack(
         fit:StackFit.expand,clipBehavior:Clip.none,children:[RepaintBoundary(child:DecoratedBox(
       decoration:BoxDecoration(borderRadius:radius,boxShadow:const [
@@ -1790,7 +1815,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }:null,
         child:ClipRRect(borderRadius:radius,clipBehavior:rounded?Clip.antiAlias:Clip.none,
           child:Stack(fit:StackFit.expand,children:[
-          viewport(gpu?fastView(box):AnimatedSwitcher(duration:dragging||economy?Duration.zero:_motion(context,historyMotion==0?100:120),
+          viewport(gpu?fastView(box):AnimatedSwitcher(duration:dragging||motionConserve?Duration.zero:_motion(context,historyMotion==0?100:120),
             transitionBuilder:(child,a)=>FadeTransition(opacity:a,child:SlideTransition(
               position:Tween(begin:Offset(historyMotion*.035,0),end:Offset.zero).animate(a),child:child)),
             layoutBuilder:(active,old)=>Stack(fit:StackFit.expand,children:[...old,if(active!=null)active]),
@@ -1917,7 +1942,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     clipBehavior:Clip.antiAlias,borderRadius:_panelRadius,
     child:Column(mainAxisSize:MainAxisSize.min,children:[
             SizedBox(height:controlHeight(context),child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),
-              child:Center(child:_EditorTrayReveal(tab:tab,animate:!economy&&!highContrast,
+              child:Center(child:_EditorTrayReveal(tab:tab,animate:!motionConserve&&!highContrast,
                 child:optionsBar())))),
             inlineHint(),
             Divider(height:1,color:_hairline),
@@ -1928,7 +1953,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     child:Builder(builder:(ctx){
       final page=studioBody(ctx);
       if(!launching)return page;
-      if(!_motionEnabled(ctx)){
+      if(!_decorativeMotionEnabled(ctx)){
         WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)finishLaunch();});
         return page;
       }

@@ -98,13 +98,47 @@ class _OperationFrameProbe {
   }
 }
 
+final _animationPolicy=AnimationPolicy();
+final _motionLevel=ValueNotifier<AnimationLevel>(AnimationLevel.full);
+
+class _MotionScope extends InheritedNotifier<ValueNotifier<AnimationLevel>> {
+  _MotionScope({required super.child}):super(notifier:_motionLevel);
+}
+
+AnimationLevel _effectiveMotion(BuildContext context) {
+  context.dependOnInheritedWidgetOfExactType<_MotionScope>();
+  return _motionLevel.value;
+}
+
+void _publishMotionLevel(){_motionLevel.value=_animationPolicy.level;}
+void _readMotionSettings(Map? settings){
+  _animationPolicy.configure(settings?['animationMode'],settings?['motionConstrained']==true);
+  _publishMotionLevel();
+}
+void _updateMotionPressure(bool constrained){
+  _animationPolicy.deviceConstrained=constrained;
+  _publishMotionLevel();
+}
+// A missing preference means an older bridge: keep its individual economy
+// guards instead of unexpectedly enabling effects for existing installations.
+bool _visualConserve(bool legacyEconomy)=>_animationPolicy.mode==null
+    ?legacyEconomy:_motionLevel.value!=AnimationLevel.full;
+
+bool _visualMotionConserve(BuildContext context,bool legacyEconomy)=>
+    _effectiveMotion(context)!=AnimationLevel.full ||
+      (_animationPolicy.mode==null&&legacyEconomy);
+
+bool _decorativeMotionEnabled(BuildContext context)=>
+    _motionEnabled(context)&&_effectiveMotion(context)==AnimationLevel.full;
+
 bool _motionEnabled(BuildContext context) =>
+    _effectiveMotion(context)!=AnimationLevel.off &&
     !MediaQuery.disableAnimationsOf(context) &&
     !MediaQuery.of(context).accessibleNavigation &&
     TickerMode.of(context);
 
 Duration _motion(BuildContext context, int ms) =>
-    _motionEnabled(context) ? Duration(milliseconds: ms) : Duration.zero;
+    _decorativeMotionEnabled(context) ? Duration(milliseconds: ms) : Duration.zero;
 
 AnimationStyle _sheetMotion(BuildContext context) => AnimationStyle(
       duration: _motion(context, _Motion.normal),
@@ -561,7 +595,7 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
   // Thermal/RAM/power budgets limit decorative effects, not the essential
   // progress clock. Only accessibility, lifecycle or TickerMode suppress it.
   bool get progressMotion => foreground && motionEnabled;
-  bool get animate => progressMotion && !widget.conserve;
+  bool get animate => progressMotion && !_visualConserve(widget.conserve);
 
   @override
   void initState() {
@@ -597,7 +631,7 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
 
   void sync({bool retime=false}) {
     frameProbe.sync(widget.active&&progressMotion,
-      View.of(context).display.refreshRate,lightweight:widget.conserve);
+      View.of(context).display.refreshRate,lightweight:_visualConserve(widget.conserve));
     final unknown = widget.active && widget.fraction == null;
     if(!widget.active||unknown||!animate||highContrast)outgoingSweep.reset();
     sweepClock.sync(animate && unknown);
@@ -630,7 +664,7 @@ class _AutoProgressMotionState extends State<AutoProgressMotion>
   @override
   Widget build(BuildContext context) => widget.builder(context,
       AutoProgressVisuals(reveal.animation,flow,animate,widget.fraction==null,
-          progressMotion,widget.conserve,outgoingSweep));
+          progressMotion,_visualConserve(widget.conserve),outgoingSweep));
 }
 
 
@@ -656,7 +690,7 @@ void _paintWings(Canvas canvas,Size size,Color color,double spread){
 Widget _depthEntrance(Animation<double>? clock,Widget content,{bool sheet=false}){
   if(clock==null)return content;
   return AnimatedBuilder(animation:clock,child:content,builder:(context,child){
-    final t=!_motionEnabled(context)||highContrast?0.0:1-_Motion.settle.transform(clock.value);
+    final t=!_decorativeMotionEnabled(context)||highContrast?0.0:1-_Motion.settle.transform(clock.value);
     final scale=1-t*(sheet ? .018 : .04);
     return Transform(alignment:sheet?Alignment.bottomCenter:Alignment.center,
       transform:Matrix4.identity()..setEntry(3,2,-.00065)

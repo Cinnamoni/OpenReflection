@@ -350,7 +350,7 @@ extension _Workbench on _StudioState {
     if(picking||busy||catalog.isEmpty)return;
     setState(()=>picking=true);
     try{
-      if(await openPage<bool>(context,LayoutEditor(conserveMotion:economy))==true&&mounted)await newPhoto();
+      if(await openPage<bool>(context,LayoutEditor(conserveMotion:motionConserve))==true&&mounted)await newPhoto();
     }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
   }
   Future<void> openSavedPhoto(bool stars,String name)async{
@@ -463,7 +463,7 @@ extension _Workbench on _StudioState {
         ])
       else Row(children:[Expanded(child:heading),if(libraryAction!=null)libraryAction]),
         _HomeLibraryTabs(selected:homeShelf,enabled:enabled&&!returningHome,
-          animate:!economy,onSelected:(index){
+          animate:!motionConserve,onSelected:(index){
             if(homeShelf!=index){HapticFeedback.selectionClick();setState(()=>homeShelf=index);}
           }),
         // Use the existing shelf separator for an in-flight Recent
@@ -472,7 +472,7 @@ extension _Workbench on _StudioState {
           const Align(alignment:Alignment.center,child:LinearProgressIndicator(minHeight:2)):null),
         if(homeShelf!=0)
           _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion-${homeSavedCaches[homeShelf-1].indexVersion}'),
-            stars:homeShelf==1,otherDevice:hardware=='other',tileWidth:tileWidth,enabled:enabled,animate:!economy,bookmark:homeBookmarks[homeShelf],
+            stars:homeShelf==1,otherDevice:hardware=='other',tileWidth:tileWidth,enabled:enabled,animate:!motionConserve,bookmark:homeBookmarks[homeShelf],
             cache:homeSavedCaches[homeShelf-1],revision:savedShelfVersion,
             onSelect:(name)=>libraryManager(select:homeShelf==1?'favorite/$name':'sent/$name'),
             onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))
@@ -496,7 +496,7 @@ extension _Workbench on _StudioState {
             storageId:'recent-${projects.first[0]}-${projects.first[1]}',
             ids:[for(final row in projects)row[0] as String],bookmark:homeBookmarks[0],
             tileWidth:tileWidth,height:tileWidth*4/3,
-            enabled:projectEnabled,animate:!economy,itemBuilder:(ctx,i){
+            enabled:projectEnabled,animate:!motionConserve,itemBuilder:(ctx,i){
               final row=projects[i] as List;
               final String name=_projectTitle(row,tags);
               final starred=tags[row[0]]?['star']==true;
@@ -660,7 +660,7 @@ extension _EditingTools on _StudioState {
       if(bytes==null||bytes.isEmpty){notice(context,tr('Preview unavailable'));return;}
       _SelectiveRevision? current()=>mounted&&editing&&ready&&id==project?
         (generation:generation,settings:{...values}):null;
-      final result=await openPage<_SelectiveRevision>(context,_Selective(baseline,bytes,ticket,current),conserveMotion:economy);
+      final result=await openPage<_SelectiveRevision>(context,_Selective(baseline,bytes,ticket,current),conserveMotion:motionConserve);
       if(result==null||!mounted||!editing||id!=project)return;
       if(!ready||generation!=result.generation){
         notice(context,tr('The photo changed. Choose an option again.'));return;
@@ -675,7 +675,7 @@ extension _EditingTools on _StudioState {
     // settings, never an older copy of the whole image edit.
     final selected=<String,num>{'light':values['light']??0,'distanceSim':values['distanceSim']??0};
     final choice=await showModalBottomSheet<_Edit>(context:context,showDragHandle:true,useSafeArea:true,
-      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),
+      sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       builder:(ctx)=>StatefulBuilder(builder:(_,update)=>SingleChildScrollView(
         padding:const EdgeInsets.fromLTRB(18,0,18,30),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(tr('Frame simulation'),style:Theme.of(ctx).textTheme.titleLarge),
@@ -727,11 +727,11 @@ extension _EditingTools on _StudioState {
     }
     ModalRoute<dynamic>? stagesRoute;
     final choice=await showModalBottomSheet<int>(context:context,isScrollControlled:true,useSafeArea:true,
-      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),
+      sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       showDragHandle:true,builder:(ctx){
         stagesRoute=ModalRoute.of(ctx);
         return _OptionBrowser(tr('History'),labels,current,(i)=>all[i],
-          conserveMotion:economy,marked:{for(int i=0;i<all.length;i++)if(bookmark(all[i])>=0)i});
+          conserveMotion:motionConserve,marked:{for(int i=0;i<all.length;i++)if(bookmark(all[i])>=0)i});
       });
     if(choice==null||choice<0||!isCurrent())return;
     // Do not mount a second moving sheet above the history grid.
@@ -740,7 +740,7 @@ extension _EditingTools on _StudioState {
     final marked=bookmark(all[choice]);
     ModalRoute<dynamic>? actionRoute;
     final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,
-      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),builder:(ctx){
+      sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),builder:(ctx){
       actionRoute=ModalRoute.of(ctx);
       return SafeArea(child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
         if(choice!=current)...[
@@ -802,8 +802,8 @@ extension _EditingTools on _StudioState {
         notice(context,tr('Preview unavailable'));
         return;
       }
-      final result=await openPage<int>(context,_ProofPair(a,b,labels[choice],labels[current],allowSwap:false,conserveMotion:economy),
-        conserveMotion:economy);
+      final result=await openPage<int>(context,_ProofPair(a,b,labels[choice],labels[current],allowSwap:false,conserveMotion:motionConserve),
+        conserveMotion:motionConserve);
       if(!canCompare()||result!=0)return;
     }
     void restore(){

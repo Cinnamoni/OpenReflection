@@ -70,7 +70,7 @@ extension _Navigation on _StudioState {
 
   void selectSection(String name){
     if(autoLocked)return;
-    if(section!=name&&_motionEnabled(context))HapticFeedback.selectionClick();
+    if(section!=name&&_decorativeMotionEnabled(context))HapticFeedback.selectionClick();
     setState((){
       if(name=='Frame')resetInspection();
       if(name=='Adjust'){adjust='Brightness';sliderSection='Adjust';}
@@ -89,7 +89,7 @@ extension _Navigation on _StudioState {
     final sourceProject=project;
     ModalRoute<dynamic>? menuRoute;
     final selection=await showModalBottomSheet<String>(context:context,showDragHandle:true,
-      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),
+      sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       useSafeArea:true,backgroundColor:surface,builder:(ctx){
         menuRoute=ModalRoute.of(ctx);
         return SafeArea(child:ListView(
@@ -176,7 +176,7 @@ extension _Navigation on _StudioState {
       case 'Simulation':await simulation();return;
       case 'Auto preferences':await configureAuto();return;
       case 'Shadow inspection':
-        await openPage<void>(context,ShadowInspector(settings:{...values},lightweight:economy),conserveMotion:economy,sideTransition:true);return;
+        await openPage<void>(context,ShadowInspector(settings:{...values},lightweight:motionConserve),conserveMotion:motionConserve,sideTransition:true);return;
       case 'Report':await report();return;
       case 'Saved looks':await looks();return;
       case 'Try options live':
@@ -219,8 +219,8 @@ extension _Navigation on _StudioState {
       height:railHeight(context),
       child:_SectionRailViewport(selected:section,start:start,width:activeWidth,
         trackWidth:_sections.fold(0.0,(sum,key)=>sum+width(key)),viewport:box.maxWidth,
-        animate:!economy,child:Stack(children:[
-        AnimatedPositionedDirectional(duration:economy?Duration.zero:_motion(ctx,_Motion.fast),curve:_Motion.settle,
+        animate:!motionConserve,child:Stack(children:[
+        AnimatedPositionedDirectional(duration:motionConserve?Duration.zero:_motion(ctx,_Motion.fast),curve:_Motion.settle,
           start:start+2,top:6,bottom:6,width:activeWidth-4,
           child:DecoratedBox(decoration:BoxDecoration(color:_lilacWash,
             border:highContrast?Border.all(color:_primaryText):null,borderRadius:_panelRadius))),
@@ -235,7 +235,7 @@ extension _Navigation on _StudioState {
             onLongPress:()=>helpFor(key),onPressed:()=>selectSection(key),
             child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
               SizedBox(width:42,child:Stack(alignment:Alignment.center,children:[
-                AnimatedScale(scale:key==section?1.08:1,duration:economy?Duration.zero:_motion(ctx,_Motion.fast),
+                AnimatedScale(scale:key==section?1.08:1,duration:motionConserve?Duration.zero:_motion(ctx,_Motion.fast),
                   curve:Curves.easeOutBack,child:Icon(categories[key],size:23)),
                 if(modified(key))Positioned(right:0,top:0,child:_ChangeDot(active:key==section)),
               ])),

@@ -145,7 +145,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   }
   void resetZoom(){
     stopReset();
-    final duration=studio.economy?Duration.zero:_motion(context,_Motion.normal);
+    final duration=studio.motionConserve?Duration.zero:_motion(context,_Motion.normal);
     final start=Matrix4.copy(transform.value),ticket=resetTicket;
     // Replace only the gesture surface, not the decoded artwork. This
     // removes old InteractiveViewer inertia before we drive the transform.
@@ -156,7 +156,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     if(duration==Duration.zero||start.isIdentity())return;
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted||ticket!=resetTicket)return;
-      if(studio.economy||!_motionEnabled(context)){
+      if(studio.motionConserve||!_motionEnabled(context)){
         setState(()=>transform.value=Matrix4.identity());
         return;
       }
@@ -185,7 +185,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   @override void initState(){super.initState();load(widget.initial);}
   @override void didChangeDependencies(){
     super.didChangeDependencies();
-    if(resetMotion.isAnimating&&(studio.economy||!_motionEnabled(context))){
+    if(resetMotion.isAnimating&&(studio.motionConserve||!_motionEnabled(context))){
       stopReset();transform.value=Matrix4.identity();
     }
   }
@@ -268,7 +268,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       if(position.isScrollingNotifier.value)roll.jumpTo(target);
       return;
     }
-    final duration=animate&&!studio.economy?_motion(context,_Motion.normal):Duration.zero;
+    final duration=animate&&!studio.motionConserve?_motion(context,_Motion.normal):Duration.zero;
     if(duration==Duration.zero)roll.jumpTo(target);
     else unawaited(roll.animateTo(target,duration:duration,curve:_Motion.settle));
   }
@@ -414,7 +414,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     final style=category(i);
     return _autoResultCard(context,materialKey:ValueKey('auto-result-card-$i'),
       selected:selected,title:_recipeTitle(style),score:batch.score(i),titleHeight:titleHeight,
-      duration:studio.economy?Duration.zero:_motion(context,_Motion.fast),
+      duration:studio.motionConserve?Duration.zero:_motion(context,_Motion.fast),
       artwork:imageFor(tiles[i],small:true),onPick:()=>pick(i),footer:[
         if(style!=label)TextButton(
           // The card shortcut is another Apply control. Do not let the
@@ -432,8 +432,8 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     int? selected;
     try{
       // Keep dense nested controls separated by a clear navigation edge.
-      selected=await openPage<int>(context,_AutoWorkspace(batch,studio.catalog,studio.proEdit,conserveMotion:studio.economy),
-        waitForExit:true,conserveMotion:studio.economy,sideTransition:true);
+      selected=await openPage<int>(context,_AutoWorkspace(batch,studio.catalog,studio.proEdit,conserveMotion:studio.motionConserve),
+        waitForExit:true,conserveMotion:studio.motionConserve,sideTransition:true);
     }finally{
       if(mounted)setState(()=>comparing=false);
     }

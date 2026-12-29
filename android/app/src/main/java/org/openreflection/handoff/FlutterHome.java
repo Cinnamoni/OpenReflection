@@ -726,6 +726,11 @@ public class FlutterHome extends TransferHost {
         case "releaseScan":scanPixels=null;sampled=null;sampledPage=-1;return true;
         case "sheet":return sheet(m);
         case "refreshBudget":return refreshBudget();
+        case "refreshMotionBudget":refreshBudget();return motionConstrained;
+        case "setAnimationMode":{
+            if(!Arrays.asList("Off","Minimal","Adaptive","Full").contains(m.arguments))throw new IllegalArgumentException();
+            return prefs().edit().putString("animationMode",(String)m.arguments).commit();
+        }
         case "setRenderBudget":{
             if(!Arrays.asList("Power saving","Balanced","Performance").contains(m.arguments))throw new IllegalArgumentException();
             prefs().edit().putString("renderBudget",(String)m.arguments).apply();
@@ -859,6 +864,8 @@ public class FlutterHome extends TransferHost {
             opts.put("projectLimit",prefs().getInt("projectLimit",0));
             opts.put("constrained",refreshBudget());
             opts.put("renderBudget",prefs().getString("renderBudget","Balanced"));
+            opts.put("animationMode",prefs().getString("animationMode","Adaptive"));
+            opts.put("motionConstrained",motionConstrained);
             opts.put("reviewAuto",prefs().getBoolean("reviewAuto",false));
             opts.put("learnAuto",prefs().getBoolean("learnAuto",false));
             List<Double> biases=new ArrayList<>();
@@ -1808,6 +1815,7 @@ public class FlutterHome extends TransferHost {
         }
         if(full&&android.os.SystemClock.elapsedRealtime()>=nextBudgetCheck)refreshBudget();
         output.put("constrained",constrained);
+        output.put("motionConstrained",motionConstrained);
         output.put("width",width);
         output.put("resize",reused||cached&&!m.method.equals("scorePreview")?"cached":((scaled-start)/1000000)+" ms");
         output.put("prepared",cache.hit);
@@ -1896,13 +1904,13 @@ public class FlutterHome extends TransferHost {
         catch(RuntimeException unavailable){/* Engine may already be detached. */}
     }
     private synchronized void discardDerivedTables(){tables=null;}
-    private volatile boolean constrained,memoryPressure;
+    private volatile boolean constrained,memoryPressure,motionConstrained;
     private long nextBudgetCheck;
     private boolean refreshBudget(){
         android.os.PowerManager power=getSystemService(android.os.PowerManager.class);
-        boolean low=memoryPressure||getSystemService(android.app.ActivityManager.class).isLowRamDevice()
-            ||power.isPowerSaveMode()||power.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_MODERATE
-            ||"Power saving".equals(prefs().getString("renderBudget","Balanced"));
+        motionConstrained=memoryPressure||getSystemService(android.app.ActivityManager.class).isLowRamDevice()
+            ||power.isPowerSaveMode()||power.getCurrentThermalStatus()>=android.os.PowerManager.THERMAL_STATUS_MODERATE;
+        boolean low=motionConstrained||"Power saving".equals(prefs().getString("renderBudget","Balanced"));
         if(low!=constrained){
             constrained=low;RenderWorkers.budget(low);
             for(PreviewCache cache:previewCaches()){
@@ -1925,7 +1933,7 @@ public class FlutterHome extends TransferHost {
         trimPreviews(true);
     }
     private void trimPreviews(boolean severe){
-        scores.clear();memoryPressure=true;constrained=true;RenderWorkers.budget(true);
+        scores.clear();memoryPressure=true;motionConstrained=true;constrained=true;RenderWorkers.budget(true);
         // Packed-raster caches are synchronized and can be trimmed immediately.
         for(PreviewCache cache:previewCaches())cache.memo.trim(severe);
         // Crop/working arrays must instead be released by their owning lane.

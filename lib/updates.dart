@@ -157,7 +157,7 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
 class _UpdateStatusSize extends StatelessWidget{
   final Widget child;
   const _UpdateStatusSize({super.key,required this.child});
-  @override Widget build(BuildContext context)=>!_motionEnabled(context)?child:
+  @override Widget build(BuildContext context)=>!_decorativeMotionEnabled(context)?child:
     AnimatedSize(duration:const Duration(milliseconds:_Motion.fast),
       curve:_Motion.settle,alignment:Alignment.topCenter,child:child);
 }

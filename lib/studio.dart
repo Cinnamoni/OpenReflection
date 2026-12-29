@@ -786,7 +786,7 @@ Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit,
     Widget dialog(BuildContext ctx)=>_lookNameDialog(ctx,title:title,
       onChanged:(v)=>name=v.trim(),onCancel:()=>Navigator.pop(ctx),onSave:()=>Navigator.pop(ctx,true));
     final navigator=Navigator.of(context,rootNavigator:true);
-    final ok=await (conserveMotion||!_motionEnabled(context)?
+    final ok=await (conserveMotion||!_decorativeMotionEnabled(context)?
       navigator.push<bool>(_InstantDialogRoute<bool>(context:context,builder:dialog,
         themes:InheritedTheme.capture(from:context,to:navigator.context),
         barrierColor:Theme.of(context).dialogTheme.barrierColor??Colors.black54)):

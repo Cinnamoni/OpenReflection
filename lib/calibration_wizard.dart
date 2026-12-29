@@ -107,7 +107,7 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
       3:'Transfer sheet 2',4:'Capture sheet 2',6:'Save calibration'};
     final position=stages.indexOf(step).clamp(0,stages.length-1);
     final theme=Theme.of(context).textTheme;
-    final animate=_motionEnabled(context)&&!widget.lightweight;
+    final animate=_decorativeMotionEnabled(context)&&!widget.lightweight;
 
     return PopScope(canPop:!busy,child:Scaffold(
       appBar:AppBar(title:Text(tr('Camera calibration')),actions:[

@@ -197,7 +197,8 @@ The Dither picker contains an Experimental collection: Riemersma, Heckbert, Burk
 
 ### Performance
 
-- **Settings → Editor & rendering → Performance** controls draft size and background work. Power saving limits workers, cache size and speculative suggestions. Balanced adapts to rendering latency. Performance favours larger settled previews. Battery saver, low RAM and thermal pressure can limit all three modes. Final output remains 1200 × 1600.
+- **Settings → Editor & rendering → Rendering budget** controls draft size and background work. Power saving limits workers, cache size and speculative suggestions. Balanced adapts to rendering latency. Performance favours larger settled previews. Battery saver, low RAM and thermal pressure can limit all three modes. Final output remains 1200 × 1600.
+- **Animations** is a separate setting: Off disables custom motion; Minimal retains lightweight progress; Adaptive reduces effects under sustained frame-timing or device pressure and restores them when healthy; Full enables visual effects even with Power saving selected. System reduced-motion and accessibility settings take precedence.
 - **Tools → Auto preferences → Search depth** selects Fast (up to 40 initial drafts, 12 shortlisted, 6 detailed and 3 native), Balanced (up to 72, 18, 10 and 6, reduced under load), or Thorough (original search, default). Smaller searches may choose different edits. Scoring retains native artifact checks.
 - Full screen and the inspection lens reuse the editor texture when available. Pinned images, transfer snapshots and portable files still use independent bytes.
 

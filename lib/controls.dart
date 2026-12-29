@@ -174,7 +174,7 @@ extension _Precision on _StudioState {
           ]);
     }
     final navigator=Navigator.of(context,rootNavigator:true);
-    final answer=await (economy||!_motionEnabled(context)?
+    final answer=await (motionConserve||!_decorativeMotionEnabled(context)?
       navigator.push<int>(_InstantDialogRoute<int>(context:context,builder:dialog,
         themes:InheritedTheme.capture(from:context,to:navigator.context),
         barrierColor:Theme.of(context).dialogTheme.barrierColor??Colors.black54)):
@@ -201,7 +201,7 @@ extension _Precision on _StudioState {
       // AbsorbPointer around a saving editor. Keep the settled save stable.
       if(!editing||autoLocked||returningHome||finishingEditor||openingTransfer||picking||values[key]==next)return;
       final was=values[key]!.round();
-      if(drag&&_motionEnabled(context)&&
+      if(drag&&_decorativeMotionEnabled(context)&&
           (next==range.last||(was-range.last)*(next-range.last)<0||
             (next-range.first)~/20!=(was-range.first)~/20))HapticFeedback.selectionClick();
       if(!drag){change({key:next});return;}
@@ -227,7 +227,7 @@ extension _Precision on _StudioState {
             shape:const StadiumBorder(),side:BorderSide(color:_hairline),
             padding:const EdgeInsets.symmetric(horizontal:14)),
             child:_EditorValueLabel(shown,[format(range.first),format(range[1])],
-              duration:dragging||economy?Duration.zero:_motion(context,_Motion.instant),
+              duration:dragging||motionConserve?Duration.zero:_motion(context,_Motion.instant),
               style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700))))),
       ])),
       SizedBox(height:48,child:Row(children:[
@@ -274,7 +274,7 @@ extension _SendSummary on _StudioState {
     ModalRoute<dynamic>? route;
     final key=await showModalBottomSheet<String>(
     context: presentingContext, showDragHandle: true, useSafeArea: true,
-    sheetAnimationStyle: economy?AnimationStyle.noAnimation:_sheetMotion(presentingContext),
+    sheetAnimationStyle: motionConserve?AnimationStyle.noAnimation:_sheetMotion(presentingContext),
     builder: (ctx) {
       route=ModalRoute.of(ctx);
       return SafeArea(child: SingleChildScrollView(
@@ -326,7 +326,7 @@ extension _SendSummary on _StudioState {
     final recipe=Map<String,num>.of(values);
     final id=project,ticket=generation;
     final page=Review(image,'Review photo',extra:false,autoStart:autoStart&&hardware!='other',
-      hardware:hardware,conserveMotion:economy,
+      hardware:hardware,conserveMotion:motionConserve,
       completionSummary:describe(recipe),allowRating:learnAuto,
       onFavorite:()async{
         if(await bridge.invokeMethod<bool>('favoriteTransfer',id)!=true)
@@ -359,7 +359,7 @@ extension _SendSummary on _StudioState {
       await Navigator.of(context).push<bool>(route);
       if(target!=null)await route.completed;
     }else{
-      await openPage<bool>(context,page,conserveMotion:economy,sideTransition:true,waitForExit:true);
+      await openPage<bool>(context,page,conserveMotion:motionConserve,sideTransition:true,waitForExit:true);
     }
     if(mounted&&foreground&&target!=null&&id==project&&ticket==generation&&
         !returningHome&&!picking&&ModalRoute.isCurrentOf(context)==true)editSetting(target!);

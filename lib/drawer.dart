@@ -118,7 +118,7 @@ extension _EditorDrawer on _StudioState {
     ]));
 
   Widget editorCanvas()=>AutoProgressMotion(active:analysing,run:autoRun,
-    fraction:autoWidth==0||progress==0?null:math.min(.99,progress),conserve:economy,
+    fraction:autoWidth==0||progress==0?null:math.min(.99,progress),conserve:motionConserve,
     expectedInterval:autoExpectedInterval,stage:autoWidth,
     builder:(ctx,motion)=>LayoutBuilder(builder:(ctx,box){
     final available=box.maxHeight;
@@ -160,14 +160,14 @@ extension _EditorDrawer on _StudioState {
             style:NeonFrameStyle.analysis,
             complete:autoVisualFinishing&&!busy,
             animate:foreground&&_operationArtworkEnabled(ctx)&&TickerMode.of(ctx),
-            lightweight:economy,onFinish:(){
+            lightweight:motionConserve,onFinish:(){
               if(mounted&&autoVisualFinishing)setState(()=>autoVisualFinishing=false);
             }):null)))))),
         if(failed)TextButton(onPressed:retryEditorPreview,child:Text(tr('Retry preview'))),
         SizedBox(height:6,child:analysing?Center(key:ValueKey('auto-progress-$autoRun'),
           child:motion.bar(key:const ValueKey('auto-progress'),label:tr('Auto progress'),
             value:autoWidth==0?tr('Analysing colours'):'$autoProgressPercent%')):
-          busy||picking?LinearProgressIndicator(value:_motionEnabled(ctx)&&!economy?null:0.0,semanticsLabel:tr('Rendering preview')):null),
+          busy||picking?LinearProgressIndicator(value:_motionEnabled(ctx)&&!motionConserve?null:0.0,semanticsLabel:tr('Rendering preview')):null),
       ])),
       Align(alignment:Alignment.bottomCenter,child:AnimatedContainer(
         key:const ValueKey('editor-controls-panel'),

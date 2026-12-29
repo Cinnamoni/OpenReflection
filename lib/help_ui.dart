@@ -810,7 +810,7 @@ class _HelpUiExample extends StatelessWidget {
         return settings(ctx,'Appearance','Display',[tile('Theme',Icons.palette_outlined,detail:appearance.value),
           toggle('High contrast',Icons.contrast,detail:'Increase contrast for text and controls.')]);
       case ('settings',2):
-        return settings(ctx,'Editor & rendering','Performance',
+        return settings(ctx,'Editor & rendering','Rendering budget',
           [for(final style in renderBudgets)radio(style,'Balanced')]);
       case ('frameprefs',0):
         return settings(ctx,'Frame & transfer','Frame',[tile('Frame hardware',Icons.devices_outlined,

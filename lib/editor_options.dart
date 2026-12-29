@@ -68,7 +68,7 @@ extension _EditorOptions on _StudioState{
     final selection=await showModalBottomSheet<String>(context:context,
       isScrollControlled:true,useSafeArea:true,showDragHandle:true,
       barrierColor:Colors.transparent,backgroundColor:surface,
-      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),
+      sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       builder:(ctx){panelRoute=ModalRoute.of(ctx);return _EditorOptionsPanel(owner:this,initial:group);});
     if(!mounted)return;
     if(dragging)render(); // Also settle an interrupted drag on back/dismiss.
@@ -348,7 +348,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
       ],
     ];
     final tabs=KeyedSubtree(key:tabSurface,child:_optionGroupTabs(
-      selected:group,animate:!editor.economy,onSelected:selectGroup));
+      selected:group,animate:!editor.motionConserve,onSelected:selectGroup));
     final footer=Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Row(children:[
       Expanded(child:OutlinedButton(onPressed:reset.entries.any((e)=>editor.values[e.key]!=e.value)?()=>change(reset):null,
         child:Text(tr('Reset adjustments'),textAlign:TextAlign.center))),

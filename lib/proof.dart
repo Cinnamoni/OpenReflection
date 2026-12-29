@@ -73,7 +73,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
   void stopReset(){if(settling.isAnimating)settling.stop();}
   void resetInspection(){
     stopReset();
-    final duration=widget.conserveMotion?Duration.zero:_motion(context,_Motion.normal);
+    final duration=_visualMotionConserve(context,widget.conserveMotion)?Duration.zero:_motion(context,_Motion.normal);
     if(duration==Duration.zero||(zoom==1&&pan==Offset.zero&&split==.5)){
       setState((){pan=Offset.zero;zoom=1;split=.5;});
       return;
@@ -84,7 +84,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
   }
   @override void didChangeDependencies(){
     super.didChangeDependencies();
-    if(settling.isAnimating&&!_motionEnabled(context)){
+    if(settling.isAnimating&&!_decorativeMotionEnabled(context)){
       settling.stop();zoom=1;pan=Offset.zero;split=.5;
     }
   }
@@ -189,7 +189,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
               semanticLabel:tr('Preview unavailable')):
             const CircularProgressIndicator()));
         if(presentation!=0){
-          final motion=!widget.conserveMotion&&!highContrast&&_motionEnabled(context);
+          final motion=!_visualMotionConserve(context,widget.conserveMotion)&&!highContrast&&_decorativeMotionEnabled(context);
           void turn()=>setState(()=>back=!back);
           Widget printFace(bool second)=>Stack(fit:StackFit.expand,children:[
             ClipRect(child:view(second?widget.b!:widget.a!,size)),
@@ -347,7 +347,7 @@ class _MixerState extends State<_Mixer>{
       if(position.isScrollingNotifier.value)scroll.jumpTo(target);
       return;
     }
-    final duration=widget.lightweight?Duration.zero:_motion(context,_Motion.normal);
+    final duration=_visualMotionConserve(context,widget.lightweight)?Duration.zero:_motion(context,_Motion.normal);
     if(duration==Duration.zero)scroll.jumpTo(target);
     else unawaited(scroll.animateTo(target,duration:duration,curve:_Motion.settle));
   }
