@@ -245,6 +245,15 @@ extension _Precision on _StudioState {
               overlayShape:const RoundSliderOverlayShape(overlayRadius:24),
               thumbColor:_accentInk,overlayColor:_accentInk.withAlpha(36)),child:
             Listener(onPointerDown:(_)=>sliderPointer=true,
+              onPointerSignal:_desktop?(event){
+                if(event is! PointerScrollEvent||event.scrollDelta.dy==0||!desktopCommandsAvailable)return;
+                GestureBinding.instance.pointerSignalResolver.register(event,(_){
+                  final fine=HardwareKeyboard.instance.logicalKeysPressed.contains(LogicalKeyboardKey.shiftLeft)||
+                    HardwareKeyboard.instance.logicalKeysPressed.contains(LogicalKeyboardKey.shiftRight);
+                  final delta=event.scrollDelta.dy<0?1:-1;
+                  set((values[key]!.round()+delta*(fine?1:5)).clamp(range.first,range[1]).toInt());
+                });
+              }:null,
               onPointerUp:(_)=>sliderPointer=false,onPointerCancel:(_)=>sliderPointer=false,
               child:Slider(key:finish?const ValueKey('liveStrength'):ValueKey('value-$key'),
               min:range.first.toDouble(),max:range[1].toDouble(),value:value.toDouble(),

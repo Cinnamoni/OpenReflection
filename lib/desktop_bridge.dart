@@ -25,6 +25,11 @@ class WindowsFileActions {
   final DesktopRequest request;
   static const picker=MethodChannel('org.openreflection/file_dialog');
   static const images=['png','jpg','jpeg','bmp','gif'];
+  static String? lastExportPath;
+  static Future<bool> revealLastExport()async{
+    final path=lastExportPath;
+    return path!=null&&await picker.invokeMethod<bool>('revealExport',path)==true;
+  }
 
   Future<List<String>?> _choose(List<String> extensions,String description,
       {bool multiple=false,String? saveName})async{
@@ -59,7 +64,9 @@ class WindowsFileActions {
         if(inputs.length>12)throw ArgumentError('Choose up to 12 photos');
         final output=await _choose(['zip'],'ZIP file',saveName:'OpenReflection.zip');
         if(output==null)return null;
-        return request(method,args,paths:[...inputs,...output]);
+        final result=await request(method,args,paths:[...inputs,...output]);
+        if(result is num&&result>0)lastExportPath=output.single;
+        return result;
       case 'export':
       case 'sharePhoto':
         selection=_choose(['png'],'PNG file',saveName:'OpenReflection.png');
@@ -93,7 +100,9 @@ class WindowsFileActions {
     if(selection==null)return request(method,args);
     final paths=await selection;
     if(paths==null)return cancelled;
-    return request(method,args,paths:paths);
+    final result=await request(method,args,paths:paths);
+    if(result==true&&['export','sharePhoto','libraryExport'].contains(method))lastExportPath=paths.single;
+    return result;
   }
 }
 

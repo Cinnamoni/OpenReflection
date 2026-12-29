@@ -106,3 +106,13 @@ colourization colour and adjusts its contrast for button text. Desktop visual
 preferences are saved separately in `desktop-visual.json`; they are not
 included in Android workspace archives. The Fluent style uses Segoe UI
 Variable where installed. Native Mica/Acrylic is not enabled.
+
+The desktop command menu and Ctrl+K command search invoke the same editor
+commands as Android buttons. Ctrl+O opens a photo, Ctrl+L opens Library,
+Ctrl+Z/Y undo/redo, Ctrl+Enter finishes the edit, Ctrl+S exports on the
+Ready screen, F11 toggles wide-editor focus mode, and Ctrl+0 resets proof
+inspection. Wheel zoom, Space-drag and middle-button drag operate on the
+inspection viewport, not the underlying crop. The Frame category retains
+its shared crop editing. Wheel adjustment steps by five; hold Shift for
+single-step adjustments. Library Ctrl-click toggles selection and Shift-click
+selects the visible range; right-click opens record actions.
