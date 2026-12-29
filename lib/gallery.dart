@@ -394,7 +394,7 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
   }
   void toggleControls()=>setState(()=>controls=!controls);
   @override void dispose(){resetMotion.dispose();transform.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.black,
+  @override Widget build(BuildContext context)=>_desktopActions(Scaffold(backgroundColor:Colors.black,
     body:Stack(fit:StackFit.expand,children:[
       Semantics(container:true,button:true,label:tr(controls?'Hide controls':'Show controls'),
         onTap:toggleControls,child:FocusableActionDetector(
@@ -431,7 +431,11 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
                 IconButton.filled(tooltip:tr('Reset zoom'),style:_galleryChromeStyle(),onPressed:resetZoom,
                   icon:const _StudioIcon(Icons.fit_screen_outlined)),
               ])))))))),
-    ]));
+    ])),{
+      (controls?'Hide controls':'Show controls'):toggleControls,
+      'Reset zoom':resetZoom,
+      'Close':()=>Navigator.pop(context),
+    });
 }
 
 
@@ -714,12 +718,15 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
             child:Semantics(label:tr('Saved photo')+' ${i+1}',button:true,
               enabled:widget.enabled,explicitChildNodes:true,
               onTap:widget.enabled?()=>widget.onPhoto(name):null,
-              child:InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
+              child:_desktopActions(InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
                 onLongPress:widget.enabled?()=>widget.onSelect(name):null,
                 excludeFromSemantics:true,
                 child:_SavedPhotoPreview(thumbnail:widget.cache.thumbnail(name),decodeWidth:decodeWidth,initialBytes:widget.cache.ready[name],
                   retryKey:ValueKey('home-retry-thumbnail-$name'),
-                  retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null)))));
+                  retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null)),{
+                    if(widget.enabled)'Open':()=>widget.onPhoto(name),
+                    if(widget.enabled)'Select':()=>widget.onSelect(name),
+                  }))));
         });
     if(widget.stars)return shelf;
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

@@ -322,7 +322,7 @@ EncodableValue Path(IShellItem* item) {
   return EncodableValue(Utf8(path.get()));
 }
 
-EncodableValue ChooseFolder(HWND owner) {
+EncodableValue ChooseFolder(HWND owner, bool importing) {
   ComPtr<IFileOpenDialog> dialog;
   Check(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
                          IID_PPV_ARGS(dialog.GetAddressOf())));
@@ -332,7 +332,11 @@ EncodableValue ChooseFolder(HWND owner) {
                            FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR | FOS_DONTADDTORECENT));
   constexpr GUID folderHistory = {0x59f15ca5, 0x054e, 0x4ff8,
       {0xaf, 0xfb, 0x64, 0x33, 0x7d, 0x8b, 0x38, 0xd4}};
-  Check(dialog->SetClientGuid(folderHistory));
+  // Source and destination folder pickers must never displace one another.
+  // Preserve the previous output GUID and the distinct Open/Save file GUIDs.
+  constexpr GUID sourceHistory = {0x24bb7be2, 0xf488, 0x4bd9,
+      {0x9e, 0x35, 0x89, 0x49, 0xa0, 0xe1, 0xf2, 0x7a}};
+  Check(dialog->SetClientGuid(importing ? sourceHistory : folderHistory));
   Check(dialog->SetTitle(L"Choose folder"));
   const HRESULT result = dialog->Show(owner);
   if (result == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return EncodableValue();
@@ -581,7 +585,8 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
         try {
           EncodableValue paths;
           if (call.method_name() == "chooseFolder") {
-            paths = ChooseFolder(owner);
+            const auto* purpose = call.arguments() ? std::get_if<std::string>(call.arguments()) : nullptr;
+            paths = ChooseFolder(owner, purpose && *purpose == "import");
           } else {
             const auto* args = std::get_if<EncodableMap>(call.arguments());
             if (!args) throw std::runtime_error("Missing file dialog arguments");

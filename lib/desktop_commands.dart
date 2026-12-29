@@ -1,6 +1,35 @@
 // SPDX-License-Identifier: GPL-3.0-only
 part of 'main.dart';
 
+bool _desktopMenuKey(KeyEvent event){
+  if(event is! KeyDownEvent)return false;
+  final keyboard=HardwareKeyboard.instance;
+  return !keyboard.isAltPressed&&!keyboard.isControlPressed&&!keyboard.isMetaPressed&&
+    (event.logicalKey==LogicalKeyboardKey.contextMenu||
+      event.logicalKey==LogicalKeyboardKey.f10&&keyboard.isShiftPressed);
+}
+
+// Child controls keep their own primary gestures, focus and text editing.
+Widget _desktopActions(Widget child,Map<String,VoidCallback> actions,{VoidCallback? secondary}){
+  if(!_desktop||actions.isEmpty)return child;
+  return Builder(builder:(ctx){
+    Future<void> open(Offset point)async{
+      final choice=await showMenu<String>(context:ctx,
+        position:RelativeRect.fromSize(point&Size.zero,MediaQuery.sizeOf(ctx)),
+        items:[for(final title in actions.keys)PopupMenuItem(value:title,child:Text(tr(title)))]);
+      if(choice!=null&&ctx.mounted)actions[choice]?.call();
+    }
+    return Focus(skipTraversal:true,canRequestFocus:false,onKeyEvent:(_,event){
+      if(!_desktopMenuKey(event))return KeyEventResult.ignored;
+      final focus=FocusManager.instance.primaryFocus?.context;
+      if(focus?.findAncestorWidgetOfExactType<EditableText>()!=null)return KeyEventResult.ignored;
+      unawaited(open(FocusManager.instance.primaryFocus!.rect.center));
+      return KeyEventResult.handled;
+    },child:GestureDetector(behavior:HitTestBehavior.translucent,
+      onSecondaryTapUp:(event){if(secondary!=null){secondary();}else{open(event.globalPosition);}},child:child));
+  });
+}
+
 /// Commands refer to shared editor callbacks and never own a second edit.
 class DesktopCommand {
   final String id,menu,label;
@@ -570,6 +599,13 @@ extension _DesktopCommands on _StudioState{
     finally{if(mounted)setState(()=>picking=false);}
     if(!mounted||paths==null)return;
     if(paths.isEmpty){notice(context,tr('No photos found'));return;}
+    if(paths.length>12){
+      try{
+        final sources=WindowsFileActions.checkedPhotoPaths(paths,max:256);
+        await desktopBatchWorkspace(sources:sources);
+      }catch(e){if(mounted)notice(context,e);}
+      return;
+    }
     await desktopFilesDropped(paths);
   }
 
@@ -712,6 +748,10 @@ extension _DesktopCommands on _StudioState{
       // modal route, the Auto lock or a pending save/transfer.
       if(event is! KeyDownEvent||desktopTextInputFocused()||!desktopCommandsAvailable)
         return KeyEventResult.ignored;
+      if(_desktopMenuKey(event)){
+        unawaited(desktopPreviewMenu(FocusManager.instance.primaryFocus!.rect.center,workspace:true));
+        return KeyEventResult.handled;
+      }
       if(event.logicalKey==LogicalKeyboardKey.escape&&desktopFullscreen&&!desktopFullscreenChanging){
         unawaited(desktopSetFullscreen(false));return KeyEventResult.handled;
       }
@@ -721,7 +761,9 @@ extension _DesktopCommands on _StudioState{
         }
       }
       return KeyEventResult.ignored;
-    },child:child);
+    },child:FocusTraversalGroup(policy:ReadingOrderTraversalPolicy(),
+      child:GestureDetector(behavior:HitTestBehavior.translucent,
+        onSecondaryTapUp:(event)=>desktopPreviewMenu(event.globalPosition,workspace:true),child:child)));
   }
 
   Widget desktopMenuLayer(Widget child){
@@ -751,9 +793,14 @@ extension _DesktopCommands on _StudioState{
     });
   }
 
-  Future<void> desktopPreviewMenu(Offset position)async{
+  Future<void> desktopPreviewMenu(Offset position,{bool workspace=false})async{
     if(!desktopCommandsAvailable)return;
-    final commands=desktopCommands().where((c)=>['fullscreen','preview','originalCompare','detachPreview','detachOtherDisplay','resetZoom','grid'].contains(c.id)).toList();
+    final ids=!workspace?['fullscreen','preview','originalCompare','detachPreview','detachOtherDisplay','resetZoom','grid']:
+      editing?['undo','redo','copyAdjustments','pasteAdjustments','grid','preview','tools','finish']:
+      values.isEmpty?['open','folder','paste','collage','batchWorkspace','library','settings','help']:
+      ['save','defaultExport','reveal','copy','preview','detachPreview','library','home'];
+    final commands=desktopCommands().where((c)=>ids.contains(c.id)&&(!workspace||c.enabled)).toList();
+    if(commands.isEmpty)return;
     final selection=await showMenu<String>(context:context,
       position:RelativeRect.fromSize(position&Size.zero,MediaQuery.sizeOf(context)),
       items:[for(final command in commands)PopupMenuItem<String>(value:command.id,
