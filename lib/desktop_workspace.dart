@@ -620,6 +620,23 @@ extension _DesktopStudioWorkspace on _StudioState{
       Widget inspector=ExcludeFocus(excluding:locked,child:AbsorbPointer(absorbing:locked,
         child:ListView(primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
           summary(),
+          ExpansionTile(key:const PageStorageKey('windows-paper-simulation'),
+            title:Text(tr('Frame simulation')),tilePadding:EdgeInsets.zero,
+            children:[
+              SwitchListTile(contentPadding:EdgeInsets.zero,title:Text(tr('E Ink preview')),
+                value:values['paper']==1,onChanged:canOpen?(on)=>change({'paper':on?1:0}):null),
+              for(final key in ['light','distanceSim'])...[
+                Align(alignment:AlignmentDirectional.centerStart,
+                  child:Text(tr(key=='light'?'Lighting':'Viewing distance'))),
+                Wrap(spacing:4,runSpacing:4,children:[
+                  for(int k=0;k<4;k++)ChoiceChip(
+                    key:ValueKey('windows-paper-$key-$k'),
+                    label:Text(tr((key=='light'?['Daylight','Warm','Cool','Dim']:['Pixels','60 cm','1 m','2 m'])[k])),
+                    selected:values[key]==k,onSelected:canOpen?(_)=>change({key:k,'paper':1}):null),
+                ]),
+              ],
+            ]),
+
           Align(alignment:AlignmentDirectional.centerEnd,child:desktopCommandHint(
             desktopHistoryVisible?'Show adjustments':'Adjustment history','historyPanel',TextButton.icon(
             key:const ValueKey('windows-history-toggle'),
