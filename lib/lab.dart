@@ -294,14 +294,15 @@ extension _Inspection on _StudioState{
     change({...result,'paper':values['paper']!});
   }
   Future<void> report()async{
-    if(!ready||!editing||openingReport)return;
+    if(!foreground||!ready||!editing||openingReport)return;
     final ticket=generation,id=project;
-    bool valid()=>mounted&&editing&&ready&&ticket==generation&&id==project&&ModalRoute.isCurrentOf(context)==true;
+    bool valid()=>mounted&&foreground&&editing&&ready&&ticket==generation&&id==project&&ModalRoute.isCurrentOf(context)==true;
     setState(()=>openingReport=true);
     try{
       final data=await bridge.invokeMethod<Map>('renderReport');
       // Navigation and editing remain available while the native worker
-      // generates diagnostics. Do not present a late report over a new tool.
+      // generates diagnostics. Do not present a late report over a new tool
+      // or after another app takes focus; a new foreground tap can retry.
       if(!valid())return;
       final image=data?['image'];
       if(data==null||image is! Uint8List||image.isEmpty){
