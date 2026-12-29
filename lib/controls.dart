@@ -222,14 +222,16 @@ extension _Precision on _StudioState {
             Flexible(child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:16,height:1.1))),
             _StudioIcon(Icons.expand_more,size:20,color:_accentInk),
           ]))),
-        Tooltip(message:'$label · ${tr("Enter value")}',child:GestureDetector(onDoubleTap:reset,
+        _desktopActions(Tooltip(message:'$label · ${tr("Enter value")}',child:GestureDetector(onDoubleTap:reset,
           child:TextButton(onPressed:()=>exactValue(key),style:TextButton.styleFrom(
             foregroundColor:_accentInk,backgroundColor:highContrast?surface:_interactive,
             shape:const StadiumBorder(),side:BorderSide(color:_hairline),
             padding:const EdgeInsets.symmetric(horizontal:14)),
             child:_EditorValueLabel(shown,[format(range.first),format(range[1])],
               duration:dragging||motionConserve?Duration.zero:_motion(context,_Motion.instant),
-              style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700))))),
+              style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700))))),{
+            'Enter value':()=>exactValue(key),'Reset':reset,'Help':()=>helpFor(finish?'Dither':key),
+          }),
       ])),
       SizedBox(height:48,child:Row(children:[
         IconButton(tooltip:'$label −1',onPressed:value>range.first?()=>set(value-1):null,icon:const _StudioIcon(Icons.remove)),

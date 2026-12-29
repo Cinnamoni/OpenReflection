@@ -2149,7 +2149,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const _StudioIcon(Icons.fullscreen_outlined))),
           if(editing&&!autoLocked&&reference!=null)...[
-            Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:GestureDetector(
+            Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:_desktopProofControl(GestureDetector(
               behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d){
                 // A pointer that began before Home/Done can keep delivering
                 // updates while the save is pending. Do not move the saved A/B split.
@@ -2162,7 +2162,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 Container(width:2,color:Colors.white),
                 CircleAvatar(radius:16,backgroundColor:_proEditorActive.value?_accentInk:accent,
                   child:_StudioIcon(Icons.swap_horiz,color:_proEditorActive.value?_onAccent:Colors.black)),
-              ]))),
+              ])),label:'Split view',move:(step){
+                if(!desktopCommandsAvailable||!editing||reference==null)return;
+                updatePreview((){split=(split+step).clamp(.04,.96);saveProject();});
+              })),
           ],
           if(editing&&!autoLocked&&referenceSettings!=null)
             Positioned(top:6,right:6,child:FilledButton.tonalIcon(

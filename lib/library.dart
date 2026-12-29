@@ -1615,7 +1615,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       });
     }
     Widget favouriteButton()=>galleryChrome(galleryFavourite(r));
-    return Material(key:ValueKey('record-$id'),color:museumFrame&&!highContrast?const Color(0xfff2ebdd):surface,
+    return _desktopActions(Material(key:ValueKey('record-$id'),color:museumFrame&&!highContrast?const Color(0xfff2ebdd):surface,
       borderRadius:BorderRadius.circular(museumFrame?2:12),
       clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning||(gallerySide&&galleryMotion==null)?null:(){
           if(galleryMotion!=null&&!galleryCentred())return;
@@ -1623,7 +1623,6 @@ class _LibraryManagerState extends State<_LibraryManager>{
           toggle(r);
           if(wasGallery)restoreGalleryGrid();
         },
-        onSecondaryTap:_desktop&&!pinning&&!busy&&!museumFrame?()=>actions([r]):null,
         onTap:pinning?null:(){
           if(desktopModifierSelection(r))return;
           if(museumFrame){focusGallery?.call();museumPreview(r);return;}
@@ -1648,7 +1647,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
             Positioned(right:0,bottom:0,child:galleryChrome(IconButton(tooltip:tr('Project options'),
               icon:_projectActionIcon(Icons.more_horiz),onPressed:()=>actions([r])))),
           if(!museumFrame&&tab!=3&&!selectionMode&&(!gallerySide||galleryMotion!=null))Positioned(right:0,top:0,child:favouriteButton())
-        ])));
+        ]))),{
+          if(!pinning&&!busy&&!museumFrame)'Project options':()=>actions([r]),
+          if(!pinning&&!busy&&!museumFrame)(checked?'Deselect':'Select'):()=>toggle(r),
+        },secondary:()=>actions([r]));
   }
   @override Widget build(BuildContext context){
     final list=visible(),picks=list.where((r)=>selected.contains(keyOf(r))).toList();

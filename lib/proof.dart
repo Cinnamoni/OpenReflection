@@ -1,5 +1,29 @@
 part of 'main.dart';
 
+Widget _desktopProofControl(Widget child,{required String label,VoidCallback? flip,
+    ValueChanged<double>? move,bool vertical=false}){
+  if(!_desktop)return child;
+  final previous=vertical?LogicalKeyboardKey.arrowUp:LogicalKeyboardKey.arrowLeft;
+  final next=vertical?LogicalKeyboardKey.arrowDown:LogicalKeyboardKey.arrowRight;
+  return Semantics(label:tr(label),child:MouseRegion(
+    cursor:flip!=null?SystemMouseCursors.click:vertical?
+      SystemMouseCursors.resizeUpDown:SystemMouseCursors.resizeLeftRight,
+    child:Focus(onKeyEvent:(_,event){
+      if(event is! KeyDownEvent&&event is! KeyRepeatEvent)return KeyEventResult.ignored;
+      final key=event.logicalKey;
+      if(flip!=null&&event is KeyDownEvent&&(key==LogicalKeyboardKey.enter||key==LogicalKeyboardKey.space)){
+        flip();return KeyEventResult.handled;
+      }
+      if(move!=null&&(key==previous||key==next)){
+        move(key==previous?-.05:.05);return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },child:Builder(builder:(ctx)=>DecoratedBox(position:DecorationPosition.foreground,
+      decoration:BoxDecoration(border:Focus.of(ctx).hasPrimaryFocus?Border.all(color:accent,width:2):null),
+      child:child)))));
+}
+
+
 // Texture slots belong to one route. Existing native implementations and
 // failed surface allocation can still return PNG bytes for the same request.
 class _ProofFrame {
@@ -267,7 +291,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
     // a later widget update while the same comparison state is retained.
     final onSelect=widget.onSelect;
     final ready=widget.a!=null&&widget.b!=null;
-    return Scaffold(
+    return _desktopActions(Scaffold(
     appBar:AppBar(title:Text(tr('Compare')),actions:[
       PopupMenuButton<int>(tooltip:tr('Compare'),icon:const _StudioIcon(Icons.layers_outlined),
         initialValue:presentation,onSelected:(mode){
@@ -346,7 +370,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
               child:Text(second?'B':'A',style:const TextStyle(color:accent)))),
           ]);
           return Semantics(button:true,label:back?'B':'A',onTap:turn,
-            child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:turn,
+            child:_desktopProofControl(GestureDetector(behavior:HitTestBehavior.opaque,onTap:turn,
               child:TweenAnimationBuilder<double>(key:ValueKey(presentation),
                 tween:Tween<double>(begin:0,end:back?1:0),
                 duration:motion?const Duration(milliseconds:360):Duration.zero,
@@ -369,7 +393,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
                           child:Padding(padding:const EdgeInsets.all(4),child:printFace(b))))));
                   }
                   return Stack(fit:StackFit.expand,children:[card(!second),card(second)]);
-                })));
+                })),label:'Flip print',flip:turn));
         }
         return ClipRect(child:Stack(fit:StackFit.expand,children:[
           GestureDetector(behavior:HitTestBehavior.opaque,
@@ -389,7 +413,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
           Positioned(left:horizontal?0:split*box.maxWidth-24,right:horizontal?0:null,
             top:horizontal?split*box.maxHeight-24:0,bottom:horizontal?null:0,
             width:horizontal?null:48,height:horizontal?48:null,
-            child:GestureDetector(behavior:HitTestBehavior.opaque,
+            child:_desktopProofControl(GestureDetector(behavior:HitTestBehavior.opaque,
               onVerticalDragStart:horizontal?(_)=>stopReset():null,
               onHorizontalDragStart:horizontal?null:(_)=>stopReset(),
               onVerticalDragUpdate:!horizontal?null:(s)=>setState((){
@@ -399,7 +423,9 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
               child:Stack(alignment:Alignment.center,children:[
                 Container(width:horizontal?null:2,height:horizontal?2:null,color:Colors.white),
                 CircleAvatar(radius:17,backgroundColor:accent,child:_StudioIcon(horizontal?Icons.swap_vert:Icons.swap_horiz,color:Colors.black)),
-              ]))),
+              ])),label:'Split view',vertical:horizontal,move:(step){
+                stopReset();setState(()=>split=(split+step).clamp(.02,.98));
+              })),
         ]));
       })))),
       // Keep the artwork visible when large text or split-screen makes the
@@ -431,7 +457,14 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
           if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const _StudioIcon(Icons.swap_horiz),
             label:Text(tr('Swap and edit A'))),
       ])))),
-    ]))));
+    ])))),{
+      if(ready)'Reset zoom':resetInspection,
+      if(ready&&presentation==0)'Flip print':(){stopReset();setState((){presentation=1;back=false;});},
+      if(ready&&presentation!=0)'Split view':(){stopReset();setState(()=>presentation=0);},
+      if(ready&&widget.desktopSideBySide&&presentation!=4)'Side by side':(){
+        stopReset();setState(()=>presentation=4);
+      },
+    });
   }
 }
 

@@ -822,7 +822,7 @@ class _WorkspaceState extends State<Workspace>{
     return PopScope(
       canPop:!loading&&!profileMenuPending&&(page==null||widget.storageOnly),
       onPopInvokedWithResult:(didPop,result){if(!didPop&&!loading)backToIndex();},
-      child:Scaffold(
+      child:_desktopActions(Scaffold(
         appBar:AppBar(title:Text(tr(page?.title??'Settings'),maxLines:1,overflow:TextOverflow.ellipsis),
           leading:page!=null?BackButton(onPressed:waiting?null:backToIndex):null),
         body:SafeArea(child:Column(children:[
@@ -847,7 +847,11 @@ class _WorkspaceState extends State<Workspace>{
                   padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:detail(page)),
           ))),
         ])),
-      ));
+      ),{
+        if(!waiting&&page==null)'Search settings':()=>searchFocus.requestFocus(),
+        if(!waiting&&page!=null&&!widget.storageOnly)'Settings':backToIndex,
+        if(!waiting&&!widget.storageOnly)'Windows appearance':chooseWindowsAppearance,
+      }));
   }
 }
 
