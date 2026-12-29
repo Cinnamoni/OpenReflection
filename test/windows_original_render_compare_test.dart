@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'package:openreflection_flutter/desktop_bridge.dart';
 import 'support/image_fixture.dart';
 
 // A tiny compressed fixture with the real proof raster dimensions.
@@ -41,6 +42,12 @@ void main(){
     int renders=0,snapshots=0,crops=0,pigments=0;
     bool badCrop=false;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final detached=<Map>[];
+    messenger.setMockMethodCallHandler(WindowsPreviewWindow.channel,(call)async{
+      detached.add(Map.of(call.arguments as Map));
+      return {'opened':true,'onOtherDisplay':true,'displayCount':2};
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(WindowsPreviewWindow.channel,null));
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
         case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
@@ -86,6 +93,14 @@ void main(){
     expect(snapshots,greaterThan(0));
     expect(tester.getRect(originalImage).size,tester.getRect(renderedImage).size);
     expect(tester.getRect(originalPane).right,lessThan(tester.getRect(renderedPane).left));
+
+    await tester.tap(find.byKey(const ValueKey('compare-detach')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Detach comparison to another display'));
+    await tester.pumpAndSettle();
+    expect(detached.single,{'original':frame,'rendered':frame,'anotherDisplay':true});
+    expect(find.byKey(const ValueKey('compare-original-image')),findsOneWidget);
+    expect(renders,count);
 
     await tester.tap(find.byKey(const ValueKey('compare-100')));
     await tester.pumpAndSettle();
@@ -151,6 +166,15 @@ void main(){
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('windows-editor-workspace')),findsOneWidget);
+    expect(lastRecipe,before);
+
+    await tester.tap(find.text('View').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Detach preview snapshot'));
+    await tester.pumpAndSettle();
+    expect(detached.last,{'rendered':frame,'anotherDisplay':false});
+    expect(detached.length,2);
+    expect(renders,count);
     expect(lastRecipe,before);
 
     // An unframed / wrong-sized response must never open a misleading proof.
