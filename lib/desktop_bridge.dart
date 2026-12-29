@@ -12,7 +12,88 @@ class StudioBridge extends MethodChannel {
   @override
   Future<T?> invokeMethod<T>(String method,[dynamic arguments]) {
     if(!Platform.isWindows)return super.invokeMethod<T>(method,arguments);
-    return DesktopWorker.instance.call(method,arguments).then((value)=>value as T?);
+    return WindowsFileActions(DesktopWorker.instance.call).invoke(method,arguments).then((value)=>value as T?);
+  }
+}
+
+/// On Windows, select paths in the Flutter window before sending work to the
+/// renderer. The JVM is headless and never owns a modal dialog.
+typedef DesktopRequest = Future<Object?> Function(String method,Object? args,{List<String>? paths});
+
+class WindowsFileActions {
+  WindowsFileActions(this.request);
+  final DesktopRequest request;
+  static const picker=MethodChannel('org.openreflection/file_dialog');
+  static const images=['png','jpg','jpeg','bmp','gif'];
+
+  Future<List<String>?> _choose(List<String> extensions,String description,
+      {bool multiple=false,String? saveName})async{
+    final selected=await picker.invokeListMethod<String>('choose',{
+      'save':saveName!=null,
+      'multiple':multiple,
+      'name':saveName??'',
+      'description':description,
+      'extensions':extensions,
+    });
+    if(selected==null||selected.isEmpty)return null;
+    if((!multiple&&selected.length!=1)||selected.any((path)=>path.isEmpty)){
+      throw StateError('Invalid file selection');
+    }
+    return selected;
+  }
+
+  Future<Object?> invoke(String method,Object? args)async{
+    Future<List<String>?>? selection;
+    Object? cancelled=false;
+    switch(method){
+      case 'pick':
+        selection=_choose(images,'Photos (PNG, JPEG, BMP, GIF)');
+        break;
+      case 'photos':
+        cancelled=null;
+        selection=_choose(images,'Photos (PNG, JPEG, BMP, GIF)',multiple:args==true);
+        break;
+      case 'batchZip':
+        final inputs=await _choose(images,'Photos (PNG, JPEG, BMP, GIF)',multiple:true);
+        if(inputs==null)return null;
+        if(inputs.length>12)throw ArgumentError('Choose up to 12 photos');
+        final output=await _choose(['zip'],'ZIP file',saveName:'OpenReflection.zip');
+        if(output==null)return null;
+        return request(method,args,paths:[...inputs,...output]);
+      case 'export':
+      case 'sharePhoto':
+        selection=_choose(['png'],'PNG file',saveName:'OpenReflection.png');
+        break;
+      case 'libraryExport':
+        final rows=args as List;
+        if(rows.isEmpty)return false;
+        final ext=rows.length==1?'png':'zip';
+        selection=_choose([ext],ext.toUpperCase()+' file',saveName:'OpenReflection.$ext');
+        break;
+      case 'workspaceSave':
+        selection=_choose(['zip'],'ZIP file',saveName:'OpenReflection-workspace.zip');
+        break;
+      case 'workspaceRestore':
+        selection=_choose(['zip'],'Workspace ZIP');
+        break;
+      case 'exportCalibrationLut':
+        selection=_choose(['bin'],'BIN file',saveName:'OpenReflection-calibration.bin');
+        break;
+      case 'importLook':
+        cancelled=null;
+        selection=_choose(['orlook'],'OpenReflection look');
+        break;
+      case 'exportLook':
+        selection=_choose(['orlook'],'OpenReflection look',saveName:'OpenReflection.orlook');
+        break;
+      case 'importPlus':
+        selection=_choose(['orlut','bin'],'OpenReflection LUT');
+        break;
+    }
+    if(selection==null)return request(method,args);
+    final paths=await selection;
+    if(paths==null)return cancelled;
+    return request(method,args,paths:paths);
   }
 }
 
@@ -35,7 +116,7 @@ class DesktopWorker {
     await directory.create(recursive:true);
     final process=await Process.start(
       '$backend${sep}runtime${sep}bin${sep}java.exe',
-      ['-Dfile.encoding=UTF-8','-Xmx1536m','-cp',
+      ['-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-Xmx1536m','-cp',
        '$backend${sep}openreflection-desktop.jar;$backend${sep}json.jar',
        'org.openreflection.handoff.DesktopHost',directory.path],
       workingDirectory:backend);
@@ -73,14 +154,14 @@ class DesktopWorker {
     // Never silently restart midway through an edit.
   }
 
-  Future<Object?> call(String method,Object? args) async{
+  Future<Object?> call(String method,Object? args,{List<String>? paths}) async{
     if(_closed)throw StateError('Desktop renderer stopped. Restart OpenReflection.');
     final process=_process??await (_starting??=_start());
     final id=++_serial;
     final result=Completer<Object?>();
     _waiting[id]=result;
     try{
-      process.stdin.writeln(jsonEncode({'id':id,'method':method,'args':_encode(args)}));
+      process.stdin.writeln(jsonEncode({'id':id,'method':method,'args':_encode(args),if(paths!=null)'paths':paths}));
     }catch(e){_waiting.remove(id);rethrow;}
     return result.future;
   }

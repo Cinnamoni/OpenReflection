@@ -9,8 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
-import javax.swing.*;
-import javax.swing.filechooser.FileNameExtensionFilter;
 import org.json.*;
 
 /** Persistent, private stdio worker. No ports, Android runtime or radio transport. */
@@ -77,34 +75,19 @@ final class DesktopHost extends Context {
 
     // SHARED_EDITOR
 
-    private File[] choose(boolean save,boolean multiple,String name,String description,String... extensions)throws Exception{
-        final File[][] selected={null};
-        SwingUtilities.invokeAndWait(()->{
-            JFileChooser chooser=new JFileChooser();
-            chooser.setDialogTitle(save?"Save to file":"Open file");
-            chooser.setFileFilter(new FileNameExtensionFilter(description,extensions));
-            chooser.setAcceptAllFileFilterUsed(!save);
-            chooser.setMultiSelectionEnabled(multiple);
-            if(name!=null)chooser.setSelectedFile(new File(chooser.getCurrentDirectory(),name));
-            int result=save?chooser.showSaveDialog(null):chooser.showOpenDialog(null);
-            if(result!=JFileChooser.APPROVE_OPTION)return;
-            if(multiple){selected[0]=chooser.getSelectedFiles();return;}
-            File chosen=chooser.getSelectedFile();
-            if(save){
-                String suffix="."+extensions[0];
-                if(!chosen.getName().toLowerCase(Locale.ROOT).endsWith(suffix))chosen=new File(chosen.getParentFile(),chosen.getName()+suffix);
-                if(chosen.exists()&&JOptionPane.showConfirmDialog(null,"Replace "+chosen.getName()+"?","Save to file",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
-            }
-            selected[0]=new File[]{chosen};
-        });
-        return selected[0];
+    // Only accept paths selected by the foreground Windows runner. The JVM
+    // never opens a dialog, including on missing or malformed path requests.
+    private static File[] selectedPaths(MethodCall m,int min,int max)throws IOException{
+        if(m.paths.size()<min||m.paths.size()>max)throw new IOException("Invalid file selection");
+        File[] files=new File[m.paths.size()];
+        for(int i=0;i<files.length;i++){
+            files[i]=new File(m.paths.get(i));
+            if(!files[i].isAbsolute())throw new IOException("Invalid file selection");
+        }
+        return files;
     }
-    private File chooseSave(String name,String ext)throws Exception{
-        File[] paths=choose(true,false,name,ext.toUpperCase(Locale.ROOT)+" file",ext);
-        return paths==null?null:paths[0];
-    }
-    private File[] chooseImages(boolean multiple)throws Exception{
-        return choose(false,multiple,null,"Photos (PNG, JPEG, BMP, GIF)","png","jpg","jpeg","bmp","gif");
+    private static File selectedFile(MethodCall m)throws IOException{
+        return selectedPaths(m,1,1)[0];
     }
     private static Bitmap load(File file)throws IOException{
         // Inspect dimensions before decoding; downsample very large inputs.
@@ -146,19 +129,15 @@ final class DesktopHost extends Context {
             catch(Exception problem){System.err.println("Could not save export history: "+problem);}
         }
     }
-    private boolean export(boolean extra)throws Exception{
+    private boolean export(boolean extra,File dest)throws Exception{
         byte[] raw=target(extra).clone();
-        File dest=chooseSave("OpenReflection.png","png");
-        if(dest==null)return false;
         exportTo(dest,raw,extra);
         return true;
     }
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
             case "pick":{
-                File[] paths=chooseImages(false);
-                if(paths==null)return false;
-                replaceSource(load(paths[0]));return true;
+                replaceSource(load(selectedFile(m)));return true;
             }
             case "source":{
                 if(source==null)return null;
@@ -218,22 +197,19 @@ final class DesktopHost extends Context {
                 int c=resized()[y*1200+x];
                 return HueMixer.band(Colour.tune(Render.adjust(Pixel.filter(Studio.correct(c,v.wr,v.wg,v.wb,v.lightCurve),v.filter),v.sat,v.contrast,v.bright),v.bands));
             }
-            case "export":case "sharePhoto":return export(Boolean.TRUE.equals(m.arguments));
+            case "export":case "sharePhoto":return export(Boolean.TRUE.equals(m.arguments),selectedFile(m));
             case "libraryExport":{
                 List<Map<String,Object>> rows=m.arguments();
                 if(rows.isEmpty())return false;
-                String ext=rows.size()==1?"png":"zip";
-                File file=chooseSave("OpenReflection."+ext,ext);
-                if(file==null)return false;
+                File file=selectedFile(m);
                 if(rows.size()==1)write(file,png(libraryRaw(rows.get(0)),false));
                 else zip(file,rows);
                 return true;
             }
             case "batchZip":{
-                File[] inputs=chooseImages(true);
-                if(inputs==null)return null;
-                if(inputs.length>12)throw new IllegalArgumentException("Choose up to 12 photos");
-                File file=chooseSave("OpenReflection.zip","zip");if(file==null)return null;
+                File[] paths=selectedPaths(m,2,13);
+                File[] inputs=Arrays.copyOf(paths,paths.length-1);
+                File file=paths[paths.length-1];
                 var temp=Files.createTempFile(file.toPath().getParent(),"openreflection-",".zip");
                 try{
                     try(var out=new java.util.zip.ZipOutputStream(Files.newOutputStream(temp))){
@@ -245,7 +221,7 @@ final class DesktopHost extends Context {
                 return inputs.length;
             }
             case "workspaceSave":{
-                File file=chooseSave("OpenReflection-workspace.zip","zip");if(file==null)return false;
+                File file=selectedFile(m);
                 var temp=Files.createTempFile(file.toPath().getParent(),"workspace-",".zip");
                 try{
                     try(var stream=Files.newOutputStream(temp)){new WorkspaceArchive(home,home,cache,prefs()).save(stream);}
@@ -254,33 +230,31 @@ final class DesktopHost extends Context {
                 return true;
             }
             case "workspaceRestore":{
-                File[] paths=choose(false,false,null,"Workspace ZIP","zip");if(paths==null)return false;
-                try(var in=Files.newInputStream(paths[0].toPath())){new WorkspaceArchive(home,home,cache,prefs()).restore(in,m.arguments());}
+                File file=selectedFile(m);
+                try(var in=Files.newInputStream(file.toPath())){new WorkspaceArchive(home,home,cache,prefs()).restore(in,m.arguments());}
                 privatePlus=PlusPack.load(home);resetTables();return true;
             }
             case "exportCalibrationLut":{
                 byte[] bytes=CameraLut.encode(calibrationProfile((String)m.arguments));
-                File file=chooseSave("OpenReflection-calibration.bin","bin");if(file==null)return false;
+                File file=selectedFile(m);
                 write(file,bytes);return true;
             }
             case "importLook":{
-                File[] f=choose(false,false,null,"OpenReflection look","orlook");
-                if(f==null)return null;
-                if(f[0].length()>32768)throw new IllegalArgumentException("Look is too large");
-                return Files.readString(f[0].toPath());
+                File f=selectedFile(m);
+                if(f.length()>32768)throw new IllegalArgumentException("Look is too large");
+                return Files.readString(f.toPath());
             }
             case "exportLook":{
-                File f=chooseSave("OpenReflection.orlook","orlook");
-                if(f==null)return false;write(f,((String)m.arguments).getBytes(StandardCharsets.UTF_8));return true;
+                File f=selectedFile(m);
+                write(f,((String)m.arguments).getBytes(StandardCharsets.UTF_8));return true;
             }
             case "importPlus":{
-                File[] f=choose(false,false,null,"OpenReflection LUT","orlut","bin");
-                if(f==null)return false;
-                try(var input=Files.newInputStream(f[0].toPath())){return changePlus(input,false);}
+                File f=selectedFile(m);
+                try(var input=Files.newInputStream(f.toPath())){return changePlus(input,false);}
             }
             case "photos":{
                 boolean multiple=Boolean.TRUE.equals(m.arguments);
-                return collagePhotos(chooseImages(multiple),multiple);
+                return collagePhotos(selectedPaths(m,1,multiple?12:1),multiple);
             }
             case "collageKeep":photos.keySet().retainAll((List<?>)m.arguments);return true;
             case "collageCrop":{
@@ -341,7 +315,19 @@ final class DesktopHost extends Context {
         Bitmap oriented=JpegOrientation.apply(fixture,6);
         int[] corner=new int[1];oriented.getPixels(corner,0,1,119,0,1,1);
         if(oriented.getWidth()!=120||oriented.getHeight()!=160||corner[0]!=p[0])throw new AssertionError("EXIF rotation");
-        var input=new File(home,"fixture.png");write(input,bitmapPng(fixture));replaceSource(load(input));
+        var input=new File(home,"photo-é-写真.png");write(input,bitmapPng(fixture));
+        if(!Boolean.TRUE.equals(action(new MethodCall("pick",null,List.of(input.getAbsolutePath()))))||source==null)
+            throw new AssertionError("Selected photo import");
+        Bitmap imported=source;
+        try{
+            action(new MethodCall("pick",null));
+            throw new AssertionError("Missing picker paths did not fail");
+        }catch(IOException expected){/* A headless worker must not open another dialog. */}
+        try{
+            action(new MethodCall("pick",null,List.of(new File(home,"missing.png").getAbsolutePath())));
+            throw new AssertionError("Missing photo was imported");
+        }catch(IOException expected){/* Existing photo must survive failed import. */}
+        if(source!=imported)throw new AssertionError("Failed import changed existing source");
         Map<String,Object> recipe=new HashMap<>();
         for(String key:new String[]{"Profile","Dither","Texture","Filter","light","distanceSim","rotation","flip","fill","x","y","paper","Brightness","Sharpness","Clarity","Border","Exposure","S-curve","Lab range","Text protection","PC-98"})recipe.put(key,0);
         for(String key:Colour.bands)recipe.put(key,0);
@@ -350,7 +336,9 @@ final class DesktopHost extends Context {
         Map<?,?> rendered=(Map<?,?>)action(new MethodCall("render",recipe));
         if(rendered==null||((byte[])rendered.get("bytes")).length<100||approved.length!=Studio.SIZE)throw new AssertionError("Rendered preview");
         byte[] raw=approved.clone();
-        var dest=new File(home,"export.png");exportTo(dest,raw,false);
+        var dest=new File(home,"export-é-写真.png");
+        if(!Boolean.TRUE.equals(action(new MethodCall("export",false,List.of(dest.getAbsolutePath())))))
+            throw new AssertionError("Selected file export");
         Bitmap output=BitmapFactory.decodeFile(dest.getPath());
         if(output==null||output.getWidth()!=1200||output.getHeight()!=1600)throw new AssertionError("Export dimensions");
         int[] actual=new int[Photo.W*Photo.H];output.getPixels(actual,0,Photo.W,0,0,Photo.W,Photo.H);
@@ -518,7 +506,10 @@ final class DesktopHost extends Context {
     private void accept(JSONObject request){
         long id=request.getLong("id");
         String name=request.getString("method");
-        MethodCall m=new MethodCall(name,decode(request.opt("args")));
+        List<String> paths=new ArrayList<>();
+        JSONArray selected=request.optJSONArray("paths");
+        if(selected!=null)for(int i=0;i<selected.length();i++)paths.add(selected.getString(i));
+        MethodCall m=new MethodCall(name,decode(request.opt("args")),paths);
         if(name.equals("invalidate")){revision++;displayEpoch++;optionEpoch++;autoEpoch++;ideasEpoch++;reply(id,null,null);return;}
         if(name.equals("cancelIdeas")){ideasEpoch++;reply(id,null,null);return;}
         if(name.equals("closeProofTextures")){reply(id,null,null);return;}
@@ -545,6 +536,7 @@ final class DesktopHost extends Context {
         });
     }
     public static void main(String[] args)throws Exception{
+        System.setOut(new PrintStream(System.out,true,StandardCharsets.UTF_8));
         if(args.length==2&&"--self-test".equals(args[0])){
             var host=new DesktopHost(new File(args[1]));
             try{host.selfTest();}finally{host.worker.shutdownNow();}

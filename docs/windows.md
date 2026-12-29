@@ -25,7 +25,8 @@ until you select a paper model or restore your own settings. To restore
 nonconflicting media into an existing workspace without replacing its
 preferences, leave Settings unchecked in the restore group picker.
 
-PNG, JPEG, BMP and GIF (first frame) import are supported. Android-only
+PNG, JPEG, BMP and GIF (first frame) import are supported. Open and save
+dialogs are native Windows dialogs owned by the application window. Android-only
 camera capture, book reader, Classic Studio and APK updater are not included.
 Camera-derived LUTs can be imported as files. The desktop help/settings omit
 hardware-only workflows; frame choice remains useful for paper simulation.
@@ -50,7 +51,9 @@ releases include the versioned ZIP and SHA-256 alongside the Android APK.
 ## Architecture and maintenance
 
 The existing Android MethodChannel and transport remain unchanged. Flutter
-uses the persistent desktop worker over private stdin/stdout on Windows.
+uses the persistent headless desktop worker over private stdin/stdout on Windows.
+The generated native runner owns the Windows file dialogs and passes selected
+paths to the worker via Flutter; the renderer never launches a second modal window.
 The Java compiler uses the Android tree's platform-independent rendering
 classes and original LUT resources directly. To avoid maintaining duplicate
 render recipes, the script generates desktop-only entry points from explicitly
