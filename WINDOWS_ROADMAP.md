@@ -211,7 +211,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 150 | 8 | Desktop CPU utilisation settings | Partial baseline | lib/settings.dart: shared render budget; no dedicated CPU thread selector. |
 | 151 | 8 | Avoid unnecessary Java-to-Flutter image copies | Planned | No complete implementation identified in the baseline. |
 | 152 | 8 | Benchmark native shared-memory preview transport | Planned | No complete implementation identified in the baseline. |
-| 153 | 8 | Dedicated desktop Preferences window | Planned | No complete implementation identified in the baseline. |
+| 153 | 8 | Dedicated desktop Preferences window | Phase 8 — implemented, verification pending | Wide Windows Settings opens a dedicated bounded in-app modal Preferences dialog hosting the existing shared Workspace, with independent settings navigation, focus and guarded save/reload. Narrow and Android routes unchanged; no second native Flutter engine. Physical Windows focus and sizing verification pending. |
 | 154 | 8 | Searchable settings | Partial baseline | lib/settings.dart: searchable categories. |
 | 155 | 8 | Configurable workspace location | Planned | No complete implementation identified in the baseline. |
 | 156 | 8 | Configurable cache location | Planned | No complete implementation identified in the baseline. |

@@ -214,8 +214,23 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // Do not open a route after focus is lost; once opened, keep the
       // existing result handling so an explicit saved look is not lost.
       if(!currentVisit()||!foreground)return;
-      final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog,initialCategory:destination,homeLibrary:values.isEmpty),
-        waitForExit:true);
+      final workspace=Workspace(snap!=null?values:null,snap,catalog:catalog,
+        initialCategory:destination,homeLibrary:values.isEmpty);
+      dynamic output;
+      if(_desktop&&destination==null&&MediaQuery.sizeOf(context).width>=900){
+        ModalRoute<dynamic>? preferencesRoute;
+        output=await showDialog<dynamic>(context:context,barrierDismissible:false,builder:(ctx){
+          preferencesRoute=ModalRoute.of(ctx);
+          return Dialog(key:const ValueKey('windows-preferences-dialog'),
+            insetPadding:const EdgeInsets.all(24),
+            clipBehavior:Clip.antiAlias,
+            child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1000,maxHeight:780),
+              child:workspace));
+        });
+        await preferencesRoute?.completed;
+      }else{
+        output=await openPage(context,workspace,waitForExit:true);
+      }
       if(!currentVisit())return;
       savedShelfVersion++;
       libraryPhotoPreviews.clear();
