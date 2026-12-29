@@ -1176,26 +1176,37 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     return null;
   }
   Future<void> sendDirect({Future<dynamic>? menuExit})async{
-    if(!ready||analysing||openingTransfer)return;
+    if(!ready||!editing||!foreground||analysing||openingTransfer)return;
     final ticket=generation,id=project;
+    // Encoding may run while the Tools sheet exits, but only for this
+    // foreground editor visit. Messages and Review require its route too.
+    bool currentVisit()=>mounted&&foreground&&ready&&editing&&!returningHome&&!picking&&
+      ticket==generation&&id==project;
+    bool current()=>currentVisit()&&ModalRoute.isCurrentOf(context)==true;
     HapticFeedback.selectionClick();
     setState(()=>openingTransfer=true);
     try{
       // Tools → Send bypasses Done, but must still protect the edited
       // project before leaving for the transfer. Keep the edit retryable.
-      if(!await saveProject(flush:true)){
-        if(mounted&&editing&&ticket==generation)notice(context,tr('Could not save project. Please try again.'));
+      final saved=await saveProject(flush:true);
+      if(!currentVisit())return;
+      if(!saved){
+        await menuExit;
+        if(current())notice(context,tr('Could not save project. Please try again.'));
         return;
       }
       final image=await snapshot();
-      if(!mounted||!ready||!editing||ticket!=generation)return;
-      if(image==null){notice(context,tr('Preview unavailable'));return;}
+      if(!currentVisit())return;
+      if(image==null){
+        await menuExit;
+        if(current())notice(context,tr('Preview unavailable'));
+        return;
+      }
       unawaited(precacheImage(MemoryImage(image),context));
       // Save and prepare the approved image while Tools exits, but do
       // not present or auto-start Transfer behind the departing menu.
       await menuExit;
-      if(!mounted||!foreground||!ready||!editing||ticket!=generation||
-          id!=project||ModalRoute.isCurrentOf(context)!=true)return;
+      if(!current())return;
       // Direct Send keeps the edit open underneath Review. The transfer
       // itself still uses the regular app palette; restore Pro on return.
       _editorAccentSuspended=true;
