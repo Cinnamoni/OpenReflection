@@ -81,9 +81,11 @@ void main(){
     final calls=<String>[],requests=<String>[],modes=<bool>[];
     final first=Completer<Uint8List?>();
     Completer<Uint8List?>? delayed;
+    bool failNext=false;
     mock(3,calls,requests,modes,load:(id)async{
       if(requests.length==1)return first.future;
       if(id=='s2'&&delayed!=null)return delayed!.future;
+      if(failNext){failNext=false;return Uint8List.fromList([1,2,3]);}
       return f.png;
     });
     await openSent(tester,wideDesktop:true);
@@ -102,6 +104,15 @@ void main(){
     await tester.pump(const Duration(seconds:1));await ready(tester);
     expect(count(tester),'2 of 3');
     expect(requests,['s3','s2']);
+    // An accessibility change pauses active playback immediately, even
+    // when the normal animation preference is Full. Explicit play still works.
+    tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await tester.pump();expect(control(tester,play).tooltip,'Play slideshow');
+    tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:false);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.space);await tester.pump();
+    expect(control(tester,play).tooltip,'Pause slideshow');
     await tester.sendKeyEvent(LogicalKeyboardKey.space);await tester.pump();
     expect(control(tester,play).tooltip,'Play slideshow');
     await tester.pump(const Duration(seconds:12));
@@ -122,6 +133,20 @@ void main(){
     expect(requests.skip(start),['s2']);
     delayed!.complete(f.png);delayed=null;await ready(tester);
     expect(requests.skip(start),['s2','s3']);
+    expect(count(tester),'1 of 3');
+    // Invalid proof bytes are retryable; no stale image can auto-advance.
+    failNext=true;
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);await tester.pump();
+    final retry=find.widgetWithText(TextButton,'Retry preview');
+    for(var i=0;i<40&&retry.evaluate().isEmpty;i++){
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));
+      await tester.pump();
+    }
+    expect(retry,findsOneWidget);expect(proof,findsNothing);
+    expect(control(tester,play).onPressed,isNull);
+    await tester.pump(const Duration(seconds:12));expect(count(tester),'2 of 3');
+    await tester.tap(retry);await tester.pump();await ready(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.home);await tester.pump();await ready(tester);
     expect(count(tester),'1 of 3');
     await tester.tap(duration);await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(CheckedPopupMenuItem<int>,'3 s'));await tester.pumpAndSettle();

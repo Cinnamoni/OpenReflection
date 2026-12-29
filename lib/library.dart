@@ -1270,7 +1270,8 @@ class _DesktopLibrarySlideshowState extends State<_DesktopLibrarySlideshow> with
   }
   @override void didChangeDependencies(){
     super.didChangeDependencies();
-    final reduced=_visualMotionConserve(context,widget.conserveMotion);
+    final reduced=MediaQuery.disableAnimationsOf(context)||MediaQuery.accessibleNavigationOf(context)||
+      _visualMotionConserve(context,widget.conserveMotion);
     if(conserve==null)playing=many&&!reduced;
     else if(reduced&&conserve!=true){playing=false;advanceTimer?.cancel();}
     conserve=reduced;
