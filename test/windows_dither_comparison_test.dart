@@ -99,8 +99,15 @@ void main(){
     final retry=find.descendant(of:panel(1),matching:find.byTooltip('Retry preview'));
     expect(retry,findsOneWidget);
     badB=false;gate=Completer<Uint8List?>();
-    await tap(retry);
-    final useB=find.widgetWithText(TextButton,'Use B');
+    // Select the failed panel itself away from the nested retry button;
+    // panel selection is also the deliberate per-panel retry action.
+    await tester.tapAt(tester.getTopLeft(panel(1))+const Offset(24,56));
+    await tester.pumpAndSettle();
+    expect(tester.widget<Semantics>(panel(1)).properties.selected,isTrue);
+    expect(proofs.last['labIndex'],1);
+    expect(proofs.length,5);
+    final useB=find.byKey(const ValueKey('windows-dither-apply'));
+    expect(useB,findsOneWidget);
     expect(tester.widget<TextButton>(useB).onPressed,isNull);
     gate!.complete(png);gate=null;await tester.pumpAndSettle();
     await decodePanel(1);

@@ -17,6 +17,136 @@ class _ProofFrame {
     Image.memory(bytes!,fit:fit,filterQuality:FilterQuality.none);
 }
 
+// The standard Image keeps its stable stream and gapless playback. Only
+// the Windows editor decorates its actual decoded RawImage, never a second
+// renderer request or a differently keyed Image that flashes during decode.
+extension _DesktopBytePreview on _StudioState {
+  Widget desktopBytePreview(Uint8List bytes,FilterQuality quality){
+    final ticket=generation,id=project;
+    bool current()=>mounted&&id==project&&ticket==generation&&identical(bytes,proof);
+    Widget surface(RawImage? raw,bool decoded,{bool decodeFailed=false})=>_DesktopDecodedProof(
+      raw:raw,decoded:decoded&&current(),approved:current()&&ready,
+      revision:ticket,dragging:dragging,quality:quality,
+      animate:current()&&editing&&foreground&&!motionConserve&&!highContrast&&
+        !dragging&&!autoLocked&&!picking&&!returningHome&&!finishingEditor,
+      decodeFailed:decodeFailed,onDecodeFailed:(){
+        // A failed draft can still be replaced by the authoritative render.
+        // On an approved failure keep the old pixels, but don't advertise
+        // them as an exportable current proof. Normal Retry stays available.
+        if(current()&&proofReady)setState(()=>failed=true);
+      });
+    return Image.memory(bytes,key:const ValueKey('editor-byte-proof'),
+      fit:BoxFit.fill,gaplessPlayback:true,filterQuality:quality,excludeFromSemantics:true,
+      frameBuilder:(_,child,frame,__)=>child is RawImage?surface(child,frame!=null):child,
+      errorBuilder:(_,__,___)=>surface(null,false,decodeFailed:true));
+  }
+}
+
+class _DesktopDecodedProof extends StatefulWidget{
+  final RawImage? raw;
+  final bool decoded,approved,dragging,animate,decodeFailed;
+  final int revision;
+  final FilterQuality quality;
+  final VoidCallback onDecodeFailed;
+  const _DesktopDecodedProof({required this.raw,required this.decoded,required this.approved,
+    required this.dragging,required this.animate,required this.decodeFailed,
+    required this.revision,required this.quality,required this.onDecodeFailed});
+  @override State<_DesktopDecodedProof> createState()=>_DesktopDecodedProofState();
+}
+
+class _DesktopDecodedProofState extends State<_DesktopDecodedProof> with SingleTickerProviderStateMixin{
+  ui.Image? painted,outgoing;
+  int? continuousRevision;
+  bool hasApproved=false;
+  late final AnimationController opacity;
+  @override void initState(){
+    super.initState();
+    // Even a pending first decode can unmount before ever painting. Create
+    // the ticker while this element is active, never lazily during dispose.
+    opacity=AnimationController(vsync:this,value:1,
+      duration:const Duration(milliseconds:_Motion.fast))..addStatusListener((status){
+        if(status==AnimationStatus.completed&&outgoing!=null){
+          final old=outgoing;
+          setState(()=>outgoing=null);
+          retire(old);
+        }
+      });
+  }
+
+  // RawImage is borrowed from Image's stream state. Clone only the two
+  // frames we actually paint, and release our handles after the last frame.
+  void retire(ui.Image? image){
+    if(image!=null)WidgetsBinding.instance.addPostFrameCallback((_)=>image.dispose());
+  }
+  bool get moving=>widget.animate&&_decorativeMotionEnabled(context);
+  void settle(){
+    final old=outgoing;
+    outgoing=null;
+    opacity.stop();
+    opacity.value=1;
+    retire(old);
+  }
+  void sync(){
+    if(widget.dragging)continuousRevision=widget.revision;
+    if(!moving&&outgoing!=null)settle();
+    final image=widget.raw?.image;
+    // While a replacement decodes Image reports a null frame number
+    // with the old gapless child. Keep that actual painted proof intact.
+    if(!widget.decoded||image==null)return;
+    if(painted?.isCloneOf(image)==true){
+      if(widget.approved)hasApproved=true;
+      return;
+    }
+    final old=painted;
+    final interrupted=outgoing!=null;
+    settle();
+    painted=image.clone();
+    // First proof, drafts, drag settlement, reduced motion and rapid
+    // superseding proofs are exact immediately. Never stack three frames.
+    if(old!=null&&hasApproved&&widget.approved&&moving&&!interrupted&&
+        widget.revision!=continuousRevision){
+      outgoing=old;
+      opacity.forward(from:0);
+    }else retire(old);
+    if(widget.approved)hasApproved=true;
+  }
+  void reportFailure(){
+    if(!widget.decodeFailed)return;
+    final revision=widget.revision,callback=widget.onDecodeFailed;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(mounted&&widget.decodeFailed&&widget.revision==revision)callback();
+    });
+  }
+  @override void didChangeDependencies(){super.didChangeDependencies();sync();reportFailure();}
+  @override void didUpdateWidget(covariant _DesktopDecodedProof old){
+    super.didUpdateWidget(old);
+    // render() advances the generation once more when the slider is released.
+    // Keep that final proof immediate too, not just the live draft frames.
+    if(old.dragging&&!widget.dragging)continuousRevision=widget.revision;
+    sync();
+    if(!old.decodeFailed||old.revision!=widget.revision)reportFailure();
+  }
+  @override void dispose(){
+    opacity.dispose();
+    painted?.dispose();outgoing?.dispose();
+    super.dispose();
+  }
+  Widget pixels(ui.Image image)=>RawImage(image:image,fit:BoxFit.fill,
+    filterQuality:widget.quality,invertColors:widget.raw?.invertColors??false);
+  @override Widget build(BuildContext context){
+    final current=painted,prior=outgoing;
+    if(current==null)return widget.decodeFailed?
+      Center(child:Text(tr('Preview unavailable'),textAlign:TextAlign.center)):
+      const SizedBox.expand();
+    return Semantics(image:true,child:Stack(fit:StackFit.expand,children:[
+      if(prior!=null)...[
+        pixels(prior),
+        FadeTransition(opacity:opacity.drive(CurveTween(curve:_Motion.settle)),child:pixels(current)),
+      ]else pixels(current),
+    ]));
+  }
+}
+
 class _ProofTextures {
   static int _next=0;
   final String session=(++_next).toString();

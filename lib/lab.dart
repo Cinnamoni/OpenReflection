@@ -278,11 +278,13 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
       if(compact)...[
         if(!widget.ditherOnly)IconButton(tooltip:sheetLabel,onPressed:canMakeSheet?sheet:null,
           icon:_StudioIcon(makingSheet?Icons.hourglass_top:Icons.grid_view_outlined)),
-        IconButton(tooltip:useLabel,onPressed:canApply?()=>applyPanel(panel,revision):null,
+        IconButton(key:widget.ditherOnly?const ValueKey('windows-dither-apply'):null,
+          tooltip:useLabel,onPressed:canApply?()=>applyPanel(panel,revision):null,
           icon:const _StudioIcon(Icons.check)),
       ]else...[
         if(!widget.ditherOnly)TextButton(onPressed:canMakeSheet?sheet:null,child:Text(sheetLabel)),
-        TextButton(onPressed:canApply?()=>applyPanel(panel,revision):null,child:Text(useLabel)),
+        TextButton(key:widget.ditherOnly?const ValueKey('windows-dither-apply'):null,
+          onPressed:canApply?()=>applyPanel(panel,revision):null,child:Text(useLabel)),
       ],
     ]),body:SafeArea(child:AbsorbPointer(absorbing:makingSheet,child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
