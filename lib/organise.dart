@@ -130,13 +130,23 @@ PopupMenuEntry<String> _projectMenuHeading(BuildContext context,String title,Map
 
 /// One lazy, bounded thumbnail cache shared by the Home and Manage views.
 /// The index revision prevents old artwork surviving a saved project edit.
+class _ProjectPreviewEntry{
+  final Future<Uint8List?> future;
+  Uint8List? ready;
+  _ProjectPreviewEntry(this.future){
+    // Keep the exact bytes already held by this bounded future. Rebuilding a
+    // photo tile need not display a waiting frame for an already read proof.
+    unawaited(future.then<void>((bytes){if(bytes!=null&&bytes.isNotEmpty)ready=bytes;},
+      onError:(Object _,StackTrace __){}));
+  }
+}
 class _ProjectPreviews{
-  final cache=<String,Future<Uint8List?>>{};
+  final cache=<String,_ProjectPreviewEntry>{};
   String keyFor(List row)=>'${row[0]}/${row[1]}/${row[4]}';
-  Future<Uint8List?> load(List row){
+  _ProjectPreviewEntry load(List row){
     final key=keyFor(row);
     final cached=cache.remove(key);
-    final result=cached??bridge.invokeMethod<Uint8List>('projectThumb',row[0]);
+    final result=cached??_ProjectPreviewEntry(bridge.invokeMethod<Uint8List>('projectThumb',row[0]));
     cache[key]=result;
     while(cache.length>40){cache.remove(cache.keys.first);}
     return result;
@@ -147,10 +157,12 @@ class _ProjectPreviews{
     if(row.length>2&&row[2] is Uint8List)return preview(row[2]);
     if(row.length<5||row[4]==0)return const Center(child:_StudioIcon(Icons.photo_outlined));
     final key=keyFor(row);
-    return StatefulBuilder(key:ValueKey(key),builder:(_,refresh)=>_SavedPhotoPreview(
-      thumbnail:load(row),decodeWidth:width,retryKey:ValueKey('retry-project-thumbnail-${row[0]}'),
-      retryAlignment:Alignment.topLeft,
-      retry:enabled?()=>refresh((){cache.remove(key);}):null));
+    return StatefulBuilder(key:ValueKey(key),builder:(_,refresh){
+      final entry=load(row);
+      return _SavedPhotoPreview(thumbnail:entry.future,initialBytes:entry.ready,decodeWidth:width,
+        retryKey:ValueKey('retry-project-thumbnail-${row[0]}'),retryAlignment:Alignment.topLeft,
+        retry:enabled?()=>refresh((){cache.remove(key);}):null);
+    });
   }
 }
 

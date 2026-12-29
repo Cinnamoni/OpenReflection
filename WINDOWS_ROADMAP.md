@@ -185,7 +185,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 124 | 6 | Windows notification when processing finishes | Planned | No complete implementation identified in the baseline. |
 | 125 | 6 | Taskbar progress indicator | Planned | No complete implementation identified in the baseline. |
 | 126 | 6 | Export error reporting and retry controls | Partial baseline | lib/transfer_motion.dart: save-file cancellation and failure handling. |
-| 127 | 8 | Smooth Home-to-Editor transitions without flickering | Partial baseline | lib/motion.dart: shared Home handoff with return continuity. |
+| 127 | 8 | Smooth Home-to-Editor transitions without flickering | Implemented — physical Windows verification pending | Claim #576: opaque Home/Editor handoff waits for decoded proof and refreshed Home; cached unchanged project thumbnails paint on the first return frame, new thumbnails load independently. Wide/compact Windows actual widget regressions cover Full, Off, reduced motion, Pro palette, delayed proof/index/release, and unchanged recipe/render counts. |
 | 128 | 8 | Animated sidebar expansion | Implemented — physical Windows verification pending | Claim #550: navigation expands/collapses with interruptible eased width and clipped fade, stable scroll and artwork state; instant in Off/Minimal/system reduced motion; direct resizing and minimum proof width maintained. Actual desktop widget regressions. |
 | 129 | 8 | Smooth adjustment-panel transitions | Partial baseline | lib/drawer.dart: shared drawer/tool transitions. |
 | 130 | 8 | Crossfade between rendered previews | Planned | No complete implementation identified in the baseline. |
