@@ -143,3 +143,26 @@ opens the save dialog. When a rendered photo is ready, **Export to default
 folder** saves directly using a unique name (e.g. `Frame-2.png` when
 `Frame.png` already exists). These preferences are local to Windows,
 not transferred in a workspace.
+
+
+
+## Detached proof windows
+
+Use **View → Detach preview snapshot** to open the currently approved render
+in a separate resizable Windows window. **Detach preview to another display**
+prefers a connected display other than the main application; if there is only
+one, the preview still opens there. The comparison page's detach menu can
+instead open the aligned original and rendered images together. The detached
+window stays open when you return to editing. Opening another detached
+snapshot replaces its contents rather than creating duplicate windows.
+
+Use the detached window's **View** menu to Fit (F), inspect at native 100%
+(1), move to the next display (M), or close (Esc). Scroll to zoom, drag to pan,
+and double-click for Fit/100%. Both comparison panes share the same inspection
+coordinates. The window title explicitly identifies it as a snapshot: it
+does not yet refresh automatically during later edits. Close the native
+window or the main app to release its images.
+
+Display selection uses the connected monitors' work areas and responds to
+DPI changes. Real multi-monitor placement, DPI and mouse interaction still
+require physical Windows verification.
