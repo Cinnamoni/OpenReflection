@@ -38,5 +38,6 @@ void main(){
     expect(calls,['settings']);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
   });
 }
