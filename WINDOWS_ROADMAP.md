@@ -52,7 +52,7 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 35 | 4 | Side-by-side original and rendered preview | Phase 4 — implemented, verification pending | Dedicated Windows side-by-side original crop and approved rendered proof, using the renderer’s exact 1200 × 1600 pre-colour geometry and mat. Physical Windows validation pending. |
 | 36 | 4 | Synchronised zoom and pan | Phase 4 — implemented, verification pending | Both independent panes share normalized image centre and physical-pixel magnification; wheel zoom and drag updates synchronize both. Physical Windows input validation pending. |
 | 37 | 4 | Horizontal and vertical comparison modes | Phase 4 — implemented, verification pending | Side-by-side, stacked, left/right wipe and top/bottom wipe modes preserve the same read-only inspection state. Physical Windows validation pending. |
-| 38 | 4 | Detachable preview window | Phase 4 — partial, verification pending | Modeless native rendered or original/rendered snapshot window, independent from the editor route, with fit/100%, wheel zoom and synchronized pan. Live refresh on subsequent edits and physical Windows validation pending. |
+| 38 | 4 | Detachable preview window | Phase 4 — implemented, verification pending | Modeless live rendered proof updates only on approved final/display refresh, preserving native zoom, pan and monitor placement; explicitly frozen original/rendered comparison remains available. Physical Windows validation pending. |
 | 39 | 4 | Second-monitor support | Phase 4 — implemented, verification pending | Open a detached snapshot on a non-owner display; native menu cycles connected displays, respects monitor work areas, handles DPI changes and falls back when no second display exists. Physical multi-monitor testing pending. |
 | 40 | 4 | RGB and luminance histogram | Phase 4 — implemented, verification pending | Optional Windows comparison inspector measures all RGB bins and linear sRGB relative luminance from the actual full-sized displayed PNGs; background isolate scan. Physical Windows validation pending. |
 | 41 | 4 | Six-pigment coverage histogram | Phase 4 — implemented, verification pending | Six-pigment coverage from the approved packed wire nibbles in shared Photo.codes order; independent of paper/lighting simulation. Physical Windows validation pending. |
@@ -61,11 +61,11 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 44 | 4 | Navigator thumbnail for zoomed images | Phase 4 — implemented, verification pending | Optional zoomed navigator thumbnail shows the visible crop and synchronously re-centres both comparison views. Physical Windows validation pending. |
 | 45 | 4 | Pixel-perfect 100% preview | Phase 4 — implemented, verification pending | 100% comparison magnification uses panel raster dimensions and device pixel ratio; nearest-neighbour display. Physical DPI validation pending. |
 | 46 | 4 | Zoom presets from 10% to 400% | Phase 4 — implemented, verification pending | Dedicated inspection menu provides Fit and 10%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400% presets plus wheel zoom; physical Windows validation pending. |
-| 47 | 4 | Crop handles optimised for mouse input | Planned | No complete implementation identified in the baseline. |
+| 47 | 4 | Crop handles optimised for mouse input | Phase 4 — implemented, verification pending | Four mouse-only diagonal resize grips on the fixed-aspect Frame; zoom around the opposite corner with the existing shared crop, Fill constraint and undo semantics. Physical Windows validation pending. |
 | 48 | 4 | Rule-of-thirds and composition overlays | Existing source | lib/main.dart: composition grid and framing controls. |
-| 49 | 4 | Adjustment history panel | Planned | No complete implementation identified in the baseline. |
-| 50 | 4 | Multiple editing tabs | Planned | No complete implementation identified in the baseline. |
-| 51 | 4 | Copy and paste adjustments between images | Planned | No complete implementation identified in the baseline. |
+| 49 | 4 | Adjustment history panel | Phase 4 — implemented, verification pending | Docked inspector timeline with current, past and redo stages, bookmark indicators, direct stage restore and access to existing compare/bookmark/branch tools. |
+| 50 | 4 | Multiple editing tabs | Phase 4 — implemented, verification pending | Session tabs retain independent persisted projects and undo/redo states; guarded save/reopen switches the single native working source, with close/new tab actions and keyboard shortcuts. |
+| 51 | 4 | Copy and paste adjustments between images | Phase 4 — implemented, verification pending | In-app clipboard copies global profile, colour and adjustment recipe; paste is one undoable change and leaves destination framing, simulation and local masks intact. |
 | 52 | 4 | Reset individual adjustment categories | Existing source | lib/drawer.dart / lib/navigation.dart: reset section. |
 | 53 | 7 | Dedicated pigment distribution inspector | Planned | No complete implementation identified in the baseline. |
 | 54 | 7 | Individual pigment visibility toggles | Planned | No complete implementation identified in the baseline. |
@@ -202,8 +202,9 @@ adding later-phase work. In particular:
 - Phase 3: #24–26, #31, #33–34, #97–98, #102–103, #106, #111–114: finish
   desktop input/accessibility, shortcuts, native shell and file integration.
   #99–101 need physical shell verification.
-- Phase 4: #38 remains a frozen snapshot rather than a live preview;
-  #47 and #49–51 remain planned. Complete these before later phase expansion.
+- Phase 4: #38, #47 and #49–51 have source implementations in the
+  editor workflow follow-up; complete automated and physical Windows
+  verification before treating the phase as finished.
 
 ## Phase 1 verification
 
@@ -246,5 +247,13 @@ adding later-phase work. In particular:
 - Second inspection slice: the Windows host encodes a copy of the approved geometry cache, before colour processing, with the current mat preserved. Independent side-by-side and stacked previews, split wipes, shared pan, wheel zoom and physical-pixel zoom presets replace the initial uncropped comparison. Invalid proof dimensions are rejected instead of stretched.
 - Third inspection slice: optional proof analysis includes 256-bin RGB and linear-luminance histograms, exact wire-pigment coverage, endpoint clipping indicators and overlays, paired RGB/Lab D65 samples, and a synchronized navigator. Counts include the full frame, including borders; clipping endpoints can be intentional in a dithered proof.
 - Fourth inspection slice: native modeless detached snapshot windows with read-only single/pair presentation, synchronized native pixel zoom/pan, connected-display placement and cycling, work-area/DPI handling, and an explicit frozen snapshot title. Live updates and physical Windows monitor/input verification are still pending.
+- Fifth editor workflow slice: session-scoped live approved proof refresh without
+  focus/zoom changes, four mouse crop grips, the docked undo/redo timeline,
+  save-and-reopen editor tabs, and an undoable global adjustment clipboard.
+  Frozen pair snapshots remain explicit; live windows stop following a project
+  when it is replaced or closed. Inactive tabs do not keep native source buffers.
+  Local verification: 12 focused Flutter tests, dependency/licence audit,
+  and native viewport geometry tests passed. Full GitHub CI and physical
+  Windows verification are separate requirements.
 - Neither the shared renderer nor Android project, recipe, LUT or profile state is changed. Confirm source and proof decode, dialog focus, and physical Windows presentation/DPI before declaring this milestone complete.
 

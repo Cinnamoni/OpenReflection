@@ -30,12 +30,13 @@ struct ProofState {
   HWND owner = nullptr;
   std::vector<uint8_t> original, rendered;
   View view;
+  std::string live_token;
   bool dragging = false, placing = false;
   int activePane = 0;
   POINT last{};
   bool pair() const { return !original.empty(); }
 };
-// Only the runner's UI thread owns this window and its immutable snapshot.
+// Only the runner's UI thread owns the window and decoded proof pixels.
 HWND preview = nullptr;
 std::unique_ptr<ProofState> proof;
 
@@ -361,6 +362,12 @@ EncodableValue Open(HWND owner,const EncodableMap& args) {
     if (!source) throw std::runtime_error("Invalid original proof");
     next->original=Decode(*source);
   }
+  if (const auto* live=get("liveToken")) {
+    const auto* token=std::get_if<std::string>(live);
+    if (!token || token->empty() || token->size()>128 || next->pair())
+      throw std::runtime_error("Invalid live preview session");
+    next->live_token=*token;
+  }
   const auto* another=get("anotherDisplay");
   const bool other=another && std::get_if<bool>(another) && std::get<bool>(*another);
   const auto monitors=Monitors();
@@ -388,7 +395,8 @@ EncodableValue Open(HWND owner,const EncodableMap& args) {
     proof=std::move(next);
   }
   SetWindowTextW(preview,proof->pair()?L"OpenReflection \u2014 Detached comparison (snapshot)":
-                                      L"OpenReflection \u2014 Detached preview (snapshot)");
+    proof->live_token.empty()?L"OpenReflection \u2014 Detached preview (snapshot)":
+                               L"OpenReflection \u2014 Live preview (last approved proof)");
   if(IsIconic(preview)||(other&&IsZoomed(preview)))ShowWindow(preview,SW_RESTORE);
   if(fresh||other)Place(preview,target);
   ShowWindow(preview,SW_SHOW);
@@ -402,6 +410,27 @@ EncodableValue Open(HWND owner,const EncodableMap& args) {
     {EncodableValue("displayCount"),EncodableValue(static_cast<int32_t>(monitors.size()))},
   });
 }
+// Match the session explicitly: a late update cannot reopen a user-closed
+// window or overwrite a frozen comparison. Decode before replacing pixels;
+// preserve HWND, monitor placement, viewport, focus and mouse capture.
+bool IsLive(HWND owner,const std::string& token) {
+  return preview && IsWindow(preview) && proof && proof->owner==owner &&
+         !token.empty() && proof->live_token==token;
+}
+bool UpdateLive(HWND owner,const EncodableMap& args) {
+  const auto token=args.find(EncodableValue("liveToken"));
+  const auto pixels=args.find(EncodableValue("rendered"));
+  if (token==args.end() || pixels==args.end())
+    throw std::runtime_error("Missing live proof arguments");
+  const auto* id=std::get_if<std::string>(&token->second);
+  const auto* bytes=std::get_if<std::vector<uint8_t>>(&pixels->second);
+  if (!id || !bytes) throw std::runtime_error("Invalid live proof arguments");
+  if (!IsLive(owner,*id)) return false;
+  auto next=Decode(*bytes);
+  proof->rendered=std::move(next);
+  InvalidateRect(preview,nullptr,FALSE);
+  return true;
+}
 }  // namespace
 
 std::unique_ptr<PreviewWindowChannel> RegisterOpenReflectionPreviewWindow(
@@ -414,6 +443,14 @@ std::unique_ptr<PreviewWindowChannel> RegisterOpenReflectionPreviewWindow(
         const auto* args=std::get_if<EncodableMap>(call.arguments());
         if (!args) throw std::runtime_error("Missing preview arguments");
         result->Success(Open(owner,*args));
+      } else if(call.method_name()=="update") {
+        const auto* args=std::get_if<EncodableMap>(call.arguments());
+        if (!args) throw std::runtime_error("Missing live proof arguments");
+        result->Success(EncodableValue(UpdateLive(owner,*args)));
+      } else if(call.method_name()=="closeLive") {
+        const auto* id=std::get_if<std::string>(call.arguments());
+        if (id && IsLive(owner,*id)) DestroyWindow(preview);
+        result->Success(EncodableValue(true));
       } else if(call.method_name()=="close") {
         CloseOpenReflectionPreviewWindow(owner); result->Success(EncodableValue(true));
       } else result->NotImplemented();

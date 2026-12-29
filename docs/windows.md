@@ -156,21 +156,43 @@ not transferred in a workspace.
 
 ## Detached proof windows
 
-Use **View → Detach preview snapshot** to open the currently approved render
+Use **View → Detach live preview** to open the currently approved render
 in a separate resizable Windows window. **Detach preview to another display**
 prefers a connected display other than the main application; if there is only
 one, the preview still opens there. The comparison page's detach menu can
 instead open the aligned original and rendered images together. The detached
-window stays open when you return to editing. Opening another detached
-snapshot replaces its contents rather than creating duplicate windows.
+window stays open during editing and refreshes only after a final approved
+proof (not intermediate drafts); it closes when the project is replaced or
+left. Opening another detached preview replaces the existing window. A pair
+from the comparison page is always an explicitly frozen snapshot.
 
 Use the detached window's **View** menu to Fit (F), inspect at native 100%
 (1), move to the next display (M), or close (Esc). Scroll to zoom, drag to pan,
 and double-click for Fit/100%. Both comparison panes share the same inspection
-coordinates. The window title explicitly identifies it as a snapshot: it
-does not yet refresh automatically during later edits. Close the native
-window or the main app to release its images.
+coordinates. Live refresh preserves the window, zoom, pan and display
+placement and does not steal focus. Its title identifies the last approved
+proof; it remains visible during rendering or a failed render. Closing the
+native window stops refresh without reopening it.
 
 Display selection uses the connected monitors' work areas and responds to
 DPI changes. Real multi-monitor placement, DPI and mouse interaction still
 require physical Windows verification.
+
+
+## Editing workflow
+
+- In Frame, pull a corner grip diagonally with the mouse to resize about
+  the opposite corner. The 3:4 output and existing Fit/Fill constraints
+  remain authoritative; Undo treats the drag as one settled edit.
+- **View → Adjustment history** or the inspector's history action shows
+  the shared edit timeline. Choose any stage to restore it (including redo
+  stages); **History tools** opens the existing bookmarks, comparison and
+  branching workflow.
+- **Ctrl+T** opens a photo in a new editor tab; **Ctrl+W** closes the active
+  tab without deleting its saved project. A tab switch first saves the active
+  project and reopens the selected project with its history. Only one native
+  working source is retained; tabs are session-only, not a portable preference.
+- **Ctrl+Shift+C** copies global adjustments and **Ctrl+Shift+V** applies them
+  to another image as one undoable edit. Crop, rotation, border, simulation
+  and image-local selective masks belong to the destination and are preserved.
+  This clipboard is separate from Windows' photo clipboard.

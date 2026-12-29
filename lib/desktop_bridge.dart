@@ -26,19 +26,29 @@ class DesktopPreviewPlacement {
 class WindowsPreviewWindow {
   static const channel=MethodChannel('org.openreflection/preview_window');
   static Future<DesktopPreviewPlacement> open({
-    required Uint8List rendered,Uint8List? original,bool anotherDisplay=false,
+    required Uint8List rendered,Uint8List? original,bool anotherDisplay=false,String? liveToken,
   })async{
     if(rendered.isEmpty||original?.isEmpty==true)throw ArgumentError('Empty proof snapshot');
     final reply=await channel.invokeMapMethod<String,dynamic>('open',{
       'rendered':rendered,
       if(original!=null)'original':original,
       'anotherDisplay':anotherDisplay,
+      if(liveToken!=null)'liveToken':liveToken,
     });
     if(reply==null||reply['opened']!=true||reply['onOtherDisplay'] is! bool||
       reply['displayCount'] is! int||(reply['displayCount'] as int)<0){
       throw StateError('Detached preview unavailable');
     }
     return DesktopPreviewPlacement(reply['onOtherDisplay'] as bool,reply['displayCount'] as int);
+  }
+  // Updating an existing live window must never reopen a closed one or
+  // replace a comparison snapshot that took its place.
+  static Future<bool> update(String token,Uint8List rendered)async{
+    if(token.isEmpty||rendered.isEmpty)throw ArgumentError('Missing live proof');
+    return await channel.invokeMethod<bool>('update',{'liveToken':token,'rendered':rendered})==true;
+  }
+  static Future<void> closeLive(String token)async{
+    await channel.invokeMethod<bool>('closeLive',token);
   }
   static Future<void> close()async{await channel.invokeMethod<bool>('close');}
 }

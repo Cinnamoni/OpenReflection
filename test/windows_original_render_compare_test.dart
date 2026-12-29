@@ -44,6 +44,7 @@ void main(){
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     final detached=<Map>[];
     messenger.setMockMethodCallHandler(WindowsPreviewWindow.channel,(call)async{
+      if(call.method=='closeLive')return true;
       detached.add(Map.of(call.arguments as Map));
       return {'opened':true,'onOtherDisplay':true,'displayCount':2};
     });
@@ -170,9 +171,11 @@ void main(){
 
     await tester.tap(find.text('View').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Detach preview snapshot'));
+    await tester.tap(find.text('Detach live preview'));
     await tester.pumpAndSettle();
-    expect(detached.last,{'rendered':frame,'anotherDisplay':false});
+    expect(detached.last['rendered'],frame);
+    expect(detached.last['anotherDisplay'],false);
+    expect(detached.last['liveToken'],isA<String>());
     expect(detached.length,2);
     expect(renders,count);
     expect(lastRecipe,before);
