@@ -19,6 +19,37 @@ void main(){
     expect(row.output,isEmpty);
     expect(()=>app.readDesktopBatchQueue('{"version":2,"jobs":[]}'),throwsFormatException);
   });
+  test('remaining batch time uses measured successes and elapsed active work',(){
+    expect(app.desktopBatchRemainingMs([],3,active:true,activeElapsedMs:100),isNull);
+    expect(app.desktopBatchRemainingMs([4000,6000],2),10000);
+    expect(app.desktopBatchRemainingMs([4000,6000],2,active:true,activeElapsedMs:1000),14000);
+    expect(app.desktopBatchRemainingMs([4000,6000],2,active:true,activeElapsedMs:8000),10000);
+    expect(app.desktopBatchEta(1),'00:01');
+    expect(app.desktopBatchEta(61000),'01:01');
+    expect(app.desktopBatchEta(3661000),'1:01:01');
+  });
+  test('batch taskbar payload validation and native dispatch do not invoke the renderer',()async{
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls=<MethodCall>[];
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      calls.add(call);return false; // optional Shell unavailable
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
+    final actions=WindowsFileActions((method,args,{paths})async=>throw StateError('Unexpected renderer request'));
+    const progress={'state':'running','processed':1,'total':3};
+    expect(await actions.invoke('desktopBatchProgress',progress),false);
+    expect(calls.single.method,'batchProgress');expect(calls.single.arguments,progress);
+    for(final bad in [
+      {'state':'running','processed':4,'total':3},
+      {'state':'paused','processed':0,'total':0},
+      {'state':'clear','processed':1,'total':0},
+      {'state':'unknown','processed':0,'total':1},
+      {'state':'running','processed':0,'total':257},
+    ])await expectLater(actions.invoke('desktopBatchProgress',bad),throwsArgumentError);
+    expect(calls.length,1);
+    expect(await actions.invoke('desktopBatchProgress',{'state':'clear','processed':0,'total':0}),false);
+    expect(calls.last.arguments,{'state':'clear','processed':0,'total':0});
+  });
   test('batch names and presets persist with stable indices and reject unsafe data',(){
     expect(app.DesktopBatchNames.resolve('[source]-[index]',r'C:\Photos\My photo.png',7),'My-photo-007');
     for(final pattern in ['../[source]','CON','a/thing','a.','bad\n','[unknown]','final ']){
@@ -72,9 +103,9 @@ void main(){
     tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     final pending=Completer<String>();
-    final pendingCancel=Completer<String?>(),pendingCommit=Completer<String?>();
+    final pendingCancel=Completer<String?>(),pendingCommit=Completer<String?>(),pendingEta=Completer<String?>();
     final cancelled=<String>[];
-    final renders=<Map>[];
+    final renders=<Map>[],progress=<Map>[];
     String? saved;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -89,12 +120,15 @@ void main(){
         case 'saveDesktopBatchQueue':saved=call.arguments as String;return true;
         case 'chooseBatchPhotos':return ['C:/photos/a.png','C:/photos/b.png','C:/photos/c.png'];
         case 'chooseFolder':return 'C:/out';
+        case 'desktopBatchProgress':progress.add(Map.of(call.arguments as Map));return progress.length!=2;
         case 'renderBatchItem':
           renders.add(Map.of(call.arguments as Map));
           if(renders.length==1)return pending.future;
           if(renders.length==2)throw PlatformException(code:'missing',message:'Source missing');
           if(renders.length==3)return pendingCancel.future;
           if(renders.length==4)return pendingCommit.future;
+          if(renders.length==5)return 'C:/out/new-a.png';
+          if(renders.length==6)return pendingEta.future;
           throw StateError('Unexpected batch render');
         case 'cancelBatchItem':cancelled.add(call.arguments as String);return true;
       }
@@ -119,6 +153,7 @@ void main(){
     Finder job(int id)=>find.byKey(ValueKey('windows-batch-job-$id'));
     Finder retry(int id)=>find.descendant(of:job(id),matching:find.text('Queue retry'));
     expect(states(),['Queued','Queued','Queued']);
+    Map status(String state,int processed,int total)=>{'state':state,'processed':processed,'total':total};
     final originalProfiles=app.readDesktopBatchQueue(saved).map((j)=>j.recipe['Profile']).toList();
     Future<void> jobAction(int row,String label)async{
       await tester.tap(find.descendant(of:job(row),matching:find.byTooltip('Batch job actions')));
@@ -158,6 +193,8 @@ void main(){
     await tester.tap(find.text('Start batch'));await tester.pump();
     await tester.pump(const Duration(milliseconds:100));
     expect(renders.length,1);
+    expect(progress.last,status('running',0,3));
+    expect(find.text('Estimating remaining time…'),findsOneWidget);
     expect(renders.first['outputStem'],'named-001-a');
     expect(renders.first['recipe']['Profile'],1);
     expect(find.text('Rendering'),findsOneWidget);
@@ -168,14 +205,19 @@ void main(){
     await tester.pumpAndSettle();
     expect(renders.length,1);
     expect(states(),['Completed','Paused','Paused']);
+    expect(progress,containsAllInOrder([status('running',1,3),status('paused',1,3)]));
+    expect(progress.last,status('paused',1,3));
     expect(app.readDesktopBatchQueue(saved).first.output,'C:/out/a-OpenReflection.png');
     expect(renders.first['recipe']['zoom'],1.0);
     await tester.pageBack();await tester.pumpAndSettle();
+    expect(progress.last,status('clear',0,0));
     await open();
     expect(find.text('Paused'),findsNWidgets(2));
     await tester.tap(find.text('Resume batch'));await tester.pump();
     await tester.pump(const Duration(milliseconds:100));
     expect(renders.length,3);
+    expect(progress,containsAllInOrder([status('running',0,2),status('running',1,2)]));
+    expect(progress.last,status('running',1,2));
     expect(renders[1]['recipe']['Profile'],1);
     expect(renders[2]['recipe']['Profile'],0);
     expect(renders[2]['outputStem'],'named-003-c');
@@ -185,6 +227,7 @@ void main(){
     expect(cancelled,[renders.last['requestId']]);
     pendingCancel.complete(null);await tester.pumpAndSettle();
     expect(states(),['Completed','Failed','Cancelled']);
+    expect(progress.last,status('clear',0,0));
     expect(renders.length,3);
     await tester.tap(retry(1));await tester.pumpAndSettle();
     await tester.tap(retry(2));await tester.pumpAndSettle();
@@ -202,6 +245,7 @@ void main(){
     // and cancel the untouched image rather than discarding a committed file.
     pendingCommit.complete('C:/out/b-OpenReflection.png');await tester.pumpAndSettle();
     expect(states(),['Completed','Completed','Cancelled']);
+    expect(progress.last,status('clear',0,0));
     expect(app.readDesktopBatchQueue(saved)[1].output,'C:/out/b-OpenReflection.png');
     expect(renders.length,4);
     await tester.pageBack();await tester.pumpAndSettle();
@@ -219,6 +263,21 @@ void main(){
     await tester.tap(find.byTooltip('Delete preset'));await tester.pumpAndSettle();
     expect(app.readDesktopBatchPresets(saved),isEmpty);
     expect(states(),['Completed','Completed','Cancelled']);
+    await tester.tap(find.text('Clear finished'));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('windows-batch-add')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Start batch'));await tester.pump();
+    await tester.pump(const Duration(milliseconds:100));
+    expect(renders.length,6);
+    expect(progress.last,status('running',1,3));
+    expect(find.textContaining('Estimated time remaining:'),findsOneWidget);
+    expect(find.text('Estimating remaining time…'),findsNothing);
+    await tester.tap(find.text('Cancel batch'));await tester.pump();
+    pendingEta.complete(null);await tester.pumpAndSettle();
+    expect(states(),['Completed','Cancelled','Cancelled']);
+    expect(progress.last,status('clear',0,0));
+    expect(find.byKey(const ValueKey('windows-batch-eta')),findsNothing);
+    await tester.pageBack();await tester.pumpAndSettle();
+    expect(progress.last,status('clear',0,0));
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;

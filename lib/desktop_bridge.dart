@@ -176,6 +176,14 @@ class WindowsFileActions {
     return path!=null&&['orlook','orlut'].contains(path.split('.').last.toLowerCase())?path:null;
   }
 
+  static bool validBatchProgress(Object? args){
+    if(args is! Map)return false;
+    final state=args['state'],processed=args['processed'],total=args['total'];
+    return processed is int&&total is int&&
+      (state=='clear'?processed==0&&total==0:
+        (state=='running'||state=='paused')&&total>=1&&total<=256&&processed>=0&&processed<=total);
+  }
+
   static bool validBatchStem(String stem)=>stem.length<=100&&
     RegExp(r'^[A-Za-z0-9][A-Za-z0-9 _-]*').firstMatch(stem)?.end==stem.length&&!stem.endsWith(' ')&&
     !RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',caseSensitive:false).hasMatch(stem);
@@ -201,6 +209,9 @@ class WindowsFileActions {
     Future<List<String>?>? selection;
     Object? cancelled=false;
     switch(method){
+      case 'desktopBatchProgress':
+        if(!validBatchProgress(args))throw ArgumentError('Invalid batch taskbar progress');
+        return picker.invokeMethod<bool>('batchProgress',args);
       case 'chooseBatchPhotos':
         final selected=await _choose(images,'Photos (PNG, JPEG, BMP, GIF)',multiple:true);
         return selected==null?null:checkedPhotoPaths(selected,max:256);
