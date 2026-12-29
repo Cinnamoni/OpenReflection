@@ -661,6 +661,28 @@ class _HelpUiExample extends StatelessWidget {
               ]))),
           ),
         ],actions:[icon(Icons.checklist,tooltip:'Select projects'),icon(Icons.more_vert,tooltip:'Project options')]);
+      case ('saved',5):
+        return screen(ctx,'Library',[
+          libraryTabs(1,allProjects:true),
+          Row(children:[
+            Expanded(child:search('Search photos and albums')),
+            icon(Icons.tune,tooltip:'Sort and filter'),
+            icon(Icons.grid_view_outlined,tooltip:'Grid view'),
+          ]),
+          _libraryBrowseSummary(ctx,'6 ${tr('photos')}','Recent'),
+          SizedBox(height:340,child:_MuseumGallery(
+            ids:const ['room-a','room-b','room-c','room-d','room-e','room-f'],
+            focusedId:'room-a',animate:true,onFocus:(_){},onCoverFlow:_noop,
+            artwork:(i,_,active,__)=>Material(color:surface,
+              borderRadius:BorderRadius.circular(3),clipBehavior:Clip.antiAlias,
+              child:Stack(fit:StackFit.expand,children:[
+                CustomPaint(painter:_HelpArt(['art','soft','bright','dark','soft','art'][i],Theme.of(ctx).colorScheme)),
+                if(active)Positioned(right:0,top:0,child:IconButton(
+                  tooltip:tr('Unfavourite'),onPressed:_noop,
+                  icon:const _LibraryFavouriteMark(pending:false,starred:true,animate:false))),
+              ]))),
+          ),
+        ],actions:[icon(Icons.checklist,tooltip:'Select projects'),icon(Icons.more_vert,tooltip:'Project options')]);
       case ('looks',0):
         return options(ctx,'Profile',[tile('Saved looks',Icons.bookmarks_outlined)]);
       case ('looks',1):

@@ -33,7 +33,7 @@ void main(){
       await tester.pumpAndSettle();
       await fixture.visibleTap(tester,find.byKey(const ValueKey('help-guide-saved')));
       final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-saved')));
-      expect(pager.childrenDelegate.estimatedChildCount,6);
+      expect(pager.childrenDelegate.estimatedChildCount,7);
       pager.controller!.jumpToPage(5);await tester.pumpAndSettle();
       final art=find.byKey(const ValueKey('help-art-favourites-gallery'));
       expect(art,findsOneWidget);
@@ -72,6 +72,29 @@ void main(){
           }}finally{img.dispose();}
         });
       }
+      // The new scene illustrates the same live multi-row room used by
+      // Library, with distinct offline artwork and the return control.
+      pager.controller!.jumpToPage(6);await tester.pumpAndSettle();
+      final museum=find.byKey(const ValueKey('help-art-museum-gallery'));
+      expect(museum,findsOneWidget);
+      expect(find.descendant(of:museum,matching:find.byKey(const ValueKey('museum-gallery-wall'))),findsOneWidget);
+      final a=find.descendant(of:museum,matching:find.byKey(const ValueKey('museum-print-room-a')));
+      final b=find.descendant(of:museum,matching:find.byKey(const ValueKey('museum-print-room-b')));
+      expect(a,findsOneWidget);expect(b,findsOneWidget);
+      expect(tester.getCenter(b).dy,greaterThan(tester.getCenter(a).dy));
+      expect(find.descendant(of:museum,matching:find.byTooltip(app.tr('Cover Flow'))),findsOneWidget);
+      expect(fixture.calls.length,calls);
+      if(code=='en'||code=='nb'){
+        await tester.ensureVisible(museum);await tester.pumpAndSettle();
+        final boundary=tester.renderObject<RenderRepaintBoundary>(museum);
+        await tester.runAsync(()async{
+          final img=await boundary.toImage(pixelRatio:1);
+          try{if(Platform.environment['HELP_PREVIEW_DIR'] case final String dir){
+            await File('$dir/$code-museum-gallery.png').writeAsBytes((await img.toByteData(format:ui.ImageByteFormat.png))!.buffer.asUint8List());
+          }}finally{img.dispose();}
+        });
+      }
+      expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }

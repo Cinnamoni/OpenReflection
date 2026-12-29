@@ -143,7 +143,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   final search=TextEditingController();
   _SavedThumbnailCache get thumbnails=>studio.libraryPhotoPreviews;
   bool selectionMode=false;
-  bool favouriteGallery=false,direct=false,immersive=false;
+  bool favouriteGallery=false,direct=false,immersive=false,galleryRoom=false;
   bool get full=>immersive&&showingGallery;
   String? galleryFocusedId;
   static const gridPadding=12.0,gridGap=8.0;
@@ -645,7 +645,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }
   }
   Widget tile(_RowData r,int decodeWidth,{VoidCallback? focusGallery,bool gallerySide=false,
-      PageController? galleryMotion,int? galleryIndex}){
+      PageController? galleryMotion,int? galleryIndex,bool museumFrame=false}){
     final id=keyOf(r),checked=selected.contains(id);
     final pending=pinQueue.containsKey(pinKey(r)),star=isPinned(r);
     Widget artwork;
@@ -680,7 +680,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
       icon:_LibraryFavouriteMark(pending:pending,starred:star,animate:!studio.economy),
       onPressed:pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
         star?()=>run(()=>perform('Unfavourite',[r])):()=>queueFavorites([r])));
-    return Material(key:ValueKey('record-$id'),color:surface,borderRadius:BorderRadius.circular(12),
+    return Material(key:ValueKey('record-$id'),color:museumFrame&&!highContrast?const Color(0xfff2ebdd):surface,
+      borderRadius:BorderRadius.circular(museumFrame?2:12),
       clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning||(gallerySide&&galleryMotion==null)?null:(){
           if(galleryMotion!=null&&!galleryCentred())return;
           final wasGallery=showingGallery;
@@ -806,11 +807,16 @@ class _LibraryManagerState extends State<_LibraryManager>{
         final content=list.isEmpty?Center(child:Text(busy?'':tr(
           search.text.isNotEmpty||filters.isNotEmpty?'No matching projects':
           tab==0?'No recent projects':tab==1?'No favourites yet':tab==2?'No sent photos yet':'Recently deleted'))):
-          showingGallery?_FavouriteGallery(
+          showingGallery?(galleryRoom?_MuseumGallery(
             ids:ids,focusedId:galleryFocusedId,animate:!studio.economy,
-            onFocus:(id)=>galleryFocusedId=id,
+            onFocus:(id)=>galleryFocusedId=id,onCoverFlow:()=>setState(()=>galleryRoom=false),
+            artwork:(i,decodeWidth,active,focus)=>tile(list[i],decodeWidth,
+              gallerySide:!active,focusGallery:active?null:focus,museumFrame:true)):
+          _FavouriteGallery(
+            ids:ids,focusedId:galleryFocusedId,animate:!studio.economy,
+            onFocus:(id)=>galleryFocusedId=id,onRoom:()=>setState(()=>galleryRoom=true),
             artwork:(i,decodeWidth,active,focus,motion)=>tile(list[i],decodeWidth,
-              gallerySide:!active,focusGallery:active&&motion==null?null:focus,galleryMotion:motion,galleryIndex:i)):
+              gallerySide:!active,focusGallery:active&&motion==null?null:focus,galleryMotion:motion,galleryIndex:i))):
           LayoutBuilder(builder:(ctx,box){
             const gap=gridGap;
             final width=math.max(1.0,box.maxWidth-gridPadding*2);
@@ -875,9 +881,10 @@ class _FavouriteGallery extends StatefulWidget{
   final String? focusedId;
   final bool animate;
   final ValueChanged<String> onFocus;
+  final VoidCallback? onRoom;
   final Widget Function(int index,int decodeWidth,bool active,VoidCallback focus,PageController? motion) artwork;
   const _FavouriteGallery({required this.ids,required this.focusedId,required this.animate,
-    required this.onFocus,required this.artwork});
+    required this.onFocus,required this.artwork,this.onRoom});
   @override State<_FavouriteGallery> createState()=>_FavouriteGalleryState();
 }
 
@@ -887,7 +894,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
   late final PageController pages;
   int revision=0,navigationTicket=0;
   int? destination;
-  bool remapping=false,room=false;
+  bool remapping=false;
   @override void initState(){
     super.initState();
     index=nearest=math.max(0,widget.ids.indexOf(widget.focusedId??''));
@@ -968,11 +975,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
       // visible even when the portrait artwork is constrained by height.
       final stageWidth=math.min(box.maxWidth,math.max(1.0,(box.maxHeight-48)*2.1));
       return Column(key:const ValueKey('library-favourites-gallery'),children:[
-        Expanded(child:DecoratedBox(decoration:room?const BoxDecoration(
-          gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
-            colors:[Color(0xff28262c),Color(0xff514b47),Color(0xff383431),Color(0xff211e1d),Color(0xff403632)],
-            stops:[0,.32,.86,.861,1])):const BoxDecoration(),
-          child:Center(child:SizedBox(width:stageWidth,child:Listener(onPointerDown:(_)=>releaseArrowIntent(),child:NotificationListener<ScrollEndNotification>(onNotification:(notification){
+        Expanded(child:Center(child:SizedBox(width:stageWidth,child:Listener(onPointerDown:(_)=>releaseArrowIntent(),child:NotificationListener<ScrollEndNotification>(onNotification:(notification){
           if(notification.depth==0&&animate)commitFocus();
           return false;
         },child:PageView.builder(
@@ -1011,7 +1014,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
                 // into the full-size image. Both input paths use live page.
                 final depth=distance*distance*(3-2*distance);
                 final side=delta.sign*(rtl?-1:1);
-                final perspective=(room ? .50 : .70)/width;
+                final perspective=.70/width;
                 final retreat=width*.20*depth;
                 // Perspective scales with artwork size and the side cards
                 // recede along Z rather than simply shrinking in 2D.
@@ -1020,7 +1023,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
                   matrix..setEntry(3,2,perspective)
                     ..setEntry(2,3,retreat)
                     ..setEntry(3,3,1+perspective*retreat)
-                    ..rotateY(-side*depth*(room ? .62 : .96));
+                    ..rotateY(-side*depth*.96);
                 }
                 // Bring only the distant neighbours inward. The two
                 // exchanging covers retain a small gap at mid-swipe rather
@@ -1041,17 +1044,13 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
                             begin:Alignment(-side,-1),end:Alignment(side,1),
                             colors:[Colors.white.withOpacity(.19*depth),Colors.transparent,
                               Colors.black.withOpacity(.24*depth)])),
-                        child:room?Transform.scale(scale:.82,child:Container(
-                          padding:EdgeInsets.all(width*.044),decoration:BoxDecoration(
-                            color:const Color(0xfff5eee2),border:Border.all(width:3,color:Colors.black87),
-                            boxShadow:[BoxShadow(color:Colors.black54,blurRadius:12,
-                              offset:Offset(-side*8,8))]),child:child)):child))));
+                        child:child))));
               }));
-          })))))))),
+          }))))))),
 
         if(box.maxHeight>=48)SizedBox(height:48,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-          IconButton(tooltip:room?'Cover Flow':'Gallery room',isSelected:room,
-            onPressed:()=>setState(()=>room=!room),icon:const Icon(Icons.museum_outlined)),
+          IconButton(tooltip:tr('Gallery room'),onPressed:widget.onRoom??(){},
+            icon:const Icon(Icons.museum_outlined)),
           IconButton(tooltip:tr('Previous photo'),onPressed:(destination??index)==0?null:()=>step(-1),
             icon:Icon(rtl?Icons.chevron_right:Icons.chevron_left)),
           Flexible(child:Semantics(liveRegion:true,child:Text(trFormat('{current} of {total}',{'current':index+1,'total':widget.ids.length}),
@@ -1062,6 +1061,195 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
         ]))
       ]);
     });
+  }
+}
+
+
+/// The room is a continuous museum wall, not another carousel. Each lazy
+/// column contains two or three framed prints; only the visible wall and
+/// its immediate neighbours request thumbnails.
+class _MuseumGallery extends StatefulWidget{
+  final List<String> ids;
+  final String? focusedId;
+  final bool animate;
+  final ValueChanged<String> onFocus;
+  final VoidCallback onCoverFlow;
+  final Widget Function(int index,int decodeWidth,bool active,VoidCallback focus) artwork;
+  const _MuseumGallery({required this.ids,required this.focusedId,required this.animate,
+    required this.onFocus,required this.onCoverFlow,required this.artwork});
+  @override State<_MuseumGallery> createState()=>_MuseumGalleryState();
+}
+class _MuseumGalleryState extends State<_MuseumGallery>{
+  late int index;
+  ScrollController? wall;
+  int rows=1,ticket=0;
+  double stride=1,viewport=1,margin=12;
+  bool revealing=false;
+  bool get motion=>widget.animate&&_motionEnabled(context);
+  @override void initState(){
+    super.initState();
+    index=math.max(0,widget.ids.indexOf(widget.focusedId??''));
+    widget.onFocus(widget.ids[index]);
+  }
+  @override void didUpdateWidget(covariant _MuseumGallery oldWidget){
+    super.didUpdateWidget(oldWidget);
+    if(listEquals(oldWidget.ids,widget.ids))return;
+    final id=oldWidget.ids[index.clamp(0,oldWidget.ids.length-1).toInt()];
+    final found=widget.ids.indexOf(id);
+    index=found>=0?found:index.clamp(0,widget.ids.length-1).toInt();
+    widget.onFocus(widget.ids[index]);
+    alignAfterLayout();
+  }
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    if(!motion&&revealing)alignAfterLayout();
+  }
+  @override void dispose(){ticket++;wall?.dispose();super.dispose();}
+  double get maximum=>math.max(0.0,((widget.ids.length+rows-1)~/rows)*stride+2*margin-viewport);
+  double offsetFor(int position)=>((position~/rows+.5)*stride+margin-viewport/2).clamp(0.0,maximum);
+  void alignAfterLayout(){
+    final token=++ticket;
+    revealing=true;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||token!=ticket)return;
+      final c=wall;
+      if(c!=null&&c.hasClients)c.jumpTo(offsetFor(index).clamp(0.0,c.position.maxScrollExtent));
+      revealing=false;
+    });
+  }
+  void select(int target){
+    if(target<0||target>=widget.ids.length)return;
+    if(index!=target){setState(()=>index=target);widget.onFocus(widget.ids[target]);}
+    final c=wall;
+    if(c==null||!c.hasClients)return;
+    final next=offsetFor(target).clamp(0.0,c.position.maxScrollExtent);
+    final token=++ticket;
+    revealing=true;
+    if(!motion||(next-c.offset).abs()<.5){
+      c.jumpTo(next);revealing=false;return;
+    }
+    unawaited(c.animateTo(next,duration:const Duration(milliseconds:360),
+      curve:const _CoverFlowArrival()).whenComplete((){
+        if(mounted&&token==ticket)revealing=false;
+      }));
+  }
+  void releaseReveal(){ticket++;revealing=false;}
+  void followWall(){
+    final c=wall;
+    if(revealing||c==null||!c.hasClients||!c.position.hasContentDimensions)return;
+    final start=c.offset,end=start+viewport;
+    final centre=(index~/rows+.5)*stride+margin;
+    // Browsing the wall must not change a still-visible print. When it
+    // leaves the viewport, the nearest visible column keeps the same row.
+    if(centre>=start&&centre<=end)return;
+    final column=((start+viewport/2-margin)/stride-.5).round().clamp(0,(widget.ids.length-1)~/rows);
+    final next=(column*rows+index%rows).clamp(0,widget.ids.length-1).toInt();
+    if(index!=next){setState(()=>index=next);widget.onFocus(widget.ids[index]);}
+  }
+  @override Widget build(BuildContext context){
+    final animate=motion,rtl=Directionality.of(context)==TextDirection.rtl;
+    final theme=Theme.of(context).colorScheme;
+    return LayoutBuilder(builder:(ctx,box){
+      return Column(key:const ValueKey('library-favourites-gallery'),children:[
+        Expanded(child:LayoutBuilder(builder:(ctx,stage){
+          // A compact portrait viewport shows two rows, with three on
+          // taller screens. A short landscape window keeps each print
+          // usable rather than squeezing tiny action targets into rows.
+          final height=math.max(1.0,stage.maxHeight-30);
+          final nextRows=math.min(widget.ids.length,height>=570?3:height>=246?2:1);
+          final baseMargin=stage.maxWidth<360?10.0:16.0;
+          final gap=height>=246?14.0:8.0;
+          final mat=stage.maxWidth<360?5.0:7.0;
+          final cellHeight=math.max(1.0,(height-gap*(nextRows-1)-16)/nextRows);
+          final width=math.max(1.0,math.min((stage.maxWidth-baseMargin*2)/2.35,
+            (cellHeight-2*mat-6)*.75));
+          final nextStride=width+2*mat+6+gap;
+          final count=(widget.ids.length+nextRows-1)~/nextRows;
+          final nextMargin=math.max(baseMargin,(stage.maxWidth-count*nextStride)/2);
+          final layoutChanged=nextRows!=rows||(nextStride-stride).abs()>.01||
+            (stage.maxWidth-viewport).abs()>.01||(nextMargin-margin).abs()>.01;
+          rows=nextRows;stride=nextStride;viewport=stage.maxWidth;margin=nextMargin;
+          if(wall==null){
+            wall=ScrollController(initialScrollOffset:offsetFor(index),keepScrollOffset:false);
+          }else if(layoutChanged){alignAfterLayout();}
+          final c=wall!;
+          final wallColors=highContrast?[theme.surface,theme.surface,theme.surface]:
+            _light?const [Color(0xffded8ce),Color(0xfff7f2e9),Color(0xffd6c9ba)]:
+              const [Color(0xff29262a),Color(0xff4a4540),Color(0xff2b2827)];
+          return ClipRect(child:DecoratedBox(
+            key:const ValueKey('museum-gallery-wall'),
+            decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
+              colors:wallColors,stops:const [0,.26,1])),
+            child:Column(children:[
+              Expanded(child:Listener(onPointerDown:(_)=>releaseReveal(),
+                child:NotificationListener<ScrollEndNotification>(onNotification:(notice){
+                  if(notice.depth==0)followWall();return false;
+                },child:ListView.builder(
+                  key:const ValueKey('museum-gallery-prints'),controller:c,scrollDirection:Axis.horizontal,
+                  padding:EdgeInsets.symmetric(horizontal:margin),itemExtent:stride,itemCount:count,
+                  cacheExtent:stride,addAutomaticKeepAlives:false,
+                  itemBuilder:(_,column){
+                    final child=Padding(padding:EdgeInsets.symmetric(horizontal:gap/2,vertical:8),
+                      child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+                        for(int row=0;row<rows;row++)...[
+                          if(row!=0)SizedBox(height:gap),
+                          if(column*rows+row<widget.ids.length)
+                            _museumPrint(column*rows+row,width,mat,animate,theme)
+                          else SizedBox(height:width*4/3+2*mat+6),
+                        ],
+                      ]));
+                    if(!animate||highContrast)return child;
+                    return AnimatedBuilder(animation:c,child:child,builder:(_,art){
+                      final offset=c.hasClients&&c.position.hasContentDimensions?c.offset:offsetFor(index);
+                      final delta=((margin+(column+.5)*stride-offset-viewport/2)/(viewport/2))
+                        .clamp(-1.0,1.0).toDouble();
+                      // A slight change of perspective as a print moves
+                      // along the wall gives depth without tipping away
+                      // or scaling the art out of reach.
+                      return Transform(alignment:Alignment.center,
+                        transform:Matrix4.identity()..setEntry(3,2,.001)..rotateY(-delta*(rtl?-1:1)*.10),
+                        child:art);
+                    });
+                  },
+                )))),
+              // Skirting and a narrow floor give the wall a room-like
+              // horizon without using precious artwork space.
+              Container(height:4,color:highContrast?theme.outline:wallColors.last),
+              Container(height:26,decoration:BoxDecoration(
+                gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
+                  colors:highContrast?[theme.surface,theme.surface]:
+                    _light?const [Color(0xff9e8876),Color(0xffc1a892)]:
+                      const [Color(0xff211c1a),Color(0xff55463a)]))),
+            ])));
+        })),
+        if(box.maxHeight>=48)SizedBox(height:48,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          IconButton(tooltip:tr('Cover Flow'),isSelected:true,onPressed:widget.onCoverFlow,
+            icon:const Icon(Icons.view_carousel_outlined)),
+          IconButton(tooltip:tr('Previous photo'),onPressed:index==0?null:()=>select(index-1),
+            icon:Icon(rtl?Icons.chevron_right:Icons.chevron_left)),
+          Flexible(child:Semantics(liveRegion:true,child:Text(trFormat('{current} of {total}',{'current':index+1,'total':widget.ids.length}),
+            key:const ValueKey('favourites-gallery-position'),textAlign:TextAlign.center,
+            style:Theme.of(context).textTheme.labelLarge))),
+          IconButton(tooltip:tr('Next photo'),onPressed:index==widget.ids.length-1?null:()=>select(index+1),
+            icon:Icon(rtl?Icons.chevron_left:Icons.chevron_right)),
+        ]))
+      ]);
+    });
+  }
+  Widget _museumPrint(int i,double width,double mat,bool animate,ColorScheme theme){
+    final active=i==index;
+    final frame=highContrast?theme.outline:const Color(0xff302a26);
+    return RepaintBoundary(key:ValueKey('museum-print-${widget.ids[i]}'),
+      child:AnimatedContainer(duration:animate?const Duration(milliseconds:180):Duration.zero,
+        width:width+2*mat+6,height:width*4/3+2*mat+6,
+        padding:EdgeInsets.all(mat+3),
+        decoration:BoxDecoration(
+          color:highContrast?theme.surface:const Color(0xfff2ebdd),
+          borderRadius:BorderRadius.circular(3),
+          border:Border.all(width:3,color:active?theme.primary:frame),
+          boxShadow:highContrast?null:const [BoxShadow(color:Color(0x55000000),blurRadius:9,offset:Offset(3,6))]),
+        child:widget.artwork(i,(width*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt(),
+          active,()=>select(i))));
   }
 }
 
