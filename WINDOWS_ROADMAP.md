@@ -155,7 +155,7 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 138 | 8 | Non-blocking progress overlays | Partial baseline | lib/drawer.dart: separate progress and frame, editing lock during Auto. |
 | 139 | 1 | Proper high-DPI support | Partial baseline | Pinned Flutter runner DPI scaling and logical Flutter layout; monitor testing needed. |
 | 140 | 1 | Per-monitor DPI scaling | Partial baseline | Generated Flutter runner WM_DPICHANGED + per-monitor manifest; actual multi-monitor movement unverified. |
-| 141 | 1 | Responsive 1080p, 1440p and 4K layouts | Phase 1 change — partial | Logical-size workspace geometry with 960px breakpoint; real mixed-DPI testing pending. |
+| 141 | 1 | Responsive 1080p, 1440p and 4K layouts | Phase 1 change — partial | Logical-size workspace geometry with 1080px breakpoint; real mixed-DPI testing pending. |
 | 142 | 1 | Ultrawide monitor layouts | Phase 1 change — partial | Wide desktop Home and editor expand at large sizes; multi-monitor testing pending. |
 | 143 | 8 | Efficient rendering during window resizing | Planned | No complete implementation identified in the baseline. |
 | 144 | 8 | GPU-accelerated preview presentation | Partial baseline | Flutter presents GPU-composited widgets; backend still sends PNGs. |

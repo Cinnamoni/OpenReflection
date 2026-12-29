@@ -79,7 +79,7 @@ scripts/build_desktop.py. Neither dependency is included in the Android APK.
 
 ## Desktop workspace
 
-At wide logical window sizes (960px or wider, with sufficient height and
+At wide logical window sizes (1080px or wider, with sufficient height and
 normal text scaling), the editor uses a resizable navigation rail, central
 proof, project filmstrip and adjustment inspector. The active adjustment
 category can be collapsed, and Focus view hides the panels without leaving

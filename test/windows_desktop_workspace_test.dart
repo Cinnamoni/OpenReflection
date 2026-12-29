@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'support/image_fixture.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -19,10 +21,10 @@ void main(){
     expect(app.DesktopWorkspaceLayout.fromJson(layout.toJson()).toJson(),layout.toJson());
     expect(app.DesktopWorkspaceLayout.fromJson(null).toJson(),
       const app.DesktopWorkspaceLayout().toJson());
-    expect(app.DesktopWorkspaceLayout.fits(const Size(959,720),16),false);
+    expect(app.DesktopWorkspaceLayout.fits(const Size(1079,720),16),false);
     expect(app.DesktopWorkspaceLayout.fits(const Size(1280,419),16),false);
     expect(app.DesktopWorkspaceLayout.fits(const Size(1280,720),24),false);
-    expect(app.DesktopWorkspaceLayout.fits(const Size(960,420),16),true);
+    expect(app.DesktopWorkspaceLayout.fits(const Size(1080,420),16),true);
     final wide=layout.copyWith(navigationVisible:true,inspectorWidth:480);
     final stopwatch=Stopwatch()..start();
     for(var i=0;i<1000;i++){
@@ -68,5 +70,56 @@ void main(){
     expect(find.text('Filmstrip slot'),findsOneWidget);
     expect(saves,3);
     expect(tester.takeException(),isNull);
+  });
+  testWidgets('Windows wide workspace retains the shared editor recipe when focusing and resizing',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,800);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final png=onePixelPng();
+    Map? lastRecipe;
+    var renders=0;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+          'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'claimLaunchAnimation':return false;
+        case 'projects':case 'list':return [];
+        case 'pick':case 'saveProject':return true;
+        case 'source':return [77,800,1000,1];
+        case 'snapshot':return png;
+        case 'draft':return {'texture':300};
+        case 'render':renders++;lastRecipe=Map.of(call.arguments as Map);
+          return {'texture':1200,'thumb':png};
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-choose-photo')));
+    await tester.pumpAndSettle();
+    final workspace=find.byKey(const ValueKey('windows-editor-workspace'));
+    final focus=find.byKey(const ValueKey('windows-focus-toggle'));
+    expect(workspace,findsOneWidget);
+    expect(renders,greaterThan(0));
+    final before=Map.of(lastRecipe!),count=renders;
+    await tester.tap(focus);await tester.pumpAndSettle();
+    expect(workspace,findsNothing);
+    expect(find.byKey(const ValueKey('auto-preview-pane')),findsOneWidget);
+    await tester.tap(focus);await tester.pumpAndSettle();
+    expect(workspace,findsOneWidget);
+    tester.view.physicalSize=const Size(980,680);
+    await tester.pumpAndSettle();
+    expect(workspace,findsNothing);
+    expect(find.byKey(const ValueKey('editor-controls-panel')),findsOneWidget);
+    expect(lastRecipe,before);
+    expect(renders,count);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

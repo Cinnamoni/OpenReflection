@@ -34,7 +34,7 @@ class DesktopWorkspaceLayout {
 
   /// At smaller logical sizes or large accessibility fonts, retain the
   /// proven compact editor rather than cramming three panels together.
-  static bool fits(Size size,double scaledText)=>size.width>=960&&size.height>=420&&scaledText<=20.8;
+  static bool fits(Size size,double scaledText)=>size.width>=1080&&size.height>=420&&scaledText<=20.8;
 
   ({double navigation,double inspector,double centre}) geometry(double width){
     const divider=8.0,centreMin=360.0,collapsed=48.0;
