@@ -3,6 +3,11 @@
   "name": "English",
   "rtl": false,
   "strings": {
+    "Compare render settings and save a test sheet.": "Compare render settings and save a test sheet.",
+    "Save a comparison": "Save a comparison",
+    "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.": "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.",
+    "Test sheets intentionally show comparisons side by side. Open the saved PNG to inspect differences.": "Test sheets intentionally show comparisons side by side. Open the saved PNG to inspect differences.",
+    "Settings › Editor & rendering › Advanced adjustments makes legacy tools and some diagnostics available. Six-way test sheet compares settings in an exportable PNG. Shadow inspection appears for eligible Regional Diffusion settings; its overlays explain the method, not changes to the picture.": "Settings › Editor & rendering › Advanced adjustments makes legacy tools and some diagnostics available. Six-way test sheet compares settings in an exportable PNG. Shadow inspection appears for eligible Regional Diffusion settings; its overlays explain the method, not changes to the picture.",
     "Save to file": "Save to file",
     "Save photo": "Save photo",
     "Photo saved": "Photo saved",

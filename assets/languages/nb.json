@@ -3,6 +3,11 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Compare render settings and save a test sheet.": "Sammenlign rendringsvalg og lagre et testark.",
+    "Save a comparison": "Lagre en sammenligning",
+    "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.": "Lab › Testark klargjør en sammenligning med fire felt. Velg Lagre til fil og velg en mappe for PNG-filen. Innstillinger › Redigering og bildebehandling › Testark med seks varianter er en annen sammenligning for et åpent bilde.",
+    "Test sheets intentionally show comparisons side by side. Open the saved PNG to inspect differences.": "Testark viser bevisst sammenligninger side om side. Åpne PNG-filen for å undersøke forskjellene.",
+    "Settings › Editor & rendering › Advanced adjustments makes legacy tools and some diagnostics available. Six-way test sheet compares settings in an exportable PNG. Shadow inspection appears for eligible Regional Diffusion settings; its overlays explain the method, not changes to the picture.": "Innstillinger › Redigering og bildebehandling › Avanserte justeringer gjør eldre verktøy og enkelte diagnostikkvalg tilgjengelige. Testark med seks varianter sammenligner innstillinger i en PNG-fil som kan eksporteres. Skyggeinspeksjon vises ved støttet Regional diffusjon; overlegget forklarer metoden, ikke endringer i bildet.",
     "Save to file": "Lagre til fil",
     "Save photo": "Lagre bilde",
     "Photo saved": "Bildet er lagret",

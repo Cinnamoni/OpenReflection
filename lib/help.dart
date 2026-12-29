@@ -85,6 +85,20 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
         ...guide.steps.skip(6),
       ],guide.tip,warning:guide.warning);
   }
+  if(guide.id=='lab'){
+    return _HelpGuide(guide.id,guide.title,
+      const _HelpText('Compare render settings and save a test sheet.'),guide.icon,guide.panels,[
+        guide.steps[0],
+        const _HelpStep(_HelpText('Save a comparison'),_HelpText('Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.')),
+        ...guide.steps.skip(2),
+      ],const _HelpText('Test sheets intentionally show comparisons side by side. Open the saved PNG to inspect differences.'),warning:guide.warning);
+  }
+  if(guide.id=='pro'){
+    return _HelpGuide(guide.id,guide.title,guide.summary,guide.icon,guide.panels,[
+      ...guide.steps.take(3),
+      const _HelpStep(_HelpText('Use specialist tools when needed'),_HelpText('Settings › Editor & rendering › Advanced adjustments makes legacy tools and some diagnostics available. Six-way test sheet compares settings in an exportable PNG. Shadow inspection appears for eligible Regional Diffusion settings; its overlays explain the method, not changes to the picture.')),
+    ],guide.tip,warning:guide.warning);
+  }
   if(guide.id!='auto')return guide;
   return _HelpGuide(guide.id,guide.title,guide.summary,guide.icon,[
     for(final panel in guide.panels)
