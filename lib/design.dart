@@ -20,19 +20,20 @@ void _readAppearance(Map? prefs){
 }
 bool get _light=>appearance.value=='Light';
 bool get _oled=>appearance.value=='OLED';
+Color get _regularAccentInk=>_light?const Color(0xff63329e):accent;
 Color get _accentInk=>_proEditorActive.value
-    ?(_light?_proLightAccent:_proDarkAccent)
-    :_light?const Color(0xff63329e):accent;
+    ?(_light?_proLightAccent:_proDarkAccent):_regularAccentInk;
 Color get _onAccent=>_light?Colors.white:Colors.black;
 Color get surface=>_light?Colors.white:_oled||highContrast?Colors.black:const Color(0xff222225);
 Color get _canvas=>_light?const Color(0xfff5f5f7):_oled||highContrast?Colors.black:const Color(0xff101012);
 Color get _interactive=>_light?const Color(0xffeeeef2):_oled?const Color(0xff111014):const Color(0xff313136);
 Color get _primaryText=>_light?const Color(0xff1d1924):const Color(0xfffaf9ff);
 Color get _secondaryText=>highContrast?_primaryText:_light?const Color(0xff51485e):const Color(0xffc1bbcd);
+Color get _regularWash=>_light?const Color(0xffe5d5ff):_oled?const Color(0xff231832):const Color(0xff403253);
 Color get _lilacWash=>_proEditorActive.value
-    ?(_light?const Color(0xffd2eee7):_oled?const Color(0xff122e2a):const Color(0xff203e3a))
-    :_light?const Color(0xffe5d5ff):_oled?const Color(0xff231832):const Color(0xff403253);
-Color get _hairline=>highContrast?_primaryText:_light?const Color(0x30313136):_oled?(_proEditorActive.value?const Color(0x5576d3c3):const Color(0x55ceadff)):const Color(0x33ffffff);
+    ?(_light?const Color(0xffd2eee7):_oled?const Color(0xff122e2a):const Color(0xff203e3a)):_regularWash;
+Color get _regularHairline=>highContrast?_primaryText:_light?const Color(0x30313136):_oled?const Color(0x55ceadff):const Color(0x33ffffff);
+Color get _hairline=>_oled&&!highContrast&&_proEditorActive.value?const Color(0x5576d3c3):_regularHairline;
 const _sheetShape=RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(26)));
 const _panelRadius=BorderRadius.all(Radius.circular(20));
 
