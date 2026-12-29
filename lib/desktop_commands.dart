@@ -104,6 +104,26 @@ class DesktopFavouriteCommands {
   }
 }
 
+/// Presentation preferences for the wide-window quick-access toolbar.
+/// Membership stays in Favourite commands and palette order is independent.
+class DesktopToolbarPreferences {
+  final bool visible;
+  final List<String> order;
+  const DesktopToolbarPreferences({this.visible=true,this.order=const []});
+  factory DesktopToolbarPreferences.restore(Object? value,Iterable<DesktopCommand> commands){
+    if(value is! Map)return const DesktopToolbarPreferences();
+    return DesktopToolbarPreferences(visible:value['visible'] is bool?value['visible'] as bool:true,
+      order:DesktopFavouriteCommands.restore(value['order'],commands));
+  }
+  List<String> ordered(List<String> favourites)=>[
+    ...order.where(favourites.contains),
+    ...favourites.where((id)=>!order.contains(id)),
+  ];
+  DesktopToolbarPreferences prune(List<String> favourites)=>DesktopToolbarPreferences(
+    visible:visible,order:order.where(favourites.contains).toList());
+  Map<String,Object> toJson()=>{'visible':visible,'order':order};
+}
+
 /// Desktop-local recent command history. IDs are stable while labels can be
 /// localized; disabled commands are never invoked by the history UI.
 class DesktopCommandHistory {
@@ -229,7 +249,9 @@ extension _DesktopCommands on _StudioState{
         run:available?openDesktopCommandPalette:null),
       DesktopCommand('shortcuts','Help','Keyboard shortcuts',run:available&&desktopShortcutsRestored&&!desktopShortcutsSaving?openDesktopShortcuts:null),
       DesktopCommand('favouriteCommands','Help','Favourite commands',
-        run:available&&desktopFavouritesRestored&&!desktopFavouritesSaving?openDesktopFavouriteCommands:null),
+        run:available&&desktopFavouritesRestored&&!desktopFavouritesSaving&&!desktopToolbarSaving?openDesktopFavouriteCommands:null),
+      DesktopCommand('customToolbar','Help','Customise toolbar',
+        run:available&&desktopToolbarRestored&&desktopFavouritesRestored&&!desktopToolbarSaving&&!desktopFavouritesSaving?openDesktopToolbar:null),
     ];
   }
 
@@ -242,11 +264,12 @@ extension _DesktopCommands on _StudioState{
     if(mounted)setState((){
       desktopFavouriteIds=DesktopFavouriteCommands.restore(saved,desktopDefaultCommands());
       desktopFavouritesRestored=true;
+      if(desktopToolbarRestored)desktopToolbar=desktopToolbar.prune(desktopFavouriteIds);
     });
   }
 
   Future<void> openDesktopFavouriteCommands()async{
-    if(!desktopCommandsAvailable||!desktopFavouritesRestored||desktopFavouritesSaving)return;
+    if(!desktopCommandsAvailable||!desktopFavouritesRestored||desktopFavouritesSaving||desktopToolbarSaving)return;
     final commands=desktopDefaultCommands().where(DesktopFavouriteCommands.eligible).toList();
     final selected=List<String>.of(desktopFavouriteIds);
     ModalRoute<dynamic>? route;
@@ -280,9 +303,81 @@ extension _DesktopCommands on _StudioState{
     try{
       if(await bridge.invokeMethod<bool>('saveDesktopFavouriteCommands',jsonEncode(applied))!=true)
         throw StateError('Could not save favourite commands');
-      if(mounted)setState(()=>desktopFavouriteIds=applied);
+      if(mounted){
+        final pruned=desktopToolbar.prune(applied);
+        final changed=!listEquals(pruned.order,desktopToolbar.order);
+        setState((){desktopFavouriteIds=applied;desktopToolbar=pruned;});
+        // Removing a favourite also forgets its old toolbar position. The
+        // independent palette membership has already been saved successfully.
+        if(changed&&desktopToolbarRestored){
+          try{await bridge.invokeMethod<bool>('saveDesktopToolbar',jsonEncode(pruned.toJson()));}
+          catch(_){/* Startup also prunes against the persisted membership. */}
+        }
+      }
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>desktopFavouritesSaving=false);}
+  }
+
+  Future<void> restoreDesktopToolbar()async{
+    Object? saved;
+    try{
+      final raw=await bridge.invokeMethod<String>('desktopToolbar');
+      if(raw!=null&&raw.length<=1024)saved=jsonDecode(raw);
+    }catch(_){/* Fall back to the default toolbar without blocking editing. */}
+    if(mounted)setState((){
+      desktopToolbar=DesktopToolbarPreferences.restore(saved,desktopDefaultCommands());
+      if(desktopFavouritesRestored)desktopToolbar=desktopToolbar.prune(desktopFavouriteIds);
+      desktopToolbarRestored=true;
+    });
+  }
+
+  Future<void> openDesktopToolbar()async{
+    if(!desktopCommandsAvailable||!desktopToolbarRestored||!desktopFavouritesRestored||
+        desktopToolbarSaving||desktopFavouritesSaving)return;
+    final commands={for(final c in desktopDefaultCommands())c.id:c};
+    var visible=desktopToolbar.visible;
+    var order=desktopToolbar.ordered(desktopFavouriteIds);
+    ModalRoute<dynamic>? route;
+    final applied=await showDialog<DesktopToolbarPreferences>(context:context,builder:(ctx){
+      route=ModalRoute.of(ctx);
+      return StatefulBuilder(builder:(ctx,update){
+        void move(int from,int to)=>update((){
+          final id=order.removeAt(from);order.insert(to,id);
+        });
+        return AlertDialog(scrollable:true,title:Text(tr('Customise toolbar')),
+          content:SizedBox(width:480,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            SwitchListTile(key:const ValueKey('windows-toolbar-visible'),title:Text(tr('Show toolbar')),
+              value:visible,onChanged:(value)=>update(()=>visible=value)),
+            if(order.isEmpty)Text(tr('Choose up to six favourite commands')),
+            for(var i=0;i<order.length;i++)ListTile(key:ValueKey('windows-toolbar-order-${order[i]}'),
+              title:Text(tr(commands[order[i]]!.label)),
+              trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+                IconButton(key:ValueKey('windows-toolbar-up-${order[i]}'),
+                  tooltip:tr('Move up'),onPressed:i==0?null:()=>move(i,i-1),
+                  icon:const _StudioIcon(Icons.keyboard_arrow_up)),
+                IconButton(key:ValueKey('windows-toolbar-down-${order[i]}'),
+                  tooltip:tr('Move down'),onPressed:i+1==order.length?null:()=>move(i,i+1),
+                  icon:const _StudioIcon(Icons.keyboard_arrow_down)),
+              ])),
+            TextButton(onPressed:()=>update((){
+              visible=true;order=List<String>.of(desktopFavouriteIds);
+            }),child:Text(tr('Reset'))),
+          ])),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            FilledButton(key:const ValueKey('windows-toolbar-save'),onPressed:()=>Navigator.pop(ctx,
+              DesktopToolbarPreferences(visible:visible,order:List<String>.of(order))),child:Text(tr('Save')))],
+        );
+      });
+    });
+    await route?.completed;
+    if(applied==null||!mounted||!desktopCommandsAvailable||desktopToolbarSaving||desktopFavouritesSaving)return;
+    setState(()=>desktopToolbarSaving=true);
+    try{
+      if(await bridge.invokeMethod<bool>('saveDesktopToolbar',jsonEncode(applied.toJson()))!=true)
+        throw StateError('Could not save toolbar preferences');
+      if(mounted)setState(()=>desktopToolbar=applied);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>desktopToolbarSaving=false);}
   }
 
   Widget desktopFavouriteStrip(List<DesktopCommand> favourites){
@@ -560,7 +655,7 @@ extension _DesktopCommands on _StudioState{
       if(box.maxWidth<1080||MediaQuery.textScalerOf(ctx).scale(16)>20.8)return child;
       final commands=desktopCommands();
       final recent=desktopRecentCommands.available(commands);
-      final favourites=DesktopFavouriteCommands.resolve(desktopFavouriteIds,commands);
+      final favourites=DesktopFavouriteCommands.resolve(desktopToolbar.ordered(desktopFavouriteIds),commands);
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         MenuBar(key:const ValueKey('windows-command-menu'),style:const MenuStyle(
           elevation:WidgetStatePropertyAll(0)),children:[
@@ -575,7 +670,7 @@ extension _DesktopCommands on _StudioState{
                 MenuItemButton(shortcut:command.shortcut,onPressed:command.enabled?()=>desktopExecuteCommand(command):null,child:Text(tr(command.label))),
             ],child:Text(tr(menu))),
         ]),
-        if(favourites.isNotEmpty&&box.maxHeight>=680)desktopFavouriteStrip(favourites),
+        if(desktopToolbarRestored&&desktopToolbar.visible&&favourites.isNotEmpty&&box.maxHeight>=680)desktopFavouriteStrip(favourites),
         Expanded(child:child),
       ]);
     });

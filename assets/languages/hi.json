@@ -3,6 +3,10 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Customise toolbar": "टूलबार अनुकूलित करें",
+    "Show toolbar": "टूलबार दिखाएँ",
+    "Move up": "ऊपर ले जाएँ",
+    "Move down": "नीचे ले जाएँ",
     "Favourite commands": "पसंदीदा कमांड",
     "Choose up to six favourite commands": "अधिकतम छह पसंदीदा कमांड चुनें",
     "Keyboard shortcuts": "कीबोर्ड शॉर्टकट",

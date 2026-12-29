@@ -3,6 +3,10 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Customise toolbar": "自定义工具栏",
+    "Show toolbar": "显示工具栏",
+    "Move up": "上移",
+    "Move down": "下移",
     "Favourite commands": "收藏命令",
     "Choose up to six favourite commands": "最多选择六个收藏命令",
     "Keyboard shortcuts": "键盘快捷键",

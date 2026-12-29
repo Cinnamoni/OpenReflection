@@ -131,6 +131,11 @@ to six quick-access actions. These appear in a compact strip when the window
 has room, and at the top of the unfiltered command palette. The actions are
 guarded just like the normal commands; unavailable tools cannot run. The
 selection persists locally in `desktop-favourite-commands.json`.
+Use Help → Customise toolbar to show or hide the quick-access strip, move
+actions up or down, or reset its layout. Toolbar order is independent of the
+command palette; newly selected favourites are appended and removed
+favourites do not retain a toolbar position. Preferences are local in
+`desktop-toolbar.json`.
 Open Help → Keyboard shortcuts (also searchable through Ctrl+K) to change,
 disable or reset a desktop command binding. Conflicting or invalid bindings
 are rejected; Ctrl+K remains the recovery route and Escape still exits the
