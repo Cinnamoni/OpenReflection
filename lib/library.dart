@@ -848,6 +848,36 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(index==tab){desktopChooseAlbum(null);return;}
     switchTab(index);
   }
+  Future<void> assignAlbum(List<_RowData> list,String name)async{
+    for(final row in list){
+      if(row['kind']=='project'){
+        await _saveProjectField(tags,row['id'],'album',name);
+      }else{
+        await bridge.invokeMethod('libraryAlbum',{'name':row['id'],'stars':row['kind']=='favorite','album':name});
+      }
+    }
+  }
+  Widget albumTarget(String name,Widget child){
+    bool accepts(_RowData row)=>currentLibrary&&desktopCanNavigate&&tab!=3&&
+      rows.contains(row)&&belongs(row)&&row['album']!=name&&desktopAlbums().contains(name);
+    return DragTarget<_RowData>(
+      onWillAcceptWithDetails:(drop)=>accepts(drop.data),
+      onAcceptWithDetails:(drop){
+        if(accepts(drop.data))run(()=>assignAlbum([drop.data],name));
+      },
+      builder:(_,hover,__)=>ColoredBox(
+        color:hover.isEmpty?Colors.transparent:_accentInk.withOpacity(.25),child:child));
+  }
+  Widget albumDrag(_RowData row,Widget child)=>Draggable<_RowData>(
+    data:row,maxSimultaneousDrags:1,affinity:Axis.horizontal,
+    allowedButtonsFilter:(buttons)=>buttons==kPrimaryMouseButton,
+    dragAnchorStrategy:pointerDragAnchorStrategy,
+    feedback:Material(elevation:4,borderRadius:BorderRadius.circular(8),
+      child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:220),
+        child:Padding(padding:const EdgeInsets.all(10),
+          child:Text(row['name'],maxLines:1,overflow:TextOverflow.ellipsis)))),
+    child:child);
+
   Widget desktopNavigation(){
     final albums=desktopAlbums();
     final album=desktopAlbum;
@@ -881,8 +911,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
               padding:const EdgeInsets.fromLTRB(8,14,8,4),
               child:Semantics(header:true,child:Text(tr('Album'),style:Theme.of(context).textTheme.labelMedium)));
             final name=albums[i-desktopCollectionLabels.length-1];
-            return item('windows-library-album:$name',name,name,Icons.folder_outlined,
-              album==name,()=>desktopChooseAlbum(name),nested:true);
+            return albumTarget(name,item('windows-library-album:$name',name,name,Icons.folder_outlined,
+              album==name,()=>desktopChooseAlbum(name),nested:true));
           })));
   }
   Widget desktopBreadcrumb(){
@@ -1346,10 +1376,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       case 'Set album':
         final name=await _nameDialog(context,tr('Album name · blank to remove'),initial:r['album']??'');
         if(name==null)return;
-        for(final row in list){
-          if(row['kind']=='project'){await _saveProjectField(tags,row['id'],'album',name);}
-          else{await bridge.invokeMethod('libraryAlbum',{'name':row['id'],'stars':row['kind']=='favorite','album':name});}
-        }
+        await assignAlbum(list,name);
         return;
       case 'Export PNG':case 'Export ZIP':
         await bridge.invokeMethod('libraryExport',[for(final row in list)await prepare(row)]);return;
@@ -1396,6 +1423,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       else ...{
         if(!one&&tab==0)'Prepare favourites':Icons.collections_outlined,
         if(one)'Send':Icons.send_outlined,
+        if(one&&_desktop)'Image metadata':Icons.view_column_outlined,
         if(one&&studio.learnAuto&&tab==2&&const ['skipper','ringlet'].contains(r['frame']))
           'Rate frame result':Icons.rate_review_outlined,
         if(one&&edit)'Edit':Icons.edit_outlined,
@@ -1440,9 +1468,40 @@ class _LibraryManagerState extends State<_LibraryManager>{
       });
     return (choice:choice,exit:actionRoute?.completed);
   }
+  Future<void> inspectMetadata(_RowData row)async{
+    final fields=<String,String>{
+      'Name':row['name'],
+      'Collection':desktopCollectionLabels[tab],
+      if(row['created'] is int)'Date created':_dateLabel(row['created']),
+      if(row['date'] is int)'Date':_dateLabel(row['date']),
+      if(row['sent'] is int)'Sent':_dateLabel(row['sent']),
+      if(row['size'] is num&&row['size']>0)'Size':_memoryLabel(row['size']),
+      ...labels(row),
+      if(desktopClassification)...{
+        'Star rating':tr(classification(row).ratingName),
+        'Colour label':tr(classification(row).labelName),
+      },
+    };
+    await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Image metadata')),scrollable:true,
+      content:SizedBox(width:420,child:Column(crossAxisAlignment:CrossAxisAlignment.start,
+        mainAxisSize:MainAxisSize.min,children:[
+          for(final field in fields.entries)Padding(padding:const EdgeInsets.only(bottom:10),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(tr(field.key),style:Theme.of(ctx).textTheme.labelMedium),
+              SelectableText(field.value),
+            ])),
+        ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
+  }
   Future<void> _applyActionChoice(String? choice,List<_RowData> list,{Future<dynamic>? actionExit})async{
     final r=list.first;
     if(choice!=null&&mounted){
+      if(choice=='Image metadata'){
+        await actionExit;
+        if(currentLibrary)await inspectMetadata(r);
+        return;
+      }
       if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
       if(choice=='Prepare favourites'){await actionExit;if(mounted)await batchProfile(list);return;}
       if(choice=='Favourite'){queueFavorites(list);return;}
@@ -1808,7 +1867,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
               final body=GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(gridPadding),
                 gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
                   crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
-                itemCount:list.length,itemBuilder:(_,i)=>wrap(i,tile(list[i],decodeWidth,rowView:view)));
+                itemCount:list.length,itemBuilder:(_,i){
+                  final child=tile(list[i],decodeWidth,rowView:view);
+                  return wrap(i,desktopRail&&tab!=3&&!moving&&desktopCanNavigate?
+                    albumDrag(list[i],child):child);
+                });
               if(!_desktop)return body;
               return _DesktopLibraryMarquee(key:ValueKey('marquee-$tab'),child:body,ids:ids,scroll:scrolls[tab],
                 viewport:Size(box.maxWidth,box.maxHeight),padding:gridPadding,gap:gap,columns:columns,

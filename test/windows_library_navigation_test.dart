@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:convert';
+import 'dart:ui' show PointerDeviceKind;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,6 +15,7 @@ void main(){
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
       f.size(tester,desktop?const Size(1280,800):const Size(390,844));
       final calls=<String>[];
+      final moves=<Map>[];
       final browse=<Map>[];
       final tags={
         'p1':{'name':'Alpha proof','album':'Field studies'},
@@ -41,6 +43,7 @@ void main(){
             {'kind':'favorite','id':'f1','project':'p3','date':1700000000020,
               'hash':'favorite-1','size':100},
           ],'browse':{'2':{'order':'Name','filters':{'Sent':'Sent'}}}});
+          case 'libraryAlbum':moves.add(call.arguments as Map);return true;
           case 'thumb':return f.png;
           case 'libraryBrowse':browse.add(jsonDecode(call.arguments as String) as Map);return true;
         }
@@ -145,6 +148,20 @@ void main(){
         expect(rail,findsOneWidget);
         expect(selected(album('Night scenes')),true);
         expect(calls.where((c)=>['render','draft','saveProject','libraryEdit','libraryPin','libraryAlbum','libraryTrash'].contains(c)),isEmpty);
+        final source=record('sent/s3');
+        await tester.tap(source,buttons:2,kind:PointerDeviceKind.mouse);
+        await tester.pumpAndSettle();
+        await click(find.text('Image metadata'));
+        expect(find.byType(AlertDialog),findsOneWidget);
+        expect(find.byWidgetPredicate((w)=>w is SelectableText&&w.data=='Night scenes'),findsOneWidget);
+        await click(find.text('Close'));
+        expect(moves,isEmpty);
+        final start=tester.getCenter(source);
+        final drag=await tester.startGesture(start,kind:PointerDeviceKind.mouse);
+        await drag.moveBy(const Offset(-30,0));await tester.pump();
+        await drag.moveTo(tester.getCenter(album('Field studies')));await tester.pump();
+        await drag.up();await tester.pumpAndSettle();
+        expect(moves,[{'name':'s3','stars':false,'album':'Field studies'}]);
       }
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
