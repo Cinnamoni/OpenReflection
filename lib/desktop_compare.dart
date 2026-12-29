@@ -38,7 +38,8 @@ enum _DesktopCompareMode {sideBySide,stacked,splitLeftRight,splitTopBottom}
 
 class _DesktopOriginalCompare extends StatefulWidget {
   final Uint8List original,rendered;
-  const _DesktopOriginalCompare(this.original,this.rendered);
+  final List<int>? pigments;
+  const _DesktopOriginalCompare(this.original,this.rendered,this.pigments);
   @override State<_DesktopOriginalCompare> createState()=>_DesktopOriginalCompareState();
 }
 
@@ -51,6 +52,107 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
   Offset center=const Offset(.5,.5);
   double divider=.5,gestureScale=1;
   Offset gestureAnchor=Offset.zero,tap=Offset.zero;
+  bool showAnalysis=false,showNavigator=false,showClipping=false,loadingAnalysis=false,
+    analysisFailed=false,loadingClipping=false,clippingFailed=false,histogramRendered=false,luminanceOnly=false;
+  DesktopProofRaster? originalRaster,renderedRaster;
+  ui.Image? originalOverlay,renderedOverlay;
+  (int,int)? samplePoint;
+
+  Future<void> loadAnalysis()async{
+    if(loadingAnalysis||originalRaster!=null&&renderedRaster!=null)return;
+    setState((){loadingAnalysis=true;analysisFailed=false;});
+    try{
+      final a=await DesktopProofRaster.decode(widget.original);
+      if(!mounted)return;
+      final b=await DesktopProofRaster.decode(widget.rendered);
+      if(!mounted)return;
+      setState((){originalRaster=a;renderedRaster=b;});
+    }catch(_){if(mounted)setState(()=>analysisFailed=true);}
+    finally{if(mounted)setState(()=>loadingAnalysis=false);}
+  }
+
+  void toggleAnalysis(){
+    setState((){showAnalysis=!showAnalysis;if(!showAnalysis)showClipping=false;});
+    if(showAnalysis)unawaited(loadAnalysis());
+  }
+
+  Future<void> toggleClipping()async{
+    if(loadingClipping||originalRaster==null||renderedRaster==null)return;
+    if(originalOverlay!=null&&renderedOverlay!=null){
+      setState(()=>showClipping=!showClipping);return;
+    }
+    setState((){loadingClipping=true;clippingFailed=false;});
+    ui.Image? a,b;
+    try{
+      a=await originalRaster!.clippingOverlay();
+      if(!mounted)return;
+      b=await renderedRaster!.clippingOverlay();
+      if(!mounted)return;
+      setState((){
+        originalOverlay=a;renderedOverlay=b;showClipping=showAnalysis;
+      });
+      a=null;b=null; // Ownership moved to the route.
+    }catch(_){if(mounted)setState(()=>clippingFailed=true);}
+    finally{
+      a?.dispose();b?.dispose();
+      if(mounted)setState(()=>loadingClipping=false);
+    }
+  }
+
+  @override void dispose(){
+    originalOverlay?.dispose();renderedOverlay?.dispose();
+    super.dispose();
+  }
+
+  void sampleAt(_DesktopCompareGeometry geometry,Offset point){
+    if(!geometry.rect.contains(point))return;
+    final p=geometry.pointAt(point);
+    setState(()=>samplePoint=((p.dx*1200).floor().clamp(0,1199).toInt(),
+      (p.dy*1600).floor().clamp(0,1599).toInt()));
+  }
+
+  Widget mask(ui.Image? overlay,Rect rect)=>Positioned.fromRect(rect:rect,
+    child:IgnorePointer(child:RawImage(image:overlay,fit:BoxFit.fill,filterQuality:FilterQuality.none)));
+
+  Widget marker(Rect rect){
+    final point=samplePoint!;
+    final x=rect.left+(point.$1+.5)*rect.width/1200;
+    final y=rect.top+(point.$2+.5)*rect.height/1600;
+    return Positioned(left:x-10,top:y-10,width:20,height:20,
+      child:const IgnorePointer(child:Stack(alignment:Alignment.center,children:[
+        Icon(Icons.add_circle_outline,size:20,color:Colors.black),
+        Icon(Icons.add,size:16,color:Colors.white),
+      ])));
+  }
+
+  Widget navigator(_DesktopCompareGeometry geometry){
+    final rect=geometry.rect,size=geometry.viewport;
+    final width=math.min(104.0,size.width*.28),height=width*4/3;
+    final visible=Rect.fromLTRB(
+      (-rect.left/rect.width).clamp(0.0,1.0).toDouble()*width,
+      (-rect.top/rect.height).clamp(0.0,1.0).toDouble()*height,
+      ((size.width-rect.left)/rect.width).clamp(0.0,1.0).toDouble()*width,
+      ((size.height-rect.top)/rect.height).clamp(0.0,1.0).toDouble()*height);
+    void move(Offset position){
+      final desired=Offset((position.dx/width).clamp(0.0,1.0).toDouble(),
+        (position.dy/height).clamp(0.0,1.0).toDouble());
+      setState(()=>center=_DesktopCompareGeometry(size,geometry.dpr,magnification,desired).boundedCenter);
+    }
+    return Positioned(right:8,bottom:8,child:Material(
+      color:Colors.black,elevation:4,borderRadius:BorderRadius.circular(4),clipBehavior:Clip.antiAlias,
+      child:Semantics(label:'Navigator thumbnail. Select a region to pan both previews.',
+        child:GestureDetector(key:const ValueKey('compare-navigator'),behavior:HitTestBehavior.opaque,
+          onTapDown:(d)=>move(d.localPosition),onPanStart:(d)=>move(d.localPosition),
+          onPanUpdate:(d)=>move(d.localPosition),
+          child:SizedBox(width:width,height:height,child:Stack(fit:StackFit.expand,children:[
+            Image.memory(widget.original,fit:BoxFit.fill,filterQuality:FilterQuality.low),
+            Positioned.fromRect(rect:visible,child:IgnorePointer(child:DecoratedBox(
+              decoration:BoxDecoration(color:Colors.white.withOpacity(.10),
+                border:Border.all(color:Colors.black,width:3)),
+              child:DecoratedBox(decoration:BoxDecoration(border:Border.all(color:Colors.white,width:1.5)))))),
+          ]))))));
+  }
+
   bool get splitMode=>mode==_DesktopCompareMode.splitLeftRight||mode==_DesktopCompareMode.splitTopBottom;
   bool get vertical=>mode==_DesktopCompareMode.stacked||mode==_DesktopCompareMode.splitTopBottom;
 
@@ -81,12 +183,16 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
     final rect=geometry.rect;
     Widget art=Stack(fit:StackFit.expand,children:[
       ColoredBox(color:Theme.of(context).colorScheme.surfaceContainerLowest),
-      if(!overlay)image(original?widget.original:widget.rendered,
-        original?'compare-original-image':'compare-rendered-image',rect)
-      else ...[
+      if(!overlay)...[
+        image(original?widget.original:widget.rendered,
+          original?'compare-original-image':'compare-rendered-image',rect),
+        if(showClipping)mask(original?originalOverlay:renderedOverlay,rect),
+      ]else ...[
         image(widget.rendered,'compare-rendered-image',rect),
+        if(showClipping)mask(renderedOverlay,rect),
         ClipRect(clipper:_DesktopCompareClip(divider,vertical),child:Stack(fit:StackFit.expand,children:[
           image(widget.original,'compare-original-image',rect),
+          if(showClipping)mask(originalOverlay,rect),
         ])),
       ],
     ]);
@@ -102,6 +208,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
         child:GestureDetector(
           key:ValueKey(original?'compare-original-pane':'compare-rendered-pane'),
           behavior:HitTestBehavior.opaque,
+          onTapUp:showAnalysis?(d)=>sampleAt(geometry,d.localPosition):null,
           onDoubleTapDown:(d)=>tap=d.localPosition,
           onDoubleTap:(){
             if(magnification==1){setZoom(null);return;}
@@ -116,6 +223,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
             zoomAt(geometry,next,s.localFocalPoint,gestureAnchor);
           },
           child:art)),
+      if(showAnalysis&&samplePoint!=null)marker(rect),
       Positioned(top:8,left:8,child:label(original?'Original':'Rendered')),
       if(overlay)...[
         Positioned(top:vertical?null:8,bottom:vertical?8:null,right:8,child:label('Rendered')),
@@ -132,7 +240,88 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
                   color:Theme.of(context).colorScheme.onPrimary)),
             ]))),
       ],
+      if(showNavigator&&original&&size.width>=180&&size.height>=180&&
+          (rect.width>size.width||rect.height>size.height))navigator(geometry),
     ]));
+  });
+
+  Widget artwork()=>Padding(padding:const EdgeInsets.all(8),child:splitMode?
+    pane(original:true,overlay:true):Flex(direction:vertical?Axis.vertical:Axis.horizontal,children:[
+      Expanded(child:pane(original:true,overlay:false)),
+      const SizedBox(width:8,height:8),
+      Expanded(child:pane(original:false,overlay:false)),
+    ]));
+
+  Widget inspector(){
+    final data=histogramRendered?renderedRaster:originalRaster;
+    final sample=samplePoint;
+    return Material(color:Theme.of(context).colorScheme.surfaceContainerLow,
+      child:SingleChildScrollView(key:const ValueKey('compare-inspector'),
+        padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text('Preview analysis',style:Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height:4),
+          const Text('Displayed sRGB pixels, including borders.'),
+          const SizedBox(height:10),
+          if(widget.pigments!=null)_DesktopPigmentCoverage(widget.pigments!)
+          else const Text('Pigment coverage unavailable'),
+          const Divider(height:24),
+          if(loadingAnalysis)const LinearProgressIndicator()
+          else if(analysisFailed)TextButton.icon(onPressed:loadAnalysis,
+            icon:const Icon(Icons.refresh),label:const Text('Retry image analysis'))
+          else if(data!=null)...[
+            Wrap(spacing:6,runSpacing:4,children:[
+              ChoiceChip(label:const Text('Original'),selected:!histogramRendered,
+                onSelected:(_)=>setState(()=>histogramRendered=false)),
+              ChoiceChip(label:const Text('Rendered'),selected:histogramRendered,
+                onSelected:(_)=>setState(()=>histogramRendered=true)),
+            ]),
+            const SizedBox(height:8),
+            Wrap(spacing:6,children:[
+              ChoiceChip(label:const Text('RGB'),selected:!luminanceOnly,
+                onSelected:(_)=>setState(()=>luminanceOnly=false)),
+              ChoiceChip(label:const Text('Luminance'),selected:luminanceOnly,
+                onSelected:(_)=>setState(()=>luminanceOnly=true)),
+            ]),
+            const SizedBox(height:8),
+            SizedBox(height:96,width:double.infinity,child:CustomPaint(
+              key:const ValueKey('compare-histogram'),
+              painter:_DesktopHistogram(data,luminanceOnly,Theme.of(context).colorScheme.onSurface))),
+            Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
+              const Text('0'),Text(luminanceOnly?'Linear Y · log counts':'RGB · log counts'),const Text('255'),
+            ]),
+            const Divider(height:24),
+            Text('Clipping endpoints',style:Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height:6),
+            _EndpointCount('Full black',data.shadows,data.count,const Color(0xff00a8e5)),
+            _EndpointCount('Full white',data.highlights,data.count,const Color(0xffe000a0)),
+            const Text('Intentional black, white and mat pixels are included.'),
+            FilterChip(label:Text(loadingClipping?'Preparing overlay…':'Clipping overlay'),
+              selected:showClipping,onSelected:loadingClipping?null:(_)=>toggleClipping()),
+            if(clippingFailed)const Text('Overlay unavailable. Try again.'),
+          ],
+          const Divider(height:24),
+          Text('Colour sampler',style:Theme.of(context).textTheme.titleSmall),
+          if(sample==null)const Text('Click either image to sample the same pixel in both.')
+          else...[
+            Text('x: ${sample.$1}   y: ${sample.$2}',key:const ValueKey('compare-sample-coordinate')),
+            if(originalRaster!=null&&renderedRaster!=null)...[
+              _DesktopSampleReadout('Original',originalRaster!.sample(sample.$1,sample.$2)),
+              _DesktopSampleReadout('Rendered',renderedRaster!.sample(sample.$1,sample.$2)),
+            ],
+          ],
+        ])));
+  }
+
+  Widget workspace()=>LayoutBuilder(builder:(context,box){
+    if(!showAnalysis)return artwork();
+    if(box.maxWidth>=940)return Row(children:[
+      Expanded(child:artwork()),
+      SizedBox(width:300,height:double.infinity,child:inspector()),
+    ]);
+    return Column(children:[
+      Expanded(child:artwork()),
+      SizedBox(height:math.min(250.0,box.maxHeight*.40),width:double.infinity,child:inspector()),
+    ]);
   });
 
   @override Widget build(BuildContext context)=>Scaffold(
@@ -158,13 +347,12 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
               Text(magnification==null?'Fit':'${(magnification!*100).round()}%'),const Icon(Icons.arrow_drop_down)]))),
           TextButton(key:const ValueKey('compare-fit'),onPressed:()=>setZoom(null),child:const Text('Fit')),
           TextButton(key:const ValueKey('compare-100'),onPressed:()=>setZoom(1),child:const Text('100%')),
+          FilterChip(key:const ValueKey('compare-analysis-toggle'),label:const Text('Analysis'),
+            selected:showAnalysis,onSelected:(_)=>toggleAnalysis()),
+          FilterChip(key:const ValueKey('compare-navigator-toggle'),label:const Text('Navigator'),
+            selected:showNavigator,onSelected:(value)=>setState(()=>showNavigator=value)),
         ])),
-      Expanded(child:Padding(padding:const EdgeInsets.all(8),child:splitMode?
-        pane(original:true,overlay:true):Flex(direction:vertical?Axis.vertical:Axis.horizontal,children:[
-          Expanded(child:pane(original:true,overlay:false)),
-          const SizedBox(width:8,height:8),
-          Expanded(child:pane(original:false,overlay:false)),
-        ]))),
+      Expanded(child:workspace()),
       Padding(padding:const EdgeInsets.fromLTRB(12,2,12,8),
         child:Text('Scroll to zoom · Drag either view to pan · Double-click for 100%',
           textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),
@@ -179,4 +367,93 @@ class _DesktopCompareClip extends CustomClipper<Rect> {
     vertical?size.width:size.width*fraction,vertical?size.height*fraction:size.height);
   @override bool shouldReclip(covariant _DesktopCompareClip oldClipper)=>
     fraction!=oldClipper.fraction||vertical!=oldClipper.vertical;
+}
+
+class _DesktopHistogram extends CustomPainter {
+  final DesktopProofRaster raster;
+  final bool luminance;
+  final Color foreground;
+  const _DesktopHistogram(this.raster,this.luminance,this.foreground);
+  @override void paint(Canvas canvas,Size size){
+    if(size.isEmpty)return;
+    final series=luminance?[raster.luminance]:[raster.red,raster.green,raster.blue];
+    final colours=luminance?[foreground]:[const Color(0xffed5252),const Color(0xff35aa67),const Color(0xff4e8fff)];
+    int maximum=1;
+    for(final bins in series)for(final n in bins)maximum=math.max(maximum,n);
+    final scale=math.log(1+maximum);
+    final grid=Paint()..color=foreground.withOpacity(.15)..strokeWidth=1;
+    for(int i=0;i<=4;i++){
+      final y=size.height*i/4;
+      canvas.drawLine(Offset(0,y),Offset(size.width,y),grid);
+    }
+    canvas.save();
+    canvas.clipRect(Offset.zero&size);
+    for(int channel=0;channel<series.length;channel++){
+      final bins=series[channel],path=Path();
+      for(int i=0;i<bins.length;i++){
+        final x=(i+.5)*size.width/256;
+        final y=size.height*(1-math.log(1+bins[i])/scale);
+        if(i==0)path.moveTo(x,y);else path.lineTo(x,y);
+      }
+      final fill=Path.from(path)..lineTo(size.width,size.height)..lineTo(0,size.height)..close();
+      canvas.drawPath(fill,Paint()..color=colours[channel].withOpacity(.15));
+      canvas.drawPath(path,Paint()..color=colours[channel]..style=PaintingStyle.stroke..strokeWidth=1.3);
+    }
+    canvas.restore();
+  }
+  @override bool shouldRepaint(covariant _DesktopHistogram old)=>
+    old.raster!=raster||old.luminance!=luminance||old.foreground!=foreground;
+}
+
+class _DesktopPigmentCoverage extends StatelessWidget{
+  static const names=['Black','White','Yellow','Red','Blue','Green'];
+  static const colours=[Color(0xff242424),Color(0xfff5f5f5),Color(0xffe9c938),
+    Color(0xffd94640),Color(0xff3558bc),Color(0xff31935f)];
+  final List<int> counts;
+  const _DesktopPigmentCoverage(this.counts);
+  @override Widget build(BuildContext context)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text('Six-pigment coverage',key:const ValueKey('compare-pigment-coverage'),
+      style:Theme.of(context).textTheme.titleSmall),
+    const SizedBox(height:6),
+    ClipRRect(borderRadius:BorderRadius.circular(4),child:SizedBox(height:12,child:Row(children:[
+      for(int i=0;i<6;i++)if(counts[i]>0)Expanded(flex:counts[i],child:ColoredBox(color:colours[i])),
+    ]))),
+    const SizedBox(height:6),
+    for(int i=0;i<6;i++)_EndpointCount(names[i],counts[i],1200*1600,colours[i]),
+    const Text('From the approved wire raster, not the simulated colours.'),
+  ]);
+}
+
+class _EndpointCount extends StatelessWidget{
+  final String label;
+  final int count,total;
+  final Color colour;
+  const _EndpointCount(this.label,this.count,this.total,this.colour);
+  @override Widget build(BuildContext context)=>Padding(padding:const EdgeInsets.symmetric(vertical:2),
+    child:Row(children:[
+      Container(width:12,height:12,decoration:BoxDecoration(color:colour,
+        border:Border.all(color:Theme.of(context).colorScheme.outline),borderRadius:BorderRadius.circular(2))),
+      const SizedBox(width:7),Expanded(child:Text(label)),
+      Text('${(count*100/total).toStringAsFixed(1)}%'),
+    ]));
+}
+
+class _DesktopSampleReadout extends StatelessWidget{
+  final String title;
+  final DesktopProofSample sample;
+  const _DesktopSampleReadout(this.title,this.sample);
+  @override Widget build(BuildContext context){
+    final lab=sample.lab;
+    return Padding(padding:const EdgeInsets.only(top:8),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Container(width:28,height:28,decoration:BoxDecoration(
+        color:Color.fromARGB(255,sample.red,sample.green,sample.blue),
+        borderRadius:BorderRadius.circular(4),border:Border.all(color:Theme.of(context).colorScheme.outline))),
+      const SizedBox(width:8),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(title,style:Theme.of(context).textTheme.titleSmall),
+        SelectableText('RGB ${sample.red}, ${sample.green}, ${sample.blue}'),
+        SelectableText('Lab D65 ${lab.$1.toStringAsFixed(1)}, ${lab.$2.toStringAsFixed(1)}, ${lab.$3.toStringAsFixed(1)}'),
+      ])),
+    ]));
+  }
 }
