@@ -295,6 +295,13 @@ final class DesktopHost extends Context {
                     throw new IllegalArgumentException("Invalid desktop appearance");
                 JSONObject checked=new JSONObject().put("style",style).put("density",density)
                     .put("systemAccent",input.getBoolean("systemAccent"));
+                // Legacy clients omit mica. Keep their payload unchanged and
+                // reject malformed values before replacing the saved file.
+                if(input.has("mica")){
+                    if(!(input.get("mica") instanceof Boolean mica))
+                        throw new IllegalArgumentException("Invalid desktop Mica preference");
+                    checked.put("mica",mica);
+                }
                 write(new File(home,"desktop-visual.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
@@ -639,6 +646,19 @@ final class DesktopHost extends Context {
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopVisual",visual.toString())))
             ||!new JSONObject((String)action(new MethodCall("desktopVisual",null))).similar(visual))
             throw new AssertionError("Desktop appearance round trip");
+        for(boolean enabled:new boolean[]{true,false}){
+            visual.put("mica",enabled);
+            if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopVisual",visual.toString())))||
+                !new JSONObject((String)action(new MethodCall("desktopVisual",null))).similar(visual))
+                throw new AssertionError("Desktop Mica round trip: "+enabled);
+        }
+        try{
+            var invalidVisual=new JSONObject(visual.toString()).put("mica","true");
+            action(new MethodCall("saveDesktopVisual",invalidVisual.toString()));
+            throw new AssertionError("Invalid Mica setting accepted");
+        }catch(IllegalArgumentException expected){/* Preserve the last valid appearance. */}
+        if(!new JSONObject((String)action(new MethodCall("desktopVisual",null))).similar(visual))
+            throw new AssertionError("Invalid Mica setting replaced appearance");
         var layout=new JSONObject().put("navigationWidth",220).put("inspectorWidth",400)
             .put("navigationVisible",true).put("inspectorVisible",false).put("filmstripVisible",true);
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopLayout",layout.toString()))))
