@@ -35,7 +35,8 @@ def install_file_dialog(windows):
                  'openreflection_placement.h','openreflection_placement_test.cpp',
                  'openreflection_preview_geometry.h','openreflection_preview_geometry_test.cpp',
                  'openreflection_recent_files.h','openreflection_recent_files_test.cpp',
-                 'openreflection_export_drag.h','openreflection_export_drag_test.cpp'):
+                 'openreflection_export_drag.h','openreflection_export_drag_test.cpp',
+                 'openreflection_notifications.h','openreflection_notifications_test.cpp'):
         shutil.copy2(ROOT/'desktop/windows'/name,runner/name)
     replace(runner/'main.cpp','#include <windows.h>',
             '#include <windows.h>\n#include <shobjidl.h>\n#include "openreflection_recent_files.h"')
@@ -88,7 +89,7 @@ def install_file_dialog(windows):
     with (runner/'CMakeLists.txt').open('a',encoding='utf-8') as cmake:
         cmake.write('\n# OpenReflection native Windows services\n'
                     'target_sources(${BINARY_NAME} PRIVATE "openreflection_file_dialog.cpp" "openreflection_preview_window.cpp")\n'
-                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi windowscodecs gdi32 propsys shcore)\n'
+                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi windowscodecs gdi32 propsys shcore runtimeobject)\n'
                     'add_executable(openreflection_placement_test "openreflection_placement_test.cpp")\n'
                     'target_compile_features(openreflection_placement_test PRIVATE cxx_std_17)\n'
                     'set_target_properties(openreflection_placement_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
@@ -109,7 +110,13 @@ def install_file_dialog(windows):
                     'target_link_libraries(openreflection_export_drag_test PRIVATE ole32 shell32 uuid)\n'
                     'set_target_properties(openreflection_export_drag_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
                     'add_custom_command(TARGET openreflection_export_drag_test POST_BUILD COMMAND $<TARGET_FILE:openreflection_export_drag_test> VERBATIM)\n'
-                    'add_dependencies(${BINARY_NAME} openreflection_export_drag_test)\n')
+                    'add_dependencies(${BINARY_NAME} openreflection_export_drag_test)\n'
+                    'add_executable(openreflection_notifications_test "openreflection_notifications_test.cpp")\n'
+                    'target_compile_features(openreflection_notifications_test PRIVATE cxx_std_17)\n'
+                    'target_link_libraries(openreflection_notifications_test PRIVATE ole32 shell32 uuid propsys runtimeobject)\n'
+                    'set_target_properties(openreflection_notifications_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
+                    'add_custom_command(TARGET openreflection_notifications_test POST_BUILD COMMAND $<TARGET_FILE:openreflection_notifications_test> VERBATIM)\n'
+                    'add_dependencies(${BINARY_NAME} openreflection_notifications_test)\n')
 
 def main():
     parser=argparse.ArgumentParser()

@@ -1934,6 +1934,15 @@
     "Smart collection": "Colección inteligente",
     "Close smart collection": "Cerrar colección inteligente",
     "Smart collections unavailable": "Colecciones inteligentes no disponibles",
-    "Compare dithering methods": "Comparar métodos de tramado"
+    "Compare dithering methods": "Comparar métodos de tramado",
+    "PNG exported": "PNG exportado",
+    "Windows notifications": "Notificaciones de Windows",
+    "Notify when a PNG export finishes": "Avisar cuando finalice una exportación PNG",
+    "Only when OpenReflection is inactive. Batch exports are excluded.": "Solo cuando OpenReflection esté inactivo. Se excluyen las exportaciones por lotes.",
+    "Checking Windows notification availability": "Comprobando la disponibilidad de notificaciones de Windows",
+    "Windows notifications available. Delivery depends on Windows settings.": "Notificaciones de Windows disponibles. La entrega depende de la configuración de Windows.",
+    "Windows is currently blocking notifications.": "Windows está bloqueando las notificaciones actualmente.",
+    "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Notificaciones de Windows no disponibles. Usa la aplicación instalada con su acceso directo del menú Inicio.",
+    "Notifications are generic and never include image names or file paths.": "Las notificaciones son genéricas y nunca incluyen nombres de imágenes ni rutas de archivo."
   }
 }

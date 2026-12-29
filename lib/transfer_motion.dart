@@ -479,8 +479,11 @@ class _ReviewState extends State<Review>
       }
       if (await bridge.invokeMethod(action, widget.extra) == true) {
         if (action == 'star') widget.onLibraryChanged?.call();
-        if (mounted) {
-          notice(context, action == 'star' ? 'Saved to Favourites' : 'PNG exported');
+        final result=_desktop&&action=='export'
+          ?await DesktopNotifications.exportCompleted(currentLanguage.code)
+          :DesktopNotificationStatus.disabled;
+        if (mounted&&DesktopNotifications.needsLocalNotice(result)) {
+          notice(context,tr(action == 'star' ? 'Saved to Favourites' : 'PNG exported'));
         }
       }
     } catch (e) {
@@ -733,6 +736,9 @@ class _ReviewState extends State<Review>
       if(await bridge.invokeMethod<bool>('export',widget.extra)==true&&mounted){
         setState((){done=true;attempted=true;percent=100;label='Photo saved';});
         widget.onLibraryChanged?.call();
+        // The persistent completion state remains authoritative; the OS
+        // may additionally notify only if the application is inactive.
+        if(_desktop)unawaited(DesktopNotifications.exportCompleted(currentLanguage.code));
       }
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>fileActionPending=false);}
