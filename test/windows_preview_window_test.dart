@@ -39,6 +39,25 @@ void main(){
     expect(calls.last.method,'close');
   });
 
+  test('Live updates are session-scoped and do not reopen the window',()async{
+    final calls=<MethodCall>[];
+    const session='project-1/session-1';
+    messenger.setMockMethodCallHandler(channel,(call)async{
+      calls.add(call);
+      if(call.method=='open')return {'opened':true,'onOtherDisplay':false,'displayCount':1};
+      return call.method=='closeLive';
+    });
+    await WindowsPreviewWindow.open(rendered:rendered,liveToken:session);
+    expect(calls.single.arguments,{'rendered':rendered,'anotherDisplay':false,'liveToken':session});
+    expect(await WindowsPreviewWindow.update(session,original),isFalse);
+    expect(calls.last.method,'update');
+    expect(calls.last.arguments,{'liveToken':session,'rendered':original});
+    await WindowsPreviewWindow.closeLive(session);
+    expect(calls.last.method,'closeLive');
+    expect(calls.last.arguments,session);
+    expect(calls.where((call)=>call.method=='open'),hasLength(1));
+  });
+
   test('Invalid snapshots and malformed native responses cannot report success',()async{
     int calls=0;
     messenger.setMockMethodCallHandler(channel,(_)async{

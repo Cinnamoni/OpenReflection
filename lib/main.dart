@@ -346,6 +346,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   DesktopWorkspaceLayout desktopLayout=const DesktopWorkspaceLayout();
   int desktopLayoutRevision=0;
   bool desktopFocusMode=false;
+  bool desktopHistoryVisible=false;
+  _Edit? desktopAdjustmentClipboard;
+  final desktopTabs=<String,int>{};
+  int desktopTabSequence=0;
+  ({int generation,Offset corner,Offset origin,double zoom,double factor,Offset delta})? desktopCropDrag;
+  String? desktopLivePreviewToken,desktopLivePreviewProject;
   bool desktopFullscreen=false,desktopFullscreenChanging=false,desktopFocusBeforeFullscreen=false;
   int drawerLevel=1;
   double? drawerDrag;
@@ -919,7 +925,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   @override void dispose(){
     completeHomeReturn();
-    if(_desktop)WindowsFileActions.picker.setMethodCallHandler(null);
+    if(_desktop){
+      WindowsFileActions.picker.setMethodCallHandler(null);
+      desktopStopLivePreview();
+    }
     if(identical(_accentOwner,this)){
       _accentOwner=null;
       // Ancestor listeners can still be mounted during disposal.
@@ -1134,6 +1143,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       });
       scheduleIdeas();
       saveProject();
+      if(_desktop)unawaited(desktopRefreshLivePreview());
     }catch(_){
       if(mounted&&ticket==generation)render();
     }
@@ -1630,6 +1640,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   void render({bool immediate=false,int direction=0}){
     historyMotion=direction;
+    if(_desktop&&project.isNotEmpty)desktopTabs.putIfAbsent(project,()=>++desktopTabSequence);
+    desktopCropDrag=null;
+    if(_desktop&&desktopLivePreviewProject!=null&&desktopLivePreviewProject!=project)
+      desktopStopLivePreview();
     final provisionalDrag=_dragHistory;
     invalidate();
     constrainFill();
@@ -1672,6 +1686,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         scheduleIdeas();
         saveProject();
         presentAutoWhenReady();
+        if(_desktop)unawaited(desktopRefreshLivePreview());
       }catch(e){
         if(!mounted||ticket!=generation)return;
         setState((){failed=true;busy=false;gpu=false;homeAwaitingProof=false;homeDecodeTicket++;autoVisualFinishing=false;
@@ -2039,7 +2054,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:tr('Reset inspection zoom'),
             onPressed:()=>updatePreview(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const Icon(Icons.fit_screen_outlined))),
-          if(editing&&!autoLocked&&referenceSettings==null)Positioned(right:4,top:4,child:IconButton(
+          if(_desktop&&framing&&!autoLocked&&hasTexture)
+            ...desktopCropHandles(size),
+          if(editing&&!autoLocked&&referenceSettings==null)Positioned(
+            right:_desktop&&framing&&hasTexture?box.maxWidth/2-24:4,top:4,child:IconButton(
             tooltip:tr('Full screen'),onPressed:ready?fullPreview:null,
             style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const Icon(Icons.fullscreen_outlined))),
