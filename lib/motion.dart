@@ -292,13 +292,16 @@ class _ReadyControlsArrivalState extends State<_ReadyControlsArrival> with Singl
   @override Widget build(BuildContext context)=>widget.builder(controller);
 }
 
-// Keep each photo menu route across Ready/Review rebuilds so a successor
+// Keep each photo menu route across screen rebuilds so a successor
 // sheet or native picker starts only after its departure from the overlay.
 class _PhotoActionMenu extends StatefulWidget{
   final bool enabled,conserveMotion;
+  final Widget? icon;
+  final String? tooltip;
   final List<(String,String)> items;
   final void Function(String,Future<dynamic>?) onSelected;
-  const _PhotoActionMenu({required this.enabled,required this.conserveMotion,required this.items,required this.onSelected});
+  const _PhotoActionMenu({required this.enabled,required this.conserveMotion,required this.items,required this.onSelected,
+    this.icon,this.tooltip});
   @override State<_PhotoActionMenu> createState()=>_PhotoActionMenuState();
 }
 class _PhotoActionMenuState extends State<_PhotoActionMenu>{
@@ -306,7 +309,7 @@ class _PhotoActionMenuState extends State<_PhotoActionMenu>{
   PopupMenuItem<String> item(String value,String label)=>PopupMenuItem(value:value,
     child:Builder(builder:(ctx){popupRoute=ModalRoute.of(ctx);return Text(tr(label));}));
   @override Widget build(BuildContext context)=>PopupMenuButton<String>(
-    enabled:widget.enabled,
+    enabled:widget.enabled,icon:widget.icon,tooltip:widget.tooltip,
     popUpAnimationStyle:widget.conserveMotion||!_decorativeMotionEnabled(context)?
       AnimationStyle.noAnimation:AnimationStyle(duration:const Duration(milliseconds:_Motion.fast)),
     onSelected:(action){

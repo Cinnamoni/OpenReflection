@@ -403,12 +403,22 @@ class _LayoutEditorState extends State<LayoutEditor>{
     super.initState();
     if(widget.initialPhotos!=null)unawaited(pick('New',shared:widget.initialPhotos));
   }
-  Future<void> pick(String mode,{List? shared})async{
+  Future<void> pick(String mode,{List? shared,Future<dynamic>? menuExit})async{
     if(busy)return;
     endCropGesture();
     update((){busy=true;status=tr('Opening photos…');});
     final fresh=<_Photo>[];
+    bool pruneNeeded=false;
     try{
+      if(menuExit!=null){
+        // Native file selection is a successor to this popup, not another
+        // surface layered over its exit. Do not launch a stale chooser.
+        await menuExit;
+        final life=WidgetsBinding.instance.lifecycleState;
+        if(!mounted||ModalRoute.isCurrentOf(context)!=true||
+            !(life==null||life==AppLifecycleState.resumed||life==AppLifecycleState.detached))return;
+      }
+      pruneNeeded=true;
       final items=shared??await bridge.invokeMethod<List>('photos',mode!='Replace');
       if(items==null||items.isEmpty||!mounted)return;
       final n=items.length+(mode=='Add'?model.photos.length:0);
@@ -432,7 +442,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     }catch(e){if(mounted)notice(context,e);}
     finally{
       for(final p in fresh)p.thumb.dispose();
-      try{await prune();}finally{update(()=>busy=false);}
+      try{if(pruneNeeded)await prune();}finally{update(()=>busy=false);}
     }
   }
   void remove(){
@@ -585,10 +595,11 @@ class _LayoutEditorState extends State<LayoutEditor>{
         // caption's text width. It must never resize the collage itself.
         if(model.style>=8)IconButton(tooltip:tr('Shuffle'),icon:const Icon(Icons.shuffle),
           onPressed:busy?null:()=>edit(()=>model.seed++)),
-        if(!empty)PopupMenuButton<String>(enabled:!busy,icon:const Icon(Icons.add_photo_alternate_outlined),
-          onSelected:pick,itemBuilder:(_)=>[
-            if(model.count<12)PopupMenuItem(value:'Add',child:Text(tr('Add photos'))),
-            PopupMenuItem(value:'New',child:Text(tr('Replace all photos'))),
+        if(!empty)_PhotoActionMenu(enabled:!busy,conserveMotion:widget.conserveMotion,
+          icon:const Icon(Icons.add_photo_alternate_outlined),tooltip:tr('Add photos'),
+          onSelected:(action,exit)=>pick(action,menuExit:exit),items:[
+            if(model.count<12)('Add','Add photos'),
+            ('New','Replace all photos'),
           ]),
       ]),
       // Pointer absorption alone leaves keyboard-focused buttons active.
