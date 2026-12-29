@@ -101,6 +101,7 @@ void main(){
       expect(calls.where((c)=>c.method=='importLookPath').length,isLook?1:0);
       expect(calls.where((c)=>c.method=='importPlusPath').map((c)=>c.arguments),isLut&&!mode.endsWith('cancel')?[lut]:isEmpty);
       expect(calls.where((c)=>c.method=='presets').length,mode=='look-save'?1:0);
+      expect(calls.where((c)=>c.method=='recordRecentFile').map((c)=>c.arguments),mode=='look-save'?[look]:isEmpty);
       expect(installed,mode=='lut-save');
       if(mode=='look-save'){
         expect(bank['Fjell'],{'Profile':0,'Color':1,'Dither':0,'Texture':0,'Filter':0,'Brightness':8});

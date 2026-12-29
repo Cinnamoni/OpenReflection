@@ -174,6 +174,14 @@ applying a recipe or rendering a photo. Cancel leaves stored data intact.
 Generic .bin files remain available through the LUT chooser, not associated
 with the app.
 
+The Windows taskbar **Recent** Jump List can reopen supported recent files in
+OpenReflection, using the same single-file startup flow. Successful single
+photo imports, PNG and look exports, and confirmed compatible look/LUT
+imports are submitted to Windows. The app does not maintain a separate list
+of these paths, add ZIP or generic BIN files, or force Windows to show
+recent files when the system setting or policy disables them. Physical
+taskbar presentation and pinning remain to be verified.
+
 Use **Ctrl+V** (Edit → Paste photo) to import a PNG or a Windows clipboard
 bitmap. **Ctrl+C** (Edit → Copy rendered image) copies the approved six-ink
 PNG plus a conventional Windows bitmap, without recording a file export.

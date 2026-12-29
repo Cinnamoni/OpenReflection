@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "openreflection_file_dialog.h"
+#include "openreflection_recent_files.h"
 
 #include <shobjidl.h>
 #include <shlobj.h>
+#include <propkey.h>
+#include <propvarutil.h>
 #include <dwmapi.h>
 #include <shellapi.h>
 #include <wincodec.h>
@@ -68,6 +71,44 @@ std::string Utf8(const std::wstring& value) {
     throw std::runtime_error("Invalid Windows file path");
   }
   return result;
+}
+
+// The system manages ordering, removal, pins and privacy settings. An
+// IShellLink destination points to this app (not the default photo viewer)
+// and does not add another shortcut to the global Recent Items folder.
+bool RecordRecentFile(const std::wstring& path) {
+  const std::wstring argument = OpenReflectionRecentArgument(path);
+  if (argument.empty() || SHRestricted(REST_NORECENTDOCSHISTORY)) return false;
+  const DWORD attributes = GetFileAttributesW(path.c_str());
+  if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) return false;
+  std::wstring executable(32768, L'\0');
+  const DWORD length = GetModuleFileNameW(nullptr, executable.data(),
+                                         static_cast<DWORD>(executable.size()));
+  if (!length || length >= executable.size()) return false;
+  executable.resize(length);
+  ComPtr<IShellLinkW> link;
+  Check(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER,
+                         IID_PPV_ARGS(link.GetAddressOf())));
+  Check(link->SetPath(executable.c_str()));
+  Check(link->SetArguments(argument.c_str()));
+  Check(link->SetIconLocation(executable.c_str(), 0));
+  const auto title = path.substr(path.find_last_of(L"\\/") + 1);
+  ComPtr<IPropertyStore> store;
+  Check(link.As(&store));
+  PROPVARIANT value;
+  Check(InitPropVariantFromString(title.c_str(), &value));
+  const HRESULT titled = store->SetValue(PKEY_Title, value);
+  PropVariantClear(&value);
+  Check(titled);
+  Check(InitPropVariantFromString(kOpenReflectionAppId, &value));
+  const HRESULT identified = store->SetValue(PKEY_AppUserModel_ID, value);
+  PropVariantClear(&value);
+  Check(identified);
+  Check(store->Commit());
+  SHARDAPPIDINFOLINK destination{link.Get(), kOpenReflectionAppId};
+  SHAddToRecentDocs(SHARD_APPIDINFOLINK, &destination);
+  // Shell API has no return value, so this acknowledges submission only.
+  return true;
 }
 
 constexpr size_t kMaxClipboardBytes = 64u * 1024u * 1024u;
@@ -245,7 +286,7 @@ EncodableValue ChooseFolder(HWND owner) {
   FILEOPENDIALOGOPTIONS options;
   Check(dialog->GetOptions(&options));
   Check(dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM |
-                           FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR));
+                           FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR | FOS_DONTADDTORECENT));
   constexpr GUID folderHistory = {0x59f15ca5, 0x054e, 0x4ff8,
       {0xaf, 0xfb, 0x64, 0x33, 0x7d, 0x8b, 0x38, 0xd4}};
   Check(dialog->SetClientGuid(folderHistory));
@@ -295,7 +336,9 @@ EncodableValue Choose(HWND owner, const EncodableMap& args) {
   Check(dialog->SetClientGuid(save ? exportHistory : importHistory));
   FILEOPENDIALOGOPTIONS options;
   Check(dialog->GetOptions(&options));
-  options |= FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR;
+  // Selection alone is not a successful import or export. Record only
+  // after the shared worker has completed the file operation.
+  options |= FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR | FOS_DONTADDTORECENT;
   if (save) {
     options |= FOS_OVERWRITEPROMPT | FOS_STRICTFILETYPES;
   } else {
@@ -420,6 +463,15 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
             }
           } catch (const std::exception& error) {
             result->Error("clipboard_image", error.what());
+          }
+          return;
+        }
+        if (call.method_name() == "recordRecentFile") {
+          try {
+            const auto* path = std::get_if<std::string>(call.arguments());
+            result->Success(EncodableValue(path && RecordRecentFile(Wide(*path))));
+          } catch (const std::exception&) {
+            result->Success(EncodableValue(false));  // Never fail the import/export.
           }
           return;
         }

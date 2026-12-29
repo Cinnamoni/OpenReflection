@@ -12,7 +12,7 @@ class StudioBridge extends MethodChannel {
   @override
   Future<T?> invokeMethod<T>(String method,[dynamic arguments]) {
     if(!Platform.isWindows)return super.invokeMethod<T>(method,arguments);
-    return WindowsFileActions(DesktopWorker.instance.call).invoke(method,arguments).then((value)=>value as T?);
+    return WindowsFileActions(DesktopWorker.instance.call,recentFile:WindowsFileActions.submitRecentFile).invoke(method,arguments).then((value)=>value as T?);
   }
 }
 
@@ -91,8 +91,17 @@ class DesktopFilePreferences {
 }
 
 class WindowsFileActions {
-  WindowsFileActions(this.request);
+  WindowsFileActions(this.request,{this.recentFile});
   final DesktopRequest request;
+  final Future<void> Function(String path)? recentFile;
+  static Future<void> submitRecentFile(String path)async{
+    await picker.invokeMethod<bool>('recordRecentFile',path);
+  }
+  // Never make a successful read or write depend on an optional Shell service.
+  Future<void> _recordRecent(String path)async{
+    if(launchPhotoPath([path])==null&&launchDocumentPath([path])==null)return;
+    try{await recentFile?.call(path);}catch(_){/* Shell unavailable or disabled. */}
+  }
   static const picker=MethodChannel('org.openreflection/file_dialog');
   static const images=['png','jpg','jpeg','bmp','gif'];
   static String? lastExportPath;
@@ -196,7 +205,7 @@ class WindowsFileActions {
         final preferences=filePreferences;
         if(preferences.folder.isEmpty)throw StateError('Choose a default export folder first');
         final result=await request('exportUnique',preferences.fileName(DateTime.now()),paths:[preferences.folder]);
-        if(result is String&&result.isNotEmpty){lastExportPath=result;return true;}
+        if(result is String&&result.isNotEmpty){lastExportPath=result;await _recordRecent(result);return true;}
         return false;
       case 'pastePhoto':
         final bytes=await picker.invokeMethod<Uint8List>('readClipboardImage');
@@ -207,8 +216,14 @@ class WindowsFileActions {
         final bytes=await request('copyImage',null);
         if(bytes is! Uint8List||bytes.isEmpty)return false;
         return picker.invokeMethod<bool>('writeClipboardImage',bytes);
+      case 'recordRecentFile':
+        if(args is String)await _recordRecent(args);
+        return null;
       case 'pickPaths':
-        return request('pick',null,paths:checkedPhotoPaths(args,max:1));
+        final paths=checkedPhotoPaths(args,max:1);
+        final result=await request('pick',null,paths:paths);
+        if(result==true)await _recordRecent(paths.single);
+        return result;
       case 'photosPaths':
         return request('photos',true,paths:checkedPhotoPaths(args));
       case 'batchPaths':
@@ -251,7 +266,14 @@ class WindowsFileActions {
         final look=method=='importLookPath';
         if(path==null||!path.toLowerCase().endsWith(look?'.orlook':'.orlut'))
           throw ArgumentError('Invalid OpenReflection document');
-        return request(look?'importLook':'importPlus',null,paths:[path]);
+        final result=await request(look?'importLook':'importPlus',null,paths:[path]);
+        if(!look&&result==true)await _recordRecent(path);
+        return result;
+      case 'importLookDocument':
+        final paths=await _choose(['orlook'],'OpenReflection look');
+        if(paths==null)return null;
+        final result=await request('importLook',null,paths:paths);
+        return result is String?{'bytes':result,'path':paths.single}:null;
       case 'importLook':
         cancelled=null;
         selection=_choose(['orlook'],'OpenReflection look');
@@ -268,6 +290,10 @@ class WindowsFileActions {
     if(paths==null)return cancelled;
     final result=await request(method,args,paths:paths);
     if(result==true&&['export','sharePhoto','libraryExport'].contains(method))lastExportPath=paths.single;
+    // ZIP, generic BIN and multi-photo/queue destinations are deliberately
+    // excluded: the startup entrypoint cannot reopen those as one document.
+    if(result==true&&paths.length==1&&['pick','export','sharePhoto','libraryExport','exportLook','importPlus'].contains(method))
+      await _recordRecent(paths.single);
     return result;
   }
 }

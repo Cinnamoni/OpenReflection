@@ -32,8 +32,14 @@ def install_file_dialog(windows):
         path.write_text(text.replace(old,new),encoding='utf-8')
     for name in ('openreflection_file_dialog.h','openreflection_file_dialog.cpp',
                  'openreflection_preview_window.h','openreflection_preview_window.cpp',
-                 'openreflection_preview_geometry.h','openreflection_preview_geometry_test.cpp'):
+                 'openreflection_preview_geometry.h','openreflection_preview_geometry_test.cpp',
+                 'openreflection_recent_files.h','openreflection_recent_files_test.cpp'):
         shutil.copy2(ROOT/'desktop/windows'/name,runner/name)
+    replace(runner/'main.cpp','#include <windows.h>',
+            '#include <windows.h>\n#include <shobjidl.h>\n#include "openreflection_recent_files.h"')
+    replace(runner/'main.cpp','flutter::DartProject project(L"data");',
+            '::SetCurrentProcessExplicitAppUserModelID(kOpenReflectionAppId);\n'
+            '  flutter::DartProject project(L"data");')
     replace(runner/'flutter_window.h','#include <memory>',
             '#include <memory>\n#include "openreflection_file_dialog.h"\n'
             '#include "openreflection_preview_window.h"')
@@ -80,12 +86,17 @@ def install_file_dialog(windows):
     with (runner/'CMakeLists.txt').open('a',encoding='utf-8') as cmake:
         cmake.write('\n# OpenReflection native Windows services\n'
                     'target_sources(${BINARY_NAME} PRIVATE "openreflection_file_dialog.cpp" "openreflection_preview_window.cpp")\n'
-                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi windowscodecs gdi32)\n'
+                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi windowscodecs gdi32 propsys)\n'
                     'add_executable(openreflection_preview_geometry_test "openreflection_preview_geometry_test.cpp")\n'
                     'target_compile_features(openreflection_preview_geometry_test PRIVATE cxx_std_17)\n'
                     'set_target_properties(openreflection_preview_geometry_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
                     'add_custom_command(TARGET openreflection_preview_geometry_test POST_BUILD COMMAND $<TARGET_FILE:openreflection_preview_geometry_test> VERBATIM)\n'
-                    'add_dependencies(${BINARY_NAME} openreflection_preview_geometry_test)\n')
+                    'add_dependencies(${BINARY_NAME} openreflection_preview_geometry_test)\n'
+                    'add_executable(openreflection_recent_files_test "openreflection_recent_files_test.cpp")\n'
+                    'target_compile_features(openreflection_recent_files_test PRIVATE cxx_std_17)\n'
+                    'set_target_properties(openreflection_recent_files_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
+                    'add_custom_command(TARGET openreflection_recent_files_test POST_BUILD COMMAND $<TARGET_FILE:openreflection_recent_files_test> VERBATIM)\n'
+                    'add_dependencies(${BINARY_NAME} openreflection_recent_files_test)\n')
 
 def main():
     parser=argparse.ArgumentParser()
