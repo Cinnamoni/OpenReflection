@@ -418,7 +418,9 @@ extension _AutoUI on _StudioState {
       final choice=await showModalBottomSheet<int>(context:context,
         sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),useSafeArea:true,
         isScrollControlled:true,backgroundColor:surface,
+        constraints:_desktop?BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width):null,
         enableDrag:false,builder:(ctx)=>FractionallySizedBox(heightFactor:.96,
+          widthFactor:_desktop?1:null,
           child:SafeArea(child:_Suggestions(this,results,(next)=>batch=next))));
       // Queue native preview cleanup before rendering, but commit the
       // selected recipe as soon as the sheet returns. Awaiting its reply
@@ -458,7 +460,8 @@ class _AutoWorkspace extends StatefulWidget {
   final _AutoResults results;
   final Map catalog;
   final bool pro,conserveMotion;
-  const _AutoWorkspace(this.results,this.catalog,this.pro,{this.conserveMotion=false});
+  final int? initial;
+  const _AutoWorkspace(this.results,this.catalog,this.pro,{this.conserveMotion=false,this.initial});
   @override State<_AutoWorkspace> createState()=>_AutoWorkspaceState();
 }
 class _AutoWorkspaceState extends State<_AutoWorkspace>{
@@ -469,7 +472,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
   final slots=<String,({String key,Future<_ProofFrame?> future})>{};
   late Future<List<_ProofFrame?>> pair;
   @override void initState(){
-    super.initState();a=widget.results.selected;
+    super.initState();a=widget.initial??widget.results.selected;
     b=widget.results.rankedIds.firstWhere((id)=>id!=a);refresh();
   }
   @override void dispose(){textures.close();super.dispose();}
@@ -549,6 +552,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
       final ready=done&&bytes!=null&&bytes.every((v)=>v!=null);
       return _ProofPair.frames(ready?bytes[0]:null,ready?bytes[1]:null,label(first),label(second),
         allowSwap:false,viewport:viewport,selectionEnabled:ready,conserveMotion:widget.conserveMotion,
+        desktopSideBySide:_desktop,
         stableLabels:widget.results.rankedIds.map(label).toList(),
         onRetry:done&&!ready?()=>setState((){slots.clear();refresh();}):null,
         header:header,details:TextButton.icon(onPressed:explain,icon:const _StudioIcon(Icons.analytics_outlined),

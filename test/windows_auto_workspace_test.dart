@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+
+void main(){
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(()async{await app.loadLanguagePacks();});
+  testWidgets('Windows Auto grid supports sorting, score detail and selected full-screen comparison',(tester)async{
+      debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+      addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+      const reduced=true;
+      tester.view.physicalSize=const Size(1440,900);tester.view.devicePixelRatio=1;
+      tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+      final png=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAF0lEQVR4nGMMKF/MwMDAwMDAxAAD2FgANjEBci055h0AAAAASUVORK5CYII=');
+      final original=base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAF0lEQVR4nGN8HyDEwMDAwMDAxAAD2FgAM6sBWS/iMJoAAAAASUVORK5CYII=');
+      int smartCalls=0,scoreCalls=0,renders=0,previews=0;
+      Map last={};
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        switch(call.method){
+          case 'catalog':return {'Profile':['Default','Anime','Manga','Standard','People','Nature',
+            for(int i=0;i<18;i++)i==4?'Seascape':'Other $i','Cel Shade','Golden Hour','Woodland','Blossom','Backlight','City Lights','Graphic Art'],
+            'defaultColor':0,'Color':['Off','Skipper','Cel Colour'],
+            'Dither':['Profile default','Atkinson','Adaptive','Adaptive ordered','',
+              'Serpentine Jarvis','Serpentine Sierra','Spectra Ostromoukhov','Kuwahara + Jarvis',
+              'Fractal Adaptive','Fractal Miniature','Fingerprint','Bayer 8 × 8','Adaptive Gradients','Silk'],
+            'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
+            'autoIdentity':'palette-a','derivativeBaseIdentity':'base-a','projectTags':'{}','languageCode':'en'};
+          case 'settings':return {'presets':'{}','hardware':'skipper','learnAuto':false,'animationMode':'Off'};
+          case 'projects':case 'list':return [];
+          case 'pick':return true;
+          case 'source':return [77,800,1000,1];
+          case 'snapshot':return png;
+          case 'optionPreview':previews++;return call.arguments['originalCrop']==true?original:png;
+          case 'inkProof':
+            if(call.arguments['proofSlot']!=null)return {'texture':call.arguments['proofSlot']=='a'?91:92};
+            return png;
+          case 'draft':return {'texture':300};
+          case 'render':renders++;last=Map.of(call.arguments as Map);return {'texture':1200,'thumb':png};
+          case 'saveProject':return true;
+          case 'smartImage':
+            smartCalls++;return [for(final title in ['Contours','Softer tones','Crisper detail'])
+              {'title':title,'profile':'Anime','color':'Skipper','Brightness':title=='Contours'?8:4}];
+          case 'scorePreviewBatch':return null;
+          case 'scorePreview':
+            final m=call.arguments as Map;
+            if(m['autoMetrics']!=true)return 65.0;
+            scoreCalls++;
+            if(m['autoNative']==true)return <num>[0,0,0,0,80];
+            final best=m['Profile']==1&&m['Brightness']==8;
+            const detail=.5;
+            return <num>[best?98:60,.5,100,detail,detail,detail,detail,detail,detail];
+        }
+        return null;
+      });
+      addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+      app.main();await tester.pumpAndSettle();
+      Future<void> tap(Finder f)async{
+        if(f.hitTestable().evaluate().isEmpty)await tester.ensureVisible(f.last);
+        await tester.pumpAndSettle();expect(f.hitTestable(),findsWidgets);
+        await tester.tap(f.hitTestable().last);await tester.pumpAndSettle();
+      }
+      await tap(find.text('Choose photo'));
+      final auto=find.widgetWithText(TextButton,'Auto');
+      await tap(auto);await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
+      expect(find.text('Auto suggestions'),findsOneWidget);
+      final grid=find.byKey(const ValueKey('windows-auto-grid'));
+      expect(grid,findsOneWidget);
+      final cards=find.descendant(of:grid,matching:find.byWidgetPredicate((w)=>w.key is ValueKey<String>&&
+        (w.key as ValueKey<String>).value.startsWith('auto-result-card-')));
+      expect(cards.evaluate().length,greaterThan(1));
+      final before=Map.of(last),count=renders,scored=scoreCalls;
+      final sort=find.byKey(const ValueKey('windows-auto-sort'));
+      tester.widget<DropdownButton<String>>(sort).onChanged!('Detail');
+      await tester.pumpAndSettle();
+      expect(tester.widget<DropdownButton<String>>(sort).value,'Detail');
+      for(final mode in ['Smoothness','Saturation','Quality']){
+        tester.widget<DropdownButton<String>>(sort).onChanged!(mode);
+        await tester.pumpAndSettle();
+        expect(cards.evaluate().length,greaterThan(1));
+      }
+      await tap(find.byKey(const ValueKey('windows-auto-score-0')));
+      expect(find.text('Colour accuracy'),findsOneWidget);
+      expect(find.text('Neutral accuracy'),findsOneWidget);
+      await tap(find.widgetWithText(TextButton,'Close'));
+      await tap(find.byKey(const ValueKey('windows-auto-expand-1')));
+      expect(find.byKey(const ValueKey('windows-auto-side-by-side')),findsOneWidget);
+      expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==91),findsOneWidget);
+      expect(find.byWidgetPredicate((w)=>w is Texture&&w.textureId==92),findsOneWidget);
+      expect(tester.widget<DropdownButton<int>>(find.byType(DropdownButton<int>).first).value,1);
+      await tester.pageBack();await tester.pumpAndSettle();
+      expect(grid,findsOneWidget);
+      tester.view.physicalSize=const Size(620,840);await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('auto-result-strip')),findsOneWidget);
+      expect(last,before);expect(renders,count);expect(scoreCalls,scored);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride=null;
+  });
+}

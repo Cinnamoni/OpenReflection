@@ -125,12 +125,12 @@ not authorize unrelated changes or bypass normal review and CI.
 | 64 | 7 | Dedicated colour calibration workspace | Planned | No complete implementation identified in the baseline. |
 | 65 | 7 | LUT comparison and analysis interface | Planned | No complete implementation identified in the baseline. |
 | 66 | 7 | Render quality and performance statistics | Planned | No complete implementation identified in the baseline. |
-| 67 | 6 | Display all Auto suggestions simultaneously | Partial baseline | lib/auto_ui.dart: ranked comparison workspace exists; wider layout needs audit. |
-| 68 | 6 | Responsive comparison grid | Planned | No complete implementation identified in the baseline. |
-| 69 | 6 | Expand any candidate into full-screen comparison | Planned | No complete implementation identified in the baseline. |
-| 70 | 6 | Sort by quality, saturation, detail or smoothness | Planned | No complete implementation identified in the baseline. |
-| 71 | 6 | Show detailed quality-score breakdown | Partial baseline | lib/auto_ui.dart and lib/auto_suggestions.dart: scores and ranking. |
-| 72 | 6 | Compare selected candidates side by side | Partial baseline | lib/auto_ui.dart: comparison workspace; lib/proof.dart. |
+| 67 | 6 | Display all Auto suggestions simultaneously | Phase 6 — implemented, verification pending | Wide Windows Auto workspace lays out all returned candidates in a responsive grid; compact and Android retain the filmstrip. Physical Windows validation pending. |
+| 68 | 6 | Responsive comparison grid | Phase 6 — implemented, verification pending | Responsive candidate grid wraps according to available width and retains selection, cached previews, and scrollable access at smaller heights. Physical Windows validation pending. |
+| 69 | 6 | Expand any candidate into full-screen comparison | Phase 6 — implemented, verification pending | Each Windows candidate has a full-screen exact proof comparison entry seeded to that candidate, with existing zoom and other candidate selection. Physical Windows validation pending. |
+| 70 | 6 | Sort by quality, saturation, detail or smoothness | Phase 6 — implemented, verification pending | Sort candidate cards by quality, mean preview HSV saturation, detail or smoothness; stable ranking tie-break, unavailable metrics last. Physical Windows validation pending. |
+| 71 | 6 | Show detailed quality-score breakdown | Phase 6 — implemented, verification pending | Candidate score dialog reports all six available criteria plus overall quality and measured preview saturation; unavailable scores are identified. Physical Windows validation pending. |
+| 72 | 6 | Compare selected candidates side by side | Phase 6 — implemented, verification pending | Windows exact-proof comparison defaults to simultaneous side-by-side panes with synchronized zoom and pan, retains split and other modes and guarded selection. Physical Windows validation pending. |
 | 73 | 6 | Pin preferred candidates | Planned | No complete implementation identified in the baseline. |
 | 74 | 6 | Generate additional variations | Partial baseline | lib/auto_suggestions.dart: existing variations logic; presentation not complete. |
 | 75 | 6 | Display render progress for each candidate | Planned | No complete implementation identified in the baseline. |

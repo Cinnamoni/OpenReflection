@@ -172,6 +172,39 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   final previewImageKey=GlobalKey();
   final roll=ScrollController();
   final duplicates=<int>{};
+  final saturation=<int,double>{};
+  String desktopSort='Quality';
+  List<int> get desktopIds{
+    final ids=batch.rankedIds;
+    double? metric(int i){
+      if(desktopSort=='Saturation')return saturation[i];
+      final scores=batch.criteria[i];
+      if(scores.length!=6)return null;
+      return desktopSort=='Detail'?scores[2]:scores[4];
+    }
+    if(desktopSort=='Quality')return ids;
+    final order={for(int i=0;i<ids.length;i++)ids[i]:i};
+    return ids..sort((a,b){
+      final x=metric(a),y=metric(b);
+      if(x==null||y==null)return x==null&&y==null?order[a]!.compareTo(order[b]!):x==null?1:-1;
+      final result=y.compareTo(x);
+      return result==0?order[a]!.compareTo(order[b]!):result;
+    });
+  }
+  Future<void> scoresFor(int id)async{
+    const names=['Colour accuracy','Gradients','Detail','Contrast','Smoothness','Neutral accuracy'];
+    final scores=batch.criteria[id],value=saturation[id];
+    await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(_recipeTitle(batch.labels[id])),
+      scrollable:true,content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('${tr('Quality')}: ${batch.score(id)}'),
+        if(scores.length==6)for(int i=0;i<6;i++)ListTile(dense:true,contentPadding:EdgeInsets.zero,
+          title:Text(tr(names[i])),trailing:Text('${(scores[i]*100).round()}/100')),
+        if(scores.length!=6)Text(tr('Detailed scores unavailable')),
+        if(value!=null)Text('${tr('Saturation')} (preview): ${(value*100).round()}%'),
+        Text(tr('Relative estimates from the same crop, not physical measurements.')),
+      ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
+  }
   List<Offset> regions=[];
   bool working=false,holding=false,comparing=false,menuActionPending=false;
   bool referenceFocused=false,referenceFocusHighlight=false;
@@ -239,7 +272,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   void load(_AutoResults next){
     stopReset();clearReference();
     batch=next;index=batch.selected;
-    revision++;refs.clear();failedRefs.clear();duplicates.clear();regions=[];
+    revision++;refs.clear();failedRefs.clear();duplicates.clear();saturation.clear();regions=[];
     tiles=batch.choices.map((row)=>preview(row)).toList();
     unawaited(findSimilar(tiles));
     widget.onBatch(next);
@@ -252,6 +285,15 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       final pixels=await _sample(list[i]);
       if(!mounted||tiles!=list)return;
       if(pixels==null)continue;
+      if(_desktop){
+        double chroma=0;
+        for(int p=0;p<pixels.length;p+=4){
+          final r=pixels[p],g=pixels[p+1],b=pixels[p+2];
+          final max=math.max(r,math.max(g,b)),min=math.min(r,math.min(g,b));
+          if(max>0)chroma+=(max-min)/max;
+        }
+        setState(()=>saturation[i]=chroma/(pixels.length/4));
+      }
       if(unique.any((p)=>autoRegions(p,pixels).isEmpty)){
         setState(()=>duplicates.add(i));
       }else{unique.add(pixels);}
@@ -264,7 +306,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     // not mark the new list; the other successful futures remain warm.
     setState((){
       tiles=List.of(tiles)..[i]=preview(batch.choices[i]);
-      duplicates.clear();regions=[];revision++;
+      duplicates.clear();saturation.remove(i);regions=[];revision++;
     });
     unawaited(findSimilar(tiles));
   }
@@ -508,15 +550,23 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     return label;
   }
 
-  Widget card(int i,double titleHeight){
+  Widget card(int i,double titleHeight,{double width=136,bool desktop=false}){
     final selected=index==i;
     final label=batch.labels[i];
     final style=category(i),source=tiles[i];
     return _autoResultCard(context,materialKey:ValueKey('auto-result-card-$i'),
       selected:selected,title:_recipeTitle(style),score:batch.score(i),titleHeight:titleHeight,
+      width:width,artworkHeight:desktop?120:82,
       duration:studio.motionConserve?Duration.zero:_motion(context,_Motion.fast),
       artwork:imageFor(source,small:true,onRetry:()=>retryTile(i,source)),onPick:()=>pick(i),footer:[
-        if(style!=label)TextButton(
+        if(desktop)Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          IconButton(key:ValueKey('windows-auto-score-$i'),tooltip:tr('Score breakdown'),
+            onPressed:working?null:()=>scoresFor(i),icon:const _StudioIcon(Icons.analytics_outlined)),
+          if(batch.choices.length>1)IconButton(key:ValueKey('windows-auto-expand-$i'),
+            tooltip:tr('Compare'),onPressed:working?null:()=>comparePair(i),
+            icon:const _StudioIcon(Icons.compare_outlined)),
+        ]),
+        if(style!=label&&!desktop)TextButton(
           // The card shortcut is another Apply control. Do not let the
           // previous result dismiss the sheet during native refinement.
           onPressed:working?null:()=>Navigator.pop(context,i),child:Text(tr(label),textAlign:TextAlign.center)),
@@ -525,14 +575,14 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       ]);
   }
 
-  Future<void> comparePair()async{
+  Future<void> comparePair([int? candidate])async{
     if(working||comparing)return;
     stopReset();
     setState((){clearReference();comparing=true;});
     int? selected;
     try{
       // Keep dense nested controls separated by a clear navigation edge.
-      selected=await openPage<int>(context,_AutoWorkspace(batch,studio.catalog,studio.proEdit,conserveMotion:studio.motionConserve),
+      selected=await openPage<int>(context,_AutoWorkspace(batch,studio.catalog,studio.proEdit,conserveMotion:studio.motionConserve,initial:_desktop?candidate??index:null),
         waitForExit:true,conserveMotion:studio.motionConserve,sideTransition:true);
     }finally{
       if(mounted)setState(()=>comparing=false);
@@ -607,12 +657,26 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     ]);
     return PopScope(canPop:!comparing&&!menuActionPending,child:ExcludeFocus(excluding:menuActionPending,child:AbsorbPointer(absorbing:comparing||menuActionPending,child:LayoutBuilder(builder:(ctx,box){
       final wide=box.maxWidth>=500&&box.maxWidth>box.maxHeight;
-      final strip=SingleChildScrollView(key:const ValueKey('auto-result-strip'),controller:roll,
+      final desktopGrid=_desktop&&box.maxWidth>=800;
+      final strip=desktopGrid?LayoutBuilder(builder:(ctx,grid){
+        final columns=math.max(2,(grid.maxWidth/160).floor());
+        final width=grid.maxWidth/columns;
+        return SingleChildScrollView(key:const ValueKey('windows-auto-grid'),child:Wrap(
+          children:[for(final i in desktopIds)card(i,_autoCardTitleHeight(context,
+            batch.rankedIds.map((i)=>_recipeTitle(category(i))),width:width-18),width:width,desktop:true)]));
+      }):SingleChildScrollView(key:const ValueKey('auto-result-strip'),controller:roll,
         scrollDirection:Axis.horizontal,child:IntrinsicHeight(child:Row(
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[for(final i in batch.rankedIds)card(i,titleHeight)])));
       final panel=Column(mainAxisSize:MainAxisSize.min,children:[
         SizedBox(height:48,child:tools),
         SizedBox(height:48,child:utilities),
+        if(desktopGrid)Row(children:[
+          Text('${tr('Sort')}: '),
+          Expanded(child:DropdownButton<String>(key:const ValueKey('windows-auto-sort'),isExpanded:true,
+            value:desktopSort,items:[for(final mode in ['Quality','Saturation','Detail','Smoothness'])
+              DropdownMenuItem(value:mode,child:Text(tr(mode)))],
+            onChanged:(v){if(v!=null)setState(()=>desktopSort=v);})),
+        ]),
         Flexible(child:strip),
         SizedBox(height:6,child:working?const Center(child:LinearProgressIndicator()):null),
         SizedBox(height:50,child:dock),
@@ -654,7 +718,7 @@ double _autoCardTitleHeight(BuildContext context,Iterable<String> titles,{double
 Widget _autoResultCard(BuildContext context,{
   required Key materialKey,required bool selected,required String title,required String score,
   required double titleHeight,required Duration duration,required Widget artwork,
-  required VoidCallback onPick,required List<Widget> footer,double width=136,
+  required VoidCallback onPick,required List<Widget> footer,double width=136,double artworkHeight=82,
 })=>SizedBox(width:width,child:Padding(padding:const EdgeInsets.all(3),child:Material(
   key:materialKey,animationDuration:duration,clipBehavior:Clip.antiAlias,
   color:selected?_lilacWash:_interactive,
@@ -663,7 +727,7 @@ Widget _autoResultCard(BuildContext context,{
   child:Padding(padding:const EdgeInsets.symmetric(vertical:6),child:FittedBox(alignment:Alignment.topCenter,fit:BoxFit.scaleDown,child:SizedBox(width:width-10,child:Column(
     mainAxisSize:MainAxisSize.min,children:[
     Semantics(selected:selected,child:InkWell(onTap:onPick,child:Column(children:[
-      SizedBox(height:82,width:width-16,child:artwork),
+      SizedBox(height:artworkHeight,width:width-16,child:artwork),
       const SizedBox(height:4),
       SizedBox(width:width-18,height:titleHeight,child:Center(child:Text(title,
         maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:_autoCardTitleStyle(context)))),

@@ -43,21 +43,21 @@ class _ProofViewport{
 class _ProofPair extends StatefulWidget{
   final _ProofFrame? a,b;
   final String first,second;
-  final bool allowSwap,showLabels,selectionEnabled,conserveMotion;
+  final bool allowSwap,showLabels,selectionEnabled,conserveMotion,desktopSideBySide;
   final Widget? header;
   final Widget? details;
   final ValueChanged<int>? onSelect;
   final _ProofViewport? viewport;
   final VoidCallback? onRetry;
   final List<String>? stableLabels;
-  _ProofPair(Uint8List a,Uint8List b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport,this.conserveMotion=false}):
+  _ProofPair(Uint8List a,Uint8List b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport,this.conserveMotion=false,this.desktopSideBySide=false}):
     a=_ProofFrame.bytes(a),b=_ProofFrame.bytes(b),onRetry=null,stableLabels=null;
-  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport,this.onRetry,this.stableLabels,this.conserveMotion=false});
+  const _ProofPair.frames(this.a,this.b,this.first,this.second,{this.allowSwap=true,this.showLabels=true,this.selectionEnabled=true,this.header,this.details,this.onSelect,this.viewport,this.onRetry,this.stableLabels,this.conserveMotion=false,this.desktopSideBySide=false});
   @override State<_ProofPair> createState()=>_ProofPairState();
 }
 
 class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMixin{
-  int presentation=0;
+  late int presentation=widget.desktopSideBySide?4:0;
   bool back=false;
   final controlsScroll=ScrollController();
   late final AnimationController settling=AnimationController(vsync:this)..addListener((){
@@ -149,8 +149,9 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
           }
           stopReset();
           setState((){presentation=mode;back=false;});
-        },itemBuilder:(_)=>const [
-          PopupMenuItem(value:0,child:Text('Split view')),
+        },itemBuilder:(_)=>[
+          if(widget.desktopSideBySide)PopupMenuItem(value:4,child:Text(tr('Side by side'))),
+          const PopupMenuItem(value:0,child:Text('Split view')),
           PopupMenuItem(value:1,child:Text('Flip print')),
           PopupMenuItem(value:2,child:Text('Floating prints')),
           PopupMenuItem(value:3,child:Text('How E Ink works')),
@@ -164,7 +165,25 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
       if(widget.header!=null)ConstrainedBox(
         constraints:BoxConstraints(maxHeight:box.maxHeight*.30),
         child:SingleChildScrollView(primary:false,child:widget.header!)),
-      Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
+      if(presentation==4)Expanded(child:Row(key:const ValueKey('windows-auto-side-by-side'),children:[
+        for(final (label,proof) in [('A',widget.a),('B',widget.b)])
+          Expanded(child:Padding(padding:const EdgeInsets.all(8),child:Column(children:[
+            Text(label),
+            Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
+              final size=box.biggest;
+              if(!ready||proof==null)return Center(child:widget.onRetry!=null?
+                _StudioIcon(Icons.broken_image_outlined):const CircularProgressIndicator());
+              return ClipRect(child:GestureDetector(
+                onScaleStart:(s){stopReset();start=zoom;anchor=(s.localFocalPoint-size.center(Offset.zero))/size.width;},
+                onScaleUpdate:(s)=>setState((){zoom=(start*s.scale).clamp(1,10).toDouble();
+                  final limit=(zoom-1)/2;
+                  pan=Offset((pan.dx+s.focalPointDelta.dx/size.width).clamp(-limit,limit),
+                    (pan.dy+s.focalPointDelta.dy/size.height).clamp(-limit,limit));}),
+                onDoubleTap:()=>setState((){zoom=zoom>1?1:2;pan=Offset.zero;}),
+                child:view(proof,size)));
+            })))),
+          ]))),
+      ]))else Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
         final size=box.biggest;
         Offset normalized(Offset point)=>Offset(point.dx/size.width-.5,point.dy/size.height-.5);
         Offset bounded(Offset position,double scale){
@@ -259,7 +278,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
       ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*(widget.header==null ? .65 : .45)),
         child:Scrollbar(controller:controlsScroll,child:SingleChildScrollView(controller:controlsScroll,reverse:true,child:Column(mainAxisSize:MainAxisSize.min,children:[
           Padding(padding:const EdgeInsets.symmetric(vertical:8),
-            child:Text(presentation!=0?'Tap to switch between A and B':tr('Drag to compare · Pinch to zoom · Double-tap for 1:1'),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
+            child:Text(presentation==4?tr('Side by side'):presentation!=0?'Tap to switch between A and B':tr('Drag to compare · Pinch to zoom · Double-tap for 1:1'),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
           if(widget.details!=null)widget.details!,
           Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:IndexedStack(
             alignment:Alignment.center,index:ready?0:1,children:[
