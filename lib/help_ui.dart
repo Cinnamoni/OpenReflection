@@ -429,7 +429,8 @@ class _HelpUiExample extends StatelessWidget {
       case ('projects',0):
         return screen(ctx,'OpenReflection',[shelf(ctx,0)],back:false);
       case ('home',2):
-        return screen(ctx,'OpenReflection',[shelf(ctx,1)],back:false);
+        // Desktop users find their completed file saves on Exported.
+        return screen(ctx,'OpenReflection',[shelf(ctx,_desktop?2:1)],back:false);
       case ('frame',0):
       case ('frame',1):
       case ('frame',2):
