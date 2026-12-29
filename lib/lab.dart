@@ -297,6 +297,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
             label:widget.ditherOnly?'${"ABCD"[i]} · ${methodLabel(i)}':'ABCD'[i],
             enabled:!makingSheet,onTap:makingSheet?null:()=>selectPanel(i),
             child:Listener(onPointerDown:(_)=>stopReset(),child:GestureDetector(excludeFromSemantics:true,
+            behavior:widget.ditherOnly?HitTestBehavior.opaque:HitTestBehavior.deferToChild,
             onTap:()=>selectPanel(i),
             onDoubleTap:()=>setState((){
               // A high-density panel can already exceed the native proof
@@ -321,6 +322,12 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
                 ])))))
           ]);
       })))),
+      if(widget.ditherOnly)Wrap(alignment:WrapAlignment.center,spacing:6,runSpacing:4,children:[
+        for(int i=0;i<configs.length;i++)Tooltip(message:methodLabel(i),
+          child:ChoiceChip(key:ValueKey('windows-select-dither-panel-$i'),
+            label:Text('ABCD'[i]),selected:active==i,
+            onSelected:makingSheet?null:(_)=>selectPanel(i))),
+      ]),
       Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
       for(final key in widget.ditherOnly?['Dither']:['Profile','Color','Dither'])Padding(padding:const EdgeInsets.symmetric(horizontal:14),
         child:DropdownButton<int>(key:widget.ditherOnly?const ValueKey('windows-dither-choices'):null,

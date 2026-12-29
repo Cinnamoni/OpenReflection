@@ -99,10 +99,9 @@ void main(){
     final retry=find.descendant(of:panel(1),matching:find.byTooltip('Retry preview'));
     expect(retry,findsOneWidget);
     badB=false;gate=Completer<Uint8List?>();
-    // Select the failed panel itself away from the nested retry button;
-    // panel selection is also the deliberate per-panel retry action.
-    await tester.tapAt(tester.getTopLeft(panel(1))+const Offset(24,56));
-    await tester.pumpAndSettle();
+    // The explicit keyboard/mouse panel selector also retries a failed
+    // proof, without requiring a gesture on the image surface.
+    await tap(find.byKey(const ValueKey('windows-select-dither-panel-1')));
     expect(tester.widget<Semantics>(panel(1)).properties.selected,isTrue);
     expect(proofs.last['labIndex'],1);
     expect(proofs.length,5);
