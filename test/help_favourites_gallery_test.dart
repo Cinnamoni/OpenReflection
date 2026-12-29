@@ -56,7 +56,8 @@ void main(){
       final side=find.descendant(of:art,matching:find.byKey(const ValueKey('favourites-gallery-transform-help-last')));
       expect(centre,findsOneWidget);expect(side,findsOneWidget);
       expect(tester.widget<Transform>(centre).transform.entry(0,2),closeTo(0,.01));
-      expect(tester.widget<Transform>(side).transform.entry(0,2).abs(),greaterThan(.1));
+      expect(tester.widget<Transform>(side).transform.entry(0,2),0);
+      expect(tester.widget<Transform>(side).transform.entry(0,0),closeTo(.92,.001));
       expect(find.descendant(of:art,matching:find.byIcon(Icons.favorite)),findsOneWidget);
       expect(find.ancestor(of:art,matching:find.byType(ExcludeSemantics)).evaluate().any((e)=>(e.widget as ExcludeSemantics).excluding),isTrue);
       await fixture.readDetails(tester,caption);
@@ -82,7 +83,7 @@ void main(){
       final b=find.descendant(of:museum,matching:find.byKey(const ValueKey('museum-print-room-b')));
       expect(a,findsOneWidget);expect(b,findsOneWidget);
       expect(tester.getCenter(b).dy,greaterThan(tester.getCenter(a).dy));
-      expect(find.descendant(of:museum,matching:find.byTooltip(app.tr('Cover Flow'))),findsOneWidget);
+      expect(find.descendant(of:museum,matching:find.byTooltip(app.tr('Focus Carousel'))),findsOneWidget);
       expect(fixture.calls.length,calls);
       if(code=='en'||code=='nb'){
         await tester.ensureVisible(museum);await tester.pumpAndSettle();

@@ -10,7 +10,7 @@ void main(){
   final f=HomeRefinementFixture();
   for(final (fullscreen,reduced,power) in [
     (false,false,false),(true,false,false),(true,true,false),(false,false,true),
-  ])testWidgets('Cover Flow follows touch and arrow navigation (full=$fullscreen,reduced=$reduced,power=$power)',(tester)async{
+  ])testWidgets('Focus Carousel follows touch and arrow navigation (full=$fullscreen,reduced=$reduced,power=$power)',(tester)async{
     f.size(tester,fullscreen?const Size(320,780):const Size(390,844),scale:fullscreen?1.8:1);
     tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
@@ -50,18 +50,21 @@ void main(){
     final next=find.byTooltip('Next photo'),previous=find.byTooltip('Previous photo');
     final motion=!reduced&&!power;
     double page()=>controller.page!;
-    double yaw(int i)=>tester.widget<Transform>(find.byKey(
-      ValueKey('favourites-gallery-transform-favorite/f$i'))).transform.entry(0,2);
+    Matrix4 pose(int i)=>tester.widget<Transform>(find.byKey(
+      ValueKey('favourites-gallery-transform-favorite/f$i'))).transform;
+    double scale(int i)=>pose(i).entry(0,0);
     Finder record(int i)=>find.byKey(ValueKey('record-favorite/f$i'));
     String? position()=>tester.widget<Text>(count).data;
     void verifyPose(int i){
       final signed=(i-page()).clamp(-1.0,1.0).toDouble();
       final d=signed.abs(),depth=d*d*(3-2*d);
-      expect(yaw(i),closeTo(math.sin(-signed.sign*.96*depth),.003),
-        reason:'One continuous pose based on live page, not input method or threshold');
+      expect(scale(i),closeTo(1-.08*depth,.003),
+        reason:'One continuous scale based on live page, not input method or threshold');
+      expect(pose(i).entry(1,1),closeTo(scale(i),.001),reason:'No stretching of the artwork');
+      expect(pose(i).entry(0,2),0);expect(pose(i).entry(3,2),0);
     }
     final beforeWrites=List.of(writes),initialSize=tester.getSize(record(0));
-    expect(position(),'1 of 5');expect(yaw(0),0);expect(yaw(1),lessThan(-.7));
+    expect(position(),'1 of 5');expect(scale(0),1);expect(scale(1),motion ? .92 : 1);
     await tester.tap(next);await tester.pump();
     if(motion){
       final frames=<double>[page()];
@@ -69,8 +72,9 @@ void main(){
         await tester.pump(const Duration(milliseconds:16));frames.add(page());
         if(page()<.95)verifyPose(0);
         verifyPose(1);
+        if(page()<.95)expect(position(),'1 of 5',reason:'Focus count must not switch halfway');
       }
-      print('COVER FLOW arrow frames $frames');
+      print('FOCUS CAROUSEL arrow frames $frames');
       expect(frames[1],inExclusiveRange(0,.09),reason:'A button press accelerates into a glide, not an abrupt first-frame jump');
       expect(frames[5],inExclusiveRange(.25,.65));
       expect(frames.last,closeTo(1,.01));
@@ -80,7 +84,7 @@ void main(){
       expect(page(),closeTo(1,.001));
     }
     await tester.pumpAndSettle();
-    expect(position(),'2 of 5');expect(yaw(1),closeTo(0,.001));
+    expect(position(),'2 of 5');expect(scale(1),closeTo(1,.001));
     expect(tester.getSize(record(1)),initialSize);
     Finder options(int i)=>find.descendant(of:record(i),matching:find.byTooltip('Project options'));
     if(fullscreen)expect(options(1).hitTestable(),findsOneWidget);
@@ -94,8 +98,8 @@ void main(){
     expect(middle,inExclusiveRange(1.30,1.65));
     if(motion){
       verifyPose(1);verifyPose(2);
-      expect(yaw(1).abs(),lessThan(.68),reason:'Artwork stays readable in the middle of the exchange');
-      expect(yaw(2).abs(),lessThan(.68));
+      expect(scale(1),greaterThan(.94),reason:'Artwork stays readable in the middle of the exchange');
+      expect(scale(2),greaterThan(.93));
       Rect projected(int i){
         final box=tester.renderObject<RenderBox>(record(i));
         final corners=[Offset.zero,Offset(box.size.width,0),
@@ -117,7 +121,7 @@ void main(){
     if(motion){verifyPose(1);verifyPose(2);}
     await gesture.moveBy(Offset(-step*.40,0));await tester.pump(const Duration(milliseconds:100));
     await gesture.up();await tester.pumpAndSettle();
-    expect(position(),'3 of 5');expect(page(),closeTo(2,.001));expect(yaw(2),closeTo(0,.001));
+    expect(position(),'3 of 5');expect(page(),closeTo(2,.001));expect(scale(2),closeTo(1,.001));
     if(fullscreen)expect(options(2).hitTestable(),findsOneWidget);
     // Accept two quick taps before the first page has crossed halfway.
     await tester.tap(next);await tester.pump();

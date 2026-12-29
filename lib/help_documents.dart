@@ -228,7 +228,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpStep(_HelpText("Export if needed"),_HelpText("Export PNG saves the prepared image via Android’s file picker. Share hands that PNG to another app. The export and share use the actual prepared colours, not the paper simulation. To keep editable settings for reuse, save a look instead.")),
         _HelpStep(_HelpText("Export several photos"),_HelpText("Tap Done or the checkmark, then open the three-dot menu on Send photo. Choose Batch export, select up to 12 photos, then save the ZIP of PNGs. Fit or Fill is applied separately to each photo. Manual zoom, pan, rotation, flip and local masks are not copied.")),
         _HelpStep(_HelpText("Gallery view"),_HelpText("In Library › Favourites, tap Gallery view (carousel icon), swipe through the photos and tap the centre photo for actions; tap Grid view to return.")),
-        _HelpStep(_HelpText("Gallery room"),_HelpText("Tap Gallery room (museum icon) to stroll past rows of framed photos. Tap a print to focus it, then tap again for actions. Cover Flow returns to one large photo.")),
+        _HelpStep(_HelpText("Gallery room"),_HelpText("Tap Gallery room (museum icon) to stroll past rows of framed photos. Tap a print to focus it, then tap again for actions. Focus Carousel returns to one large photo.")),
       ],_HelpText("A linked favourite protects its working project; an unlinked saved photo is a frame-ready copy, not an editable recipe."),warning:false),
     _HelpGuide("looks",_HelpText("Save and reuse looks"),
       _HelpText("Save a combination of settings and apply it to another image."),Icons.bookmark_outline,[

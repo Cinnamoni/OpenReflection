@@ -65,19 +65,25 @@ void main(){
     expect(count(),'1 of 3');
     final nextTransform=find.byKey(const ValueKey('favourites-gallery-transform-favorite/f2'));
     final transform=tester.widget<Transform>(nextTransform).transform;
-    // Reduced motion keeps the same settled 3D composition.
-    expect(transform.entry(3,2),greaterThan(.001));
-    expect(transform.entry(0,2).abs(),greaterThan(.7));
-    expect(transform.entry(2,3),greaterThan(0));
+    // Artwork remains flat in both modes. Reduced motion keeps the
+    // cropped neighbour without a decorative scale change.
+    expect(transform.entry(3,2),0);
+    expect(transform.entry(0,2),0);
+    expect(transform.entry(2,3),0);
+    expect(transform.entry(0,0),closeTo(reduced ? 1 : .92,.001));
     final centre=tester.widget<Transform>(find.byKey(
       const ValueKey('favourites-gallery-transform-favorite/f1'))).transform;
     expect(centre.entry(0,2),0);
     expect(centre.entry(2,3),0);
     final sideBounds=tester.getRect(record('favorite/f2'));
     final centreBounds=tester.getRect(record('favorite/f1'));
-    expect(sideBounds.width,lessThan(centreBounds.width*.8));
-    expect(sideBounds.intersect(tester.getRect(pages)).width,greaterThan(20),
-      reason:'The turned cover must remain visible within the stage');
+    expect(sideBounds.width,closeTo(centreBounds.width*(reduced ? 1 : .92),.5));
+    final stage=tester.getRect(pages);
+    final peek=sideBounds.intersect(stage).width;
+    expect(peek,inExclusiveRange(16,stage.width*.18),
+      reason:'Only a cropped preview of the neighbouring artwork is visible');
+    expect(centreBounds.width/stage.width,inExclusiveRange(.72,.81),
+      reason:'Give the active artwork most of the viewport');
     expect(arrow('Previous photo').onPressed,isNull);
     await tester.tap(find.byTooltip('Next photo'));await tester.pumpAndSettle();
     expect(count(),'2 of 3');

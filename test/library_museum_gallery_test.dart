@@ -98,7 +98,7 @@ void main(){
       await tap(find.byTooltip('Full screen'));
       expect(wall,findsOneWidget,reason:'Full screen retains the room, not the single-row carousel');
       expect(focused(),chosen);expect(frame(chosen),findsOneWidget);
-      expect(find.byTooltip('Cover Flow'),findsOneWidget);
+      expect(find.byTooltip('Focus Carousel'),findsOneWidget);
       expect(visibleCount(),greaterThanOrEqualTo(6),reason:'Full screen shows a larger wall of artwork');
       print('MUSEUM fullscreen size=${tester.getSize(wall)} visible=${visibleCount()} focused=$chosen');
       if(!power&&!reduced&&Platform.environment['MUSEUM_PREVIEW']!=null){
@@ -117,7 +117,7 @@ void main(){
       expect(controller(),same(priorController),reason:'Changing wall geometry retains the scroll controller');
       tester.view.physicalSize=priorSize;await tester.pumpAndSettle();
       expect(focused(),chosen);expect(frame(chosen),findsOneWidget);
-      await tap(find.byTooltip('Cover Flow'));
+      await tap(find.byTooltip('Focus Carousel'));
       expect(wall,findsNothing);expect(focused(),chosen);
       final pages=find.byKey(const ValueKey('favourites-gallery-pages'));
       expect(tester.widget<PageView>(pages).controller!.page,closeTo(chosen.toDouble(),.001));
