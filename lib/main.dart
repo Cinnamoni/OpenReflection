@@ -857,6 +857,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(_desktop){
       unawaited(restoreDesktopLayout());unawaited(_restoreDesktopVisual());
       unawaited(_refreshWindowsMotion());
+      unawaited(_restoreDesktopCacheBudget());
       unawaited(restoreDesktopFilePreferences());
       unawaited(DesktopNotifications.restore(()=>bridge.invokeMethod<bool>('desktopNotifications')));
       unawaited(restoreDesktopRecentCommands());

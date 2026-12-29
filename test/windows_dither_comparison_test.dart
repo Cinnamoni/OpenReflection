@@ -132,4 +132,78 @@ void main(){
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
   });
+  test('Colour comparison uses live stable IDs, LUT slices validate and compare RGB only',(){
+    expect(app.desktopColourComparisonIds({'Color':['Off','','Skipper','Imported']},{'Color':3}),[3,0,2]);
+    final targets=List<int>.filled(81,0);
+    final a=app.DesktopLutSlice(targets,false,false);
+    final b=app.DesktopLutSlice(List<int>.filled(81,0xffffff),false,false);
+    expect(a.meanAbsoluteDifference(b),255);
+    expect(a.meanAbsoluteDifference(app.DesktopLutSlice(targets,true,false)),isNull);
+    expect(app.DesktopLutSlice.input(2,127,80),0xffff7f);
+    expect(()=>app.DesktopLutSlice.decode('{"coordinates":false,"adaptive":false,"targets":[]}'),throwsFormatException);
+  });
+
+  testWidgets('Windows colour comparison renders fixed recipes and applies only selected Color',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,850);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final png=onePixelPng(),proofs=<Map>[],renders=<Map>[],refreshes=<Map>[];
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {...catalog,'Color':['Off','Skipper','Ideal','Skipper Refined']};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off','proEdit':true};
+        case 'projects':case 'list':return [];
+        case 'pick':return true;
+        case 'source':return [-1,800,1000,1,png];
+        case 'snapshot':case 'optionPreview':return png;
+        case 'draft':return {'bytes':png};
+        case 'refreshProof':refreshes.add(Map.of(call.arguments as Map));return {'bytes':png,'thumb':png};
+        case 'render':renders.add(Map.of(call.arguments as Map));return {'bytes':png,'thumb':png};
+        case 'inkProof':
+          final args=Map.of(call.arguments as Map);
+          if(args.containsKey('labIndex'))proofs.add(args);
+          return png;
+        case 'saveProject':return true;
+        case 'smartImage':return [];
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    Future<void> tap(Finder f)async{
+      await tester.ensureVisible(f.last);await tester.pumpAndSettle();
+      await tester.tap(f.last);await tester.pumpAndSettle();
+    }
+    app.main();await tester.pumpAndSettle();
+    await tap(find.text('Choose photo'));
+    await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
+    final baseline=Map.of(renders.last),count=renders.length;
+    await tap(find.widgetWithText(SubmenuButton,'View'));
+    await tap(find.text('Compare colour tables'));
+    expect(proofs.map((p)=>p['Color']).toSet().length,4);
+    for(final proof in proofs){
+      for(final e in proof.entries)if(!['Color','paper','labIndex'].contains(e.key))expect(e.value,baseline[e.key]);
+    }
+    final panel=find.byKey(const ValueKey('windows-colour-panel-1'));
+    final image=find.descendant(of:panel,matching:find.byType(Image));
+    await tester.runAsync(()=>precacheImage(tester.widget<Image>(image).image,tester.element(image)));
+    await tester.pumpAndSettle();
+    await tap(find.byKey(const ValueKey('windows-select-colour-panel-1')));
+    expect(renders.length,count);
+    await tap(find.byKey(const ValueKey('windows-colour-apply')));
+    await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
+    expect(renders.last['Color'],proofs[1]['Color']);
+    for(final e in baseline.entries)if(e.key!='Color')expect(renders.last[e.key],e.value,reason:e.key);
+    final fullRenders=renders.length;
+    final simulation=find.byKey(const PageStorageKey('windows-paper-simulation'));
+    await tap(find.descendant(of:simulation,matching:find.text('Frame simulation')));
+    await tap(find.byKey(const ValueKey('windows-paper-light-1')));
+    expect(refreshes.last['paper'],1);expect(refreshes.last['light'],1);
+    expect(renders.length,fullRenders);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+  });
 }

@@ -56,3 +56,23 @@ existing file defaults and removal of OpenReflection’s own entries.
 The Start menu shortcut and all three registered file types share the runner's
 AppUserModelID for the OS-managed taskbar Recent Jump List. CI verifies the
 shortcut property and registered IDs; Windows controls Recent visibility.
+
+
+## Verification evidence
+
+[Windows CI run 52628103021](https://github.com/Cinnamoni/OpenReflection/actions/runs/52628103021)
+tested the PR #631 head with installer version 3.67. The Windows build job
+completed the silent install/reinstall/uninstall smoke test, including payload
+hashes, shortcut and registration checks and workspace marker preservation.
+
+For an interactive release check on physical Windows 10 and 11:
+
+- Install to the default location and launch from the Start menu. Verify
+  file-picker foreground focus and the application icon at different DPI scales.
+- Reinstall over the previous release with a backed-up test workspace; verify
+  projects, favourites and settings remain accessible.
+- Uninstall and confirm the workspace remains usable by the portable ZIP.
+- Check the unsigned-package SmartScreen experience and compare release hashes.
+
+The CI test uses a disposable runner and silent installation. These manual
+checks remain outstanding.
