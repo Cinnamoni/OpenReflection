@@ -1872,6 +1872,8 @@
     "Active panel diagonal (inches)": "सक्रिय पैनल की विकर्ण लंबाई (इंच)",
     "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "बेज़ल के बिना दिखाई देने वाले 3:4 पैनल का विकर्ण दर्ज करें। डिवाइस के आकार का अनुमान नहीं लगाया जाता।",
     "Check measurements or measure the ruler again.": "माप जाँचें या रूलर से फिर मापें।",
-    "Use physical size": "भौतिक आकार उपयोग करें"
+    "Use physical size": "भौतिक आकार उपयोग करें",
+    "Drag last exported PNG": "अंतिम निर्यातित PNG खींचें",
+    "Could not start file drag": "फ़ाइल खींचना शुरू नहीं हो सका"
   }
 }

@@ -1872,6 +1872,8 @@
     "Active panel diagonal (inches)": "Diagonal activa del panel (pulgadas)",
     "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "Introduce la diagonal visible del panel 3:4, sin incluir el marco. No se presupone el tamaño del dispositivo.",
     "Check measurements or measure the ruler again.": "Comprueba las medidas o vuelve a medir la regla.",
-    "Use physical size": "Usar tamaño físico"
+    "Use physical size": "Usar tamaño físico",
+    "Drag last exported PNG": "Arrastrar el último PNG exportado",
+    "Could not start file drag": "No se pudo arrastrar el archivo"
   }
 }

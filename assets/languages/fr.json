@@ -1872,6 +1872,8 @@
     "Active panel diagonal (inches)": "Diagonale active de la dalle (pouces)",
     "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "Indiquez la diagonale visible de la dalle 3:4, hors cadre. Aucune taille d’appareil n’est supposée.",
     "Check measurements or measure the ruler again.": "Vérifiez les mesures ou mesurez à nouveau la règle.",
-    "Use physical size": "Utiliser la taille physique"
+    "Use physical size": "Utiliser la taille physique",
+    "Drag last exported PNG": "Faire glisser le dernier PNG exporté",
+    "Could not start file drag": "Impossible de faire glisser le fichier"
   }
 }

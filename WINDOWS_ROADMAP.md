@@ -164,7 +164,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 103 | 3 | Import entire image folders | Phase 3 follow-up — partial | Native folder picker enumerates supported top-level images; imports up to the existing 12-photo limit into shared import, Collage or Batch. Larger folders await Phase 6 queue. |
 | 104 | 3 | Export directly to a chosen default directory | Phase 3 follow-up | Optional local default directory and explicit File → Export to default folder; unique collision-safe filename, exact approved PNG. |
 | 105 | 3 | Configurable export filename templates | Phase 3 follow-up | Windows-only filename prefix and [date]/[time] templates for PNG export; path traversal and reserved names rejected. |
-| 106 | 3 | Drag exported images into other applications | Planned | No complete implementation identified in the baseline. |
+| 106 | 3 | Drag exported images into other applications | Phase 3 — implemented, verification pending | Windows Home and Ready show a mouse drag handle for the last successful PNG export; native OLE supplies standard CF_HDROP file data with copy-only effect, preserving the original. Reject missing, unsupported or stale paths; cancel/click/touch and Android unchanged. Native payload and widget regression tests; physical external-app testing pending. |
 | 107 | 3 | Traditional desktop menu bar | Phase 3 merged | Wide desktop menu bar invokes central shared command registry. |
 | 108 | 3 | File, Edit, View, Image, Tools and Help menus | Phase 3 merged | File, Edit, View, Image, Tools and Help menus. |
 | 109 | 3 | Searchable command palette | Phase 3 merged | Searchable command palette (Ctrl+K). |

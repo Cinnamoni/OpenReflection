@@ -1872,6 +1872,8 @@
     "Active panel diagonal (inches)": "Đường chéo vùng hiển thị (inch)",
     "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "Nhập đường chéo vùng hiển thị của tấm nền 3:4, không tính viền. Không giả định kích thước thiết bị.",
     "Check measurements or measure the ruler again.": "Kiểm tra số đo hoặc đo lại bằng thước.",
-    "Use physical size": "Dùng kích thước thực"
+    "Use physical size": "Dùng kích thước thực",
+    "Drag last exported PNG": "Kéo PNG vừa xuất",
+    "Could not start file drag": "Không thể bắt đầu kéo tệp"
   }
 }

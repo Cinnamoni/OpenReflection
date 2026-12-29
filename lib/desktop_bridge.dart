@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 
 /// Android retains its existing native MethodChannel. Windows talks to the
 /// persistent Java renderer shipped beside the Flutter executable.
@@ -104,7 +105,14 @@ class WindowsFileActions {
   }
   static const picker=MethodChannel('org.openreflection/file_dialog');
   static const images=['png','jpg','jpeg','bmp','gif'];
-  static String? lastExportPath;
+  static final lastExport=ValueNotifier<String?>(null);
+  static String? get lastExportPath=>lastExport.value;
+  static set lastExportPath(String? path)=>lastExport.value=path;
+  static bool draggableExport(String? path)=>path!=null&&launchPhotoPath([path])!=null&&path.toLowerCase().endsWith('.png');
+  static Future<bool> dragLastExport(String expectedPath)async{
+    if(lastExportPath!=expectedPath||!draggableExport(expectedPath))return false;
+    return await picker.invokeMethod<bool>('dragExport',expectedPath)==true;
+  }
   static DesktopFilePreferences filePreferences=const DesktopFilePreferences();
   static Future<List<String>?> folderImages(String folder)async{
     final paths=<String>[];

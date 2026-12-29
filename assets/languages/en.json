@@ -1872,6 +1872,8 @@
     "Active panel diagonal (inches)": "Active panel diagonal (inches)",
     "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.",
     "Check measurements or measure the ruler again.": "Check measurements or measure the ruler again.",
-    "Use physical size": "Use physical size"
+    "Use physical size": "Use physical size",
+    "Drag last exported PNG": "Drag last exported PNG",
+    "Could not start file drag": "Could not start file drag"
   }
 }

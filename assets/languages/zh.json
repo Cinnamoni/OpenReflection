@@ -1872,6 +1872,8 @@
     "Active panel diagonal (inches)": "面板有效对角线（英寸）",
     "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "输入 3:4 面板可视区域的对角线，不包括边框。不预设设备尺寸。",
     "Check measurements or measure the ruler again.": "检查测量值或重新测量直尺。",
-    "Use physical size": "使用实际尺寸"
+    "Use physical size": "使用实际尺寸",
+    "Drag last exported PNG": "拖动上次导出的 PNG",
+    "Could not start file drag": "无法开始拖动文件"
   }
 }

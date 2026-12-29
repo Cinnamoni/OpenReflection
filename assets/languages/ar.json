@@ -1872,6 +1872,8 @@
     "Active panel diagonal (inches)": "قطر اللوحة الفعّالة (بوصة)",
     "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "أدخل قطر الجزء المرئي من اللوحة بنسبة 3:4 دون الإطار. لا يتم افتراض حجم الجهاز.",
     "Check measurements or measure the ruler again.": "تحقق من القياسات أو أعد القياس بالمسطرة.",
-    "Use physical size": "استخدام الحجم الفعلي"
+    "Use physical size": "استخدام الحجم الفعلي",
+    "Drag last exported PNG": "اسحب آخر ملف PNG تم تصديره",
+    "Could not start file drag": "تعذر بدء سحب الملف"
   }
 }

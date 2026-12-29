@@ -163,6 +163,53 @@ List<String> desktopSelectionRange(List<String> ids,String? anchor,String target
   return ids.sublist(math.min(start,end),math.max(start,end)+1);
 }
 
+/// An explicit drag handle for a saved PNG. Clicks, touch, pen, secondary
+/// buttons and cancelled pointers never initiate an external file transfer.
+class DesktopExportDragHandle extends StatefulWidget{
+  final bool enabled;
+  const DesktopExportDragHandle({super.key,required this.enabled});
+  @override State<DesktopExportDragHandle> createState()=>_DesktopExportDragHandleState();
+}
+class _DesktopExportDragHandleState extends State<DesktopExportDragHandle>{
+  int? _pointer;
+  Offset? _start;
+  String? _armedPath;
+  bool _dragging=false;
+  void _clear(){_pointer=null;_start=null;_armedPath=null;}
+  Future<void> _drag(String path)async{
+    _clear();
+    setState(()=>_dragging=true);
+    try{await WindowsFileActions.dragLastExport(path);}
+    catch(_){if(mounted)notice(context,tr('Could not start file drag'));}
+    finally{if(mounted)setState(()=>_dragging=false);}
+  }
+  @override Widget build(BuildContext context)=>ValueListenableBuilder<String?>(
+    valueListenable:WindowsFileActions.lastExport,builder:(ctx,path,_){
+      if(!WindowsFileActions.draggableExport(path))return const SizedBox.shrink();
+      final enabled=widget.enabled&&!_dragging;
+      final label=tr('Drag last exported PNG');
+      final exportPath=path!,name=exportPath.split(RegExp(r'[\\/]')).last;
+      return Semantics(label:label,enabled:enabled,
+        child:Tooltip(message:'$label\n$name',excludeFromSemantics:true,
+          child:MouseRegion(cursor:enabled?SystemMouseCursors.grab:SystemMouseCursors.basic,
+            child:Listener(key:const ValueKey('windows-drag-last-export'),behavior:HitTestBehavior.opaque,
+              onPointerDown:(event){
+                if(enabled&&event.kind==PointerDeviceKind.mouse&&event.buttons==kPrimaryMouseButton&&_pointer==null){
+                  _pointer=event.pointer;_start=event.position;_armedPath=exportPath;
+                }
+              },
+              onPointerMove:(event){
+                if(_pointer!=event.pointer)return;
+                if(!enabled||event.buttons!=kPrimaryMouseButton||_armedPath!=exportPath){_clear();return;}
+                if((event.position-_start!).distance>=8)unawaited(_drag(exportPath));
+              },
+              onPointerUp:(event){if(event.pointer==_pointer)_clear();},
+              onPointerCancel:(event){if(event.pointer==_pointer)_clear();},
+              child:SizedBox(width:48,height:48,child:Center(
+                child:_StudioIcon(Icons.file_upload_outlined,color:enabled?null:Theme.of(ctx).disabledColor)))))));
+    });
+}
+
 extension _DesktopCommands on _StudioState{
   bool get desktopCommandsAvailable=>mounted&&foreground&&!picking&&!returningHome&&!finishingEditor&&
     !openingTransfer&&!openingSettings&&!autoLocked&&!homeAwaitingProof&&!launching&&

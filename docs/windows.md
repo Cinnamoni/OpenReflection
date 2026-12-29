@@ -182,6 +182,15 @@ of these paths, add ZIP or generic BIN files, or force Windows to show
 recent files when the system setting or policy disables them. Physical
 taskbar presentation and pinning remain to be verified.
 
+After a successful PNG export, Home and the Save photo screen offer a
+**Drag last exported PNG** icon. Hold the primary mouse button and drag
+it into a Windows application that accepts file drops (or an Explorer
+folder). This transfers a copy of the saved file, not the working project,
+and never moves or deletes the original. The icon is hidden for ZIPs
+or before a file has been exported; a missing file cannot be dragged.
+Escape cancels the native drag. Physical external-application drop
+validation remains pending.
+
 Use **Ctrl+V** (Edit → Paste photo) to import a PNG or a Windows clipboard
 bitmap. **Ctrl+C** (Edit → Copy rendered image) copies the approved six-ink
 PNG plus a conventional Windows bitmap, without recording a file export.

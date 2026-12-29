@@ -1872,6 +1872,8 @@
     "Active panel diagonal (inches)": "パネル有効対角線 (インチ)",
     "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "ベゼルを除いた3:4パネルの表示領域の対角線を入力してください。機器のサイズは仮定しません。",
     "Check measurements or measure the ruler again.": "測定値を確認するか、定規で再測定してください。",
-    "Use physical size": "実寸表示を使用"
+    "Use physical size": "実寸表示を使用",
+    "Drag last exported PNG": "最後に書き出したPNGをドラッグ",
+    "Could not start file drag": "ファイルのドラッグを開始できませんでした"
   }
 }
