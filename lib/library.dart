@@ -662,17 +662,22 @@ class _LibraryManagerState extends State<_LibraryManager>{
       galleryMotion.hasClients&&galleryMotion.position.hasContentDimensions?
       ((galleryMotion.page??galleryIndex.toDouble())-galleryIndex).abs():
       gallerySide?1:0;
-    bool galleryCentred()=>galleryDistance()<.01;
+    bool galleryCentred()=>galleryDistance()<.01&&
+      (galleryMotion==null||!galleryMotion.hasClients||!galleryMotion.position.isScrollingNotifier.value);
+    Listenable galleryChanges(PageController controller)=>Listenable.merge([
+      controller,if(controller.hasClients)controller.position.isScrollingNotifier,
+    ]);
     Widget galleryChrome(Widget button){
       if(galleryMotion==null||galleryIndex==null)return button;
       // Keep both action badges with the focused artwork, not the
       // page-change threshold. Neither can be tapped at the handoff.
-      return AnimatedBuilder(animation:galleryMotion,child:button,builder:(_,child){
+      return AnimatedBuilder(animation:galleryChanges(galleryMotion),child:button,builder:(_,child){
         final page=galleryMotion.hasClients&&galleryMotion.position.hasContentDimensions?
           galleryMotion.page??galleryIndex.toDouble():galleryIndex.toDouble();
         final visibility=Curves.easeInOut.transform((1-2*(page-galleryIndex).abs()).clamp(0.0,1.0));
-        return ExcludeSemantics(excluding:visibility<.5,child:IgnorePointer(
-          ignoring:visibility<.5,child:Opacity(opacity:visibility,child:child)));
+        final active=galleryCentred();
+        return ExcludeSemantics(excluding:!active,child:IgnorePointer(
+          ignoring:!active,child:Opacity(opacity:visibility,child:child)));
       });
     }
     Widget favouriteButton()=>galleryChrome(IconButton(
@@ -698,7 +703,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
           run(()=>preview(r));
         },
         child:Stack(fit:StackFit.expand,children:[
-          if(galleryMotion!=null)AnimatedBuilder(animation:galleryMotion,child:artwork,builder:(_,child)=>
+          if(galleryMotion!=null)AnimatedBuilder(animation:galleryChanges(galleryMotion),child:artwork,builder:(_,child)=>
             Semantics(label:r['name'],selected:galleryCentred(),child:child))
           else Semantics(label:r['name'],selected:checked||showingGallery&&!gallerySide,child:artwork),
           if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:Icon(Icons.check_circle,color:Colors.white))),
@@ -813,7 +818,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
             artwork:(i,decodeWidth,active,focus)=>tile(list[i],decodeWidth,
               gallerySide:!active,focusGallery:active?null:focus,museumFrame:true)):
           _FavouriteGallery(
-            ids:ids,focusedId:galleryFocusedId,animate:!studio.motionConserve,
+            // Sliding between photos is navigation, not a decorative
+            // effect. Adaptive/Minimal retain it; older bridges still
+            // honour their historical Power saving behaviour.
+            ids:ids,focusedId:galleryFocusedId,animate:_animationPolicy.mode!=null||!studio.economy,
             onFocus:(id)=>galleryFocusedId=id,onRoom:()=>setState(()=>galleryRoom=true),
             artwork:(i,decodeWidth,active,focus,motion)=>tile(list[i],decodeWidth,
               gallerySide:!active,focusGallery:active&&motion==null?null:focus,galleryMotion:motion,galleryIndex:i))):
@@ -874,8 +882,9 @@ class _CoverFlowArrival extends Curve {
   @override double transformInternal(double t)=>response(t*7.2)/response(7.2);
 }
 
-/// A lazy, snapping perspective browser over the same stable record IDs
-/// as the grid. Only the transforms repaint while a gesture is in flight.
+/// A lazy Focus Carousel over the same stable record IDs as the grid.
+/// The single scroll position drives every card, without a perspective
+/// transform or a change of artwork at the nearest-page threshold.
 class _FavouriteGallery extends StatefulWidget{
   final List<String> ids;
   final String? focusedId;
@@ -889,7 +898,7 @@ class _FavouriteGallery extends StatefulWidget{
 }
 
 class _FavouriteGalleryState extends State<_FavouriteGallery>{
-  static const fraction=.64;
+  static const fraction=.78;
   late int index,nearest;
   late final PageController pages;
   int revision=0,navigationTicket=0;
@@ -925,7 +934,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
     if(!motion)settleWithoutMotion();
   }
   @override void dispose(){navigationTicket++;pages.dispose();super.dispose();}
-  bool get motion=>widget.animate&&_decorativeMotionEnabled(context);
+  bool get motion=>widget.animate&&_motionEnabled(context);
   void settleWithoutMotion(){
     final target=destination??nearest,ticket=navigationTicket;
     if(destination==null&&index==nearest&&(!pages.hasClients||
@@ -945,7 +954,10 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
     final page=pages.page;
     if(page==null||(page-page.round()).abs()>.01)return;
     final next=page.round().clamp(0,widget.ids.length-1).toInt();
-    if(index!=next)setState(()=>index=next);
+    if(index!=next){
+      setState(()=>index=nearest=next);
+      widget.onFocus(widget.ids[next]);
+    }
   }
   void focus(int target){
     if(remapping||!pages.hasClients||target<0||target>=widget.ids.length)return;
@@ -971,12 +983,14 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
   @override Widget build(BuildContext context){
     final animate=motion,rtl=Directionality.of(context)==TextDirection.rtl;
     return LayoutBuilder(builder:(ctx,box){
-      // Limit the stage on wide/landscape displays so neighbours remain
-      // visible even when the portrait artwork is constrained by height.
-      final stageWidth=math.min(box.maxWidth,math.max(1.0,(box.maxHeight-48)*2.1));
+      // Keep the artwork large, with just a small preview of either
+      // neighbour, even when portrait artwork is height-limited in a
+      // wide window. The toolbar keeps its existing full width.
+      final availableHeight=box.maxHeight-(box.maxHeight>=48?48:0);
+      final stageWidth=math.min(box.maxWidth,math.max(1.0,((availableHeight-12)*.75+8)/fraction));
       return Column(key:const ValueKey('library-favourites-gallery'),children:[
         Expanded(child:Center(child:SizedBox(width:stageWidth,child:Listener(onPointerDown:(_)=>releaseArrowIntent(),child:NotificationListener<ScrollEndNotification>(onNotification:(notification){
-          if(notification.depth==0&&animate)commitFocus();
+          if(notification.depth==0)commitFocus();
           return false;
         },child:PageView.builder(
           key:const ValueKey('favourites-gallery-pages'),controller:pages,itemCount:widget.ids.length,
@@ -984,11 +998,9 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
           onPageChanged:(next){
             if(remapping||next<0||next>=widget.ids.length)return;
             nearest=next;
-            // Crossing a midpoint must not invalidate the moving sliver.
-            // The live page drives both cards and their action chrome;
-            // only the settled selection needs a gallery rebuild.
-            if(!animate)setState(()=>index=next);
-            widget.onFocus(widget.ids[next]);
+            // Update the private navigation target, not the active record,
+            // count or sliver. Selection is committed only at rest, even
+            // when reduced motion skips an arrow animation.
           },
           findChildIndexCallback:(key){
             if(key is! ValueKey<String>)return null;
@@ -996,55 +1008,27 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
             return i<0?null:i;
           },
           itemBuilder:(_,i)=>LayoutBuilder(key:ValueKey(widget.ids[i]),builder:(ctx,card){
-            final width=math.max(1.0,math.min(card.maxWidth-12,(card.maxHeight-12)*.75));
+            final width=math.max(1.0,math.min(card.maxWidth-8,(card.maxHeight-12)*.75));
             final height=width*4/3;
             final decodeWidth=(width*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
             return Center(child:AnimatedBuilder(animation:pages,
               child:SizedBox(width:width,height:height,child:RepaintBoundary(
-                child:widget.artwork(i,decodeWidth,i==index,()=>focus(i),animate?pages:null))),
+                child:DecoratedBox(decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),
+                  boxShadow:highContrast?null:const [BoxShadow(
+                    color:Color(0x24000000),blurRadius:8,offset:Offset(0,3))]),
+                  child:widget.artwork(i,decodeWidth,i==index,()=>focus(i),animate?pages:null)))),
               builder:(_,child){
-                // Reduced motion and power saving stop the interpolated
-                // transition, not the gallery's spatial composition.
+                // The page itself slides with the finger (or arrow).
+                // A small, continuous 2D scale is the only focus effect.
+                // It neither rotates, covers nor darkens the image.
                 final page=animate&&pages.hasClients&&pages.position.hasContentDimensions?
                   pages.page??index.toDouble():index.toDouble();
-                final delta=(i-page).clamp(-1.0,1.0).toDouble();
-                final distance=delta.abs();
-                // Flat tangents at both endpoints: the centre does not
-                // abruptly tip away, and a side cover unfolds continuously
-                // into the full-size image. Both input paths use live page.
+                final distance=(i-page).abs().clamp(0.0,1.0).toDouble();
                 final depth=distance*distance*(3-2*distance);
-                final side=delta.sign*(rtl?-1:1);
-                final perspective=.70/width;
-                final retreat=width*.20*depth;
-                // Perspective scales with artwork size and the side cards
-                // recede along Z rather than simply shrinking in 2D.
-                final matrix=Matrix4.identity();
-                if(depth>0){
-                  matrix..setEntry(3,2,perspective)
-                    ..setEntry(2,3,retreat)
-                    ..setEntry(3,3,1+perspective*retreat)
-                    ..rotateY(-side*depth*.96);
-                }
-                // Bring only the distant neighbours inward. The two
-                // exchanging covers retain a small gap at mid-swipe rather
-                // than meeting as an open book or obscuring each other.
-                final nearEdge=((distance-.6)/.4).clamp(0.0,1.0).toDouble();
-                final inset=nearEdge*nearEdge*(3-2*nearEdge);
-                return Transform.translate(offset:Offset(-side*width*.23*inset,width*.032*depth),
-                  child:Transform(key:ValueKey('favourites-gallery-transform-${widget.ids[i]}'),
-                    alignment:Alignment.center,transform:matrix,
-                    child:DecoratedBox(decoration:BoxDecoration(
-                      borderRadius:BorderRadius.circular(12),
-                      boxShadow:animate&&!highContrast?[BoxShadow(
-                        color:Colors.black.withOpacity(.16-.09*depth),
-                        blurRadius:10,offset:const Offset(0,4))]:null),
-                      child:DecoratedBox(position:DecorationPosition.foreground,
-                        decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),
-                          gradient:!animate||highContrast||depth==0?null:LinearGradient(
-                            begin:Alignment(-side,-1),end:Alignment(side,1),
-                            colors:[Colors.white.withOpacity(.19*depth),Colors.transparent,
-                              Colors.black.withOpacity(.24*depth)])),
-                        child:child))));
+                final scale=animate?1-.08*depth:1.0;
+                return Transform(key:ValueKey('favourites-gallery-transform-${widget.ids[i]}'),
+                  alignment:Alignment.center,transform:Matrix4.diagonal3Values(scale,scale,1),
+                  child:child);
               }));
           }))))))),
 
@@ -1223,7 +1207,7 @@ class _MuseumGalleryState extends State<_MuseumGallery>{
             ])));
         })),
         if(box.maxHeight>=48)SizedBox(height:48,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-          IconButton(tooltip:tr('Cover Flow'),isSelected:true,onPressed:widget.onCoverFlow,
+          IconButton(tooltip:tr('Focus Carousel'),isSelected:true,onPressed:widget.onCoverFlow,
             icon:const Icon(Icons.view_carousel_outlined)),
           IconButton(tooltip:tr('Previous photo'),onPressed:index==0?null:()=>select(index-1),
             icon:Icon(rtl?Icons.chevron_right:Icons.chevron_left)),
