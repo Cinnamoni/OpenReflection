@@ -394,7 +394,7 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
   }
   void toggleControls()=>setState(()=>controls=!controls);
   @override void dispose(){resetMotion.dispose();transform.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>Scaffold(backgroundColor:Colors.black,
+  @override Widget build(BuildContext context)=>_desktopActions(Scaffold(backgroundColor:Colors.black,
     body:Stack(fit:StackFit.expand,children:[
       Semantics(container:true,button:true,label:tr(controls?'Hide controls':'Show controls'),
         onTap:toggleControls,child:FocusableActionDetector(
@@ -431,7 +431,11 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
                 IconButton.filled(tooltip:tr('Reset zoom'),style:_galleryChromeStyle(),onPressed:resetZoom,
                   icon:const _StudioIcon(Icons.fit_screen_outlined)),
               ])))))))),
-    ]));
+    ])),{
+      (controls?'Hide controls':'Show controls'):toggleControls,
+      'Reset zoom':resetZoom,
+      'Close':()=>Navigator.pop(context),
+    });
 }
 
 

@@ -53,6 +53,32 @@ void main(){
       const app.DesktopCommand('copy','Edit','Copy',run:_noop),
     ]).map((c)=>c.id),['copy']);
   });
+  testWidgets('Desktop divider highlights on hover and saves keyboard width',(tester)async{
+    tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    var layout=const app.DesktopWorkspaceLayout();
+    var saves=0;
+    const empty=SizedBox.shrink();
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:StatefulBuilder(builder:(ctx,update)=>
+      app.DesktopWorkspaceShell(layout:layout,navigation:empty,inspector:empty,canvas:empty,
+        filmstrip:empty,status:empty,onLayoutChanged:(next)=>update(()=>layout=next),
+        onLayoutSettled:()=>saves++)))));
+    await tester.pumpAndSettle();
+    final divider=find.byKey(const ValueKey('windows-navigation-divider'));
+    final line=find.descendant(of:divider,matching:find.byType(Container));
+    expect(tester.getSize(line).width,1);
+    final mouse=await tester.createGesture(kind:PointerDeviceKind.mouse);
+    await mouse.addPointer(location:Offset.zero);
+    await mouse.moveTo(tester.getCenter(divider));await tester.pumpAndSettle();
+    expect(tester.getSize(line).width,3);
+    await mouse.removePointer();await tester.pumpAndSettle();
+    Focus.of(tester.element(divider)).requestFocus();await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);await tester.pumpAndSettle();
+    expect(layout.navigationWidth,198);expect(saves,1);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);await tester.pumpAndSettle();
+    expect(layout.navigationWidth,190);expect(saves,2);
+  });
+
   testWidgets('Windows Home menu routes large folders to a confirmed batch without rendering',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);

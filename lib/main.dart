@@ -2122,7 +2122,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               // painted proof until the new PNG decodes, without fading to
               // an empty frame. The enclosing project key still resets it
               // for a different photo.
-              :Image.memory(proof!,key:const ValueKey('editor-byte-proof'),fit:BoxFit.fill,gaplessPlayback:true,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium))),
+              :_desktop?desktopBytePreview(proof!,inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium):
+                Image.memory(proof!,key:const ValueKey('editor-byte-proof'),fit:BoxFit.fill,gaplessPlayback:true,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium))),
           if(editing&&!autoLocked&&reference!=null)
             ClipRect(child:Align(alignment:Alignment.centerLeft,child:SizedBox(
               width:box.maxWidth,height:box.maxHeight,child:ClipPath(clipper:_Split(split),
@@ -2147,7 +2148,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const _StudioIcon(Icons.fullscreen_outlined))),
           if(editing&&!autoLocked&&reference!=null)...[
-            Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:GestureDetector(
+            Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:_desktopProofControl(GestureDetector(
               behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d){
                 // A pointer that began before Home/Done can keep delivering
                 // updates while the save is pending. Do not move the saved A/B split.
@@ -2160,7 +2161,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 Container(width:2,color:Colors.white),
                 CircleAvatar(radius:16,backgroundColor:_proEditorActive.value?_accentInk:accent,
                   child:_StudioIcon(Icons.swap_horiz,color:_proEditorActive.value?_onAccent:Colors.black)),
-              ]))),
+              ])),label:'Split view',move:(step){
+                if(!desktopCommandsAvailable||!editing||reference==null)return;
+                updatePreview((){split=(split+step).clamp(.04,.96);saveProject();});
+              })),
           ],
           if(editing&&!autoLocked&&referenceSettings!=null)
             Positioned(top:6,right:6,child:FilledButton.tonalIcon(

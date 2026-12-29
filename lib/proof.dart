@@ -1,5 +1,29 @@
 part of 'main.dart';
 
+Widget _desktopProofControl(Widget child,{required String label,VoidCallback? flip,
+    ValueChanged<double>? move,bool vertical=false}){
+  if(!_desktop)return child;
+  final previous=vertical?LogicalKeyboardKey.arrowUp:LogicalKeyboardKey.arrowLeft;
+  final next=vertical?LogicalKeyboardKey.arrowDown:LogicalKeyboardKey.arrowRight;
+  return Semantics(label:tr(label),child:MouseRegion(
+    cursor:flip!=null?SystemMouseCursors.click:vertical?
+      SystemMouseCursors.resizeUpDown:SystemMouseCursors.resizeLeftRight,
+    child:Focus(onKeyEvent:(_,event){
+      if(event is! KeyDownEvent&&event is! KeyRepeatEvent)return KeyEventResult.ignored;
+      final key=event.logicalKey;
+      if(flip!=null&&event is KeyDownEvent&&(key==LogicalKeyboardKey.enter||key==LogicalKeyboardKey.space)){
+        flip();return KeyEventResult.handled;
+      }
+      if(move!=null&&(key==previous||key==next)){
+        move(key==previous?-.05:.05);return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },child:Builder(builder:(ctx)=>DecoratedBox(position:DecorationPosition.foreground,
+      decoration:BoxDecoration(border:Focus.of(ctx).hasPrimaryFocus?Border.all(color:accent,width:2):null),
+      child:child)))));
+}
+
+
 // Texture slots belong to one route. Existing native implementations and
 // failed surface allocation can still return PNG bytes for the same request.
 class _ProofFrame {
@@ -15,6 +39,136 @@ class _ProofFrame {
   Widget image({BoxFit fit=BoxFit.fill})=>texture!=null?
     Texture(textureId:texture!,filterQuality:FilterQuality.none):
     Image.memory(bytes!,fit:fit,filterQuality:FilterQuality.none);
+}
+
+// The standard Image keeps its stable stream and gapless playback. Only
+// the Windows editor decorates its actual decoded RawImage, never a second
+// renderer request or a differently keyed Image that flashes during decode.
+extension _DesktopBytePreview on _StudioState {
+  Widget desktopBytePreview(Uint8List bytes,FilterQuality quality){
+    final ticket=generation,id=project;
+    bool current()=>mounted&&id==project&&ticket==generation&&identical(bytes,proof);
+    Widget surface(RawImage? raw,bool decoded,{bool decodeFailed=false})=>_DesktopDecodedProof(
+      raw:raw,decoded:decoded&&current(),approved:current()&&ready,
+      revision:ticket,dragging:dragging,quality:quality,
+      animate:current()&&editing&&foreground&&!motionConserve&&!highContrast&&
+        !dragging&&!autoLocked&&!picking&&!returningHome&&!finishingEditor,
+      decodeFailed:decodeFailed,onDecodeFailed:(){
+        // A failed draft can still be replaced by the authoritative render.
+        // On an approved failure keep the old pixels, but don't advertise
+        // them as an exportable current proof. Normal Retry stays available.
+        if(current()&&proofReady)setState(()=>failed=true);
+      });
+    return Image.memory(bytes,key:const ValueKey('editor-byte-proof'),
+      fit:BoxFit.fill,gaplessPlayback:true,filterQuality:quality,excludeFromSemantics:true,
+      frameBuilder:(_,child,frame,__)=>child is RawImage?surface(child,frame!=null):child,
+      errorBuilder:(_,__,___)=>surface(null,false,decodeFailed:true));
+  }
+}
+
+class _DesktopDecodedProof extends StatefulWidget{
+  final RawImage? raw;
+  final bool decoded,approved,dragging,animate,decodeFailed;
+  final int revision;
+  final FilterQuality quality;
+  final VoidCallback onDecodeFailed;
+  const _DesktopDecodedProof({required this.raw,required this.decoded,required this.approved,
+    required this.dragging,required this.animate,required this.decodeFailed,
+    required this.revision,required this.quality,required this.onDecodeFailed});
+  @override State<_DesktopDecodedProof> createState()=>_DesktopDecodedProofState();
+}
+
+class _DesktopDecodedProofState extends State<_DesktopDecodedProof> with SingleTickerProviderStateMixin{
+  ui.Image? painted,outgoing;
+  int? continuousRevision;
+  bool hasApproved=false;
+  late final AnimationController opacity;
+  @override void initState(){
+    super.initState();
+    // Even a pending first decode can unmount before ever painting. Create
+    // the ticker while this element is active, never lazily during dispose.
+    opacity=AnimationController(vsync:this,value:1,
+      duration:const Duration(milliseconds:_Motion.fast))..addStatusListener((status){
+        if(status==AnimationStatus.completed&&outgoing!=null){
+          final old=outgoing;
+          setState(()=>outgoing=null);
+          retire(old);
+        }
+      });
+  }
+
+  // RawImage is borrowed from Image's stream state. Clone only the two
+  // frames we actually paint, and release our handles after the last frame.
+  void retire(ui.Image? image){
+    if(image!=null)WidgetsBinding.instance.addPostFrameCallback((_)=>image.dispose());
+  }
+  bool get moving=>widget.animate&&_decorativeMotionEnabled(context);
+  void settle(){
+    final old=outgoing;
+    outgoing=null;
+    opacity.stop();
+    opacity.value=1;
+    retire(old);
+  }
+  void sync(){
+    if(widget.dragging)continuousRevision=widget.revision;
+    if(!moving&&outgoing!=null)settle();
+    final image=widget.raw?.image;
+    // While a replacement decodes Image reports a null frame number
+    // with the old gapless child. Keep that actual painted proof intact.
+    if(!widget.decoded||image==null)return;
+    if(painted?.isCloneOf(image)==true){
+      if(widget.approved)hasApproved=true;
+      return;
+    }
+    final old=painted;
+    final interrupted=outgoing!=null;
+    settle();
+    painted=image.clone();
+    // First proof, drafts, drag settlement, reduced motion and rapid
+    // superseding proofs are exact immediately. Never stack three frames.
+    if(old!=null&&hasApproved&&widget.approved&&moving&&!interrupted&&
+        widget.revision!=continuousRevision){
+      outgoing=old;
+      opacity.forward(from:0);
+    }else retire(old);
+    if(widget.approved)hasApproved=true;
+  }
+  void reportFailure(){
+    if(!widget.decodeFailed)return;
+    final revision=widget.revision,callback=widget.onDecodeFailed;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(mounted&&widget.decodeFailed&&widget.revision==revision)callback();
+    });
+  }
+  @override void didChangeDependencies(){super.didChangeDependencies();sync();reportFailure();}
+  @override void didUpdateWidget(covariant _DesktopDecodedProof old){
+    super.didUpdateWidget(old);
+    // render() advances the generation once more when the slider is released.
+    // Keep that final proof immediate too, not just the live draft frames.
+    if(old.dragging&&!widget.dragging)continuousRevision=widget.revision;
+    sync();
+    if(!old.decodeFailed||old.revision!=widget.revision)reportFailure();
+  }
+  @override void dispose(){
+    opacity.dispose();
+    painted?.dispose();outgoing?.dispose();
+    super.dispose();
+  }
+  Widget pixels(ui.Image image)=>RawImage(image:image,fit:BoxFit.fill,
+    filterQuality:widget.quality,invertColors:widget.raw?.invertColors??false);
+  @override Widget build(BuildContext context){
+    final current=painted,prior=outgoing;
+    if(current==null)return widget.decodeFailed?
+      Center(child:Text(tr('Preview unavailable'),textAlign:TextAlign.center)):
+      const SizedBox.expand();
+    return Semantics(image:true,child:Stack(fit:StackFit.expand,children:[
+      if(prior!=null)...[
+        pixels(prior),
+        FadeTransition(opacity:opacity.drive(CurveTween(curve:_Motion.settle)),child:pixels(current)),
+      ]else pixels(current),
+    ]));
+  }
 }
 
 class _ProofTextures {
@@ -137,7 +291,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
     // a later widget update while the same comparison state is retained.
     final onSelect=widget.onSelect;
     final ready=widget.a!=null&&widget.b!=null;
-    return Scaffold(
+    return _desktopActions(Scaffold(
     appBar:AppBar(title:Text(tr('Compare')),actions:[
       PopupMenuButton<int>(tooltip:tr('Compare'),icon:const _StudioIcon(Icons.layers_outlined),
         initialValue:presentation,onSelected:(mode){
@@ -216,7 +370,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
               child:Text(second?'B':'A',style:const TextStyle(color:accent)))),
           ]);
           return Semantics(button:true,label:back?'B':'A',onTap:turn,
-            child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:turn,
+            child:_desktopProofControl(GestureDetector(behavior:HitTestBehavior.opaque,onTap:turn,
               child:TweenAnimationBuilder<double>(key:ValueKey(presentation),
                 tween:Tween<double>(begin:0,end:back?1:0),
                 duration:motion?const Duration(milliseconds:360):Duration.zero,
@@ -239,7 +393,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
                           child:Padding(padding:const EdgeInsets.all(4),child:printFace(b))))));
                   }
                   return Stack(fit:StackFit.expand,children:[card(!second),card(second)]);
-                })));
+                })),label:'Flip print',flip:turn));
         }
         return ClipRect(child:Stack(fit:StackFit.expand,children:[
           GestureDetector(behavior:HitTestBehavior.opaque,
@@ -259,7 +413,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
           Positioned(left:horizontal?0:split*box.maxWidth-24,right:horizontal?0:null,
             top:horizontal?split*box.maxHeight-24:0,bottom:horizontal?null:0,
             width:horizontal?null:48,height:horizontal?48:null,
-            child:GestureDetector(behavior:HitTestBehavior.opaque,
+            child:_desktopProofControl(GestureDetector(behavior:HitTestBehavior.opaque,
               onVerticalDragStart:horizontal?(_)=>stopReset():null,
               onHorizontalDragStart:horizontal?null:(_)=>stopReset(),
               onVerticalDragUpdate:!horizontal?null:(s)=>setState((){
@@ -269,7 +423,9 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
               child:Stack(alignment:Alignment.center,children:[
                 Container(width:horizontal?null:2,height:horizontal?2:null,color:Colors.white),
                 CircleAvatar(radius:17,backgroundColor:accent,child:_StudioIcon(horizontal?Icons.swap_vert:Icons.swap_horiz,color:Colors.black)),
-              ]))),
+              ])),label:'Split view',vertical:horizontal,move:(step){
+                stopReset();setState(()=>split=(split+step).clamp(.02,.98));
+              })),
         ]));
       })))),
       // Keep the artwork visible when large text or split-screen makes the
@@ -301,7 +457,14 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
           if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const _StudioIcon(Icons.swap_horiz),
             label:Text(tr('Swap and edit A'))),
       ])))),
-    ]))));
+    ])))),{
+      if(ready)'Reset zoom':resetInspection,
+      if(ready&&presentation==0)'Flip print':(){stopReset();setState((){presentation=1;back=false;});},
+      if(ready&&presentation!=0)'Split view':(){stopReset();setState(()=>presentation=0);},
+      if(ready&&widget.desktopSideBySide&&presentation!=4)'Side by side':(){
+        stopReset();setState(()=>presentation=4);
+      },
+    });
   }
 }
 
