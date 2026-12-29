@@ -2076,9 +2076,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // grows or accessibility text makes most choices scroll off screen.
       final selected=currentLanguage;
       final choices=[selected,...availableLanguages.where((p)=>p.code!=selected.code)];
+      ModalRoute<dynamic>? languageRoute;
       final next=await showModalBottomSheet<String>(context:context,
         sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
-        showDragHandle:true,backgroundColor:surface,builder:(ctx)=>SafeArea(
+        showDragHandle:true,backgroundColor:surface,builder:(ctx){
+          languageRoute=ModalRoute.of(ctx);
+          return SafeArea(
           child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
           child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(_inset,0,_inset,16),children:[
             Text(tr('Choose language'),style:Theme.of(ctx).textTheme.titleLarge),
@@ -2089,8 +2092,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               title:Text(language.name,textDirection:language.rtl?TextDirection.rtl:TextDirection.ltr),
               subtitle:language.code==currentLanguage.code?Text(tr('Current language')):null,
               onTap:()=>Navigator.pop(ctx,language.code)),
-          ]))));
+          ])));});
       if(!mounted||next==null||next==currentLanguage.code)return;
+      // Keep both the outgoing list and its backdrop in their original
+      // language and direction until the picker has fully left the screen.
+      await languageRoute?.completed;
+      if(!mounted||next==currentLanguage.code)return;
       if(await bridge.invokeMethod<bool>('setLanguage',next)!=true)
         throw StateError('Could not save language');
       if(mounted)setState(()=>selectAppLanguage(next));
