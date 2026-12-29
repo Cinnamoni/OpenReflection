@@ -618,6 +618,17 @@ class _WorkspaceState extends State<Workspace>{
             settings['renderBudget'] as String? ?? 'Balanced',loading?null:(value)=>task(()async{
               if(value!=null){await bridge.invokeMethod('setRenderBudget',value);await load();}
             }))),
+          if(_desktop)section('Image cache budget',[
+            for(final mib in desktopCacheBudgets)RadioListTile<int>(
+              key:ValueKey('desktop-cache-budget-$mib'),
+              title:Text('$mib MiB'),value:mib,groupValue:_desktopCacheMiB,
+              onChanged:loading?null:(value)=>task(()async{
+                if(value==null)return;
+                if(await bridge.invokeMethod<bool>('saveDesktopCacheMiB',value)!=true)
+                  throw StateError(tr('Could not save preferences'));
+                if(mounted)setState(()=>_applyDesktopCacheBudget(value));
+              })),
+          ],description:'Limit cached decoded images; visible previews and rendering quality are unchanged.'),
           section('Animations',_animationModeRows(animationMode,loading?null:(value)=>task(()async{
             if(value==null)return;
             if(await bridge.invokeMethod<bool>('setAnimationMode',value)!=true)

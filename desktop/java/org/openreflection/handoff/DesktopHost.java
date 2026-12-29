@@ -291,6 +291,20 @@ final class DesktopHost extends Context {
                 }
                 throw new IOException("Too many matching exports");
             }
+            case "desktopCacheMiB":{
+                File file=new File(home,"desktop-cache-budget.txt");
+                if(!file.isFile()||file.length()>16)return 32;
+                try{
+                    int value=Integer.parseInt(Files.readString(file.toPath()));
+                    return List.of(16,32,64,128).contains(value)?value:32;
+                }catch(IOException|NumberFormatException invalid){return 32;}
+            }
+            case "saveDesktopCacheMiB":{
+                if(!(m.arguments instanceof Integer value)||!List.of(16,32,64,128).contains(value))
+                    throw new IllegalArgumentException("Invalid desktop cache budget");
+                write(new File(home,"desktop-cache-budget.txt"),Integer.toString(value).getBytes(StandardCharsets.UTF_8));
+                return true;
+            }
             case "desktopVisual":{
                 File file=new File(home,"desktop-visual.json");
                 return file.isFile()&&file.length()<=1024?Files.readString(file.toPath()):null;
@@ -663,6 +677,24 @@ final class DesktopHost extends Context {
         }finally{Files.deleteIfExists(temp);}
     }
     private void selfTest()throws Exception{
+        if(!Integer.valueOf(32).equals(action(new MethodCall("desktopCacheMiB",null))))
+            throw new AssertionError("Default desktop cache budget");
+        for(int mib:new int[]{16,32,64,128}){
+            if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopCacheMiB",mib)))||
+                !Integer.valueOf(mib).equals(action(new MethodCall("desktopCacheMiB",null))))
+                throw new AssertionError("Desktop cache budget round trip");
+        }
+        for(Object invalid:List.of(-1,0,129,32.5,"64")){
+            try{
+                action(new MethodCall("saveDesktopCacheMiB",invalid));
+                throw new AssertionError("Invalid cache budget accepted");
+            }catch(IllegalArgumentException expected){/* Preserve valid value. */}
+        }
+        if(!Integer.valueOf(128).equals(action(new MethodCall("desktopCacheMiB",null))))
+            throw new AssertionError("Invalid cache budget replaced preference");
+        write(new File(home,"desktop-cache-budget.txt"),"broken".getBytes(StandardCharsets.UTF_8));
+        if(!Integer.valueOf(32).equals(action(new MethodCall("desktopCacheMiB",null))))
+            throw new AssertionError("Malformed desktop cache budget");
         var visual=new JSONObject().put("style","Fluent System").put("density","Compact").put("systemAccent",true);
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopVisual",visual.toString())))
             ||!new JSONObject((String)action(new MethodCall("desktopVisual",null))).similar(visual))

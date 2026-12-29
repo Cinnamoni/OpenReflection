@@ -855,6 +855,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     load().whenComplete(checkAutomaticUpdates);
     if(_desktop){
       unawaited(restoreDesktopLayout());unawaited(_restoreDesktopVisual());
+      unawaited(_restoreDesktopCacheBudget());
       unawaited(restoreDesktopFilePreferences());
       unawaited(restoreDesktopRecentCommands());
       unawaited(restoreDesktopShortcuts());
