@@ -110,7 +110,21 @@ AnimationLevel _effectiveMotion(BuildContext context) {
   return _motionLevel.value;
 }
 
-void _publishMotionLevel(){_motionLevel.value=_animationPolicy.level;}
+bool _windowsMotionDisabled=false;
+int _windowsMotionRequest=0;
+void _publishMotionLevel(){
+  _motionLevel.value=_desktop&&_windowsMotionDisabled?AnimationLevel.off:_animationPolicy.level;
+}
+Future<void> _refreshWindowsMotion()async{
+  if(!_desktop)return;
+  final request=++_windowsMotionRequest,owner=_accentOwner;
+  bool? enabled;
+  try{enabled=await WindowsFileActions.picker.invokeMethod<bool>('systemAnimationsEnabled');}
+  catch(_){/* Flutter MediaQuery still supplies reduced motion on older runners. */}
+  if(request!=_windowsMotionRequest||!identical(owner,_accentOwner)||!_desktop)return;
+  _windowsMotionDisabled=enabled==false;
+  _publishMotionLevel();
+}
 void _readMotionSettings(Map? settings){
   _animationPolicy.configure(settings?['animationMode'],settings?['motionConstrained']==true);
   _publishMotionLevel();
@@ -121,8 +135,8 @@ void _updateMotionPressure(bool constrained){
 }
 // A missing preference means an older bridge: keep its individual economy
 // guards instead of unexpectedly enabling effects for existing installations.
-bool _visualConserve(bool legacyEconomy)=>_animationPolicy.mode==null
-    ?legacyEconomy:_motionLevel.value!=AnimationLevel.full;
+bool _visualConserve(bool legacyEconomy)=>(_desktop&&_windowsMotionDisabled)||(_animationPolicy.mode==null
+    ?legacyEconomy:_motionLevel.value!=AnimationLevel.full);
 
 bool _visualMotionConserve(BuildContext context,bool legacyEconomy)=>
     _effectiveMotion(context)!=AnimationLevel.full ||

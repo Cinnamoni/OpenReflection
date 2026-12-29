@@ -194,7 +194,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 133 | 8 | Desktop-optimised Cover Flow animations | Partial baseline | lib/library.dart: gallery movement and desktop mouse drag. |
 | 134 | 8 | Skeleton loading placeholders | Existing source | lib/workbench.dart: library loading placeholder. |
 | 135 | 8 | Subtle hover animations | Partial baseline | Flutter Material buttons and tiles have hover states. |
-| 136 | 8 | Follow Windows reduced-motion preference | Partial baseline | lib/motion.dart / lib/animation_policy.dart: MediaQuery motion preference. |
+| 136 | 8 | Follow Windows reduced-motion preference | Phase 8 — implemented, verification pending | #642 Native Windows client-area animation policy queried at startup, resume and settings change; shared motion policy disables effects even in Full mode, with stale reply and Flutter accessibility fallback. Physical OS settings verification pending. |
 | 137 | 8 | Avoid animations during continuous image adjustments | Partial baseline | lib/controls.dart: motion suppressed during slider drag. |
 | 138 | 8 | Non-blocking progress overlays | Partial baseline | lib/drawer.dart: separate progress and frame, editing lock during Auto. |
 | 139 | 1 | Proper high-DPI support | Implemented — physical Windows verification pending | Claim #603. Per-monitor Flutter logical layout with DPI-aware restoration and simulated 100/125/150/200% widget tests. |

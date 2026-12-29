@@ -856,6 +856,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     load().whenComplete(checkAutomaticUpdates);
     if(_desktop){
       unawaited(restoreDesktopLayout());unawaited(_restoreDesktopVisual());
+      unawaited(_refreshWindowsMotion());
       unawaited(_restoreDesktopCacheBudget());
       unawaited(restoreDesktopFilePreferences());
       unawaited(DesktopNotifications.restore(()=>bridge.invokeMethod<bool>('desktopNotifications')));
@@ -867,6 +868,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(!mounted)return;
         if(call.method=='filesDropped')unawaited(desktopFilesDropped(call.arguments));
         if(call.method=='dropRejected')notice(context,tr('Choose 2–12 photos'));
+        if(call.method=='systemAnimationsChanged')unawaited(_refreshWindowsMotion());
         if(call.method=='systemAccentChanged'&&_desktopVisual.fluent&&_desktopVisual.systemAccent){
           unawaited(_refreshWindowsSystemAppearance());
         }
@@ -914,7 +916,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   @override void didChangeAppLifecycleState(AppLifecycleState state){
     foreground=state==AppLifecycleState.resumed;
     if(foreground){
-      if(_desktop)unawaited(_refreshWindowsSystemAppearance());
+      if(_desktop){unawaited(_refreshWindowsSystemAppearance());unawaited(_refreshWindowsMotion());}
       startLaunchIfReady();
       if(!launching)unawaited(maybeTour());
       unawaited(refreshBudget());scheduleIdeas();unawaited(checkAutomaticUpdates());
