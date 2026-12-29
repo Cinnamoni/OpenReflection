@@ -180,6 +180,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   String sliderSection='Adjust';
   // Session-only UI preferences; never part of an edit or renderer request.
   final optionPanelOffsets=<String,double>{};
+  final cataloguePositions=<String,_CataloguePosition>{};
   final optionPanelExpanded=<String,bool>{};
   Map<String,List<int>> get sliders=>{...adjustments,...details,'OLED lift':pro['OLED lift']!,if(proEdit||advanced)...pro};
   bool openingSettings=false;
@@ -1596,7 +1597,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,
         builder:(ctx){
           looksRoute=ModalRoute.of(ctx);
-          final options=_OptionBrowser('Looks',names,selected,candidate,conserveMotion:motionConserve,onInspectedSelection:()=>inspected=true);
+          final options=_OptionBrowser('Looks',names,selected,candidate,conserveMotion:motionConserve,onInspectedSelection:()=>inspected=true,
+            position:cataloguePositions.putIfAbsent('Looks',_CataloguePosition.new));
           return motionConserve?options:_depthEntrance(looksRoute?.animation,options,sheet:true);
         });
       if(!samePhoto()||choice==null)return;
@@ -1638,7 +1640,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(key=='Profile')return _selectedProfileEdit(id,catalog,base);
       return {...base,key:id,if(key=='Dither')'PC-98':0};
     }
-    final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,
+    // Mono and colour dithering lists have different IDs and lengths. Quick
+    // and Pro Edit also expose different options, so never share their offsets.
+    final kind=key=='Dither'&&catalog['Profile'][baseline['Profile']]=='Manga'?'Mono':key;
+    final position=cataloguePositions.putIfAbsent('$kind/$proEdit',_CataloguePosition.new);
+    final browser=_OptionBrowser(key,list,baseline[key]!.toInt(),candidate,position:position,
       shelf:shelf,pro:proEdit,shared:optionCache,recommendation:recommendedOption(key),allowAudition:true,conserveMotion:motionConserve,
       onInspectedSelection:()=>inspected=true,
       derivativeBase:catalog['derivativeBase'] as String?);
