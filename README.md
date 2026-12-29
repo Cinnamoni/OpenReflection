@@ -4,7 +4,7 @@ OpenReflection is a free, open-source Android app for sending photos, artwork an
 
 [**Download for Android**](https://github.com/Cinnamoni/OpenReflection/releases/latest) · [Send your first photo](#send-your-first-photo) · [Troubleshooting](#troubleshooting) · [Release notes](https://github.com/Cinnamoni/OpenReflection/releases)
 
-**Windows x64 (experimental, 3.63 or later):** on Windows 10/11 x64, open the [latest release](https://github.com/Cinnamoni/OpenReflection/releases/latest) and download the **Windows-x64 ZIP** under Assets. Extract the whole archive and launch **OpenReflection.exe** (Java is bundled; the portable build is unsigned, with SHA256SUMS in Assets). Choose photo → Done → Save to file, then review and save a 1200 × 1600 PNG. Windows does not use NFC or Bluetooth or send directly to the frame. See [Windows build and usage](docs/windows.md).
+**Windows x64 (experimental, 3.63 or later):** on Windows 10/11 x64, open the [latest release](https://github.com/Cinnamoni/OpenReflection/releases/latest) and download the **Windows-x64 ZIP** under Assets. Extract the whole archive and launch **OpenReflection.exe** (Java is bundled; the portable build is unsigned, with SHA256SUMS in Assets). Choose photo → Done → Save to file, then review and save a 1200 × 1600 PNG. Windows does not use NFC or Bluetooth or send directly to the frame. Close any running copy before launching a newly extracted version; separate ZIP folders share the same local workspace. See [Windows build and usage](docs/windows.md).
 
 [![Android build](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml/badge.svg)](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml)
 
