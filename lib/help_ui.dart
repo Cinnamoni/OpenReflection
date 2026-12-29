@@ -673,13 +673,12 @@ class _HelpUiExample extends StatelessWidget {
           SizedBox(height:340,child:_MuseumGallery(
             ids:const ['room-a','room-b','room-c','room-d','room-e','room-f'],
             focusedId:'room-a',animate:true,onFocus:(_){},onCoverFlow:_noop,
+            actions:(_,enabled)=>[IconButton(tooltip:tr('Unfavourite'),onPressed:enabled?_noop:null,
+              icon:const _LibraryFavouriteMark(pending:false,starred:true,animate:false))],
             artwork:(i,_,active,__)=>Material(color:surface,
               borderRadius:BorderRadius.circular(3),clipBehavior:Clip.antiAlias,
               child:Stack(fit:StackFit.expand,children:[
                 CustomPaint(painter:_HelpArt(['art','soft','bright','dark','soft','art'][i],Theme.of(ctx).colorScheme)),
-                if(active)Positioned(right:0,top:0,child:IconButton(
-                  tooltip:tr('Unfavourite'),onPressed:_noop,
-                  icon:const _LibraryFavouriteMark(pending:false,starred:true,animate:false))),
               ]))),
           ),
         ],actions:[icon(Icons.checklist,tooltip:'Select projects'),icon(Icons.more_vert,tooltip:'Project options')]);

@@ -82,7 +82,11 @@ void main(){
       final a=find.descendant(of:museum,matching:find.byKey(const ValueKey('museum-print-room-a')));
       final b=find.descendant(of:museum,matching:find.byKey(const ValueKey('museum-print-room-b')));
       expect(a,findsOneWidget);expect(b,findsOneWidget);
-      expect(tester.getCenter(b).dy,greaterThan(tester.getCenter(a).dy));
+      final c=find.descendant(of:museum,matching:find.byKey(const ValueKey('museum-print-room-c')));
+      expect(c,findsOneWidget);
+      expect((tester.getCenter(b).dx-tester.getCenter(a).dx).abs(),greaterThan(10));
+      expect(tester.getCenter(c).dy,greaterThan(tester.getCenter(a).dy));
+      expect(tester.getRect(a).width,greaterThan(tester.getRect(b).width));
       expect(find.descendant(of:museum,matching:find.byTooltip(app.tr('Focus Carousel'))),findsOneWidget);
       expect(fixture.calls.length,calls);
       if(code=='en'||code=='nb'){
