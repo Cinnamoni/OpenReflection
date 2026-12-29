@@ -234,6 +234,23 @@ final class DesktopHost extends Context {
             case "claimLaunchAnimation":return true;
             case "sharedImportCount":case "finishSharedImport":return null;
             case "optionShelf":prefs().edit().putString("optionShelf",(String)m.arguments).apply();return null;
+            // Match the approved full-resolution crop, not the small source
+            // thumbnail. Clone the resize cache before masking the mat: it
+            // is also used by reports, analysis and subsequent renders.
+            case "desktopOriginalCrop":{
+                if(lastLook==null||source==null||ready!=revision)return null;
+                int[] pixels=resized().clone();
+                int mat=lastLook.mat;
+                if(mat>0)for(int y=0;y<Photo.H;y++){
+                    int start=y*Photo.W,end=start+Photo.W;
+                    if(y<mat||y>=Photo.H-mat)Arrays.fill(pixels,start,end,Color.WHITE);
+                    else{
+                        Arrays.fill(pixels,start,start+mat,Color.WHITE);
+                        Arrays.fill(pixels,end-mat,end,Color.WHITE);
+                    }
+                }
+                return savedProofPng(pixels,Photo.W,Photo.H);
+            }
             case "snapshot":{
                 byte[] bytes=target(false);
                 if(!paperProof)return png(bytes,false);
@@ -441,9 +458,30 @@ final class DesktopHost extends Context {
         for(String key:Colour.bands)recipe.put(key,0);
         recipe.put("Profile",profiles.indexOf("Skipper Refined"));recipe.put("Color",42);recipe.put("zoom",1);recipe.put("Saturation",105);recipe.put("Contrast",102);recipe.put("Strength",100);
         recipe.put("Texture mix",55);recipe.put("Pattern size",16);recipe.put("Lanczos3",1);recipe.put("Edges",-1);recipe.put("Pixel size",4);
+        // Exercise the exact geometry used by comparison, including the mat.
+        recipe.put("rotation",90);recipe.put("flip",1);recipe.put("fill",1);
+        recipe.put("x",-30);recipe.put("y",20);recipe.put("zoom",1.2);recipe.put("Border",10);
         Map<?,?> rendered=(Map<?,?>)action(new MethodCall("render",recipe));
         if(rendered==null||((byte[])rendered.get("bytes")).length<100||approved.length!=Studio.SIZE)throw new AssertionError("Rendered preview");
         byte[] raw=approved.clone();
+        // Crop inspection must be a full-size pre-adjustment proof and
+        // must not mutate either the approved pigment raster or resize cache.
+        int[] geometry=resized().clone();
+        byte[] originalPng=(byte[])action(new MethodCall("desktopOriginalCrop",null));
+        Bitmap originalCrop=BitmapFactory.decodeByteArray(originalPng,0,originalPng.length);
+        if(originalCrop==null||originalCrop.getWidth()!=Photo.W||originalCrop.getHeight()!=Photo.H)
+            throw new AssertionError("Original comparison dimensions");
+        int[] originalPixels=new int[Photo.W*Photo.H];
+        originalCrop.getPixels(originalPixels,0,Photo.W,0,0,Photo.W,Photo.H);
+        for(int y=0;y<Photo.H;y++)for(int x=0;x<Photo.W;x++){
+            int i=y*Photo.W+x;
+            boolean mat=x<20||x>=Photo.W-20||y<20||y>=Photo.H-20;
+            if(originalPixels[i]!=(mat?Color.WHITE:geometry[i]))
+                throw new AssertionError("Original comparison crop parity");
+        }
+        if(!Arrays.equals(resized(),geometry)||!Arrays.equals(approved,raw))
+            throw new AssertionError("Original comparison mutated approved pixels");
+        originalCrop.recycle();
         var dest=new File(home,"export-é-写真.png");
         if(!Boolean.TRUE.equals(action(new MethodCall("export",false,List.of(dest.getAbsolutePath())))))
             throw new AssertionError("Selected file export");
@@ -677,3 +715,4 @@ final class DesktopHost extends Context {
         }finally{host.worker.shutdownNow();System.exit(0);}
     }
 }
+

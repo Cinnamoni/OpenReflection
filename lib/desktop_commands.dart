@@ -64,7 +64,7 @@ extension _DesktopCommands on _StudioState{
       DesktopCommand('focus','View','Focus view',shortcut:const SingleActivator(LogicalKeyboardKey.f11),
         run:edit&&MediaQuery.sizeOf(context).width>=1092?()=>setState(()=>desktopFocusMode=!desktopFocusMode):null),
       DesktopCommand('originalCompare','View','Compare original and rendered',
-        run:edit&&settled&&hasPhoto&&original!=null&&original!.length>4&&original![4] is Uint8List?desktopCompareOriginal:null),
+        run:edit&&settled&&hasPhoto&&original!=null&&!comparingReference?desktopCompareOriginal:null),
       DesktopCommand('preview','View','Full screen preview',run:settled&&hasPhoto?()=>fullPreview(immersive:true):null),
       DesktopCommand('resetZoom','View','Reset inspection zoom',shortcut:const SingleActivator(LogicalKeyboardKey.digit0,control:true),
         run:edit&&!framing?()=>updatePreview(resetInspection):null),
@@ -276,3 +276,4 @@ extension _DesktopCommands on _StudioState{
     }
   }
 }
+
