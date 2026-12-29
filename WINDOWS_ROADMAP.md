@@ -89,7 +89,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 28 | 3 | Scroll wheel adjustment of sliders | Phase 3 merged | Desktop adjustment wheel uses the existing exact value setter. |
 | 29 | 3 | Shift modifier for fine adjustments | Phase 3 merged | Shift plus wheel uses single-step adjustments. |
 | 30 | 3 | Editable numerical values beside sliders | Existing source | lib/controls.dart: exactValue dialog and numeric readout. |
-| 31 | 3 | Marquee selection in Library | Planned | No complete implementation identified in the baseline. |
+| 31 | 3 | Marquee selection in Library | Phase 3 follow-up — implemented, verification pending | Windows mouse drag from empty browse-grid space draws a viewport-clipped rectangle and selects intersecting visible record IDs on release in grid/list/details; Ctrl/Shift adds, Escape/cancel/scroll/layout changes discard. Touch and narrow/Android interactions unchanged. Physical Windows input validation pending. |
 | 32 | 3 | Ctrl/Shift multiple-item selection | Phase 3 merged | Ctrl toggle and Shift inclusive visible Library range selection. |
 | 33 | 3 | Full keyboard navigation | Phase 3 merged — partial | Keyboard command scope and menus; full traversal audit pending. |
 | 34 | 3 | Customisable keyboard shortcuts | Phase 3 follow-up — implemented, verification pending | Windows-local shortcut bindings for desktop commands, with change, disable, reset, duplicate rejection and persistence. Shared command menu and guarded keyboard dispatcher use effective bindings; Ctrl+K remains the recovery route. Physical Windows input validation pending. |

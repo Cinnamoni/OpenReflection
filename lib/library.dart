@@ -174,6 +174,134 @@ enum DesktopLibraryView {
 }
 final _desktopLibraryViews=Expando<Map<int,DesktopLibraryView>>();
 
+/// Geometry of the existing fixed-extent lazy Library grid, expressed in
+/// viewport coordinates. Select by stable IDs, not instantiated widget keys.
+class DesktopLibraryMarqueeGeometry {
+  final Size viewport;
+  final double offset,padding,gap,tileWidth,tileHeight;
+  final int columns;
+  final bool rtl;
+  const DesktopLibraryMarqueeGeometry({required this.viewport,required this.offset,
+    required this.padding,required this.gap,required this.tileWidth,required this.tileHeight,
+    required this.columns,this.rtl=false});
+
+  Rect tile(int index){
+    final row=index~/columns,col=index%columns;
+    final visualColumn=rtl?columns-1-col:col;
+    return Rect.fromLTWH(padding+visualColumn*(tileWidth+gap),
+      padding+row*(tileHeight+gap)-offset,tileWidth,tileHeight);
+  }
+
+  List<String> hits(Rect rect,List<String> ids){
+    final clipped=rect.intersect(Offset.zero&viewport);
+    if(clipped.isEmpty||ids.isEmpty||columns<1)return [];
+    final stride=tileHeight+gap;
+    final first=math.max(0,((clipped.top+offset-padding)/stride).floor());
+    final last=math.min((ids.length-1)~/columns,((clipped.bottom+offset-padding)/stride).floor());
+    return [
+      for(var row=first;row<=last;row++)
+        for(var col=0;col<columns&&row*columns+col<ids.length;col++)
+          if(clipped.overlaps(tile(row*columns+col)))ids[row*columns+col],
+    ];
+  }
+}
+
+/// Mouse-only drag from unoccupied grid space. The existing InkWell still
+/// owns tile taps and all touch interactions; no selection is mutated until
+/// an explicit pointer-up after a real drag. Scroll/layout changes cancel it.
+class _DesktopLibraryMarquee extends StatefulWidget {
+  final Widget child;
+  final List<String> ids;
+  final ScrollController scroll;
+  final Size viewport;
+  final double padding,gap,tileWidth,tileHeight;
+  final int columns;
+  final bool rtl,enabled;
+  final void Function(List<String>,bool) onSelection;
+  const _DesktopLibraryMarquee({required this.child,required this.ids,required this.scroll,
+    required this.viewport,required this.padding,required this.gap,required this.tileWidth,
+    required this.tileHeight,required this.columns,required this.rtl,required this.enabled,
+    required this.onSelection});
+  @override State<_DesktopLibraryMarquee> createState()=>_DesktopLibraryMarqueeState();
+}
+
+class _DesktopLibraryMarqueeState extends State<_DesktopLibraryMarquee> with WidgetsBindingObserver {
+  final focus=FocusNode(debugLabel:'Library marquee');
+  int? pointer;
+  Offset? origin;
+  Rect? rectangle;
+  bool additive=false;
+  double? startOffset;
+  @override void initState(){
+    super.initState();widget.scroll.addListener(scrolled);WidgetsBinding.instance.addObserver(this);
+  }
+  double? get scrollOffset=>widget.scroll.positions.length==1?widget.scroll.offset:null;
+  DesktopLibraryMarqueeGeometry geometry(double offset)=>DesktopLibraryMarqueeGeometry(
+    viewport:widget.viewport,offset:offset,padding:widget.padding,gap:widget.gap,
+    tileWidth:widget.tileWidth,tileHeight:widget.tileHeight,columns:widget.columns,rtl:widget.rtl);
+  void clear(){pointer=null;origin=null;rectangle=null;startOffset=null;additive=false;}
+  void cancel(){if(pointer!=null&&mounted)setState(clear);}
+  void scrolled(){if(pointer!=null&&scrollOffset!=startOffset)cancel();}
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    if(state!=AppLifecycleState.resumed)cancel();
+  }
+  @override void didUpdateWidget(covariant _DesktopLibraryMarquee old){
+    super.didUpdateWidget(old);
+    if(old.scroll!=widget.scroll){old.scroll.removeListener(scrolled);widget.scroll.addListener(scrolled);}
+    if(!widget.enabled||old.scroll!=widget.scroll||old.viewport!=widget.viewport||
+      old.columns!=widget.columns||old.tileWidth!=widget.tileWidth||old.tileHeight!=widget.tileHeight||
+      old.rtl!=widget.rtl||!listEquals(old.ids,widget.ids))clear();
+  }
+  @override void dispose(){
+    WidgetsBinding.instance.removeObserver(this);widget.scroll.removeListener(scrolled);
+    clear();focus.dispose();super.dispose();
+  }
+  void down(PointerDownEvent event){
+    if(!widget.enabled||pointer!=null||event.kind!=PointerDeviceKind.mouse||
+      event.buttons!=kPrimaryMouseButton)return;
+    final offset=scrollOffset,at=event.localPosition;
+    if(offset==null||geometry(offset).hits(Rect.fromCenter(center:at,width:.1,height:.1),widget.ids).isNotEmpty)return;
+    pointer=event.pointer;origin=at;startOffset=offset;
+    final keys=HardwareKeyboard.instance;
+    additive=keys.isControlPressed||keys.isShiftPressed;
+    focus.requestFocus();
+  }
+  void move(PointerMoveEvent event){
+    if(event.pointer!=pointer)return;
+    if(!widget.enabled||event.buttons!=kPrimaryMouseButton||scrollOffset!=startOffset){cancel();return;}
+    final at=event.localPosition;
+    if(rectangle==null&&(at-origin!).distance<6)return;
+    final clipped=Offset(at.dx.clamp(0.0,widget.viewport.width).toDouble(),
+      at.dy.clamp(0.0,widget.viewport.height).toDouble());
+    setState(()=>rectangle=Rect.fromPoints(origin!,clipped));
+  }
+  void up(PointerUpEvent event){
+    if(event.pointer!=pointer)return;
+    final rect=rectangle,offset=startOffset,add=additive;
+    final valid=widget.enabled&&rect!=null&&offset!=null&&scrollOffset==offset;
+    final hits=valid?geometry(offset!).hits(rect!,widget.ids):const <String>[];
+    setState(clear);
+    if(valid)widget.onSelection(hits,add);
+  }
+  @override Widget build(BuildContext context)=>Focus(focusNode:focus,skipTraversal:true,
+    onFocusChange:(focused){if(!focused)cancel();},
+    onKeyEvent:(_,event){
+      if(event is KeyDownEvent&&event.logicalKey==LogicalKeyboardKey.escape&&pointer!=null){
+        cancel();return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },child:Listener(key:const ValueKey('windows-library-marquee'),behavior:HitTestBehavior.opaque,
+      onPointerDown:down,onPointerMove:move,onPointerUp:up,
+      onPointerCancel:(event){if(event.pointer==pointer)cancel();},
+      child:Stack(fit:StackFit.expand,children:[
+        widget.child,
+        if(rectangle!=null)Positioned.fromRect(rect:rectangle!,child:IgnorePointer(
+          child:DecoratedBox(key:const ValueKey('windows-library-marquee-rectangle'),
+            decoration:BoxDecoration(color:_accentInk.withOpacity(.12),
+              border:Border.all(color:_accentInk,width:1.5))))),
+      ])));
+}
+
 class _LibraryManagerState extends State<_LibraryManager>{
   late int tab=widget.start;
   final selected=<String>{};
@@ -569,6 +697,21 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(selected.isEmpty)endSelection();
     });
     return true;
+  }
+  void desktopMarqueeSelection(List<String> hits,bool additive){
+    if(!currentLibrary||!studio.foreground||busy||pinning||showingGallery)return;
+    final visibleKeys=visible().map(keyOf).toSet();
+    final currentHits=hits.where(visibleKeys.contains).toList();
+    setState((){
+      if(!additive)selected.clear();
+      selected.retainAll(visibleKeys);
+      selected.addAll(currentHits);
+      if(selected.isEmpty)endSelection();
+      else{
+        selectionMode=true;
+        if(currentHits.isNotEmpty)desktopSelectionAnchor=currentHits.last;
+      }
+    });
   }
   bool belongs(Map r)=>switch(tab){
     0=>r['kind']=='project',
@@ -1201,10 +1344,16 @@ class _LibraryManagerState extends State<_LibraryManager>{
             final decodeWidth=((rowsView?48.0:tileWidth)*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
             final height=rowsView?view.rowHeight(scale):math.max(100.0,tileWidth*4/3);
             anchors[tab].layout(scrolls[tab],columns,height+gap);
-            return GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(gridPadding),
+            final grid=GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(gridPadding),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
                 crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
               itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth,rowView:view));
+            if(!_desktop)return grid;
+            return _DesktopLibraryMarquee(key:ValueKey('marquee-$tab'),child:grid,ids:ids,scroll:scrolls[tab],
+              viewport:Size(box.maxWidth,box.maxHeight),padding:gridPadding,gap:gap,columns:columns,
+              tileWidth:tileWidth,tileHeight:height,rtl:Directionality.of(ctx)==TextDirection.rtl,
+              enabled:desktopGridSized&&!busy&&!pinning&&!openingActions&&!openingMuseum&&!openingSlideshow&&studio.foreground&&currentLibrary,
+              onSelection:desktopMarqueeSelection);
           });
         final presentation=_LibraryCollectionEntrance(
           key:_desktop?desktopPresentationKey:null,revision:collectionRevision,direction:collectionDirection,
