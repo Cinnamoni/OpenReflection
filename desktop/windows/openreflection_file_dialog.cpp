@@ -164,3 +164,56 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
       });
   return channel;
 }
+
+namespace {
+constexpr wchar_t kWindowSettings[] = L"Software\\OpenReflection";
+constexpr wchar_t kWindowPlacement[] = L"WindowPlacementV1";
+
+bool VisiblePlacement(const RECT& bounds) {
+  const LONG width = bounds.right - bounds.left;
+  const LONG height = bounds.bottom - bounds.top;
+  if (width < 320 || height < 240 || width > 20000 || height > 20000) {
+    return false;
+  }
+  const HMONITOR monitor = MonitorFromRect(&bounds, MONITOR_DEFAULTTONULL);
+  if (!monitor) return false;
+  MONITORINFO info{};
+  info.cbSize = sizeof(info);
+  RECT visible{};
+  return GetMonitorInfoW(monitor, &info) &&
+      IntersectRect(&visible, &bounds, &info.rcWork) &&
+      visible.right - visible.left >= 160 && visible.bottom - visible.top >= 80;
+}
+}  // namespace
+
+bool RestoreOpenReflectionWindowPlacement(HWND owner) {
+  WINDOWPLACEMENT placement{};
+  DWORD bytes = sizeof(placement);
+  const auto status = RegGetValueW(HKEY_CURRENT_USER, kWindowSettings,
+      kWindowPlacement, RRF_RT_REG_BINARY, nullptr, &placement, &bytes);
+  if (status != ERROR_SUCCESS || bytes != sizeof(placement) ||
+      placement.length != sizeof(placement) ||
+      !VisiblePlacement(placement.rcNormalPosition)) {
+    return false;
+  }
+  // Never re-open minimised or on a disconnected display.
+  placement.flags = 0;
+  placement.showCmd = placement.showCmd == SW_SHOWMAXIMIZED
+      ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+  return SetWindowPlacement(owner, &placement) != 0 && IsWindowVisible(owner);
+}
+
+void SaveOpenReflectionWindowPlacement(HWND owner) {
+  WINDOWPLACEMENT placement{};
+  placement.length = sizeof(placement);
+  if (!IsWindow(owner) || !GetWindowPlacement(owner, &placement) ||
+      !VisiblePlacement(placement.rcNormalPosition)) {
+    return;
+  }
+  if (placement.showCmd == SW_SHOWMINIMIZED) {
+    placement.showCmd = (placement.flags & WPF_RESTORETOMAXIMIZED)
+        ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+  }
+  RegSetKeyValueW(HKEY_CURRENT_USER, kWindowSettings, kWindowPlacement,
+      REG_BINARY, &placement, sizeof(placement));
+}

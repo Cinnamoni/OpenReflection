@@ -47,10 +47,18 @@ def install_file_dialog(windows):
             '    file_dialog_channel_->SetMethodCallHandler(nullptr);\n'
             '    file_dialog_channel_.reset();\n'
             '  }')
+    replace(runner/'flutter_window.cpp','this->Show();',
+            'if (!RestoreOpenReflectionWindowPlacement(GetHandle())) this->Show();')
+    replace(runner/'flutter_window.cpp','  // Give Flutter, including plugins',
+            '  if (message == WM_CLOSE || message == WM_EXITSIZEMOVE ||\n'
+            '      (message == WM_ENDSESSION && wparam)) {\n'
+            '    SaveOpenReflectionWindowPlacement(hwnd);\n'
+            '  }\n'
+            '  // Give Flutter, including plugins')
     with (runner/'CMakeLists.txt').open('a',encoding='utf-8') as cmake:
         cmake.write('\n# OpenReflection native file dialogs\n'
                     'target_sources(${BINARY_NAME} PRIVATE "openreflection_file_dialog.cpp")\n'
-                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid)\n')
+                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32)\n')
 
 def main():
     parser=argparse.ArgumentParser()

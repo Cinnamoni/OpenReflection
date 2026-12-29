@@ -1,0 +1,190 @@
+# Windows development roadmap (166 improvements)
+
+Audit baseline: main commit `ae1f54b` (Auto quick compare accessibility, PR #529).
+This is a source-level audit, not a claim of physical Windows verification.
+The Android app remains authoritative for editor state, catalogue/profile IDs,
+rendering, projects, Library, Auto, and workspace formats. Desktop widgets
+compose the same controls and call the same state transitions. Native code
+is restricted to Windows platform services. No proprietary APK/assets used.
+
+Each phase must have its own PR, all checks green and a verified merge before
+the next phase starts. Mark a change implemented only when its acceptance
+criteria are present; retain partial entries rather than treating an adjacent
+feature or a passing headless build as complete. Physical Windows testing is
+required for dialog focus, monitor geometry/DPI, native chrome and input.
+
+| # | Phase | Improvement | Status | Source evidence / remaining work |
+|---:|---:|---|---|---|
+| 1 | 1 | Dedicated responsive desktop layout | Phase 1 change | Wide responsive editor shell and compact fallback; desktop home widens. |
+| 2 | 1 | Persistent left navigation sidebar | Phase 1 change | Desktop editor navigation and wider Home creation/navigation rail. |
+| 3 | 1 | Right-hand adjustment inspector | Phase 1 change | Windows inspector hosts shared editor controls. |
+| 4 | 1 | Larger central image workspace | Phase 1 change | Dedicated centre canvas and non-overlapping progress. |
+| 5 | 1 | Resizable panels with draggable dividers | Phase 1 change | Drag dividers; minimum canvas preserved. |
+| 6 | 1 | Collapsible adjustment categories | Phase 1 change | Inspector and active adjustment category can collapse. |
+| 7 | 1 | Bottom filmstrip for recent images | Phase 1 change | Recent project filmstrip with shared thumbnails and safe reopen. |
+| 8 | 1 | Full-screen distraction-free editing | Phase 1 change — partial | Editable focus mode hides side panels and filmstrip; separate immersive read-only preview available. Native fullscreen editing remains follow-up. |
+| 9 | 1 | Remember window size and position | Phase 1 change — partial | Native window placement, validates visible monitor; physical testing required. |
+| 10 | 1 | Remember panel sizes and visibility | Phase 1 change | Desktop-only panel layout file, bounded values and atomic save. |
+| 11 | 2 | Windows-specific Fluent Light theme | Planned | No complete implementation identified in the baseline. |
+| 12 | 2 | Windows-specific Fluent Dark theme | Planned | No complete implementation identified in the baseline. |
+| 13 | 2 | Follow Windows system theme automatically | Planned | No complete implementation identified in the baseline. |
+| 14 | 2 | Optional Mica or Acrylic window effects | Planned | No complete implementation identified in the baseline. |
+| 15 | 2 | Segoe UI Variable typography | Planned | No complete implementation identified in the baseline. |
+| 16 | 2 | Fluent-style desktop icons | Planned | No complete implementation identified in the baseline. |
+| 17 | 2 | Native title bar and window controls | Existing source | Pinned Flutter runner has standard Win32 title bar and window controls. |
+| 18 | 2 | Windows system accent colour support | Planned | No complete implementation identified in the baseline. |
+| 19 | 2 | Distinct professional accent for Pro Editor | Existing source | lib/main.dart (_proEditorActive), lib/design.dart (Pro palette). |
+| 20 | 2 | Compact and comfortable interface density settings | Planned | No complete implementation identified in the baseline. |
+| 21 | 3 | Mouse-wheel image zoom | Existing source | lib/main.dart: preview wheel inspection; framing has a different interaction. |
+| 22 | 3 | Space + drag to pan the image | Planned | No complete implementation identified in the baseline. |
+| 23 | 3 | Middle-mouse-button panning | Planned | No complete implementation identified in the baseline. |
+| 24 | 3 | Right-click context menus throughout the app | Planned | No complete implementation identified in the baseline. |
+| 25 | 3 | Hover states for interactive elements | Planned | No complete implementation identified in the baseline. |
+| 26 | 3 | Tooltips with keyboard shortcuts | Planned | No complete implementation identified in the baseline. |
+| 27 | 3 | Double-click sliders to reset values | Existing source | lib/controls.dart: precisionControl resets with double tap. |
+| 28 | 3 | Scroll wheel adjustment of sliders | Planned | No complete implementation identified in the baseline. |
+| 29 | 3 | Shift modifier for fine adjustments | Planned | No complete implementation identified in the baseline. |
+| 30 | 3 | Editable numerical values beside sliders | Existing source | lib/controls.dart: exactValue dialog and numeric readout. |
+| 31 | 3 | Marquee selection in Library | Planned | No complete implementation identified in the baseline. |
+| 32 | 3 | Ctrl/Shift multiple-item selection | Planned | No complete implementation identified in the baseline. |
+| 33 | 3 | Full keyboard navigation | Planned | No complete implementation identified in the baseline. |
+| 34 | 3 | Customisable keyboard shortcuts | Planned | No complete implementation identified in the baseline. |
+| 35 | 4 | Side-by-side original and rendered preview | Planned | No complete implementation identified in the baseline. |
+| 36 | 4 | Synchronised zoom and pan | Planned | No complete implementation identified in the baseline. |
+| 37 | 4 | Horizontal and vertical comparison modes | Planned | No complete implementation identified in the baseline. |
+| 38 | 4 | Detachable preview window | Planned | No complete implementation identified in the baseline. |
+| 39 | 4 | Second-monitor support | Planned | No complete implementation identified in the baseline. |
+| 40 | 4 | RGB and luminance histogram | Planned | No complete implementation identified in the baseline. |
+| 41 | 4 | Six-pigment coverage histogram | Planned | No complete implementation identified in the baseline. |
+| 42 | 4 | Highlight and shadow clipping indicators | Planned | No complete implementation identified in the baseline. |
+| 43 | 4 | Colour sampling with RGB and Lab readouts | Planned | No complete implementation identified in the baseline. |
+| 44 | 4 | Navigator thumbnail for zoomed images | Planned | No complete implementation identified in the baseline. |
+| 45 | 4 | Pixel-perfect 100% preview | Planned | No complete implementation identified in the baseline. |
+| 46 | 4 | Zoom presets from 10% to 400% | Planned | No complete implementation identified in the baseline. |
+| 47 | 4 | Crop handles optimised for mouse input | Planned | No complete implementation identified in the baseline. |
+| 48 | 4 | Rule-of-thirds and composition overlays | Existing source | lib/main.dart: composition grid and framing controls. |
+| 49 | 4 | Adjustment history panel | Planned | No complete implementation identified in the baseline. |
+| 50 | 4 | Multiple editing tabs | Planned | No complete implementation identified in the baseline. |
+| 51 | 4 | Copy and paste adjustments between images | Planned | No complete implementation identified in the baseline. |
+| 52 | 4 | Reset individual adjustment categories | Existing source | lib/drawer.dart / lib/navigation.dart: reset section. |
+| 53 | 7 | Dedicated pigment distribution inspector | Planned | No complete implementation identified in the baseline. |
+| 54 | 7 | Individual pigment visibility toggles | Planned | No complete implementation identified in the baseline. |
+| 55 | 7 | Dithering pattern magnifier | Existing source | lib/main.dart: loupe, 2×/4×/8× inspection. |
+| 56 | 7 | Gamut warning overlay | Existing source | lib/lab.dart: source gamut warning. |
+| 57 | 7 | Deep-shadow diagnostic overlay | Existing source | lib/inspection.dart: ShadowInspector. |
+| 58 | 7 | Compare multiple colour tables simultaneously | Partial baseline | lib/main.dart: compareInk; shared Lab proof. |
+| 59 | 7 | Compare multiple dithering methods simultaneously | Planned | No complete implementation identified in the baseline. |
+| 60 | 7 | Interactive colour-table visualisation | Planned | No complete implementation identified in the baseline. |
+| 61 | 7 | Paper simulation controls beside the preview | Partial baseline | lib/drawer.dart: E Ink preview toggle; simulation controls via Tools. |
+| 62 | 7 | Physical-size preview using monitor calibration | Planned | No complete implementation identified in the baseline. |
+| 63 | 7 | Viewing-distance simulation panel | Existing source | lib/navigation.dart: Simulation route. |
+| 64 | 7 | Dedicated colour calibration workspace | Planned | No complete implementation identified in the baseline. |
+| 65 | 7 | LUT comparison and analysis interface | Planned | No complete implementation identified in the baseline. |
+| 66 | 7 | Render quality and performance statistics | Planned | No complete implementation identified in the baseline. |
+| 67 | 6 | Display all Auto suggestions simultaneously | Partial baseline | lib/auto_ui.dart: ranked comparison workspace exists; wider layout needs audit. |
+| 68 | 6 | Responsive comparison grid | Planned | No complete implementation identified in the baseline. |
+| 69 | 6 | Expand any candidate into full-screen comparison | Planned | No complete implementation identified in the baseline. |
+| 70 | 6 | Sort by quality, saturation, detail or smoothness | Planned | No complete implementation identified in the baseline. |
+| 71 | 6 | Show detailed quality-score breakdown | Partial baseline | lib/auto_ui.dart and lib/auto_suggestions.dart: scores and ranking. |
+| 72 | 6 | Compare selected candidates side by side | Partial baseline | lib/auto_ui.dart: comparison workspace; lib/proof.dart. |
+| 73 | 6 | Pin preferred candidates | Planned | No complete implementation identified in the baseline. |
+| 74 | 6 | Generate additional variations | Partial baseline | lib/auto_suggestions.dart: existing variations logic; presentation not complete. |
+| 75 | 6 | Display render progress for each candidate | Planned | No complete implementation identified in the baseline. |
+| 76 | 6 | Apply suggestions without leaving the workspace | Planned | No complete implementation identified in the baseline. |
+| 77 | 5 | Explorer-style Library navigation | Planned | No complete implementation identified in the baseline. |
+| 78 | 5 | Adjustable thumbnail sizes | Planned | No complete implementation identified in the baseline. |
+| 79 | 5 | Grid, list and detailed views | Planned | No complete implementation identified in the baseline. |
+| 80 | 5 | Search projects by name | Existing source | lib/library.dart: search projects and albums. |
+| 81 | 5 | Filter by profile, colour table and dithering | Existing source | lib/library.dart: filters from per-photo metadata. |
+| 82 | 5 | Sort by date, name or last edited | Existing source | lib/library.dart: existing order and sorting. |
+| 83 | 5 | Custom folders and collections | Existing source | lib/library.dart: Set album and album filtering. |
+| 84 | 5 | Smart collections | Planned | No complete implementation identified in the baseline. |
+| 85 | 5 | Star ratings and colour labels | Planned | No complete implementation identified in the baseline. |
+| 86 | 5 | Multi-select batch operations | Existing source | lib/library.dart: selection mode and bulk action dock. |
+| 87 | 5 | Drag images between collections | Planned | No complete implementation identified in the baseline. |
+| 88 | 5 | Image metadata inspector | Partial baseline | lib/library.dart: saved artwork detail and recipe view. |
+| 89 | 5 | Full-screen gallery slideshow | Planned | No complete implementation identified in the baseline. |
+| 90 | 5 | Desktop Cover Flow gallery | Existing source | lib/library.dart: shared gallery browser/cover flow and mouse scroll. |
+| 91 | 5 | Recently deleted folder | Existing source | lib/library.dart: Trash and recovery actions. |
+| 92 | 5 | Virtualised thumbnail grid for large libraries | Existing source | lib/library.dart: GridView.builder, thumbnail cache and viewport anchors. |
+| 93 | 3 | Drag images directly from File Explorer | Planned | No complete implementation identified in the baseline. |
+| 94 | 3 | Drag multiple images into Batch or Collage | Planned | No complete implementation identified in the baseline. |
+| 95 | 3 | Paste images from the clipboard | Planned | No complete implementation identified in the baseline. |
+| 96 | 3 | Copy rendered images to the clipboard | Planned | No complete implementation identified in the baseline. |
+| 97 | 3 | Open With OpenReflection integration | Planned | No complete implementation identified in the baseline. |
+| 98 | 3 | Associate .orlook and .orlut files with the app | Planned | No complete implementation identified in the baseline. |
+| 99 | 3 | Remember the last import directory | Partial baseline | Native IFileDialog has shell-managed last folder; dedicated persistence not verified. |
+| 100 | 3 | Remember the last export directory | Partial baseline | Native IFileDialog has shell-managed last folder; dedicated persistence not verified. |
+| 101 | 3 | Reveal exported files in Explorer | Planned | No complete implementation identified in the baseline. |
+| 102 | 3 | Recent files in the Windows taskbar Jump List | Planned | No complete implementation identified in the baseline. |
+| 103 | 3 | Import entire image folders | Planned | No complete implementation identified in the baseline. |
+| 104 | 3 | Export directly to a chosen default directory | Planned | No complete implementation identified in the baseline. |
+| 105 | 3 | Configurable export filename templates | Planned | No complete implementation identified in the baseline. |
+| 106 | 3 | Drag exported images into other applications | Planned | No complete implementation identified in the baseline. |
+| 107 | 3 | Traditional desktop menu bar | Planned | No complete implementation identified in the baseline. |
+| 108 | 3 | File, Edit, View, Image, Tools and Help menus | Planned | No complete implementation identified in the baseline. |
+| 109 | 3 | Searchable command palette | Planned | No complete implementation identified in the baseline. |
+| 110 | 3 | Searchable profiles and colour tables | Existing source | lib/options.dart / lib/editor_options.dart: searchable shared catalogue. |
+| 111 | 3 | Customisable toolbar | Planned | No complete implementation identified in the baseline. |
+| 112 | 3 | Quick-access favourite tools | Planned | No complete implementation identified in the baseline. |
+| 113 | 3 | Recently used commands | Planned | No complete implementation identified in the baseline. |
+| 114 | 3 | Context-sensitive menus | Partial baseline | lib/library.dart, lib/gallery.dart and lib/navigation.dart: context-specific action menus. |
+| 115 | 6 | Dedicated batch processing workspace | Planned | No complete implementation identified in the baseline. |
+| 116 | 6 | Persistent processing queue | Planned | No complete implementation identified in the baseline. |
+| 117 | 6 | Per-image progress indicators | Planned | No complete implementation identified in the baseline. |
+| 118 | 6 | Pause, resume and cancel processing | Planned | No complete implementation identified in the baseline. |
+| 119 | 6 | Apply different profiles to individual images | Planned | No complete implementation identified in the baseline. |
+| 120 | 6 | Batch rename | Planned | No complete implementation identified in the baseline. |
+| 121 | 6 | Export presets | Planned | No complete implementation identified in the baseline. |
+| 122 | 6 | Export history | Existing source | lib/library.dart and desktop host: Exported history. |
+| 123 | 6 | Estimated processing time | Planned | No complete implementation identified in the baseline. |
+| 124 | 6 | Windows notification when processing finishes | Planned | No complete implementation identified in the baseline. |
+| 125 | 6 | Taskbar progress indicator | Planned | No complete implementation identified in the baseline. |
+| 126 | 6 | Export error reporting and retry controls | Partial baseline | lib/transfer_motion.dart: save-file cancellation and failure handling. |
+| 127 | 8 | Smooth Home-to-Editor transitions without flickering | Partial baseline | lib/motion.dart: shared Home handoff with return continuity. |
+| 128 | 8 | Animated sidebar expansion | Planned | No complete implementation identified in the baseline. |
+| 129 | 8 | Smooth adjustment-panel transitions | Partial baseline | lib/drawer.dart: shared drawer/tool transitions. |
+| 130 | 8 | Crossfade between rendered previews | Planned | No complete implementation identified in the baseline. |
+| 131 | 8 | Animated Library thumbnail resizing | Planned | No complete implementation identified in the baseline. |
+| 132 | 8 | Smooth inertial image zooming | Partial baseline | lib/gallery.dart: shared InteractiveViewer and reset animation. |
+| 133 | 8 | Desktop-optimised Cover Flow animations | Partial baseline | lib/library.dart: gallery movement and desktop mouse drag. |
+| 134 | 8 | Skeleton loading placeholders | Existing source | lib/workbench.dart: library loading placeholder. |
+| 135 | 8 | Subtle hover animations | Partial baseline | Flutter Material buttons and tiles have hover states. |
+| 136 | 8 | Follow Windows reduced-motion preference | Partial baseline | lib/motion.dart / lib/animation_policy.dart: MediaQuery motion preference. |
+| 137 | 8 | Avoid animations during continuous image adjustments | Partial baseline | lib/controls.dart: motion suppressed during slider drag. |
+| 138 | 8 | Non-blocking progress overlays | Partial baseline | lib/drawer.dart: separate progress and frame, editing lock during Auto. |
+| 139 | 1 | Proper high-DPI support | Partial baseline | Pinned Flutter runner DPI scaling and logical Flutter layout; monitor testing needed. |
+| 140 | 1 | Per-monitor DPI scaling | Partial baseline | Generated Flutter runner WM_DPICHANGED + per-monitor manifest; actual multi-monitor movement unverified. |
+| 141 | 1 | Responsive 1080p, 1440p and 4K layouts | Phase 1 change — partial | Logical-size workspace geometry with 1080px breakpoint; real mixed-DPI testing pending. |
+| 142 | 1 | Ultrawide monitor layouts | Phase 1 change — partial | Wide desktop Home and editor expand at large sizes; multi-monitor testing pending. |
+| 143 | 8 | Efficient rendering during window resizing | Planned | No complete implementation identified in the baseline. |
+| 144 | 8 | GPU-accelerated preview presentation | Partial baseline | Flutter presents GPU-composited widgets; backend still sends PNGs. |
+| 145 | 8 | Background thumbnail generation | Partial baseline | lib/gallery.dart: lazy thumbnail/cache; native worker queue. |
+| 146 | 8 | Debounced live slider rendering | Existing source | lib/main.dart / lib/controls.dart: debounced drafts. |
+| 147 | 8 | Progressive preview resolution | Existing source | lib/editor_render_budget.dart: draft/final resolutions. |
+| 148 | 8 | Adaptive preview quality during interaction | Existing source | lib/editor_render_budget.dart: adaptive render budget. |
+| 149 | 8 | Configurable memory budget | Partial baseline | lib/main.dart: bounded Flutter image cache and render-budget settings; no dedicated memory control. |
+| 150 | 8 | Desktop CPU utilisation settings | Partial baseline | lib/settings.dart: shared render budget; no dedicated CPU thread selector. |
+| 151 | 8 | Avoid unnecessary Java-to-Flutter image copies | Planned | No complete implementation identified in the baseline. |
+| 152 | 8 | Benchmark native shared-memory preview transport | Planned | No complete implementation identified in the baseline. |
+| 153 | 8 | Dedicated desktop Preferences window | Planned | No complete implementation identified in the baseline. |
+| 154 | 8 | Searchable settings | Partial baseline | lib/settings.dart: searchable categories. |
+| 155 | 8 | Configurable workspace location | Planned | No complete implementation identified in the baseline. |
+| 156 | 8 | Configurable cache location | Planned | No complete implementation identified in the baseline. |
+| 157 | 8 | Portable application mode | Partial baseline | docs/windows.md: portable ZIP; app data outside application folder. |
+| 158 | 8 | Automatic workspace recovery after crashes | Partial baseline | lib/workbench.dart / project_state.dart: shared automatic project saving. |
+| 159 | 8 | Windows-specific update interface | Planned | No complete implementation identified in the baseline. |
+| 160 | 8 | Optional Windows installer | Planned | No complete implementation identified in the baseline. |
+| 161 | 8 | Start menu integration | Planned | No complete implementation identified in the baseline. |
+| 162 | 8 | Native Windows notifications | Planned | No complete implementation identified in the baseline. |
+| 163 | 8 | Windows Snap Layout compatibility | Partial baseline | Native Win32 standard titlebar; Snap Layout compatibility needs physical verification. |
+| 164 | 8 | Accessible high-contrast mode | Existing source | lib/design.dart: shared high contrast mode. |
+| 165 | 8 | Screen-reader support | Partial baseline | Shared semantics/focus, recent Auto accessibility; complete Windows screen reader coverage unverified. |
+| 166 | 8 | Desktop diagnostic and log viewer | Partial baseline | lib/main.dart: timing diagnostics; no dedicated desktop log viewer. |
+
+## Phase 1 verification
+
+- Geometry, persisted-panel parsing, resize/collapse, narrow and high-text fallback tests.
+- Windows runner uses the pinned Flutter template and saves window placement locally.
+- Local shared Java compilation and headless rendering/storage smoke test passed, including desktop preference round-trip and rejected invalid writes.
+- CI compile and tests are required; no actual physical monitor verification yet.

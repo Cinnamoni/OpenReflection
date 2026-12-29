@@ -410,17 +410,19 @@ extension _Workbench on _StudioState {
     // label in the frame before it leaves.
     final enabled=(homeVisualReady||(!picking&&!busy&&!homeAwaitingProof))&&!catalog.isEmpty&&(!returningHome||homeReturnPrepared);
     final projectEnabled=enabled&&!projectsLoading&&!projectsFailed;
-    final inset=math.max(0.0,(box.maxWidth-700)/2);
-    final width=math.min(700.0,box.maxWidth);
+    final desktopWide=_desktop&&DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(context).scale(16));
+    final cap=desktopWide?1600.0:700.0;
+    final inset=math.max(0.0,(box.maxWidth-cap)/2);
+    final width=math.min(cap,box.maxWidth);
     // On short, wide screens keep creation controls beside the artwork,
     // rather than making users scroll past them to reach the library.
-    final splitLayout=width>=620&&box.maxHeight<520&&
+    final splitLayout=desktopWide||width>=620&&box.maxHeight<520&&
       MediaQuery.textScalerOf(context).scale(16)<=20.8;
-    final railWidth=math.min(224.0,width*.34);
+    final railWidth=math.min(desktopWide?250.0:224.0,width*.34);
     final libraryWidth=splitLayout?width-railWidth-16:width;
     // Always fit complete portrait cards; avoid a clipped third/fourth
     // picture at wider sizes and overflow at very narrow sizes.
-    final columns=libraryWidth>=650?4:libraryWidth>=510?3:libraryWidth>=260?2:1;
+    final columns=desktopWide?(libraryWidth/175).floor().clamp(3,8).toInt():libraryWidth>=650?4:libraryWidth>=510?3:libraryWidth>=260?2:1;
     final tileWidth=(libraryWidth-10*(columns-1))/columns;
     final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     Future<void> manage()async{
@@ -459,6 +461,13 @@ extension _Workbench on _StudioState {
         ]),
         const SizedBox(height:10),
         homeActions(context),
+        if(desktopWide)...[
+          const SizedBox(height:12),
+          ListTile(key:const ValueKey('windows-home-library'),leading:const Icon(Icons.photo_library_outlined),
+            title:Text(tr('Library')),onTap:enabled?()=>libraryManager():null),
+          ListTile(leading:const Icon(Icons.settings_outlined),title:Text(tr('Settings')),
+            onTap:enabled?()=>studio():null),
+        ],
         if(splitLayout&&homeShelf==0&&projects.isNotEmpty)...[
           const SizedBox(height:8),resume,
         ],

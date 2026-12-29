@@ -53,7 +53,7 @@ extension _EditorDrawer on _StudioState {
     setState((){drawerLevel=next;drawerDrag=null;});
   }
 
-  Widget drawerHeader()=>LayoutBuilder(builder:(ctx,box){
+  Widget drawerHeader({bool allowFold=true})=>LayoutBuilder(builder:(ctx,box){
     final pinLabel=tr(referenceSettings==null?'Pin A':'Clear A');
     final paperLabel=tr('E Ink preview');
     final scaler=MediaQuery.textScalerOf(ctx);
@@ -97,7 +97,7 @@ extension _EditorDrawer on _StudioState {
           PopupMenuItem<int>(value:0,child:Text(tr('Hold for original'))),
           for(final n in [2,4,8])PopupMenuItem<int>(value:n,child:Text('$n×')),
         ]),
-      IconButton(tooltip:tr(folded?'Show controls':'Hide controls'),
+      if(allowFold)IconButton(tooltip:tr(folded?'Show controls':'Hide controls'),
         onPressed:()=>snapDrawer(folded?1:0),
         icon:Icon(folded?Icons.keyboard_arrow_up:Icons.keyboard_arrow_down)),
     ]);

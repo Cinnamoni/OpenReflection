@@ -76,3 +76,25 @@ JSON-java 20240303 (public domain, see
 https://github.com/stleary/JSON-java/tree/20240303) adapts the Android
 org.json API for the desktop host. Its Maven artifact SHA-256 is pinned in
 scripts/build_desktop.py. Neither dependency is included in the Android APK.
+
+## Desktop workspace
+
+At wide logical window sizes (1080px or wider, with sufficient height and
+normal text scaling), the editor uses a resizable navigation rail, central
+proof, project filmstrip and adjustment inspector. The active adjustment
+category can be collapsed, and Focus view hides the panels without leaving
+the editor. Smaller windows and accessibility text sizes retain the shared
+compact Android layout. The same editing callbacks, project library, render
+recipes and preview logic run in both layouts.
+
+Panel preferences are local to the Windows profile in
+`%LOCALAPPDATA%\OpenReflection\desktop-layout.json` and are not part of
+portable workspace archives. Native window placement is recorded in the
+user's `HKCU\Software\OpenReflection` registry key; invalid or substantially
+off-screen placements fall back to the runner's default size.
+
+Automated tests cover logical layout geometry across desktop resolutions
+and local panel preference validation and round-trip. Physical Windows
+verification is still needed for mixed DPI, window placement on disconnected
+monitors, native focus and actual desktop rendering responsiveness.
+See [WINDOWS_ROADMAP.md](../WINDOWS_ROADMAP.md) for the phased checklist.
