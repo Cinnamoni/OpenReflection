@@ -1014,12 +1014,15 @@ String _settingsLabel(Widget item)=>switch(item){
   SwitchListTile tile=>_widgetText(tile.title),
   RadioListTile<bool> tile=>_widgetText(tile.title),
   RadioListTile<String> tile=>_widgetText(tile.title),
+  RadioListTile<int> tile=>_desktop?_widgetText(tile.title):'',
   _=>'',
 };
 String _settingsSubtitle(Widget item)=>switch(item){
   ListTile tile=>_widgetText(tile.subtitle),
   SwitchListTile tile=>_widgetText(tile.subtitle),
   RadioListTile<bool> tile=>_widgetText(tile.subtitle),
+  RadioListTile<String> tile=>_desktop?_widgetText(tile.subtitle):'',
+  RadioListTile<int> tile=>_desktop?_widgetText(tile.subtitle):'',
   _=>'',
 };
 final _settingsRecent=<_SettingsHit>[];
@@ -1040,6 +1043,7 @@ class _SettingsHit{
       'theme':'appearance dark light oled display',
       'contrast':'accessibility contrast readability',
       'rendering budget':'performance preview speed efficiency',
+      if(_desktop)'image cache budget':'memory ram cache decoded thumbnails',
       'animations':'motion effects smoothness reduce motion',
       'profile':'presets profiles looks',
       'my calibration':'my frame',
