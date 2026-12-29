@@ -3,6 +3,10 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Customise toolbar": "ツールバーをカスタマイズ",
+    "Show toolbar": "ツールバーを表示",
+    "Move up": "上へ移動",
+    "Move down": "下へ移動",
     "Favourite commands": "お気に入りのコマンド",
     "Choose up to six favourite commands": "お気に入りのコマンドを最大6個選択",
     "Keyboard shortcuts": "キーボードショートカット",

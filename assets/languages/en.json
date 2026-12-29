@@ -3,6 +3,10 @@
   "name": "English",
   "rtl": false,
   "strings": {
+    "Customise toolbar": "Customise toolbar",
+    "Show toolbar": "Show toolbar",
+    "Move up": "Move up",
+    "Move down": "Move down",
     "Favourite commands": "Favourite commands",
     "Choose up to six favourite commands": "Choose up to six favourite commands",
     "Keyboard shortcuts": "Keyboard shortcuts",

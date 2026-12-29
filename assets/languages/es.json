@@ -3,6 +3,10 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Customise toolbar": "Personalizar barra de herramientas",
+    "Show toolbar": "Mostrar barra de herramientas",
+    "Move up": "Mover arriba",
+    "Move down": "Mover abajo",
     "Favourite commands": "Comandos favoritos",
     "Choose up to six favourite commands": "Elige hasta seis comandos favoritos",
     "Keyboard shortcuts": "Atajos de teclado",

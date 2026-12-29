@@ -169,7 +169,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 108 | 3 | File, Edit, View, Image, Tools and Help menus | Phase 3 merged | File, Edit, View, Image, Tools and Help menus. |
 | 109 | 3 | Searchable command palette | Phase 3 merged | Searchable command palette (Ctrl+K). |
 | 110 | 3 | Searchable profiles and colour tables | Existing source | lib/options.dart / lib/editor_options.dart: searchable shared catalogue. |
-| 111 | 3 | Customisable toolbar | Planned | No complete implementation identified in the baseline. |
+| 111 | 3 | Customisable toolbar | Phase 3 follow-up — implemented, verification pending | Desktop quick-access toolbar can be shown or hidden, favourite actions reordered and layout reset, with Windows-local persistent preferences independent of palette order and favourite membership. Physical Windows validation pending. |
 | 112 | 3 | Quick-access favourite tools | Phase 3 follow-up — implemented, verification pending | Up to six favourite commands selected through Help or the command palette, persisted locally; wide desktop quick-access strip and palette invoke the same guarded registry, with unavailable actions disabled. Physical Windows input validation pending. |
 | 113 | 3 | Recently used commands | Phase 3 follow-up — implemented, verification pending | Bounded, deduplicated desktop-local command IDs persist across restarts; recent commands appear in the desktop menu and search palette, filter disabled commands, and ignore retired or malformed IDs. Physical Windows validation pending. |
 | 114 | 3 | Context-sensitive menus | Phase 3 merged — partial | Proof and Library context menus added to existing shared action menus. |
