@@ -136,6 +136,23 @@ final class DesktopHost extends Context {
     }
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
+            case "desktopVisual":{
+                File file=new File(home,"desktop-visual.json");
+                return file.isFile()&&file.length()<=1024?Files.readString(file.toPath()):null;
+            }
+            case "saveDesktopVisual":{
+                if(!(m.arguments instanceof String json)||json.length()>1024)
+                    throw new IllegalArgumentException("Invalid desktop appearance");
+                JSONObject input=new JSONObject(json);
+                String style=input.getString("style"),density=input.getString("density");
+                if(!List.of("Shared","Fluent Light","Fluent Dark","Fluent System").contains(style)
+                    ||!List.of("Comfortable","Compact").contains(density))
+                    throw new IllegalArgumentException("Invalid desktop appearance");
+                JSONObject checked=new JSONObject().put("style",style).put("density",density)
+                    .put("systemAccent",input.getBoolean("systemAccent"));
+                write(new File(home,"desktop-visual.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
+                return true;
+            }
             case "desktopLayout":{
                 File file=new File(home,"desktop-layout.json");
                 return file.isFile()&&file.length()<=1024?Files.readString(file.toPath()):null;
@@ -325,6 +342,10 @@ final class DesktopHost extends Context {
         }finally{Files.deleteIfExists(temp);}
     }
     private void selfTest()throws Exception{
+        var visual=new JSONObject().put("style","Fluent System").put("density","Compact").put("systemAccent",true);
+        if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopVisual",visual.toString())))
+            ||!new JSONObject((String)action(new MethodCall("desktopVisual",null))).similar(visual))
+            throw new AssertionError("Desktop appearance round trip");
         var layout=new JSONObject().put("navigationWidth",220).put("inspectorWidth",400)
             .put("navigationVisible",true).put("inspectorVisible",false).put("filmstripVisible",true);
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopLayout",layout.toString()))))

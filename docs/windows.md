@@ -98,3 +98,11 @@ and local panel preference validation and round-trip. Physical Windows
 verification is still needed for mixed DPI, window placement on disconnected
 monitors, native focus and actual desktop rendering responsiveness.
 See [WINDOWS_ROADMAP.md](../WINDOWS_ROADMAP.md) for the phased checklist.
+
+The Windows appearance settings offer the original shared design or optional
+Fluent-inspired light, dark and system-brightness styles. Compact density is
+independent of the edit recipe. The optional Windows accent uses the DWM
+colourization colour and adjusts its contrast for button text. Desktop visual
+preferences are saved separately in `desktop-visual.json`; they are not
+included in Android workspace archives. The Fluent style uses Segoe UI
+Variable where installed. Native Mica/Acrylic is not enabled.

@@ -18,18 +18,18 @@ void _readAppearance(Map? prefs){
   final name=prefs?['appearance'];
   appearance.value=_appearances.contains(name)?name as String:'Dark';
 }
-bool get _light=>appearance.value=='Light';
-bool get _oled=>appearance.value=='OLED';
-Color get _regularAccentInk=>_light?const Color(0xff63329e):accent;
+bool get _light=>_effectiveBrightness==Brightness.light;
+bool get _oled=>!_fluentDesktop&&appearance.value=='OLED';
+Color get _regularAccentInk=>_fluentDesktop?_fluentAccent(_effectiveBrightness):_light?const Color(0xff63329e):accent;
 Color get _accentInk=>_proEditorActive.value
     ?(_light?_proLightAccent:_proDarkAccent):_regularAccentInk;
 Color get _onAccent=>_light?Colors.white:Colors.black;
-Color get surface=>_light?Colors.white:_oled||highContrast?Colors.black:const Color(0xff222225);
-Color get _canvas=>_light?const Color(0xfff5f5f7):_oled||highContrast?Colors.black:const Color(0xff101012);
-Color get _interactive=>_light?const Color(0xffeeeef2):_oled?const Color(0xff111014):const Color(0xff313136);
+Color get surface=>_fluentDesktop&&!highContrast?(_light?const Color(0xfff9f9f9):const Color(0xff202020)):_light?Colors.white:_oled||highContrast?Colors.black:const Color(0xff222225);
+Color get _canvas=>_fluentDesktop&&!highContrast?(_light?const Color(0xfff3f3f3):const Color(0xff161616)):_light?const Color(0xfff5f5f7):_oled||highContrast?Colors.black:const Color(0xff101012);
+Color get _interactive=>_fluentDesktop&&!highContrast?(_light?const Color(0xffe9e9e9):const Color(0xff323232)):_light?const Color(0xffeeeef2):_oled?const Color(0xff111014):const Color(0xff313136);
 Color get _primaryText=>_light?const Color(0xff1d1924):const Color(0xfffaf9ff);
 Color get _secondaryText=>highContrast?_primaryText:_light?const Color(0xff51485e):const Color(0xffc1bbcd);
-Color get _regularWash=>_light?const Color(0xffe5d5ff):_oled?const Color(0xff231832):const Color(0xff403253);
+Color get _regularWash=>_fluentDesktop?Color.alphaBlend(_regularAccentInk.withAlpha(38),surface):_light?const Color(0xffe5d5ff):_oled?const Color(0xff231832):const Color(0xff403253);
 Color get _lilacWash=>_proEditorActive.value
     ?(_light?const Color(0xffd2eee7):_oled?const Color(0xff122e2a):const Color(0xff203e3a)):_regularWash;
 Color get _regularHairline=>highContrast?_primaryText:_light?const Color(0x30313136):_oled?const Color(0x55ceadff):const Color(0x33ffffff);
@@ -41,8 +41,8 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
 
   final dark=brightness==Brightness.dark;
   final primary=proEditor?(dark?_proDarkAccent:_proLightAccent)
-      :dark?accent:const Color(0xff6436a1);
-  final base=ColorScheme.fromSeed(seedColor:accent,brightness:brightness);
+      :_fluentDesktop?_fluentAccent(brightness):dark?accent:const Color(0xff6436a1);
+  final base=ColorScheme.fromSeed(seedColor:_fluentDesktop?_fluentAccent(brightness):accent,brightness:brightness);
   final proColors=proEditor?ColorScheme.fromSeed(seedColor:_proLightAccent,brightness:brightness):base;
   final colors=base.copyWith(
     // Preserve the existing neutral surfaces; only interactive roles change.
@@ -54,13 +54,13 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
     surfaceTint: _oled?Colors.transparent:proColors.surfaceTint,
     onPrimary:dark?Colors.black:Colors.white,
     primary:primary,
-    surface:dark?surface:Colors.white,
+    surface:_fluentDesktop?surface:dark?surface:Colors.white,
     surfaceContainer: _oled?Colors.black:null,
     surfaceContainerLow: _oled?Colors.black:null,
     surfaceContainerHigh: _oled?_interactive:null,
     onSurface:dark?_primaryText:const Color(0xff18171c),
     onSurfaceVariant:highContrast?(dark?Colors.white:Colors.black):dark?_secondaryText:const Color(0xff45414e));
-  return ThemeData(useMaterial3:true,colorScheme:colors,
+  final shared=ThemeData(useMaterial3:true,colorScheme:colors,
     iconTheme:IconThemeData(size:23,color:colors.onSurface),
     primaryIconTheme:IconThemeData(size:23,color:colors.primary),
     materialTapTargetSize:MaterialTapTargetSize.padded,
@@ -88,7 +88,7 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
       labelLarge:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
     textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(animationDuration:const Duration(milliseconds:_Motion.instant),
       minimumSize:const Size.square(_target),textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))),
-    scaffoldBackgroundColor:dark?_canvas:highContrast?Colors.white:const Color(0xfff5f5f7),
+    scaffoldBackgroundColor:_fluentDesktop?_canvas:dark?_canvas:highContrast?Colors.white:const Color(0xfff5f5f7),
     appBarTheme:AppBarTheme(systemOverlayStyle:(dark?SystemUiOverlayStyle.light:SystemUiOverlayStyle.dark).copyWith(
       statusBarColor:Colors.transparent,systemNavigationBarColor:colors.surface),
       titleTextStyle:TextStyle(fontSize:20,letterSpacing:-.45,
@@ -109,6 +109,22 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
     filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(animationDuration:const Duration(milliseconds:_Motion.instant),
       minimumSize:const Size(0,52),shape:const StadiumBorder(),
       textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))));
+  if(!_desktop)return shared;
+  final compact=_desktopVisual.density=='Compact';
+  if(!_fluentDesktop&&!compact)return shared;
+  final shape=RoundedRectangleBorder(borderRadius:BorderRadius.circular(8));
+  return shared.copyWith(
+    visualDensity:compact?const VisualDensity(horizontal:-1,vertical:-1):VisualDensity.standard,
+    textTheme:_fluentDesktop?shared.textTheme.apply(fontFamily:'Segoe UI Variable'):shared.textTheme,
+    iconTheme:_fluentDesktop?shared.iconTheme.copyWith(size:20):shared.iconTheme,
+    listTileTheme:shared.listTileTheme.copyWith(dense:compact,shape:_fluentDesktop?shape:null),
+    filledButtonTheme:_fluentDesktop?FilledButtonThemeData(style:shared.filledButtonTheme.style?.copyWith(
+      shape:WidgetStatePropertyAll(shape))):shared.filledButtonTheme,
+    outlinedButtonTheme:_fluentDesktop?OutlinedButtonThemeData(style:shared.outlinedButtonTheme.style?.copyWith(
+      shape:WidgetStatePropertyAll(shape))):shared.outlinedButtonTheme,
+    dialogTheme:_fluentDesktop?shared.dialogTheme.copyWith(shape:shape):shared.dialogTheme,
+    popupMenuTheme:_fluentDesktop?shared.popupMenuTheme.copyWith(shape:shape):shared.popupMenuTheme,
+  );
 }
 
 // Guides are an overlay only, never part of the rendered image.

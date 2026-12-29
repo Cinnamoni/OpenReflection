@@ -163,6 +163,34 @@ class _WorkspaceState extends State<Workspace>{
       appearance.value=next;
     });
   }
+  Future<void> chooseWindowsAppearance()async{
+    var next=_desktopVisual;
+    final applied=await showDialog<DesktopVisualSettings>(context:context,builder:(ctx)=>StatefulBuilder(
+      builder:(ctx,update)=>AlertDialog(
+        title:Text(tr('Windows appearance')),scrollable:true,
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          Text(tr('Style')),
+          for(final style in DesktopVisualSettings.styles)RadioListTile<String>(
+            value:style,groupValue:next.style,title:Text(tr(style)),
+            onChanged:(value)=>update(()=>next=next.copyWith(style:value))),
+          const Divider(),Text(tr('Interface density')),
+          for(final density in DesktopVisualSettings.densities)RadioListTile<String>(
+            value:density,groupValue:next.density,title:Text(tr(density)),
+            onChanged:(value)=>update(()=>next=next.copyWith(density:value))),
+          SwitchListTile(title:Text(tr('Use Windows accent colour')),value:next.systemAccent,
+            onChanged:next.fluent?(value)=>update(()=>next=next.copyWith(systemAccent:value)):null),
+        ]),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,next),child:Text(tr('Apply')))],
+      )));
+    if(!mounted||applied==null)return;
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('saveDesktopVisual',jsonEncode(applied.toJson()))!=true)
+        throw StateError(tr('Could not save theme'));
+      _setDesktopVisual(applied);
+      await _refreshWindowsSystemAppearance();
+    });
+  }
   Map? profileCatalog;
   String get openingProfileDetail{
     final name=preferredOpeningProfile(settings);
@@ -515,6 +543,8 @@ class _WorkspaceState extends State<Workspace>{
         return [
           section('Display',[
             row(Icons.palette_outlined,'Theme',chooseTheme,detail:appearance.value),
+            if(_desktop)row(Icons.desktop_windows_outlined,'Windows appearance',chooseWindowsAppearance,
+              detail:'${tr(_desktopVisual.style)} · ${tr(_desktopVisual.density)}'),
             toggle('highContrast','High contrast',Icons.contrast,
               detail:'Increase contrast for text and controls.'),
           ]),

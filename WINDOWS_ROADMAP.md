@@ -15,26 +15,26 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 
 | # | Phase | Improvement | Status | Source evidence / remaining work |
 |---:|---:|---|---|---|
-| 1 | 1 | Dedicated responsive desktop layout | Phase 1 change | Wide responsive editor shell and compact fallback; desktop home widens. |
-| 2 | 1 | Persistent left navigation sidebar | Phase 1 change | Desktop editor navigation and wider Home creation/navigation rail. |
-| 3 | 1 | Right-hand adjustment inspector | Phase 1 change | Windows inspector hosts shared editor controls. |
-| 4 | 1 | Larger central image workspace | Phase 1 change | Dedicated centre canvas and non-overlapping progress. |
-| 5 | 1 | Resizable panels with draggable dividers | Phase 1 change | Drag dividers; minimum canvas preserved. |
-| 6 | 1 | Collapsible adjustment categories | Phase 1 change | Inspector and active adjustment category can collapse. |
-| 7 | 1 | Bottom filmstrip for recent images | Phase 1 change | Recent project filmstrip with shared thumbnails and safe reopen. |
-| 8 | 1 | Full-screen distraction-free editing | Phase 1 change — partial | Editable focus mode hides side panels and filmstrip; separate immersive read-only preview available. Native fullscreen editing remains follow-up. |
-| 9 | 1 | Remember window size and position | Phase 1 change — partial | Native window placement, validates visible monitor; physical testing required. |
-| 10 | 1 | Remember panel sizes and visibility | Phase 1 change | Desktop-only panel layout file, bounded values and atomic save. |
-| 11 | 2 | Windows-specific Fluent Light theme | Planned | No complete implementation identified in the baseline. |
-| 12 | 2 | Windows-specific Fluent Dark theme | Planned | No complete implementation identified in the baseline. |
-| 13 | 2 | Follow Windows system theme automatically | Planned | No complete implementation identified in the baseline. |
-| 14 | 2 | Optional Mica or Acrylic window effects | Planned | No complete implementation identified in the baseline. |
-| 15 | 2 | Segoe UI Variable typography | Planned | No complete implementation identified in the baseline. |
-| 16 | 2 | Fluent-style desktop icons | Planned | No complete implementation identified in the baseline. |
+| 1 | 1 | Dedicated responsive desktop layout | Phase 1 merged (CI green) | Wide responsive editor shell and compact fallback; desktop home widens. |
+| 2 | 1 | Persistent left navigation sidebar | Phase 1 merged (CI green) | Desktop editor navigation and wider Home creation/navigation rail. |
+| 3 | 1 | Right-hand adjustment inspector | Phase 1 merged (CI green) | Windows inspector hosts shared editor controls. |
+| 4 | 1 | Larger central image workspace | Phase 1 merged (CI green) | Dedicated centre canvas and non-overlapping progress. |
+| 5 | 1 | Resizable panels with draggable dividers | Phase 1 merged (CI green) | Drag dividers; minimum canvas preserved. |
+| 6 | 1 | Collapsible adjustment categories | Phase 1 merged (CI green) | Inspector and active adjustment category can collapse. |
+| 7 | 1 | Bottom filmstrip for recent images | Phase 1 merged (CI green) | Recent project filmstrip with shared thumbnails and safe reopen. |
+| 8 | 1 | Full-screen distraction-free editing | Phase 1 merged — partial | Editable focus mode hides side panels and filmstrip; separate immersive read-only preview available. Native fullscreen editing remains follow-up. |
+| 9 | 1 | Remember window size and position | Phase 1 merged — partial | Native window placement, validates visible monitor; physical testing required. |
+| 10 | 1 | Remember panel sizes and visibility | Phase 1 merged (CI green) | Desktop-only panel layout file, bounded values and atomic save. |
+| 11 | 2 | Windows-specific Fluent Light theme | Phase 2 change | Opt-in Fluent-inspired light palette and rounded desktop controls; shared Android controls. |
+| 12 | 2 | Windows-specific Fluent Dark theme | Phase 2 change | Opt-in Fluent-inspired dark palette and desktop control styling. |
+| 13 | 2 | Follow Windows system theme automatically | Phase 2 change | Fluent System uses platform brightness and observes platform brightness changes. |
+| 14 | 2 | Optional Mica or Acrylic window effects | Planned | Native Mica/Acrylic requires transparent Flutter composition and OS compatibility testing; no false backdrop option. |
+| 15 | 2 | Segoe UI Variable typography | Phase 2 change — partial | Opt-in Segoe UI Variable text theme; actual font availability and rendering require Windows verification. |
+| 16 | 2 | Fluent-style desktop icons | Phase 2 change — partial | Consistent smaller outlined Material icon sizing in Fluent mode; full Fluent icon set not introduced. |
 | 17 | 2 | Native title bar and window controls | Existing source | Pinned Flutter runner has standard Win32 title bar and window controls. |
-| 18 | 2 | Windows system accent colour support | Planned | No complete implementation identified in the baseline. |
+| 18 | 2 | Windows system accent colour support | Phase 2 change — partial | DWM system colour with contrast correction, queried on startup and resume; live colour change while focused and physical verification pending. |
 | 19 | 2 | Distinct professional accent for Pro Editor | Existing source | lib/main.dart (_proEditorActive), lib/design.dart (Pro palette). |
-| 20 | 2 | Compact and comfortable interface density settings | Planned | No complete implementation identified in the baseline. |
+| 20 | 2 | Compact and comfortable interface density settings | Phase 2 change | Desktop-local Comfortable/Compact visual density switch. |
 | 21 | 3 | Mouse-wheel image zoom | Existing source | lib/main.dart: preview wheel inspection; framing has a different interaction. |
 | 22 | 3 | Space + drag to pan the image | Planned | No complete implementation identified in the baseline. |
 | 23 | 3 | Middle-mouse-button panning | Planned | No complete implementation identified in the baseline. |
@@ -155,8 +155,8 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 138 | 8 | Non-blocking progress overlays | Partial baseline | lib/drawer.dart: separate progress and frame, editing lock during Auto. |
 | 139 | 1 | Proper high-DPI support | Partial baseline | Pinned Flutter runner DPI scaling and logical Flutter layout; monitor testing needed. |
 | 140 | 1 | Per-monitor DPI scaling | Partial baseline | Generated Flutter runner WM_DPICHANGED + per-monitor manifest; actual multi-monitor movement unverified. |
-| 141 | 1 | Responsive 1080p, 1440p and 4K layouts | Phase 1 change — partial | Logical-size workspace geometry with 1080px breakpoint; real mixed-DPI testing pending. |
-| 142 | 1 | Ultrawide monitor layouts | Phase 1 change — partial | Wide desktop Home and editor expand at large sizes; multi-monitor testing pending. |
+| 141 | 1 | Responsive 1080p, 1440p and 4K layouts | Phase 1 merged — partial | Logical-size workspace geometry with 1080px breakpoint; real mixed-DPI testing pending. |
+| 142 | 1 | Ultrawide monitor layouts | Phase 1 merged — partial | Wide desktop Home and editor expand at large sizes; multi-monitor testing pending. |
 | 143 | 8 | Efficient rendering during window resizing | Planned | No complete implementation identified in the baseline. |
 | 144 | 8 | GPU-accelerated preview presentation | Partial baseline | Flutter presents GPU-composited widgets; backend still sends PNGs. |
 | 145 | 8 | Background thumbnail generation | Partial baseline | lib/gallery.dart: lazy thumbnail/cache; native worker queue. |
@@ -188,3 +188,9 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 - Windows runner uses the pinned Flutter template and saves window placement locally.
 - Local shared Java compilation and headless rendering/storage smoke test passed, including desktop preference round-trip and rejected invalid writes.
 - CI compile and tests are required; no actual physical monitor verification yet.
+
+- Phase 1 merged in PR #530 at 36029d9; GitHub Actions 52547266654 passed all 18 applicable jobs. Signing/publishing intentionally skipped on PR.
+
+## Phase 2 verification
+
+- Desktop-only style/density preferences and system-colour contrast tests. Android theme and portable workspace keys unchanged. Native Mica/Acrylic and physical font/window verification are outstanding.
