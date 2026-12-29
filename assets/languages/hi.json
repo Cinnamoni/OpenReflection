@@ -1853,6 +1853,13 @@
     "Pigment visibility": "वर्णक दृश्यता",
     "Pigment visibility unavailable": "वर्णक दृश्यता उपलब्ध नहीं",
     "Hidden ink pixels appear gray; inspection only.": "छिपे हुए स्याही पिक्सेल धूसर दिखते हैं; केवल निरीक्षण।",
-    "Show all pigments": "सभी वर्णक दिखाएँ"
+    "Show all pigments": "सभी वर्णक दिखाएँ",
+    "Pigment distribution": "वर्णक वितरण",
+    "Pigment distribution unavailable": "वर्णक वितरण उपलब्ध नहीं",
+    "Select an ink and a region to inspect actual pigment coverage.": "वास्तविक वर्णक कवरेज देखने के लिए स्याही और क्षेत्र चुनें।",
+    "Whole proof": "पूरा प्रूफ़",
+    "Row": "पंक्ति",
+    "Column": "स्तंभ",
+    "Pigment": "वर्णक"
   }
 }

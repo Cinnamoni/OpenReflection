@@ -1853,6 +1853,13 @@
     "Pigment visibility": "Pigment visibility",
     "Pigment visibility unavailable": "Pigment visibility unavailable",
     "Hidden ink pixels appear gray; inspection only.": "Hidden ink pixels appear gray; inspection only.",
-    "Show all pigments": "Show all pigments"
+    "Show all pigments": "Show all pigments",
+    "Pigment distribution": "Pigment distribution",
+    "Pigment distribution unavailable": "Pigment distribution unavailable",
+    "Select an ink and a region to inspect actual pigment coverage.": "Select an ink and a region to inspect actual pigment coverage.",
+    "Whole proof": "Whole proof",
+    "Row": "Row",
+    "Column": "Column",
+    "Pigment": "Pigment"
   }
 }

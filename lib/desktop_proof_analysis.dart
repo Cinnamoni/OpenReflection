@@ -147,3 +147,40 @@ Future<ui.Image> desktopPigmentOverlay(Uint8List indices,int visibility)async{
     }finally{descriptor.dispose();}
   }finally{buffer.dispose();}
 }
+
+/// Immutable counts of the actual six physical pigments in the native proof.
+/// Regions use exact integer pixel boundaries (not averages of percentages).
+class DesktopPigmentDistribution {
+  final List<int> whole;
+  final List<List<int>> regions;
+  const DesktopPigmentDistribution._(this.whole,this.regions);
+  static const width=1200,height=1600,side=3;
+  static int regionAt(int x,int y){
+    if(x<0||x>=width||y<0||y>=height)throw RangeError('Pixel outside proof');
+    return (y*side~/height)*side+x*side~/width;
+  }
+  factory DesktopPigmentDistribution.scan(Uint8List indices){
+    if(indices.length!=width*height)throw ArgumentError('Invalid pigment raster size');
+    final whole=List<int>.filled(6,0);
+    final regions=List.generate(side*side,(_)=>List<int>.filled(6,0));
+    for(int y=0;y<height;y++){
+      final row=y*side~/height*side;
+      for(int x=0;x<width;x++){
+        final ink=indices[y*width+x];
+        if(ink>5)throw ArgumentError('Unknown pigment index');
+        whole[ink]++;
+        regions[row+x*side~/width][ink]++;
+      }
+    }
+    return DesktopPigmentDistribution._(List.unmodifiable(whole),
+      List.unmodifiable(regions.map((counts)=>List<int>.unmodifiable(counts))));
+  }
+  List<int> counts(int? region)=>region==null?whole:regions[region];
+  int total(int? region)=>counts(region).fold(0,(sum,n)=>sum+n);
+  double percentage(int ink,int? region)=>100.0*counts(region)[ink]/total(region);
+  static Future<DesktopPigmentDistribution> analyse(Uint8List indices)=>
+    compute(_scanPigmentDistribution,indices);
+}
+
+DesktopPigmentDistribution _scanPigmentDistribution(Uint8List indices)=>
+  DesktopPigmentDistribution.scan(indices);
