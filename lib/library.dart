@@ -137,6 +137,24 @@ class _LibraryManager extends StatefulWidget{
   @override State<_LibraryManager> createState()=>_LibraryManagerState();
 }
 
+/// Desktop-only presentation density. Each Library collection remembers its
+/// choice for the current app session; no project, recipe, or workspace write.
+enum DesktopLibraryThumbnailSize {
+  compact('Compact thumbnails',112.0,24),
+  standard('Standard',184.0,16),
+  large('Large thumbnails',288.0,10);
+  const DesktopLibraryThumbnailSize(this.label,this.targetWidth,this.limit);
+  final String label;
+  final double targetWidth;
+  final int limit;
+
+  int columns(double width,double textScale,{double gap=8.0}){
+    final target=targetWidth*math.max(1.0,textScale);
+    return math.max(1,math.min(limit,((width+gap)/(target+gap)).floor()));
+  }
+}
+final _desktopLibraryThumbnailSizes=Expando<Map<int,DesktopLibraryThumbnailSize>>();
+
 class _LibraryManagerState extends State<_LibraryManager>{
   late int tab=widget.start;
   final selected=<String>{};
@@ -148,6 +166,22 @@ class _LibraryManagerState extends State<_LibraryManager>{
   bool get full=>immersive&&showingGallery;
   String? galleryFocusedId;
   static const gridPadding=12.0,gridGap=8.0;
+  late final desktopThumbnailSizes=_desktopLibraryThumbnailSizes[studio]??=
+    <int,DesktopLibraryThumbnailSize>{};
+  DesktopLibraryThumbnailSize get desktopThumbnailSize=>
+    desktopThumbnailSizes[tab]??DesktopLibraryThumbnailSize.standard;
+  Widget desktopThumbnailSizeMenu()=>PopupMenuButton<DesktopLibraryThumbnailSize>(
+    key:const ValueKey('windows-library-thumbnail-size'),
+    tooltip:tr('Size'),
+    enabled:!busy&&!pinning,
+    icon:const Icon(Icons.photo_size_select_large),
+    initialValue:desktopThumbnailSize,
+    onSelected:(value)=>setState(()=>desktopThumbnailSizes[tab]=value),
+    itemBuilder:(_)=>[
+      for(final value in DesktopLibraryThumbnailSize.values)
+        CheckedPopupMenuItem<DesktopLibraryThumbnailSize>(value:value,checked:desktopThumbnailSize==value,
+          child:Text(tr(value.label))),
+    ]);
   bool get showingGallery=>tab==1&&favouriteGallery&&!selectionMode&&selected.isEmpty;
   void restoreGalleryGrid(){
     WidgetsBinding.instance.addPostFrameCallback((_){
@@ -873,6 +907,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
                 suffixIcon:(temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr('Clear filters'),icon:const Icon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
               onChanged:(_)=>setState(resetGrid));
         final searchActions=<Widget>[
+            if(_desktop&&!showingGallery)desktopThumbnailSizeMenu(),
             IconButton(icon:const Icon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter),
             if(tab==1&&!picking)IconButton(
               key:const ValueKey('library-favourites-gallery-toggle'),
@@ -929,7 +964,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
             const gap=gridGap;
             final width=math.max(1.0,box.maxWidth-gridPadding*2);
             final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
-            final columns=math.max(1,math.min(4,((width+gap)/(math.max(64.0,64*scale)+gap)).floor()));
+            final columns=_desktop&&tab!=3?desktopThumbnailSize.columns(width,scale,gap:gap):
+               math.max(1,math.min(4,((width+gap)/(math.max(64.0,64*scale)+gap)).floor()));
             final tileWidth=(width-gap*(columns-1))/columns;
             final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
             final height=math.max(100.0,tileWidth*4/3);

@@ -136,7 +136,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 75 | 6 | Display render progress for each candidate | Planned | No complete implementation identified in the baseline. |
 | 76 | 6 | Apply suggestions without leaving the workspace | Planned | No complete implementation identified in the baseline. |
 | 77 | 5 | Explorer-style Library navigation | Planned | No complete implementation identified in the baseline. |
-| 78 | 5 | Adjustable thumbnail sizes | Planned | No complete implementation identified in the baseline. |
+| 78 | 5 | Adjustable thumbnail sizes | Phase 5 — implemented, verification pending | Windows Library size menu offers compact, standard and large thumbnails; responsive bounded lazy grid, independent per-collection session preference, scroll anchor and selection preserved. Android grid unchanged; physical Windows validation pending. |
 | 79 | 5 | Grid, list and detailed views | Planned | No complete implementation identified in the baseline. |
 | 80 | 5 | Search projects by name | Existing source | lib/library.dart: search projects and albums. |
 | 81 | 5 | Filter by profile, colour table and dithering | Existing source | lib/library.dart: filters from per-photo metadata. |
