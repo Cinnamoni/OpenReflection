@@ -3,6 +3,12 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Art": "Art",
+    "Warm ivory highlights and natural artwork detail.": "Varme elfenbenshvite høylys og naturlige detaljer i kunstverket.",
+    "Balanced colour table, warm Gallery filter and calibrated serpentine Floyd–Steinberg without sharpening or edge damping.": "Balanced-fargetabellen, det varme Gallery-filteret og kalibrert serpentin Floyd–Steinberg uten oppskarping eller kantdemping.",
+    "Paintings, prints, gallery photographs and museum-style artwork.": "Malerier, kunsttrykk, gallerifotografier og kunstverk med museumspreg.",
+    "Gentle ivory highlights, restrained colour and preserved natural texture.": "Myke elfenbenshvite høylys, dempede farger og bevart naturlig tekstur.",
+    "Intentional warm tones are less suitable for neutral reproduction or vivid modern posters.": "De bevisst varme tonene passer mindre godt til nøytral gjengivelse eller fargesterke moderne plakater.",
     "Gallery view": "Gallerivisning",
     "Grid view": "Rutenettvisning",
     "Previous photo": "Forrige bilde",

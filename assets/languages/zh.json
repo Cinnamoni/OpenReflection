@@ -3,6 +3,12 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Art": "Art",
+    "Warm ivory highlights and natural artwork detail.": "温暖的象牙色高光与自然的艺术品细节。",
+    "Balanced colour table, warm Gallery filter and calibrated serpentine Floyd–Steinberg without sharpening or edge damping.": "Balanced 色彩表、温暖的 Gallery 滤镜和经过校准的蛇形 Floyd–Steinberg，不锐化也不进行边缘衰减。",
+    "Paintings, prints, gallery photographs and museum-style artwork.": "绘画、版画、画廊照片以及博物馆风格的艺术作品。",
+    "Gentle ivory highlights, restrained colour and preserved natural texture.": "柔和的象牙色高光、克制的色彩和保留的自然质感。",
+    "Intentional warm tones are less suitable for neutral reproduction or vivid modern posters.": "刻意的暖色调不太适合中性复刻或色彩鲜艳的现代海报。",
     "Gallery view": "画廊视图",
     "Grid view": "网格视图",
     "Previous photo": "上一张照片",

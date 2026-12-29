@@ -3,6 +3,12 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Art": "Art",
+    "Warm ivory highlights and natural artwork detail.": "Hautes lumières ivoire et détails naturels de l’œuvre.",
+    "Balanced colour table, warm Gallery filter and calibrated serpentine Floyd–Steinberg without sharpening or edge damping.": "Table de couleurs Balanced, filtre Gallery chaleureux et Floyd–Steinberg serpentin calibré, sans accentuation ni atténuation des contours.",
+    "Paintings, prints, gallery photographs and museum-style artwork.": "Peintures, estampes, photos de galerie et œuvres de style muséal.",
+    "Gentle ivory highlights, restrained colour and preserved natural texture.": "Hautes lumières ivoire douces, couleurs mesurées et texture naturelle préservée.",
+    "Intentional warm tones are less suitable for neutral reproduction or vivid modern posters.": "Les tons volontairement chauds conviennent moins aux reproductions neutres ou aux affiches modernes éclatantes.",
     "Gallery view": "Vue galerie",
     "Grid view": "Vue grille",
     "Previous photo": "Photo précédente",

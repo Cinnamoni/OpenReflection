@@ -208,6 +208,7 @@ public class FlutterHome extends TransferHost {
         profiles.add(PhotosPreset.NAME); // appended after Anime
         profiles.add(MonochromePreset.GRAYSCALE);
         profiles.add(MonochromePreset.BIT_COLOUR);
+        profiles.add(ArtPreset.NAME); // appended after monochrome presets
         out.put("full",full);
         colors.add("Off");
         colors.add(""); // retired ID 1

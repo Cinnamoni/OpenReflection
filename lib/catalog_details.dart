@@ -29,6 +29,7 @@ const _profileDetails=<String,CatalogDetails>{
   'Blossom':(features:'Pink and violet colour emphasis with gentle ordered shading.',bestFor:'Flowers and soft botanical photographs.',strengths:'Delicate petal colours and light shading.',tradeOffs:'Less effective for dark or strongly contrasting scenes.'),
   'Backlight':(features:'Shadow lift with contour-preserving diffusion.',bestFor:'Backlit people and dark foreground subjects.',strengths:'Reveals details against bright backgrounds.',tradeOffs:'May weaken intentionally deep shadows.'),
   'City Lights':(features:'Saturated highlights and tone-dependent diffusion.',bestFor:'Night streets, illuminated signs and cityscapes.',strengths:'Separation of luminous colours from dark surroundings.',tradeOffs:'Natural night photographs may appear overly contrasty.'),
+  'Art':(features:'Balanced colour table, warm Gallery filter and calibrated serpentine Floyd–Steinberg without sharpening or edge damping.',bestFor:'Paintings, prints, gallery photographs and museum-style artwork.',strengths:'Gentle ivory highlights, restrained colour and preserved natural texture.',tradeOffs:'Intentional warm tones are less suitable for neutral reproduction or vivid modern posters.'),
   'Graphic Art':(features:'High contrast, saturated colours and an ordered screen.',bestFor:'Posters, logos and graphic artwork.',strengths:'Distinct silhouettes, clean shapes and bold fills.',tradeOffs:'Less suitable for delicate shading and photographic realism.'),
 };
 
