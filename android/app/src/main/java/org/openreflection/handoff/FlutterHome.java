@@ -209,6 +209,7 @@ public class FlutterHome extends TransferHost {
         profiles.add(MonochromePreset.GRAYSCALE);
         profiles.add(MonochromePreset.BIT_COLOUR);
         profiles.add(ArtPreset.NAME); // appended after monochrome presets
+        profiles.add("Skipper Vivid"); // Look.SKIPPER_VIVID_PROFILE
         out.put("full",full);
         colors.add("Off");
         colors.add(""); // retired ID 1

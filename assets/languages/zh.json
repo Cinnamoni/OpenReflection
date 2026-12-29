@@ -1555,6 +1555,8 @@
     "Experimental spectral colour table for hue and brightness. Choose the Skipper Refined profile for its dedicated finish.": "用于色相和亮度的实验性光谱色彩表。选择 Skipper Refined 预设可使用其专用效果。",
     "Choose the Skipper Refined profile in Profile or Looks and keep its default settings for the fine-grain six-ink finish. Selecting Skipper Refined only as Color table or Derivative base is not the same recipe. Compare on your own frame.": "在预设或效果中选择 Skipper Refined 预设，并保留默认设置以获得细颗粒六色油墨效果。仅将 Skipper Refined 选为色彩表或衍生基础色彩表并不等同于该预设方案。请在自己的画框上比较效果。",
     "Skipper Legacy": "Skipper Legacy",
+    "Skipper Vivid": "Skipper Vivid",
+    "Skipper Quality + Calibrated Floyd–Steinberg": "Skipper Quality + 校准 Floyd–Steinberg",
     "Skipper Quality": "Skipper Quality",
     "Smooth shading, fewer dot chains and automatic night portrait recovery.": "平滑明暗过渡、减少点链并自动恢复夜景人像；从此开始。",
     "Choose Skipper Quality first": "请先选择 Skipper Quality",

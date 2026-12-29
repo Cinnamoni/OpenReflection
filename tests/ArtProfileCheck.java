@@ -12,6 +12,11 @@ public final class ArtProfileCheck {
         assert AnimePreset.ID==46&&PhotosPreset.ID==47&&MonochromePreset.GRAY_PROFILE==48&&MonochromePreset.BIT_PROFILE==49&&ArtPreset.ID==50;
         int official=ExtraDither.colour.length+Serpentine.names.length+8;
         assert Serpentine.fromPicker(ExtraDither.colour,official)==Look.OFFICIAL;
+        assert Look.SKIPPER_VIVID_PROFILE==51;
+        Look quality=new Look(),vivid=new Look();
+        quality.selectEditorProfile(Look.SKIPPER_IDEAL_PROFILE,official);
+        vivid.selectEditorProfile(Look.SKIPPER_VIVID_PROFILE,official);
+        assert vivid.profile==quality.profile&&vivid.mode==quality.mode&&vivid.officialDither();
         int gallery=Arrays.asList(Pixel.filters).indexOf("Gallery");
         assert gallery==10;
         int w=120,h=160;
