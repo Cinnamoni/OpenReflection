@@ -386,7 +386,19 @@ class _LayoutEditorState extends State<LayoutEditor>{
   void endCropGesture(){touched=-1;cropPhoto=null;cropFrame=null;}
   void update(VoidCallback fn){if(mounted)setState(fn);}
   void edit(VoidCallback fn){if(!busy)update(fn);}
-  Future<void> prune()=>bridge.invokeMethod<void>('collageKeep',[for(final photo in model.photos)photo.id]);
+  Future<void> prune()async{
+    // Pruning only releases unused native sources. Their retention is
+    // harmless to the accepted draft, and the next edit sends the current
+    // complete ID set again. A cleanup error must not lock the editor or
+    // escape an unawaited Remove action.
+    try{
+      await bridge.invokeMethod<void>('collageKeep',[for(final photo in model.photos)photo.id]);
+    }on PlatformException{
+      debugPrint('Collage source cleanup deferred');
+    }on MissingPluginException{
+      debugPrint('Collage source cleanup unavailable');
+    }
+  }
   @override void initState(){
     super.initState();
     if(widget.initialPhotos!=null)unawaited(pick('New',shared:widget.initialPhotos));
@@ -420,7 +432,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     }catch(e){if(mounted)notice(context,e);}
     finally{
       for(final p in fresh)p.thumb.dispose();
-      await prune();update(()=>busy=false);
+      try{await prune();}finally{update(()=>busy=false);}
     }
   }
   void remove(){
@@ -429,7 +441,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final old=model.photos.removeAt(selected);
     update(()=>selected=math.min(selected,model.photos.length-1));
     WidgetsBinding.instance.addPostFrameCallback((_){old.thumb.dispose();});
-    prune();
+    unawaited(prune());
   }
   void reorder(int direction){
     if(busy)return;
