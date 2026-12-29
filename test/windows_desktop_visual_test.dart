@@ -21,7 +21,9 @@ void main(){
       Icons.favorite:FluentIcons.heart_24_filled,
       Icons.fullscreen:FluentIcons.full_screen_maximize_24_regular,
       Icons.fullscreen_exit:FluentIcons.full_screen_minimize_24_regular,
+      Icons.undo:FluentIcons.arrow_undo_24_regular,
       Icons.undo_outlined:FluentIcons.arrow_undo_24_regular,
+      Icons.redo:FluentIcons.arrow_redo_24_regular,
       Icons.redo_outlined:FluentIcons.arrow_redo_24_regular,
     };
     for(final entry in pairs.entries){
@@ -29,6 +31,7 @@ void main(){
       expect(app.desktopIconFor(entry.key,fluent:false),entry.key);
     }
     expect(app.desktopIconFor(Icons.nfc,fluent:true),Icons.nfc);
+    expect(app.desktopIconFor(Icons.nfc_outlined,fluent:true),Icons.nfc_outlined);
     expect(app.desktopIconFor(null,fluent:true),isNull);
   });
   test('desktop presentation preferences are bounded and resolve system brightness',(){

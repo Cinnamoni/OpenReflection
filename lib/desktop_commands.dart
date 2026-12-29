@@ -12,6 +12,25 @@ class DesktopCommand {
     (word)=>'${tr(label)} ${tr(menu)}'.toLowerCase().contains(word));
 }
 
+/// In-memory recent command history. IDs are stable while labels can be
+/// localized; disabled commands are never invoked by the history UI.
+class DesktopCommandHistory {
+  static const limit=8;
+  final List<String> _ids=[];
+  List<String> get ids=>List.unmodifiable(_ids);
+  void record(String id){
+    if(id=='palette'||id.trim().isEmpty)return;
+    _ids.remove(id);
+    _ids.insert(0,id);
+    if(_ids.length>limit)_ids.removeRange(limit,_ids.length);
+  }
+  List<DesktopCommand> available(Iterable<DesktopCommand> commands){
+    final byId={for(final command in commands)if(command.enabled)command.id:command};
+    return [for(final id in _ids)if(byId.containsKey(id))byId[id]!];
+  }
+}
+final desktopRecentCommands=DesktopCommandHistory();
+
 /// Inclusive range in the current filtered and sorted Library; never select
 /// hidden items or interpret positions as persisted project identifiers.
 List<String> desktopSelectionRange(List<String> ids,String? anchor,String target){
@@ -32,6 +51,13 @@ extension _DesktopCommands on _StudioState{
     return [
       DesktopCommand('open','File','Choose photo',shortcut:const SingleActivator(LogicalKeyboardKey.keyO,control:true),
         run:available&&!busy&&!catalog.isEmpty?()=>pick():null),
+      DesktopCommand('newTab','File','Open photo in new tab',
+        shortcut:const SingleActivator(LogicalKeyboardKey.keyT,control:true),
+        run:edit&&settled&&!dragging&&!snap.isAnimating?()=>pick():null),
+      DesktopCommand('closeTab','File','Close tab',
+        shortcut:const SingleActivator(LogicalKeyboardKey.keyW,control:true),
+        run:edit&&settled&&!dragging&&!snap.isAnimating&&desktopTabs.containsKey(project)?
+          ()=>desktopCloseTab(project):null),
       DesktopCommand('folder','File','Import image folder',run:available&&!busy&&!catalog.isEmpty?desktopChooseImageFolder:null),
       DesktopCommand('collage','File','Create collage',run:homeReady?()=>createCollage():null),
       DesktopCommand('paste','Edit','Paste photo',shortcut:const SingleActivator(LogicalKeyboardKey.keyV,control:true),
@@ -42,6 +68,14 @@ extension _DesktopCommands on _StudioState{
         }):null),
       DesktopCommand('copy','Edit','Copy rendered image',shortcut:const SingleActivator(LogicalKeyboardKey.keyC,control:true),
         run:settled&&hasPhoto?desktopCopyRenderedImage:null),
+      DesktopCommand('copyAdjustments','Edit','Copy adjustments',
+        shortcut:const SingleActivator(LogicalKeyboardKey.keyC,control:true,shift:true),
+        run:edit&&!dragging&&!snap.isAnimating?desktopCopyAdjustments:null),
+      DesktopCommand('pasteAdjustments','Edit','Paste adjustments',
+        shortcut:const SingleActivator(LogicalKeyboardKey.keyV,control:true,shift:true),
+        run:edit&&!dragging&&!snap.isAnimating&&desktopAdjustmentClipboard!=null?desktopPasteAdjustments:null),
+      DesktopCommand('historyPanel','View','Adjustment history',
+        run:edit?desktopToggleHistory:null),
       DesktopCommand('library','File','Library',shortcut:const SingleActivator(LogicalKeyboardKey.keyL,control:true),
         run:available&&!busy?()=>libraryManager():null),
       DesktopCommand('save','File','Export PNG',shortcut:const SingleActivator(LogicalKeyboardKey.keyS,control:true),
@@ -68,7 +102,7 @@ extension _DesktopCommands on _StudioState{
         run:available&&(editing||desktopFullscreen)&&!desktopFullscreenChanging?desktopToggleFullscreen:null),
       DesktopCommand('originalCompare','View','Compare original and rendered',
         run:edit&&settled&&hasPhoto&&original!=null&&!comparingReference?desktopCompareOriginal:null),
-      DesktopCommand('detachPreview','View','Detach preview snapshot',
+      DesktopCommand('detachPreview','View','Detach live preview',
         run:settled&&hasPhoto&&!comparingReference?desktopDetachPreview:null),
       DesktopCommand('detachOtherDisplay','View','Detach preview to another display',
         run:settled&&hasPhoto&&!comparingReference?()=>desktopDetachPreview(anotherDisplay:true):null),
@@ -209,6 +243,12 @@ extension _DesktopCommands on _StudioState{
     return focus?.widget is EditableText||focus?.findAncestorWidgetOfExactType<EditableText>()!=null;
   }
 
+  void desktopExecuteCommand(DesktopCommand command){
+    if(!desktopCommandsAvailable||!command.enabled)return;
+    desktopRecentCommands.record(command.id);
+    command.run!();
+  }
+
   Widget desktopCommandScope(Widget child){
     if(!_desktop)return child;
     return Focus(autofocus:true,skipTraversal:true,onKeyEvent:(_,event){
@@ -221,7 +261,7 @@ extension _DesktopCommands on _StudioState{
       }
       for(final command in desktopCommands()){
         if(command.enabled&&command.shortcut?.accepts(event,HardwareKeyboard.instance)==true){
-          command.run!();return KeyEventResult.handled;
+          desktopExecuteCommand(command);return KeyEventResult.handled;
         }
       }
       return KeyEventResult.ignored;
@@ -233,13 +273,19 @@ extension _DesktopCommands on _StudioState{
     return LayoutBuilder(builder:(ctx,box){
       if(box.maxWidth<1080||MediaQuery.textScalerOf(ctx).scale(16)>20.8)return child;
       final commands=desktopCommands();
+      final recent=desktopRecentCommands.available(commands);
       return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         MenuBar(key:const ValueKey('windows-command-menu'),style:const MenuStyle(
           elevation:WidgetStatePropertyAll(0)),children:[
+          if(recent.isNotEmpty)SubmenuButton(
+            menuChildren:[for(final command in recent)MenuItemButton(
+              onPressed:()=>desktopExecuteCommand(command),
+              child:Text(tr(command.label)))],
+            child:Text(tr('Recent'))),
           for(final menu in ['File','Edit','View','Image','Tools','Help'])
             SubmenuButton(menuChildren:[
               for(final command in commands.where((c)=>c.menu==menu))
-                MenuItemButton(shortcut:command.shortcut,onPressed:command.run,child:Text(tr(command.label))),
+                MenuItemButton(shortcut:command.shortcut,onPressed:command.enabled?()=>desktopExecuteCommand(command):null,child:Text(tr(command.label))),
             ],child:Text(tr(menu))),
         ]),
         Expanded(child:child),
@@ -256,7 +302,7 @@ extension _DesktopCommands on _StudioState{
         enabled:command.enabled,child:Text(tr(command.label)))]);
     if(selection==null||!mounted||!desktopCommandsAvailable)return;
     for(final command in desktopCommands()){
-      if(command.id==selection){command.run?.call();return;}
+      if(command.id==selection){desktopExecuteCommand(command);return;}
     }
   }
 
@@ -273,6 +319,13 @@ extension _DesktopCommands on _StudioState{
           TextField(autofocus:true,decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),
             hintText:tr('Search commands')),onChanged:(value)=>update(()=>search=value)),
           Expanded(child:ListView(children:[
+            if(search.trim().isEmpty)...[
+              for(final command in desktopRecentCommands.available(commands))ListTile(
+                key:ValueKey('windows-recent-command-${command.id}'),
+                leading:const _StudioIcon(Icons.history,size:18),
+                title:Text(tr(command.label)),subtitle:Text(tr('Recent')),
+                onTap:()=>Navigator.pop(ctx,command.id)),
+            ],
             for(final command in commands.where((c)=>c.matches(search)))ListTile(
               title:Text(tr(command.label)),subtitle:Text(tr(command.menu)),
               enabled:command.enabled,onTap:command.enabled?()=>Navigator.pop(ctx,command.id):null),
@@ -282,7 +335,7 @@ extension _DesktopCommands on _StudioState{
     await route?.completed;
     if(!desktopCommandsAvailable||selected==null)return;
     for(final command in desktopCommands()){
-      if(command.id==selected){command.run?.call();return;}
+      if(command.id==selected){desktopExecuteCommand(command);return;}
     }
   }
 }

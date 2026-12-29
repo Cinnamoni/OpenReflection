@@ -110,7 +110,175 @@ class DesktopWorkspaceShell extends StatelessWidget {
   });
 }
 
+/// A copied adjustment recipe deliberately excludes framing, simulation and
+/// source-local selective masks. The receiving image retains these values.
+Map<String,num> desktopAdjustmentRecipe(Map<String,num> edit)=>Map.unmodifiable({
+  for(final e in edit.entries)
+    if(!_framing.contains(e.key)&&!e.key.startsWith('@'))e.key:e.value,
+});
+
 extension _DesktopStudioWorkspace on _StudioState{
+  void desktopCopyAdjustments(){
+    if(!desktopCommandsAvailable||!editing||dragging||snap.isAnimating)return;
+    setState(()=>desktopAdjustmentClipboard=desktopAdjustmentRecipe(values));
+    notice(context,tr('Adjustments copied'));
+  }
+
+  void desktopPasteAdjustments(){
+    if(!desktopCommandsAvailable||!editing||dragging||snap.isAnimating||
+       desktopAdjustmentClipboard==null)return;
+    final recipe=migrateLook(desktopAdjustmentClipboard!,catalog,current:values);
+    // The captured recipe is complete for global adjustments, but must
+    // never overwrite target framing or image-local selective corrections.
+    change({for(final e in recipe.entries)
+      if(!_framing.contains(e.key)&&!e.key.startsWith('@'))e.key:e.value});
+  }
+
+  Widget desktopHistoryPanel(bool locked){
+    final all=[...history,values,...future.reversed];
+    final current=history.length;
+    final usable=!locked&&!dragging&&!snap.isAnimating;
+    return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+      Row(children:[
+        Expanded(child:Text(tr('History'),style:Theme.of(context).textTheme.titleMedium)),
+        IconButton(tooltip:tr('Close'),onPressed:()=>setState(()=>desktopHistoryVisible=false),
+          icon:const _StudioIcon(Icons.close)),
+      ]),
+      Row(children:[
+        IconButton(tooltip:tr('Undo'),onPressed:usable&&current>0?()=>step(false):null,
+          icon:const _StudioIcon(Icons.undo)),
+        IconButton(tooltip:tr('Redo'),onPressed:usable&&current<all.length-1?()=>step(true):null,
+          icon:const _StudioIcon(Icons.redo)),
+        const Spacer(),
+        TextButton(onPressed:usable&&ready?timeline:null,child:Text(tr('History tools'))),
+      ]),
+      const Divider(),
+      for(var index=0;index<all.length;index++)
+        ListTile(key:ValueKey('windows-history-stage-$index'),dense:true,
+          selected:index==current,selectedTileColor:_lilacWash,
+          leading:_StudioIcon(index==current?Icons.check_circle_outline:
+            index>current?Icons.redo:Icons.history_outlined),
+          title:Text(index==0?tr('Start'):describeStage(all[index-1],all[index])),
+          subtitle:index==current?Text(tr('Current')):null,
+          trailing:checkpoints.any((saved)=>mapEquals(saved,all[index]))?
+            const _StudioIcon(Icons.bookmark_outline):null,
+          enabled:usable,onTap:usable&&index!=current?()=>restoreHistoryStage(index):null),
+    ]);
+  }
+
+  // One native working image at a time: each open tab is a saved project,
+  // so switching uses the same flush, load, migration and renderer path as
+  // the Library. Inactive tabs retain no extra full-resolution pixel buffers.
+  String desktopTabTitle(String id){
+    for(final row in projects){
+      if(row[0]==id)return _projectTitle(row as List,tags);
+    }
+    return '${tr("Photo")} ${desktopTabs[id]}';
+  }
+
+  Future<void> desktopSwitchTab(String id)async{
+    if(!desktopCommandsAvailable||!editing||!ready||dragging||
+        snap.isAnimating||id==project||!desktopTabs.containsKey(id))return;
+    await resumeProject(id);
+  }
+
+  Future<void> desktopCloseTab(String id)async{
+    if(!desktopCommandsAvailable||!editing||!ready||dragging||snap.isAnimating||
+       !desktopTabs.containsKey(id))return;
+    if(id!=project){setState(()=>desktopTabs.remove(id));return;}
+    final ids=desktopTabs.keys.toList(),index=ids.indexOf(id);
+    if(ids.length==1)await home();
+    else await desktopSwitchTab(ids[index==0?1:index-1]);
+    // A cancelled or failed save/reopen must keep its original tab.
+    if(mounted&&project!=id&&(project.isNotEmpty||ids.length==1))setState(()=>desktopTabs.remove(id));
+  }
+
+  Widget desktopTabStrip(){
+    final usable=desktopCommandsAvailable&&editing&&ready&&!dragging&&!snap.isAnimating;
+    return SizedBox(height:40,child:Row(children:[
+      Expanded(child:ListView(scrollDirection:Axis.horizontal,primary:false,children:[
+        for(final id in desktopTabs.keys)Semantics(selected:id==project,child:Material(
+          color:id==project?_lilacWash:surface,child:Row(mainAxisSize:MainAxisSize.min,children:[
+            TextButton(key:ValueKey('windows-edit-tab-$id'),
+              onPressed:usable&&id!=project?()=>desktopSwitchTab(id):null,
+              child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:160),
+                child:Text(desktopTabTitle(id),maxLines:1,overflow:TextOverflow.ellipsis))),
+            IconButton(key:ValueKey('windows-close-tab-$id'),tooltip:tr('Close tab'),
+              icon:const _StudioIcon(Icons.close,size:18),onPressed:usable?()=>desktopCloseTab(id):null),
+          ]))),
+      ])),
+      IconButton(key:const ValueKey('windows-new-tab'),tooltip:tr('Open photo in new tab'),
+        icon:const _StudioIcon(Icons.add),onPressed:usable?()=>pick():null),
+    ]));
+  }
+
+  // Framing always has a fixed 3:4 output. Resize the source around the
+  // opposite frame corner, using the existing zoom and pan recipe fields.
+  List<Widget> desktopCropHandles(Size size){
+    return [
+      for(final corner in const [Offset(-1,-1),Offset(1,-1),Offset(-1,1),Offset(1,1)])
+        Positioned(
+          left:corner.dx<0?0:null,right:corner.dx>0?0:null,
+          top:corner.dy<0?0:null,bottom:corner.dy>0?0:null,
+          child:MouseRegion(
+            cursor:corner.dx==corner.dy?SystemMouseCursors.resizeUpLeftDownRight:
+              SystemMouseCursors.resizeUpRightDownLeft,
+            child:GestureDetector(
+              key:ValueKey('windows-crop-handle-${corner.dx.toInt()}-${corner.dy.toInt()}'),
+              supportedDevices:const {PointerDeviceKind.mouse},
+              behavior:HitTestBehavior.opaque,
+              onPanStart:(_){
+                if(!desktopCommandsAvailable||!framing||dragging||!hasTexture)return;
+                beginDrag(true);
+                scaleGestureFraming=true;scaleGestureGeneration=generation;
+                desktopCropDrag=(generation:generation,corner:corner,
+                  origin:Offset(values['x']!.toDouble(),values['y']!.toDouble()),
+                  zoom:values['zoom']!.toDouble(),factor:1200/size.width,delta:Offset.zero);
+              },
+              onPanUpdate:(event){
+                final drag=desktopCropDrag;
+                if(drag==null||drag.generation!=generation||drag.corner!=corner||!framing||
+                   !desktopCommandsAvailable)return;
+                final delta=drag.delta+event.delta*drag.factor;
+                desktopCropDrag=(generation:drag.generation,corner:corner,
+                  origin:drag.origin,zoom:drag.zoom,factor:drag.factor,delta:delta);
+                final frame=Offset(1200*corner.dx,1600*corner.dy);
+                final ratio=1+(delta.dx*frame.dx+delta.dy*frame.dy)/frame.distanceSquared;
+                final zoom=(drag.zoom*ratio).clamp(.3,6.0).toDouble();
+                final fixed=-frame/2;
+                final offset=fixed+(drag.origin-fixed)*(zoom/drag.zoom);
+                updatePreview(()=>values.addAll({'zoom':zoom,'x':offset.dx.clamp(-1200,1200),
+                  'y':offset.dy.clamp(-1600,1600)}));
+              },
+              onPanEnd:(_)=>desktopEndCropHandle(corner),
+              onPanCancel:()=>desktopEndCropHandle(corner),
+              child:Semantics(label:tr('Resize crop'),child:Container(width:28,height:28,
+                alignment:Alignment.center,
+                child:Container(width:12,height:12,decoration:BoxDecoration(
+                  color:Colors.white,border:Border.all(color:Colors.black87,width:1.5),
+                  borderRadius:BorderRadius.circular(2),boxShadow:const [BoxShadow(color:Colors.black45,blurRadius:3)]))))),
+          )),
+    ];
+  }
+
+  void desktopEndCropHandle(Offset corner){
+    final drag=desktopCropDrag;
+    if(drag==null||drag.corner!=corner)return;
+    desktopCropDrag=null;scaleGestureFraming=null;scaleGestureGeneration=null;
+    if(drag.generation==generation&&dragging)unawaited(releaseFrame());
+  }
+
+  void desktopToggleHistory(){
+    if(!desktopCommandsAvailable||!editing)return;
+    // The compact editor already exposes the complete History workflow.
+    if(desktopFocusMode||!DesktopWorkspaceLayout.fits(MediaQuery.sizeOf(context),
+        MediaQuery.textScalerOf(context).scale(16))){timeline();return;}
+    setState(()=>desktopHistoryVisible=!desktopHistoryVisible);
+    if(desktopHistoryVisible&&!desktopLayout.inspectorVisible){
+      changeDesktopLayout(desktopLayout.copyWith(inspectorVisible:true));saveDesktopLayout();
+    }
+  }
+
   Future<void> desktopToggleFullscreen()=>desktopSetFullscreen(!desktopFullscreen);
 
   Future<void> desktopSetFullscreen(bool desired)async{
@@ -164,9 +332,33 @@ extension _DesktopStudioWorkspace on _StudioState{
     unawaited(bridge.invokeMethod<bool>('saveDesktopLayout',jsonEncode(desktopLayout.toJson())).then<void>((_){}).catchError((Object _){}));
   }
 
-  /// Open or replace the independent, read-only window using the exact
-  /// current approved proof. Returning to the editor leaves the snapshot
-  /// open, and the title makes its frozen status explicit.
+  void desktopStopLivePreview(){
+    final token=desktopLivePreviewToken;
+    desktopLivePreviewToken=null;desktopLivePreviewProject=null;
+    if(token!=null)unawaited(WindowsPreviewWindow.closeLive(token).catchError((Object _){}));
+  }
+
+  /// Called only after a final render or display-only refresh was accepted.
+  /// Never transmit drafts; generation and session checks prevent a delayed
+  /// encoder result from overwriting a newer proof or another image.
+  Future<void> desktopRefreshLivePreview()async{
+    final token=desktopLivePreviewToken,id=project,ticket=generation;
+    // Auto can hold a presentation lock after its winner is approved.
+    // The native viewer still receives that final proof, not Auto drafts.
+    if(token==null||desktopLivePreviewProject!=id||!proofReady)return;
+    bool current()=>mounted&&proofReady&&project==id&&generation==ticket&&desktopLivePreviewToken==token;
+    try{
+      final bytes=proof??await bridge.invokeMethod<Uint8List>('snapshot');
+      if(!current()||bytes==null||!_comparisonPngIntact(bytes))return;
+      final updated=await WindowsPreviewWindow.update(token,bytes);
+      if(!updated&&current()){
+        desktopLivePreviewToken=null;desktopLivePreviewProject=null;
+      }
+    }catch(_){/* Retain the last approved proof on a transient failure. */}
+  }
+
+  /// Open a live, read-only view of the current project. Compare-route
+  /// detachment is still explicitly a frozen original/rendered snapshot.
   Future<void> desktopDetachPreview({bool anotherDisplay=false})async{
     if(!_desktop||!desktopCommandsAvailable||!ready||comparingReference)return;
     final ticket=generation,id=project;
@@ -177,8 +369,14 @@ extension _DesktopStudioWorkspace on _StudioState{
       final bytes=await _comparisonSnapshot();
       if(!same()||!foreground)return;
       if(bytes==null){notice(context,tr('Preview unavailable'));return;}
-      final result=await WindowsPreviewWindow.open(rendered:bytes,anotherDisplay:anotherDisplay);
-      if(same()&&anotherDisplay&&!result.onOtherDisplay){
+      final session='$id/${DateTime.now().microsecondsSinceEpoch}';
+      final result=await WindowsPreviewWindow.open(rendered:bytes,anotherDisplay:anotherDisplay,liveToken:session);
+      if(!same()){
+        await WindowsPreviewWindow.closeLive(session);
+        return;
+      }
+      desktopLivePreviewToken=session;desktopLivePreviewProject=id;
+      if(anotherDisplay&&!result.onOtherDisplay){
         notice(context,result.displayCount<2?'No other display is connected':'Could not move the preview to another display');
       }
     }catch(_){if(same())notice(context,'Detached preview unavailable');}
@@ -217,13 +415,16 @@ extension _DesktopStudioWorkspace on _StudioState{
     }finally{if(mounted)setState(()=>comparingReference=false);}
   }
 
-  Widget adaptiveEditorCanvas()=>!_desktop?editorCanvas():LayoutBuilder(builder:(ctx,box){
-    if(!(desktopFullscreen&&desktopFocusMode)&&
-      !DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){
-      return editorCanvas();
-    }
-    return desktopEditorCanvas();
-  });
+  Widget adaptiveEditorCanvas()=>!_desktop?editorCanvas():Column(children:[
+    if(!desktopFocusMode&&desktopTabs.isNotEmpty)desktopTabStrip(),
+    Expanded(child:LayoutBuilder(builder:(ctx,box){
+      if(!(desktopFullscreen&&desktopFocusMode)&&
+        !DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){
+        return editorCanvas();
+      }
+      return desktopEditorCanvas();
+    })),
+  ]);
 
   Widget desktopEditorCanvas()=>AutoProgressMotion(active:analysing,run:autoRun,
     fraction:autoWidth==0||progress==0?null:math.min(.99,progress),conserve:motionConserve,
@@ -271,7 +472,14 @@ extension _DesktopStudioWorkspace on _StudioState{
       ]);
       Widget inspector=ExcludeFocus(excluding:locked,child:AbsorbPointer(absorbing:locked,
         child:ListView(primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
-          summary(),const SizedBox(height:8),
+          summary(),
+          Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
+            key:const ValueKey('windows-history-toggle'),
+            label:Text(tr(desktopHistoryVisible?'Show adjustments':'Adjustment history')),
+            icon:_StudioIcon(desktopHistoryVisible?Icons.tune:Icons.history),
+            onPressed:locked?null:desktopToggleHistory)),
+          if(desktopHistoryVisible)desktopHistoryPanel(locked)else...[
+          const SizedBox(height:8),
           drawerHeader(allowFold:false),const Divider(),
           ExpansionTile(key:PageStorageKey('windows-adjustments-$section'),
             initiallyExpanded:true,maintainState:true,tilePadding:EdgeInsets.zero,
@@ -280,6 +488,7 @@ extension _DesktopStudioWorkspace on _StudioState{
               Padding(padding:const EdgeInsets.all(6),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
               expandedTools(),
             ]),
+          ],
         ])));
       final filmstrip=projects.isEmpty?const SizedBox.shrink():SizedBox(height:92,
         child:ListView.builder(

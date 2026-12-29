@@ -70,6 +70,7 @@ extension _Workbench on _StudioState {
         projects=List<dynamic>.of(rows);
         final ids=rows.map((row)=>row[0]).toSet();
         tags.removeWhere((id,_)=>!ids.contains(id));
+        if(_desktop)desktopTabs.removeWhere((id,_)=>id!=project&&!ids.contains(id));
       });
     }catch(_){
       // A failed index read is not an empty library. Retain any prior rows
@@ -199,7 +200,12 @@ extension _Workbench on _StudioState {
               TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
               FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Retry'))),
             ]));
-          if(retry!=true)return;
+          if(retry!=true){
+            // The native source may already have changed before metadata
+            // failed. A tab switch cannot expose the previous edit on it.
+            if(_desktop&&!fromHome&&project.isNotEmpty)await restoreAfterFailedReplacement();
+            return;
+          }
           continue;
         }
         if(!mounted)return;
@@ -343,6 +349,7 @@ extension _Workbench on _StudioState {
       // Review, Lab and export routes can add saved images while editing.
       savedShelfVersion++;
       busy=false;failed=false;dragging=false;gpu=false;});
+    if(_desktop)desktopStopLivePreview();
     // The saved project is authoritative; no reason to retain its decoded
     // image, native proof buffers or editor textures while browsing Home.
     if(sourceEpoch!=null)try{
@@ -744,6 +751,18 @@ extension _EditingTools on _StudioState {
           TextButton(onPressed:()=>Navigator.pop(ctx,{...selected,'paper':0}),child:Text(tr('Turn off'))),
         ]))));
     if(mounted&&editing&&project==id&&choice!=null)change(choice);
+  }
+
+  /// Restore an index in the chronological undo/redo sequence without
+  /// replaying intermediate renders or inventing another history stack.
+  void restoreHistoryStage(int index){
+    final all=[...history,{...values},...future.reversed];
+    if(index<0||index>=all.length||index==history.length||autoLocked)return;
+    final direction=index<history.length?-1:1;
+    history..clear()..addAll(all.take(index));
+    future..clear()..addAll(all.skip(index+1).toList().reversed);
+    values={...all[index]};
+    render(direction:direction);
   }
 
   String describeStage(_Edit a,_Edit b){

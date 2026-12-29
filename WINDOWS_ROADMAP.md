@@ -13,6 +13,50 @@ criteria are present; retain partial entries rather than treating an adjacent
 feature or a passing headless build as complete. Physical Windows testing is
 required for dialog focus, monitor geometry/DPI, native chrome and input.
 
+## Required work declarations
+
+Every contributor, including automated workers sharing a GitHub account, must
+claim the exact roadmap item numbers they intend to work on **before starting
+implementation**. The implementation status table below records verified
+outcomes; it is not the live assignment ledger.
+
+1. **Check availability.** Read the latest main roadmap, [open claim issues](https://github.com/Cinnamoni/OpenReflection/issues?q=is%3Aissue+is%3Aopen+%22Windows+roadmap+claim%22)
+   and [open pull requests](https://github.com/Cinnamoni/OpenReflection/pulls).
+   Do not begin an item already claimed, being implemented in an open PR,
+   or fully implemented. Claim only the smallest coherent set of items.
+2. **Declare ownership.** Open one GitHub issue titled
+   `[Windows roadmap claim] WR-025 — Short description`
+   (list every exact `WR-NNN` ID in the title or body). Include the
+   contributor/worker name and a unique task label (even if the GitHub
+   account is shared), scope, intended branch, starting main commit, and
+   acceptance checks. Set the claim to active and include an expiry in UTC
+   (24 hours initially). Recheck open claims immediately after posting;
+   if two workers claim the same item concurrently, the lower-numbered valid
+   claim wins. Resolve overlap before changing files. An in-flight PR is also a
+   reservation for the exact items it declares.
+3. **Keep the claim current.** Comment with progress, any additional item
+   requested (check availability first), blockers and a renewed expiry
+   before it expires. Link the implementation PR in the claim. If a worker
+   stops or hands off, explicitly release the claim and close the issue.
+   An expired claim without active progress or an open PR may be reclaimed
+   after checking its history; do not take over an in-flight PR.
+4. **Declare the scope in each roadmap PR.** Include
+   `Roadmap items: WR-NNN, ...` and `Claim: #<issue number>` in the PR
+   description. Update only the relevant status/evidence rows;
+   distinguish implemented, partial, and physical verification pending.
+   Recheck main and other open PRs before merging. Do not merge unless
+   the exact head and required checks are green, conflicts are resolved,
+   and the combined main build is safe. Close the claim only after verified
+   merge, or explicitly release it if unfinished. Leave genuinely partial
+   work clearly marked for the next claimant.
+
+Claim issues and PRs are the live, shared coordination record; no separate
+roadmap commit or CI run is needed merely to claim or renew work. Existing
+open PRs at adoption count as active claims for their explicitly declared
+item numbers; their authors should add missing IDs before expanding scope.
+Use the existing phase ordering and Android-first constraints; claims do
+not authorize unrelated changes or bypass normal review and CI.
+
 | # | Phase | Improvement | Status | Source evidence / remaining work |
 |---:|---:|---|---|---|
 | 1 | 1 | Dedicated responsive desktop layout | Phase 1 merged (CI green) | Wide responsive editor shell and compact fallback; desktop home widens. |
@@ -30,7 +74,7 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 13 | 2 | Follow Windows system theme automatically | Phase 2 merged (CI green) | Fluent System uses platform brightness and observes platform brightness changes. |
 | 14 | 2 | Optional Mica or Acrylic window effects | Planned | Native Mica/Acrylic requires transparent Flutter composition and OS compatibility testing; no false backdrop option. |
 | 15 | 2 | Segoe UI Variable typography | Phase 2 merged — partial | Opt-in Segoe UI Variable text theme; actual font availability and rendering require Windows verification. |
-| 16 | 2 | Fluent-style desktop icons | Phase 2 follow-up — implemented, verification pending | Actual MIT-licensed Fluent UI System Icons in opt-in Windows Fluent styles; 205 app-authored Material glyph references mapped, preserving state, sizing, colour, RTL and semantic labels. Specialized NFC mark and framework-owned icons retain their original glyphs. Physical visual/font verification pending. |
+| 16 | 2 | Fluent-style desktop icons | Phase 2 follow-up — implemented, verification pending | Actual MIT-licensed Fluent UI System Icons in opt-in Windows Fluent styles; 207 app-authored Material glyph references mapped, preserving state, sizing, colour, RTL and semantic labels. Specialized NFC mark and framework-owned icons retain their original glyphs. Physical visual/font verification pending. |
 | 17 | 2 | Native title bar and window controls | Existing source | Pinned Flutter runner has standard Win32 title bar and window controls. |
 | 18 | 2 | Windows system accent colour support | Phase 2 follow-up — implemented, verification pending | DWM system colour with contrast correction, refreshed on startup, resume, brightness changes and native live colour notifications; opt-out and stale reply protection. Physical Windows verification pending. |
 | 19 | 2 | Distinct professional accent for Pro Editor | Existing source | lib/main.dart (_proEditorActive), lib/design.dart (Pro palette). |
@@ -52,7 +96,7 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 35 | 4 | Side-by-side original and rendered preview | Phase 4 — implemented, verification pending | Dedicated Windows side-by-side original crop and approved rendered proof, using the renderer’s exact 1200 × 1600 pre-colour geometry and mat. Physical Windows validation pending. |
 | 36 | 4 | Synchronised zoom and pan | Phase 4 — implemented, verification pending | Both independent panes share normalized image centre and physical-pixel magnification; wheel zoom and drag updates synchronize both. Physical Windows input validation pending. |
 | 37 | 4 | Horizontal and vertical comparison modes | Phase 4 — implemented, verification pending | Side-by-side, stacked, left/right wipe and top/bottom wipe modes preserve the same read-only inspection state. Physical Windows validation pending. |
-| 38 | 4 | Detachable preview window | Phase 4 — partial, verification pending | Modeless native rendered or original/rendered snapshot window, independent from the editor route, with fit/100%, wheel zoom and synchronized pan. Live refresh on subsequent edits and physical Windows validation pending. |
+| 38 | 4 | Detachable preview window | Phase 4 — implemented, verification pending | Modeless live rendered proof updates only on approved final/display refresh, preserving native zoom, pan and monitor placement; explicitly frozen original/rendered comparison remains available. Physical Windows validation pending. |
 | 39 | 4 | Second-monitor support | Phase 4 — implemented, verification pending | Open a detached snapshot on a non-owner display; native menu cycles connected displays, respects monitor work areas, handles DPI changes and falls back when no second display exists. Physical multi-monitor testing pending. |
 | 40 | 4 | RGB and luminance histogram | Phase 4 — implemented, verification pending | Optional Windows comparison inspector measures all RGB bins and linear sRGB relative luminance from the actual full-sized displayed PNGs; background isolate scan. Physical Windows validation pending. |
 | 41 | 4 | Six-pigment coverage histogram | Phase 4 — implemented, verification pending | Six-pigment coverage from the approved packed wire nibbles in shared Photo.codes order; independent of paper/lighting simulation. Physical Windows validation pending. |
@@ -61,11 +105,11 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 44 | 4 | Navigator thumbnail for zoomed images | Phase 4 — implemented, verification pending | Optional zoomed navigator thumbnail shows the visible crop and synchronously re-centres both comparison views. Physical Windows validation pending. |
 | 45 | 4 | Pixel-perfect 100% preview | Phase 4 — implemented, verification pending | 100% comparison magnification uses panel raster dimensions and device pixel ratio; nearest-neighbour display. Physical DPI validation pending. |
 | 46 | 4 | Zoom presets from 10% to 400% | Phase 4 — implemented, verification pending | Dedicated inspection menu provides Fit and 10%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400% presets plus wheel zoom; physical Windows validation pending. |
-| 47 | 4 | Crop handles optimised for mouse input | Planned | No complete implementation identified in the baseline. |
+| 47 | 4 | Crop handles optimised for mouse input | Phase 4 — implemented, verification pending | Four mouse-only diagonal resize grips on the fixed-aspect Frame; zoom around the opposite corner with the existing shared crop, Fill constraint and undo semantics. Physical Windows validation pending. |
 | 48 | 4 | Rule-of-thirds and composition overlays | Existing source | lib/main.dart: composition grid and framing controls. |
-| 49 | 4 | Adjustment history panel | Planned | No complete implementation identified in the baseline. |
-| 50 | 4 | Multiple editing tabs | Planned | No complete implementation identified in the baseline. |
-| 51 | 4 | Copy and paste adjustments between images | Planned | No complete implementation identified in the baseline. |
+| 49 | 4 | Adjustment history panel | Phase 4 — implemented, verification pending | Docked inspector timeline with current, past and redo stages, bookmark indicators, direct stage restore and access to existing compare/bookmark/branch tools. |
+| 50 | 4 | Multiple editing tabs | Phase 4 — implemented, verification pending | Session tabs retain independent persisted projects and undo/redo states; guarded save/reopen switches the single native working source, with close/new tab actions and keyboard shortcuts. |
+| 51 | 4 | Copy and paste adjustments between images | Phase 4 — implemented, verification pending | In-app clipboard copies global profile, colour and adjustment recipe; paste is one undoable change and leaves destination framing, simulation and local masks intact. |
 | 52 | 4 | Reset individual adjustment categories | Existing source | lib/drawer.dart / lib/navigation.dart: reset section. |
 | 53 | 7 | Dedicated pigment distribution inspector | Planned | No complete implementation identified in the baseline. |
 | 54 | 7 | Individual pigment visibility toggles | Planned | No complete implementation identified in the baseline. |
@@ -127,7 +171,7 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 110 | 3 | Searchable profiles and colour tables | Existing source | lib/options.dart / lib/editor_options.dart: searchable shared catalogue. |
 | 111 | 3 | Customisable toolbar | Planned | No complete implementation identified in the baseline. |
 | 112 | 3 | Quick-access favourite tools | Planned | No complete implementation identified in the baseline. |
-| 113 | 3 | Recently used commands | Planned | No complete implementation identified in the baseline. |
+| 113 | 3 | Recently used commands | Phase 3 follow-up — partial | Bounded, deduplicated in-memory recent command IDs surfaced in desktop menu and search palette; disabled commands excluded. Persistence and physical Windows validation pending. |
 | 114 | 3 | Context-sensitive menus | Phase 3 merged — partial | Proof and Library context menus added to existing shared action menus. |
 | 115 | 6 | Dedicated batch processing workspace | Planned | No complete implementation identified in the baseline. |
 | 116 | 6 | Persistent processing queue | Planned | No complete implementation identified in the baseline. |
@@ -203,8 +247,9 @@ adding later-phase work. In particular:
 - Phase 3: #24–26, #31, #33–34, #97–98, #102–103, #106, #111–114: finish
   desktop input/accessibility, shortcuts, native shell and file integration.
   #99–101 need physical shell verification.
-- Phase 4: #38 remains a frozen snapshot rather than a live preview;
-  #47 and #49–51 remain planned. Complete these before later phase expansion.
+- Phase 4: #38, #47 and #49–51 have source implementations in the
+  editor workflow follow-up; complete automated and physical Windows
+  verification before treating the phase as finished.
 
 ## Phase 1 verification
 
@@ -252,5 +297,13 @@ adding later-phase work. In particular:
 - Second inspection slice: the Windows host encodes a copy of the approved geometry cache, before colour processing, with the current mat preserved. Independent side-by-side and stacked previews, split wipes, shared pan, wheel zoom and physical-pixel zoom presets replace the initial uncropped comparison. Invalid proof dimensions are rejected instead of stretched.
 - Third inspection slice: optional proof analysis includes 256-bin RGB and linear-luminance histograms, exact wire-pigment coverage, endpoint clipping indicators and overlays, paired RGB/Lab D65 samples, and a synchronized navigator. Counts include the full frame, including borders; clipping endpoints can be intentional in a dithered proof.
 - Fourth inspection slice: native modeless detached snapshot windows with read-only single/pair presentation, synchronized native pixel zoom/pan, connected-display placement and cycling, work-area/DPI handling, and an explicit frozen snapshot title. Live updates and physical Windows monitor/input verification are still pending.
+- Fifth editor workflow slice: session-scoped live approved proof refresh without
+  focus/zoom changes, four mouse crop grips, the docked undo/redo timeline,
+  save-and-reopen editor tabs, and an undoable global adjustment clipboard.
+  Frozen pair snapshots remain explicit; live windows stop following a project
+  when it is replaced or closed. Inactive tabs do not keep native source buffers.
+  Local verification: 12 focused Flutter tests, dependency/licence audit,
+  and native viewport geometry tests passed. Full GitHub CI and physical
+  Windows verification are separate requirements.
 - Neither the shared renderer nor Android project, recipe, LUT or profile state is changed. Confirm source and proof decode, dialog focus, and physical Windows presentation/DPI before declaring this milestone complete.
 
