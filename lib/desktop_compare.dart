@@ -39,7 +39,8 @@ enum _DesktopCompareMode {sideBySide,stacked,splitLeftRight,splitTopBottom}
 class _DesktopOriginalCompare extends StatefulWidget {
   final Uint8List original,rendered;
   final List<int>? pigments;
-  const _DesktopOriginalCompare(this.original,this.rendered,this.pigments);
+  final Uint8List? indices;
+  const _DesktopOriginalCompare(this.original,this.rendered,this.pigments,this.indices);
   @override State<_DesktopOriginalCompare> createState()=>_DesktopOriginalCompareState();
 }
 
@@ -70,6 +71,42 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
   DesktopProofRaster? originalRaster,renderedRaster;
   ui.Image? originalOverlay,renderedOverlay;
   (int,int)? samplePoint;
+  static const allPigments=63;
+  int visibility=allPigments;
+  int? appliedVisibility;
+  bool loadingPigmentMask=false,pigmentMaskFailed=false;
+  ui.Image? pigmentOverlay;
+
+  void setPigmentVisibility(int next){
+    if(widget.indices==null)return;
+    setState((){visibility=next;pigmentMaskFailed=false;});
+    if(next==allPigments){
+      final old=pigmentOverlay;
+      setState((){pigmentOverlay=null;appliedVisibility=null;});
+      old?.dispose();
+    }else unawaited(refreshPigmentVisibility());
+  }
+
+  // At most one async native-size mask build runs. Rapid changes replace
+  // the desired selection, and stale results are disposed without painting.
+  Future<void> refreshPigmentVisibility()async{
+    if(loadingPigmentMask||visibility==allPigments||widget.indices==null)return;
+    setState(()=>loadingPigmentMask=true);
+    try{
+      while(mounted&&visibility!=allPigments&&appliedVisibility!=visibility){
+        final requested=visibility;
+        ui.Image? result;
+        try{result=await desktopPigmentOverlay(widget.indices!,requested);}
+        catch(_){if(mounted&&visibility==requested){setState(()=>pigmentMaskFailed=true);break;}}
+        if(!mounted||visibility!=requested){result?.dispose();continue;}
+        if(result==null)break;
+        final old=pigmentOverlay;
+        setState((){pigmentOverlay=result;appliedVisibility=requested;});
+        old?.dispose();
+      }
+    }finally{if(mounted)setState(()=>loadingPigmentMask=false);}
+  }
+
 
   Future<void> loadAnalysis()async{
     if(loadingAnalysis||originalRaster!=null&&renderedRaster!=null)return;
@@ -113,7 +150,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
   }
 
   @override void dispose(){
-    originalOverlay?.dispose();renderedOverlay?.dispose();
+    originalOverlay?.dispose();renderedOverlay?.dispose();pigmentOverlay?.dispose();
     super.dispose();
   }
 
@@ -124,8 +161,8 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
       (p.dy*1600).floor().clamp(0,1599).toInt()));
   }
 
-  Widget mask(ui.Image? overlay,Rect rect)=>Positioned.fromRect(rect:rect,
-    child:IgnorePointer(child:RawImage(image:overlay,fit:BoxFit.fill,filterQuality:FilterQuality.none)));
+  Widget mask(ui.Image? overlay,Rect rect,{String? key})=>Positioned.fromRect(rect:rect,
+    child:IgnorePointer(child:RawImage(key:key==null?null:ValueKey(key),image:overlay,fit:BoxFit.fill,filterQuality:FilterQuality.none)));
 
   Widget marker(Rect rect){
     final point=samplePoint!;
@@ -199,9 +236,11 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
       if(!overlay)...[
         image(original?widget.original:widget.rendered,
           original?'compare-original-image':'compare-rendered-image',rect),
+        if(!original&&pigmentOverlay!=null)mask(pigmentOverlay,rect,key:'compare-pigment-mask'),
         if(showClipping)mask(original?originalOverlay:renderedOverlay,rect),
       ]else ...[
         image(widget.rendered,'compare-rendered-image',rect),
+        if(pigmentOverlay!=null)mask(pigmentOverlay,rect,key:'compare-pigment-mask'),
         if(showClipping)mask(renderedOverlay,rect),
         ClipRect(clipper:_DesktopCompareClip(divider,vertical),child:Stack(fit:StackFit.expand,children:[
           image(widget.original,'compare-original-image',rect),
@@ -265,6 +304,28 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
       Expanded(child:pane(original:false,overlay:false)),
     ]));
 
+  Widget pigmentControls()=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(tr('Pigment visibility'),style:Theme.of(context).textTheme.titleSmall),
+    if(widget.indices==null)Text(tr('Pigment visibility unavailable'))
+    else ...[
+      Text(tr('Hidden ink pixels appear gray; inspection only.')),
+      Wrap(spacing:6,runSpacing:4,children:[
+        for(int i=0;i<6;i++)FilterChip(
+          key:ValueKey('compare-pigment-$i'),
+          label:Text(tr(_DesktopPigmentCoverage.names[i])),
+          avatar:CircleAvatar(backgroundColor:_DesktopPigmentCoverage.colours[i]),
+          selected:(visibility&(1<<i))!=0,
+          onSelected:(visible)=>setPigmentVisibility(visible?visibility|(1<<i):visibility&~(1<<i))),
+      ]),
+      TextButton(key:const ValueKey('compare-pigment-reset'),
+        onPressed:visibility==allPigments?null:()=>setPigmentVisibility(allPigments),
+        child:Text(tr('Show all pigments'))),
+      if(loadingPigmentMask&&visibility!=allPigments)const LinearProgressIndicator(),
+      if(pigmentMaskFailed)TextButton(onPressed:refreshPigmentVisibility,
+        child:Text(tr('Retry'))),
+    ],
+  ]);
+
   Widget inspector(){
     final data=histogramRendered?renderedRaster:originalRaster;
     final sample=samplePoint;
@@ -275,6 +336,8 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
           const SizedBox(height:4),
           const Text('Displayed sRGB pixels, including borders.'),
           const SizedBox(height:10),
+          pigmentControls(),
+          const Divider(height:24),
           if(widget.pigments!=null)_DesktopPigmentCoverage(widget.pigments!)
           else const Text('Pigment coverage unavailable'),
           const Divider(height:24),
@@ -369,6 +432,8 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
           TextButton(key:const ValueKey('compare-100'),onPressed:()=>setZoom(1),child:const Text('100%')),
           FilterChip(key:const ValueKey('compare-analysis-toggle'),label:const Text('Analysis'),
             selected:showAnalysis,onSelected:(_)=>toggleAnalysis()),
+          if(!showAnalysis&&visibility!=allPigments)
+            TextButton(onPressed:()=>setPigmentVisibility(allPigments),child:Text(tr('Show all pigments'))),
           FilterChip(key:const ValueKey('compare-navigator-toggle'),label:const Text('Navigator'),
             selected:showNavigator,onSelected:(value)=>setState(()=>showNavigator=value)),
         ])),

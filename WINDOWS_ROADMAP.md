@@ -112,7 +112,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 51 | 4 | Copy and paste adjustments between images | Phase 4 — implemented, verification pending | In-app clipboard copies global profile, colour and adjustment recipe; paste is one undoable change and leaves destination framing, simulation and local masks intact. |
 | 52 | 4 | Reset individual adjustment categories | Existing source | lib/drawer.dart / lib/navigation.dart: reset section. |
 | 53 | 7 | Dedicated pigment distribution inspector | Planned | No complete implementation identified in the baseline. |
-| 54 | 7 | Individual pigment visibility toggles | Planned | No complete implementation identified in the baseline. |
+| 54 | 7 | Individual pigment visibility toggles | Phase 7 — implemented, verification pending | Windows original/rendered comparison Analysis panel independently shows/hides the six approved wire pigments using a neutral gray mask on the rendered pane only. All-visible default/reset, exact geometry, zoom and clipping overlays retained; no recipe mutation. Native index validation and widget regression tests; physical Windows verification pending. |
 | 55 | 7 | Dithering pattern magnifier | Existing source | lib/main.dart: loupe, 2×/4×/8× inspection. |
 | 56 | 7 | Gamut warning overlay | Existing source | lib/lab.dart: source gamut warning. |
 | 57 | 7 | Deep-shadow diagnostic overlay | Existing source | lib/inspection.dart: ShadowInspector. |

@@ -1849,6 +1849,10 @@
     "Play slideshow": "Phát trình chiếu",
     "Pause slideshow": "Tạm dừng trình chiếu",
     "Slide duration": "Thời gian hiển thị ảnh",
-    "Could not restore window mode": "Không thể khôi phục chế độ cửa sổ"
+    "Could not restore window mode": "Không thể khôi phục chế độ cửa sổ",
+    "Pigment visibility": "Hiển thị sắc tố",
+    "Pigment visibility unavailable": "Không thể hiển thị sắc tố",
+    "Hidden ink pixels appear gray; inspection only.": "Điểm ảnh mực bị ẩn có màu xám; chỉ để kiểm tra.",
+    "Show all pigments": "Hiển thị tất cả sắc tố"
   }
 }
