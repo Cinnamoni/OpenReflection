@@ -1860,6 +1860,18 @@
     "Whole proof": "Toàn bộ bản xem trước",
     "Row": "Hàng",
     "Column": "Cột",
-    "Pigment": "Sắc tố"
+    "Pigment": "Sắc tố",
+    "Place the window entirely on one monitor to calibrate.": "Đặt toàn bộ cửa sổ trên một màn hình để hiệu chỉnh.",
+    "Monitor or display scaling changed. Calibrate again.": "Màn hình hoặc tỷ lệ hiển thị đã thay đổi. Hãy hiệu chỉnh lại.",
+    "Physical size": "Kích thước thực",
+    "Calibrate physical size": "Hiệu chỉnh kích thước thực",
+    "Calibrate physical size with a ruler first.": "Trước tiên hãy hiệu chỉnh kích thước thực bằng thước.",
+    "Ruler calibrated": "Đã hiệu chỉnh bằng thước",
+    "Measure the distance between the end marks with a physical ruler.": "Dùng thước thật đo khoảng cách giữa hai dấu đầu mút.",
+    "Measured length (mm)": "Chiều dài đo được (mm)",
+    "Active panel diagonal (inches)": "Đường chéo vùng hiển thị (inch)",
+    "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "Nhập đường chéo vùng hiển thị của tấm nền 3:4, không tính viền. Không giả định kích thước thiết bị.",
+    "Check measurements or measure the ruler again.": "Kiểm tra số đo hoặc đo lại bằng thước.",
+    "Use physical size": "Dùng kích thước thực"
   }
 }

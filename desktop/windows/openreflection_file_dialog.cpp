@@ -357,6 +357,46 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
           }
           return;
         }
+        if (call.method_name() == "physicalMonitorIdentity") {
+          try {
+          // Only identify the monitor and its current configuration. DPI is
+          // not a physical-size measurement. Refuse a straddling client area.
+          const HMONITOR monitor=MonitorFromWindow(owner, MONITOR_DEFAULTTONULL);
+          MONITORINFOEXW info{};
+          info.cbSize=sizeof(info);
+          RECT client{};
+          POINT a{}, b{};
+          const UINT dpi=GetDpiForWindow(owner);
+          if (!monitor || IsIconic(owner) || !dpi ||
+              !GetMonitorInfoW(monitor, reinterpret_cast<MONITORINFO*>(&info)) || !GetClientRect(owner, &client)) {
+            result->Success(EncodableValue());
+            return;
+          }
+          a.x=client.left; a.y=client.top; b.x=client.right; b.y=client.bottom;
+          if (!ClientToScreen(owner, &a) || !ClientToScreen(owner, &b) ||
+              b.x<=a.x || b.y<=a.y ||
+              a.x<info.rcMonitor.left || a.y<info.rcMonitor.top ||
+              b.x>info.rcMonitor.right || b.y>info.rcMonitor.bottom) {
+            result->Success(EncodableValue());
+            return;
+          }
+          DISPLAY_DEVICEW display{};
+          display.cb=sizeof(display);
+          std::string identity=Utf8(info.szDevice);
+          if (EnumDisplayDevicesW(info.szDevice,0,&display,EDD_GET_DEVICE_INTERFACE_NAME))
+            identity+="|"+Utf8(display.DeviceID);
+          identity+="|"+std::to_string(reinterpret_cast<uintptr_t>(monitor))+
+              "|"+std::to_string(info.rcMonitor.left)+
+              "|"+std::to_string(info.rcMonitor.top)+
+              "|"+std::to_string(info.rcMonitor.right)+
+              "|"+std::to_string(info.rcMonitor.bottom)+
+              "|"+std::to_string(dpi);
+          result->Success(EncodableValue(identity));
+          } catch (const std::exception&) {
+            result->Success(EncodableValue());
+          }
+          return;
+        }
         if (call.method_name() == "systemAccent") {
           DWORD argb = 0;
           BOOL opaque = FALSE;

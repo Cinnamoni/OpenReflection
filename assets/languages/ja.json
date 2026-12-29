@@ -1860,6 +1860,18 @@
     "Whole proof": "プレビュー全体",
     "Row": "行",
     "Column": "列",
-    "Pigment": "顔料"
+    "Pigment": "顔料",
+    "Place the window entirely on one monitor to calibrate.": "キャリブレーションするにはウィンドウ全体を1台のモニターに配置してください。",
+    "Monitor or display scaling changed. Calibrate again.": "モニターまたは表示倍率が変わりました。再度キャリブレーションしてください。",
+    "Physical size": "実寸表示",
+    "Calibrate physical size": "実寸表示のキャリブレーション",
+    "Calibrate physical size with a ruler first.": "まず定規で実寸表示をキャリブレーションしてください。",
+    "Ruler calibrated": "定規で校正済み",
+    "Measure the distance between the end marks with a physical ruler.": "実際の定規で両端のマーク間の距離を測ります。",
+    "Measured length (mm)": "測定した長さ (mm)",
+    "Active panel diagonal (inches)": "パネル有効対角線 (インチ)",
+    "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "ベゼルを除いた3:4パネルの表示領域の対角線を入力してください。機器のサイズは仮定しません。",
+    "Check measurements or measure the ruler again.": "測定値を確認するか、定規で再測定してください。",
+    "Use physical size": "実寸表示を使用"
   }
 }
