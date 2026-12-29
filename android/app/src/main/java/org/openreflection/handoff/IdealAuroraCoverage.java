@@ -21,8 +21,19 @@ final class IdealAuroraCoverage {
  static byte[] familyHold(int[]p,byte[]b,byte[]d,int rad,int mode,float tol){
   boolean[]m=IdealGoldRoseCoverage.bad(IdealMixedInkProof.material(p,b),IdealMixedInkProof.material(p,d),true,p.length,tol);
   boolean[]n=IdealGoldRoseCoverage.bad(IdealPastelHueProof.material(p,b),IdealPastelHueProof.material(p,d),false,p.length,tol);
-  boolean shade=IdealNightFloor.rejection(p,b,d)!=null;int w=FrameTools.width(p),h=p.length/w,s=w+1;int[]bad=new int[s*(h+1)];
+  boolean shade=IdealNightFloor.rejection(p,b,d)!=null;int w=FrameTools.width(p),h=p.length/w;
   byte[]a=d.clone();
+  // A radius-zero neighborhood is exactly the source pixel itself.
+  // Avoid an integral-image allocation and separate readback pass.
+  if(rad==0){
+   for(int y=0;y<h;y++){FrameTools.checkpoint(y);for(int x=0;x<w;x++){
+    int i=y*w+x,c=p[i],f=IdealMixedInkProof.family(c),pf=IdealPastelHueProof.family(c),l=Quality.luma(c);
+    if((mode!=1&&m[f])||(mode!=2&&n[pf])||shade&&l<110){
+     int old=Vision.ink(b,i);if(old!=Vision.ink(d,i))IdealMoonlitCoverage.put(a,i,old);
+    }
+   }}return a;
+  }
+  int s=w+1;int[]bad=new int[s*(h+1)];
   for(int y=0;y<h;y++){FrameTools.checkpoint(y);int sum=0;for(int x=0;x<w;x++){
    int c=p[y*w+x],f=IdealMixedInkProof.family(c),pf=IdealPastelHueProof.family(c),l=Quality.luma(c);
    if((mode!=1&&m[f])||(mode!=2&&n[pf])||shade&&l<110)sum++;
@@ -66,6 +77,24 @@ final class IdealAuroraCoverage {
   if(l>180&&f==8&&ink==4)v|=128;
   return v;
  }
+ // Union over all six legal inks: each bit in the artifact predicates
+ // can be attained by at least one ink exactly when its source condition holds.
+ static int zoneMixed(int c){
+  int r=c>>16&255,g=c>>8&255,b=c&255,l=Quality.luma(c),span=Cartoon.spread(r,g,b),v=0;
+  boolean dark=l<108&&b>=r-3&&g>=r-5,blue=l>=108&&b-r>10&&b-g>4,neutral=l>=108&&l<235&&span<=18;
+  boolean warm=l<108&&r-b>10&&g-b>3,skin=l>=95&&l<236&&r-g>=7&&r-g<=50&&g-b>=-5&&g-b<=38;
+  if(dark||blue||neutral)v|=3;
+  if(l<65)v|=4;if(dark)v|=8;if(warm)v|=48;if(skin)v|=192;
+  if(l>180)v|=256;if(l>235&&span<15)v|=512;if(l<105)v|=1024;
+  return v;
+ }
+ static int zonePastel(int c){
+  int l=Quality.luma(c),f=IdealPastelHueProof.family(c),g=c>>8&255,b=c&255,v=0;
+  if(l<65)v|=1;if(l>180)v|=2;if(f==5||f==6||f==3)v|=4;
+  if((f==4&&b>=g)||f==8)v|=8;if(f==1)v|=16;if(f==2)v|=32;
+  if(l<105)v|=64;if(l>180&&f==8)v|=128;
+  return v;
+ }
  static int[] violation(int[]p,byte[]b,byte[]a){
   int[]x=IdealMixedInkProof.artifacts(p,b),y=IdealMixedInkProof.artifacts(p,a),u=IdealPastelHueProof.artifacts(p,b),v=IdealPastelHueProof.artifacts(p,a);
   int bad=0,other=0;float scale=p.length/1920000f;
@@ -82,9 +111,8 @@ final class IdealAuroraCoverage {
    boolean hold=((b0&v[0])!=0&&(b0&~badMixed(c,o))!=0)||((b1&v[1])!=0&&(b1&~badPastel(c,o))!=0);
    if(strategy>=1){
     // Preserve the complete affected material, not merely its discrepant grain.
-    int zoneM=0,zoneP=0;for(int z=0;z<6;z++){zoneM|=badMixed(c,z);zoneP|=badPastel(c,z);}
-    if(strategy==1)hold|=(zoneM&v[0])!=0||(zoneP&v[1])!=0;
-    else if(strategy==2)hold|=(zoneP&v[1])!=0;
+    if(strategy==1)hold|=(zoneMixed(c)&v[0])!=0||(zonePastel(c)&v[1])!=0;
+    else if(strategy==2)hold|=(zonePastel(c)&v[1])!=0;
    }
    if(hold)IdealMoonlitCoverage.put(a,i,o);
   }}return a;

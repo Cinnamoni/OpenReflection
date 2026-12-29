@@ -44,7 +44,7 @@ final class IdealLanternRadiance {
  keys[at]=c;targets[at]=t;valid[at]=true;values[off]=gold;values[off+1]=cool;values[off+2]=warm;values[off+3]=skin;values[off+4]=wj;values[off+5]=localA;values[off+6]=localB;values[off+7]=jitA;values[off+8]=jitB;values[off+9]=first;values[off+10]=whiteCost;
  }
  int g1=x>0&&x<w-1?Cartoon.distance(p[i-1],p[i+1]):0,g2=y>0&&y<h-1?Cartoon.distance(p[i-w],p[i+w]):0;
- int lg=255;if(x>=rad&&x<w-rad&&y>=rad&&y<h-rad)lg=Math.max(Math.max(Cartoon.distance(c,p[i-rad]),Cartoon.distance(c,p[i+rad])),Math.max(Cartoon.distance(c,p[i-rad*w]),Cartoon.distance(c,p[i+rad*w])));
+ int lg=255;if(localA>0&&localB>0&&x>=rad&&x<w-rad&&y>=rad&&y<h-rad)lg=Math.max(Math.max(Cartoon.distance(c,p[i-rad]),Cartoon.distance(c,p[i+rad])),Math.max(Cartoon.distance(c,p[i-rad*w]),Cartoon.distance(c,p[i+rad*w])));
  float flat=ramp((65-Math.max(g1,g2))/55f),local=ramp((24-lg)/20f)*localA*localB,jit=jitter*IdealMintGrain.blueNoiseThreshold(x,y)*flat*local*jitA*jitB;
  for(int k=0;k<3;k++){pure[k]=Math.max(0,Math.min(255,(t>>(16-8*k)&255)+row[q+k]));float pigment=pal[4][k]+wj*(pal[3][k]-pal[4][k]);pigment+=gold*(pal[2][k]-pigment);float axis=yy<115?pigment-pal[0][k]:pal[1][k]-pigment;rgb[k]=Math.max(0,Math.min(255,pure[k]+jit*axis));key=key<<6|((int)rgb[k]>>2);}
  int ink=ideal.choose(key);float least=Float.MAX_VALUE;
