@@ -1853,6 +1853,13 @@
     "Pigment visibility": "رؤية الأصباغ",
     "Pigment visibility unavailable": "رؤية الأصباغ غير متاحة",
     "Hidden ink pixels appear gray; inspection only.": "تظهر بكسلات الحبر المخفية بالرمادي؛ للفحص فقط.",
-    "Show all pigments": "إظهار جميع الأصباغ"
+    "Show all pigments": "إظهار جميع الأصباغ",
+    "Pigment distribution": "توزيع الأصباغ",
+    "Pigment distribution unavailable": "توزيع الأصباغ غير متاح",
+    "Select an ink and a region to inspect actual pigment coverage.": "اختر حبرًا ومنطقة لفحص التغطية الفعلية للأصباغ.",
+    "Whole proof": "المعاينة الكاملة",
+    "Row": "صف",
+    "Column": "عمود",
+    "Pigment": "صبغة"
   }
 }

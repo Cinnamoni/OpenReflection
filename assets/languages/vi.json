@@ -1853,6 +1853,13 @@
     "Pigment visibility": "Hiển thị sắc tố",
     "Pigment visibility unavailable": "Không thể hiển thị sắc tố",
     "Hidden ink pixels appear gray; inspection only.": "Điểm ảnh mực bị ẩn có màu xám; chỉ để kiểm tra.",
-    "Show all pigments": "Hiển thị tất cả sắc tố"
+    "Show all pigments": "Hiển thị tất cả sắc tố",
+    "Pigment distribution": "Phân bố sắc tố",
+    "Pigment distribution unavailable": "Không thể xem phân bố sắc tố",
+    "Select an ink and a region to inspect actual pigment coverage.": "Chọn mực và vùng để kiểm tra mức độ phủ sắc tố thực tế.",
+    "Whole proof": "Toàn bộ bản xem trước",
+    "Row": "Hàng",
+    "Column": "Cột",
+    "Pigment": "Sắc tố"
   }
 }

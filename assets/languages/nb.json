@@ -1853,6 +1853,13 @@
     "Pigment visibility": "Pigmentsynlighet",
     "Pigment visibility unavailable": "Pigmentsynlighet er utilgjengelig",
     "Hidden ink pixels appear gray; inspection only.": "Skjulte pigmentpiksler vises grått; kun inspeksjon.",
-    "Show all pigments": "Vis alle pigmenter"
+    "Show all pigments": "Vis alle pigmenter",
+    "Pigment distribution": "Pigmentfordeling",
+    "Pigment distribution unavailable": "Pigmentfordeling er utilgjengelig",
+    "Select an ink and a region to inspect actual pigment coverage.": "Velg et pigment og et område for å undersøke faktisk pigmentdekning.",
+    "Whole proof": "Hele forhåndsvisningen",
+    "Row": "Rad",
+    "Column": "Kolonne",
+    "Pigment": "Pigment"
   }
 }

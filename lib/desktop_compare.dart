@@ -71,6 +71,21 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
   DesktopProofRaster? originalRaster,renderedRaster;
   ui.Image? originalOverlay,renderedOverlay;
   (int,int)? samplePoint;
+  DesktopPigmentDistribution? distribution;
+  bool distributionExpanded=false,distributionLoading=false,distributionFailed=false;
+  int distributionInk=0;
+  int? distributionRegion;
+
+  Future<void> loadDistribution()async{
+    if(distributionLoading||distribution!=null||widget.indices==null)return;
+    setState((){distributionLoading=true;distributionFailed=false;});
+    try{
+      final result=await DesktopPigmentDistribution.analyse(widget.indices!);
+      if(mounted)setState(()=>distribution=result);
+    }catch(_){if(mounted)setState(()=>distributionFailed=true);}
+    finally{if(mounted)setState(()=>distributionLoading=false);}
+  }
+
   static const allPigments=63;
   int visibility=allPigments;
   int? appliedVisibility;
@@ -326,6 +341,101 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
     ],
   ]);
 
+  String distributionRegionLabel(int? region)=>region==null?tr('Whole proof'):
+    '${tr('Row')} ${region~/3+1} · ${tr('Column')} ${region%3+1}';
+
+  Widget distributionControls(){
+    final result=distribution;
+    return Column(key:const ValueKey('compare-distribution-section'),
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        ListTile(contentPadding:EdgeInsets.zero,
+          title:Text(tr('Pigment distribution')),
+          trailing:_StudioIcon(distributionExpanded?Icons.expand_less:Icons.expand_more),
+          onTap:(){
+            setState(()=>distributionExpanded=!distributionExpanded);
+            if(distributionExpanded)unawaited(loadDistribution());
+          }),
+        if(distributionExpanded)...[
+        if(widget.indices==null)Text(tr('Pigment distribution unavailable'))
+        else if(distributionLoading)const LinearProgressIndicator()
+        else if(distributionFailed)TextButton(onPressed:loadDistribution,child:Text(tr('Retry')))
+        else if(result!=null)...[
+          // This uses the full physical pigment raster, even when WR-054
+          // hides selected ink pixels or the RGB display simulation changes.
+          Text(tr('Select an ink and a region to inspect actual pigment coverage.')),
+          const SizedBox(height:8),
+          DropdownButtonFormField<int>(
+            key:const ValueKey('compare-distribution-ink'),
+            value:distributionInk,isExpanded:true,
+            decoration:InputDecoration(labelText:tr('Pigment')),
+            items:[for(int i=0;i<6;i++)DropdownMenuItem(value:i,
+              child:Text(tr(_DesktopPigmentCoverage.names[i])))],
+            onChanged:(ink){if(ink!=null)setState(()=>distributionInk=ink);}),
+          const SizedBox(height:8),
+          Column(key:const ValueKey('compare-distribution-grid'),children:[
+            for(int row=0;row<3;row++)...[
+              if(row>0)const SizedBox(height:4),
+              SizedBox(height:52,child:Row(children:[
+                for(int col=0;col<3;col++)...[
+                  if(col>0)const SizedBox(width:4),
+                  Expanded(child:distributionCell(result,row*3+col)),
+                ],
+              ])),
+            ],
+          ]),
+          const SizedBox(height:6),
+          TextButton.icon(key:const ValueKey('compare-distribution-whole'),
+            onPressed:distributionRegion==null?null:()=>setState(()=>distributionRegion=null),
+            icon:const _StudioIcon(Icons.grid_on),label:Text(tr('Whole proof'))),
+          Text(distributionRegionLabel(distributionRegion),key:const ValueKey('compare-distribution-region'),
+            style:Theme.of(context).textTheme.titleSmall),
+          Text('${tr('Pixels')}: ${result.total(distributionRegion)}',
+            key:const ValueKey('compare-distribution-total')),
+          const SizedBox(height:4),
+          for(int ink=0;ink<6;ink++)
+            distributionCount(result,ink),
+          const SizedBox(height:8),
+        ],
+        ],
+      ]);
+  }
+
+  Widget distributionCell(DesktopPigmentDistribution result,int region){
+    final percentage=result.percentage(distributionInk,region);
+    final percent='${percentage.toStringAsFixed(2)}%';
+    final selected=distributionRegion==region;
+    final scheme=Theme.of(context).colorScheme;
+    final color=Color.lerp(scheme.surfaceContainerHighest,_DesktopPigmentCoverage.colours[distributionInk],percentage/100)!;
+    final foreground=color.computeLuminance()>.45?Colors.black:Colors.white;
+    final caption='${distributionRegionLabel(region)}: $percent';
+    return Semantics(label:caption,button:true,selected:selected,
+      child:Tooltip(message:caption,excludeFromSemantics:true,
+        child:Material(color:color,shape:RoundedRectangleBorder(
+          borderRadius:BorderRadius.circular(5),side:BorderSide(
+            color:selected?scheme.primary:scheme.outline,width:selected?3:1)),
+          child:InkWell(key:ValueKey('compare-distribution-cell-$region'),
+            borderRadius:BorderRadius.circular(5),
+            onTap:()=>setState(()=>distributionRegion=region),
+            child:Center(child:ExcludeSemantics(child:Padding(padding:const EdgeInsets.all(4),
+              child:FittedBox(fit:BoxFit.scaleDown,
+                child:Text(percent,style:TextStyle(color:foreground,fontWeight:FontWeight.w600))))))))));
+  }
+
+  Widget distributionCount(DesktopPigmentDistribution result,int ink){
+    final count=result.counts(distributionRegion)[ink];
+    final percent='${result.percentage(ink,distributionRegion).toStringAsFixed(2)}%';
+    final selected=distributionInk==ink;
+    return Padding(padding:const EdgeInsets.symmetric(vertical:2),child:Row(children:[
+      Container(width:12,height:12,decoration:BoxDecoration(color:_DesktopPigmentCoverage.colours[ink],
+        border:Border.all(color:Theme.of(context).colorScheme.outline),borderRadius:BorderRadius.circular(2))),
+      const SizedBox(width:7),
+      Expanded(child:Text(tr(_DesktopPigmentCoverage.names[ink]),
+        style:selected?const TextStyle(fontWeight:FontWeight.bold):null)),
+      Expanded(child:Text('$count · $percent',key:ValueKey('compare-distribution-count-$ink'),
+        textAlign:TextAlign.end)),
+    ]));
+  }
+
   Widget inspector(){
     final data=histogramRendered?renderedRaster:originalRaster;
     final sample=samplePoint;
@@ -338,6 +448,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
           const SizedBox(height:10),
           pigmentControls(),
           const Divider(height:24),
+          distributionControls(),
           if(widget.pigments!=null)_DesktopPigmentCoverage(widget.pigments!)
           else const Text('Pigment coverage unavailable'),
           const Divider(height:24),

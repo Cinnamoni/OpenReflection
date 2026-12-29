@@ -59,13 +59,11 @@ void main(){
             return {'presets':jsonEncode(bank),'hardware':'skipper','animationMode':'Off','privatePlus':installed};
           case 'projects':case 'list':return [];
           case 'importLookPath':
-            expect(call.arguments,look);
             return jsonEncode({'format':'orlook-1','name':'Fjell','settings':{
               'Profile':0,'Color':mode=='look-invalid'?900:1,'Dither':0,'Texture':0,'Filter':0,
               'Brightness':8,'rotation':90,'unexpected':2}});
           case 'presets':bank=jsonDecode(call.arguments as String) as Map;return true;
           case 'importPlusPath':
-            expect(call.arguments,lut);
             if(mode=='lut-invalid')throw PlatformException(code:'invalid_lut');
             installed=true;return true;
         }
@@ -82,9 +80,15 @@ void main(){
       initial.complete();
       for(int i=0;i<12;i++)await tester.pump(const Duration(milliseconds:30));
       expect(calls.where((c)=>c.method=='presets'||c.method=='importPlusPath'),isEmpty,reason:'No mutation until confirmation');
+      // Inspect recorded requests in the test body, not inside the native
+      // mock. The latter runs in the MethodChannel's asynchronous zone; an
+      // assertion thrown there becomes an ordinary import error.
+      final lookCalls=calls.where((c)=>c.method=='importLookPath').toList();
+      expect(lookCalls.map((c)=>c.arguments),isLook?[look]:isEmpty);
       if(hasDialog){
         final dialog=find.byType(AlertDialog);
-        expect(dialog,findsOneWidget);
+        expect(dialog,findsOneWidget,reason:'Calls: ${calls.map((c)=>c.method).toList()}; '
+          'visible messages: ${find.byType(SnackBar).evaluate().map((e)=>(e.widget as SnackBar).content)}');
         expect(find.byKey(const ValueKey('home-dashboard')),findsNothing);
         final cancel=mode.endsWith('cancel');
         await tester.tap(find.descendant(of:dialog,matching:find.text(cancel?'Cancel':'Save')));
@@ -95,7 +99,7 @@ void main(){
       expect(find.byKey(const ValueKey('home-dashboard')),findsOneWidget);
       expect(calls.where((c)=>['pick','pickPaths','source','render','draft','importLook','importPlus'].contains(c.method)),isEmpty);
       expect(calls.where((c)=>c.method=='importLookPath').length,isLook?1:0);
-      expect(calls.where((c)=>c.method=='importPlusPath').length,isLut&&!mode.endsWith('cancel')?1:0);
+      expect(calls.where((c)=>c.method=='importPlusPath').map((c)=>c.arguments),isLut&&!mode.endsWith('cancel')?[lut]:isEmpty);
       expect(calls.where((c)=>c.method=='presets').length,mode=='look-save'?1:0);
       expect(installed,mode=='lut-save');
       if(mode=='look-save'){

@@ -1853,6 +1853,13 @@
     "Pigment visibility": "顔料の表示",
     "Pigment visibility unavailable": "顔料の表示を利用できません",
     "Hidden ink pixels appear gray; inspection only.": "非表示のインクピクセルは灰色で表示されます。確認専用です。",
-    "Show all pigments": "すべての顔料を表示"
+    "Show all pigments": "すべての顔料を表示",
+    "Pigment distribution": "顔料分布",
+    "Pigment distribution unavailable": "顔料分布を利用できません",
+    "Select an ink and a region to inspect actual pigment coverage.": "インクと領域を選んで実際の顔料の使用割合を確認します。",
+    "Whole proof": "プレビュー全体",
+    "Row": "行",
+    "Column": "列",
+    "Pigment": "顔料"
   }
 }
