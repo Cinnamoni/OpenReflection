@@ -224,7 +224,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 163 | 8 | Windows Snap Layout compatibility | Partial baseline | Native Win32 standard titlebar; Snap Layout compatibility needs physical verification. |
 | 164 | 8 | Accessible high-contrast mode | Existing source | lib/design.dart: shared high contrast mode. |
 | 165 | 8 | Screen-reader support | Partial baseline | Shared semantics/focus, recent Auto accessibility; complete Windows screen reader coverage unverified. |
-| 166 | 8 | Desktop diagnostic and log viewer | Partial baseline | lib/main.dart: timing diagnostics; no dedicated desktop log viewer. |
+| 166 | 8 | Desktop diagnostic and log viewer | Phase 8 — implemented, verification pending | #646 Windows Help → Desktop diagnostics shows a bounded 128-entry session log of renderer request timings and result status, with explicit copy and clear. No raw stderr, paths, payloads or exception text retained. Unit/widget tests; physical Windows verification pending. |
 
 ## Outstanding-item audit — 2026-12-29
 
