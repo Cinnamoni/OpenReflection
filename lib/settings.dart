@@ -52,7 +52,7 @@ class Workspace extends StatefulWidget{
 }
 class _WorkspaceState extends State<Workspace>{
   Map settings={},presets={};
-  bool loading=false,initialLoading=true;
+  bool loading=false,initialLoading=true,profileMenuPending=false;
   bool professionalCalibration=false;
   Int32List? firstCalibrationSheet;
   int get chartPage=>professionalCalibration&&firstCalibrationSheet!=null?1:0;
@@ -317,38 +317,52 @@ class _WorkspaceState extends State<Workspace>{
 
   Map get workspaceList=>jsonDecode(settings['workspaces']??'{}');
   Map get notes=>jsonDecode(settings['profileNotes']??'{}');
-  void manageProfile(String name,String action)=>task(()async{
-    final profiles=Map.of(presets),meta=notes;
-    String? opening;
-    if(action=='Rename'||action=='Duplicate'){
-      final next=await _nameDialog(context,tr(action),initial:name);
-      if(next==null||next.trim().isEmpty||next==name)return;
-      if(profiles.containsKey(next))throw StateError(tr('Choose a different name'));
-      profiles[next]=profiles[name];
-      if(meta.containsKey(name))meta[next]=meta[name];
-      if(action=='Rename'){
-        profiles.remove(name);meta.remove(name);
-        if(settings['defaultProfile']=='look:$name')opening='look:$next';
+  Future<void> manageProfile(String name,String action,Future<dynamic>? menuExit)async{
+    if(loading||profileMenuPending)return;
+    setState(()=>profileMenuPending=true);
+    try{
+      // Keep the list and its material stationary until the options menu
+      // leaves. A native write or another modal must not start under it.
+      await menuExit;
+      final life=WidgetsBinding.instance.lifecycleState;
+      if(!mounted||category!=_SettingsCategory.looks||!presets.containsKey(name)||
+          ModalRoute.isCurrentOf(context)!=true||
+          (life!=null&&life!=AppLifecycleState.resumed&&life!=AppLifecycleState.detached))return;
+      final profiles=Map.of(presets),meta=notes;
+      String? opening;
+      if(action=='Rename'||action=='Duplicate'){
+        final next=await _nameDialog(context,tr(action),initial:name,conserveMotion:conserveMotion);
+        if(!mounted||next==null||next.trim().isEmpty||next==name)return;
+        if(profiles.containsKey(next))throw StateError(tr('Choose a different name'));
+        profiles[next]=profiles[name];
+        if(meta.containsKey(name))meta[next]=meta[name];
+        if(action=='Rename'){
+          profiles.remove(name);meta.remove(name);
+          if(settings['defaultProfile']=='look:$name')opening='look:$next';
+        }
+      }else if(action=='Description'){
+        final detail=await _nameDialog(context,tr(action),initial:meta[name]??'',conserveMotion:conserveMotion);
+        if(!mounted||detail==null)return;
+        meta[name]=detail;
+      }else if(action=='Default profile'){opening='look:$name';}
+      else if(action=='Move to top'){
+        final rest=Map.of(profiles)..remove(name);
+        profiles..clear()..[name]=presets[name]..addAll(rest);
+      }else if(action=='Update from current edit'){
+        final ok=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(title:Text(name),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(action)))]),conserveMotion:conserveMotion);
+        if(!mounted||ok!=true)return;
+        profiles[name]=Map.of(widget.edit!)..removeWhere((k,_)=>_framing.contains(k)||k.startsWith('@'));
       }
-    }else if(action=='Description'){
-      final detail=await _nameDialog(context,tr(action),initial:meta[name]??'');
-      if(detail==null)return;
-      meta[name]=detail;
-    }else if(action=='Default profile'){opening='look:$name';}
-    else if(action=='Move to top'){
-      final rest=Map.of(profiles)..remove(name);
-      profiles..clear()..[name]=presets[name]..addAll(rest);
-    }else if(action=='Update from current edit'){
-      final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(name),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr(action)))]));
-      if(ok!=true)return;
-      profiles[name]=Map.of(widget.edit!)..removeWhere((k,_)=>_framing.contains(k)||k.startsWith('@'));
-    }
-    if(await bridge.invokeMethod<bool>('profileManager',{'profiles':jsonEncode(profiles),
-      'notes':jsonEncode(meta),if(opening!=null)'default':opening})!=true)throw StateError(tr('Could not save profile'));
-    await load();
-  });
+      await task(()async{
+        if(await bridge.invokeMethod<bool>('profileManager',{'profiles':jsonEncode(profiles),
+          'notes':jsonEncode(meta),if(opening!=null)'default':opening})!=true)throw StateError(tr('Could not save profile'));
+        await load();
+      });
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>profileMenuPending=false);}
+  }
   void backupWorkspace(bool restore)=>task(()async{
     final groups={'projects','favourites','sent','lut','settings'};
     final selected={...groups};
@@ -691,11 +705,12 @@ class _WorkspaceState extends State<Workspace>{
             if(presets.isEmpty)ListTile(leading:const Icon(Icons.bookmark_border),
               title:Text(tr('No saved looks')),subtitle:Text(tr('Save a look in the editor or import a preset.'))),
             for(final name in presets.keys)
-              ListTile(leading:PopupMenuButton<String>(tooltip:tr('Profile options'),
+              ListTile(leading:_PhotoActionMenu(tooltip:tr('Profile options'),
                   icon:Icon(settings['defaultProfile']=='look:$name'?Icons.star:Icons.more_vert),
-                  onSelected:(a)=>manageProfile(name,a),itemBuilder:(_)=>[
+                  enabled:!loading&&!profileMenuPending,conserveMotion:conserveMotion,
+                  onSelected:(a,exit)=>manageProfile(name,a,exit),items:[
                     for(final a in ['Rename','Duplicate','Description','Move to top','Default profile',if(hasEdit)'Update from current edit'])
-                      PopupMenuItem(value:a,child:Text(tr(a)))]),title:Text(name),
+                      (a,a)]),title:Text(name),
                 subtitle:notes[name]!=null?Text(notes[name]):hasEdit?null:Text(tr('Open a photo to apply this look.')),
                 onTap:hasEdit?()=>Navigator.pop(context,presets[name]):null,
                 trailing:IconButton(tooltip:tr('Delete look'),icon:const Icon(Icons.delete_outline),
@@ -759,21 +774,22 @@ class _WorkspaceState extends State<Workspace>{
   }
 
   void backToIndex(){
+    if(profileMenuPending)return;
     if(widget.storageOnly&&!loading){Navigator.pop(context);return;}
     if(!loading&&category!=null)setState((){category=null;target=null;query='';searchController.clear();helpSearchController.clear();});
   }
 
   @override Widget build(BuildContext context){
     final page=category;
-    final waiting=loading||initialLoading;
+    final waiting=loading||initialLoading||profileMenuPending;
     return PopScope(
-      canPop:!loading&&(page==null||widget.storageOnly),
+      canPop:!loading&&!profileMenuPending&&(page==null||widget.storageOnly),
       onPopInvokedWithResult:(didPop,result){if(!didPop&&!loading)backToIndex();},
       child:Scaffold(
         appBar:AppBar(title:Text(tr(page?.title??'Settings'),maxLines:1,overflow:TextOverflow.ellipsis),
           leading:page!=null?BackButton(onPressed:waiting?null:backToIndex):null),
         body:SafeArea(child:Column(children:[
-          if(waiting)const LinearProgressIndicator(),
+          if(loading||initialLoading)const LinearProgressIndicator(),
           Expanded(child:_SettingsCategoryArrival(page:page,
             animate:_decorativeMotionEnabled(context)&&!conserveMotion,
             child:AbsorbPointer(absorbing:waiting,
