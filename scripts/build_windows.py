@@ -23,26 +23,37 @@ def flutter(*args):
 
 
 def install_file_dialog(windows):
-    """Add the native top-level-window-owned file picker to the SDK runner."""
+    """Add native file dialogs and the owned detached proof window to the SDK runner."""
     runner=windows/'runner'
     def replace(path, old, new):
         text=path.read_text(encoding='utf-8')
         if text.count(old)!=1:
             raise ValueError(f'Unexpected Flutter runner template: {path.name}: {old}')
         path.write_text(text.replace(old,new),encoding='utf-8')
-    for name in ('openreflection_file_dialog.h','openreflection_file_dialog.cpp'):
+    for name in ('openreflection_file_dialog.h','openreflection_file_dialog.cpp',
+                 'openreflection_preview_window.h','openreflection_preview_window.cpp',
+                 'openreflection_preview_geometry.h','openreflection_preview_geometry_test.cpp'):
         shutil.copy2(ROOT/'desktop/windows'/name,runner/name)
     replace(runner/'flutter_window.h','#include <memory>',
-            '#include <memory>\n#include "openreflection_file_dialog.h"')
+            '#include <memory>\n#include "openreflection_file_dialog.h"\n'
+            '#include "openreflection_preview_window.h"')
     replace(runner/'flutter_window.h','std::unique_ptr<flutter::FlutterViewController> flutter_controller_;',
             'std::unique_ptr<flutter::FlutterViewController> flutter_controller_;\n'
-            '  std::unique_ptr<FileDialogChannel> file_dialog_channel_;')
+            '  std::unique_ptr<FileDialogChannel> file_dialog_channel_;\n'
+            '  std::unique_ptr<PreviewWindowChannel> preview_window_channel_;')
     replace(runner/'flutter_window.cpp','RegisterPlugins(flutter_controller_->engine());',
             'RegisterPlugins(flutter_controller_->engine());\n'
             '  file_dialog_channel_ = RegisterOpenReflectionFileDialogs(\n'
+            '      flutter_controller_->engine()->messenger(), GetHandle());\n'
+            '  preview_window_channel_ = RegisterOpenReflectionPreviewWindow(\n'
             '      flutter_controller_->engine()->messenger(), GetHandle());')
     replace(runner/'flutter_window.cpp','void FlutterWindow::OnDestroy() {',
             'void FlutterWindow::OnDestroy() {\n'
+            '  if (preview_window_channel_) {\n'
+            '    CloseOpenReflectionPreviewWindow(GetHandle());\n'
+            '    preview_window_channel_->SetMethodCallHandler(nullptr);\n'
+            '    preview_window_channel_.reset();\n'
+            '  }\n'
             '  if (file_dialog_channel_) {\n'
             '    StopOpenReflectionDrops(GetHandle());\n'
             '    file_dialog_channel_->SetMethodCallHandler(nullptr);\n'
@@ -61,9 +72,14 @@ def install_file_dialog(windows):
             '  }\n'
             '  // Give Flutter, including plugins')
     with (runner/'CMakeLists.txt').open('a',encoding='utf-8') as cmake:
-        cmake.write('\n# OpenReflection native file dialogs\n'
-                    'target_sources(${BINARY_NAME} PRIVATE "openreflection_file_dialog.cpp")\n'
-                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi windowscodecs gdi32)\n')
+        cmake.write('\n# OpenReflection native Windows services\n'
+                    'target_sources(${BINARY_NAME} PRIVATE "openreflection_file_dialog.cpp" "openreflection_preview_window.cpp")\n'
+                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi windowscodecs gdi32)\n'
+                    'add_executable(openreflection_preview_geometry_test "openreflection_preview_geometry_test.cpp")\n'
+                    'target_compile_features(openreflection_preview_geometry_test PRIVATE cxx_std_17)\n'
+                    'set_target_properties(openreflection_preview_geometry_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
+                    'add_custom_command(TARGET openreflection_preview_geometry_test POST_BUILD COMMAND $<TARGET_FILE:openreflection_preview_geometry_test> VERBATIM)\n'
+                    'add_dependencies(${BINARY_NAME} openreflection_preview_geometry_test)\n')
 
 def main():
     parser=argparse.ArgumentParser()
@@ -121,3 +137,4 @@ def main():
 
 if __name__=='__main__':
     main()
+
