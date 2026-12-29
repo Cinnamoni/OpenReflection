@@ -1274,12 +1274,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           style:Theme.of(context).textTheme.labelMedium?.copyWith(fontSize:12)),
       ])));
 
-  Widget readyToSend(BuildContext context)=>_GalleryTransferStage(
+  Widget readyToSend(BuildContext context,{required Animation<double> reveal})=>_GalleryTransferStage(
     hardware:hardware,
     reserveCompletion:hardware!='other'||_desktop,completionSummary:hardware!='other'||_desktop?describe(values):null,snugDock:true,
     artwork:preview(),
     caption:failed?'Preview could not be rendered':busy||picking?'Rendering preview':'Final frame preview',
-    content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+    content:AnimatedBuilder(animation:reveal,
+      builder:(_,child)=>Opacity(key:const ValueKey('ready-controls-reveal'),
+        opacity:.72+.28*_Motion.settle.transform(reveal.value),child:child),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
       compactSendSummary(openingTransfer||busy||picking?null:editSendSummary),
       if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
       if((busy||picking)&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:3),
@@ -1291,7 +1294,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         const SizedBox(width:6),
         sendShortcut('Settings',Icons.settings_outlined,busy||picking||catalog.isEmpty||openingTransfer||openingSettings?null:studio),
       ]),
-    ]),
+    ])),
     action:FilledButton.icon(
       key:const ValueKey('gallery-send'),
       onPressed:ready&&!openingTransfer?review:null,
@@ -1799,9 +1802,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // is present. Idle editing still exposes every pixel of the actual crop.
     final rounded=frameLight!=null;
     final radius=rounded?BorderRadius.circular(NeonFramePainter.cornerRadius):BorderRadius.zero;
-    final homeArrival=editing&&homeOpenedProject==project;
-    return TweenAnimationBuilder<double>(key:ValueKey(project),duration:homeArrival||motionConserve?Duration.zero:_motion(context,200),
-      tween:Tween(begin:homeArrival?1:.975,end:1),curve:_Motion.settle,
+    final settledArtwork=!editing||homeOpenedProject==project;
+    // Ready is the approved image, not a new preview. Keep it at its
+    // final size; only the secondary Ready controls acknowledge arrival.
+    return TweenAnimationBuilder<double>(key:ValueKey(project),duration:settledArtwork||motionConserve?Duration.zero:_motion(context,200),
+      tween:Tween(begin:settledArtwork?1:.975,end:1),curve:_Motion.settle,
       builder:(_,scale,child)=>Transform.scale(key:const ValueKey('editor-artwork-scale'),scale:scale,child:child),
       child:Center(child:HeroMode(enabled:editing&&!motionConserve&&_decorativeMotionEnabled(context),
         child:Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>editorFrame?.image()??const SizedBox.shrink(),child:AspectRatio(aspectRatio:.75,child:Stack(
@@ -2175,7 +2180,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // Absorbing touches alone does not stop a focused keyboard control.
       // Match the existing navigation lock for keyboard/switch traversal too.
       body:SafeArea(child:!editVisible&&hasProject?ExcludeFocus(excluding:returningHome,
-        child:AbsorbPointer(absorbing:returningHome,child:readyToSend(context))):
+        child:AbsorbPointer(absorbing:returningHome,child:_ReadyControlsArrival(
+          key:ValueKey(project),animate:!motionConserve&&!highContrast,
+          builder:(reveal)=>readyToSend(context,reveal:reveal)))):
         Padding(padding:EdgeInsets.fromLTRB(editVisible?6:16,6,editVisible?6:16,16),
           child:editVisible?ExcludeFocus(excluding:returningHome||openingTransfer||finishingEditor,
             child:AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:editorCanvas())):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
