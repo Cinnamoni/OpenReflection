@@ -226,7 +226,7 @@ extension _Workbench on _StudioState {
             !projects.any((row)=>row[0]==id))return;
       }
       if(action=='delete'){
-        final ok=await _projectActionDialog<bool>(context,(ctx)=>AlertDialog(
+        final ok=await _motionActionDialog<bool>(context,(ctx)=>AlertDialog(
         title:Text(tr('Delete project?')),content:Text(tr(tags[id]?['star']==true?'This includes favourite projects. Saved images remain available.':'The photo in your gallery stays unchanged.')),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]),

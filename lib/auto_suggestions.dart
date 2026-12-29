@@ -173,7 +173,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   final roll=ScrollController();
   final duplicates=<int>{};
   List<Offset> regions=[];
-  bool working=false,holding=false,comparing=false;
+  bool working=false,holding=false,comparing=false,menuActionPending=false;
   String reference='Previous edit';
   final refs=<String,Future<Uint8List?>>{};
   int revision=0;
@@ -326,9 +326,26 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     finally{if(mounted)setState(()=>working=false);}
   }
 
-  Future<void> combine()async{
+  bool get currentMenuVisit=>mounted&&studio.foreground&&ModalRoute.isCurrentOf(context)==true;
+  Future<void> menuAction(String choice,Future<dynamic>? exit)async{
+    if(working||comparing||menuActionPending)return;
+    setState(()=>menuActionPending=true);
+    _Edit? recipe;
+    try{
+      // A dialog needs its own clear surface after the popup departs.
+      await exit;
+      if(!currentMenuVisit)return;
+      if(choice=='Combine')recipe=await combine();
+      if(choice=='Save as Profile')await save();
+    }finally{if(mounted)setState(()=>menuActionPending=false);}
+    // Release the short menu lock before refinement, so its existing
+    // cancellation and old-result Apply guards continue to work.
+    if(recipe!=null&&currentMenuVisit&&!mapEquals(recipe,edit))await evaluate([edit,recipe],'Combine');
+  }
+
+  Future<_Edit?> combine()async{
     final ids={for(final k in ['Profile','Color','Dither'])k:index};
-    final recipe=await showDialog<_Edit>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
+    return _motionActionDialog<_Edit>(context,(ctx)=>StatefulBuilder(builder:(ctx,update){
       final mixed={...edit,for(final k in ids.keys)k:batch.choices[ids[k]!][k]!};
       final profiles=studio.catalog['Profile'];
       final compatible=(profiles[mixed['Profile']]=='Manga')==
@@ -343,18 +360,18 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
         FilledButton(onPressed:compatible?()=>Navigator.pop(ctx,autoLockedDraft(mixed,edit,studio.autoLocks)):null,
           child:Text(tr('Preview')))]);
-    }));
-    if(mounted&&recipe!=null&&!mapEquals(recipe,edit))await evaluate([edit,recipe],'Combine');
+    }),conserveMotion:studio.motionConserve);
   }
 
   Future<void> save()async{
     final recipe=edit;
     try{
       final data=await bridge.invokeMapMethod<String,dynamic>('settings');
-      if(!mounted)return;
+      if(!currentMenuVisit)return;
       final saved=jsonDecode(data?['presets']??'{}') as Map;
-      if(await saveLook(context,saved,recipe,title:'Save as Profile')&&mounted)studio.looksBank=saved;
-    }catch(_){if(mounted)notice(context,tr('Could not save profile'));}
+      if(await saveLook(context,saved,recipe,title:'Save as Profile',
+          conserveMotion:studio.motionConserve,waitForExit:true)&&mounted)studio.looksBank=saved;
+    }catch(_){if(currentMenuVisit)notice(context,tr('Could not save profile'));}
   }
 
   String explanation(){
@@ -456,7 +473,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
               child:imageFor(holding?before():tiles[index],key:previewImageKey)));
           })));
     final heading=Row(children:[
-      IconButton(tooltip:tr('Close'),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded)),
+      IconButton(tooltip:tr('Close'),onPressed:menuActionPending?null:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded)),
       Expanded(child:Text(tr('Auto suggestions'),textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,
         style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),
       if(batch.history.isNotEmpty)IconButton(tooltip:tr('Previous suggestions'),
@@ -464,18 +481,14 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
           final prior=batch.history.first;
           load(_snapshot(prior,prior.selected,batch.history.skip(1).toList()));
         }),icon:const Icon(Icons.history)),
-      PopupMenuButton<String>(tooltip:tr('More options'),enabled:!working,icon:const Icon(Icons.more_horiz_rounded),
-        onSelected:(choice){
-          if(choice=='Combine')combine();
-          if(choice=='Save as Profile')save();
-        },itemBuilder:(_)=>[
+      _PhotoActionMenu(tooltip:tr('More options'),enabled:!working&&!menuActionPending,
+        conserveMotion:studio.motionConserve,icon:const Icon(Icons.more_horiz_rounded),
+        onSelected:menuAction,leadingEntries:(_)=>[
           PopupMenuItem<String>(enabled:false,child:Text([
             explanation(),if(batch.confidence.isNotEmpty)tr(batch.confidence),
             '${batch.drafts} ${tr("drafts")} · ${batch.checks} ${tr("detailed checks")}'
           ].join('\n'))),
-          const PopupMenuDivider(),
-          for(final action in ['Combine','Save as Profile'])PopupMenuItem(value:action,child:Text(tr(action))),
-        ]),
+        ],dividerBefore:const {'Combine'},items:const [('Combine','Combine'),('Save as Profile','Save as Profile')]),
     ]);
     final tools=Row(children:[
       Expanded(child:PopupMenuButton<String>(initialValue:reference,onSelected:(v)=>setState((){
@@ -511,7 +524,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       Expanded(child:FilledButton(style:FilledButton.styleFrom(minimumSize:const Size(0,48)),
         onPressed:working?null:()=>Navigator.pop(context,index),child:Text(tr('Apply'),maxLines:1,overflow:TextOverflow.ellipsis))),
     ]);
-    return PopScope(canPop:!comparing,child:AbsorbPointer(absorbing:comparing,child:LayoutBuilder(builder:(ctx,box){
+    return PopScope(canPop:!comparing&&!menuActionPending,child:ExcludeFocus(excluding:menuActionPending,child:AbsorbPointer(absorbing:comparing||menuActionPending,child:LayoutBuilder(builder:(ctx,box){
       final wide=box.maxWidth>=500&&box.maxWidth>box.maxHeight;
       final strip=SingleChildScrollView(key:const ValueKey('auto-result-strip'),controller:roll,
         scrollDirection:Axis.horizontal,child:IntrinsicHeight(child:Row(
@@ -535,7 +548,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
               Flexible(child:panel),
             ])),
         ]));
-    })));
+    }))));
 
   }
 }
