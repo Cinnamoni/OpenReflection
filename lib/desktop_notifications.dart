@@ -43,5 +43,14 @@ class DesktopNotifications {
       languages.contains(code)?code:'en'));}
     catch(_){return DesktopNotificationStatus.failed;}
   }
+  /// Batch completion carries only a whitelisted locale and error flag.
+  /// The native service reuses the same identity and foreground/policy checks.
+  static Future<DesktopNotificationStatus> batchCompleted(String code,{required bool hadErrors})async{
+    if(!_enabled)return DesktopNotificationStatus.disabled;
+    try{return parse(await WindowsFileActions.picker.invokeMethod<String>('notifyBatchComplete',{
+      'language':languages.contains(code)?code:'en','hadErrors':hadErrors,
+    }));}
+    catch(_){return DesktopNotificationStatus.failed;}
+  }
   static bool needsLocalNotice(DesktopNotificationStatus result)=>result!=DesktopNotificationStatus.submitted;
 }

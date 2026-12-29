@@ -37,6 +37,21 @@ inline std::wstring ExportNotificationXml(const std::string& code) {
   return std::wstring(L"<toast><visual><binding template=\"ToastGeneric\"><text>OpenReflection</text><text>")+
       ExportNotificationText(code)+L"</text></binding></visual><audio silent=\"true\"/></toast>";
 }
+inline const wchar_t* BatchNotificationText(const std::string& code, bool had_errors) {
+  if (code=="nb") return had_errors ? L"Gruppeeksporten er ferdig med feil" : L"Gruppeeksporten er ferdig";
+  if (code=="es") return had_errors ? L"Procesamiento por lotes finalizado con errores" : L"Procesamiento por lotes finalizado";
+  if (code=="fr") return had_errors ? L"Traitement par lot termin\u00e9 avec des erreurs" : L"Traitement par lot termin\u00e9";
+  if (code=="hi") return had_errors ? L"\u092c\u0948\u091a \u092a\u094d\u0930\u094b\u0938\u0947\u0938\u093f\u0902\u0917 \u0924\u094d\u0930\u0941\u091f\u093f\u092f\u094b\u0902 \u0915\u0947 \u0938\u093e\u0925 \u092a\u0942\u0930\u0940 \u0939\u0941\u0908" : L"\u092c\u0948\u091a \u092a\u094d\u0930\u094b\u0938\u0947\u0938\u093f\u0902\u0917 \u092a\u0942\u0930\u0940 \u0939\u0941\u0908";
+  if (code=="ja") return had_errors ? L"\u30d0\u30c3\u30c1\u51e6\u7406\u304c\u5b8c\u4e86\u3057\u307e\u3057\u305f\uff08\u30a8\u30e9\u30fc\u3042\u308a\uff09" : L"\u30d0\u30c3\u30c1\u51e6\u7406\u304c\u5b8c\u4e86\u3057\u307e\u3057\u305f";
+  if (code=="vi") return had_errors ? L"\u0110\u00e3 ho\u00e0n t\u1ea5t x\u1eed l\u00fd h\u00e0ng lo\u1ea1t nh\u01b0ng c\u00f3 l\u1ed7i" : L"\u0110\u00e3 ho\u00e0n t\u1ea5t x\u1eed l\u00fd h\u00e0ng lo\u1ea1t";
+  if (code=="zh") return had_errors ? L"\u6279\u91cf\u5904\u7406\u5df2\u5b8c\u6210\uff0c\u4f46\u5b58\u5728\u9519\u8bef" : L"\u6279\u91cf\u5904\u7406\u5df2\u5b8c\u6210";
+  if (code=="ar") return had_errors ? L"\u0627\u0643\u062a\u0645\u0644\u062a \u0627\u0644\u0645\u0639\u0627\u0644\u062c\u0629 \u0627\u0644\u062f\u0641\u0639\u064a\u0629 \u0645\u0639 \u0648\u062c\u0648\u062f \u0623\u062e\u0637\u0627\u0621" : L"\u0627\u0643\u062a\u0645\u0644\u062a \u0627\u0644\u0645\u0639\u0627\u0644\u062c\u0629 \u0627\u0644\u062f\u0641\u0639\u064a\u0629";
+  return had_errors ? L"Batch processing finished with errors" : L"Batch processing finished";
+}
+inline std::wstring BatchNotificationXml(const std::string& code, bool had_errors) {
+  return std::wstring(L"<toast><visual><binding template=\"ToastGeneric\"><text>OpenReflection</text><text>")+
+      BatchNotificationText(code, had_errors)+L"</text></binding></visual><audio silent=\"true\"/></toast>";
+}
 inline bool NotificationWindowActive() {
   DWORD process=0;
   const HWND foreground=GetForegroundWindow();
@@ -106,7 +121,7 @@ inline const char* NativeNotificationCapability() {
   if(!apartment.ready())return "unavailable";
   return NotificationStatus(nullptr);
 }
-inline const char* SubmitExportNotification(const std::string& language) {
+inline const char* SubmitCompletionNotification(const std::wstring& xml) {
   // Recheck both the actual foreground process and the OS notification
   // policy at submission. Do not request OS banners for foreground exports.
   if(NotificationWindowActive())return "foreground";
@@ -121,7 +136,6 @@ inline const char* SubmitExportNotification(const std::string& language) {
   ComPtr<IXmlDocument> document;
   ComPtr<IXmlDocumentIO> io;
   if(FAILED(object.As(&document))||FAILED(object.As(&io)))return "failed";
-  const std::wstring xml=ExportNotificationXml(language);
   if(FAILED(io->LoadXml(HStringReference(xml.c_str(),static_cast<UINT32>(xml.size())).Get())))return "failed";
   ComPtr<IToastNotificationFactory> factory;
   if(FAILED(RoGetActivationFactory(HStringReference(RuntimeClass_Windows_UI_Notifications_ToastNotification).Get(),
@@ -136,5 +150,11 @@ inline const char* SubmitExportNotification(const std::string& language) {
   // A successful Show means submitted, not guaranteed displayed: Windows
   // still decides presentation, Focus Assist, and notification delivery.
   return SUCCEEDED(notifier->Show(notification.Get()))?"submitted":"failed";
+}
+inline const char* SubmitExportNotification(const std::string& language) {
+  return SubmitCompletionNotification(ExportNotificationXml(language));
+}
+inline const char* SubmitBatchNotification(const std::string& language, bool had_errors) {
+  return SubmitCompletionNotification(BatchNotificationXml(language, had_errors));
 }
 }  // namespace openreflection

@@ -153,7 +153,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
   bool loading=true,working=false,processing=false;
   String? stopMode,activeRequestId;
   int requestSequence=0;
-  int runTotal=0,runProcessed=0;
+  int runTotal=0,runProcessed=0,runFailures=0;
   final durations=<int>[];
   Stopwatch? activeClock;
   Timer? etaTimer;
@@ -171,6 +171,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
   void acknowledge(DesktopBatchJob job){
     if(!mounted||job.state=='Cancelled')return;
     runProcessed++;
+    if(job.state=='Failed')runFailures++;
     taskbar('running');
   }
   @override void dispose(){
@@ -369,7 +370,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     final total=jobs.where(pending).length;
     if(total==0)return;
     final resuming=jobs.any((job)=>job.state=='Paused');
-    setState((){working=true;processing=true;stopMode=null;runTotal=total;runProcessed=0;
+    setState((){working=true;processing=true;stopMode=null;runTotal=total;runProcessed=0;runFailures=0;
       if(!resuming)durations.clear();
       for(final job in jobs){if(job.state=='Paused')job.state='Queued';}});
     taskbar('running');
@@ -426,6 +427,10 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         if(mounted&&stopMode=='pause'&&jobs.any((j)=>j.state=='Paused')){
           pausedStatus=true;taskbar('paused');
         }
+      }else if(runProcessed==total){
+        // Only a natural, nonempty run with acknowledged terminal outcomes
+        // can notify. Notification delivery is optional, not export success.
+        unawaited(DesktopNotifications.batchCompleted(currentLanguage.code,hadErrors:runFailures>0));
       }
     }catch(e){if(mounted)setState(()=>problem=e.toString());}
     finally{
@@ -438,6 +443,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     final complete=jobs.where((j)=>j.state=='Completed').length;
     final queued=jobs.where((j)=>j.state=='Queued').length;
     final paused=jobs.where((j)=>j.state=='Paused').length;
+    final failed=jobs.where((j)=>j.state=='Failed').length;
     final eta=desktopBatchRemainingMs(durations,queued,active:jobs.any((j)=>j.state=='Rendering'),
       activeElapsedMs:activeClock?.elapsedMilliseconds??0);
     return PopScope(canPop:!working,child:Scaffold(
@@ -461,7 +467,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
           TextButton(onPressed:idle&&presets.isNotEmpty?managePresets:null,child:Text(tr('Export presets'))),
           TextButton(onPressed:working||loading||problem!=null||jobs.every((j)=>j.state=='Queued'||j.state=='Paused')?null:clearFinished,
             child:Text(tr('Clear finished'))),
-          Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}'),
+          Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}${failed>0?' · $failed ${tr('Failed')}':''}'),
         ])),
         if(processing)Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
           child:Text(eta==null?tr('Estimating remaining time…'):
