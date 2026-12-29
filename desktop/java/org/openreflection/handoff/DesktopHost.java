@@ -136,6 +136,25 @@ final class DesktopHost extends Context {
     }
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
+            case "desktopLayout":{
+                File file=new File(home,"desktop-layout.json");
+                return file.isFile()&&file.length()<=1024?Files.readString(file.toPath()):null;
+            }
+            case "saveDesktopLayout":{
+                if(!(m.arguments instanceof String json)||json.length()>1024)
+                    throw new IllegalArgumentException("Invalid desktop layout");
+                JSONObject input=new JSONObject(json);
+                JSONObject checked=new JSONObject();
+                for(String key:List.of("navigationWidth","inspectorWidth")){
+                    double value=input.getDouble(key),min=key.equals("navigationWidth")?160:320,max=key.equals("navigationWidth")?260:480;
+                    if(!Double.isFinite(value)||value<min||value>max)throw new IllegalArgumentException("Invalid panel width");
+                    checked.put(key,value);
+                }
+                for(String key:List.of("navigationVisible","inspectorVisible","filmstripVisible"))
+                    checked.put(key,input.getBoolean(key));
+                write(new File(home,"desktop-layout.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
+                return true;
+            }
             case "pick":{
                 replaceSource(load(selectedFile(m)));return true;
             }
@@ -306,6 +325,17 @@ final class DesktopHost extends Context {
         }finally{Files.deleteIfExists(temp);}
     }
     private void selfTest()throws Exception{
+        var layout=new JSONObject().put("navigationWidth",220).put("inspectorWidth",400)
+            .put("navigationVisible",true).put("inspectorVisible",false).put("filmstripVisible",true);
+        if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopLayout",layout.toString()))))
+            throw new AssertionError("Desktop layout save");
+        String saved=(String)action(new MethodCall("desktopLayout",null));
+        if(!new JSONObject(saved).similar(layout))throw new AssertionError("Desktop layout restore");
+        try{
+            action(new MethodCall("saveDesktopLayout",layout.put("navigationWidth",1).toString()));
+            throw new AssertionError("Invalid desktop layout accepted");
+        }catch(IllegalArgumentException expected){/* Preserve last valid layout. */}
+        if(!saved.equals(action(new MethodCall("desktopLayout",null))))throw new AssertionError("Invalid layout replaced preferences");
         Map<?,?> catalog=(Map<?,?>)catalog();
         List<?> profiles=(List<?>)catalog.get("Profile");
         if(!profiles.contains("Skipper Vivid")||!"Skipper".equals(((List<?>)catalog.get("Color")).get(40)))throw new AssertionError("Catalogue");

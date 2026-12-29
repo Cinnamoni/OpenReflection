@@ -45,6 +45,7 @@ part 'controls.dart';
 part 'auto_ui.dart';
 part 'auto_suggestions.dart';
 part 'drawer.dart';
+part 'desktop_workspace.dart';
 part 'gallery.dart';
 part 'library.dart';
 part 'collections.dart';
@@ -336,6 +337,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   ({Map<String,num> before,List<Map<String,num>> redo,Map<String,num>? oldest})? _dragHistory;
   final shelf=_Shelf();
   bool showOriginal=false;
+  DesktopWorkspaceLayout desktopLayout=const DesktopWorkspaceLayout();
+  int desktopLayoutRevision=0;
+  bool desktopFocusMode=false;
   int drawerLevel=1;
   double? drawerDrag;
   bool get folded=>drawerLevel==0;
@@ -816,6 +820,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     });
     snap=AnimationController(vsync:this,duration:const Duration(milliseconds:150));
     load().whenComplete(checkAutomaticUpdates);
+    if(_desktop)unawaited(restoreDesktopLayout());
   }
   String? notifiedUpdate;
   bool checkingUpdates=false;
@@ -2251,7 +2256,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           builder:(reveal)=>readyToSend(context,reveal:reveal)))):
         Padding(padding:EdgeInsets.fromLTRB(editVisible?6:16,6,editVisible?6:16,16),
           child:editVisible?ExcludeFocus(excluding:returningHome||openingTransfer||finishingEditor,
-            child:AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:editorCanvas())):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            child:AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:adaptiveEditorCanvas())):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:dashboard(context)),
             // Always reserve the progress gutter so tapping a saved project
             // never shifts the Home artwork during source preparation.

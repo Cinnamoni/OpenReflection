@@ -13,4 +13,8 @@ using FileDialogChannel = flutter::MethodChannel<flutter::EncodableValue>;
 std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
     flutter::BinaryMessenger* messenger, HWND owner);
 
+// Windows-only local UI settings, not part of a transferable workspace.
+bool RestoreOpenReflectionWindowPlacement(HWND owner);
+void SaveOpenReflectionWindowPlacement(HWND owner);
+
 #endif  // OPENREFLECTION_FILE_DIALOG_H_
