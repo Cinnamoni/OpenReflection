@@ -609,7 +609,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         }
         await actionExit;
         if(!currentLibrary)return;
-        final choice=await openPage<(int,String)>(context,_CompareSaved(images,list,labels),
+        final choice=await openPage<(int,String)>(context,_CompareSaved(images,list,labels,legacyEconomy:studio.motionConserve),
           conserveMotion:studio.motionConserve,sideTransition:true,waitForExit:true);
         if(choice!=null&&currentLibrary)await perform(choice.$2,[list[choice.$1]]);
         return;
@@ -1646,7 +1646,8 @@ class _LibraryDifferenceRow extends StatelessWidget{
   final String field;
   final List<String> values;
   final int selected;
-  const _LibraryDifferenceRow(this.field,this.values,this.selected,{super.key});
+  final bool animate;
+  const _LibraryDifferenceRow(this.field,this.values,this.selected,{super.key,this.animate=false});
   @override Widget build(BuildContext context){
     final label=tr(field),style=Theme.of(context).textTheme;
     return Padding(padding:const EdgeInsets.only(bottom:10),child:Column(
@@ -1665,22 +1666,35 @@ class _LibraryDifferenceRow extends StatelessWidget{
           final columns=[values.length,if(values.length>2)2,1].firstWhere(
             (n)=>(box.maxWidth-space*(n-1))/n>=minimum,orElse:()=>1);
           final width=(box.maxWidth-space*(columns-1))/columns;
-          return Wrap(spacing:space,runSpacing:space,children:[
-            for(int i=0;i<values.length;i++)Semantics(
-              key:ValueKey('library-difference-$field-$i'),
+          Widget cell(int i){
+            final active=selected==i;
+            final target=active?1.0:0.0;
+            final contents=Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(String.fromCharCode(65+i),style:style.labelLarge?.copyWith(
+                color:active?_accentInk:_secondaryText)),
+              const SizedBox(width:5),
+              Expanded(child:Text(values[i],style:style.bodyMedium?.copyWith(color:_primaryText))),
+            ]);
+            Widget paint(double value,Widget? child)=>Container(
+              padding:const EdgeInsets.symmetric(horizontal:6,vertical:6),
+              decoration:BoxDecoration(color:Color.lerp(surface,_lilacWash,value),
+                borderRadius:BorderRadius.circular(10),
+                border:Border.all(color:Color.lerp(_hairline,_accentInk,value)!)),
+              child:child);
+            // Only the selection paint moves. The values, proof, chosen
+            // action and semantics update immediately, with no second card.
+            // Re-target the existing colour while a rapid choice is in flight.
+            return Semantics(key:ValueKey('library-difference-$field-$i'),
               label:'$label, ${String.fromCharCode(65+i)}, ${values[i]}',
-              selected:selected==i,excludeSemantics:true,
-              child:SizedBox(width:width,child:Container(
-                padding:const EdgeInsets.symmetric(horizontal:6,vertical:6),
-                decoration:BoxDecoration(color:selected==i?_lilacWash:surface,
-                  borderRadius:BorderRadius.circular(10),
-                  border:Border.all(color:selected==i?_accentInk:_hairline)),
-                child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                  Text(String.fromCharCode(65+i),style:style.labelLarge?.copyWith(
-                    color:selected==i?_accentInk:_secondaryText)),
-                  const SizedBox(width:5),
-                  Expanded(child:Text(values[i],style:style.bodyMedium?.copyWith(color:_primaryText))),
-                ])))),
+              selected:active,excludeSemantics:true,
+              child:SizedBox(width:width,child:animate?
+                TweenAnimationBuilder<double>(tween:Tween(begin:target,end:target),
+                  duration:const Duration(milliseconds:_Motion.fast),curve:_Motion.settle,
+                  child:contents,builder:(_,value,child)=>paint(value,child)):
+                paint(target,contents)));
+          }
+          return Wrap(spacing:space,runSpacing:space,children:[
+            for(int i=0;i<values.length;i++)cell(i),
           ]);
         }),
       ]));
@@ -1696,7 +1710,8 @@ class _CompareSaved extends StatefulWidget{
   final List<Uint8List> photos;
   final List<_RowData> rows;
   final Map<String,String> Function(Map) labels;
-  const _CompareSaved(this.photos,this.rows,this.labels);
+  final bool legacyEconomy;
+  const _CompareSaved(this.photos,this.rows,this.labels,{required this.legacyEconomy});
   @override State<_CompareSaved> createState()=>_CompareSavedState();
 }
 
@@ -1752,10 +1767,12 @@ class _CompareSavedState extends State<_CompareSaved>{
       TextButton(onPressed:()=>setState(()=>current=0),child:const Text('A')),
       Expanded(child:Slider(value:split,onChanged:(v)=>setState(()=>split=v))),
       TextButton(onPressed:()=>setState(()=>current=1),child:const Text('B'))]);
+    final animateDifferences=!_visualMotionConserve(context,widget.legacyEconomy)&&_decorativeMotionEnabled(context);
     final differences=ListView(padding:const EdgeInsets.symmetric(horizontal:16),children:[
       for(final key in keys)_LibraryDifferenceRow(key,
         [for(int i=0;i<n;i++)'${recipes[i][key]??"—"}'],current,
-        key:ValueKey('library-difference-$key')),
+        key:ValueKey('library-difference-$key'),
+        animate:animateDifferences),
       if(keys.isEmpty)Text(tr('No recorded differences'))
     ]);
     final actions=Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:4,children:[
