@@ -101,5 +101,6 @@ void main(){
       expect(last,before);expect(renders,count);expect(scoreCalls,scored);
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride=null;
   });
 }
