@@ -19,6 +19,11 @@ keeps the approved edit. The export history stores a local copy if enabled.
 Recent projects, Favourites, profiles, LUTs and preferences use the usual
 workspace formats in `%LOCALAPPDATA%\OpenReflection`.
 The existing workspace backup/restore feature can move work between editions.
+Restore refuses conflicting saved settings or existing projects rather than
+overwriting them. A fresh Windows installation uses the Skipper simulation
+until you select a paper model or restore your own settings. To restore
+nonconflicting media into an existing workspace without replacing its
+preferences, leave Settings unchecked in the restore group picker.
 
 PNG, JPEG, BMP and GIF (first frame) import are supported. Android-only
 camera capture, book reader, Classic Studio and APK updater are not included.
