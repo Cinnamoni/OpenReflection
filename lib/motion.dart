@@ -131,10 +131,15 @@ bool _visualMotionConserve(BuildContext context,bool legacyEconomy)=>
 bool _decorativeMotionEnabled(BuildContext context)=>
     _motionEnabled(context)&&_effectiveMotion(context)==AnimationLevel.full;
 
+// Accessibility navigation is separate from the system reduced-motion
+// request. Explicit Full permits visual transitions while leaving the
+// platform's focus, navigation, semantics and timeout behavior intact.
+bool _navigationLimitsMotion(bool accessible)=>accessible&&_animationPolicy.mode!='Full';
+
 bool _motionEnabled(BuildContext context) =>
     _effectiveMotion(context)!=AnimationLevel.off &&
     !MediaQuery.disableAnimationsOf(context) &&
-    !MediaQuery.of(context).accessibleNavigation &&
+    !_navigationLimitsMotion(MediaQuery.accessibleNavigationOf(context)) &&
     TickerMode.of(context);
 
 Duration _motion(BuildContext context, int ms) =>
@@ -190,7 +195,7 @@ class _HomePhotoEntranceState extends State<_HomePhotoEntrance>
     // Accessible navigation affects focus and timeouts. An explicit Full
     // choice permits this visual-only entrance unless reduced motion is on.
     final reason=reduced?'reduced motion':!enabled?'ticker disabled':
-      navigation&&mode!='Full'?'accessible navigation':
+      _navigationLimitsMotion(navigation)?'accessible navigation':
       _visualConserve(widget.conserveMotion)?'motion policy':null;
     if(reason!=null){
       started=true;ticker.stop();progress.value=1;report('skipped · $reason');

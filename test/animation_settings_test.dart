@@ -6,6 +6,33 @@ import 'package:openreflection_flutter/main.dart' as app;
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async { await app.loadLanguagePacks(); });
+  for(final (mode,reduced,animate) in [
+    ('Full',false,true),('Full',true,false),('Adaptive',false,false),
+  ]){
+    testWidgets('Settings with accessible navigation and $mode, reduced=$reduced',(tester)async{
+      tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(
+        accessibleNavigation:true,disableAnimations:reduced);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        if(call.method=='settings')return {'hardware':'skipper','presets':'{}',
+          'appearance':'Dark','animationMode':mode,'motionConstrained':false};
+        return null;
+      });
+      addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+      await tester.pumpWidget(MaterialApp(theme:app.studioTheme(Brightness.dark),
+        home:const app.Workspace(null,null)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-category-appearance')));
+      await tester.pump();
+      final arrival=find.byKey(const ValueKey('settings-category-arrival'));
+      expect(MediaQuery.accessibleNavigationOf(tester.element(arrival)),isTrue);
+      expect(tester.widget<Opacity>(arrival).opacity,closeTo(animate ? 0.82 : 1.0,.01));
+      await tester.pumpAndSettle();
+      expect(tester.widget<Opacity>(arrival).opacity,1);
+      expect(tester.takeException(),isNull);
+    });
+  }
   testWidgets('Animation preferences are persisted independently of rendering', (tester) async {
     tester.view.physicalSize = const Size(360, 740);
     tester.view.devicePixelRatio = 1;
