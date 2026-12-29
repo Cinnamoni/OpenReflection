@@ -244,6 +244,15 @@ final class DesktopHost extends Context {
 
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
+            case "desktopSmartCollections":return new DesktopSmartCollections(home).load();
+            case "saveDesktopSmartCollection":{
+                if(!(m.arguments instanceof String json))throw new IllegalArgumentException("Invalid smart collection");
+                return new DesktopSmartCollections(home).save(json);
+            }
+            case "removeDesktopSmartCollection":{
+                if(!(m.arguments instanceof String id))throw new IllegalArgumentException("Invalid smart collection");
+                return new DesktopSmartCollections(home).remove(id);
+            }
             case "desktopLibraryClassification":return loadClassification().toString();
             case "saveDesktopLibraryClassification":{
                 if(!(m.arguments instanceof String json))throw new IllegalArgumentException("Invalid rating request");
@@ -885,6 +894,7 @@ final class DesktopHost extends Context {
         if(rendered==null||!Arrays.equals(approved,raw))throw new AssertionError("Reopen parity");
         action(new MethodCall("star",false));if(library().list(true).length!=1)throw new AssertionError("Favourite");
         classificationSelfTest(id);
+        DesktopSmartCollections.selfTest(home);
         workspaceMigrationSelfTest(id,state);
         collageSourceSelfTest();
         System.out.println("Windows backend smoke: catalogue, decode, render, exact PNG, Auto, projects, favourites, workspace migration and collage replacement passed");

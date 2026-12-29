@@ -1910,6 +1910,24 @@
     "Colour label": "تسمية لونية",
     "Highest rating": "أعلى تقييم",
     "Could not save ratings or colour labels": "تعذر حفظ التقييمات أو التسميات اللونية",
-    "Ratings and colour labels unavailable": "التقييمات والتسميات اللونية غير متاحة"
+    "Ratings and colour labels unavailable": "التقييمات والتسميات اللونية غير متاحة",
+    "Enter a collection name": "أدخل اسم المجموعة",
+    "A smart collection with this name already exists": "توجد مجموعة ذكية بهذا الاسم بالفعل",
+    "New smart collection": "مجموعة ذكية جديدة",
+    "Edit smart collection": "تعديل المجموعة الذكية",
+    "Smart collections update automatically; they never move or copy your photos.": "تتحدث المجموعات الذكية تلقائيًا؛ ولا تنقل صورك أو تنسخها أبدًا.",
+    "Collection name": "اسم المجموعة",
+    "Source collection": "المجموعة المصدر",
+    "Sort order": "ترتيب الفرز",
+    "Save collection": "حفظ المجموعة",
+    "Any": "أي خيار",
+    "Could not save smart collection": "تعذر حفظ المجموعة الذكية",
+    "Remove smart collection": "إزالة المجموعة الذكية",
+    "Only the saved view is removed. Photos and albums are unchanged.": "تُزال طريقة العرض المحفوظة فقط. الصور والألبومات لا تتغير.",
+    "Could not remove smart collection": "تعذر إزالة المجموعة الذكية",
+    "Smart collections": "المجموعات الذكية",
+    "Smart collection": "المجموعة الذكية",
+    "Close smart collection": "إغلاق المجموعة الذكية",
+    "Smart collections unavailable": "المجموعات الذكية غير متاحة"
   }
 }
