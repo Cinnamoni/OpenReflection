@@ -440,7 +440,9 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
 class _SavedThumbnailRequest {
   final Future<Uint8List?> future;
   bool pending;
-  _SavedThumbnailRequest(this.future,{this.pending=true});
+  Uint8List? bytes;
+  int? paintedWidth;
+  _SavedThumbnailRequest(this.future,{this.pending=true,this.bytes});
 }
 class _SavedThumbnailCache {
   final int limit;
@@ -451,9 +453,18 @@ class _SavedThumbnailCache {
 
   Future<Uint8List?>? operator [](String name)=>_entries[name]?.future;
   bool containsKey(String name)=>_entries.containsKey(name);
+  // These are references to the same immutable bytes already held by the
+  // bounded request, plus one last successfully decoded width. A cache hit
+  // must not briefly revert to a loading plate on a new presentation.
+  Uint8List? readyBytes(String name)=>_entries[name]?.bytes;
+  int? paintedWidth(String name)=>_entries[name]?.paintedWidth;
+  void recordPaint(String name,Uint8List bytes,int width){
+    final entry=_entries[name];
+    if(entry!=null&&identical(entry.bytes,bytes))entry.paintedWidth=width;
+  }
   void seed(String name,Uint8List bytes){
     if(_entries.containsKey(name)||_evicted.containsKey(name))return;
-    _entries[name]=_SavedThumbnailRequest(Future<Uint8List?>.value(bytes),pending:false);
+    _entries[name]=_SavedThumbnailRequest(Future<Uint8List?>.value(bytes),pending:false,bytes:bytes);
     trim();
   }
   Future<Uint8List?> load(String name,bool stars,{String? identity}){
@@ -469,7 +480,10 @@ class _SavedThumbnailCache {
         created.pending=false;
         if(identical(_evicted[key],created))_evicted.remove(key);
       }
-      unawaited(request.then<void>((_)=>settled(),onError:(Object _,StackTrace __)=>settled()));
+      unawaited(request.then<void>((bytes){
+        if(bytes!=null&&bytes.isNotEmpty)created.bytes=bytes;
+        settled();
+      },onError:(Object _,StackTrace __)=>settled()));
     }
     _entries[key]=entry;
     trim();
@@ -501,8 +515,11 @@ class _SavedPhotoPreview extends StatelessWidget{
   final Key retryKey;
   final AlignmentGeometry retryAlignment;
   final Uint8List? initialBytes;
+  final int? warmDecodeWidth;
+  final void Function(Uint8List,int)? onDecoded;
   const _SavedPhotoPreview({required this.thumbnail,required this.decodeWidth,
-    required this.retry,required this.retryKey,this.retryAlignment=Alignment.bottomRight,this.initialBytes});
+    required this.retry,required this.retryKey,this.retryAlignment=Alignment.bottomRight,this.initialBytes,
+    this.warmDecodeWidth,this.onDecoded});
   @override Widget build(BuildContext context)=>FutureBuilder<Uint8List?>(future:thumbnail,initialData:initialBytes,
     builder:(_,state){
       const waiting=Center(child:Icon(Icons.hourglass_empty_rounded));
@@ -515,12 +532,33 @@ class _SavedPhotoPreview extends StatelessWidget{
         return waiting;
       final bytes=state.data;
       if(state.hasError||bytes==null||bytes.isEmpty)return unavailable();
+      Widget warm(){
+        final width=warmDecodeWidth;
+        if(width==null||width==decodeWidth)return waiting;
+        // MemoryImage and ResizeImage have synchronous keys. Only reuse
+        // a painted frame that Flutter still has cached; never launch a
+        // second decode merely to serve a fallback after cache eviction.
+        final provider=ResizeImage.resizeIfNeeded(width,null,MemoryImage(bytes));
+        bool cached=false;
+        unawaited(provider.obtainKey(ImageConfiguration.empty).then<void>((key){
+          final status=PaintingBinding.instance.imageCache.statusForKey(key);
+          cached=!status.pending&&(status.keepAlive||status.live);
+        }));
+        if(!cached)return waiting;
+        return Image(image:provider,fit:BoxFit.contain,excludeFromSemantics:true,
+          errorBuilder:(_,__,___)=>waiting,
+          frameBuilder:(_,child,frame,__)=>frame==null?waiting:child);
+      }
       return Image.memory(bytes,fit:BoxFit.contain,cacheWidth:decodeWidth,
         excludeFromSemantics:true,errorBuilder:(_,__,___)=>unavailable(),
-        // Native bytes can arrive before the decoder has a paintable frame.
-        // Keep the existing plate until that frame, then paint immediately:
-        // repeated fades on a scrolling shelf would obscure ready artwork.
-        frameBuilder:(_,child,frame,synchronous)=>frame==null?waiting:child);
+        // Preserve a cached frame of this exact raster while a larger or
+        // smaller decode prepares; then paint the requested resolution
+        // immediately. No extra native request or crossfade of two photos.
+        frameBuilder:(_,child,frame,synchronous){
+          if(frame==null)return warm();
+          onDecoded?.call(bytes,decodeWidth);
+          return child;
+        });
     });
 }
 
