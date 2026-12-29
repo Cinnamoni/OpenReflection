@@ -259,6 +259,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
   bool temporarySelectionScope=false;
   void endSelection(){selected.clear();selectionMode=false;temporarySelectionScope=false;desktopSelectionAnchor=null;}
   final anchors=List.generate(4,(_)=>_LibraryGridAnchor());
+  // Retain the same presentation/scroll element when the desktop rail
+  // appears or disappears during window resizing or gallery fullscreen.
+  final desktopPresentationKey=GlobalKey();
   final visibleIds=<int,List<String>>{};
   String thumbnailKey(Map r)=>r['hash'] is String?"raster/${r['hash']}":_identity(r);
   Future<Uint8List?> photoThumbnail(Map r)=>thumbnails.load(r['id'],r['kind']=='favorite',identity:thumbnailKey(r));
@@ -332,6 +335,97 @@ class _LibraryManagerState extends State<_LibraryManager>{
   void restoreBrowse(){
     order=studio.libraryOrders[tab]??'Recent';
     filters..clear()..addAll(studio.libraryFilters[tab]??const {});
+  }
+  static const desktopCollectionLabels=['Projects','Favourites','Sent','Recently deleted'];
+  static const desktopCollectionSemantics=['All projects','Favourites','Sent photos','Recently deleted'];
+  static const desktopCollectionKeys=['home-recent','home-favourites','home-sent','windows-library-trash'];
+  static const desktopCollectionIcons=[Icons.photo_library_outlined,Icons.favorite_border,
+    Icons.send_outlined,Icons.delete_outline];
+
+  String? get desktopAlbum=>tab==3||temporarySelectionScope?null:filters['Album'];
+  List<String> desktopAlbums(){
+    if(tab==3)return const [];
+    final albums=<String>{
+      for(final row in rows.where(belongs))
+        if(row['album'] is String&&(row['album'] as String).isNotEmpty)row['album'] as String,
+    }.toList();
+    albums.sort((a,b){
+      final folded=a.toLowerCase().compareTo(b.toLowerCase());
+      return folded==0?a.compareTo(b):folded;
+    });
+    return albums;
+  }
+  bool get desktopCanNavigate=>!busy&&!pinning&&!selectionMode&&selected.isEmpty;
+  void desktopChooseAlbum(String? album){
+    if(!desktopCanNavigate||tab==3||desktopAlbum==album)return;
+    // An album is exactly the existing Album filter, not a new collection,
+    // storage operation or browse mode. Other filters and search stay intact.
+    setState((){
+      if(album==null)filters.remove('Album');else filters['Album']=album;
+      resetGrid();rememberBrowse(persist:true);
+    });
+  }
+  void desktopChooseCollection(int index){
+    if(!desktopCanNavigate)return;
+    if(index==tab){desktopChooseAlbum(null);return;}
+    switchTab(index);
+  }
+  Widget desktopNavigation(){
+    final albums=desktopAlbums();
+    final album=desktopAlbum;
+    final enabled=desktopCanNavigate;
+    Widget item(String key,String label,String semantic,IconData icon,bool active,VoidCallback action,
+        {bool nested=false})=>Semantics(
+      key:ValueKey(key),button:true,selected:active,enabled:enabled,label:semantic,
+      excludeSemantics:true,onTap:enabled?action:null,
+      child:Padding(padding:EdgeInsetsDirectional.only(start:nested?12:0),child:ListTile(
+        dense:true,enabled:enabled,selected:active,
+        selectedColor:highContrast?_onAccent:_accentInk,
+        selectedTileColor:highContrast?_accentInk:_lilacWash,
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(9)),
+        contentPadding:const EdgeInsets.symmetric(horizontal:8),
+        minLeadingWidth:24,horizontalTitleGap:8,
+        leading:_StudioIcon(icon,size:20),
+        title:Tooltip(message:label,triggerMode:TooltipTriggerMode.manual,
+          child:Text(label,maxLines:2,overflow:TextOverflow.ellipsis)),
+        onTap:enabled?action:null)));
+    return Material(key:const ValueKey('windows-library-navigation'),color:surface,
+      child:DecoratedBox(decoration:BoxDecoration(
+        border:BorderDirectional(end:BorderSide(color:_hairline))),
+        child:ListView.builder(key:const ValueKey('home-library-tabs'),
+          padding:const EdgeInsets.all(8),
+          itemCount:desktopCollectionLabels.length+(albums.isEmpty?0:1+albums.length),
+          itemBuilder:(_,i){
+            if(i<desktopCollectionLabels.length)return item(desktopCollectionKeys[i],
+              tr(desktopCollectionLabels[i]),tr(desktopCollectionSemantics[i]),desktopCollectionIcons[i],
+              tab==i&&album==null,()=>desktopChooseCollection(i));
+            if(i==desktopCollectionLabels.length)return Padding(
+              padding:const EdgeInsets.fromLTRB(8,14,8,4),
+              child:Semantics(header:true,child:Text(tr('Album'),style:Theme.of(context).textTheme.labelMedium)));
+            final name=albums[i-desktopCollectionLabels.length-1];
+            return item('windows-library-album:$name',name,name,Icons.folder_outlined,
+              album==name,()=>desktopChooseAlbum(name),nested:true);
+          })));
+  }
+  Widget desktopBreadcrumb(){
+    final album=desktopAlbum,collection=tr(desktopCollectionLabels[tab]);
+    final theme=Theme.of(context);
+    return Padding(padding:const EdgeInsets.fromLTRB(12,4,12,0),
+      child:Align(alignment:AlignmentDirectional.centerStart,child:Wrap(
+        key:const ValueKey('windows-library-location'),spacing:4,runSpacing:2,
+        crossAxisAlignment:WrapCrossAlignment.center,children:[
+          Text(tr('Library'),style:theme.textTheme.bodySmall),
+          const _StudioIcon(Icons.chevron_right,size:16),
+          if(album==null)Semantics(header:true,child:Text(collection,style:theme.textTheme.titleSmall))
+          else ...[
+            TextButton(key:const ValueKey('windows-library-location-root'),
+              onPressed:desktopCanNavigate?()=>desktopChooseAlbum(null):null,
+              child:Text(collection)),
+            const _StudioIcon(Icons.chevron_right,size:16),
+            Semantics(header:true,child:Tooltip(message:album,triggerMode:TooltipTriggerMode.manual,
+              child:Text(album,maxLines:1,overflow:TextOverflow.ellipsis,style:theme.textTheme.titleSmall))),
+          ],
+        ])));
   }
   void resetGrid(){
     anchors[tab].cancel();visibleIds.remove(tab);offsets[tab]=0;
@@ -982,9 +1076,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
         // Let the artwork occupy the full height on short wide displays.
         // Keep the same Gallery element and controller while the browse
         // controls move, so the focused photo remains in place.
-        final wide=showingGallery&&box.maxWidth>=560&&box.maxWidth>box.maxHeight*1.4;
-        // Narrow Windows windows keep the proven compact grid, just like the editor.
+        // Explorer navigation is a desktop-wide presentation only. The
+        // gallery and mobile retain their existing narrow/short layouts.
         final desktopGridSized=_desktop&&box.maxWidth>=720;
+        final desktopRail=desktopGridSized&&!full;
+        final wide=showingGallery&&!desktopRail&&box.maxWidth>=560&&box.maxWidth>box.maxHeight*1.4;
         final view=desktopGridSized&&tab!=3?desktopView:DesktopLibraryView.grid;
         final searchField=TextField(controller:search,enabled:!picking,
               decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),hintText:tr('Search photos and albums'),
@@ -1007,15 +1103,16 @@ class _LibraryManagerState extends State<_LibraryManager>{
           // artwork when metadata or a native action is requested.
           SizedBox(height:4,child:busy&&(ModalRoute.isCurrentOf(context)??true)?
             const LinearProgressIndicator():null),
+          if(desktopRail)desktopBreadcrumb(),
           if(tab!=3)...[
-            Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
+            if(!desktopRail)Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
               selected:tab,enabled:!picking,animate:!studio.motionConserve,onSelected:switchTab,allProjects:true)),
             Padding(padding:const EdgeInsets.all(12),child:wide?
               Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                 searchField,Row(mainAxisAlignment:MainAxisAlignment.end,children:searchActions),
               ]):Row(children:[Expanded(child:searchField),...searchActions]))
           ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
-            leading:IconButton(icon:const _StudioIcon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
+            leading:desktopRail?null:IconButton(icon:const _StudioIcon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
           if(tab==2&&studio.hardware=='other'&&!_desktop)Text(tr(_otherSentOnly),key:const ValueKey('library-direct-sent-only')),
           // The collection count and sort remain useful context while
           // the app bar identifies the selection. Retain their footprint
@@ -1064,7 +1161,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
               itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth,rowView:view));
           });
         final presentation=_LibraryCollectionEntrance(
-          revision:collectionRevision,direction:collectionDirection,
+          key:_desktop?desktopPresentationKey:null,revision:collectionRevision,direction:collectionDirection,
           legacyEconomy:studio.economy,child:content);
         if(full){
           return Column(children:[
@@ -1080,6 +1177,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
             Expanded(child:presentation),
           ]);
         }
+        if(desktopRail)return Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+          SizedBox(width:math.min(216.0,box.maxWidth*.29),child:desktopNavigation()),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            header,Expanded(child:presentation),
+          ])),
+        ]);
         return Flex(direction:wide?Axis.horizontal:Axis.vertical,
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           if(wide)SizedBox(width:math.min(260.0,box.maxWidth*.4),
@@ -1101,7 +1204,7 @@ class _LibraryCollectionEntrance extends StatefulWidget{
   final int revision,direction;
   final bool legacyEconomy;
   final Widget child;
-  const _LibraryCollectionEntrance({required this.revision,required this.direction,
+  const _LibraryCollectionEntrance({super.key,required this.revision,required this.direction,
     required this.legacyEconomy,required this.child});
   @override State<_LibraryCollectionEntrance> createState()=>_LibraryCollectionEntranceState();
 }

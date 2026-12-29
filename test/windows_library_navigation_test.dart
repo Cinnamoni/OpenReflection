@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+import 'support/home_refinement_fixture.dart';
+
+void main(){
+  final f=HomeRefinementFixture();
+  for(final desktop in [true,false]){
+    testWidgets('Library Explorer navigation uses existing collections and album filters ($desktop)',(tester)async{
+      debugDefaultTargetPlatformOverride=desktop?TargetPlatform.windows:TargetPlatform.android;
+      addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+      f.size(tester,desktop?const Size(1280,800):const Size(390,844));
+      final calls=<String>[];
+      final browse=<Map>[];
+      final tags={
+        'p1':{'name':'Alpha proof','album':'Field studies'},
+        'p2':{'name':'Bravo proof','album':'Field studies'},
+        'p3':{'name':'Gamma proof','album':'Night scenes'},
+      };
+      f.messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        calls.add(call.method);
+        switch(call.method){
+          case 'claimLaunchAnimation':return false;
+          case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
+            'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],
+            'Filter':['Natural'],'languageCode':'en','projectTags':jsonEncode(tags)};
+          case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+          case 'projects':return [
+            for(var i=1;i<=3;i++)['p$i',1700000000000+i,f.png,1048576,1],
+          ];
+          case 'list':return [];
+          case 'libraryIndex':return jsonEncode({'tags':tags,'trash':[
+            {'kind':'project','id':'d1','token':'deleted-proof','date':1700000000100,
+              'tags':{'name':'Deleted proof'},'size':100},
+          ],'photos':[
+            for(var i=1;i<=3;i++){'kind':'sent','id':'s$i','project':'p$i','date':1700000000010+i,
+              'hash':'sent-$i','size':1048576},
+            {'kind':'favorite','id':'f1','project':'p3','date':1700000000020,
+              'hash':'favorite-1','size':100},
+          ],'browse':{'2':{'order':'Name','filters':{'Sent':'Sent'}}}});
+          case 'thumb':return f.png;
+          case 'libraryBrowse':browse.add(jsonDecode(call.arguments as String) as Map);return true;
+        }
+        return null;
+      });
+      app.main();await tester.pumpAndSettle();
+      final entry=desktop?find.byKey(const ValueKey('windows-home-library')):find.byTooltip('Manage library');
+      await tester.tap(entry);await tester.pumpAndSettle();
+      final rail=find.byKey(const ValueKey('windows-library-navigation'));
+      final location=find.byKey(const ValueKey('windows-library-location'));
+      final projects=find.byKey(const ValueKey('home-recent'));
+      final favourites=find.byKey(const ValueKey('home-favourites'));
+      final sent=find.byKey(const ValueKey('home-sent'));
+      final trash=find.byKey(const ValueKey('windows-library-trash'));
+      final root=find.byKey(const ValueKey('windows-library-location-root'));
+      Finder album(String name)=>find.byKey(ValueKey('windows-library-album:$name'));
+      Finder record(String key)=>find.byKey(ValueKey('record-$key'));
+      bool? selected(Finder item)=>tester.widget<Semantics>(item).properties.selected;
+      bool? enabled(Finder item)=>tester.widget<Semantics>(item).properties.enabled;
+      Future<void> click(Finder target)async{await tester.tap(target);await tester.pumpAndSettle();}
+      if(!desktop){
+        expect(rail,findsNothing);
+        expect(location,findsNothing);
+        expect(album('Field studies'),findsNothing);
+        await click(sent);
+        expect(record('sent/s1'),findsOneWidget);
+        expect(record('sent/s3'),findsOneWidget);
+      }else{
+        expect(rail,findsOneWidget);
+        expect(location,findsOneWidget);
+        expect(selected(projects),true);
+        expect(album('Field studies'),findsOneWidget);
+        expect(album('Night scenes'),findsOneWidget);
+        await click(sent);
+        expect(selected(sent),true);
+        expect(record('sent/s1'),findsOneWidget);
+        expect(record('sent/s2'),findsOneWidget);
+        expect(record('sent/s3'),findsOneWidget);
+        await click(album('Field studies'));
+        expect(selected(sent),false);
+        expect(selected(album('Field studies')),true);
+        expect(find.descendant(of:location,matching:find.text('Field studies')),findsOneWidget);
+        expect(root,findsOneWidget);
+        expect(record('sent/s1'),findsOneWidget);
+        expect(record('sent/s2'),findsOneWidget);
+        expect(record('sent/s3'),findsNothing);
+        expect(browse.last['2']['order'],'Name');
+        expect(browse.last['2']['filters'],{'Sent':'Sent','Album':'Field studies'});
+        // Existing search remains in force when the location is changed.
+        await tester.enterText(find.byType(TextField),'Alpha');await tester.pumpAndSettle();
+        expect(record('sent/s1'),findsOneWidget);
+        expect(record('sent/s2'),findsNothing);
+        await click(root);
+        expect(selected(sent),true);
+        expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,'Alpha');
+        expect(browse.last['2']['filters'],{'Sent':'Sent'});
+        await tester.enterText(find.byType(TextField),'');await tester.pumpAndSettle();
+        expect(record('sent/s3'),findsOneWidget);
+        // A selected photo never disappears as a side effect of navigation.
+        await tester.longPress(record('sent/s1'));await tester.pumpAndSettle();
+        expect(find.text('1 selected'),findsOneWidget);
+        expect(enabled(favourites),false);
+        expect(enabled(album('Night scenes')),false);
+        await click(find.byTooltip('Clear selection'));
+        await click(album('Night scenes'));
+        expect(record('sent/s1'),findsNothing);
+        expect(record('sent/s3'),findsOneWidget);
+        await click(favourites);
+        expect(selected(favourites),true);
+        expect(record('favorite/f1'),findsOneWidget);
+        expect(album('Field studies'),findsNothing);
+        expect(album('Night scenes'),findsOneWidget);
+        await click(sent);
+        expect(selected(album('Night scenes')),true);
+        expect(record('sent/s3'),findsOneWidget);
+        await click(trash);
+        expect(selected(trash),true);
+        expect(record('deleted-proof'),findsOneWidget);
+        expect(album('Night scenes'),findsNothing);
+        await click(projects);
+        expect(selected(projects),true);
+        expect(record('project/p1'),findsOneWidget);
+        // Wide and narrow layouts have the same underlying browse state.
+        tester.platformDispatcher.textScaleFactorTestValue=2;
+        await tester.pumpAndSettle();
+        expect(rail,findsOneWidget);
+        expect(tester.takeException(),isNull);
+        tester.platformDispatcher.textScaleFactorTestValue=1;
+        tester.view.physicalSize=const Size(390,844);
+        await tester.pumpAndSettle();
+        expect(rail,findsNothing);
+        expect(location,findsNothing);
+        expect(selected(projects),true);
+        // The existing compact tabs can horizontally scroll long localized labels.
+        await tester.ensureVisible(sent);await tester.pumpAndSettle();
+        await click(sent);
+        expect(selected(sent),true);
+        expect(record('sent/s3'),findsOneWidget);
+        expect(record('sent/s1'),findsNothing);
+        tester.view.physicalSize=const Size(1280,800);
+        await tester.pumpAndSettle();
+        expect(rail,findsOneWidget);
+        expect(selected(album('Night scenes')),true);
+        expect(calls.where((c)=>['render','draft','saveProject','libraryEdit','libraryPin','libraryAlbum','libraryTrash'].contains(c)),isEmpty);
+      }
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride=null;
+    });
+  }
+}

@@ -65,7 +65,8 @@ void main(){
       }else{
         expect(menu,findsOneWidget);
         final standard=geometry().crossAxisCount;
-        expect(standard,6);
+        // Density is measured against the artwork pane, excluding the navigation rail.
+        expect(standard,app.DesktopLibraryThumbnailSize.standard.columns(tester.getSize(grid).width-24,1));
         final oldStride=stride();
         controller().jumpTo(2.25*oldStride);await tester.pumpAndSettle();
         final anchor=2*standard;
@@ -99,10 +100,13 @@ void main(){
         await tester.pageBack();await tester.pumpAndSettle();
         await openLibrary();
         expect(geometry().crossAxisCount,large);
+        controller().jumpTo(2.25*stride());await tester.pumpAndSettle();
+        final resizeAnchor=2*large;
         tester.view.physicalSize=const Size(390,844);
         await tester.pumpAndSettle();
         expect(menu,findsNothing);
         expect(geometry().crossAxisCount,4);
+        expect(controller().offset,closeTo((resizeAnchor~/4+.25)*stride(),1));
         tester.view.physicalSize=const Size(1280,800);
         await tester.pumpAndSettle();
         expect(geometry().crossAxisCount,large);
