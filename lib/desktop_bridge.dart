@@ -131,6 +131,20 @@ class WindowsFileActions {
     return selected;
   }
 
+  /// Explorer passes one absolute image path as a single Dart entrypoint
+  /// argument, including spaces and Unicode. Do not interpret flags, URLs,
+  /// relative paths or a multi-file launch as an editor/transfer command.
+  static String? launchPhotoPath(List<String> arguments){
+    if(arguments.length!=1)return null;
+    final path=arguments.single;
+    final absolute=RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path)||
+      (RegExp(r'^\\\\[^\\/]+\\[^\\/]+\\').hasMatch(path)&&
+       !path.startsWith(r'\\.\')&&!path.startsWith(r'\\?\'));
+    if(!absolute||path.length>32767)return null;
+    try{return checkedPhotoPaths([path],max:1).single;}
+    on ArgumentError{return null;}
+  }
+
   static List<String> checkedPhotoPaths(Object? args,{int max=12}){
     if(args is! List||args.isEmpty||args.length>max||args.any((p)=>p is! String))
       throw ArgumentError('Choose up to $max photos');

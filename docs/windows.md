@@ -156,6 +156,14 @@ record action by itself.
 
 ### Clipboard and Explorer import
 
+The optional Windows installer adds OpenReflection as an **Open with** choice
+for PNG, JPEG, BMP and GIF, without making it the default. A portable build
+can also be chosen manually as an Open with executable. Opening one photo
+launches a fresh editor using the ordinary import pipeline; unsupported or
+multiple arguments do not open an image. Uninstall removes the installer’s
+own Open with registration without changing existing defaults. Physical
+Explorer interaction remains to be verified.
+
 Use **Ctrl+V** (Edit → Paste photo) to import a PNG or a Windows clipboard
 bitmap. **Ctrl+C** (Edit → Copy rendered image) copies the approved six-ink
 PNG plus a conventional Windows bitmap, without recording a file export.

@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT / 'build/windows/x64/runner/Release'
 OUTPUT = ROOT / 'OpenReflection-Windows-x64-Setup.exe'
 APP_ID = 'OpenReflection.Windows.x64'
+OPEN_WITH_PROGID = 'OpenReflection.Image'
+PHOTO_EXTENSIONS = ('.png', '.jpg', '.jpeg', '.bmp', '.gif')
 REQUIRED = (
     'OpenReflection.exe', 'flutter_windows.dll', 'data/icudtl.dat',
     'data/flutter_assets', 'backend/openreflection-desktop.jar',
@@ -89,13 +91,26 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 CloseApplications=yes
+ChangesAssociations=yes
 RestartApplications=no
 VersionInfoVersion={version}.0.0
 [Files]
 Source: "{source}\\*"; DestDir: "{{app}}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
 Name: "{{userprograms}}\\OpenReflection\\OpenReflection"; Filename: "{{app}}\\OpenReflection.exe"; WorkingDir: "{{app}}"
-"""
+[Registry]
+; Advertise an alternative handler. Never modify extension defaults or UserChoice.
+Root: HKCU; Subkey: "Software\\Classes\\{OPEN_WITH_PROGID}"; ValueType: string; ValueData: "OpenReflection"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\\Classes\\{OPEN_WITH_PROGID}"; ValueType: string; ValueName: "AllowSilentDefaultTakeOver"; ValueData: ""
+Root: HKCU; Subkey: "Software\\Classes\\{OPEN_WITH_PROGID}\\DefaultIcon"; ValueType: string; ValueData: "{{app}}\\OpenReflection.exe,0"
+""" + (
+        f'Root: HKCU; Subkey: "Software\\Classes\\{OPEN_WITH_PROGID}\\shell\\open\\command"; '
+        'ValueType: string; ValueData: """{app}\\OpenReflection.exe"" ""%1"""\n'
+    ) + ''.join(
+        f'Root: HKCU; Subkey: "Software\\Classes\\{extension}\\OpenWithProgids"; '
+        f'ValueType: string; ValueName: "{OPEN_WITH_PROGID}"; ValueData: ""; Flags: uninsdeletevalue\n'
+        for extension in PHOTO_EXTENSIONS
+    )
 
 
 def build(version):
@@ -137,14 +152,59 @@ def has_registration():
     return False
 
 
+def registry_value(root, key, name=''):
+    import winreg
+    try:
+        with winreg.OpenKey(root, key, 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY) as handle:
+            return winreg.QueryValueEx(handle, name)
+    except FileNotFoundError:
+        return None
+
+
+def open_with_registered():
+    import winreg
+    root = winreg.HKEY_CURRENT_USER
+    if registry_value(root, rf'Software\Classes\{OPEN_WITH_PROGID}') is not None:
+        return True
+    return any(registry_value(root, rf'Software\Classes\{ext}\OpenWithProgids',
+                              OPEN_WITH_PROGID) is not None for ext in PHOTO_EXTENSIONS)
+
+
+def association_defaults():
+    import winreg
+    root = winreg.HKEY_CURRENT_USER
+    # Compare both registered defaults and Explorer's user choice, without
+    # modifying them or the choices of any other installed application.
+    return [
+        (registry_value(root, rf'Software\Classes\{ext}'),
+         registry_value(root, rf'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice', 'ProgId'),
+         registry_value(root, rf'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice', 'Hash'))
+        for ext in PHOTO_EXTENSIONS
+    ]
+
+
+def verify_open_with(installed):
+    import winreg
+    root = winreg.HKEY_CURRENT_USER
+    command = registry_value(root, rf'Software\Classes\{OPEN_WITH_PROGID}\shell\open\command')
+    match = re.fullmatch(r'"([^"]+)" "%1"', command[0]) if command and command[1] == winreg.REG_SZ else None
+    if not match or not Path(match.group(1)).is_file() or not Path(match.group(1)).samefile(installed / "OpenReflection.exe"):
+        raise RuntimeError(f'Unexpected Open With command: {command}')
+    for extension in PHOTO_EXTENSIONS:
+        value = registry_value(root, rf'Software\Classes\{extension}\OpenWithProgids', OPEN_WITH_PROGID)
+        if value != ('', winreg.REG_SZ):
+            raise RuntimeError(f'Missing Open With association: {extension}')
+
+
 def verify_install():
     """Run only in a fresh CI runner; never uninstall an existing user app."""
     if os.environ.get('GITHUB_ACTIONS') != 'true':
         raise SystemExit('Installation smoke test is reserved for a disposable CI runner.')
     link = shortcut_path()
-    if link.exists() or has_registration():
+    if link.exists() or has_registration() or open_with_registered():
         raise SystemExit('Refusing installer smoke test over an existing installation')
     expected = inventory(BUNDLE)
+    defaults = association_defaults()
     with tempfile.TemporaryDirectory(prefix='openreflection-install-test-') as raw:
         scratch = Path(raw)
         installed = scratch / 'application with spaces'
@@ -165,6 +225,9 @@ def verify_install():
                 with (installed / name).open('rb') as file:
                     if hashlib.file_digest(file, 'sha256').hexdigest() != sha:
                         raise RuntimeError(f'Installed bytes differ: {name}')
+            verify_open_with(installed)
+            if association_defaults() != defaults:
+                raise RuntimeError('Installer changed existing photo defaults')
             if probe.read_bytes() != b'workspace remains untouched':
                 raise RuntimeError('Installation altered workspace data')
             env = {**os.environ, 'OR_INSTALL_TEST_SHORTCUT': str(link)}
@@ -196,7 +259,7 @@ def verify_install():
                                 '/NORESTART', f'/LOG={scratch / "uninstall.log"}'],
                                check=True, timeout=180)
                 for _ in range(300):
-                    if (not link.exists() and not has_registration()
+                    if (not link.exists() and not has_registration() and not open_with_registered()
                             and not any((installed / name).exists() for name in expected)):
                         # Inno's temporary uninstaller may outlive its launcher.
                         # Deleting the log confirms it has released the file.
@@ -216,9 +279,11 @@ def verify_install():
                 probe_dir.rmdir()
             if not survived:
                 raise RuntimeError('Uninstallation altered workspace data')
-            if link.exists() or has_registration() or any((installed / name).exists() for name in expected):
+            if link.exists() or has_registration() or open_with_registered() or any((installed / name).exists() for name in expected):
                 raise RuntimeError('Uninstaller left application files, registration or shortcut')
-    print('Verified installed payload, reinstall, Start menu, bundled backend and workspace preservation.')
+    if association_defaults() != defaults:
+        raise RuntimeError('Uninstallation changed existing photo defaults')
+    print('Verified installed payload, reinstall, Start menu, Open With, bundled backend and workspace preservation.')
 
 
 def main():
