@@ -1471,7 +1471,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   Future<void> inspectMetadata(_RowData row)async{
     final fields=<String,String>{
       'Name':row['name'],
-      'Collection':desktopCollectionLabels[tab],
+      'Collection':tr(desktopCollectionLabels[tab]),
       if(row['created'] is int)'Date created':_dateLabel(row['created']),
       if(row['date'] is int)'Date':_dateLabel(row['date']),
       if(row['sent'] is int)'Sent':_dateLabel(row['sent']),

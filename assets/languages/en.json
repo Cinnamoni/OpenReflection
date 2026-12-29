@@ -3,6 +3,9 @@
   "name": "English",
   "rtl": false,
   "strings": {
+    "Image metadata": "Image metadata",
+    "Collection": "Collection",
+    "Date": "Date",
     "Open tabs": "Open tabs",
     "Close tab": "Close tab",
     "Customise toolbar": "Customise toolbar",

@@ -3,6 +3,9 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Image metadata": "Metadatos de la imagen",
+    "Collection": "Colección",
+    "Date": "Fecha",
     "Open tabs": "Pestañas abiertas",
     "Close tab": "Cerrar pestaña",
     "Customise toolbar": "Personalizar barra de herramientas",
