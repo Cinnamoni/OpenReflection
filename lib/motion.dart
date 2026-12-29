@@ -145,6 +145,36 @@ AnimationStyle _sheetMotion(BuildContext context) => AnimationStyle(
       reverseDuration: _motion(context, _Motion.fast),
     );
 
+// A single, visible opening for artwork selected from Home. Start only when
+// the destination has an image, rather than spending the transition on a
+// loading indicator. The surrounding layout keeps its final geometry.
+class _HomePhotoEntrance extends StatefulWidget {
+  final Widget child;
+  final bool conserveMotion;
+  const _HomePhotoEntrance({super.key,required this.child,required this.conserveMotion});
+  @override State<_HomePhotoEntrance> createState()=>_HomePhotoEntranceState();
+}
+class _HomePhotoEntranceState extends State<_HomePhotoEntrance>
+    with SingleTickerProviderStateMixin {
+  late final controller=AnimationController(vsync:this,duration:const Duration(milliseconds:320));
+  bool started=false;
+  void sync(){
+    final enabled=!_visualMotionConserve(context,widget.conserveMotion)&&_decorativeMotionEnabled(context);
+    if(!enabled){started=true;if(controller.value!=1)controller.value=1;}
+    else if(!started){started=true;controller.forward();}
+  }
+  @override void didChangeDependencies(){super.didChangeDependencies();sync();}
+  @override void didUpdateWidget(covariant _HomePhotoEntrance old){super.didUpdateWidget(old);sync();}
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:controller,child:widget.child,
+    builder:(_,child){
+      final value=_Motion.settle.transform(controller.value);
+      return Transform(key:const ValueKey('home-photo-opening-transform'),alignment:Alignment.center,
+        transform:Matrix4.identity()..translate(0.0,14*(1-value))..scale(.86+.14*value),
+        child:Opacity(key:const ValueKey('home-photo-opening-opacity'),opacity:.68+.32*value,child:child));
+    });
+}
+
 // Ignore excess wall time after a blocked frame. Replaying the entire gap
 // in one paint can skip a corner of the frame or a whole progress segment.
 // Normal 30–120 Hz cadences (including occasional 50 ms frames) are exact.

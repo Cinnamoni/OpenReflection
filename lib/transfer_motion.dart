@@ -62,7 +62,7 @@ double transferRevealTarget(TransferPhase phase, int confirmedPercent) =>
 class Review extends StatefulWidget {
   final Uint8List image;
   final String title;
-  final bool extra, autoStart, conserveMotion,allowRating;
+  final bool extra, autoStart, conserveMotion,allowRating,fromHome;
   final String? hardware;
   final String? completionSummary;
   final Future<void> Function()? onFavorite;
@@ -75,6 +75,7 @@ class Review extends StatefulWidget {
       this.autoStart = false,
       this.hardware,
       this.conserveMotion = false,
+      this.fromHome = false,
       this.onLibraryChanged,
       super.key});
   @override
@@ -616,6 +617,11 @@ class _ReviewState extends State<Review>
               image: image,
               fit: BoxFit.fill,
               filterQuality: FilterQuality.medium,
+              // In Home's saved-photo review, wait for decoded pixels. A
+              // cached image still receives the same one-shot entrance.
+              frameBuilder: widget.fromHome ? (_,child,frame,__) => frame==null ? child :
+                _HomePhotoEntrance(key:const ValueKey('home-saved-photo-opening'),
+                  conserveMotion:reduced,child:child) : null,
               semanticLabel: tr('Rendered preview'))));
 
   bool favorited=false, profileSaved=false,rated=false;

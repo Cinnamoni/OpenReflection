@@ -19,7 +19,7 @@ class HomeRefinementFixture {
   late final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=onePixelPng();
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,Completer<Uint8List>? heldThumbs,Future<Uint8List?> Function(String)? thumbReply,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,bool saveProjectSucceeds=true,String? photoPickFailure,String? photoSourceFailure,Map<String,Map<String,Object>>? customTags}){
+  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,Completer<Uint8List>? heldThumbs,Future<Uint8List?> Function(String)? thumbReply,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,bool saveProjectSucceeds=true,String? photoPickFailure,String? photoSourceFailure,Map<String,Map<String,Object>>? customTags,String? animationMode,String? renderBudget}){
     calls.clear();
     var currentCode=code??(nb?'nb':'en');
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
@@ -33,7 +33,11 @@ class HomeRefinementFixture {
       if(call.method=='catalog')return {'Profile':['Default'],'Color':['Off','Standard'],'defaultColor':1,'norwegian':currentCode=='nb','languageCode':currentCode,
         'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
         'projectTags':customTags==null?(cachedTags??=tags()):tags()};
-      if(call.method=='settings')return {'presets':'{}','hardware':hardware,'appearance':mode};
+      if(call.method=='settings')return {'presets':'{}','hardware':hardware,'appearance':mode,
+        if(animationMode!=null)'animationMode':animationMode,
+        if(animationMode!=null)'motionConstrained':false,
+        if(renderBudget!=null)'renderBudget':renderBudget,
+        if(renderBudget=='Power saving')'constrained':true};
       if(call.method=='setLanguage'){
         if(languageSaveSucceeds)currentCode=call.arguments as String;
         return languageSaveSucceeds;

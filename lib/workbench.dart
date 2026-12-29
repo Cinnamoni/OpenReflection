@@ -178,7 +178,7 @@ extension _Workbench on _StudioState {
     }
     return (suggestions:readSuggestions(state['auto'],this),input:input,edit:edit,past:past,redo:redo,bookmarks:snapshots(state['bookmarks']).take(12).toList(),pin:pin,reference:proof,split:divider);
   }
-  Future<void> resumeProject(String id)async{
+  Future<void> resumeProject(String id,{bool fromHome=false})async{
     if(picking)return;
     setState(()=>picking=true);
     try{
@@ -203,7 +203,7 @@ extension _Workbench on _StudioState {
           continue;
         }
         if(!mounted)return;
-        optionCache.clear();resetInspection();original=loaded.input;project=id;values=loaded.edit;
+        optionCache.clear();resetInspection();original=loaded.input;project=id;homeOpenedProject=fromHome?id:null;values=loaded.edit;
         checkpoints..clear()..addAll(loaded.bookmarks);
         history..clear()..addAll(loaded.past);
         future..clear()..addAll(loaded.redo);
@@ -310,7 +310,7 @@ extension _Workbench on _StudioState {
     // after navigating home. The source and current edit were saved first.
     invalidate();
     projectSaveTimer?.cancel();
-    setState((){savedSuggestions=null;project='';values={};checkpoints.clear();history.clear();future.clear();reference=null;referenceSettings=null;
+    setState((){savedSuggestions=null;project='';homeOpenedProject=null;values={};checkpoints.clear();history.clear();future.clear();reference=null;referenceSettings=null;
       original=null;texture=null;proof=null;ideas=[];miniatures.clear();optionCache.clear();editing=false;homeShelf=0;
       completedThumbnail=null;savedProjectThumbnail=null;savedProjectKey=null;savedProjectState=null;
       thumbnailGeneration=-1;thumbnailToken=null;
@@ -360,7 +360,8 @@ extension _Workbench on _StudioState {
       final revision=savedShelfVersion;
       final bytes=await _readSavedPhoto(context,{'name':name,'stars':stars});
       if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo',
-        onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}));
+        conserveMotion:motionConserve,fromHome:true,
+        onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}),conserveMotion:motionConserve);
       if(mounted&&revision!=savedShelfVersion)await load();
     }catch(e){if(mounted)error(e);}
     // Returning without starring/sending preserves both the shelf and its
@@ -404,7 +405,7 @@ extension _Workbench on _StudioState {
     final resume=Align(alignment:AlignmentDirectional.centerStart,
       child:TextButton.icon(
         key:const ValueKey('home-continue-project'),
-        onPressed:projectEnabled?()=>resumeProject(projects.first[0]):null,
+        onPressed:projectEnabled?()=>resumeProject(projects.first[0],fromHome:true):null,
         icon:projects.isEmpty?const Icon(Icons.play_circle_outline,size:20):
           ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:30,height:40,
             child:projectPreviews.image(projects.first,decodeWidth,enabled:projectEnabled))),
@@ -500,7 +501,7 @@ extension _Workbench on _StudioState {
               final row=projects[i] as List;
               final String name=_projectTitle(row,tags);
               final starred=tags[row[0]]?['star']==true;
-              final VoidCallback? open=projectEnabled?()=>resumeProject(row[0]):null;
+              final VoidCallback? open=projectEnabled?()=>resumeProject(row[0],fromHome:true):null;
               return SizedBox(width:tileWidth,child:Material(color:surface,
                 shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
                 clipBehavior:Clip.antiAlias,
