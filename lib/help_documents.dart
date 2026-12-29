@@ -65,6 +65,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Inspect changes"),Icons.center_focus_strong,"auto-inspect"),
         _HelpPanel(_HelpText("Refine"),Icons.tune,"auto-refine"),
         _HelpPanel(_HelpText("Rate frame result"),Icons.rate_review_outlined,"auto-feedback"),
+        _HelpPanel(_HelpText("Retry preview"),Icons.broken_image_outlined,"auto-retry"),
       ],[
         _HelpStep(_HelpText("Let Auto analyse"),_HelpText("Open a photo and tap Auto. Editing is locked while Auto analyses and verifies candidates. Tap Cancel Auto during analysis to stop.")),
         _HelpStep(_HelpText("Compare alternatives"),_HelpText("When the preview is ready, Auto suggestions opens with a recommended result. Auto can keep the current edit when scores are close (Current edit recommended). Tap a thumbnail and Apply, or Compare any two. Clear lead, Similar results and Limited verification describe estimates, not physical measurements.")),
@@ -73,6 +74,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpStep(_HelpText("Learn from my choices"),_HelpText("In Tools › Auto preferences, optionally enable Learn from my choices. Auto selections adjust future scores by up to 3 points on this device only. Turn it off to stop learning, or use Reset learned preferences to clear what Auto learned. Tap Save preferences and wait for saving to finish.")),
         _HelpStep(_HelpText("Inspect changes"),_HelpText("In Auto suggestions, swipe across the preview or tap a thumbnail. Choose Previous edit, Original or Recommended, then use Hold to compare. Inspect changes finds up to three different regions. Pinch to inspect and use Reset zoom to return to fit.")),
         _HelpStep(_HelpText("Refine"),_HelpText("Use Refine to choose a goal and evaluate variants. Open More options for Combine (mix compatible Profile, Color and Dither choices; tap Preview) or Save as Profile. Locks are respected. Tap Apply to use a result, or Previous suggestions to revisit an earlier set.")),
+        _HelpStep(_HelpText("Retry preview"),_HelpText("Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.")),
         _HelpStep(_HelpText("Rate frame result"),_HelpText("Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.")),
         _HelpStep(_HelpText("Refresh scores"),_HelpText("If saved Auto scores are out of date after feedback or preference changes, open the suggestions and tap Refresh scores. Your recipes, selected edit and earlier suggestion sets remain available.")),
       ],_HelpText("If the best score looks worse to your eyes, choose a different candidate. Art style and viewing distance change what looks best."),warning:false),

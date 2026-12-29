@@ -3,6 +3,7 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "Touchez Réessayer l’aperçu sur la vignette manquante pour réessayer sans recalculer les scores. Si l’aperçu de référence échoue, utilisez à nouveau Maintenir pour comparer.",
     "Pattern size": "Taille du motif",
     "Star and Sakura patterns": "Motifs étoile et Sakura",
     "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "À Taille du motif 16 et Intensité 100 %, Trame étoilée dessine des étoiles pleines tandis que Trame Sakura forme des fleurs décalées sur le même échantillon neutre.",

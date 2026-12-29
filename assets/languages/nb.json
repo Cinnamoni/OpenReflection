@@ -3,6 +3,7 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "Trykk på Prøv forhåndsvisning på nytt på den manglende miniatyren for å prøve igjen uten å beregne poengene på nytt. Hvis referansebildet ikke vises, bruk Hold for å sammenligne igjen.",
     "Pattern size": "Mønsterstørrelse",
     "Star and Sakura patterns": "Stjerne- og sakuramønstre",
     "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "Ved Mønsterstørrelse 16 og Styrke 100 % lager Stjerneraster fylte stjerner, mens Sakuraraster danner forskjøvne blomster på samme nøytrale prøve.",

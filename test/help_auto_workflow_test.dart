@@ -28,6 +28,9 @@ void main(){
     ('auto-feedback','Rate frame result',
       'Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.',
       ['Learn from my choices','Auto preferences','Library','Sent','Rate frame result','Reset learned preferences']),
+    ('auto-retry','Retry preview',
+      'Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.',
+      ['Retry preview','Hold to compare']),
   ];
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed){
     testWidgets('Auto has accurate localized illustrated stages ($code)',(tester)async{
@@ -48,7 +51,7 @@ void main(){
       await tester.pumpAndSettle();
       await fixture.visibleTap(tester,find.byKey(const ValueKey('help-guide-auto')));
       final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-auto')));
-      expect(pager.childrenDelegate.estimatedChildCount,7);
+      expect(pager.childrenDelegate.estimatedChildCount,8);
       final illustrations=<int>{};
       for(final (j,(kind,title,body,labels)) in panels.indexed){
         expect(language.strings.containsKey(body),isTrue);
@@ -60,7 +63,7 @@ void main(){
         expect(example,findsOneWidget);
         final uiLabels=[['Comparing profiles'],['Auto suggestions','Compare any two','Apply'],
           ['Review before applying','Learn from my choices','Save preferences'],['Hold to compare','Previous edit'],
-          ['Combine','Save as Profile','Apply'],['Rate frame result']][j];
+          ['Combine','Save as Profile','Apply'],['Rate frame result'],['Auto suggestions','Compare any two','Apply']][j];
         for(final label in uiLabels)expect(find.descendant(of:example,matching:find.text(app.tr(label))),findsWidgets);
         if([1,3,4].contains(j)){
           final first=find.descendant(of:example,matching:find.byKey(const ValueKey('help-auto-card-0')));
@@ -95,6 +98,20 @@ void main(){
           }
           expect(find.descendant(of:example,matching:find.byIcon(Icons.check_circle)),findsNothing,
             reason:'Auto uses one highlighted tile, not Library selection badges');
+        }
+        if(j==6){
+          final first=find.descendant(of:example,matching:find.byKey(const ValueKey('help-auto-card-0')));
+          final second=find.descendant(of:example,matching:find.byKey(const ValueKey('help-auto-card-1')));
+          expect(first,findsOneWidget);expect(second,findsOneWidget);
+          final retry=find.descendant(of:second,matching:find.byTooltip(app.tr('Retry preview')));
+          expect(retry,findsOneWidget);
+          expect(find.descendant(of:retry,matching:find.byIcon(Icons.broken_image_outlined)),findsOneWidget);
+          expect(retry.hitTestable(),findsNothing,reason:'Help never triggers a native preview');
+          expect(find.descendant(of:first,matching:find.byTooltip(app.tr('Zoom preview'))),findsOneWidget);
+          expect(find.descendant(of:second,matching:find.byTooltip(app.tr('Zoom preview'))),findsNothing);
+          expect(find.descendant(of:first,matching:find.text('94.2/100')),findsOneWidget);
+          expect(find.descendant(of:second,matching:find.text('91.6/100')),findsOneWidget);
+          expect(tester.getSize(first).height,closeTo(tester.getSize(second).height,.1));
         }
         if(j==5){
           final caption=find.byWidgetPredicate((w)=>w is Text&&w.data!=null&&
@@ -136,7 +153,7 @@ void main(){
           illustrations.add(signature!);
         }
       }
-      if(code=='en'||code=='nb')expect(illustrations.length,6);
+      if(code=='en'||code=='nb')expect(illustrations.length,7);
       expect(fixture.calls.length,calls,reason:'Help remains offline and read-only');
       await tester.pumpWidget(const SizedBox.shrink());
     });

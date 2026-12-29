@@ -31,7 +31,7 @@ void main(){
     await tester.enterText(search,app.tr('Learn from my choices'));await tester.pumpAndSettle();
     await f.visibleTap(tester,find.byKey(const ValueKey('help-guide-auto')));
     final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-auto')));
-    expect(pager.childrenDelegate.estimatedChildCount,7,reason:'Keep all relevant Auto illustrations');
+    expect(pager.childrenDelegate.estimatedChildCount,8,reason:'Keep all relevant Auto illustrations');
     pager.controller!.jumpToPage(3);await tester.pumpAndSettle();
     final learning=find.byKey(const ValueKey('help-example-auto-2'));
     expect(find.descendant(of:learning,matching:find.text(app.tr('Learn from my choices'))),findsOneWidget);
@@ -61,6 +61,19 @@ void main(){
     expect(find.byKey(const ValueKey('help-art-auto-refresh')),findsOneWidget);
     expect(find.byKey(const ValueKey('help-art-auto-feedback')),findsNothing);
     await f.readDetails(tester,app.tr(refreshBody),title:app.tr('Refresh scores'));
+    pager.controller!.jumpToPage(7);await tester.pumpAndSettle();
+    final retryExample=find.byKey(const ValueKey('help-example-auto-6'));
+    expect(retryExample,findsOneWidget);
+    final retry=find.descendant(of:retryExample,matching:find.byTooltip(app.tr('Retry preview')));
+    expect(retry,findsOneWidget);
+    expect(find.descendant(of:retry,matching:find.byIcon(Icons.broken_image_outlined)),findsOneWidget);
+    expect(retry.hitTestable(),findsNothing);
+    expect(find.descendant(of:retryExample,matching:find.byTooltip(app.tr('Zoom preview'))),findsOneWidget);
+    expect(find.descendant(of:retryExample,matching:find.text('91.6/100')),findsOneWidget);
+    const retryBody='Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.';
+    expect(app.currentLanguage.strings.containsKey(retryBody),isTrue);
+    for(final key in ['Retry preview','Hold to compare'])expect(app.tr(retryBody),contains(app.tr(key)));
+    await f.readDetails(tester,app.tr(retryBody),title:app.tr('Retry preview'));
     await f.visibleTap(tester,find.byKey(const ValueKey('help-read-steps')));
     expect(find.text(app.tr(frameBody)),findsNothing);
     expect(find.text(app.tr('Rate frame result')),findsNothing);

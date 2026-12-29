@@ -276,7 +276,7 @@ class _HelpUiExample extends StatelessWidget {
     ]);
   // Crop two ranked alternatives from the real result-card layout. Scores
   // describe this illustrative scene only; no native proof is requested.
-  Widget autoCards(BuildContext ctx,{required bool inspect,required bool refine,bool refresh=false})=>
+  Widget autoCards(BuildContext ctx,{required bool inspect,required bool refine,bool refresh=false,bool retry=false})=>
     LayoutBuilder(builder:(context,box){
       final width=math.min(136.0,box.maxWidth/2);
       final labels=refine?['Too dark 1','Starting point']:['Recommended','Natural'];
@@ -289,7 +289,8 @@ class _HelpUiExample extends StatelessWidget {
           for(int i=0;i<2;i++)_autoResultCard(ctx,
             materialKey:ValueKey('help-auto-card-$i'),selected:i==(inspect?1:0),
             title:titles[i],score:scores[i],titleHeight:height,duration:Duration.zero,width:width,
-            artwork:Stack(fit:StackFit.expand,children:[
+            artwork:retry&&i==1?Center(child:icon(Icons.broken_image_outlined,tooltip:'Retry preview')):
+              Stack(fit:StackFit.expand,children:[
               photo(ctx,inks[i],height:82,width:61.5),
               Positioned(right:0,bottom:0,child:IconButton.filledTonal(
                 tooltip:tr('Zoom preview'),onPressed:_noop,icon:const Icon(Icons.zoom_in_outlined))),
@@ -301,7 +302,7 @@ class _HelpUiExample extends StatelessWidget {
             ]),
         ]));
     });
-  Widget autoSuggestions(BuildContext ctx,{bool inspect=false,bool refine=false,bool refresh=false})=>
+  Widget autoSuggestions(BuildContext ctx,{bool inspect=false,bool refine=false,bool refresh=false,bool retry=false})=>
     Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
       // The compact result screen has Close on the leading edge, and
       // secondary actions are in the trailing More menu, not the dock.
@@ -324,7 +325,7 @@ class _HelpUiExample extends StatelessWidget {
                 ]))),
           // Refresh is a crop of the utility row and stale cards, not
           // another full editor preview above the actual action.
-          if(!refresh)artwork(ctx,kind:refine?'bright':inspect?'soft':'art',height:96),
+          if(!refresh&&!retry)artwork(ctx,kind:refine?'bright':inspect?'soft':'art',height:96),
           if(inspect)Wrap(alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,children:[
             PopupMenuButton<String>(initialValue:'Previous edit',itemBuilder:(_)=>[
               for(final label in ['Previous edit','Original','Recommended'])PopupMenuItem(value:label,child:Text(tr(label)))],
@@ -341,7 +342,7 @@ class _HelpUiExample extends StatelessWidget {
               Expanded(child:TextButton(onPressed:_noop,child:Text(tr(label),maxLines:1,
                 overflow:TextOverflow.ellipsis))),
           ])else if(!refine)TextButton(onPressed:_noop,child:Text(tr('Compare any two'),textAlign:TextAlign.center)),
-          autoCards(ctx,inspect:inspect,refine:refine,refresh:refresh),
+          autoCards(ctx,inspect:inspect,refine:refine,refresh:refresh,retry:retry),
           Row(children:[
             Expanded(child:Container(alignment:Alignment.center,
               decoration:BoxDecoration(color:_interactive,borderRadius:BorderRadius.circular(24)),
@@ -478,6 +479,8 @@ class _HelpUiExample extends StatelessWidget {
             tile('Rate frame result',Icons.rate_review_outlined,selected:true),
             tile('Edit',Icons.edit_outlined)]),
         ]);
+      case ('auto',6):
+        return autoSuggestions(ctx,retry:true);
       case ('profiles',0):
         return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const Icon(Icons.expand_more))]);
       case ('profiles',1):

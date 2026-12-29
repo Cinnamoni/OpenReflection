@@ -3,6 +3,7 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "गायब थंबनेल पर पूर्वावलोकन दोबारा आज़माएँ टैप करें ताकि स्कोर दोबारा निकाले बिना फिर कोशिश कर सकें। अगर संदर्भ पूर्वावलोकन विफल हो, तो फिर से तुलना के लिए दबाए रखें का उपयोग करें।",
     "Pattern size": "पैटर्न का आकार",
     "Star and Sakura patterns": "तारे और सकुरा के पैटर्न",
     "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "पैटर्न का आकार 16 और तीव्रता 100% पर, एक ही तटस्थ नमूने में तारों की स्क्रीन ठोस तारे बनाती है, जबकि सकुरा स्क्रीन बारी-बारी से सजे फूल बनाती है।",

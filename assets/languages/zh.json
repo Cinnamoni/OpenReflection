@@ -3,6 +3,7 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "点击缺失缩略图上的重试预览，无需重新计算分数。若参考预览失败，再次使用按住对比。",
     "Pattern size": "图案大小",
     "Star and Sakura patterns": "星形与樱花图案",
     "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "在相同的中性样本上，图案大小 16、强度 100% 时，星形网屏形成实心星形，而樱花网屏形成交错的花朵。",
