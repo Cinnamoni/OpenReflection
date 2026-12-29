@@ -1370,7 +1370,8 @@ class _DesktopLibrarySlideshowState extends State<_DesktopLibrarySlideshow> with
     final artwork=image==null
       ?Center(child:failed?Column(mainAxisSize:MainAxisSize.min,children:[
         Text(tr('Preview unavailable'),style:const TextStyle(color:white)),
-        TextButton.icon(onPressed:request,style:TextButton.styleFrom(foregroundColor:white),
+        TextButton.icon(key:const ValueKey('windows-slideshow-retry'),onPressed:request,
+          style:TextButton.styleFrom(foregroundColor:white),
           icon:const _StudioIcon(Icons.refresh),label:Text(tr('Retry preview'))),
       ]):Semantics(label:tr('Preparing…'),
         child:const CircularProgressIndicator(color:muted)))

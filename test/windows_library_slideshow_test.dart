@@ -137,7 +137,7 @@ void main(){
     // Invalid proof bytes are retryable; no stale image can auto-advance.
     failNext=true;
     await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);await tester.pump();
-    final retry=find.widgetWithText(TextButton,'Retry preview');
+    final retry=find.byKey(const ValueKey('windows-slideshow-retry'));
     for(var i=0;i<40&&retry.evaluate().isEmpty;i++){
       await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:20)));
       await tester.pump();
