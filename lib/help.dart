@@ -29,7 +29,7 @@ class _HelpGuide {
   const _HelpGuide(this.id,this.title,this.summary,this.icon,this.panels,this.steps,this.tip,
     {this.warning=false});
   bool matches(String query){
-    final text=_helpSearchIndex.putIfAbsent(id,()=>normalizedLanguageSearch([
+    final text=_helpSearchIndex.putIfAbsent('${_desktop?'windows':'android'}/$id',()=>normalizedLanguageSearch([
       ...title.searchable,...summary.searchable,...tip.searchable,
       for(final step in steps)...[...step.title.searchable,...step.body.searchable],
       for(final panel in panels)...panel.label.searchable,
@@ -41,6 +41,23 @@ class _HelpGroup {
   final _HelpText title;
   final List<_HelpGuide> guides;
   const _HelpGroup(this.title,this.guides);
+}
+
+// Windows exports are recorded as files, not physical frame deliveries.
+// Keep every shared Auto tool and teach its real local refresh action
+// instead of a physical-frame rating that the desktop edition cannot offer.
+_HelpGuide _windowsGuide(_HelpGuide guide){
+  if(guide.id!='auto')return guide;
+  return _HelpGuide(guide.id,guide.title,guide.summary,guide.icon,[
+    for(final panel in guide.panels)
+      if(panel.art=='auto-feedback')
+        const _HelpPanel(_HelpText('Refresh scores'),Icons.refresh_rounded,'auto-refresh')
+      else panel,
+  ],[
+    // Removing the physical step leaves the existing Refresh scores step
+    // at index 7, so the last illustration retains its caption mapping.
+    for(final step in guide.steps)if(step.title.en!='Rate frame result')step,
+  ],guide.tip,warning:guide.warning);
 }
 
 // Exclude Android-only instructions from the Windows help catalogue.
@@ -65,7 +82,7 @@ List<_HelpGroup> get _platformHelpGroups {
     ]),
     for(final group in _helpGroups)
       if(group.guides.any((g)=>!excluded.contains(g.id)))
-        _HelpGroup(group.title,group.guides.where((g)=>!excluded.contains(g.id)).toList()),
+        _HelpGroup(group.title,group.guides.where((g)=>!excluded.contains(g.id)).map(_windowsGuide).toList()),
   ];
 }
 
