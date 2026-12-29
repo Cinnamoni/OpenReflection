@@ -9,12 +9,15 @@ void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {await app.loadLanguagePacks();});
 
-  testWidgets('Delayed Selective snapshot cannot interrupt another editor tool',
+  for(final interruption in ['another tool','inactive success','inactive failure'])
+  testWidgets('Delayed Selective snapshot cannot interrupt $interruption',
       (tester) async {
     tester.view.physicalSize=const Size(360,740);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    addTearDown(()=>tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
     final png=onePixelPng();
     final pending=Completer<Uint8List?>();
     final requests=<Map>[];
@@ -53,6 +56,7 @@ void main(){
           return {'texture':300,'width':300,'resize':'cached','prepared':true,
             'processing':10,'display':1};
         case 'smartImage':return [];
+        case 'saveProject':return true;
       }
       return null;
     });
@@ -82,15 +86,29 @@ void main(){
     await openSelective();
     expect(snapshots,1);
     expect(route,findsNothing);
-    // No editor change: a new tool is now frontmost.
-    await tap(find.byTooltip('Tools'));
-    expect(find.text('History'),findsOneWidget);
-    pending.complete(png);
+    // No editor change: another tool or another app takes focus.
+    if(interruption=='another tool'){
+      await tap(find.byTooltip('Tools'));
+      expect(find.text('History'),findsOneWidget);
+    }else{
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+    }
+    pending.complete(interruption=='inactive failure'?null:png);
     await tester.pumpAndSettle();
-    expect(route,findsNothing,reason:'Late Selective snapshot must not cover the new tool');
-    expect(find.text('History'),findsOneWidget);
+    expect(route,findsNothing,reason:'Late Selective snapshot must not cover the new tool or inactive app');
+    expect(find.text('Preview unavailable'),findsNothing,reason:'An inactive request cannot show a late error');
     expect(last,before);
-    await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+    expect(requests,isEmpty);
+    if(interruption=='another tool'){
+      expect(find.text('History'),findsOneWidget);
+      await tester.binding.handlePopRoute();
+    }else{
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    }
+    await tester.pumpAndSettle();
+    expect(route,findsNothing);
+    expect(find.text('Preview unavailable'),findsNothing);
     await openSelective();
     // The successfully encoded snapshot may be reused for the same edit.
     expect(route,findsOneWidget);

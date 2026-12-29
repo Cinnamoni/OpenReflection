@@ -663,13 +663,14 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
 
 extension _EditingTools on _StudioState {
   Future<void> local()async{
-    if(!ready||!editing||openingSelective)return;
+    if(!ready||!editing||!foreground||openingSelective)return;
     openingSelective=true;
     final ticket=generation,id=project,baseline={...values};
-    bool valid()=>mounted&&editing&&ready&&ticket==generation&&id==project;
+    bool valid()=>mounted&&foreground&&editing&&ready&&ticket==generation&&id==project;
     try{
       final bytes=await snapshot();
-      // The initial snapshot may arrive after another tool was opened.
+      // The initial snapshot may arrive after another tool was opened or
+      // Android lost focus. Do not open Selective or show a late error then.
       if(!valid()||ModalRoute.isCurrentOf(context)!=true)return;
       if(bytes==null||bytes.isEmpty){notice(context,tr('Preview unavailable'));return;}
       _SelectiveRevision? current()=>mounted&&editing&&ready&&id==project?
