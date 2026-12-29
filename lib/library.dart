@@ -450,6 +450,184 @@ class _DesktopLibraryThumbnailReflowState extends State<_DesktopLibraryThumbnail
 class _LibraryManagerState extends State<_LibraryManager>{
   late int tab=widget.start;
   final selected=<String>{};
+  List<DesktopSmartCollection> smartCollections=const [];
+  bool smartCollectionsAvailable=false,smartCollectionsFailed=false;
+  String? activeSmartId;
+  int? ordinarySmartTab;
+  String ordinarySmartSearch='';
+  DesktopSmartCollection? get activeSmart{
+    if(activeSmartId==null)return null;
+    for(final collection in smartCollections)if(collection.id==activeSmartId)return collection;
+    return null;
+  }
+  String get browseOrder=>activeSmart?.order??order;
+
+  Future<void> loadSmartCollections()async{
+    if(!_desktop)return;
+    try{
+      final raw=await bridge.invokeMethod<String>('desktopSmartCollections');
+      final next=DesktopSmartCollection.decode(raw);
+      if(!mounted)return;
+      smartCollectionsAvailable=next!=null;
+      smartCollectionsFailed=raw!=null&&next==null;
+      if(next!=null){
+        smartCollections=next;
+        if(activeSmartId!=null&&activeSmart==null)leaveSmart();
+      }
+    }catch(_){if(mounted){smartCollectionsAvailable=false;smartCollectionsFailed=true;}}
+  }
+
+  String? smartProfile(Map row){
+    final edit=row['edit']??row['summary'];
+    final profiles=studio.catalog['Profile'];
+    final index=edit is Map?edit['Profile']:null;
+    return profiles is List&&index is int&&index>=0&&index<profiles.length&&profiles[index] is String
+      ?profiles[index] as String:null;
+  }
+  bool belongsToSmartScope(Map row,int scope)=>switch(scope){
+    0=>row['kind']=='project',
+    1=>row['kind']=='favorite'||row['kind']=='project'&&row['star']==true&&row['pinned']!=true,
+    2=>row['kind']=='sent',
+    _=>false,
+  };
+  Map<int,Map<String,Set<String>>> smartRuleOptions()=>{for(int scope=0;scope<3;scope++)scope:{
+    if(classificationAvailable)...{
+      'Star rating':DesktopLibraryClassification.ratingNames.toSet(),
+      'Colour label':DesktopLibraryClassification.labelNames.values.toSet(),
+    },
+    'Favourites':{'Favourites'},'Sent':{'Sent','Never sent'},
+    'Album':{for(final row in rows.where((r)=>belongsToSmartScope(r,scope)))
+      if(row['album'] is String&&DesktopSmartCollection.validRule('Album',row['album']))row['album'] as String},
+    'Profile':{for(final row in rows.where((r)=>belongsToSmartScope(r,scope)))
+      if(smartProfile(row)!=null&&smartProfile(row)!.isNotEmpty)smartProfile(row)!},
+  }};
+
+  void jumpSmart(int target,double offset){
+    anchors[target].cancel();visibleIds.remove(target);
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||tab!=target||!scrolls[target].hasClients)return;
+      final c=scrolls[target];
+      c.jumpTo(offset.clamp(0.0,c.position.maxScrollExtent).toDouble());
+    });
+  }
+  void openSmart(DesktopSmartCollection collection){
+    if(!desktopCanNavigate||!smartCollectionsAvailable)return;
+    final was=tab;
+    if(activeSmartId==null){
+      rememberBrowse();
+      ordinarySmartTab=tab;ordinarySmartSearch=search.text;
+      if(scrolls[tab].hasClients)offsets[tab]=scrolls[tab].offset;
+    }
+    setState((){
+      endSelection();search.clear();activeSmartId=collection.id;tab=collection.scope;restoreBrowse();
+      collectionDirection=was==tab?0:tab>was?1:-1;collectionRevision++;
+    });
+    jumpSmart(tab,0);
+  }
+  void leaveSmart({bool restoreOriginal=true}){
+    if(activeSmartId==null)return;
+    final target=restoreOriginal?(ordinarySmartTab??tab):tab;
+    final text=target==ordinarySmartTab?ordinarySmartSearch:'';
+    setState((){
+      activeSmartId=null;ordinarySmartTab=null;ordinarySmartSearch='';
+      endSelection();tab=target;restoreBrowse();search.text=text;
+      collectionDirection=0;collectionRevision++;
+    });
+    jumpSmart(target,offsets[target]??0.0);
+  }
+
+  Future<void> editSmartCollection([DesktopSmartCollection? existing])async{
+    if(!smartCollectionsAvailable||!desktopCanNavigate||tab==3)return;
+    if(rows.any((r)=>r['kind']=='project'&&r['summary']==null)){
+      setState(()=>busy=true);
+      try{await loadSummaries();}catch(_){/* Unavailable profile metadata cannot match a saved rule. */}
+      finally{if(mounted)setState(()=>busy=false);}
+      if(!mounted||!currentLibrary)return;
+    }
+    final rules=<String,String>{
+      for(final entry in filters.entries)
+        if(entry.key!='Profile'&&DesktopSmartCollection.validRule(entry.key,entry.value))entry.key:entry.value,
+    };
+    if(filters['Profile']!=null){
+      for(final row in rows.where(belongs)){
+        final raw=smartProfile(row);
+        if(raw!=null&&labels(row)['Profile']==filters['Profile']){rules['Profile']=raw;break;}
+      }
+    }
+    final initial=existing??DesktopSmartCollection(id:DateTime.now().microsecondsSinceEpoch.toString(),
+      name:'',scope:tab,order:DesktopSmartCollection.orders.contains(order)?order:'Recent',rules:rules);
+    final result=await showDialog<DesktopSmartCollection>(context:context,builder:(_)=>_DesktopSmartCollectionEditor(
+      initial:initial,creating:existing==null,options:smartRuleOptions(),
+      otherNames:{for(final item in smartCollections)if(item.id!=initial.id)item.name.toLowerCase()}));
+    if(result==null||!mounted||!currentLibrary||busy||pinning)return;
+    setState(()=>busy=true);
+    try{
+      final raw=await bridge.invokeMethod<String>('saveDesktopSmartCollection',jsonEncode(result.toJson()));
+      final next=DesktopSmartCollection.decode(raw);
+      if(next==null)throw StateError('Invalid smart collection response');
+      if(!mounted)return;
+      setState((){smartCollections=next;busy=false;});
+      openSmart(result);
+    }catch(_){if(mounted)notice(context,tr('Could not save smart collection'));}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> removeSmartCollection(DesktopSmartCollection collection)async{
+    if(!desktopCanNavigate||!smartCollectionsAvailable)return;
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Remove smart collection')),
+      content:Text(tr('Only the saved view is removed. Photos and albums are unchanged.')),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        FilledButton(key:const ValueKey('windows-smart-remove-confirm'),
+          onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Remove smart collection')))]));
+    if(confirmed!=true||!mounted||!currentLibrary)return;
+    setState(()=>busy=true);
+    try{
+      final raw=await bridge.invokeMethod<String>('removeDesktopSmartCollection',collection.id);
+      final next=DesktopSmartCollection.decode(raw);
+      if(next==null)throw StateError('Invalid smart collection response');
+      if(!mounted)return;
+      if(activeSmartId==collection.id)leaveSmart();
+      setState(()=>smartCollections=next);
+    }catch(_){if(mounted)notice(context,tr('Could not remove smart collection'));}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+
+  Widget smartCollectionMenu()=>PopupMenuButton<String>(
+    key:const ValueKey('windows-smart-menu'),
+    enabled:desktopCanNavigate&&smartCollectionsAvailable,
+    tooltip:tr('Smart collections'),icon:const _StudioIcon(Icons.folder_special_outlined),
+    onSelected:(id){
+      if(id=='new'){unawaited(editSmartCollection());return;}
+      for(final item in smartCollections)if(item.id==id){openSmart(item);return;}
+    },
+    itemBuilder:(_)=>[
+      PopupMenuItem(value:'new',enabled:tab!=3,
+        child:Text(tr('New smart collection'))),
+      if(smartCollections.isNotEmpty)const PopupMenuDivider(),
+      for(final collection in smartCollections)
+        CheckedPopupMenuItem(key:ValueKey('windows-smart-open:${collection.id}'),
+          value:collection.id,checked:collection.id==activeSmartId,
+          child:Text(collection.name,maxLines:2,overflow:TextOverflow.ellipsis)),
+    ]);
+  Widget smartCollectionBar(DesktopSmartCollection collection)=>Padding(
+    padding:const EdgeInsets.symmetric(horizontal:12),child:Material(
+      color:Theme.of(context).colorScheme.surfaceContainerLow,borderRadius:BorderRadius.circular(8),
+      child:Padding(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),
+        child:Wrap(key:const ValueKey('windows-smart-active'),spacing:6,runSpacing:2,
+          crossAxisAlignment:WrapCrossAlignment.center,children:[
+          Semantics(header:true,child:Text('${tr('Smart collection')}: ${collection.name}')),
+          Text('· ${tr(DesktopSmartCollection.scopes[collection.scope])}',style:Theme.of(context).textTheme.bodySmall),
+          IconButton(key:const ValueKey('windows-smart-edit'),tooltip:tr('Edit smart collection'),
+            icon:const _StudioIcon(Icons.edit_outlined),
+            onPressed:desktopCanNavigate&&smartCollectionsAvailable?()=>editSmartCollection(collection):null),
+          IconButton(key:const ValueKey('windows-smart-remove'),tooltip:tr('Remove smart collection'),
+            icon:const _StudioIcon(Icons.delete_outline),
+            onPressed:desktopCanNavigate&&smartCollectionsAvailable?()=>removeSmartCollection(collection):null),
+          IconButton(key:const ValueKey('windows-smart-close'),tooltip:tr('Close smart collection'),
+            icon:const _StudioIcon(Icons.close),onPressed:desktopCanNavigate?()=>leaveSmart():null),
+        ]))));
+
+
   Map<String,DesktopLibraryClassification> classifications=const {};
   bool classificationAvailable=false,classificationFailed=false;
   bool get desktopClassification=>_desktop&&tab!=3&&classificationAvailable;
@@ -509,7 +687,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         CheckedPopupMenuItem<DesktopLibraryView>(value:value,checked:desktopView==value,
           child:Text(tr(value.label))),
     ]);
-  bool get showingGallery=>tab==1&&favouriteGallery&&!selectionMode&&selected.isEmpty;
+  bool get showingGallery=>activeSmartId==null&&tab==1&&favouriteGallery&&!selectionMode&&selected.isEmpty;
   void restoreGalleryGrid(){
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(!mounted||tab!=1||showingGallery||!scrolls[1].hasClients)return;
@@ -567,9 +745,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
   late int previousTab=widget.start;
   int collectionRevision=0,collectionDirection=1;
   void switchTab(int next){
+    final leavingSmart=activeSmartId!=null;
+    if(leavingSmart)leaveSmart(restoreOriginal:false);
     if(next==tab)return;
     if(next==3)previousTab=tab;
-    if(scrolls[tab].hasClients)offsets[tab]=scrolls[tab].offset;
+    if(!leavingSmart&&scrolls[tab].hasClients)offsets[tab]=scrolls[tab].offset;
     setState((){
       rememberBrowse();endSelection();search.clear();
       collectionDirection=tab<3&&next<3?(next>tab?1:-1):0;collectionRevision++;
@@ -596,7 +776,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   _StudioState get studio=>widget.studio;
   @override void initState(){super.initState();restoreBrowse();reload(first:true);}
   void rememberBrowse({bool persist=false}){
-    if(tab==3)return;
+    if(tab==3||activeSmartId!=null)return;
     studio.libraryOrders[tab]=order;
     studio.libraryFilters[tab]=Map.of(filters);
     if(persist){
@@ -638,7 +818,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   static const desktopCollectionIcons=[Icons.photo_library_outlined,Icons.favorite_border,
     Icons.send_outlined,Icons.delete_outline];
 
-  String? get desktopAlbum=>tab==3||temporarySelectionScope?null:filters['Album'];
+  String? get desktopAlbum=>tab==3||temporarySelectionScope||activeSmartId!=null?null:filters['Album'];
   List<String> desktopAlbums(){
     if(tab==3)return const [];
     final albums=<String>{
@@ -653,7 +833,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
   }
   bool get desktopCanNavigate=>!busy&&!pinning&&!selectionMode&&selected.isEmpty;
   void desktopChooseAlbum(String? album){
-    if(!desktopCanNavigate||tab==3||desktopAlbum==album)return;
+    if(!desktopCanNavigate||tab==3)return;
+    if(activeSmartId!=null)leaveSmart(restoreOriginal:false);
+    if(desktopAlbum==album)return;
     // An album is exactly the existing Album filter, not a new collection,
     // storage operation or browse mode. Other filters and search stay intact.
     setState((){
@@ -724,6 +906,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         ])));
   }
   void resetGrid(){
+    if(activeSmartId!=null){jumpSmart(tab,0);return;}
     anchors[tab].cancel();visibleIds.remove(tab);offsets[tab]=0;
     if(scrolls[tab].hasClients)scrolls[tab].jumpTo(0);
   }
@@ -740,10 +923,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(first)readBrowse(data);
       rows=libraryRecords(projects,data);
       tags=data['tags'];
-      if(_desktop)await loadDesktopClassification();
+      if(_desktop){await loadDesktopClassification();await loadSmartCollections();}
       if(!mounted)return;
       // Persisted recipe filters must not produce false empty results.
-      if(studio.libraryFilters.values.any((f)=>f.keys.any((k)=>const ['Profile','Color','Dither'].contains(k)))){
+      if(studio.libraryFilters.values.any((f)=>f.keys.any((k)=>const ['Profile','Color','Dither'].contains(k)))||
+        smartCollections.any((view)=>view.rules.containsKey('Profile'))){
         try{await loadSummaries();}catch(e){if(mounted)notice(context,e);}
         if(!mounted)return;
       }
@@ -841,7 +1025,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
       }
     }
   }
-  void clear(){search.clear();filters.clear();endSelection();order='Recent';rememberBrowse(persist:true);resetGrid();}
+  void clear(){
+    search.clear();endSelection();
+    if(activeSmartId!=null){jumpSmart(tab,0);return;}
+    filters.clear();order='Recent';rememberBrowse(persist:true);resetGrid();
+  }
   String keyOf(Map r)=>tab==3?r['token']:_identity(r);
   void toggle(Map r)=>setState((){
     selectionMode=true;FocusManager.instance.primaryFocus?.unfocus();
@@ -905,10 +1093,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
   }
   List<_RowData> visible(){
     final query=_ProjectSearchQuery(search.text.toLowerCase().trim());
+    final smart=activeSmart,chosenOrder=browseOrder;
     final list=(tab==3?trash:rows).where((r){
       if(!belongs(r))return false;
       final fields=labels(r);
       if(!query.matches([r['name'],...fields.values,_dateLabel(r['date'])].join(' ')))return false;
+      if(smart!=null)return smart.matches(r,classification(r),classificationAvailable:classificationAvailable,profile:smartProfile(r));
       return temporarySelectionScope||filters.entries.every((e)=>switch(e.key){
         'Favourites'=>r['star']==true,
         'Sent'=>((r['count']??0)>0)==(e.value=='Sent'),
@@ -917,15 +1107,15 @@ class _LibraryManagerState extends State<_LibraryManager>{
         _=>fields[e.key]==e.value
       });
     }).toList();
-    final field=switch(order){'Size'=>'size','Most sent'=>'count','Recently sent'=>'sent','Date created'=>'created',_=>'date'};
+    final field=switch(chosenOrder){'Size'=>'size','Most sent'=>'count','Recently sent'=>'sent','Date created'=>'created',_=>'date'};
     list.sort((a,b){
-      if(desktopClassification&&DesktopLibraryClassification.sortKeys.contains(order)){
+      if(desktopClassification&&DesktopLibraryClassification.sortKeys.contains(chosenOrder)){
         final one=classification(a),two=classification(b);
-        final cmp=order=='Highest rating'?two.rating.compareTo(one.rating):one.colourOrder.compareTo(two.colourOrder);
+        final cmp=chosenOrder=='Highest rating'?two.rating.compareTo(one.rating):one.colourOrder.compareTo(two.colourOrder);
         if(cmp!=0)return cmp;
       }
-      if(order=='Name')return (a['name'] as String).compareTo(b['name']);
-      if(order=='Oldest first'){
+      if(chosenOrder=='Name')return (a['name'] as String).compareTo(b['name']);
+      if(chosenOrder=='Oldest first'){
         final cmp=(a['date'] as num).compareTo(b['date'] as num);
         return cmp!=0?cmp:keyOf(a).compareTo(keyOf(b));
       }
@@ -943,6 +1133,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   }
   Future<void> filter()async{
     if(busy||pinning)return;
+    if(activeSmart!=null){await editSmartCollection(activeSmart);return;}
     // Only fetch recipe fields when filtering the project collection.
     if(tab!=2&&rows.any((r)=>belongs(r)&&r['kind']=='project'&&r['summary']==null)){
       setState(()=>busy=true);
@@ -1424,7 +1615,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
       });
     }
     Widget favouriteButton()=>galleryChrome(galleryFavourite(r));
-    return Material(key:ValueKey('record-$id'),color:museumFrame&&!highContrast?const Color(0xfff2ebdd):surface,
+    return _desktopActions(Material(key:ValueKey('record-$id'),color:museumFrame&&!highContrast?const Color(0xfff2ebdd):surface,
       borderRadius:BorderRadius.circular(museumFrame?2:12),
       clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning||(gallerySide&&galleryMotion==null)?null:(){
           if(galleryMotion!=null&&!galleryCentred())return;
@@ -1432,7 +1623,6 @@ class _LibraryManagerState extends State<_LibraryManager>{
           toggle(r);
           if(wasGallery)restoreGalleryGrid();
         },
-        onSecondaryTap:_desktop&&!pinning&&!busy&&!museumFrame?()=>actions([r]):null,
         onTap:pinning?null:(){
           if(desktopModifierSelection(r))return;
           if(museumFrame){focusGallery?.call();museumPreview(r);return;}
@@ -1457,7 +1647,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
             Positioned(right:0,bottom:0,child:galleryChrome(IconButton(tooltip:tr('Project options'),
               icon:_projectActionIcon(Icons.more_horiz),onPressed:()=>actions([r])))),
           if(!museumFrame&&tab!=3&&!selectionMode&&(!gallerySide||galleryMotion!=null))Positioned(right:0,top:0,child:favouriteButton())
-        ])));
+        ]))),{
+          if(!pinning&&!busy&&!museumFrame)'Project options':()=>actions([r]),
+          if(!pinning&&!busy&&!museumFrame)(checked?'Deselect':'Select'):()=>toggle(r),
+        },secondary:()=>actions([r]));
   }
   @override Widget build(BuildContext context){
     final list=visible(),picks=list.where((r)=>selected.contains(keyOf(r))).toList();
@@ -1534,15 +1727,16 @@ class _LibraryManagerState extends State<_LibraryManager>{
         final view=desktopGridSized&&tab!=3?desktopView:DesktopLibraryView.grid;
         final searchField=TextField(controller:search,enabled:!picking,
               decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),hintText:tr('Search photos and albums'),
-                suffixIcon:(temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr('Clear filters'),icon:const _StudioIcon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
+                suffixIcon:(activeSmartId!=null||temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr(activeSmartId!=null?'Clear search':'Clear filters'),icon:const _StudioIcon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
               onChanged:(_)=>setState(resetGrid));
         final searchActions=<Widget>[
             if(desktopGridSized&&!showingGallery)...[
               desktopViewMenu(),
               if(view==DesktopLibraryView.grid)desktopThumbnailSizeMenu(),
             ],
+            if(_desktop&&desktopRail&&smartCollectionsAvailable)smartCollectionMenu(),
             IconButton(icon:const _StudioIcon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter),
-            if(tab==1&&!picking)IconButton(
+            if(tab==1&&!picking&&activeSmartId==null)IconButton(
               key:const ValueKey('library-favourites-gallery-toggle'),
               tooltip:tr(favouriteGallery?'Grid view':'Gallery view'),
               icon:_StudioIcon(favouriteGallery?Icons.grid_view_outlined:Icons.view_carousel_outlined),
@@ -1554,6 +1748,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
           SizedBox(height:4,child:busy&&(ModalRoute.isCurrentOf(context)??true)?
             const LinearProgressIndicator():null),
           if(desktopRail)desktopBreadcrumb(),
+          if(_desktop&&!desktopRail&&smartCollectionsAvailable)Align(alignment:AlignmentDirectional.centerEnd,child:smartCollectionMenu()),
+          if(activeSmart!=null)smartCollectionBar(activeSmart!),
           if(tab!=3)...[
             if(!desktopRail)Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
               selected:tab,enabled:!picking,animate:!studio.motionConserve,onSelected:switchTab,allProjects:true)),
@@ -1570,9 +1766,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(loaded||!busy)Padding(padding:const EdgeInsets.symmetric(horizontal:16),
             child:SizedBox(width:double.infinity,child:_libraryBrowseSummary(context,
               tab==0?_projectCount(list.length):'${list.length} ${tr(list.length==1?'photo':'photos')}',
-              order,showSort:tab!=3))),
+              browseOrder,showSort:tab!=3))),
           if(_desktop&&tab!=3&&classificationFailed)
             TextButton(onPressed:busy?null:()=>run(()async{}),child:Text(tr('Ratings and colour labels unavailable')+' · '+tr('Retry'))),
+          if(_desktop&&smartCollectionsFailed)TextButton(onPressed:busy?null:()=>run(()async{}),child:Text(tr('Smart collections unavailable')+' · '+tr('Retry'))),
           if(failure!=null)TextButton(onPressed:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry'))),
         ]);
         final content=list.isEmpty?Center(child:Text(busy?'':tr(

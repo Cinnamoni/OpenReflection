@@ -137,6 +137,7 @@ void main(){
     await tester.pageBack();await tester.pumpAndSettle();
     await open();
     expect(find.text('Completed'),findsNWidgets(2));
+    expect(find.byTooltip('Reveal in Explorer'),findsNWidgets(2));
     expect(find.text('Cancelled'),findsOneWidget);
     expect(renders.length,4);
     await tester.tap(retry(2));await tester.pumpAndSettle();

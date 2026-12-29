@@ -63,6 +63,8 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
   final family=_fluentDesktop?_windowsFont:null;
   final fallback=_fluentDesktop?_fontFallback:null;
   final shared=ThemeData(useMaterial3:true,colorScheme:colors,fontFamily:family,fontFamilyFallback:fallback,
+    hoverColor:_desktop?colors.primary.withOpacity(highContrast ? 0.24 : 0.10):null,
+    focusColor:_desktop?colors.primary.withOpacity(highContrast ? 0.32 : 0.18):null,
     iconTheme:IconThemeData(size:23,color:colors.onSurface),
     primaryIconTheme:IconThemeData(size:23,color:colors.primary),
     materialTapTargetSize:MaterialTapTargetSize.padded,

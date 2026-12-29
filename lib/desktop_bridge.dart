@@ -119,7 +119,7 @@ class WindowsFileActions {
     await for(final entity in Directory(folder).list(followLinks:false)){
       if(entity is! File||!images.contains(entity.path.split('.').last.toLowerCase()))continue;
       paths.add(entity.path);
-      if(paths.length>12)throw ArgumentError('Choose a folder with up to 12 photos');
+      if(paths.length>256)throw ArgumentError('Choose a folder with up to 256 photos');
     }
     paths.sort((a,b){
       final lower=a.toLowerCase().compareTo(b.toLowerCase());
@@ -129,7 +129,11 @@ class WindowsFileActions {
   }
   static Future<bool> revealLastExport()async{
     final path=lastExportPath;
-    return path!=null&&await picker.invokeMethod<bool>('revealExport',path)==true;
+    return path!=null&&await revealExport(path);
+  }
+  static Future<bool> revealExport(String path)async{
+    if(path.isEmpty||path.contains('\u0000'))return false;
+    return await picker.invokeMethod<bool>('revealExport',path)==true;
   }
 
   Future<List<String>?> _choose(List<String> extensions,String description,
@@ -209,7 +213,7 @@ class WindowsFileActions {
       case 'chooseFolder':
         return picker.invokeMethod<String>('chooseFolder');
       case 'chooseImageFolder':
-        final folder=await picker.invokeMethod<String>('chooseFolder');
+        final folder=await picker.invokeMethod<String>('chooseFolder','import');
         return folder==null?null:folderImages(folder);
       case 'exportDefault':
         final preferences=filePreferences;
