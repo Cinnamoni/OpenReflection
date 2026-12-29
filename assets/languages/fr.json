@@ -3,6 +3,9 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Image metadata": "Métadonnées de l’image",
+    "Collection": "Collection",
+    "Date": "Date",
     "Open tabs": "Onglets ouverts",
     "Close tab": "Fermer l’onglet",
     "Customise toolbar": "Personnaliser la barre d’outils",

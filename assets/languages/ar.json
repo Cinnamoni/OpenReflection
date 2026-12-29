@@ -3,6 +3,9 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Image metadata": "البيانات الوصفية للصورة",
+    "Collection": "المجموعة",
+    "Date": "التاريخ",
     "Open tabs": "علامات التبويب المفتوحة",
     "Close tab": "إغلاق علامة التبويب",
     "Customise toolbar": "تخصيص شريط الأدوات",

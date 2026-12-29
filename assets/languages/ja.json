@@ -3,6 +3,9 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Image metadata": "画像のメタデータ",
+    "Collection": "コレクション",
+    "Date": "日付",
     "Open tabs": "開いているタブ",
     "Close tab": "タブを閉じる",
     "Customise toolbar": "ツールバーをカスタマイズ",

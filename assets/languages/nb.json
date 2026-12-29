@@ -3,6 +3,9 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Image metadata": "Bildemetadata",
+    "Collection": "Samling",
+    "Date": "Dato",
     "Open tabs": "Åpne faner",
     "Close tab": "Lukk fane",
     "Customise toolbar": "Tilpass verktøylinjen",

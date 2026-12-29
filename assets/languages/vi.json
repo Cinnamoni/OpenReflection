@@ -3,6 +3,9 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Image metadata": "Siêu dữ liệu ảnh",
+    "Collection": "Bộ sưu tập",
+    "Date": "Ngày",
     "Open tabs": "Các thẻ đang mở",
     "Close tab": "Đóng thẻ",
     "Customise toolbar": "Tuỳ chỉnh thanh công cụ",
