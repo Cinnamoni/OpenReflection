@@ -49,9 +49,9 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 32 | 3 | Ctrl/Shift multiple-item selection | Phase 3 merged | Ctrl toggle and Shift inclusive visible Library range selection. |
 | 33 | 3 | Full keyboard navigation | Phase 3 merged — partial | Keyboard command scope and menus; full traversal audit pending. |
 | 34 | 3 | Customisable keyboard shortcuts | Planned | No complete implementation identified in the baseline. |
-| 35 | 4 | Side-by-side original and rendered preview | Phase 4 started — partial | Read-only Windows View → Compare original and rendered opens the existing synchronized split comparison of the uncropped source and current approved render. True side-by-side panes and crop-matched source proof are still pending. |
-| 36 | 4 | Synchronised zoom and pan | Phase 4 started — partial | Shared _ProofPair viewport supports synchronized split inspection; dedicated simultaneous side-by-side panes remain pending. |
-| 37 | 4 | Horizontal and vertical comparison modes | Phase 4 started — partial | The shared comparison surface can switch its horizontal/vertical split axis, but separate side-by-side display modes are still pending. |
+| 35 | 4 | Side-by-side original and rendered preview | Phase 4 — implemented, verification pending | Dedicated Windows side-by-side original crop and approved rendered proof, using the renderer’s exact 1200 × 1600 pre-colour geometry and mat. Physical Windows validation pending. |
+| 36 | 4 | Synchronised zoom and pan | Phase 4 — implemented, verification pending | Both independent panes share normalized image centre and physical-pixel magnification; wheel zoom and drag updates synchronize both. Physical Windows input validation pending. |
+| 37 | 4 | Horizontal and vertical comparison modes | Phase 4 — implemented, verification pending | Side-by-side, stacked, left/right wipe and top/bottom wipe modes preserve the same read-only inspection state. Physical Windows validation pending. |
 | 38 | 4 | Detachable preview window | Planned | No complete implementation identified in the baseline. |
 | 39 | 4 | Second-monitor support | Planned | No complete implementation identified in the baseline. |
 | 40 | 4 | RGB and luminance histogram | Planned | No complete implementation identified in the baseline. |
@@ -59,8 +59,8 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 42 | 4 | Highlight and shadow clipping indicators | Planned | No complete implementation identified in the baseline. |
 | 43 | 4 | Colour sampling with RGB and Lab readouts | Planned | No complete implementation identified in the baseline. |
 | 44 | 4 | Navigator thumbnail for zoomed images | Planned | No complete implementation identified in the baseline. |
-| 45 | 4 | Pixel-perfect 100% preview | Planned | No complete implementation identified in the baseline. |
-| 46 | 4 | Zoom presets from 10% to 400% | Planned | No complete implementation identified in the baseline. |
+| 45 | 4 | Pixel-perfect 100% preview | Phase 4 — implemented, verification pending | 100% comparison magnification uses panel raster dimensions and device pixel ratio; nearest-neighbour display. Physical DPI validation pending. |
+| 46 | 4 | Zoom presets from 10% to 400% | Phase 4 — implemented, verification pending | Dedicated inspection menu provides Fit and 10%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400% presets plus wheel zoom; physical Windows validation pending. |
 | 47 | 4 | Crop handles optimised for mouse input | Planned | No complete implementation identified in the baseline. |
 | 48 | 4 | Rule-of-thirds and composition overlays | Existing source | lib/main.dart: composition grid and framing controls. |
 | 49 | 4 | Adjustment history panel | Planned | No complete implementation identified in the baseline. |
@@ -209,4 +209,6 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 ## Phase 4 incremental verification
 
 - First inspection slice: Windows View/context menu opens read-only Original versus Rendered using the existing split viewport. The source remains unprocessed and is not yet crop-matched; the two images must not be presented as pixel-aligned when framing differs.
-- Neither the shared renderer nor Android project, recipe, LUT or profile state is changed. Confirm source and proof decode, dialog focus, and physical Windows presentation before declaring this milestone complete.
+- Second inspection slice: the Windows host encodes a copy of the approved geometry cache, before colour processing, with the current mat preserved. Independent side-by-side and stacked previews, split wipes, shared pan, wheel zoom and physical-pixel zoom presets replace the initial uncropped comparison. Invalid proof dimensions are rejected instead of stretched.
+- Neither the shared renderer nor Android project, recipe, LUT or profile state is changed. Confirm source and proof decode, dialog focus, and physical Windows presentation/DPI before declaring this milestone complete.
+
