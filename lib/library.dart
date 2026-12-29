@@ -155,6 +155,25 @@ enum DesktopLibraryThumbnailSize {
 }
 final _desktopLibraryThumbnailSizes=Expando<Map<int,DesktopLibraryThumbnailSize>>();
 
+/// A presentation choice, independent of collection filtering and editing.
+enum DesktopLibraryView {
+  grid('Grid view',Icons.grid_view_outlined),
+  list('List view',Icons.view_list_outlined),
+  details('Detailed',Icons.view_column_outlined);
+  const DesktopLibraryView(this.label,this.icon);
+  final String label;
+  final IconData icon;
+
+  // A fixed extent keeps row browsing lazy and the same index/scroll anchor
+  // valid across grid and row layouts. Respect larger accessibility text.
+  double rowHeight(double textScale)=>switch(this){
+    grid=>0.0,
+    list=>math.max(80.0,48.0*math.max(1.0,textScale)+16),
+    details=>math.max(96.0,72.0*math.max(1.0,textScale)+16),
+  };
+}
+final _desktopLibraryViews=Expando<Map<int,DesktopLibraryView>>();
+
 class _LibraryManagerState extends State<_LibraryManager>{
   late int tab=widget.start;
   final selected=<String>{};
@@ -180,6 +199,20 @@ class _LibraryManagerState extends State<_LibraryManager>{
     itemBuilder:(_)=>[
       for(final value in DesktopLibraryThumbnailSize.values)
         CheckedPopupMenuItem<DesktopLibraryThumbnailSize>(value:value,checked:desktopThumbnailSize==value,
+          child:Text(tr(value.label))),
+    ]);
+  late final desktopViews=_desktopLibraryViews[studio]??=<int,DesktopLibraryView>{};
+  DesktopLibraryView get desktopView=>desktopViews[tab]??DesktopLibraryView.grid;
+  Widget desktopViewMenu()=>PopupMenuButton<DesktopLibraryView>(
+    key:const ValueKey('windows-library-view'),
+    tooltip:tr(desktopView.label),
+    enabled:!busy&&!pinning,
+    icon:_StudioIcon(desktopView.icon),
+    initialValue:desktopView,
+    onSelected:(value)=>setState(()=>desktopViews[tab]=value),
+    itemBuilder:(_)=>[
+      for(final value in DesktopLibraryView.values)
+        CheckedPopupMenuItem<DesktopLibraryView>(value:value,checked:desktopView==value,
           child:Text(tr(value.label))),
     ]);
   bool get showingGallery=>tab==1&&favouriteGallery&&!selectionMode&&selected.isEmpty;
@@ -767,7 +800,55 @@ class _LibraryManagerState extends State<_LibraryManager>{
       onPressed:!enabled||pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
         star?()=>run(()=>perform('Unfavourite',[r])):()=>queueFavorites([r]));
   }
-  Widget tile(_RowData r,int decodeWidth,{VoidCallback? focusGallery,bool gallerySide=false,
+  /// The row body uses the same artwork, actions and record identity as the
+  /// grid tile, without loading edits or rendering additional previews.
+  Widget desktopRow(_RowData r,Widget artwork,DesktopLibraryView view,bool checked){
+    final detailed=view==DesktopLibraryView.details;
+    final fields=labels(r);
+    final date=_dateLabel(r['date']);
+    final size=r['size'];
+    final metadata=[
+      if(size is num&&size>0)'${tr('Size')}: ${_memoryLabel(size)}',
+      for(final entry in fields.entries)'${tr(entry.key)}: ${entry.value}',
+      if(r['linked']==true)tr('Linked project'),
+    ].join(' · ');
+    final theme=Theme.of(context);
+    Widget line(String value,TextStyle? style)=>Tooltip(message:value,triggerMode:TooltipTriggerMode.manual,
+      child:Text(value,style:style,maxLines:1,overflow:TextOverflow.ellipsis));
+    return Semantics(selected:checked,child:ColoredBox(
+      color:checked?_accentInk.withOpacity(.13):Colors.transparent,
+      child:Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),
+        child:Row(children:[
+          SizedBox(width:48,height:64,child:ClipRRect(borderRadius:BorderRadius.circular(5),
+            child:Stack(fit:StackFit.expand,children:[
+              artwork,
+              if(checked)ColoredBox(color:_accentInk.withOpacity(.4),
+                child:const Center(child:_StudioIcon(Icons.check_circle,color:Colors.white))),
+              if(!checked&&r['kind']=='project'&&(r['count']??0)>0)
+                const Positioned(bottom:2,left:2,child:IgnorePointer(
+                  child:_StudioIcon(Icons.check_circle,color:Colors.white,size:16))),
+            ]))),
+          const SizedBox(width:12),
+          Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,
+            crossAxisAlignment:CrossAxisAlignment.start,children:[
+              line(r['name'],theme.textTheme.titleSmall),
+              const SizedBox(height:2),
+              line(detailed&&r['kind']=='project'?'${tr('Modified')}: $date':date,theme.textTheme.bodySmall),
+              if(detailed&&metadata.isNotEmpty)...[
+                const SizedBox(height:2),
+                line(metadata,theme.textTheme.bodySmall),
+              ],
+            ])),
+          if(!selectionMode)...[
+            const SizedBox(width:8),
+            galleryFavourite(r),
+            if(direct)IconButton(tooltip:tr('Project options'),icon:_projectActionIcon(Icons.more_horiz),
+              onPressed:()=>actions([r])),
+          ],
+        ]))));
+  }
+  Widget tile(_RowData r,int decodeWidth,{DesktopLibraryView rowView=DesktopLibraryView.grid,
+      VoidCallback? focusGallery,bool gallerySide=false,
       PageController? galleryMotion,int? galleryIndex,bool museumFrame=false}){
     final id=keyOf(r),checked=selected.contains(id);
     Widget artwork;
@@ -825,7 +906,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(tab==0){Navigator.pop(context,r['project']);return;}
           run(()=>preview(r));
         },
-        child:Stack(fit:StackFit.expand,children:[
+        child:rowView!=DesktopLibraryView.grid?desktopRow(r,artwork,rowView,checked):Stack(fit:StackFit.expand,children:[
           if(galleryMotion!=null)AnimatedBuilder(animation:galleryChanges(galleryMotion),child:artwork,builder:(_,child)=>
             Semantics(label:r['name'],selected:galleryCentred(),child:child))
           else Semantics(label:r['name'],selected:checked||showingGallery&&!gallerySide,child:artwork),
@@ -904,12 +985,16 @@ class _LibraryManagerState extends State<_LibraryManager>{
         final wide=showingGallery&&box.maxWidth>=560&&box.maxWidth>box.maxHeight*1.4;
         // Narrow Windows windows keep the proven compact grid, just like the editor.
         final desktopGridSized=_desktop&&box.maxWidth>=720;
+        final view=desktopGridSized&&tab!=3?desktopView:DesktopLibraryView.grid;
         final searchField=TextField(controller:search,enabled:!picking,
               decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),hintText:tr('Search photos and albums'),
                 suffixIcon:(temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr('Clear filters'),icon:const _StudioIcon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
               onChanged:(_)=>setState(resetGrid));
         final searchActions=<Widget>[
-            if(desktopGridSized&&!showingGallery)desktopThumbnailSizeMenu(),
+            if(desktopGridSized&&!showingGallery)...[
+              desktopViewMenu(),
+              if(view==DesktopLibraryView.grid)desktopThumbnailSizeMenu(),
+            ],
             IconButton(icon:const _StudioIcon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter),
             if(tab==1&&!picking)IconButton(
               key:const ValueKey('library-favourites-gallery-toggle'),
@@ -966,16 +1051,17 @@ class _LibraryManagerState extends State<_LibraryManager>{
             const gap=gridGap;
             final width=math.max(1.0,box.maxWidth-gridPadding*2);
             final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
-            final columns=desktopGridSized&&tab!=3?desktopThumbnailSize.columns(width,scale,gap:gap):
+            final rowsView=view!=DesktopLibraryView.grid;
+            final columns=rowsView?1:desktopGridSized&&tab!=3?desktopThumbnailSize.columns(width,scale,gap:gap):
                math.max(1,math.min(4,((width+gap)/(math.max(64.0,64*scale)+gap)).floor()));
             final tileWidth=(width-gap*(columns-1))/columns;
-            final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
-            final height=math.max(100.0,tileWidth*4/3);
+            final decodeWidth=((rowsView?48.0:tileWidth)*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
+            final height=rowsView?view.rowHeight(scale):math.max(100.0,tileWidth*4/3);
             anchors[tab].layout(scrolls[tab],columns,height+gap);
             return GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(gridPadding),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
                 crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
-              itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth));
+              itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth,rowView:view));
           });
         final presentation=_LibraryCollectionEntrance(
           revision:collectionRevision,direction:collectionDirection,

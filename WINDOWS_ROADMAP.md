@@ -137,7 +137,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 76 | 6 | Apply suggestions without leaving the workspace | Planned | No complete implementation identified in the baseline. |
 | 77 | 5 | Explorer-style Library navigation | Planned | No complete implementation identified in the baseline. |
 | 78 | 5 | Adjustable thumbnail sizes | Phase 5 — implemented, verification pending | Wide Windows Library size menu offers compact, standard and large thumbnails; responsive bounded lazy grid, independent per-collection session preference, scroll anchor and selection preserved. Android and narrow Windows grid unchanged; physical Windows validation pending. |
-| 79 | 5 | Grid, list and detailed views | Planned | No complete implementation identified in the baseline. |
+| 79 | 5 | Grid, list and detailed views | Phase 5 — implemented, verification pending | Wide Windows Library offers separate Grid, List and Detailed presentations per collection; lazy anchored rows show names, dates and available record metadata, retaining shared selection and actions. Grid density, Android and narrow Windows behavior are unchanged; physical Windows validation pending. |
 | 80 | 5 | Search projects by name | Existing source | lib/library.dart: search projects and albums. |
 | 81 | 5 | Filter by profile, colour table and dithering | Existing source | lib/library.dart: filters from per-photo metadata. |
 | 82 | 5 | Sort by date, name or last edited | Existing source | lib/library.dart: existing order and sorting. |
