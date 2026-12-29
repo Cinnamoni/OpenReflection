@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:convert';
-import 'dart:math' as math;
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -11,12 +10,12 @@ import 'support/home_refinement_fixture.dart';
 
 void main(){
   final f=HomeRefinementFixture();
-  for(final (reduced,power,large) in [(false,false,false),(true,false,true),(false,true,false)]){
-    testWidgets('Museum wall browses multiple rows and preserves focus (reduced=$reduced,power=$power,large=$large)',(tester)async{
+  for(final (reduced,power,large,mode) in [(false,false,false,null),(true,false,true,null),(false,true,false,null),(false,true,false,'Adaptive')]){
+    testWidgets('Museum cluster follows two-axis browsing and preserves focus (reduced=$reduced,power=$power,large=$large,mode=$mode)',(tester)async{
       f.size(tester,large?const Size(320,780):const Size(390,844),scale:large?2:1);
       tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
       addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
-      f.mock();const n=36;
+      f.mock();const n=96;
       var proofs=0,thumbs=0;final writes=<String>[];
       f.messenger.setMockMethodCallHandler(app.bridge,(call)async{
         switch(call.method){
@@ -24,7 +23,7 @@ void main(){
             'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
             'projectTags':'{}','languageCode':'en'};
           case 'settings':return {'presets':'{}','hardware':'skipper','appearance':large?'Light':'Dark',
-            if(power)'renderBudget':'Power saving'};
+            if(power)'renderBudget':'Power saving',if(mode!=null)'animationMode':mode,'motionConstrained':false};
           case 'projects':return [for(int i=0;i<n;i++)['p$i',100-i,f.png,100,1]];
           case 'libraryIndex':return jsonEncode({'tags':{for(int i=0;i<n;i++)'p$i':{'name':'Artwork code${100+i}x'}},
             'photos':[for(int i=0;i<n;i++){'kind':'favorite','id':'f$i','project':'p$i','date':100-i,
@@ -51,55 +50,91 @@ void main(){
       final count=find.byKey(const ValueKey('favourites-gallery-position'));
       String? position()=>tester.widget<Text>(count).data;
       int focused()=>int.parse(position()!.split(' ').first)-1;
-      ScrollController controller()=>tester.widget<ListView>(prints).controller!;
+      dynamic lens()=>tester.widget<Flow>(prints).delegate;
+      ValueNotifier<Offset> camera()=>lens().camera as ValueNotifier<Offset>;
+      Offset offset()=>camera().value;
+      double pitch()=>lens().pitch as double;
+      final motion=!reduced&&(!power||mode!=null);
       expect(wall,findsOneWidget);
       expect(find.byKey(const ValueKey('favourites-gallery-pages')),findsNothing);
       expect(position(),'1 of $n');
       expect(frame(0),findsOneWidget);expect(frame(1),findsOneWidget);
-      // Distinct artwork is hung on multiple rows, not stacked in the
-      // same middle slot of a single-row carousel.
-      final first=tester.getRect(frame(0)),second=tester.getRect(frame(1));
-      expect(second.top-first.top,greaterThan(first.height*.75));
-      expect((second.center.dx-first.center.dx).abs(),lessThan(2));
+      // The centre artwork is surrounded by staggered neighbours on
+      // both axes, not arranged in a single row or vertical strip.
+      final first=tester.getRect(frame(0)),right=tester.getRect(frame(1)),below=tester.getRect(frame(2));
+      expect(first.center.dx,closeTo(tester.getCenter(prints).dx,1));
+      expect(first.center.dy,closeTo(tester.getCenter(prints).dy,1));
+      expect(right.center.dx-first.center.dx,greaterThan(60));
+      expect(right.center.dy,closeTo(first.center.dy,1));
+      expect(below.center.dy-first.center.dy,greaterThan(60));
+      expect(below.center.dx-first.center.dx,greaterThan(20));
+      expect(right.width,motion?lessThan(first.width*.9):closeTo(first.width,1));
       int visibleCount()=>[for(int i=0;i<n;i++)if(frame(i).evaluate().isNotEmpty&&
-        tester.getRect(frame(i)).intersect(tester.getRect(prints)).width>30&&
-        tester.getRect(frame(i)).intersect(tester.getRect(prints)).height>30)i].length;
-      expect(visibleCount(),greaterThanOrEqualTo(4));
-      expect(thumbs,lessThan(n),reason:'The wall decodes only nearby artworks');
-      print('MUSEUM normal size=${tester.getSize(wall)} rows ${first.top}, ${second.top} visible=${visibleCount()} thumbs=$thumbs');
-      // Tap a different print and advance through the next row with an arrow.
+        tester.getRect(frame(i)).intersect(tester.getRect(prints)).width>20&&
+        tester.getRect(frame(i)).intersect(tester.getRect(prints)).height>20)i].length;
+      expect(visibleCount(),greaterThanOrEqualTo(7));
+      expect(thumbs,lessThan(n),reason:'Only nearby framed artwork is decoded');
+      expect(tester.widget<Flow>(prints).children.length,lessThanOrEqualTo(64));
+      final initialThumbs=thumbs;
+      print('MUSEUM normal size=${tester.getSize(wall)} centre=${first.size} side=${right.size} visible=${visibleCount()} thumbs=$thumbs');
       await tap(frame(1));expect(position(),'2 of $n');
-      final start=controller().offset;
+      expect(tester.getCenter(frame(1)),tester.getCenter(prints));
+      final start=offset(),steadyCamera=camera();
       await tester.tap(find.byTooltip('Next photo'));await tester.pump();
-      final movingWall=tester.widget<ListView>(prints);
-      if(!reduced&&!power){
+      final beforeElement=tester.element(frame(1)),incomingElement=tester.element(frame(2));
+      if(motion){
         await tester.pump(const Duration(milliseconds:16));
-        final early=controller().offset;
+        final early=offset();
         await tester.pump(const Duration(milliseconds:80));
-        final later=controller().offset;
-        expect(early,greaterThan(start));expect(later,greaterThan(early));
-        expect(tester.widget<ListView>(prints),same(movingWall),reason:'Wall scroll does not replace the moving stage');
+        final later=offset();
+        expect((early-start).distance,greaterThan(0));
+        expect((later-start).distance,greaterThan((early-start).distance));
+        expect(position(),'2 of $n',reason:'Focus does not jump to the incoming image mid-motion');
+        expect(camera(),same(steadyCamera));
+        expect(tester.element(frame(1)),same(beforeElement));
+        expect(tester.element(frame(2)),same(incomingElement),reason:'Repainting does not replace the artwork');
+        if(mode=='Adaptive'){
+          final dynamic studio=tester.state(find.byType(app.Studio,skipOffstage:false));
+          final slow=ui.FrameTiming(vsyncStart:0,buildStart:0,buildFinish:100000,
+            rasterStart:100000,rasterFinish:120000,rasterFinishWallTime:120000);
+          studio.trackPreviewFrames(List<ui.FrameTiming>.filled(4,slow));await tester.pump();
+          expect(studio.motionConserve,isTrue);
+          expect((offset()-later).distance,lessThan(.002),reason:'Adaptive pressure never snaps the artwork cluster');
+        }
         await tester.pumpAndSettle();
-        expect(controller().offset,greaterThan(later),reason:'The wall eases into its new column');
+        expect((offset()-start).distance,greaterThan((later-start).distance),reason:'Ease into the next print');
       }else{
-        final snapped=controller().offset;
+        final snapped=offset();
         await tester.pump(const Duration(milliseconds:100));
-        expect(controller().offset,closeTo(snapped,.001));
+        expect((offset()-snapped).distance,lessThan(.001));
       }
       expect(position(),'3 of $n');
-      final before=controller().offset;
-      // The same wall scrolls horizontally with a real drag.
-      await tester.drag(prints,Offset(-math.min(600.0,controller().position.maxScrollExtent-before),0));
-      await tester.pumpAndSettle();
-      expect(controller().offset,greaterThan(before+100));
-      expect(focused(),greaterThan(2));
+      expect(thumbs-initialThumbs,lessThanOrEqualTo(24),
+        reason:'Moving between nearby prints must not thrash the bounded thumbnail cache');
+      // The same cluster follows a held horizontal and vertical drag
+      // continuously; selection and action chrome wait for the landing.
+      final before=offset();
+      final gesture=await tester.startGesture(tester.getCenter(prints));
+      await gesture.moveBy(const Offset(-24,0));await tester.pump(const Duration(milliseconds:16));
+      await gesture.moveBy(Offset(-pitch()*.67,0));await tester.pump(const Duration(milliseconds:16));
+      final horizontal=offset();
+      expect(horizontal.dx,greaterThan(before.dx+.45));
+      expect(horizontal.dy,closeTo(before.dy,.002));
+      await gesture.moveBy(Offset(0,-pitch()*.9));await tester.pump(const Duration(milliseconds:100));
+      expect(offset().dy,greaterThan(horizontal.dy+.6));
+      expect(position(),'3 of $n');
+      await gesture.up();await tester.pumpAndSettle();
+      expect(focused(),isNot(2));
+      expect(thumbs,lessThan(n));
+      expect(tester.widget<Flow>(prints).children.length,lessThanOrEqualTo(64));
+      print('MUSEUM after arrows and real two-axis pan thumbs=$thumbs initial=$initialThumbs');
       final chosen=focused();
       expect(frame(chosen),findsOneWidget);
       await tap(find.byTooltip('Full screen'));
       expect(wall,findsOneWidget,reason:'Full screen retains the room, not the single-row carousel');
       expect(focused(),chosen);expect(frame(chosen),findsOneWidget);
       expect(find.byTooltip('Focus Carousel'),findsOneWidget);
-      expect(visibleCount(),greaterThanOrEqualTo(6),reason:'Full screen shows a larger wall of artwork');
+      expect(visibleCount(),greaterThanOrEqualTo(7),reason:'Full screen shows artwork around the focus');
       print('MUSEUM fullscreen size=${tester.getSize(wall)} visible=${visibleCount()} focused=$chosen');
       if(!power&&!reduced&&Platform.environment['MUSEUM_PREVIEW']!=null){
         final path=Platform.environment['MUSEUM_PREVIEW']!;
@@ -111,10 +146,12 @@ void main(){
         });
       }
       await tap(find.byTooltip('Close'));expect(wall,findsOneWidget);expect(focused(),chosen);
-      final priorSize=tester.view.physicalSize,priorController=controller();
+      final priorSize=tester.view.physicalSize,priorCamera=camera(),priorOffset=offset();
       tester.view.physicalSize=const Size(640,360);await tester.pumpAndSettle();
       expect(focused(),chosen);expect(frame(chosen),findsOneWidget);
-      expect(controller(),same(priorController),reason:'Changing wall geometry retains the scroll controller');
+      expect(camera(),same(priorCamera),reason:'Changing geometry retains the camera');
+      expect(offset(),priorOffset);
+      expect(tester.widget<Flow>(prints).children.length,lessThanOrEqualTo(64));
       tester.view.physicalSize=priorSize;await tester.pumpAndSettle();
       expect(focused(),chosen);expect(frame(chosen),findsOneWidget);
       await tap(find.byTooltip('Focus Carousel'));
@@ -123,6 +160,10 @@ void main(){
       expect(tester.widget<PageView>(pages).controller!.page,closeTo(chosen.toDouble(),.001));
       await tap(find.byTooltip('Gallery room'));expect(focused(),chosen);
       expect(frame(chosen),findsOneWidget);
+      expect(find.descendant(of:frame(chosen),matching:find.byTooltip('Unfavourite')),findsNothing,
+        reason:'The artwork is not obscured by an embedded touch target');
+      expect(find.byTooltip('Unfavourite').hitTestable(),findsOneWidget,
+        reason:'The focused print still has an accessible action in the toolbar');
       // The focused print still opens the existing action sheet.
       await tap(find.byKey(ValueKey('record-favorite/f$chosen')));
       expect(find.text('Preview'),findsOneWidget);expect(proofs,0);
@@ -131,6 +172,7 @@ void main(){
       expect(wall,findsOneWidget);expect(position(),'1 of 1');expect(frame(chosen),findsOneWidget);
       // A filtered single print is centred, not left against an empty wall.
       expect(tester.getCenter(frame(chosen)).dx,closeTo(tester.getCenter(wall).dx,2));
+      expect(tester.getCenter(frame(chosen)).dy,closeTo(tester.getCenter(wall).dy,2));
       await tester.enterText(find.byType(TextField),'');await tester.pumpAndSettle();
       expect(focused(),chosen);expect(frame(chosen),findsOneWidget);
       expect(writes.where((m)=>['libraryTrash','libraryPurge','libraryPin','saveProject','projectTags','removeProject'].contains(m)),isEmpty);
