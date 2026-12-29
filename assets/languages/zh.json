@@ -1896,6 +1896,20 @@
     "Unavailable": "不可用",
     "Cached": "已缓存",
     "Drag last exported PNG": "拖动上次导出的 PNG",
-    "Could not start file drag": "无法开始拖动文件"
+    "Could not start file drag": "无法开始拖动文件",
+    "Unrated": "未评级",
+    "1 star": "1 星",
+    "2 stars": "2 星",
+    "3 stars": "3 星",
+    "4 stars": "4 星",
+    "5 stars": "5 星",
+    "No colour label": "无颜色标签",
+    "Orange": "橙色",
+    "Purple": "紫色",
+    "Star rating": "星级评分",
+    "Colour label": "颜色标签",
+    "Highest rating": "最高评分",
+    "Could not save ratings or colour labels": "无法保存评分或颜色标签",
+    "Ratings and colour labels unavailable": "评分和颜色标签不可用"
   }
 }

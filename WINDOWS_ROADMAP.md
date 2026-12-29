@@ -143,7 +143,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 82 | 5 | Sort by date, name or last edited | Existing source | lib/library.dart: existing order and sorting. |
 | 83 | 5 | Custom folders and collections | Existing source | lib/library.dart: Set album and album filtering. |
 | 84 | 5 | Smart collections | Planned | No complete implementation identified in the baseline. |
-| 85 | 5 | Star ratings and colour labels | Planned | No complete implementation identified in the baseline. |
+| 85 | 5 | Star ratings and colour labels | Phase 5 — implemented, verification pending | Windows Library supports 0–5 stars and six named optional colour labels for stable project/favourite/sent identities, individual and selected-record actions, badges and rating/label sort and filters. Atomic local metadata is separate from favourites, recipes and workspace; Android unchanged. Persistence and widget regressions; physical Windows verification pending. |
 | 86 | 5 | Multi-select batch operations | Existing source | lib/library.dart: selection mode and bulk action dock. |
 | 87 | 5 | Drag images between collections | Planned | No complete implementation identified in the baseline. |
 | 88 | 5 | Image metadata inspector | Partial baseline | lib/library.dart: saved artwork detail and recipe view. |

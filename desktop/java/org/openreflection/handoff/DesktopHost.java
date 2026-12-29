@@ -171,8 +171,84 @@ final class DesktopHost extends Context {
         return indices;
     }
 
+    private static final int CLASSIFICATION_LIMIT=20000;
+    private static final int CLASSIFICATION_BYTES=4*1024*1024;
+    private static final Set<String> CLASSIFICATION_LABELS=Set.of("","red","orange","yellow","green","blue","purple");
+    private static boolean classificationIdentity(String key){
+        return key.matches("project/[0-9]{12,20}")||
+            key.matches("(favorite|sent)/[a-f0-9-]{1,200}\\.e13");
+    }
+    private boolean activeClassificationIdentity(String key){
+        if(!classificationIdentity(key))return false;
+        int slash=key.indexOf('/');
+        String kind=key.substring(0,slash),id=key.substring(slash+1);
+        return kind.equals("project")?new Projects(home).file(id,".json").isFile()&&
+            new Projects(home).file(id,".png").isFile():library().image(kind.equals("favorite"),id).isFile();
+    }
+    private static int classificationRating(Object value){
+        if(!(value instanceof Integer||value instanceof Long))
+            throw new IllegalArgumentException("Invalid star rating");
+        long rating=((Number)value).longValue();
+        if(rating<0||rating>5)throw new IllegalArgumentException("Invalid star rating");
+        return (int)rating;
+    }
+    private File classificationFile(){return new File(home,"desktop-library-classification.json");}
+    private JSONObject loadClassification()throws IOException{
+        File file=classificationFile();
+        if(!file.exists())return new JSONObject();
+        if(!file.isFile()||file.length()>CLASSIFICATION_BYTES)
+            throw new IOException("Invalid library rating data");
+        JSONObject data=new JSONObject(Files.readString(file.toPath()));
+        if(data.length()>CLASSIFICATION_LIMIT)throw new IOException("Invalid library rating data");
+        for(String key:data.keySet()){
+            JSONObject row=data.getJSONObject(key);
+            if(!classificationIdentity(key)||row.length()!=2||
+                !CLASSIFICATION_LABELS.contains(row.getString("label")))
+                throw new IOException("Invalid library rating data");
+            classificationRating(row.get("rating"));
+        }
+        return data;
+    }
+    private String saveClassification(String json)throws IOException{
+        if(json.length()>CLASSIFICATION_BYTES)throw new IllegalArgumentException("Invalid rating request");
+        JSONObject input=new JSONObject(json);
+        JSONArray ids=input.getJSONArray("ids");
+        boolean rating=input.has("rating"),label=input.has("label");
+        if(input.length()!=2||rating==label||ids.length()<1||ids.length()>CLASSIFICATION_LIMIT)
+            throw new IllegalArgumentException("Invalid rating request");
+        int stars=rating?classificationRating(input.get("rating")):0;
+        String colour=label?input.getString("label"):"";
+        if(!CLASSIFICATION_LABELS.contains(colour))throw new IllegalArgumentException("Invalid colour label");
+        Set<String> keys=new LinkedHashSet<>();
+        for(int i=0;i<ids.length();i++){
+            String key=ids.getString(i);
+            if(!activeClassificationIdentity(key)||!keys.add(key))
+                throw new IllegalArgumentException("Invalid library identity");
+        }
+        // Validate the entire transaction before touching the separately
+        // stored ratings. Corrupt existing data must never be overwritten.
+        JSONObject data=loadClassification();
+        for(String key:keys){
+            JSONObject old=data.optJSONObject(key);
+            int nextRating=rating?stars:old==null?0:old.getInt("rating");
+            String nextLabel=label?colour:old==null?"":old.getString("label");
+            if(nextRating==0&&nextLabel.isEmpty())data.remove(key);
+            else data.put(key,new JSONObject().put("rating",nextRating).put("label",nextLabel));
+        }
+        byte[] bytes=data.toString().getBytes(StandardCharsets.UTF_8);
+        if(data.length()>CLASSIFICATION_LIMIT||bytes.length>CLASSIFICATION_BYTES)
+            throw new IOException("Library rating limit reached");
+        write(classificationFile(),bytes);
+        return data.toString();
+    }
+
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
+            case "desktopLibraryClassification":return loadClassification().toString();
+            case "saveDesktopLibraryClassification":{
+                if(!(m.arguments instanceof String json))throw new IllegalArgumentException("Invalid rating request");
+                return saveClassification(json);
+            }
             case "desktopFiles":{
                 File file=new File(home,"desktop-files.json");
                 return file.isFile()&&file.length()<=131072?Files.readString(file.toPath()):null;
@@ -808,10 +884,46 @@ final class DesktopHost extends Context {
         rendered=(Map<?,?>)action(new MethodCall("render",recipe));
         if(rendered==null||!Arrays.equals(approved,raw))throw new AssertionError("Reopen parity");
         action(new MethodCall("star",false));if(library().list(true).length!=1)throw new AssertionError("Favourite");
+        classificationSelfTest(id);
         workspaceMigrationSelfTest(id,state);
         collageSourceSelfTest();
         System.out.println("Windows backend smoke: catalogue, decode, render, exact PNG, Auto, projects, favourites, workspace migration and collage replacement passed");
     }
+    private void classificationSelfTest(String id)throws Exception{
+        String project="project/"+id,favorite="favorite/"+library().list(true)[0].getName();
+        String before=library().tags().toString();
+        JSONObject request=new JSONObject().put("ids",new JSONArray(List.of(project))).put("rating",5);
+        action(new MethodCall("saveDesktopLibraryClassification",request.toString()));
+        request=new JSONObject().put("ids",new JSONArray(List.of(project,favorite))).put("label","blue");
+        action(new MethodCall("saveDesktopLibraryClassification",request.toString()));
+        // Re-read the atomic file with a fresh worker object; separate
+        // Library identities do not inherit each other's ratings.
+        var reopened=new DesktopHost(home);
+        try{
+            JSONObject data=new JSONObject((String)reopened.action(new MethodCall("desktopLibraryClassification",null)));
+            if(data.getJSONObject(project).getInt("rating")!=5||
+                data.getJSONObject(favorite).getInt("rating")!=0||
+                !"blue".equals(data.getJSONObject(favorite).getString("label")))
+                throw new AssertionError("Library classification round trip");
+        }finally{reopened.worker.shutdownNow();}
+        String saved=(String)action(new MethodCall("desktopLibraryClassification",null));
+        try{
+            request=new JSONObject().put("ids",new JSONArray(List.of(project,"project/999999999999"))).put("rating",2);
+            action(new MethodCall("saveDesktopLibraryClassification",request.toString()));
+            throw new AssertionError("Invalid library identity accepted");
+        }catch(IllegalArgumentException expected){/* All or nothing. */}
+        if(!saved.equals(action(new MethodCall("desktopLibraryClassification",null))))
+            throw new AssertionError("Classification transaction partially applied");
+        request=new JSONObject().put("ids",new JSONArray(List.of(project))).put("rating",0);
+        action(new MethodCall("saveDesktopLibraryClassification",request.toString()));
+        request=new JSONObject().put("ids",new JSONArray(List.of(favorite))).put("label","");
+        JSONObject cleared=new JSONObject((String)action(new MethodCall("saveDesktopLibraryClassification",request.toString())));
+        if(cleared.has(favorite)||cleared.getJSONObject(project).getInt("rating")!=0||
+            !"blue".equals(cleared.getJSONObject(project).getString("label"))||
+            !before.equals(library().tags().toString())||library().list(true).length!=1)
+            throw new AssertionError("Classification changed library data");
+    }
+
     private int collageId(Object row){return ((Number)((Map<?,?>)row).get("id")).intValue();}
     private byte[] collageCropSelfTest(int id)throws Exception{
         return (byte[])action(new MethodCall("collageCrop",Map.of(
