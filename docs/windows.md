@@ -106,7 +106,11 @@ See [WINDOWS_ROADMAP.md](../WINDOWS_ROADMAP.md) for the phased checklist.
 The Windows appearance settings offer the original shared design or optional
 Fluent-inspired light, dark and system-brightness styles. Compact density is
 independent of the edit recipe. The optional Windows accent uses the DWM
-colourization colour and adjusts its contrast for button text. Desktop visual
+colourization colour and adjusts its contrast for button text. The opt-in
+Fluent accent updates live on a Windows colour-change notification, as well
+as on launch, resume and platform-brightness changes. Outdated replies are
+ignored, and unavailable native colours fall back to the default Fluent
+accent. The Pro Editor keeps its distinct accent. Desktop visual
 preferences are saved separately in `desktop-visual.json`; they are not
 included in Android workspace archives. The Fluent style uses Segoe UI
 Variable where installed. Native Mica/Acrylic is not enabled.
