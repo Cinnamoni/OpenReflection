@@ -1844,6 +1844,11 @@
     "Keep strokes dark and suppress faint background texture.": "Mantiene los trazos oscuros y reduce la textura tenue del fondo.",
     "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "Elige Foto, Manga o Dibujo lineal en las opciones de tramado. Invertir 1 bit intercambia papel y tinta.",
     "Swap paper white and the selected ink without changing the dithering pattern.": "Intercambia el blanco del papel y la tinta elegida sin cambiar el patrón de tramado.",
-    "Manga threshold": "Manga"
+    "Manga threshold": "Manga",
+    "Slideshow": "Presentación",
+    "Play slideshow": "Reproducir presentación",
+    "Pause slideshow": "Pausar presentación",
+    "Slide duration": "Duración de diapositiva",
+    "Could not restore window mode": "No se pudo restaurar el modo de ventana"
   }
 }
