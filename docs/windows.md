@@ -147,7 +147,12 @@ inspection. Wheel zoom, Space-drag and middle-button drag operate on the
 inspection viewport, not the underlying crop. The Frame category retains
 its shared crop editing. Wheel adjustment steps by five; hold Shift for
 single-step adjustments. Library Ctrl-click toggles selection and Shift-click
-selects the visible range; right-click opens record actions.
+selects the visible range; right-click opens record actions. On wide Windows Library views, drag with the primary mouse button
+from an empty margin or gap to select every visible record intersecting the
+rectangle. Hold Ctrl or Shift to add to the selection. Escape, cancellation,
+scrolling or resizing discards the drag; normal tile taps and touch gestures
+are unchanged. The rectangle never selects hidden records or triggers a
+record action by itself.
 
 ### Clipboard and Explorer import
 
