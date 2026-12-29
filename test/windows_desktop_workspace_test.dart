@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -284,5 +286,74 @@ void main(){
       debugDefaultTargetPlatformOverride=null;
     });
   }
+
+  for(final configuration in [(mode:'Full',reduced:false),(mode:'Off',reduced:false),
+      (mode:'Minimal',reduced:false),(mode:'Full',reduced:true)])testWidgets(
+      'Windows wheel zoom settles at the cursor without a render (${configuration.mode}, reduced=${configuration.reduced})',(tester)async{
+    final mode=configuration.mode;
+    final animated=mode=='Full'&&!configuration.reduced;
+    tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:configuration.reduced);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final png=onePixelPng();Map? recipe;var renders=0;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+          'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':mode};
+        case 'claimLaunchAnimation':return false;
+        case 'projects':case 'list':return [];
+        case 'pick':case 'saveProject':return true;
+        case 'source':return [77,800,1000,1];
+        case 'snapshot':return png;
+        case 'draft':return {'texture':300};
+        case 'render':renders++;recipe=Map.of(call.arguments as Map);return {'texture':1200,'thumb':png};
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-choose-photo')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Adjust'));await tester.pumpAndSettle();
+    final before=Map.of(recipe!),count=renders;
+    final artwork=find.byWidgetPredicate((w)=>w is Texture&&w.textureId==1200);
+    final viewport=find.ancestor(of:artwork,matching:find.byWidgetPredicate(
+      (w)=>w is GestureDetector&&w.onScaleStart!=null)).first;
+    final area=tester.getRect(viewport);
+    final point=area.center+Offset(area.width*.15,area.height*.1);
+    double scale()=>tester.getRect(artwork).width/area.width;
+    Offset region(){final r=tester.getRect(artwork);return Offset((point.dx-r.left)/r.width,(point.dy-r.top)/r.height);}
+    final original=region();
+    Future<void> wheel(double delta)async{
+      await tester.sendEventToBinding(PointerScrollEvent(position:point,scrollDelta:Offset(0,delta),kind:PointerDeviceKind.mouse));
+      await tester.pump();
+    }
+    await wheel(-200);await tester.pump(const Duration(milliseconds:16));
+    final firstTarget=math.exp(.36);
+    if(animated){
+      expect(scale(),greaterThan(1));expect(scale(),lessThan(firstTarget));
+    }else{expect(scale(),closeTo(firstTarget,.001));}
+    await wheel(-150);await tester.pump(const Duration(milliseconds:16));
+    await wheel(100);await tester.pumpAndSettle();
+    expect(scale(),closeTo(math.exp(.45),.001));
+    expect(region().dx,closeTo(original.dx,.001));expect(region().dy,closeTo(original.dy,.001));
+    await wheel(-500);await tester.pump(const Duration(milliseconds:16));
+    if(animated){
+      tester.platformDispatcher.accessibilityFeaturesTestValue=const FakeAccessibilityFeatures(disableAnimations:true);
+      await tester.pump(const Duration(milliseconds:16));
+      expect(scale(),closeTo(math.exp(1.35),.001));
+    }
+    final reset=find.byTooltip('Reset inspection zoom (Ctrl+0)');
+    final alternate=find.byTooltip('Reset inspection zoom');
+    await tester.tap(reset.evaluate().isNotEmpty?reset:alternate);await tester.pumpAndSettle();
+    expect(scale(),closeTo(1,.001));expect(recipe,before);expect(renders,count);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
+  });
 
 }

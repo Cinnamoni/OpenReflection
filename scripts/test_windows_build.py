@@ -114,7 +114,8 @@ class WindowsBuildTests(unittest.TestCase):
             install_native_tests.assert_called_once_with(root / 'windows')
             self.assertEqual(calls[1:], [
                 ('pub', 'get'),
-                ('build', 'windows', '--release', '--no-pub', '--build-name', '3.67.0'),
+                ('build', 'windows', '--release', '--no-pub', '--build-name', '3.67.0',
+                 '--dart-define=OPENREFLECTION_WINDOWS_VERSION=3.67.0'),
             ])
             self.assertTrue((root / 'windows/.openreflection-generated').is_file())
 

@@ -28,6 +28,10 @@ def flutter(*args):
 def install_file_dialog(windows):
     """Add native file dialogs and the owned detached proof window to the SDK runner."""
     runner=windows/'runner'
+    # Windows supplies the actual Snap Layout UI from the native maximize
+    # button. Fail closed if a future SDK template removes overlapped chrome.
+    if 'WS_OVERLAPPEDWINDOW' not in (runner/'win32_window.cpp').read_text(encoding='utf-8'):
+        raise ValueError('Windows runner no longer has native resizable window chrome')
     def replace(path, old, new):
         text=path.read_text(encoding='utf-8')
         if text.count(old)!=1:
@@ -79,6 +83,9 @@ def install_file_dialog(windows):
             '  // Invalidate the accent in Dart, even while this window stays active.\n'
             '  if (message == WM_DWMCOLORIZATIONCOLORCHANGED && file_dialog_channel_) {\n'
             '    file_dialog_channel_->InvokeMethod("systemAccentChanged", nullptr);\n'
+            '  }\n'
+            '  if (message == WM_SETTINGCHANGE && file_dialog_channel_) {\n'
+            '    file_dialog_channel_->InvokeMethod("systemAnimationsChanged", nullptr);\n'
             '  }\n'
             '  if (message == WM_DROPFILES && file_dialog_channel_) {\n'
             '    HandleOpenReflectionDrop(file_dialog_channel_.get(), wparam);\n'
@@ -183,7 +190,8 @@ def prepare_flutter(version):
     with phase('Compile Flutter and native Windows runner (including native tests)'):
         # The explicit pub get above resolved this exact project. Do not
         # repeat dependency resolution in the immediately following build.
-        flutter('build','windows','--release','--no-pub','--build-name',version)
+        flutter('build','windows','--release','--no-pub','--build-name',version,
+                '--dart-define=OPENREFLECTION_WINDOWS_VERSION='+version)
     release=ROOT/'build/windows/x64/runner/Release'
     if not (release/'OpenReflection.exe').exists():
         raise SystemExit('Expected x64 executable missing')

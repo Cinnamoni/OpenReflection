@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'dart:convert';
 import 'desktop_bridge.dart';
 import 'desktop_notifications.dart';
+import 'desktop_updates.dart';
 import 'desktop_proof_analysis.dart';
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -63,6 +64,7 @@ part 'project_state.dart';
 part 'audition.dart';
 part 'calibration_wizard.dart';
 part 'updates.dart';
+part 'desktop_update_page.dart';
 part 'inspection.dart';
 part 'editor_options.dart';
 const bridge = StudioBridge();
@@ -856,6 +858,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     load().whenComplete(checkAutomaticUpdates);
     if(_desktop){
       unawaited(restoreDesktopLayout());unawaited(_restoreDesktopVisual());
+      unawaited(_refreshWindowsMotion());
       unawaited(_restoreDesktopCacheBudget());
       unawaited(restoreDesktopFilePreferences());
       unawaited(DesktopNotifications.restore(()=>bridge.invokeMethod<bool>('desktopNotifications')));
@@ -867,6 +870,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(!mounted)return;
         if(call.method=='filesDropped')unawaited(desktopFilesDropped(call.arguments));
         if(call.method=='dropRejected')notice(context,tr('Choose 2–12 photos'));
+        if(call.method=='systemAnimationsChanged')unawaited(_refreshWindowsMotion());
         if(call.method=='systemAccentChanged'&&_desktopVisual.fluent&&_desktopVisual.systemAccent){
           unawaited(_refreshWindowsSystemAppearance());
         }
@@ -914,13 +918,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   @override void didChangeAppLifecycleState(AppLifecycleState state){
     foreground=state==AppLifecycleState.resumed;
     if(foreground){
-      if(_desktop)unawaited(_refreshWindowsSystemAppearance());
+      if(_desktop){unawaited(_refreshWindowsSystemAppearance());unawaited(_refreshWindowsMotion());}
       startLaunchIfReady();
       if(!launching)unawaited(maybeTour());
       unawaited(refreshBudget());scheduleIdeas();unawaited(checkAutomaticUpdates());
       presentAutoWhenReady();
     }else{
-      cancelIdeas();
+      cancelIdeas();stopInspectionWheel();
       // 'inactive' can be a transient initial focus change on Android. A
       // genuinely hidden/paused task skips the intro permanently on return.
       if(launching&&(state==AppLifecycleState.hidden||state==AppLifecycleState.paused||
@@ -963,7 +967,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     SchedulerBinding.instance.removeTimingsCallback(trackPreviewFrames);
     _motionLevel.removeListener(motionChanged);
     previewMotion.dispose();sliderMotion.dispose();settledEditRevision.dispose();
-    projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();super.dispose();
+    projectSaveTimer?.cancel();timer?.cancel();flight.dispose();snap.dispose();
+    _inspectionWheelClock?.dispose();super.dispose();
   }
   void error(Object e){
     if(!mounted)return;
@@ -1284,7 +1289,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       savedSuggestions=null;project=DateTime.now().microsecondsSinceEpoch.toString();
       homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;
       optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
-      inspectMode=false;inspectionZoom=1;inspectionPan=Offset.zero;original=input;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
+      inspectMode=false;resetInspection();original=input;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
       texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
       return;
     }
@@ -1704,7 +1709,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     ideaTimer?.cancel();
     autoResults=null;autoVisualFinishing=false;autoPresentPending=false;autoRetryPending=false;
     showOriginal=false;lensPoint=null;lensTicket++;
-    snap.stop();
+    snap.stop();stopInspectionWheel();
     generation++;timer?.cancel();pendingWidth=null;
     busy=true;failed=false;savedSnapshot=null;displayRefreshActive=false;
     bridge.invokeMethod<void>('invalidate');
@@ -2010,7 +2015,50 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     return Offset(pan.dx.clamp(-limit,limit),pan.dy.clamp(-limit,limit));
   }
   bool get framing=>editing&&section=='Frame';
-  void resetInspection(){inspectionZoom=1;inspectionPan=Offset.zero;desktopPanPointer=null;desktopPanGeneration=null;}
+  // Accumulate wheel impulses against the intended scale, not an intermediate
+  // animated frame. Work in normalized proof coordinates so window resize
+  // never shifts the inspected region or requests a new native render.
+  AnimationController? _inspectionWheelClock;
+  double? _inspectionWheelTarget;
+  double _inspectionWheelStart=1;
+  Offset _inspectionWheelPan=Offset.zero,_inspectionWheelPoint=Offset.zero;
+  int? _inspectionWheelGeneration;
+  bool get _inspectionWheelAnimated=>!dragging&&!motionConserve&&
+      !WidgetsBinding.instance.platformDispatcher.accessibilityFeatures.disableAnimations&&
+      _decorativeMotionEnabled(context);
+  void stopInspectionWheel(){
+    _inspectionWheelClock?.stop();_inspectionWheelTarget=null;_inspectionWheelGeneration=null;
+  }
+  void _applyInspectionWheel(double next){
+    updatePreview((){
+      inspectionPan=inspectionClamp(_inspectionWheelPoint-
+        (_inspectionWheelPoint-_inspectionWheelPan)*(next/_inspectionWheelStart),next);
+      inspectionZoom=next;
+    });
+  }
+  void _tickInspectionWheel(){
+    final target=_inspectionWheelTarget;
+    if(target==null)return;
+    if(!desktopCommandsAvailable||!editing||framing||dragging||generation!=_inspectionWheelGeneration){
+      stopInspectionWheel();return;
+    }
+    final t=_inspectionWheelAnimated?_Motion.settle.transform(_inspectionWheelClock!.value):1.0;
+    // Interpolate log scale, so equal wheel impulses have equal visual weight.
+    _applyInspectionWheel(_inspectionWheelStart*math.pow(target/_inspectionWheelStart,t).toDouble());
+    if(t>=1)stopInspectionWheel();
+  }
+  void inspectionWheel(double delta,Offset point){
+    if(!delta.isFinite||delta==0)return;
+    final target=((_inspectionWheelTarget??inspectionZoom)*math.exp(-delta*.0018)).clamp(1.0,10.0).toDouble();
+    stopInspectionWheel();
+    _inspectionWheelStart=inspectionZoom;_inspectionWheelPan=inspectionPan;_inspectionWheelPoint=point;
+    if(!_inspectionWheelAnimated||target==inspectionZoom){_applyInspectionWheel(target);return;}
+    _inspectionWheelTarget=target;_inspectionWheelGeneration=generation;
+    final clock=_inspectionWheelClock??=AnimationController(vsync:this,
+      duration:const Duration(milliseconds:_Motion.fast))..addListener(_tickInspectionWheel);
+    clock.forward(from:0);
+  }
+  void resetInspection(){stopInspectionWheel();inspectionZoom=1;inspectionPan=Offset.zero;desktopPanPointer=null;desktopPanGeneration=null;}
   Widget preview({Widget? frameLight}){
     if(proof==null&&texture==null&&!gpu)return Center(child:failed
       ?Text(tr('Preview unavailable'),textAlign:TextAlign.center)
@@ -2039,6 +2087,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       return ClipRect(child:Stack(fit:StackFit.expand,children:[
         Listener(
         onPointerDown:_desktop&&inspect?(event){
+          stopInspectionWheel();
           if(event.kind!=PointerDeviceKind.mouse||!desktopCommandsAvailable)return;
           if((event.buttons&kMiddleMouseButton)!=0||
               (event.buttons&kPrimaryMouseButton)!=0&&HardwareKeyboard.instance.logicalKeysPressed.contains(LogicalKeyboardKey.space)){
@@ -2056,13 +2105,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(event is! PointerScrollEvent||!desktopCommandsAvailable)return;
           GestureBinding.instance.pointerSignalResolver.register(event,(_){
             if(!desktopCommandsAvailable||framing)return;
-            updatePreview((){
-              final old=inspectionZoom;
-              final next=(old*math.exp(-event.scrollDelta.dy*.0018)).clamp(1.0,10.0).toDouble();
-              final point=inspectionPoint(event.localPosition,size);
-              inspectionPan=inspectionClamp(point-(point-inspectionPan)*(next/old),next);
-              inspectionZoom=next;
-            });
+            inspectionWheel(event.scrollDelta.dy,inspectionPoint(event.localPosition,size));
           });
         }:null,
         child:GestureDetector(
@@ -2087,6 +2130,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         onLongPressEnd:(_)=>endHold(),onLongPressCancel:endHold,
         onScaleStart:editing?(s){
           if(_desktop&&desktopPanPointer!=null)return;
+          if(_desktop)stopInspectionWheel();
           // The gesture recognizer survives a section change. Keep its
           // original mode and generation rather than reading the new tab.
           scaleGestureFraming=!inspect;

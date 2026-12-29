@@ -20,6 +20,7 @@
 #include <wrl/client.h>
 
 #include <stdexcept>
+#include <regex>
 #include <string>
 #include <vector>
 
@@ -493,6 +494,23 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
               args ? std::get_if<EncodableMap>(args) : nullptr)));
           return;
         }
+        if (call.method_name() == "openStableWindowsRelease") {
+          const auto* url = std::get_if<std::string>(call.arguments());
+          // No arbitrary command, URI scheme, query, redirect or download.
+          // The browser owns authentication and any subsequent download.
+          try {
+            const bool valid=url && url->size()<=128 &&
+                (*url=="https://github.com/Cinnamoni/OpenReflection/releases/latest" ||
+                 std::regex_match(*url,std::regex(
+                   R"(https://github\.com/Cinnamoni/OpenReflection/releases/tag/v[1-9][0-9]{0,6}\.[0-9]{2})")));
+            result->Success(EncodableValue(valid &&
+                reinterpret_cast<INT_PTR>(ShellExecuteW(owner,L"open",
+                  Wide(*url).c_str(),nullptr,nullptr,SW_SHOWNORMAL))>32));
+          }catch(const std::exception&){
+            result->Success(EncodableValue(false));
+          }
+          return;
+        }
         if (call.method_name() == "nativeNotificationCapability") {
           try{result->Success(EncodableValue(openreflection::NativeNotificationCapability()));}
           catch(const std::exception&){result->Success(EncodableValue("unavailable"));}
@@ -582,6 +600,15 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
           result->Success(EncodableValue(EncodableMap{
               {EncodableValue("mica"), EncodableValue(mica)},
               {EncodableValue("variable"), EncodableValue(HasVariableSegoe())}}));
+          return;
+        }
+        if (call.method_name() == "systemAnimationsEnabled") {
+          BOOL enabled = TRUE;
+          if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0)) {
+            result->Success(EncodableValue(enabled != FALSE));
+          } else {
+            result->Success(EncodableValue());
+          }
           return;
         }
         if (call.method_name() == "systemAccent") {
@@ -828,8 +855,9 @@ WINDOWPLACEMENT SafeWindowedPlacement(HWND owner, WINDOWPLACEMENT placement) {
 bool RestoreWindowed(HWND owner) {
   // Restore the style of the original window, not its transient maximize
   // bits. SetWindowPlacement then reapplies the original maximize state.
-  const LONG_PTR style = fullscreen.style & ~(static_cast<LONG_PTR>(WS_MAXIMIZE) |
-                                              static_cast<LONG_PTR>(WS_MINIMIZE));
+  static_assert(desktop_placement::kSnapChrome == WS_OVERLAPPEDWINDOW);
+  static_assert(desktop_placement::kTransientShowState == (WS_MAXIMIZE | WS_MINIMIZE));
+  const LONG_PTR style = desktop_placement::WindowedStyle(static_cast<std::uint32_t>(fullscreen.style));
   if (!WriteStyle(owner, style)) return false;
   auto placement = SafeWindowedPlacement(owner, fullscreen.windowed);
   if (!SetWindowPlacement(owner, &placement)) {
@@ -870,8 +898,7 @@ bool SetFullscreen(HWND owner, bool enabled) {
   fullscreen.changing = true;
   const HMONITOR monitor = MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST);
   if (IsZoomed(owner) || IsIconic(owner)) ShowWindow(owner, SW_RESTORE);
-  const LONG_PTR borderless = style & ~(static_cast<LONG_PTR>(WS_OVERLAPPEDWINDOW) |
-      static_cast<LONG_PTR>(WS_MAXIMIZE) | static_cast<LONG_PTR>(WS_MINIMIZE));
+  const LONG_PTR borderless = desktop_placement::FullScreenStyle(static_cast<std::uint32_t>(style));
   if (!WriteStyle(owner, borderless) || !MoveToFullscreenMonitor(owner, monitor)) {
     if (!RestoreWindowed(owner)) {
       // Do not lose the original placement if a platform error prevents
