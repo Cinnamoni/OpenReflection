@@ -166,8 +166,9 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
             if (!path || path->empty()) throw std::runtime_error("No export path");
             PIDLIST_ABSOLUTE item = nullptr;
             Check(SHParseDisplayName(Wide(*path).c_str(), nullptr, &item, 0, nullptr));
-            std::unique_ptr<ITEMIDLIST, decltype(&CoTaskMemFree)> owning(item, CoTaskMemFree);
-            Check(SHOpenFolderAndSelectItems(item, 0, nullptr, 0));
+            const HRESULT revealed = SHOpenFolderAndSelectItems(item, 0, nullptr, 0);
+            ILFree(item);
+            Check(revealed);
             result->Success(EncodableValue(true));
           } catch (const std::exception& error) {
             result->Error("reveal_export", error.what());
