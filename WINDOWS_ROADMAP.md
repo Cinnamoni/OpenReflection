@@ -32,7 +32,7 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 15 | 2 | Segoe UI Variable typography | Phase 2 merged — partial | Opt-in Segoe UI Variable text theme; actual font availability and rendering require Windows verification. |
 | 16 | 2 | Fluent-style desktop icons | Phase 2 merged — partial | Consistent smaller outlined Material icon sizing in Fluent mode; full Fluent icon set not introduced. |
 | 17 | 2 | Native title bar and window controls | Existing source | Pinned Flutter runner has standard Win32 title bar and window controls. |
-| 18 | 2 | Windows system accent colour support | Phase 2 merged — partial | DWM system colour with contrast correction, queried on startup and resume; live colour change while focused and physical verification pending. |
+| 18 | 2 | Windows system accent colour support | Phase 2 follow-up — implemented, verification pending | DWM system colour with contrast correction, refreshed on startup, resume, brightness changes and native live colour notifications; opt-out and stale reply protection. Physical Windows verification pending. |
 | 19 | 2 | Distinct professional accent for Pro Editor | Existing source | lib/main.dart (_proEditorActive), lib/design.dart (Pro palette). |
 | 20 | 2 | Compact and comfortable interface density settings | Phase 2 merged (CI green) | Desktop-local Comfortable/Compact visual density switch. |
 | 21 | 3 | Mouse-wheel image zoom | Phase 3 merged | Editor inspection wheel zoom anchored to the cursor; Frame retains crop semantics. Full preview already supported wheel zoom. |
@@ -187,8 +187,9 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 Rechecked the 166-item checklist after PR #538 (main `3ecf295`).
 Before this follow-up: 63 implemented/existing, 45 partial, 58 planned.
 Item #8 closes a source-level implementation gap; after this change the
-counts are 64 implemented/existing, 44 partial, 58 planned. Implemented
-does not mean physically verified.
+counts were 64 implemented/existing, 44 partial, 58 planned. The Phase 2
+follow-up for #18 updates these to 65 implemented/existing, 43 partial,
+58 planned. Implemented does not mean physically verified.
 
 Prioritize missing or incomplete functionality in earlier phases before
 adding later-phase work. In particular:
@@ -196,7 +197,7 @@ adding later-phase work. In particular:
 - Phase 1: #9, #139–142 still require physical placement, DPI and display
   verification. Do not relabel these solely because an automated build passed.
 - Phase 2: #14 Mica/Acrylic requires actual compatible transparent
-  composition; #16 icon coverage and #18 live accent updates remain.
+  composition; #16 icon coverage remains.
   #15 actual font rendering requires physical verification.
 - Phase 3: #24–26, #31, #33–34, #97–98, #102–103, #106, #111–114: finish
   desktop input/accessibility, shortcuts, native shell and file integration.
@@ -222,6 +223,11 @@ adding later-phase work. In particular:
 ## Phase 2 verification
 
 - Desktop-only style/density preferences and system-colour contrast tests. Android theme and portable workspace keys unchanged. Native Mica/Acrylic and physical font/window verification are outstanding.
+
+- Live accent follow-up: native DWM notification updates the opt-in Fluent
+  accent without requiring a focus change or app restart. Widget tests cover
+  opt-out, invalid/unavailable native values, out-of-order replies and no
+  render/recipe mutations; physical OS notification testing remains pending.
 
 - Phase 2 merged in PR #531 at 6d5a721; GitHub Actions 52548573617 passed all applicable jobs.
 

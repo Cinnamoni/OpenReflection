@@ -836,8 +836,12 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       unawaited(restoreDesktopLayout());unawaited(_restoreDesktopVisual());
       unawaited(restoreDesktopFilePreferences());
       WindowsFileActions.picker.setMethodCallHandler((call)async{
+        if(!mounted)return;
         if(call.method=='filesDropped')unawaited(desktopFilesDropped(call.arguments));
-        if(call.method=='dropRejected'&&mounted)notice(context,tr('Choose 2–12 photos'));
+        if(call.method=='dropRejected')notice(context,tr('Choose 2–12 photos'));
+        if(call.method=='systemAccentChanged'&&_desktopVisual.fluent&&_desktopVisual.systemAccent){
+          unawaited(_refreshWindowsSystemAppearance());
+        }
       });
     }
   }

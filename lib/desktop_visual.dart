@@ -26,6 +26,7 @@ class DesktopVisualSettings {
 DesktopVisualSettings _desktopVisual=const DesktopVisualSettings();
 final _desktopVisualRevision=ValueNotifier<int>(0);
 Color? _windowsSystemAccent;
+int _windowsAppearanceRequest=0;
 Brightness _windowsBrightness=Brightness.dark;
 bool get _fluentDesktop=>_desktop&&_desktopVisual.fluent;
 Brightness get _effectiveBrightness=>_desktop?_desktopVisual.brightness(
@@ -59,14 +60,20 @@ void _setDesktopVisual(DesktopVisualSettings next){
 }
 
 Future<void> _refreshWindowsSystemAppearance()async{
-  final brightness=WidgetsBinding.instance.platformDispatcher.platformBrightness;
+  if(!_desktop)return;
+  final request=++_windowsAppearanceRequest,owner=_accentOwner;
   Color? accent;
-  if(_desktopVisual.systemAccent){
+  if(_desktopVisual.fluent&&_desktopVisual.systemAccent){
     try{
       final value=await WindowsFileActions.picker.invokeMethod<int>('systemAccent');
-      if(value!=null)accent=Color(value);
+      if(value!=null&&value>=0&&value<=0xffffffff)accent=Color(value).withAlpha(255);
     }catch(_){/* Older runner or system API unavailable: use the Fluent default. */}
   }
+  // Native notifications, resume, brightness changes and settings can
+  // overlap. Only the newest request may publish the current appearance.
+  // A replaced Studio must not overwrite the active window's theme.
+  if(request!=_windowsAppearanceRequest||!identical(owner,_accentOwner)||!_desktop)return;
+  final brightness=WidgetsBinding.instance.platformDispatcher.platformBrightness;
   if(_windowsBrightness!=brightness||_windowsSystemAccent!=accent){
     _windowsBrightness=brightness;_windowsSystemAccent=accent;
     _desktopVisualRevision.value++;
@@ -74,9 +81,14 @@ Future<void> _refreshWindowsSystemAppearance()async{
 }
 
 Future<void> _restoreDesktopVisual()async{
+  final owner=_accentOwner;
+  var next=const DesktopVisualSettings();
   try{
     final raw=await bridge.invokeMethod<String>('desktopVisual');
-    _setDesktopVisual(raw==null?const DesktopVisualSettings():DesktopVisualSettings.fromJson(jsonDecode(raw)));
-  }catch(_){_setDesktopVisual(const DesktopVisualSettings());}
+    if(raw!=null)next=DesktopVisualSettings.fromJson(jsonDecode(raw));
+  }catch(_){/* Invalid or missing local settings: use defaults. */}
+  if(!identical(owner,_accentOwner)||!_desktop)return;
+  _setDesktopVisual(next);
   await _refreshWindowsSystemAppearance();
 }
+

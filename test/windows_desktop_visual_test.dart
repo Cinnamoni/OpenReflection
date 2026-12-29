@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'package:openreflection_flutter/desktop_bridge.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -34,7 +37,7 @@ void main(){
     tester.view.physicalSize=const Size(1280,800);
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
-    var reads=0;
+    var reads=0,accentReads=0;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
@@ -48,12 +51,98 @@ void main(){
       return null;
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      if(call.method=='systemAccent')accentReads++;
+      return 0xff00ff00;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
     app.main();await tester.pumpAndSettle();
     final theme=Theme.of(tester.element(find.byKey(const ValueKey('home-choose-photo'))));
     expect(reads,desktop?1:0);
     expect(theme.brightness,desktop?Brightness.light:Brightness.dark);
     expect(theme.colorScheme.primary,desktop?const Color(0xff005fb8):app.accent);
     expect(theme.visualDensity.vertical,desktop?-1:0);
+    if(desktop){
+      await messenger.handlePlatformMessage(WindowsFileActions.picker.name,
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('systemAccentChanged')),(_){});
+      await tester.pumpAndSettle();
+      expect(accentReads,0,reason:'Live notifications must respect opt-out');
+      expect(Theme.of(tester.element(find.byKey(const ValueKey('home-choose-photo')))).colorScheme.primary,
+        const Color(0xff005fb8));
+    }else{
+      expect(accentReads,0);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+  });
+
+  testWidgets('Windows accent changes live without focus loss or renderer mutations',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,800);
+    tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final workerCalls=<String>[];
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      workerCalls.add(call.method);
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],'defaultColor':1,
+          'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'languageCode':'en'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','appearance':'Dark','animationMode':'Off'};
+        case 'projects':case 'list':return [];
+        case 'desktopVisual':return jsonEncode({'style':'Fluent Light','systemAccent':true});
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    var reads=0;
+    const first=0xff006600,second=0xffa00027,third=0xff4433bb;
+    Future<int?> Function() answer=()async=>first;
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      expect(call.method,'systemAccent');reads++;return answer();
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
+    Future<void> notify()async{
+      await messenger.handlePlatformMessage(WindowsFileActions.picker.name,
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('systemAccentChanged')),(_){});
+      await tester.pump();
+    }
+    Color current()=>Theme.of(tester.element(find.byKey(const ValueKey('home-choose-photo')))).colorScheme.primary;
+    Color expected(int value)=>app.desktopAccessibleAccent(Color(value),Brightness.light);
+    app.main();await tester.pumpAndSettle();
+    expect(reads,greaterThan(0));expect(current(),expected(first));
+    final baselineReads=reads;
+    workerCalls.clear();
+    answer=()async=>second;
+    await notify();await tester.pumpAndSettle();
+    expect(reads,baselineReads+1);expect(current(),expected(second));
+    await notify();await tester.pumpAndSettle();
+    expect(current(),expected(second));
+
+    // Simulate two native notifications with out-of-order async replies.
+    final stale=Completer<int?>();
+    answer=()=>stale.future;
+    await notify();
+    answer=()async=>third;
+    await notify();await tester.pumpAndSettle();
+    expect(current(),expected(third));
+    stale.complete(first);
+    await tester.pumpAndSettle();
+    expect(current(),expected(third));
+
+    answer=()async=>0x100000000;
+    await notify();await tester.pumpAndSettle();
+    expect(current(),const Color(0xff005fb8));
+    answer=()async=>throw PlatformException(code:'accent-unavailable');
+    await notify();await tester.pumpAndSettle();
+    expect(current(),const Color(0xff005fb8));
+    answer=()async=>second;
+    await notify();await tester.pumpAndSettle();
+    expect(current(),expected(second));
+    expect(workerCalls.where((method)=>['render','draft','saveProject','saveDesktopVisual'].contains(method)),isEmpty);
+    expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
   });
