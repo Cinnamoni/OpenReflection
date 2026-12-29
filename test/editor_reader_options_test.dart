@@ -40,6 +40,9 @@ void main(){
     final image=find.descendant(of:reader,matching:find.byType(Image));
     await tester.runAsync(()=>precacheImage(tester.widget<Image>(image).image,tester.element(image)));
     await tester.pumpAndSettle();
+    final viewer=find.descendant(of:reader,matching:find.byType(InteractiveViewer));
+    final prior=tester.state(viewer);
+    final arrival=find.byKey(const ValueKey('reader-page-arrival'));
     final menu=find.descendant(of:reader,matching:find.byType(PopupMenuButton<String>));
     await tap(menu);
     final entries=find.byWidgetPredicate((w)=>w is PopupMenuItem<String>);
@@ -57,6 +60,8 @@ void main(){
     expect(requests.single['size'],type=='EPUB'?50:46);
     expect(requests.single['margin'],type=='EPUB'?56:68);
     expect(find.text('3 of 40'),findsOneWidget);
+    expect(tester.widget<Transform>(arrival).transform.storage[12],0);
+    expect(tester.state(viewer),same(prior),reason:'Same-page options must not turn or reset the viewer');
     expect(tester.takeException(),isNull);
   });
 }
