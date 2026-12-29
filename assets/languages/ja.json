@@ -3,6 +3,8 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Open tabs": "開いているタブ",
+    "Close tab": "タブを閉じる",
     "Customise toolbar": "ツールバーをカスタマイズ",
     "Show toolbar": "ツールバーを表示",
     "Move up": "上へ移動",

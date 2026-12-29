@@ -3,6 +3,8 @@
   "name": "English",
   "rtl": false,
   "strings": {
+    "Open tabs": "Open tabs",
+    "Close tab": "Close tab",
     "Customise toolbar": "Customise toolbar",
     "Show toolbar": "Show toolbar",
     "Move up": "Move up",

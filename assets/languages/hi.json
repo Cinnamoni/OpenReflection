@@ -3,6 +3,8 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Open tabs": "खुले टैब",
+    "Close tab": "टैब बंद करें",
     "Customise toolbar": "टूलबार अनुकूलित करें",
     "Show toolbar": "टूलबार दिखाएँ",
     "Move up": "ऊपर ले जाएँ",

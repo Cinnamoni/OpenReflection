@@ -3,6 +3,8 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Open tabs": "علامات التبويب المفتوحة",
+    "Close tab": "إغلاق علامة التبويب",
     "Customise toolbar": "تخصيص شريط الأدوات",
     "Show toolbar": "إظهار شريط الأدوات",
     "Move up": "نقل لأعلى",

@@ -3,6 +3,8 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Open tabs": "Åpne faner",
+    "Close tab": "Lukk fane",
     "Customise toolbar": "Tilpass verktøylinjen",
     "Show toolbar": "Vis verktøylinje",
     "Move up": "Flytt opp",
