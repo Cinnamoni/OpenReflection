@@ -28,6 +28,45 @@ using flutter::EncodableMap;
 using flutter::EncodableValue;
 using Microsoft::WRL::ComPtr;
 
+// Explorer owns the actual taskbar; never substitute app UI for the Shell.
+bool SetBatchTaskbarProgress(HWND owner, const EncodableMap* options) {
+  if (!options || !IsWindow(owner)) return false;
+  auto value = [options](const char* key) -> const EncodableValue* {
+    const auto entry = options->find(EncodableValue(key));
+    return entry == options->end() ? nullptr : &entry->second;
+  };
+  auto number = [&value](const char* key) -> int64_t {
+    const auto* item = value(key);
+    if (!item) return -1;
+    if (const auto* n = std::get_if<int32_t>(item)) return *n;
+    if (const auto* n = std::get_if<int64_t>(item)) return *n;
+    return -1;
+  };
+  const auto* state_value = value("state");
+  const auto* state = state_value ? std::get_if<std::string>(state_value) : nullptr;
+  if (!state) return false;
+  const int64_t processed = number("processed"), total = number("total");
+  TBPFLAG flag;
+  if (*state == "clear" && processed == 0 && total == 0) {
+    flag = TBPF_NOPROGRESS;
+  } else {
+    if ((*state != "running" && *state != "paused") ||
+        total < 1 || total > 256 || processed < 0 || processed > total) return false;
+    flag = *state == "paused" ? TBPF_PAUSED :
+        (processed == 0 ? TBPF_INDETERMINATE : TBPF_NORMAL);
+  }
+  ComPtr<ITaskbarList3> taskbar;
+  if (FAILED(CoCreateInstance(CLSID_TaskbarList, nullptr, CLSCTX_INPROC_SERVER,
+          IID_PPV_ARGS(taskbar.GetAddressOf()))) || FAILED(taskbar->HrInit()) ||
+      FAILED(taskbar->SetProgressState(owner, flag))) return false;
+  // Do not set a value in indeterminate/clear mode, which would change the
+  // Shell state; counts are acknowledged queue entries, not fake percent.
+  if (flag == TBPF_NORMAL || flag == TBPF_PAUSED)
+    return SUCCEEDED(taskbar->SetProgressValue(owner,
+        static_cast<ULONGLONG>(processed), static_cast<ULONGLONG>(total)));
+  return true;
+}
+
 bool HasVariableSegoe() {
   ComPtr<IDWriteFactory> factory;
   ComPtr<IDWriteFontCollection> fonts;
@@ -445,6 +484,12 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
           } catch (const std::exception& error) {
             result->Error("fullscreen", error.what());
           }
+          return;
+        }
+        if (call.method_name() == "batchProgress") {
+          const auto* args = call.arguments();
+          result->Success(EncodableValue(SetBatchTaskbarProgress(owner,
+              args ? std::get_if<EncodableMap>(args) : nullptr)));
           return;
         }
         if (call.method_name() == "physicalMonitorIdentity") {

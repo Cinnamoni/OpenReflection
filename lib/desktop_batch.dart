@@ -1,6 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-only
 part of 'main.dart';
 
+/// Never invent a duration before a real successful export sample. The active
+/// item's elapsed work is subtracted separately from the untouched jobs.
+int? desktopBatchRemainingMs(List<int> samples,int queued,{bool active=false,int activeElapsedMs=0}){
+  assert(queued>=0&&activeElapsedMs>=0&&samples.every((ms)=>ms>0));
+  if(samples.isEmpty)return null;
+  final mean=(samples.reduce((a,b)=>a+b)/samples.length).ceil();
+  return mean*queued+(active?math.max(0,mean-activeElapsedMs):0);
+}
+String desktopBatchEta(int milliseconds){
+  final seconds=(milliseconds+999)~/1000;
+  String two(int n)=>n.toString().padLeft(2,'0');
+  return seconds>=3600?'${seconds~/3600}:${two(seconds~/60%60)}:${two(seconds%60)}':
+    '${two(seconds~/60)}:${two(seconds%60)}';
+}
+
+// Serialize OS status changes across route lifetimes, so clearing an old
+// workspace cannot race a subsequently opened batch. The optional Shell
+// service never participates in native render/persistence success.
+Future<void> _batchTaskbarUpdates=Future<void>.value();
+void _batchTaskbar(String state,int processed,int total){
+  final payload={'state':state,'processed':processed,'total':total};
+  _batchTaskbarUpdates=_batchTaskbarUpdates.then((_)async{
+    try{await bridge.invokeMethod<bool>('desktopBatchProgress',payload);}catch(_){}
+  });
+  unawaited(_batchTaskbarUpdates);
+}
+
 /// Stable, previewable names for future exports. Never rename the source.
 class DesktopBatchNames {
   static const defaultPattern='[source]-OpenReflection';
@@ -126,6 +153,29 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
   bool loading=true,working=false,processing=false;
   String? stopMode,activeRequestId;
   int requestSequence=0;
+  int runTotal=0,runProcessed=0;
+  final durations=<int>[];
+  Stopwatch? activeClock;
+  Timer? etaTimer;
+  bool taskbarActive=false;
+  void taskbar(String state){
+    if(state=='clear'){
+      if(!taskbarActive)return;
+      taskbarActive=false;
+      _batchTaskbar('clear',0,0);
+    }else{
+      taskbarActive=true;
+      _batchTaskbar(state,runProcessed,runTotal);
+    }
+  }
+  void acknowledge(DesktopBatchJob job){
+    if(!mounted||job.state=='Cancelled')return;
+    runProcessed++;
+    taskbar('running');
+  }
+  @override void dispose(){
+    etaTimer?.cancel();taskbar('clear');super.dispose();
+  }
   String? problem;
   @override void initState(){super.initState();restore();}
   Future<void> restore()async{
@@ -310,14 +360,24 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
           job.copyWith(state:'Cancelled')
         else job];
       await persist(next);
-      if(mounted)setState(()=>jobs=next);
+      if(mounted){setState(()=>jobs=next);taskbar('clear');}
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>working=false);}
   }
   Future<void> run()async{
     if(working||loading||problem!=null)return;
-    setState((){working=true;processing=true;stopMode=null;
+    final total=jobs.where(pending).length;
+    if(total==0)return;
+    final resuming=jobs.any((job)=>job.state=='Paused');
+    setState((){working=true;processing=true;stopMode=null;runTotal=total;runProcessed=0;
+      if(!resuming)durations.clear();
       for(final job in jobs){if(job.state=='Paused')job.state='Queued';}});
+    taskbar('running');
+    etaTimer?.cancel();
+    etaTimer=Timer.periodic(const Duration(seconds:1),(_){
+      if(mounted&&processing)setState((){});
+    });
+    bool pausedStatus=false;
     try{
       await persist(jobs);
       for(final job in jobs.where((j)=>j.state=='Queued')){
@@ -325,7 +385,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         if(stopMode!=null)break;
         if(job.catalogIdentity!=widget.identity){
           setState((){job.state='Failed';job.error='Catalogue changed; add the image again with the current look.';});
-          await persist(jobs);continue;
+          await persist(jobs);acknowledge(job);continue;
         }
         setState((){job.state='Rendering';job.error='';});
         // Persist before work; a crash cannot silently become a completed item.
@@ -334,6 +394,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         if(stopMode!=null){setState(()=>job.state='Queued');break;}
         final requestId='${DateTime.now().microsecondsSinceEpoch}-${++requestSequence}';
         activeRequestId=requestId;
+        final clock=Stopwatch()..start();activeClock=clock;
         try{
           final output=await bridge.invokeMethod<String>('renderBatchItem',
             {'source':job.source,'folder':job.folder,'recipe':job.recipe,'requestId':requestId,if(job.outputStem!=null)'outputStem':job.outputStem});
@@ -343,13 +404,14 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
           }else{
             if(output==null||output.isEmpty)throw StateError('Export not acknowledged');
             // A cancellation racing the commit must not discard a real output.
-            setState((){job.state='Completed';job.output=output;});
+            setState((){job.state='Completed';job.output=output;
+              durations.add(math.max(1,clock.elapsedMilliseconds));});
           }
         }catch(e){
           if(!mounted)return;
           setState((){job.state='Failed';job.error=e.toString();});
-        }finally{activeRequestId=null;}
-        await persist(jobs);
+        }finally{activeRequestId=null;clock.stop();activeClock=null;}
+        await persist(jobs);acknowledge(job);
       }
       if(!mounted)return;
       if(stopMode!=null){
@@ -361,14 +423,23 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
           }
         });
         await persist(jobs);
+        if(mounted&&stopMode=='pause'&&jobs.any((j)=>j.state=='Paused')){
+          pausedStatus=true;taskbar('paused');
+        }
       }
     }catch(e){if(mounted)setState(()=>problem=e.toString());}
-    finally{if(mounted)setState((){working=false;processing=false;stopMode=null;});}
+    finally{
+      etaTimer?.cancel();etaTimer=null;activeClock=null;
+      if(!pausedStatus)taskbar('clear');
+      if(mounted)setState((){working=false;processing=false;stopMode=null;});
+    }
   }
   @override Widget build(BuildContext context){
     final complete=jobs.where((j)=>j.state=='Completed').length;
     final queued=jobs.where((j)=>j.state=='Queued').length;
     final paused=jobs.where((j)=>j.state=='Paused').length;
+    final eta=desktopBatchRemainingMs(durations,queued,active:jobs.any((j)=>j.state=='Rendering'),
+      activeElapsedMs:activeClock?.elapsedMilliseconds??0);
     return PopScope(canPop:!working,child:Scaffold(
       appBar:AppBar(title:Text(tr('Batch processing'))),
       body:SafeArea(child:Column(children:[
@@ -392,6 +463,10 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
             child:Text(tr('Clear finished'))),
           Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}'),
         ])),
+        if(processing)Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
+          child:Text(eta==null?tr('Estimating remaining time…'):
+            '${tr("Estimated time remaining")}: ${desktopBatchEta(eta)}',
+            key:const ValueKey('windows-batch-eta'))),
         if(jobs.isNotEmpty)LinearProgressIndicator(value:complete/jobs.length),
         Expanded(child:jobs.isEmpty?Center(child:Text(tr('Choose photos'))):ListView.builder(
           itemCount:jobs.length,itemBuilder:(_,i){
