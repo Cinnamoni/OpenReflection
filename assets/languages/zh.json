@@ -3,6 +3,10 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.": "在主页选择“创建拼贴画”，再选择“选择 2–12 张照片”。从电脑中选取图片。可通过拼贴画菜单“添加照片”或“替换所有照片”，但不要超过数量限制。",
+    "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.": "使用“布局”选择模板。在“照片”中，选择预览中的图片，拖动调整位置，并用缩放滑块调整大小。“间距”控制边距、空隙和圆角；“纸张”更改背景。如果控件无法全部显示，请横向滚动。",
+    "Review and save": "检查并保存",
+    "Select Done and Save to file, review the combined image, then select Save to file again and choose a folder for the PNG. The combined working copy appears in Recent. Your original files remain unchanged.": "选择“完成”和“保存到文件”，查看合成图像，然后再次选择“保存到文件”，为 PNG 文件选择文件夹。合成后的工作副本会显示在“近期”中，原始文件保持不变。",
     "Compare render settings and save a test sheet.": "比较渲染设置并保存测试色卡。",
     "Save a comparison": "保存对比图",
     "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.": "“实验室 › 测试色卡”会准备四方案对比图。选择“保存到文件”，再为 PNG 文件选择文件夹。打开照片时，“设置 › 编辑器与渲染 › 六方案测试色卡”是另一种对比方式。",

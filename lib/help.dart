@@ -99,6 +99,17 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
       const _HelpStep(_HelpText('Use specialist tools when needed'),_HelpText('Settings › Editor & rendering › Advanced adjustments makes legacy tools and some diagnostics available. Six-way test sheet compares settings in an exportable PNG. Shadow inspection appears for eligible Regional Diffusion settings; its overlays explain the method, not changes to the picture.')),
     ],guide.tip,warning:guide.warning);
   }
+  if(guide.id=='collage'){
+    return _HelpGuide(guide.id,guide.title,guide.summary,guide.icon,[
+      ...guide.panels,
+      const _HelpPanel(_HelpText('Save to file'),Icons.save_alt_rounded,'collage-save'),
+    ],[
+      const _HelpStep(_HelpText('Choose several pictures'),_HelpText('Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.')),
+      const _HelpStep(_HelpText('Choose a layout and style'),_HelpText('Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.')),
+      guide.steps[2],
+      const _HelpStep(_HelpText('Review and save'),_HelpText('Select Done and Save to file, review the combined image, then select Save to file again and choose a folder for the PNG. The combined working copy appears in Recent. Your original files remain unchanged.')),
+    ],guide.tip,warning:guide.warning);
+  }
   if(guide.id!='auto')return guide;
   return _HelpGuide(guide.id,guide.title,guide.summary,guide.icon,[
     for(final panel in guide.panels)
@@ -251,7 +262,7 @@ const _exampleSteps = <String,List<int>>{
   'auto':[0,1,4,5,6,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
-  'looks':[0,0,1,2], 'collage':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2],
+  'looks':[0,0,1,2], 'collage':[0,1,2,3], 'reading':[0,1,2], 'table_styles':[0,1,2],
   'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1,1],
   'frameprefs':[0,1,2], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
 };
@@ -1157,6 +1168,18 @@ class _HelpArt extends CustomPainter{
           c.drawLine(Offset(x-6,y-4),Offset(x+6,y-4),line(colors.onSurface,1.4));
           c.drawLine(Offset(x-2,y-6),Offset(x+2,y-6),line(colors.onSurface,1.4));
         }
+        break;
+      case 'collage-output':
+        // A flattened Grid layout uses the real print geometry and paper,
+        // with no crop guides, selection highlight or editing chrome.
+        c.save();c.scale(size.width/_page.width,size.height/_page.height);
+        c.drawRect(Offset.zero&_page,fill(Color(_colors[0])));
+        final prints=collagePlan(4,0,42,20,0);
+        for(final (i,print) in prints.indexed){
+          c.save();c.clipRRect(rounded(print.photo,12));
+          art(c,print.photo,variant:i);c.restore();
+        }
+        c.restore();
         break;
       case 'gallery':case 'collage':
         gallery(c,bounds,collage:kind=='collage');break;

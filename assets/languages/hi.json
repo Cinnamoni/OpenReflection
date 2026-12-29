@@ -3,6 +3,10 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.": "होम पर कोलाज बनाएँ चुनें, फिर 2–12 फ़ोटो चुनें। अपने कंप्यूटर से चित्र चुनें। सीमा के भीतर रहते हुए कोलाज मेनू से फ़ोटो जोड़ें या सभी फ़ोटो बदलें।",
+    "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.": "टेम्पलेट चुनने के लिए लेआउट का उपयोग करें। फ़ोटो में पूर्वावलोकन का चित्र चुनें, जगह बदलने के लिए खींचें और ज़ूम स्लाइडर का उपयोग करें। बीच की दूरी मार्जिन, फ़ासले और कोनों को नियंत्रित करती है; कागज़ पृष्ठभूमि बदलता है। सभी नियंत्रण न दिखें तो उन्हें दाएँ-बाएँ स्क्रॉल करें।",
+    "Review and save": "समीक्षा करें और सहेजें",
+    "Select Done and Save to file, review the combined image, then select Save to file again and choose a folder for the PNG. The combined working copy appears in Recent. Your original files remain unchanged.": "हो गया और फ़ाइल में सहेजें चुनें, संयुक्त चित्र की समीक्षा करें, फिर फ़ाइल में सहेजें दोबारा चुनकर PNG के लिए फ़ोल्डर चुनें। संयुक्त कार्य प्रति हालिया में दिखती है। मूल फ़ाइलें अपरिवर्तित रहती हैं।",
     "Compare render settings and save a test sheet.": "रेंडर सेटिंग की तुलना करें और परीक्षण शीट सहेजें।",
     "Save a comparison": "तुलना सहेजें",
     "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.": "लैब › परीक्षण शीट चार विकल्पों की तुलना तैयार करती है। फ़ाइल में सहेजें चुनें और PNG के लिए फ़ोल्डर चुनें। सेटिंग › एडिटर और रेंडरिंग › छह विकल्पों वाली परीक्षण शीट खुली फ़ोटो के लिए एक दूसरी तुलना है।",
