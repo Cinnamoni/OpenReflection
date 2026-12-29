@@ -44,12 +44,100 @@ class _DesktopOriginalCompare extends StatefulWidget {
   @override State<_DesktopOriginalCompare> createState()=>_DesktopOriginalCompareState();
 }
 
-class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
+class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with WidgetsBindingObserver {
   static const presets=[10,25,50,75,100,150,200,300,400];
   static const modeLabels=['Side by side','Stacked','Split left / right','Split top / bottom'];
   final modes=_DesktopCompareMode.values;
   _DesktopCompareMode mode=_DesktopCompareMode.sideBySide;
   double? magnification;
+  DesktopPhysicalCalibration? physicalCalibration;
+  bool physicalSize=false,physicalChanged=false,calibratingPhysical=false,monitorChecking=false;
+  String? attemptMonitor;
+  double? attemptDpr;
+  bool attemptInvalid=false;
+  Timer? monitorTimer;
+
+  double get currentDpr=>View.of(context).devicePixelRatio;
+  Future<String?> readMonitor()async{
+    try{return await WindowsFileActions.picker.invokeMethod<String>('physicalMonitorIdentity');}
+    catch(_){return null;}
+  }
+  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);}
+  void updateMonitorTimer(){
+    if(!mounted){monitorTimer?.cancel();monitorTimer=null;return;}
+    if(physicalCalibration!=null||attemptMonitor!=null){
+      monitorTimer??=Timer.periodic(const Duration(milliseconds:250),(_)=>unawaited(checkPhysicalMonitor()));
+    }else{monitorTimer?.cancel();monitorTimer=null;}
+  }
+  void invalidatePhysical(){
+    if(!mounted)return;
+    setState((){
+      if(attemptMonitor!=null)attemptInvalid=true;
+      physicalCalibration=null;physicalChanged=true;
+      if(physicalSize){physicalSize=false;magnification=null;center=const Offset(.5,.5);}
+    });
+    updateMonitorTimer();
+  }
+  Future<void> checkPhysicalMonitor()async{
+    if(!mounted||monitorChecking)return;
+    final expected=attemptMonitor??physicalCalibration?.monitor;
+    final dpr=attemptDpr??physicalCalibration?.dpr;
+    if(expected==null||dpr==null)return;
+    if(currentDpr!=dpr){invalidatePhysical();return;}
+    monitorChecking=true;
+    try{
+      final actual=await readMonitor();
+      if(!mounted||expected!=(attemptMonitor??physicalCalibration?.monitor)||
+        dpr!=(attemptDpr??physicalCalibration?.dpr))return;
+      if(actual!=expected||currentDpr!=dpr)invalidatePhysical();
+    }finally{monitorChecking=false;}
+  }
+  @override void didChangeMetrics(){
+    if(!mounted)return;
+    final dpr=attemptDpr??physicalCalibration?.dpr;
+    if(dpr==null)return;
+    if(currentDpr!=dpr)invalidatePhysical();
+    else unawaited(checkPhysicalMonitor());
+  }
+  Future<void> calibratePhysical()async{
+    if(calibratingPhysical)return;
+    setState(()=>calibratingPhysical=true);
+    try{
+      final monitor=await readMonitor();
+      if(!mounted)return;
+      if(monitor==null||monitor.isEmpty){
+        invalidatePhysical();notice(context,tr('Place the window entirely on one monitor to calibrate.'));return;
+      }
+      final dpr=currentDpr;
+      attemptMonitor=monitor;attemptDpr=dpr;attemptInvalid=false;updateMonitorTimer();
+      final result=await showDialog<DesktopPhysicalCalibration>(context:context,
+        builder:(_)=>_PhysicalCalibrationDialog(monitor:monitor,dpr:dpr));
+      if(!mounted||result==null)return;
+      final actual=await readMonitor();
+      if(!mounted)return;
+      if(attemptInvalid||!result.matches(actual,currentDpr)){
+        invalidatePhysical();notice(context,tr('Monitor or display scaling changed. Calibrate again.'));return;
+      }
+      setState((){
+        physicalCalibration=result;physicalChanged=false;physicalSize=true;
+        magnification=result.pixelMagnification;
+      });
+    }finally{
+      attemptMonitor=null;attemptDpr=null;attemptInvalid=false;updateMonitorTimer();
+      if(mounted)setState(()=>calibratingPhysical=false);
+    }
+  }
+  Future<void> enablePhysicalSize()async{
+    final selected=physicalCalibration;
+    if(selected==null){await calibratePhysical();return;}
+    final monitor=await readMonitor();
+    if(!mounted||!identical(physicalCalibration,selected))return;
+    if(!selected.matches(monitor,currentDpr)){
+      invalidatePhysical();notice(context,tr('Monitor or display scaling changed. Calibrate again.'));return;
+    }
+    setState((){physicalSize=true;magnification=selected.pixelMagnification;});
+  }
+
   Offset center=const Offset(.5,.5);
   double divider=.5,gestureScale=1;
   Offset gestureAnchor=Offset.zero,tap=Offset.zero;
@@ -165,6 +253,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
   }
 
   @override void dispose(){
+    WidgetsBinding.instance.removeObserver(this);monitorTimer?.cancel();
     originalOverlay?.dispose();renderedOverlay?.dispose();pigmentOverlay?.dispose();
     super.dispose();
   }
@@ -222,13 +311,14 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
   bool get vertical=>mode==_DesktopCompareMode.stacked||mode==_DesktopCompareMode.splitTopBottom;
 
   void setZoom(double? value)=>setState((){
-    magnification=value;
+    physicalSize=false;magnification=value;
     if(value==null)center=const Offset(.5,.5);
   });
-  void zoomAt(_DesktopCompareGeometry geometry,double next,Offset position,Offset anchor){
+  void zoomAt(_DesktopCompareGeometry geometry,double next,Offset position,Offset anchor,{bool keepPhysical=false}){
     final updated=_DesktopCompareGeometry(geometry.viewport,geometry.dpr,next,geometry.boundedCenter);
     final wanted=updated.centerFor(anchor,position);
     setState((){
+      if(!keepPhysical)physicalSize=false;
       magnification=next;
       center=_DesktopCompareGeometry(geometry.viewport,geometry.dpr,next,wanted).boundedCenter;
     });
@@ -278,7 +368,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
           onTapUp:showAnalysis?(d)=>sampleAt(geometry,d.localPosition):null,
           onDoubleTapDown:(d)=>tap=d.localPosition,
           onDoubleTap:(){
-            if(magnification==1){setZoom(null);return;}
+            if(magnification==1&&!physicalSize){setZoom(null);return;}
             zoomAt(geometry,1,tap,geometry.pointAt(tap));
           },
           onScaleStart:(s){
@@ -287,7 +377,8 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
           onScaleUpdate:(s){
             if(magnification==null&&s.scale==1)return;
             final next=(gestureScale*s.scale).clamp(.1,4.0).toDouble();
-            zoomAt(geometry,next,s.localFocalPoint,gestureAnchor);
+            zoomAt(geometry,next,s.localFocalPoint,gestureAnchor,
+              keepPhysical:physicalSize&&(next-geometry.scale).abs()<.000001);
           },
           child:art)),
       if(showAnalysis&&samplePoint!=null)marker(rect),
@@ -539,9 +630,17 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
             itemBuilder:(_)=>[const PopupMenuItem(value:0,child:Text('Fit')),
               for(final percent in presets)PopupMenuItem(value:percent,child:Text('$percent%'))],
             child:Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisSize:MainAxisSize.min,children:[
-              Text(magnification==null?'Fit':'${(magnification!*100).round()}%'),const _StudioIcon(Icons.arrow_drop_down)]))),
+              Text(physicalSize?tr('Physical size'):magnification==null?'Fit':'${(magnification!*100).round()}%'),const _StudioIcon(Icons.arrow_drop_down)]))),
           TextButton(key:const ValueKey('compare-fit'),onPressed:()=>setZoom(null),child:const Text('Fit')),
           TextButton(key:const ValueKey('compare-100'),onPressed:()=>setZoom(1),child:const Text('100%')),
+          Tooltip(message:tr(physicalCalibration==null?'Calibrate physical size with a ruler first.':'Physical size'),
+            child:FilterChip(key:const ValueKey('compare-physical'),label:Text(tr('Physical size')),
+              selected:physicalSize,onSelected:calibratingPhysical?null:(value){
+                if(value)unawaited(enablePhysicalSize());else setZoom(null);
+              })),
+          IconButton(key:const ValueKey('compare-physical-calibrate'),
+            tooltip:tr('Calibrate physical size'),icon:const _StudioIcon(Icons.straighten),
+            onPressed:calibratingPhysical?null:calibratePhysical),
           FilterChip(key:const ValueKey('compare-analysis-toggle'),label:const Text('Analysis'),
             selected:showAnalysis,onSelected:(_)=>toggleAnalysis()),
           if(!showAnalysis&&visibility!=allPigments)
@@ -549,6 +648,12 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
           FilterChip(key:const ValueKey('compare-navigator-toggle'),label:const Text('Navigator'),
             selected:showNavigator,onSelected:(value)=>setState(()=>showNavigator=value)),
         ])),
+      if(physicalChanged)
+        Text(tr('Monitor or display scaling changed. Calibrate again.'),
+          key:const ValueKey('compare-physical-invalidated'),textAlign:TextAlign.center)
+      else if(physicalSize&&physicalCalibration!=null)
+        Text('${physicalCalibration!.panelWidthMm.toStringAsFixed(1)} × ${physicalCalibration!.panelHeightMm.toStringAsFixed(1)} mm · ${tr('Ruler calibrated')}',key:const ValueKey('compare-physical-size'),
+          textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall),
       Expanded(child:workspace()),
       Padding(padding:const EdgeInsets.fromLTRB(12,2,12,8),
         child:Text('Scroll to zoom · Drag either view to pan · Double-click for 100%',
@@ -653,4 +758,65 @@ class _DesktopSampleReadout extends StatelessWidget{
       ])),
     ]));
   }
+}
+
+
+/// A user measures the exact distance between two drawn end marks. No OS
+/// resolution or assumed monitor density is used as a physical measurement.
+class _PhysicalCalibrationDialog extends StatefulWidget {
+  final String monitor;
+  final double dpr;
+  const _PhysicalCalibrationDialog({required this.monitor,required this.dpr});
+  @override State<_PhysicalCalibrationDialog> createState()=>_PhysicalCalibrationDialogState();
+}
+class _PhysicalCalibrationDialogState extends State<_PhysicalCalibrationDialog> {
+  String length='',diagonal='';
+  double? measuredWidth;
+  double? number(String input)=>double.tryParse(input.trim().replaceAll(',','.'));
+  @override Widget build(BuildContext context)=>AlertDialog(
+    title:Text(tr('Calibrate physical size')),
+    content:SingleChildScrollView(child:SizedBox(width:340,
+      child:LayoutBuilder(builder:(context,box){
+        final ruler=math.min(240.0,math.max(0.0,box.maxWidth-8));
+        final result=measuredWidth==ruler?DesktopPhysicalCalibration.measure(
+          monitor:widget.monitor,dpr:widget.dpr,logicalRulerPixels:ruler,
+          measuredMm:number(length)??double.nan,activeDiagonalInches:number(diagonal)??double.nan):null;
+        return Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(tr('Measure the distance between the end marks with a physical ruler.')),
+          const SizedBox(height:12),
+          Center(child:SizedBox(key:const ValueKey('compare-physical-ruler'),
+            width:ruler+8,height:32,child:CustomPaint(painter:_PhysicalRulerPainter(Theme.of(context).colorScheme.onSurface)))),
+          const SizedBox(height:12),
+          TextField(key:const ValueKey('compare-physical-measured'),
+            keyboardType:const TextInputType.numberWithOptions(decimal:true),
+            decoration:InputDecoration(labelText:tr('Measured length (mm)')),
+            onChanged:(value)=>setState((){length=value;measuredWidth=ruler;})),
+          const SizedBox(height:12),
+          TextField(key:const ValueKey('compare-physical-diagonal'),
+            keyboardType:const TextInputType.numberWithOptions(decimal:true),
+            decoration:InputDecoration(labelText:tr('Active panel diagonal (inches)')),
+            onChanged:(value)=>setState(()=>diagonal=value)),
+          const SizedBox(height:8),
+          Text(tr('Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.')),
+          if(length.isNotEmpty&&diagonal.isNotEmpty&&result==null)
+            Text(tr('Check measurements or measure the ruler again.'),style:TextStyle(color:Theme.of(context).colorScheme.error)),
+          const SizedBox(height:12),
+          FilledButton(key:const ValueKey('compare-physical-apply'),
+            onPressed:result==null?null:()=>Navigator.pop(context,result),
+            child:Text(tr('Use physical size'))),
+        ]);
+      }))),
+    actions:[TextButton(onPressed:()=>Navigator.pop(context),child:Text(tr('Cancel')))],
+  );
+}
+class _PhysicalRulerPainter extends CustomPainter {
+  final Color color;
+  const _PhysicalRulerPainter(this.color);
+  @override void paint(Canvas canvas,Size size){
+    final paint=Paint()..color=color..strokeWidth=1.5;
+    final y=size.height/2;
+    canvas.drawLine(Offset(4,y),Offset(size.width-4,y),paint);
+    for(final x in [4.0,size.width-4])canvas.drawLine(Offset(x,y-11),Offset(x,y+11),paint);
+  }
+  @override bool shouldRepaint(covariant _PhysicalRulerPainter old)=>color!=old.color;
 }

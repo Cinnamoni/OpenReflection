@@ -184,3 +184,29 @@ class DesktopPigmentDistribution {
 
 DesktopPigmentDistribution _scanPigmentDistribution(Uint8List indices)=>
   DesktopPigmentDistribution.scan(indices);
+
+/// Ruler-calibrated monitor logical pixels per millimetre. Native DPI is
+/// used only as a change token and to convert to the existing pixel zoom.
+class DesktopPhysicalCalibration {
+  final String monitor;
+  final double dpr,logicalPixelsPerMm,panelDiagonalInches;
+  const DesktopPhysicalCalibration._(this.monitor,this.dpr,this.logicalPixelsPerMm,this.panelDiagonalInches);
+  static DesktopPhysicalCalibration? measure({required String monitor,required double dpr,
+      required double logicalRulerPixels,required double measuredMm,required double activeDiagonalInches}){
+    if(monitor.isEmpty||!dpr.isFinite||dpr<=0||!logicalRulerPixels.isFinite||
+      logicalRulerPixels<40||logicalRulerPixels>1000||!measuredMm.isFinite||
+      measuredMm<10||measuredMm>600||!activeDiagonalInches.isFinite||
+      activeDiagonalInches<1||activeDiagonalInches>40)return null;
+    final density=logicalRulerPixels/measuredMm;
+    if(density<.5||density>20)return null;
+    final result=DesktopPhysicalCalibration._(monitor,dpr,density,activeDiagonalInches);
+    // Never silently clamp a purported actual-size proof.
+    if(result.pixelMagnification<.1||result.pixelMagnification>4)return null;
+    return result;
+  }
+  double get panelWidthMm=>panelDiagonalInches*25.4*3/5;
+  double get panelHeightMm=>panelDiagonalInches*25.4*4/5;
+  double get pixelMagnification=>panelWidthMm*logicalPixelsPerMm*dpr/1200;
+  bool matches(String? currentMonitor,double currentDpr)=>
+    monitor==currentMonitor&&dpr==currentDpr;
+}

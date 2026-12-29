@@ -1860,6 +1860,18 @@
     "Whole proof": "Épreuve entière",
     "Row": "Ligne",
     "Column": "Colonne",
-    "Pigment": "Pigment"
+    "Pigment": "Pigment",
+    "Place the window entirely on one monitor to calibrate.": "Placez toute la fenêtre sur un seul moniteur pour calibrer.",
+    "Monitor or display scaling changed. Calibrate again.": "Le moniteur ou la mise à l’échelle a changé. Recalibrez.",
+    "Physical size": "Taille physique",
+    "Calibrate physical size": "Calibrer la taille physique",
+    "Calibrate physical size with a ruler first.": "Calibrez d’abord la taille physique avec une règle.",
+    "Ruler calibrated": "Calibré à la règle",
+    "Measure the distance between the end marks with a physical ruler.": "Mesurez la distance entre les repères d’extrémité avec une règle physique.",
+    "Measured length (mm)": "Longueur mesurée (mm)",
+    "Active panel diagonal (inches)": "Diagonale active de la dalle (pouces)",
+    "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "Indiquez la diagonale visible de la dalle 3:4, hors cadre. Aucune taille d’appareil n’est supposée.",
+    "Check measurements or measure the ruler again.": "Vérifiez les mesures ou mesurez à nouveau la règle.",
+    "Use physical size": "Utiliser la taille physique"
   }
 }

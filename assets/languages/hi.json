@@ -1860,6 +1860,18 @@
     "Whole proof": "पूरा प्रूफ़",
     "Row": "पंक्ति",
     "Column": "स्तंभ",
-    "Pigment": "वर्णक"
+    "Pigment": "वर्णक",
+    "Place the window entirely on one monitor to calibrate.": "कैलिब्रेशन के लिए पूरी विंडो एक मॉनिटर पर रखें।",
+    "Monitor or display scaling changed. Calibrate again.": "मॉनिटर या डिस्प्ले स्केलिंग बदल गई है। फिर से कैलिब्रेट करें।",
+    "Physical size": "भौतिक आकार",
+    "Calibrate physical size": "भौतिक आकार कैलिब्रेट करें",
+    "Calibrate physical size with a ruler first.": "पहले रूलर से भौतिक आकार कैलिब्रेट करें।",
+    "Ruler calibrated": "रूलर से कैलिब्रेट किया गया",
+    "Measure the distance between the end marks with a physical ruler.": "वास्तविक रूलर से दोनों सिरों के निशानों के बीच की दूरी मापें।",
+    "Measured length (mm)": "मापी गई लंबाई (मिमी)",
+    "Active panel diagonal (inches)": "सक्रिय पैनल की विकर्ण लंबाई (इंच)",
+    "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "बेज़ल के बिना दिखाई देने वाले 3:4 पैनल का विकर्ण दर्ज करें। डिवाइस के आकार का अनुमान नहीं लगाया जाता।",
+    "Check measurements or measure the ruler again.": "माप जाँचें या रूलर से फिर मापें।",
+    "Use physical size": "भौतिक आकार उपयोग करें"
   }
 }

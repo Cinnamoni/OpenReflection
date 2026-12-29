@@ -120,7 +120,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 59 | 7 | Compare multiple dithering methods simultaneously | Planned | No complete implementation identified in the baseline. |
 | 60 | 7 | Interactive colour-table visualisation | Planned | No complete implementation identified in the baseline. |
 | 61 | 7 | Paper simulation controls beside the preview | Partial baseline | lib/drawer.dart: E Ink preview toggle; simulation controls via Tools. |
-| 62 | 7 | Physical-size preview using monitor calibration | Planned | No complete implementation identified in the baseline. |
+| 62 | 7 | Physical-size preview using monitor calibration | Phase 7 — implemented, verification pending | Windows original/rendered comparison offers opt-in physical size from a ruler-measured logical-pixel length and explicitly entered active panel diagonal; native monitor/DPI identity invalidates session calibration, including a straddling window. Fit, pixel-perfect 100%, pan and proof pixels remain independent. Physical ruler/monitor validation pending. |
 | 63 | 7 | Viewing-distance simulation panel | Existing source | lib/navigation.dart: Simulation route. |
 | 64 | 7 | Dedicated colour calibration workspace | Planned | No complete implementation identified in the baseline. |
 | 65 | 7 | LUT comparison and analysis interface | Planned | No complete implementation identified in the baseline. |

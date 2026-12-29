@@ -1860,6 +1860,18 @@
     "Whole proof": "Whole proof",
     "Row": "Row",
     "Column": "Column",
-    "Pigment": "Pigment"
+    "Pigment": "Pigment",
+    "Place the window entirely on one monitor to calibrate.": "Place the window entirely on one monitor to calibrate.",
+    "Monitor or display scaling changed. Calibrate again.": "Monitor or display scaling changed. Calibrate again.",
+    "Physical size": "Physical size",
+    "Calibrate physical size": "Calibrate physical size",
+    "Calibrate physical size with a ruler first.": "Calibrate physical size with a ruler first.",
+    "Ruler calibrated": "Ruler calibrated",
+    "Measure the distance between the end marks with a physical ruler.": "Measure the distance between the end marks with a physical ruler.",
+    "Measured length (mm)": "Measured length (mm)",
+    "Active panel diagonal (inches)": "Active panel diagonal (inches)",
+    "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.",
+    "Check measurements or measure the ruler again.": "Check measurements or measure the ruler again.",
+    "Use physical size": "Use physical size"
   }
 }

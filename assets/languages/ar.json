@@ -1860,6 +1860,18 @@
     "Whole proof": "المعاينة الكاملة",
     "Row": "صف",
     "Column": "عمود",
-    "Pigment": "صبغة"
+    "Pigment": "صبغة",
+    "Place the window entirely on one monitor to calibrate.": "ضع النافذة بالكامل على شاشة واحدة للمعايرة.",
+    "Monitor or display scaling changed. Calibrate again.": "تغيّرت الشاشة أو مقياس العرض. أعد المعايرة.",
+    "Physical size": "الحجم الفعلي",
+    "Calibrate physical size": "معايرة الحجم الفعلي",
+    "Calibrate physical size with a ruler first.": "عاير الحجم الفعلي أولًا باستخدام مسطرة.",
+    "Ruler calibrated": "تمت المعايرة بمسطرة",
+    "Measure the distance between the end marks with a physical ruler.": "قس المسافة بين علامتي النهاية باستخدام مسطرة فعلية.",
+    "Measured length (mm)": "الطول المقاس (مم)",
+    "Active panel diagonal (inches)": "قطر اللوحة الفعّالة (بوصة)",
+    "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "أدخل قطر الجزء المرئي من اللوحة بنسبة 3:4 دون الإطار. لا يتم افتراض حجم الجهاز.",
+    "Check measurements or measure the ruler again.": "تحقق من القياسات أو أعد القياس بالمسطرة.",
+    "Use physical size": "استخدام الحجم الفعلي"
   }
 }

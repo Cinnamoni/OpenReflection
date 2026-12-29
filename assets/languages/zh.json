@@ -1860,6 +1860,18 @@
     "Whole proof": "整幅预览",
     "Row": "行",
     "Column": "列",
-    "Pigment": "颜料"
+    "Pigment": "颜料",
+    "Place the window entirely on one monitor to calibrate.": "请将窗口完全放在一台显示器上进行校准。",
+    "Monitor or display scaling changed. Calibrate again.": "显示器或显示缩放已更改。请重新校准。",
+    "Physical size": "实际尺寸",
+    "Calibrate physical size": "校准实际尺寸",
+    "Calibrate physical size with a ruler first.": "请先使用实体直尺校准实际尺寸。",
+    "Ruler calibrated": "已用直尺校准",
+    "Measure the distance between the end marks with a physical ruler.": "使用实体直尺测量两端标记之间的距离。",
+    "Measured length (mm)": "测得长度（毫米）",
+    "Active panel diagonal (inches)": "面板有效对角线（英寸）",
+    "Enter the viewable 3:4 panel diagonal, excluding the bezel. No device size is assumed.": "输入 3:4 面板可视区域的对角线，不包括边框。不预设设备尺寸。",
+    "Check measurements or measure the ruler again.": "检查测量值或重新测量直尺。",
+    "Use physical size": "使用实际尺寸"
   }
 }
