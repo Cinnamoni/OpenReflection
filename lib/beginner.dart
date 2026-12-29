@@ -106,7 +106,7 @@ class _TourState extends State<WelcomeTour>{
           Padding(padding:EdgeInsets.symmetric(horizontal:20,vertical:wide?8:20),child:SizedBox(width:double.infinity,
             child:FilledButton(onPressed:last?close:(){
               if(!pages.hasClients)return;
-              if(!_motionEnabled(context)){pages.jumpToPage(page+1);}
+              if(!_decorativeMotionEnabled(context)){pages.jumpToPage(page+1);}
               else{pages.animateToPage(page+1,duration:_motion(context,_Motion.emphasis),curve:_Motion.settle);}
             },child:Text(tr(last?'Get started':'Next'),textAlign:TextAlign.center))))
         ]);
@@ -123,7 +123,7 @@ class _TourPageDots extends StatelessWidget{
   const _TourPageDots({required this.controller,required this.page,required this.count,required this.keyPrefix});
   @override Widget build(BuildContext context)=>Semantics(label:'${page+1}/$count',
     child:AnimatedBuilder(animation:controller,builder:(context,_){
-      final actual=_motionEnabled(context)&&controller.hasClients&&controller.position.hasContentDimensions?
+      final actual=_decorativeMotionEnabled(context)&&controller.hasClients&&controller.position.hasContentDimensions?
         (controller.page??page.toDouble()):page.toDouble();
       final position=actual.clamp(0.0,count-1.0);
       return Row(mainAxisAlignment:MainAxisAlignment.center,children:[

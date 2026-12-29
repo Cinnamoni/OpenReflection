@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openreflection_flutter/main.dart' as app;
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() async { await app.loadLanguagePacks(); });
+  testWidgets('Animation preferences are persisted independently of rendering', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    app.selectAppLanguage('en');
+    final prefs = <String, dynamic>{
+      'hardware': 'skipper', 'presets': '{}', 'appearance': 'Dark',
+      'renderBudget': 'Power saving', 'constrained': true,
+      'motionConstrained': false, 'animationMode': 'Full',
+    };
+    final writes = <String>[];
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge, (call) async {
+      if (call.method == 'settings') return Map.of(prefs);
+      if (call.method == 'setAnimationMode') {
+        prefs['animationMode'] = call.arguments;
+        writes.add(call.arguments as String);
+        return true;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(app.bridge, null));
+    await tester.pumpWidget(MaterialApp(theme: app.studioTheme(Brightness.dark),
+      home: const app.Workspace(null, null)));
+    await tester.pumpAndSettle();
+    final arrival = find.byKey(const ValueKey('settings-category-arrival'));
+    final appearance = find.byKey(const ValueKey('settings-category-appearance'));
+    await tester.tap(appearance);
+    await tester.pump();
+    expect(tester.widget<Opacity>(arrival).opacity, closeTo(.82, .01),
+      reason: 'Full motion is available even in Power saving.');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    final editor = find.byKey(const ValueKey('settings-category-editor'));
+    await tester.ensureVisible(editor);
+    await tester.tap(editor);
+    await tester.pumpAndSettle();
+    final off = find.byKey(const ValueKey('animation-mode-Off'));
+    if (off.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(off, 220, scrollable: find.byType(Scrollable).first);
+    }
+    await tester.ensureVisible(off);
+    await tester.pumpAndSettle();
+    expect(tester.widget<RadioListTile<String>>(off).groupValue, 'Full');
+    await tester.tap(off);
+    await tester.pumpAndSettle();
+    expect(tester.widget<RadioListTile<String>>(off).groupValue, 'Off');
+    expect(prefs['renderBudget'], 'Power saving');
+    expect(writes, ['Off']);
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    await tester.tap(appearance);
+    await tester.pump();
+    expect(tester.widget<Opacity>(arrival).opacity, 1,
+      reason: 'Off disables decorative category motion.');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+}

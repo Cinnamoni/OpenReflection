@@ -121,7 +121,8 @@ class _ReviewState extends State<Review>
       text: label);
   bool get otherDevice => hardware == 'other';
   bool get progressMotion => foreground && motionEnabled;
-  bool get animate => progressMotion && !conserve;
+  bool get reduced => _visualConserve(conserve);
+  bool get animate => progressMotion && !reduced;
   bool get moving =>
       phase == TransferPhase.tap ||
       phase == TransferPhase.detected ||
@@ -180,6 +181,7 @@ class _ReviewState extends State<Review>
       final settings =
           await bridge.invokeMapMethod<String, dynamic>('settings');
       if (!mounted || settings == null) return;
+      _readMotionSettings(settings);
       setState(() {
         hardware = settings['hardware'] as String?;
         conserve = settings['constrained'] == true ||
@@ -213,7 +215,7 @@ class _ReviewState extends State<Review>
   }
 
   void syncMotion() {
-    frameProbe.sync(locked&&progressMotion,View.of(context).display.refreshRate,lightweight:conserve);
+    frameProbe.sync(locked&&progressMotion,View.of(context).display.refreshRate,lightweight:reduced);
     sweepClock.sync(animate && moving);
     syncGuide();
     final confirmed = attempted ? transferRevealTarget(phase, percent) : 0.0;
@@ -833,7 +835,7 @@ class _ReviewState extends State<Review>
                       waitingForTap: phase == TransferPhase.tap,
                       showTrail: phase == TransferPhase.sending ||
                           phase == TransferPhase.confirming,
-                      lightweight: conserve,
+                      lightweight: reduced,
                       onFinish: () {
                         if (mounted && celebrating) setState(() => celebrating = false);
                       }),

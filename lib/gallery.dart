@@ -57,8 +57,8 @@ extension _Gallery on _StudioState {
     if(!ready||!editing)return;
     final frame=editorFrame;
     if(frame!=null)await openPage<void>(context,_GalleryPreview(frame,
-      fromEditor:!economy&&_motionEnabled(context),conserveMotion:economy,
-      immersive:immersive&&!MediaQuery.accessibleNavigationOf(context)),conserveMotion:economy);
+      fromEditor:!motionConserve&&_decorativeMotionEnabled(context),conserveMotion:motionConserve,
+      immersive:immersive&&!MediaQuery.accessibleNavigationOf(context)),conserveMotion:motionConserve);
   }
 }
 
@@ -272,7 +272,7 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
           itemCount:widget.count,separatorBuilder:(_,i)=>const SizedBox(width:gap),
           itemBuilder:(ctx,i){
             final tile=widget.itemBuilder(ctx,i);
-            return widget.enabled&&widget.animate&&!highContrast&&_motionEnabled(ctx)?
+            return widget.enabled&&widget.animate&&!highContrast&&_decorativeMotionEnabled(ctx)?
               _TouchPrint(tile):tile;
           })),
       if(maxOffset>.5)AnimatedBuilder(animation:scroll,builder:(ctx,_){
@@ -338,7 +338,7 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
     transform.value=value>=1?Matrix4.identity():resetTween!.transform(_Motion.settle.transform(value));
     if(value>=1)resetting=false;
   });
-  bool get animate=>!widget.conserveMotion&&_motionEnabled(context);
+  bool get animate=>!_visualMotionConserve(context,widget.conserveMotion)&&_decorativeMotionEnabled(context);
   void stopReset(){
     resetTicket++;
     resetting=false;
@@ -422,7 +422,7 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
       SafeArea(child:Align(alignment:Alignment.topCenter,child:ExcludeFocus(excluding:!controls,
         child:ExcludeSemantics(excluding:!controls,child:IgnorePointer(ignoring:!controls,
           child:AnimatedOpacity(opacity:controls?1:0,
-            duration:widget.conserveMotion?Duration.zero:_motion(context,controls?_Motion.normal:_Motion.fast),
+            duration:_visualMotionConserve(context,widget.conserveMotion)?Duration.zero:_motion(context,controls?_Motion.normal:_Motion.fast),
             curve:_Motion.settle,
             child:Padding(padding:const EdgeInsets.all(12),child:Row(
               mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[

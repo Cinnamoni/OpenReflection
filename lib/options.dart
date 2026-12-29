@@ -331,7 +331,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
         final loading=awaitingReply||received&&!painted;
         final bytes=received?snapshot.data:null;
         final thumbnail=loading?cache[id]:null;
-        final move=!widget.conserveMotion&&_motionEnabled(ctx);
+        final move=!widget.conserveMotion&&_decorativeMotionEnabled(ctx);
         void reportFrame({required bool failed}){
           if(identical(reportedAttempt,attempt))return;
           reportedAttempt=attempt;
@@ -446,7 +446,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       }));
     }
     final navigator=Navigator.of(context,rootNavigator:true);
-    final apply=await (widget.conserveMotion||!_motionEnabled(context)?
+    final apply=await (widget.conserveMotion||!_decorativeMotionEnabled(context)?
       navigator.push<bool>(_InstantDialogRoute<bool>(context:context,builder:inspection,
         themes:InheritedTheme.capture(from:context,to:navigator.context),
         barrierColor:Theme.of(context).dialogTheme.barrierColor??Colors.black54)):
@@ -727,7 +727,7 @@ class _CatalogueFavouriteGlyph extends StatefulWidget{
 }
 class _CatalogueFavouriteGlyphState extends State<_CatalogueFavouriteGlyph> with SingleTickerProviderStateMixin{
   late final controller=AnimationController(vsync:this,value:1,duration:const Duration(milliseconds:_Motion.fast));
-  bool get moving=>widget.animate&&_motionEnabled(context);
+  bool get moving=>widget.animate&&_decorativeMotionEnabled(context);
   void settle(){controller.stop();controller.value=1;}
   @override void didChangeDependencies(){super.didChangeDependencies();if(!moving)settle();}
   @override void didUpdateWidget(covariant _CatalogueFavouriteGlyph old){

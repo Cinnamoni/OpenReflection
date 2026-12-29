@@ -85,7 +85,7 @@ class _WorkspaceState extends State<Workspace>{
   Future<void> load()async{
     try{
       final opts=(await bridge.invokeMethod<Map>('settings'))!;
-      if(mounted){_readAppearance(opts);contrastMode.value=opts['highContrast']==true;}
+      if(mounted){_readAppearance(opts);_readMotionSettings(opts);contrastMode.value=opts['highContrast']==true;}
       if(mounted)setState((){settings=opts;presets=jsonDecode(opts['presets']);});
     }catch(e){if(mounted)notice(context,e);}
   }
@@ -351,6 +351,10 @@ class _WorkspaceState extends State<Workspace>{
     if(await saveLook(context,presets,widget.edit!) && mounted)await load();
   });
 
+  bool get conserveMotion=>_visualConserve(settings['constrained']==true||settings['renderBudget']=='Power saving');
+  String get animationMode=>animationModes.contains(settings['animationMode'])
+      ?settings['animationMode'] as String:'Adaptive';
+
   bool get advancedEnabled=>settings['advanced']==true;
   bool get measured=>settings['measured']==true;
   bool get calibrationOff=>settings['calibrationOff']==true;
@@ -442,7 +446,7 @@ class _WorkspaceState extends State<Workspace>{
       hardware:settings['hardware'] as String? ?? '',
       saved:settings['calibrationDraft'] as String? ?? '',
       banks:(settings['banks'] as List? ?? []).cast<String>(),
-      lightweight:settings['constrained']==true||settings['renderBudget']=='Power saving'));
+      lightweight:conserveMotion));
     if(mounted)await load();
   });
 
@@ -534,13 +538,13 @@ class _WorkspaceState extends State<Workspace>{
           ]),
           section('Diagnostics',[
             if(widget.proof!=null)
-              row(Icons.grid_view_outlined,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!,lightweight:settings['constrained']==true||settings['renderBudget']=='Power saving')),
+              row(Icons.grid_view_outlined,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!,lightweight:conserveMotion)),
                 detail:'Compare colour tables and dithering on the frame.')
             else ListTile(leading:const Icon(Icons.grid_view_outlined),
               title:Text(tr('Six-way test sheet')),
               subtitle:Text(tr('Open a photo to create a test sheet.')),enabled:false),
           ]),
-          section('Performance',[
+          section('Rendering budget',[
             for(final mode in renderBudgets)RadioListTile<String>(
               title:Text(tr(mode)),value:mode,groupValue:settings['renderBudget'] as String? ?? 'Balanced',
               subtitle:Text(tr(switch(mode){
@@ -552,6 +556,23 @@ class _WorkspaceState extends State<Workspace>{
                 if(value!=null){await bridge.invokeMethod('setRenderBudget',value);await load();}
               })),
           ]),
+          section('Animations',[
+            for(final mode in animationModes)RadioListTile<String>(
+              key:ValueKey('animation-mode-$mode'),
+              title:Text(tr(mode)),value:mode,groupValue:animationMode,
+              subtitle:Text(tr(switch(mode){
+                'Off'=>'No custom motion effects',
+                'Minimal'=>'Smooth progress, fewer visual effects',
+                'Adaptive'=>'Adjust animations to device and frame timing',
+                _=>'All visual effects when accessibility permits',
+              })),
+              onChanged:loading?null:(value)=>task(()async{
+                if(value==null)return;
+                if(await bridge.invokeMethod<bool>('setAnimationMode',value)!=true)
+                  throw StateError(tr('Could not save preferences'));
+                await load();
+              })),
+          ],description:'Independent of preview rendering quality.'),
         ];
       case _SettingsCategory.tables:
         return [
@@ -741,8 +762,7 @@ class _WorkspaceState extends State<Workspace>{
         body:SafeArea(child:Column(children:[
           if(waiting)const LinearProgressIndicator(),
           Expanded(child:_SettingsCategoryArrival(page:page,
-            animate:_motionEnabled(context)&&settings['constrained']!=true&&
-              settings['renderBudget']!='Power saving',
+            animate:_decorativeMotionEnabled(context)&&!conserveMotion,
             child:AbsorbPointer(absorbing:waiting,
             child:initialLoading?const SizedBox.shrink():settings.isEmpty?
               Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -835,6 +855,8 @@ class _SettingsHit{
       'camera':'camera photograph chart measurement white balance',
       'theme':'appearance dark light oled display',
       'contrast':'accessibility contrast readability',
+      'rendering budget':'performance preview speed efficiency',
+      'animations':'motion effects smoothness reduce motion',
       'profile':'presets profiles looks',
       'my calibration':'my frame',
       'start uncalibrated':'start with calibration off',

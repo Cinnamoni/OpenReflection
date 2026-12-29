@@ -114,7 +114,7 @@ extension _LibraryAccess on _StudioState{
         catch(_){/* An index failure is not an unsupported host. Show retry. */}
       }
       if(!mounted||ModalRoute.isCurrentOf(context)!=true)return true;
-      final id=await openPage<String>(context,_LibraryManager(this,homeShelf,select,initialIndex:initialIndex),conserveMotion:economy);
+      final id=await openPage<String>(context,_LibraryManager(this,homeShelf,select,initialIndex:initialIndex),conserveMotion:motionConserve);
       if(!mounted)return true;
       setState(()=>savedShelfVersion++);
       if(id!=null){
@@ -475,8 +475,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
     // present it once the previous surface has completely left.
     await actionExit;
     if(currentLibrary&&bytes!=null)await openPage(context,
-      Review(bytes,'Saved photo',hardware:studio.hardware,conserveMotion:studio.economy),
-      conserveMotion:studio.economy,sideTransition:true,waitForExit:true);
+      Review(bytes,'Saved photo',hardware:studio.hardware,conserveMotion:studio.motionConserve),
+      conserveMotion:studio.motionConserve,sideTransition:true,waitForExit:true);
   }
   Future<void> preview(_RowData r,{Future<dynamic>? actionExit})async{
     final bytes=await bridge.invokeMethod<Uint8List>('libraryProof',await prepare(r));
@@ -485,8 +485,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(bytes==null||bytes.isEmpty)throw StateError(tr('Preview unavailable'));
     final choice=await openPage<String>(context,_LibraryPreview(bytes,r['name'],
       editable:r['kind']=='project'||r['linked']==true,details:labels(r).values.join(' · '),
-      conserveMotion:studio.economy),
-      conserveMotion:studio.economy,sideTransition:true,waitForExit:true);
+      conserveMotion:studio.motionConserve),
+      conserveMotion:studio.motionConserve,sideTransition:true,waitForExit:true);
     if(!currentLibrary)return;
     if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
     if(choice=='Send')await send(r);
@@ -571,7 +571,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         await actionExit;
         if(!currentLibrary)return;
         final choice=await openPage<(int,String)>(context,_CompareSaved(images,list,labels),
-          conserveMotion:studio.economy,sideTransition:true,waitForExit:true);
+          conserveMotion:studio.motionConserve,sideTransition:true,waitForExit:true);
         if(choice!=null&&currentLibrary)await perform(choice.$2,[list[choice.$1]]);
         return;
     }
@@ -616,7 +616,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     };
     ModalRoute<dynamic>? actionRoute;
     final choice=await showModalBottomSheet<String>(context:context,showDragHandle:true,isScrollControlled:true,
-      sheetAnimationStyle:studio.economy?AnimationStyle.noAnimation:_sheetMotion(context),
+      sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
       builder:(ctx){
         actionRoute=ModalRoute.of(ctx);
         return SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
@@ -677,7 +677,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }
     Widget favouriteButton()=>galleryChrome(IconButton(
       tooltip:tr(pending?'Saving…':star?'Unfavourite':'Favourite'),
-      icon:_LibraryFavouriteMark(pending:pending,starred:star,animate:!studio.economy),
+      icon:_LibraryFavouriteMark(pending:pending,starred:star,animate:!studio.motionConserve),
       onPressed:pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
         star?()=>run(()=>perform('Unfavourite',[r])):()=>queueFavorites([r])));
     return Material(key:ValueKey('record-$id'),color:museumFrame&&!highContrast?const Color(0xfff2ebdd):surface,
@@ -758,7 +758,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         else if(list.isNotEmpty)TextButton(onPressed:busy?null:()=>run(()=>remove(list)),child:Text(tr('Empty trash')))
       ]),
       bottomNavigationBar:picking?_librarySelectionDock(
-        duration:studio.economy?Duration.zero:_motion(context,_Motion.fast),
+        duration:studio.motionConserve?Duration.zero:_motion(context,_Motion.fast),
         showFavourite:tab!=3,showDelete:tab!=1,trash:tab==3,
         favourite:busy||picks.isEmpty||picks.every(isPinned)?null:()=>queueFavorites(picks),
         delete:busy||picks.isEmpty?null:()=>run(()=>perform(tab==3?'Restore':'Delete',picks)),
@@ -787,7 +787,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
             const LinearProgressIndicator():null),
           if(tab!=3)...[
             Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:_HomeLibraryTabs(
-              selected:tab,enabled:!picking,animate:!studio.economy,onSelected:switchTab,allProjects:true)),
+              selected:tab,enabled:!picking,animate:!studio.motionConserve,onSelected:switchTab,allProjects:true)),
             Padding(padding:const EdgeInsets.all(12),child:wide?
               Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
                 searchField,Row(mainAxisAlignment:MainAxisAlignment.end,children:searchActions),
@@ -808,12 +808,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
           search.text.isNotEmpty||filters.isNotEmpty?'No matching projects':
           tab==0?'No recent projects':tab==1?'No favourites yet':tab==2?'No sent photos yet':'Recently deleted'))):
           showingGallery?(galleryRoom?_MuseumGallery(
-            ids:ids,focusedId:galleryFocusedId,animate:!studio.economy,
+            ids:ids,focusedId:galleryFocusedId,animate:!studio.motionConserve,
             onFocus:(id)=>galleryFocusedId=id,onCoverFlow:()=>setState(()=>galleryRoom=false),
             artwork:(i,decodeWidth,active,focus)=>tile(list[i],decodeWidth,
               gallerySide:!active,focusGallery:active?null:focus,museumFrame:true)):
           _FavouriteGallery(
-            ids:ids,focusedId:galleryFocusedId,animate:!studio.economy,
+            ids:ids,focusedId:galleryFocusedId,animate:!studio.motionConserve,
             onFocus:(id)=>galleryFocusedId=id,onRoom:()=>setState(()=>galleryRoom=true),
             artwork:(i,decodeWidth,active,focus,motion)=>tile(list[i],decodeWidth,
               gallerySide:!active,focusGallery:active&&motion==null?null:focus,galleryMotion:motion,galleryIndex:i))):
@@ -925,7 +925,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
     if(!motion)settleWithoutMotion();
   }
   @override void dispose(){navigationTicket++;pages.dispose();super.dispose();}
-  bool get motion=>widget.animate&&_motionEnabled(context);
+  bool get motion=>widget.animate&&_decorativeMotionEnabled(context);
   void settleWithoutMotion(){
     final target=destination??nearest,ticket=navigationTicket;
     if(destination==null&&index==nearest&&(!pages.hasClients||
@@ -1085,7 +1085,7 @@ class _MuseumGalleryState extends State<_MuseumGallery>{
   int rows=1,ticket=0;
   double stride=1,viewport=1,margin=12;
   bool revealing=false;
-  bool get motion=>widget.animate&&_motionEnabled(context);
+  bool get motion=>widget.animate&&_decorativeMotionEnabled(context);
   @override void initState(){
     super.initState();
     index=math.max(0,widget.ids.indexOf(widget.focusedId??''));
@@ -1286,7 +1286,7 @@ class _LibraryPreviewState extends State<_LibraryPreview> with SingleTickerProvi
     resetTicket++;
     if(resetMotion.isAnimating)resetMotion.stop();
   }
-  bool get animate=>!widget.conserveMotion&&_motionEnabled(context);
+  bool get animate=>!_visualMotionConserve(context,widget.conserveMotion)&&_decorativeMotionEnabled(context);
   void resetZoom(){
     stopReset();
     final start=Matrix4.copy(transform.value),ticket=resetTicket;
@@ -1366,7 +1366,7 @@ class _LibraryFavouriteMarkState extends State<_LibraryFavouriteMark> with Singl
     TweenSequenceItem(tween:Tween(begin:.94,end:1.12).chain(CurveTween(curve:Curves.easeOutCubic)),weight:40),
     TweenSequenceItem(tween:Tween(begin:1.12,end:1.0).chain(CurveTween(curve:_Motion.settle)),weight:60),
   ]);
-  bool get enabled=>widget.animate&&_motionEnabled(context);
+  bool get enabled=>widget.animate&&_decorativeMotionEnabled(context);
   void settle(){pulse.stop();pulse.value=1;}
   @override void didChangeDependencies(){
     super.didChangeDependencies();

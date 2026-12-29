@@ -77,6 +77,7 @@ abstract final class CrystalGrid {
 /// Reduced motion keeps the outline and the confirmed progress bar, without
 /// masking the image. Accessible navigation alone does not request this mode.
 bool _operationArtworkEnabled(BuildContext context) =>
+    _effectiveMotion(context)!=AnimationLevel.off &&
     !MediaQuery.disableAnimationsOf(context);
 
 class OperationFrameEffect extends StatelessWidget {

@@ -87,7 +87,7 @@ class _AuditionState extends State<_Audition>{
   Widget pendingProof(int id)=>FutureBuilder<Uint8List?>(
     key:ValueKey(id),future:thumbs[id],builder:(ctx,result){
       final preview=result.data;
-      final moving=!browser.conserveMotion&&_motionEnabled(ctx);
+      final moving=!browser.conserveMotion&&_decorativeMotionEnabled(ctx);
       // A tapped filmstrip card already has a recipe-specific preview.
       // Reuse it while the large proof loads; never imply that a previous
       // option is the selected one, or request another thumbnail.
@@ -142,7 +142,7 @@ class _AuditionState extends State<_Audition>{
       final titleHeight=captionHeight(context,titleStyle,controlsWidth);
       final tileCaption=captionHeight(context,tileStyle,tileWidth-8);
       final stripHeight=math.max(math.min(148.0,MediaQuery.sizeOf(context).height*.21),tileCaption+48);
-      final duration=browser.conserveMotion?Duration.zero:_motion(context,_Motion.fast);
+      final duration=_visualMotionConserve(context,browser.conserveMotion)?Duration.zero:_motion(context,_Motion.fast);
       final proof=Center(key:proofViewKey,child:AspectRatio(aspectRatio:.75,child:FutureBuilder<_ProofFrame?>(
         key:ValueKey(displayedId),future:displayedPreview,builder:(_,result){
           final bytes=result.data;

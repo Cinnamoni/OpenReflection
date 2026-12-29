@@ -507,7 +507,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
       child:ClipRect(child:CustomPaint(painter:_BoardPainter(model,selected:current==null?-1:selected))),
     );
   })));
-  Duration get choiceMotion=>widget.conserveMotion?Duration.zero:_motion(context,_Motion.fast);
+  Duration get choiceMotion=>_visualMotionConserve(context,widget.conserveMotion)?Duration.zero:_motion(context,_Motion.fast);
   Widget stylePicker()=>ListView.separated(scrollDirection:Axis.horizontal,
     padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
     separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_styles.length,

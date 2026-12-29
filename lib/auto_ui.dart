@@ -246,7 +246,7 @@ extension _AutoUI on _StudioState {
     var preference=autoPreference,speed=autoSpeed;
     final locks={...autoLocks};
     final accepted=await showModalBottomSheet<bool>(context:context,
-      sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
+      sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),useSafeArea:true,isScrollControlled:true,
       builder:(ctx)=>StatefulBuilder(builder:(ctx,update)=>SafeArea(child:SingleChildScrollView(
         padding:const EdgeInsets.all(_inset),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Text(tr('Auto preferences'),style:Theme.of(ctx).textTheme.titleLarge),
@@ -416,7 +416,7 @@ extension _AutoUI on _StudioState {
     Future<void>? cleanup;
     try{
       final choice=await showModalBottomSheet<int>(context:context,
-        sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),useSafeArea:true,
+        sheetAnimationStyle:motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),useSafeArea:true,
         isScrollControlled:true,backgroundColor:surface,
         enableDrag:false,builder:(ctx)=>FractionallySizedBox(heightFactor:.96,
           child:SafeArea(child:_Suggestions(this,results,(next)=>batch=next))));
