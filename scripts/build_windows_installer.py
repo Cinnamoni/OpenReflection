@@ -173,7 +173,9 @@ def verify_install():
                 '$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:OR_INSTALL_TEST_SHORTCUT);'
                 '$s.TargetPath; $s.WorkingDirectory',
             ], text=True, env=env).splitlines()
-            if len(info) != 2 or Path(info[0]) != installed / 'OpenReflection.exe' or Path(info[1]) != installed:
+            if (len(info) != 2 or not Path(info[0]).is_file() or not Path(info[1]).is_dir()
+                    or not Path(info[0]).samefile(installed / 'OpenReflection.exe')
+                    or not Path(info[1]).samefile(installed)):
                 raise RuntimeError(f'Invalid Start menu shortcut: {info}')
         try:
             run_setup()
@@ -193,10 +195,20 @@ def verify_install():
                 subprocess.run([str(uninstallers[0]), '/VERYSILENT', '/SUPPRESSMSGBOXES',
                                 '/NORESTART', f'/LOG={scratch / "uninstall.log"}'],
                                check=True, timeout=180)
-                for _ in range(100):
-                    if not link.exists() and not has_registration() and not (installed / 'OpenReflection.exe').exists():
-                        break
+                for _ in range(300):
+                    if (not link.exists() and not has_registration()
+                            and not any((installed / name).exists() for name in expected)):
+                        # Inno's temporary uninstaller may outlive its launcher.
+                        # Deleting the log confirms it has released the file.
+                        try:
+                            (scratch / 'uninstall.log').unlink(missing_ok=True)
+                        except PermissionError:
+                            pass
+                        else:
+                            break
                     time.sleep(.1)
+                else:
+                    raise RuntimeError('Timed out waiting for uninstaller cleanup')
             survived = probe.is_file() and probe.read_bytes() == b'workspace remains untouched'
             if probe.exists():
                 probe.unlink()
