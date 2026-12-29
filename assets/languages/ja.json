@@ -3,6 +3,13 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Review before applying": "適用前に確認",
+    "Keep the current edit until you tap Apply.": "適用をタップするまで現在の編集を維持します。",
+    "Keep current edit": "現在の編集を維持",
+    "More options": "その他のオプション",
+    "Tools › Auto preferences lets you choose an optimisation preference and Fast, Balanced or Thorough search depth. Thorough checks more options; Fast takes less time. Turn on Review before applying to keep the current edit until Apply; choose Keep current edit to dismiss suggestions.": "「ツール › 自動最適化の設定」で最適化目標と「高速」「バランス」「徹底」の検索深度を選べます。「徹底」はより多くの項目を確認し、「高速」は時間を短縮します。 適用前に確認を有効にすると、適用まで現在の編集を維持します。候補を閉じるには現在の編集を維持を選びます。",
+    "Use Refine to choose a goal and evaluate variants. Open More options for Combine (mix compatible Profile, Color and Dither choices; tap Preview) or Save as Profile. Locks are respected. Tap Apply to use a result, or Previous suggestions to revisit an earlier set.": "微調整で目標を選び、候補を評価します。その他のオプションで組み合わせる（互換性のあるプロファイル、カラー、ディザリングを組み合わせ、プレビューをタップ）かプロファイルとして保存を選びます。ロックされた設定は維持されます。結果を使うには適用、以前の候補に戻るには前の候補を使います。",
+    "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "自動最適化の設定で自分の選択から学習を有効にし、実際のフレームが更新されるまで待ちます。ライブラリ › 送信済みを開き、直接送信した履歴をタップしてフレームの表示を評価を選びます。ローカル評価はそのフレームモデルの今後の設定に反映され、学習した設定をリセットで消去できます。評価は実機の色測定ではありません。 完了画面でフレームの表示を評価をタップするか、履歴を使います。",
     "Rendering budget": "レンダリング負荷",
     "Animations": "アニメーション",
     "Off": "オフ",

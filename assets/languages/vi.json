@@ -3,6 +3,13 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Review before applying": "Xem lại trước khi áp dụng",
+    "Keep the current edit until you tap Apply.": "Giữ chỉnh sửa hiện tại cho đến khi bạn nhấn Áp dụng.",
+    "Keep current edit": "Giữ chỉnh sửa hiện tại",
+    "More options": "Tùy chọn khác",
+    "Tools › Auto preferences lets you choose an optimisation preference and Fast, Balanced or Thorough search depth. Thorough checks more options; Fast takes less time. Turn on Review before applying to keep the current edit until Apply; choose Keep current edit to dismiss suggestions.": "Công cụ › Tùy chọn Auto cho phép chọn mục tiêu tối ưu và độ sâu tìm kiếm Nhanh, Cân bằng hoặc Kỹ lưỡng. Kỹ lưỡng kiểm tra nhiều tùy chọn hơn; Nhanh tốn ít thời gian. Bật Xem lại trước khi áp dụng để giữ chỉnh sửa hiện tại cho đến Áp dụng; chọn Giữ chỉnh sửa hiện tại để đóng gợi ý.",
+    "Use Refine to choose a goal and evaluate variants. Open More options for Combine (mix compatible Profile, Color and Dither choices; tap Preview) or Save as Profile. Locks are respected. Tap Apply to use a result, or Previous suggestions to revisit an earlier set.": "Dùng Tinh chỉnh để chọn mục tiêu và đánh giá các biến thể. Mở Tùy chọn khác để Kết hợp (trộn các lựa chọn Cấu hình, Màu và Dithering tương thích; chạm Xem trước) hoặc Lưu thành cấu hình. Các khóa được giữ nguyên. Nhấn Áp dụng để dùng kết quả hoặc Gợi ý trước để xem lại nhóm trước.",
+    "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "Bật Học từ lựa chọn của tôi trong Tùy chọn Auto và chờ khung thật làm mới. Mở Thư viện › Đã gửi, chạm lần gửi trực tiếp và chọn Đánh giá ảnh trên khung. Đánh giá cục bộ điều chỉnh tùy chọn trong tương lai cho mẫu khung đó; Đặt lại tùy chọn đã học xóa chúng. Đánh giá không phải phép đo màu vật lý. Chạm Đánh giá ảnh trên khung ở màn hình thành công, hoặc dùng lịch sử.",
     "Rendering budget": "Ngân sách kết xuất",
     "Animations": "Hoạt ảnh",
     "Off": "Tắt",

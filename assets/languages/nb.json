@@ -3,6 +3,13 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Review before applying": "Se gjennom før bruk",
+    "Keep the current edit until you tap Apply.": "Behold den gjeldende redigeringen til du trykker Bruk.",
+    "Keep current edit": "Behold gjeldende redigering",
+    "More options": "Flere valg",
+    "Tools › Auto preferences lets you choose an optimisation preference and Fast, Balanced or Thorough search depth. Thorough checks more options; Fast takes less time. Turn on Review before applying to keep the current edit until Apply; choose Keep current edit to dismiss suggestions.": "Verktøy › Auto-innstillinger lar deg velge optimalisering og raskt, balansert eller grundig søk. Grundig sjekker flere valg; raskt tar kortere tid. Slå på Se gjennom før bruk for å beholde gjeldende redigering frem til Bruk; velg Behold gjeldende redigering for å lukke forslagene.",
+    "Use Refine to choose a goal and evaluate variants. Open More options for Combine (mix compatible Profile, Color and Dither choices; tap Preview) or Save as Profile. Locks are respected. Tap Apply to use a result, or Previous suggestions to revisit an earlier set.": "Bruk Finjuster til å velge et mål og vurdere varianter. Åpne Flere valg for Kombiner (bland kompatible valg for Profil, Farge og Rastrering; trykk på Forhåndsvisning) eller Lagre som profil. Låste innstillinger respekteres. Trykk Bruk for å bruke resultatet, eller Tidligere forslag for å se et tidligere sett.",
+    "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "Aktiver Lær av valgene mine i Auto-innstillinger, og vent til den fysiske rammen har oppdatert seg. Åpne Bibliotek › Sendte, trykk på en direkte sending og velg Vurder bildet på rammen. Lokale vurderinger justerer fremtidige preferanser for den rammemodellen; Nullstill lærte preferanser fjerner dem. Vurderingen er ikke en fysisk fargemåling. Trykk Vurder bildet på rammen på bekreftelsesskjermen, eller bruk historikken.",
     "Rendering budget": "Ressursbruk",
     "Animations": "Animasjoner",
     "Off": "Av",
