@@ -309,3 +309,11 @@ PC-98 overrides them. Physical Windows comparison validation is pending.
 ### Snap Layout verification
 
 The Windows runner uses the standard resizable Win32 frame and native maximize button. Full-screen editing temporarily removes that chrome and restores it on exit. On Windows 11, test maximize-button hover, Win+Z, snapping and unsnapping across display scaling and monitors before and after F11. The native style and placement tests verify the flags and geometry only. Actual shell Snap UI requires physical Windows testing.
+
+### Desktop storage locations
+
+Settings → Photo library → Desktop storage locations schedules a change for the next application startup. Choose a parent folder for a **new** OpenReflection-data or OpenReflection-cache child. Existing targets are rejected. Continue saving edits normally before closing the app; the workspace copy is made only at the next startup, with an exclusive storage lock. Files are staged and flushed, then the new directory is moved without replacing an existing directory. The active pointer is changed atomically only after copying. The previous workspace and cache are retained. Back up the workspace first if desired.
+
+Portable mode is explicit and requires write access beside the executable. A marker and OpenReflection-data child travel with the app folder; app data and cache stay there. Native window placement remains a Windows user preference. To leave portable mode, choose a new separate workspace parent.
+
+An unavailable configured workspace/cache fails startup rather than silently opening an empty one. If a pending migration cannot finish, the original remains available where possible and Storage displays the pending destination and failure status. Cancel the intent or choose a different new destination. Inspect any orphaned staging/destination copy manually before removing it. Do not delete your previous workspace until you have verified the new one. Filesystem and power-loss behavior across physical Windows volumes still require testing.

@@ -372,12 +372,11 @@ class DesktopWorker {
     final home=Platform.environment['LOCALAPPDATA']??Platform.environment['APPDATA'];
     if(home==null)throw StateError('Windows application data folder unavailable');
     final directory=Directory('$home${sep}OpenReflection');
-    await directory.create(recursive:true);
     return Process.start(
       '$backend${sep}runtime${sep}bin${sep}java.exe',
       ['-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-Xmx1536m','-cp',
        '$backend${sep}openreflection-desktop.jar;$backend${sep}json.jar',
-       'org.openreflection.handoff.DesktopHost',directory.path],
+       'org.openreflection.handoff.DesktopHost','--desktop-storage',directory.path,root],
       workingDirectory:backend);
   }
 
