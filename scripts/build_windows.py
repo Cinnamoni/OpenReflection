@@ -64,6 +64,10 @@ def install_file_dialog(windows):
             'if (!RestoreOpenReflectionWindowPlacement(GetHandle())) this->Show();')
     replace(runner/'flutter_window.cpp','  // Give Flutter, including plugins',
             '  if (HandleOpenReflectionFullscreenMessage(hwnd, message)) return 0;\n'
+            '  // Invalidate the accent in Dart, even while this window stays active.\n'
+            '  if (message == WM_DWMCOLORIZATIONCOLORCHANGED && file_dialog_channel_) {\n'
+            '    file_dialog_channel_->InvokeMethod("systemAccentChanged", nullptr);\n'
+            '  }\n'
             '  if (message == WM_DROPFILES && file_dialog_channel_) {\n'
             '    HandleOpenReflectionDrop(file_dialog_channel_.get(), wparam);\n'
             '    return 0;\n'
