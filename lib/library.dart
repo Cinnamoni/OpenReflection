@@ -658,6 +658,11 @@ class _LibraryManagerState extends State<_LibraryManager>{
       artwork=_SavedPhotoPreview(thumbnail:photoThumbnail(r),decodeWidth:decodeWidth,retryKey:ValueKey(id),
         retry:()=>setState(()=>thumbnails.remove(hash)));
     }
+    double galleryDistance()=>galleryMotion!=null&&galleryIndex!=null&&
+      galleryMotion.hasClients&&galleryMotion.position.hasContentDimensions?
+      ((galleryMotion.page??galleryIndex.toDouble())-galleryIndex).abs():
+      gallerySide?1:0;
+    bool galleryCentred()=>galleryDistance()<.01;
     Widget galleryChrome(Widget button){
       if(galleryMotion==null||galleryIndex==null)return button;
       // Keep both action badges with the focused artwork, not the
@@ -676,26 +681,32 @@ class _LibraryManagerState extends State<_LibraryManager>{
       onPressed:pending||confirmedPins.contains(pinKey(r))||pinning&&star?null:
         star?()=>run(()=>perform('Unfavourite',[r])):()=>queueFavorites([r])));
     return Material(key:ValueKey('record-$id'),color:surface,borderRadius:BorderRadius.circular(12),
-      clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning||gallerySide?null:(){
+      clipBehavior:Clip.antiAlias,child:InkWell(onLongPress:pinning||(gallerySide&&galleryMotion==null)?null:(){
+          if(galleryMotion!=null&&!galleryCentred())return;
           final wasGallery=showingGallery;
           toggle(r);
           if(wasGallery)restoreGalleryGrid();
         },
-        onTap:pinning?null:focusGallery??(() {
+        onTap:pinning?null:(){
+          if(focusGallery!=null&&(galleryMotion==null||!galleryCentred())){
+            focusGallery();return;
+          }
           if(selectionMode){toggle(r);return;}
           if(tab==3||(!direct&&!full)){actions([r]);return;}
           if(tab==0){Navigator.pop(context,r['project']);return;}
           run(()=>preview(r));
-        }),
+        },
         child:Stack(fit:StackFit.expand,children:[
-          Semantics(label:r['name'],selected:checked||showingGallery&&!gallerySide,child:artwork),
+          if(galleryMotion!=null)AnimatedBuilder(animation:galleryMotion,child:artwork,builder:(_,child)=>
+            Semantics(label:r['name'],selected:galleryCentred(),child:child))
+          else Semantics(label:r['name'],selected:checked||showingGallery&&!gallerySide,child:artwork),
           if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:Icon(Icons.check_circle,color:Colors.white))),
           if(tab!=3&&r['kind']=='project'&&(r['count']??0)>0)
             const Positioned(bottom:5,left:5,child:IgnorePointer(child:Icon(Icons.check_circle,color:Colors.white,size:18))),
-          if(tab!=3&&!selectionMode&&!gallerySide&&(direct||full))
+          if(tab!=3&&!selectionMode&&(!gallerySide||galleryMotion!=null)&&(direct||full))
             Positioned(right:0,bottom:0,child:galleryChrome(IconButton(tooltip:tr('Project options'),
               icon:_projectActionIcon(Icons.more_horiz),onPressed:()=>actions([r])))),
-          if(tab!=3&&!selectionMode&&!gallerySide)Positioned(right:0,top:0,child:favouriteButton())
+          if(tab!=3&&!selectionMode&&(!gallerySide||galleryMotion!=null))Positioned(right:0,top:0,child:favouriteButton())
         ])));
   }
   @override Widget build(BuildContext context){
@@ -799,7 +810,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
             ids:ids,focusedId:galleryFocusedId,animate:!studio.economy,
             onFocus:(id)=>galleryFocusedId=id,
             artwork:(i,decodeWidth,active,focus,motion)=>tile(list[i],decodeWidth,
-              gallerySide:!active,focusGallery:active?null:focus,galleryMotion:motion,galleryIndex:i)):
+              gallerySide:!active,focusGallery:active&&motion==null?null:focus,galleryMotion:motion,galleryIndex:i)):
           LayoutBuilder(builder:(ctx,box){
             const gap=gridGap;
             final width=math.max(1.0,box.maxWidth-gridPadding*2);
@@ -872,14 +883,14 @@ class _FavouriteGallery extends StatefulWidget{
 
 class _FavouriteGalleryState extends State<_FavouriteGallery>{
   static const fraction=.64;
-  late int index;
+  late int index,nearest;
   late final PageController pages;
   int revision=0,navigationTicket=0;
   int? destination;
   bool remapping=false,room=false;
   @override void initState(){
     super.initState();
-    index=math.max(0,widget.ids.indexOf(widget.focusedId??''));
+    index=nearest=math.max(0,widget.ids.indexOf(widget.focusedId??''));
     pages=PageController(initialPage:index,viewportFraction:fraction,keepPage:false);
     widget.onFocus(widget.ids[index]);
   }
@@ -890,9 +901,9 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
       return;
     }
     destination=null;navigationTicket++;
-    final id=oldWidget.ids[index.clamp(0,oldWidget.ids.length-1).toInt()];
+    final id=oldWidget.ids[nearest.clamp(0,oldWidget.ids.length-1).toInt()];
     final found=widget.ids.indexOf(id);
-    index=found>=0?found:index.clamp(0,widget.ids.length-1).toInt();
+    index=nearest=found>=0?found:nearest.clamp(0,widget.ids.length-1).toInt();
     widget.onFocus(widget.ids[index]);
     remapping=true;
     final target=index,token=++revision;
@@ -909,8 +920,9 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
   @override void dispose(){navigationTicket++;pages.dispose();super.dispose();}
   bool get motion=>widget.animate&&_motionEnabled(context);
   void settleWithoutMotion(){
-    final target=destination,ticket=navigationTicket;
-    if(target==null)return;
+    final target=destination??nearest,ticket=navigationTicket;
+    if(destination==null&&index==nearest&&(!pages.hasClients||
+      !pages.position.hasContentDimensions||((pages.page??nearest.toDouble())-nearest).abs()<.001))return;
     WidgetsBinding.instance.addPostFrameCallback((_){
       if(mounted&&!motion&&ticket==navigationTicket)focus(target);
     });
@@ -920,13 +932,21 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
     navigationTicket++;
     setState(()=>destination=null);
   }
-  void step(int delta)=>focus((destination??index)+delta);
+  void step(int delta)=>focus((destination??nearest)+delta);
+  void commitFocus(){
+    if(!mounted||remapping||!pages.hasClients||!pages.position.hasContentDimensions)return;
+    final page=pages.page;
+    if(page==null||(page-page.round()).abs()>.01)return;
+    final next=page.round().clamp(0,widget.ids.length-1).toInt();
+    if(index!=next)setState(()=>index=next);
+  }
   void focus(int target){
     if(remapping||!pages.hasClients||target<0||target>=widget.ids.length)return;
     final ticket=++navigationTicket;
     if(!motion){
       if(destination!=null)setState(()=>destination=null);
       pages.jumpToPage(target);
+      if(index!=target){setState(()=>index=nearest=target);widget.onFocus(widget.ids[target]);}
       return;
     }
     setState(()=>destination=target);
@@ -935,7 +955,10 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
     final distance=(target-(pages.page??index.toDouble())).abs();
     final duration=Duration(milliseconds:(360+math.max(0,distance-1)*60).round().clamp(360,440).toInt());
     unawaited(pages.animateToPage(target,duration:duration,curve:const _CoverFlowArrival()).whenComplete((){
-      if(mounted&&ticket==navigationTicket)setState(()=>destination=null);
+      if(mounted&&ticket==navigationTicket){
+        commitFocus();
+        setState(()=>destination=null);
+      }
     }));
   }
   @override Widget build(BuildContext context){
@@ -949,12 +972,19 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
           gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
             colors:[Color(0xff28262c),Color(0xff514b47),Color(0xff383431),Color(0xff211e1d),Color(0xff403632)],
             stops:[0,.32,.86,.861,1])):const BoxDecoration(),
-          child:Center(child:SizedBox(width:stageWidth,child:Listener(onPointerDown:(_)=>releaseArrowIntent(),child:PageView.builder(
+          child:Center(child:SizedBox(width:stageWidth,child:Listener(onPointerDown:(_)=>releaseArrowIntent(),child:NotificationListener<ScrollEndNotification>(onNotification:(notification){
+          if(notification.depth==0&&animate)commitFocus();
+          return false;
+        },child:PageView.builder(
           key:const ValueKey('favourites-gallery-pages'),controller:pages,itemCount:widget.ids.length,
           physics:animate?const _CoverFlowPhysics():null,
           onPageChanged:(next){
             if(remapping||next<0||next>=widget.ids.length)return;
-            setState(()=>index=next);
+            nearest=next;
+            // Crossing a midpoint must not invalidate the moving sliver.
+            // The live page drives both cards and their action chrome;
+            // only the settled selection needs a gallery rebuild.
+            if(!animate)setState(()=>index=next);
             widget.onFocus(widget.ids[next]);
           },
           findChildIndexCallback:(key){
@@ -1017,7 +1047,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
                             boxShadow:[BoxShadow(color:Colors.black54,blurRadius:12,
                               offset:Offset(-side*8,8))]),child:child)):child))));
               }));
-          }))))))),
+          })))))))),
 
         if(box.maxHeight>=48)SizedBox(height:48,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
           IconButton(tooltip:room?'Cover Flow':'Gallery room',isSelected:room,
