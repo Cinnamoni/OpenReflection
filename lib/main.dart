@@ -1335,6 +1335,44 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       label:Text(openingTransfer?tr('Preparing…'):_desktop?tr('Save to file'):confirmSend||hardware=='other'?tr('Review photo'):_sendToFrame(hardware),
         textAlign:TextAlign.center)));
 
+  // The native host encodes comparison proofs as PNGs. Check their
+  // signature, chunk boundaries and CRCs before caching or painting them.
+  // This catches truncation and damaged transport/encoder output without
+  // decoding a second full-resolution raster on the editor's hot path.
+  static final _comparisonPngCrcTable=Uint32List.fromList(List<int>.generate(256,(value){
+    var crc=value;
+    for(int bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)!=0?0xedb88320:0);
+    return crc;
+  }));
+  bool _comparisonPngIntact(Uint8List? bytes){
+    if(!mounted||bytes==null||bytes.length<45)return false;
+    const signature=[137,80,78,71,13,10,26,10];
+    for(int i=0;i<signature.length;i++)if(bytes[i]!=signature[i])return false;
+    final data=ByteData.sublistView(bytes);
+    int offset=8;
+    bool imageData=false;
+    while(offset<=bytes.length-12){
+      final length=data.getUint32(offset);
+      if(length>bytes.length-offset-12)return false;
+      final type=data.getUint32(offset+4),end=offset+8+length;
+      if(offset==8){
+        if(type!=0x49484452||length!=13||data.getUint32(offset+8)==0||data.getUint32(offset+12)==0)return false;
+      }else if(type==0x49484452)return false;
+      var crc=0xffffffff;
+      for(int i=offset+4;i<end;i++)crc=(crc>>>8)^_comparisonPngCrcTable[(crc^bytes[i])&255];
+      if((crc^0xffffffff)!=data.getUint32(end))return false;
+      if(type==0x49444154&&length>0)imageData=true; // IDAT
+      if(type==0x49454e44)return length==0&&imageData&&end+4==bytes.length; // IEND
+      offset=end+4;
+    }
+    return false;
+  }
+  Future<Uint8List?> _comparisonSnapshot()async{
+    final bytes=await snapshot();
+    if(_comparisonPngIntact(bytes))return bytes;
+    if(identical(savedSnapshot,bytes))savedSnapshot=null;
+    return null;
+  }
   (int,String)? pendingPin;
   Future<void> pin()async{
     if(!ready||!editing)return;
@@ -1348,7 +1386,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     pendingPin=request;
     final settings={...values};
     try{
-      final bytes=await snapshot();
+      final bytes=await _comparisonSnapshot();
       if(!mounted||!editing||!ready||request!=(generation,project)||referenceSettings!=null)return;
       if(bytes==null||bytes.isEmpty){
         if(foreground&&ModalRoute.isCurrentOf(context)==true)notice(context,tr('Preview unavailable'));
@@ -1372,7 +1410,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     Uint8List? bytes;
     try{bytes=await bridge.invokeMethod<Uint8List>('inkProof',recipe);}catch(_){}
     if(!valid())return;
-    if(bytes==null||bytes.isEmpty){
+    if(!_comparisonPngIntact(bytes)){
       // A restored pin is a reusable background proof, but its failure
       // belongs only to the editor visit that requested it.
       if(foreground&&generation==ticket&&editing==wasEditing&&!returningHome&&!picking&&
@@ -1403,7 +1441,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       bool valid()=>canPresent()&&ready&&generation==ticket&&
           identical(reference,a)&&identical(referenceSettings,settings);
       if(!valid())return;
-      final b=await snapshot();
+      final b=await _comparisonSnapshot();
       if(!valid())return;
       if(b==null||b.isEmpty){notice(context,tr('Preview unavailable'));return;}
       final choice=await openPage<int>(context,_ProofPair(a,b,describe(settings),describe(current),conserveMotion:motionConserve),waitForExit:true,conserveMotion:motionConserve);
