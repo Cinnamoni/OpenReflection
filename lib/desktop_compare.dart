@@ -372,13 +372,17 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
               child:Text(tr(_DesktopPigmentCoverage.names[i])))],
             onChanged:(ink){if(ink!=null)setState(()=>distributionInk=ink);}),
           const SizedBox(height:8),
-          GridView(
-            key:const ValueKey('compare-distribution-grid'),
-            gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount:3,crossAxisSpacing:4,mainAxisSpacing:4,mainAxisExtent:52),
-            shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),
-            children:[for(int region=0;region<9;region++)
-              distributionCell(result,region)]),
+          Column(key:const ValueKey('compare-distribution-grid'),children:[
+            for(int row=0;row<3;row++)...[
+              if(row>0)const SizedBox(height:4),
+              SizedBox(height:52,child:Row(children:[
+                for(int col=0;col<3;col++)...[
+                  if(col>0)const SizedBox(width:4),
+                  Expanded(child:distributionCell(result,row*3+col)),
+                ],
+              ])),
+            ],
+          ]),
           const SizedBox(height:6),
           TextButton.icon(key:const ValueKey('compare-distribution-whole'),
             onPressed:distributionRegion==null?null:()=>setState(()=>distributionRegion=null),

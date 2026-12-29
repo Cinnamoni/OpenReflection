@@ -109,7 +109,7 @@ void main(){
       final originalRect=tester.getRect(original),renderedRect=tester.getRect(rendered);
       final section=find.byKey(const ValueKey('compare-distribution-section'));
       final label=find.descendant(of:section,matching:find.text('Pigment distribution'));
-      await tester.ensureVisible(label);await tester.tap(label);await tester.pump(const Duration(milliseconds:250));
+      await tester.ensureVisible(label);await tester.pump();await tester.tap(label);await tester.pump(const Duration(milliseconds:250));
       if(!available){
         expect(find.text('Pigment distribution unavailable'),findsOneWidget);
         expect(find.byKey(const ValueKey('compare-distribution-grid')),findsNothing);
@@ -126,18 +126,18 @@ void main(){
         expect(value(0),'426800 · 22.23%');
         expect(value(4),'106600 · 5.55%');
         final cell=find.byKey(const ValueKey('compare-distribution-cell-4'));
-        await tester.ensureVisible(cell);await tester.tap(cell);await tester.pump();
+        await tester.ensureVisible(cell);await tester.pump();await tester.tap(cell);await tester.pump();
         expect(tester.widget<Text>(total).data,endsWith('213200'));
         expect(value(4),'106600 · 50.00%');
         expect(value(5),'106600 · 50.00%');
         expect(value(0),'0 · 0.00%');
         final picker=find.byKey(const ValueKey('compare-distribution-ink'));
-        await tester.ensureVisible(picker);await tester.tap(picker);await tester.pumpAndSettle();
-        await tester.tap(find.text('Blue').last);await tester.pumpAndSettle();
+        await tester.ensureVisible(picker);await tester.pump();await tester.tap(picker);await tester.pumpAndSettle();
+        await tester.tap(find.text('Blue').hitTestable().last);await tester.pumpAndSettle();
         expect(find.descendant(of:cell,matching:find.text('50.00%')),findsOneWidget);
         expect(value(4),'106600 · 50.00%');
         final whole=find.byKey(const ValueKey('compare-distribution-whole'));
-        await tester.ensureVisible(whole);await tester.tap(whole);await tester.pump();
+        await tester.ensureVisible(whole);await tester.pump();await tester.tap(whole);await tester.pump();
         expect(tester.widget<Text>(total).data,endsWith('1920000'));
         expect(value(4),'106600 · 5.55%');
         expect(tester.getRect(original),originalRect);expect(tester.getRect(rendered),renderedRect);
