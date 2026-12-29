@@ -3,6 +3,9 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Pattern size": "حجم النمط",
+    "Star and Sakura patterns": "أنماط النجوم والساكورا",
+    "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "عند حجم النمط 16 والقوة 100%، ترسم شبكة نجوم نجوماً مصمتة بينما ترسم شبكة ساكورا أزهاراً متعاقبة على العينة المحايدة نفسها.",
     "Shuffle a layout": "أعد ترتيب التخطيط",
     "Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.": "اختر Pinned أو Hanging أو Scatter، ثم استخدم «خلط» في شريط الأدوات العلوي. يعيد ترتيب الصور مع الاحتفاظ بإعدادات قص كل صورة.",
     "Drag to frame · Photo zoom slider": "اسحب للتأطير · شريط التكبير في صورة",

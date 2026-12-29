@@ -3,6 +3,9 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Pattern size": "图案大小",
+    "Star and Sakura patterns": "星形与樱花图案",
+    "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "在相同的中性样本上，图案大小 16、强度 100% 时，星形网屏形成实心星形，而樱花网屏形成交错的花朵。",
     "Shuffle a layout": "随机调整布局",
     "Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.": "选择 Pinned、Hanging 或 Scatter，再使用顶部工具栏的“随机排列”。它会重新排列照片，同时保留每张照片自己的裁剪设置。",
     "Drag to frame · Photo zoom slider": "拖动调整构图 · 照片缩放滑块",

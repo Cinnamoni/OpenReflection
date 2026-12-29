@@ -562,6 +562,41 @@ class _HelpUiExample extends StatelessWidget {
           photo(ctx,panel.art,width:210,height:74),
           if(index<2)slider('Strength',100),
         ]);
+      case ('patterns',3):
+        // Same fixture, scale and strength; only the native screen changes.
+        final labelStyle=Theme.of(ctx).textTheme.titleSmall;
+        Widget sample(String label,bool blossom,double labelHeight)=>Expanded(child:Column(children:[
+          SizedBox(height:labelHeight,child:Center(child:Text(tr(label),textAlign:TextAlign.center,
+            maxLines:2,overflow:TextOverflow.ellipsis,style:labelStyle))),
+          const SizedBox(height:8),
+          LayoutBuilder(builder:(_,box){
+            final scale=(box.maxWidth/48).floor().clamp(1,2).toDouble();
+            return Center(child:SizedBox(width:48*scale,height:112*scale,
+              child:RepaintBoundary(key:ValueKey(blossom?'help-pattern-sakura':'help-pattern-star'),
+                child:CustomPaint(painter:_HelpPatternSample(blossom),child:const SizedBox.expand()))));
+          }),
+        ]));
+        return screen(ctx,'Dithering',[
+          LayoutBuilder(builder:(_,box){
+            // Both samples begin at the same height even when a longer
+            // translated method name wraps to an extra line.
+            double height(String label){
+              final p=TextPainter(text:TextSpan(text:tr(label),style:labelStyle),
+                textDirection:Directionality.of(ctx),textScaler:MediaQuery.textScalerOf(ctx),
+                maxLines:2,ellipsis:'…')..layout(maxWidth:math.max(1,(box.maxWidth-8)/2));
+              final result=p.height.ceilToDouble();p.dispose();return result;
+            }
+            final labelHeight=math.max(height('Star Screen'),height('Sakura Screen'));
+            return Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              sample('Star Screen',false,labelHeight),const SizedBox(width:8),sample('Sakura Screen',true,labelHeight),
+            ]);
+          }),
+          const SizedBox(height:10),
+          Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:4,children:[
+            Text('${tr("Pattern size")} · 16',style:Theme.of(ctx).textTheme.bodySmall),
+            Text('${tr("Strength")} · 100%',style:Theme.of(ctx).textTheme.bodySmall),
+          ]),
+        ]);
       case ('local',0):
         return screen(ctx,'Mixer',[
           artwork(ctx,height:82),Text(tr('Tap the photo to select a colour'),textAlign:TextAlign.center,
@@ -994,4 +1029,29 @@ class _HelpDiagnosticSample extends CustomPainter {
     }
   }
   @override bool shouldRepaint(covariant _HelpDiagnosticSample old)=>old.shadow!=shadow;
+}
+
+
+// Exact black/white native screen periods from GeometryCheck's neutral
+// sample (RGB 176, mono, size 16, strength 100%). Not a hand-drawn motif.
+// Crop a shared 48×112 period and paint integer nearest-neighbour pixels.
+class _HelpPatternSample extends CustomPainter{
+  final bool blossom;
+  const _HelpPatternSample(this.blossom);
+  static const star=[0x0000,0x0180,0x0180,0x0180,0x0380,0xffff,0x3ffc,0x1ff8,
+    0x0ff0,0x07e0,0x07e0,0x0e70,0x0c30,0x0810,0x0000,0x0000];
+  static const sakura=[0x781e,0xfc3f,0xf81f,0xc003,0xc003,0x8001,0x0000,0x0000,
+    0x0180,0x03c0,0x03c0,0x1db8,0x3ffc,0x1e78,0x0c30,0x07e0,
+    0x0ff0,0x0e70,0x0e70,0x0000,0x0000,0x0000,0x0000,0x700e,
+    0x700e,0xf00f,0xe007,0x300c];
+  @override void paint(Canvas c,Size size){
+    final scale=size.width/48,rows=blossom?sakura:star;
+    final ink=Paint()..color=Colors.black..isAntiAlias=false;
+    c.drawRect(Offset.zero&size,Paint()..color=Colors.white);
+    for(int y=0;y<112;y++)for(int x=0;x<48;x++){
+      if((rows[y%rows.length]&(1<<(15-x%16)))!=0)
+        c.drawRect(Rect.fromLTWH(x*scale,y*scale,scale,scale),ink);
+    }
+  }
+  @override bool shouldRepaint(covariant _HelpPatternSample old)=>old.blossom!=blossom;
 }

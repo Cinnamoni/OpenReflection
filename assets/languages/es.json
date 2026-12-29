@@ -3,6 +3,9 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Pattern size": "Tamaño del patrón",
+    "Star and Sakura patterns": "Patrones de estrellas y Sakura",
+    "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "Con Tamaño del patrón 16 e Intensidad 100 %, Trama de estrellas forma estrellas sólidas, mientras Trama Sakura crea flores escalonadas en la misma muestra neutra.",
     "Shuffle a layout": "Mezcla un diseño",
     "Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.": "Elige Pinned, Hanging o Scatter y usa Mezclar en la barra superior. Se reorganizan las fotos sin perder los ajustes de recorte de cada una.",
     "Drag to frame · Photo zoom slider": "Arrastra para encuadrar · Zoom en Foto",

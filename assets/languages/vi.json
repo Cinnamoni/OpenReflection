@@ -3,6 +3,9 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Pattern size": "Kích thước họa tiết",
+    "Star and Sakura patterns": "Họa tiết sao và hoa anh đào",
+    "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "Ở Kích thước họa tiết 16 và Độ mạnh 100%, Trame ngôi sao tạo các ngôi sao đặc còn Trame hoa anh đào tạo các bông hoa so le trên cùng một mẫu trung tính.",
     "Shuffle a layout": "Xáo trộn bố cục",
     "Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.": "Chọn Pinned, Hanging hoặc Scatter, rồi dùng Xáo trộn trên thanh công cụ phía trên. Các ảnh được sắp xếp lại trong khi vẫn giữ thiết lập cắt riêng của từng ảnh.",
     "Drag to frame · Photo zoom slider": "Kéo để căn khung · Thanh thu phóng trong Ảnh",
