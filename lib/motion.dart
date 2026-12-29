@@ -150,15 +150,17 @@ AnimationStyle _sheetMotion(BuildContext context) => AnimationStyle(
       reverseDuration: _motion(context, _Motion.fast),
     );
 
-// Home remains a real, mounted surface until the entire destination page
-// has finished sliding over it. There is no intermediate blank page, double
-// fade, or second zoom applied to the artwork after navigation.
+// The real outgoing page remains mounted until the full surface handoff.
+// On return the refreshed Home appears underneath the still-live editor;
+// the editor is retired (and its native texture released) only after exit.
 class _StudioHomeHandoff extends StatefulWidget {
-  final bool showHome,homeArrival,conserveMotion,homeLocked;
+  final bool showHome,homeArrival,homeReturning,conserveMotion,homeLocked;
   final String project;
   final Widget home,destination;
-  const _StudioHomeHandoff({required this.showHome,required this.homeArrival,
-    required this.conserveMotion,required this.homeLocked,required this.project,required this.home,required this.destination});
+  final VoidCallback onReturned;
+  const _StudioHomeHandoff({required this.showHome,required this.homeArrival,required this.homeReturning,
+    required this.onReturned,required this.conserveMotion,required this.homeLocked,required this.project,
+    required this.home,required this.destination});
   @override State<_StudioHomeHandoff> createState()=>_StudioHomeHandoffState();
 }
 class _StudioHomeHandoffState extends State<_StudioHomeHandoff>{
@@ -176,41 +178,48 @@ class _StudioHomeHandoffState extends State<_StudioHomeHandoff>{
     if(mounted&&covering)setState(()=>covering=false);
   }
   @override Widget build(BuildContext context)=>Stack(fit:StackFit.expand,clipBehavior:Clip.hardEdge,children:[
-    if(widget.showHome||covering)Positioned.fill(key:const ValueKey('studio-home-surface'),child:
-      ExcludeFocus(excluding:covering||widget.homeLocked,child:ExcludeSemantics(excluding:covering,
-        child:IgnorePointer(ignoring:covering||widget.homeLocked,child:widget.home)))),
+    if(widget.showHome||covering||widget.homeReturning)
+      Positioned.fill(key:const ValueKey('studio-home-surface'),child:
+        ExcludeFocus(excluding:covering||widget.homeLocked,child:ExcludeSemantics(excluding:covering||widget.homeLocked,
+          child:IgnorePointer(ignoring:covering||widget.homeLocked,child:widget.home)))),
     if(!widget.showHome)Positioned.fill(key:const ValueKey('studio-destination-surface'),
-      child:ExcludeFocus(excluding:covering,child:IgnorePointer(ignoring:covering,child:
-        entering?_HomePageEntrance(key:ValueKey(widget.project),conserveMotion:widget.conserveMotion,
-          onFinished:arrived,child:widget.destination):widget.destination))),
+      child:ExcludeFocus(excluding:covering||widget.homeReturning,child:ExcludeSemantics(excluding:widget.homeReturning,
+        child:IgnorePointer(ignoring:covering||widget.homeReturning,child:
+          _HomePageEntrance(key:ValueKey(widget.project),arriving:entering,returning:widget.homeReturning,
+            conserveMotion:widget.conserveMotion,onFinished:widget.homeReturning?widget.onReturned:arrived,
+            child:widget.destination))))),
   ]);
 }
 
 // Keep only timing and policy information from the last opening. Never
 // retain an image, filename, project ID or widget in the diagnostic.
-String _lastHomeOpening='';
+String _lastHomeOpening='',_lastHomeReturn='';
 class _HomePageEntrance extends StatefulWidget {
   final Widget child;
-  final bool conserveMotion;
+  final bool conserveMotion,arriving,returning;
   final VoidCallback onFinished;
-  const _HomePageEntrance({super.key,required this.child,required this.conserveMotion,required this.onFinished});
+  const _HomePageEntrance({super.key,required this.child,required this.conserveMotion,required this.onFinished,
+    required this.arriving,required this.returning});
   @override State<_HomePageEntrance> createState()=>_HomePageEntranceState();
 }
 class _HomePageEntranceState extends State<_HomePageEntrance>
     with SingleTickerProviderStateMixin {
-  late final Ticker ticker=createTicker(tick);
-  final progress=ValueNotifier<double>(0);
+  late final Ticker ticker;
+  late final progress=ValueNotifier<double>(widget.arriving||widget.returning?0:1);
+  @override void initState(){super.initState();ticker=createTicker(tick);}
   Duration last=Duration.zero,elapsed=Duration.zero;
   int ticks=0,largestGap=0;
   bool started=false;
   String flags='';
   void report(String state){
-    _lastHomeOpening='Home page · $state\n$flags\n$ticks ticks · max gap $largestGap ms';
+    final report='${widget.returning?'Home return':'Home page'} · $state\n$flags\n$ticks ticks · max gap $largestGap ms';
+    if(widget.returning)_lastHomeReturn=report;else _lastHomeOpening=report;
   }
   void finish(String state){
     ticker.stop();progress.value=1;report(state);
     // A skipped transition can complete during its first build.
-    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)widget.onFinished();});
+    final wasReturning=widget.returning;
+    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted&&widget.returning==wasReturning)widget.onFinished();});
   }
   void tick(Duration now){
     final gap=now-last;
@@ -219,10 +228,12 @@ class _HomePageEntranceState extends State<_HomePageEntrance>
     ticks++;
     // A stalled GPU frame must not consume an entire navigation.
     elapsed+=_visualStep(gap);
-    progress.value=(elapsed.inMicroseconds/320000).clamp(0.0,1.0).toDouble();
+    final duration=widget.returning?240000:320000;
+    progress.value=(elapsed.inMicroseconds/duration).clamp(0.0,1.0).toDouble();
     if(progress.value>=1)finish('completed');
   }
   void sync(){
+    if(!widget.arriving&&!widget.returning)return;
     if(started&&progress.value==1)return;
     final mode=_animationPolicy.mode;
     final level=_effectiveMotion(context);
@@ -237,7 +248,13 @@ class _HomePageEntranceState extends State<_HomePageEntrance>
     else if(!started){started=true;report('started');ticker.start();}
   }
   @override void didChangeDependencies(){super.didChangeDependencies();sync();}
-  @override void didUpdateWidget(covariant _HomePageEntrance old){super.didUpdateWidget(old);sync();}
+  @override void didUpdateWidget(covariant _HomePageEntrance old){
+    super.didUpdateWidget(old);
+    if(!old.returning&&widget.returning){
+      ticker.stop();started=false;last=elapsed=Duration.zero;ticks=largestGap=0;progress.value=0;
+    }
+    sync();
+  }
   @override void dispose(){
     if(started&&progress.value<1)report('interrupted');
     ticker.dispose();progress.dispose();super.dispose();
@@ -247,7 +264,7 @@ class _HomePageEntranceState extends State<_HomePageEntrance>
     return AnimatedBuilder(animation:progress,child:widget.child,builder:(_,child){
       final value=Curves.easeOutCubic.transform(progress.value);
       return FractionalTranslation(key:const ValueKey('home-page-opening-translation'),
-        translation:Offset(sign*(1-value),0),child:child);
+        translation:Offset(sign*(widget.returning?value:1-value),0),child:child);
     });
   }
 }

@@ -37,9 +37,9 @@ extension _Gallery on _StudioState {
     }
     final photo=action(key:'home-choose-photo',label:'Choose photo',detail:'Single photo',
       icon:Icons.add_photo_alternate_outlined,primary:true,
-      onTap:(!homeNavigating&&(picking||busy))||returningHome?null:catalog.isEmpty?load:pick);
+      onTap:(!homeVisualReady&&(picking||busy))||(returningHome&&!homeReturnPrepared)?null:catalog.isEmpty?load:pick);
     final collage=action(key:'home-create-collage',label:'Create collage',detail:'2–12 photos',
-      icon:Icons.dashboard_outlined,onTap:(!homeNavigating&&(picking||busy))||returningHome||catalog.isEmpty?null:createCollage);
+      icon:Icons.dashboard_outlined,onTap:(!homeVisualReady&&(picking||busy))||(returningHome&&!homeReturnPrepared)||catalog.isEmpty?null:createCollage);
     return LayoutBuilder(builder:(context,constraints){
       final scale=MediaQuery.textScalerOf(context).scale(17)/17;
       if(constraints.maxWidth<300||scale>1.3){

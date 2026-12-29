@@ -287,6 +287,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   String project='';
   String? homeOpenedProject;
   bool homeAwaitingProof=false,homeNavigationRequest=false;
+  // Home is prepared behind the still-live editor. Keep its normal palette
+  // and input lock until the outgoing page and native source have retired.
+  bool homeReturnPrepared=false;
+  Completer<void>? homeReturnMotion;
+  bool get homeVisualReady=>homeNavigating||homeReturnPrepared;
+  void completeHomeReturn(){
+    final pending=homeReturnMotion;
+    if(pending!=null&&!pending.isCompleted)pending.complete();
+  }
   bool get homeNavigating=>homeNavigationRequest||(editing&&homeOpenedProject==project);
   int homeDecodeTicket=0;
   Timer? projectSaveTimer;
@@ -873,6 +882,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     PaintingBinding.instance.imageCache.clear();
   }
   @override void dispose(){
+    completeHomeReturn();
     if(identical(_accentOwner,this)){
       _accentOwner=null;
       // Ancestor listeners can still be mounted during disposal.
@@ -1408,6 +1418,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       title:Text(tr('Preview timing')),
       content:SingleChildScrollView(child:SelectableText('${tr('Last completed requests, including queue time. Screen refresh is excluded.')}\n\n${tr('Draft')}\n${draftTime.isEmpty?"—":draftTime}\n\n${tr('Final')}\n${finalTime.isEmpty?"—":finalTime}'
         '${_lastHomeOpening.isEmpty?"":"\n\n$_lastHomeOpening"}'
+        '${_lastHomeReturn.isEmpty?"":"\n\n$_lastHomeReturn"}'
         '${_lastAutoFrames.isEmpty?"":"\n\n${tr('Auto progress')}\n$_lastAutoFrames"}'
         '${_lastTransferFrames.isEmpty?"":"\n\n${tr('Transfer progress')}\n$_lastTransferFrames"}')),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
@@ -2091,8 +2102,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(analysing){cancelAuto();}else if(!autoLocked){finishEditing();}
     },
     child:_StudioHomeHandoff(showHome:showHome,homeArrival:homeArrival,
-      conserveMotion:motionConserve,project:project,
-      homeLocked:homeNavigating,
+      homeReturning:homeReturnPrepared&&values.isNotEmpty&&homeReturnMotion!=null,
+      onReturned:completeHomeReturn,conserveMotion:motionConserve,project:project,
+      homeLocked:homeNavigating||returningHome,
       // During a Pro entrance the global editor palette has already
       // changed. Keep the retiring Home on its normal lilac palette.
       home:Theme(data:_proEditorActive.value?studioTheme(Theme.of(context).brightness):Theme.of(context),
@@ -2115,7 +2127,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           hasProject?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
             onPressed:returningHome||openingTransfer||picking?null:home):
           IconButton(tooltip:tr('Settings'),
-            icon:const Icon(Icons.settings_outlined),onPressed:(!homeNavigating&&(busy||picking))||catalog.isEmpty||returningHome||openingSettings?null:studio),
+            icon:const Icon(Icons.settings_outlined),onPressed:(!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings?null:studio),
         titleSpacing:0,
         title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):autoButton()):hasProject?Text(tr('Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
@@ -2137,7 +2149,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         ]:!hasProject?[IconButton(key:const ValueKey('home-language'),
           tooltip:'${tr("Language")}: ${currentLanguage.name}',
           icon:const Icon(Icons.language_rounded),
-          onPressed:returningHome||(!homeNavigating&&picking)||changingLanguage?null:chooseLanguage)]:[
+          onPressed:(returningHome&&!homeReturnPrepared)||(!homeVisualReady&&picking)||changingLanguage?null:chooseLanguage)]:[
           PopupMenuButton<String>(enabled:ready&&!openingTransfer,
             onSelected:saveReadyPhoto,
             itemBuilder:(_)=>[
@@ -2156,7 +2168,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             Expanded(child:dashboard(context)),
             // Always reserve the progress gutter so tapping a saved project
             // never shifts the Home artwork during source preparation.
-            SizedBox(height:3,child:(busy||picking||homeAwaitingProof)&&(ModalRoute.isCurrentOf(context)??true)
+            SizedBox(height:3,child:!homeReturnPrepared&&(busy||picking||homeAwaitingProof)&&(ModalRoute.isCurrentOf(context)??true)
               ?const LinearProgressIndicator(minHeight:3):null),
             if(failed&&!editing)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
           ]))));

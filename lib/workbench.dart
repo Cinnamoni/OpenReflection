@@ -300,17 +300,36 @@ extension _Workbench on _StudioState {
       }
       if(!mounted)return;
       final sourceEpoch=original!=null&&original!.length>3?original![3] as int:null;
-      await leaveSavedEditor(sourceEpoch);
-    }finally{if(mounted)setState(()=>returningHome=false);}
+      await leaveSavedEditor(sourceEpoch,animateReturn:true);
+    }finally{if(mounted)setState((){returningHome=false;homeReturnPrepared=false;homeReturnMotion=null;});}
   }
   // Only call after the current project has been saved. An import failure
   // can leave the native source unknown, in which case do not release by
   // the old epoch or try to save the old edit onto the replacement.
-  Future<void> leaveSavedEditor(int? sourceEpoch)async{
+  Future<void> leaveSavedEditor(int? sourceEpoch,{bool animateReturn=false})async{
     // Do not let an in-flight preview or delayed autosave restore the editor
     // after navigating home. The source and current edit were saved first.
+    final wasFailed=failed;
     invalidate();
     projectSaveTimer?.cancel();
+    if(animateReturn){
+      // Rendering is cancelled, but the last painted proof/texture remains
+      // live. Reconcile the Home index and preferences before showing it.
+      setState((){busy=false;failed=wasFailed;homeShelf=0;});
+      await refreshProjects();
+      if(!mounted)return;
+      await load();
+      if(!mounted)return;
+      // A failed hardware/preferences read can replace the Studio route.
+      // In that case skip the visual handoff and just retire the saved edit.
+      if(hardware!=null&&hardware!=''&&!startupFailed){
+        final motion=Completer<void>();
+        setState((){homeReturnPrepared=true;homeReturnMotion=motion;});
+        await motion.future;
+        if(!mounted)return;
+        homeReturnMotion=null;
+      }
+    }
     setState((){savedSuggestions=null;project='';homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;values={};checkpoints.clear();history.clear();future.clear();reference=null;referenceSettings=null;
       original=null;texture=null;proof=null;ideas=[];miniatures.clear();optionCache.clear();editing=false;homeShelf=0;
       completedThumbnail=null;savedProjectThumbnail=null;savedProjectKey=null;savedProjectState=null;
@@ -324,7 +343,7 @@ extension _Workbench on _StudioState {
       await bridge.invokeMethod<bool>('releaseSource',sourceEpoch);
     }on PlatformException{/* Older hosts can keep their working source. */}
     on MissingPluginException{/* Compatible with an older native bridge. */}
-    await refreshProjects();await load();
+    if(!animateReturn){await refreshProjects();await load();}
   }
   Future<void> restoreAfterFailedReplacement()async{
     final id=project;
@@ -383,7 +402,7 @@ extension _Workbench on _StudioState {
     // The entire outgoing Home is touch/focus locked by the handoff.
     // Keep its chrome visually steady instead of dimming every tile and
     // label in the frame before it leaves.
-    final enabled=(homeNavigating||(!picking&&!busy&&!homeAwaitingProof))&&!catalog.isEmpty&&!returningHome;
+    final enabled=(homeVisualReady||(!picking&&!busy&&!homeAwaitingProof))&&!catalog.isEmpty&&(!returningHome||homeReturnPrepared);
     final projectEnabled=enabled&&!projectsLoading&&!projectsFailed;
     final inset=math.max(0.0,(box.maxWidth-700)/2);
     final width=math.min(700.0,box.maxWidth);
@@ -476,7 +495,7 @@ extension _Workbench on _StudioState {
           heading,if(libraryAction!=null)libraryAction,
         ])
       else Row(children:[Expanded(child:heading),if(libraryAction!=null)libraryAction]),
-        _HomeLibraryTabs(selected:homeShelf,enabled:enabled&&!returningHome,homePalette:true,
+        _HomeLibraryTabs(selected:homeShelf,enabled:enabled,homePalette:true,
           animate:!motionConserve,onSelected:(index){
             if(homeShelf!=index){HapticFeedback.selectionClick();setState(()=>homeShelf=index);}
           }),
