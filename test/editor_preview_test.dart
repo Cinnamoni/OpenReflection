@@ -499,7 +499,7 @@ void main(){
     await tap('Illustration Vivid');
     await tap('Skipper Legacy');
     await expandControls();
-    await tester.tap(find.byTooltip('Image finish · Automatic'));
+    await tester.tap(find.byTooltip('Image finish · Official-like'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField),'atkinson');
     await tester.pumpAndSettle();

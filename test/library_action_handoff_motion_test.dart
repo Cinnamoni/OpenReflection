@@ -42,8 +42,17 @@ void main(){
         await tester.longPress(a);await tester.pumpAndSettle();
         await tester.tap(b);await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(FilledButton,'Actions'));await tester.pumpAndSettle();
-      }else{await tester.tap(a);await tester.pumpAndSettle();}
+      }else{
+        await tester.ensureVisible(a);await tester.pumpAndSettle();
+        await tester.tap(a);await tester.pumpAndSettle();
+      }
       final choice=find.widgetWithText(ListTile,action);
+      // At double text size the sheet can defer building the Preview row.
+      if(large){
+        final list=find.descendant(of:find.byType(BottomSheet),matching:find.byType(Scrollable));
+        await tester.scrollUntilVisible(choice,120,scrollable:list);
+        await tester.pumpAndSettle();
+      }
       await tester.ensureVisible(choice);await tester.pumpAndSettle();
       final sheet=ModalRoute.of(tester.element(choice))! as ModalBottomSheetRoute;
       expect(sheet.sheetAnimationStyle!.duration,reduced||power?Duration.zero:const Duration(milliseconds:180));

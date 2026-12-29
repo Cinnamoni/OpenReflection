@@ -51,7 +51,7 @@ const _catalogNames={
   'Dither':{
     'Neon Balance':'Neon',
     'Pastel Balance':'Pastel Balanced',
-    'Profile default':'Automatic',
+    'Profile default':'Official-like',
     'Adaptive':'Regional Diffusion',
     'Adaptive ordered':'Adaptive Screen',
     'Adaptive Gradients':'Gradient Diffusion',
