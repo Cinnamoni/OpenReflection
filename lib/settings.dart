@@ -179,6 +179,9 @@ class _WorkspaceState extends State<Workspace>{
             onChanged:(value)=>update(()=>next=next.copyWith(density:value))),
           SwitchListTile(title:Text(tr('Use Windows accent colour')),value:next.systemAccent,
             onChanged:next.fluent?(value)=>update(()=>next=next.copyWith(systemAccent:value)):null),
+          SwitchListTile(title:Text(tr('Mica title bar')),value:next.mica,
+            subtitle:Text(tr('Requires Windows 11 22H2 or later and transparency effects. The image area stays opaque.')),
+            onChanged:next.fluent?(value)=>update(()=>next=next.copyWith(mica:value)):null),
         ]),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
           FilledButton(onPressed:()=>Navigator.pop(ctx,next),child:Text(tr('Apply')))],
@@ -189,6 +192,10 @@ class _WorkspaceState extends State<Workspace>{
         throw StateError(tr('Could not save theme'));
       _setDesktopVisual(applied);
       await _refreshWindowsSystemAppearance();
+      if(mounted&&applied.fluent&&applied.mica&&!_micaApplied){
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:Text(tr('Mica is unavailable. Using the standard Windows title bar.'))));
+      }
     });
   }
   Map? profileCatalog;

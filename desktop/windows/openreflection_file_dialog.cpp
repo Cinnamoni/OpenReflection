@@ -10,6 +10,8 @@
 #include <propkey.h>
 #include <propvarutil.h>
 #include <dwmapi.h>
+#include <dwrite.h>
+#pragma comment(lib, "dwrite.lib")
 #include <shellapi.h>
 #include <wincodec.h>
 #include <cstring>
@@ -25,6 +27,44 @@ using flutter::EncodableList;
 using flutter::EncodableMap;
 using flutter::EncodableValue;
 using Microsoft::WRL::ComPtr;
+
+bool HasVariableSegoe() {
+  ComPtr<IDWriteFactory> factory;
+  ComPtr<IDWriteFontCollection> fonts;
+  UINT32 index = 0;
+  BOOL exists = FALSE;
+  return SUCCEEDED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED,
+      __uuidof(IDWriteFactory), reinterpret_cast<IUnknown**>(factory.GetAddressOf()))) &&
+      SUCCEEDED(factory->GetSystemFontCollection(&fonts)) &&
+      SUCCEEDED(fonts->FindFamilyName(L"Segoe UI Variable", &index, &exists)) && exists;
+}
+
+// Numeric DWM attributes allow builds with older Windows SDK headers.
+// DWM owns the non-client surface. Never blend the Flutter proof with wallpaper.
+bool SetTitleMaterial(HWND window, bool enable, bool dark, bool& active, BOOL& original) {
+  if (!enable && !active) return false;
+  HIGHCONTRASTW contrast{};
+  contrast.cbSize = sizeof(contrast);
+  DWORD transparency = 1;
+  DWORD size = sizeof(transparency);
+  RegGetValueW(HKEY_CURRENT_USER,
+      LR"(Software\Microsoft\Windows\CurrentVersion\Themes\Personalize)",
+      L"EnableTransparency", RRF_RT_REG_DWORD, nullptr, &transparency, &size);
+  const bool allowed = enable && transparency &&
+      SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
+      !(contrast.dwFlags & HCF_HIGHCONTRASTON);
+  const int backdrop = allowed ? 2 : 0;  // DWMSBT_MAINWINDOW / AUTO
+  const bool applied = SUCCEEDED(DwmSetWindowAttribute(window, 38, &backdrop, sizeof(backdrop)));
+  if (allowed && applied) {
+    if (!active) DwmGetWindowAttribute(window, 20, &original, sizeof(original));
+    const BOOL use_dark = dark ? TRUE : FALSE;
+    DwmSetWindowAttribute(window, 20, &use_dark, sizeof(use_dark));
+  } else if (active) {
+    DwmSetWindowAttribute(window, 20, &original, sizeof(original));
+  }
+  active = allowed && applied;
+  return active;
+}
 
 // One runner window owns this transient mode. The saved windowed placement
 // remains authoritative even when the app closes while fullscreen.
@@ -392,7 +432,7 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
       &flutter::StandardMethodCodec::GetInstance());
   DragAcceptFiles(owner, TRUE);
   channel->SetMethodCallHandler(
-      [owner, busy = false](const auto& call, auto result) mutable {
+      [owner, busy = false, active_mica = false, original_dark = BOOL{}](const auto& call, auto result) mutable {
         if (call.method_name() == "setFullscreen") {
           try {
             const auto* enabled = std::get_if<bool>(call.arguments());
@@ -441,6 +481,20 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
           } catch (const std::exception&) {
             result->Success(EncodableValue());
           }
+          return;
+        }
+        if (call.method_name() == "windowAppearance") {
+          const auto* options = std::get_if<EncodableMap>(call.arguments());
+          auto flag = [options](const char* key) {
+            if (!options) return false;
+            const auto entry = options->find(EncodableValue(key));
+            const auto* value = entry == options->end() ? nullptr : std::get_if<bool>(&entry->second);
+            return value && *value;
+          };
+          const bool mica = SetTitleMaterial(owner, flag("mica"), flag("dark"), active_mica, original_dark);
+          result->Success(EncodableValue(EncodableMap{
+              {EncodableValue("mica"), EncodableValue(mica)},
+              {EncodableValue("variable"), EncodableValue(HasVariableSegoe())}}));
           return;
         }
         if (call.method_name() == "systemAccent") {
