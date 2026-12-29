@@ -221,6 +221,17 @@ String _family(String name){
   return 'Other';
 }
 
+// Browsing state belongs to the editor, not the render recipe or modal route.
+// Keep the order when returning mid-list: promoting the newly selected item
+// to the first row would otherwise move it away from the previous viewport.
+class _CataloguePosition{
+  String group='All';
+  int? view;
+  double offset=0;
+  List<String> order=const [];
+  List<dynamic> names=const [];
+}
+
 class _OptionBrowser extends StatefulWidget {
   final String category;
   final List names;
@@ -235,7 +246,8 @@ class _OptionBrowser extends StatefulWidget {
   final VoidCallback? onInspectedSelection;
   final String? derivativeBase;
   final Set<int>? marked;
-  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.marked,this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.conserveMotion=false,this.onInspectedSelection,this.derivativeBase});
+  final _CataloguePosition? position;
+  const _OptionBrowser(this.category,this.names,this.selected,this.settings,{this.marked,this.shelf,this.pro=true,this.shared,this.recommendation,this.allowAudition=false,this.conserveMotion=false,this.onInspectedSelection,this.derivativeBase,this.position});
   bool get quickProfile=>category=='Profile'&&!pro;
   List<int> get availableIds=>catalogOptionIds(category,names,pro:pro);
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
@@ -257,7 +269,55 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   final failed=<int>{};
   bool running=false,inspecting=false;
   Timer? schedule;
-  final scroll=ScrollController();
+  late final ScrollController scroll;
+  List<String> restoredOrder=const [],currentOrder=const [];
+
+  @override void initState(){
+    super.initState();
+    final saved=widget.position;
+    double offset=0;
+    if(saved!=null){
+      if(saved.view==view&&listEquals(saved.names,widget.names)&&
+          (saved.group!='Recommended'||widget.recommendation!=null)){
+        group=saved.group;
+        offset=saved.offset;
+        if(offset>0)restoredOrder=List.of(saved.order);
+      }else{
+        saved.group='All';saved.offset=0;saved.order=const [];
+      }
+      saved.names=List.of(widget.names);
+    }
+    scroll=ScrollController(initialScrollOffset:offset,keepScrollOffset:false);
+    scroll.addListener(rememberPosition);
+  }
+
+  void rememberPosition(){
+    final saved=widget.position;
+    // Search results are temporary; never replace the unfiltered position
+    // with an offset in a different, usually much shorter list.
+    if(saved==null||query.isNotEmpty)return;
+    saved.group=group;
+    saved.view=view;
+    saved.offset=scroll.hasClients&&scroll.position.hasContentDimensions?
+      scroll.offset.clamp(0.0,scroll.position.maxScrollExtent).toDouble():0;
+    saved.order=currentOrder;
+  }
+
+  void resetPosition(){
+    restoredOrder=const [];
+    if(scroll.hasClients)scroll.jumpTo(0);
+    if(query.isEmpty){
+      final saved=widget.position;
+      if(saved!=null){
+        saved.group=group;saved.view=view;saved.offset=0;saved.order=const [];
+      }
+    }
+  }
+
+  void select(int id){
+    rememberPosition();
+    Navigator.pop(context,id);
+  }
 
   @override void dispose(){
     schedule?.cancel();
@@ -460,7 +520,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     inspecting=false;
     if(!mounted)return;
     if(apply==true&&ModalRoute.isCurrentOf(context)==true){
-      widget.onInspectedSelection?.call();Navigator.pop(context,id);
+      widget.onInspectedSelection?.call();select(id);
     }else{pump();}
   }
 
@@ -482,8 +542,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     }
   }
   void filter(String value){
-    if(scroll.hasClients)scroll.jumpTo(0);
     setState((){if(group!=value)orderingStars=List.of(stars);group=value;});
+    resetPosition();
   }
   @override Widget build(BuildContext context){
     final list=widget.names;
@@ -495,6 +555,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       if(curated)for(final g in (profiles?['Everyday','Skipper','Photography','Illustration','External calibrations']:['Everyday','Photography','Illustration','Error diffusion','Ordered','Artistic','Technical','Other','Experimental']))
         if(widget.quickProfile?available.any((i)=>collectionFor(widget.category,list[i])==g):
           list.any((name)=>name!=''&&collectionFor(widget.category,name)==g))g];
+    if(!groups.contains(group)){group='All';restoredOrder=const [];}
     bool include(int i){
       final name=list[i] as String;
       if(name.isEmpty)return false;
@@ -524,6 +585,13 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       return id*2;
     }
     ids.sort((a,b)=>rank(a).compareTo(rank(b)));
+    if(query.isEmpty&&restoredOrder.length==ids.length&&restoredOrder.isNotEmpty){
+      final previous={for(int i=0;i<restoredOrder.length;i++)restoredOrder[i]:i};
+      if(ids.every((id)=>previous.containsKey(list[id]))){
+        ids.sort((a,b)=>previous[list[a]]!.compareTo(previous[list[b]]!));
+      }
+    }
+    if(query.isEmpty)currentOrder=[for(final id in ids)list[id] as String];
     // Stable legacy keys remain searchable, but a unique exact current
     // name should not be hidden below an alias-only selected or starred
     // option. Keep collection eligibility and all other ordering intact.
@@ -563,8 +631,8 @@ class _OptionBrowserState extends State<_OptionBrowser>{
           PopupMenuButton<int>(tooltip:tr('Thumbnail size'),initialValue:view,
             icon:Icon(listTiles?Icons.view_list_outlined:compactTiles?Icons.grid_view_outlined:Icons.apps),
             onSelected:(next){
-              if(scroll.hasClients)scroll.jumpTo(0);
               setState((){view=next;_viewPreferences[widget.category]=next;});
+              resetPosition();
             },itemBuilder:(_)=>[
               PopupMenuItem(value:0,child:Text(tr('List view'))),
               PopupMenuItem(value:1,child:Text(tr('Large thumbnails'))),
@@ -582,11 +650,10 @@ class _OptionBrowserState extends State<_OptionBrowser>{
           padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(controller:search,
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),hintText:tr('Search options'),
             suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const Icon(Icons.clear),
-              onPressed:(){search.clear();if(scroll.hasClients)scroll.jumpTo(0);setState((){query='';orderingStars=List.of(stars);});}),
+              onPressed:(){search.clear();setState((){query='';orderingStars=List.of(stars);});resetPosition();}),
             filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
           onChanged:(s){
-            if(scroll.hasClients)scroll.jumpTo(0);
             setState((){
                final next=s.toLowerCase().trim();
                // A new search starts across the catalogue; a hidden collection
@@ -595,6 +662,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
                if(query!=next)orderingStars=List.of(stars);
                query=next;
              });
+            resetPosition();
           })),
         if(personal&&!compact)SizedBox(height:48,child:ListView(
           padding:const EdgeInsets.symmetric(horizontal:12),scrollDirection:Axis.horizontal,
@@ -622,7 +690,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
               caption=math.max(caption,_linesHeight(context,label(id),_cardTitle,w-26)+
                 _linesHeight(context,detail,_cardDetail,w-26));
             }
-            return GridView.builder(controller:scroll,
+            return GridView.builder(key:const ValueKey('option-grid'),controller:scroll,
               keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag,
               cacheExtent:145,padding:const EdgeInsets.fromLTRB(12,10,12,26),
               gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:n,
@@ -676,7 +744,7 @@ class _OptionTileState extends State<_OptionTile>{
     if(sheet.listTiles)return _CatalogueListCard(name:name,note:note,selected:selected,
       recommended:sheet.widget.recommendation==id,
       preview:_OptionThumbnail(bytes:bytes,failed:sheet.failed.contains(id),conserveMotion:sheet.widget.conserveMotion),
-      onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),trailing:[
+      onTap:()=>sheet.select(id),onLongPress:()=>sheet.inspect(id),trailing:[
         if(sheet.widget.marked!=null)Icon(
           sheet.widget.marked!.contains(id)?Icons.bookmark: selected?Icons.radio_button_checked:Icons.radio_button_unchecked,
           color:_accentInk,semanticLabel:sheet.widget.marked!.contains(id)?tr('Bookmark'):null),
@@ -688,7 +756,7 @@ class _OptionTileState extends State<_OptionTile>{
       child:Material(clipBehavior:Clip.antiAlias,color:selected?_lilacWash:highContrast?surface:_interactive,
         shape:RoundedRectangleBorder(borderRadius:_cardRadius,
           side:BorderSide(color:selected?_accentInk:highContrast?_primaryText:_hairline,width:selected||highContrast?2.5:1)),
-        child:InkWell(onTap:()=>Navigator.pop(context,id),onLongPress:()=>sheet.inspect(id),
+        child:InkWell(onTap:()=>sheet.select(id),onLongPress:()=>sheet.inspect(id),
           child:Column(children:[
             AspectRatio(aspectRatio:.75,child:Stack(fit:StackFit.expand,children:[
               _OptionThumbnail(bytes:bytes,failed:sheet.failed.contains(id),conserveMotion:sheet.widget.conserveMotion),
