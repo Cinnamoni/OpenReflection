@@ -1931,6 +1931,15 @@
     "Smart collection": "Bộ sưu tập thông minh",
     "Close smart collection": "Đóng bộ sưu tập thông minh",
     "Smart collections unavailable": "Không thể dùng bộ sưu tập thông minh",
-    "Compare dithering methods": "So sánh phương pháp dithering"
+    "Compare dithering methods": "So sánh phương pháp dithering",
+    "PNG exported": "Đã xuất PNG",
+    "Windows notifications": "Thông báo Windows",
+    "Notify when a PNG export finishes": "Thông báo khi xuất PNG hoàn tất",
+    "Only when OpenReflection is inactive. Batch exports are excluded.": "Chỉ khi OpenReflection không hoạt động. Không bao gồm xuất hàng loạt.",
+    "Checking Windows notification availability": "Đang kiểm tra khả năng thông báo Windows",
+    "Windows notifications available. Delivery depends on Windows settings.": "Có thể sử dụng thông báo Windows. Việc hiển thị phụ thuộc cài đặt Windows.",
+    "Windows is currently blocking notifications.": "Windows hiện đang chặn thông báo.",
+    "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Không thể sử dụng thông báo Windows. Hãy dùng ứng dụng đã cài đặt với lối tắt trong menu Bắt đầu.",
+    "Notifications are generic and never include image names or file paths.": "Thông báo chỉ chứa thông tin chung, không bao giờ có tên ảnh hoặc đường dẫn tệp."
   }
 }

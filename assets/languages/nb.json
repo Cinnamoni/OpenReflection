@@ -1931,6 +1931,15 @@
     "Smart collection": "Smart samling",
     "Close smart collection": "Lukk smart samling",
     "Smart collections unavailable": "Smarte samlinger er utilgjengelige",
-    "Compare dithering methods": "Sammenlign rastreringsmetoder"
+    "Compare dithering methods": "Sammenlign rastreringsmetoder",
+    "PNG exported": "PNG eksportert",
+    "Windows notifications": "Windows-varsler",
+    "Notify when a PNG export finishes": "Varsle når PNG-eksporten er ferdig",
+    "Only when OpenReflection is inactive. Batch exports are excluded.": "Kun når OpenReflection er inaktiv. Gruppeeksport er utelatt.",
+    "Checking Windows notification availability": "Kontrollerer om Windows-varsler er tilgjengelige",
+    "Windows notifications available. Delivery depends on Windows settings.": "Windows-varsler er tilgjengelige. Visningen avhenger av Windows-innstillingene.",
+    "Windows is currently blocking notifications.": "Windows blokkerer varsler for øyeblikket.",
+    "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Windows-varsler er utilgjengelige. Bruk den installerte appen med snarveien i Start-menyen.",
+    "Notifications are generic and never include image names or file paths.": "Varsler er generelle og inneholder aldri bildenavn eller filbaner."
   }
 }

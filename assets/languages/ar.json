@@ -1931,6 +1931,15 @@
     "Smart collection": "المجموعة الذكية",
     "Close smart collection": "إغلاق المجموعة الذكية",
     "Smart collections unavailable": "المجموعات الذكية غير متاحة",
-    "Compare dithering methods": "مقارنة طرق التنقيط"
+    "Compare dithering methods": "مقارنة طرق التنقيط",
+    "PNG exported": "تم تصدير PNG",
+    "Windows notifications": "إشعارات Windows",
+    "Notify when a PNG export finishes": "الإشعار عند انتهاء تصدير PNG",
+    "Only when OpenReflection is inactive. Batch exports are excluded.": "فقط عندما يكون OpenReflection غير نشط. لا يشمل التصدير الدفعي.",
+    "Checking Windows notification availability": "التحقق من توفر إشعارات Windows",
+    "Windows notifications available. Delivery depends on Windows settings.": "إشعارات Windows متاحة. يعتمد عرضها على إعدادات Windows.",
+    "Windows is currently blocking notifications.": "يحظر Windows الإشعارات حاليًا.",
+    "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "إشعارات Windows غير متاحة. استخدم التطبيق المثبت مع اختصاره في قائمة ابدأ.",
+    "Notifications are generic and never include image names or file paths.": "الإشعارات عامة ولا تتضمن أبدًا أسماء الصور أو مسارات الملفات."
   }
 }

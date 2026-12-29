@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:convert';
 import 'desktop_bridge.dart';
+import 'desktop_notifications.dart';
 import 'desktop_proof_analysis.dart';
 import 'package:flutter/material.dart';
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
@@ -856,6 +857,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(_desktop){
       unawaited(restoreDesktopLayout());unawaited(_restoreDesktopVisual());
       unawaited(restoreDesktopFilePreferences());
+      unawaited(DesktopNotifications.restore(()=>bridge.invokeMethod<bool>('desktopNotifications')));
       unawaited(restoreDesktopRecentCommands());
       unawaited(restoreDesktopShortcuts());
       unawaited(restoreDesktopFavourites());
@@ -1417,7 +1419,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         return;
       }
       if(await bridge.invokeMethod(action,false)==true&&mounted){
-        notice(context,tr(action=='star'?'Saved to Favourites':'PNG exported'));
+        // Only an explicitly successful single PNG export can request a
+        // native toast; the native window decides if we are foreground.
+        final result=_desktop&&(action=='export'||action=='exportDefault')
+          ?await DesktopNotifications.exportCompleted(currentLanguage.code)
+          :DesktopNotificationStatus.disabled;
+        if(mounted&&DesktopNotifications.needsLocalNotice(result))
+          notice(context,tr(action=='star'?'Saved to Favourites':'PNG exported'));
       }
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>openingTransfer=false);}

@@ -1931,6 +1931,15 @@
     "Smart collection": "Smart collection",
     "Close smart collection": "Close smart collection",
     "Smart collections unavailable": "Smart collections unavailable",
-    "Compare dithering methods": "Compare dithering methods"
+    "Compare dithering methods": "Compare dithering methods",
+    "PNG exported": "PNG exported",
+    "Windows notifications": "Windows notifications",
+    "Notify when a PNG export finishes": "Notify when a PNG export finishes",
+    "Only when OpenReflection is inactive. Batch exports are excluded.": "Only when OpenReflection is inactive. Batch exports are excluded.",
+    "Checking Windows notification availability": "Checking Windows notification availability",
+    "Windows notifications available. Delivery depends on Windows settings.": "Windows notifications available. Delivery depends on Windows settings.",
+    "Windows is currently blocking notifications.": "Windows is currently blocking notifications.",
+    "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Windows notifications unavailable. Use the installed app with its Start menu shortcut.",
+    "Notifications are generic and never include image names or file paths.": "Notifications are generic and never include image names or file paths."
   }
 }

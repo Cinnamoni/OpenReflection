@@ -1931,6 +1931,15 @@
     "Smart collection": "स्मार्ट संग्रह",
     "Close smart collection": "स्मार्ट संग्रह बंद करें",
     "Smart collections unavailable": "स्मार्ट संग्रह उपलब्ध नहीं हैं",
-    "Compare dithering methods": "डिथरिंग विधियों की तुलना करें"
+    "Compare dithering methods": "डिथरिंग विधियों की तुलना करें",
+    "PNG exported": "PNG निर्यात किया गया",
+    "Windows notifications": "Windows सूचनाएँ",
+    "Notify when a PNG export finishes": "PNG निर्यात पूरा होने पर सूचित करें",
+    "Only when OpenReflection is inactive. Batch exports are excluded.": "केवल जब OpenReflection निष्क्रिय हो। बैच निर्यात शामिल नहीं हैं।",
+    "Checking Windows notification availability": "Windows सूचनाओं की उपलब्धता जाँची जा रही है",
+    "Windows notifications available. Delivery depends on Windows settings.": "Windows सूचनाएँ उपलब्ध हैं। डिलीवरी Windows सेटिंग पर निर्भर करती है।",
+    "Windows is currently blocking notifications.": "Windows अभी सूचनाओं को रोक रहा है।",
+    "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Windows सूचनाएँ उपलब्ध नहीं हैं। स्टार्ट मेनू शॉर्टकट के साथ इंस्टॉल किया गया ऐप उपयोग करें।",
+    "Notifications are generic and never include image names or file paths.": "सूचनाएँ सामान्य हैं और उनमें कभी चित्र के नाम या फ़ाइल पथ नहीं होते।"
   }
 }

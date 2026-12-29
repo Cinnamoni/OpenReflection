@@ -1931,6 +1931,15 @@
     "Smart collection": "スマートコレクション",
     "Close smart collection": "スマートコレクションを閉じる",
     "Smart collections unavailable": "スマートコレクションを利用できません",
-    "Compare dithering methods": "ディザリング方式を比較"
+    "Compare dithering methods": "ディザリング方式を比較",
+    "PNG exported": "PNG を書き出しました",
+    "Windows notifications": "Windows 通知",
+    "Notify when a PNG export finishes": "PNG の書き出し完了を通知する",
+    "Only when OpenReflection is inactive. Batch exports are excluded.": "OpenReflection が非アクティブのときのみ。バッチ書き出しは除きます。",
+    "Checking Windows notification availability": "Windows 通知の利用可否を確認中",
+    "Windows notifications available. Delivery depends on Windows settings.": "Windows 通知を利用できます。通知の表示は Windows の設定に依存します。",
+    "Windows is currently blocking notifications.": "Windows は現在通知をブロックしています。",
+    "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Windows 通知を利用できません。スタートメニューにショートカットがあるインストール済みアプリを使用してください。",
+    "Notifications are generic and never include image names or file paths.": "通知は一般的な内容のみで、画像名やファイルパスは含みません。"
   }
 }

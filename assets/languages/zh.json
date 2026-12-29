@@ -1931,6 +1931,15 @@
     "Smart collection": "智能集合",
     "Close smart collection": "关闭智能集合",
     "Smart collections unavailable": "智能集合不可用",
-    "Compare dithering methods": "比较抖动算法"
+    "Compare dithering methods": "比较抖动算法",
+    "PNG exported": "PNG 已导出",
+    "Windows notifications": "Windows 通知",
+    "Notify when a PNG export finishes": "PNG 导出完成时通知",
+    "Only when OpenReflection is inactive. Batch exports are excluded.": "仅在 OpenReflection 处于非活动状态时。批量导出除外。",
+    "Checking Windows notification availability": "正在检查 Windows 通知可用性",
+    "Windows notifications available. Delivery depends on Windows settings.": "Windows 通知可用。显示取决于 Windows 设置。",
+    "Windows is currently blocking notifications.": "Windows 当前阻止通知。",
+    "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Windows 通知不可用。请使用带有开始菜单快捷方式的已安装应用。",
+    "Notifications are generic and never include image names or file paths.": "通知仅包含通用内容，绝不包括图片名称或文件路径。"
   }
 }
