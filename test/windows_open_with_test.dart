@@ -50,7 +50,7 @@ void main(){
         return null;
       });
       addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
-      final arguments=mode=='invalid'?[r'C:\Photos\look.orlook']:mode=='multiple'?[photo,photo]:[photo];
+      final arguments=mode=='invalid'?[r'C:\Photos\look.txt']:mode=='multiple'?[photo,photo]:[photo];
       app.main(arguments);await tester.pump();await tester.pump(const Duration(milliseconds:100));
       expect(calls,contains('settings'));
       expect(opened,isEmpty,reason:'Do not import before catalogue and settings');
