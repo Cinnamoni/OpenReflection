@@ -16,6 +16,7 @@ final class DesktopHost extends Context {
     private final File home, cache;
     private final SharedPreferences preferences;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final ConcurrentMap<String,java.util.concurrent.atomic.AtomicBoolean> batchRequests=new ConcurrentHashMap<>();
     private final PreviewScheduler optionWorker=new PreviewScheduler();
     private volatile int revision,displayEpoch,optionEpoch,autoEpoch,ideasEpoch;
     private int ready=-1;
@@ -530,9 +531,12 @@ final class DesktopHost extends Context {
                     throw new IOException("Source or output folder unavailable");
                 // Use the exact batch render path, never the editor's source,
                 // geometry cache or approved output. Frame independently.
-                MethodCall recipe=new MethodCall("batchZip",m.arguments);
+                MethodCall recipe=new MethodCall("batchZip",m.hasArgument("batchRecipe")?m.argument("batchRecipe"):m.arguments);
+                FrameTools.checkpoint(0);
                 byte[] raw=(byte[])computePreview(recipe,revision,1200,load(paths[0]),true,null);
+                FrameTools.checkpoint(0);
                 byte[] bytes=png(raw,false);
+                FrameTools.checkpoint(0);
                 String stem=paths[0].getName().replaceFirst("[.][^.]*$","")
                     .replaceAll("[^A-Za-z0-9_-]","-");
                 if(stem.isEmpty()||!Character.isLetterOrDigit(stem.charAt(0)))stem="Photo-"+stem;
@@ -540,6 +544,9 @@ final class DesktopHost extends Context {
                 for(int i=1;i<=10000;i++){
                     String name=stem+"-OpenReflection"+(i==1?"":"-"+i)+".png";
                     Path path=folder.toPath().resolve(name);
+                    // Cancellation before commit leaves no file; after reservation
+                    // the atomic write completes and the real path is acknowledged.
+                    FrameTools.checkpoint(0);
                     try{Files.createFile(path);}catch(FileAlreadyExistsException exists){continue;}
                     try{write(path.toFile(),bytes);return path.toString();}
                     catch(Exception problem){Files.deleteIfExists(path);throw problem;}
@@ -873,7 +880,8 @@ final class DesktopHost extends Context {
         batchRecipe.put("x",0);batchRecipe.put("y",0);
         File zip=new File(home,"queue-parity.zip");
         action(new MethodCall("batchZip",batchRecipe,List.of(input.getAbsolutePath(),zip.getAbsolutePath())));
-        String queued=(String)action(new MethodCall("renderBatchItem",batchRecipe,List.of(input.getAbsolutePath(),home.getAbsolutePath())));
+        Map<String,Object> batchArguments=Map.of("batchRecipe",batchRecipe,"batchRequestId","smoke-request");
+        String queued=(String)action(new MethodCall("renderBatchItem",batchArguments,List.of(input.getAbsolutePath(),home.getAbsolutePath())));
         String another=(String)action(new MethodCall("renderBatchItem",batchRecipe,List.of(input.getAbsolutePath(),home.getAbsolutePath())));
         try(var archive=new java.util.zip.ZipFile(zip)){
             byte[] expected=archive.getInputStream(archive.getEntry("Photo-001.png")).readAllBytes();
@@ -881,6 +889,21 @@ final class DesktopHost extends Context {
                 !Arrays.equals(expected,Files.readAllBytes(Path.of(another)))||!Arrays.equals(raw,approved))
                 throw new AssertionError("Batch item parity or collision handling");
         }
+        // A cancellation inside the exact renderer must not reserve or
+        // publish an output, mutate the editor, or poison subsequent renders.
+        Path cancelledFolder=Files.createTempDirectory(home.toPath(),"cancelled-batch-");
+        var checkpoints=new java.util.concurrent.atomic.AtomicInteger();
+        FrameTools.superseded.set(()->checkpoints.incrementAndGet()>2);
+        try{
+            action(new MethodCall("renderBatchItem",batchArguments,List.of(input.getAbsolutePath(),cancelledFolder.toString())));
+            throw new AssertionError("Cancelled batch item completed");
+        }catch(CancellationException expected){/* No file committed. */}
+        finally{FrameTools.superseded.remove();}
+        try(var files=Files.list(cancelledFolder)){
+            if(files.findAny().isPresent()||!Arrays.equals(raw,approved))
+                throw new AssertionError("Cancelled batch wrote output or mutated editor");
+        }
+        Files.delete(cancelledFolder);
         String queue=new JSONObject().put("version",1).put("jobs",new JSONArray()).toString();
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopBatchQueue",queue)))||
             !new JSONObject(queue).similar(new JSONObject((String)action(new MethodCall("desktopBatchQueue",null)))))
@@ -1114,6 +1137,20 @@ final class DesktopHost extends Context {
             if(Boolean.TRUE.equals(m.arguments))autoEpoch++;
             reply(id,null,null);return;
         }
+        if(name.equals("cancelBatchItem")){
+            var active=m.arguments instanceof String requestId?batchRequests.get(requestId):null;
+            if(active!=null)active.set(true);
+            reply(id,active!=null,null);return;
+        }
+        Object requestIdArg=name.equals("renderBatchItem")?m.argument("batchRequestId"):null;
+        if(requestIdArg!=null&&(!(requestIdArg instanceof String requestId)||requestId.isEmpty()||requestId.length()>128)){
+            reply(id,null,new IllegalArgumentException("Invalid batch request ID"));return;
+        }
+        String batchRequestId=(String)requestIdArg;
+        var batchCancelled=batchRequestId==null?null:new java.util.concurrent.atomic.AtomicBoolean();
+        if(batchRequestId!=null&&batchRequests.putIfAbsent(batchRequestId,batchCancelled)!=null){
+            reply(id,null,new IllegalArgumentException("Duplicate batch request ID"));return;
+        }
         boolean auto=name.equals("scorePreviewBatch")||name.equals("scorePreview")&&Boolean.TRUE.equals(m.argument("autoMetrics"));
         boolean idea="ideas".equals(m.argument("previewChannel"));
         int ticket=revision,options=auto?autoEpoch:idea?ideasEpoch:optionEpoch;
@@ -1124,11 +1161,12 @@ final class DesktopHost extends Context {
             try{
                 if(preview&&(ticket!=revision||option&&stale.getAsBoolean()||source==null)){reply(id,null,null);return;}
                 if(preview)FrameTools.superseded.set(()->ticket!=revision||option&&stale.getAsBoolean());
+                if(batchCancelled!=null)FrameTools.superseded.set(batchCancelled::get);
                 Object result=name.equals("catalog")?catalog():action(m);
                 reply(id,preview&&(ticket!=revision||option&&stale.getAsBoolean())?null:result,null);
             }catch(CancellationException cancelled){reply(id,null,null);}
             catch(Exception|OutOfMemoryError e){reply(id,null,e);}
-            finally{FrameTools.superseded.remove();}
+            finally{FrameTools.superseded.remove();if(batchRequestId!=null)batchRequests.remove(batchRequestId,batchCancelled);}
         });
     }
     public static void main(String[] args)throws Exception{
