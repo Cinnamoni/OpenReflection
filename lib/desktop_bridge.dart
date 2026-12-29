@@ -330,6 +330,27 @@ class WindowsFileActions {
   }
 }
 
+/// A bounded, session-only event log. No method arguments, output values,
+/// raw stderr, paths or exception messages are retained or transmitted.
+class DesktopDiagnosticLog extends ValueNotifier<List<DesktopDiagnosticEvent>> {
+  static const capacity=128;
+  DesktopDiagnosticLog():super(const []);
+  void record(String method,Duration elapsed,bool succeeded){
+    final safe=RegExp(r'^[A-Za-z][A-Za-z0-9]{0,40}$').hasMatch(method)?method:'request';
+    value=List.unmodifiable([DesktopDiagnosticEvent(safe,elapsed,succeeded),
+      ...value.take(capacity-1)]);
+  }
+  void clear(){value=const [];}
+  String get report=>value.map((event)=>event.line).join('\n');
+}
+class DesktopDiagnosticEvent {
+  final String method;
+  final Duration elapsed;
+  final bool succeeded;
+  const DesktopDiagnosticEvent(this.method,this.elapsed,this.succeeded);
+  String get line=>'$method · ${elapsed.inMilliseconds} ms · ${succeeded?"OK":"Error"}';
+}
+
 class DesktopWorker {
   DesktopWorker._():_launch=_launchBundled;
   // The real bridge uses the bundled process; tests exercise the identical
@@ -337,6 +358,7 @@ class DesktopWorker {
   DesktopWorker.forTesting(this._launch);
   static final instance=DesktopWorker._();
   final Future<Process> Function() _launch;
+  final diagnostics=DesktopDiagnosticLog();
   Process? _process;
   Future<Process>? _starting;
   final _waiting=<int,Completer<Object?>>{};
@@ -416,7 +438,9 @@ class DesktopWorker {
   void _fail(Process process,Object error){
     if(!identical(_process,process))return;
     _process=null;_starting=null;_closed=true;
-    process.kill();
+    diagnostics.record("rendererStopped",Duration.zero,false);
+    // Settle requests even if the already-broken process cannot be killed.
+    try{process.kill();}catch(_){}
     for(final request in _waiting.values){request.completeError(error);}
     _waiting.clear();
     // A new renderer would have lost the current source and approved image.
@@ -424,6 +448,18 @@ class DesktopWorker {
   }
 
   Future<Object?> call(String method,Object? args,{List<String>? paths}) async{
+    final watch=Stopwatch()..start();
+    try{
+      final result=await _request(method,args,paths:paths);
+      diagnostics.record(method,watch.elapsed,true);
+      return result;
+    }catch(_){
+      diagnostics.record(method,watch.elapsed,false);
+      rethrow;
+    }
+  }
+
+  Future<Object?> _request(String method,Object? args,{List<String>? paths}) async{
     final process=await _ensureProcess();
     if(_closed||!identical(_process,process))
       throw StateError('Desktop renderer stopped. Restart OpenReflection.');

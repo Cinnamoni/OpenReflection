@@ -170,8 +170,8 @@ class _WorkspaceState extends State<Workspace>{
       builder:(ctx,update)=>AlertDialog(scrollable:true,title:Text(tr('Windows notifications')),
         content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
           SwitchListTile(key:const ValueKey('windows-notifications-toggle'),
-            value:enabled,title:Text(tr('Notify when a PNG export finishes')),
-            subtitle:Text(tr('Only when OpenReflection is inactive. Batch exports are excluded.')),
+            value:enabled,title:Text(tr('Notify when an export or batch finishes')),
+            subtitle:Text(tr('Only when OpenReflection is inactive. Paused or cancelled batches do not notify.')),
             onChanged:(value)=>update(()=>enabled=value)),
           const SizedBox(height:8),
           FutureBuilder<DesktopNotificationStatus>(future:capability,builder:(_,snapshot){

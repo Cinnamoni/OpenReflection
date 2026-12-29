@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +11,18 @@ class _Transport extends Fake implements Process {
   final output=StreamController<List<int>>();
   final diagnostic=StreamController<List<int>>();
   final exited=Completer<int>();
-  late final _requests=StreamIterator(input.stream.transform(utf8.decoder).transform(const LineSplitter()));
+  final _requests=Queue<Map>();
+  Completer<void>? _available;
+  _Transport(){
+    // Drain input even if the worker dies before writing its first request.
+    // An unlistened single-subscription controller never completes close().
+    input.stream.transform(utf8.decoder).transform(const LineSplitter()).listen((line){
+      _requests.add(jsonDecode(line) as Map);
+      final available=_available;
+      _available=null;
+      available?.complete();
+    });
+  }
   @override late final IOSink stdin=IOSink(input.sink);
   @override Stream<List<int>> get stdout=>output.stream;
   @override Stream<List<int>> get stderr=>diagnostic.stream;
@@ -22,14 +34,15 @@ class _Transport extends Fake implements Process {
     return true;
   }
   Future<Map> next()async{
-    if(!await _requests.moveNext())throw StateError('No request');
-    return jsonDecode(_requests.current) as Map;
+    while(_requests.isEmpty){
+      await (_available??=Completer<void>()).future.timeout(const Duration(seconds:2));
+    }
+    return _requests.removeFirst();
   }
   void reply(Map request,Object? result){
     output.add(utf8.encode('${jsonEncode({'id':request['id'],'result':result})}\n'));
   }
   Future<void> dispose()async{
-    await _requests.cancel();
     await stdin.close();
     if(!output.isClosed)await output.close();
     if(!diagnostic.isClosed)await diagnostic.close();
@@ -89,6 +102,19 @@ void main(){
     expect(launches,1,reason:'Never restart a worker that held the active edit');
   });
 
+  test('Windows renderer input closure settles pending work without silently restarting',()async{
+    final pipe=_Transport();
+    addTearDown(pipe.dispose);
+    final worker=DesktopWorker.forTesting(()async=>pipe);
+    final render=worker.call('render',{'Color':42});
+    final checked=expectLater(render.timeout(const Duration(seconds:2)),throwsStateError);
+    expect((await pipe.next())['method'],'render');
+    await pipe.stdin.close();
+    await checked;
+    expect(pipe.kills,1);
+    await expectLater(worker.call('catalog',null),throwsStateError);
+  });
+
   test('A renderer already exited at launch does not strand the first request',()async{
     final pipe=_Transport();
     addTearDown(pipe.dispose);
@@ -97,5 +123,6 @@ void main(){
     await expectLater(worker.call('catalog',null).timeout(const Duration(seconds:2)),throwsStateError);
     await expectLater(worker.call('settings',null),throwsStateError);
     expect(pipe.kills,1);
+    expect(pipe._requests,isEmpty,reason:'Never enqueue on an already dead process');
   });
 }
