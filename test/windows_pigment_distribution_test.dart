@@ -120,8 +120,8 @@ void main(){
           await tester.pump(const Duration(milliseconds:20));
         }
         expect(grid,findsOneWidget);
-        // The ExpansionTile clips newly-arrived content until its opening
-        // animation completes. Settle it before testing physical hit targets.
+        // Let the async analysis and the inspector layout settle before
+        // testing physical hit targets.
         await tester.pump(const Duration(milliseconds:400));
         await tester.pump();
         String value(int i)=>tester.widget<Text>(find.byKey(ValueKey('compare-distribution-count-$i'))).data!;

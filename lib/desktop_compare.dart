@@ -346,16 +346,16 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
 
   Widget distributionControls(){
     final result=distribution;
-    return ExpansionTile(
-      key:const ValueKey('compare-distribution-section'),
-      tilePadding:EdgeInsets.zero,childrenPadding:EdgeInsets.zero,
-      initiallyExpanded:distributionExpanded,
-      title:Text(tr('Pigment distribution')),
-      onExpansionChanged:(expanded){
-        setState(()=>distributionExpanded=expanded);
-        if(expanded)unawaited(loadDistribution());
-      },
-      children:[
+    return Column(key:const ValueKey('compare-distribution-section'),
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        ListTile(contentPadding:EdgeInsets.zero,
+          title:Text(tr('Pigment distribution')),
+          trailing:_StudioIcon(distributionExpanded?Icons.expand_less:Icons.expand_more),
+          onTap:(){
+            setState(()=>distributionExpanded=!distributionExpanded);
+            if(distributionExpanded)unawaited(loadDistribution());
+          }),
+        if(distributionExpanded)...[
         if(widget.indices==null)Text(tr('Pigment distribution unavailable'))
         else if(distributionLoading)const LinearProgressIndicator()
         else if(distributionFailed)TextButton(onPressed:loadDistribution,child:Text(tr('Retry')))
@@ -395,6 +395,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
           for(int ink=0;ink<6;ink++)
             distributionCount(result,ink),
           const SizedBox(height:8),
+        ],
         ],
       ]);
   }
@@ -447,9 +448,9 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
           const SizedBox(height:10),
           pigmentControls(),
           const Divider(height:24),
+          distributionControls(),
           if(widget.pigments!=null)_DesktopPigmentCoverage(widget.pigments!)
           else const Text('Pigment coverage unavailable'),
-          distributionControls(),
           const Divider(height:24),
           if(loadingAnalysis)const LinearProgressIndicator()
           else if(analysisFailed)TextButton.icon(onPressed:loadAnalysis,
