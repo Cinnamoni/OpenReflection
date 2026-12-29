@@ -5,11 +5,11 @@ extension _Gallery on _StudioState {
     final scheme=Theme.of(ctx).colorScheme;
     final theme=Theme.of(ctx).textTheme;
     Widget action({required String key,required String label,required String detail,
-      required IconData icon,required VoidCallback? onTap,bool primary=false}){
+      required IconData icon,required VoidCallback? onTap,bool primary=false,String? command}){
       final enabled=onTap!=null;
       final tinted=primary&&!highContrast&&!_oled;
       final foreground=enabled?_regularAccentInk:scheme.onSurfaceVariant;
-      return Material(
+      final tile=Material(
         key:ValueKey(key),
         color:tinted?_regularWash:surface,
         shape:RoundedRectangleBorder(borderRadius:_panelRadius,
@@ -34,12 +34,13 @@ extension _Gallery on _StudioState {
             ])))),
 
       );
+      return command==null?tile:desktopCommandHint(label,command,tile,enabled:enabled);
     }
     final photo=action(key:'home-choose-photo',label:'Choose photo',detail:'Single photo',
-      icon:Icons.add_photo_alternate_outlined,primary:true,
+      icon:Icons.add_photo_alternate_outlined,primary:true,command:'open',
       onTap:(!homeVisualReady&&(picking||busy))||(returningHome&&!homeReturnPrepared)?null:catalog.isEmpty?load:pick);
     final collage=action(key:'home-create-collage',label:'Create collage',detail:'2–12 photos',
-      icon:Icons.dashboard_outlined,onTap:(!homeVisualReady&&(picking||busy))||(returningHome&&!homeReturnPrepared)||catalog.isEmpty?null:createCollage);
+      icon:Icons.dashboard_outlined,command:'collage',onTap:(!homeVisualReady&&(picking||busy))||(returningHome&&!homeReturnPrepared)||catalog.isEmpty?null:createCollage);
     return LayoutBuilder(builder:(context,constraints){
       final scale=MediaQuery.textScalerOf(context).scale(17)/17;
       if(constraints.maxWidth<300||scale>1.3){

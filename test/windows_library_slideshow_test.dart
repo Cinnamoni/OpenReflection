@@ -33,7 +33,8 @@ void main(){
   }
   Future<void> openSent(WidgetTester tester,{required bool wideDesktop})async{
     app.main();await tester.pumpAndSettle();
-    await tester.tap(wideDesktop?find.byKey(const ValueKey('windows-home-library')):find.byTooltip('Manage library'));
+    await tester.tap(wideDesktop?find.byKey(const ValueKey('windows-home-library')):
+      find.byTooltip(defaultTargetPlatform==TargetPlatform.windows?'Manage library (Ctrl+L)':'Manage library'));
     await tester.pumpAndSettle();
     final sent=find.byKey(const ValueKey('home-sent'));
     await tester.ensureVisible(sent);await tester.pumpAndSettle();

@@ -476,17 +476,17 @@ extension _Workbench on _StudioState {
         homeActions(context),
         if(desktopWide)...[
           const SizedBox(height:12),
-          ListTile(key:const ValueKey('windows-home-library'),leading:const _StudioIcon(Icons.photo_library_outlined),
-            title:Text(tr('Library')),onTap:enabled?()=>libraryManager():null),
-          ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
-            onTap:enabled?()=>studio():null),
+          desktopCommandHint('Library','library',ListTile(key:const ValueKey('windows-home-library'),leading:const _StudioIcon(Icons.photo_library_outlined),
+            title:Text(tr('Library')),onTap:enabled?()=>libraryManager():null),enabled:enabled),
+          desktopCommandHint('Settings','settings',ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
+            onTap:enabled?()=>studio():null),enabled:enabled),
         ],
         if(splitLayout&&homeShelf==0&&projects.isNotEmpty)...[
           const SizedBox(height:8),resume,
         ],
     ];
     final heading=Wrap(spacing:8,runSpacing:2,crossAxisAlignment:WrapCrossAlignment.center,children:[
-      Tooltip(message:tr('Manage library'),child:InkWell(
+      Tooltip(message:desktopCommandTooltip('Manage library','library',enabled:enabled),child:InkWell(
         onTap:enabled?()=>libraryManager():null,
         child:Row(mainAxisSize:MainAxisSize.min,children:[
           Flexible(child:Text(tr('Library'),style:theme.textTheme.titleLarge)),

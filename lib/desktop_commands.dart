@@ -170,6 +170,32 @@ extension _DesktopCommands on _StudioState{
 
   List<DesktopCommand> desktopCommands()=>DesktopShortcutBindings.apply(desktopDefaultCommands(),desktopShortcutOverrides);
 
+  // Show only a shortcut that can actually invoke this command now. A
+  // late startup preference read must not flash stale default key captions.
+  String? desktopShortcutHint(String id,{bool enabled=true}){
+    if(!_desktop||!desktopShortcutsRestored||!enabled||!desktopCommandsAvailable)return null;
+    for(final command in desktopDefaultCommands()){
+      if(command.id!=id)continue;
+      final key=DesktopShortcutBindings.effective(command,desktopShortcutOverrides);
+      return command.enabled&&key!=DesktopShortcutBindings.off?key:null;
+    }
+    return null;
+  }
+
+  String desktopCommandTooltip(String label,String id,{bool enabled=true}){
+    final name=tr(label),key=desktopShortcutHint(id,enabled:enabled);
+    return key==null?name:'$name ($key)';
+  }
+
+  // Preserve the control's label and widget identity when a shortcut is
+  // loaded, reassigned, disabled or temporarily unavailable. The visible
+  // button already supplies its accessible name.
+  Widget desktopCommandHint(String label,String id,Widget child,{bool enabled=true}){
+    if(!_desktop)return child;
+    return Tooltip(message:desktopCommandTooltip(label,id,enabled:enabled),
+      excludeFromSemantics:true,child:child);
+  }
+
   List<DesktopCommand> desktopDefaultCommands(){
     final available=desktopCommandsAvailable,hasPhoto=values.isNotEmpty;
     final edit=available&&editing,settled=available&&ready,homeReady=available&&!hasPhoto&&!busy&&!catalog.isEmpty;

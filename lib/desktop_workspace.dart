@@ -204,9 +204,9 @@ extension _DesktopStudioWorkspace on _StudioState{
           icon:const _StudioIcon(Icons.close)),
       ]),
       Row(children:[
-        IconButton(tooltip:tr('Undo'),onPressed:usable&&current>0?()=>step(false):null,
+        IconButton(tooltip:desktopCommandTooltip('Undo','undo',enabled:usable&&current>0),onPressed:usable&&current>0?()=>step(false):null,
           icon:const _StudioIcon(Icons.undo)),
-        IconButton(tooltip:tr('Redo'),onPressed:usable&&current<all.length-1?()=>step(true):null,
+        IconButton(tooltip:desktopCommandTooltip('Redo','redo',enabled:usable&&current<all.length-1),onPressed:usable&&current<all.length-1?()=>step(true):null,
           icon:const _StudioIcon(Icons.redo)),
         const Spacer(),
         TextButton(onPressed:usable&&ready?timeline:null,child:Text(tr('History tools'))),
@@ -262,11 +262,11 @@ extension _DesktopStudioWorkspace on _StudioState{
               onPressed:usable&&id!=project?()=>desktopSwitchTab(id):null,
               child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:160),
                 child:Text(desktopTabTitle(id),maxLines:1,overflow:TextOverflow.ellipsis))),
-            IconButton(key:ValueKey('windows-close-tab-$id'),tooltip:tr('Close tab'),
+            IconButton(key:ValueKey('windows-close-tab-$id'),tooltip:desktopCommandTooltip('Close tab','closeTab',enabled:usable&&id==project),
               icon:const _StudioIcon(Icons.close,size:18),onPressed:usable?()=>desktopCloseTab(id):null),
           ]))),
       ])),
-      IconButton(key:const ValueKey('windows-new-tab'),tooltip:tr('Open photo in new tab'),
+      IconButton(key:const ValueKey('windows-new-tab'),tooltip:desktopCommandTooltip('Open photo in new tab','newTab',enabled:usable),
         icon:const _StudioIcon(Icons.add),onPressed:usable?()=>pick():null),
     ]));
   }
@@ -514,29 +514,30 @@ extension _DesktopStudioWorkspace on _StudioState{
             semanticsLabel:tr('Rendering preview')):null),
       ]);
       Widget navigation=ListView(primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
-        ListTile(leading:const _StudioIcon(Icons.home_outlined),title:Text(tr('Home')),
-          enabled:!locked,onTap:!locked?home:null),
+        desktopCommandHint('Home','home',ListTile(leading:const _StudioIcon(Icons.home_outlined),title:Text(tr('Home')),
+          enabled:!locked,onTap:!locked?home:null),enabled:!locked),
         const Divider(),
-        for(final key in _sections)ListTile(
+        for(final key in _sections)desktopCommandHint(railName(key),'section-$key',ListTile(
           key:ValueKey('windows-section-$key'),leading:_StudioIcon(categories[key]),
           title:Text(railName(key),maxLines:2,overflow:TextOverflow.ellipsis),
           selected:section==key,selectedTileColor:_lilacWash,
           trailing:modified(key)?_ChangeDot(active:false):null,
-          enabled:!locked,onTap:locked?null:()=>selectSection(key)),
+          enabled:!locked,onTap:locked?null:()=>selectSection(key)),enabled:!locked),
         const Divider(),
-        ListTile(leading:const _StudioIcon(Icons.tune_outlined),title:Text(tr('Tools')),
-          onTap:locked?null:()=>editorMenu('Tools')),
-        ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
-          onTap:locked?null:()=>studio()),
+        desktopCommandHint('Tools','tools',ListTile(leading:const _StudioIcon(Icons.tune_outlined),title:Text(tr('Tools')),
+          onTap:locked?null:()=>editorMenu('Tools')),enabled:!locked),
+        desktopCommandHint('Settings','settings',ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
+          onTap:locked?null:()=>studio()),enabled:!locked),
       ]);
       Widget inspector=ExcludeFocus(excluding:locked,child:AbsorbPointer(absorbing:locked,
         child:ListView(primary:false,padding:const EdgeInsets.fromLTRB(8,4,8,12),children:[
           summary(),
-          Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
+          Align(alignment:AlignmentDirectional.centerEnd,child:desktopCommandHint(
+            desktopHistoryVisible?'Show adjustments':'Adjustment history','historyPanel',TextButton.icon(
             key:const ValueKey('windows-history-toggle'),
             label:Text(tr(desktopHistoryVisible?'Show adjustments':'Adjustment history')),
             icon:_StudioIcon(desktopHistoryVisible?Icons.tune:Icons.history),
-            onPressed:locked?null:desktopToggleHistory)),
+            onPressed:locked?null:desktopToggleHistory),enabled:!locked)),
           if(desktopHistoryVisible)desktopHistoryPanel(locked)else...[
           const SizedBox(height:8),
           drawerHeader(allowFold:false),const Divider(),
@@ -576,13 +577,13 @@ extension _DesktopStudioWorkspace on _StudioState{
         Expanded(child:Text('1200 × 1600 · ${tr(ready?'Preview ready':failed?'Preview unavailable':'Rendering preview')}',
           maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(ctx).textTheme.bodySmall)),
         IconButton(key:const ValueKey('windows-focus-toggle'),
-          tooltip:tr(desktopFocusMode?'Exit focus view':'Focus view'),
+          tooltip:desktopCommandTooltip(desktopFocusMode?'Exit focus view':'Focus view','focus',enabled:!locked),
           icon:_StudioIcon(desktopFocusMode?Icons.close_fullscreen:Icons.center_focus_strong),
           onPressed:locked?null:()=>setState(()=>desktopFocusMode=!desktopFocusMode)),
         if(!desktopFullscreen)IconButton(key:const ValueKey('windows-native-fullscreen-toggle'),
-          tooltip:tr('Full-screen editing (F11)'),icon:const _StudioIcon(Icons.fullscreen),
+          tooltip:desktopCommandTooltip('Full-screen editing','fullscreen',enabled:!locked&&!desktopFullscreenChanging),icon:const _StudioIcon(Icons.fullscreen),
           onPressed:locked||desktopFullscreenChanging?null:desktopToggleFullscreen),
-        IconButton(key:const ValueKey('windows-full-preview'),tooltip:tr('Full screen preview'),
+        IconButton(key:const ValueKey('windows-full-preview'),tooltip:desktopCommandTooltip('Full screen preview','preview',enabled:canOpen),
           icon:const _StudioIcon(Icons.fullscreen),onPressed:canOpen?()=>fullPreview(immersive:true):null),
       ]));
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
