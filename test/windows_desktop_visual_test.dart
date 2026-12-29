@@ -36,6 +36,9 @@ void main(){
   });
   test('desktop presentation preferences are bounded and resolve system brightness',(){
     final prefs=app.DesktopVisualSettings.fromJson({'style':'Fluent System','density':'Compact','systemAccent':true});
+    expect(prefs.mica,isFalse);
+    expect(app.DesktopVisualSettings.fromJson({'mica':'true'}).mica,isFalse);
+    expect(app.DesktopVisualSettings.fromJson(prefs.copyWith(mica:true).toJson()).mica,isTrue);
     expect(prefs.brightness(Brightness.dark,Brightness.light),Brightness.light);
     expect(prefs.brightness(Brightness.light,Brightness.dark),Brightness.dark);
     expect(app.DesktopVisualSettings.fromJson(prefs.toJson()).toJson(),prefs.toJson());
@@ -61,6 +64,7 @@ void main(){
     tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
     var reads=0,accentReads=0;
+    final frames=<Object?>[];
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
@@ -69,12 +73,16 @@ void main(){
           'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],'languageCode':'en'};
         case 'settings':return {'presets':'{}','hardware':'skipper','appearance':'Dark','animationMode':'Off'};
         case 'projects':case 'list':return [];
-        case 'desktopVisual':reads++;return jsonEncode({'style':'Fluent Light','density':'Compact','systemAccent':false});
+        case 'desktopVisual':reads++;return jsonEncode({'style':'Fluent Light','density':'Compact','systemAccent':false,'mica':true});
       }
       return null;
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      if(call.method=='windowAppearance'){
+        frames.add(call.arguments);
+        return {'variable':true,'mica':true};
+      }
       if(call.method=='systemAccent')accentReads++;
       return 0xff00ff00;
     });
@@ -82,6 +90,15 @@ void main(){
     app.main();await tester.pumpAndSettle();
     final theme=Theme.of(tester.element(find.byKey(const ValueKey('home-choose-photo'))));
     expect(reads,desktop?1:0);
+    if(desktop){
+      expect(frames.last,{'mica':true,'dark':false});
+      expect(theme.textTheme.bodyMedium?.fontFamily,'Segoe UI Variable');
+      expect(theme.primaryTextTheme.titleLarge?.fontFamily,'Segoe UI Variable');
+      expect(theme.listTileTheme.titleTextStyle?.fontFamily,'Segoe UI Variable');
+    }else{
+      expect(frames,isEmpty);
+      expect(theme.textTheme.bodyMedium?.fontFamily,isNot('Segoe UI Variable'));
+    }
     expect(theme.brightness,desktop?Brightness.light:Brightness.dark);
     expect(theme.colorScheme.primary,desktop?const Color(0xff005fb8):app.accent);
     expect(theme.visualDensity.vertical,desktop?-1:0);
@@ -133,6 +150,7 @@ void main(){
     const first=0xff006600,second=0xffa00027,third=0xff4433bb;
     Future<int?> Function() answer=()async=>first;
     messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      if(call.method=='windowAppearance')return {'variable':false,'mica':false};
       expect(call.method,'systemAccent');reads++;return answer();
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
@@ -145,6 +163,7 @@ void main(){
     Color expected(int value)=>app.desktopAccessibleAccent(Color(value),Brightness.light);
     app.main();await tester.pumpAndSettle();
     expect(reads,greaterThan(0));expect(current(),expected(first));
+    expect(Theme.of(tester.element(find.byKey(const ValueKey('home-choose-photo')))).textTheme.bodyMedium?.fontFamily,'Segoe UI');
     final baselineReads=reads;
     workerCalls.clear();
     answer=()async=>second;

@@ -60,7 +60,9 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
     surfaceContainerHigh: _oled?_interactive:null,
     onSurface:dark?_primaryText:const Color(0xff18171c),
     onSurfaceVariant:highContrast?(dark?Colors.white:Colors.black):dark?_secondaryText:const Color(0xff45414e));
-  final shared=ThemeData(useMaterial3:true,colorScheme:colors,
+  final family=_fluentDesktop?_windowsFont:null;
+  final fallback=_fluentDesktop?_fontFallback:null;
+  final shared=ThemeData(useMaterial3:true,colorScheme:colors,fontFamily:family,fontFamilyFallback:fallback,
     iconTheme:IconThemeData(size:23,color:colors.onSurface),
     primaryIconTheme:IconThemeData(size:23,color:colors.primary),
     materialTapTargetSize:MaterialTapTargetSize.padded,
@@ -87,19 +89,19 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
       bodyMedium:TextStyle(fontSize:15,height:1.3,color:colors.onSurfaceVariant),
       labelLarge:const TextStyle(fontSize:16,fontWeight:FontWeight.w600)),
     textButtonTheme:TextButtonThemeData(style:TextButton.styleFrom(animationDuration:const Duration(milliseconds:_Motion.instant),
-      minimumSize:const Size.square(_target),textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))),
+      minimumSize:const Size.square(_target),textStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:16,fontWeight:FontWeight.w600))),
     scaffoldBackgroundColor:_fluentDesktop?_canvas:dark?_canvas:highContrast?Colors.white:const Color(0xfff5f5f7),
     appBarTheme:AppBarTheme(systemOverlayStyle:(dark?SystemUiOverlayStyle.light:SystemUiOverlayStyle.dark).copyWith(
       statusBarColor:Colors.transparent,systemNavigationBarColor:colors.surface),
-      titleTextStyle:TextStyle(fontSize:20,letterSpacing:-.45,
+      titleTextStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:20,letterSpacing:-.45,
         fontWeight:FontWeight.w600,color:colors.onSurface),
       iconTheme:IconThemeData(color:colors.onSurface,size:23),
       backgroundColor:Colors.transparent,surfaceTintColor:Colors.transparent,
       centerTitle:true,elevation:0,scrolledUnderElevation:0),
     listTileTheme:ListTileThemeData(contentPadding:const EdgeInsets.symmetric(horizontal:_inset),
       horizontalTitleGap:12,minLeadingWidth:24,minVerticalPadding:highContrast?16:8,iconColor:colors.primary,
-      titleTextStyle:TextStyle(fontSize:16,fontWeight:FontWeight.w500,color:colors.onSurface),
-      subtitleTextStyle:TextStyle(fontSize:14,height:1.3,color:colors.onSurfaceVariant),shape:const RoundedRectangleBorder(borderRadius:_panelRadius)),
+      titleTextStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:16,fontWeight:FontWeight.w500,color:colors.onSurface),
+      subtitleTextStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:14,height:1.3,color:colors.onSurfaceVariant),shape:const RoundedRectangleBorder(borderRadius:_panelRadius)),
     bottomSheetTheme:BottomSheetThemeData(shape:_sheetShape,clipBehavior:Clip.antiAlias,
       showDragHandle:true,dragHandleSize:const Size(42,5),dragHandleColor:colors.onSurfaceVariant,
       backgroundColor:colors.surface,modalBackgroundColor:colors.surface,
@@ -108,14 +110,13 @@ ThemeData studioTheme(Brightness brightness,{bool proEditor=false}){
       shape:RoundedRectangleBorder(borderRadius:_panelRadius)),
     filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(animationDuration:const Duration(milliseconds:_Motion.instant),
       minimumSize:const Size(0,52),shape:const StadiumBorder(),
-      textStyle:const TextStyle(fontSize:16,fontWeight:FontWeight.w600))));
+      textStyle:TextStyle(fontFamily:family,fontFamilyFallback:fallback,fontSize:16,fontWeight:FontWeight.w600))));
   if(!_desktop)return shared;
   final compact=_desktopVisual.density=='Compact';
   if(!_fluentDesktop&&!compact)return shared;
   final shape=RoundedRectangleBorder(borderRadius:BorderRadius.circular(8));
   return shared.copyWith(
     visualDensity:compact?const VisualDensity(horizontal:-1,vertical:-1):VisualDensity.standard,
-    textTheme:_fluentDesktop?shared.textTheme.apply(fontFamily:'Segoe UI Variable'):shared.textTheme,
     iconTheme:_fluentDesktop?shared.iconTheme.copyWith(size:20):shared.iconTheme,
     listTileTheme:shared.listTileTheme.copyWith(dense:compact,shape:_fluentDesktop?shape:null),
     filledButtonTheme:_fluentDesktop?FilledButtonThemeData(style:shared.filledButtonTheme.style?.copyWith(
