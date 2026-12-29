@@ -157,7 +157,7 @@ void main(){
         expect(metadata['project/$a'],isNull);
         expect(metadata['project/$b'],{'rating':2,'label':'green'});
         expect(writes.length,7);
-        expect(tags[a]['album'],'Field studies');
+        expect(tags[a]!['album'],'Field studies');
         expect(calls.where((name)=>['render','draft','libraryPin','libraryAlbum','libraryTrash','saveProject','libraryRemoval'].contains(name)),isEmpty);
       }
       expect(tester.takeException(),isNull);
