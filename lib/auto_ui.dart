@@ -301,17 +301,17 @@ extension _AutoUI on _StudioState {
   Widget autoButton()=>LayoutBuilder(builder:(ctx,box){
     final labelWidth=MediaQuery.textScalerOf(ctx).scale(42)+8;
     final wide=box.maxWidth>=labelWidth+20;
-    if(box.maxWidth<labelWidth)return Tooltip(message:'Auto',child:TextButton(
+    if(box.maxWidth<labelWidth)return Tooltip(message:_desktop?desktopCommandTooltip('Auto','auto'):'Auto',child:TextButton(
       onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,onLongPress:autoLocked?null:timing,
       style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
       child:const _StudioIcon(Icons.auto_awesome_outlined,size:20)));
-    return TextButton(
+    return desktopCommandHint('Auto','auto',TextButton(
       onLongPress:autoLocked?null:timing,onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,
       style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
       child:Row(mainAxisSize:MainAxisSize.min,children:[
         if(wide)...[const _StudioIcon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
         Flexible(child:Text(tr('Auto'),maxLines:1)),
-      ]));
+      ])),enabled:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences);
   });
 
   double autoPanelHeight(BuildContext ctx) =>

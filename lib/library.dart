@@ -218,7 +218,7 @@ class _DesktopLibraryMarquee extends StatefulWidget {
   final int columns;
   final bool rtl,enabled;
   final void Function(List<String>,bool) onSelection;
-  const _DesktopLibraryMarquee({required this.child,required this.ids,required this.scroll,
+  const _DesktopLibraryMarquee({super.key,required this.child,required this.ids,required this.scroll,
     required this.viewport,required this.padding,required this.gap,required this.tileWidth,
     required this.tileHeight,required this.columns,required this.rtl,required this.enabled,
     required this.onSelection});

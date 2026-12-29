@@ -56,7 +56,7 @@ void main(){
     Future<void> tap(Finder f)async{
       await tester.ensureVisible(f.first);await tester.pumpAndSettle();await tester.tap(f.first);await tester.pumpAndSettle();
     }
-    await tap(find.byTooltip('Settings'));
+    await tap(find.byTooltip(desktop?'Settings (Ctrl+Comma)':'Settings').first);
     final category=find.byKey(const ValueKey('settings-category-looks'));
     if(category.evaluate().isEmpty)await tester.scrollUntilVisible(category,180,scrollable:find.byType(Scrollable).first);
     await tap(category);

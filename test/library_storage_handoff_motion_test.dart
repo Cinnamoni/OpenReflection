@@ -49,7 +49,7 @@ void main(){
       await tester.ensureVisible(f.last);await tester.pumpAndSettle();
       expect(f.last.hitTestable(),findsOneWidget);await tester.tap(f.last);await tester.pumpAndSettle();
     }
-    await tap(find.byTooltip('Manage library'));
+    await tap(find.byTooltip(desktop?'Manage library (Ctrl+L)':'Manage library'));
     final photo=find.byKey(const ValueKey('record-project/a'));
     expect(photo,findsOneWidget);final rect=tester.getRect(photo);
     final menu=find.byTooltip('Project options');

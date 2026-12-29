@@ -182,12 +182,15 @@ void main(){
     }
     final save=find.byKey(const ValueKey('windows-shortcut-save'));
     app.main();await tester.pumpAndSettle();expect(reads,1);
+    expect(find.byTooltip('Choose photo (Ctrl+O)'),findsOneWidget);
     await ctrl(LogicalKeyboardKey.keyO);expect(picks,1);
     await settings();
     await tester.tap(find.byKey(const ValueKey('windows-shortcut-modifier-open-Ctrl')));await tester.pumpAndSettle();
     await tester.tap(find.text('Ctrl+Shift').last);await tester.pumpAndSettle();
     await tester.tap(save);await tester.pumpAndSettle();
     expect(jsonDecode(bindings!),{'open':'Ctrl+Shift+O'});
+    expect(find.byTooltip('Choose photo (Ctrl+Shift+O)'),findsOneWidget);
+    expect(find.byTooltip('Choose photo (Ctrl+O)'),findsNothing);
     await tester.tap(find.widgetWithText(SubmenuButton,'File'));await tester.pumpAndSettle();
     final menuOpen=tester.widget<MenuItemButton>(find.widgetWithText(MenuItemButton,'Choose photo'));
     expect(app.DesktopShortcutBindings.token(menuOpen.shortcut as SingleActivator?),'Ctrl+Shift+O');
@@ -196,10 +199,13 @@ void main(){
     await ctrl(LogicalKeyboardKey.keyO,shift:true);expect(picks,2);
     await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
     app.main();await tester.pumpAndSettle();expect(reads,2);
+    expect(find.byTooltip('Choose photo (Ctrl+Shift+O)'),findsOneWidget);
     await ctrl(LogicalKeyboardKey.keyO);expect(picks,2);
     await ctrl(LogicalKeyboardKey.keyO,shift:true);expect(picks,3);
     await settings();await tester.tap(find.widgetWithText(TextButton,'Reset'));await tester.pumpAndSettle();
     await tester.tap(save);await tester.pumpAndSettle();expect(jsonDecode(bindings!),isEmpty);
+    expect(find.byTooltip('Choose photo (Ctrl+O)'),findsOneWidget);
+    expect(find.byTooltip('Choose photo (Ctrl+Shift+O)'),findsNothing);
     await ctrl(LogicalKeyboardKey.keyO);expect(picks,4);
     await ctrl(LogicalKeyboardKey.keyO,shift:true);expect(picks,4);
     await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
@@ -459,7 +465,7 @@ void main(){
     await tester.sendEventToBinding(PointerScrollEvent(position:center,scrollDelta:const Offset(0,-500),
       kind:PointerDeviceKind.mouse));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Reset inspection zoom'),findsOneWidget);
+    expect(find.byTooltip('Reset inspection zoom (Ctrl+0)'),findsOneWidget);
     final middle=await tester.startGesture(center,kind:PointerDeviceKind.mouse,buttons:kMiddleMouseButton);
     await middle.moveBy(const Offset(24,15));await middle.up();await tester.pumpAndSettle();
     await ctrl(LogicalKeyboardKey.keyK);
@@ -469,11 +475,92 @@ void main(){
     // Text entry owns its keys; Ctrl+O must not open a second picker.
     await ctrl(LogicalKeyboardKey.keyO);expect(picks,1);
     await tester.tap(find.widgetWithText(ListTile,'Reset inspection zoom'));await tester.pumpAndSettle();
-    expect(find.byTooltip('Reset inspection zoom'),findsNothing);
+    expect(find.byTooltip('Reset inspection zoom (Ctrl+0)'),findsNothing);
     expect(last,before);expect(renders,count);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
   });
+  for(final desktop in [true,false]){
+    testWidgets('matching tooltips follow restored bindings and actual action availability (desktop=$desktop)',(tester)async{
+      debugDefaultTargetPlatformOverride=desktop?TargetPlatform.windows:TargetPlatform.android;
+      addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+      tester.view.physicalSize=desktop?const Size(1280,800):const Size(390,844);
+      tester.view.devicePixelRatio=1;
+      addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+      final png=onePixelPng();
+      int renders=0,reads=0;
+      Map? lastRecipe;
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        switch(call.method){
+          case 'claimLaunchAnimation':return false;
+          case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+            'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+            'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+          case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+          case 'projects':case 'list':return [];
+          case 'desktopShortcuts':reads++;return jsonEncode({'open':'Off','settings':'Alt+S',
+            'undo':'Ctrl+Shift+Z','fullscreen':'Alt+F11','newTab':'Off','finish':'Ctrl+Shift+Enter',
+            'auto':'Ctrl+Shift+U','closeTab':'Ctrl+Shift+W','historyPanel':'Alt+H'});
+          case 'pick':case 'saveProject':return true;
+          case 'source':return [77,800,1000,1];
+          case 'snapshot':return png;
+          case 'draft':return {'texture':300};
+          case 'render':renders++;lastRecipe=Map.of(call.arguments as Map);
+            return {'texture':1200,'thumb':png};
+        }
+        return null;
+      });
+      addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+      app.main();await tester.pumpAndSettle();
+      expect(reads,desktop?1:0);
+      expect(find.byTooltip('Choose photo (Ctrl+O)'),findsNothing);
+      expect(find.byTooltip('Choose photo'),desktop?findsOneWidget:findsNothing);
+      expect(find.byTooltip(desktop?'Settings (Alt+S)':'Settings'),desktop?findsWidgets:findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('home-choose-photo')));await tester.pumpAndSettle();
+      expect(renders,greaterThan(0));
+      // Undo cannot run without an edit and must not display an active chord.
+      expect(find.byTooltip('Undo').hitTestable(),findsOneWidget);
+      expect(find.byTooltip('Undo (Ctrl+Shift+Z)'),findsNothing);
+      if(desktop){
+        expect(find.byTooltip('Full-screen editing (Alt+F11)'),findsOneWidget);
+        expect(find.byTooltip('Full-screen editing (F11)'),findsNothing);
+        expect(find.byTooltip('Open photo in new tab'),findsOneWidget);
+        expect(find.byTooltip('Open photo in new tab (Ctrl+T)'),findsNothing);
+        expect(find.byTooltip('Auto (Ctrl+Shift+U)'),findsOneWidget);
+        expect(find.byTooltip('Done (Ctrl+Shift+Enter)'),findsOneWidget);
+        expect(find.byTooltip('Close tab (Ctrl+Shift+W)'),findsOneWidget);
+        expect(find.byTooltip('Adjustment history (Alt+H)'),findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('windows-history-toggle')));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Show adjustments (Alt+H)'),findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('windows-history-toggle')));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Adjustment history (Alt+H)'),findsOneWidget);
+      }else{
+        expect(find.byTooltip('Auto (Ctrl+Shift+U)'),findsNothing);
+        expect(find.byTooltip('Done (Ctrl+Shift+Enter)'),findsNothing);
+      }
+      final recipe=Map.of(lastRecipe!),count=renders;
+      // Pointer hover merely reveals the tooltip, never invokes a command.
+      if(desktop){
+        final gesture=await tester.createGesture(kind:PointerDeviceKind.mouse);
+        await gesture.addPointer(location:Offset.zero);
+        await gesture.moveTo(tester.getCenter(find.byTooltip('Full-screen editing (Alt+F11)')));
+        await tester.pump(const Duration(milliseconds:900));await tester.pumpAndSettle();
+        expect(find.text('Full-screen editing (Alt+F11)'),findsOneWidget);
+        await gesture.removePointer();await tester.pumpAndSettle();
+      }
+      expect(lastRecipe,recipe);expect(renders,count);
+      await tester.tap(find.text('Fill'));await tester.pumpAndSettle();
+      expect(find.byTooltip(desktop?'Undo (Ctrl+Shift+Z)':'Undo').hitTestable(),findsOneWidget);
+      if(desktop)expect(find.byTooltip('Undo'),findsNothing);
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride=null;
+    });
+  }
+
 }
 

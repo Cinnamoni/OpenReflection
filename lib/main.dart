@@ -1355,8 +1355,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     finally{if(mounted)setState(()=>openingTransfer=false);}
   }
 
-  Widget sendShortcut(String label,IconData icon,VoidCallback? action)=>Expanded(
-    child:TextButton(
+  Widget sendShortcut(String label,IconData icon,VoidCallback? action,{String? command}){
+    final button=TextButton(
       onPressed:action,style:TextButton.styleFrom(
         backgroundColor:_interactive,shape:const RoundedRectangleBorder(borderRadius:_cardRadius),
         padding:const EdgeInsets.symmetric(horizontal:2,vertical:5)),
@@ -1365,7 +1365,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         const SizedBox(height:3),
         Text(tr(label),textAlign:TextAlign.center,
           style:Theme.of(context).textTheme.labelMedium?.copyWith(fontSize:12)),
-      ])));
+      ]));
+    return Expanded(child:command==null?button:desktopCommandHint(label,command,button,enabled:action!=null));
+  }
 
   Widget readyToSend(BuildContext context,{required Animation<double> reveal})=>_GalleryTransferStage(
     hardware:hardware,
@@ -1381,11 +1383,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if((busy||picking)&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:3),
       const SizedBox(height:8),
       Row(children:[
-        sendShortcut('Replace',Icons.image_outlined,ready&&!openingTransfer?pick:null),
+        sendShortcut('Replace',Icons.image_outlined,ready&&!openingTransfer?pick:null,command:'open'),
         const SizedBox(width:6),
         sendShortcut('Edit',Icons.tune_outlined,openingTransfer||picking?null:()=>setState(()=>editing=true)),
         const SizedBox(width:6),
-        sendShortcut('Settings',Icons.settings_outlined,busy||picking||catalog.isEmpty||openingTransfer||openingSettings?null:studio),
+        sendShortcut('Settings',Icons.settings_outlined,busy||picking||catalog.isEmpty||openingTransfer||openingSettings?null:studio,command:'settings'),
       ]),
     ])),
     action:FilledButton.icon(
@@ -2066,7 +2068,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           ],
           if(framing&&!autoLocked&&showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:const _CompositionGrid()))),
         ])))),
-          if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:tr('Reset inspection zoom'),
+          if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:desktopCommandTooltip('Reset inspection zoom','resetZoom'),
             onPressed:()=>updatePreview(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const _StudioIcon(Icons.fit_screen_outlined))),
           if(_desktop&&framing&&!autoLocked&&hasTexture)
@@ -2134,7 +2136,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         onPressed:ready&&!cropPending?suggestCrop:null),
       IconButton(tooltip:tr('Rotate'),icon:const _StudioIcon(Icons.rotate_right_outlined),
         onPressed:()=>change({...reset,'rotation':(values['rotation']!+90)%360})),
-      IconButton(tooltip:tr('Composition grid'),isSelected:showGrid,icon:const _StudioIcon(Icons.grid_3x3),
+      IconButton(tooltip:desktopCommandTooltip('Composition grid','grid'),isSelected:showGrid,icon:const _StudioIcon(Icons.grid_3x3),
         onPressed:()=>setState(()=>showGrid=!showGrid)),
       IconButton(tooltip:tr('Mirror'),isSelected:values['flip']==1,icon:const _StudioIcon(Icons.flip_outlined),
         onPressed:()=>change({'flip':1-values['flip']!})),
@@ -2308,7 +2310,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           ?const Color(0xff050609):null,
       appBar:immersive?AppBar(toolbarHeight:44,
         leading:IconButton(key:const ValueKey('windows-exit-fullscreen'),
-          tooltip:tr('Exit full-screen editing (F11)'),icon:const _StudioIcon(Icons.fullscreen_exit),
+          tooltip:desktopCommandTooltip('Exit full-screen editing','fullscreen'),icon:const _StudioIcon(Icons.fullscreen_exit),
           onPressed:desktopFullscreenChanging?null:desktopToggleFullscreen),
         actions:[IconButton(key:const ValueKey('windows-fullscreen-controls'),
           tooltip:tr('Show editor controls'),icon:const _StudioIcon(Icons.tune),
@@ -2316,14 +2318,15 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       ):AppBar(
         leadingWidth:editVisible?96:null,
         leading:editVisible?Row(children:[
-          IconButton(tooltip:tr('Home'),icon:const _StudioIcon(Icons.home_outlined),
+          IconButton(tooltip:desktopCommandTooltip('Home','home'),icon:const _StudioIcon(Icons.home_outlined),
             onPressed:autoLocked||returningHome||openingTransfer||picking||finishingEditor?null:home),
-          IconButton(tooltip:tr('Undo'),icon:const _StudioIcon(Icons.undo_outlined),
+          IconButton(tooltip:desktopCommandTooltip('Undo','undo'),icon:const _StudioIcon(Icons.undo_outlined),
             onPressed:autoLocked||history.isEmpty||returningHome||openingTransfer||finishingEditor?null:()=>step(false)),
         ]):
-          hasProject?IconButton(tooltip:tr('Home'),icon:const _StudioIcon(Icons.home_outlined),
+          hasProject?IconButton(tooltip:desktopCommandTooltip('Home','home'),icon:const _StudioIcon(Icons.home_outlined),
             onPressed:returningHome||openingTransfer||picking?null:home):
-          IconButton(tooltip:tr('Settings'),
+          IconButton(tooltip:desktopCommandTooltip('Settings','settings',
+              enabled:!((!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings)),
             icon:const _StudioIcon(Icons.settings_outlined),onPressed:(!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings?null:studio),
         titleSpacing:0,
         title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):autoButton()):hasProject?Text(tr(_desktop?'Save photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
@@ -2334,18 +2337,19 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                   style:TextStyle(fontWeight:FontWeight.w600)))))),
         actions:editVisible?[
           if(_desktop&&desktopFullscreen)IconButton(key:const ValueKey('windows-exit-fullscreen'),
-            tooltip:tr('Exit full-screen editing (F11)'),icon:const _StudioIcon(Icons.fullscreen_exit),
+            tooltip:desktopCommandTooltip('Exit full-screen editing','fullscreen'),icon:const _StudioIcon(Icons.fullscreen_exit),
             onPressed:desktopFullscreenChanging?null:desktopToggleFullscreen),
-          if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),
+          if(future.isNotEmpty)IconButton(tooltip:desktopCommandTooltip('Redo','redo'),
             onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const _StudioIcon(Icons.redo_outlined)),
-          IconButton(tooltip:tr('Tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:_StudioIcon(Icons.tune_rounded,color:proEdit?_accentInk:null)),
+          IconButton(tooltip:desktopCommandTooltip('Tools','tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:_StudioIcon(Icons.tune_rounded,color:proEdit?_accentInk:null)),
           if(MediaQuery.sizeOf(context).width<370&&MediaQuery.textScalerOf(context).scale(16)>22)
-            IconButton(tooltip:tr('Done'),icon:const _StudioIcon(Icons.check_rounded),
+            IconButton(tooltip:desktopCommandTooltip('Done','finish'),icon:const _StudioIcon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null)
-          else TextButton(style:TextButton.styleFrom(
+          else desktopCommandHint('Done','finish',TextButton(style:TextButton.styleFrom(
             backgroundColor:ready&&!analysing&&!openingTransfer?_lilacWash:null,
             foregroundColor:_accentInk,shape:const StadiumBorder()),
             onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:Text(tr('Done'))),
+            enabled:ready&&!analysing&&!openingTransfer),
         ]:!hasProject?[IconButton(key:const ValueKey('home-language'),
           tooltip:'${tr("Language")}: ${currentLanguage.name}',
           icon:const _StudioIcon(Icons.language_rounded),
