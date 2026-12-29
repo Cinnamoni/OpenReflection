@@ -292,15 +292,16 @@ class _ReadyControlsArrivalState extends State<_ReadyControlsArrival> with Singl
   @override Widget build(BuildContext context)=>widget.builder(controller);
 }
 
-// Keep the actual popup route across Ready rebuilds, so export starts
-// only when its departing surface has left the overlay.
-class _ReadyPhotoMenu extends StatefulWidget{
+// Keep each photo menu route across Ready/Review rebuilds so a successor
+// sheet or native picker starts only after its departure from the overlay.
+class _PhotoActionMenu extends StatefulWidget{
   final bool enabled,conserveMotion;
+  final List<(String,String)> items;
   final void Function(String,Future<dynamic>?) onSelected;
-  const _ReadyPhotoMenu({required this.enabled,required this.conserveMotion,required this.onSelected});
-  @override State<_ReadyPhotoMenu> createState()=>_ReadyPhotoMenuState();
+  const _PhotoActionMenu({required this.enabled,required this.conserveMotion,required this.items,required this.onSelected});
+  @override State<_PhotoActionMenu> createState()=>_PhotoActionMenuState();
 }
-class _ReadyPhotoMenuState extends State<_ReadyPhotoMenu>{
+class _PhotoActionMenuState extends State<_PhotoActionMenu>{
   ModalRoute<dynamic>? popupRoute;
   PopupMenuItem<String> item(String value,String label)=>PopupMenuItem(value:value,
     child:Builder(builder:(ctx){popupRoute=ModalRoute.of(ctx);return Text(tr(label));}));
@@ -314,7 +315,7 @@ class _ReadyPhotoMenuState extends State<_ReadyPhotoMenu>{
     },
     onCanceled:()=>popupRoute=null,
     itemBuilder:(_){popupRoute=null;return [
-      item('star','Save to Favourites'),item('export','Export PNG'),item('batchZip','Batch export'),
+      for(final (value,label) in widget.items)item(value,label),
     ];});
 }
 
