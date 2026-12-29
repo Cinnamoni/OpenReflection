@@ -111,3 +111,19 @@ Future<void> _restoreDesktopVisual()async{
   await _refreshWindowsSystemAppearance();
 }
 
+
+/// Bound only Flutter's evictable decoded-image cache. Live images, Java
+/// rendering, exact proofs, workspace data and Android behaviour stay intact.
+const desktopCacheBudgets=[16,32,64,128];
+int desktopCacheBudget(Object? value)=>value is int&&desktopCacheBudgets.contains(value)?value:32;
+int get _desktopCacheMiB=>desktopCacheBudget(PaintingBinding.instance.imageCache.maximumSizeBytes~/1048576);
+void _applyDesktopCacheBudget(Object? value){
+  if(!_desktop)return;
+  PaintingBinding.instance.imageCache.maximumSizeBytes=desktopCacheBudget(value)*1048576;
+}
+Future<void> _restoreDesktopCacheBudget()async{
+  final owner=_accentOwner;
+  Object? value;
+  try{value=await bridge.invokeMethod<int>('desktopCacheMiB');}catch(_){/* Legacy host: default. */}
+  if(identical(owner,_accentOwner))_applyDesktopCacheBudget(value);
+}
