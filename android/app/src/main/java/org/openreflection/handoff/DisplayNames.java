@@ -53,7 +53,7 @@ final class DisplayNames {
             case "OFF":return "Uncalibrated";
         }
         if(tab==4)switch(name){
-            case "Profile default":return "Automatic";
+            case "Profile default":return "Official-like";
             case "Adaptive":return "Regional Diffusion";
             case "Adaptive ordered":return "Adaptive Screen";
             case "Adaptive Gradients":return "Gradient Diffusion";
