@@ -20,3 +20,4 @@ key.properties
 # Flutter Windows runner and release generated from the pinned SDK
 /windows/
 /OpenReflection-Windows-x64.zip
+/OpenReflection-Windows-x64-Setup.exe

@@ -174,8 +174,8 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 157 | 8 | Portable application mode | Partial baseline | docs/windows.md: portable ZIP; app data outside application folder. |
 | 158 | 8 | Automatic workspace recovery after crashes | Partial baseline | lib/workbench.dart / project_state.dart: shared automatic project saving. |
 | 159 | 8 | Windows-specific update interface | Planned | No complete implementation identified in the baseline. |
-| 160 | 8 | Optional Windows installer | Planned | No complete implementation identified in the baseline. |
-| 161 | 8 | Start menu integration | Planned | No complete implementation identified in the baseline. |
+| 160 | 8 | Optional Windows installer | Phase 8 — implemented, CI verification pending | Optional per-user x64 Setup EXE from the exact portable payload; in-place reinstall and uninstall without workspace removal. Stable releases only; interactive Windows verification pending. |
+| 161 | 8 | Start menu integration | Phase 8 — implemented, CI verification pending | Installer creates the current user Start menu shortcut and uninstall registration; verifies target, working directory and removal. Physical Windows verification pending. |
 | 162 | 8 | Native Windows notifications | Planned | No complete implementation identified in the baseline. |
 | 163 | 8 | Windows Snap Layout compatibility | Partial baseline | Native Win32 standard titlebar; Snap Layout compatibility needs physical verification. |
 | 164 | 8 | Accessible high-contrast mode | Existing source | lib/design.dart: shared high contrast mode. |
