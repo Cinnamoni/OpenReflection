@@ -101,6 +101,26 @@ void main(){
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
     app.main();await tester.pumpAndSettle();
+    const screens=[
+      (size:Size(1920,1080),ratio:1.0),
+      (size:Size(2560,1440),ratio:1.25),
+      (size:Size(3840,2160),ratio:1.5),
+      (size:Size(3840,2160),ratio:2.0),
+      (size:Size(3440,1440),ratio:1.25),
+      (size:Size(5120,1440),ratio:1.0),
+    ];
+    for(final screen in screens){
+      tester.view.devicePixelRatio=screen.ratio;
+      tester.view.physicalSize=screen.size;
+      await tester.pumpAndSettle();
+      final width=tester.getSize(find.byKey(const ValueKey('home-landscape-layout'))).width;
+      expect(width,lessThanOrEqualTo(2400));
+      if(screen.size.width==5120)expect(width,greaterThan(1600));
+      expect(find.byKey(const ValueKey('home-choose-photo')).hitTestable(),findsOneWidget);
+      expect(tester.takeException(),isNull);
+    }
+    tester.view.physicalSize=const Size(1280,800);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-choose-photo')));
     await tester.pumpAndSettle();
     final workspace=find.byKey(const ValueKey('windows-editor-workspace'));
@@ -108,6 +128,21 @@ void main(){
     expect(workspace,findsOneWidget);
     expect(renders,greaterThan(0));
     final before=Map.of(lastRecipe!),count=renders;
+    for(final screen in screens){
+      tester.view.devicePixelRatio=screen.ratio;
+      tester.view.physicalSize=screen.size;
+      await tester.pumpAndSettle();
+      expect(workspace,findsOneWidget);
+      final pane=tester.getRect(find.byKey(const ValueKey('auto-preview-pane')));
+      expect(pane.width,greaterThanOrEqualTo(360));
+      expect(pane.left,greaterThanOrEqualTo(0));
+      expect(pane.right,lessThanOrEqualTo(screen.size.width/screen.ratio));
+      expect(lastRecipe,before);
+      expect(renders,count);
+      expect(tester.takeException(),isNull);
+    }
+    tester.view.physicalSize=const Size(1280,800);
+    await tester.pumpAndSettle();
     await tester.tap(focus);await tester.pumpAndSettle();
     expect(workspace,findsNothing);
     expect(find.byKey(const ValueKey('auto-preview-pane')),findsOneWidget);

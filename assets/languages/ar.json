@@ -1896,6 +1896,20 @@
     "Unavailable": "غير متاح",
     "Cached": "مخزّن مؤقتًا",
     "Drag last exported PNG": "اسحب آخر ملف PNG تم تصديره",
-    "Could not start file drag": "تعذر بدء سحب الملف"
+    "Could not start file drag": "تعذر بدء سحب الملف",
+    "Unrated": "غير مقيّم",
+    "1 star": "نجمة واحدة",
+    "2 stars": "نجمتان",
+    "3 stars": "3 نجوم",
+    "4 stars": "4 نجوم",
+    "5 stars": "5 نجوم",
+    "No colour label": "بلا تسمية لونية",
+    "Orange": "برتقالي",
+    "Purple": "أرجواني",
+    "Star rating": "التقييم بالنجوم",
+    "Colour label": "تسمية لونية",
+    "Highest rating": "أعلى تقييم",
+    "Could not save ratings or colour labels": "تعذر حفظ التقييمات أو التسميات اللونية",
+    "Ratings and colour labels unavailable": "التقييمات والتسميات اللونية غير متاحة"
   }
 }

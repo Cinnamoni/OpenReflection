@@ -67,7 +67,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 6 | 1 | Collapsible adjustment categories | Phase 1 merged (CI green) | Inspector and active adjustment category can collapse. |
 | 7 | 1 | Bottom filmstrip for recent images | Phase 1 merged (CI green) | Recent project filmstrip with shared thumbnails and safe reopen. |
 | 8 | 1 | Full-screen distraction-free editing | Phase 1 follow-up — implemented, verification pending | Native borderless full-monitor editing (F11 / Escape), independent Focus view, minimal exit/control strip, original window and panel restoration, no recipe mutation. Physical Windows testing pending. |
-| 9 | 1 | Remember window size and position | Phase 1 merged — partial | Native window placement validates visible monitor and preserves windowed bounds while fullscreen; physical testing required. |
+| 9 | 1 | Remember window size and position | Implemented — physical Windows verification pending | Claim #603. V2 placement saves monitor, workspace and DPI, restores normal/maximized bounds and reads legacy V1. |
 | 10 | 1 | Remember panel sizes and visibility | Phase 1 merged (CI green) | Desktop-only panel layout file, bounded values and atomic save. |
 | 11 | 2 | Windows-specific Fluent Light theme | Phase 2 merged (CI green) | Opt-in Fluent-inspired light palette and rounded desktop controls; shared Android controls. |
 | 12 | 2 | Windows-specific Fluent Dark theme | Phase 2 merged (CI green) | Opt-in Fluent-inspired dark palette and desktop control styling. |
@@ -143,7 +143,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 82 | 5 | Sort by date, name or last edited | Existing source | lib/library.dart: existing order and sorting. |
 | 83 | 5 | Custom folders and collections | Existing source | lib/library.dart: Set album and album filtering. |
 | 84 | 5 | Smart collections | Planned | No complete implementation identified in the baseline. |
-| 85 | 5 | Star ratings and colour labels | Planned | No complete implementation identified in the baseline. |
+| 85 | 5 | Star ratings and colour labels | Phase 5 — implemented, verification pending | Windows Library supports 0–5 stars and six named optional colour labels for stable project/favourite/sent identities, individual and selected-record actions, badges and rating/label sort and filters. Atomic local metadata is separate from favourites, recipes and workspace; Android unchanged. Persistence and widget regressions; physical Windows verification pending. |
 | 86 | 5 | Multi-select batch operations | Existing source | lib/library.dart: selection mode and bulk action dock. |
 | 87 | 5 | Drag images between collections | Planned | No complete implementation identified in the baseline. |
 | 88 | 5 | Image metadata inspector | Partial baseline | lib/library.dart: saved artwork detail and recipe view. |
@@ -197,10 +197,10 @@ not authorize unrelated changes or bypass normal review and CI.
 | 136 | 8 | Follow Windows reduced-motion preference | Partial baseline | lib/motion.dart / lib/animation_policy.dart: MediaQuery motion preference. |
 | 137 | 8 | Avoid animations during continuous image adjustments | Partial baseline | lib/controls.dart: motion suppressed during slider drag. |
 | 138 | 8 | Non-blocking progress overlays | Partial baseline | lib/drawer.dart: separate progress and frame, editing lock during Auto. |
-| 139 | 1 | Proper high-DPI support | Partial baseline | Pinned Flutter runner DPI scaling and logical Flutter layout; monitor testing needed. |
-| 140 | 1 | Per-monitor DPI scaling | Partial baseline | Generated Flutter runner WM_DPICHANGED + per-monitor manifest; actual multi-monitor movement unverified. |
-| 141 | 1 | Responsive 1080p, 1440p and 4K layouts | Phase 1 merged — partial | Logical-size workspace geometry with 1080px breakpoint; real mixed-DPI testing pending. |
-| 142 | 1 | Ultrawide monitor layouts | Phase 1 merged — partial | Wide desktop Home and editor expand at large sizes; multi-monitor testing pending. |
+| 139 | 1 | Proper high-DPI support | Implemented — physical Windows verification pending | Claim #603. Per-monitor Flutter logical layout with DPI-aware restoration and simulated 100/125/150/200% widget tests. |
+| 140 | 1 | Per-monitor DPI scaling | Implemented — physical Windows verification pending | Claim #603. Per-monitor runner scaling and monitor-relative restore with DPI conversion, device lookup and surviving display fallback. |
+| 141 | 1 | Responsive 1080p, 1440p and 4K layouts | Implemented — physical Windows verification pending | Claim #603. Home and editor display matrix covers 1080p, 1440p and 4K with stable recipe and render count. |
+| 142 | 1 | Ultrawide monitor layouts | Implemented — physical Windows verification pending | Claim #603. Panoramic Home expands to 2400 logical pixels and up to 12 columns. Editor and Home tested in simulated 3440 and 5120 widths. |
 | 143 | 8 | Efficient rendering during window resizing | Planned | No complete implementation identified in the baseline. |
 | 144 | 8 | GPU-accelerated preview presentation | Partial baseline | Flutter presents GPU-composited widgets; backend still sends PNGs. |
 | 145 | 8 | Background thumbnail generation | Partial baseline | lib/gallery.dart: lazy thumbnail/cache; native worker queue. |

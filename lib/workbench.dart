@@ -424,7 +424,10 @@ extension _Workbench on _StudioState {
     final enabled=(homeVisualReady||(!picking&&!busy&&!homeAwaitingProof))&&!catalog.isEmpty&&(!returningHome||homeReturnPrepared);
     final projectEnabled=enabled&&!projectsLoading&&!projectsFailed;
     final desktopWide=_desktop&&DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(context).scale(16));
-    final cap=desktopWide?1600.0:700.0;
+    // Add room for more complete cards on ultrawide desktops, while
+    // keeping creation controls within reach of a centred Library.
+    final panoramic=desktopWide&&box.maxWidth>=2100&&box.maxWidth>=box.maxHeight*2;
+    final cap=panoramic?2400.0:desktopWide?1600.0:700.0;
     final inset=math.max(0.0,(box.maxWidth-cap)/2);
     final width=math.min(cap,box.maxWidth);
     // On short, wide screens keep creation controls beside the artwork,
@@ -435,7 +438,7 @@ extension _Workbench on _StudioState {
     final libraryWidth=splitLayout?width-railWidth-16:width;
     // Always fit complete portrait cards; avoid a clipped third/fourth
     // picture at wider sizes and overflow at very narrow sizes.
-    final columns=desktopWide?(libraryWidth/175).floor().clamp(3,8).toInt():libraryWidth>=650?4:libraryWidth>=510?3:libraryWidth>=260?2:1;
+    final columns=desktopWide?(libraryWidth/175).floor().clamp(3,panoramic?12:8).toInt():libraryWidth>=650?4:libraryWidth>=510?3:libraryWidth>=260?2:1;
     final tileWidth=(libraryWidth-10*(columns-1))/columns;
     final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt();
     Future<void> manage()async{
