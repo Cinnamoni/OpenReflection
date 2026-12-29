@@ -19,5 +19,9 @@ void HandleOpenReflectionDrop(FileDialogChannel* channel, WPARAM parameter);
 // Windows-only local UI settings, not part of a transferable workspace.
 bool RestoreOpenReflectionWindowPlacement(HWND owner);
 void SaveOpenReflectionWindowPlacement(HWND owner);
+// The runner forwards DPI/display notifications without swallowing Flutter's.
+bool HandleOpenReflectionFullscreenMessage(HWND owner, UINT message);
+void ForgetOpenReflectionFullscreen(HWND owner);
 
 #endif  // OPENREFLECTION_FILE_DIALOG_H_
+
