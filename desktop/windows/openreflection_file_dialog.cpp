@@ -2,6 +2,8 @@
 #include "openreflection_file_dialog.h"
 
 #include <shobjidl.h>
+#include <dwmapi.h>
+#include <cstdint>
 #include <wrl/client.h>
 
 #include <stdexcept>
@@ -141,6 +143,16 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
       &flutter::StandardMethodCodec::GetInstance());
   channel->SetMethodCallHandler(
       [owner, busy = false](const auto& call, auto result) mutable {
+        if (call.method_name() == "systemAccent") {
+          DWORD argb = 0;
+          BOOL opaque = FALSE;
+          if (SUCCEEDED(DwmGetColorizationColor(&argb, &opaque))) {
+            result->Success(EncodableValue(static_cast<int64_t>(argb | 0xff000000u)));
+          } else {
+            result->Success(EncodableValue());
+          }
+          return;
+        }
         if (call.method_name() != "choose") {
           result->NotImplemented();
           return;

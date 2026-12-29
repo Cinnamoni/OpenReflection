@@ -58,7 +58,7 @@ def install_file_dialog(windows):
     with (runner/'CMakeLists.txt').open('a',encoding='utf-8') as cmake:
         cmake.write('\n# OpenReflection native file dialogs\n'
                     'target_sources(${BINARY_NAME} PRIVATE "openreflection_file_dialog.cpp")\n'
-                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32)\n')
+                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi)\n')
 
 def main():
     parser=argparse.ArgumentParser()

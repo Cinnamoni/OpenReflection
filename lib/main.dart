@@ -46,6 +46,7 @@ part 'auto_ui.dart';
 part 'auto_suggestions.dart';
 part 'drawer.dart';
 part 'desktop_workspace.dart';
+part 'desktop_visual.dart';
 part 'gallery.dart';
 part 'library.dart';
 part 'collections.dart';
@@ -102,16 +103,17 @@ void main(){
   builder:(_,contrast,child)=>ValueListenableBuilder<String>(valueListenable:appearance,
   builder:(_,mode,child)=>ValueListenableBuilder<String>(valueListenable:appLanguageCode,
   builder:(_,language,child)=>ValueListenableBuilder<bool>(valueListenable:_proEditorActive,
-  builder:(_,proEditor,child)=>MaterialApp(
+  builder:(_,proEditor,child)=>ValueListenableBuilder<int>(valueListenable:_desktopVisualRevision,
+  builder:(_,visualRevision,child)=>MaterialApp(
   debugShowCheckedModeBanner:false,
-  theme:studioTheme(mode=='Light'?Brightness.light:Brightness.dark,proEditor:proEditor),
+  theme:studioTheme(_effectiveBrightness,proEditor:proEditor),
   themeAnimationDuration:Duration.zero,
   locale:widgetLocale,
   supportedLocales:widgetLocales,
   localizationsDelegates:GlobalMaterialLocalizations.delegates,
   builder:(_,child)=>_MotionScope(child:Directionality(textDirection:currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr,child:child??const SizedBox.shrink())),
   home:const Studio(),
-))))));
+)))))));
 }
 
 
@@ -820,7 +822,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     });
     snap=AnimationController(vsync:this,duration:const Duration(milliseconds:150));
     load().whenComplete(checkAutomaticUpdates);
-    if(_desktop)unawaited(restoreDesktopLayout());
+    if(_desktop){unawaited(restoreDesktopLayout());unawaited(_restoreDesktopVisual());}
   }
   String? notifiedUpdate;
   bool checkingUpdates=false;
@@ -857,9 +859,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }catch(_){/* Offline startup and older hosts must remain usable. */}
     finally{checkingUpdates=false;}
   }
+  @override void didChangePlatformBrightness(){
+    if(_desktop)unawaited(_refreshWindowsSystemAppearance());
+  }
   @override void didChangeAppLifecycleState(AppLifecycleState state){
     foreground=state==AppLifecycleState.resumed;
     if(foreground){
+      if(_desktop)unawaited(_refreshWindowsSystemAppearance());
       startLaunchIfReady();
       if(!launching)unawaited(maybeTour());
       unawaited(refreshBudget());scheduleIdeas();unawaited(checkAutomaticUpdates());
