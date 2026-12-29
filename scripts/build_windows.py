@@ -56,12 +56,14 @@ def install_file_dialog(windows):
             '  }\n'
             '  if (file_dialog_channel_) {\n'
             '    StopOpenReflectionDrops(GetHandle());\n'
+            '    ForgetOpenReflectionFullscreen(GetHandle());\n'
             '    file_dialog_channel_->SetMethodCallHandler(nullptr);\n'
             '    file_dialog_channel_.reset();\n'
             '  }')
     replace(runner/'flutter_window.cpp','this->Show();',
             'if (!RestoreOpenReflectionWindowPlacement(GetHandle())) this->Show();')
     replace(runner/'flutter_window.cpp','  // Give Flutter, including plugins',
+            '  if (HandleOpenReflectionFullscreenMessage(hwnd, message)) return 0;\n'
             '  if (message == WM_DROPFILES && file_dialog_channel_) {\n'
             '    HandleOpenReflectionDrop(file_dialog_channel_.get(), wparam);\n'
             '    return 0;\n'

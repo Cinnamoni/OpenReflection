@@ -43,6 +43,14 @@ class WindowsPreviewWindow {
   static Future<void> close()async{await channel.invokeMethod<bool>('close');}
 }
 
+/// Native runner owns the HWND and acknowledges its real window mode.
+class WindowsWindowMode {
+  static Future<void> setFullscreen(bool enabled)async{
+    final actual=await WindowsFileActions.picker.invokeMethod<bool>('setFullscreen',enabled);
+    if(actual!=enabled)throw StateError('Windows window mode unavailable');
+  }
+}
+
 /// On Windows, select paths in the Flutter window before sending work to the
 /// renderer. The JVM is headless and never owns a modal dialog.
 typedef DesktopRequest = Future<Object?> Function(String method,Object? args,{List<String>? paths});

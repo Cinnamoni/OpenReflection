@@ -83,7 +83,11 @@ At wide logical window sizes (1080px or wider, with sufficient height and
 normal text scaling), the editor uses a resizable navigation rail, central
 proof, project filmstrip and adjustment inspector. The active adjustment
 category can be collapsed, and Focus view hides the panels without leaving
-the editor. Smaller windows and accessibility text sizes retain the shared
+the editor. **F11** enters native full-monitor, borderless editing; the
+minimal controls strip lets you exit or show the regular editor controls.
+F11 or Escape exits fullscreen and restores the previous window and Focus
+view. Full-screen preview remains a separate read-only inspection action.
+Closing while fullscreen preserves the last windowed placement. Smaller windows and accessibility text sizes retain the shared
 compact Android layout. The same editing callbacks, project library, render
 recipes and preview logic run in both layouts.
 
@@ -110,7 +114,7 @@ Variable where installed. Native Mica/Acrylic is not enabled.
 The desktop command menu and Ctrl+K command search invoke the same editor
 commands as Android buttons. Ctrl+O opens a photo, Ctrl+L opens Library,
 Ctrl+Z/Y undo/redo, Ctrl+Enter finishes the edit, Ctrl+S exports on the
-Ready screen, F11 toggles wide-editor focus mode, and Ctrl+0 resets proof
+Ready screen, F11 toggles native full-screen editing, and Ctrl+0 resets proof
 inspection. Wheel zoom, Space-drag and middle-button drag operate on the
 inspection viewport, not the underlying crop. The Frame category retains
 its shared crop editing. Wheel adjustment steps by five; hold Shift for

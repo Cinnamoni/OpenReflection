@@ -346,6 +346,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   DesktopWorkspaceLayout desktopLayout=const DesktopWorkspaceLayout();
   int desktopLayoutRevision=0;
   bool desktopFocusMode=false;
+  bool desktopFullscreen=false,desktopFullscreenChanging=false,desktopFocusBeforeFullscreen=false;
   int drawerLevel=1;
   double? drawerDrag;
   bool get folded=>drawerLevel==0;
@@ -357,6 +358,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool get editing=>_editing;
   set editing(bool value){
     _editing=value;
+    if(!value&&desktopFullscreen){
+      // Navigation may occur inside setState; release native fullscreen
+      // after that synchronous state transition has finished.
+      scheduleMicrotask(()=>unawaited(desktopSetFullscreen(false)));
+    }
     _publishEditorAccent();
   }
   bool busy=false,picking=false,failed=false,returningHome=false,finishingEditor=false;
@@ -2259,10 +2265,18 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
   Widget editorPage(BuildContext context,{required bool showHome}){
     final editVisible=editing&&!showHome,hasProject=!showHome&&values.isNotEmpty;
+    final immersive=_desktop&&desktopFullscreen&&desktopFocusMode&&editVisible;
     return Scaffold(
       backgroundColor:editVisible&&analysing&&!_light&&!highContrast
           ?const Color(0xff050609):null,
-      appBar:AppBar(
+      appBar:immersive?AppBar(toolbarHeight:44,
+        leading:IconButton(key:const ValueKey('windows-exit-fullscreen'),
+          tooltip:tr('Exit full-screen editing (F11)'),icon:const Icon(Icons.fullscreen_exit),
+          onPressed:desktopFullscreenChanging?null:desktopToggleFullscreen),
+        actions:[IconButton(key:const ValueKey('windows-fullscreen-controls'),
+          tooltip:tr('Show editor controls'),icon:const Icon(Icons.tune),
+          onPressed:()=>setState(()=>desktopFocusMode=false))],
+      ):AppBar(
         leadingWidth:editVisible?96:null,
         leading:editVisible?Row(children:[
           IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
@@ -2282,6 +2296,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                 child:Text('OpenReflection',maxLines:1,overflow:TextOverflow.ellipsis,
                   style:TextStyle(fontWeight:FontWeight.w600)))))),
         actions:editVisible?[
+          if(_desktop&&desktopFullscreen)IconButton(key:const ValueKey('windows-exit-fullscreen'),
+            tooltip:tr('Exit full-screen editing (F11)'),icon:const Icon(Icons.fullscreen_exit),
+            onPressed:desktopFullscreenChanging?null:desktopToggleFullscreen),
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),
             onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const Icon(Icons.redo_outlined)),
           IconButton(tooltip:tr('Tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:Icon(Icons.tune_rounded,color:proEdit?_accentInk:null)),
@@ -2318,5 +2335,6 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           ])))));
   }
 }
+
 
 

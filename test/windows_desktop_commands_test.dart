@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'package:openreflection_flutter/desktop_bridge.dart';
 import 'support/image_fixture.dart';
 
 void main(){
@@ -52,6 +53,16 @@ void main(){
       await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pumpAndSettle();
     }
+    final modeCalls=<bool>[];
+    var rejectMode=false;
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      expect(call.method,'setFullscreen');
+      final enabled=call.arguments as bool;
+      modeCalls.add(enabled);
+      if(rejectMode)throw PlatformException(code:'fullscreen');
+      return enabled;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
     app.main();await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('windows-command-menu')),findsOneWidget);
     await ctrl(LogicalKeyboardKey.keyO);
@@ -60,6 +71,35 @@ void main(){
     await tester.tap(find.byKey(const ValueKey('windows-section-Looks')));
     await tester.pumpAndSettle();
     final before=Map.of(last!),count=renders;
+    final workspace=find.byKey(const ValueKey('windows-editor-workspace'));
+    final menu=find.byKey(const ValueKey('windows-command-menu'));
+    final exit=find.byKey(const ValueKey('windows-exit-fullscreen'));
+    final showControls=find.byKey(const ValueKey('windows-fullscreen-controls'));
+    Future<void> press(LogicalKeyboardKey key)async{
+      await tester.sendKeyEvent(key);await tester.pumpAndSettle();
+    }
+    await press(LogicalKeyboardKey.f11);
+    expect(modeCalls,[true]);expect(exit,findsOneWidget);
+    expect(workspace,findsNothing);expect(menu,findsNothing);
+    expect(find.byKey(const ValueKey('auto-preview-pane')),findsOneWidget);
+    await tester.tap(showControls);await tester.pumpAndSettle();
+    expect(workspace,findsOneWidget);expect(menu,findsOneWidget);
+    await press(LogicalKeyboardKey.escape);
+    expect(modeCalls,[true,false]);expect(exit,findsNothing);
+    expect(workspace,findsOneWidget);
+    // A previous focus-only view is restored, not reset to a different layout.
+    final focus=find.byKey(const ValueKey('windows-focus-toggle'));
+    await tester.tap(focus);await tester.pumpAndSettle();
+    await press(LogicalKeyboardKey.f11);await press(LogicalKeyboardKey.f11);
+    expect(modeCalls,[true,false,true,false]);expect(workspace,findsNothing);
+    expect(menu,findsOneWidget);expect(exit,findsNothing);
+    await tester.tap(focus);await tester.pumpAndSettle();
+    expect(workspace,findsOneWidget);
+    rejectMode=true;
+    await press(LogicalKeyboardKey.f11);
+    expect(modeCalls,[true,false,true,false,true]);expect(exit,findsNothing);
+    expect(workspace,findsOneWidget);expect(last,before);expect(renders,count);
+    rejectMode=false;
     final center=tester.getCenter(find.byKey(const ValueKey('auto-preview-pane')));
     await tester.sendEventToBinding(PointerScrollEvent(position:center,scrollDelta:const Offset(0,-500),
       kind:PointerDeviceKind.mouse));
@@ -81,3 +121,4 @@ void main(){
     debugDefaultTargetPlatformOverride=null;
   });
 }
+

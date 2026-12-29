@@ -111,6 +111,41 @@ class DesktopWorkspaceShell extends StatelessWidget {
 }
 
 extension _DesktopStudioWorkspace on _StudioState{
+  Future<void> desktopToggleFullscreen()=>desktopSetFullscreen(!desktopFullscreen);
+
+  Future<void> desktopSetFullscreen(bool desired)async{
+    if(!_desktop||!mounted||desktopFullscreenChanging||desired==desktopFullscreen||
+      (desired&&(!editing||!desktopCommandsAvailable)))return;
+    final previousFocus=desktopFocusMode;
+    setState(()=>desktopFullscreenChanging=true);
+    try{
+      await WindowsWindowMode.setFullscreen(desired);
+      if(!mounted)return;
+      setState((){
+        desktopFullscreen=desired;
+        if(desired){
+          desktopFocusBeforeFullscreen=previousFocus;
+          desktopFocusMode=true;
+        }else{
+          desktopFocusMode=desktopFocusBeforeFullscreen;
+        }
+      });
+      // Leaving the editor while the platform reply was in flight must
+      // not strand the Home or save screen in a borderless window.
+      if(desired&&!editing){
+        await WindowsWindowMode.setFullscreen(false);
+        if(mounted)setState((){
+          desktopFullscreen=false;
+          desktopFocusMode=desktopFocusBeforeFullscreen;
+        });
+      }
+    }catch(_){
+      if(mounted)notice(context,tr('Could not change full-screen editing mode'));
+    }finally{
+      if(mounted)setState(()=>desktopFullscreenChanging=false);
+    }
+  }
+
   Future<void> restoreDesktopLayout()async{
     try{
       final raw=await bridge.invokeMethod<String>('desktopLayout');
@@ -183,7 +218,8 @@ extension _DesktopStudioWorkspace on _StudioState{
   }
 
   Widget adaptiveEditorCanvas()=>!_desktop?editorCanvas():LayoutBuilder(builder:(ctx,box){
-    if(!DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){
+    if(!(desktopFullscreen&&desktopFocusMode)&&
+      !DesktopWorkspaceLayout.fits(box.biggest,MediaQuery.textScalerOf(ctx).scale(16))){
       return editorCanvas();
     }
     return desktopEditorCanvas();
@@ -275,6 +311,9 @@ extension _DesktopStudioWorkspace on _StudioState{
           tooltip:tr(desktopFocusMode?'Exit focus view':'Focus view'),
           icon:Icon(desktopFocusMode?Icons.close_fullscreen:Icons.center_focus_strong),
           onPressed:locked?null:()=>setState(()=>desktopFocusMode=!desktopFocusMode)),
+        if(!desktopFullscreen)IconButton(key:const ValueKey('windows-native-fullscreen-toggle'),
+          tooltip:tr('Full-screen editing (F11)'),icon:const Icon(Icons.fullscreen),
+          onPressed:locked||desktopFullscreenChanging?null:desktopToggleFullscreen),
         IconButton(key:const ValueKey('windows-full-preview'),tooltip:tr('Full screen preview'),
           icon:const Icon(Icons.fullscreen),onPressed:canOpen?()=>fullPreview(immersive:true):null),
       ]));

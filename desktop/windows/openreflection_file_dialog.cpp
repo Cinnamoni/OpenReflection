@@ -20,6 +20,20 @@ using flutter::EncodableMap;
 using flutter::EncodableValue;
 using Microsoft::WRL::ComPtr;
 
+// One runner window owns this transient mode. The saved windowed placement
+// remains authoritative even when the app closes while fullscreen.
+struct FullscreenState {
+  HWND owner = nullptr;
+  LONG_PTR style = 0;
+  WINDOWPLACEMENT windowed{};
+  bool active = false;
+  bool changing = false;
+};
+FullscreenState fullscreen;
+constexpr UINT kFullscreenRelayout = WM_APP + 0x2e3;
+bool SetFullscreen(HWND owner, bool enabled);
+
+
 void Check(HRESULT result) {
   if (FAILED(result)) {
     throw std::runtime_error("Windows file dialog failed (" +
@@ -333,6 +347,16 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
   DragAcceptFiles(owner, TRUE);
   channel->SetMethodCallHandler(
       [owner, busy = false](const auto& call, auto result) mutable {
+        if (call.method_name() == "setFullscreen") {
+          try {
+            const auto* enabled = std::get_if<bool>(call.arguments());
+            if (!enabled) throw std::runtime_error("Missing fullscreen state");
+            result->Success(EncodableValue(SetFullscreen(owner, *enabled)));
+          } catch (const std::exception& error) {
+            result->Error("fullscreen", error.what());
+          }
+          return;
+        }
         if (call.method_name() == "systemAccent") {
           DWORD argb = 0;
           BOOL opaque = FALSE;
@@ -454,7 +478,132 @@ bool VisiblePlacement(const RECT& bounds) {
       IntersectRect(&visible, &bounds, &info.rcWork) &&
       visible.right - visible.left >= 160 && visible.bottom - visible.top >= 80;
 }
+
+bool WriteStyle(HWND owner, LONG_PTR style) {
+  SetLastError(ERROR_SUCCESS);
+  return SetWindowLongPtrW(owner, GWL_STYLE, style) != 0 ||
+      GetLastError() == ERROR_SUCCESS;
+}
+
+bool MoveToFullscreenMonitor(HWND owner, HMONITOR monitor = nullptr) {
+  MONITORINFO info{};
+  info.cbSize = sizeof(info);
+  if (!monitor) monitor = MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST);
+  if (!monitor || !GetMonitorInfoW(monitor, &info)) return false;
+  const RECT r = info.rcMonitor; // full monitor, not just its work area
+  return SetWindowPos(owner, nullptr, r.left, r.top, r.right-r.left,
+      r.bottom-r.top, SWP_NOZORDER | SWP_NOOWNERZORDER |
+      SWP_NOACTIVATE | SWP_FRAMECHANGED) != 0;
+}
+
+WINDOWPLACEMENT SafeWindowedPlacement(HWND owner, WINDOWPLACEMENT placement) {
+  if (placement.showCmd == SW_SHOWMINIMIZED) {
+    placement.showCmd = (placement.flags & WPF_RESTORETOMAXIMIZED)
+        ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+  }
+  placement.flags = 0;
+  if (VisiblePlacement(placement.rcNormalPosition)) return placement;
+  // A monitor may have been unplugged while fullscreen. Construct a
+  // windowed work-area position on a surviving display instead of restoring
+  // the obsolete off-screen bounds. WINDOWPLACEMENT uses workspace units.
+  MONITORINFO info{};
+  info.cbSize = sizeof(info);
+  if (GetMonitorInfoW(MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST), &info)) {
+    const RECT r = info.rcWork;
+    const LONG w = r.right-r.left, h = r.bottom-r.top;
+    if (w>0 && h>0) {
+      const LONG width = w*4/5, height = h*4/5;
+      const LONG x = r.left+(w-width)/2-(r.left-info.rcMonitor.left);
+      const LONG y = r.top+(h-height)/2-(r.top-info.rcMonitor.top);
+      placement.rcNormalPosition = {x,y,x+width,y+height};
+      placement.showCmd = SW_SHOWNORMAL;
+    }
+  }
+  return placement;
+}
+
+bool RestoreWindowed(HWND owner) {
+  // Restore the style of the original window, not its transient maximize
+  // bits. SetWindowPlacement then reapplies the original maximize state.
+  const LONG_PTR style = fullscreen.style & ~(static_cast<LONG_PTR>(WS_MAXIMIZE) |
+                                              static_cast<LONG_PTR>(WS_MINIMIZE));
+  if (!WriteStyle(owner, style)) return false;
+  auto placement = SafeWindowedPlacement(owner, fullscreen.windowed);
+  if (!SetWindowPlacement(owner, &placement)) {
+    // At minimum, restore a normal resizable window with native controls.
+    ShowWindow(owner, SW_SHOWNORMAL);
+  }
+  SetWindowPos(owner, nullptr, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE |
+      SWP_NOZORDER | SWP_NOOWNERZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+  fullscreen = {};
+  return true;
+}
+
+bool SetFullscreen(HWND owner, bool enabled) {
+  if (!IsWindow(owner)) throw std::runtime_error("Window unavailable");
+  if (fullscreen.active && fullscreen.owner != owner)
+    throw std::runtime_error("Another window owns fullscreen");
+  if (enabled == fullscreen.active) return fullscreen.active;
+  if (!enabled) {
+    fullscreen.changing = true;
+    if (!RestoreWindowed(owner)) {
+      fullscreen.changing = false;
+      throw std::runtime_error("Could not restore the window");
+    }
+    return false;
+  }
+  WINDOWPLACEMENT placement{};
+  placement.length = sizeof(placement);
+  if (!GetWindowPlacement(owner, &placement))
+    throw std::runtime_error("Could not capture window placement");
+  SetLastError(ERROR_SUCCESS);
+  const LONG_PTR style = GetWindowLongPtrW(owner, GWL_STYLE);
+  if (!style && GetLastError()!=ERROR_SUCCESS)
+    throw std::runtime_error("Could not capture window style");
+  fullscreen.owner = owner;
+  fullscreen.style = style;
+  fullscreen.windowed = placement;
+  fullscreen.active = true;
+  fullscreen.changing = true;
+  const HMONITOR monitor = MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST);
+  if (IsZoomed(owner) || IsIconic(owner)) ShowWindow(owner, SW_RESTORE);
+  const LONG_PTR borderless = style & ~(static_cast<LONG_PTR>(WS_OVERLAPPEDWINDOW) |
+      static_cast<LONG_PTR>(WS_MAXIMIZE) | static_cast<LONG_PTR>(WS_MINIMIZE));
+  if (!WriteStyle(owner, borderless) || !MoveToFullscreenMonitor(owner, monitor)) {
+    if (!RestoreWindowed(owner)) {
+      // Do not lose the original placement if a platform error prevents
+      // recovery; the next explicit exit can retry.
+      fullscreen.changing = false;
+      return true;
+    }
+    throw std::runtime_error("Could not enter fullscreen");
+  }
+  fullscreen.changing = false;
+  return true;
+}
 }  // namespace
+
+bool HandleOpenReflectionFullscreenMessage(HWND owner, UINT message) {
+  if (message == kFullscreenRelayout) {
+    if (fullscreen.active && fullscreen.owner == owner && !fullscreen.changing) {
+      fullscreen.changing = true;
+      MoveToFullscreenMonitor(owner);
+      fullscreen.changing = false;
+    }
+    return true;
+  }
+  if (fullscreen.active && fullscreen.owner == owner && !fullscreen.changing &&
+      (message == WM_DPICHANGED || message == WM_DISPLAYCHANGE)) {
+    // Let Flutter process the DPI/display message normally first.
+    PostMessageW(owner, kFullscreenRelayout, 0, 0);
+  }
+  return false;
+}
+
+void ForgetOpenReflectionFullscreen(HWND owner) {
+  if (fullscreen.owner == owner) fullscreen = {};
+}
+
 
 bool RestoreOpenReflectionWindowPlacement(HWND owner) {
   WINDOWPLACEMENT placement{};
@@ -476,10 +625,13 @@ bool RestoreOpenReflectionWindowPlacement(HWND owner) {
 void SaveOpenReflectionWindowPlacement(HWND owner) {
   WINDOWPLACEMENT placement{};
   placement.length = sizeof(placement);
-  if (!IsWindow(owner) || !GetWindowPlacement(owner, &placement) ||
-      !VisiblePlacement(placement.rcNormalPosition)) {
+  if (!IsWindow(owner)) return;
+  if (fullscreen.active && fullscreen.owner == owner) {
+    placement = SafeWindowedPlacement(owner, fullscreen.windowed);
+  } else if (!GetWindowPlacement(owner, &placement)) {
     return;
   }
+  if (!VisiblePlacement(placement.rcNormalPosition)) return;
   if (placement.showCmd == SW_SHOWMINIMIZED) {
     placement.showCmd = (placement.flags & WPF_RESTORETOMAXIMIZED)
         ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
@@ -487,3 +639,4 @@ void SaveOpenReflectionWindowPlacement(HWND owner) {
   RegSetKeyValueW(HKEY_CURRENT_USER, kWindowSettings, kWindowPlacement,
       REG_BINARY, &placement, sizeof(placement));
 }
+

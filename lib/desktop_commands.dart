@@ -61,8 +61,11 @@ extension _DesktopCommands on _StudioState{
         run:edit&&future.isNotEmpty?()=>step(true):null),
       DesktopCommand('finish','Edit','Done',shortcut:const SingleActivator(LogicalKeyboardKey.enter,control:true),
         run:edit&&settled?finishEditing:null),
-      DesktopCommand('focus','View','Focus view',shortcut:const SingleActivator(LogicalKeyboardKey.f11),
+      DesktopCommand('focus','View','Focus view',
         run:edit&&MediaQuery.sizeOf(context).width>=1092?()=>setState(()=>desktopFocusMode=!desktopFocusMode):null),
+      DesktopCommand('fullscreen','View',desktopFullscreen?'Exit full-screen editing':'Full-screen editing',
+        shortcut:const SingleActivator(LogicalKeyboardKey.f11),
+        run:available&&(editing||desktopFullscreen)&&!desktopFullscreenChanging?desktopToggleFullscreen:null),
       DesktopCommand('originalCompare','View','Compare original and rendered',
         run:edit&&settled&&hasPhoto&&original!=null&&!comparingReference?desktopCompareOriginal:null),
       DesktopCommand('detachPreview','View','Detach preview snapshot',
@@ -213,6 +216,9 @@ extension _DesktopCommands on _StudioState{
       // modal route, the Auto lock or a pending save/transfer.
       if(event is! KeyDownEvent||desktopTextInputFocused()||!desktopCommandsAvailable)
         return KeyEventResult.ignored;
+      if(event.logicalKey==LogicalKeyboardKey.escape&&desktopFullscreen&&!desktopFullscreenChanging){
+        unawaited(desktopSetFullscreen(false));return KeyEventResult.handled;
+      }
       for(final command in desktopCommands()){
         if(command.enabled&&command.shortcut?.accepts(event,HardwareKeyboard.instance)==true){
           command.run!();return KeyEventResult.handled;
@@ -223,7 +229,7 @@ extension _DesktopCommands on _StudioState{
   }
 
   Widget desktopMenuLayer(Widget child){
-    if(!_desktop)return child;
+    if(!_desktop||(desktopFullscreen&&desktopFocusMode&&editing))return child;
     return LayoutBuilder(builder:(ctx,box){
       if(box.maxWidth<1080||MediaQuery.textScalerOf(ctx).scale(16)>20.8)return child;
       final commands=desktopCommands();
@@ -243,7 +249,7 @@ extension _DesktopCommands on _StudioState{
 
   Future<void> desktopPreviewMenu(Offset position)async{
     if(!desktopCommandsAvailable)return;
-    final commands=desktopCommands().where((c)=>['preview','originalCompare','detachPreview','detachOtherDisplay','resetZoom','grid'].contains(c.id)).toList();
+    final commands=desktopCommands().where((c)=>['fullscreen','preview','originalCompare','detachPreview','detachOtherDisplay','resetZoom','grid'].contains(c.id)).toList();
     final selection=await showMenu<String>(context:context,
       position:RelativeRect.fromSize(position&Size.zero,MediaQuery.sizeOf(context)),
       items:[for(final command in commands)PopupMenuItem<String>(value:command.id,
