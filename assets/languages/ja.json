@@ -1896,6 +1896,20 @@
     "Unavailable": "利用不可",
     "Cached": "キャッシュ済み",
     "Drag last exported PNG": "最後に書き出したPNGをドラッグ",
-    "Could not start file drag": "ファイルのドラッグを開始できませんでした"
+    "Could not start file drag": "ファイルのドラッグを開始できませんでした",
+    "Unrated": "未評価",
+    "1 star": "1 つ星",
+    "2 stars": "2 つ星",
+    "3 stars": "3 つ星",
+    "4 stars": "4 つ星",
+    "5 stars": "5 つ星",
+    "No colour label": "カラーラベルなし",
+    "Orange": "オレンジ",
+    "Purple": "紫",
+    "Star rating": "星評価",
+    "Colour label": "カラーラベル",
+    "Highest rating": "評価の高い順",
+    "Could not save ratings or colour labels": "評価またはカラーラベルを保存できませんでした",
+    "Ratings and colour labels unavailable": "評価とカラーラベルを利用できません"
   }
 }
