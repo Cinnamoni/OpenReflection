@@ -120,13 +120,19 @@ void main(){
           await tester.pump(const Duration(milliseconds:20));
         }
         expect(grid,findsOneWidget);
+        // The ExpansionTile clips newly-arrived content until its opening
+        // animation completes. Settle it before testing physical hit targets.
+        await tester.pump(const Duration(milliseconds:400));
+        await tester.pump();
         String value(int i)=>tester.widget<Text>(find.byKey(ValueKey('compare-distribution-count-$i'))).data!;
         final total=find.byKey(const ValueKey('compare-distribution-total'));
         expect(tester.widget<Text>(total).data,endsWith('1920000'));
         expect(value(0),'426800 · 22.23%');
         expect(value(4),'106600 · 5.55%');
         final cell=find.byKey(const ValueKey('compare-distribution-cell-4'));
-        await tester.ensureVisible(cell);await tester.pump();await tester.tap(cell);await tester.pump();
+        await tester.ensureVisible(cell);await tester.pump();
+        expect(cell.hitTestable(),findsOneWidget);
+        await tester.tap(cell);await tester.pump();
         expect(tester.widget<Text>(total).data,endsWith('213200'));
         expect(value(4),'106600 · 50.00%');
         expect(value(5),'106600 · 50.00%');
