@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
 import 'package:openreflection_flutter/desktop_bridge.dart';
+import 'package:openreflection_flutter/desktop_notifications.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +50,25 @@ void main(){
     expect(calls.length,1);
     expect(await actions.invoke('desktopBatchProgress',{'state':'clear','processed':0,'total':0}),false);
     expect(calls.last.arguments,{'state':'clear','processed':0,'total':0});
+  });
+  test('batch notifications use only a supported locale and a boolean error flag',()async{
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final calls=<MethodCall>[];
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      calls.add(call);return 'blocked';
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
+    addTearDown(()=>DesktopNotifications.restore(()async=>false));
+    await DesktopNotifications.restore(()async=>false);
+    expect(await DesktopNotifications.batchCompleted('en',hadErrors:false),DesktopNotificationStatus.disabled);
+    expect(calls,isEmpty);
+    await DesktopNotifications.save(true,(_)async=>true);
+    expect(await DesktopNotifications.batchCompleted('C:/private/photo.png',hadErrors:true),
+      DesktopNotificationStatus.blocked);
+    expect(calls.single.method,'notifyBatchComplete');
+    expect(calls.single.arguments,{'language':'en','hadErrors':true});
+    await DesktopNotifications.batchCompleted('nb',hadErrors:false);
+    expect(calls.last.arguments,{'language':'nb','hadErrors':false});
   });
   test('batch names and presets persist with stable indices and reject unsafe data',(){
     expect(app.DesktopBatchNames.resolve('[source]-[index]',r'C:\Photos\My photo.png',7),'My-photo-007');
@@ -105,9 +125,22 @@ void main(){
     final pending=Completer<String>();
     final pendingCancel=Completer<String?>(),pendingCommit=Completer<String?>(),pendingEta=Completer<String?>();
     final cancelled=<String>[];
-    final renders=<Map>[],progress=<Map>[];
+    final renders=<Map>[],progress=<Map>[],notifications=<Map>[];
+    final notificationStates=<List<String>>[];
     String? saved;
+    bool failTerminalSave=false;
+    String nativeStatus='submitted';
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      if(call.method!='notifyBatchComplete')return null;
+      notifications.add(Map.of(call.arguments as Map));
+      // The last terminal result must already be durably acknowledged.
+      notificationStates.add(app.readDesktopBatchQueue(saved).map((j)=>j.state).toList());
+      if(nativeStatus=='throw')throw PlatformException(code:'native-unavailable');
+      return nativeStatus;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
+    addTearDown(()=>DesktopNotifications.restore(()async=>false));
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
         case 'claimLaunchAnimation':return false;
@@ -116,8 +149,12 @@ void main(){
           'languageCode':'en','projectTags':'{}'};
         case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
         case 'projects':case 'list':return [];
+        case 'desktopNotifications':return true;
         case 'desktopBatchQueue':return saved;
-        case 'saveDesktopBatchQueue':saved=call.arguments as String;return true;
+        case 'saveDesktopBatchQueue':
+          final next=call.arguments as String;
+          if(failTerminalSave&&app.readDesktopBatchQueue(next).every((j)=>['Completed','Failed'].contains(j.state)))return false;
+          saved=next;return true;
         case 'chooseBatchPhotos':return ['C:/photos/a.png','C:/photos/b.png','C:/photos/c.png'];
         case 'chooseFolder':return 'C:/out';
         case 'desktopBatchProgress':progress.add(Map.of(call.arguments as Map));return progress.length!=2;
@@ -129,7 +166,8 @@ void main(){
           if(renders.length==4)return pendingCommit.future;
           if(renders.length==5)return 'C:/out/new-a.png';
           if(renders.length==6)return pendingEta.future;
-          throw StateError('Unexpected batch render');
+          if(renders.length==8)throw PlatformException(code:'export',message:'Export failed');
+          return 'C:/out/result-${renders.length}.png';
         case 'cancelBatchItem':cancelled.add(call.arguments as String);return true;
       }
       return null;
@@ -207,6 +245,7 @@ void main(){
     expect(states(),['Completed','Paused','Paused']);
     expect(progress,containsAllInOrder([status('running',1,3),status('paused',1,3)]));
     expect(progress.last,status('paused',1,3));
+    expect(notifications,isEmpty);
     expect(app.readDesktopBatchQueue(saved).first.output,'C:/out/a-OpenReflection.png');
     expect(renders.first['recipe']['zoom'],1.0);
     await tester.pageBack();await tester.pumpAndSettle();
@@ -276,6 +315,43 @@ void main(){
     expect(states(),['Completed','Cancelled','Cancelled']);
     expect(progress.last,status('clear',0,0));
     expect(find.byKey(const ValueKey('windows-batch-eta')),findsNothing);
+    expect(notifications,isEmpty); // no pause or cancellation requests
+    Future<void> addAndFinish()async{
+      await tester.tap(find.text('Clear finished'));await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('windows-batch-add')));await tester.pumpAndSettle();
+      await tester.tap(find.text('Start batch'));await tester.pumpAndSettle();
+    }
+    await addAndFinish();
+    expect(states(),['Completed','Failed','Completed']);
+    expect(notifications,[{'language':'en','hadErrors':true}]);
+    expect(find.textContaining('1 Failed'),findsOneWidget);
+    // Foreground and unavailable notification services never invalidate a
+    // completed queue or suppress the durable row-by-row result.
+    nativeStatus='foreground';
+    await addAndFinish();
+    expect(states(),['Completed','Completed','Completed']);
+    expect(notifications.last,{'language':'en','hadErrors':false});
+    expect(notifications.length,2);
+    nativeStatus='throw';
+    await addAndFinish();
+    expect(states(),['Completed','Completed','Completed']);
+    expect(notifications.length,3);
+    await DesktopNotifications.save(false,(_)async=>true);
+    await addAndFinish();
+    expect(states(),['Completed','Completed','Completed']);
+    expect(notifications.length,3);
+    await DesktopNotifications.save(true,(_)async=>true);
+    // No toast if the final terminal save fails; the stored last image
+    // remains interrupted even if native render itself returned success.
+    await tester.tap(find.text('Clear finished'));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('windows-batch-add')));await tester.pumpAndSettle();
+    failTerminalSave=true;
+    await tester.tap(find.text('Start batch'));await tester.pumpAndSettle();
+    expect(states(),['Completed','Completed','Interrupted']);
+    expect(find.textContaining('Could not save batch queue'),findsOneWidget);
+    expect(notifications.length,3);
+    expect(notificationStates,[['Completed','Failed','Completed'],
+      ['Completed','Completed','Completed'],['Completed','Completed','Completed']]);
     await tester.pageBack();await tester.pumpAndSettle();
     expect(progress.last,status('clear',0,0));
     expect(tester.takeException(),isNull);

@@ -508,6 +508,28 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
           catch(const std::exception&){result->Success(EncodableValue("failed"));}
           return;
         }
+        if (call.method_name() == "notifyBatchComplete") {
+          const auto* args = call.arguments();
+          const auto* options = args ? std::get_if<EncodableMap>(args) : nullptr;
+          if (!options || options->size() != 2) {
+            result->Success(EncodableValue("failed"));
+            return;
+          }
+          const auto locale = options->find(EncodableValue("language"));
+          const auto errors = options->find(EncodableValue("hadErrors"));
+          const auto* language = locale == options->end() ? nullptr : std::get_if<std::string>(&locale->second);
+          const auto* had_errors = errors == options->end() ? nullptr : std::get_if<bool>(&errors->second);
+          if (!language || language->size() > 12 || !had_errors) {
+            result->Success(EncodableValue("failed"));
+            return;
+          }
+          try {
+            result->Success(EncodableValue(openreflection::SubmitBatchNotification(*language, *had_errors)));
+          } catch (const std::exception&) {
+            result->Success(EncodableValue("failed"));
+          }
+          return;
+        }
         if (call.method_name() == "physicalMonitorIdentity") {
           try {
           // Only identify the monitor and its current configuration. DPI is
