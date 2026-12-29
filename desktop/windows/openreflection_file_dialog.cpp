@@ -562,6 +562,15 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
               {EncodableValue("variable"), EncodableValue(HasVariableSegoe())}}));
           return;
         }
+        if (call.method_name() == "systemAnimationsEnabled") {
+          BOOL enabled = TRUE;
+          if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &enabled, 0)) {
+            result->Success(EncodableValue(enabled != FALSE));
+          } else {
+            result->Success(EncodableValue());
+          }
+          return;
+        }
         if (call.method_name() == "systemAccent") {
           DWORD argb = 0;
           BOOL opaque = FALSE;
