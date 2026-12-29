@@ -3,6 +3,10 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.": "Selecciona Crear collage en Inicio y después Elegir 2–12 fotos. Elige imágenes de tu ordenador. Usa el menú del collage para Añadir fotos o Reemplazar todas las fotos, sin superar el límite.",
+    "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.": "Usa Diseño para elegir una plantilla. En Foto, selecciona una imagen en la vista previa, arrástrala para recolocarla y usa el control de zoom. Espaciado controla los márgenes, huecos y esquinas; Papel cambia el fondo. Desplaza los controles horizontalmente si no caben todos.",
+    "Review and save": "Revisa y guarda",
+    "Select Done and Save to file, review the combined image, then select Save to file again and choose a folder for the PNG. The combined working copy appears in Recent. Your original files remain unchanged.": "Selecciona Listo y Guardar en un archivo, revisa la imagen combinada y selecciona Guardar en un archivo otra vez para elegir una carpeta para el PNG. La copia de trabajo combinada aparece en Recientes. Tus archivos originales permanecen intactos.",
     "Compare render settings and save a test sheet.": "Compara ajustes de renderizado y guarda una hoja de prueba.",
     "Save a comparison": "Guarda una comparación",
     "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.": "Laboratorio › Hoja de prueba prepara una comparación de cuatro variantes. Selecciona Guardar en un archivo y elige una carpeta para el PNG. Ajustes › Editor y renderizado › Hoja de prueba de seis variantes es otra comparación para una foto abierta.",

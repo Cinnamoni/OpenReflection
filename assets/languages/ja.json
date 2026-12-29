@@ -3,6 +3,10 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.": "ホームで「コラージュを作成」、続いて「写真 2～12 枚を選択」を選びます。パソコンから画像を選択します。枚数の上限内でメニューから「写真を追加」または「すべての写真を入れ替え」ができます。",
+    "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.": "「レイアウト」でテンプレートを選びます。「写真」ではプレビューの画像を選び、ドラッグして位置を調整し、ズームスライダーを使います。「間隔」で余白、隙間、角を調整し、「用紙」で背景を変更します。すべての操作項目が収まらない場合は横にスクロールします。",
+    "Review and save": "確認して保存",
+    "Select Done and Save to file, review the combined image, then select Save to file again and choose a folder for the PNG. The combined working copy appears in Recent. Your original files remain unchanged.": "「完了」と「ファイルに保存」を選び、合成画像を確認します。もう一度「ファイルに保存」を選び、PNG ファイルの保存先フォルダーを指定します。合成した作業用コピーは「最近」に表示され、元のファイルは変更されません。",
     "Compare render settings and save a test sheet.": "レンダリング設定を比較し、テストシートを保存します。",
     "Save a comparison": "比較画像を保存",
     "Lab › Test sheet prepares a four-way comparison. Select Save to file and choose a folder for the PNG. Settings › Editor & rendering › Six-way test sheet is another comparison for an open photo.": "「ラボ › テストシート」で 4 種類の比較画像を準備します。「ファイルに保存」を選び、PNG の保存先フォルダーを指定します。写真を開いている場合は「設定 › エディターとレンダリング › 6 パターンのテストシート」も利用できます。",

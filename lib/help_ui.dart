@@ -375,9 +375,11 @@ class _HelpUiExample extends StatelessWidget {
 
   // The file-only edition follows the same Ready and Review screens as
   // Android with a PNG badge and save action, but no frame transfer icons.
-  Widget windowsSavePreview(BuildContext ctx,{required bool ready}){
+  Widget windowsSavePreview(BuildContext ctx,{required bool ready,String artKind='art'}){
     final stage=_GalleryTransferStage(hardware:'skipper',animateSpotlight:false,snugDock:true,
-      artwork:CustomPaint(painter:_HelpArt('art',Theme.of(ctx).colorScheme),child:const SizedBox.expand()),
+      caption:ready?'Final frame preview':'Final image preview',
+      artwork:CustomPaint(key:artKind=='collage-output'?const ValueKey('help-collage-finished-art'):null,
+        painter:_HelpArt(artKind,Theme.of(ctx).colorScheme),child:const SizedBox.expand()),
       content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
         Text(tr('Skipper Balanced'),style:Theme.of(ctx).textTheme.titleMedium),
         Text('${tr('Skipper Balanced')} · ${tr('Adaptive')}',style:Theme.of(ctx).textTheme.bodySmall),
@@ -400,7 +402,7 @@ class _HelpUiExample extends StatelessWidget {
         style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:const StadiumBorder()),
         label:Text(tr('Save to file'),textAlign:TextAlign.center)));
     return screen(ctx,'Save photo',[
-      SizedBox(height:178,child:stage.frame(ctx)),
+      SizedBox(height:artKind=='collage-output'?310:178,child:stage.frame(ctx)),
       const SizedBox(height:10),
       stage.dockPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         stage.content,const SizedBox(height:8),stage.action,
@@ -794,6 +796,8 @@ class _HelpUiExample extends StatelessWidget {
       case ('looks',3):
         return settings(ctx,'Saved looks','Presets',[tile('Import .orlook',Icons.file_open_outlined),
           tile('Export .orlook',Icons.ios_share)]);
+      case ('collage',3):
+        return windowsSavePreview(ctx,ready:false,artKind:'collage-output');
       case ('collage',0):
         return screen(ctx,'Collage',[photo(ctx,'collage',height:140,width:120),
           button('Choose 2–12 photos',glyph:Icons.collections_outlined)]);
