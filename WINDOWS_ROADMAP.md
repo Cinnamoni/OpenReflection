@@ -107,19 +107,19 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 90 | 5 | Desktop Cover Flow gallery | Existing source | lib/library.dart: shared gallery browser/cover flow and mouse scroll. |
 | 91 | 5 | Recently deleted folder | Existing source | lib/library.dart: Trash and recovery actions. |
 | 92 | 5 | Virtualised thumbnail grid for large libraries | Existing source | lib/library.dart: GridView.builder, thumbnail cache and viewport anchors. |
-| 93 | 3 | Drag images directly from File Explorer | Phase 3 follow-up | Native Explorer file-drop message routes a single image through the shared guarded import; physical verification pending. |
-| 94 | 3 | Drag multiple images into Batch or Collage | Phase 3 follow-up | 2–12 dropped photos route to shared Collage or ready-stage Batch export; physical verification pending. |
-| 95 | 3 | Paste images from the clipboard | Phase 3 follow-up | Native clipboard PNG or Windows bitmap import through the shared photo workflow; physical verification pending. |
-| 96 | 3 | Copy rendered images to the clipboard | Phase 3 follow-up | Ctrl+C / Edit menu copies the approved exact six-colour PNG and a Windows bitmap without adding export history; physical verification pending. |
+| 93 | 3 | Drag images directly from File Explorer | Phase 3 merged | Native Explorer file-drop message routes a single image through the shared guarded import; physical verification pending. |
+| 94 | 3 | Drag multiple images into Batch or Collage | Phase 3 merged | 2–12 dropped photos route to shared Collage or ready-stage Batch export; physical verification pending. |
+| 95 | 3 | Paste images from the clipboard | Phase 3 merged | Native clipboard PNG or Windows bitmap import through the shared photo workflow; physical verification pending. |
+| 96 | 3 | Copy rendered images to the clipboard | Phase 3 merged | Ctrl+C / Edit menu copies the approved exact six-colour PNG and a Windows bitmap without adding export history; physical verification pending. |
 | 97 | 3 | Open With OpenReflection integration | Planned | No complete implementation identified in the baseline. |
 | 98 | 3 | Associate .orlook and .orlut files with the app | Planned | No complete implementation identified in the baseline. |
 | 99 | 3 | Remember the last import directory | Phase 3 merged — partial | Dedicated import dialog GUID for Windows-managed directory history; physical verification pending. |
 | 100 | 3 | Remember the last export directory | Phase 3 merged — partial | Dedicated export dialog GUID for Windows-managed directory history; physical verification pending. |
 | 101 | 3 | Reveal exported files in Explorer | Phase 3 merged — partial | Reveal last successful session export via native shell selection; physical verification pending. |
 | 102 | 3 | Recent files in the Windows taskbar Jump List | Planned | No complete implementation identified in the baseline. |
-| 103 | 3 | Import entire image folders | Planned | No complete implementation identified in the baseline. |
-| 104 | 3 | Export directly to a chosen default directory | Planned | No complete implementation identified in the baseline. |
-| 105 | 3 | Configurable export filename templates | Planned | No complete implementation identified in the baseline. |
+| 103 | 3 | Import entire image folders | Phase 3 follow-up — partial | Native folder picker enumerates supported top-level images; imports up to the existing 12-photo limit into shared import, Collage or Batch. Larger folders await Phase 6 queue. |
+| 104 | 3 | Export directly to a chosen default directory | Phase 3 follow-up | Optional local default directory and explicit File → Export to default folder; unique collision-safe filename, exact approved PNG. |
+| 105 | 3 | Configurable export filename templates | Phase 3 follow-up | Windows-only filename prefix and [date]/[time] templates for PNG export; path traversal and reserved names rejected. |
 | 106 | 3 | Drag exported images into other applications | Planned | No complete implementation identified in the baseline. |
 | 107 | 3 | Traditional desktop menu bar | Phase 3 merged | Wide desktop menu bar invokes central shared command registry. |
 | 108 | 3 | File, Edit, View, Image, Tools and Help menus | Phase 3 merged | File, Edit, View, Image, Tools and Help menus. |
@@ -202,3 +202,6 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 - Targeted command palette, shortcut, wheel inspection and range-selection tests. Shell associations, configurable shortcuts, and additional Windows shell integration remain outstanding.
 - Phase 3 merged in PR #532 at 21c7fa0; GitHub Actions 52550800311 passed all applicable jobs.
 - Follow-up: native clipboard / Explorer drop path routing, rejected input tests, malformed clipboard preservation and exact PNG parity. Interactive clipboard and Explorer interoperability require real Windows verification.
+
+- Clipboard and Explorer integration merged in PR #533 at e2c0a7d; GitHub Actions 52552961945 passed all 18 applicable jobs. Three local headless desktop smoke runs: 3.25s, 3.03s and 3.40s (median 3.25s; not interactive Windows latency).
+- Folder / export follow-up adds folder enumeration, filename validation, preference round-trip and collision-safe exact PNG tests. Native dialog and actual export interaction require physical Windows verification.

@@ -826,6 +826,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     load().whenComplete(checkAutomaticUpdates);
     if(_desktop){
       unawaited(restoreDesktopLayout());unawaited(_restoreDesktopVisual());
+      unawaited(restoreDesktopFilePreferences());
       WindowsFileActions.picker.setMethodCallHandler((call)async{
         if(call.method=='filesDropped')unawaited(desktopFilesDropped(call.arguments));
         if(call.method=='dropRejected'&&mounted)notice(context,tr('Choose 2–12 photos'));

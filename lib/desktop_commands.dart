@@ -32,6 +32,7 @@ extension _DesktopCommands on _StudioState{
     return [
       DesktopCommand('open','File','Choose photo',shortcut:const SingleActivator(LogicalKeyboardKey.keyO,control:true),
         run:available&&!busy&&!catalog.isEmpty?()=>pick():null),
+      DesktopCommand('folder','File','Import image folder',run:available&&!busy&&!catalog.isEmpty?desktopChooseImageFolder:null),
       DesktopCommand('collage','File','Create collage',run:homeReady?()=>createCollage():null),
       DesktopCommand('paste','Edit','Paste photo',shortcut:const SingleActivator(LogicalKeyboardKey.keyV,control:true),
         run:available&&!busy&&!catalog.isEmpty?()=>pick(selected:()async{
@@ -45,6 +46,9 @@ extension _DesktopCommands on _StudioState{
         run:available&&!busy?()=>libraryManager():null),
       DesktopCommand('save','File','Export PNG',shortcut:const SingleActivator(LogicalKeyboardKey.keyS,control:true),
         run:settled&&!editing&&hasPhoto?()=>saveReadyPhoto('export'):null),
+      DesktopCommand('defaultExport','File','Export to default folder',
+        run:settled&&!editing&&hasPhoto&&WindowsFileActions.filePreferences.folder.isNotEmpty?()=>saveReadyPhoto('exportDefault'):null),
+      DesktopCommand('filePreferences','File','Export settings',run:available?openDesktopFilePreferences:null),
       DesktopCommand('reveal','File','Reveal last export',run:available&&WindowsFileActions.lastExportPath!=null?()async{
         try{
           if(!await WindowsFileActions.revealLastExport()&&mounted)notice(context,tr('Could not reveal export'));
@@ -75,6 +79,82 @@ extension _DesktopCommands on _StudioState{
       DesktopCommand('palette','Help','Search commands',shortcut:const SingleActivator(LogicalKeyboardKey.keyK,control:true),
         run:available?openDesktopCommandPalette:null),
     ];
+  }
+
+  Future<void> restoreDesktopFilePreferences()async{
+    try{
+      final raw=await bridge.invokeMethod<String>('desktopFiles');
+      if(mounted)setState(()=>WindowsFileActions.filePreferences=raw==null?
+        const DesktopFilePreferences():DesktopFilePreferences.fromJson(jsonDecode(raw)));
+    }catch(_){if(mounted)setState(()=>WindowsFileActions.filePreferences=const DesktopFilePreferences());}
+  }
+
+  Future<void> desktopChooseImageFolder()async{
+    if(!desktopCommandsAvailable||busy)return;
+    List? paths;
+    setState(()=>picking=true);
+    try{
+      paths=await bridge.invokeMethod<List>('chooseImageFolder');
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>picking=false);}
+    if(!mounted||paths==null)return;
+    if(paths.isEmpty){notice(context,tr('No photos found'));return;}
+    await desktopFilesDropped(paths);
+  }
+
+  Future<void> openDesktopFilePreferences()async{
+    if(!desktopCommandsAvailable)return;
+    setState(()=>openingSettings=true);
+    var folder=WindowsFileActions.filePreferences.folder;
+    final template=TextEditingController(text:WindowsFileActions.filePreferences.template);
+    var choosing=false;
+    ModalRoute<dynamic>? route;
+    try{
+      final applied=await showDialog<DesktopFilePreferences>(context:context,builder:(ctx){
+        route=ModalRoute.of(ctx);
+        return StatefulBuilder(builder:(ctx,update){
+          final valid=DesktopFilePreferences.validTemplate(template.text);
+          return AlertDialog(scrollable:true,title:Text(tr('Export settings')),
+            content:SizedBox(width:440,child:Column(crossAxisAlignment:CrossAxisAlignment.start,
+              mainAxisSize:MainAxisSize.min,children:[
+              Text(tr('Default export folder'),style:Theme.of(ctx).textTheme.titleSmall),
+              const SizedBox(height:8),
+              SelectableText(folder.isEmpty?tr('Not selected'):folder),
+              Wrap(spacing:8,children:[
+                OutlinedButton(onPressed:choosing?null:()async{
+                  update(()=>choosing=true);
+                  try{
+                    final next=await bridge.invokeMethod<String>('chooseFolder');
+                    if(ctx.mounted&&next!=null)update(()=>folder=next);
+                  }catch(e){if(mounted)notice(context,e);}
+                  finally{if(ctx.mounted)update(()=>choosing=false);}
+                },child:Text(tr('Choose folder'))),
+                TextButton(onPressed:choosing||folder.isEmpty?null:()=>update(()=>folder=''),
+                  child:Text(tr('Clear'))),
+              ]),
+              const SizedBox(height:12),
+              TextField(controller:template,maxLength:100,onChanged:(_)=>update((){}),
+                decoration:InputDecoration(labelText:tr('Filename template'),
+                  helperText:'[date] · [time]',errorText:valid?null:tr('Invalid filename'))),
+              if(valid)Text(DesktopFilePreferences(template:template.text).fileName(DateTime.now())),
+            ])),
+            actions:[
+              TextButton(onPressed:choosing?null:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+              FilledButton(onPressed:choosing||!valid?null:()=>Navigator.pop(ctx,
+                DesktopFilePreferences(folder:folder,template:template.text)),child:Text(tr('Save'))),
+            ]);
+        });
+      });
+      await route?.completed;
+      if(applied==null||!mounted)return;
+      if(await bridge.invokeMethod<bool>('saveDesktopFiles',jsonEncode(applied.toJson()))!=true)
+        throw StateError('Could not save export settings');
+      if(mounted)setState(()=>WindowsFileActions.filePreferences=applied);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{
+      template.dispose();
+      if(mounted)setState(()=>openingSettings=false);
+    }
   }
 
   Future<void> desktopCopyRenderedImage()async{
