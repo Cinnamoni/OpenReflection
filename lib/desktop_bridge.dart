@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'package:flutter/services.dart';
+
+/// Android retains its existing native MethodChannel. Windows talks to the
+/// persistent Java renderer shipped beside the Flutter executable.
+class StudioBridge extends MethodChannel {
+  const StudioBridge():super('org.openreflection/studio');
+  @override
+  Future<T?> invokeMethod<T>(String method,[dynamic arguments]) async {
+    if(!Platform.isWindows)return super.invokeMethod<T>(method,arguments);
+    return (await DesktopWorker.instance.call(method,arguments)) as T?;
+  }
+}
+
+class DesktopWorker {
+  DesktopWorker._();
+  static final instance=DesktopWorker._();
+  Process? _process;
+  Future<Process>? _starting;
+  final _waiting=<int,Completer<Object?>>{};
+  int _serial=0;
+  bool _closed=false;
+
+  Future<Process> _start() async {
+    final root=File(Platform.resolvedExecutable).parent.path;
+    final sep=Platform.pathSeparator;
+    final backend='$root${sep}backend';
+    final home=Platform.environment['LOCALAPPDATA']??Platform.environment['APPDATA'];
+    if(home==null)throw StateError('Windows application data folder unavailable');
+    final directory=Directory('$home${sep}OpenReflection');
+    await directory.create(recursive:true);
+    final process=await Process.start(
+      '$backend${sep}runtime${sep}bin${sep}java.exe',
+      ['-Dfile.encoding=UTF-8','-Xmx1536m','-cp',
+       '$backend${sep}openreflection-desktop.jar;$backend${sep}json.jar',
+       'org.openreflection.handoff.DesktopHost',directory.path],
+      workingDirectory:backend);
+    process.stdin.encoding=utf8;
+    _process=process;
+    process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(
+      (line){
+        try {
+          final data=jsonDecode(line) as Map;
+          final pending=_waiting.remove(data['id']);
+          if(pending==null)return;
+          if(data.containsKey('error')){
+            pending.completeError(PlatformException(code:'desktop',message:data['error'].toString()));
+          }else{
+            pending.complete(_decode(data['result']));
+          }
+        }catch(e){_fail(process,e);}
+      },onError:(Object error)=>_fail(process,error));
+    // Drain diagnostics; never mix them into the request stream or expose
+    // paths from Java exceptions to remote services.
+    process.stderr.listen((_) {});
+    unawaited(process.exitCode.then((code)=>_fail(process,
+      StateError('Desktop renderer exited ($code)'))));
+    return process;
+  }
+
+  void _fail(Process process,Object error){
+    if(!identical(_process,process))return;
+    _process=null;_starting=null;_closed=true;
+    process.kill();
+    for(final request in _waiting.values){request.completeError(error);}
+    _waiting.clear();
+    // A new renderer would have lost the current source and approved image.
+    // Never silently restart midway through an edit.
+  }
+
+  Future<Object?> call(String method,Object? args) async{
+    if(_closed)throw StateError('Desktop renderer stopped. Restart OpenReflection.');
+    final process=_process??await (_starting??=_start());
+    final id=++_serial;
+    final result=Completer<Object?>();
+    _waiting[id]=result;
+    try{
+      process.stdin.writeln(jsonEncode({'id':id,'method':method,'args':_encode(args)}));
+    }catch(e){_waiting.remove(id);rethrow;}
+    return result.future;
+  }
+
+  static Object? _encode(Object? value){
+    if(value is Uint8List)return {'__or_bytes':base64Encode(value)};
+    if(value is Int32List)return {'__or_ints':value.toList()};
+    if(value is Map)return value.map((key,v)=>MapEntry(key.toString(),_encode(v)));
+    if(value is Iterable)return value.map(_encode).toList();
+    return value;
+  }
+  static Object? _decode(Object? value){
+    if(value is Map){
+      if(value.containsKey('__or_bytes'))return base64Decode(value['__or_bytes'] as String);
+      if(value.containsKey('__or_ints'))return Int32List.fromList((value['__or_ints'] as List).cast<int>());
+      return value.map((key,v)=>MapEntry(key,_decode(v)));
+    }
+    if(value is List)return value.map(_decode).toList();
+    return value;
+  }
+}

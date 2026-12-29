@@ -3,6 +3,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:convert';
+import 'dart:io' show Platform;
+import 'desktop_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart' show SpringDescription;
 import 'package:flutter/foundation.dart' show listEquals,mapEquals;
@@ -53,7 +55,8 @@ part 'calibration_wizard.dart';
 part 'updates.dart';
 part 'inspection.dart';
 part 'editor_options.dart';
-const bridge = MethodChannel('org.openreflection/studio');
+const bridge = StudioBridge();
+bool get _desktop => Platform.isWindows;
 String tableBrightnessKey(int id)=>'Table brightness $id';
 bool isTableBrightness(String key)=>key.startsWith('Table brightness ');
 // Stable colour IDs; retired entries are not exposed.
@@ -134,7 +137,7 @@ class Studio extends StatefulWidget {
 
 class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsBindingObserver {
   late final AnimationController snap;
-  bool get hasTexture=>original!=null&&original![0]>=0;
+  bool get hasTexture=>original!=null&&(original![0]>=0||(_desktop&&original!.length>4&&original![4] is Uint8List));
   void constrainFill(){
     if(values['fill']!=1||original==null)return;
     final target=fillBounds(original!,values);
@@ -821,7 +824,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       !returningHome&&!finishingEditor&&!picking&&!openingSettings&&
       (ModalRoute.isCurrentOf(context)??true);
   Future<void> checkAutomaticUpdates()async{
-    if(!mounted||checkingUpdates)return;
+    if(_desktop||!mounted||checkingUpdates)return;
     checkingUpdates=true;
     try{
       final update=await updateBridge.invokeMethod<Map>('check',false);
@@ -1272,7 +1275,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
 
   Widget readyToSend(BuildContext context)=>_GalleryTransferStage(
     hardware:hardware,
-    reserveCompletion:hardware!='other',completionSummary:hardware!='other'?describe(values):null,snugDock:true,
+    reserveCompletion:hardware!='other'||_desktop,completionSummary:hardware!='other'||_desktop?describe(values):null,snugDock:true,
     artwork:preview(),
     caption:failed?'Preview could not be rendered':busy||picking?'Rendering preview':'Final frame preview',
     content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
@@ -1292,8 +1295,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       key:const ValueKey('gallery-send'),
       onPressed:ready&&!openingTransfer?review:null,
       style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:const StadiumBorder()),
-      icon:Icon(openingTransfer?Icons.hourglass_top_rounded:hardware=='other'?Icons.share_outlined:Icons.nfc_outlined),
-      label:Text(openingTransfer?tr('Preparing…'):confirmSend||hardware=='other'?tr('Review photo'):_sendToFrame(hardware),
+      icon:Icon(openingTransfer?Icons.hourglass_top_rounded:_desktop?Icons.save_alt_rounded:hardware=='other'?Icons.share_outlined:Icons.nfc_outlined),
+      label:Text(openingTransfer?tr('Preparing…'):_desktop?tr('Save to file'):confirmSend||hardware=='other'?tr('Review photo'):_sendToFrame(hardware),
         textAlign:TextAlign.center)));
 
   (int,String)? pendingPin;
@@ -1598,7 +1601,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         child:Transform.translate(offset:Offset(values['x']!*box.maxWidth/1200,values['y']!*box.maxHeight/1600),
           child:Transform.flip(flipX:values['flip']==1,child:SizedBox(width:w*scale,height:h*scale,
             child:ColorFiltered(colorFilter:ColorFilter.matrix(matrix),child:RotatedBox(quarterTurns:turns,
-              child:Texture(textureId:source[0],filterQuality:FilterQuality.low))))))))));
+              child:_desktop&&source.length>4&&source[4] is Uint8List?Image.memory(source[4] as Uint8List,fit:BoxFit.fill,filterQuality:FilterQuality.low):Texture(textureId:source[0],filterQuality:FilterQuality.low))))))))));
   }
   List options(String key)=>catalog[key=='Dither'&&
     catalog['Profile'][values['Profile']]=='Manga'?'Mono':key];
@@ -2129,7 +2132,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           IconButton(tooltip:tr('Settings'),
             icon:const Icon(Icons.settings_outlined),onPressed:(!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings?null:studio),
         titleSpacing:0,
-        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):autoButton()):hasProject?Text(tr('Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
+        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):autoButton()):hasProject?Text(tr(_desktop?'Save photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
             child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48),
               child:const Align(alignment:AlignmentDirectional.centerStart,

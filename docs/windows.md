@@ -1,0 +1,70 @@
+# Windows x64
+
+OpenReflection for Windows 10/11 x64 is the file-only edition of the
+same Flutter application. No NFC, Bluetooth, frame authentication or
+manufacturer app is required. It does not communicate with the frame.
+
+## Using the portable build
+
+Extract the whole Windows x64 ZIP into a folder and start
+`OpenReflection.exe`. Keep the `data`, `backend` and DLL files alongside it.
+Java is included; a separately installed JDK is unnecessary. If Windows
+reports missing MSVC runtime DLLs, install Microsoft's x64 Visual C++ runtime.
+Windows releases are unsigned; the release SHA256SUMS can verify download integrity.
+
+Choose a photo, edit using Quick or Pro, choose Done, review and select
+**Save to file**. Choose a destination for the full 1200 × 1600 six-ink PNG.
+The original image is never overwritten implicitly. Cancelling the dialog
+keeps the approved edit. The export history stores a local copy if enabled.
+Recent projects, Favourites, profiles, LUTs and preferences use the usual
+workspace formats in `%LOCALAPPDATA%\OpenReflection`.
+The existing workspace backup/restore feature can move work between editions.
+
+PNG, JPEG, BMP and GIF (first frame) import are supported. Android-only
+camera capture, book reader, Classic Studio and APK updater are not included.
+Camera-derived LUTs can be imported as files. The desktop help/settings omit
+hardware-only workflows; frame choice remains useful for paper simulation.
+
+## Build and test
+
+Install Flutter 3.24.5, Temurin JDK 17 x64, Python 3 and Visual Studio 2022
+with Desktop development with C++. Set JAVA_HOME and put Flutter on PATH.
+
+From repository root:
+
+    python scripts/build_windows.py
+
+This generates the standard Flutter desktop runner, builds the shared
+Flutter UI, compiles the desktop Java host and shared rendering sources,
+runs an end-to-end headless rendering/storage smoke test, bundles a jlink
+runtime and repeats the smoke test against that bundled runtime, then creates
+`OpenReflection-Windows-x64.zip`. No Android SDK, frame or radio is needed.
+The normal release workflow builds Windows on each PR/main push; published
+releases include the versioned ZIP and SHA-256 alongside the Android APK.
+
+## Architecture and maintenance
+
+The existing Android MethodChannel and transport remain unchanged. Flutter
+uses the persistent desktop worker over private stdin/stdout on Windows.
+The Java compiler uses the Android tree's platform-independent rendering
+classes and original LUT resources directly. To avoid maintaining duplicate
+render recipes, the script generates desktop-only entry points from explicitly
+bounded methods in Main.java and FlutterHome.java. A missing boundary is a
+build error. The small desktop-specific pixel and preference adapters use
+Java2D, ImageIO and ordinary files. The same project metadata and library
+logic are compiled for both editions. The worker has no network listener.
+
+For future changes to the Android bridge, update the platform boundary
+generator and desktop host if the channel contract changes. The smoke test
+checks a full-resolution output, export pixel fidelity, Auto scoring,
+project reopen and favourite storage. This is not a claim of pixel-identical
+Android decoding/scaling (different platform codecs and bilinear paths)
+or desktop GUI testing; those require cross-platform fixtures and real
+Windows testing.
+
+The bundled Java runtime is derived from Eclipse Temurin JDK 17 (GPLv2
+with Classpath Exception); jlink includes its legal notices.
+JSON-java 20240303 (public domain, see
+https://github.com/stleary/JSON-java/tree/20240303) adapts the Android
+org.json API for the desktop host. Its Maven artifact SHA-256 is pinned in
+scripts/build_desktop.py. Neither dependency is included in the Android APK.

@@ -465,7 +465,7 @@ extension _Workbench on _StudioState {
           const Icon(Icons.chevron_right,size:20)]))),
       if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
         key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
-      if(homeShelf==2&&hardware=='other')Text(tr(_otherSentOnly),
+      if(homeShelf==2&&hardware=='other'&&!_desktop)Text(tr(_otherSentOnly),
         key:const ValueKey('home-direct-sent-only'),style:theme.textTheme.bodySmall),
     ]);
     final Widget? libraryAction=homeShelf==0?
@@ -475,7 +475,7 @@ extension _Workbench on _StudioState {
         final cache=homeSavedCaches[homeShelf-1],revision=savedShelfVersion;
         String? selection;
         bool launch=false;
-        await openPage<void>(context,LibraryGrid(homeShelf==1,otherDevice:hardware=='other',
+        await openPage<void>(context,LibraryGrid(homeShelf==1,otherDevice:hardware=='other'&&!_desktop,
           manage:(name){
             launch=true;
             if(name!=null)selection=homeShelf==1?'favorite/$name':'sent/$name';
@@ -505,7 +505,7 @@ extension _Workbench on _StudioState {
           const Align(alignment:Alignment.center,child:LinearProgressIndicator(minHeight:2)):null),
         if(homeShelf!=0)
           _HomeSavedPhotos(key:ValueKey('saved-$homeShelf-$savedShelfVersion-${homeSavedCaches[homeShelf-1].indexVersion}'),
-            stars:homeShelf==1,otherDevice:hardware=='other',tileWidth:tileWidth,enabled:enabled,animate:!motionConserve,bookmark:homeBookmarks[homeShelf],
+            stars:homeShelf==1,otherDevice:hardware=='other'&&!_desktop,tileWidth:tileWidth,enabled:enabled,animate:!motionConserve,bookmark:homeBookmarks[homeShelf],
             cache:homeSavedCaches[homeShelf-1],revision:savedShelfVersion,
             onSelect:(name)=>libraryManager(select:homeShelf==1?'favorite/$name':'sent/$name'),
             onPhoto:(name)=>openSavedPhoto(homeShelf==1,name))

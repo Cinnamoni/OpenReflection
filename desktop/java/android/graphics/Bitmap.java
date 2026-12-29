@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package android.graphics;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.*;
+import javax.imageio.ImageIO;
+
+/** Desktop pixel surface, not an Android runtime. Used only by the shared editor pipeline. */
+public final class Bitmap {
+    public enum Config { ARGB_8888 }
+    public enum CompressFormat { PNG }
+    private static final java.util.concurrent.atomic.AtomicInteger IDS=new java.util.concurrent.atomic.AtomicInteger();
+    final BufferedImage image;
+    private Canvas canvas;
+    void attach(Canvas next){if(canvas!=null)canvas.release();canvas=next;}
+    private final int id=IDS.incrementAndGet();
+    Bitmap(BufferedImage image){this.image=image;}
+    public int getWidth(){return image.getWidth();}
+    public int getHeight(){return image.getHeight();}
+    public int getGenerationId(){return id;}
+    public static Bitmap createBitmap(int w,int h,Config config){
+        return new Bitmap(new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB));
+    }
+    public static Bitmap createBitmap(int[] pixels,int w,int h,Config config){
+        Bitmap b=createBitmap(w,h,config);b.setPixels(pixels,0,w,0,0,w,h);return b;
+    }
+    public static Bitmap createScaledBitmap(Bitmap source,int w,int h,boolean filter){
+        if(source.getWidth()==w&&source.getHeight()==h)return source;
+        Bitmap b=createBitmap(w,h,Config.ARGB_8888);
+        Graphics2D g=b.image.createGraphics();
+        try{g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,filter?RenderingHints.VALUE_INTERPOLATION_BILINEAR:RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
+            g.drawImage(source.image,0,0,w,h,null);}finally{g.dispose();}
+        return b;
+    }
+    public void getPixels(int[] p,int offset,int stride,int x,int y,int w,int h){image.getRGB(x,y,w,h,p,offset,stride);}
+    public void setPixels(int[] p,int offset,int stride,int x,int y,int w,int h){image.setRGB(x,y,w,h,p,offset,stride);}
+    public boolean compress(CompressFormat format,int quality,OutputStream stream){
+        try{return ImageIO.write(image,"png",stream);}catch(IOException e){return false;}
+    }
+    public void recycle(){if(canvas!=null){canvas.release();canvas=null;} /* GC owns the image. */}
+}

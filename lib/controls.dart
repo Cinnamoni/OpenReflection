@@ -326,9 +326,9 @@ extension _SendSummary on _StudioState {
     String? target;
     final recipe=Map<String,num>.of(values);
     final id=project,ticket=generation;
-    final page=Review(image,'Review photo',extra:false,autoStart:autoStart&&hardware!='other',
+    final page=Review(image,'Review photo',extra:false,autoStart:autoStart&&hardware!='other'&&!_desktop,
       hardware:hardware,conserveMotion:motionConserve,
-      completionSummary:describe(recipe),allowRating:learnAuto,
+      completionSummary:describe(recipe),allowRating:learnAuto&&!_desktop,
       onFavorite:()async{
         if(await bridge.invokeMethod<bool>('favoriteTransfer',id)!=true)
           throw StateError(tr('Project metadata not saved'));

@@ -58,11 +58,12 @@ class _TourState extends State<WelcomeTour>{
   @override void dispose(){pages.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final steps=[
-      (Icons.add_photo_alternate_outlined,'Choose photo','Choose one picture from your phone. You can try edits without changing the original.'),
+      (Icons.add_photo_alternate_outlined,'Choose photo',_desktop?'Open a picture from your computer. Edits never change the original.':'Choose one picture from your phone. You can try edits without changing the original.'),
       (Icons.crop,'Frame your photo','Fit shows the whole picture. Fill covers the frame. Pinch to zoom and drag to reposition.'),
       (Icons.auto_awesome,'Try a look','The star marks a suggestion for your photo. Tap a preview to apply it. Undo takes you back.'),
       (Icons.visibility_outlined,'Check the preview','Try the realistic preview to estimate how colours will look on E Ink. Lighting can change the result.'),
-      (Icons.nfc,'Send to frame','Turn on Bluetooth and NFC. Tap Send and hold the back of your phone against the NFC corner until it vibrates.'),
+      if(_desktop)(Icons.save_alt_rounded,'Save to file','Choose Done, review the final image and save a PNG to your computer.')
+      else (Icons.nfc,'Send to frame','Turn on Bluetooth and NFC. Tap Send and hold the back of your phone against the NFC corner until it vibrates.'),
     ];
     final last=page==steps.length-1;
     void close()=>Navigator.pop(context);
