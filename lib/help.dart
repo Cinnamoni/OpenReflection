@@ -52,12 +52,15 @@ List<_HelpGroup> get _platformHelpGroups {
       _HelpGuide('windows-save',_HelpText('Save your first photo'),
         _HelpText('Edit and export a full-resolution PNG without a frame.'),
         Icons.save_alt_rounded,[
-          _HelpPanel(_HelpText('Choose photo'),Icons.add_photo_alternate_outlined,'photo'),
-          _HelpPanel(_HelpText('Save to file'),Icons.save_alt_rounded,'export'),
+          _HelpPanel(_HelpText('Choose photo'),Icons.add_photo_alternate_outlined,'windows-choose'),
+          _HelpPanel(_HelpText('Edit'),Icons.tune_outlined,'windows-edit'),
+          _HelpPanel(_HelpText('Final frame preview'),Icons.visibility_outlined,'windows-ready'),
+          _HelpPanel(_HelpText('Save to file'),Icons.save_alt_rounded,'windows-export'),
         ],[
           _HelpStep(_HelpText('Choose photo'),_HelpText('Open an image on your computer.')),
-          _HelpStep(_HelpText('Edit'),_HelpText('Choose a profile, adjust the crop and compare the preview.')),
-          _HelpStep(_HelpText('Save to file'),_HelpText('Choose Done, review and save the PNG to a folder.')),
+          _HelpStep(_HelpText('Edit'),_HelpText('Choose a profile, adjust the crop and tap Done.')),
+          _HelpStep(_HelpText('Final frame preview'),_HelpText('Check the final preview, then select Save to file.')),
+          _HelpStep(_HelpText('Save to file'),_HelpText('Select Save to file again and choose a folder for the PNG.')),
         ],_HelpText('The original photo stays unchanged.')),
     ]),
     for(final group in _helpGroups)
@@ -174,7 +177,7 @@ class _HelpStepRow extends StatelessWidget{
 
 // Zero-based article steps associated with each illustrated example.
 const _exampleSteps = <String,List<int>>{
-  'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
+  'windows-save':[0,1,2,3], 'first':[2,3,2,4], 'home':[0,1,2], 'frame':[0,1,2], 'transfer':[1,2,3,4,5],
   'auto':[0,1,4,5,6,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
@@ -340,6 +343,7 @@ class _GuideScene extends StatelessWidget {
         Icon(a,size:42,color:_accentInk),Icon(Icons.arrow_forward,size:23,color:_accentInk),
         Icon(b,size:42,color:_accentInk)]));
     final layers = switch(id) {
+      'windows-save' => [picture('art',16,3,100,133),mark(Icons.laptop_windows,3,108,43),mark(Icons.save_alt_rounded,81,116,44)],
       'first' => [picture('art',14,8,104,139),mark(Icons.add_a_photo_outlined,80,114,48)],
       'home' => [picture('gallery',3,45,126,86),mark(Icons.home_outlined,44,5,44),mark(Icons.add,48,126)],
       'frame' => [at(0,30,132,88,pair('fit','fill')),mark(Icons.crop,48,122)],

@@ -367,8 +367,51 @@ class _HelpUiExample extends StatelessWidget {
   ],actions:[icon(horizontal?Icons.vertical_split:Icons.horizontal_split,tooltip:horizontal?'A | B':'A ↕ B'),
     icon(Icons.zoom_out_map,tooltip:'Reset zoom')]);
 
+  // The file-only edition follows the same Ready and Review screens as
+  // Android with a PNG badge and save action, but no frame transfer icons.
+  Widget windowsSavePreview(BuildContext ctx,{required bool ready}){
+    final stage=_GalleryTransferStage(hardware:'skipper',animateSpotlight:false,snugDock:true,
+      artwork:CustomPaint(painter:_HelpArt('art',Theme.of(ctx).colorScheme),child:const SizedBox.expand()),
+      content:Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('Skipper Balanced'),style:Theme.of(ctx).textTheme.titleMedium),
+        Text('${tr('Skipper Balanced')} · ${tr('Adaptive')}',style:Theme.of(ctx).textTheme.bodySmall),
+        if(ready)...[
+          const SizedBox(height:6),
+          Row(children:[
+            for(final (label,glyph) in [('Replace',Icons.image_outlined),('Edit',Icons.tune_outlined),('Settings',Icons.settings_outlined)])
+              Expanded(child:TextButton(onPressed:_noop,
+                style:TextButton.styleFrom(backgroundColor:_interactive,
+                  shape:const RoundedRectangleBorder(borderRadius:_cardRadius),
+                  padding:const EdgeInsets.symmetric(horizontal:2,vertical:5)),
+                child:Column(mainAxisSize:MainAxisSize.min,children:[
+                  Icon(glyph,size:19,color:_accentInk),const SizedBox(height:3),
+                  Text(tr(label),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.labelMedium?.copyWith(fontSize:12)),
+                ]))),
+          ]),
+        ],
+      ]),
+      action:FilledButton.icon(onPressed:_noop,icon:const Icon(Icons.save_alt_rounded),
+        style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:const StadiumBorder()),
+        label:Text(tr('Save to file'),textAlign:TextAlign.center)));
+    return screen(ctx,'Save photo',[
+      SizedBox(height:178,child:stage.frame(ctx)),
+      const SizedBox(height:10),
+      stage.dockPanel(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        stage.content,const SizedBox(height:8),stage.action,
+      ])),
+    ],actions:[icon(Icons.more_vert)],back:!ready);
+  }
+
   Widget content(BuildContext ctx){
     switch((guide,index)){
+      case ('windows-save',0):
+        return screen(ctx,'OpenReflection',[homeCreate(ctx)],actions:[icon(Icons.language_rounded,tooltip:'Language')],back:false);
+      case ('windows-save',1):
+        return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const Icon(Icons.expand_more))]);
+      case ('windows-save',2):
+        return windowsSavePreview(ctx,ready:true);
+      case ('windows-save',3):
+        return windowsSavePreview(ctx,ready:false);
       case ('first',0):
       case ('home',0):
         return screen(ctx,'OpenReflection',[homeCreate(ctx)],actions:[icon(Icons.language_rounded,tooltip:'Language')],back:false);
