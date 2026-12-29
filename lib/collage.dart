@@ -319,13 +319,18 @@ Widget _collageCropControls({required int position,required int count,required d
 // The native dock is also used as an inert example in Help, so its
 // illustrated tab, position controls and compact Reset cannot drift.
 Widget _collageToolDock(BuildContext context,{required Widget tools,required int tab,
-    required ValueChanged<int> onTab,bool bounded=false}){
+    required ValueChanged<int> onTab,bool bounded=false,bool animateControls=false}){
   final content=SizedBox(height:math.max(112,82+MediaQuery.textScalerOf(context).scale(13)*1.3),child:tools);
+  // Share the editor's single-layer entrance: the active controls become
+  // usable right away and the collage artwork and dock never cross-fade.
+  final reveal=_EditorTrayReveal(tab:'collage-$tab',animate:animateControls,
+    revealKey:const ValueKey('collage-options-reveal'),
+    child:bounded?Center(child:SingleChildScrollView(key:ValueKey(tab),child:content)):content);
   return Material(color:surface,borderRadius:BorderRadius.circular(24),
   clipBehavior:Clip.antiAlias,child:Column(children:[
     // In short wide windows, the active controls can scroll vertically;
     // the tab rail stays in reach and never covers the composition.
-    if(bounded)Expanded(child:Center(child:SingleChildScrollView(key:ValueKey(tab),child:content))) else content,
+    if(bounded)Expanded(child:reveal) else reveal,
     Divider(height:1,color:_hairline),
     LayoutBuilder(builder:(_,box)=>SingleChildScrollView(scrollDirection:Axis.horizontal,
       child:Row(children:[
@@ -574,7 +579,8 @@ class _LayoutEditorState extends State<LayoutEditor>{
                   onPressed:busy?null:()=>edit(()=>model.seed++),label:Text(tr('Shuffle'))),
             ]));
           final dock=_collageToolDock(context,tools:[stylePicker,cropTools,spacing,papers][tab](),
-            tab:tab,onTab:(i)=>edit(()=>tab=i),bounded:wide);
+            tab:tab,onTab:(i)=>edit(()=>tab=i),bounded:wide,
+            animateControls:!_visualMotionConserve(context,widget.conserveMotion)&&!highContrast);
           final action=FilledButton.icon(icon:Icon(empty?Icons.collections_outlined:Icons.arrow_forward),
             onPressed:busy?null:empty?()=>pick('New'):finish,
             label:Text(tr(empty?'Choose 2–12 photos':'Open in editor'),textAlign:TextAlign.center));
