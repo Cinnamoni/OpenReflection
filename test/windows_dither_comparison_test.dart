@@ -148,7 +148,7 @@ void main(){
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
     tester.view.physicalSize=const Size(1280,850);tester.view.devicePixelRatio=1;
     addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
-    final png=onePixelPng(),proofs=<Map>[],renders=<Map>[];
+    final png=onePixelPng(),proofs=<Map>[],renders=<Map>[],refreshes=<Map>[];
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
       switch(call.method){
@@ -160,6 +160,7 @@ void main(){
         case 'source':return [-1,800,1000,1,png];
         case 'snapshot':case 'optionPreview':return png;
         case 'draft':return {'bytes':png};
+        case 'refreshProof':refreshes.add(Map.of(call.arguments as Map));return {'bytes':png,'thumb':png};
         case 'render':renders.add(Map.of(call.arguments as Map));return {'bytes':png,'thumb':png};
         case 'inkProof':
           final args=Map.of(call.arguments as Map);
@@ -195,7 +196,14 @@ void main(){
     await tester.pump(const Duration(milliseconds:400));await tester.pumpAndSettle();
     expect(renders.last['Color'],proofs[1]['Color']);
     for(final e in baseline.entries)if(e.key!='Color')expect(renders.last[e.key],e.value,reason:e.key);
+    final fullRenders=renders.length;
+    final simulation=find.byKey(const PageStorageKey('windows-paper-simulation'));
+    await tap(find.descendant(of:simulation,matching:find.text('Frame simulation')));
+    await tap(find.byKey(const ValueKey('windows-paper-light-1')));
+    expect(refreshes.last['paper'],1);expect(refreshes.last['light'],1);
+    expect(renders.length,fullRenders);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
   });
 }

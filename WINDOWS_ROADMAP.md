@@ -220,7 +220,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 159 | 8 | Windows-specific update interface | Planned | No complete implementation identified in the baseline. |
 | 160 | 8 | Optional Windows installer | Phase 8 — implemented, CI verification pending | Optional per-user x64 Setup EXE from the exact portable payload; in-place reinstall and uninstall without workspace removal. Stable releases only; interactive Windows verification pending. |
 | 161 | 8 | Start menu integration | Phase 8 — implemented, CI verification pending | Installer creates the current user Start menu shortcut and uninstall registration; verifies target, working directory and removal. Physical Windows verification pending. |
-| 162 | 8 | Native Windows notifications | Planned | No complete implementation identified in the baseline. |
+| 162 | 8 | Native Windows notifications | Phase 8 — implemented, verification pending | Opt-in Windows native WinRT toast submission for successful single PNG exports when the application is inactive. Checks installed shortcut AUMID, OS/user notification policy and actual foreground process; unavailable/blocked/failed falls back to existing local notice. Generic localized text only; persisted setting, no batch or Android changes. Physical toast delivery/policy verification pending. |
 | 163 | 8 | Windows Snap Layout compatibility | Partial baseline | Native Win32 standard titlebar; Snap Layout compatibility needs physical verification. |
 | 164 | 8 | Accessible high-contrast mode | Existing source | lib/design.dart: shared high contrast mode. |
 | 165 | 8 | Screen-reader support | Partial baseline | Shared semantics/focus, recent Auto accessibility; complete Windows screen reader coverage unverified. |

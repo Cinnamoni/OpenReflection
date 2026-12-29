@@ -60,5 +60,7 @@ void main(){
     await tester.tap(find.text('Apply calibration'));await tester.pumpAndSettle();
     expect(applied.single.map((v)=>v&0xffffff),values.map((v)=>int.parse(v,radix:16)));
     expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
   });
 }

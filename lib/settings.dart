@@ -163,6 +163,38 @@ class _WorkspaceState extends State<Workspace>{
       appearance.value=next;
     });
   }
+  Future<void> chooseWindowsNotifications()async{
+    var enabled=DesktopNotifications.enabled;
+    final capability=DesktopNotifications.capability();
+    final applied=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(
+      builder:(ctx,update)=>AlertDialog(scrollable:true,title:Text(tr('Windows notifications')),
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          SwitchListTile(key:const ValueKey('windows-notifications-toggle'),
+            value:enabled,title:Text(tr('Notify when a PNG export finishes')),
+            subtitle:Text(tr('Only when OpenReflection is inactive. Batch exports are excluded.')),
+            onChanged:(value)=>update(()=>enabled=value)),
+          const SizedBox(height:8),
+          FutureBuilder<DesktopNotificationStatus>(future:capability,builder:(_,snapshot){
+            final status=snapshot.data;
+            return Text(tr(status==null?'Checking Windows notification availability':
+              status==DesktopNotificationStatus.ready?'Windows notifications available. Delivery depends on Windows settings.':
+              status==DesktopNotificationStatus.blocked?'Windows is currently blocking notifications.':
+              'Windows notifications unavailable. Use the installed app with its Start menu shortcut.'),
+              key:const ValueKey('windows-notifications-status'));
+          }),
+          const SizedBox(height:6),
+          Text(tr('Notifications are generic and never include image names or file paths.')),
+        ]),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(key:const ValueKey('windows-notifications-apply'),
+            onPressed:()=>Navigator.pop(ctx,enabled),child:Text(tr('Apply')))],
+      )));
+    if(!mounted||applied==null)return;
+    await task(()async{
+      if(!await DesktopNotifications.save(applied,(value)=>bridge.invokeMethod<bool>('saveDesktopNotifications',value)))
+        throw StateError(tr('Could not save preferences'));
+    });
+  }
   Future<void> chooseWindowsAppearance()async{
     var next=_desktopVisual;
     final applied=await showDialog<DesktopVisualSettings>(context:context,builder:(ctx)=>StatefulBuilder(
@@ -554,7 +586,8 @@ class _WorkspaceState extends State<Workspace>{
     await openPage<void>(context,DesktopLutInspector(fresh),waitForExit:true);
   });
 
-  void enterMeasuredInks()=>task(()async{
+  Future<void> enterMeasuredInks()async{
+    if(loading)return;
     final form=GlobalKey<FormState>(),entries=List<String>.filled(6,'');
     const names=['Black','White','Yellow','Red','Blue','Green'];
     int? parse(String v){
@@ -581,10 +614,12 @@ class _WorkspaceState extends State<Workspace>{
         },child:Text(tr('Apply calibration'))),
       ]));
     if(!mounted||samples==null)return;
-    if(await bridge.invokeMethod<bool>('desktopApplyMeasuredInks',samples)!=true)
-      throw StateError(tr('Could not apply calibration'));
-    await load();
-  });
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('desktopApplyMeasuredInks',samples)!=true)
+        throw StateError(tr('Could not apply calibration'));
+      await load();
+    });
+  }
 
   List<Widget> detail(_SettingsCategory page){
     switch(page){
@@ -594,6 +629,8 @@ class _WorkspaceState extends State<Workspace>{
             row(Icons.palette_outlined,'Theme',chooseTheme,detail:appearance.value),
             if(_desktop)row(Icons.desktop_windows_outlined,'Windows appearance',chooseWindowsAppearance,
               detail:'${tr(_desktopVisual.style)} · ${tr(_desktopVisual.density)}'),
+            if(_desktop)row(Icons.notifications_outlined,'Windows notifications',chooseWindowsNotifications,
+              key:const ValueKey('windows-notifications-setting'),detail:DesktopNotifications.enabled?'On':'Off'),
             toggle('highContrast','High contrast',Icons.contrast,
               detail:'Increase contrast for text and controls.'),
           ]),
