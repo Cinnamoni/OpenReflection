@@ -176,6 +176,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   bool working=false,holding=false,comparing=false,menuActionPending=false;
   String reference='Previous edit';
   final refs=<String,Future<Uint8List?>>{};
+  final failedRefs=<String>{};
   int revision=0;
   _Edit get edit=>batch.choices[index];
   Future<Uint8List?> preview(_Edit row,{bool original=false})=>
@@ -194,7 +195,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   void load(_AutoResults next){
     stopReset();
     batch=next;index=batch.selected;
-    revision++;refs.clear();duplicates.clear();regions=[];
+    revision++;refs.clear();failedRefs.clear();duplicates.clear();regions=[];
     tiles=batch.choices.map((row)=>preview(row)).toList();
     unawaited(findSimilar(tiles));
     widget.onBatch(next);
@@ -213,14 +214,44 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     }
   }
 
-  Future<Uint8List?> before()=>refs.putIfAbsent(reference,()=>reference=='Recommended'?
-    tiles[batch.rankedIds.first]:preview(batch.previous,original:reference=='Original'));
+  void retryTile(int i,Future<Uint8List?> failed){
+    if(!currentMenuVisit||working||comparing||menuActionPending||i>=tiles.length||!identical(tiles[i],failed))return;
+    // Replace only the failed native request. Old duplicate detection must
+    // not mark the new list; the other successful futures remain warm.
+    setState((){
+      tiles=List.of(tiles)..[i]=preview(batch.choices[i]);
+      duplicates.clear();regions=[];revision++;
+    });
+    unawaited(findSimilar(tiles));
+  }
+
+  Future<Uint8List?> before({bool retry=false}){
+    final name=reference;
+    if(name=='Recommended')return tiles[batch.rankedIds.first];
+    if(retry&&failedRefs.remove(name))refs.remove(name);
+    return refs.putIfAbsent(name,(){
+      late Future<Uint8List?> request;
+      request=preview(batch.previous,original:name=='Original').then((bytes){
+        // The native comparison preview is PNG. Do not cache a failed
+        // reference forever, and do not automatically retry on rebuild.
+        if(studio._comparisonPngIntact(bytes))return bytes;
+        markReferenceFailed(name,request);
+        return null;
+      });
+      return request;
+    });
+  }
+
+  void markReferenceFailed(String name,Future<Uint8List?> request){
+    if(mounted&&identical(refs[name],request))failedRefs.add(name);
+  }
 
   Future<void> inspect()async{
-    final ticket=++revision;
-    final pair=await Future.wait([_sample(before()),_sample(tiles[index])]);
+    final ticket=++revision,name=reference,request=before(retry:true);
+    final pair=await Future.wait([_sample(request),_sample(tiles[index])]);
     if(!mounted||ticket!=revision)return;
     final a=pair.first,b=pair.last;
+    if(a==null)markReferenceFailed(name,request);
     if(a==null||b==null){notice(context,tr('Preview unavailable'));return;}
     setState(()=>regions=autoRegions(a,b));
     if(regions.isEmpty){notice(context,tr('Similar results'));return;}
@@ -389,9 +420,14 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     return best.take(2).map((i)=>'${tr(names[i])} ${(row[i]*100).round()}/100').join('  ·  ');
   }
 
-  Widget imageFor(Future<Uint8List?> source,{bool small=false,Key? key})=>FutureBuilder<Uint8List?>(
+  Widget imageFor(Future<Uint8List?> source,{bool small=false,Key? key,VoidCallback? onRetry,VoidCallback? onFailure})=>FutureBuilder<Uint8List?>(
     key:key,future:source,builder:(ctx,snapshot){
       final bytes=snapshot.data;
+      Widget failed(IconData icon){
+        onFailure?.call();
+        return Center(child:onRetry==null?Icon(icon):
+          IconButton(tooltip:tr('Retry preview'),onPressed:working?null:onRetry,icon:Icon(icon)));
+      }
       if(small){
         // The candidate's native bytes and its first decoded frame arrive
         // separately. Keep the same quiet plate (and no Zoom action) until
@@ -399,16 +435,19 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
         Widget waiting()=>ColoredBox(color:highContrast?surface:Color.lerp(_interactive,_lilacWash,.5)!,
           child:Center(child:Icon(Icons.hourglass_empty_rounded,color:_primaryText)));
         if(snapshot.connectionState!=ConnectionState.done)return waiting();
-        if(bytes==null||bytes.isEmpty)return const Center(child:Icon(Icons.broken_image_outlined));
+        if(bytes==null||bytes.isEmpty)return failed(Icons.broken_image_outlined);
         return Image.memory(bytes,fit:BoxFit.contain,
+          errorBuilder:(_,__,___)=>failed(Icons.broken_image_outlined),
           frameBuilder:(_,child,frame,synchronous)=>frame==null?waiting():
             Stack(fit:StackFit.expand,children:[child,Positioned(right:0,bottom:0,
               child:IconButton.filledTonal(tooltip:tr('Zoom preview'),onPressed:()=>studio.zoomAuto(ctx,bytes),
                 icon:const Icon(Icons.zoom_in_outlined)))]));
       }
-      if(bytes==null||bytes.isEmpty)return Center(child:snapshot.connectionState==ConnectionState.done?
-        const Icon(Icons.hide_image_outlined):const CircularProgressIndicator());
-      return Image.memory(bytes,fit:BoxFit.contain,gaplessPlayback:true);
+      if(bytes==null||bytes.isEmpty)return snapshot.connectionState==ConnectionState.done?
+        failed(Icons.hide_image_outlined):const Center(child:CircularProgressIndicator());
+      return Image.memory(bytes,fit:BoxFit.contain,gaplessPlayback:true,
+        errorBuilder:(_,__,___)=>snapshot.connectionState==ConnectionState.done?
+          failed(Icons.hide_image_outlined):const Center(child:CircularProgressIndicator()));
     });
 
   String category(int i){
@@ -428,11 +467,11 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   Widget card(int i,double titleHeight){
     final selected=index==i;
     final label=batch.labels[i];
-    final style=category(i);
+    final style=category(i),source=tiles[i];
     return _autoResultCard(context,materialKey:ValueKey('auto-result-card-$i'),
       selected:selected,title:_recipeTitle(style),score:batch.score(i),titleHeight:titleHeight,
       duration:studio.motionConserve?Duration.zero:_motion(context,_Motion.fast),
-      artwork:imageFor(tiles[i],small:true),onPick:()=>pick(i),footer:[
+      artwork:imageFor(source,small:true,onRetry:()=>retryTile(i,source)),onPick:()=>pick(i),footer:[
         if(style!=label)TextButton(
           // The card shortcut is another Apply control. Do not let the
           // previous result dismiss the sheet during native refinement.
@@ -467,10 +506,12 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
             final size=box.biggest;
             resizePreview(size);
             // Cancel the old viewport's gesture inertia when its size changes.
+            final selected=index,name=reference,source=holding?before():tiles[selected];
             return Listener(onPointerDown:(_)=>stopReset(),child:InteractiveViewer(key:ValueKey((size,gestureEpoch)),transformationController:transform,
               maxScale:8,panEnabled:transform.value.getMaxScaleOnAxis()>1.01,
               onInteractionEnd:(d){swipe(d.velocity.pixelsPerSecond.dx);setState((){});},
-              child:imageFor(holding?before():tiles[index],key:previewImageKey)));
+              child:imageFor(source,key:previewImageKey,onRetry:holding?null:()=>retryTile(selected,source),
+                onFailure:holding?()=>markReferenceFailed(name,source):null)));
           })));
     final heading=Row(children:[
       IconButton(tooltip:tr('Close'),onPressed:menuActionPending?null:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded)),
@@ -496,7 +537,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       }),itemBuilder:(_)=>[for(final name in ['Previous edit','Original','Recommended'])
         PopupMenuItem(value:name,child:Text(tr(name)))],
         child:SizedBox(height:48,child:Center(child:Text('${tr(reference)} ▾',maxLines:1,overflow:TextOverflow.ellipsis))))),
-      Expanded(child:Listener(onPointerDown:(_)=>setState(()=>holding=true),onPointerUp:(_)=>setState(()=>holding=false),
+      Expanded(child:Listener(onPointerDown:(_){before(retry:true);setState(()=>holding=true);},onPointerUp:(_)=>setState(()=>holding=false),
         onPointerCancel:(_)=>setState(()=>holding=false),child:Container(height:44,alignment:Alignment.center,
           decoration:BoxDecoration(color:holding?_lilacWash:_interactive,borderRadius:BorderRadius.circular(22)),
           child:Text(tr('Hold to compare'),textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,
