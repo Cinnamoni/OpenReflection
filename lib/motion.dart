@@ -299,15 +299,20 @@ class _PhotoActionMenu extends StatefulWidget{
   final Widget? icon;
   final String? tooltip;
   final List<(String,String)> items;
+  final Map<String,bool> checked;
   final void Function(String,Future<dynamic>?) onSelected;
   const _PhotoActionMenu({required this.enabled,required this.conserveMotion,required this.items,required this.onSelected,
-    this.icon,this.tooltip});
+    this.icon,this.tooltip,this.checked=const {}});
   @override State<_PhotoActionMenu> createState()=>_PhotoActionMenuState();
 }
 class _PhotoActionMenuState extends State<_PhotoActionMenu>{
   ModalRoute<dynamic>? popupRoute;
-  PopupMenuItem<String> item(String value,String label)=>PopupMenuItem(value:value,
-    child:Builder(builder:(ctx){popupRoute=ModalRoute.of(ctx);return Text(tr(label));}));
+  PopupMenuItem<String> item(String value,String label){
+    final child=Builder(builder:(ctx){popupRoute=ModalRoute.of(ctx);return Text(tr(label));});
+    return widget.checked.containsKey(value)?
+      CheckedPopupMenuItem(value:value,checked:widget.checked[value]!,child:child):
+      PopupMenuItem(value:value,child:child);
+  }
   @override Widget build(BuildContext context)=>PopupMenuButton<String>(
     enabled:widget.enabled,icon:widget.icon,tooltip:widget.tooltip,
     popUpAnimationStyle:widget.conserveMotion||!_decorativeMotionEnabled(context)?
