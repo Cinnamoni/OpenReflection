@@ -84,6 +84,7 @@ extension _EditorOptions on _StudioState{
       case 'Saved looks':await looks();return;
       case 'Mixer':if(ready)await mixer();else notice(context,tr('Wait for the preview'));return;
       case 'Compare colours':if(ready)await compareInk();else notice(context,tr('Wait for the preview'));return;
+      case 'Compare dithering methods':await desktopCompareDither();return;
       case 'Try options live':await browse(audition:true);return;
       default:return;
     }
@@ -340,6 +341,13 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
       if(group=='Color'&&(editor.catalog['Color'] as List).where((n)=>n!='').length>1)ListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Compare colours')),
         leading:_StudioIcon(Icons.compare_outlined,color:_accentInk),trailing:const _StudioIcon(Icons.chevron_right),
         onTap:()=>action('Compare colours')),
+      if(_desktop&&group=='Dither')ListTile(contentPadding:EdgeInsets.zero,
+        key:const ValueKey('windows-compare-dither-option'),
+        title:Text(tr('Compare dithering methods')),
+        leading:_StudioIcon(Icons.compare_outlined,color:_accentInk),trailing:const _StudioIcon(Icons.chevron_right),
+        enabled:editor.ready&&desktopDitherComparisonIds(editor.catalog,editor.values).length>=2,
+        onTap:editor.ready&&desktopDitherComparisonIds(editor.catalog,editor.values).length>=2?
+          ()=>action('Compare dithering methods'):null),
       if(group=='Dither'&&editor.fixedOfficial)Padding(padding:const EdgeInsets.symmetric(vertical:12),
         child:Text(tr('Calibrated Floyd–Steinberg uses 100% strength without damping or sharpening.'))),
       if(group=='Dither'&&editor.method=='No Dithering'&&editor.values['PC-98']!=1)

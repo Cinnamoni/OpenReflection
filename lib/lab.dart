@@ -61,7 +61,8 @@ class _LabPanelChrome extends StatelessWidget{
   final int panel;
   final bool selected;
   final Widget child;
-  const _LabPanelChrome({required this.panel,required this.selected,required this.child});
+  final String? label;
+  const _LabPanelChrome({required this.panel,required this.selected,required this.child,this.label});
   @override Widget build(BuildContext context)=>ClipRect(child:Stack(fit:StackFit.expand,children:[
     child,
     IgnorePointer(child:DecoratedBox(decoration:BoxDecoration(
@@ -75,14 +76,38 @@ class _LabPanelChrome extends StatelessWidget{
           Colors.white.withAlpha(highContrast?255:72),width:highContrast?2:1)),
       child:Center(child:FittedBox(fit:BoxFit.scaleDown,child:Text('ABCD'[panel],
         style:TextStyle(color:selected?_onAccent:Colors.white,fontWeight:FontWeight.w600)))))))),
+    if(label!=null)Positioned(left:4,right:4,bottom:4,child:IgnorePointer(child:ExcludeSemantics(
+      child:DecoratedBox(decoration:BoxDecoration(color:const Color(0xdb000000),
+        borderRadius:BorderRadius.circular(4)),
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:6,vertical:4),
+          child:Text(label!,textAlign:TextAlign.center,maxLines:2,overflow:TextOverflow.ellipsis,
+            style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600))))))),
   ]));
+}
+
+// Available IDs come from the live catalogue, not hard-coded renderer indices.
+// PC-98 overrides the chosen dither, so ask the user to turn it off first.
+List<int> desktopDitherComparisonIds(Map catalog,Map<String,num> edit){
+  if(edit['PC-98']==1)return [];
+  final profile=edit['Profile']?.toInt(),profiles=catalog['Profile'];
+  if(profiles is! List||profile==null||profile<0||profile>=profiles.length)return [];
+  final names=catalog[profiles[profile]=='Manga'?'Mono':'Dither'];
+  if(names is! List)return [];
+  final ids=catalogOptionIds('Dither',names).where((id)=>names[id] is String).toList();
+  final preferred=<int>{
+    if(edit['Dither']!=null)edit['Dither']!.toInt(),
+    for(final name in ['Official','Adaptive','No Dithering','Adaptive ordered'])names.indexOf(name),
+    ...ids,
+  };
+  return preferred.where(ids.contains).toList();
 }
 
 class _Lab extends StatefulWidget{
   final _Edit base;
   final Map catalog;
-  final bool conserveMotion;
-  const _Lab(this.base,this.catalog,{this.conserveMotion=false});
+  final bool conserveMotion,ditherOnly;
+  final bool Function(Uint8List?)? validateProof;
+  const _Lab(this.base,this.catalog,{this.conserveMotion=false,this.ditherOnly=false,this.validateProof});
   @override State<_Lab> createState()=>_LabState();
 }
 class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
@@ -91,6 +116,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
   final tickets=List<int>.filled(4,0);
   final pending=List<bool>.filled(4,false);
   final failed=List<bool>.filled(4,false);
+  final decoded=List<bool>.filled(4,false);
   int active=0;
   bool makingSheet=false;
   double zoom=1,start=1;
@@ -124,6 +150,15 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
   }
   @override void initState(){
     super.initState();
+    if(widget.ditherOnly){
+      for(final method in desktopDitherComparisonIds(widget.catalog,widget.base).take(4)){
+        // All non-method settings stay exactly fixed. Lab uses raw ink
+        // proofs (paper=0) consistently; the editor's display is untouched.
+        configs.add({...widget.base,'paper':0,'Dither':method});
+        refresh(configs.length-1);
+      }
+      return;
+    }
     for(final method in ['','Adaptive','No Dithering','Adaptive ordered']){
       final v={...widget.base,'paper':0};
       final id=options('Dither',v).indexOf(method);
@@ -139,14 +174,15 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
   }
   Future<void> refresh(int i)async{
     final id=++tickets[i];
-    setState((){pending[i]=true;failed[i]=false;images[i]=null;});
+    setState((){pending[i]=true;failed[i]=false;decoded[i]=false;images[i]=null;});
     Uint8List? bytes;
     try{
       bytes=await bridge.invokeMethod<Uint8List>('inkProof',{...configs[i],'labIndex':i});
     }catch(_){/* A failed current request exposes a retry on its own panel. */}
     if(!mounted||id!=tickets[i])return;
     setState((){
-      pending[i]=false;failed[i]=bytes==null||bytes.isEmpty;
+      pending[i]=false;failed[i]=bytes==null||bytes.isEmpty||
+        widget.ditherOnly&&widget.validateProof?.call(bytes)!=true;
       images[i]=failed[i]?null:bytes;
     });
   }
@@ -160,7 +196,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     // frame. Only approve the panel and proof that the button represented.
     if(!mounted||ModalRoute.isCurrentOf(context)!=true||makingSheet||
         active!=panel||tickets[panel]!=revision||pending[panel]||
-        failed[panel]||images[panel]==null)return;
+        failed[panel]||images[panel]==null||widget.ditherOnly&&!decoded[panel])return;
     Navigator.pop(context,{...configs[panel]});
   }
   Future<void> sheet()async{
@@ -189,13 +225,47 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     }catch(e){if(current())notice(context,e);}
     finally{if(mounted)setState(()=>makingSheet=false);}
   }
+  String methodLabel(int panel){
+    final config=configs[panel];
+    return catalogDisplayName('Dither',options('Dither',config)[config['Dither']!.toInt()]);
+  }
+  List<int> choices(String key,int panel){
+    final list=ids(key,configs[panel]);
+    if(!widget.ditherOnly)return list;
+    final used={for(int i=0;i<configs.length;i++)if(i!=panel)configs[i]['Dither']!.toInt()};
+    return list.where((id)=>!used.contains(id)).toList();
+  }
+  // A candidate is usable only after its current PNG actually paints.
+  // Decode errors become panel-specific retries instead of enabling Apply.
+  void proofDecoded(int i,int ticket,bool ok){
+    if(!widget.ditherOnly||!mounted||ticket!=tickets[i]||images[i]==null)return;
+    if(ok&&decoded[i])return;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||ticket!=tickets[i]||images[i]==null)return;
+      if(ok&&!decoded[i])setState(()=>decoded[i]=true);
+      if(!ok)setState((){images[i]=null;decoded[i]=false;failed[i]=true;});
+    });
+  }
+  Widget picture(int i,BuildContext context){
+    final ticket=tickets[i];
+    return Image.memory(images[i]!,fit:BoxFit.fill,filterQuality:FilterQuality.none,
+      excludeFromSemantics:true,
+      errorBuilder:widget.ditherOnly?(ctx,error,stack){
+        proofDecoded(i,ticket,false);return const _LabWaiting();
+      }:null,
+      frameBuilder:(ctx,child,frame,synchronous){
+        if(frame==null)return const SizedBox.expand();
+        proofDecoded(i,ticket,true);
+        return ColoredBox(color:Theme.of(ctx).scaffoldBackgroundColor,child:child);
+      });
+  }
   @override Widget build(BuildContext context){
     final panel=active,revision=tickets[active];
     final config=configs[panel];
     final sheetLabel=tr(makingSheet?'Preparing…':'Test sheet');
     final useLabel=trFormat('Use {panel}',{'panel':"ABCD"[active]});
     final canMakeSheet=!makingSheet&&!images.contains(null);
-    final canApply=!makingSheet&&images[active]!=null;
+    final canApply=!makingSheet&&images[active]!=null&&(!widget.ditherOnly||decoded[active]);
     final width=MediaQuery.sizeOf(context).width;
     final scale=MediaQuery.textScalerOf(context).scale(16)/16;
     // Reserve the navigation/title space at narrow widths and larger text.
@@ -203,26 +273,31 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     // labels as tooltips instead of overflowing or clipping the toolbar.
     final compact=width<340||width<440*scale&&scale>1.25||
       currentLanguage.code!='en'&&width<440;
-    return Scaffold(appBar:AppBar(title:Text(tr('Lab')),actions:[
+    return Scaffold(appBar:AppBar(title:Text(tr(widget.ditherOnly?'Compare dithering methods':'Lab')),actions:[
       IconButton(tooltip:tr('Reset zoom'),onPressed:makingSheet?null:resetZoom,icon:const _StudioIcon(Icons.zoom_out_map)),
       if(compact)...[
-        IconButton(tooltip:sheetLabel,onPressed:canMakeSheet?sheet:null,
+        if(!widget.ditherOnly)IconButton(tooltip:sheetLabel,onPressed:canMakeSheet?sheet:null,
           icon:_StudioIcon(makingSheet?Icons.hourglass_top:Icons.grid_view_outlined)),
-        IconButton(tooltip:useLabel,onPressed:canApply?()=>applyPanel(panel,revision):null,
+        IconButton(key:widget.ditherOnly?const ValueKey('windows-dither-apply'):null,
+          tooltip:useLabel,onPressed:canApply?()=>applyPanel(panel,revision):null,
           icon:const _StudioIcon(Icons.check)),
       ]else...[
-        TextButton(onPressed:canMakeSheet?sheet:null,child:Text(sheetLabel)),
-        TextButton(onPressed:canApply?()=>applyPanel(panel,revision):null,child:Text(useLabel)),
+        if(!widget.ditherOnly)TextButton(onPressed:canMakeSheet?sheet:null,child:Text(sheetLabel)),
+        TextButton(key:widget.ditherOnly?const ValueKey('windows-dither-apply'):null,
+          onPressed:canApply?()=>applyPanel(panel,revision):null,child:Text(useLabel)),
       ],
     ]),body:SafeArea(child:AbsorbPointer(absorbing:makingSheet,child:Column(children:[
       Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){
         final w=box.maxWidth/2,h=box.maxHeight/2;
         Offset norm(Offset p)=>Offset(p.dx/w-.5,p.dy/h-.5);
         return GridView.count(crossAxisCount:2,childAspectRatio:.75,physics:const NeverScrollableScrollPhysics(),
-          padding:EdgeInsets.zero,children:[for(int i=0;i<4;i++)Semantics(
+          padding:EdgeInsets.zero,children:[for(int i=0;i<configs.length;i++)Semantics(
+            key:widget.ditherOnly?ValueKey('windows-dither-panel-$i'):null,
             container:true,explicitChildNodes:true,button:true,selected:active==i,
-            label:'ABCD'[i],enabled:!makingSheet,onTap:makingSheet?null:()=>selectPanel(i),
+            label:widget.ditherOnly?'${"ABCD"[i]} · ${methodLabel(i)}':'ABCD'[i],
+            enabled:!makingSheet,onTap:makingSheet?null:()=>selectPanel(i),
             child:Listener(onPointerDown:(_)=>stopReset(),child:GestureDetector(excludeFromSemantics:true,
+            behavior:widget.ditherOnly?HitTestBehavior.opaque:HitTestBehavior.deferToChild,
             onTap:()=>selectPanel(i),
             onDoubleTap:()=>setState((){
               // A high-density panel can already exceed the native proof
@@ -237,27 +312,32 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
               final p=norm(s.localFocalPoint)-anchor*zoom,limit=(zoom-1)/2;
               pan=Offset(p.dx.clamp(-limit,limit),p.dy.clamp(-limit,limit));
             }),
-            child:_LabPanelChrome(panel:i,selected:active==i,
+            child:_LabPanelChrome(panel:i,selected:active==i,label:widget.ditherOnly?methodLabel(i):null,
               child:failed[i]?Center(child:IconButton(tooltip:tr('Retry preview'),
                 onPressed:()=>selectPanel(i),icon:const _StudioIcon(Icons.refresh))):
                 images[i]==null?const _LabWaiting():Stack(fit:StackFit.expand,children:[
                   const _LabWaiting(),
                   Transform.translate(offset:Offset(pan.dx*w,pan.dy*h),
-                    child:Transform.scale(scale:zoom,child:Image.memory(images[i]!,
-                      fit:BoxFit.fill,filterQuality:FilterQuality.none,excludeFromSemantics:true,
-                      frameBuilder:(ctx,child,frame,synchronous)=>frame==null?const SizedBox.expand():
-                        ColoredBox(color:Theme.of(ctx).scaffoldBackgroundColor,child:child)))),
+                    child:Transform.scale(scale:zoom,child:picture(i,context))),
                 ])))))
           ]);
       })))),
+      if(widget.ditherOnly)Wrap(alignment:WrapAlignment.center,spacing:6,runSpacing:4,children:[
+        for(int i=0;i<configs.length;i++)Tooltip(message:methodLabel(i),
+          child:ChoiceChip(key:ValueKey('windows-select-dither-panel-$i'),
+            label:Text('ABCD'[i]),selected:active==i,
+            onSelected:makingSheet?null:(_)=>selectPanel(i))),
+      ]),
       Text(tr('Tap a panel to edit · Pinch or double-tap to inspect'),textAlign:TextAlign.center),
-      for(final key in ['Profile','Color','Dither'])Padding(padding:const EdgeInsets.symmetric(horizontal:14),
-        child:DropdownButton<int>(isExpanded:true,value:ids(key,config).contains(config[key])?config[key]!.toInt():null,
+      for(final key in widget.ditherOnly?['Dither']:['Profile','Color','Dither'])Padding(padding:const EdgeInsets.symmetric(horizontal:14),
+        child:DropdownButton<int>(key:widget.ditherOnly?const ValueKey('windows-dither-choices'):null,
+          isExpanded:true,value:choices(key,panel).contains(config[key])?config[key]!.toInt():null,
           hint:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[config[key]!.toInt()])}'),
-          items:[for(final id in ids(key,config))
+          items:[for(final id in choices(key,panel))
             DropdownMenuItem<int>(value:id,child:Text('${tr(key)} · ${catalogDisplayName(key,options(key,config)[id])}',overflow:TextOverflow.ellipsis))],
           onChanged:makingSheet?null:(index){
-            if(index==null||makingSheet)return;
+            if(index==null||makingSheet||!choices(key,active).contains(index))return;
+            if(widget.ditherOnly&&index==configs[active]['Dither'])return;
             setState((){
               if(key=='Profile'){
                 // Use the same preset resolver as the editor: scene recipes
@@ -269,7 +349,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
                 config[key]=index;
                 // As in the live editor, changing only the colour table
                 // must not switch the chosen pixel/dithering mode off.
-                if(key=='Dither')config['PC-98']=0;
+                if(key=='Dither'&&!widget.ditherOnly)config['PC-98']=0;
               }
               images[active]=null;
             });
@@ -280,6 +360,21 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
 }
 
 extension _Inspection on _StudioState{
+  bool get canCompareDither=>_desktop&&ready&&editing&&desktopCommandsAvailable&&!dragging&&
+    desktopDitherComparisonIds(catalog,values).length>=2;
+  Future<void> desktopCompareDither()async{
+    if(!canCompareDither)return;
+    final ticket=generation,id=project;
+    final result=await openPage<_Edit>(context,_Lab({...values},catalog,conserveMotion:motionConserve,
+      ditherOnly:true,validateProof:_comparisonPngIntact),waitForExit:true,conserveMotion:motionConserve);
+    if(!mounted||!foreground||!editing||project!=id||result==null||ModalRoute.isCurrentOf(context)!=true)return;
+    if(ticket!=generation){
+      notice(context,tr('The photo changed. Choose an option again.'));return;
+    }
+    final method=result['Dither']?.toInt();
+    if(method!=null&&desktopDitherComparisonIds(catalog,values).contains(method)&&method!=values['Dither'])
+      change({'Dither':method});
+  }
   Future<void> laboratory()async{
     final ticket=generation,id=project;
     final result=await openPage<_Edit>(context,_Lab({...values},catalog,conserveMotion:motionConserve),waitForExit:true,conserveMotion:motionConserve,sideTransition:true);
