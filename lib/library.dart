@@ -188,12 +188,14 @@ class _LibraryManagerState extends State<_LibraryManager>{
   List<_RowData> rows=[],trash=[];
   final offsets=<int,double>{};
   late int previousTab=widget.start;
+  int collectionRevision=0,collectionDirection=1;
   void switchTab(int next){
     if(next==tab)return;
     if(next==3)previousTab=tab;
     if(scrolls[tab].hasClients)offsets[tab]=scrolls[tab].offset;
     setState((){
       rememberBrowse();endSelection();search.clear();
+      collectionDirection=tab<3&&next<3?(next>tab?1:-1):0;collectionRevision++;
       tab=next;restoreBrowse();
     });
     WidgetsBinding.instance.addPostFrameCallback((_){
@@ -916,9 +918,50 @@ class _LibraryManagerState extends State<_LibraryManager>{
               border:BorderDirectional(end:BorderSide(color:_hairline))),
               child:SingleChildScrollView(child:header)))
           else header,
-          Expanded(child:content),
+          Expanded(child:_LibraryCollectionEntrance(
+            revision:collectionRevision,direction:collectionDirection,
+            legacyEconomy:studio.economy,child:content)),
         ]);
       })))));
+  }
+}
+
+// Move just the newly selected collection, never a duplicate of the old
+// grid. The persistent tab/search header, scroll controller, image cache
+// and artwork size stay in place. Selection, filtering, refresh and gallery
+// navigation do not change the collection revision.
+class _LibraryCollectionEntrance extends StatefulWidget{
+  final int revision,direction;
+  final bool legacyEconomy;
+  final Widget child;
+  const _LibraryCollectionEntrance({required this.revision,required this.direction,
+    required this.legacyEconomy,required this.child});
+  @override State<_LibraryCollectionEntrance> createState()=>_LibraryCollectionEntranceState();
+}
+class _LibraryCollectionEntranceState extends State<_LibraryCollectionEntrance> with SingleTickerProviderStateMixin{
+  late final AnimationController movement=AnimationController(vsync:this,
+    duration:const Duration(milliseconds:_Motion.normal),value:1);
+  bool get animate=>_motionEnabled(context)&&(_animationPolicy.mode!=null||!widget.legacyEconomy);
+  void finish(){if(movement.value!=1){movement.stop();movement.value=1;}}
+  @override void didChangeDependencies(){super.didChangeDependencies();if(!animate)finish();}
+  @override void didUpdateWidget(covariant _LibraryCollectionEntrance old){
+    super.didUpdateWidget(old);
+    if(!animate){finish();return;}
+    if(old.revision!=widget.revision){
+      if(widget.direction==0)finish();else movement.forward(from:0);
+    }
+  }
+  @override void dispose(){movement.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final rtl=Directionality.of(context)==TextDirection.rtl;
+    final sign=widget.direction*(rtl?-1:1);
+    return ClipRect(child:Listener(
+      // A touch or scroll takes ownership immediately; never keep moving
+      // a grid underneath a user's finger or delay the next photo action.
+      onPointerDown:(_)=>finish(),onPointerSignal:(_)=>finish(),
+      child:AnimatedBuilder(animation:movement,child:widget.child,builder:(_,child)=>
+        Transform.translate(key:const ValueKey('library-collection-entrance'),
+          offset:Offset(sign*12*(1-_Motion.settle.transform(movement.value)),0),child:child))));
   }
 }
 
