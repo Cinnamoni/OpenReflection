@@ -5,7 +5,7 @@ String collectionFor(String category,String name){
     if(const ['Default','Skipper Balanced','Skipper Refined',_grayscaleProfile].contains(name))return 'Everyday';
     if(name.startsWith('Skipper '))return 'Skipper';
     if(name==_photosOptimized)return 'Photography';
-    if(const [_animeOptimized,_oneBitProfile,'Anime','Cel Shade','Manga','Graphic Art'].contains(name))return 'Illustration';
+    if(const [_animeOptimized,_oneBitProfile,'Anime','Cel Shade','Manga','Graphic Art',_artProfile].contains(name))return 'Illustration';
   }
   if(category=='Color'&&const ['Ideal','Skipper Refined'].contains(name))return 'Experimental';
   if(category=='Color'&&['Cel Colour','Pastel Wash','Poster Colour'].contains(name))return 'Illustration';

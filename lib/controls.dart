@@ -68,6 +68,7 @@ String _optionNote(String category,String name){
     'Backlight'=>'Recover shaded subjects against bright backgrounds.',
     'City Lights'=>'Keep coloured lights clear against dark streets.',
     'Graphic Art'=>'Keep bold shapes crisp and flat fills even.',
+    _artProfile=>'Warm ivory highlights and natural artwork detail.',
     'Seascape'=>'Blue skies, turquoise water and white surf.',
     'People'=>'Natural skin tones.',
     'Painting'=>'Painted textures and soft tones.',

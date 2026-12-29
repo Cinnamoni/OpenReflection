@@ -3,6 +3,12 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Art": "Art",
+    "Warm ivory highlights and natural artwork detail.": "温かなアイボリーのハイライトと作品の自然なディテール。",
+    "Balanced colour table, warm Gallery filter and calibrated serpentine Floyd–Steinberg without sharpening or edge damping.": "Balanced カラーテーブル、温かみのある Gallery フィルター、シャープ化やエッジ減衰なしのキャリブレーション済み蛇行 Floyd–Steinberg。",
+    "Paintings, prints, gallery photographs and museum-style artwork.": "絵画、版画、ギャラリー写真、美術館風の作品。",
+    "Gentle ivory highlights, restrained colour and preserved natural texture.": "穏やかなアイボリーのハイライト、控えめな色彩、自然な質感を保持。",
+    "Intentional warm tones are less suitable for neutral reproduction or vivid modern posters.": "意図的な暖色は、忠実でニュートラルな複製や鮮やかな現代ポスターには不向きです。",
     "Gallery view": "ギャラリー表示",
     "Grid view": "グリッド表示",
     "Previous photo": "前の写真",

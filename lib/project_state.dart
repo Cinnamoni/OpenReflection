@@ -86,7 +86,7 @@ String preferredOpeningProfile(Map? preferences){
   return _skipperRefined;
 }
 
-bool _needsRecipe(String name)=>_sceneRecipes.containsKey(name)||
+bool _needsRecipe(String name)=>name==_artProfile||_sceneRecipes.containsKey(name)||
     name==_grayscaleProfile||name==_oneBitProfile||name==_photosOptimized||name==_animeOptimized||name==_skipperAnime||_skipperMethods.containsKey(name);
 
 List<String> openingProfileChoices(Map catalog){

@@ -40,6 +40,7 @@ final class OptionGuide {
    case "Sepia":return "Warm vintage browns.";
    case "Pop":return "Bold colour and contrast.";
    case "Gallery":return "Warm ivory highlights and muted colours like an aged canvas.";
+   case "Art":return "Museum-like warm paper tones and calibrated serpentine diffusion without sharpening.";
    case "Twilight":return "Cool evening tones.";
    case "Ink":return "Emphasise graphic detail.";
    case "PC-98":return "Retro pixel art in a limited palette.";

@@ -3,6 +3,12 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Art": "Art",
+    "Warm ivory highlights and natural artwork detail.": "गर्म हाथीदाँत जैसे उजले भाग और कलाकृति के स्वाभाविक विवरण।",
+    "Balanced colour table, warm Gallery filter and calibrated serpentine Floyd–Steinberg without sharpening or edge damping.": "Balanced रंग तालिका, गर्म Gallery फ़िल्टर और कैलिब्रेटेड सर्पेंटाइन Floyd–Steinberg, बिना शार्पनिंग या किनारों को दबाए।",
+    "Paintings, prints, gallery photographs and museum-style artwork.": "पेंटिंग, प्रिंट, गैलरी के फ़ोटो और संग्रहालय-शैली की कलाकृतियाँ।",
+    "Gentle ivory highlights, restrained colour and preserved natural texture.": "मुलायम हाथीदाँत जैसे उजले भाग, संयमित रंग और सुरक्षित प्राकृतिक बनावट।",
+    "Intentional warm tones are less suitable for neutral reproduction or vivid modern posters.": "जानबूझकर रखे गए गर्म रंग तटस्थ पुनरुत्पादन या चटकीले आधुनिक पोस्टरों के लिए कम उपयुक्त हैं।",
     "Gallery view": "गैलरी दृश्य",
     "Grid view": "ग्रिड दृश्य",
     "Previous photo": "पिछली फ़ोटो",

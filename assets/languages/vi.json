@@ -3,6 +3,12 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Art": "Art",
+    "Warm ivory highlights and natural artwork detail.": "Vùng sáng màu ngà ấm và chi tiết tự nhiên của tác phẩm.",
+    "Balanced colour table, warm Gallery filter and calibrated serpentine Floyd–Steinberg without sharpening or edge damping.": "Bảng màu Balanced, bộ lọc Gallery ấm và Floyd–Steinberg quét zíc zắc đã hiệu chuẩn, không làm sắc nét hay giảm khuếch tán ở cạnh.",
+    "Paintings, prints, gallery photographs and museum-style artwork.": "Tranh vẽ, tranh in, ảnh phòng tranh và tác phẩm phong cách bảo tàng.",
+    "Gentle ivory highlights, restrained colour and preserved natural texture.": "Vùng sáng màu ngà dịu, màu tiết chế và giữ kết cấu tự nhiên.",
+    "Intentional warm tones are less suitable for neutral reproduction or vivid modern posters.": "Tông ấm có chủ ý ít phù hợp hơn với bản sao trung tính hoặc áp phích hiện đại rực rỡ.",
     "Gallery view": "Chế độ thư viện ảnh",
     "Grid view": "Chế độ lưới",
     "Previous photo": "Ảnh trước",
