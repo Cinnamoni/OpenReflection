@@ -117,7 +117,11 @@ void main(){
     }
     cropGate.complete(png);
     await waitFor(()=>designs==1&&renders>0&&find.byType(app.LayoutEditor).evaluate().isEmpty);
-    expect(find.text(app.tr('Done')).evaluate().isNotEmpty||find.byTooltip(app.tr('Done')).evaluate().isNotEmpty,isTrue);
+    if(desktop&&size.width<370&&scale*16>22){
+      expect(find.byTooltip('${app.tr('Done')} (Ctrl+Enter)'),findsOneWidget);
+    }else{
+      expect(find.text(app.tr('Done')).evaluate().isNotEmpty||find.byTooltip(app.tr('Done')).evaluate().isNotEmpty,isTrue);
+    }
     expect(crops,3);expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());debugDefaultTargetPlatformOverride=null;
   });
