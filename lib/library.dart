@@ -137,6 +137,24 @@ class _LibraryManager extends StatefulWidget{
   @override State<_LibraryManager> createState()=>_LibraryManagerState();
 }
 
+/// Desktop-only presentation density. Each Library collection remembers its
+/// choice for the current app session; no project, recipe, or workspace write.
+enum DesktopLibraryThumbnailSize {
+  compact('Compact thumbnails',112.0,24),
+  standard('Standard',184.0,16),
+  large('Large thumbnails',288.0,10);
+  const DesktopLibraryThumbnailSize(this.label,this.targetWidth,this.limit);
+  final String label;
+  final double targetWidth;
+  final int limit;
+
+  int columns(double width,double textScale,{double gap=8.0}){
+    final target=targetWidth*math.max(1.0,textScale);
+    return math.max(1,math.min(limit,((width+gap)/(target+gap)).floor()));
+  }
+}
+final _desktopLibraryThumbnailSizes=Expando<Map<int,DesktopLibraryThumbnailSize>>();
+
 class _LibraryManagerState extends State<_LibraryManager>{
   late int tab=widget.start;
   final selected=<String>{};
@@ -148,6 +166,22 @@ class _LibraryManagerState extends State<_LibraryManager>{
   bool get full=>immersive&&showingGallery;
   String? galleryFocusedId;
   static const gridPadding=12.0,gridGap=8.0;
+  late final desktopThumbnailSizes=_desktopLibraryThumbnailSizes[studio]??=
+    <int,DesktopLibraryThumbnailSize>{};
+  DesktopLibraryThumbnailSize get desktopThumbnailSize=>
+    desktopThumbnailSizes[tab]??DesktopLibraryThumbnailSize.standard;
+  Widget desktopThumbnailSizeMenu()=>PopupMenuButton<DesktopLibraryThumbnailSize>(
+    key:const ValueKey('windows-library-thumbnail-size'),
+    tooltip:tr('Size'),
+    enabled:!busy&&!pinning,
+    icon:const _StudioIcon(Icons.photo_size_select_actual_outlined),
+    initialValue:desktopThumbnailSize,
+    onSelected:(value)=>setState(()=>desktopThumbnailSizes[tab]=value),
+    itemBuilder:(_)=>[
+      for(final value in DesktopLibraryThumbnailSize.values)
+        CheckedPopupMenuItem<DesktopLibraryThumbnailSize>(value:value,checked:desktopThumbnailSize==value,
+          child:Text(tr(value.label))),
+    ]);
   bool get showingGallery=>tab==1&&favouriteGallery&&!selectionMode&&selected.isEmpty;
   void restoreGalleryGrid(){
     WidgetsBinding.instance.addPostFrameCallback((_){
@@ -868,11 +902,14 @@ class _LibraryManagerState extends State<_LibraryManager>{
         // Keep the same Gallery element and controller while the browse
         // controls move, so the focused photo remains in place.
         final wide=showingGallery&&box.maxWidth>=560&&box.maxWidth>box.maxHeight*1.4;
+        // Narrow Windows windows keep the proven compact grid, just like the editor.
+        final desktopGridSized=_desktop&&box.maxWidth>=720;
         final searchField=TextField(controller:search,enabled:!picking,
               decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),hintText:tr('Search photos and albums'),
                 suffixIcon:(temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr('Clear filters'),icon:const _StudioIcon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
               onChanged:(_)=>setState(resetGrid));
         final searchActions=<Widget>[
+            if(desktopGridSized&&!showingGallery)desktopThumbnailSizeMenu(),
             IconButton(icon:const _StudioIcon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter),
             if(tab==1&&!picking)IconButton(
               key:const ValueKey('library-favourites-gallery-toggle'),
@@ -929,7 +966,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
             const gap=gridGap;
             final width=math.max(1.0,box.maxWidth-gridPadding*2);
             final scale=MediaQuery.textScalerOf(ctx).scale(16)/16;
-            final columns=math.max(1,math.min(4,((width+gap)/(math.max(64.0,64*scale)+gap)).floor()));
+            final columns=desktopGridSized&&tab!=3?desktopThumbnailSize.columns(width,scale,gap:gap):
+               math.max(1,math.min(4,((width+gap)/(math.max(64.0,64*scale)+gap)).floor()));
             final tileWidth=(width-gap*(columns-1))/columns;
             final decodeWidth=(tileWidth*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
             final height=math.max(100.0,tileWidth*4/3);
