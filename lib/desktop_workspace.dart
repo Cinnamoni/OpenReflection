@@ -129,23 +129,31 @@ extension _DesktopStudioWorkspace on _StudioState{
     unawaited(bridge.invokeMethod<bool>('saveDesktopLayout',jsonEncode(desktopLayout.toJson())).then<void>((_){}).catchError((Object _){}));
   }
 
-  /// Read-only source/proof inspection. This never mutates the edit recipe.
-  /// The source is the unprocessed image (not the cropped canvas); its
-  /// framing differs from the rendered 1200 × 1600 image when cropped.
+  /// The Windows host supplies the approved crop before colour processing.
+  /// Inspection never modifies the recipe or requests a new dither render.
   Future<void> desktopCompareOriginal()async{
-    if(!_desktop||!desktopCommandsAvailable||!editing||!ready||original==null||
-      original!.length<=4||original![4] is! Uint8List||comparingReference)return;
-    final ticket=generation,id=project,source=original![4] as Uint8List;
+    if(!_desktop||!desktopCommandsAvailable||!editing||!ready||original==null||comparingReference)return;
+    final ticket=generation,id=project;
+    bool current()=>mounted&&foreground&&ready&&generation==ticket&&project==id&&
+      editing&&ModalRoute.isCurrentOf(context)==true;
     setState(()=>comparingReference=true);
     try{
+      final source=await bridge.invokeMethod<Uint8List>('desktopOriginalCrop');
+      if(!current())return;
       final rendered=await _comparisonSnapshot();
-      if(!mounted||!foreground||!ready||generation!=ticket||project!=id||
-        !editing||ModalRoute.isCurrentOf(context)!=true)return;
-      if(rendered==null){notice(context,tr('Preview unavailable'));return;}
-      await openPage<void>(context,_ProofPair.frames(
-        _ProofFrame.bytes(source),_ProofFrame.bytes(rendered),
-        tr('Original'),tr('Rendered'),allowSwap:false,selectionEnabled:false,
-        conserveMotion:motionConserve),waitForExit:true,conserveMotion:motionConserve);
+      if(!current())return;
+      bool fullFrame(Uint8List? bytes){
+        if(bytes==null||!_comparisonPngIntact(bytes))return false;
+        final header=ByteData.sublistView(bytes);
+        return header.getUint32(16)==1200&&header.getUint32(20)==1600;
+      }
+      if(!fullFrame(source)||!fullFrame(rendered)){
+        notice(context,tr('Preview unavailable'));return;
+      }
+      await openPage<void>(context,_DesktopOriginalCompare(source!,rendered!),
+        waitForExit:true,conserveMotion:motionConserve);
+    }catch(_){
+      if(current())notice(context,tr('Preview unavailable'));
     }finally{if(mounted)setState(()=>comparingReference=false);}
   }
 
@@ -252,3 +260,4 @@ extension _DesktopStudioWorkspace on _StudioState{
         onLayoutSettled:saveDesktopLayout);
     });
 }
+
