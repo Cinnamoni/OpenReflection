@@ -224,6 +224,25 @@ EncodableValue Path(IShellItem* item) {
   return EncodableValue(Utf8(path.get()));
 }
 
+EncodableValue ChooseFolder(HWND owner) {
+  ComPtr<IFileOpenDialog> dialog;
+  Check(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+                         IID_PPV_ARGS(dialog.GetAddressOf())));
+  FILEOPENDIALOGOPTIONS options;
+  Check(dialog->GetOptions(&options));
+  Check(dialog->SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM |
+                           FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR));
+  constexpr GUID folderHistory = {0x59f15ca5, 0x054e, 0x4ff8,
+      {0xaf, 0xfb, 0x64, 0x33, 0x7d, 0x8b, 0x38, 0xd4}};
+  Check(dialog->SetClientGuid(folderHistory));
+  Check(dialog->SetTitle(L"Choose folder"));
+  const HRESULT result = dialog->Show(owner);
+  if (result == HRESULT_FROM_WIN32(ERROR_CANCELLED)) return EncodableValue();
+  Check(result);
+  ComPtr<IShellItem> item;
+  Check(dialog->GetResult(item.GetAddressOf()));
+  return Path(item.Get());
+}
 EncodableValue Choose(HWND owner, const EncodableMap& args) {
   if (!IsWindow(owner)) throw std::runtime_error("App window is unavailable");
   const bool save = std::get<bool>(args.at(EncodableValue("save")));
@@ -355,7 +374,8 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
           }
           return;
         }
-        if (call.method_name() != "choose") {
+        if (call.method_name() != "choose" &&
+            call.method_name() != "chooseFolder") {
           result->NotImplemented();
           return;
         }
@@ -366,9 +386,14 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
         }
         busy = true;
         try {
-          const auto* args = std::get_if<EncodableMap>(call.arguments());
-          if (!args) throw std::runtime_error("Missing file dialog arguments");
-          auto paths = Choose(owner, *args);
+          EncodableValue paths;
+          if (call.method_name() == "chooseFolder") {
+            paths = ChooseFolder(owner);
+          } else {
+            const auto* args = std::get_if<EncodableMap>(call.arguments());
+            if (!args) throw std::runtime_error("Missing file dialog arguments");
+            paths = Choose(owner, *args);
+          }
           busy = false;
           result->Success(paths);
         } catch (const std::exception& error) {

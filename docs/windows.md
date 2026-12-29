@@ -129,3 +129,17 @@ Drop one supported photo from Explorer onto the app to import it, or drop
 same multi-image drop also offers Batch export using its existing recipe.
 The normal save confirmation and ZIP destination picker still apply.
 Clipboard and drag-and-drop interoperability require physical Windows testing.
+
+### Folder import and direct export
+
+Choose **File → Import image folder** to load supported top-level photos into
+the shared import, Collage or Batch workflow. The current 12-photo limit
+still applies; larger folders are rejected rather than silently truncated.
+
+Use **File → Export settings** to choose an optional default folder and
+a safe PNG filename template. The template supports `[date]` and `[time]`;
+for example, `Frame-[date]_[time]`. The normal Export PNG command still
+opens the save dialog. When a rendered photo is ready, **Export to default
+folder** saves directly using a unique name (e.g. `Frame-2.png` when
+`Frame.png` already exists). These preferences are local to Windows,
+not transferred in a workspace.

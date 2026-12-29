@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -185,6 +186,56 @@ void main(){
     await expectLater(bridge.invoke('pastePhoto',null),throwsArgumentError);
     expect(work,hasLength(2));
   });
+  test('Folder import lists supported top-level photos consistently and never truncates',()async{
+    final dir=await Directory.systemTemp.createTemp('openreflection-folder');
+    addTearDown(()=>dir.delete(recursive:true));
+    for(final name in ['b.png','A.JPG','写真.gif','notes.txt']){
+      await File('${dir.path}/$name').writeAsBytes([0]);
+    }
+    await Directory('${dir.path}/nested').create();
+    await File('${dir.path}/nested/nested.png').writeAsBytes([0]);
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      expect(call.method,'chooseFolder');
+      return dir.path;
+    });
+    final selected=await actions.invoke('chooseImageFolder',null) as List;
+    expect(selected.map((path)=>File(path).uri.pathSegments.last),['A.JPG','b.png','写真.gif']);
+    expect(work,isEmpty);
+    for(var i=0;i<10;i++)await File('${dir.path}/more$i.png').writeAsBytes([0]);
+    await expectLater(actions.invoke('chooseImageFolder',null),throwsArgumentError);
+    expect(work,isEmpty);
+  });
+
+  test('Windows filename templates validate tokens, separators, and reserved names',(){
+    final date=DateTime(2026,1,2,3,4,5);
+    const prefs=DesktopFilePreferences(template:'Frame-[date]_[time]');
+    expect(prefs.fileName(date),'Frame-2026-01-02_03-04-05.png');
+    for(final invalid in ['','../file','A:B','CON','lpt1','Name[unknown]','Trailing ']){
+      expect(DesktopFilePreferences.validTemplate(invalid),false,reason:invalid);
+    }
+    expect(DesktopFilePreferences.fromJson({'folder':42,'template':'CON'}).toJson(),
+      const DesktopFilePreferences().toJson());
+    expect(DesktopFilePreferences.fromJson(prefs.toJson()).toJson(),prefs.toJson());
+  });
+
+  test('Default folder export bypasses picker and remembers actual collision-safe result',()async{
+    const folder=r'C:\Exports',result=r'C:\Exports\Frame-2.png';
+    WindowsFileActions.filePreferences=const DesktopFilePreferences(folder:folder,template:'Frame');
+    addTearDown((){
+      WindowsFileActions.filePreferences=const DesktopFilePreferences();
+      WindowsFileActions.lastExportPath=null;
+    });
+    select((_)async=>throw StateError('No picker expected'));
+    final bridge=WindowsFileActions((method,args,{paths})async{
+      work.add({'method':method,'args':args,'paths':paths});
+      return result;
+    });
+    expect(await bridge.invoke('exportDefault',null),true);
+    expect(work.single,{'method':'exportUnique','args':'Frame.png','paths':[folder]});
+    expect(WindowsFileActions.lastExportPath,result);
+    expect(dialogs,isEmpty);
+  });
+
   test('Reveal uses only the last successful selected export path',()async{
     const output=r'C:\Exports\Fjell.png';
     WindowsFileActions.lastExportPath=null;

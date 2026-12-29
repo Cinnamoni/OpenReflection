@@ -20,12 +20,51 @@ class StudioBridge extends MethodChannel {
 /// renderer. The JVM is headless and never owns a modal dialog.
 typedef DesktopRequest = Future<Object?> Function(String method,Object? args,{List<String>? paths});
 
+/// Local Windows preferences, deliberately excluded from project workspaces.
+class DesktopFilePreferences {
+  final String folder,template;
+  const DesktopFilePreferences({this.folder='',this.template='OpenReflection'});
+  factory DesktopFilePreferences.fromJson(Object? value){
+    if(value is! Map)return const DesktopFilePreferences();
+    final folder=value['folder'],template=value['template'];
+    return DesktopFilePreferences(folder:folder is String&&folder.length<=32767?folder:'',
+      template:template is String&&validTemplate(template)?template:'OpenReflection');
+  }
+  static bool validTemplate(String template){
+    if(template.isEmpty||template.length>100)return false;
+    final name=template.replaceAll('[date]','2026-01-01').replaceAll('[time]','12-00-00');
+    return name.length<=100&&RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9 _-]*$').hasMatch(name)&&
+      !name.endsWith(' ')&&!RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',caseSensitive:false).hasMatch(name);
+  }
+  String fileName(DateTime now){
+    String two(int n)=>n.toString().padLeft(2,'0');
+    final date='${now.year}-${two(now.month)}-${two(now.day)}';
+    final time='${two(now.hour)}-${two(now.minute)}-${two(now.second)}';
+    return '${template.replaceAll('[date]',date).replaceAll('[time]',time)}.png';
+  }
+  Map<String,String> toJson()=>{'folder':folder,'template':template};
+}
+
 class WindowsFileActions {
   WindowsFileActions(this.request);
   final DesktopRequest request;
   static const picker=MethodChannel('org.openreflection/file_dialog');
   static const images=['png','jpg','jpeg','bmp','gif'];
   static String? lastExportPath;
+  static DesktopFilePreferences filePreferences=const DesktopFilePreferences();
+  static Future<List<String>?> folderImages(String folder)async{
+    final paths=<String>[];
+    await for(final entity in Directory(folder).list(followLinks:false)){
+      if(entity is! File||!images.contains(entity.path.split('.').last.toLowerCase()))continue;
+      paths.add(entity.path);
+      if(paths.length>12)throw ArgumentError('Choose a folder with up to 12 photos');
+    }
+    paths.sort((a,b){
+      final lower=a.toLowerCase().compareTo(b.toLowerCase());
+      return lower==0?a.compareTo(b):lower;
+    });
+    return paths;
+  }
   static Future<bool> revealLastExport()async{
     final path=lastExportPath;
     return path!=null&&await picker.invokeMethod<bool>('revealExport',path)==true;
@@ -68,6 +107,17 @@ class WindowsFileActions {
     Future<List<String>?>? selection;
     Object? cancelled=false;
     switch(method){
+      case 'chooseFolder':
+        return picker.invokeMethod<String>('chooseFolder');
+      case 'chooseImageFolder':
+        final folder=await picker.invokeMethod<String>('chooseFolder');
+        return folder==null?null:folderImages(folder);
+      case 'exportDefault':
+        final preferences=filePreferences;
+        if(preferences.folder.isEmpty)throw StateError('Choose a default export folder first');
+        final result=await request('exportUnique',preferences.fileName(DateTime.now()),paths:[preferences.folder]);
+        if(result is String&&result.isNotEmpty){lastExportPath=result;return true;}
+        return false;
       case 'pastePhoto':
         final bytes=await picker.invokeMethod<Uint8List>('readClipboardImage');
         if(bytes==null)return false;
@@ -98,7 +148,7 @@ class WindowsFileActions {
         return _batch(args,inputs);
       case 'export':
       case 'sharePhoto':
-        selection=_choose(['png'],'PNG file',saveName:'OpenReflection.png');
+        selection=_choose(['png'],'PNG file',saveName:filePreferences.fileName(DateTime.now()));
         break;
       case 'libraryExport':
         final rows=args as List;

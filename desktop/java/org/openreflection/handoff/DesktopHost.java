@@ -137,8 +137,45 @@ final class DesktopHost extends Context {
         exportTo(dest,raw,extra);
         return true;
     }
+    private static boolean validExportName(String name){
+        if(name.length()>104||!name.matches("[a-zA-Z0-9][a-zA-Z0-9 _-]*\\.png"))return false;
+        String stem=name.substring(0,name.length()-4);
+        return !stem.endsWith(" ")&&!stem.matches("(?i)CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]");
+    }
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
+            case "desktopFiles":{
+                File file=new File(home,"desktop-files.json");
+                return file.isFile()&&file.length()<=131072?Files.readString(file.toPath()):null;
+            }
+            case "saveDesktopFiles":{
+                if(!(m.arguments instanceof String json)||json.length()>131072)
+                    throw new IllegalArgumentException("Invalid desktop file preferences");
+                JSONObject input=new JSONObject(json);
+                String folder=input.getString("folder"),template=input.getString("template");
+                if(folder.length()>32767||(!folder.isEmpty()&&!new File(folder).isAbsolute())||
+                    !validExportName(template.replace("[date]","2026-01-01").replace("[time]","12-00-00")+".png"))
+                    throw new IllegalArgumentException("Invalid desktop file preferences");
+                write(new File(home,"desktop-files.json"),new JSONObject().put("folder",folder)
+                    .put("template",template).toString().getBytes(StandardCharsets.UTF_8));
+                return true;
+            }
+            case "exportUnique":{
+                File folder=selectedFile(m);
+                if(!folder.isDirectory()||!(m.arguments instanceof String name)||!validExportName(name))
+                    throw new IOException("Invalid export destination");
+                // CREATE_NEW reserves a unique filename before the existing
+                // atomic export writer can replace it. Never overwrite another photo.
+                byte[] raw=target(false).clone();
+                String stem=name.substring(0,name.length()-4);
+                for(int i=1;i<=10000;i++){
+                    Path path=folder.toPath().resolve(stem+(i==1?"":"-"+i)+".png");
+                    try{Files.createFile(path);}catch(FileAlreadyExistsException exists){continue;}
+                    try{exportTo(path.toFile(),raw,false);return path.toString();}
+                    catch(Exception problem){Files.deleteIfExists(path);throw problem;}
+                }
+                throw new IOException("Too many matching exports");
+            }
             case "desktopVisual":{
                 File file=new File(home,"desktop-visual.json");
                 return file.isFile()&&file.length()<=1024?Files.readString(file.toPath()):null;
@@ -417,6 +454,24 @@ final class DesktopHost extends Context {
         if(!Arrays.equals((byte[])action(new MethodCall("copyImage",null)),Files.readAllBytes(dest.toPath())))
             throw new AssertionError("Clipboard PNG parity");
         if(library().list(false).length!=1)throw new AssertionError("Export history");
+        boolean keep=prefs().getBoolean("keep",true);
+        prefs().edit().putBoolean("keep",false).apply();
+        try{
+            String name="unique.png";
+            File collision=new File(home,name);write(collision,new byte[]{42});
+            String unique=(String)action(new MethodCall("exportUnique",name,List.of(home.getAbsolutePath())));
+            if(!unique.endsWith("unique-2.png")||!Arrays.equals(Files.readAllBytes(collision.toPath()),new byte[]{42})||
+                !Arrays.equals(Files.readAllBytes(Path.of(unique)),Files.readAllBytes(dest.toPath())))
+                throw new AssertionError("Collision-safe direct export");
+        }finally{prefs().edit().putBoolean("keep",keep).apply();}
+        var filePrefs=new JSONObject().put("folder",home.getAbsolutePath()).put("template","OpenReflection-[date]-[time]");
+        if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopFiles",filePrefs.toString())))||
+            !filePrefs.similar(new JSONObject((String)action(new MethodCall("desktopFiles",null)))))
+            throw new AssertionError("Desktop file preferences round trip");
+        try{
+            action(new MethodCall("saveDesktopFiles",filePrefs.put("template","../unsafe").toString()));
+            throw new AssertionError("Unsafe export template accepted");
+        }catch(IllegalArgumentException expected){/* Leave settings intact. */}
         Map<String,Object> score=new HashMap<>(recipe);
         score.put("previewWidth",150);score.put("autoMetrics",true);
         if(!(action(new MethodCall("scorePreview",score)) instanceof List))throw new AssertionError("Auto score");
