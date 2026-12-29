@@ -3,6 +3,10 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Customise toolbar": "تخصيص شريط الأدوات",
+    "Show toolbar": "إظهار شريط الأدوات",
+    "Move up": "نقل لأعلى",
+    "Move down": "نقل لأسفل",
     "Favourite commands": "الأوامر المفضلة",
     "Choose up to six favourite commands": "اختر ما يصل إلى ستة أوامر مفضلة",
     "Keyboard shortcuts": "اختصارات لوحة المفاتيح",

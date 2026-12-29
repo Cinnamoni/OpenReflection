@@ -3,6 +3,10 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Customise toolbar": "Tilpass verktøylinjen",
+    "Show toolbar": "Vis verktøylinje",
+    "Move up": "Flytt opp",
+    "Move down": "Flytt ned",
     "Favourite commands": "Favorittkommandoer",
     "Choose up to six favourite commands": "Velg opptil seks favorittkommandoer",
     "Keyboard shortcuts": "Tastatursnarveier",
