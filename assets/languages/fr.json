@@ -3,6 +3,10 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Customise toolbar": "Personnaliser la barre d’outils",
+    "Show toolbar": "Afficher la barre d’outils",
+    "Move up": "Monter",
+    "Move down": "Descendre",
     "Favourite commands": "Commandes favorites",
     "Choose up to six favourite commands": "Choisissez jusqu’à six commandes favorites",
     "Keyboard shortcuts": "Raccourcis clavier",
@@ -1840,6 +1844,11 @@
     "Keep strokes dark and suppress faint background texture.": "Garde les traits foncés et atténue la texture légère du fond.",
     "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "Choisissez Photo, Manga ou Dessin au trait dans les options de tramage. Inverser 1 bit échange le papier et l’encre.",
     "Swap paper white and the selected ink without changing the dithering pattern.": "Échange le blanc du papier et l’encre choisie sans modifier le motif de tramage.",
-    "Manga threshold": "Manga"
+    "Manga threshold": "Manga",
+    "Slideshow": "Diaporama",
+    "Play slideshow": "Lancer le diaporama",
+    "Pause slideshow": "Mettre le diaporama en pause",
+    "Slide duration": "Durée d’affichage",
+    "Could not restore window mode": "Impossible de restaurer le mode de fenêtre"
   }
 }

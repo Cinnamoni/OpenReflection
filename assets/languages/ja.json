@@ -3,6 +3,10 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Customise toolbar": "ツールバーをカスタマイズ",
+    "Show toolbar": "ツールバーを表示",
+    "Move up": "上へ移動",
+    "Move down": "下へ移動",
     "Favourite commands": "お気に入りのコマンド",
     "Choose up to six favourite commands": "お気に入りのコマンドを最大6個選択",
     "Keyboard shortcuts": "キーボードショートカット",
@@ -1840,6 +1844,11 @@
     "Keep strokes dark and suppress faint background texture.": "線を濃く保ち、薄い背景の質感を抑えます。",
     "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "ディザリングオプションで写真、マンガ、線画を選びます。1ビット反転で紙地とインクを入れ替えます。",
     "Swap paper white and the selected ink without changing the dithering pattern.": "ディザパターンを変えずに白い紙地と選択したインクを入れ替えます。",
-    "Manga threshold": "マンガ"
+    "Manga threshold": "マンガ",
+    "Slideshow": "スライドショー",
+    "Play slideshow": "スライドショーを再生",
+    "Pause slideshow": "スライドショーを一時停止",
+    "Slide duration": "スライドの表示時間",
+    "Could not restore window mode": "ウィンドウモードを復元できませんでした"
   }
 }

@@ -3,6 +3,10 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Customise toolbar": "Tilpass verktøylinjen",
+    "Show toolbar": "Vis verktøylinje",
+    "Move up": "Flytt opp",
+    "Move down": "Flytt ned",
     "Favourite commands": "Favorittkommandoer",
     "Choose up to six favourite commands": "Velg opptil seks favorittkommandoer",
     "Keyboard shortcuts": "Tastatursnarveier",
@@ -1840,6 +1844,11 @@
     "Keep strokes dark and suppress faint background texture.": "Behold mørke streker og demp svak bakgrunnstekstur.",
     "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "Velg Bilde, Manga eller Strektegning i rasterinnstillingene. Inverter 1-bit bytter papir og pigment.",
     "Swap paper white and the selected ink without changing the dithering pattern.": "Bytt hvitt papir og valgt pigment uten å endre rastermønsteret.",
-    "Manga threshold": "Manga"
+    "Manga threshold": "Manga",
+    "Slideshow": "Lysbildefremvisning",
+    "Play slideshow": "Spill av lysbildefremvisning",
+    "Pause slideshow": "Sett lysbildefremvisning på pause",
+    "Slide duration": "Visningstid per bilde",
+    "Could not restore window mode": "Kunne ikke gjenopprette vindusmodus"
   }
 }

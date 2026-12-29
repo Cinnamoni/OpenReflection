@@ -302,6 +302,84 @@ void main(){
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
   });
+  test('toolbar preferences keep independent order, remove retired IDs and append new favourites',(){
+    const commands=[
+      app.DesktopCommand('open','File','Choose photo'),app.DesktopCommand('grid','Image','Grid'),
+      app.DesktopCommand('auto','Tools','Auto'),app.DesktopCommand('palette','Help','Search commands'),
+    ];
+    final toolbar=app.DesktopToolbarPreferences.restore({'visible':false,'order':['grid','retired','open','grid',42,'palette']},commands);
+    expect(toolbar.visible,false);expect(toolbar.order,['grid','open']);
+    expect(toolbar.ordered(['open','grid','auto']),['grid','open','auto']);
+    expect(toolbar.prune(['open','auto']).ordered(['open','auto','grid']),['open','auto','grid']);
+    final invalid=app.DesktopToolbarPreferences.restore({'visible':'bad','order':'bad'},commands);
+    expect(invalid.visible,true);expect(invalid.order,isEmpty);
+  });
+  testWidgets('toolbar visibility and ordering are local, persistent and independent of palette favourites',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    String? toolbar;
+    var toolbarReads=0,favouriteWrites=0;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+          'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'projects':case 'list':return [];
+        case 'desktopFavouriteCommands':return jsonEncode(['open','grid']);
+        case 'saveDesktopFavouriteCommands':favouriteWrites++;return true;
+        case 'desktopToolbar':toolbarReads++;return toolbar;
+        case 'saveDesktopToolbar':toolbar=call.arguments as String;return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    Future<void> palette()async{
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+    Future<void> customise()async{
+      await palette();await tester.enterText(find.byType(TextField),'Customise toolbar');await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile,'Customise toolbar'));await tester.pumpAndSettle();
+      expect(find.widgetWithText(AlertDialog,'Customise toolbar'),findsOneWidget);
+    }
+    final strip=find.byKey(const ValueKey('windows-favourite-strip'));
+    final open=find.byKey(const ValueKey('windows-favourite-command-open'));
+    final grid=find.byKey(const ValueKey('windows-favourite-command-grid'));
+    final save=find.byKey(const ValueKey('windows-toolbar-save'));
+    app.main();await tester.pumpAndSettle();expect(toolbarReads,1);expect(strip,findsOneWidget);
+    expect(tester.getCenter(open).dx,lessThan(tester.getCenter(grid).dx));
+    await customise();
+    await tester.tap(find.byKey(const ValueKey('windows-toolbar-up-grid')));await tester.pumpAndSettle();
+    await tester.tap(save);await tester.pumpAndSettle();
+    expect(jsonDecode(toolbar!),{'visible':true,'order':['grid','open']});
+    expect(tester.getCenter(grid).dx,lessThan(tester.getCenter(open).dx));
+    expect(tester.widget<TextButton>(grid).onPressed,isNull);
+    await customise();await tester.tap(find.byKey(const ValueKey('windows-toolbar-visible')));await tester.pumpAndSettle();
+    await tester.tap(save);await tester.pumpAndSettle();
+    expect(strip,findsNothing);expect(jsonDecode(toolbar!)['visible'],false);
+    await palette();expect(find.byKey(const ValueKey('windows-favourite-palette-open')),findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton,'Cancel'));await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    app.main();await tester.pumpAndSettle();expect(toolbarReads,2);expect(strip,findsNothing);
+    await customise();await tester.tap(find.widgetWithText(TextButton,'Reset'));await tester.pumpAndSettle();
+    await tester.tap(save);await tester.pumpAndSettle();
+    expect(strip,findsOneWidget);expect(tester.getCenter(open).dx,lessThan(tester.getCenter(grid).dx));
+    expect(jsonDecode(toolbar!),{'visible':true,'order':['open','grid']});
+    expect(favouriteWrites,0);
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    debugDefaultTargetPlatformOverride=TargetPlatform.android;
+    app.main();await tester.pumpAndSettle();expect(toolbarReads,2);expect(strip,findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+  });
   testWidgets('desktop keyboard, inspection wheel and command palette preserve edit recipe',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);

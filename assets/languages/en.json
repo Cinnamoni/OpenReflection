@@ -3,6 +3,10 @@
   "name": "English",
   "rtl": false,
   "strings": {
+    "Customise toolbar": "Customise toolbar",
+    "Show toolbar": "Show toolbar",
+    "Move up": "Move up",
+    "Move down": "Move down",
     "Favourite commands": "Favourite commands",
     "Choose up to six favourite commands": "Choose up to six favourite commands",
     "Keyboard shortcuts": "Keyboard shortcuts",
@@ -1840,6 +1844,11 @@
     "Keep strokes dark and suppress faint background texture.": "Keep strokes dark and suppress faint background texture.",
     "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.",
     "Swap paper white and the selected ink without changing the dithering pattern.": "Swap paper white and the selected ink without changing the dithering pattern.",
-    "Manga threshold": "Manga"
+    "Manga threshold": "Manga",
+    "Slideshow": "Slideshow",
+    "Play slideshow": "Play slideshow",
+    "Pause slideshow": "Pause slideshow",
+    "Slide duration": "Slide duration",
+    "Could not restore window mode": "Could not restore window mode"
   }
 }

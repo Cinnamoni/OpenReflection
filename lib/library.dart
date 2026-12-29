@@ -288,7 +288,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     });
   }
   Map tags={};
-  bool busy=true,openingActions=false,openingMuseum=false,pinning=false,loaded=false;
+  bool busy=true,openingActions=false,openingMuseum=false,openingSlideshow=false,pinning=false,loaded=false;
   // A project favourite renders a full-size immutable copy. Keep that work
   // serial on the native worker, without blocking taps on other thumbnails.
   final pinQueue=<String,_RowData>{};
@@ -687,6 +687,48 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
     if(choice=='Send')await send(r);
   }
+  Future<void> desktopSlideshow(List<_RowData> list)async{
+    if(!_desktop||openingSlideshow||busy||pinning||selectionMode||selected.isNotEmpty||
+        list.isEmpty||tab==3||!currentLibrary)return;
+    // Snapshot the currently visible ordering, without mutating records or
+    // rendering thumbnails for the rest of the collection ahead of time.
+    final records=[for(final r in list)Map<String,dynamic>.of(r)];
+    final ids=records.map(keyOf).toList();
+    final focused=showingGallery?ids.indexOf(galleryFocusedId??''):
+      anchors[tab].visibleIndex(scrolls[tab],ids.length,-1,padding:gridPadding,gap:gridGap)??0;
+    var index=focused<0?0:focused;
+    setState(()=>openingSlideshow=true);
+    // A slideshow can be offered even if the native window mode is
+    // unavailable. Only restore a mode we attempted to change.
+    final restoreWindow=!studio.desktopFullscreen;
+    bool nativeFullscreen=false;
+    try{
+      if(restoreWindow){
+        try{await WindowsWindowMode.setFullscreen(true);nativeFullscreen=true;}
+        catch(_){/* Keep the distraction-free in-app fallback. */}
+      }
+      if(!mounted||!currentLibrary||!studio.foreground)return;
+      await openPage<void>(context,_DesktopLibrarySlideshow(
+        names:[for(final r in records)r['name'] as String],start:index,
+        conserveMotion:studio.motionConserve,
+        onIndex:(value)=>index=value,
+        loadProof:(value)async=>bridge.invokeMethod<Uint8List>('libraryProof',
+          await prepare(Map<String,dynamic>.of(records[value])))),
+        conserveMotion:true);
+      if(mounted&&showingGallery)setState(()=>galleryFocusedId=ids[index]);
+    }finally{
+      if(restoreWindow){
+        try{await WindowsWindowMode.setFullscreen(false);}
+        catch(_){
+          if(nativeFullscreen){
+            try{await WindowsWindowMode.setFullscreen(false);}
+            catch(_){if(mounted)notice(context,tr('Could not restore window mode'));}
+          }
+        }
+      }
+      if(mounted)setState(()=>openingSlideshow=false);
+    }
+  }
   Future<void> museumPreview(_RowData r)async{
     if(openingMuseum||openingActions||busy||pinning||!currentLibrary)return;
     openingMuseum=true;
@@ -1032,6 +1074,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(picking)IconButton(tooltip:tr('Select all'),icon:const _StudioIcon(Icons.select_all),
           onPressed:()=>setState(()=>selected.addAll(list.map(keyOf))))
         else if(tab!=3)...[
+          if(_desktop&&MediaQuery.sizeOf(context).width>=720)
+            IconButton(key:const ValueKey('windows-library-slideshow'),tooltip:tr('Slideshow'),
+              icon:const _StudioIcon(Icons.slideshow_outlined),
+              onPressed:busy||pinning||openingSlideshow||list.isEmpty?null:()=>desktopSlideshow(list)),
           if(showingGallery)IconButton(tooltip:tr('Full screen'),icon:const _StudioIcon(Icons.fullscreen),onPressed:list.isEmpty?null:(){FocusManager.instance.primaryFocus?.unfocus();setState(()=>immersive=true);}),
           if(!showingGallery)_LibraryBackToTop(scroll:scrolls[tab],enabled:!busy&&!pinning),
           IconButton(tooltip:tr('Select projects'),icon:const _StudioIcon(Icons.checklist),
@@ -1193,6 +1239,174 @@ class _LibraryManagerState extends State<_LibraryManager>{
           Expanded(child:presentation),
         ]);
       })))));
+  }
+}
+
+/// A single visible proof at a time, independent of the Library browsing
+/// widgets and the global decoded-image cache. The native worker is serial:
+/// during fast navigation skip intermediate requests and paint only the
+/// latest requested record; start a dwell interval after its full decode.
+class _DesktopLibrarySlideshow extends StatefulWidget{
+  final List<String> names;
+  final int start;
+  final bool conserveMotion;
+  final ValueChanged<int> onIndex;
+  final Future<Uint8List?> Function(int) loadProof;
+  const _DesktopLibrarySlideshow({required this.names,required this.start,
+    required this.conserveMotion,required this.onIndex,required this.loadProof});
+  @override State<_DesktopLibrarySlideshow> createState()=>_DesktopLibrarySlideshowState();
+}
+class _DesktopLibrarySlideshowState extends State<_DesktopLibrarySlideshow> with WidgetsBindingObserver{
+  late int index=widget.start;
+  int revision=0,seconds=5;
+  bool loading=true,failed=false,playing=false,draining=false,closing=false,foreground=true;
+  bool? conserve;
+  Timer? advanceTimer;
+  ui.Image? image;
+  bool get many=>widget.names.length>1;
+  @override void initState(){
+    super.initState();WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted&&!closing)unawaited(drain());});
+  }
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    final reduced=MediaQuery.disableAnimationsOf(context)||MediaQuery.accessibleNavigationOf(context)||
+      _visualMotionConserve(context,widget.conserveMotion);
+    if(conserve==null)playing=many&&!reduced;
+    else if(reduced&&conserve!=true){playing=false;advanceTimer?.cancel();}
+    conserve=reduced;
+  }
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    foreground=state==AppLifecycleState.resumed;
+    if(foreground)schedule();else advanceTimer?.cancel();
+  }
+  void schedule(){
+    advanceTimer?.cancel();
+    if(!mounted||closing||!playing||!many||loading||failed||image==null||!foreground||
+        ModalRoute.isCurrentOf(context)!=true)return;
+    advanceTimer=Timer(Duration(seconds:seconds),()=>go((index+1)%widget.names.length));
+  }
+  void releaseImage(){
+    final old=image;image=null;
+    // Let the previous RawImage leave the render tree before disposing it.
+    if(old!=null)WidgetsBinding.instance.addPostFrameCallback((_)=>old.dispose());
+  }
+  void request(){
+    advanceTimer?.cancel();
+    setState((){revision++;loading=true;failed=false;releaseImage();});
+    unawaited(drain());
+  }
+  void go(int target){
+    if(closing||target==index||target<0||target>=widget.names.length)return;
+    index=target;widget.onIndex(index);request();
+  }
+  void step(int delta)=>go((index+delta+widget.names.length)%widget.names.length);
+  void togglePlaying(){
+    if(!many||failed||closing)return;
+    setState(()=>playing=!playing);schedule();
+  }
+  Future<void> drain()async{
+    if(draining||closing)return;
+    draining=true;
+    try{
+      while(mounted&&!closing){
+        final ticket=revision,target=index;
+        ui.Image? decoded;
+        try{
+          final bytes=await widget.loadProof(target);
+          if(!mounted||closing)return;
+          if(ticket!=revision)continue;
+          if(bytes==null||bytes.isEmpty)throw StateError('Empty proof');
+          final codec=await ui.instantiateImageCodec(bytes);
+          try{
+            if(!mounted||closing)return;
+            if(ticket!=revision)continue;
+            final frame=await codec.getNextFrame();decoded=frame.image;
+          }finally{codec.dispose();}
+          if(!mounted||closing||ticket!=revision){decoded?.dispose();if(!mounted||closing)return;continue;}
+          setState((){image=decoded;loading=false;failed=false;});
+          schedule();return;
+        }catch(_){
+          decoded?.dispose();
+          if(!mounted||closing)return;
+          if(ticket!=revision)continue;
+          setState((){loading=false;failed=true;playing=false;});
+          advanceTimer?.cancel();return;
+        }
+      }
+    }finally{draining=false;}
+  }
+  void close(){
+    if(closing||!mounted)return;
+    closing=true;advanceTimer?.cancel();Navigator.pop(context);
+  }
+  KeyEventResult keyEvent(FocusNode node,KeyEvent event){
+    if(event is! KeyDownEvent&&event is! KeyRepeatEvent)return KeyEventResult.ignored;
+    final key=event.logicalKey;
+    if(key==LogicalKeyboardKey.escape){
+      if(event is KeyDownEvent)close();return KeyEventResult.handled;
+    }
+    if(key==LogicalKeyboardKey.space){
+      if(event is KeyDownEvent)togglePlaying();return KeyEventResult.handled;
+    }
+    final rtl=Directionality.of(context)==TextDirection.rtl;
+    if(key==LogicalKeyboardKey.arrowLeft||key==LogicalKeyboardKey.arrowRight){
+      step((key==LogicalKeyboardKey.arrowRight)!=rtl?1:-1);return KeyEventResult.handled;
+    }
+    if(key==LogicalKeyboardKey.home){go(0);return KeyEventResult.handled;}
+    if(key==LogicalKeyboardKey.end){go(widget.names.length-1);return KeyEventResult.handled;}
+    return KeyEventResult.ignored;
+  }
+  @override void dispose(){
+    closing=true;revision++;advanceTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);image?.dispose();super.dispose();
+  }
+  @override Widget build(BuildContext context){
+    const white=Colors.white,muted=Colors.white70;
+    final name=widget.names[index];
+    Widget button(String label,IconData icon,VoidCallback? action,{Key? key})=>IconButton(
+      key:key,tooltip:tr(label),color:white,disabledColor:Colors.white38,
+      onPressed:action,icon:_StudioIcon(icon));
+    final artwork=image==null
+      ?Center(child:failed?Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('Preview unavailable'),style:const TextStyle(color:white)),
+        TextButton.icon(key:const ValueKey('windows-slideshow-retry'),onPressed:request,
+          style:TextButton.styleFrom(foregroundColor:white),
+          icon:const _StudioIcon(Icons.refresh),label:Text(tr('Retry preview'))),
+      ]):Semantics(label:tr('Preparing…'),
+        child:const CircularProgressIndicator(color:muted)))
+      :Semantics(image:true,label:name,child:SizedBox.expand(child:RawImage(
+        key:const ValueKey('windows-slideshow-image'),image:image,
+        fit:BoxFit.contain,filterQuality:FilterQuality.medium)));
+    return Scaffold(key:const ValueKey('windows-slideshow'),backgroundColor:Colors.black,
+      body:SafeArea(child:Focus(autofocus:true,onKeyEvent:keyEvent,child:Column(children:[
+        Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:Row(children:[
+          Expanded(child:Text(name,key:const ValueKey('windows-slideshow-title'),
+            maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:white))),
+          button('Close',Icons.fullscreen_exit,close,key:const ValueKey('windows-slideshow-close')),
+        ])),
+        Expanded(child:artwork),
+        Padding(padding:const EdgeInsets.all(8),child:Wrap(
+          alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,children:[
+            button('Previous photo',Icons.chevron_left,many?()=>step(-1):null,
+              key:const ValueKey('windows-slideshow-previous')),
+            button(playing?'Pause slideshow':'Play slideshow',
+              playing?Icons.pause:Icons.play_arrow,many&&!failed?togglePlaying:null,
+              key:const ValueKey('windows-slideshow-play')),
+            button('Next photo',Icons.chevron_right,many?()=>step(1):null,
+              key:const ValueKey('windows-slideshow-next')),
+            Semantics(liveRegion:true,child:Text(trFormat('{current} of {total}',
+              {'current':index+1,'total':widget.names.length}),
+              key:const ValueKey('windows-slideshow-position'),style:const TextStyle(color:white))),
+            PopupMenuButton<int>(key:const ValueKey('windows-slideshow-duration'),
+              tooltip:tr('Slide duration'),enabled:many,initialValue:seconds,
+              onOpened:()=>advanceTimer?.cancel(),onCanceled:schedule,
+              onSelected:(value){setState(()=>seconds=value);schedule();},
+              itemBuilder:(_)=>[for(final value in [3,5,10])
+                CheckedPopupMenuItem<int>(value:value,checked:seconds==value,child:Text('$value s'))],
+              child:Padding(padding:const EdgeInsets.all(12),child:Text('$seconds s',style:const TextStyle(color:white)))),
+          ])),
+      ]))));
   }
 }
 
