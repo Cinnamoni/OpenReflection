@@ -210,3 +210,86 @@ class DesktopPhysicalCalibration {
   bool matches(String? currentMonitor,double currentDpr)=>
     monitor==currentMonitor&&dpr==currentDpr;
 }
+
+
+/// Objective differences of the two aligned displayed sRGB PNGs. The
+/// 8×8 block metrics additionally average local pigment dots; they are not
+/// a perceptual score or a measurement of a physical panel.
+class DesktopProofQuality {
+  final double rgbMaePercent,lumaMaePercent,blockLumaMaePercent;
+  final double? blockContrastPercent;
+  const DesktopProofQuality._(this.rgbMaePercent,this.lumaMaePercent,
+    this.blockLumaMaePercent,this.blockContrastPercent);
+
+  factory DesktopProofQuality.compare(Uint8List source,Uint8List proof,int width,int height){
+    if(width<=0||height<=0||source.length!=width*height*4||proof.length!=source.length)
+      throw ArgumentError('Invalid aligned proof rasters');
+    final pixels=width*height;
+    final columns=(width+7)~/8,rows=(height+7)~/8,blocks=columns*rows;
+    final sourceBlocks=Float64List(blocks),proofBlocks=Float64List(blocks);
+    final blockCounts=Int32List(blocks);
+    final linear=DesktopProofRaster._linear;
+    double rgb=0,luma=0,sourceSum=0,proofSum=0;
+    for(int y=0;y<height;y++){
+      final row=y~/8*columns;
+      for(int x=0;x<width;x++){
+        final at=(y*width+x)*4,block=row+x~/8;
+        final sr=source[at],sg=source[at+1],sb=source[at+2];
+        final pr=proof[at],pg=proof[at+1],pb=proof[at+2];
+        rgb+=(sr-pr).abs()+(sg-pg).abs()+(sb-pb).abs();
+        final sy=.2126*linear[sr]+.7152*linear[sg]+.0722*linear[sb];
+        final py=.2126*linear[pr]+.7152*linear[pg]+.0722*linear[pb];
+        luma+=(sy-py).abs();
+        sourceSum+=sy;proofSum+=py;
+        sourceBlocks[block]+=sy;proofBlocks[block]+=py;blockCounts[block]++;
+      }
+    }
+    final sourceMean=sourceSum/pixels,proofMean=proofSum/pixels;
+    double blockError=0,sourceVariance=0,proofVariance=0;
+    for(int i=0;i<blocks;i++){
+      final count=blockCounts[i],s=sourceBlocks[i]/count,r=proofBlocks[i]/count;
+      blockError+=(s-r).abs()*count;
+      sourceVariance+=(s-sourceMean)*(s-sourceMean)*count;
+      proofVariance+=(r-proofMean)*(r-proofMean)*count;
+    }
+    final contrast=sourceVariance/pixels<1e-12?null:100*math.sqrt(proofVariance/sourceVariance);
+    return DesktopProofQuality._(100*rgb/(pixels*3*255),100*luma/pixels,
+      100*blockError/pixels,contrast);
+  }
+
+  static Future<DesktopProofQuality> analyse(DesktopProofRaster source,DesktopProofRaster proof){
+    if(source.width!=proof.width||source.height!=proof.height)throw ArgumentError('Unaligned proof sizes');
+    return compute(_compareApprovedProof,(source.rgba,proof.rgba,source.width,source.height));
+  }
+}
+DesktopProofQuality _compareApprovedProof((Uint8List,Uint8List,int,int) args)=>
+  DesktopProofQuality.compare(args.$1,args.$2,args.$3,args.$4);
+
+/// The renderer already measures these stages in its accepted result.
+/// Request elapsed includes bridge and queue but excludes screen repaint.
+class DesktopRenderTiming {
+  final bool displayOnly,cached,prepared;
+  final int requestMicros,processingMs,outputMs;
+  final int? resizeMs;
+  const DesktopRenderTiming._(this.displayOnly,this.cached,this.prepared,
+    this.requestMicros,this.processingMs,this.outputMs,this.resizeMs);
+
+  static DesktopRenderTiming? fromResult(Object? result,int elapsedMicros,{required bool displayOnly}){
+    if(result is! Map||result['width']!=1200||elapsedMicros<0||
+      result['cached'] is! bool||result['prepared'] is! bool||
+      result['processing'] is! int||result['display'] is! int||
+      result['processing']<0||result['display']<0||result['resize'] is! String)return null;
+    final resize=result['resize'] as String;
+    final parsed=RegExp(r'^(\d+) ms$').firstMatch(resize);
+    if(resize!='cached'&&parsed==null)return null;
+    final resizeMs=parsed==null?null:int.tryParse(parsed.group(1)!);
+    if(parsed!=null&&resizeMs==null)return null;
+    return DesktopRenderTiming._(displayOnly,result['cached'],result['prepared'],
+      elapsedMicros,result['processing'],result['display'],resizeMs);
+  }
+  double get requestMs=>requestMicros/1000;
+  // Processing throughput is meaningful only for an actually computed
+  // native raster and a timer resolution of at least one millisecond.
+  double? get megapixelsPerSecond=>displayOnly||cached||processingMs==0?null:
+    1200*1600/1000000/(processingMs/1000);
+}
