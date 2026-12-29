@@ -142,6 +142,19 @@ final class DesktopHost extends Context {
         String stem=name.substring(0,name.length()-4);
         return !stem.endsWith(" ")&&!stem.matches("(?i)CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]");
     }
+    // Count wire nibbles rather than the simulated RGB proof. Photo.codes
+    // supplies the shared black, white, yellow, red, blue, green order.
+    private static int[] proofPigmentCounts(byte[] raw){
+        if(raw.length!=Studio.SIZE)throw new IllegalArgumentException("Invalid proof size");
+        int[] byCode=new int[16];
+        for(byte packed:raw){byCode[(packed>>>4)&15]++;byCode[packed&15]++;}
+        int[] counts=new int[Photo.codes.length];
+        int total=0;
+        for(int i=0;i<counts.length;i++){counts[i]=byCode[Photo.codes[i]];total+=counts[i];}
+        if(total!=Photo.W*Photo.H)throw new IllegalStateException("Unknown pigment code");
+        return counts;
+    }
+
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
             case "desktopFiles":{
@@ -251,6 +264,7 @@ final class DesktopHost extends Context {
                 }
                 return savedProofPng(pixels,Photo.W,Photo.H);
             }
+            case "desktopPigmentCounts":return proofPigmentCounts(target(false));
             case "snapshot":{
                 byte[] bytes=target(false);
                 if(!paperProof)return png(bytes,false);
@@ -464,6 +478,19 @@ final class DesktopHost extends Context {
         Map<?,?> rendered=(Map<?,?>)action(new MethodCall("render",recipe));
         if(rendered==null||((byte[])rendered.get("bytes")).length<100||approved.length!=Studio.SIZE)throw new AssertionError("Rendered preview");
         byte[] raw=approved.clone();
+        int[] counts=(int[])action(new MethodCall("desktopPigmentCounts",null));
+        int[] referenceCounts=new int[6];
+        for(int colour:Studio.preview(raw,Photo.palette))
+            for(int i=0;i<Photo.palette.length;i++)if(colour==Photo.palette[i])referenceCounts[i]++;
+        if(!Arrays.equals(counts,referenceCounts)||Arrays.stream(counts).sum()!=Photo.W*Photo.H||
+            !Arrays.equals(approved,raw))throw new AssertionError("Approved pigment counts");
+        byte[] known=new byte[Studio.SIZE];
+        for(int i=0;i<known.length;i++)known[i]=(byte)(i%3==0?0x01:i%3==1?0x23:0x56);
+        for(int n:proofPigmentCounts(known))if(n!=320000)throw new AssertionError("Wire nibble order");
+        known[0]=(byte)0x04;
+        try{proofPigmentCounts(known);throw new AssertionError("Unknown pigment accepted");}
+        catch(IllegalStateException expected){/* reject unknown wire symbols */}
+
         // Crop inspection must be a full-size pre-adjustment proof and
         // must not mutate either the approved pigment raster or resize cache.
         int[] geometry=resized().clone();
