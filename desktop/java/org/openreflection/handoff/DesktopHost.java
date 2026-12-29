@@ -245,6 +245,34 @@ final class DesktopHost extends Context {
 
     private Object desktopAction(MethodCall m)throws Exception{
         switch(m.method){
+            case "desktopLutSlice":{
+                int id=val(m,"id"),axis=val(m,"axis"),level=val(m,"level");
+                int slot=SpectraLooks.slot(id);
+                if(axis<0||axis>2||level<0||level>255||id!=0&&
+                    (id<18||id==32||id==33||id==34||id==36||id==37||id==38||slot<0))
+                    throw new IllegalArgumentException("Invalid LUT slice");
+                Panel table=id==0?null:bank(slot,false).panels[slot];
+                if(id!=0&&table==null)throw new IllegalArgumentException("Colour table unavailable");
+                // Adaptive is a spatial family; its single-colour mapping is
+                // the base grid, not the result of scene-dependent selection.
+                boolean adaptive=table!=null&&table.styles!=null;
+                Panel map=adaptive?table.styles[0]:table;
+                int[] target=new int[81];
+                for(int y=0;y<9;y++)for(int x=0;x<9;x++){
+                    int[] c=new int[3];c[axis]=level;c[(axis+1)%3]=(x*255+4)/8;c[(axis+2)%3]=(y*255+4)/8;
+                    int rgb=0xff000000|c[0]<<16|c[1]<<8|c[2];
+                    target[y*9+x]=(map==null?rgb:map.mapped(rgb))&0xffffff;
+                }
+                var out=new JSONObject().put("coordinates",map!=null&&map.spectraCoordinates())
+                    .put("adaptive",adaptive).put("targets",new JSONArray(target));
+                return out.toString();
+            }
+            case "desktopApplyMeasuredInks":{
+                if(!(m.arguments instanceof int[] colors)||colors.length!=6)
+                    throw new IllegalArgumentException("Enter six measured inks");
+                for(int c:colors)if((c>>>24)!=255)throw new IllegalArgumentException("Invalid RGB measurement");
+                installCalibration(colors.clone());return true;
+            }
             case "desktopSmartCollections":return new DesktopSmartCollections(home).load();
             case "saveDesktopSmartCollection":{
                 if(!(m.arguments instanceof String json))throw new IllegalArgumentException("Invalid smart collection");
@@ -770,6 +798,17 @@ final class DesktopHost extends Context {
                     if((entry.getName().contains("desktop-recent-commands")||entry.getName().contains("desktop-shortcuts")||entry.getName().contains("desktop-favourite-commands")||entry.getName().contains("desktop-toolbar")))throw new AssertionError("Local history in archive");
             }
         }finally{reopened.worker.shutdownNow();}
+        var slice=new JSONObject((String)action(new MethodCall("desktopLutSlice",Map.of("id",0,"axis",2,"level",127))));
+        if(slice.getJSONArray("targets").length()!=81||slice.getJSONArray("targets").getInt(0)!=127||
+            slice.getJSONArray("targets").getInt(80)!=0xffff7f||slice.getBoolean("coordinates"))
+            throw new AssertionError("LUT identity slice");
+        try{
+            action(new MethodCall("desktopApplyMeasuredInks",new int[6]));
+            throw new AssertionError("Invalid measurement accepted");
+        }catch(IllegalArgumentException expected){/* Preserve calibration. */}
+        action(new MethodCall("desktopApplyMeasuredInks",Arrays.copyOf(Studio.PAPER,6)));
+        if(!prefs().getBoolean("measured",false))throw new AssertionError("Manual calibration not installed");
+        action(new MethodCall("apply",false));
         // Explorer document launches use these same bounded native readers.
         File lookFile=new File(home,"look-é-写真.orlook");
         String lookDocument="{\"format\":\"orlook-1\",\"name\":\"Fjell 写真\"}";
