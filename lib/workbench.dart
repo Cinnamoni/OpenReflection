@@ -744,7 +744,7 @@ extension _EditingTools on _StudioState {
     return tr('Edit');
   }
   Future<void> timeline()async{
-    if(finishingEditor||autoLocked)return;
+    if(!foreground||finishingEditor||autoLocked)return;
     final ticket=generation,visit=++historyVisit;
     // The edit may stay unchanged while the user opens a newer History
     // comparison. Only the most recent visit may present a proof or error.
@@ -768,9 +768,10 @@ extension _EditingTools on _StudioState {
           conserveMotion:motionConserve,marked:{for(int i=0;i<all.length;i++)if(bookmark(all[i])>=0)i});
       });
     if(choice==null||choice<0||!isCurrent())return;
-    // Do not mount a second moving sheet above the history grid.
+    // Do not mount a second moving sheet above the history grid or open
+    // an action menu after the user leaves the foreground editor.
     await stagesRoute?.completed;
-    if(!isCurrent()||!editing||returningHome||openingTransfer||finishingEditor||picking||ModalRoute.isCurrentOf(context)!=true)return;
+    if(!isCurrent()||!foreground||!editing||returningHome||openingTransfer||finishingEditor||picking||ModalRoute.isCurrentOf(context)!=true)return;
     final marked=bookmark(all[choice]);
     ModalRoute<dynamic>? actionRoute;
     final action=await showModalBottomSheet<String>(context:context,showDragHandle:true,
