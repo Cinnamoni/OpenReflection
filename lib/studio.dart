@@ -777,7 +777,7 @@ const _framing={'x','y','zoom','flip','rotation','fill','paper','light','distanc
 // motion is suppressed, instead of mounting a second custom overlay.
 class _InstantDialogRoute<T> extends DialogRoute<T>{
   _InstantDialogRoute({required super.context,required super.builder,
-    required super.themes,required super.barrierColor}):
+    required super.themes,required super.barrierColor,super.barrierDismissible}):
     super(traversalEdgeBehavior:TraversalEdgeBehavior.closedLoop);
   @override Duration get transitionDuration=>Duration.zero;
 }
@@ -822,14 +822,16 @@ Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit,
 
 // A menu successor must finish its exit before the underlying surface
 // is updated. Use the same Material dialog and focus traversal.
-Future<T?> _motionActionDialog<T>(BuildContext context,WidgetBuilder builder,{required bool conserveMotion})async{
+Future<T?> _motionActionDialog<T>(BuildContext context,WidgetBuilder builder,{required bool conserveMotion,
+    bool barrierDismissible=true})async{
   final navigator=Navigator.of(context,rootNavigator:true);
   final themes=InheritedTheme.capture(from:context,to:navigator.context);
   final barrier=Theme.of(context).dialogTheme.barrierColor??Colors.black54;
   final route=conserveMotion||!_decorativeMotionEnabled(context)?
-    _InstantDialogRoute<T>(context:context,builder:builder,themes:themes,barrierColor:barrier):
+    _InstantDialogRoute<T>(context:context,builder:builder,themes:themes,barrierColor:barrier,
+      barrierDismissible:barrierDismissible):
     DialogRoute<T>(context:context,builder:builder,themes:themes,barrierColor:barrier,
-      traversalEdgeBehavior:TraversalEdgeBehavior.closedLoop);
+      barrierDismissible:barrierDismissible,traversalEdgeBehavior:TraversalEdgeBehavior.closedLoop);
   final result=await navigator.push<T>(route);
   await route.completed;
   return result;
