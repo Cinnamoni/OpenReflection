@@ -1894,6 +1894,8 @@
     "Reused prepared adjustments.": "Gjenbrukte forberedte justeringer.",
     "Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.": "Kun godkjent forespørsel i full størrelse. Varigheten omfatter kø og bro; utkast, skjermopptegning og gjennomstrømning for bufrede eller visningsbaserte forespørsler er utelatt.",
     "Unavailable": "Utilgjengelig",
-    "Cached": "Bufret"
+    "Cached": "Bufret",
+    "Drag last exported PNG": "Dra sist eksporterte PNG",
+    "Could not start file drag": "Kunne ikke dra filen"
   }
 }

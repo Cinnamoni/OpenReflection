@@ -1894,6 +1894,8 @@
     "Reused prepared adjustments.": "Reused prepared adjustments.",
     "Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.": "Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.",
     "Unavailable": "Unavailable",
-    "Cached": "Cached"
+    "Cached": "Cached",
+    "Drag last exported PNG": "Drag last exported PNG",
+    "Could not start file drag": "Could not start file drag"
   }
 }

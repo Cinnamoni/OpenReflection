@@ -1894,6 +1894,8 @@
     "Reused prepared adjustments.": "أُعيد استخدام التعديلات المعدّة.",
     "Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.": "الطلب المعتمد بالحجم الكامل فقط. يشمل الوقت انتظار الصف والجسر؛ ويستثني المسودة وإعادة رسم الشاشة وإنتاجية الطلبات المخزنة مؤقتًا أو المخصصة للعرض فقط.",
     "Unavailable": "غير متاح",
-    "Cached": "مخزّن مؤقتًا"
+    "Cached": "مخزّن مؤقتًا",
+    "Drag last exported PNG": "اسحب آخر ملف PNG تم تصديره",
+    "Could not start file drag": "تعذر بدء سحب الملف"
   }
 }

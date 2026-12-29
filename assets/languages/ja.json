@@ -1894,6 +1894,8 @@
     "Reused prepared adjustments.": "準備済み調整を再利用しました。",
     "Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.": "承認済みフルサイズリクエストのみ。経過時間にはキューとブリッジが含まれます。下書き、画面の再描画、キャッシュや表示のみのスループットは含まれません。",
     "Unavailable": "利用不可",
-    "Cached": "キャッシュ済み"
+    "Cached": "キャッシュ済み",
+    "Drag last exported PNG": "最後に書き出したPNGをドラッグ",
+    "Could not start file drag": "ファイルのドラッグを開始できませんでした"
   }
 }

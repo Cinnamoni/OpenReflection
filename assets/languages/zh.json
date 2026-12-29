@@ -1894,6 +1894,8 @@
     "Reused prepared adjustments.": "复用已准备的调整。",
     "Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.": "仅限已批准的全尺寸请求。耗时包括排队和桥接时间；不包括草稿、屏幕重绘以及缓存或仅显示请求的吞吐量。",
     "Unavailable": "不可用",
-    "Cached": "已缓存"
+    "Cached": "已缓存",
+    "Drag last exported PNG": "拖动上次导出的 PNG",
+    "Could not start file drag": "无法开始拖动文件"
   }
 }

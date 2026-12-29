@@ -1894,6 +1894,8 @@
     "Reused prepared adjustments.": "Réglages préparés réutilisés.",
     "Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.": "Requête approuvée en taille réelle uniquement. La durée inclut la file et le pont ; brouillon, rafraîchissement écran et débit des requêtes en cache ou d’affichage sont exclus.",
     "Unavailable": "Indisponible",
-    "Cached": "En cache"
+    "Cached": "En cache",
+    "Drag last exported PNG": "Faire glisser le dernier PNG exporté",
+    "Could not start file drag": "Impossible de faire glisser le fichier"
   }
 }

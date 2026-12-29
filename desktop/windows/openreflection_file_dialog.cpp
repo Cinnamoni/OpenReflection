@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "openreflection_file_dialog.h"
 #include "openreflection_recent_files.h"
+#include "openreflection_export_drag.h"
 
 #include <shobjidl.h>
 #include <shlobj.h>
@@ -463,6 +464,26 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
             }
           } catch (const std::exception& error) {
             result->Error("clipboard_image", error.what());
+          }
+          return;
+        }
+        if (call.method_name() == "dragExport") {
+          if (busy) {
+            result->Success(EncodableValue(false));
+            return;
+          }
+          busy = true;  // OLE also pumps a modal message loop.
+          try {
+            const auto* path = std::get_if<std::string>(call.arguments());
+            if (!path) throw std::runtime_error("Missing exported PNG");
+            DWORD effect = DROPEFFECT_NONE;
+            const HRESULT hr = openreflection::DragExportFile(Wide(*path), &effect);
+            busy = false;
+            Check(hr);
+            result->Success(EncodableValue(hr == DRAGDROP_S_DROP && (effect & DROPEFFECT_COPY)));
+          } catch (const std::exception& error) {
+            busy = false;
+            result->Error("export_drag", error.what());
           }
           return;
         }

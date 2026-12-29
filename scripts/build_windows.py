@@ -33,7 +33,8 @@ def install_file_dialog(windows):
     for name in ('openreflection_file_dialog.h','openreflection_file_dialog.cpp',
                  'openreflection_preview_window.h','openreflection_preview_window.cpp',
                  'openreflection_preview_geometry.h','openreflection_preview_geometry_test.cpp',
-                 'openreflection_recent_files.h','openreflection_recent_files_test.cpp'):
+                 'openreflection_recent_files.h','openreflection_recent_files_test.cpp',
+                 'openreflection_export_drag.h','openreflection_export_drag_test.cpp'):
         shutil.copy2(ROOT/'desktop/windows'/name,runner/name)
     replace(runner/'main.cpp','#include <windows.h>',
             '#include <windows.h>\n#include <shobjidl.h>\n#include "openreflection_recent_files.h"')
@@ -96,7 +97,13 @@ def install_file_dialog(windows):
                     'target_compile_features(openreflection_recent_files_test PRIVATE cxx_std_17)\n'
                     'set_target_properties(openreflection_recent_files_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
                     'add_custom_command(TARGET openreflection_recent_files_test POST_BUILD COMMAND $<TARGET_FILE:openreflection_recent_files_test> VERBATIM)\n'
-                    'add_dependencies(${BINARY_NAME} openreflection_recent_files_test)\n')
+                    'add_dependencies(${BINARY_NAME} openreflection_recent_files_test)\n'
+                    'add_executable(openreflection_export_drag_test "openreflection_export_drag_test.cpp")\n'
+                    'target_compile_features(openreflection_export_drag_test PRIVATE cxx_std_17)\n'
+                    'target_link_libraries(openreflection_export_drag_test PRIVATE ole32 shell32 uuid)\n'
+                    'set_target_properties(openreflection_export_drag_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/openreflection-tests")\n'
+                    'add_custom_command(TARGET openreflection_export_drag_test POST_BUILD COMMAND $<TARGET_FILE:openreflection_export_drag_test> VERBATIM)\n'
+                    'add_dependencies(${BINARY_NAME} openreflection_export_drag_test)\n')
 
 def main():
     parser=argparse.ArgumentParser()

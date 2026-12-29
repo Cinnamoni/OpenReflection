@@ -1894,6 +1894,8 @@
     "Reused prepared adjustments.": "तैयार समायोजन पुनः इस्तेमाल किए गए।",
     "Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.": "केवल स्वीकृत पूर्ण आकार का अनुरोध। अवधि में कतार और ब्रिज का समय शामिल है; ड्राफ्ट, स्क्रीन रीपेंट और कैश या केवल डिस्प्ले अनुरोध की थ्रूपुट शामिल नहीं हैं।",
     "Unavailable": "उपलब्ध नहीं",
-    "Cached": "कैश किया गया"
+    "Cached": "कैश किया गया",
+    "Drag last exported PNG": "अंतिम निर्यातित PNG खींचें",
+    "Could not start file drag": "फ़ाइल खींचना शुरू नहीं हो सका"
   }
 }

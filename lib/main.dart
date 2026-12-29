@@ -2418,10 +2418,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             foregroundColor:_accentInk,shape:const StadiumBorder()),
             onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:Text(tr('Done'))),
             enabled:ready&&!analysing&&!openingTransfer),
-        ]:!hasProject?[IconButton(key:const ValueKey('home-language'),
+        ]:!hasProject?[
+          if(_desktop)DesktopExportDragHandle(enabled:desktopCommandsAvailable&&!busy),
+          IconButton(key:const ValueKey('home-language'),
           tooltip:'${tr("Language")}: ${currentLanguage.name}',
           icon:const _StudioIcon(Icons.language_rounded),
           onPressed:(returningHome&&!homeReturnPrepared)||(!homeVisualReady&&picking)||changingLanguage?null:chooseLanguage)]:[
+          if(_desktop)DesktopExportDragHandle(enabled:desktopCommandsAvailable&&!busy),
           _PhotoActionMenu(enabled:ready&&!openingTransfer,conserveMotion:motionConserve,
             items:const [('star','Save to Favourites'),('export','Export PNG'),('batchZip','Batch export')],
             onSelected:(action,exit)=>unawaited(saveReadyPhoto(action,menuExit:exit))),

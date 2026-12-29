@@ -1894,6 +1894,8 @@
     "Reused prepared adjustments.": "Tái sử dụng điều chỉnh đã chuẩn bị.",
     "Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.": "Chỉ yêu cầu kích thước đầy đủ đã duyệt. Thời gian gồm hàng đợi và cầu nối; loại trừ bản nháp, vẽ lại màn hình và thông lượng của yêu cầu từ bộ nhớ đệm hoặc chỉ hiển thị.",
     "Unavailable": "Không khả dụng",
-    "Cached": "Trong bộ nhớ đệm"
+    "Cached": "Trong bộ nhớ đệm",
+    "Drag last exported PNG": "Kéo PNG vừa xuất",
+    "Could not start file drag": "Không thể bắt đầu kéo tệp"
   }
 }
