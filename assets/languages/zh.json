@@ -3,6 +3,7 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Drag to frame · Photo zoom slider": "拖动调整构图 · 照片缩放滑块",
     "Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.": "在主页选择“创建拼贴画”，再选择“选择 2–12 张照片”。从电脑中选取图片。可通过拼贴画菜单“添加照片”或“替换所有照片”，但不要超过数量限制。",
     "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.": "使用“布局”选择模板。在“照片”中，选择预览中的图片，拖动调整位置，并用缩放滑块调整大小。“间距”控制边距、空隙和圆角；“纸张”更改背景。如果控件无法全部显示，请横向滚动。",
     "Review and save": "检查并保存",

@@ -281,10 +281,18 @@ Widget _collageLayoutChoice(BuildContext context,_Collage model,int i,
     preview:ClipRRect(borderRadius:BorderRadius.circular(4),child:CustomPaint(
       size:const Size(45,60),painter:_BoardPainter(model,sample:i))));
 
+// Opt in only the collage's horizontal choice/control rails on Windows.
+// Mouse drags follow the same scrolling as touch; the board's crop
+// gestures, vertical scrolling and other app surfaces are unchanged.
+Widget _collageRail(BuildContext context,Widget child)=>_desktop?
+  ScrollConfiguration(behavior:ScrollConfiguration.of(context).copyWith(
+    dragDevices:{...ScrollConfiguration.of(context).dragDevices,ui.PointerDeviceKind.mouse}),
+    child:child):child;
+
 Widget _collageToolRow(List<Widget> children,{MainAxisAlignment alignment=MainAxisAlignment.spaceBetween})=>
-  LayoutBuilder(builder:(_,box)=>SingleChildScrollView(scrollDirection:Axis.horizontal,
+  LayoutBuilder(builder:(ctx,box)=>_collageRail(ctx,SingleChildScrollView(scrollDirection:Axis.horizontal,
     child:ConstrainedBox(constraints:BoxConstraints(minWidth:box.maxWidth),
-      child:Row(mainAxisAlignment:alignment,children:children))));
+      child:Row(mainAxisAlignment:alignment,children:children)))));
 
 Widget _collageCropControls({required int position,required int count,required double zoom,
     required VoidCallback previous,required VoidCallback next,required VoidCallback replace,
@@ -332,7 +340,7 @@ Widget _collageToolDock(BuildContext context,{required Widget tools,required int
     // the tab rail stays in reach and never covers the composition.
     if(bounded)Expanded(child:reveal) else reveal,
     Divider(height:1,color:_hairline),
-    LayoutBuilder(builder:(_,box)=>SingleChildScrollView(scrollDirection:Axis.horizontal,
+    LayoutBuilder(builder:(ctx,box)=>_collageRail(ctx,SingleChildScrollView(scrollDirection:Axis.horizontal,
       child:Row(children:[
         for(int i=0;i<4;i++)Semantics(button:true,selected:i==tab,child:InkWell(
           onTap:()=>onTab(i),child:ConstrainedBox(constraints:BoxConstraints(minWidth:box.maxWidth/4,minHeight:62),
@@ -345,7 +353,7 @@ Widget _collageToolDock(BuildContext context,{required Widget tools,required int
               ]))),
         )),
       ]),
-    )),
+    ))),
   ]));
 }
 
@@ -513,11 +521,11 @@ class _LayoutEditorState extends State<LayoutEditor>{
     );
   })));
   Duration get choiceMotion=>_visualMotionConserve(context,widget.conserveMotion)?Duration.zero:_motion(context,_Motion.fast);
-  Widget stylePicker()=>ListView.separated(scrollDirection:Axis.horizontal,
+  Widget stylePicker()=>_collageRail(context,ListView.separated(scrollDirection:Axis.horizontal,
     padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
     separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_styles.length,
     itemBuilder:(_,i)=>_collageLayoutChoice(context,model,i,selected:model.style==i,
-      duration:choiceMotion,onTap:()=>edit(()=>model.style=i)));
+      duration:choiceMotion,onTap:()=>edit(()=>model.style=i))));
   Widget spacing(){
     final val=[model.margin,model.gap,model.radius][tool];
     return Column(mainAxisAlignment:MainAxisAlignment.center,children:[
@@ -533,7 +541,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
       ]),
     ]);
   }
-  Widget papers()=>ListView.separated(scrollDirection:Axis.horizontal,
+  Widget papers()=>_collageRail(context,ListView.separated(scrollDirection:Axis.horizontal,
     padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),
     separatorBuilder:(_,i)=>const SizedBox(width:5),itemCount:_papers.length,
     itemBuilder:(_,i)=>_CollageChoiceTile(label:_papers[i],
@@ -541,7 +549,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
       selected:model.paper==i,duration:choiceMotion,onTap:()=>edit(()=>model.paper=i),
       preview:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:Color(_colors[i]),
         border:Border.all(color:model.paper==i?_accentInk:_hairline,width:3)),child:model.paper==i?
-          Icon(Icons.check,color:i==1?Colors.white:Colors.black):null)));
+          Icon(Icons.check,color:i==1?Colors.white:Colors.black):null))));
   Widget cropTools(){
     final p=current;
     if(p==null)return Center(child:TextButton(onPressed:()=>pick('New'),child:Text(tr('Choose 2–12 photos'))));
@@ -569,7 +577,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
           Widget statusRow()=>ConstrainedBox(constraints:const BoxConstraints(minHeight:46),child:Row(
             mainAxisAlignment:MainAxisAlignment.center,children:[
               Flexible(child:Text(busy?status:tr(empty?'Sample layout · Choose photos to begin':
-                'Drag to frame · Pinch to zoom'),textAlign:TextAlign.center,
+                _desktop?'Drag to frame · Photo zoom slider':'Drag to frame · Pinch to zoom'),textAlign:TextAlign.center,
                 style:TextStyle(fontSize:13,color:_secondaryText))),
               if(model.style>=8)
                 if(MediaQuery.textScalerOf(context).scale(16)>22||wide)

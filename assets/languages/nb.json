@@ -3,6 +3,7 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Drag to frame · Photo zoom slider": "Dra for utsnitt · Zoomglider i Bilde",
     "Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.": "Velg Lag kollasj på Hjem, deretter Velg 2–12 bilder. Velg bilder fra datamaskinen. Bruk kollasjmenyens Legg til bilder eller Bytt alle bilder, innenfor grensen.",
     "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.": "Bruk Oppsett til å velge en mal. I Bilde kan du velge et bilde i forhåndsvisningen, dra det på plass og bruke glideren for zoom. Avstand styrer marger, mellomrom og hjørner; Papir endrer bakgrunnen. Rull sidelengs gjennom kontrollene hvis ikke alle får plass.",
     "Review and save": "Se gjennom og lagre",

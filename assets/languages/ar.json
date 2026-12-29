@@ -3,6 +3,7 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Drag to frame · Photo zoom slider": "اسحب للتأطير · شريط التكبير في صورة",
     "Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.": "اختر «إنشاء صور مجمعة» من الصفحة الرئيسية، ثم «اختر 2–12 صورة». اختر الصور من حاسوبك. استخدم قائمة الصور المجمعة لاختيار «إضافة صور» أو «استبدال كل الصور» ضمن الحد المسموح.",
     "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.": "استخدم التخطيط لاختيار قالب. في صورة، حدد صورة في المعاينة واسحبها لتغيير موضعها واستخدم شريط التكبير. يتحكم التباعد في الهوامش والفجوات والزوايا؛ ويغير الورق الخلفية. مرر عناصر التحكم أفقيًا إذا لم تتسع لها الشاشة.",
     "Review and save": "راجع واحفظ",
