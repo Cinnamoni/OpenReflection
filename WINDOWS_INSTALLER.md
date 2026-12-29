@@ -52,3 +52,7 @@ look and LUT ProgIDs and OpenWithProgids entries.
 It never edits the default handler or Explorer UserChoice. The CI install
 check verifies the quoted open command, all supported extensions, unchanged
 existing file defaults and removal of OpenReflection’s own entries.
+
+The Start menu shortcut and all three registered file types share the runner's
+AppUserModelID for the OS-managed taskbar Recent Jump List. CI verifies the
+shortcut property and registered IDs; Windows controls Recent visibility.

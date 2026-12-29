@@ -41,13 +41,16 @@ Map<String,int> portableLook(Map input,Map catalog){
 
 extension _Sharing on _WorkspaceState{
   Future<void> importLook()async{
-    final bytes=await bridge.invokeMethod<String>('importLook');
+    final selected=_desktop?await bridge.invokeMethod<Map>('importLookDocument'):null;
+    final bytes=_desktop?(selected?['bytes'] as String?):await bridge.invokeMethod<String>('importLook');
     if(bytes==null||!mounted)return;
     final document=_readPortableLook(bytes,widget.catalog);
     final name=await _nameDialog(context,'Save imported look',initial:document.name);
     if(name==null||name.isEmpty)return;
     if(presets.containsKey(name))throw StateError('Choose a different name');
-    await bridge.invokeMethod('presets',jsonEncode({...presets,name:document.look}));
+    final saved=await bridge.invokeMethod('presets',jsonEncode({...presets,name:document.look}));
+    if(_desktop&&saved==true&&selected?['path'] is String)
+      await bridge.invokeMethod<void>('recordRecentFile',selected!['path']);
     await load();
   }
   Future<void> exportLook()async{

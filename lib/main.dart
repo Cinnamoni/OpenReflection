@@ -1131,6 +1131,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         if(latest.containsKey(name))throw StateError('Choose a different name');
         if(await bridge.invokeMethod<bool>('presets',jsonEncode({...latest,name:document.look}))!=true)
           throw StateError(tr('Could not save preferences'));
+        await bridge.invokeMethod<void>('recordRecentFile',path);
       }else{
         final approved=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
           title:Text(tr('Imported LUT')),scrollable:true,
