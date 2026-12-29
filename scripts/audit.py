@@ -99,10 +99,14 @@ for name in tracked:
     language = language_path.fullmatch(name)
     # The generated Windows runner compiles only these app-owned C++ sources.
     # Keep arbitrary C/C++ and binary payloads disallowed.
-    native_dialog = name in {'desktop/windows/openreflection_file_dialog.cpp',
-                             'desktop/windows/openreflection_file_dialog.h'}
+    native_source = name in {'desktop/windows/openreflection_file_dialog.cpp',
+                             'desktop/windows/openreflection_file_dialog.h',
+                             'desktop/windows/openreflection_preview_window.cpp',
+                             'desktop/windows/openreflection_preview_window.h',
+                             'desktop/windows/openreflection_preview_geometry.h',
+                             'desktop/windows/openreflection_preview_geometry_test.cpp'}
     require(p.suffix in {'.java','.xml','.dart','.gradle','.sh','.py','.properties','.md','.yaml',
-                         '.yml','.toml','.sha256','.bat'} or name in {'.gitignore','android/gradlew','docs/Gradle-NOTICE.txt'} or language is not None or native_dialog,
+                         '.yml','.toml','.sha256','.bat'} or name in {'.gitignore','android/gradlew','docs/Gradle-NOTICE.txt'} or language is not None or native_source,
             'Unexpected asset ' + name)
     source = p.read_text()
     require('\0' not in source, 'Binary data ' + name)
