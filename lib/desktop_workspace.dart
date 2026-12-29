@@ -48,7 +48,7 @@ class DesktopWorkspaceLayout {
 }
 
 /// Slots deliberately contain the same controls and callbacks used on Android.
-class DesktopWorkspaceShell extends StatelessWidget {
+class DesktopWorkspaceShell extends StatefulWidget {
   final DesktopWorkspaceLayout layout;
   final Widget navigation,inspector,canvas,filmstrip,status;
   final ValueChanged<DesktopWorkspaceLayout> onLayoutChanged;
@@ -56,32 +56,90 @@ class DesktopWorkspaceShell extends StatelessWidget {
   const DesktopWorkspaceShell({super.key,required this.layout,required this.navigation,
     required this.inspector,required this.canvas,required this.filmstrip,required this.status,
     required this.onLayoutChanged,required this.onLayoutSettled});
+  @override State<DesktopWorkspaceShell> createState()=>_DesktopWorkspaceShellState();
+}
+
+class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
+    with SingleTickerProviderStateMixin {
+  late final _navigation=AnimationController(vsync:this,
+    value:widget.layout.navigationVisible?1:0);
+  Duration _duration=Duration.zero;
+
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    _duration=_motion(context,_Motion.normal);
+    // A system/policy change while moving must finish immediately, not wait
+    // for an animation that has just become inaccessible.
+    if(_duration==Duration.zero)_navigation.value=widget.layout.navigationVisible?1:0;
+  }
+
+  @override void didUpdateWidget(covariant DesktopWorkspaceShell old){
+    super.didUpdateWidget(old);
+    if(old.layout.navigationVisible==widget.layout.navigationVisible)return;
+    final target=widget.layout.navigationVisible?1.0:0.0;
+    if(_duration==Duration.zero){
+      _navigation.value=target;
+    }else{
+      // Retarget from the actual current fraction. Divider drags and window
+      // resizes only change the endpoints, so they never lag behind a pointer.
+      final ms=widget.layout.navigationVisible?_duration.inMilliseconds:_Motion.fast;
+      _navigation.animateTo(target,curve:_Motion.settle,duration:Duration(
+        milliseconds:math.max(1,(ms*(target-_navigation.value).abs()).round())));
+    }
+  }
+
+  @override void dispose(){_navigation.dispose();super.dispose();}
 
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
-    final g=layout.geometry(box.maxWidth);
+    final layout=widget.layout;
+    final expanded=layout.copyWith(navigationVisible:true).geometry(box.maxWidth);
+    final collapsed=layout.copyWith(navigationVisible:false).geometry(box.maxWidth);
     final rtl=Directionality.of(ctx)==TextDirection.rtl;
-    Widget panel({required bool leading,required double width,required bool visible,required Widget content}){
-      final label=tr(leading?'Navigation':'Adjustments');
-      final toggle=IconButton(
-        key:ValueKey(leading?'windows-toggle-navigation':'windows-toggle-inspector'),
-        tooltip:tr(visible?(leading?'Hide navigation':'Hide adjustments'):(leading?'Show navigation':'Show adjustments')),
-        icon:_StudioIcon(leading?Icons.view_sidebar_outlined:Icons.tune_rounded),
-        onPressed:(){
-          onLayoutChanged(leading?layout.copyWith(navigationVisible:!visible):layout.copyWith(inspectorVisible:!visible));
-          onLayoutSettled();
-        });
-      return SizedBox(width:width,child:Material(
-        key:ValueKey(leading?'windows-navigation-pane':'windows-inspector-pane'),
-        color:Theme.of(ctx).colorScheme.surface,
-        child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          if(visible)Row(children:[
-            Expanded(child:Padding(padding:const EdgeInsetsDirectional.only(start:12),
-              child:Text(label,style:Theme.of(ctx).textTheme.titleSmall,overflow:TextOverflow.ellipsis))),
-            toggle,
-          ])else toggle,
-          if(visible)Expanded(child:content),
-        ])));
-    }
+    return AnimatedBuilder(animation:_navigation,builder:(ctx,_){
+    final progress=_navigation.value;
+    final left=ui.lerpDouble(collapsed.navigation,expanded.navigation,progress)!;
+    // Preserve the minimum proof width even at the narrowest desktop size.
+    // The inspector changes only where the original geometry already requires it.
+    final right=ui.lerpDouble(collapsed.inspector,expanded.inspector,progress)!;
+    final expandedNow=layout.navigationVisible&&progress==1;
+    Widget toggle({required bool leading,required bool visible})=>IconButton(
+      key:ValueKey(leading?'windows-toggle-navigation':'windows-toggle-inspector'),
+      tooltip:tr(visible?(leading?'Hide navigation':'Hide adjustments'):(leading?'Show navigation':'Show adjustments')),
+      icon:_StudioIcon(leading?Icons.view_sidebar_outlined:Icons.tune_rounded),
+      onPressed:(){
+        widget.onLayoutChanged(leading?layout.copyWith(navigationVisible:!visible):layout.copyWith(inspectorVisible:!visible));
+        widget.onLayoutSettled();
+      });
+    Widget label(String value)=>Padding(padding:const EdgeInsetsDirectional.only(start:12),
+      child:Text(tr(value),style:Theme.of(ctx).textTheme.titleSmall,overflow:TextOverflow.ellipsis));
+    Widget navigation()=>SizedBox(width:left,child:Material(
+      key:const ValueKey('windows-navigation-pane'),
+      color:Theme.of(ctx).colorScheme.surface,clipBehavior:Clip.hardEdge,
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Row(children:[
+          Expanded(child:ClipRect(child:Opacity(opacity:progress,
+            child:ExcludeSemantics(excluding:!expandedNow,child:label('Navigation'))))),
+          toggle(leading:true,visible:layout.navigationVisible),
+        ]),
+        Expanded(child:Offstage(offstage:progress==0,child:ClipRect(
+          // The existing rail keeps its own scroll position and full width;
+          // reveal the content rather than wrapping/squeezing it on each frame.
+          child:IgnorePointer(ignoring:!expandedNow,child:ExcludeFocus(excluding:!expandedNow,
+            child:ExcludeSemantics(excluding:!expandedNow,child:TickerMode(enabled:progress>0,
+              child:Opacity(opacity:progress,child:OverflowBox(alignment:AlignmentDirectional.centerStart,
+                minWidth:expanded.navigation,maxWidth:expanded.navigation,
+                child:widget.navigation))))))))),
+      ])));
+    Widget inspector()=>SizedBox(width:right,child:Material(
+      key:const ValueKey('windows-inspector-pane'),
+      color:Theme.of(ctx).colorScheme.surface,
+      child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        if(layout.inspectorVisible)Row(children:[
+          Expanded(child:label('Adjustments')),
+          toggle(leading:false,visible:true),
+        ])else toggle(leading:false,visible:false),
+        if(layout.inspectorVisible)Expanded(child:widget.inspector),
+      ])));
     Widget divider(bool leading,bool visible)=>SizedBox(width:8,
       child:visible?MouseRegion(cursor:SystemMouseCursors.resizeLeftRight,child:GestureDetector(
         key:ValueKey(leading?'windows-navigation-divider':'windows-inspector-divider'),
@@ -90,23 +148,24 @@ class DesktopWorkspaceShell extends StatelessWidget {
           final delta=d.delta.dx*(rtl?-1:1);
           // Drag the visible width, not a larger preference clamped by the
           // current window. Resizing never mutates the underlying edit.
-          onLayoutChanged(leading?layout.copyWith(navigationWidth:g.navigation+delta):
-            layout.copyWith(inspectorWidth:g.inspector-delta));
+          widget.onLayoutChanged(leading?layout.copyWith(navigationWidth:left+delta):
+            layout.copyWith(inspectorWidth:right-delta));
         },
-        onHorizontalDragEnd:(_)=>onLayoutSettled(),onHorizontalDragCancel:onLayoutSettled,
+        onHorizontalDragEnd:(_)=>widget.onLayoutSettled(),onHorizontalDragCancel:widget.onLayoutSettled,
         child:Center(child:Container(width:1,color:Theme.of(ctx).dividerColor)))):
         Center(child:Container(width:1,color:Theme.of(ctx).dividerColor)));
     return Row(key:const ValueKey('windows-editor-workspace'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-      panel(leading:true,width:g.navigation,visible:layout.navigationVisible,content:navigation),
-      divider(true,layout.navigationVisible),
+      navigation(),
+      divider(true,expandedNow),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        Expanded(child:ClipRect(key:const ValueKey('windows-canvas-pane'),child:canvas)),
-        if(layout.filmstripVisible)filmstrip,
-        status,
+        Expanded(child:ClipRect(key:const ValueKey('windows-canvas-pane'),child:widget.canvas)),
+        if(layout.filmstripVisible)widget.filmstrip,
+        widget.status,
       ])),
       divider(false,layout.inspectorVisible),
-      panel(leading:false,width:g.inspector,visible:layout.inspectorVisible,content:inspector),
+      inspector(),
     ]);
+    });
   });
 }
 
