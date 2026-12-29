@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 part of 'main.dart';
 
+// Ordinary preview rendering reports no measured fraction. Reduced motion
+// may paint a stationary progress track, but assistive technology must not
+// interpret its presentation-only zero as a measured 0% complete.
+Widget _windowsRenderProgress(BuildContext context,bool conserve)=>Semantics(
+  key:const ValueKey('windows-render-progress'),container:true,liveRegion:true,
+  label:tr('Rendering preview'),
+  child:ExcludeSemantics(child:LinearProgressIndicator(
+    value:_motionEnabled(context)&&!conserve?null:0.0)));
+
 /// Presentation-only preferences. No photo state or renderer keys live here.
 /// Persisted on Windows separately from the portable workspace archive.
 class DesktopWorkspaceLayout {
@@ -625,8 +634,7 @@ extension _DesktopStudioWorkspace on _StudioState{
         else if(autoResults!=null)autoBanner(autoResults!,motion),
         SizedBox(height:6,child:analysing?motion.bar(key:const ValueKey('auto-progress'),
           label:tr('Auto progress'),value:autoWidth==0?tr('Analysing colours'):'$autoProgressPercent%'):
-          busy||picking?LinearProgressIndicator(value:_motionEnabled(ctx)&&!motionConserve?null:0.0,
-            semanticsLabel:tr('Rendering preview')):null),
+          busy||picking?_windowsRenderProgress(ctx,motionConserve):null),
       ]);
       Widget navigation=ListView(primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
         desktopCommandHint('Home','home',ListTile(leading:const _StudioIcon(Icons.home_outlined),title:Text(tr('Home')),
