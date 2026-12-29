@@ -329,6 +329,7 @@ extension _SendSummary on _StudioState {
     final page=Review(image,'Review photo',extra:false,autoStart:autoStart&&hardware!='other'&&!_desktop,
       hardware:hardware,conserveMotion:motionConserve,
       completionSummary:describe(recipe),allowRating:learnAuto&&!_desktop,
+      onLibraryChanged:_desktop?(){if(mounted)setState(()=>savedShelfVersion++);}:null,
       onFavorite:()async{
         if(await bridge.invokeMethod<bool>('favoriteTransfer',id)!=true)
           throw StateError(tr('Project metadata not saved'));

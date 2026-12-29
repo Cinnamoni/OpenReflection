@@ -10,9 +10,9 @@ import 'package:flutter/services.dart';
 class StudioBridge extends MethodChannel {
   const StudioBridge():super('org.openreflection/studio');
   @override
-  Future<T?> invokeMethod<T>(String method,[dynamic arguments]) async {
+  Future<T?> invokeMethod<T>(String method,[dynamic arguments]) {
     if(!Platform.isWindows)return super.invokeMethod<T>(method,arguments);
-    return (await DesktopWorker.instance.call(method,arguments)) as T?;
+    return DesktopWorker.instance.call(method,arguments).then((value)=>value as T?);
   }
 }
 
@@ -45,13 +45,14 @@ class DesktopWorker {
       (line){
         try {
           final data=jsonDecode(line) as Map;
-          final pending=_waiting.remove(data['id']);
+          final pending=_waiting[data['id']];
           if(pending==null)return;
           if(data.containsKey('error')){
             pending.completeError(PlatformException(code:'desktop',message:data['error'].toString()));
           }else{
             pending.complete(_decode(data['result']));
           }
+          _waiting.remove(data['id']);
         }catch(e){_fail(process,e);}
       },onError:(Object error)=>_fail(process,error));
     // Drain diagnostics; never mix them into the request stream or expose

@@ -913,7 +913,7 @@ class _GalleryTransferStage extends StatelessWidget {
                       const SizedBox(width: 7),
                       Flexible(
                           child: Text(
-                              hardware == 'other' ? tr('Other') : _frames[hardware] ?? tr('Reflection Frame'),
+                              _desktop?'PNG · 1200 × 1600':hardware == 'other' ? tr('Other') : _frames[hardware] ?? tr('Reflection Frame'),
                               style: Theme.of(context).textTheme.bodySmall,
                               textAlign: TextAlign.center)),
                     ]))));
