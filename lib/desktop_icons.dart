@@ -157,6 +157,8 @@ const _desktopIconPairs=<(IconData,IconData)>[
   (Icons.redo_outlined,FluentIcons.arrow_redo_24_regular),
   (Icons.refresh,FluentIcons.arrow_sync_24_regular),
   (Icons.refresh_rounded,FluentIcons.arrow_sync_24_regular),
+  (Icons.push_pin,FluentIcons.pin_24_filled),
+  (Icons.push_pin_outlined,FluentIcons.pin_24_regular),
   (Icons.remove,FluentIcons.subtract_24_regular),
   (Icons.remove_circle_outline,FluentIcons.subtract_circle_24_regular),
   (Icons.restart_alt,FluentIcons.arrow_reset_24_regular),
