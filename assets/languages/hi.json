@@ -3,6 +3,8 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Shuffle a layout": "लेआउट में क्रम बदलें",
+    "Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.": "Pinned, Hanging या Scatter चुनें, फिर ऊपर की टूलबार में क्रम बेतरतीब करें का उपयोग करें। इससे प्रत्येक फ़ोटो की अपनी क्रॉप सेटिंग बनाए रखते हुए चित्रों की व्यवस्था बदलती है।",
     "Drag to frame · Photo zoom slider": "फ़्रेमिंग के लिए खींचें · फ़ोटो में ज़ूम स्लाइडर",
     "Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.": "होम पर कोलाज बनाएँ चुनें, फिर 2–12 फ़ोटो चुनें। अपने कंप्यूटर से चित्र चुनें। सीमा के भीतर रहते हुए कोलाज मेनू से फ़ोटो जोड़ें या सभी फ़ोटो बदलें।",
     "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.": "टेम्पलेट चुनने के लिए लेआउट का उपयोग करें। फ़ोटो में पूर्वावलोकन का चित्र चुनें, जगह बदलने के लिए खींचें और ज़ूम स्लाइडर का उपयोग करें। बीच की दूरी मार्जिन, फ़ासले और कोनों को नियंत्रित करती है; कागज़ पृष्ठभूमि बदलता है। सभी नियंत्रण न दिखें तो उन्हें दाएँ-बाएँ स्क्रॉल करें।",

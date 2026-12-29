@@ -10,6 +10,7 @@ import 'support/help_fixture.dart';
 void main(){
   final fixture=HelpFixture();
   const title='Choose a layout and style';
+  const shuffle='Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.';
   const body='Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.';
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed){
     testWidgets('Collage Help illustrates selection, arrangement and editing ($code)',(tester)async{
@@ -31,9 +32,9 @@ void main(){
       await tester.pumpAndSettle();
       await fixture.visibleTap(tester,find.byKey(const ValueKey('help-guide-collage')));
       final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-collage')));
-      expect(pager.childrenDelegate.estimatedChildCount,4);
+      expect(pager.childrenDelegate.estimatedChildCount,5);
       final images=<List<int>>[];
-      for(final (index,kind) in ['collage-select','collage-layout','collage-editor'].indexed){
+      for(final (index,kind) in ['collage-select','collage-layout','collage-editor','collage-shuffle'].indexed){
         pager.controller!.jumpToPage(index+1);await tester.pumpAndSettle();
         final art=find.byKey(ValueKey('help-art-$kind'));
         expect(art,findsOneWidget);
@@ -69,6 +70,17 @@ void main(){
             (e)=>(e.widget as IgnorePointer).ignoring),isTrue);
         }
         if(index==1)await fixture.readDetails(tester,app.tr(body));
+        if(index==3){
+          final within=find.descendant(of:art,matching:find.byTooltip(app.tr('Shuffle')));
+          expect(within,findsOneWidget);expect(within.hitTestable(),findsNothing);
+          expect(find.descendant(of:art,matching:find.byKey(const ValueKey('help-collage-shuffle-board'))),findsOneWidget);
+          final scatter=find.descendant(of:art,matching:find.text('Scatter'));
+          expect(scatter,findsOneWidget);
+          expect(find.ancestor(of:scatter,matching:find.byType(Semantics)).evaluate().any(
+            (e)=>(e.widget as Semantics).properties.selected==true),isTrue);
+          expect(app.currentLanguage.strings.containsKey(shuffle),isTrue);
+          await fixture.readDetails(tester,app.tr(shuffle),title:app.tr('Shuffle a layout'));
+        }
         expect(tester.takeException(),isNull);
         if(code=='en'||code=='nb'){
           await tester.ensureVisible(art);await tester.pumpAndSettle();
@@ -88,6 +100,7 @@ void main(){
         expect(images[0],isNot(equals(images[1])));
         expect(images[1],isNot(equals(images[2])));
         expect(images[0],isNot(equals(images[2])));
+        for(final earlier in images.take(3))expect(images[3],isNot(equals(earlier)));
       }
       expect(fixture.calls.length,calls);
       await tester.pumpWidget(const SizedBox.shrink());

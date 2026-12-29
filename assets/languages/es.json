@@ -3,6 +3,8 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Shuffle a layout": "Mezcla un diseño",
+    "Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.": "Elige Pinned, Hanging o Scatter y usa Mezclar en la barra superior. Se reorganizan las fotos sin perder los ajustes de recorte de cada una.",
     "Drag to frame · Photo zoom slider": "Arrastra para encuadrar · Zoom en Foto",
     "Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.": "Selecciona Crear collage en Inicio y después Elegir 2–12 fotos. Elige imágenes de tu ordenador. Usa el menú del collage para Añadir fotos o Reemplazar todas las fotos, sin superar el límite.",
     "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.": "Usa Diseño para elegir una plantilla. En Foto, selecciona una imagen en la vista previa, arrástrala para recolocarla y usa el control de zoom. Espaciado controla los márgenes, huecos y esquinas; Papel cambia el fondo. Desplaza los controles horizontalmente si no caben todos.",

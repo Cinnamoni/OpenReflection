@@ -12,6 +12,7 @@ void main(){
   final f=HelpFixture();
   const choose='Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.';
   const layout='Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.';
+  const shuffle='Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.';
   const save='Select Done and Save to file, review the combined image, then select Save to file again and choose a folder for the PNG. The combined working copy appears in Recent. Your original files remain unchanged.';
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed)
   testWidgets('Windows Collage Help teaches the local file workflow ($code)',(tester)async{
@@ -30,7 +31,7 @@ void main(){
     await tester.enterText(search,app.tr('Build a photo collage'));await tester.pumpAndSettle();
     await f.visibleTap(tester,find.byKey(const ValueKey('help-guide-collage')));
     final pager=tester.widget<PageView>(find.byKey(const ValueKey('help-scenes-collage')));
-    expect(pager.childrenDelegate.estimatedChildCount,5,reason:'Windows needs the additional file-save illustration');
+    expect(pager.childrenDelegate.estimatedChildCount,6,reason:'Windows needs both the Shuffle and file-save illustrations');
     pager.controller!.jumpToPage(1);await tester.pumpAndSettle();
     final select=find.byKey(const ValueKey('help-art-collage-select'));
     expect(find.descendant(of:select,matching:find.text(app.tr('Choose 2–12 photos'))),findsOneWidget);
@@ -41,6 +42,11 @@ void main(){
     expect(find.descendant(of:crop,matching:find.byType(Slider)),findsOneWidget);
     expect(find.descendant(of:crop,matching:find.text(app.tr('Open in editor'))),findsOneWidget);
     pager.controller!.jumpToPage(4);await tester.pumpAndSettle();
+    final arrangement=find.byKey(const ValueKey('help-art-collage-shuffle'));
+    expect(find.descendant(of:arrangement,matching:find.byTooltip(app.tr('Shuffle'))),findsOneWidget);
+    expect(find.descendant(of:arrangement,matching:find.byKey(const ValueKey('help-collage-shuffle-board'))),findsOneWidget);
+    await f.readDetails(tester,app.tr(shuffle),title:app.tr('Shuffle a layout'));
+    pager.controller!.jumpToPage(5);await tester.pumpAndSettle();
     final art=find.byKey(const ValueKey('help-art-collage-save'));
     expect(art,findsOneWidget);
     Finder within(Finder child)=>find.descendant(of:art,matching:child);
@@ -55,7 +61,7 @@ void main(){
     expect(within(find.byTooltip(app.tr('Share image'))),findsNothing);
     expect(within(find.text(app.tr('Save to file'))).hitTestable(),findsNothing);
     await f.readDetails(tester,app.tr(save),title:app.tr('Review and save'));
-    if(code!='en')for(final key in [choose,layout,save,'Review and save']){
+    if(code!='en')for(final key in [choose,layout,save,shuffle,'Review and save','Shuffle a layout']){
       expect(app.currentLanguage.strings.containsKey(key),isTrue);expect(app.tr(key),isNot(key));
     }
     if(Platform.environment['OPENREFLECTION_WINDOWS_COLLAGE_CAPTURE'] case final String dir){

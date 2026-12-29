@@ -248,11 +248,13 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Choose photos"),Icons.photo_library_outlined,"collage-select"),
         _HelpPanel(_HelpText("Arrange layout"),Icons.dashboard_outlined,"collage-layout"),
         _HelpPanel(_HelpText("Open in editor"),Icons.edit_outlined,"collage-editor"),
+        _HelpPanel(_HelpText("Shuffle a layout"),Icons.shuffle,"collage-shuffle"),
       ],[
         _HelpStep(_HelpText("Choose several pictures"),_HelpText("Tap Create collage on Home, or share 2–12 photos from another Android app to OpenReflection. The collage editor opens directly. You can add or replace pictures using the collage menu while staying within the limit.")),
         _HelpStep(_HelpText("Choose a layout and style"),_HelpText("Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and pinch to zoom. Spacing controls margins, gaps and corners; Paper changes the background. Swipe sideways through the controls if they do not all fit.")),
         _HelpStep(_HelpText("Open the combined image"),_HelpText("Tap Open in editor. The collage becomes one combined image at the frame’s working resolution. Choose profile, colour and dithering just as you would for a single photo.")),
         _HelpStep(_HelpText("Review and send"),_HelpText("Inspect small details and faces before sending. The combined working copy appears in Recent after editing. The originals remain separate in your phone’s gallery.")),
+        _HelpStep(_HelpText("Shuffle a layout"),_HelpText("Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.")),
       ],_HelpText("Use fewer photos if faces or text need to remain readable from a distance."),warning:false),
     _HelpGuide("reading",_HelpText("Read and send book pages"),
       _HelpText("Open an EPUB, CBZ or PDF and send one page at a time."),Icons.menu_book_outlined,[
