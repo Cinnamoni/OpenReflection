@@ -819,13 +819,30 @@ Future<bool> saveLook(BuildContext context,Map presets,Map<String,num> edit,
     return true;
 }
 
-Future<String?> _nameDialog(BuildContext context,String title,{String initial=''})async{
+// A project menu's successor must finish its exit before the Home
+// shelf is updated. Use the same Material dialog and focus traversal.
+Future<T?> _projectActionDialog<T>(BuildContext context,WidgetBuilder builder,{required bool conserveMotion})async{
+  final navigator=Navigator.of(context,rootNavigator:true);
+  final themes=InheritedTheme.capture(from:context,to:navigator.context);
+  final barrier=Theme.of(context).dialogTheme.barrierColor??Colors.black54;
+  final route=conserveMotion||!_decorativeMotionEnabled(context)?
+    _InstantDialogRoute<T>(context:context,builder:builder,themes:themes,barrierColor:barrier):
+    DialogRoute<T>(context:context,builder:builder,themes:themes,barrierColor:barrier,
+      traversalEdgeBehavior:TraversalEdgeBehavior.closedLoop);
+  final result=await navigator.push<T>(route);
+  await route.completed;
+  return result;
+}
+
+Future<String?> _nameDialog(BuildContext context,String title,{String initial='',bool? conserveMotion})async{
   var name=initial;
-  return showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+  Widget dialog(BuildContext ctx)=>AlertDialog(
     title:Text(title),content:TextFormField(initialValue:initial,autofocus:true,maxLength:48,
       onChanged:(v)=>name=v,onFieldSubmitted:(v)=>Navigator.pop(ctx,v.trim())),
     actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-      FilledButton(onPressed:()=>Navigator.pop(ctx,name.trim()),child:Text(tr('Save')))]));
+      FilledButton(onPressed:()=>Navigator.pop(ctx,name.trim()),child:Text(tr('Save')))]);
+  return conserveMotion==null?showDialog<String>(context:context,builder:dialog):
+    _projectActionDialog<String>(context,dialog,conserveMotion:conserveMotion);
 }
 
 class _PanelReport extends StatelessWidget{

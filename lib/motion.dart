@@ -300,9 +300,11 @@ class _PhotoActionMenu extends StatefulWidget{
   final String? tooltip;
   final List<(String,String)> items;
   final Map<String,bool> checked;
+  final List<PopupMenuEntry<String>> Function(BuildContext)? leadingEntries;
+  final Set<String> dividerBefore;
   final void Function(String,Future<dynamic>?) onSelected;
-  const _PhotoActionMenu({required this.enabled,required this.conserveMotion,required this.items,required this.onSelected,
-    this.icon,this.tooltip,this.checked=const {}});
+  const _PhotoActionMenu({super.key,required this.enabled,required this.conserveMotion,required this.items,required this.onSelected,
+    this.icon,this.tooltip,this.checked=const {},this.leadingEntries,this.dividerBefore=const {}});
   @override State<_PhotoActionMenu> createState()=>_PhotoActionMenuState();
 }
 class _PhotoActionMenuState extends State<_PhotoActionMenu>{
@@ -322,8 +324,12 @@ class _PhotoActionMenuState extends State<_PhotoActionMenu>{
       widget.onSelected(action,exit);
     },
     onCanceled:()=>popupRoute=null,
-    itemBuilder:(_){popupRoute=null;return [
-      for(final (value,label) in widget.items)item(value,label),
+    itemBuilder:(ctx){popupRoute=null;return [
+      ...?widget.leadingEntries?.call(ctx),
+      for(final (value,label) in widget.items)...[
+        if(widget.dividerBefore.contains(value))const PopupMenuDivider(),
+        item(value,label),
+      ],
     ];});
 }
 

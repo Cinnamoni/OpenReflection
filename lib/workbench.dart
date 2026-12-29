@@ -216,19 +216,25 @@ extension _Workbench on _StudioState {
       }
     }catch(e){error(e);}finally{if(mounted)setState((){picking=false;homeNavigationRequest=false;});}
   }
-  Future<void> projectAction(String id,String action)async{
+  Future<void> projectAction(String id,String action,{Future<dynamic>? menuExit})async{
     if(picking||busy||projectsLoading||projectsFailed)return;
     setState(()=>picking=true);
     try{
+      if(const ['delete','name','album'].contains(action)){
+        await menuExit;
+        if(!mounted||!foreground||editing||returningHome||ModalRoute.isCurrentOf(context)!=true||
+            !projects.any((row)=>row[0]==id))return;
+      }
       if(action=='delete'){
-        final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        final ok=await _projectActionDialog<bool>(context,(ctx)=>AlertDialog(
         title:Text(tr('Delete project?')),content:Text(tr(tags[id]?['star']==true?'This includes favourite projects. Saved images remain available.':'The photo in your gallery stays unchanged.')),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
-          TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]));
+          TextButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Delete')))]),
+          conserveMotion:motionConserve);
         if(ok!=true||!mounted)return;
       }
       if(action=='name'||action=='album'){
-        if(await _editProjectMetadata(context,tags,id,action)&&mounted)setState((){});
+        if(await _editProjectMetadata(context,tags,id,action,conserveMotion:motionConserve)&&mounted)setState((){});
         return;
       }
       if(action=='star'){
@@ -543,17 +549,15 @@ extension _Workbench on _StudioState {
                     child:InkWell(onTap:open,onLongPress:projectEnabled?()=>libraryManager(select:'project/${row[0]}'):null,excludeFromSemantics:true,
                       child:ColoredBox(color:_interactive,child:_projectArtwork(projectPreviews.image(row,decodeWidth,enabled:projectEnabled),starred)))),
                   Positioned(right:0,bottom:0,child:SizedBox.square(dimension:48,
-                    child:PopupMenuButton<String>(tooltip:tr('Project options'),enabled:projectEnabled,
+                    child:_PhotoActionMenu(key:ValueKey('home-project-actions-${row[0]}'),
+                      tooltip:tr('Project options'),enabled:projectEnabled,conserveMotion:motionConserve,
                       icon:_projectActionIcon(Icons.more_vert),
-                      onSelected:(s)=>projectAction(row[0],s),itemBuilder:(ctx)=>[
-                        _projectMenuHeading(ctx,name,tags[row[0]] as Map? ?? const {}),
-                        const PopupMenuDivider(),
-                        PopupMenuItem(value:'name',child:Text(tr('Rename'))),
-                        PopupMenuItem(value:'album',child:Text(tr('Set album'))),
-                        PopupMenuItem(value:'star',child:Text(tr(starred?'Unfavourite':'Favourite'))),
-                        PopupMenuItem(value:'copy',child:Text(tr('Duplicate'))),
-                        const PopupMenuDivider(),
-                        PopupMenuItem(value:'delete',child:Text(tr('Delete')))]))),
+                      onSelected:(s,exit)=>projectAction(row[0],s,menuExit:exit),
+                      leadingEntries:(ctx)=>[_projectMenuHeading(ctx,name,tags[row[0]] as Map? ?? const {})],
+                      dividerBefore:const {'name','delete'},
+                      items:[
+                        ('name','Rename'),('album','Set album'),('star',starred?'Unfavourite':'Favourite'),
+                        ('copy','Duplicate'),('delete','Delete')]))),
                 ])));
             }),
           ],
