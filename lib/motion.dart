@@ -154,21 +154,59 @@ class _HomePhotoEntrance extends StatefulWidget {
   const _HomePhotoEntrance({super.key,required this.child,required this.conserveMotion});
   @override State<_HomePhotoEntrance> createState()=>_HomePhotoEntranceState();
 }
+// Keep only timing and policy information from the last opening. Never
+// retain an image, filename, project ID or widget in the diagnostic.
+String _lastHomeOpening='';
 class _HomePhotoEntranceState extends State<_HomePhotoEntrance>
     with SingleTickerProviderStateMixin {
-  late final controller=AnimationController(vsync:this,duration:const Duration(milliseconds:320));
+  late final Ticker ticker=createTicker(tick);
+  final progress=ValueNotifier<double>(0);
+  Duration last=Duration.zero,elapsed=Duration.zero;
+  int ticks=0,largestGap=0;
   bool started=false;
+  String flags='';
+  void report(String state){
+    _lastHomeOpening='Home photo · $state\n$flags\n$ticks ticks · max gap $largestGap ms';
+  }
+  void tick(Duration now){
+    final gap=now-last;
+    last=now;
+    largestGap=math.max(largestGap,gap.inMilliseconds);
+    ticks++;
+    // A late frame during texture upload or image decoding must not use up
+    // the entire entrance before the screen has shown any intermediate state.
+    elapsed+=_visualStep(gap);
+    progress.value=(elapsed.inMicroseconds/320000).clamp(0.0,1.0).toDouble();
+    if(progress.value>=1){ticker.stop();report('completed');}
+  }
   void sync(){
-    final enabled=!_visualMotionConserve(context,widget.conserveMotion)&&_decorativeMotionEnabled(context);
-    if(!enabled){started=true;if(controller.value!=1)controller.value=1;}
-    else if(!started){started=true;controller.forward();}
+    if(started&&progress.value==1)return;
+    final mode=_animationPolicy.mode;
+    final level=_effectiveMotion(context);
+    final reduced=MediaQuery.disableAnimationsOf(context);
+    final navigation=MediaQuery.accessibleNavigationOf(context);
+    final enabled=TickerMode.of(context);
+    flags='mode=${mode??"legacy"} level=${level.name} reduce=$reduced navigation=$navigation ticker=$enabled';
+    // Accessible navigation affects focus and timeouts. An explicit Full
+    // choice permits this visual-only entrance unless reduced motion is on.
+    final reason=reduced?'reduced motion':!enabled?'ticker disabled':
+      navigation&&mode!='Full'?'accessible navigation':
+      _visualConserve(widget.conserveMotion)?'motion policy':null;
+    if(reason!=null){
+      started=true;ticker.stop();progress.value=1;report('skipped · $reason');
+    }else if(!started){
+      started=true;report('started');ticker.start();
+    }
   }
   @override void didChangeDependencies(){super.didChangeDependencies();sync();}
   @override void didUpdateWidget(covariant _HomePhotoEntrance old){super.didUpdateWidget(old);sync();}
-  @override void dispose(){controller.dispose();super.dispose();}
-  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:controller,child:widget.child,
+  @override void dispose(){
+    if(started&&progress.value<1)report('interrupted');
+    ticker.dispose();progress.dispose();super.dispose();
+  }
+  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:progress,child:widget.child,
     builder:(_,child){
-      final value=_Motion.settle.transform(controller.value);
+      final value=Curves.easeInOutCubic.transform(progress.value);
       return Transform(key:const ValueKey('home-photo-opening-transform'),alignment:Alignment.center,
         transform:Matrix4.identity()..translate(0.0,14*(1-value))..scale(.86+.14*value),
         child:Opacity(key:const ValueKey('home-photo-opening-opacity'),opacity:.68+.32*value,child:child));
