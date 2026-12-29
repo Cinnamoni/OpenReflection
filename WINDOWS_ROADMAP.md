@@ -212,7 +212,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 151 | 8 | Avoid unnecessary Java-to-Flutter image copies | Planned | No complete implementation identified in the baseline. |
 | 152 | 8 | Benchmark native shared-memory preview transport | Planned | No complete implementation identified in the baseline. |
 | 153 | 8 | Dedicated desktop Preferences window | Planned | No complete implementation identified in the baseline. |
-| 154 | 8 | Searchable settings | Partial baseline | lib/settings.dart: searchable categories. |
+| 154 | 8 | Searchable settings | Phase 8 — implemented, verification pending | #640 Shared live Settings index links to actual category and highlighted row; includes Windows radio choices, descriptions, translated labels and memory aliases; excludes unavailable platform features. Widget navigation and no-write regression, physical Windows verification pending. |
 | 155 | 8 | Configurable workspace location | Planned | No complete implementation identified in the baseline. |
 | 156 | 8 | Configurable cache location | Planned | No complete implementation identified in the baseline. |
 | 157 | 8 | Portable application mode | Partial baseline | docs/windows.md: portable ZIP; app data outside application folder. |
