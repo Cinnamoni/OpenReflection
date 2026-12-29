@@ -8,6 +8,8 @@ import 'package:openreflection_flutter/main.dart' as app;
 import 'package:openreflection_flutter/desktop_bridge.dart';
 import 'support/image_fixture.dart';
 
+void _noop(){}
+
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
@@ -18,6 +20,23 @@ void main(){
     expect(app.desktopSelectionRange(['a','b','c','d'],'d','b'),['b','c','d']);
     expect(app.desktopSelectionRange(['a','b','c'],'hidden','c'),['c']);
     expect(app.desktopSelectionRange(['a','b'],'a','missing'),isEmpty);
+  });
+  test('recent commands are unique, bounded, and filter disabled entries',(){
+    final recent=app.DesktopCommandHistory();
+    recent.record('palette');
+    expect(recent.ids,isEmpty);
+    for(var i=0;i<12;i++)recent.record('command-$i');
+    expect(recent.ids.length,app.DesktopCommandHistory.limit);
+    expect(recent.ids.first,'command-11');
+    expect(recent.ids.last,'command-4');
+    recent.record('command-7');
+    expect(recent.ids.first,'command-7');
+    expect(recent.ids.where((id)=>id=='command-7').length,1);
+    final visible=recent.available([
+      const app.DesktopCommand('command-7','File','Enabled',run:_noop),
+      const app.DesktopCommand('command-11','File','Disabled'),
+    ]);
+    expect(visible.map((command)=>command.id).toList(),['command-7']);
   });
   testWidgets('desktop keyboard, inspection wheel and command palette preserve edit recipe',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
