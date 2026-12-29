@@ -206,6 +206,25 @@ final class DesktopHost extends Context {
                 write(new File(home,"desktop-visual.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
+            case "desktopRecentCommands":{
+                File file=new File(home,"desktop-recent-commands.json");
+                return file.isFile()&&file.length()<=1024?Files.readString(file.toPath()):null;
+            }
+            case "saveDesktopRecentCommands":{
+                if(!(m.arguments instanceof String json)||json.length()>1024)
+                    throw new IllegalArgumentException("Invalid recent desktop commands");
+                JSONArray input=new JSONArray(json);
+                if(input.length()>8)throw new IllegalArgumentException("Too many recent commands");
+                Set<String> unique=new HashSet<>();
+                for(int i=0;i<input.length();i++){
+                    Object value=input.get(i);
+                    if(!(value instanceof String id)||!id.matches("[A-Za-z][A-Za-z0-9-]{0,63}")
+                        ||id.equals("palette")||!unique.add(id))
+                        throw new IllegalArgumentException("Invalid recent command ID");
+                }
+                write(new File(home,"desktop-recent-commands.json"),input.toString().getBytes(StandardCharsets.UTF_8));
+                return true;
+            }
             case "desktopLayout":{
                 File file=new File(home,"desktop-layout.json");
                 return file.isFile()&&file.length()<=1024?Files.readString(file.toPath()):null;
@@ -437,6 +456,29 @@ final class DesktopHost extends Context {
             throw new AssertionError("Invalid desktop layout accepted");
         }catch(IllegalArgumentException expected){/* Preserve last valid layout. */}
         if(!saved.equals(action(new MethodCall("desktopLayout",null))))throw new AssertionError("Invalid layout replaced preferences");
+        // History is local UI state, read again by a newly created host.
+        var recent=new JSONArray(List.of("open","section-Looks","copy"));
+        if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopRecentCommands",recent.toString()))))
+            throw new AssertionError("Recent command save");
+        var reopened=new DesktopHost(home);
+        try{
+            if(!recent.similar(new JSONArray((String)reopened.action(new MethodCall("desktopRecentCommands",null)))))
+                throw new AssertionError("Recent command restart");
+            for(String invalid:List.of("[\"open\",\"open\"]","[\"palette\"]","[42]","[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\",\"h\",\"i\"]")){
+                try{
+                    reopened.action(new MethodCall("saveDesktopRecentCommands",invalid));
+                    throw new AssertionError("Invalid recent commands accepted");
+                }catch(IllegalArgumentException expected){/* Preserve last valid history. */}
+            }
+            if(!recent.similar(new JSONArray((String)reopened.action(new MethodCall("desktopRecentCommands",null)))))
+                throw new AssertionError("Invalid history replaced preferences");
+            var archive=new ByteArrayOutputStream();
+            new WorkspaceArchive(home,home,cache,prefs()).save(archive);
+            try(var zip=new java.util.zip.ZipInputStream(new ByteArrayInputStream(archive.toByteArray()))){
+                for(var entry=zip.getNextEntry();entry!=null;entry=zip.getNextEntry())
+                    if(entry.getName().contains("desktop-recent-commands"))throw new AssertionError("Local history in archive");
+            }
+        }finally{reopened.worker.shutdownNow();}
         Map<?,?> catalog=(Map<?,?>)catalog();
         List<?> profiles=(List<?>)catalog.get("Profile");
         if(!profiles.contains("Skipper Vivid")||!"Skipper".equals(((List<?>)catalog.get("Color")).get(40)))throw new AssertionError("Catalogue");

@@ -12,24 +12,35 @@ class DesktopCommand {
     (word)=>'${tr(label)} ${tr(menu)}'.toLowerCase().contains(word));
 }
 
-/// In-memory recent command history. IDs are stable while labels can be
+/// Desktop-local recent command history. IDs are stable while labels can be
 /// localized; disabled commands are never invoked by the history UI.
 class DesktopCommandHistory {
   static const limit=8;
   final List<String> _ids=[];
   List<String> get ids=>List.unmodifiable(_ids);
-  void record(String id){
-    if(id=='palette'||id.trim().isEmpty)return;
+  bool record(String id){
+    if(id=='palette'||id.trim().isEmpty||(_ids.isNotEmpty&&_ids.first==id))return false;
     _ids.remove(id);
     _ids.insert(0,id);
     if(_ids.length>limit)_ids.removeRange(limit,_ids.length);
+    return true;
+  }
+  // Merge a late startup read behind commands already invoked this session.
+  // Ignore unknown/retired IDs and malformed values, retaining disabled but
+  // valid commands for when their context becomes available again.
+  void restore(Object? value,Iterable<String> knownIds){
+    if(value is! List)return;
+    final valid=knownIds.toSet();
+    for(final id in value){
+      if(_ids.length>=limit)break;
+      if(id is String&&id!='palette'&&valid.contains(id)&&!_ids.contains(id))_ids.add(id);
+    }
   }
   List<DesktopCommand> available(Iterable<DesktopCommand> commands){
     final byId={for(final command in commands)if(command.enabled)command.id:command};
     return [for(final id in _ids)if(byId.containsKey(id))byId[id]!];
   }
 }
-final desktopRecentCommands=DesktopCommandHistory();
 
 /// Inclusive range in the current filtered and sorted Library; never select
 /// hidden items or interpret positions as persisted project identifiers.
@@ -243,9 +254,37 @@ extension _DesktopCommands on _StudioState{
     return focus?.widget is EditableText||focus?.findAncestorWidgetOfExactType<EditableText>()!=null;
   }
 
+  Future<void> restoreDesktopRecentCommands()async{
+    Object? saved;
+    try{
+      final raw=await bridge.invokeMethod<String>('desktopRecentCommands');
+      if(raw!=null&&raw.length<=1024)saved=jsonDecode(raw);
+    }catch(_){/* Unreadable local history must not prevent editing. */}
+    if(!mounted)return;
+    final invoked=desktopRecentCommands.ids.isNotEmpty;
+    setState((){
+      desktopRecentCommands.restore(saved,desktopCommands().map((c)=>c.id));
+      desktopRecentCommandsRestored=true;
+    });
+    // A command may have run before the startup read finished. Persist the
+    // combined history once rather than overwriting unseen older entries.
+    if(invoked)saveDesktopRecentCommands();
+  }
+
+  void saveDesktopRecentCommands(){
+    // The desktop backend serializes these small atomic writes in order.
+    // Do not enqueue writes until the initial asynchronous read has settled.
+    if(!_desktop||!desktopRecentCommandsRestored)return;
+    unawaited(bridge.invokeMethod<bool>('saveDesktopRecentCommands',jsonEncode(desktopRecentCommands.ids))
+      .then<void>((_){}).catchError((Object _){}));
+  }
+
   void desktopExecuteCommand(DesktopCommand command){
-    if(!desktopCommandsAvailable||!command.enabled)return;
-    desktopRecentCommands.record(command.id);
+    if(!_desktop||!desktopCommandsAvailable||!command.enabled)return;
+    if(desktopRecentCommands.record(command.id)){
+      setState((){});
+      saveDesktopRecentCommands();
+    }
     command.run!();
   }
 
