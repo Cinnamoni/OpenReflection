@@ -16,7 +16,7 @@ Future<T?> openPage<T>(BuildContext context,Widget child,{bool waitForExit=false
         .animate(a.drive(CurveTween(curve:_Motion.settle))),child:page):
       FadeTransition(opacity:a.drive(CurveTween(curve:Curves.easeOut)),child:SlideTransition(
         position:Tween<Offset>(begin:const Offset(0,.025),end:Offset.zero)
-          .animate(a.drive(CurveTween(curve:_Motion.settle))),child:page)));
+          .animate(a.drive(CurveTween(curve:_Motion.settle))),child:conserveMotion?page:_depthEntrance(a,page))));
   final result=await Navigator.push<T>(context,route);
   if(waitForExit)await route.completed;
   return result;

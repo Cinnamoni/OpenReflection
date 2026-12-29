@@ -651,3 +651,45 @@ void _paintWings(Canvas canvas,Size size,Color color,double spread){
   }
   canvas.restore();
 }
+
+// Use the route's own clock, including interactive dismissal.
+Widget _depthEntrance(Animation<double>? clock,Widget content,{bool sheet=false}){
+  if(clock==null)return content;
+  return AnimatedBuilder(animation:clock,child:content,builder:(context,child){
+    final t=!_motionEnabled(context)||highContrast?0.0:1-_Motion.settle.transform(clock.value);
+    final scale=1-t*(sheet ? .018 : .04);
+    return Transform(alignment:sheet?Alignment.bottomCenter:Alignment.center,
+      transform:Matrix4.identity()..setEntry(3,2,-.00065)
+        ..rotateX(t*(sheet ? -.075 : .042))
+        ..setEntry(0,0,scale)..setEntry(1,1,scale*math.cos(t*(sheet ? -.075 : .042))),
+      child:child);
+  });
+}
+
+// Listen without claiming taps, horizontal scrolling or long presses.
+class _TouchPrint extends StatefulWidget{
+  final Widget child;
+  const _TouchPrint(this.child);
+  @override State<_TouchPrint> createState()=>_TouchPrintState();
+}
+class _TouchPrintState extends State<_TouchPrint>{
+  Offset tilt=Offset.zero;
+  int? pointer;
+  void release(int id){
+    if(pointer==id)setState((){pointer=null;tilt=Offset.zero;});
+  }
+  @override Widget build(BuildContext context)=>Listener(
+    onPointerDown:(e){
+      final size=context.size;
+      if(pointer!=null||size==null||size.isEmpty)return;
+      pointer=e.pointer;
+      setState(()=>tilt=Offset(e.localPosition.dx/size.width-.5,e.localPosition.dy/size.height-.5));
+    },
+    onPointerMove:(e){if(e.delta.distance>3)release(e.pointer);},
+    onPointerCancel:(e)=>release(e.pointer),onPointerUp:(e)=>release(e.pointer),
+    child:TweenAnimationBuilder<Offset>(tween:Tween<Offset>(end:tilt),
+      duration:_motion(context,pointer==null?260:95),curve:pointer==null?Curves.easeOutBack:Curves.easeOut,
+      child:widget.child,builder:(_,v,child)=>Transform(alignment:Alignment.center,
+        transform:Matrix4.identity()..setEntry(3,2,-.0015)..rotateX(-v.dy*.22)..rotateY(v.dx*.22),
+        child:child)));
+}

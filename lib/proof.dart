@@ -57,6 +57,8 @@ class _ProofPair extends StatefulWidget{
 }
 
 class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMixin{
+  int presentation=0;
+  bool back=false;
   final controlsScroll=ScrollController();
   late final AnimationController settling=AnimationController(vsync:this)..addListener((){
     final t=_Motion.settle.transform(settling.value);
@@ -137,7 +139,23 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
     final ready=widget.a!=null&&widget.b!=null;
     return Scaffold(
     appBar:AppBar(title:Text(tr('Compare')),actions:[
-      IconButton(key:const ValueKey('compare-axis'),tooltip:horizontal?'A | B':'A ↕ B',
+      PopupMenuButton<int>(tooltip:tr('Compare'),icon:const Icon(Icons.layers_outlined),
+        initialValue:presentation,onSelected:(mode){
+          if(mode==3){
+            showModalBottomSheet<void>(context:context,useSafeArea:true,
+              sheetAnimationStyle:widget.conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
+              builder:(_)=>_InkStages(widget.conserveMotion));
+            return;
+          }
+          stopReset();
+          setState((){presentation=mode;back=false;});
+        },itemBuilder:(_)=>const [
+          PopupMenuItem(value:0,child:Text('Split view')),
+          PopupMenuItem(value:1,child:Text('Flip print')),
+          PopupMenuItem(value:2,child:Text('Floating prints')),
+          PopupMenuItem(value:3,child:Text('How E Ink works')),
+        ]),
+      if(presentation==0)IconButton(key:const ValueKey('compare-axis'),tooltip:horizontal?'A | B':'A ↕ B',
         onPressed:!ready?null:(){stopReset();setState((){horizontal=!horizontal;split=.5;});},
         icon:Icon(horizontal?Icons.vertical_split:Icons.horizontal_split)),
       IconButton(tooltip:tr('Reset zoom'),onPressed:!ready?null:resetInspection,
@@ -170,6 +188,40 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
             Icon(Icons.broken_image_outlined,color:_secondaryText,
               semanticLabel:tr('Preview unavailable')):
             const CircularProgressIndicator()));
+        if(presentation!=0){
+          final motion=!widget.conserveMotion&&!highContrast&&_motionEnabled(context);
+          void turn()=>setState(()=>back=!back);
+          Widget printFace(bool second)=>Stack(fit:StackFit.expand,children:[
+            ClipRect(child:view(second?widget.b!:widget.a!,size)),
+            Positioned(top:8,left:8,child:CircleAvatar(radius:15,backgroundColor:Colors.black87,
+              child:Text(second?'B':'A',style:const TextStyle(color:accent)))),
+          ]);
+          return Semantics(button:true,label:back?'B':'A',onTap:turn,
+            child:GestureDetector(behavior:HitTestBehavior.opaque,onTap:turn,
+              child:TweenAnimationBuilder<double>(key:ValueKey(presentation),
+                tween:Tween<double>(begin:0,end:back?1:0),
+                duration:motion?const Duration(milliseconds:360):Duration.zero,
+                curve:Curves.easeInOutCubic,builder:(_,t,__){
+                  final second=t>=.5;
+                  if(presentation==1){
+                    final angle=(second?t-1:t)*math.pi;
+                    return Transform(alignment:Alignment.center,
+                      transform:Matrix4.identity()..setEntry(3,2,-.48/math.max(1.0,size.width))
+                        ..rotateY(angle),child:printFace(second));
+                  }
+                  Widget card(bool b){
+                    final d=b?1-t:t,side=b?1.0:-1.0;
+                    return Transform.translate(offset:Offset(side*size.width*(.14*d+.16*math.sin(t*math.pi)),0),
+                      child:Transform.scale(scale:.78-.19*d,child:Transform(alignment:Alignment.center,
+                        transform:Matrix4.identity()..setEntry(3,2,-.55/math.max(1.0,size.width))
+                          ..rotateY(-side*.48*d)..rotateZ(side*.08*d),
+                        child:DecoratedBox(decoration:const BoxDecoration(color:Colors.white,
+                          boxShadow:[BoxShadow(color:Colors.black45,blurRadius:13,offset:Offset(0,6))]),
+                          child:Padding(padding:const EdgeInsets.all(4),child:printFace(b))))));
+                  }
+                  return Stack(fit:StackFit.expand,children:[card(!second),card(second)]);
+                })));
+        }
         return ClipRect(child:Stack(fit:StackFit.expand,children:[
           GestureDetector(behavior:HitTestBehavior.opaque,
             onDoubleTapDown:(d)=>tap=normalized(d.localPosition),onDoubleTap:pixelZoom,
@@ -207,7 +259,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
       ConstrainedBox(constraints:BoxConstraints(maxHeight:box.maxHeight*(widget.header==null ? .65 : .45)),
         child:Scrollbar(controller:controlsScroll,child:SingleChildScrollView(controller:controlsScroll,reverse:true,child:Column(mainAxisSize:MainAxisSize.min,children:[
           Padding(padding:const EdgeInsets.symmetric(vertical:8),
-            child:Text(tr('Drag to compare · Pinch to zoom · Double-tap for 1:1'),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
+            child:Text(presentation!=0?'Tap to switch between A and B':tr('Drag to compare · Pinch to zoom · Double-tap for 1:1'),textAlign:TextAlign.center,style:TextStyle(color:_secondaryText))),
           if(widget.details!=null)widget.details!,
           Padding(padding:const EdgeInsets.fromLTRB(12,0,12,8),child:IndexedStack(
             alignment:Alignment.center,index:ready?0:1,children:[
@@ -445,4 +497,55 @@ class _MixerBandControls extends StatelessWidget{
       Row(children:[Expanded(child:Text(gamut)),flag]),
     ]):Row(children:[Expanded(child:name),reset,Text(gamut),flag]);
   });
+}
+
+// Illustrative swatches only. No proof textures or render requests are needed.
+class _InkStages extends StatelessWidget{
+  final bool conserve;
+  const _InkStages(this.conserve);
+  @override Widget build(BuildContext context)=>SafeArea(child:SingleChildScrollView(
+    padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      Text('How E Ink works',style:Theme.of(context).textTheme.titleLarge),
+      TweenAnimationBuilder<double>(duration:conserve||highContrast?Duration.zero:_motion(context,600),
+        tween:Tween<double>(begin:0,end:1),curve:_Motion.settle,
+        builder:(_,t,__)=>CustomPaint(size:const Size(260,200),painter:_InkSwatches(t))),
+      const Text('From top to bottom',style:TextStyle(fontWeight:FontWeight.bold)),
+      const SizedBox(height:8),
+      const Text('Colour mapping adjusts a gradient to the frame’s colour range. '
+        'Dithering breaks it into individual ink dots. Viewed from a distance, the dots blend into shades.'),
+      const SizedBox(height:8),
+      const Text('Illustration using two of the six pigments.'),
+    ])));
+}
+
+class _InkSwatches extends CustomPainter{
+  final double spread;
+  const _InkSwatches(this.spread);
+  @override void paint(Canvas canvas,Size size){
+    final paint=Paint();
+    const blue=Color(0xff344b88),paper=Color(0xffede9d9);
+    const rect=Rect.fromLTWH(-94,-41,188,82);
+    for(int i=2;i>=0;i--){
+      canvas.save();
+      canvas.translate(size.width/2,size.height/2+(i-1)*58*spread);
+      canvas.transform((Matrix4.identity()..setEntry(3,2,-.001)..rotateX(.97)..rotateZ(-.1)).storage);
+      if(i==1){
+        const order=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+        canvas.drawRect(rect,paint..shader=null..color=paper);
+        paint.color=blue;
+        for(int y=0;y<16;y++){
+          for(int x=0;x<40;x++){
+            if(order[(y%4)*4+x%4]>=16*x/40){
+              canvas.drawRect(Rect.fromLTWH(-94+x*4.7,-41+y*5.125,4.7,5.125),paint);
+            }
+          }
+        }
+      }else{
+        canvas.drawRect(rect,paint..shader=ui.Gradient.linear(rect.centerLeft,rect.centerRight,
+          i==0?const [Color(0xff193fec),Colors.white]:const [blue,paper]));
+      }
+      canvas.restore();
+    }
+  }
+  @override bool shouldRepaint(_InkSwatches old)=>spread!=old.spread;
 }

@@ -225,6 +225,12 @@ class NeonFramePainter extends CustomPainter {
       ).createShader(Offset.zero & size);
       light(shader, trail);
       if (!_contrast && !_lightweight) {
+        if(style==NeonFrameStyle.transfer){
+          final radius=math.min(82.0,size.shortestSide*.28);
+          if(radius>0)canvas.drawCircle(tip,radius,Paint()
+            ..shader=ui.Gradient.radial(tip,radius,[
+              Color.fromARGB((46*trail).round(),120,207,255),const Color(0x0047daff)]));
+        }
         canvas.drawCircle(tip, 16, Paint()
           ..shader = ui.Gradient.radial(tip, 16, [
             style == NeonFrameStyle.analysis
