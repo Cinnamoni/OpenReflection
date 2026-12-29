@@ -569,6 +569,10 @@ class _LayoutEditorState extends State<LayoutEditor>{
     final empty=current==null;
     return PopScope(canPop:!busy,child:Scaffold(
       appBar:AppBar(title:Text(tr('Collage')),actions:[
+        // Shuffle is a contextual arrangement action, not part of the
+        // caption's text width. It must never resize the collage itself.
+        if(model.style>=8)IconButton(tooltip:tr('Shuffle'),icon:const Icon(Icons.shuffle),
+          onPressed:busy?null:()=>edit(()=>model.seed++)),
         if(!empty)PopupMenuButton<String>(enabled:!busy,icon:const Icon(Icons.add_photo_alternate_outlined),
           onSelected:pick,itemBuilder:(_)=>[
             if(model.count<12)PopupMenuItem(value:'Add',child:Text(tr('Add photos'))),
@@ -580,18 +584,30 @@ class _LayoutEditorState extends State<LayoutEditor>{
       body:SafeArea(child:ExcludeFocus(excluding:busy,child:Padding(padding:const EdgeInsets.fromLTRB(12,4,12,10),
         child:LayoutBuilder(builder:(context,box){
           final wide=box.maxWidth>=500&&box.maxWidth>box.maxHeight*1.25;
-          Widget statusRow()=>ConstrainedBox(constraints:const BoxConstraints(minHeight:46),child:Row(
-            mainAxisAlignment:MainAxisAlignment.center,children:[
-              Flexible(child:Text(busy?status:tr(empty?'Sample layout · Choose photos to begin':
-                _desktop?'Drag to frame · Photo zoom slider':'Drag to frame · Pinch to zoom'),textAlign:TextAlign.center,
-                style:TextStyle(fontSize:13,color:_secondaryText))),
-              if(model.style>=8)
-                if(MediaQuery.textScalerOf(context).scale(16)>22||wide)
-                  IconButton(tooltip:tr('Shuffle'),icon:const Icon(Icons.shuffle),
-                    onPressed:busy?null:()=>edit(()=>model.seed++))
-                else TextButton.icon(icon:const Icon(Icons.shuffle,size:18),
-                  onPressed:busy?null:()=>edit(()=>model.seed++),label:Text(tr('Shuffle'))),
-            ]));
+          final hint=tr(empty?'Sample layout · Choose photos to begin':
+            _desktop?'Drag to frame · Photo zoom slider':'Drag to frame · Pinch to zoom');
+          final captionStyle=TextStyle(fontSize:13,color:_secondaryText);
+          Widget statusRow()=>ConstrainedBox(constraints:const BoxConstraints(minHeight:46),
+            child:Center(child:Text(busy?status:hint,textAlign:TextAlign.center,style:captionStyle)));
+          Widget caption(double height)=>SizedBox(height:height,child:Center(
+            child:SingleChildScrollView(key:ValueKey(busy),child:statusRow())));
+          double portraitCaptionHeight(){
+            // Reserve the amount needed for this window, language, text
+            // scale and draft state, not whichever message happens to be
+            // visible this frame. Long status text can scroll independently.
+            final style=DefaultTextStyle.of(context).style.merge(captionStyle);
+            final painter=TextPainter(textDirection:Directionality.of(context),
+              textScaler:MediaQuery.textScalerOf(context));
+            double height=46;
+            for(final message in [hint,tr('Opening photos…'),tr('Preparing collage…'),
+                trFormat('Preparing photo {current} of {total}',{'current':12,'total':12})]){
+              painter.text=TextSpan(text:message,style:style);
+              painter.layout(maxWidth:box.maxWidth);
+              height=math.max(height,painter.height.ceilToDouble());
+            }
+            painter.dispose();
+            return math.min(box.maxHeight*.25,height);
+          }
           final dock=_collageToolDock(context,tools:[stylePicker,cropTools,spacing,papers][tab](),
             tab:tab,onTab:(i)=>edit(()=>tab=i),bounded:wide,
             animateControls:!_visualMotionConserve(context,widget.conserveMotion)&&!highContrast);
@@ -608,8 +624,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
                 Expanded(child:AbsorbPointer(absorbing:busy,child:board())),
                 // Preparation locks the tools, but long translated progress
                 // messages may still be scrolled to read them in full.
-                SizedBox(height:captionHeight,child:Center(child:SingleChildScrollView(
-                  key:ValueKey(busy),child:statusRow()))),
+                caption(captionHeight),
               ])),
               const SizedBox(width:12),
               Expanded(flex:3,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -619,9 +634,13 @@ class _LayoutEditorState extends State<LayoutEditor>{
               ])),
             ]);
           }
-          return AbsorbPointer(absorbing:busy,child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-            Expanded(child:board()),statusRow(),dock,const SizedBox(height:10),action,
-          ]));
+          // Portrait also keeps the board and dock still throughout a
+          // status change. Only the locked editing surfaces absorb input.
+          return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Expanded(child:AbsorbPointer(absorbing:busy,child:board())),
+            caption(portraitCaptionHeight()),
+            AbsorbPointer(absorbing:busy,child:dock),const SizedBox(height:10),action,
+          ]);
         }))))));
   }
 }
