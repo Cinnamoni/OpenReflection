@@ -91,7 +91,7 @@ final class IdealMixedInkProof {
    x=ProofScore.autoMetrics(pp,base,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display);y=ProofScore.autoMetrics(pp,a,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display);
   }else{double[][]v=proof.scores();x=v[0];y=v[1];}
   if(y[0]-x[0]<.13||100*(y[1]-x[1])<.12)return "score "+(y[0]-x[0])+"/"+(100*(y[1]-x[1]));
-  double[][]b=material(p,base),z=material(p,a);double hueGain=0,hueSupport=0;
+  double[][]b=proof==null?material(p,base):proof.beforeMixedMaterial(),z=proof==null?material(p,a):proof.afterMixedMaterial();double hueGain=0,hueSupport=0;
   for(int j=0;j<14;j++){
    if(b[3][j]<Math.max(12,p.length*.002))continue;
    if(z[0][j]>b[0][j]+Math.max(1.0,.045*b[0][j]))return "RGB family "+j+" "+b[0][j]+"/"+z[0][j];

@@ -172,6 +172,7 @@ jobs:
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.name }}
+      test_signed: ${{ steps.test_sign.outputs.verified }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -181,33 +182,20 @@ jobs:
       - id: version
         run: python3 scripts/version.py --remote-tags
       - run: python3 scripts/test_android_ci.py
-      - name: Try verified main candidate on eligible pull requests
-        id: reuse
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          GH_TOKEN: ${{ github.token }}
-          OR_VERSION_NAME: ${{ steps.version.outputs.name }}
-          OR_VERSION_CODE: ${{ steps.version.outputs.code }}
-        run: bash scripts/reuse_android_apk.sh
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
-        if: steps.reuse.outputs.reused != 'true'
         with:
           distribution: temurin
           java-version: '17'
       - name: Determine Gradle cache policy
         id: cache_policy
-        if: steps.reuse.outputs.reused != 'true'
         env:
           BEFORE: ${{ github.event.before }}
         run: python3 scripts/android_ci.py
       - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
-        if: steps.reuse.outputs.reused != 'true'
         with:
           cache-read-only: ${{ steps.cache_policy.outputs.read_only }}
           cache-cleanup: ${{ steps.cache_policy.outputs.cleanup }}
       - id: flutter_sdk
-        if: steps.reuse.outputs.reused != 'true'
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: '3.24.5'
@@ -216,14 +204,13 @@ jobs:
           pub-cache: true
           pub-cache-key: flutter-pub-:os:-:channel:-:version:-:arch:-:hash:-${{ hashFiles('pubspec.yaml', 'pubspec.lock') }}
       - run: flutter pub get
-        if: steps.reuse.outputs.reused != 'true'
       - name: Hash resolved Flutter package configuration
         id: package_key
-        if: steps.reuse.outputs.reused != 'true' && github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'workflow_dispatch'
         run: python3 scripts/android_ci.py --package-key
       - name: Restore exact Flutter compilation intermediates
         id: flutter_compile
-        if: steps.reuse.outputs.reused != 'true' && github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'workflow_dispatch'
         continue-on-error: true
         uses: actions/cache/restore@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
         with:
@@ -234,7 +221,6 @@ jobs:
         run: rm -rf .dart_tool/flutter_build
       - name: Compile Android APK
         id: compile
-        if: steps.reuse.outputs.reused != 'true'
         env:
           GRADLE_OPTS: >-
             -Dorg.gradle.caching=true -Dorg.gradle.parallel=true
@@ -252,7 +238,6 @@ jobs:
         env:
           OR_VERSION_NAME: ${{ steps.version.outputs.name }}
           OR_VERSION_CODE: ${{ steps.version.outputs.code }}
-          REUSED: ${{ steps.reuse.outputs.reused }}
           COMPILE_SECONDS: ${{ steps.compile.outputs.seconds }}
           AOT_HIT: ${{ steps.flutter_compile.outputs.cache-hit }}
           SDK_HIT: ${{ steps.flutter_sdk.outputs.CACHE-HIT }}
@@ -265,7 +250,6 @@ jobs:
           git archive --format=zip --prefix="OpenReflection-$OR_VERSION_NAME/" HEAD > source.zip
           {
             echo '## Android build'
-            echo "- Reused verified base APK: ${REUSED:-false}"
             echo "- Flutter and Gradle: ${COMPILE_SECONDS:-0}s"
             echo "- APK verification and source archive: $((SECONDS-started))s"
             echo "- APK bytes: $(stat -c %s candidate.apk)"
@@ -278,19 +262,43 @@ jobs:
           if (( ${COMPILE_SECONDS:-0} + SECONDS-started > 60 )); then
             echo "::notice::Android compilation and verification exceeded 60 seconds"
           fi
+      - name: Verify test signature locally (no downloadable beta)
+        id: test_sign
+        if: ${{ github.repository == 'Cinnamoni/OpenReflection' && github.ref == 'refs/heads/main' && !(github.event_name == 'workflow_dispatch' && inputs.publish) }}
+        run: |
+          set -euo pipefail
+          umask 077
+          store="$RUNNER_TEMP/test-signing.p12"
+          apk="$RUNNER_TEMP/test-signed.apk"
+          signature="$RUNNER_TEMP/test-signature.txt"
+          trap 'rm -f "$store" "$apk" "$signature"' EXIT
+          PASS=$(openssl rand -hex 32)
+          export PASS
+          keytool -genkeypair -keystore "$store" -storetype PKCS12 -storepass:env PASS -alias openreflection -keyalg RSA -keysize 2048 -validity 7 -dname 'CN=Test Only'
+          fingerprint=$(keytool -exportcert -keystore "$store" -storepass:env PASS -alias openreflection | sha256sum | cut -d' ' -f1)
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$tools/apksigner" sign --ks "$store" --ks-key-alias openreflection --ks-pass env:PASS --key-pass env:PASS --out "$apk" candidate.apk
+          unset PASS
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$signature"
+          grep -Fx "Number of signers: 1" "$signature"
+          actual=$(awk '/certificate SHA-256 digest:/ {print tolower($NF)}' "$signature" | sort -u)
+          test "$actual" = "$fingerprint"
+          echo "verified=true" >> "$GITHUB_OUTPUT"
+          echo "Test signing verified locally; no beta APK uploaded." >> "$GITHUB_STEP_SUMMARY"
       # flutter-action saves the SDK in its post-job step.
       - name: Compact Android SDK cache after verification
-        if: steps.reuse.outputs.reused != 'true' && steps.flutter_sdk.outputs.CACHE-HIT != 'true'
+        if: steps.flutter_sdk.outputs.CACHE-HIT != 'true'
         continue-on-error: true
         run: bash scripts/prepare_widget_sdk_cache.sh android
       - name: Save exact Flutter compilation intermediates
-        if: steps.reuse.outputs.reused != 'true' && github.event_name != 'workflow_dispatch' && steps.flutter_compile.outputs.cache-hit != 'true'
+        if: github.event_name != 'workflow_dispatch' && steps.flutter_compile.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
         with:
           path: .dart_tool/flutter_build
           key: ${{ steps.flutter_compile.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.repository == 'Cinnamoni/OpenReflection' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
         with:
           name: candidate
           compression-level: 0
@@ -324,6 +332,7 @@ jobs:
       - name: Build, test and package Windows x64
         run: python scripts/build_windows.py --version "${{ steps.windows_version.outputs.name }}.0"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: github.repository == 'Cinnamoni/OpenReflection' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
         with:
           name: windows-x64
           compression-level: 0
@@ -338,10 +347,17 @@ jobs:
       VERSION: ${{ needs.build.outputs.version }}
       PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
     steps:
+      - name: Require verified local test signature (no beta artifact)
+        if: env.PUBLISH != 'true'
+        env:
+          TEST_SIGNED: ${{ needs.build.outputs.test_signed }}
+        run: test "$TEST_SIGNED" = true
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: env.PUBLISH == 'true'
         with:
           name: candidate
       - name: Sign in isolation and verify certificate
+        if: env.PUBLISH == 'true'
         env:
           BUNDLE: ${{ inputs.publish && secrets.ANDROID_SIGNING_BUNDLE || '' }}
         run: |

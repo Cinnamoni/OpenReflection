@@ -112,10 +112,10 @@ final class IdealAuroraCoverage {
   IdealProofContext proof=new IdealProofContext(p,b,a);
   if(!IdealSaturatedBlueBudget.noNewArtifacts(proof)||IdealNightFloor.rejection(p,b,a)!=null
       ||IdealPastelHueProof.rejection(proof)!=null||IdealMixedInkProof.rejection(proof)!=null)return false;
-  int[]old=IdealPastelHueProof.artifacts(p,b),now=IdealPastelHueProof.artifacts(p,a);
+  int[]old=proof.beforePastel(),now=proof.afterPastel();
   for(int j=0;j<old.length;j++)if(now[j]>old[j]+Math.max(3,150*p.length/1920000f)+.05f*old[j])return false;
-  boolean[]m=IdealGoldRoseCoverage.bad(IdealMixedInkProof.material(p,b),IdealMixedInkProof.material(p,a),true,p.length,.9f);
-  boolean[]n=IdealGoldRoseCoverage.bad(IdealPastelHueProof.material(p,b),IdealPastelHueProof.material(p,a),false,p.length,.9f);
+  boolean[]m=IdealGoldRoseCoverage.bad(proof.beforeMixedMaterial(),proof.afterMixedMaterial(),true,p.length,.9f);
+  boolean[]n=IdealGoldRoseCoverage.bad(proof.beforePastelMaterial(),proof.afterPastelMaterial(),false,p.length,.9f);
   for(boolean v:m)if(v)return false;for(boolean v:n)if(v)return false;
   int w=FrameTools.width(p),h=p.length/w;
   if(!IdealPastelRegionCoverage.edgeSafe(p,b,a,Math.max(4,Math.round(w*24/1200f)))||!IdealVioletShadowField.structurePreserved(p,b,a)
