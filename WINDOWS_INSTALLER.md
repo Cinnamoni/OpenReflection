@@ -45,3 +45,9 @@ SmartScreen, and physical Windows 10/11 validation remain outstanding.
 Installer technology: [Inno Setup](https://jrsoftware.org/isinfo.php),
 by Jordan Russell and Martijn Laan, used without modifications as a
 build-time tool.
+
+The installer advertises OpenReflection as an optional Open with choice for
+PNG, JPEG, BMP and GIF through a per-user ProgID and OpenWithProgids entries.
+It never edits the default handler or Explorer UserChoice. The CI install
+check verifies the quoted open command, all supported extensions, unchanged
+existing image defaults and removal of OpenReflection’s own entries.
