@@ -1,7 +1,7 @@
 part of 'main.dart';
 
 const _optionPanelGroups=['Looks','Color','Dither'];
-const _finishSwitches=['Edge damping','Sharpening','Smart strength','PC-98'];
+const _finishSwitches=['Edge damping','Sharpening','Smart strength','PC-98','Invert 1-bit'];
 
 // Presentation only: order by visible impact, and use the same existing
 // renderer capability checks. The keys and values are the existing edit keys.
@@ -24,6 +24,7 @@ Map<String,List<String>> editorOptionControls(String group,String method,{
     'Dither'=>{
       'Texture and detail':[
         if(!pc&&binaryInkDither(method))'1-bit ink',
+        if(!pc&&binaryThresholdDither(method))...['1-bit threshold','Invert 1-bit'],
         if(available('Strength'))'Strength',
         if(!pc&&color==41&&method=='Skipper Balanced')'Ideal softening',
         if(!pc&&method=='Adaptive')'Shadow cutoff',
@@ -274,8 +275,28 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
       ]));
   }
 
+  Widget binaryThresholdPicker(Map<String,num> base){
+    final selected=(editor.values['1-bit threshold']??0).round().clamp(0,2).toInt();
+    return Padding(key:const ValueKey('option-control-1-bit threshold'),
+      padding:const EdgeInsets.symmetric(vertical:8),child:Column(
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[changed('1-bit threshold',base),
+          Expanded(child:Text(tr('1-bit threshold'),style:Theme.of(context).textTheme.titleSmall))]),
+        const SizedBox(height:6),
+        Wrap(spacing:8,runSpacing:6,children:[
+          for(int i=0;i<_binaryThresholdNames.length;i++)ChoiceChip(
+            key:ValueKey('binary-threshold-$i'),selected:selected==i,
+            label:Text(tr(_binaryThresholdNames[i])),
+            onSelected:(on){if(on)change({'1-bit threshold':i});}),
+        ]),
+        const SizedBox(height:4),
+        Text(tr(_binaryThresholdTips[selected]),style:Theme.of(context).textTheme.bodySmall),
+      ]));
+  }
+
   Widget control(String key,Map<String,num> base){
     if(key=='1-bit ink')return binaryInkPicker(base);
+    if(key=='1-bit threshold')return binaryThresholdPicker(base);
     if(key=='Filter'||key=='Texture')return Padding(
       padding:const EdgeInsets.symmetric(vertical:4),child:optionChoice(key,base));
     if(key=='Saved looks'||key=='Mixer')return ListTile(contentPadding:EdgeInsets.zero,

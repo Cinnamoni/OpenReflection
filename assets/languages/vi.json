@@ -1743,6 +1743,16 @@
     "A binary ink mask with a selectable foreground colour.": "Mặt nạ mực nhị phân có thể chọn màu tiền cảnh.",
     "Two-colour graphics, duotone art and monochrome illustrations.": "Đồ họa hai màu, nghệ thuật duotone và minh họa đơn sắc.",
     "Only paper white and the selected ink are rendered.": "Chỉ hiển thị màu trắng giấy và màu mực được chọn.",
-    "Lighter inks such as yellow have less visible contrast.": "Mực sáng như màu vàng có độ tương phản nhìn thấy thấp hơn."
+    "Lighter inks such as yellow have less visible contrast.": "Mực sáng như màu vàng có độ tương phản nhìn thấy thấp hơn.",
+    "1-bit threshold": "Ngưỡng 1 bit",
+    "Invert 1-bit": "Đảo ngược 1 bit",
+    "Manga": "Manga",
+    "Line art": "Tranh nét",
+    "Inverted": "Đã đảo ngược",
+    "Preserve smooth photographic tones.": "Giữ các tông màu ảnh mượt mà.",
+    "Clean pale paper and retain mid-tone screens.": "Làm sạch nền giấy sáng và giữ lưới tông trung gian.",
+    "Keep strokes dark and suppress faint background texture.": "Giữ nét đậm và giảm kết cấu nền nhạt.",
+    "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "Chọn Ảnh, Manga hoặc Tranh nét trong tùy chọn hòa sắc. Đảo ngược 1 bit sẽ hoán đổi giấy và mực.",
+    "Swap paper white and the selected ink without changing the dithering pattern.": "Hoán đổi giấy trắng và mực đã chọn mà không thay đổi mẫu hòa sắc."
   }
 }

@@ -1743,6 +1743,16 @@
     "A binary ink mask with a selectable foreground colour.": "चुने जा सकने वाले अग्रभूमि रंग के साथ बाइनरी स्याही मास्क।",
     "Two-colour graphics, duotone art and monochrome illustrations.": "दो रंगों वाले ग्राफ़िक्स, डुओटोन कला और एकरंगी चित्र।",
     "Only paper white and the selected ink are rendered.": "केवल कागज़ का सफ़ेद और चुनी हुई स्याही दिखाई जाती है।",
-    "Lighter inks such as yellow have less visible contrast.": "पीली जैसी हल्की स्याही में दृश्य कंट्रास्ट कम होता है।"
+    "Lighter inks such as yellow have less visible contrast.": "पीली जैसी हल्की स्याही में दृश्य कंट्रास्ट कम होता है।",
+    "1-bit threshold": "1-बिट थ्रेशोल्ड",
+    "Invert 1-bit": "1-बिट उलटें",
+    "Manga": "मांगा",
+    "Line art": "रेखा चित्र",
+    "Inverted": "उलटा",
+    "Preserve smooth photographic tones.": "फ़ोटो के मुलायम टोन बनाए रखें।",
+    "Clean pale paper and retain mid-tone screens.": "हल्के कागज़ को साफ़ करें और मध्य टोन की स्क्रीन बनाए रखें।",
+    "Keep strokes dark and suppress faint background texture.": "गहरी रेखाएँ बनाए रखें और हल्की पृष्ठभूमि बनावट कम करें।",
+    "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "डिथरिंग विकल्प में फ़ोटो, मांगा या रेखा चित्र चुनें। 1-बिट उलटें कागज़ और स्याही की जगह बदलता है।",
+    "Swap paper white and the selected ink without changing the dithering pattern.": "डिथरिंग पैटर्न बदले बिना सफ़ेद कागज़ और चुनी हुई स्याही की जगह बदलें।"
   }
 }

@@ -54,6 +54,35 @@ public final class BinaryInkCheck {
         byte[] threshold=BinaryInk.raster(source.clone(),2,0);
         for(int i=0;i<source.length;i++)
             assert Vision.ink(threshold,i)==(Quality.luma(source[i])>=128?1:2);
+        // The default overload remains exactly identical to Photo.
+        assert Arrays.equals(mask,BinaryInk.raster(source.clone(),0,100,0,false));
+        assert Arrays.equals(mask,BinaryInk.raster(source.clone(),0,100,99,false));
+        for(int preset=0;preset<3;preset++){
+            int previous=-1;
+            for(int l=0;l<=255;l++){
+                int mapped=BinaryInk.tone(l,preset);
+                assert mapped>=previous&&mapped>=0&&mapped<=255;
+                if(preset==0)assert mapped==l;
+                previous=mapped;
+            }
+            assert BinaryInk.tone(0,preset)==0&&BinaryInk.tone(255,preset)==255;
+            if(preset==1)assert BinaryInk.tone(22,preset)==0&&BinaryInk.tone(232,preset)==255;
+            if(preset==2)assert BinaryInk.tone(100,preset)==0&&BinaryInk.tone(182,preset)==255;
+            for(int strength:new int[]{0,50,100})for(int choice=0;choice<pigments.length;choice++){
+                int[] normal=source.clone(),inverse=source.clone();
+                byte[] raw=BinaryInk.raster(normal,choice,strength,preset,false);
+                byte[] inv=BinaryInk.raster(inverse,choice,strength,preset,true);
+                for(int i=0;i<source.length;i++){
+                    int id=Vision.ink(raw,i),flipped=Vision.ink(inv,i),fg=pigments[choice];
+                    assert id==1||id==fg;
+                    assert flipped==(id==1?fg:1):"inversion is not the exact complement";
+                    assert normal[i]==Photo.palette[id]&&inverse[i]==Photo.palette[flipped];
+                    if(BinaryInk.tone(Quality.luma(source[i]),preset)==0)assert id==fg;
+                    if(BinaryInk.tone(Quality.luma(source[i]),preset)==255)assert id==1;
+                    if(strength==0)assert id==(BinaryInk.tone(Quality.luma(source[i]),preset)>=128?1:fg);
+                }
+            }
+        }
         // Retro Pocket receives exactly the same masks and bytes at default
         // black; selecting a physical ink changes only its dark pixels.
         int[] retro=source.clone();byte[] pocket=ExtraDither.pocket(retro,100),original=pocket.clone();
@@ -64,6 +93,6 @@ public final class BinaryInkCheck {
             assert retro[i]==Photo.palette[Vision.ink(tinted,i)];
         }
         assert BinaryInk.ink(-1)==0&&BinaryInk.ink(99)==0;
-        System.out.println("Binary profile IDs, five pigments, exact mask tint, deterministic diffusion, tone coverage, threshold and Pocket compatibility passed.");
+        System.out.println("Binary profile IDs, five pigments, exact mask tint, deterministic diffusion, tone coverage, three tone presets, exact inversion and Pocket compatibility passed.");
     }
 }

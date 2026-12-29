@@ -1743,6 +1743,16 @@
     "A binary ink mask with a selectable foreground colour.": "前景色を選べる二値インクマスク。",
     "Two-colour graphics, duotone art and monochrome illustrations.": "2色のグラフィック、デュオトーンアート、モノクロイラスト。",
     "Only paper white and the selected ink are rendered.": "紙の白と選択したインクのみを描画します。",
-    "Lighter inks such as yellow have less visible contrast.": "黄色などの明るいインクは見た目のコントラストが低くなります。"
+    "Lighter inks such as yellow have less visible contrast.": "黄色などの明るいインクは見た目のコントラストが低くなります。",
+    "1-bit threshold": "1ビットしきい値",
+    "Invert 1-bit": "1ビット反転",
+    "Manga": "マンガ",
+    "Line art": "線画",
+    "Inverted": "反転",
+    "Preserve smooth photographic tones.": "写真の滑らかな階調を保ちます。",
+    "Clean pale paper and retain mid-tone screens.": "明るい紙地をきれいにし、中間調のスクリーントーンを残します。",
+    "Keep strokes dark and suppress faint background texture.": "線を濃く保ち、薄い背景の質感を抑えます。",
+    "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "ディザリングオプションで写真、マンガ、線画を選びます。1ビット反転で紙地とインクを入れ替えます。",
+    "Swap paper white and the selected ink without changing the dithering pattern.": "ディザパターンを変えずに白い紙地と選択したインクを入れ替えます。"
   }
 }

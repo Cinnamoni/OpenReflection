@@ -71,7 +71,7 @@ final adjustments = {
   'Saturation': [0,200,100], 'Sharpness': [0,100,0], 'Adaptive sharpening':[0,100,0],
   'Clarity': [0,100,0], 'Strength': [0,100,100], 'Shadow cutoff':[16,128,64],
   'Smoothing':[0,100,65], 'Softness':[0,100,35], 'Ideal softening':[0,100,0],
-  '1-bit ink':[0,4,0],
+  '1-bit ink':[0,4,0],'1-bit threshold':[0,2,0],'Invert 1-bit':[0,1,0],
 };
 const details={
   'Edges':[-1,100,-1],'Texture mix':[0,100,55],'Pattern size':[4,32,16],
@@ -1306,7 +1306,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final name=catalog['Profile'][v['Profile']];
     final dither=catalog[name=='Manga'?'Mono':'Dither'][v['Dither']];
     return [optionName('Profile',name,proEdit),optionName('Color',catalog['Color'][v['Color']],proEdit),
-      optionName('Dither',dither,proEdit),if(binaryInkDither(dither))tr(binaryInkName(v['1-bit ink']))].join(' · ');
+      optionName('Dither',dither,proEdit),if(binaryInkDither(dither))tr(binaryInkName(v['1-bit ink'])),
+      if(binaryThresholdDither(dither)&&v['PC-98']!=1)...[tr(binaryThresholdName(v['1-bit threshold'])),if(v['Invert 1-bit']==1)tr('Inverted')]].join(' · ');
   }
   bool comparingReference=false;
   Future<void> compare()async{

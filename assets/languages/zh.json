@@ -1743,6 +1743,16 @@
     "A binary ink mask with a selectable foreground colour.": "可选择前景色的二值颜料遮罩。",
     "Two-colour graphics, duotone art and monochrome illustrations.": "双色图形、双色调艺术和单色插画。",
     "Only paper white and the selected ink are rendered.": "仅呈现纸白和所选颜料。",
-    "Lighter inks such as yellow have less visible contrast.": "黄色等浅色颜料的可见对比度较低。"
+    "Lighter inks such as yellow have less visible contrast.": "黄色等浅色颜料的可见对比度较低。",
+    "1-bit threshold": "1 位阈值",
+    "Invert 1-bit": "反转 1 位",
+    "Manga": "漫画",
+    "Line art": "线稿",
+    "Inverted": "已反转",
+    "Preserve smooth photographic tones.": "保留照片的平滑色调。",
+    "Clean pale paper and retain mid-tone screens.": "清理浅色纸面并保留中间调网点。",
+    "Keep strokes dark and suppress faint background texture.": "保持笔画深色并抑制浅色背景纹理。",
+    "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "在抖动选项中选择照片、漫画或线稿。反转 1 位可交换纸面与颜料。",
+    "Swap paper white and the selected ink without changing the dithering pattern.": "交换白色纸面与所选颜料，不改变抖动图案。"
   }
 }

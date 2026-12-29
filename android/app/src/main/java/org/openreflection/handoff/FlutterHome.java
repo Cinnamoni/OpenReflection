@@ -1533,12 +1533,16 @@ public class FlutterHome extends TransferHost {
         final int requestedProfile=val(m,"Profile"),requestedFinish=val(m,"Dither");
         final int binary=MonochromePreset.finish(requestedProfile,requestedFinish);
         final int oneBitInk=m.hasArgument("1-bit ink")?val(m,"1-bit ink"):0;
+        final int oneBitThreshold=m.hasArgument("1-bit threshold")?val(m,"1-bit threshold"):0;
+        final boolean oneBitInvert=m.hasArgument("Invert 1-bit")&&val(m,"Invert 1-bit")==1;
         final boolean tintedPocket=oneBitInk!=0&&MonochromePreset.pocket(requestedProfile,requestedFinish);
         Main.State v=binary!=MonochromePreset.NONE||tintedPocket||requestedProfile==PhotosPreset.ID?new Main.State(){
             @Override byte[] renderColor(int[] pixels,Panel[] panels,int[] paper){
                 if(binary!=MonochromePreset.NONE&&!pc){
                     if(adaptiveSharp>0&&!sharpeningOff)Quality.adaptive(pixels,Silk.detail(adaptiveSharp),sharpeningCutoff());
-                    return BinaryInk.raster(pixels,binary==MonochromePreset.GRAY?0:oneBitInk,strength);
+                    return BinaryInk.raster(pixels,binary==MonochromePreset.GRAY?0:oneBitInk,strength,
+                        binary==MonochromePreset.COLOUR?oneBitThreshold:0,
+                        binary==MonochromePreset.COLOUR&&oneBitInvert);
                 }
                 byte[] coverage=requestedProfile==PhotosPreset.ID?PhotosPreset.renderIfApplicable(this,pixels,panels):null;
                 byte[] raw=coverage!=null?coverage:super.renderColor(pixels,panels,paper);
@@ -1605,6 +1609,9 @@ public class FlutterHome extends TransferHost {
         boolean reused=key.equals(cache.geometry);
         Map<Object,Object> settings=new HashMap<>((Map<?,?>)m.arguments);
         if(binary!=MonochromePreset.COLOUR&&!tintedPocket)settings.remove("1-bit ink");
+        if(binary!=MonochromePreset.COLOUR||v.pc){
+            settings.remove("1-bit threshold");settings.remove("Invert 1-bit");
+        }
         // Display-only choices never alter the six-pigment raster.
         settings.remove("autoScene");settings.remove("autoMetrics");settings.remove("autoDetails");settings.remove("autoNative");settings.remove("paper");settings.remove("light");settings.remove("distanceSim");
         settings.remove("gamutWarning");settings.remove("labIndex");settings.remove("projectId");

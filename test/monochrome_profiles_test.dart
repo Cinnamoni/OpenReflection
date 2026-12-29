@@ -34,17 +34,25 @@ void main(){
     }
     expect(color['1-bit ink'],4);
     final fresh=app.openingPhotoDefaults(c,'1-bit Colour');expect(fresh['1-bit ink'],0);
+    expect(fresh['1-bit threshold'],0);expect(fresh['Invert 1-bit'],0);
     expect(app.preferredOpeningProfile({}),'Skipper Refined');
     expect(app.resetPhotoDefaults(c),app.openingPhotoDefaults(c,'Skipper Refined'));
     expect(app.openingPhotoDefaults(c,'Photos')['Profile'],47);
     expect(app.openingPhotoDefaults(c,'Anime Optimized')['Profile'],46);
-    final blue={...fresh,'1-bit ink':4};
+    final blue={...fresh,'1-bit ink':4,'1-bit threshold':2,'Invert 1-bit':1};
     expect(app.openingPhotoDefaults(c,'1-bit Colour',look:blue),blue);
     expect(app.portableLook(blue,c)['1-bit ink'],4);
+    expect(app.portableLook(blue,c)['1-bit threshold'],2);
+    expect(app.portableLook(blue,c)['Invert 1-bit'],1);
+    final locked=app.autoLockedDraft({...blue,'1-bit threshold':0,'Invert 1-bit':0},blue,{'Dither'});
+    expect(locked['1-bit threshold'],2);expect(locked['Invert 1-bit'],1);
+    expect(()=>app.portableLook({...blue,'1-bit threshold':3},c),throwsFormatException);
+    expect(()=>app.portableLook({...blue,'Invert 1-bit':2},c),throwsFormatException);
     expect(app.autoLockedDraft({...blue,'1-bit ink':0},blue,{'Dither'})['1-bit ink'],4);
     expect(()=>app.portableLook({...blue,'1-bit ink':5},c),throwsFormatException);
     expect(app.restoreEdit({...blue,'1-bit ink':20},app.editorDefaults(40),c)['1-bit ink'],4);
     expect(app.binaryInkName(4),'Blue');
+    expect(app.binaryThresholdName(0),'Photo');expect(app.binaryThresholdName(1),'Manga');expect(app.binaryThresholdName(2),'Line art');
     final names=c['Dither'] as List;
     names.remove('1-bit Colour');
     expect(app.openingProfileChoices(c),isNot(contains('1-bit Colour')));
@@ -58,10 +66,17 @@ void main(){
     for(final method in ['Grayscale Diffusion','Skipper Balanced','Official']){
       expect(app.editorOptionControls('Dither',method).values.expand((v)=>v),isNot(contains('1-bit ink')));
     }
+    for(final method in ['1-bit Colour','Pocket 1-bit','Grayscale Diffusion','Skipper Balanced','Official']){
+      final controls=app.editorOptionControls('Dither',method).values.expand((v)=>v);
+      for(final k in ['1-bit threshold','Invert 1-bit']){
+        expect(controls.contains(k),method=='1-bit Colour');
+        expect(app.editorOptionControls('Dither',method,pc:true).values.expand((v)=>v),isNot(contains(k)));
+      }
+    }
     for(final profile in ['Grayscale','1-bit Colour']){
       final d=app.catalogDetails('Profile',profile)!;
       for(final pack in app.availableLanguages){
-        for(final key in [profile,'1-bit ink',d.features,d.bestFor,d.strengths,d.tradeOffs]){
+        for(final key in [profile,'1-bit ink','1-bit threshold','Invert 1-bit','Photo','Manga','Line art','Inverted',d.features,d.bestFor,d.strengths,d.tradeOffs]){
           expect(pack.strings.containsKey(key),isTrue,reason:'${pack.code}: $key');
         }
       }
@@ -104,9 +119,19 @@ void main(){
     await tap(find.byKey(const ValueKey('binary-ink-4')));
     expect(last['1-bit ink'],4);expect(last['Dither'],3);
     expect(tester.widget<ChoiceChip>(find.byKey(const ValueKey('binary-ink-4'))).selected,isTrue);
+    for(var i=0;i<3;i++)expect(find.byKey(ValueKey('binary-threshold-$i')),findsOneWidget);
+    await tap(find.byKey(const ValueKey('binary-threshold-2')));
+    expect(last['1-bit threshold'],2);
+    expect(tester.widget<ChoiceChip>(find.byKey(const ValueKey('binary-threshold-2'))).selected,isTrue);
+    await tap(find.byKey(const ValueKey('option-control-Invert 1-bit')));
+    expect(last['Invert 1-bit'],1);expect(last['1-bit ink'],4);
     await tap(find.byKey(const ValueKey('option-done')));
+    await tap(find.byTooltip('Undo'));expect(last['Invert 1-bit'],0);expect(last['1-bit threshold'],2);
+    await tap(find.byTooltip('Undo'));expect(last['1-bit threshold'],0);expect(last['1-bit ink'],4);
     await tap(find.byTooltip('Undo'));expect(last['1-bit ink'],0);
     await tap(find.byTooltip('Redo'));expect(last['1-bit ink'],4);
+    await tap(find.byTooltip('Redo'));expect(last['1-bit threshold'],2);
+    await tap(find.byTooltip('Redo'));expect(last['Invert 1-bit'],1);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
