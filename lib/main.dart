@@ -47,6 +47,7 @@ part 'transfer_motion.dart';
 part 'controls.dart';
 part 'auto_ui.dart';
 part 'auto_suggestions.dart';
+part 'desktop_batch.dart';
 part 'drawer.dart';
 part 'desktop_workspace.dart';
 part 'desktop_compare.dart';

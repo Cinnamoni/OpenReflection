@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-3.0-only
+part of 'main.dart';
+
+/// Desktop-local queue; never added to the shared portable workspace.
+class DesktopBatchJob {
+  final String source,folder,catalogIdentity;
+  final Map<String,num> recipe;
+  String state,output,error;
+  DesktopBatchJob(this.source,this.folder,this.catalogIdentity,Map<String,num> recipe,
+    {this.state='Queued',this.output='',this.error=''}) : recipe=Map.unmodifiable(recipe);
+  Map<String,Object> toJson()=>{'source':source,'folder':folder,'catalog':catalogIdentity,
+    'recipe':recipe,'state':state,'output':output,'error':error};
+  static DesktopBatchJob fromJson(Map data){
+    final source=data['source'],folder=data['folder'],identity=data['catalog'];
+    final recipe=data['recipe'],state=data['state'],output=data['output'],error=data['error'];
+    if(source is! String||source.isEmpty||folder is! String||folder.isEmpty||
+        identity is! String||recipe is! Map||recipe.isEmpty||
+        !recipe.entries.every((e)=>e.key is String&&e.value is num&&(e.value as num).isFinite)||
+        !['Queued','Rendering','Completed','Failed','Interrupted'].contains(state)||
+        output is! String||error is! String)throw const FormatException('Invalid batch job');
+    return DesktopBatchJob(source,folder,identity,Map<String,num>.from(recipe),
+      state:state=='Rendering'?'Interrupted':state as String,output:output,
+      error:state=='Rendering'?'Previous run interrupted; check destination before retrying.':error);
+  }
+}
+
+List<DesktopBatchJob> readDesktopBatchQueue(String? json){
+  if(json==null)return [];
+  final data=jsonDecode(json);
+  if(data is! Map||data['version']!=1||data['jobs'] is! List||
+      (data['jobs'] as List).length>256)throw const FormatException('Invalid batch queue');
+  return [for(final row in data['jobs'])DesktopBatchJob.fromJson(row as Map)];
+}
+String encodeDesktopBatchQueue(List<DesktopBatchJob> jobs)=>jsonEncode({
+  'version':1,'jobs':[for(final job in jobs)job.toJson()]});
+
+extension _DesktopBatch on _StudioState {
+  Future<void> desktopBatchWorkspace()async{
+    if(!_desktop||!desktopCommandsAvailable||busy||catalog.isEmpty)return;
+    final recipe={...(values.isEmpty?defaults:values),'zoom':1.0,'x':0,'y':0,'rotation':0,'flip':0}
+      ..removeWhere((k,v)=>k.startsWith('@'));
+    final identity=jsonEncode([catalog['Profile'],catalog['Color'],catalog['Dither'],
+      catalog['Mono'],catalog['autoIdentity'],catalog['derivativeBaseIdentity']]);
+    setState(()=>openingTransfer=true);
+    try{
+      await openPage<void>(context,_DesktopBatchWorkspace(recipe,identity),
+        conserveMotion:motionConserve,waitForExit:true);
+    }finally{if(mounted)setState(()=>openingTransfer=false);}
+  }
+}
+
+class _DesktopBatchWorkspace extends StatefulWidget{
+  final Map<String,num> recipe;
+  final String identity;
+  const _DesktopBatchWorkspace(this.recipe,this.identity);
+  @override State<_DesktopBatchWorkspace> createState()=>_DesktopBatchWorkspaceState();
+}
+class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
+  List<DesktopBatchJob> jobs=[];
+  bool loading=true,working=false;
+  String? problem;
+  @override void initState(){super.initState();restore();}
+  Future<void> restore()async{
+    try{
+      final rows=readDesktopBatchQueue(await bridge.invokeMethod<String>('desktopBatchQueue'));
+      if(!mounted)return;
+      setState(()=>jobs=rows);
+    }catch(e){if(mounted)setState(()=>problem=e.toString());}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  Future<void> persist(List<DesktopBatchJob> rows)async{
+    if(await bridge.invokeMethod<bool>('saveDesktopBatchQueue',encodeDesktopBatchQueue(rows))!=true)
+      throw StateError('Could not save batch queue');
+  }
+  Future<void> add()async{
+    if(working||loading||problem!=null)return;
+    setState(()=>working=true);
+    try{
+      final paths=await bridge.invokeListMethod<String>('chooseBatchPhotos');
+      if(paths==null||paths.isEmpty||!mounted)return;
+      if(paths.length+jobs.length>256)throw StateError('Queue is limited to 256 images');
+      final folder=await bridge.invokeMethod<String>('chooseFolder');
+      if(folder==null||folder.isEmpty||!mounted)return;
+      final next=[...jobs,for(final path in paths)DesktopBatchJob(path,folder,widget.identity,widget.recipe)];
+      await persist(next);
+      if(mounted)setState(()=>jobs=next);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>working=false);}
+  }
+  Future<void> clearFinished()async{
+    if(working||loading||problem!=null)return;
+    setState(()=>working=true);
+    try{
+      final next=jobs.where((j)=>j.state=='Queued').toList();
+      await persist(next);
+      if(mounted)setState(()=>jobs=next);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>working=false);}
+  }
+  Future<void> run()async{
+    if(working||loading||problem!=null)return;
+    setState(()=>working=true);
+    try{
+      for(final job in jobs.where((j)=>j.state=='Queued')){
+        if(!mounted)return;
+        if(job.catalogIdentity!=widget.identity){
+          setState((){job.state='Failed';job.error='Catalogue changed; add the image again with the current look.';});
+          await persist(jobs);continue;
+        }
+        setState(()=>job.state='Rendering');
+        // Persist before work; a crash cannot silently become a completed item.
+        await persist(jobs);
+        try{
+          final output=await bridge.invokeMethod<String>('renderBatchItem',
+            {'source':job.source,'folder':job.folder,'recipe':job.recipe});
+          if(output==null||output.isEmpty)throw StateError('Export not acknowledged');
+          if(!mounted)return;
+          setState((){job.state='Completed';job.output=output;});
+        }catch(e){
+          if(!mounted)return;
+          setState((){job.state='Failed';job.error=e.toString();});
+        }
+        await persist(jobs);
+      }
+    }catch(e){if(mounted)setState(()=>problem=e.toString());}
+    finally{if(mounted)setState(()=>working=false);}
+  }
+  @override Widget build(BuildContext context){
+    final complete=jobs.where((j)=>j.state=='Completed').length;
+    final queued=jobs.where((j)=>j.state=='Queued').length;
+    return PopScope(canPop:!working,child:Scaffold(
+      appBar:AppBar(title:Text(tr('Batch processing'))),
+      body:SafeArea(child:Column(children:[
+        if(loading)const LinearProgressIndicator(),
+        if(problem!=null)Padding(padding:const EdgeInsets.all(12),child:Text(problem!)),
+        Padding(padding:const EdgeInsets.all(12),child:Wrap(spacing:10,runSpacing:8,
+          crossAxisAlignment:WrapCrossAlignment.center,children:[
+          FilledButton.icon(key:const ValueKey('windows-batch-add'),onPressed:working||loading||problem!=null?null:add,
+            icon:const _StudioIcon(Icons.add),label:Text(tr('Choose photos'))),
+          FilledButton.tonal(onPressed:working||loading||problem!=null||queued==0?null:run,
+            child:Text(tr('Start batch'))),
+          TextButton(onPressed:working||loading||problem!=null||jobs.every((j)=>j.state=='Queued')?null:clearFinished,
+            child:Text(tr('Clear finished'))),
+          Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}'),
+        ])),
+        if(jobs.isNotEmpty)LinearProgressIndicator(value:complete/jobs.length),
+        Expanded(child:jobs.isEmpty?Center(child:Text(tr('Choose photos'))):ListView.builder(
+          itemCount:jobs.length,itemBuilder:(_,i){
+            final job=jobs[i],name=job.source.split(RegExp(r'[/\\]')).last;
+            return ListTile(key:ValueKey('windows-batch-job-$i'),
+              leading:job.state=='Rendering'?const SizedBox.square(dimension:24,child:CircularProgressIndicator()):
+                _StudioIcon(job.state=='Completed'?Icons.check_circle_outline:
+                  job.state=='Failed'||job.state=='Interrupted'?Icons.error_outline:Icons.schedule),
+              title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
+              subtitle:Text([job.output.isEmpty?job.folder:job.output,if(job.error.isNotEmpty)job.error].join('\n')),
+              trailing:Text(tr(job.state)));
+          })),
+      ]))));
+  }
+}

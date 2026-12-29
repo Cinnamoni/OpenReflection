@@ -359,6 +359,42 @@ final class DesktopHost extends Context {
                 else zip(file,rows);
                 return true;
             }
+            case "desktopBatchQueue":{
+                File file=new File(home,"desktop-batch-queue.json");
+                return file.isFile()&&file.length()<=4194304?Files.readString(file.toPath()):null;
+            }
+            case "saveDesktopBatchQueue":{
+                if(!(m.arguments instanceof String json)||json.length()>4194304)
+                    throw new IllegalArgumentException("Invalid batch queue");
+                JSONObject input=new JSONObject(json);
+                if(input.getInt("version")!=1||input.getJSONArray("jobs").length()>256)
+                    throw new IllegalArgumentException("Invalid batch queue");
+                write(new File(home,"desktop-batch-queue.json"),input.toString().getBytes(StandardCharsets.UTF_8));
+                return true;
+            }
+            case "renderBatchItem":{
+                File[] paths=selectedPaths(m,2,2);
+                File folder=paths[1];
+                if(!folder.isDirectory()||!paths[0].isFile())
+                    throw new IOException("Source or output folder unavailable");
+                // Use the exact batch render path, never the editor's source,
+                // geometry cache or approved output. Frame independently.
+                MethodCall recipe=new MethodCall("batchZip",m.arguments);
+                byte[] raw=(byte[])computePreview(recipe,revision,1200,load(paths[0]),true,null);
+                byte[] bytes=png(raw,false);
+                String stem=paths[0].getName().replaceFirst("[.][^.]*$","")
+                    .replaceAll("[^A-Za-z0-9_-]","-");
+                if(stem.isEmpty()||!Character.isLetterOrDigit(stem.charAt(0)))stem="Photo-"+stem;
+                if(stem.length()>75)stem=stem.substring(0,75);
+                for(int i=1;i<=10000;i++){
+                    String name=stem+"-OpenReflection"+(i==1?"":"-"+i)+".png";
+                    Path path=folder.toPath().resolve(name);
+                    try{Files.createFile(path);}catch(FileAlreadyExistsException exists){continue;}
+                    try{write(path.toFile(),bytes);return path.toString();}
+                    catch(Exception problem){Files.deleteIfExists(path);throw problem;}
+                }
+                throw new IOException("Too many matching exports");
+            }
             case "batchZip":{
                 File[] paths=selectedPaths(m,2,13);
                 File[] inputs=Arrays.copyOf(paths,paths.length-1);
@@ -593,6 +629,25 @@ final class DesktopHost extends Context {
         if(!Arrays.equals((byte[])action(new MethodCall("copyImage",null)),Files.readAllBytes(dest.toPath())))
             throw new AssertionError("Clipboard PNG parity");
         if(library().list(false).length!=1)throw new AssertionError("Export history");
+        // A queued batch entry must use the existing batch renderer, with
+        // unique outputs and no change to the editor's approved raster.
+        Map<String,Object> batchRecipe=new HashMap<>(recipe);
+        batchRecipe.put("rotation",0);batchRecipe.put("flip",0);batchRecipe.put("zoom",1);
+        batchRecipe.put("x",0);batchRecipe.put("y",0);
+        File zip=new File(home,"queue-parity.zip");
+        action(new MethodCall("batchZip",batchRecipe,List.of(input.getAbsolutePath(),zip.getAbsolutePath())));
+        String queued=(String)action(new MethodCall("renderBatchItem",batchRecipe,List.of(input.getAbsolutePath(),home.getAbsolutePath())));
+        String another=(String)action(new MethodCall("renderBatchItem",batchRecipe,List.of(input.getAbsolutePath(),home.getAbsolutePath())));
+        try(var archive=new java.util.zip.ZipFile(zip)){
+            byte[] expected=archive.getInputStream(archive.getEntry("Photo-001.png")).readAllBytes();
+            if(queued.equals(another)||!Arrays.equals(expected,Files.readAllBytes(Path.of(queued)))||
+                !Arrays.equals(expected,Files.readAllBytes(Path.of(another)))||!Arrays.equals(raw,approved))
+                throw new AssertionError("Batch item parity or collision handling");
+        }
+        String queue=new JSONObject().put("version",1).put("jobs",new JSONArray()).toString();
+        if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopBatchQueue",queue)))||
+            !new JSONObject(queue).similar(new JSONObject((String)action(new MethodCall("desktopBatchQueue",null)))))
+            throw new AssertionError("Batch queue persistence");
         boolean keep=prefs().getBoolean("keep",true);
         prefs().edit().putBoolean("keep",false).apply();
         try{
