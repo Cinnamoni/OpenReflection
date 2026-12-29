@@ -797,6 +797,19 @@ class _HelpUiExample extends StatelessWidget {
         return settings(ctx,'Saved looks','Presets',[tile('Import .orlook',Icons.file_open_outlined),
           tile('Export .orlook',Icons.ios_share)]);
       case ('collage',3):
+        // Real Scatter arrangement and the contextual toolbar action.
+        // No synthetic photo or gesture input crosses into the live draft.
+        final sample=_Collage()..style=10..seed=2;
+        return screen(ctx,'Collage',[
+          Align(alignment:Alignment.center,child:SizedBox(width:132,height:176,
+            child:CustomPaint(key:const ValueKey('help-collage-shuffle-board'),
+              painter:_BoardPainter(sample),child:const SizedBox.expand()))),
+          _collageToolDock(ctx,tab:0,onTab:(_){},tools:Center(
+            child:_collageLayoutChoice(ctx,sample,10,selected:true,duration:Duration.zero))),
+          button('Open in editor',glyph:Icons.arrow_forward),
+        ],actions:[icon(Icons.shuffle,tooltip:'Shuffle'),
+          icon(Icons.add_photo_alternate_outlined,tooltip:'Add photos')]);
+      case ('collage',4):
         return windowsSavePreview(ctx,ready:false,artKind:'collage-output');
       case ('collage',0):
         return screen(ctx,'Collage',[photo(ctx,'collage',height:140,width:120),

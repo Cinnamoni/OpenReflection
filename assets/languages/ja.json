@@ -3,6 +3,8 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Shuffle a layout": "レイアウトをシャッフル",
+    "Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.": "Pinned、Hanging、Scatter のいずれかを選び、上部ツールバーの「シャッフル」を使います。各写真のトリミング設定を保ったまま配置を変更します。",
     "Drag to frame · Photo zoom slider": "ドラッグで構図調整 · 写真のズームスライダー",
     "Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.": "ホームで「コラージュを作成」、続いて「写真 2～12 枚を選択」を選びます。パソコンから画像を選択します。枚数の上限内でメニューから「写真を追加」または「すべての写真を入れ替え」ができます。",
     "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.": "「レイアウト」でテンプレートを選びます。「写真」ではプレビューの画像を選び、ドラッグして位置を調整し、ズームスライダーを使います。「間隔」で余白、隙間、角を調整し、「用紙」で背景を変更します。すべての操作項目が収まらない場合は横にスクロールします。",

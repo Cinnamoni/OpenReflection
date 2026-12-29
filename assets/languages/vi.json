@@ -3,6 +3,8 @@
   "name": "Tiếng Việt",
   "rtl": false,
   "strings": {
+    "Shuffle a layout": "Xáo trộn bố cục",
+    "Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.": "Chọn Pinned, Hanging hoặc Scatter, rồi dùng Xáo trộn trên thanh công cụ phía trên. Các ảnh được sắp xếp lại trong khi vẫn giữ thiết lập cắt riêng của từng ảnh.",
     "Drag to frame · Photo zoom slider": "Kéo để căn khung · Thanh thu phóng trong Ảnh",
     "Select Create collage on Home, then Choose 2–12 photos. Choose images from your computer. Use the collage menu to Add photos or Replace all photos, staying within the limit.": "Chọn Tạo ảnh ghép trên trang chủ, rồi Chọn 2–12 ảnh. Chọn ảnh từ máy tính. Dùng menu ảnh ghép để Thêm ảnh hoặc Thay tất cả ảnh trong giới hạn cho phép.",
     "Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.": "Dùng Bố cục để chọn mẫu. Trong Ảnh, chọn một ảnh trong bản xem trước, kéo để đổi vị trí và dùng thanh trượt thu phóng. Khoảng cách điều chỉnh lề, khe hở và góc; Giấy thay đổi nền. Cuộn ngang qua các điều khiển nếu không đủ chỗ.",

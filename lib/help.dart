@@ -108,6 +108,7 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
       const _HelpStep(_HelpText('Choose a layout and style'),_HelpText('Use Layout to choose a template. In Photo, select a picture on the preview, drag to reposition it and use the zoom slider. Spacing controls margins, gaps and corners; Paper changes the background. Scroll sideways through the controls if they do not all fit.')),
       guide.steps[2],
       const _HelpStep(_HelpText('Review and save'),_HelpText('Select Done and Save to file, review the combined image, then select Save to file again and choose a folder for the PNG. The combined working copy appears in Recent. Your original files remain unchanged.')),
+      guide.steps[4],
     ],guide.tip,warning:guide.warning);
   }
   if(guide.id!='auto')return guide;
@@ -262,7 +263,7 @@ const _exampleSteps = <String,List<int>>{
   'auto':[0,1,4,5,6,7], 'profiles':[0,1,2,4], 'colours':[0,1], 'dither':[0,1,2,4],
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
-  'looks':[0,0,1,2], 'collage':[0,1,2,3], 'reading':[0,1,2], 'table_styles':[0,1,2],
+  'looks':[0,0,1,2], 'collage':[0,1,2,4,3], 'reading':[0,1,2], 'table_styles':[0,1,2],
   'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1,1],
   'frameprefs':[0,1,2], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
 };
