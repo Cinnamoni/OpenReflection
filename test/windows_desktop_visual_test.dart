@@ -151,6 +151,7 @@ void main(){
     Future<int?> Function() answer=()async=>first;
     messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
       if(call.method=='windowAppearance')return {'variable':false,'mica':false};
+      if(call.method=='systemAnimationsEnabled')return true;
       expect(call.method,'systemAccent');reads++;return answer();
     });
     addTearDown(()=>messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
