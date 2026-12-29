@@ -52,6 +52,19 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
   Offset center=const Offset(.5,.5);
   double divider=.5,gestureScale=1;
   Offset gestureAnchor=Offset.zero,tap=Offset.zero;
+  bool detaching=false;
+  Future<void> detach(bool anotherDisplay)async{
+    if(detaching)return;
+    setState(()=>detaching=true);
+    try{
+      final result=await WindowsPreviewWindow.open(
+        original:widget.original,rendered:widget.rendered,anotherDisplay:anotherDisplay);
+      if(mounted&&anotherDisplay&&!result.onOtherDisplay){
+        notice(context,result.displayCount<2?'No other display is connected':'Could not move the preview to another display');
+      }
+    }catch(_){if(mounted)notice(context,'Detached preview unavailable');}
+    finally{if(mounted)setState(()=>detaching=false);}
+  }
   bool showAnalysis=false,showNavigator=false,showClipping=false,loadingAnalysis=false,
     analysisFailed=false,loadingClipping=false,clippingFailed=false,histogramRendered=false,luminanceOnly=false;
   DesktopProofRaster? originalRaster,renderedRaster;
@@ -325,7 +338,14 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
   });
 
   @override Widget build(BuildContext context)=>Scaffold(
-    appBar:AppBar(title:Text(tr('Compare'))),
+    appBar:AppBar(title:Text(tr('Compare')),actions:[
+      PopupMenuButton<bool>(key:const ValueKey('compare-detach'),tooltip:'Detach comparison snapshot',
+        enabled:!detaching,icon:const Icon(Icons.open_in_new),onSelected:detach,
+        itemBuilder:(_)=>const [
+          PopupMenuItem(value:false,child:Text('Detach comparison snapshot')),
+          PopupMenuItem(value:true,child:Text('Detach comparison to another display')),
+        ]),
+    ]),
     body:SafeArea(child:Column(children:[
       Padding(padding:const EdgeInsets.symmetric(horizontal:12,vertical:4),
         child:Wrap(alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,

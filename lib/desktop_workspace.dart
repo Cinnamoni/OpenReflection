@@ -129,6 +129,27 @@ extension _DesktopStudioWorkspace on _StudioState{
     unawaited(bridge.invokeMethod<bool>('saveDesktopLayout',jsonEncode(desktopLayout.toJson())).then<void>((_){}).catchError((Object _){}));
   }
 
+  /// Open or replace the independent, read-only window using the exact
+  /// current approved proof. Returning to the editor leaves the snapshot
+  /// open, and the title makes its frozen status explicit.
+  Future<void> desktopDetachPreview({bool anotherDisplay=false})async{
+    if(!_desktop||!desktopCommandsAvailable||!ready||comparingReference)return;
+    final ticket=generation,id=project;
+    bool same()=>mounted&&ready&&generation==ticket&&project==id&&
+      ModalRoute.isCurrentOf(context)==true;
+    setState(()=>comparingReference=true);
+    try{
+      final bytes=await _comparisonSnapshot();
+      if(!same()||!foreground)return;
+      if(bytes==null){notice(context,tr('Preview unavailable'));return;}
+      final result=await WindowsPreviewWindow.open(rendered:bytes,anotherDisplay:anotherDisplay);
+      if(same()&&anotherDisplay&&!result.onOtherDisplay){
+        notice(context,result.displayCount<2?'No other display is connected':'Could not move the preview to another display');
+      }
+    }catch(_){if(same())notice(context,'Detached preview unavailable');}
+    finally{if(mounted)setState(()=>comparingReference=false);}
+  }
+
   /// The Windows host supplies the approved crop before colour processing.
   /// Inspection never modifies the recipe or requests a new dither render.
   Future<void> desktopCompareOriginal()async{

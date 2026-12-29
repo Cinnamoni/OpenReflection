@@ -65,6 +65,10 @@ extension _DesktopCommands on _StudioState{
         run:edit&&MediaQuery.sizeOf(context).width>=1092?()=>setState(()=>desktopFocusMode=!desktopFocusMode):null),
       DesktopCommand('originalCompare','View','Compare original and rendered',
         run:edit&&settled&&hasPhoto&&original!=null&&!comparingReference?desktopCompareOriginal:null),
+      DesktopCommand('detachPreview','View','Detach preview snapshot',
+        run:settled&&hasPhoto&&!comparingReference?desktopDetachPreview:null),
+      DesktopCommand('detachOtherDisplay','View','Detach preview to another display',
+        run:settled&&hasPhoto&&!comparingReference?()=>desktopDetachPreview(anotherDisplay:true):null),
       DesktopCommand('preview','View','Full screen preview',run:settled&&hasPhoto?()=>fullPreview(immersive:true):null),
       DesktopCommand('resetZoom','View','Reset inspection zoom',shortcut:const SingleActivator(LogicalKeyboardKey.digit0,control:true),
         run:edit&&!framing?()=>updatePreview(resetInspection):null),
@@ -239,7 +243,7 @@ extension _DesktopCommands on _StudioState{
 
   Future<void> desktopPreviewMenu(Offset position)async{
     if(!desktopCommandsAvailable)return;
-    final commands=desktopCommands().where((c)=>['preview','originalCompare','resetZoom','grid'].contains(c.id)).toList();
+    final commands=desktopCommands().where((c)=>['preview','originalCompare','detachPreview','detachOtherDisplay','resetZoom','grid'].contains(c.id)).toList();
     final selection=await showMenu<String>(context:context,
       position:RelativeRect.fromSize(position&Size.zero,MediaQuery.sizeOf(context)),
       items:[for(final command in commands)PopupMenuItem<String>(value:command.id,
