@@ -3,6 +3,8 @@
 #include "openreflection_recent_files.h"
 #include "openreflection_export_drag.h"
 
+#include "openreflection_placement.h"
+#include <shellscalingapi.h>
 #include <shobjidl.h>
 #include <shlobj.h>
 #include <propkey.h>
@@ -576,20 +578,66 @@ namespace {
 constexpr wchar_t kWindowSettings[] = L"Software\\OpenReflection";
 constexpr wchar_t kWindowPlacement[] = L"WindowPlacementV1";
 
-bool VisiblePlacement(const RECT& bounds) {
-  const LONG width = bounds.right - bounds.left;
-  const LONG height = bounds.bottom - bounds.top;
-  if (width < 320 || height < 240 || width > 20000 || height > 20000) {
-    return false;
-  }
-  const HMONITOR monitor = MonitorFromRect(&bounds, MONITOR_DEFAULTTONULL);
-  if (!monitor) return false;
-  MONITORINFO info{};
+constexpr wchar_t kDisplayPlacement[] = L"WindowPlacementV2";
+struct DisplayPlacement {
+  WINDOWPLACEMENT placement;
+  RECT work;
+  UINT dpi;
+  WCHAR device[CCHDEVICENAME];
+};
+
+desktop_placement::Bounds BoundsOf(RECT r) {
+  return {r.left,r.top,r.right,r.bottom};
+}
+
+bool ReadDisplay(HMONITOR monitor, DisplayPlacement& value) {
+  MONITORINFOEXW info{};
   info.cbSize = sizeof(info);
-  RECT visible{};
-  return GetMonitorInfoW(monitor, &info) &&
-      IntersectRect(&visible, &bounds, &info.rcWork) &&
-      visible.right - visible.left >= 160 && visible.bottom - visible.top >= 80;
+  if (!monitor || !GetMonitorInfoW(monitor, &info)) return false;
+  const auto& m = info.rcMonitor;
+  const auto& w = info.rcWork;
+  value.work = {m.left,m.top,m.left+(w.right-w.left),m.top+(w.bottom-w.top)};
+  wcscpy_s(value.device, info.szDevice);
+  UINT vertical = 0;
+  if (FAILED(GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &value.dpi, &vertical)))
+    value.dpi = 0;
+  return desktop_placement::Valid(BoundsOf(value.work));
+}
+
+struct DisplaySearch {
+  const WCHAR* device;
+  HMONITOR found;
+};
+
+BOOL CALLBACK MatchDisplay(HMONITOR monitor, HDC, LPRECT, LPARAM param) {
+  auto& search = *reinterpret_cast<DisplaySearch*>(param);
+  DisplayPlacement display{};
+  if (ReadDisplay(monitor, display) && wcscmp(search.device,display.device)==0) {
+    search.found = monitor;
+    return FALSE;
+  }
+  return TRUE;
+}
+
+bool FitPlacement(WINDOWPLACEMENT& placement, const DisplayPlacement* saved) {
+  auto& rect = placement.rcNormalPosition;
+  if (!desktop_placement::Valid(BoundsOf(rect))) return false;
+  HMONITOR monitor = nullptr;
+  if (saved) {
+    DisplaySearch search{saved->device,nullptr};
+    EnumDisplayMonitors(nullptr,nullptr,MatchDisplay,reinterpret_cast<LPARAM>(&search));
+    monitor = search.found;
+  }
+  if (!monitor) monitor = MonitorFromRect(&rect, MONITOR_DEFAULTTONEAREST);
+  DisplayPlacement current{};
+  if (!ReadDisplay(monitor,current)) return false;
+  const auto work = BoundsOf(current.work);
+  const auto b = desktop_placement::Restore(BoundsOf(rect),
+      saved ? BoundsOf(saved->work) : work, work, saved ? saved->dpi : 0, current.dpi);
+  if (!desktop_placement::Valid(b)) return false;
+  rect = {static_cast<LONG>(b.left),static_cast<LONG>(b.top),
+          static_cast<LONG>(b.right),static_cast<LONG>(b.bottom)};
+  return true;
 }
 
 bool WriteStyle(HWND owner, LONG_PTR style) {
@@ -615,7 +663,7 @@ WINDOWPLACEMENT SafeWindowedPlacement(HWND owner, WINDOWPLACEMENT placement) {
         ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
   }
   placement.flags = 0;
-  if (VisiblePlacement(placement.rcNormalPosition)) return placement;
+  if (FitPlacement(placement, nullptr)) return placement;
   // A monitor may have been unplugged while fullscreen. Construct a
   // windowed work-area position on a surviving display instead of restoring
   // the obsolete off-screen bounds. WINDOWPLACEMENT uses workspace units.
@@ -719,15 +767,22 @@ void ForgetOpenReflectionFullscreen(HWND owner) {
 
 
 bool RestoreOpenReflectionWindowPlacement(HWND owner) {
-  WINDOWPLACEMENT placement{};
-  DWORD bytes = sizeof(placement);
-  const auto status = RegGetValueW(HKEY_CURRENT_USER, kWindowSettings,
-      kWindowPlacement, RRF_RT_REG_BINARY, nullptr, &placement, &bytes);
-  if (status != ERROR_SUCCESS || bytes != sizeof(placement) ||
-      placement.length != sizeof(placement) ||
-      !VisiblePlacement(placement.rcNormalPosition)) {
-    return false;
+  DisplayPlacement saved{};
+  DWORD bytes = sizeof(saved);
+  const bool modern = RegGetValueW(HKEY_CURRENT_USER,kWindowSettings,
+      kDisplayPlacement,RRF_RT_REG_BINARY,nullptr,&saved,&bytes)==ERROR_SUCCESS &&
+      bytes==sizeof(saved) && saved.placement.length==sizeof(WINDOWPLACEMENT) &&
+      saved.device[0] && !saved.device[CCHDEVICENAME-1] &&
+      desktop_placement::Valid(BoundsOf(saved.work)) &&
+      desktop_placement::Valid(BoundsOf(saved.placement.rcNormalPosition));
+  WINDOWPLACEMENT placement = saved.placement;
+  if (!modern) {
+    bytes = sizeof(placement);
+    if (RegGetValueW(HKEY_CURRENT_USER,kWindowSettings,kWindowPlacement,
+        RRF_RT_REG_BINARY,nullptr,&placement,&bytes)!=ERROR_SUCCESS ||
+        bytes!=sizeof(placement) || placement.length!=sizeof(placement)) return false;
   }
+  if (!FitPlacement(placement, modern ? &saved : nullptr)) return false;
   // Never re-open minimised or on a disconnected display.
   placement.flags = 0;
   placement.showCmd = placement.showCmd == SW_SHOWMAXIMIZED
@@ -744,11 +799,17 @@ void SaveOpenReflectionWindowPlacement(HWND owner) {
   } else if (!GetWindowPlacement(owner, &placement)) {
     return;
   }
-  if (!VisiblePlacement(placement.rcNormalPosition)) return;
+  if (!desktop_placement::Valid(BoundsOf(placement.rcNormalPosition))) return;
+  DisplayPlacement saved{};
+  if (!ReadDisplay(MonitorFromRect(&placement.rcNormalPosition,
+      MONITOR_DEFAULTTONULL),saved)) return;
   if (placement.showCmd == SW_SHOWMINIMIZED) {
     placement.showCmd = (placement.flags & WPF_RESTORETOMAXIMIZED)
         ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
   }
+  saved.placement = placement;
+  RegSetKeyValueW(HKEY_CURRENT_USER,kWindowSettings,kDisplayPlacement,
+      REG_BINARY,&saved,sizeof(saved));
   RegSetKeyValueW(HKEY_CURRENT_USER, kWindowSettings, kWindowPlacement,
       REG_BINARY, &placement, sizeof(placement));
 }

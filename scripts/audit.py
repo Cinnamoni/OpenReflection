@@ -103,6 +103,8 @@ for name in tracked:
                              'desktop/windows/openreflection_file_dialog.h',
                              'desktop/windows/openreflection_preview_window.cpp',
                              'desktop/windows/openreflection_preview_window.h',
+                             'desktop/windows/openreflection_placement.h',
+                             'desktop/windows/openreflection_placement_test.cpp',
                              'desktop/windows/openreflection_preview_geometry.h',
                              'desktop/windows/openreflection_preview_geometry_test.cpp',
                              'desktop/windows/openreflection_recent_files.h',
