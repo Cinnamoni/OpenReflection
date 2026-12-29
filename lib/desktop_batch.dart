@@ -168,11 +168,11 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
               title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
               subtitle:Text([job.output.isEmpty?job.folder:job.output,if(job.error.isNotEmpty)job.error].join('\n')),
               trailing:job.state=='Completed'&&job.output.isNotEmpty?
-                IconButton(tooltip:tr('Reveal in Explorer'),icon:const _StudioIcon(Icons.folder_open),
+                Row(mainAxisSize:MainAxisSize.min,children:[Text(tr(job.state)),IconButton(tooltip:tr('Reveal in Explorer'),icon:const _StudioIcon(Icons.folder_open),
                   onPressed:()async{
                     try{if(await WindowsFileActions.revealExport(job.output))return;}catch(_){}
                     if(mounted)notice(context,tr('Could not reveal export'));
-                  }):Text(tr(job.state)));
+                  })]):Text(tr(job.state)));
           })),
       ]))));
   }
