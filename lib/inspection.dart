@@ -68,7 +68,7 @@ class _ColourComparisonState extends State<ColourComparison>{
       return Scaffold(appBar:AppBar(title:Text(tr('Compare colours'))),body:SafeArea(child:Column(children:[
         header(loading),Expanded(child:Center(child:loading?const CircularProgressIndicator():
           TextButton.icon(onPressed:()=>setState((){slots.clear();refresh();}),
-            icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))))),
+            icon:const _StudioIcon(Icons.refresh),label:Text(tr('Retry preview'))))),
       ])));
     });
   }
@@ -110,7 +110,7 @@ class _ShadowInspectorState extends State<ShadowInspector>{
           if(loading)const Align(alignment:Alignment.topCenter,child:LinearProgressIndicator()),
         ]);
         return Center(child:loading?const CircularProgressIndicator():
-          TextButton.icon(onPressed:()=>setState(refresh),icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))));
+          TextButton.icon(onPressed:()=>setState(refresh),icon:const _StudioIcon(Icons.refresh),label:Text(tr('Retry preview'))));
       })),
       ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(context).height*.43),
         child:Column(mainAxisSize:MainAxisSize.min,children:[

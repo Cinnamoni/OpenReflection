@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'desktop_bridge.dart';
 import 'desktop_proof_analysis.dart';
 import 'package:flutter/material.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/gestures.dart' show GestureBinding,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton;
 import 'package:flutter/physics.dart' show SpringDescription;
 import 'package:flutter/foundation.dart' show listEquals,mapEquals,defaultTargetPlatform;
@@ -50,6 +51,7 @@ part 'drawer.dart';
 part 'desktop_workspace.dart';
 part 'desktop_compare.dart';
 part 'desktop_visual.dart';
+part 'desktop_icons.dart';
 part 'desktop_commands.dart';
 part 'gallery.dart';
 part 'library.dart';
@@ -1346,7 +1348,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         backgroundColor:_interactive,shape:const RoundedRectangleBorder(borderRadius:_cardRadius),
         padding:const EdgeInsets.symmetric(horizontal:2,vertical:5)),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
-        Icon(icon,size:19,color:action==null?_secondaryText:_accentInk),
+        _StudioIcon(icon,size:19,color:action==null?_secondaryText:_accentInk),
         const SizedBox(height:3),
         Text(tr(label),textAlign:TextAlign.center,
           style:Theme.of(context).textTheme.labelMedium?.copyWith(fontSize:12)),
@@ -1377,7 +1379,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       key:const ValueKey('gallery-send'),
       onPressed:ready&&!openingTransfer?review:null,
       style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:const StadiumBorder()),
-      icon:Icon(openingTransfer?Icons.hourglass_top_rounded:_desktop?Icons.save_alt_rounded:hardware=='other'?Icons.share_outlined:Icons.nfc_outlined),
+      icon:_StudioIcon(openingTransfer?Icons.hourglass_top_rounded:_desktop?Icons.save_alt_rounded:hardware=='other'?Icons.share_outlined:Icons.nfc_outlined),
       label:Text(openingTransfer?tr('Preparing…'):_desktop?tr('Save to file'):confirmSend||hardware=='other'?tr('Review photo'):_sendToFrame(hardware),
         textAlign:TextAlign.center)));
 
@@ -1891,7 +1893,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               left:radius-(x+.5)*scale,top:radius-(y+.5)*scale,
               width:1200*scale,height:1600*scale,
               child:lensImage!.image())
-            else Center(child:Icon(Icons.zoom_in_outlined,color:_proEditorActive.value?_accentInk:accent)),
+            else Center(child:_StudioIcon(Icons.zoom_in_outlined,color:_proEditorActive.value?_accentInk:accent)),
             Align(alignment:const Alignment(0,.82),child:Chip(
               visualDensity:VisualDensity.compact,label:Text('$magnification×'))),
           ]))))),
@@ -2053,14 +2055,14 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         ])))),
           if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:tr('Reset inspection zoom'),
             onPressed:()=>updatePreview(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
-            icon:const Icon(Icons.fit_screen_outlined))),
+            icon:const _StudioIcon(Icons.fit_screen_outlined))),
           if(_desktop&&framing&&!autoLocked&&hasTexture)
             ...desktopCropHandles(size),
           if(editing&&!autoLocked&&referenceSettings==null)Positioned(
             right:_desktop&&framing&&hasTexture?box.maxWidth/2-24:4,top:4,child:IconButton(
             tooltip:tr('Full screen'),onPressed:ready?fullPreview:null,
             style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
-            icon:const Icon(Icons.fullscreen_outlined))),
+            icon:const _StudioIcon(Icons.fullscreen_outlined))),
           if(editing&&!autoLocked&&reference!=null)...[
             Positioned(left:split*box.maxWidth-20,top:0,bottom:0,width:40,child:GestureDetector(
               behavior:HitTestBehavior.opaque,onHorizontalDragUpdate:(d){
@@ -2074,19 +2076,19 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               },child:Stack(alignment:Alignment.center,children:[
                 Container(width:2,color:Colors.white),
                 CircleAvatar(radius:16,backgroundColor:_proEditorActive.value?_accentInk:accent,
-                  child:Icon(Icons.swap_horiz,color:_proEditorActive.value?_onAccent:Colors.black)),
+                  child:_StudioIcon(Icons.swap_horiz,color:_proEditorActive.value?_onAccent:Colors.black)),
               ]))),
           ],
           if(editing&&!autoLocked&&referenceSettings!=null)
             Positioned(top:6,right:6,child:FilledButton.tonalIcon(
-              onPressed:ready&&!comparingReference&&!openingSettings?compare:null,icon:const Icon(Icons.fullscreen_outlined),label:const Text('A/B'))),
+              onPressed:ready&&!comparingReference&&!openingSettings?compare:null,icon:const _StudioIcon(Icons.fullscreen_outlined),label:const Text('A/B'))),
           if(editing&&!autoLocked&&hasTexture)Positioned(top:5,left:5,child:Tooltip(message:tr('Hold for original'),
             triggerMode:TooltipTriggerMode.manual,child:Listener(
               onPointerDown:(_)=>updatePreview(()=>showOriginal=true),
               onPointerUp:(_)=>updatePreview(()=>showOriginal=false),
               onPointerCancel:(_)=>updatePreview(()=>showOriginal=false),
               child:const CircleAvatar(radius:22,backgroundColor:Colors.black54,
-                child:Icon(Icons.visibility_outlined,color:Colors.white,size:21))))),
+                child:_StudioIcon(Icons.visibility_outlined,color:Colors.white,size:21))))),
           if(editing&&!autoLocked&&lensPoint!=null)loupe(box.biggest),
       ]));
     })))),
@@ -2115,24 +2117,24 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         selected:values['fill']==(f=='Fit'?0:1),
         onSelected:(_)=>change({...reset,'fill':f=='Fit'?0:1}))),
       IconButton(key:const ValueKey('smart-frame'),tooltip:tr('Smart framing'),
-        icon:Icon(cropPending?Icons.hourglass_top:Icons.center_focus_strong),
+        icon:_StudioIcon(cropPending?Icons.hourglass_top:Icons.center_focus_strong),
         onPressed:ready&&!cropPending?suggestCrop:null),
-      IconButton(tooltip:tr('Rotate'),icon:const Icon(Icons.rotate_right_outlined),
+      IconButton(tooltip:tr('Rotate'),icon:const _StudioIcon(Icons.rotate_right_outlined),
         onPressed:()=>change({...reset,'rotation':(values['rotation']!+90)%360})),
-      IconButton(tooltip:tr('Composition grid'),isSelected:showGrid,icon:const Icon(Icons.grid_3x3),
+      IconButton(tooltip:tr('Composition grid'),isSelected:showGrid,icon:const _StudioIcon(Icons.grid_3x3),
         onPressed:()=>setState(()=>showGrid=!showGrid)),
-      IconButton(tooltip:tr('Mirror'),isSelected:values['flip']==1,icon:const Icon(Icons.flip_outlined),
+      IconButton(tooltip:tr('Mirror'),isSelected:values['flip']==1,icon:const _StudioIcon(Icons.flip_outlined),
         onPressed:()=>change({'flip':1-values['flip']!})),
     ]);
     if(tab=='Dither'&&reason('Strength')==null)return precision('Strength',finish:true);
     if(tab=='Adjust')return precision(adjust);
     return ListTile(shape:RoundedRectangleBorder(borderRadius:_cardRadius),
-      tileColor:_interactive,onTap:browse,onLongPress:()=>helpFor(tab),leading:Icon(categories[tab],color:_accentInk),
+      tileColor:_interactive,onTap:browse,onLongPress:()=>helpFor(tab),leading:_StudioIcon(categories[tab],color:_accentInk),
       title:Text(currentName(tab),maxLines:2,overflow:TextOverflow.ellipsis),
       trailing:tab=='Color'&&(catalog['Color'] as List).where((v)=>v!='').length>1
         ?IconButton(tooltip:tr('Compare colours'),onPressed:ready&&!comparingInk?compareInk:null,
-            icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.compare_outlined))
-        :Icon(Icons.expand_more,color:_accentInk));
+            icon:comparingInk?const SizedBox.square(dimension:18,child:CircularProgressIndicator(strokeWidth:2)):const _StudioIcon(Icons.compare_outlined))
+        :_StudioIcon(Icons.expand_more,color:_accentInk));
   }
   Widget summary()=>SizedBox(height:math.max(48.0,MediaQuery.textScalerOf(context).scale(14)*2.5),child:Row(children:[
     for(final key in ['Profile','Color','Dither'])
@@ -2215,13 +2217,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Widget studioBody(BuildContext context){
     if(startupFailed)return Scaffold(body:Center(child:FilledButton(
       onPressed:(){setState(()=>startupFailed=false);load();},child:Text(tr('Retry')))));
-    if(hardware==null)return const Scaffold(body:Center(child:Icon(Icons.photo_outlined,size:48)));
+    if(hardware==null)return const Scaffold(body:Center(child:_StudioIcon(Icons.photo_outlined,size:48)));
     if(hardware=='')return _FramePicker(onSaved:load);
     if((!sharedImportChecked||receivingShared)&&values.isEmpty)return Scaffold(
       appBar:AppBar(title:const Text('OpenReflection')),
       body:Center(child:Padding(padding:const EdgeInsets.all(24),child:Column(
         mainAxisSize:MainAxisSize.min,children:[
-          if(sharedImportPaused)const Icon(Icons.photo_outlined,size:42)
+          if(sharedImportPaused)const _StudioIcon(Icons.photo_outlined,size:42)
           else const CircularProgressIndicator(),
           const SizedBox(height:16),
           Text(tr(sharedImportPaused?'Could not open photo':'Opening photos…'),textAlign:TextAlign.center),
@@ -2248,7 +2250,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             const SizedBox(height:8),
             for(final language in choices)ListTile(
               selected:language.code==currentLanguage.code,contentPadding:EdgeInsets.zero,
-              leading:Icon(language.code==currentLanguage.code?Icons.radio_button_checked:Icons.radio_button_unchecked),
+              leading:_StudioIcon(language.code==currentLanguage.code?Icons.radio_button_checked:Icons.radio_button_unchecked),
               title:Text(language.name,textDirection:language.rtl?TextDirection.rtl:TextDirection.ltr),
               subtitle:language.code==currentLanguage.code?Text(tr('Current language')):null,
               onTap:()=>Navigator.pop(ctx,language.code)),
@@ -2293,23 +2295,23 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           ?const Color(0xff050609):null,
       appBar:immersive?AppBar(toolbarHeight:44,
         leading:IconButton(key:const ValueKey('windows-exit-fullscreen'),
-          tooltip:tr('Exit full-screen editing (F11)'),icon:const Icon(Icons.fullscreen_exit),
+          tooltip:tr('Exit full-screen editing (F11)'),icon:const _StudioIcon(Icons.fullscreen_exit),
           onPressed:desktopFullscreenChanging?null:desktopToggleFullscreen),
         actions:[IconButton(key:const ValueKey('windows-fullscreen-controls'),
-          tooltip:tr('Show editor controls'),icon:const Icon(Icons.tune),
+          tooltip:tr('Show editor controls'),icon:const _StudioIcon(Icons.tune),
           onPressed:()=>setState(()=>desktopFocusMode=false))],
       ):AppBar(
         leadingWidth:editVisible?96:null,
         leading:editVisible?Row(children:[
-          IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
+          IconButton(tooltip:tr('Home'),icon:const _StudioIcon(Icons.home_outlined),
             onPressed:autoLocked||returningHome||openingTransfer||picking||finishingEditor?null:home),
-          IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo_outlined),
+          IconButton(tooltip:tr('Undo'),icon:const _StudioIcon(Icons.undo_outlined),
             onPressed:autoLocked||history.isEmpty||returningHome||openingTransfer||finishingEditor?null:()=>step(false)),
         ]):
-          hasProject?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
+          hasProject?IconButton(tooltip:tr('Home'),icon:const _StudioIcon(Icons.home_outlined),
             onPressed:returningHome||openingTransfer||picking?null:home):
           IconButton(tooltip:tr('Settings'),
-            icon:const Icon(Icons.settings_outlined),onPressed:(!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings?null:studio),
+            icon:const _StudioIcon(Icons.settings_outlined),onPressed:(!homeVisualReady&&(busy||picking))||catalog.isEmpty||(returningHome&&!homeReturnPrepared)||openingSettings?null:studio),
         titleSpacing:0,
         title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):autoButton()):hasProject?Text(tr(_desktop?'Save photo':'Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
@@ -2319,13 +2321,13 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                   style:TextStyle(fontWeight:FontWeight.w600)))))),
         actions:editVisible?[
           if(_desktop&&desktopFullscreen)IconButton(key:const ValueKey('windows-exit-fullscreen'),
-            tooltip:tr('Exit full-screen editing (F11)'),icon:const Icon(Icons.fullscreen_exit),
+            tooltip:tr('Exit full-screen editing (F11)'),icon:const _StudioIcon(Icons.fullscreen_exit),
             onPressed:desktopFullscreenChanging?null:desktopToggleFullscreen),
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),
-            onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const Icon(Icons.redo_outlined)),
-          IconButton(tooltip:tr('Tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:Icon(Icons.tune_rounded,color:proEdit?_accentInk:null)),
+            onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const _StudioIcon(Icons.redo_outlined)),
+          IconButton(tooltip:tr('Tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:_StudioIcon(Icons.tune_rounded,color:proEdit?_accentInk:null)),
           if(MediaQuery.sizeOf(context).width<370&&MediaQuery.textScalerOf(context).scale(16)>22)
-            IconButton(tooltip:tr('Done'),icon:const Icon(Icons.check_rounded),
+            IconButton(tooltip:tr('Done'),icon:const _StudioIcon(Icons.check_rounded),
               onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null)
           else TextButton(style:TextButton.styleFrom(
             backgroundColor:ready&&!analysing&&!openingTransfer?_lilacWash:null,
@@ -2333,7 +2335,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:Text(tr('Done'))),
         ]:!hasProject?[IconButton(key:const ValueKey('home-language'),
           tooltip:'${tr("Language")}: ${currentLanguage.name}',
-          icon:const Icon(Icons.language_rounded),
+          icon:const _StudioIcon(Icons.language_rounded),
           onPressed:(returningHome&&!homeReturnPrepared)||(!homeVisualReady&&picking)||changingLanguage?null:chooseLanguage)]:[
           _PhotoActionMenu(enabled:ready&&!openingTransfer,conserveMotion:motionConserve,
             items:const [('star','Save to Favourites'),('export','Export PNG'),('batchZip','Batch export')],

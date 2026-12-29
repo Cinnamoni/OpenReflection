@@ -299,11 +299,11 @@ Widget _collageCropControls({required int position,required int count,required d
     required VoidCallback? remove,required ValueChanged<double> onZoom,required VoidCallback reset})=>
   Column(mainAxisAlignment:MainAxisAlignment.center,children:[
     _collageToolRow([
-      IconButton(tooltip:tr('Previous position'),onPressed:previous,icon:const Icon(Icons.arrow_back)),
+      IconButton(tooltip:tr('Previous position'),onPressed:previous,icon:const _StudioIcon(Icons.arrow_back)),
       Text('$position / $count'),
-      IconButton(tooltip:tr('Next position'),onPressed:next,icon:const Icon(Icons.arrow_forward)),
-      IconButton(tooltip:tr('Replace photo'),onPressed:replace,icon:const Icon(Icons.swap_horiz)),
-      IconButton(tooltip:tr('Remove photo'),onPressed:remove,icon:const Icon(Icons.remove_circle_outline)),
+      IconButton(tooltip:tr('Next position'),onPressed:next,icon:const _StudioIcon(Icons.arrow_forward)),
+      IconButton(tooltip:tr('Replace photo'),onPressed:replace,icon:const _StudioIcon(Icons.swap_horiz)),
+      IconButton(tooltip:tr('Remove photo'),onPressed:remove,icon:const _StudioIcon(Icons.remove_circle_outline)),
     ]),
     LayoutBuilder(builder:(context,box){
       final label=tr('Reset');
@@ -316,9 +316,9 @@ Widget _collageCropControls({required int position,required int count,required d
       final compact=painter.width+32+120+33>box.maxWidth;
       painter.dispose();
       return Row(children:[
-        const SizedBox(width:12),const Icon(Icons.zoom_in,size:21),
+        const SizedBox(width:12),const _StudioIcon(Icons.zoom_in,size:21),
         Expanded(child:Slider(value:zoom,min:1,max:5,onChanged:onZoom)),
-        if(compact)IconButton(tooltip:label,onPressed:reset,icon:const Icon(Icons.restart_alt_outlined))
+        if(compact)IconButton(tooltip:label,onPressed:reset,icon:const _StudioIcon(Icons.restart_alt_outlined))
         else TextButton(onPressed:reset,child:Text(label)),
       ]);
     }),
@@ -346,7 +346,7 @@ Widget _collageToolDock(BuildContext context,{required Widget tools,required int
           onTap:()=>onTab(i),child:ConstrainedBox(constraints:BoxConstraints(minWidth:box.maxWidth/4,minHeight:62),
             child:Padding(padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
               child:Column(mainAxisAlignment:MainAxisAlignment.center,mainAxisSize:MainAxisSize.min,children:[
-                Icon([Icons.dashboard_outlined,Icons.crop,Icons.space_bar,Icons.palette_outlined][i],
+                _StudioIcon([Icons.dashboard_outlined,Icons.crop,Icons.space_bar,Icons.palette_outlined][i],
                   color:i==tab?_accentInk:_secondaryText,size:21),
                 const SizedBox(height:3),Text(tr(['Layout','Photo','Spacing','Paper'][i]),
                   style:TextStyle(color:i==tab?_accentInk:_secondaryText,fontSize:13)),
@@ -577,7 +577,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
       selected:model.paper==i,duration:choiceMotion,onTap:()=>edit(()=>model.paper=i),
       preview:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:Color(_colors[i]),
         border:Border.all(color:model.paper==i?_accentInk:_hairline,width:3)),child:model.paper==i?
-          Icon(Icons.check,color:i==1?Colors.white:Colors.black):null))));
+          _StudioIcon(Icons.check,color:i==1?Colors.white:Colors.black):null))));
   Widget cropTools(){
     final p=current;
     if(p==null)return Center(child:TextButton(onPressed:()=>pick('New'),child:Text(tr('Choose 2–12 photos'))));
@@ -593,10 +593,10 @@ class _LayoutEditorState extends State<LayoutEditor>{
       appBar:AppBar(title:Text(tr('Collage')),actions:[
         // Shuffle is a contextual arrangement action, not part of the
         // caption's text width. It must never resize the collage itself.
-        if(model.style>=8)IconButton(tooltip:tr('Shuffle'),icon:const Icon(Icons.shuffle),
+        if(model.style>=8)IconButton(tooltip:tr('Shuffle'),icon:const _StudioIcon(Icons.shuffle),
           onPressed:busy?null:()=>edit(()=>model.seed++)),
         if(!empty)_PhotoActionMenu(enabled:!busy,conserveMotion:widget.conserveMotion,
-          icon:const Icon(Icons.add_photo_alternate_outlined),tooltip:tr('Add photos'),
+          icon:const _StudioIcon(Icons.add_photo_alternate_outlined),tooltip:tr('Add photos'),
           onSelected:(action,exit)=>pick(action,menuExit:exit),items:[
             if(model.count<12)('Add','Add photos'),
             ('New','Replace all photos'),
@@ -634,7 +634,7 @@ class _LayoutEditorState extends State<LayoutEditor>{
           final dock=_collageToolDock(context,tools:[stylePicker,cropTools,spacing,papers][tab](),
             tab:tab,onTab:(i)=>edit(()=>tab=i),bounded:wide,
             animateControls:!_visualMotionConserve(context,widget.conserveMotion)&&!highContrast);
-          final action=FilledButton.icon(icon:Icon(empty?Icons.collections_outlined:Icons.arrow_forward),
+          final action=FilledButton.icon(icon:_StudioIcon(empty?Icons.collections_outlined:Icons.arrow_forward),
             onPressed:busy?null:empty?()=>pick('New'):finish,
             label:Text(tr(empty?'Choose 2–12 photos':'Open in editor'),textAlign:TextAlign.center));
           if(wide){

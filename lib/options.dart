@@ -473,7 +473,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
               if(!loading&&!valid)Center(child:TextButton(
                 onPressed:retry,
                 child:Column(mainAxisSize:MainAxisSize.min,children:[
-                  const Icon(Icons.refresh),Text(tr('Retry preview'),textAlign:TextAlign.center),
+                  const _StudioIcon(Icons.refresh),Text(tr('Retry preview'),textAlign:TextAlign.center),
                 ]))),
               Align(alignment:Alignment.center,child:IgnorePointer(child:AnimatedOpacity(
                 key:const ValueKey('catalogue-proof-busy'),opacity:loading?1:0,
@@ -483,7 +483,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
                     decoration:BoxDecoration(color:surface.withAlpha(235),shape:BoxShape.circle),
                     child:Padding(padding:const EdgeInsets.all(12),child:SizedBox(width:24,height:24,
                       child:move?TickerMode(enabled:loading,child:const CircularProgressIndicator(strokeWidth:2.5)):
-                        const Icon(Icons.hourglass_top,size:24))))))))),
+                        const _StudioIcon(Icons.hourglass_top,size:24))))))))),
             ]))));
         final actions=IntrinsicHeight(child:Row(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           Expanded(child:TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Back')))),
@@ -652,14 +652,14 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
           Expanded(child:Text(tr(title),maxLines:compact?1:null,
             overflow:compact?TextOverflow.ellipsis:null,style:Theme.of(context).textTheme.titleLarge)),
           if(compact&&personal)PopupMenuButton<String>(tooltip:tr('Filter'),initialValue:group,
-            icon:const Icon(Icons.filter_list),onSelected:filter,
+            icon:const _StudioIcon(Icons.filter_list),onSelected:filter,
             itemBuilder:(_)=>[for(final g in groups)CheckedPopupMenuItem(value:g,checked:group==g,child:Text(tr(g)))]),
           if(profiles&&widget.allowAudition)IconButton(tooltip:tr('Saved looks'),
-            icon:const Icon(Icons.bookmarks_outlined),onPressed:()=>Navigator.pop(context,-3)),
+            icon:const _StudioIcon(Icons.bookmarks_outlined),onPressed:()=>Navigator.pop(context,-3)),
           if(widget.allowAudition&&(!widget.quickProfile||available.isNotEmpty))IconButton(tooltip:tr('Try options live'),
-            icon:const Icon(Icons.slideshow_outlined),onPressed:()=>Navigator.pop(context,-2)),
+            icon:const _StudioIcon(Icons.slideshow_outlined),onPressed:()=>Navigator.pop(context,-2)),
           PopupMenuButton<int>(tooltip:tr('Thumbnail size'),initialValue:view,
-            icon:Icon(listTiles?Icons.view_list_outlined:compactTiles?Icons.grid_view_outlined:Icons.apps),
+            icon:_StudioIcon(listTiles?Icons.view_list_outlined:compactTiles?Icons.grid_view_outlined:Icons.apps),
             onSelected:changeView,itemBuilder:(_)=>[
               PopupMenuItem(value:0,child:Text(tr('List view'))),
               PopupMenuItem(value:1,child:Text(tr('Large thumbnails'))),
@@ -667,7 +667,7 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
             ]),
         ]),
         if(looks)TextButton.icon(onPressed:()=>Navigator.pop(context,-1),
-          icon:const Icon(Icons.add_circle_outline),label:Text(tr('Save current look'))),
+          icon:const _StudioIcon(Icons.add_circle_outline),label:Text(tr('Save current look'))),
         if(!compact&&list.isNotEmpty)Padding(padding:const EdgeInsets.symmetric(horizontal:_inset),
           child:Align(alignment:Alignment.centerLeft,child:Text(tr(widget.marked!=null?'Tap a version for actions · Hold to enlarge':'Tap to apply · Hold to enlarge'),
             style:Theme.of(context).textTheme.bodySmall))),
@@ -675,8 +675,8 @@ class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProvide
         // collections. Otherwise Flutter may dispose its focused EditableText.
         if(list.length>9||personal)Padding(key:const ValueKey('option-search'),
           padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(controller:search,
-          decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),hintText:tr('Search options'),
-            suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const Icon(Icons.clear),
+          decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search_outlined),hintText:tr('Search options'),
+            suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.clear),
               onPressed:(){finishView();search.clear();setState((){query='';orderingStars=List.of(stars);});resetPosition();}),
             filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
@@ -745,7 +745,7 @@ class _OptionThumbnail extends StatelessWidget{
   final bool failed,conserveMotion;
   const _OptionThumbnail({required this.bytes,required this.failed,required this.conserveMotion});
   @override Widget build(BuildContext context){
-    if(failed)return const Center(child:Icon(Icons.broken_image_outlined));
+    if(failed)return const Center(child:_StudioIcon(Icons.broken_image_outlined));
     final data=bytes;
     final duration=conserveMotion?Duration.zero:_motion(context,_Motion.fast);
     return ColoredBox(color:Color.lerp(_interactive,_lilacWash,.5)!,
@@ -780,7 +780,7 @@ class _OptionTileState extends State<_OptionTile>{
       recommended:sheet.widget.recommendation==id,
       preview:_OptionThumbnail(bytes:bytes,failed:sheet.failed.contains(id),conserveMotion:sheet.widget.conserveMotion),
       onTap:()=>sheet.select(id),onLongPress:()=>sheet.inspect(id),trailing:[
-        if(sheet.widget.marked!=null)Icon(
+        if(sheet.widget.marked!=null)_StudioIcon(
           sheet.widget.marked!.contains(id)?Icons.bookmark: selected?Icons.radio_button_checked:Icons.radio_button_unchecked,
           color:_accentInk,semanticLabel:sheet.widget.marked!.contains(id)?tr('Bookmark'):null),
         if(sheet.personal)IconButton(tooltip:favouriteLabel,
@@ -805,9 +805,9 @@ class _OptionTileState extends State<_OptionTile>{
                   color:sheet.starred(id)?accent:Colors.white))),
               if(sheet.widget.recommendation==id)Positioned(bottom:6,left:6,
                 child:Tooltip(message:tr('Recommended'),child:const CircleAvatar(radius:12,
-                  backgroundColor:Colors.black87,child:Icon(Icons.star_rounded,color:accent,size:19)))),
+                  backgroundColor:Colors.black87,child:_StudioIcon(Icons.star_rounded,color:accent,size:19)))),
               if(selected)const Positioned(right:8,top:8,child:CircleAvatar(radius:14,backgroundColor:accent,
-                child:Icon(Icons.check,size:19,color:Colors.black))),
+                child:_StudioIcon(Icons.check,size:19,color:Colors.black))),
             ])),
             Expanded(child:Padding(padding:const EdgeInsets.fromLTRB(9,8,9,6),
               child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -842,7 +842,7 @@ class _CatalogueFavouriteGlyphState extends State<_CatalogueFavouriteGlyph> with
   }
   @override void dispose(){controller.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:controller,
-    child:Icon(widget.starred?Icons.favorite:Icons.favorite_border,color:widget.color),
+    child:_StudioIcon(widget.starred?Icons.favorite:Icons.favorite_border,color:widget.color),
     builder:(_,child)=>Transform.scale(key:const ValueKey('catalogue-favourite-motion'),
       scale:.90+.10*_Motion.settle.transform(controller.value),child:child));
 }

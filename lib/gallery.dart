@@ -22,7 +22,7 @@ extension _Gallery on _StudioState {
               Container(width:34,height:34,alignment:Alignment.center,
                 decoration:BoxDecoration(color:primary&&enabled?scheme.primary:_interactive,
                   borderRadius:BorderRadius.circular(11)),
-                child:Icon(icon,color:primary&&enabled?scheme.onPrimary:foreground,size:22)),
+                child:_StudioIcon(icon,color:primary&&enabled?scheme.onPrimary:foreground,size:22)),
               const SizedBox(width:8),
               Expanded(child:Column(mainAxisSize:MainAxisSize.min,
                 crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -74,7 +74,7 @@ class _LibraryBackToTop extends StatelessWidget {
         scroll.offset<math.max(1.0,scroll.position.viewportDimension))return const SizedBox.shrink();
       return IconButton(
         tooltip:tr('Back to top'),onPressed:enabled?(){if(scroll.hasClients)scroll.jumpTo(0);}:null,
-        icon:const Icon(Icons.vertical_align_top_rounded));
+        icon:const _StudioIcon(Icons.vertical_align_top_rounded));
     });
 }
 
@@ -303,10 +303,10 @@ class _HomeShelfPager extends StatelessWidget{
       key:ValueKey(projects?'home-recent-range':'home-saved-range'),style:Theme.of(context).textTheme.bodySmall)),
     IconButton(key:ValueKey(projects?'home-recent-previous':'home-saved-previous'),
       tooltip:tr(projects?'Previous projects':'Previous photos'),onPressed:onPrevious,
-      icon:const Icon(Icons.chevron_left_rounded)),
+      icon:const _StudioIcon(Icons.chevron_left_rounded)),
     IconButton(key:ValueKey(projects?'home-recent-next':'home-saved-next'),
       tooltip:tr(projects?'Next projects':'Next photos'),onPressed:onNext,
-      icon:const Icon(Icons.chevron_right_rounded)),
+      icon:const _StudioIcon(Icons.chevron_right_rounded)),
   ]);
 }
 
@@ -426,9 +426,9 @@ class _GalleryPreviewState extends State<_GalleryPreview> with SingleTickerProvi
             curve:_Motion.settle,
             child:Padding(padding:const EdgeInsets.all(12),child:Row(
               mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-                IconButton.filled(tooltip:tr('Close'),style:_galleryChromeStyle(),onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_outlined)),
+                IconButton.filled(tooltip:tr('Close'),style:_galleryChromeStyle(),onPressed:()=>Navigator.pop(context),icon:const _StudioIcon(Icons.close_outlined)),
                 IconButton.filled(tooltip:tr('Reset zoom'),style:_galleryChromeStyle(),onPressed:resetZoom,
-                  icon:const Icon(Icons.fit_screen_outlined)),
+                  icon:const _StudioIcon(Icons.fit_screen_outlined)),
               ])))))))),
     ]));
 }
@@ -522,11 +522,11 @@ class _SavedPhotoPreview extends StatelessWidget{
     this.warmDecodeWidth,this.onDecoded});
   @override Widget build(BuildContext context)=>FutureBuilder<Uint8List?>(future:thumbnail,initialData:initialBytes,
     builder:(_,state){
-      const waiting=Center(child:Icon(Icons.hourglass_empty_rounded));
+      const waiting=Center(child:_StudioIcon(Icons.hourglass_empty_rounded));
       Widget unavailable()=>Stack(fit:StackFit.expand,children:[
-        const Center(child:Icon(Icons.broken_image_outlined)),
+        const Center(child:_StudioIcon(Icons.broken_image_outlined)),
         Align(alignment:retryAlignment,child:IconButton(key:retryKey,
-          tooltip:tr('Retry thumbnail'),onPressed:retry,icon:const Icon(Icons.refresh_rounded))),
+          tooltip:tr('Retry thumbnail'),onPressed:retry,icon:const _StudioIcon(Icons.refresh_rounded))),
       ]);
       if(state.connectionState!=ConnectionState.done&&initialBytes==null)
         return waiting;
@@ -571,7 +571,7 @@ class _HomeLibraryMessage extends StatelessWidget{
   @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),
     decoration:BoxDecoration(color:surface,border:Border.all(color:_regularHairline),borderRadius:_panelRadius),
     child:Row(children:[
-      Icon(icon,size:24,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(width:12),
+      _StudioIcon(icon,size:24,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(tr(title),style:Theme.of(context).textTheme.titleSmall),
         const SizedBox(height:3),Text(tr(detail),style:Theme.of(context).textTheme.bodySmall),
@@ -594,7 +594,7 @@ class _HomeShelfLoading extends StatelessWidget{
             borderRadius:_panelRadius,border:Border.all(color:_regularHairline)),
             child:Center(child:index==0?
               const SizedBox.square(dimension:22,child:CircularProgressIndicator(strokeWidth:2)):
-              Icon(Icons.photo_outlined,color:Theme.of(context).colorScheme.onSurfaceVariant))),
+              _StudioIcon(Icons.photo_outlined,color:Theme.of(context).colorScheme.onSurfaceVariant))),
         ],
       ]);
     })));
@@ -722,7 +722,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
         });
     if(widget.stars)return shelf;
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      TextButton.icon(icon:const Icon(Icons.history),label:Text(tr('Last sent')),
+      TextButton.icon(icon:const _StudioIcon(Icons.history),label:Text(tr('Last sent')),
         onPressed:widget.enabled?()=>widget.onPhoto(files.first):null),
       shelf,
     ]);

@@ -169,20 +169,20 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
     final note=optionDescription(key,name,derivativeBase:editor.catalog['derivativeBase'] as String?);
     return Material(color:_interactive,shape:RoundedRectangleBorder(borderRadius:_cardRadius,
       side:BorderSide(color:_hairline)),child:ListTile(key:ValueKey('option-choice-$key'),
-      leading:Icon(categories[key],color:_accentInk),
+      leading:_StudioIcon(categories[key],color:_accentInk),
       title:Text(editor.currentName(key),style:Theme.of(context).textTheme.titleMedium),
       subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(selectionLabel(key)),if(note.isNotEmpty)Text(note),
       ]),
-      trailing:Row(mainAxisSize:MainAxisSize.min,children:[changed(key,base),Icon(Icons.expand_more,color:_accentInk)]),
+      trailing:Row(mainAxisSize:MainAxisSize.min,children:[changed(key,base),_StudioIcon(Icons.expand_more,color:_accentInk)]),
       onTap:opening?null:()=>choose(key)));
   }
 
   Widget component(String key,Map<String,num> base)=>ListTile(
     key:ValueKey('option-component-$key'),contentPadding:EdgeInsets.zero,
-    leading:Icon(categories[key],color:_accentInk),title:Text(selectionLabel(key)),
+    leading:_StudioIcon(categories[key],color:_accentInk),title:Text(selectionLabel(key)),
     subtitle:Text(editor.currentName(key)),
-    trailing:Row(mainAxisSize:MainAxisSize.min,children:[changed(key,base),const Icon(Icons.chevron_right)]),
+    trailing:Row(mainAxisSize:MainAxisSize.min,children:[changed(key,base),const _StudioIcon(Icons.chevron_right)]),
     onTap:()=>selectGroup(key));
 
   Widget slider(String key,Map<String,num> base){
@@ -200,9 +200,9 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         },style:TextButton.styleFrom(backgroundColor:_interactive,foregroundColor:_accentInk,
           shape:const StadiumBorder()),child:_EditorValueLabel(format(value),boundaryLabels)))),
       IconButton(tooltip:'$label · ${tr('Reset')}',onPressed:value==initial?null:reset,
-        icon:const Icon(Icons.restart_alt_outlined)),
+        icon:const _StudioIcon(Icons.restart_alt_outlined)),
       IconButton(tooltip:'$label · ${tr('Help')}',onPressed:()=>editor.helpFor(key),
-        icon:const Icon(Icons.info_outline)),
+        icon:const _StudioIcon(Icons.info_outline)),
     ];
     return Padding(key:ValueKey('option-control-$key'),padding:const EdgeInsets.symmetric(vertical:2),child:Column(children:[
       LayoutBuilder(builder:(ctx,box){
@@ -302,7 +302,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
     if(key=='Filter'||key=='Texture')return Padding(
       padding:const EdgeInsets.symmetric(vertical:4),child:optionChoice(key,base));
     if(key=='Saved looks'||key=='Mixer')return ListTile(contentPadding:EdgeInsets.zero,
-      title:Text(tr(key)),trailing:const Icon(Icons.chevron_right),onTap:()=>action(key));
+      title:Text(tr(key)),trailing:const _StudioIcon(Icons.chevron_right),onTap:()=>action(key));
     if(_finishSwitches.contains(key))return toggle(key,base);
     return slider(key,base);
   }
@@ -338,7 +338,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
       optionChoice(selectionKey(group),base),
       if(group=='Looks')...[sectionTitle('Colour and dithering'),component('Color',base),component('Dither',base)],
       if(group=='Color'&&(editor.catalog['Color'] as List).where((n)=>n!='').length>1)ListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Compare colours')),
-        leading:Icon(Icons.compare_outlined,color:_accentInk),trailing:const Icon(Icons.chevron_right),
+        leading:_StudioIcon(Icons.compare_outlined,color:_accentInk),trailing:const _StudioIcon(Icons.chevron_right),
         onTap:()=>action('Compare colours')),
       if(group=='Dither'&&editor.fixedOfficial)Padding(padding:const EdgeInsets.symmetric(vertical:12),
         child:Text(tr('Calibrated Floyd–Steinberg uses 100% strength without damping or sharpening.'))),
@@ -363,7 +363,7 @@ class _EditorOptionsPanelState extends State<_EditorOptionsPanel>{
         builder:(ctx,box){
           final header=Row(children:[Expanded(child:Text('${groupLabel(group)} · ${tr('Options')}',
             style:Theme.of(context).textTheme.titleLarge)),IconButton(tooltip:tr('Try options live'),
-              onPressed:()=>action('Try options live'),icon:Icon(Icons.slideshow_outlined,color:_accentInk))]);
+              onPressed:()=>action('Try options live'),icon:_StudioIcon(Icons.slideshow_outlined,color:_accentInk))]);
           final compact=box.maxHeight<260||MediaQuery.textScalerOf(ctx).scale(16)>26;
           final list=ListView(key:ValueKey('option-panel-$group'),controller:controller,
             children:[if(compact)...[header,tabs],...contents,if(compact)footer]);
