@@ -59,9 +59,6 @@ class _HelpUiExample extends StatelessWidget {
     contentPadding:const EdgeInsets.symmetric(horizontal:4),
     secondary:Icon(glyph,color:_accentInk),title:Text(tr(label)),subtitle:detail==null?null:Text(tr(detail)),
     value:value,onChanged:(_){});
-  Widget radio(String label,String selected)=>RadioListTile<String>(
-    title:Text(tr(label)),value:label,groupValue:selected,onChanged:(_){},
-    contentPadding:const EdgeInsets.symmetric(horizontal:4));
   Widget search(String label)=>TextField(readOnly:true,decoration:InputDecoration(
     prefixIcon:const Icon(Icons.search),hintText:tr(label),isDense:true));
   Widget choices(List<String> labels,String selected)=>Wrap(spacing:6,runSpacing:4,children:[
@@ -351,8 +348,8 @@ class _HelpUiExample extends StatelessWidget {
       ),
     ]);
 
-  Widget settings(BuildContext ctx,String page,String group,List<Widget> rows)=>
-    screen(ctx,page,[_SettingsGroup(group,rows)]);
+  Widget settings(BuildContext ctx,String page,String group,List<Widget> rows,{String? description})=>
+    screen(ctx,page,[_SettingsGroup(group,rows,description:description)]);
   // Catalogue rows use its actual searchable list presentation.
   Widget paletteRows(BuildContext ctx,List<String> names,String active)=>screen(ctx,
     active=='Color table'?'Color calibration':active,[
@@ -845,7 +842,10 @@ class _HelpUiExample extends StatelessWidget {
           toggle('High contrast',Icons.contrast,detail:'Increase contrast for text and controls.')]);
       case ('settings',2):
         return settings(ctx,'Editor & rendering','Rendering budget',
-          [for(final style in renderBudgets)radio(style,'Balanced')]);
+          _renderBudgetRows('Balanced',(_){}));
+      case ('settings',3):
+        return settings(ctx,'Editor & rendering','Animations',
+          _animationModeRows('Adaptive',(_){}),description:_animationModeDescription);
       case ('frameprefs',0):
         return settings(ctx,'Frame & transfer','Frame',[tile('Frame hardware',Icons.devices_outlined,
           detail:'Skipper')]);
