@@ -3,6 +3,13 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Review before applying": "应用前确认",
+    "Keep the current edit until you tap Apply.": "点击应用之前保留当前编辑。",
+    "Keep current edit": "保留当前编辑",
+    "More options": "更多选项",
+    "Tools › Auto preferences lets you choose an optimisation preference and Fast, Balanced or Thorough search depth. Thorough checks more options; Fast takes less time. Turn on Review before applying to keep the current edit until Apply; choose Keep current edit to dismiss suggestions.": "“工具 › 自动优化首选项”可选择优化目标，以及“快速”“均衡”或“全面”搜索深度。“全面”检查更多选项，“快速”耗时更少。 启用应用前确认，在点击应用之前保留当前编辑；选择保留当前编辑以关闭建议。",
+    "Use Refine to choose a goal and evaluate variants. Open More options for Combine (mix compatible Profile, Color and Dither choices; tap Preview) or Save as Profile. Locks are respected. Tap Apply to use a result, or Previous suggestions to revisit an earlier set.": "使用微调选择目标并评估变体。打开更多选项，选择组合（混合兼容的预设、色彩和抖动选择，再点击预览）或保存为配置。已锁定的设置不会更改。点击应用使用结果，或选择上一组建议返回先前的建议组。",
+    "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "在自动优化首选项中启用根据我的选择学习，等待实体相框刷新。打开图库 › 已发送，点击直接发送的记录并选评价相框显示效果。本地评价可调整该相框型号的后续偏好；重置已学习的偏好会清除评价。评价不是实体颜色测量。 在成功页面点击评价相框显示效果，或使用发送历史。",
     "Rendering budget": "渲染资源预算",
     "Animations": "动画",
     "Off": "关闭",

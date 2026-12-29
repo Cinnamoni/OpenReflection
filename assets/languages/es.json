@@ -3,6 +3,13 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Review before applying": "Revisar antes de aplicar",
+    "Keep the current edit until you tap Apply.": "Conserva la edición actual hasta que toques Aplicar.",
+    "Keep current edit": "Conservar edición actual",
+    "More options": "Más opciones",
+    "Tools › Auto preferences lets you choose an optimisation preference and Fast, Balanced or Thorough search depth. Thorough checks more options; Fast takes less time. Turn on Review before applying to keep the current edit until Apply; choose Keep current edit to dismiss suggestions.": "Herramientas › Preferencias de Auto permite elegir una preferencia de optimización y la profundidad de búsqueda Rápido, Equilibrado o Exhaustivo. Exhaustivo comprueba más opciones; Rápido tarda menos. Activa Revisar antes de aplicar para conservar la edición actual hasta Aplicar; elige Conservar edición actual para cerrar las sugerencias.",
+    "Use Refine to choose a goal and evaluate variants. Open More options for Combine (mix compatible Profile, Color and Dither choices; tap Preview) or Save as Profile. Locks are respected. Tap Apply to use a result, or Previous suggestions to revisit an earlier set.": "Usa Ajustar para elegir un objetivo y evaluar variantes. Abre Más opciones para Combinar (mezcla opciones compatibles de Perfil, Color y Tramado; toca Vista previa) o Guardar como perfil. Se respetan los bloqueos. Toca Aplicar para usar el resultado o Sugerencias anteriores para volver a un conjunto anterior.",
+    "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "Activa Aprender de mis elecciones en Preferencias de Auto y espera a que el marco físico se actualice. Abre Biblioteca › Enviadas, toca el envío directo y elige Valorar la imagen del marco. Las valoraciones locales ajustan las preferencias futuras de ese modelo de marco; Restablecer preferencias aprendidas las elimina. La valoración no es una medición física del color. Toca Valorar la imagen del marco en la pantalla de confirmación o usa el historial.",
     "Rendering budget": "Presupuesto de renderizado",
     "Animations": "Animaciones",
     "Off": "Desactivadas",

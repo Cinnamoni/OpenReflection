@@ -23,10 +23,10 @@ void main(){
       'In Auto suggestions, swipe across the preview or tap a thumbnail. Choose Previous edit, Original or Recommended, then use Hold to compare. Inspect changes finds up to three different regions. Pinch to inspect and use Reset zoom to return to fit.',
       ['Auto suggestions','Previous edit','Original','Recommended','Hold to compare','Inspect changes','Reset zoom']),
     ('auto-refine','Refine',
-      'Use Refine to choose a goal and evaluate variants. Combine lets you mix compatible Profile, Color and Dither choices; tap Preview. Locks are respected. Tap Apply to use a result, Save as Profile to keep its settings, or Previous suggestions to revisit an earlier set.',
-      ['Refine','Combine','Profile','Color','Dither','Preview','Apply','Save as Profile','Previous suggestions']),
+      'Use Refine to choose a goal and evaluate variants. Open More options for Combine (mix compatible Profile, Color and Dither choices; tap Preview) or Save as Profile. Locks are respected. Tap Apply to use a result, or Previous suggestions to revisit an earlier set.',
+      ['Refine','More options','Combine','Profile','Color','Dither','Preview','Apply','Save as Profile','Previous suggestions']),
     ('auto-feedback','Rate frame result',
-      'Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement.',
+      'Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.',
       ['Learn from my choices','Auto preferences','Library','Sent','Rate frame result','Reset learned preferences']),
   ];
   for(final (i,code) in ['en','nb','zh','hi','es','ar','fr','ja','vi'].indexed){
@@ -59,7 +59,7 @@ void main(){
         final example=find.byKey(ValueKey('help-example-auto-$j'));
         expect(example,findsOneWidget);
         final uiLabels=[['Comparing profiles'],['Auto suggestions','Compare any two','Apply'],
-          ['Learn from my choices','Save preferences'],['Hold to compare','Previous edit'],
+          ['Review before applying','Learn from my choices','Save preferences'],['Hold to compare','Previous edit'],
           ['Combine','Save as Profile','Apply'],['Rate frame result']][j];
         for(final label in uiLabels)expect(find.descendant(of:example,matching:find.text(app.tr(label))),findsWidgets);
         if([1,3,4].contains(j)){
@@ -81,6 +81,10 @@ void main(){
           expect(tester.getCenter(scores.at(0)).dy,closeTo(tester.getCenter(scores.at(1)).dy,.1));
           expect(find.descendant(of:example,matching:find.byTooltip(app.tr('Zoom preview'))),findsNWidgets(2));
           if(j==4){
+            final menu=find.descendant(of:example,matching:find.byKey(const ValueKey('help-auto-more-menu')));
+            expect(menu,findsOneWidget);
+            expect(find.descendant(of:menu,matching:find.byType(PopupMenuItem<String>)),findsNWidgets(2));
+            expect(find.descendant(of:example,matching:find.byTooltip(app.tr('More options'))),findsOneWidget);
             expect(find.descendant(of:example,matching:find.text(app.tr('Starting point'))),findsOneWidget);
             expect(find.descendant(of:example,matching:find.text(app.tr('Too dark')+' 1')),findsOneWidget);
             expect(find.descendant(of:example,matching:find.byTooltip(app.tr('Previous suggestions'))),findsOneWidget);
@@ -99,7 +103,12 @@ void main(){
           expect(caption,findsOneWidget,reason:'The compact slide must explain the pictured Library route');
           expect(find.text(app.tr(body)),findsNothing);
         }
-        if(j==2)expect(find.descendant(of:example,matching:find.byType(SwitchListTile)),findsOneWidget);
+        if(j==2){
+          expect(find.descendant(of:example,matching:find.byType(SwitchListTile)),findsNWidgets(2));
+          const review='Tools › Auto preferences lets you choose an optimisation preference and Fast, Balanced or Thorough search depth. Thorough checks more options; Fast takes less time. Turn on Review before applying to keep the current edit until Apply; choose Keep current edit to dismiss suggestions.';
+          expect(language.strings.containsKey(review),isTrue);
+          for(final label in ['Review before applying','Apply','Keep current edit'])expect(app.tr(review),contains(app.tr(label)));
+        }
         expect(find.text(app.tr(title)),findsWidgets);
         if(code=='en')expect(find.text(app.tr(body)),findsNothing,reason:'The default tour displays a short caption, not the full paragraph');
         await fixture.readDetails(tester,app.tr(body),title:app.tr(title));

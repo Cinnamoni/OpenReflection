@@ -304,26 +304,52 @@ class _HelpUiExample extends StatelessWidget {
             ]),
         ]));
     });
-  Widget autoSuggestions(BuildContext ctx,{bool inspect=false,bool refine=false})=>screen(ctx,'Auto suggestions',[
-    if(!refine)button('Compare any two',glyph:Icons.compare_outlined,primary:false),
-    artwork(ctx,kind:refine?'bright':inspect?'soft':'art',height:96),
-    if(inspect)Wrap(alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,children:[
-      PopupMenuButton<String>(initialValue:'Previous edit',itemBuilder:(_)=>[
-        for(final label in ['Previous edit','Original','Recommended'])PopupMenuItem(value:label,child:Text(tr(label)))],
-        child:Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisSize:MainAxisSize.min,children:[
-          Flexible(child:Text(tr('Previous edit'),textAlign:TextAlign.center)),
-          const Icon(Icons.expand_more,size:16),
-        ]))),
-      Chip(label:Text(tr('Hold to compare'))),
-      Row(mainAxisSize:MainAxisSize.min,children:[
-        icon(Icons.center_focus_strong,tooltip:'Inspect changes'),icon(Icons.fit_screen,tooltip:'Reset zoom'),
-      ])]),
-    autoCards(ctx,inspect:inspect,refine:refine),
-    if(refine)Wrap(spacing:4,children:[action('Combine'),action('Save as Profile')]),
-    Row(children:[Expanded(child:TextButton(onPressed:_noop,child:Text(tr('Refine')+' ▾'))),
-      Expanded(child:button('Apply'))]),
-  ],actions:[if(refine)icon(Icons.history,tooltip:'Previous suggestions'),
-    icon(Icons.close_outlined,tooltip:'Close')],back:false);
+  Widget autoSuggestions(BuildContext ctx,{bool inspect=false,bool refine=false})=>
+    Column(crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+      // The compact result screen has Close on the leading edge, and
+      // secondary actions are in the trailing More menu, not the dock.
+      Row(children:[
+        icon(Icons.close_rounded,tooltip:'Close'),
+        Expanded(child:Text(tr('Auto suggestions'),textAlign:TextAlign.center,
+          maxLines:2,overflow:TextOverflow.ellipsis,
+          style:Theme.of(ctx).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),
+        if(refine)icon(Icons.history,tooltip:'Previous suggestions'),
+        icon(Icons.more_horiz_rounded,tooltip:'More options'),
+      ]),
+      Padding(padding:const EdgeInsets.fromLTRB(10,4,10,10),child:Column(
+        crossAxisAlignment:CrossAxisAlignment.stretch,mainAxisSize:MainAxisSize.min,children:[
+          if(refine)Align(alignment:AlignmentDirectional.centerEnd,
+            child:Material(key:const ValueKey('help-auto-more-menu'),color:surface,elevation:3,
+              borderRadius:_cardRadius,child:Column(mainAxisSize:MainAxisSize.min,
+                crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  for(final label in ['Combine','Save as Profile'])
+                    PopupMenuItem<String>(value:label,child:Text(tr(label))),
+                ]))),
+          artwork(ctx,kind:refine?'bright':inspect?'soft':'art',height:96),
+          if(inspect)Wrap(alignment:WrapAlignment.center,crossAxisAlignment:WrapCrossAlignment.center,children:[
+            PopupMenuButton<String>(initialValue:'Previous edit',itemBuilder:(_)=>[
+              for(final label in ['Previous edit','Original','Recommended'])PopupMenuItem(value:label,child:Text(tr(label)))],
+              child:Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisSize:MainAxisSize.min,children:[
+                Flexible(child:Text(tr('Previous edit'),textAlign:TextAlign.center)),
+                const Icon(Icons.expand_more,size:16),
+              ]))),
+            Chip(label:Text(tr('Hold to compare'))),
+            Row(mainAxisSize:MainAxisSize.min,children:[
+              icon(Icons.center_focus_strong,tooltip:'Inspect changes'),icon(Icons.fit_screen,tooltip:'Reset zoom'),
+            ])]),
+          if(!refine)TextButton(onPressed:_noop,child:Text(tr('Compare any two'),textAlign:TextAlign.center)),
+          autoCards(ctx,inspect:inspect,refine:refine),
+          Row(children:[
+            Expanded(child:Container(alignment:Alignment.center,
+              decoration:BoxDecoration(color:_interactive,borderRadius:BorderRadius.circular(24)),
+              constraints:const BoxConstraints(minHeight:48),
+              padding:const EdgeInsets.symmetric(horizontal:6,vertical:8),
+              child:Text(tr('Refine')+' ▾',textAlign:TextAlign.center))),
+            const SizedBox(width:10),Expanded(child:button('Apply')),
+          ]),
+        ]),
+      ),
+    ]);
 
   Widget settings(BuildContext ctx,String page,String group,List<Widget> rows)=>
     screen(ctx,page,[_SettingsGroup(group,rows)]);
@@ -386,7 +412,10 @@ class _HelpUiExample extends StatelessWidget {
         return autoSuggestions(ctx);
       case ('auto',2):
         return bottomSheet(ctx,'Auto preferences',[
-          toggle('Learn from my choices',Icons.tune,detail:'Use my Auto selections on this device to adjust scores by up to 3 points.'),
+          SwitchListTile(contentPadding:EdgeInsets.zero,value:true,
+            title:Text(tr('Review before applying')),subtitle:Text(tr('Keep the current edit until you tap Apply.')),onChanged:(_){}),
+          SwitchListTile(contentPadding:EdgeInsets.zero,value:true,
+            title:Text(tr('Learn from my choices')),subtitle:Text(tr('Use my Auto selections on this device to adjust scores by up to 3 points.')),onChanged:(_){}),
           action('Reset learned preferences'),button('Save preferences'),
         ]);
       case ('auto',3):

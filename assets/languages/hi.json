@@ -3,6 +3,13 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Review before applying": "लागू करने से पहले समीक्षा करें",
+    "Keep the current edit until you tap Apply.": "लागू करें टैप करने तक मौजूदा संपादन रखें।",
+    "Keep current edit": "मौजूदा संपादन रखें",
+    "More options": "अधिक विकल्प",
+    "Tools › Auto preferences lets you choose an optimisation preference and Fast, Balanced or Thorough search depth. Thorough checks more options; Fast takes less time. Turn on Review before applying to keep the current edit until Apply; choose Keep current edit to dismiss suggestions.": "टूल › ऑटो प्राथमिकताएँ में अनुकूलन की प्राथमिकता और तेज़, संतुलित या गहन खोज चुन सकते हैं। गहन अधिक विकल्प जाँचता है; तेज़ में कम समय लगता है। लागू करने से पहले समीक्षा करें चालू करें ताकि लागू करें तक मौजूदा संपादन बना रहे; सुझाव बंद करने के लिए मौजूदा संपादन रखें चुनें।",
+    "Use Refine to choose a goal and evaluate variants. Open More options for Combine (mix compatible Profile, Color and Dither choices; tap Preview) or Save as Profile. Locks are respected. Tap Apply to use a result, or Previous suggestions to revisit an earlier set.": "बेहतर बनाएँ से लक्ष्य चुनें और रूपांतरों का मूल्यांकन करें। अधिक विकल्प में मिलाएँ (संगत प्रोफ़ाइल, रंग और डिथर विकल्प मिलाएँ; पूर्वावलोकन टैप करें) या प्रोफ़ाइल के रूप में सहेजें चुनें। लॉक की गई सेटिंग नहीं बदलतीं। परिणाम के लिए लागू करें या पिछला समूह देखने के लिए पिछले सुझाव चुनें।",
+    "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "ऑटो की प्राथमिकताएँ में मेरे चुनावों से सीखें चालू करें और वास्तविक फ़्रेम के रिफ़्रेश होने की प्रतीक्षा करें। लाइब्रेरी › भेजी गई खोलें, सीधे भेजे गए रिकॉर्ड पर टैप करें और फ़्रेम पर चित्र का आकलन करें चुनें। स्थानीय रेटिंग उस फ़्रेम मॉडल की भविष्य की प्राथमिकताएँ बदलती हैं; सीखी गई प्राथमिकताएँ रीसेट करें उन्हें मिटाता है। रेटिंग भौतिक रंग माप नहीं है। पुष्टि स्क्रीन पर फ़्रेम पर चित्र का आकलन करें टैप करें, या इतिहास का उपयोग करें।",
     "Rendering budget": "रेंडरिंग बजट",
     "Animations": "ऐनिमेशन",
     "Off": "बंद",

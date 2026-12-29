@@ -3,6 +3,13 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Review before applying": "Vérifier avant d’appliquer",
+    "Keep the current edit until you tap Apply.": "Conservez la retouche actuelle jusqu’à ce que vous touchiez Appliquer.",
+    "Keep current edit": "Conserver la retouche actuelle",
+    "More options": "Plus d’options",
+    "Tools › Auto preferences lets you choose an optimisation preference and Fast, Balanced or Thorough search depth. Thorough checks more options; Fast takes less time. Turn on Review before applying to keep the current edit until Apply; choose Keep current edit to dismiss suggestions.": "Outils › Préférences Auto permet de choisir une préférence d’optimisation et la profondeur de recherche Rapide, Équilibrée ou Approfondie. Approfondie examine plus d’options ; Rapide prend moins de temps. Activez Vérifier avant d’appliquer pour conserver la retouche actuelle jusqu’à Appliquer ; choisissez Conserver la retouche actuelle pour fermer les suggestions.",
+    "Use Refine to choose a goal and evaluate variants. Open More options for Combine (mix compatible Profile, Color and Dither choices; tap Preview) or Save as Profile. Locks are respected. Tap Apply to use a result, or Previous suggestions to revisit an earlier set.": "Utilisez Affiner pour choisir un objectif et évaluer les variantes. Ouvrez Plus d’options pour Combiner (mélangez des choix compatibles de Profil, Couleur et Tramage ; touchez Aperçu) ou Enregistrer comme profil. Les verrouillages sont respectés. Touchez Appliquer pour utiliser le résultat ou Suggestions précédentes pour revenir à une série précédente.",
+    "Enable Learn from my choices in Auto preferences and wait for the physical frame to refresh. Open Library › Sent, tap the direct delivery and choose Rate frame result. Local ratings adjust future preferences for that frame model; Reset learned preferences clears them. The rating is not a physical colour measurement. You can also tap Rate frame result on the success screen.": "Activez Apprendre de mes choix dans Préférences Auto et attendez l’actualisation du cadre physique. Ouvrez Bibliothèque › Envoyés, touchez un envoi direct et choisissez Évaluer la photo sur le cadre. Les évaluations locales ajustent les préférences futures pour ce modèle de cadre ; Réinitialiser les préférences apprises les efface. L’évaluation n’est pas une mesure physique des couleurs. Touchez Évaluer la photo sur le cadre sur l’écran de confirmation, ou utilisez l’historique.",
     "Rendering budget": "Budget de rendu",
     "Animations": "Animations",
     "Off": "Désactivées",
