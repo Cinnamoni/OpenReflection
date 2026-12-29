@@ -3,6 +3,7 @@
   "name": "Español",
   "rtl": false,
   "strings": {
+    "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "Toca Reintentar vista previa en la miniatura que falta para volver a intentarlo sin recalcular las puntuaciones. Si falla la vista previa de referencia, vuelve a usar Mantén para comparar.",
     "Pattern size": "Tamaño del patrón",
     "Star and Sakura patterns": "Patrones de estrellas y Sakura",
     "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "Con Tamaño del patrón 16 e Intensidad 100 %, Trama de estrellas forma estrellas sólidas, mientras Trama Sakura crea flores escalonadas en la misma muestra neutra.",

@@ -3,6 +3,7 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "اضغط على إعادة محاولة المعاينة في الصورة المصغرة المفقودة للمحاولة مجددًا دون إعادة حساب الدرجات. إذا فشلت معاينة المرجع، استخدم اضغط مطولًا للمقارنة مرة أخرى.",
     "Pattern size": "حجم النمط",
     "Star and Sakura patterns": "أنماط النجوم والساكورا",
     "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "عند حجم النمط 16 والقوة 100%، ترسم شبكة نجوم نجوماً مصمتة بينما ترسم شبكة ساكورا أزهاراً متعاقبة على العينة المحايدة نفسها.",

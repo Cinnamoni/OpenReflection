@@ -3,6 +3,7 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "表示されないサムネイルのプレビューを再試行をタップすると、スコアを再計算せずに再試行できます。比較用のプレビューが表示されない場合は、もう一度長押しで比較を使います。",
     "Pattern size": "パターンサイズ",
     "Star and Sakura patterns": "星と桜のパターン",
     "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "同じ中立色のサンプルで、パターンサイズ16、強度100%にすると、星形スクリーンは塗りつぶした星、桜スクリーンは互い違いの花を作ります。",
