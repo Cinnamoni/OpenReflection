@@ -89,20 +89,20 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
             style:OutlinedButton.styleFrom(minimumSize:const Size(0,52),padding:buttonSpacing,
               shape:const RoundedRectangleBorder(borderRadius:_panelRadius)),
             onPressed:check,
-            icon:const Icon(Icons.refresh),label:checkLabel),
+            icon:const _StudioIcon(Icons.refresh),label:checkLabel),
           const SizedBox(height:_gap),
         ],
         FilledButton.icon(key:const ValueKey('updates-primary'),
           style:FilledButton.styleFrom(minimumSize:const Size(0,52),padding:buttonSpacing),
           onPressed:updateAvailable?(canCheck?()=>action(ready?'install':'download'):null):check,
-          icon:Icon(!updateAvailable?Icons.refresh:ready?Icons.system_update_alt:Icons.download),
+          icon:_StudioIcon(!updateAvailable?Icons.refresh:ready?Icons.system_update_alt:Icons.download),
           label:updateAvailable?_UpdatePrimaryLabel(ready:ready):checkLabel),
       ]),
       body:SafeArea(bottom:false,child:ListView(padding:const EdgeInsets.fromLTRB(_inset,8,_inset,24),children:[
         if(unavailable||data.isNotEmpty||requesting)
           _UpdateStatusSize(key:const ValueKey('updates-status-size'),
             child:unavailable?_SettingsGroup('Status',[
-              ListTile(leading:const Icon(Icons.error_outline),title:Text(tr('Update service unavailable. Try again.'))),
+              ListTile(leading:const _StudioIcon(Icons.error_outline),title:Text(tr('Update service unavailable. Try again.'))),
             ]):_SettingsGroup('Status',[
           Padding(padding:const EdgeInsets.all(_inset),child:Column(
             crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -124,13 +124,13 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
           ])),
         ])),
         _SettingsGroup('Updates',[
-          SwitchListTile(secondary:const Icon(Icons.update),title:Text(tr('Automatic update checks')),
+          SwitchListTile(secondary:const _StudioIcon(Icons.update),title:Text(tr('Automatic update checks')),
             subtitle:Text(tr('Check GitHub daily when the app is opened.')),
             value:data['automatic']==true,
             onChanged:data.isEmpty||requesting||unavailable?null:(value)=>action('automatic',value)),
-          ListTile(leading:const Icon(Icons.info_outline),title:Text(tr('Installed version')),
+          ListTile(leading:const _StudioIcon(Icons.info_outline),title:Text(tr('Installed version')),
             subtitle:Text(data['installed']?.toString()??'—')),
-          if(when!=null)ListTile(leading:const Icon(Icons.schedule),title:Text(tr('Last successful check')),
+          if(when!=null)ListTile(leading:const _StudioIcon(Icons.schedule),title:Text(tr('Last successful check')),
             subtitle:Text('${MaterialLocalizations.of(context).formatMediumDate(when)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(when))}')),
         ]),
         if(!unavailable&&!checkFailed&&data['version']!=null)_SettingsGroup('Release notes',[
@@ -139,10 +139,10 @@ class _SoftwareUpdatesState extends State<SoftwareUpdates>{
               (data['notes'] as String?)?.isNotEmpty==true?data['notes'] as String:tr('No release notes provided')))),
         ]),
         _SettingsGroup('Read-only GitHub access',[
-          ListTile(leading:const Icon(Icons.lock_outline),title:Text(tr(data['authenticated']==true?'Private release access token saved':'Set up private release access')),
+          ListTile(leading:const _StudioIcon(Icons.lock_outline),title:Text(tr(data['authenticated']==true?'Private release access token saved':'Set up private release access')),
             subtitle:Text(tr('Optional for private GitHub releases. No token is sent with image transfers.')),
-            trailing:const Icon(Icons.chevron_right),onTap:canCheck&&!unavailable?editCredentials:null),
-          if(data['authenticated']==true)ListTile(leading:const Icon(Icons.link_off),title:Text(tr('Remove GitHub access')),
+            trailing:const _StudioIcon(Icons.chevron_right),onTap:canCheck&&!unavailable?editCredentials:null),
+          if(data['authenticated']==true)ListTile(leading:const _StudioIcon(Icons.link_off),title:Text(tr('Remove GitHub access')),
             onTap:canCheck&&!unavailable?()=>action('credentials'):null),
         ]),
       ])));

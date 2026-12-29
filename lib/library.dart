@@ -39,9 +39,9 @@ Widget _librarySelectionDock({required Duration duration,required bool showFavou
         key:const ValueKey('library-selection-dock-motion'),
         offset:Offset(0,6*(1-value)),child:Opacity(opacity:.8+.2*value,child:child)),
       child:Row(children:[
-        if(showFavourite)IconButton(tooltip:tr('Favourite'),icon:const Icon(Icons.favorite_border),onPressed:favourite),
+        if(showFavourite)IconButton(tooltip:tr('Favourite'),icon:const _StudioIcon(Icons.favorite_border),onPressed:favourite),
         if(showDelete)IconButton(tooltip:tr(trash?'Restore':'Delete selected'),
-          icon:Icon(trash?Icons.restore:Icons.delete_outline),onPressed:delete),
+          icon:_StudioIcon(trash?Icons.restore:Icons.delete_outline),onPressed:delete),
         Expanded(child:FilledButton(onPressed:actions,child:Text(tr('Actions')))),
       ])))));
 
@@ -795,9 +795,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(galleryMotion!=null)AnimatedBuilder(animation:galleryChanges(galleryMotion),child:artwork,builder:(_,child)=>
             Semantics(label:r['name'],selected:galleryCentred(),child:child))
           else Semantics(label:r['name'],selected:checked||showingGallery&&!gallerySide,child:artwork),
-          if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:Icon(Icons.check_circle,color:Colors.white))),
+          if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:_StudioIcon(Icons.check_circle,color:Colors.white))),
           if(tab!=3&&r['kind']=='project'&&(r['count']??0)>0)
-            const Positioned(bottom:5,left:5,child:IgnorePointer(child:Icon(Icons.check_circle,color:Colors.white,size:18))),
+            const Positioned(bottom:5,left:5,child:IgnorePointer(child:_StudioIcon(Icons.check_circle,color:Colors.white,size:18))),
           if(!museumFrame&&tab!=3&&!selectionMode&&(!gallerySide||galleryMotion!=null)&&(direct||full))
             Positioned(right:0,bottom:0,child:galleryChrome(IconButton(tooltip:tr('Project options'),
               icon:_projectActionIcon(Icons.more_horiz),onPressed:()=>actions([r])))),
@@ -813,19 +813,19 @@ class _LibraryManagerState extends State<_LibraryManager>{
     return PopScope(canPop:!full&&!busy&&!pinning&&!picking,onPopInvokedWithResult:(popped,_){
       if(!popped&&!busy&&!pinning){if(full){setState(()=>immersive=false);}else{setState(endSelection);}}
     },child:Scaffold(appBar:full?null:AppBar(
-      leading:picking?IconButton(icon:const Icon(Icons.close),tooltip:tr('Clear selection'),onPressed:()=>setState(endSelection)):null,
+      leading:picking?IconButton(icon:const _StudioIcon(Icons.close),tooltip:tr('Clear selection'),onPressed:()=>setState(endSelection)):null,
       title:Text(picking?trFormat('{count} selected',{'count':picks.length}):
         pinning?'${tr("Library")} · ${tr("Saving…")}':tr(tab==3?'Recently deleted':'Library'),maxLines:1,overflow:TextOverflow.ellipsis),
       actions:[
         if(pinning&&pinQueue.length>1)TextButton(onPressed:()=>setState((){
           final active=pinQueue.keys.first;pinQueue.removeWhere((k,_)=>k!=active);
         }),child:Text('${tr("Cancel")} (${pinQueue.length-1})')),
-        if(picking)IconButton(tooltip:tr('Select all'),icon:const Icon(Icons.select_all),
+        if(picking)IconButton(tooltip:tr('Select all'),icon:const _StudioIcon(Icons.select_all),
           onPressed:()=>setState(()=>selected.addAll(list.map(keyOf))))
         else if(tab!=3)...[
-          if(showingGallery)IconButton(tooltip:tr('Full screen'),icon:const Icon(Icons.fullscreen),onPressed:list.isEmpty?null:(){FocusManager.instance.primaryFocus?.unfocus();setState(()=>immersive=true);}),
+          if(showingGallery)IconButton(tooltip:tr('Full screen'),icon:const _StudioIcon(Icons.fullscreen),onPressed:list.isEmpty?null:(){FocusManager.instance.primaryFocus?.unfocus();setState(()=>immersive=true);}),
           if(!showingGallery)_LibraryBackToTop(scroll:scrolls[tab],enabled:!busy&&!pinning),
-          IconButton(tooltip:tr('Select projects'),icon:const Icon(Icons.checklist),
+          IconButton(tooltip:tr('Select projects'),icon:const _StudioIcon(Icons.checklist),
             onPressed:busy||pinning||list.isEmpty?null:(){
               final wasGallery=showingGallery;
               setState((){FocusManager.instance.primaryFocus?.unfocus();selectionMode=true;});
@@ -869,15 +869,15 @@ class _LibraryManagerState extends State<_LibraryManager>{
         // controls move, so the focused photo remains in place.
         final wide=showingGallery&&box.maxWidth>=560&&box.maxWidth>box.maxHeight*1.4;
         final searchField=TextField(controller:search,enabled:!picking,
-              decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
-                suffixIcon:(temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr('Clear filters'),icon:const Icon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
+              decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),hintText:tr('Search photos and albums'),
+                suffixIcon:(temporarySelectionScope||filters.isEmpty)&&search.text.isEmpty?null:IconButton(tooltip:tr('Clear filters'),icon:const _StudioIcon(Icons.clear),onPressed:picking?null:()=>setState(clear))),
               onChanged:(_)=>setState(resetGrid));
         final searchActions=<Widget>[
-            IconButton(icon:const Icon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter),
+            IconButton(icon:const _StudioIcon(Icons.tune),tooltip:tr('Sort and filter'),onPressed:picking||pinning?null:filter),
             if(tab==1&&!picking)IconButton(
               key:const ValueKey('library-favourites-gallery-toggle'),
               tooltip:tr(favouriteGallery?'Grid view':'Gallery view'),
-              icon:Icon(favouriteGallery?Icons.grid_view_outlined:Icons.view_carousel_outlined),
+              icon:_StudioIcon(favouriteGallery?Icons.grid_view_outlined:Icons.view_carousel_outlined),
               onPressed:pinning?null:toggleGallery)
         ];
         final header=Column(mainAxisSize:MainAxisSize.min,children:[
@@ -893,7 +893,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
                 searchField,Row(mainAxisAlignment:MainAxisAlignment.end,children:searchActions),
               ]):Row(children:[Expanded(child:searchField),...searchActions]))
           ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
-            leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
+            leading:IconButton(icon:const _StudioIcon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
           if(tab==2&&studio.hardware=='other'&&!_desktop)Text(tr(_otherSentOnly),key:const ValueKey('library-direct-sent-only')),
           // The collection count and sort remain useful context while
           // the app bar identifies the selection. Retain their footprint
@@ -912,7 +912,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
             onFocus:(id)=>galleryFocusedId=id,onCoverFlow:()=>switchGalleryRoom(false),
             actions:(i,enabled)=>[
               galleryFavourite(list[i],enabled:enabled),
-              if(direct||full)IconButton(tooltip:tr('Project options'),icon:const Icon(Icons.more_horiz),
+              if(direct||full)IconButton(tooltip:tr('Project options'),icon:const _StudioIcon(Icons.more_horiz),
                 onPressed:enabled?()=>actions([list[i]]):null),
             ],
             artwork:(i,decodeWidth,active,focus)=>tile(list[i],decodeWidth,
@@ -945,9 +945,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(full){
           return Column(children:[
             Row(children:[
-              IconButton(tooltip:tr('Close'),icon:const Icon(Icons.fullscreen_exit),onPressed:()=>setState(()=>immersive=false)),
+              IconButton(tooltip:tr('Close'),icon:const _StudioIcon(Icons.fullscreen_exit),onPressed:()=>setState(()=>immersive=false)),
               const Spacer(),
-              TextButton.icon(icon:const Icon(Icons.send_outlined),label:Text(tr('Send')),
+              TextButton.icon(icon:const _StudioIcon(Icons.send_outlined),label:Text(tr('Send')),
                 onPressed:list.isEmpty||pinning?null:(){
                   final target=ids.indexOf(galleryFocusedId??'');
                   if(target>=0)run(()=>send(list[target]));
@@ -1181,14 +1181,14 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
 
         if(box.maxHeight>=48)SizedBox(height:48,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
           IconButton(tooltip:tr('Gallery room'),onPressed:widget.onRoom??(){},
-            icon:const Icon(Icons.museum_outlined)),
+            icon:const _StudioIcon(Icons.museum_outlined)),
           IconButton(tooltip:tr('Previous photo'),onPressed:(destination??index)==0?null:()=>step(-1),
-            icon:Icon(rtl?Icons.chevron_right:Icons.chevron_left)),
+            icon:_StudioIcon(rtl?Icons.chevron_right:Icons.chevron_left)),
           Flexible(child:Semantics(liveRegion:true,child:Text(trFormat('{current} of {total}',{'current':index+1,'total':widget.ids.length}),
             key:const ValueKey('favourites-gallery-position'),textAlign:TextAlign.center,
             style:Theme.of(context).textTheme.labelLarge))),
           IconButton(tooltip:tr('Next photo'),onPressed:(destination??index)==widget.ids.length-1?null:()=>step(1),
-            icon:Icon(rtl?Icons.chevron_left:Icons.chevron_right))
+            icon:_StudioIcon(rtl?Icons.chevron_left:Icons.chevron_right))
         ]))
       ]);
     });
@@ -1457,12 +1457,12 @@ class _MuseumGalleryState extends State<_MuseumGallery> with SingleTickerProvide
       if(separateCount)Padding(padding:const EdgeInsets.symmetric(horizontal:8),child:count()),
       SizedBox(height:48,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
         IconButton(tooltip:tr('Focus Carousel'),isSelected:true,onPressed:widget.onCoverFlow,
-          icon:const Icon(Icons.view_carousel_outlined)),
+          icon:const _StudioIcon(Icons.view_carousel_outlined)),
         IconButton(tooltip:tr('Previous photo'),onPressed:current==0?null:()=>step(-1),
-          icon:Icon(rtl?Icons.chevron_right:Icons.chevron_left)),
+          icon:_StudioIcon(rtl?Icons.chevron_right:Icons.chevron_left)),
         if(!separateCount)Flexible(child:count()),
         IconButton(tooltip:tr('Next photo'),onPressed:current==widget.ids.length-1?null:()=>step(1),
-          icon:Icon(rtl?Icons.chevron_left:Icons.chevron_right)),
+          icon:_StudioIcon(rtl?Icons.chevron_left:Icons.chevron_right)),
         ...actions,
       ])),
     ]);
@@ -1486,12 +1486,12 @@ class _MuseumGalleryState extends State<_MuseumGallery> with SingleTickerProvide
 /// A proof is read on demand, not during thumbnail browsing. Keep editing
 /// and transfer as explicit actions so opening a proof cannot send a photo.
 Widget _libraryProofReset(VoidCallback reset)=>IconButton(
-  tooltip:tr('Reset zoom'),onPressed:reset,icon:const Icon(Icons.fit_screen_outlined));
+  tooltip:tr('Reset zoom'),onPressed:reset,icon:const _StudioIcon(Icons.fit_screen_outlined));
 
 Widget _libraryProofActions({required bool editable,required VoidCallback edit,required VoidCallback send})=>
   Padding(padding:const EdgeInsets.all(12),child:Wrap(alignment:WrapAlignment.center,spacing:12,runSpacing:8,children:[
-    if(editable)OutlinedButton.icon(onPressed:edit,icon:const Icon(Icons.edit_outlined),label:Text(tr('Edit'))),
-    FilledButton.icon(onPressed:send,icon:const Icon(Icons.send_outlined),label:Text(tr('Send'))),
+    if(editable)OutlinedButton.icon(onPressed:edit,icon:const _StudioIcon(Icons.edit_outlined),label:Text(tr('Edit'))),
+    FilledButton.icon(onPressed:send,icon:const _StudioIcon(Icons.send_outlined),label:Text(tr('Send'))),
   ]));
 
 class _LibraryPreview extends StatefulWidget{
@@ -1608,7 +1608,7 @@ class _LibraryPreviewState extends State<_LibraryPreview> with SingleTickerProvi
     appBar:AppBar(title:Text(widget.name,maxLines:1,overflow:TextOverflow.ellipsis),actions:[
       _libraryProofReset(resetZoom),
       if(widget.museum)IconButton(key:const ValueKey('museum-artwork-options'),
-        tooltip:tr('Project options'),icon:const Icon(Icons.more_horiz),onPressed:openOptions),
+        tooltip:tr('Project options'),icon:const _StudioIcon(Icons.more_horiz),onPressed:openOptions),
     ]),
     body:SafeArea(child:LayoutBuilder(builder:(ctx,space){
       final wide=space.maxWidth>=520&&space.maxWidth>space.maxHeight*1.5;
@@ -1630,7 +1630,7 @@ class _LibraryPreviewState extends State<_LibraryPreview> with SingleTickerProvi
         viewer,
         if(loadingProof||failedProof)Positioned(bottom:12,left:12,right:12,child:Center(
           child:Material(color:surface,borderRadius:_panelRadius,child:failedProof
-            ?TextButton.icon(onPressed:requestProof,icon:const Icon(Icons.refresh),label:Text(tr('Retry preview')))
+            ?TextButton.icon(onPressed:requestProof,icon:const _StudioIcon(Icons.refresh),label:Text(tr('Retry preview')))
             :Padding(padding:const EdgeInsets.all(10),child:Semantics(label:tr('Preparing…'),
               child:const SizedBox.square(dimension:20,child:CircularProgressIndicator(strokeWidth:2))))))),
       ]);
@@ -1827,9 +1827,9 @@ class _CompareSavedState extends State<_CompareSaved>{
       if(widget.rows[current]['edit']!=null)TextButton(onPressed:()=>choose('Save as Profile'),child:Text(tr('Save as Profile'))),
       FilledButton(onPressed:()=>choose('Send'),child:Text('${tr("Send")} ${String.fromCharCode(65+current)}'))]);
     return Scaffold(appBar:AppBar(title:Text(tr('Compare')),actions:[
-      if(n==2)IconButton(icon:Icon(slider?Icons.grid_view:Icons.compare),tooltip:tr('Compare'),
+      if(n==2)IconButton(icon:_StudioIcon(slider?Icons.grid_view:Icons.compare),tooltip:tr('Compare'),
         onPressed:()=>setState((){slider=!slider;transform.value=Matrix4.identity();})),
-      IconButton(icon:const Icon(Icons.zoom_out_map),onPressed:()=>transform.value=Matrix4.identity())
+      IconButton(icon:const _StudioIcon(Icons.zoom_out_map),onPressed:()=>transform.value=Matrix4.identity())
     ]),body:SafeArea(child:LayoutBuilder(builder:(_,space){
       final wide=space.maxWidth>=520&&space.maxWidth>space.maxHeight*1.5;
       if(wide)return Row(children:[

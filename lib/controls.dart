@@ -220,7 +220,7 @@ extension _Precision on _StudioState {
           child:Row(children:[
             if(modified(key))const Padding(padding:EdgeInsets.only(right:6),child:_ChangeDot(active:false)),
             Flexible(child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:16,height:1.1))),
-            Icon(Icons.expand_more,size:20,color:_accentInk),
+            _StudioIcon(Icons.expand_more,size:20,color:_accentInk),
           ]))),
         Tooltip(message:'$label · ${tr("Enter value")}',child:GestureDetector(onDoubleTap:reset,
           child:TextButton(onPressed:()=>exactValue(key),style:TextButton.styleFrom(
@@ -232,7 +232,7 @@ extension _Precision on _StudioState {
               style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700))))),
       ])),
       SizedBox(height:48,child:Row(children:[
-        IconButton(tooltip:'$label −1',onPressed:value>range.first?()=>set(value-1):null,icon:const Icon(Icons.remove)),
+        IconButton(tooltip:'$label −1',onPressed:value>range.first?()=>set(value-1):null,icon:const _StudioIcon(Icons.remove)),
         Expanded(child:GestureDetector(onDoubleTap:reset,child:LayoutBuilder(builder:(ctx,box){
           final fraction=(range.last-range.first)/(range[1]-range.first);
           return Stack(alignment:Alignment.center,children:[
@@ -261,7 +261,7 @@ extension _Precision on _StudioState {
               onChangeEnd:(_){if(dragging&&!returningHome&&!finishingEditor)render();},onChanged:(v)=>set(v.round(),drag:true)))),
           ]);
         }))),
-        IconButton(tooltip:'$label +1',onPressed:value<range[1]?()=>set(value+1):null,icon:const Icon(Icons.add)),
+        IconButton(tooltip:'$label +1',onPressed:value<range[1]?()=>set(value+1):null,icon:const _StudioIcon(Icons.add)),
       ])),
     ]);
   }
@@ -298,7 +298,7 @@ extension _SendSummary on _StudioState {
           ListTile(title:Text(tr(key=='Color'?'Colours':key=='Dither'?'Dithering':key)),
             subtitle:Text(['Profile','Color','Dither'].contains(key)?currentName(key):
               key=='Shadow cutoff'?'${values[key]!.round()} / 255':'${values[key]!.round()}%',
-              style:TextStyle(color:_accentInk)),trailing:const Icon(Icons.chevron_right),
+              style:TextStyle(color:_accentInk)),trailing:const _StudioIcon(Icons.chevron_right),
             onTap:()=>Navigator.pop(ctx,key)),
       ])));
     });
@@ -320,7 +320,7 @@ extension _SendSummary on _StudioState {
             Text('${currentName("Color")} · ${currentName("Dither")}',
               style:Theme.of(context).textTheme.bodySmall,maxLines:2,overflow:TextOverflow.ellipsis),
           ])),
-          Icon(Icons.expand_more,color:_secondaryText),
+          _StudioIcon(Icons.expand_more,color:_secondaryText),
         ]))));
 
   Future<void> editSendSummary()async{
@@ -396,7 +396,7 @@ extension _ContextHelp on _StudioState {
         if(compare)Padding(padding:const EdgeInsets.only(top:12),child:Row(children:[
           for(int i=0;i<2;i++)Expanded(child:Column(children:[
             AspectRatio(aspectRatio:.75,child:FutureBuilder<Uint8List?>(future:images[i],
-              builder:(_,s)=>s.hasData?Image.memory(s.data!):const Icon(Icons.photo_outlined))),
+              builder:(_,s)=>s.hasData?Image.memory(s.data!):const _StudioIcon(Icons.photo_outlined))),
             Text(tr(i==0?'Default':'Current')),
           ])),
         ])),

@@ -139,7 +139,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
     final ready=widget.a!=null&&widget.b!=null;
     return Scaffold(
     appBar:AppBar(title:Text(tr('Compare')),actions:[
-      PopupMenuButton<int>(tooltip:tr('Compare'),icon:const Icon(Icons.layers_outlined),
+      PopupMenuButton<int>(tooltip:tr('Compare'),icon:const _StudioIcon(Icons.layers_outlined),
         initialValue:presentation,onSelected:(mode){
           if(mode==3){
             showModalBottomSheet<void>(context:context,useSafeArea:true,
@@ -157,9 +157,9 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
         ]),
       if(presentation==0)IconButton(key:const ValueKey('compare-axis'),tooltip:horizontal?'A | B':'A ↕ B',
         onPressed:!ready?null:(){stopReset();setState((){horizontal=!horizontal;split=.5;});},
-        icon:Icon(horizontal?Icons.vertical_split:Icons.horizontal_split)),
+        icon:_StudioIcon(horizontal?Icons.vertical_split:Icons.horizontal_split)),
       IconButton(tooltip:tr('Reset zoom'),onPressed:!ready?null:resetInspection,
-        icon:const Icon(Icons.zoom_out_map))]),
+        icon:const _StudioIcon(Icons.zoom_out_map))]),
     body:SafeArea(child:LayoutBuilder(builder:(context,box)=>Column(children:[
       if(widget.header!=null)ConstrainedBox(
         constraints:BoxConstraints(maxHeight:box.maxHeight*.30),
@@ -185,7 +185,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
         if(!ready)return DecoratedBox(decoration:BoxDecoration(color:_interactive,
           borderRadius:_cardRadius,border:Border.all(color:_hairline)),
           child:Center(child:widget.onRetry!=null?
-            Icon(Icons.broken_image_outlined,color:_secondaryText,
+            _StudioIcon(Icons.broken_image_outlined,color:_secondaryText,
               semanticLabel:tr('Preview unavailable')):
             const CircularProgressIndicator()));
         if(presentation!=0){
@@ -249,7 +249,7 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
                 split=(split+s.delta.dx/box.maxWidth).clamp(.02,.98);}),
               child:Stack(alignment:Alignment.center,children:[
                 Container(width:horizontal?null:2,height:horizontal?2:null,color:Colors.white),
-                CircleAvatar(radius:17,backgroundColor:accent,child:Icon(horizontal?Icons.swap_vert:Icons.swap_horiz,color:Colors.black)),
+                CircleAvatar(radius:17,backgroundColor:accent,child:_StudioIcon(horizontal?Icons.swap_vert:Icons.swap_horiz,color:Colors.black)),
               ]))),
         ]));
       })))),
@@ -274,12 +274,12 @@ class _ProofPairState extends State<_ProofPair> with SingleTickerProviderStateMi
           // Reserve the measured action footprint, without presenting
           // an unverified Use A/B action to touch, keyboard or semantics.
           if(!ready)Center(heightFactor:1,child:widget.onRetry!=null?
-            TextButton.icon(onPressed:widget.onRetry,icon:const Icon(Icons.refresh),
+            TextButton.icon(onPressed:widget.onRetry,icon:const _StudioIcon(Icons.refresh),
               label:Text(tr('Retry preview'),textAlign:TextAlign.center)):
             Semantics(liveRegion:true,child:Text(tr('Wait for the preview'),
               textAlign:TextAlign.center,style:TextStyle(color:_secondaryText)))),
           ])),
-          if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const Icon(Icons.swap_horiz),
+          if(widget.allowSwap)TextButton.icon(onPressed:()=>Navigator.pop(context,2),icon:const _StudioIcon(Icons.swap_horiz),
             label:Text(tr('Swap and edit A'))),
       ])))),
     ]))));
@@ -440,7 +440,7 @@ class _MixerSwatches extends StatelessWidget{
     itemExtent:extent,itemCount:labels.length,itemBuilder:(_,i)=>Semantics(selected:i==selected,
       child:IconButton(tooltip:tr(labels[i]),onPressed:()=>onSelected(i),
         icon:CircleAvatar(radius:17,backgroundColor:Color(colors[i]),
-          child:i==selected?const Icon(Icons.check,color:Colors.black):null)))));
+          child:i==selected?const _StudioIcon(Icons.check,color:Colors.black):null)))));
 }
 
 // These controls are also pictured in the read-only Help example. Keep the
@@ -490,7 +490,7 @@ class _MixerBandControls extends StatelessWidget{
     final bandWidth=labels.map((label)=>_mixerLabelWidth(context,tr(label),style:bold)).reduce(math.max);
     final compact=bandWidth+48+_mixerLabelWidth(context,gamut)+64>box.maxWidth;
     final name=Text(tr(labels[band]),style:bold);
-    final reset=IconButton(tooltip:tr('Reset colour'),icon:const Icon(Icons.restart_alt),onPressed:onReset);
+    final reset=IconButton(tooltip:tr('Reset colour'),icon:const _StudioIcon(Icons.restart_alt),onPressed:onReset);
     final flag=Switch(value:warn,onChanged:onWarning);
     return compact?Column(children:[
       Row(children:[Expanded(child:name),reset]),

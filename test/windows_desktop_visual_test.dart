@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
@@ -11,6 +12,25 @@ import 'package:openreflection_flutter/desktop_bridge.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
+  test('Fluent icons keep original roles and Shared theme glyphs',(){
+    final pairs={
+      Icons.home_outlined:FluentIcons.home_24_regular,
+      Icons.add_photo_alternate_outlined:FluentIcons.image_add_24_regular,
+      Icons.settings_outlined:FluentIcons.settings_24_regular,
+      Icons.favorite_border:FluentIcons.heart_24_regular,
+      Icons.favorite:FluentIcons.heart_24_filled,
+      Icons.fullscreen:FluentIcons.full_screen_maximize_24_regular,
+      Icons.fullscreen_exit:FluentIcons.full_screen_minimize_24_regular,
+      Icons.undo_outlined:FluentIcons.arrow_undo_24_regular,
+      Icons.redo_outlined:FluentIcons.arrow_redo_24_regular,
+    };
+    for(final entry in pairs.entries){
+      expect(app.desktopIconFor(entry.key,fluent:true),entry.value);
+      expect(app.desktopIconFor(entry.key,fluent:false),entry.key);
+    }
+    expect(app.desktopIconFor(Icons.nfc,fluent:true),Icons.nfc);
+    expect(app.desktopIconFor(null,fluent:true),isNull);
+  });
   test('desktop presentation preferences are bounded and resolve system brightness',(){
     final prefs=app.DesktopVisualSettings.fromJson({'style':'Fluent System','density':'Compact','systemAccent':true});
     expect(prefs.brightness(Brightness.dark,Brightness.light),Brightness.light);
@@ -62,6 +82,11 @@ void main(){
     expect(theme.brightness,desktop?Brightness.light:Brightness.dark);
     expect(theme.colorScheme.primary,desktop?const Color(0xff005fb8):app.accent);
     expect(theme.visualDensity.vertical,desktop?-1:0);
+    final choose=find.byKey(const ValueKey('home-choose-photo'));
+    expect(find.descendant(of:choose,matching:find.byIcon(desktop?
+      FluentIcons.image_add_24_regular:Icons.add_photo_alternate_outlined)),findsOneWidget);
+    expect(find.descendant(of:choose,matching:find.byIcon(desktop?
+      Icons.add_photo_alternate_outlined:FluentIcons.image_add_24_regular)),findsNothing);
     if(desktop){
       await messenger.handlePlatformMessage(WindowsFileActions.picker.name,
         const StandardMethodCodec().encodeMethodCall(const MethodCall('systemAccentChanged')),(_){});

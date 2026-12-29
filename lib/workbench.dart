@@ -452,7 +452,7 @@ extension _Workbench on _StudioState {
       child:TextButton.icon(
         key:const ValueKey('home-continue-project'),
         onPressed:projectEnabled?()=>resumeProject(projects.first[0],fromHome:true):null,
-        icon:projects.isEmpty?const Icon(Icons.play_circle_outline,size:20):
+        icon:projects.isEmpty?const _StudioIcon(Icons.play_circle_outline,size:20):
           ClipRRect(borderRadius:BorderRadius.circular(6),child:SizedBox(width:30,height:40,
             child:projectPreviews.image(projects.first,decodeWidth,enabled:projectEnabled))),
         label:Text(tr('Continue editing'))));
@@ -462,16 +462,16 @@ extension _Workbench on _StudioState {
           if(_frames[hardware]!=null)
             TextButton.icon(onPressed:enabled?()async{
               if(await openPage<bool>(context,_FramePicker(current:hardware))==true&&mounted)await load();
-            }:null,icon:const Icon(Icons.photo_size_select_actual_outlined,size:16),
+            }:null,icon:const _StudioIcon(Icons.photo_size_select_actual_outlined,size:16),
               label:Text(tr(_frames[hardware]!),style:theme.textTheme.bodySmall)),
         ]),
         const SizedBox(height:10),
         homeActions(context),
         if(desktopWide)...[
           const SizedBox(height:12),
-          ListTile(key:const ValueKey('windows-home-library'),leading:const Icon(Icons.photo_library_outlined),
+          ListTile(key:const ValueKey('windows-home-library'),leading:const _StudioIcon(Icons.photo_library_outlined),
             title:Text(tr('Library')),onTap:enabled?()=>libraryManager():null),
-          ListTile(leading:const Icon(Icons.settings_outlined),title:Text(tr('Settings')),
+          ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
             onTap:enabled?()=>studio():null),
         ],
         if(splitLayout&&homeShelf==0&&projects.isNotEmpty)...[
@@ -483,7 +483,7 @@ extension _Workbench on _StudioState {
         onTap:enabled?()=>libraryManager():null,
         child:Row(mainAxisSize:MainAxisSize.min,children:[
           Flexible(child:Text(tr('Library'),style:theme.textTheme.titleLarge)),
-          const Icon(Icons.chevron_right,size:20)]))),
+          const _StudioIcon(Icons.chevron_right,size:20)]))),
       if(homeShelf==0&&projects.isNotEmpty)Text(_projectCount(projects.length),
         key:const ValueKey('home-project-count'),style:theme.textTheme.bodySmall),
       if(homeShelf==2&&hardware=='other'&&!_desktop)Text(tr(_otherSentOnly),

@@ -304,12 +304,12 @@ extension _AutoUI on _StudioState {
     if(box.maxWidth<labelWidth)return Tooltip(message:'Auto',child:TextButton(
       onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,onLongPress:autoLocked?null:timing,
       style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
-      child:const Icon(Icons.auto_awesome_outlined,size:20)));
+      child:const _StudioIcon(Icons.auto_awesome_outlined,size:20)));
     return TextButton(
       onLongPress:autoLocked?null:timing,onPressed:ready&&!analysing&&!openingTransfer&&!savingAutoPreferences?smartAuto:null,
       style:TextButton.styleFrom(minimumSize:const Size(42,48),padding:EdgeInsets.zero),
       child:Row(mainAxisSize:MainAxisSize.min,children:[
-        if(wide)...[const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
+        if(wide)...[const _StudioIcon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5)],
         Flexible(child:Text(tr('Auto'),maxLines:1)),
       ]));
   });
@@ -324,7 +324,7 @@ extension _AutoUI on _StudioState {
         autoWidth==300?'Testing ink patterns':autoWidth==600?'Refining results':'Verifying finalists');
     return SizedBox(height:autoPanelHeight(context),child:Row(children:[
       const SizedBox(width:8),
-      SizedBox.square(dimension:22,child:Icon(Icons.auto_awesome_outlined,
+      SizedBox.square(dimension:22,child:_StudioIcon(Icons.auto_awesome_outlined,
           color:_accentInk,size:19)),
       const SizedBox(width:8),
       Expanded(child:Column(mainAxisAlignment:MainAxisAlignment.center,
@@ -346,7 +346,7 @@ extension _AutoUI on _StudioState {
           fontSize:18,fontWeight:FontWeight.w600,
           fontFeatures:const [ui.FontFeature.tabularFigures()])),
       IconButton(tooltip:tr('Cancel Auto'),onPressed:cancelAuto,
-        icon:const Icon(Icons.close_outlined)),
+        icon:const _StudioIcon(Icons.close_outlined)),
     ]));
   }
 
@@ -369,15 +369,15 @@ extension _AutoUI on _StudioState {
           SizedBox.square(dimension:22,child:!busy&&!failed&&autoCompletedRun==autoRun
             ?_OperationCheck(key:const ValueKey('auto-complete'),color:_accentInk,
                 animate:motion.animate,size:22)
-            :Icon(Icons.auto_awesome_outlined,color:_accentInk,size:18)),
+            :_StudioIcon(Icons.auto_awesome_outlined,color:_accentInk,size:18)),
           const SizedBox(width:8),
           Expanded(child:Semantics(liveRegion:true,child:Text(busy?tr('Applying best result'):failed?tr('Preview unavailable'):'$profile · ${results.identity==suggestionIdentity(this)?results.score(i):'—'}',
             maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:14,fontWeight:FontWeight.w600)))),
           if(compact)IconButton(tooltip:tr('Compare'),onPressed:canCompare?()=>compareAuto(results):null,
-            icon:const Icon(Icons.compare_outlined))
+            icon:const _StudioIcon(Icons.compare_outlined))
           else TextButton(onPressed:canCompare?()=>compareAuto(results):null,child:Text(tr('Compare'))),
           IconButton(tooltip:tr('Dismiss suggestions'),onPressed:autoLocked?null:()=>setState((){autoResults=null;autoVisualFinishing=false;}),
-            icon:const Icon(Icons.close_outlined,size:19)),
+            icon:const _StudioIcon(Icons.close_outlined,size:19)),
         ]));
     final key=ValueKey('auto-results-$autoRun');
     return _OperationEntrance(key:key,animate:animate,child:contents,builder:card);
@@ -449,7 +449,7 @@ extension _AutoUI on _StudioState {
       fit:StackFit.expand,children:[
         InteractiveViewer(maxScale:8,child:Image.memory(bytes,fit:BoxFit.contain,filterQuality:FilterQuality.none)),
         Positioned(top:6,right:6,child:IconButton.filled(tooltip:tr('Close'),
-          onPressed:()=>Navigator.pop(dialog),icon:const Icon(Icons.close_outlined))),
+          onPressed:()=>Navigator.pop(dialog),icon:const _StudioIcon(Icons.close_outlined))),
       ]))));
 }
 
@@ -501,7 +501,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
       ChoiceChip(label:Text(tr('Ink pixels')),selected:!simulated,showCheckmark:false,onSelected:(_){
         if(simulated)setState((){simulated=false;refresh();});}),
       TextButton.icon(onPressed:()=>setState((){final old=a;a=b;b=old;refresh();}),
-        icon:const Icon(Icons.swap_horiz),label:Text(tr('Swap'))),
+        icon:const _StudioIcon(Icons.swap_horiz),label:Text(tr('Swap'))),
     ]),
   ]));
   Future<void> explain()async{
@@ -551,7 +551,7 @@ class _AutoWorkspaceState extends State<_AutoWorkspace>{
         allowSwap:false,viewport:viewport,selectionEnabled:ready,conserveMotion:widget.conserveMotion,
         stableLabels:widget.results.rankedIds.map(label).toList(),
         onRetry:done&&!ready?()=>setState((){slots.clear();refresh();}):null,
-        header:header,details:TextButton.icon(onPressed:explain,icon:const Icon(Icons.analytics_outlined),
+        header:header,details:TextButton.icon(onPressed:explain,icon:const _StudioIcon(Icons.analytics_outlined),
           label:Text(tr('Score breakdown'))),onSelect:(i){
             // Select only the completed pair that supplied these pixels,
             // even before a changed selector or display mode repaints.

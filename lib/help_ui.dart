@@ -23,12 +23,12 @@ class _HelpUiExample extends StatelessWidget {
   ].contains(kind);
 
   Widget icon(IconData glyph,{String? tooltip})=>IconButton(
-    tooltip:tooltip==null?null:tr(tooltip),onPressed:_noop,icon:Icon(glyph));
+    tooltip:tooltip==null?null:tr(tooltip),onPressed:_noop,icon:_StudioIcon(glyph));
   Widget button(String label,{IconData? glyph,bool primary=true})=>primary?
     (glyph==null?FilledButton(onPressed:_noop,child:Text(tr(label),textAlign:TextAlign.center)):
-      FilledButton.icon(onPressed:_noop,icon:Icon(glyph),label:Text(tr(label),textAlign:TextAlign.center))):
+      FilledButton.icon(onPressed:_noop,icon:_StudioIcon(glyph),label:Text(tr(label),textAlign:TextAlign.center))):
     (glyph==null?OutlinedButton(onPressed:_noop,child:Text(tr(label),textAlign:TextAlign.center)):
-      OutlinedButton.icon(onPressed:_noop,icon:Icon(glyph),label:Text(tr(label),textAlign:TextAlign.center)));
+      OutlinedButton.icon(onPressed:_noop,icon:_StudioIcon(glyph),label:Text(tr(label),textAlign:TextAlign.center)));
   Widget action(String label)=>ConstrainedBox(constraints:const BoxConstraints(maxWidth:120),
     child:TextButton(onPressed:_noop,child:Text(tr(label),textAlign:TextAlign.center)));
   Widget title(BuildContext ctx,String label)=>Text(tr(label),style:Theme.of(ctx).textTheme.titleLarge);
@@ -52,15 +52,15 @@ class _HelpUiExample extends StatelessWidget {
     ]);
   Widget tile(String label,IconData glyph,{String? detail,Widget? trailing,bool selected=false})=>ListTile(
     contentPadding:const EdgeInsets.symmetric(horizontal:10,vertical:1),
-    leading:Icon(glyph,color:_accentInk),title:Text(tr(label)),
-    subtitle:detail==null?null:Text(tr(detail)),trailing:trailing??const Icon(Icons.chevron_right),
+    leading:_StudioIcon(glyph,color:_accentInk),title:Text(tr(label)),
+    subtitle:detail==null?null:Text(tr(detail)),trailing:trailing??const _StudioIcon(Icons.chevron_right),
     selected:selected,selectedTileColor:_lilacWash,onTap:_noop);
   Widget toggle(String label,IconData glyph,{bool value=true,String? detail})=>SwitchListTile(
     contentPadding:const EdgeInsets.symmetric(horizontal:4),
-    secondary:Icon(glyph,color:_accentInk),title:Text(tr(label)),subtitle:detail==null?null:Text(tr(detail)),
+    secondary:_StudioIcon(glyph,color:_accentInk),title:Text(tr(label)),subtitle:detail==null?null:Text(tr(detail)),
     value:value,onChanged:(_){});
   Widget search(String label)=>TextField(readOnly:true,decoration:InputDecoration(
-    prefixIcon:const Icon(Icons.search),hintText:tr(label),isDense:true));
+    prefixIcon:const _StudioIcon(Icons.search),hintText:tr(label),isDense:true));
   Widget choices(List<String> labels,String selected)=>Wrap(spacing:6,runSpacing:4,children:[
     for(final label in labels)ChoiceChip(label:Text(tr(label)),selected:label==selected,
       showCheckmark:false,onSelected:(_){})]);
@@ -86,10 +86,10 @@ class _HelpUiExample extends StatelessWidget {
         icon:_LibraryFavouriteMark(pending:i==1,starred:i==0,animate:false)))
       else if(selection&&i<2)Positioned.fill(child:ClipRRect(borderRadius:_cardRadius,
         child:ColoredBox(color:_accentInk.withOpacity(.4),
-          child:const Center(child:Icon(Icons.check_circle,color:Colors.white)))))
+          child:const Center(child:_StudioIcon(Icons.check_circle,color:Colors.white)))))
       else if(favorite&&i<2)PositionedDirectional(top:3,end:3,child:Container(
         padding:const EdgeInsets.all(3),decoration:BoxDecoration(color:surface,shape:BoxShape.circle),
-        child:Icon(Icons.favorite,color:_accentInk,size:17))),
+        child:_StudioIcon(Icons.favorite,color:_accentInk,size:17))),
     ]))),
   ]);
   Widget libraryTabs(int selected,{bool allProjects=false})=>_HomeLibraryTabs(selected:selected,enabled:true,animate:false,onSelected:(_) {},allProjects:allProjects);
@@ -101,12 +101,12 @@ class _HelpUiExample extends StatelessWidget {
     crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       Row(children:[
         Expanded(child:Wrap(spacing:4,crossAxisAlignment:WrapCrossAlignment.center,children:[
-          title(ctx,'Library'),const Icon(Icons.chevron_right,size:20),
+          title(ctx,'Library'),const _StudioIcon(Icons.chevron_right,size:20),
           if(selected==0)Text(_projectCount(6),style:Theme.of(ctx).textTheme.bodySmall),
         ])),action(selected==0?'Manage':'View all')]),
       libraryTabs(selected),const SizedBox(height:10),
       if(selected==0)Align(alignment:AlignmentDirectional.centerStart,child:TextButton.icon(
-        onPressed:_noop,icon:const Icon(Icons.play_circle_outline,size:20),
+        onPressed:_noop,icon:const _StudioIcon(Icons.play_circle_outline,size:20),
         label:Text(tr('Continue editing')))),
       const SizedBox(height:4),
       Row(children:[
@@ -134,7 +134,7 @@ class _HelpUiExample extends StatelessWidget {
       shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:primary?_accentInk:_hairline)),
       child:ListTile(leading:Container(width:34,height:34,decoration:BoxDecoration(
         color:primary?_accentInk:_interactive,borderRadius:BorderRadius.circular(11)),
-        child:Icon(glyph,color:primary?_onAccent:_accentInk,size:22)),
+        child:_StudioIcon(glyph,color:primary?_onAccent:_accentInk,size:22)),
         title:Text(tr(label),style:Theme.of(ctx).textTheme.titleSmall),
         subtitle:Text(tr(detail)),onTap:_noop))),
   ]);
@@ -142,7 +142,7 @@ class _HelpUiExample extends StatelessWidget {
     icon(Icons.home_outlined,tooltip:'Home'),icon(Icons.undo_outlined,tooltip:'Undo'),
     Expanded(child:TextButton(onPressed:_noop,style:TextButton.styleFrom(padding:EdgeInsets.zero),
       child:FittedBox(fit:BoxFit.scaleDown,child:Row(mainAxisSize:MainAxisSize.min,children:[
-        const Icon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5),Text(tr('Auto')),
+        const _StudioIcon(Icons.auto_awesome_outlined,size:18),const SizedBox(width:5),Text(tr('Auto')),
       ])))),
     icon(Icons.tune_rounded,tooltip:'Tools'),
     Flexible(child:TextButton(onPressed:_noop,style:TextButton.styleFrom(backgroundColor:_lilacWash,
@@ -154,7 +154,7 @@ class _HelpUiExample extends StatelessWidget {
       padding:const EdgeInsets.symmetric(vertical:6,horizontal:1),
       decoration:BoxDecoration(color:selected==section?_lilacWash:Colors.transparent,borderRadius:_panelRadius),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
-        Icon(categories[section],size:21,color:selected==section?_accentInk:_primaryText),
+        _StudioIcon(categories[section],size:21,color:selected==section?_accentInk:_primaryText),
         const SizedBox(height:4),
         Text(tr(!pro&&section=='Looks'?'Profile':!pro&&section=='Dither'?'Dithering':section),
           textAlign:TextAlign.center,style:TextStyle(fontSize:11,height:1.1,fontWeight:FontWeight.w600,
@@ -177,7 +177,7 @@ class _HelpUiExample extends StatelessWidget {
       (Icons.grid_3x3,'Composition grid'),(Icons.flip_outlined,'Mirror')])
       Expanded(child:IconButton(tooltip:tr(label),padding:EdgeInsets.zero,
         style:IconButton.styleFrom(backgroundColor:smart&&label=='Smart framing'?_lilacWash:null),
-        icon:Icon(glyph),onPressed:_noop)),
+        icon:_StudioIcon(glyph),onPressed:_noop)),
   ]);
   Widget options(BuildContext ctx,String active,List<Widget> items)=>Column(
     crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -211,7 +211,7 @@ class _HelpUiExample extends StatelessWidget {
             if(value!=0)const Padding(padding:EdgeInsets.only(right:6),child:_ChangeDot(active:false)),
             Flexible(child:Text(label,maxLines:2,overflow:TextOverflow.ellipsis,
               style:const TextStyle(fontSize:16,height:1.1))),
-            Icon(Icons.expand_more,size:20,color:_accentInk),
+            _StudioIcon(Icons.expand_more,size:20,color:_accentInk),
           ]))),
         Tooltip(message:'$label · ${tr('Enter value')}',child:TextButton(onPressed:_noop,
           style:TextButton.styleFrom(foregroundColor:_accentInk,backgroundColor:highContrast?surface:_interactive,
@@ -221,7 +221,7 @@ class _HelpUiExample extends StatelessWidget {
             style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700)))),
       ]),
       SizedBox(height:48,child:Row(children:[
-        IconButton(tooltip:'$label −1',onPressed:_noop,icon:const Icon(Icons.remove)),
+        IconButton(tooltip:'$label −1',onPressed:_noop,icon:const _StudioIcon(Icons.remove)),
         Expanded(child:Stack(alignment:Alignment.center,children:[
           Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:_Graduations(
             (value+60)/120,.5,120,Directionality.of(ctx)==TextDirection.rtl,highContrast,_accentInk)))),
@@ -232,7 +232,7 @@ class _HelpUiExample extends StatelessWidget {
             thumbColor:_accentInk,overlayColor:_accentInk.withAlpha(36)),
             child:Slider(min:-60,max:60,value:value.toDouble(),onChanged:(_){})),
         ])),
-        IconButton(tooltip:'$label +1',onPressed:_noop,icon:const Icon(Icons.add)),
+        IconButton(tooltip:'$label +1',onPressed:_noop,icon:const _StudioIcon(Icons.add)),
       ])),
     ]);
   }
@@ -253,7 +253,7 @@ class _HelpUiExample extends StatelessWidget {
       ]else if(retry)...[
         Text(tr('Check Bluetooth and NFC, then send again with a fresh tap.')),
       ]else if(complete)...[
-        Row(children:[Icon(Icons.check_circle_outline,color:_transferSuccess,size:32),
+        Row(children:[_StudioIcon(Icons.check_circle_outline,color:_transferSuccess,size:32),
           const SizedBox(width:8),Expanded(child:title(ctx,'Photo sent'))]),
         Text(tr('Your frame is refreshing.')),
         if(keep)Row(children:[
@@ -262,7 +262,7 @@ class _HelpUiExample extends StatelessWidget {
               style:OutlinedButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4,vertical:6),
                 shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
               onPressed:_noop,child:Column(mainAxisSize:MainAxisSize.min,children:[
-                Icon(glyph,size:18),Text(tr(label),textAlign:TextAlign.center)])))),
+                _StudioIcon(glyph,size:18),Text(tr(label),textAlign:TextAlign.center)])))),
         ]),
       ]else...[
         Text(tr('Sending photo'),style:Theme.of(ctx).textTheme.titleMedium),
@@ -293,7 +293,7 @@ class _HelpUiExample extends StatelessWidget {
               Stack(fit:StackFit.expand,children:[
               photo(ctx,inks[i],height:82,width:61.5),
               Positioned(right:0,bottom:0,child:IconButton.filledTonal(
-                tooltip:tr('Zoom preview'),onPressed:_noop,icon:const Icon(Icons.zoom_in_outlined))),
+                tooltip:tr('Zoom preview'),onPressed:_noop,icon:const _StudioIcon(Icons.zoom_in_outlined))),
             ]),
             onPick:_noop,footer:[
               if(!refine)TextButton(onPressed:_noop,child:Text(tr(i==0?'Best score':'Error diffusion'),
@@ -331,7 +331,7 @@ class _HelpUiExample extends StatelessWidget {
               for(final label in ['Previous edit','Original','Recommended'])PopupMenuItem(value:label,child:Text(tr(label)))],
               child:Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisSize:MainAxisSize.min,children:[
                 Flexible(child:Text(tr('Previous edit'),textAlign:TextAlign.center)),
-                const Icon(Icons.expand_more,size:16),
+                const _StudioIcon(Icons.expand_more,size:16),
               ]))),
             Chip(label:Text(tr('Hold to compare'))),
             Row(mainAxisSize:MainAxisSize.min,children:[
@@ -393,13 +393,13 @@ class _HelpUiExample extends StatelessWidget {
                   shape:const RoundedRectangleBorder(borderRadius:_cardRadius),
                   padding:const EdgeInsets.symmetric(horizontal:2,vertical:5)),
                 child:Column(mainAxisSize:MainAxisSize.min,children:[
-                  Icon(glyph,size:19,color:_accentInk),const SizedBox(height:3),
+                  _StudioIcon(glyph,size:19,color:_accentInk),const SizedBox(height:3),
                   Text(tr(label),textAlign:TextAlign.center,style:Theme.of(ctx).textTheme.labelMedium?.copyWith(fontSize:12)),
                 ]))),
           ]),
         ],
       ]),
-      action:FilledButton.icon(onPressed:_noop,icon:const Icon(Icons.save_alt_rounded),
+      action:FilledButton.icon(onPressed:_noop,icon:const _StudioIcon(Icons.save_alt_rounded),
         style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:const StadiumBorder()),
         label:Text(tr('Save to file'),textAlign:TextAlign.center)));
     return screen(ctx,'Save photo',[
@@ -416,7 +416,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('windows-save',0):
         return screen(ctx,'OpenReflection',[homeCreate(ctx)],actions:[icon(Icons.language_rounded,tooltip:'Language')],back:false);
       case ('windows-save',1):
-        return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const Icon(Icons.expand_more))]);
+        return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const _StudioIcon(Icons.expand_more))]);
       case ('windows-save',2):
         return windowsSavePreview(ctx,ready:true);
       case ('windows-save',3):
@@ -425,7 +425,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('home',0):
         return screen(ctx,'OpenReflection',[homeCreate(ctx)],actions:[icon(Icons.language_rounded,tooltip:'Language')],back:false);
       case ('first',2):
-        return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const Icon(Icons.expand_more))]);
+        return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const _StudioIcon(Icons.expand_more))]);
       case ('first',3):
         return screen(ctx,'Send photo',[artwork(ctx),button(_sendToFrame('skipper'),glyph:Icons.nfc_outlined)]);
       case ('home',1):
@@ -454,7 +454,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('auto',0):
         return Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
           editorBar(),artwork(ctx,height:100),Padding(padding:const EdgeInsets.all(12),child:Column(children:[
-            Row(children:[const Icon(Icons.auto_awesome_outlined,size:19),const SizedBox(width:8),
+            Row(children:[const _StudioIcon(Icons.auto_awesome_outlined,size:19),const SizedBox(width:8),
               Expanded(child:Text(tr('Comparing profiles'))),const Text('48%'),icon(Icons.close_outlined,tooltip:'Cancel Auto')]),
             OperationProgressBar(progress:const AlwaysStoppedAnimation<double>(.48),color:_accentInk,track:_hairline),
           ]))]);
@@ -482,7 +482,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('auto',6):
         return autoSuggestions(ctx,retry:true);
       case ('profiles',0):
-        return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const Icon(Icons.expand_more))]);
+        return editor(ctx,'Looks',[tile('Skipper Balanced',Icons.auto_awesome_outlined,trailing:const _StudioIcon(Icons.expand_more))]);
       case ('profiles',1):
         return paletteRows(ctx,['Anime','Skipper Balanced','Skipper Illustration'],'Profile');
       case ('profiles',2):
@@ -490,7 +490,7 @@ class _HelpUiExample extends StatelessWidget {
       case ('profiles',3):
         return screen(ctx,'Profile',[
           TextFormField(initialValue:tr('Skipper Balanced'),readOnly:true,
-            decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),
+            decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search_outlined),
               hintText:tr('Search options'),filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
               border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none))),
           choices(['All','Favourites','Recent'],'All'),
@@ -538,8 +538,8 @@ class _HelpUiExample extends StatelessWidget {
         return ColoredBox(color:Colors.black,child:Stack(children:[
           Center(child:Padding(padding:const EdgeInsets.symmetric(vertical:24),child:artwork(ctx,height:196))),
           Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-            IconButton.filled(tooltip:tr('Close'),style:_galleryChromeStyle(),onPressed:_noop,icon:const Icon(Icons.close_outlined)),
-            IconButton.filled(tooltip:tr('Reset zoom'),style:_galleryChromeStyle(),onPressed:_noop,icon:const Icon(Icons.fit_screen_outlined)),
+            IconButton.filled(tooltip:tr('Close'),style:_galleryChromeStyle(),onPressed:_noop,icon:const _StudioIcon(Icons.close_outlined)),
+            IconButton.filled(tooltip:tr('Reset zoom'),style:_galleryChromeStyle(),onPressed:_noop,icon:const _StudioIcon(Icons.fit_screen_outlined)),
           ])),
         ]));
       case ('compare',4):
@@ -651,7 +651,7 @@ class _HelpUiExample extends StatelessWidget {
             action:FilledButton.icon(
               style:FilledButton.styleFrom(minimumSize:const Size(0,56),
                 shape:const StadiumBorder(),padding:const EdgeInsets.symmetric(horizontal:16,vertical:12)),
-              onPressed:_noop,icon:Icon(_desktop?Icons.save_alt_rounded:Icons.nfc_outlined),
+              onPressed:_noop,icon:_StudioIcon(_desktop?Icons.save_alt_rounded:Icons.nfc_outlined),
               label:Text(_desktop?tr('Save to file'):_sendToFrame('skipper'),textAlign:TextAlign.center)),
         );
         // Preserve the real chrome in a compact crop of Review, without
@@ -682,7 +682,7 @@ class _HelpUiExample extends StatelessWidget {
             diagnosticPreview(ctx,shadow:false),
             Slider(value:.7,onChanged:(_){}),
             for(int i=0;i<4;i++)Row(children:[
-              Icon(Icons.square,size:14,color:const [Color(0xff23855e),Color(0xffe9c43a),Color(0xffed832e),Color(0xffc42e46)][i]),
+              _StudioIcon(Icons.square,size:14,color:const [Color(0xff23855e),Color(0xffe9c43a),Color(0xffed832e),Color(0xffc42e46)][i]),
               const SizedBox(width:6),Expanded(child:Text(tr(['Close','Moderate','Large','Very large'][i]))),
             ]),
           ]),
@@ -822,7 +822,7 @@ class _HelpUiExample extends StatelessWidget {
           Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Row(children:[
             Expanded(child:title(ctx,'Looks')),icon(Icons.view_list_outlined,tooltip:'Thumbnail size'),
           ])),
-          TextButton.icon(onPressed:_noop,icon:const Icon(Icons.add_circle_outline),label:Text(tr('Save current look'))),
+          TextButton.icon(onPressed:_noop,icon:const _StudioIcon(Icons.add_circle_outline),label:Text(tr('Save current look'))),
           Padding(padding:const EdgeInsets.symmetric(horizontal:12),child:Text(tr('Tap to apply · Hold to enlarge'),
             style:Theme.of(ctx).textTheme.bodySmall)),
           for(final (label,art,selected) in [('Warm','soft',true),('Cool','bright',false)])
@@ -942,11 +942,11 @@ class _HelpUiExample extends StatelessWidget {
             leading:Container(width:42,height:42,decoration:BoxDecoration(
               borderRadius:BorderRadius.circular(12),border:Border.all(color:_hairline),
               color:mode=='Light'?const Color(0xfff6f4fa):mode=='OLED'?Colors.black:const Color(0xff302c3b)),
-              child:Icon(mode=='Light'?Icons.light_mode_outlined:mode=='Dark'?Icons.dark_mode_outlined:Icons.contrast,
+              child:_StudioIcon(mode=='Light'?Icons.light_mode_outlined:mode=='Dark'?Icons.dark_mode_outlined:Icons.contrast,
                 color:mode=='Light'?const Color(0xff63329e):accent)),
             title:Text(tr(mode)),selected:appearance.value==mode,
             subtitle:mode=='OLED'?Text(tr('Pure black backgrounds')):null,
-            trailing:appearance.value==mode?Icon(Icons.check_rounded,color:_accentInk):null,onTap:_noop),
+            trailing:appearance.value==mode?_StudioIcon(Icons.check_rounded,color:_accentInk):null,onTap:_noop),
         ]);
       case ('settings',1):
         return settings(ctx,'Appearance','Display',[tile('Theme',Icons.palette_outlined,detail:appearance.value),

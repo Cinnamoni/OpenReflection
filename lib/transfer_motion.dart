@@ -439,13 +439,13 @@ class _ReviewState extends State<Review>
       return Tooltip(message: tr('Share image'), child: TextButton.icon(
         key: const ValueKey('transfer-share'),
         style: TextButton.styleFrom(minimumSize: const Size(48,48)),
-        onPressed: action, icon: const Icon(Icons.share_outlined),
+        onPressed: action, icon: const _StudioIcon(Icons.share_outlined),
         label: Text(tr('Share')),
       ));
     }
     return IconButton(key: const ValueKey('transfer-share'),
       tooltip: tr('Share image'), onPressed: action,
-      icon: const Icon(Icons.share_outlined));
+      icon: const _StudioIcon(Icons.share_outlined));
   }
 
   Future<void> save(String action,{Future<dynamic>? menuExit}) async {
@@ -606,7 +606,7 @@ class _ReviewState extends State<Review>
                         animate && phase == TransferPhase.confirming))));
       } else if (phase == TransferPhase.failed ||
           phase == TransferPhase.stopped) {
-        icon = Icon(
+        icon = _StudioIcon(
             phase == TransferPhase.failed
                 ? Icons.error_outline
                 : Icons.stop_circle_outlined,
@@ -688,7 +688,7 @@ class _ReviewState extends State<Review>
           minimumSize:const Size(0,48),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(16))),
         onPressed:fileActionPending||saved?null:()=>keepTransfer(favorite),
         child:Column(mainAxisSize:MainAxisSize.min,children:[
-          Icon(favorite?(saved?Icons.favorite:Icons.favorite_border):
+          _StudioIcon(favorite?(saved?Icons.favorite:Icons.favorite_border):
             (saved?Icons.check:Icons.bookmark_add_outlined),size:18,color:saved?_transferSuccess:null),
           Text(tr(favorite?(saved?'Added to Favorites':'Add to Favorites'):
             (saved?'Profile saved':'Save as Profile')),textAlign:TextAlign.center)
@@ -746,7 +746,7 @@ class _ReviewState extends State<Review>
     if (_desktop) {
       return FilledButton.icon(key:const ValueKey('transfer-primary'),
         style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:shape,padding:inset),
-        icon:Icon(done?Icons.check_rounded:Icons.save_alt_rounded),
+        icon:_StudioIcon(done?Icons.check_rounded:Icons.save_alt_rounded),
         onPressed:fileActionPending?null:done?()=>Navigator.pop(context,true):saveDesktop,
         label:Text(tr(done?'Done':fileActionPending?'Preparing…':'Save to file')));
     }
@@ -766,7 +766,7 @@ class _ReviewState extends State<Review>
                 ?.copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
         onPressed: waiting ? null : () => run('stop'),
         icon:
-            Icon(preparing ? Icons.hourglass_top_rounded : Icons.close_rounded),
+            _StudioIcon(preparing ? Icons.hourglass_top_rounded : Icons.close_rounded),
         label: Text(
             tr(preparing
                 ? 'Preparing…'
@@ -781,7 +781,7 @@ class _ReviewState extends State<Review>
         key: const ValueKey('transfer-primary'),
         style: FilledButton.styleFrom(
           minimumSize: const Size(0,56), shape: shape, padding: inset),
-        icon: Icon(fileActionPending ? Icons.hourglass_top_rounded : Icons.share_outlined),
+        icon: _StudioIcon(fileActionPending ? Icons.hourglass_top_rounded : Icons.share_outlined),
         onPressed: fileActionPending ? null : sharePhoto,
         label: Text(tr(fileActionPending ? 'Preparing…' : 'Share image'),
           textAlign: TextAlign.center),
@@ -792,7 +792,7 @@ class _ReviewState extends State<Review>
       key: const ValueKey('transfer-primary'),
       style: FilledButton.styleFrom(
           minimumSize: const Size(0, 56), shape: shape, padding: inset),
-      icon: Icon(done
+      icon: _StudioIcon(done
           ? Icons.check_rounded
           : attempted && !stopped
               ? Icons.refresh_rounded
@@ -830,7 +830,7 @@ class _ReviewState extends State<Review>
                       : tr(widget.title)),
               actions: [
                 if(done&&widget.allowRating)IconButton(tooltip:tr('Rate frame result'),onPressed:fileActionPending||rated?null:rateResult,
-                  icon:Icon(rated?Icons.check:Icons.rate_review_outlined)),
+                  icon:_StudioIcon(rated?Icons.check:Icons.rate_review_outlined)),
                 if (!locked && !otherDevice && !_desktop) shareAction(),
                 if (!locked)
                   _PhotoActionMenu(enabled:!fileActionPending,conserveMotion:reduced,
@@ -917,7 +917,7 @@ class _GalleryTransferStage extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.crop_portrait, size: 17, color: _accentInk),
+                      _StudioIcon(Icons.crop_portrait, size: 17, color: _accentInk),
                       const SizedBox(width: 7),
                       Flexible(
                           child: Text(

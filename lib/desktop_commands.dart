@@ -270,7 +270,7 @@ extension _DesktopCommands on _StudioState{
       return StatefulBuilder(builder:(ctx,update)=>AlertDialog(
         title:Text(tr('Search commands')),
         content:SizedBox(width:420,height:360,child:Column(children:[
-          TextField(autofocus:true,decoration:InputDecoration(prefixIcon:const Icon(Icons.search),
+          TextField(autofocus:true,decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),
             hintText:tr('Search commands')),onChanged:(value)=>update(()=>search=value)),
           Expanded(child:ListView(children:[
             for(final command in commands.where((c)=>c.matches(search)))ListTile(

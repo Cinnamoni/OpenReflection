@@ -115,22 +115,22 @@ extension _Navigation on _StudioState {
               onLongPress:sliders.containsKey(key)?()=>helpFor(key):null,
               selected:active&&!disabled,selectedTileColor:_lilacWash,selectedColor:_accentInk,
               tileColor:disabled?_primaryText.withAlpha(20):_interactive,enabled:!disabled,
-              leading:Icon(categories[key]??(switch(key){
+              leading:_StudioIcon(categories[key]??(switch(key){
                 'Send'=>Icons.nfc_outlined,'Edit mode'=>Icons.tune_outlined,'Saved looks'=>Icons.bookmarks_outlined,
                 'Reset'=>Icons.restart_alt_outlined,_=>Icons.linear_scale_outlined,
               }),color:disabled?_secondaryText:_accentInk),
               title:Text(!proEdit&&_simpleTitles.containsKey(key)?sectionName(key):tr(label)),subtitle:detail==null?(disabled?Text(tr('Wait for the preview')):null):Text(tr(detail)),
               trailing:Row(mainAxisSize:MainAxisSize.min,children:[
                 if(changed)const _ChangeDot(active:false),
-                Icon(disabled?Icons.info_outline:active?Icons.check_circle_outlined:Icons.chevron_right,color:disabled?_secondaryText:_accentInk),
+                _StudioIcon(disabled?Icons.info_outline:active?Icons.check_circle_outlined:Icons.chevron_right,color:disabled?_secondaryText:_accentInk),
               ]),
               onTap:disabled?null:()=>Navigator.pop(ctx,key)));
           }),
           if(general)Wrap(spacing:6,children:[
             for(final key in (proEdit?['Looks','Color','Dither','Adjust']:['Frame','Looks','Adjust']))
-              ActionChip(avatar:Icon(categories[key],size:18),label:Text(railName(key)),
+              ActionChip(avatar:_StudioIcon(categories[key],size:18),label:Text(railName(key)),
                 onPressed:()=>Navigator.pop(ctx,'jump/$key')),
-            if(!proEdit)ActionChip(avatar:const Icon(Icons.auto_awesome,size:18),label:Text(tr('Auto')),
+            if(!proEdit)ActionChip(avatar:const _StudioIcon(Icons.auto_awesome,size:18),label:Text(tr('Auto')),
               onPressed:ready?()=>Navigator.pop(ctx,'jump/Auto'):null),
           ]),
         ]));});
@@ -203,7 +203,7 @@ extension _Navigation on _StudioState {
       Expanded(child:stale?TextButton(onPressed:()=>editorMenu(group),
         child:Text(tr(reason(adjust)??'Choose a setting'))):tools()),
       IconButton(tooltip:'${railName(group)} options',onPressed:()=>editorMenu(group),
-        icon:Icon(Icons.tune_outlined,color:_accentInk)),
+        icon:_StudioIcon(Icons.tune_outlined,color:_accentInk)),
     ]);
   }
 
@@ -238,7 +238,7 @@ extension _Navigation on _StudioState {
             child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
               SizedBox(width:42,child:Stack(alignment:Alignment.center,children:[
                 AnimatedScale(scale:key==section?1.08:1,duration:motionConserve?Duration.zero:_motion(ctx,_Motion.fast),
-                  curve:Curves.easeOutBack,child:Icon(categories[key],size:23)),
+                  curve:Curves.easeOutBack,child:_StudioIcon(categories[key],size:23)),
                 if(modified(key))Positioned(right:0,top:0,child:_ChangeDot(active:key==section)),
               ])),
               const SizedBox(height:4),

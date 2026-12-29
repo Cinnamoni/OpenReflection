@@ -221,7 +221,7 @@ class _HelpNote extends StatelessWidget {
       decoration:BoxDecoration(color:surface,borderRadius:_panelRadius,
         border:Border.all(color:guide.warning?theme.colorScheme.error:_hairline)),
       child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Icon(guide.warning?Icons.info_outline:Icons.lightbulb_outline,
+        _StudioIcon(guide.warning?Icons.info_outline:Icons.lightbulb_outline,
           color:guide.warning?theme.colorScheme.error:theme.colorScheme.primary,size:23),
         const SizedBox(width:12),
         Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -358,7 +358,7 @@ class _HelpVisualState extends State<_HelpVisual> with SingleTickerProviderState
                   decoration:BoxDecoration(color:surface,borderRadius:BorderRadius.circular(20),
                     border:Border.all(color:_accentInk,width:4)),
                   child:panel==null?_GuideScene(guide.id):
-                    panel.art=='icon'?Icon(panel.icon,size:80,color:_accentInk):
+                    panel.art=='icon'?_StudioIcon(panel.icon,size:80,color:_accentInk):
                     CustomPaint(key:ValueKey('help-art-${panel.art}'),
                       painter:_HelpArt(panel.art,Theme.of(context).colorScheme)),
                 )),
@@ -395,7 +395,7 @@ class _HelpVisualState extends State<_HelpVisual> with SingleTickerProviderState
             const ValueKey('help-previous-slide'),
           tooltip:page==0?tr('Previous guide'):MaterialLocalizations.of(context).previousPageTooltip,
           onPressed:page==0?widget.previousGuide:()=>move(page-1),
-          icon:const Icon(Icons.arrow_back)),
+          icon:const _StudioIcon(Icons.arrow_back)),
         const SizedBox(width:8),
         Expanded(child:FilledButton(
           key:last?ValueKey(widget.hasNextGuide?'help-next-guide':'help-contents'):const ValueKey('help-next-slide'),
@@ -441,14 +441,14 @@ class _GuideScene extends StatelessWidget {
       at(x,y,size,size,DecoratedBox(decoration: BoxDecoration(
         shape: BoxShape.circle, color: scheme.primaryContainer,
         border: Border.all(color: surface,width:2)),
-        child: Icon(icon,size:size*.58,color:scheme.onPrimaryContainer)));
+        child: _StudioIcon(icon,size:size*.58,color:scheme.onPrimaryContainer)));
     Widget pair(String a,String b) => Row(children:[
       for(final kind in [a,b]) Expanded(child:CustomPaint(
         painter:_HelpArt(kind,scheme),size:const Size(66,88)))]);
     Widget action(IconData a, IconData b) => at(4,53,124,58,Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween, children:[
-        Icon(a,size:42,color:_accentInk),Icon(Icons.arrow_forward,size:23,color:_accentInk),
-        Icon(b,size:42,color:_accentInk)]));
+        _StudioIcon(a,size:42,color:_accentInk),_StudioIcon(Icons.arrow_forward,size:23,color:_accentInk),
+        _StudioIcon(b,size:42,color:_accentInk)]));
     final layers = switch(id) {
       'windows-save' => [picture('art',16,3,100,133),mark(Icons.laptop_windows,3,108,43),mark(Icons.save_alt_rounded,81,116,44)],
       'first' => [picture('art',14,8,104,139),mark(Icons.add_a_photo_outlined,80,114,48)],
@@ -474,7 +474,7 @@ class _GuideScene extends StatelessWidget {
       'calibration' => [picture('chart',4,5,124,102),picture('inks',5,113,122,48),mark(Icons.tune,48,89)],
       'wizard' => [picture('camera',2,3,128,130),mark(Icons.camera_alt_outlined,44,117,44)],
       'lut' => [picture('chart',24,4,84,85),action(Icons.download,Icons.upload),picture('inks',10,113,112,51)],
-      'settings' => [for(int i=0;i<3;i++)at(8,12+i*50.0,116,40,DecoratedBox(decoration:BoxDecoration(color:[const Color(0xfff8f6ff),const Color(0xff393548),Colors.black][i],borderRadius:BorderRadius.circular(10),border:Border.all(color:_hairline)),child:Icon([Icons.light_mode_outlined,Icons.dark_mode_outlined,Icons.contrast][i],color:i==0?Colors.black:Colors.white)))],
+      'settings' => [for(int i=0;i<3;i++)at(8,12+i*50.0,116,40,DecoratedBox(decoration:BoxDecoration(color:[const Color(0xfff8f6ff),const Color(0xff393548),Colors.black][i],borderRadius:BorderRadius.circular(10),border:Border.all(color:_hairline)),child:_StudioIcon([Icons.light_mode_outlined,Icons.dark_mode_outlined,Icons.contrast][i],color:i==0?Colors.black:Colors.white)))],
       'frameprefs' => [picture('art',12,0,108,133),mark(Icons.settings_outlined,16,117,42),mark(Icons.bluetooth,74,117,42)],
       'updates' => [mark(Icons.system_update,36,4,60),action(Icons.download,Icons.verified_user_outlined),mark(Icons.check_circle_outline,44,116,44)],
       'troubleshoot' => [picture('transfer',2,3,128,108),mark(Icons.bluetooth,4,118),mark(Icons.refresh,48,118),mark(Icons.visibility_outlined,92,118)],

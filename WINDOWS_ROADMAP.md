@@ -30,7 +30,7 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 13 | 2 | Follow Windows system theme automatically | Phase 2 merged (CI green) | Fluent System uses platform brightness and observes platform brightness changes. |
 | 14 | 2 | Optional Mica or Acrylic window effects | Planned | Native Mica/Acrylic requires transparent Flutter composition and OS compatibility testing; no false backdrop option. |
 | 15 | 2 | Segoe UI Variable typography | Phase 2 merged — partial | Opt-in Segoe UI Variable text theme; actual font availability and rendering require Windows verification. |
-| 16 | 2 | Fluent-style desktop icons | Phase 2 merged — partial | Consistent smaller outlined Material icon sizing in Fluent mode; full Fluent icon set not introduced. |
+| 16 | 2 | Fluent-style desktop icons | Phase 2 follow-up — implemented, verification pending | Actual MIT-licensed Fluent UI System Icons in opt-in Windows Fluent styles; 205 app-authored Material glyph references mapped, preserving state, sizing, colour, RTL and semantic labels. Specialized NFC mark and framework-owned icons retain their original glyphs. Physical visual/font verification pending. |
 | 17 | 2 | Native title bar and window controls | Existing source | Pinned Flutter runner has standard Win32 title bar and window controls. |
 | 18 | 2 | Windows system accent colour support | Phase 2 follow-up — implemented, verification pending | DWM system colour with contrast correction, refreshed on startup, resume, brightness changes and native live colour notifications; opt-out and stale reply protection. Physical Windows verification pending. |
 | 19 | 2 | Distinct professional accent for Pro Editor | Existing source | lib/main.dart (_proEditorActive), lib/design.dart (Pro palette). |
@@ -189,7 +189,8 @@ Before this follow-up: 63 implemented/existing, 45 partial, 58 planned.
 Item #8 closes a source-level implementation gap; after this change the
 counts were 64 implemented/existing, 44 partial, 58 planned. The Phase 2
 follow-up for #18 updates these to 65 implemented/existing, 43 partial,
-58 planned. Implemented does not mean physically verified.
+58 planned. The icon follow-up for #16 updates these to 66 implemented/existing,
+42 partial and 58 planned. Implemented does not mean physically verified.
 
 Prioritize missing or incomplete functionality in earlier phases before
 adding later-phase work. In particular:
@@ -197,7 +198,7 @@ adding later-phase work. In particular:
 - Phase 1: #9, #139–142 still require physical placement, DPI and display
   verification. Do not relabel these solely because an automated build passed.
 - Phase 2: #14 Mica/Acrylic requires actual compatible transparent
-  composition; #16 icon coverage remains.
+  composition; #16 now uses the actual Fluent icon font for app-authored controls.
   #15 actual font rendering requires physical verification.
 - Phase 3: #24–26, #31, #33–34, #97–98, #102–103, #106, #111–114: finish
   desktop input/accessibility, shortcuts, native shell and file integration.
@@ -228,6 +229,11 @@ adding later-phase work. In particular:
   accent without requiring a focus change or app restart. Widget tests cover
   opt-out, invalid/unavailable native values, out-of-order replies and no
   render/recipe mutations; physical OS notification testing remains pending.
+
+- Fluent icon follow-up: Windows Fluent styles use a pinned MIT-licensed Fluent
+  icon set with state-aware regular/filled glyphs, semantic labels, sizes and
+  direction preserved; Shared/Android retain Material icons. Native NFC and
+  framework-owned symbols remain unchanged. Physical glyph verification pending.
 
 - Phase 2 merged in PR #531 at 6d5a721; GitHub Actions 52548573617 passed all applicable jobs.
 

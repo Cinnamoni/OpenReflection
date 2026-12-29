@@ -9,6 +9,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  # MIT-licensed desktop icons; exact version for reproducible builds.
+  fluentui_system_icons: 1.1.273
 flutter:
   uses-material-design: true
   assets:

@@ -111,7 +111,7 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
 
     return PopScope(canPop:!busy,child:Scaffold(
       appBar:AppBar(title:Text(tr('Camera calibration')),actions:[
-        IconButton(tooltip:tr('Restart calibration'),onPressed:busy?null:()=>run(restart),icon:const Icon(Icons.restart_alt))]),
+        IconButton(tooltip:tr('Restart calibration'),onPressed:busy?null:()=>run(restart),icon:const _StudioIcon(Icons.restart_alt))]),
       bottomNavigationBar:_SettingsActions([
         if(step==0)action('Continue',Icons.arrow_forward,()=>advance(1),primary:true)
         else if(step==1||step==3)action('Review calibration chart',Icons.grid_on,()=>transfer(step==1?0:1),primary:true)
@@ -140,7 +140,7 @@ class _CalibrationWizardState extends State<_CalibrationWizard>{
           ],
           if(step==2||step==4)...captureActions(step==2?0:1),
           if(step==6)...[
-            Icon(Icons.check_circle_outline,color:_accentInk,size:48),
+            _StudioIcon(Icons.check_circle_outline,color:_accentInk,size:48),
             Text(tr(professional?'Professional calibration applied':'Standard calibration applied'),style:theme.titleMedium),
             const SizedBox(height:12),
             action('Finish without saving a profile',Icons.done,()=>finish()),
@@ -183,6 +183,6 @@ class _CalibrationStageHeader extends StatelessWidget{
 Widget _calibrationAction(String name,IconData icon,VoidCallback? onPressed,{bool primary=false}){
   final label=Text(tr(name));
   return Padding(padding:const EdgeInsets.symmetric(vertical:4),child:primary?
-    FilledButton.icon(onPressed:onPressed,icon:Icon(icon),label:label):
-    OutlinedButton.icon(onPressed:onPressed,icon:Icon(icon),label:label));
+    FilledButton.icon(onPressed:onPressed,icon:_StudioIcon(icon),label:label):
+    OutlinedButton.icon(onPressed:onPressed,icon:_StudioIcon(icon),label:label));
 }
