@@ -1943,6 +1943,17 @@
     "Windows notifications available. Delivery depends on Windows settings.": "Notificaciones de Windows disponibles. La entrega depende de la configuración de Windows.",
     "Windows is currently blocking notifications.": "Windows está bloqueando las notificaciones actualmente.",
     "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Notificaciones de Windows no disponibles. Usa la aplicación instalada con su acceso directo del menú Inicio.",
-    "Notifications are generic and never include image names or file paths.": "Las notificaciones son genéricas y nunca incluyen nombres de imágenes ni rutas de archivo."
+    "Notifications are generic and never include image names or file paths.": "Las notificaciones son genéricas y nunca incluyen nombres de imágenes ni rutas de archivo.",
+    "No accessible stable Windows release. Sign in to GitHub in your browser if needed.": "No hay una versión estable de Windows accesible. Inicia sesión en GitHub en el navegador si es necesario.",
+    "Invalid Windows release information. Check in your browser.": "Información de versión de Windows no válida. Compruébala en el navegador.",
+    "Cannot compare the current version. Check the release in your browser.": "No se puede comparar la versión actual. Comprueba la versión en el navegador.",
+    "Version unavailable": "Versión no disponible",
+    "Latest stable Windows release": "Última versión estable de Windows",
+    "Portable ZIP": "ZIP portátil",
+    "Windows x64 installer": "Instalador de Windows x64",
+    "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "Abre la versión oficial en el navegador. Para una copia portátil, cierra la aplicación y extrae todo el ZIP en una carpeta nueva. Para una copia instalada, usa el instalador de Windows x64. No se descarga ni instala nada automáticamente.",
+    "Could not open the browser. Try again.": "No se pudo abrir el navegador. Inténtalo de nuevo.",
+    "Open official stable release": "Abrir versión estable oficial",
+    "No newer stable Windows release found": "No se encontró una versión estable de Windows más reciente"
   }
 }

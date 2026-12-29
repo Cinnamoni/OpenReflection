@@ -1943,6 +1943,17 @@
     "Windows notifications available. Delivery depends on Windows settings.": "Windows notifications available. Delivery depends on Windows settings.",
     "Windows is currently blocking notifications.": "Windows is currently blocking notifications.",
     "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Windows notifications unavailable. Use the installed app with its Start menu shortcut.",
-    "Notifications are generic and never include image names or file paths.": "Notifications are generic and never include image names or file paths."
+    "Notifications are generic and never include image names or file paths.": "Notifications are generic and never include image names or file paths.",
+    "No accessible stable Windows release. Sign in to GitHub in your browser if needed.": "No accessible stable Windows release. Sign in to GitHub in your browser if needed.",
+    "Invalid Windows release information. Check in your browser.": "Invalid Windows release information. Check in your browser.",
+    "Cannot compare the current version. Check the release in your browser.": "Cannot compare the current version. Check the release in your browser.",
+    "Version unavailable": "Version unavailable",
+    "Latest stable Windows release": "Latest stable Windows release",
+    "Portable ZIP": "Portable ZIP",
+    "Windows x64 installer": "Windows x64 installer",
+    "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.",
+    "Could not open the browser. Try again.": "Could not open the browser. Try again.",
+    "Open official stable release": "Open official stable release",
+    "No newer stable Windows release found": "No newer stable Windows release found"
   }
 }

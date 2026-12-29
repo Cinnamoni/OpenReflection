@@ -6,7 +6,7 @@ const updateBridge=MethodChannel('org.openreflection/updates');
 /// An independent settings page so downloads never block image rendering.
 class SoftwareUpdates extends StatefulWidget{
   const SoftwareUpdates({super.key});
-  @override State<SoftwareUpdates> createState()=>_SoftwareUpdatesState();
+  @override State<SoftwareUpdates> createState()=>_desktop?_WindowsSoftwareUpdatesState():_SoftwareUpdatesState();
 }
 class _SoftwareUpdatesState extends State<SoftwareUpdates>{
   Map data={};

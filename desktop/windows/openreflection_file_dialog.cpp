@@ -20,6 +20,7 @@
 #include <wrl/client.h>
 
 #include <stdexcept>
+#include <regex>
 #include <string>
 #include <vector>
 
@@ -491,6 +492,23 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
           const auto* args = call.arguments();
           result->Success(EncodableValue(SetBatchTaskbarProgress(owner,
               args ? std::get_if<EncodableMap>(args) : nullptr)));
+          return;
+        }
+        if (call.method_name() == "openStableWindowsRelease") {
+          const auto* url = std::get_if<std::string>(call.arguments());
+          // No arbitrary command, URI scheme, query, redirect or download.
+          // The browser owns authentication and any subsequent download.
+          try {
+            const bool valid=url && url->size()<=128 &&
+                (*url=="https://github.com/Cinnamoni/OpenReflection/releases/latest" ||
+                 std::regex_match(*url,std::regex(
+                   R"(https://github\.com/Cinnamoni/OpenReflection/releases/tag/v[1-9][0-9]{0,6}\.[0-9]{2})")));
+            result->Success(EncodableValue(valid &&
+                reinterpret_cast<INT_PTR>(ShellExecuteW(owner,L"open",
+                  Wide(*url).c_str(),nullptr,nullptr,SW_SHOWNORMAL))>32));
+          }catch(const std::exception&){
+            result->Success(EncodableValue(false));
+          }
           return;
         }
         if (call.method_name() == "nativeNotificationCapability") {

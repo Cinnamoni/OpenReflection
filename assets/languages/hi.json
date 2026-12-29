@@ -1943,6 +1943,17 @@
     "Windows notifications available. Delivery depends on Windows settings.": "Windows सूचनाएँ उपलब्ध हैं। डिलीवरी Windows सेटिंग पर निर्भर करती है।",
     "Windows is currently blocking notifications.": "Windows अभी सूचनाओं को रोक रहा है।",
     "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Windows सूचनाएँ उपलब्ध नहीं हैं। स्टार्ट मेनू शॉर्टकट के साथ इंस्टॉल किया गया ऐप उपयोग करें।",
-    "Notifications are generic and never include image names or file paths.": "सूचनाएँ सामान्य हैं और उनमें कभी चित्र के नाम या फ़ाइल पथ नहीं होते।"
+    "Notifications are generic and never include image names or file paths.": "सूचनाएँ सामान्य हैं और उनमें कभी चित्र के नाम या फ़ाइल पथ नहीं होते।",
+    "No accessible stable Windows release. Sign in to GitHub in your browser if needed.": "कोई सुलभ स्थिर Windows रिलीज़ नहीं है। ज़रूरत पड़ने पर ब्राउज़र में GitHub में साइन इन करें।",
+    "Invalid Windows release information. Check in your browser.": "Windows रिलीज़ की जानकारी अमान्य है। ब्राउज़र में जाँचें।",
+    "Cannot compare the current version. Check the release in your browser.": "वर्तमान संस्करण की तुलना नहीं हो सकी। ब्राउज़र में रिलीज़ देखें।",
+    "Version unavailable": "संस्करण उपलब्ध नहीं",
+    "Latest stable Windows release": "नवीनतम स्थिर Windows रिलीज़",
+    "Portable ZIP": "पोर्टेबल ZIP",
+    "Windows x64 installer": "Windows x64 इंस्टॉलर",
+    "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "ब्राउज़र में आधिकारिक रिलीज़ खोलें। पोर्टेबल कॉपी के लिए ऐप बंद करें और पूरा ZIP नए फ़ोल्डर में निकालें। इंस्टॉल की गई कॉपी के लिए Windows x64 इंस्टॉलर उपयोग करें। कुछ भी अपने आप डाउनलोड या इंस्टॉल नहीं होता।",
+    "Could not open the browser. Try again.": "ब्राउज़र नहीं खुल सका। फिर कोशिश करें।",
+    "Open official stable release": "आधिकारिक स्थिर रिलीज़ खोलें",
+    "No newer stable Windows release found": "कोई नया स्थिर Windows रिलीज़ नहीं मिला"
   }
 }

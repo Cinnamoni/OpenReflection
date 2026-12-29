@@ -1943,6 +1943,17 @@
     "Windows notifications available. Delivery depends on Windows settings.": "Windows-varsler er tilgjengelige. Visningen avhenger av Windows-innstillingene.",
     "Windows is currently blocking notifications.": "Windows blokkerer varsler for øyeblikket.",
     "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Windows-varsler er utilgjengelige. Bruk den installerte appen med snarveien i Start-menyen.",
-    "Notifications are generic and never include image names or file paths.": "Varsler er generelle og inneholder aldri bildenavn eller filbaner."
+    "Notifications are generic and never include image names or file paths.": "Varsler er generelle og inneholder aldri bildenavn eller filbaner.",
+    "No accessible stable Windows release. Sign in to GitHub in your browser if needed.": "Ingen tilgjengelig stabil Windows-utgivelse. Logg inn på GitHub i nettleseren ved behov.",
+    "Invalid Windows release information. Check in your browser.": "Ugyldig informasjon om Windows-utgivelsen. Sjekk i nettleseren.",
+    "Cannot compare the current version. Check the release in your browser.": "Kan ikke sammenligne gjeldende versjon. Sjekk utgivelsen i nettleseren.",
+    "Version unavailable": "Versjon utilgjengelig",
+    "Latest stable Windows release": "Nyeste stabile Windows-utgivelse",
+    "Portable ZIP": "Portabel ZIP",
+    "Windows x64 installer": "Windows x64-installasjonsprogram",
+    "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "Åpne den offisielle utgivelsen i nettleseren. For en portabel kopi, lukk appen og pakk ut hele ZIP-filen i en ny mappe. For en installert kopi, bruk Windows x64-installasjonsprogrammet. Ingenting lastes ned eller installeres automatisk.",
+    "Could not open the browser. Try again.": "Kunne ikke åpne nettleseren. Prøv igjen.",
+    "Open official stable release": "Åpne offisiell stabil utgivelse",
+    "No newer stable Windows release found": "Fant ingen nyere stabil Windows-utgivelse"
   }
 }

@@ -154,7 +154,8 @@ def main():
         raise SystemExit('Windows runner does not forward Dart launch arguments')
     install_file_dialog(windows)
     flutter('pub','get')
-    flutter('build','windows','--release','--build-name',args.version)
+    flutter('build','windows','--release','--build-name',args.version,
+            '--dart-define=OPENREFLECTION_WINDOWS_VERSION='+args.version)
     release=ROOT/'build/windows/x64/runner/Release'
     if not (release/'OpenReflection.exe').exists():
         raise SystemExit('Expected x64 executable missing')

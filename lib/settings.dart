@@ -468,7 +468,7 @@ class _WorkspaceState extends State<Workspace>{
       target:target?.page==category&&target?.group==title?target:null,anchor:targetKey);
 
   List<_SettingsHit> get searchable=>[
-    for(final page in _SettingsCategory.values)if(!_desktop||!const [_SettingsCategory.reading,_SettingsCategory.updates,_SettingsCategory.camera].contains(page))...[
+    for(final page in _SettingsCategory.values)if(!_desktop||!const [_SettingsCategory.reading,_SettingsCategory.camera].contains(page))...[
       _SettingsHit(page,'',page.title,''),
       for(final group in detail(page).whereType<_SettingsGroup>())
         for(final item in group.items)
@@ -531,7 +531,7 @@ class _WorkspaceState extends State<Workspace>{
     ]),
     section('Support',[
       categoryTile(_SettingsCategory.help,tr('Illustrated beginner guides')),
-      if(!_desktop)categoryTile(_SettingsCategory.updates,tr('Check for updates')),
+      categoryTile(_SettingsCategory.updates,tr('Check for updates')),
     ]),
   ];
 
