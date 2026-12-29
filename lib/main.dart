@@ -1651,7 +1651,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   }
 
   Future<void> browse({bool audition=false})async{
-    if(autoLocked)return;
+    if(!foreground||autoLocked)return;
     final ticket=generation,projectId=project;
     final key=tab;
     final list=List.of(options(key));
@@ -1682,6 +1682,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       if(choice==-2||choice==-3)await route?.completed;
     }
     if(!samePhoto())return;
+    // A catalogue shortcut opens a new route only after its sheet exits.
+    // A focus loss during that exit must require a fresh foreground tap;
+    // ordinary selected recipes retain their existing commit behavior.
+    if((audition||choice==-2||choice==-3)&&(!foreground||returningHome||
+        finishingEditor||openingTransfer||picking))return;
     if(choice==-3&&key=='Profile'){await looks();return;}
     if(audition||choice==-2){
       if(browser.quickProfile&&browser.availableIds.isEmpty)return;

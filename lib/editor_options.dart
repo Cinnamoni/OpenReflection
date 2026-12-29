@@ -76,7 +76,9 @@ extension _EditorOptions on _StudioState{
     // Dedicated tools replace the panel rather than covering its exiting
     // controls with a second moving sheet or a translucent page.
     await panelRoute?.completed;
-    if(!mounted||!editing||project!=sourceProject||autoLocked||returningHome||
+    // The outgoing sheet can finish after Android has lost foreground
+    // focus. Do not open a new dedicated tool behind another application.
+    if(!mounted||!foreground||!editing||project!=sourceProject||autoLocked||returningHome||
         finishingEditor||openingTransfer||picking||ModalRoute.isCurrentOf(context)!=true)return;
     switch(selection){
       case 'Saved looks':await looks();return;
