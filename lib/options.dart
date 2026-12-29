@@ -2,6 +2,7 @@ part of 'main.dart';
 
 // Filter by name, preserving IDs for shared looks, undo and old projects.
 const _animeOptimized='Anime Optimized';
+const _artProfile='Art';
 const _photosOptimized='Photos';
 const _grayscaleProfile='Grayscale';
 const _oneBitProfile='1-bit Colour';
@@ -33,7 +34,7 @@ const _skipperMethods={
   'Pastel Silk':'Pastel Silk',
 };
 const _profiles=['Default',_photosOptimized,_animeOptimized,_grayscaleProfile,_oneBitProfile,'Anime',_skipperAnime,_skipperBalanced,_skipperIdeal,_skipperRefined,_skipperStronger,'Neon Balance','Pastel Balance','Cel Shade','People','Nature','Seascape','Manga',
-  'Golden Hour','Woodland','Blossom','Backlight','Graphic Art'];
+  'Golden Hour','Woodland','Blossom','Backlight','Graphic Art',_artProfile];
 
 // Both the manual preview and Auto resolve the same preset by catalogue name.
 const _sceneRecipes={
@@ -52,6 +53,21 @@ const _sceneRecipes={
 };
 
 Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
+  if(name==_artProfile){
+    final profile=(catalog['Profile'] as List).indexOf(name);
+    final colour=(catalog['Color'] as List).indexOf('Skipper Refined');
+    final mode=(catalog['Dither'] as List).indexOf('Official');
+    final gallery=(catalog['Filter'] as List?)?.indexOf('Gallery')??-1;
+    if(profile<1||colour<1||mode<1||gallery<1)return null;
+    // The existing Gallery filter supplies a gentle aged-canvas tone.
+    // Use the current Balanced LUT without its automatic Hybrid pipeline;
+    // Calibrated Floyd–Steinberg is a full-strength serpentine pass.
+    return {...base,'Profile':profile,'Color':colour,'Dither':mode,
+      'Filter':gallery,'Texture':0,'PC-98':0,tableBrightnessKey(colour):0,
+      'Saturation':100,'Contrast':100,'Brightness':0,'Clarity':0,
+      'Strength':100,'Smart strength':0,'Edge damping':0,'Edges':0,
+      'Sharpening':0,'Sharpness':0,'Adaptive sharpening':0};
+  }
   if(name==_grayscaleProfile||name==_oneBitProfile){
     final profile=(catalog['Profile'] as List).indexOf(name);
     final mode=(catalog['Dither'] as List).indexOf(name==_grayscaleProfile?_grayDither:_oneBitDither);

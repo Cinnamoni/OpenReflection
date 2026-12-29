@@ -3,6 +3,12 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Art": "Art",
+    "Warm ivory highlights and natural artwork detail.": "إضاءات عاجية دافئة وتفاصيل طبيعية للعمل الفني.",
+    "Balanced colour table, warm Gallery filter and calibrated serpentine Floyd–Steinberg without sharpening or edge damping.": "جدول ألوان Balanced ومرشح Gallery الدافئ وانتشار Floyd–Steinberg المتعرج والمعاير، دون زيادة الحدة أو تخميد الحواف.",
+    "Paintings, prints, gallery photographs and museum-style artwork.": "اللوحات والمطبوعات وصور المعارض والأعمال الفنية بطابع المتاحف.",
+    "Gentle ivory highlights, restrained colour and preserved natural texture.": "إضاءات عاجية ناعمة وألوان معتدلة مع الحفاظ على الملمس الطبيعي.",
+    "Intentional warm tones are less suitable for neutral reproduction or vivid modern posters.": "الدرجات الدافئة المقصودة أقل ملاءمة للنسخ المحايد أو الملصقات الحديثة الزاهية.",
     "Gallery view": "عرض المعرض",
     "Grid view": "عرض الشبكة",
     "Previous photo": "الصورة السابقة",
