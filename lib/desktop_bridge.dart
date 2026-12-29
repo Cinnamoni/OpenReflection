@@ -352,8 +352,12 @@ class DesktopDiagnosticEvent {
 }
 
 class DesktopWorker {
-  DesktopWorker._();
+  DesktopWorker._():_launch=_launchBundled;
+  // The real bridge uses the bundled process; tests exercise the identical
+  // request/response lifecycle with a controlled process transport.
+  DesktopWorker.forTesting(this._launch);
   static final instance=DesktopWorker._();
+  final Future<Process> Function() _launch;
   final diagnostics=DesktopDiagnosticLog();
   Process? _process;
   Future<Process>? _starting;
@@ -361,7 +365,7 @@ class DesktopWorker {
   int _serial=0;
   bool _closed=false;
 
-  Future<Process> _start() async {
+  static Future<Process> _launchBundled() async {
     final root=File(Platform.resolvedExecutable).parent.path;
     final sep=Platform.pathSeparator;
     final backend='$root${sep}backend';
@@ -369,15 +373,20 @@ class DesktopWorker {
     if(home==null)throw StateError('Windows application data folder unavailable');
     final directory=Directory('$home${sep}OpenReflection');
     await directory.create(recursive:true);
-    final process=await Process.start(
+    return Process.start(
       '$backend${sep}runtime${sep}bin${sep}java.exe',
       ['-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-Xmx1536m','-cp',
        '$backend${sep}openreflection-desktop.jar;$backend${sep}json.jar',
        'org.openreflection.handoff.DesktopHost',directory.path],
       workingDirectory:backend);
-    process.stdin.encoding=utf8;
+  }
+
+  Future<Process> _start() async {
+    final process=await _launch();
     _process=process;
-    process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(
+    try{
+      process.stdin.encoding=utf8;
+      process.stdout.transform(utf8.decoder).transform(const LineSplitter()).listen(
       (line){
         try {
           final data=jsonDecode(line) as Map;
@@ -390,20 +399,48 @@ class DesktopWorker {
           }
           _waiting.remove(data['id']);
         }catch(e){_fail(process,e);}
-      },onError:(Object error)=>_fail(process,error));
-    // Drain diagnostics; never mix them into the request stream or expose
-    // paths from Java exceptions to remote services.
-    process.stderr.listen((_) {});
-    unawaited(process.exitCode.then((code)=>_fail(process,
-      StateError('Desktop renderer exited ($code)'))));
-    return process;
+      },onError:(Object error)=>_fail(process,error),onDone:()=>_fail(process,
+        StateError('Desktop renderer closed its output. Restart OpenReflection.')));
+      // An output or input pipe can close before the process exit future
+      // resolves. Fail pending work immediately rather than leave a spinner.
+      unawaited(process.stdin.done.then<void>((_)=>_fail(process,
+        StateError('Desktop renderer closed its input. Restart OpenReflection.')),
+        onError:(Object error)=>_fail(process,error)));
+      // Drain diagnostics; never mix them into the request stream or expose
+      // paths from Java exceptions to remote services.
+      process.stderr.listen((_) {},onError:(Object _){});
+      unawaited(process.exitCode.then<void>((code)=>_fail(process,
+        StateError('Desktop renderer exited ($code)')),onError:(Object error)=>_fail(process,error)));
+      return process;
+    }catch(e){
+      _fail(process,e);rethrow;
+    }
+  }
+
+  Future<Process> _ensureProcess()async{
+    if(_closed)throw StateError('Desktop renderer stopped. Restart OpenReflection.');
+    if(_process!=null)return _process!;
+    final starting=_starting??=_start();
+    try{
+      final process=await starting;
+      // The process can exit immediately after launch but before a queued
+      // caller resumes from await. Never enqueue a request on that process.
+      if(_closed||!identical(_process,process))
+        throw StateError('Desktop renderer stopped. Restart OpenReflection.');
+      return process;
+    }finally{
+      // A spawn failure before any renderer exists is retryable. In contrast
+      // _fail() closes a previously running worker and cannot restart it.
+      if(identical(_starting,starting))_starting=null;
+    }
   }
 
   void _fail(Process process,Object error){
     if(!identical(_process,process))return;
     _process=null;_starting=null;_closed=true;
     diagnostics.record("rendererStopped",Duration.zero,false);
-    process.kill();
+    // Settle requests even if the already-broken process cannot be killed.
+    try{process.kill();}catch(_){}
     for(final request in _waiting.values){request.completeError(error);}
     _waiting.clear();
     // A new renderer would have lost the current source and approved image.
@@ -423,14 +460,20 @@ class DesktopWorker {
   }
 
   Future<Object?> _request(String method,Object? args,{List<String>? paths}) async{
-    if(_closed)throw StateError('Desktop renderer stopped. Restart OpenReflection.');
-    final process=_process??await (_starting??=_start());
+    final process=await _ensureProcess();
+    if(_closed||!identical(_process,process))
+      throw StateError('Desktop renderer stopped. Restart OpenReflection.');
     final id=++_serial;
+    final line=jsonEncode({'id':id,'method':method,'args':_encode(args),if(paths!=null)'paths':paths});
     final result=Completer<Object?>();
     _waiting[id]=result;
     try{
-      process.stdin.writeln(jsonEncode({'id':id,'method':method,'args':_encode(args),if(paths!=null)'paths':paths}));
-    }catch(e){_waiting.remove(id);rethrow;}
+      process.stdin.writeln(line);
+    }catch(e){
+      _waiting.remove(id);
+      _fail(process,e);
+      rethrow;
+    }
     return result.future;
   }
 

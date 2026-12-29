@@ -5,6 +5,8 @@ The standard Flutter runner is generated from the installed SDK instead of
 maintaining a fork of its C++ shell. All Dart UI remains in lib/.
 """
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import platform
@@ -12,6 +14,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -25,6 +28,10 @@ def flutter(*args):
 def install_file_dialog(windows):
     """Add native file dialogs and the owned detached proof window to the SDK runner."""
     runner=windows/'runner'
+    # Windows supplies the actual Snap Layout UI from the native maximize
+    # button. Fail closed if a future SDK template removes overlapped chrome.
+    if 'WS_OVERLAPPEDWINDOW' not in (runner/'win32_window.cpp').read_text(encoding='utf-8'):
+        raise ValueError('Windows runner no longer has native resizable window chrome')
     def replace(path, old, new):
         text=path.read_text(encoding='utf-8')
         if text.count(old)!=1:
@@ -77,6 +84,9 @@ def install_file_dialog(windows):
             '  if (message == WM_DWMCOLORIZATIONCOLORCHANGED && file_dialog_channel_) {\n'
             '    file_dialog_channel_->InvokeMethod("systemAccentChanged", nullptr);\n'
             '  }\n'
+            '  if (message == WM_SETTINGCHANGE && file_dialog_channel_) {\n'
+            '    file_dialog_channel_->InvokeMethod("systemAnimationsChanged", nullptr);\n'
+            '  }\n'
             '  if (message == WM_DROPFILES && file_dialog_channel_) {\n'
             '    HandleOpenReflectionDrop(file_dialog_channel_.get(), wparam);\n'
             '    return 0;\n'
@@ -118,66 +128,132 @@ def install_file_dialog(windows):
                     'add_custom_command(TARGET openreflection_notifications_test POST_BUILD COMMAND $<TARGET_FILE:openreflection_notifications_test> VERBATIM)\n'
                     'add_dependencies(${BINARY_NAME} openreflection_notifications_test)\n')
 
-def main():
-    parser=argparse.ArgumentParser()
-    parser.add_argument('--version', default='2.0.0')
-    args=parser.parse_args()
-    if sys.platform!='win32' or platform.machine().upper() not in ('AMD64','X86_64'):
-        raise SystemExit('Run on Windows x64 with Visual Studio C++ desktop tools.')
-    java_home=Path(os.environ['JAVA_HOME'])
-    # Compile only the independently developed shared Java dependency graph.
-    run(sys.executable,ROOT/'scripts/build_desktop.py')
-    backend=ROOT/'build/desktop'
-    cp=os.pathsep.join(str(backend/f) for f in ('openreflection-desktop.jar','json.jar'))
+@contextmanager
+def phase(label):
+    start = time.perf_counter()
+    print(f'Windows phase start: {label}', flush=True)
+    try:
+        yield
+    finally:
+        elapsed = time.perf_counter() - start
+        print(f'Windows phase elapsed: {label}: {elapsed:.1f}s', flush=True)
+
+
+def smoke_backend(java, bundle):
+    cp = os.pathsep.join(str(bundle / f) for f in ('openreflection-desktop.jar', 'json.jar'))
     with tempfile.TemporaryDirectory() as scratch:
-        run(java_home/'bin/java.exe','-Djava.awt.headless=true','-cp',cp,
-            'org.openreflection.handoff.DesktopHost','--self-test',scratch)
+        run(java, '-Djava.awt.headless=true', '-cp', cp,
+            'org.openreflection.handoff.DesktopHost', '--self-test', scratch)
+
+
+def prepare_backend(java_home, runtime):
+    # This stage touches only build/desktop, an isolated smoke workspace
+    # and a fresh runtime staging directory, never Flutter's runner output.
+    with phase('Compile shared JVM backend'):
+        run(sys.executable, ROOT / 'scripts/build_desktop.py')
+    backend = ROOT / 'build/desktop'
+    with phase('Development JDK backend smoke'):
+        smoke_backend(java_home / 'bin/java.exe', backend)
+    with phase('Link portable JVM runtime'):
+        run(java_home / 'bin/jlink.exe', '--add-modules',
+            'java.desktop,java.logging,java.management,jdk.unsupported',
+            '--strip-debug', '--no-header-files', '--no-man-pages',
+            '--compress=2', '--output', runtime)
+    return backend
+
+
+def prepare_flutter(version):
     windows=ROOT/'windows'
-    with tempfile.TemporaryDirectory() as scratch:
-        runner=Path(scratch)/'runner'
-        flutter('create','--platforms=windows','--no-pub','--project-name','openreflection_flutter',runner)
-        if windows.exists():
-            # Never overwrite a manually edited runner.
-            if not (windows/'.openreflection-generated').exists():
-                raise SystemExit('Existing windows directory is not a generated OpenReflection runner.')
-            shutil.rmtree(windows)
-        shutil.copytree(runner/'windows',windows)
-        (windows/'.openreflection-generated').touch()
-    for path in (windows/'CMakeLists.txt', windows/'runner/main.cpp',windows/'runner/Runner.rc'):
-        text=path.read_text(encoding='utf-8')
-        path.write_text(text.replace('openreflection_flutter','OpenReflection'),encoding='utf-8')
-    # Explorer Open With uses the standard pinned Flutter runner's UTF-8
-    # Dart arguments. Refuse a changed template rather than silently drop
-    # the selected photo path.
-    entrypoint=(windows/'runner/main.cpp').read_text(encoding='utf-8')
-    if 'GetCommandLineArguments()' not in entrypoint or 'set_dart_entrypoint_arguments' not in entrypoint:
-        raise SystemExit('Windows runner does not forward Dart launch arguments')
-    install_file_dialog(windows)
-    flutter('pub','get')
-    flutter('build','windows','--release','--build-name',args.version)
+    with phase('Generate and patch Windows runner'):
+        with tempfile.TemporaryDirectory() as scratch:
+            runner=Path(scratch)/'runner'
+            flutter('create','--platforms=windows','--no-pub','--project-name','openreflection_flutter',runner)
+            if windows.exists():
+                # Never overwrite a manually edited runner.
+                if not (windows/'.openreflection-generated').exists():
+                    raise SystemExit('Existing windows directory is not a generated OpenReflection runner.')
+                shutil.rmtree(windows)
+            shutil.copytree(runner/'windows',windows)
+            (windows/'.openreflection-generated').touch()
+        for path in (windows/'CMakeLists.txt', windows/'runner/main.cpp',windows/'runner/Runner.rc'):
+            text=path.read_text(encoding='utf-8')
+            path.write_text(text.replace('openreflection_flutter','OpenReflection'),encoding='utf-8')
+        # Explorer Open With uses the standard pinned Flutter runner's UTF-8
+        # Dart arguments. Refuse a changed template rather than silently drop
+        # the selected photo path.
+        entrypoint=(windows/'runner/main.cpp').read_text(encoding='utf-8')
+        if 'GetCommandLineArguments()' not in entrypoint or 'set_dart_entrypoint_arguments' not in entrypoint:
+            raise SystemExit('Windows runner does not forward Dart launch arguments')
+        install_file_dialog(windows)
+    with phase('Resolve Flutter dependencies'):
+        flutter('pub','get')
+    with phase('Compile Flutter and native Windows runner (including native tests)'):
+        # The explicit pub get above resolved this exact project. Do not
+        # repeat dependency resolution in the immediately following build.
+        flutter('build','windows','--release','--no-pub','--build-name',version,
+                '--dart-define=OPENREFLECTION_WINDOWS_VERSION='+version)
     release=ROOT/'build/windows/x64/runner/Release'
     if not (release/'OpenReflection.exe').exists():
         raise SystemExit('Expected x64 executable missing')
-    bundle=release/'backend'
-    bundle.mkdir(exist_ok=True)
-    for name in ('openreflection-desktop.jar','json.jar'):
-        shutil.copy2(backend/name,bundle/name)
-    runtime=bundle/'runtime'
-    if runtime.exists():
-        shutil.rmtree(runtime)
-    run(java_home/'bin/jlink.exe','--add-modules','java.desktop,java.logging,java.management,jdk.unsupported',
-        '--strip-debug','--no-header-files','--no-man-pages','--compress=2','--output',runtime)
+    return release
+
+
+def package_windows(backend, release, staged_runtime):
+    with phase('Assemble portable Windows bundle'):
+        bundle=release/'backend'
+        bundle.mkdir(exist_ok=True)
+        for name in ('openreflection-desktop.jar','json.jar'):
+            shutil.copy2(backend/name,bundle/name)
+        runtime=bundle/'runtime'
+        if runtime.exists():
+            shutil.rmtree(runtime)
+        # Both staging and release live in the same build directory, so
+        # moving the freshly linked runtime needs no second copy or rebuild.
+        shutil.move(str(staged_runtime), str(runtime))
+        for name in ('LICENSE','NOTICE.md','THIRD_PARTY.txt'):
+            shutil.copy2(ROOT/name,release/name)
+        shutil.copy2(ROOT/'docs/windows.md',release/'Windows.md')
     # Prove that the shipped runtime, not just the development JDK, works.
-    with tempfile.TemporaryDirectory() as scratch:
-        shipped_cp=os.pathsep.join(str(bundle/f) for f in ('openreflection-desktop.jar','json.jar'))
-        run(runtime/'bin/java.exe','-Djava.awt.headless=true','-cp',shipped_cp,
-            'org.openreflection.handoff.DesktopHost','--self-test',scratch)
-    for name in ('LICENSE','NOTICE.md','THIRD_PARTY.txt'):
-        shutil.copy2(ROOT/name,release/name)
-    shutil.copy2(ROOT/'docs/windows.md',release/'Windows.md')
-    shutil.make_archive(str(ROOT/'OpenReflection-Windows-x64'),'zip',release)
+    with phase('Bundled JVM backend smoke'):
+        smoke_backend(runtime/'bin/java.exe', bundle)
+    with phase('Create portable ZIP'):
+        shutil.make_archive(str(ROOT/'OpenReflection-Windows-x64'),'zip',release)
     print('Portable archive: OpenReflection-Windows-x64.zip')
+
+
+def build_windows(version, java_home, *, parallel=False):
+    build = ROOT / 'build'
+    build.mkdir(exist_ok=True)
+    # Stage the runtime on the same volume as the release; the Flutter tool
+    # owns build/windows, while the Java compiler owns build/desktop.
+    with tempfile.TemporaryDirectory(prefix='windows-jvm-', dir=build) as scratch:
+        runtime = Path(scratch) / 'runtime'
+        with phase('Prepare native and Flutter build inputs'):
+            if parallel:
+                # These two stages do not share generated outputs. Wait for
+                # both with normal error propagation before emitting any
+                # package, just as in the serial build.
+                with ThreadPoolExecutor(max_workers=1) as pool:
+                    pending = pool.submit(prepare_backend, java_home, runtime)
+                    release = prepare_flutter(version)
+                    backend = pending.result()
+            else:
+                backend = prepare_backend(java_home, runtime)
+                release = prepare_flutter(version)
+        package_windows(backend, release, runtime)
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--version', default='2.0.0')
+    parser.add_argument('--parallel', action='store_true',
+                        help='Overlap independent JVM and Flutter preparation stages.')
+    args=parser.parse_args()
+    if sys.platform!='win32' or platform.machine().upper() not in ('AMD64','X86_64'):
+        raise SystemExit('Run on Windows x64 with Visual Studio C++ desktop tools.')
+    with phase('Complete Windows build'):
+        build_windows(args.version, Path(os.environ['JAVA_HOME']), parallel=args.parallel)
+
 
 if __name__=='__main__':
     main()
-

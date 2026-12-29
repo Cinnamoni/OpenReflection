@@ -329,8 +329,14 @@ jobs:
           pub-cache: true
       - id: windows_version
         run: python scripts/version.py --remote-tags
+      - name: Verify Windows build orchestration
+        run: python scripts/test_windows_build.py
       - name: Build, test and package Windows x64
-        run: python scripts/build_windows.py --version "${{ steps.windows_version.outputs.name }}.0"
+        env:
+          # The pinned Flutter tool invokes CMake without a parallel flag.
+          # Bound native compilation to two jobs while the JVM stage overlaps.
+          CMAKE_BUILD_PARALLEL_LEVEL: '2'
+        run: python scripts/build_windows.py --parallel --version "${{ steps.windows_version.outputs.name }}.0"
       - name: Build and verify optional Windows installer
         run: python scripts/build_windows_installer.py --version "${{ steps.windows_version.outputs.name }}" --verify-install
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
