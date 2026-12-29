@@ -1995,7 +1995,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     clipBehavior:Clip.antiAlias,borderRadius:_panelRadius,
     child:Column(mainAxisSize:MainAxisSize.min,children:[
             SizedBox(height:controlHeight(context),child:Padding(padding:const EdgeInsets.symmetric(horizontal:8),
-              child:Center(child:_EditorTrayReveal(tab:tab,animate:!motionConserve&&!highContrast,
+              // Mode changes can rename and replace the selected tools without
+              // changing the section. Reveal just the active new controls;
+              // the framing tools are identical in both modes.
+              child:Center(child:_EditorTrayReveal(tab:tab=='Frame'?tab:'$tab/$proEdit',animate:!motionConserve&&!highContrast,
                 child:optionsBar())))),
             inlineHint(),
             Divider(height:1,color:_hairline),

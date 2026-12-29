@@ -145,7 +145,7 @@ extension _Navigation on _StudioState {
       if(key=='Auto'){if(ready)await smartAuto();}else{selectSection(key);}
       return;
     }
-    if(const ['History','Simulation','Auto preferences','Lab','Shadow inspection','Report','Selective'].contains(selection)){
+    if(const ['Edit mode','History','Simulation','Auto preferences','Lab','Shadow inspection','Report','Selective'].contains(selection)){
       await menuRoute?.completed;
       if(!mounted||!editing||!foreground||project!=sourceProject||autoLocked||returningHome||
           openingTransfer||finishingEditor||picking||ModalRoute.isCurrentOf(context)!=true)return;
@@ -160,6 +160,8 @@ extension _Navigation on _StudioState {
         return;
       case 'Send':await sendDirect(menuExit:menuRoute?.completed);return;
       case 'Edit mode':
+        // Keep the outgoing Tools sheet in its original Quick/Pro palette.
+        // The route has fully exited before revealing the new controls.
         final next=!proEdit;
         try{
           await bridge.invokeMethod('setting',{'key':'proEdit','value':next});
