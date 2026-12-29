@@ -868,8 +868,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
       builder:(_,hover,__)=>ColoredBox(
         color:hover.isEmpty?Colors.transparent:_accentInk.withOpacity(.25),child:child));
   }
-  Widget albumDrag(_RowData row,Widget child)=>Draggable<_RowData>(
-    data:row,maxSimultaneousDrags:1,affinity:Axis.horizontal,
+  Widget albumDrag(_RowData row,Widget child,bool enabled)=>Draggable<_RowData>(
+    data:row,maxSimultaneousDrags:enabled?1:0,affinity:Axis.horizontal,
     allowedButtonsFilter:(buttons)=>buttons==kPrimaryMouseButton,
     dragAnchorStrategy:pointerDragAnchorStrategy,
     feedback:Material(elevation:4,borderRadius:BorderRadius.circular(8),
@@ -1869,8 +1869,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
                   crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
                 itemCount:list.length,itemBuilder:(_,i){
                   final child=tile(list[i],decodeWidth,rowView:view);
-                  return wrap(i,desktopRail&&tab!=3&&!moving&&desktopCanNavigate?
-                    albumDrag(list[i],child):child);
+                  // Keep card elements mounted through reflow and selection changes.
+                  return wrap(i,_desktop&&tab!=3?
+                    albumDrag(list[i],child,desktopRail&&!moving&&desktopCanNavigate):child);
                 });
               if(!_desktop)return body;
               return _DesktopLibraryMarquee(key:ValueKey('marquee-$tab'),child:body,ids:ids,scroll:scrolls[tab],

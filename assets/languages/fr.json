@@ -3,6 +3,8 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Open tabs": "Onglets ouverts",
+    "Close tab": "Fermer l’onglet",
     "Customise toolbar": "Personnaliser la barre d’outils",
     "Show toolbar": "Afficher la barre d’outils",
     "Move up": "Monter",
