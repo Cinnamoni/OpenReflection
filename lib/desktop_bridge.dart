@@ -134,15 +134,25 @@ class WindowsFileActions {
   /// Explorer passes one absolute image path as a single Dart entrypoint
   /// argument, including spaces and Unicode. Do not interpret flags, URLs,
   /// relative paths or a multi-file launch as an editor/transfer command.
-  static String? launchPhotoPath(List<String> arguments){
+  static String? _launchPath(List<String> arguments){
     if(arguments.length!=1)return null;
     final path=arguments.single;
     final absolute=RegExp(r'^[A-Za-z]:[\\/]').hasMatch(path)||
       (RegExp(r'^\\\\[^\\/]+\\[^\\/]+\\').hasMatch(path)&&
        !path.startsWith(r'\\.\')&&!path.startsWith(r'\\?\'));
-    if(!absolute||path.length>32767)return null;
+    return absolute&&path.length<=32767&&!path.contains('\u0000')?path:null;
+  }
+  static String? launchPhotoPath(List<String> arguments){
+    final path=_launchPath(arguments);
+    if(path==null)return null;
     try{return checkedPhotoPaths([path],max:1).single;}
     on ArgumentError{return null;}
+  }
+  // Document associations use only their explicit extensions. The regular
+  // LUT chooser separately accepts .bin without claiming all binary files.
+  static String? launchDocumentPath(List<String> arguments){
+    final path=_launchPath(arguments);
+    return path!=null&&['orlook','orlut'].contains(path.split('.').last.toLowerCase())?path:null;
   }
 
   static List<String> checkedPhotoPaths(Object? args,{int max=12}){
@@ -235,6 +245,13 @@ class WindowsFileActions {
       case 'exportCalibrationLut':
         selection=_choose(['bin'],'BIN file',saveName:'OpenReflection-calibration.bin');
         break;
+      case 'importLookPath':
+      case 'importPlusPath':
+        final path=args is String?launchDocumentPath([args]):null;
+        final look=method=='importLookPath';
+        if(path==null||!path.toLowerCase().endsWith(look?'.orlook':'.orlut'))
+          throw ArgumentError('Invalid OpenReflection document');
+        return request(look?'importLook':'importPlus',null,paths:[path]);
       case 'importLook':
         cancelled=null;
         selection=_choose(['orlook'],'OpenReflection look');

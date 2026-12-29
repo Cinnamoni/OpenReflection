@@ -164,6 +164,16 @@ multiple arguments do not open an image. Uninstall removes the installer’s
 own Open with registration without changing existing defaults. Physical
 Explorer interaction remains to be verified.
 
+The same installer registers **.orlook** (saved look) and **.orlut**
+(compatible EI41 v1 64³ colour table) as distinct Open with file types.
+Choose OpenReflection as the default in Windows if you want subsequent
+double-clicks to launch it. Opening a look asks you to name and save it;
+a colour table asks for confirmation before replacing the prior Imported
+LUT. Both use the existing validated importers and return to Home without
+applying a recipe or rendering a photo. Cancel leaves stored data intact.
+Generic .bin files remain available through the LUT chooser, not associated
+with the app.
+
 Use **Ctrl+V** (Edit → Paste photo) to import a PNG or a Windows clipboard
 bitmap. **Ctrl+C** (Edit → Copy rendered image) copies the approved six-ink
 PNG plus a conventional Windows bitmap, without recording a file export.
