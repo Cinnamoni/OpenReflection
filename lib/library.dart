@@ -114,7 +114,7 @@ extension _LibraryAccess on _StudioState{
         catch(_){/* An index failure is not an unsupported host. Show retry. */}
       }
       if(!mounted||ModalRoute.isCurrentOf(context)!=true)return true;
-      final id=await openPage<String>(context,_LibraryManager(this,homeShelf,select,initialIndex:initialIndex));
+      final id=await openPage<String>(context,_LibraryManager(this,homeShelf,select,initialIndex:initialIndex),conserveMotion:economy);
       if(!mounted)return true;
       setState(()=>savedShelfVersion++);
       if(id!=null){
@@ -876,7 +876,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
   late final PageController pages;
   int revision=0,navigationTicket=0;
   int? destination;
-  bool remapping=false;
+  bool remapping=false,room=false;
   @override void initState(){
     super.initState();
     index=math.max(0,widget.ids.indexOf(widget.focusedId??''));
@@ -945,7 +945,11 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
       // visible even when the portrait artwork is constrained by height.
       final stageWidth=math.min(box.maxWidth,math.max(1.0,(box.maxHeight-48)*2.1));
       return Column(key:const ValueKey('library-favourites-gallery'),children:[
-        Expanded(child:Center(child:SizedBox(width:stageWidth,child:Listener(onPointerDown:(_)=>releaseArrowIntent(),child:PageView.builder(
+        Expanded(child:DecoratedBox(decoration:room?const BoxDecoration(
+          gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,
+            colors:[Color(0xff28262c),Color(0xff514b47),Color(0xff383431),Color(0xff211e1d),Color(0xff403632)],
+            stops:[0,.32,.86,.861,1])):const BoxDecoration(),
+          child:Center(child:SizedBox(width:stageWidth,child:Listener(onPointerDown:(_)=>releaseArrowIntent(),child:PageView.builder(
           key:const ValueKey('favourites-gallery-pages'),controller:pages,itemCount:widget.ids.length,
           physics:animate?const _CoverFlowPhysics():null,
           onPageChanged:(next){
@@ -977,7 +981,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
                 // into the full-size image. Both input paths use live page.
                 final depth=distance*distance*(3-2*distance);
                 final side=delta.sign*(rtl?-1:1);
-                final perspective=.70/width;
+                final perspective=(room ? .50 : .70)/width;
                 final retreat=width*.20*depth;
                 // Perspective scales with artwork size and the side cards
                 // recede along Z rather than simply shrinking in 2D.
@@ -986,7 +990,7 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
                   matrix..setEntry(3,2,perspective)
                     ..setEntry(2,3,retreat)
                     ..setEntry(3,3,1+perspective*retreat)
-                    ..rotateY(-side*depth*.96);
+                    ..rotateY(-side*depth*(room ? .62 : .96));
                 }
                 // Bring only the distant neighbours inward. The two
                 // exchanging covers retain a small gap at mid-swipe rather
@@ -1001,10 +1005,23 @@ class _FavouriteGalleryState extends State<_FavouriteGallery>{
                       boxShadow:animate&&!highContrast?[BoxShadow(
                         color:Colors.black.withOpacity(.16-.09*depth),
                         blurRadius:10,offset:const Offset(0,4))]:null),
-                      child:child)));
+                      child:DecoratedBox(position:DecorationPosition.foreground,
+                        decoration:BoxDecoration(borderRadius:BorderRadius.circular(12),
+                          gradient:!animate||highContrast||depth==0?null:LinearGradient(
+                            begin:Alignment(-side,-1),end:Alignment(side,1),
+                            colors:[Colors.white.withOpacity(.19*depth),Colors.transparent,
+                              Colors.black.withOpacity(.24*depth)])),
+                        child:room?Transform.scale(scale:.82,child:Container(
+                          padding:EdgeInsets.all(width*.044),decoration:BoxDecoration(
+                            color:const Color(0xfff5eee2),border:Border.all(width:3,color:Colors.black87),
+                            boxShadow:[BoxShadow(color:Colors.black54,blurRadius:12,
+                              offset:Offset(-side*8,8))]),child:child)):child))));
               }));
-          })))))),
+          }))))))),
+
         if(box.maxHeight>=48)SizedBox(height:48,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          IconButton(tooltip:room?'Cover Flow':'Gallery room',isSelected:room,
+            onPressed:()=>setState(()=>room=!room),icon:const Icon(Icons.museum_outlined)),
           IconButton(tooltip:tr('Previous photo'),onPressed:(destination??index)==0?null:()=>step(-1),
             icon:Icon(rtl?Icons.chevron_right:Icons.chevron_left)),
           Flexible(child:Semantics(liveRegion:true,child:Text(trFormat('{current} of {total}',{'current':index+1,'total':widget.ids.length}),

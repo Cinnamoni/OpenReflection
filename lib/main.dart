@@ -1569,7 +1569,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         useSafeArea:true,showDragHandle:true,backgroundColor:surface,
         builder:(ctx){
           looksRoute=ModalRoute.of(ctx);
-          return _OptionBrowser('Looks',names,selected,candidate,conserveMotion:economy,onInspectedSelection:()=>inspected=true);
+          final options=_OptionBrowser('Looks',names,selected,candidate,conserveMotion:economy,onInspectedSelection:()=>inspected=true);
+          return economy?options:_depthEntrance(looksRoute?.animation,options,sheet:true);
         });
       if(!samePhoto()||choice==null)return;
       if(choice<0){
@@ -1618,7 +1619,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(!audition){
       ModalRoute<dynamic>? route;
       choice=await showModalBottomSheet<int>(context:context,sheetAnimationStyle:economy?AnimationStyle.noAnimation:_sheetMotion(context),isScrollControlled:true,
-        useSafeArea:true,showDragHandle:true,backgroundColor:surface,builder:(ctx){route=ModalRoute.of(ctx);return browser;});
+        useSafeArea:true,showDragHandle:true,backgroundColor:surface,builder:(ctx){route=ModalRoute.of(ctx);return economy?browser:_depthEntrance(route?.animation,browser,sheet:true);});
       if(choice==-2||choice==-3)await route?.completed;
     }
     if(!samePhoto())return;

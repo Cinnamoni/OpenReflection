@@ -141,12 +141,24 @@ class _CrystalFlight extends CustomPainter {
       if (hero) {
         canvas.transform((Matrix4.identity()
           ..setEntry(3,2,.00048)
+          ..rotateX(.14*math.sin(angle+fold))
           ..rotateY((side == 0 ? 1.0 : -1.0) * individualFold)).storage);
       } else {
         // Small butterflies need only a planar wingbeat at this scale.
         canvas.scale(math.cos(individualFold).clamp(.20,1.0).toDouble(),1);
       }
       canvas.drawPicture(_wings[side]);
+      if(hero){
+        // A narrow specular highlight travels across the original facets.
+        final glint=Paint();
+        var index=0;
+        for(final face in _faces){
+          if(face.right!=(side==1))continue;
+          final phase=individualFold*3.4+index++*2.4+side;
+          final strength=math.pow(math.max(0.0,math.cos(phase)),8);
+          if(strength>.025)canvas.drawPath(face.path,glint..color=Colors.white.withAlpha((strength*86).round()));
+        }
+      }
       canvas.restore();
     }
     canvas.restore();

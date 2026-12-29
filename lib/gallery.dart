@@ -270,7 +270,11 @@ class _HomeArtworkShelfState extends State<_HomeArtworkShelf> {
           key:ValueKey('home-artwork-scroll-${widget.storageId}'),
           controller:scroll,scrollDirection:Axis.horizontal,
           itemCount:widget.count,separatorBuilder:(_,i)=>const SizedBox(width:gap),
-          itemBuilder:widget.itemBuilder)),
+          itemBuilder:(ctx,i){
+            final tile=widget.itemBuilder(ctx,i);
+            return widget.enabled&&widget.animate&&!highContrast&&_motionEnabled(ctx)?
+              _TouchPrint(tile):tile;
+          })),
       if(maxOffset>.5)AnimatedBuilder(animation:scroll,builder:(ctx,_){
         final offset=scroll.hasClients&&scroll.position.hasContentDimensions?
           scroll.offset.clamp(0.0,maxOffset).toDouble():0.0;
