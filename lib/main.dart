@@ -1234,21 +1234,42 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
 
-  Future<void> saveReadyPhoto(String action)async{
+  Future<void> saveReadyPhoto(String action,{Future<dynamic>? menuExit})async{
     if(!ready||openingTransfer)return;
     // The native export resolves the approved raster after the document
     // picker returns. Keep the same photo and edit until that reply arrives.
+    final ticket=generation,id=project;
+    bool current()=>mounted&&foreground&&ready&&!editing&&!returningHome&&!picking&&
+      ticket==generation&&id==project&&ModalRoute.isCurrentOf(context)==true;
     setState(()=>openingTransfer=true);
     try{
+      // Keep the ready stage locked while its outgoing menu settles. A
+      // native file chooser or confirmation must never cover that menu.
+      if(action!='star'){
+        await menuExit;
+        if(!current())return;
+      }
       if(action=='batchZip'){
-        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        ModalRoute<dynamic>? confirmationRoute;
+        Widget dialog(BuildContext ctx){
+          confirmationRoute=ModalRoute.of(ctx);
+          return AlertDialog(scrollable:true,
           title:Text(tr('Batch export')),
           content:Text(tr('Choose up to 12 photos. Apply this look with Fit or Fill to each photo and save a ZIP of PNGs. Rotation, zoom and local masks are excluded.')),
           actions:[
             TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
             FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Choose photos'))),
-          ]));
-        if(confirmed!=true||!mounted)return;
+          ]);
+        }
+        final navigator=Navigator.of(context,rootNavigator:true);
+        final confirmed=await (motionConserve||!_decorativeMotionEnabled(context)?
+          navigator.push<bool>(_InstantDialogRoute<bool>(context:context,builder:dialog,
+            themes:InheritedTheme.capture(from:context,to:navigator.context),
+            barrierColor:Theme.of(context).dialogTheme.barrierColor??Colors.black54)):
+          showDialog<bool>(context:context,builder:dialog));
+        if(confirmed!=true)return;
+        await confirmationRoute?.completed;
+        if(!current())return;
         final recipe={...values,'zoom':1.0,'x':0,'y':0,'rotation':0,'flip':0}
           ..removeWhere((k,v)=>k.startsWith('@'));
         final count=await bridge.invokeMethod<int>('batchZip',recipe);
@@ -2169,13 +2190,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           tooltip:'${tr("Language")}: ${currentLanguage.name}',
           icon:const Icon(Icons.language_rounded),
           onPressed:(returningHome&&!homeReturnPrepared)||(!homeVisualReady&&picking)||changingLanguage?null:chooseLanguage)]:[
-          PopupMenuButton<String>(enabled:ready&&!openingTransfer,
-            onSelected:saveReadyPhoto,
-            itemBuilder:(_)=>[
-              PopupMenuItem(value:'star',child:Text(tr('Save to Favourites'))),
-              PopupMenuItem(value:'export',child:Text(tr('Export PNG'))),
-              PopupMenuItem(value:'batchZip',child:Text(tr('Batch export'))),
-            ]),
+          _ReadyPhotoMenu(enabled:ready&&!openingTransfer,conserveMotion:motionConserve,
+            onSelected:(action,exit)=>unawaited(saveReadyPhoto(action,menuExit:exit))),
         ]),
       // Absorbing touches alone does not stop a focused keyboard control.
       // Match the existing navigation lock for keyboard/switch traversal too.

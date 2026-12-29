@@ -292,6 +292,32 @@ class _ReadyControlsArrivalState extends State<_ReadyControlsArrival> with Singl
   @override Widget build(BuildContext context)=>widget.builder(controller);
 }
 
+// Keep the actual popup route across Ready rebuilds, so export starts
+// only when its departing surface has left the overlay.
+class _ReadyPhotoMenu extends StatefulWidget{
+  final bool enabled,conserveMotion;
+  final void Function(String,Future<dynamic>?) onSelected;
+  const _ReadyPhotoMenu({required this.enabled,required this.conserveMotion,required this.onSelected});
+  @override State<_ReadyPhotoMenu> createState()=>_ReadyPhotoMenuState();
+}
+class _ReadyPhotoMenuState extends State<_ReadyPhotoMenu>{
+  ModalRoute<dynamic>? popupRoute;
+  PopupMenuItem<String> item(String value,String label)=>PopupMenuItem(value:value,
+    child:Builder(builder:(ctx){popupRoute=ModalRoute.of(ctx);return Text(tr(label));}));
+  @override Widget build(BuildContext context)=>PopupMenuButton<String>(
+    enabled:widget.enabled,
+    popUpAnimationStyle:widget.conserveMotion||!_decorativeMotionEnabled(context)?
+      AnimationStyle.noAnimation:AnimationStyle(duration:const Duration(milliseconds:_Motion.fast)),
+    onSelected:(action){
+      final exit=popupRoute?.completed;popupRoute=null;
+      widget.onSelected(action,exit);
+    },
+    onCanceled:()=>popupRoute=null,
+    itemBuilder:(_){popupRoute=null;return [
+      item('star','Save to Favourites'),item('export','Export PNG'),item('batchZip','Batch export'),
+    ];});
+}
+
 // Ignore excess wall time after a blocked frame. Replaying the entire gap
 // in one paint can skip a corner of the frame or a whole progress segment.
 // Normal 30–120 Hz cadences (including occasional 50 ms frames) are exact.
