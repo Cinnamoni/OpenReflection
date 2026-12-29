@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/desktop_bridge.dart';
@@ -126,6 +127,63 @@ void main(){
     await actions.invoke('settings',null);
     expect(dialogs,hasLength(before));
     expect(work.last,{'method':'settings','args':null,'paths':null});
+  });
+  test('Explorer drop reuses selected photo and collage requests without opening a picker',()async{
+    const a=r'C:\Photos\Fjell 写真.JPG',b=r'C:\Photos\second.png';
+    select((_)async=>throw StateError('No input picker expected'));
+    expect(await actions.invoke('pickPaths',[a]),true);
+    expect(await actions.invoke('photosPaths',[a,b]),true);
+    expect(work,[
+      {'method':'pick','args':null,'paths':[a]},
+      {'method':'photos','args':true,'paths':[a,b]},
+    ]);
+    for(final invalid in [[],[a,b],[r'C:\Photos\bad.zip']]){
+      await expectLater(actions.invoke('pickPaths',invalid),throwsArgumentError);
+    }
+    await expectLater(actions.invoke('photosPaths',List.filled(13,a)),throwsArgumentError);
+    expect(work,hasLength(2));
+    expect(dialogs,isEmpty);
+  });
+
+  test('Dropped batch prompts only for destination and preserves recipe and paths',()async{
+    const a=r'C:\Photos\a.png',b=r'C:\Photos\b.jpg',out=r'C:\Exports\batch.zip';
+    final args={'recipe':{'Color':42},'paths':[a,b]};
+    select((_)async=>null);
+    expect(await actions.invoke('batchPaths',args),isNull);
+    expect(work,isEmpty);
+    select((_)async=>[out]);
+    expect(await actions.invoke('batchPaths',args),2);
+    expect(dialogs,hasLength(2));
+    expect(dialogs.every((call)=>(call.arguments as Map)['save']==true),true);
+    expect(work.single,{'method':'batchZip','args':args['recipe'],'paths':[a,b,out]});
+    WindowsFileActions.lastExportPath=null;
+  });
+
+  test('Clipboard import and export preserve bytes without invoking file dialogs',()async{
+    final bytes=Uint8List.fromList([137,80,78,71]);
+    Object? clipboard;
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      if(call.method=='readClipboardImage')return clipboard;
+      expect(call.method,'writeClipboardImage');
+      expect(call.arguments,bytes);
+      clipboard=call.arguments;
+      return true;
+    });
+    final bridge=WindowsFileActions((method,args,{paths})async{
+      work.add({'method':method,'args':args,'paths':paths});
+      return method=='copyImage'?bytes:true;
+    });
+    expect(await bridge.invoke('pastePhoto',null),false);
+    expect(work,isEmpty);
+    expect(await bridge.invoke('copyRenderedImage',null),true);
+    expect(await bridge.invoke('pastePhoto',null),true);
+    expect(work,[
+      {'method':'copyImage','args':null,'paths':null},
+      {'method':'pickClipboard','args':bytes,'paths':null},
+    ]);
+    clipboard=Uint8List(0);
+    await expectLater(bridge.invoke('pastePhoto',null),throwsArgumentError);
+    expect(work,hasLength(2));
   });
   test('Reveal uses only the last successful selected export path',()async{
     const output=r'C:\Exports\Fjell.png';

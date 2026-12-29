@@ -372,11 +372,17 @@ extension _Workbench on _StudioState {
       if(mounted)notice(context,tr('Could not open project'));
     }
   }
-  Future<void> createCollage()async{
+  Future<void> createCollage({List<String>? desktopInputs})async{
     if(picking||busy||catalog.isEmpty)return;
     setState(()=>picking=true);
     try{
-      if(await openPage<bool>(context,LayoutEditor(conserveMotion:motionConserve))==true&&mounted)await newPhoto();
+      List? photos;
+      if(desktopInputs!=null){
+        if(!await saveProject(flush:true)||!mounted)return;
+        photos=await bridge.invokeMethod<List>('photosPaths',desktopInputs);
+        if(photos==null||photos.length!=desktopInputs.length||!mounted)return;
+      }
+      if(await openPage<bool>(context,LayoutEditor(initialPhotos:photos,conserveMotion:motionConserve))==true&&mounted)await newPhoto();
     }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
   }
   Future<void> openSavedPhoto(bool stars,String name)async{

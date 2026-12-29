@@ -44,12 +44,17 @@ def install_file_dialog(windows):
     replace(runner/'flutter_window.cpp','void FlutterWindow::OnDestroy() {',
             'void FlutterWindow::OnDestroy() {\n'
             '  if (file_dialog_channel_) {\n'
+            '    StopOpenReflectionDrops(GetHandle());\n'
             '    file_dialog_channel_->SetMethodCallHandler(nullptr);\n'
             '    file_dialog_channel_.reset();\n'
             '  }')
     replace(runner/'flutter_window.cpp','this->Show();',
             'if (!RestoreOpenReflectionWindowPlacement(GetHandle())) this->Show();')
     replace(runner/'flutter_window.cpp','  // Give Flutter, including plugins',
+            '  if (message == WM_DROPFILES && file_dialog_channel_) {\n'
+            '    HandleOpenReflectionDrop(file_dialog_channel_.get(), wparam);\n'
+            '    return 0;\n'
+            '  }\n'
             '  if (message == WM_CLOSE || message == WM_EXITSIZEMOVE ||\n'
             '      (message == WM_ENDSESSION && wparam)) {\n'
             '    SaveOpenReflectionWindowPlacement(hwnd);\n'
@@ -58,7 +63,7 @@ def install_file_dialog(windows):
     with (runner/'CMakeLists.txt').open('a',encoding='utf-8') as cmake:
         cmake.write('\n# OpenReflection native file dialogs\n'
                     'target_sources(${BINARY_NAME} PRIVATE "openreflection_file_dialog.cpp")\n'
-                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi)\n')
+                    'target_link_libraries(${BINARY_NAME} PRIVATE ole32 shell32 uuid advapi32 dwmapi windowscodecs gdi32)\n')
 
 def main():
     parser=argparse.ArgumentParser()

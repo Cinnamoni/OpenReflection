@@ -47,10 +47,43 @@ class WindowsFileActions {
     return selected;
   }
 
+  static List<String> checkedPhotoPaths(Object? args,{int max=12}){
+    if(args is! List||args.isEmpty||args.length>max||args.any((p)=>p is! String))
+      throw ArgumentError('Choose up to $max photos');
+    final paths=args.cast<String>();
+    if(paths.any((p)=>!images.contains(p.split('.').last.toLowerCase())||p.contains('\u0000')))
+      throw ArgumentError('Unsupported photo format');
+    return List<String>.of(paths);
+  }
+
+  Future<Object?> _batch(Object? recipe,List<String> inputs)async{
+    final output=await _choose(['zip'],'ZIP file',saveName:'OpenReflection.zip');
+    if(output==null)return null;
+    final result=await request('batchZip',recipe,paths:[...inputs,...output]);
+    if(result is num&&result>0)lastExportPath=output.single;
+    return result;
+  }
+
   Future<Object?> invoke(String method,Object? args)async{
     Future<List<String>?>? selection;
     Object? cancelled=false;
     switch(method){
+      case 'pastePhoto':
+        final bytes=await picker.invokeMethod<Uint8List>('readClipboardImage');
+        if(bytes==null)return false;
+        if(bytes.isEmpty||bytes.length>64*1024*1024)throw ArgumentError('Invalid clipboard photo');
+        return request('pickClipboard',bytes);
+      case 'copyRenderedImage':
+        final bytes=await request('copyImage',null);
+        if(bytes is! Uint8List||bytes.isEmpty)return false;
+        return picker.invokeMethod<bool>('writeClipboardImage',bytes);
+      case 'pickPaths':
+        return request('pick',null,paths:checkedPhotoPaths(args,max:1));
+      case 'photosPaths':
+        return request('photos',true,paths:checkedPhotoPaths(args));
+      case 'batchPaths':
+        final batch=args as Map;
+        return _batch(batch['recipe'],checkedPhotoPaths(batch['paths']));
       case 'pick':
         selection=_choose(images,'Photos (PNG, JPEG, BMP, GIF)');
         break;
@@ -62,11 +95,7 @@ class WindowsFileActions {
         final inputs=await _choose(images,'Photos (PNG, JPEG, BMP, GIF)',multiple:true);
         if(inputs==null)return null;
         if(inputs.length>12)throw ArgumentError('Choose up to 12 photos');
-        final output=await _choose(['zip'],'ZIP file',saveName:'OpenReflection.zip');
-        if(output==null)return null;
-        final result=await request(method,args,paths:[...inputs,...output]);
-        if(result is num&&result>0)lastExportPath=output.single;
-        return result;
+        return _batch(args,inputs);
       case 'export':
       case 'sharePhoto':
         selection=_choose(['png'],'PNG file',saveName:'OpenReflection.png');

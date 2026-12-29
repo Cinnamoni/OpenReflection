@@ -35,19 +35,19 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 18 | 2 | Windows system accent colour support | Phase 2 merged — partial | DWM system colour with contrast correction, queried on startup and resume; live colour change while focused and physical verification pending. |
 | 19 | 2 | Distinct professional accent for Pro Editor | Existing source | lib/main.dart (_proEditorActive), lib/design.dart (Pro palette). |
 | 20 | 2 | Compact and comfortable interface density settings | Phase 2 merged (CI green) | Desktop-local Comfortable/Compact visual density switch. |
-| 21 | 3 | Mouse-wheel image zoom | Phase 3 change | Editor inspection wheel zoom anchored to the cursor; Frame retains crop semantics. Full preview already supported wheel zoom. |
-| 22 | 3 | Space + drag to pan the image | Phase 3 change | Space plus primary mouse drag pans proof inspection without modifying the recipe. |
-| 23 | 3 | Middle-mouse-button panning | Phase 3 change | Middle mouse drag pans proof inspection without modifying the recipe. |
-| 24 | 3 | Right-click context menus throughout the app | Phase 3 change — partial | Right-click context actions for proof and Library records; remaining screens pending. |
+| 21 | 3 | Mouse-wheel image zoom | Phase 3 merged | Editor inspection wheel zoom anchored to the cursor; Frame retains crop semantics. Full preview already supported wheel zoom. |
+| 22 | 3 | Space + drag to pan the image | Phase 3 merged | Space plus primary mouse drag pans proof inspection without modifying the recipe. |
+| 23 | 3 | Middle-mouse-button panning | Phase 3 merged | Middle mouse drag pans proof inspection without modifying the recipe. |
+| 24 | 3 | Right-click context menus throughout the app | Phase 3 merged — partial | Right-click context actions for proof and Library records; remaining screens pending. |
 | 25 | 3 | Hover states for interactive elements | Partial baseline | Shared Flutter Material controls provide hover feedback; full desktop hover review pending. |
-| 26 | 3 | Tooltips with keyboard shortcuts | Phase 3 change — partial | Menu bar displays shortcut labels; per-control shortcut tooltip coverage pending. |
+| 26 | 3 | Tooltips with keyboard shortcuts | Phase 3 merged — partial | Menu bar displays shortcut labels; per-control shortcut tooltip coverage pending. |
 | 27 | 3 | Double-click sliders to reset values | Existing source | lib/controls.dart: precisionControl resets with double tap. |
-| 28 | 3 | Scroll wheel adjustment of sliders | Phase 3 change | Desktop adjustment wheel uses the existing exact value setter. |
-| 29 | 3 | Shift modifier for fine adjustments | Phase 3 change | Shift plus wheel uses single-step adjustments. |
+| 28 | 3 | Scroll wheel adjustment of sliders | Phase 3 merged | Desktop adjustment wheel uses the existing exact value setter. |
+| 29 | 3 | Shift modifier for fine adjustments | Phase 3 merged | Shift plus wheel uses single-step adjustments. |
 | 30 | 3 | Editable numerical values beside sliders | Existing source | lib/controls.dart: exactValue dialog and numeric readout. |
 | 31 | 3 | Marquee selection in Library | Planned | No complete implementation identified in the baseline. |
-| 32 | 3 | Ctrl/Shift multiple-item selection | Phase 3 change | Ctrl toggle and Shift inclusive visible Library range selection. |
-| 33 | 3 | Full keyboard navigation | Phase 3 change — partial | Keyboard command scope and menus; full traversal audit pending. |
+| 32 | 3 | Ctrl/Shift multiple-item selection | Phase 3 merged | Ctrl toggle and Shift inclusive visible Library range selection. |
+| 33 | 3 | Full keyboard navigation | Phase 3 merged — partial | Keyboard command scope and menus; full traversal audit pending. |
 | 34 | 3 | Customisable keyboard shortcuts | Planned | No complete implementation identified in the baseline. |
 | 35 | 4 | Side-by-side original and rendered preview | Planned | No complete implementation identified in the baseline. |
 | 36 | 4 | Synchronised zoom and pan | Planned | No complete implementation identified in the baseline. |
@@ -107,28 +107,28 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 90 | 5 | Desktop Cover Flow gallery | Existing source | lib/library.dart: shared gallery browser/cover flow and mouse scroll. |
 | 91 | 5 | Recently deleted folder | Existing source | lib/library.dart: Trash and recovery actions. |
 | 92 | 5 | Virtualised thumbnail grid for large libraries | Existing source | lib/library.dart: GridView.builder, thumbnail cache and viewport anchors. |
-| 93 | 3 | Drag images directly from File Explorer | Planned | No complete implementation identified in the baseline. |
-| 94 | 3 | Drag multiple images into Batch or Collage | Planned | No complete implementation identified in the baseline. |
-| 95 | 3 | Paste images from the clipboard | Planned | No complete implementation identified in the baseline. |
-| 96 | 3 | Copy rendered images to the clipboard | Planned | No complete implementation identified in the baseline. |
+| 93 | 3 | Drag images directly from File Explorer | Phase 3 follow-up | Native Explorer file-drop message routes a single image through the shared guarded import; physical verification pending. |
+| 94 | 3 | Drag multiple images into Batch or Collage | Phase 3 follow-up | 2–12 dropped photos route to shared Collage or ready-stage Batch export; physical verification pending. |
+| 95 | 3 | Paste images from the clipboard | Phase 3 follow-up | Native clipboard PNG or Windows bitmap import through the shared photo workflow; physical verification pending. |
+| 96 | 3 | Copy rendered images to the clipboard | Phase 3 follow-up | Ctrl+C / Edit menu copies the approved exact six-colour PNG and a Windows bitmap without adding export history; physical verification pending. |
 | 97 | 3 | Open With OpenReflection integration | Planned | No complete implementation identified in the baseline. |
 | 98 | 3 | Associate .orlook and .orlut files with the app | Planned | No complete implementation identified in the baseline. |
-| 99 | 3 | Remember the last import directory | Phase 3 change — partial | Dedicated import dialog GUID for Windows-managed directory history; physical verification pending. |
-| 100 | 3 | Remember the last export directory | Phase 3 change — partial | Dedicated export dialog GUID for Windows-managed directory history; physical verification pending. |
-| 101 | 3 | Reveal exported files in Explorer | Phase 3 change — partial | Reveal last successful session export via native shell selection; physical verification pending. |
+| 99 | 3 | Remember the last import directory | Phase 3 merged — partial | Dedicated import dialog GUID for Windows-managed directory history; physical verification pending. |
+| 100 | 3 | Remember the last export directory | Phase 3 merged — partial | Dedicated export dialog GUID for Windows-managed directory history; physical verification pending. |
+| 101 | 3 | Reveal exported files in Explorer | Phase 3 merged — partial | Reveal last successful session export via native shell selection; physical verification pending. |
 | 102 | 3 | Recent files in the Windows taskbar Jump List | Planned | No complete implementation identified in the baseline. |
 | 103 | 3 | Import entire image folders | Planned | No complete implementation identified in the baseline. |
 | 104 | 3 | Export directly to a chosen default directory | Planned | No complete implementation identified in the baseline. |
 | 105 | 3 | Configurable export filename templates | Planned | No complete implementation identified in the baseline. |
 | 106 | 3 | Drag exported images into other applications | Planned | No complete implementation identified in the baseline. |
-| 107 | 3 | Traditional desktop menu bar | Phase 3 change | Wide desktop menu bar invokes central shared command registry. |
-| 108 | 3 | File, Edit, View, Image, Tools and Help menus | Phase 3 change | File, Edit, View, Image, Tools and Help menus. |
-| 109 | 3 | Searchable command palette | Phase 3 change | Searchable command palette (Ctrl+K). |
+| 107 | 3 | Traditional desktop menu bar | Phase 3 merged | Wide desktop menu bar invokes central shared command registry. |
+| 108 | 3 | File, Edit, View, Image, Tools and Help menus | Phase 3 merged | File, Edit, View, Image, Tools and Help menus. |
+| 109 | 3 | Searchable command palette | Phase 3 merged | Searchable command palette (Ctrl+K). |
 | 110 | 3 | Searchable profiles and colour tables | Existing source | lib/options.dart / lib/editor_options.dart: searchable shared catalogue. |
 | 111 | 3 | Customisable toolbar | Planned | No complete implementation identified in the baseline. |
 | 112 | 3 | Quick-access favourite tools | Planned | No complete implementation identified in the baseline. |
 | 113 | 3 | Recently used commands | Planned | No complete implementation identified in the baseline. |
-| 114 | 3 | Context-sensitive menus | Phase 3 change — partial | Proof and Library context menus added to existing shared action menus. |
+| 114 | 3 | Context-sensitive menus | Phase 3 merged — partial | Proof and Library context menus added to existing shared action menus. |
 | 115 | 6 | Dedicated batch processing workspace | Planned | No complete implementation identified in the baseline. |
 | 116 | 6 | Persistent processing queue | Planned | No complete implementation identified in the baseline. |
 | 117 | 6 | Per-image progress indicators | Planned | No complete implementation identified in the baseline. |
@@ -199,4 +199,6 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 
 ## Phase 3 verification
 
-- Targeted command palette, shortcut, wheel inspection and range-selection tests. Native clipboard, file-drop, shell associations, configurable shortcuts, and additional Windows shell integration remain outstanding.
+- Targeted command palette, shortcut, wheel inspection and range-selection tests. Shell associations, configurable shortcuts, and additional Windows shell integration remain outstanding.
+- Phase 3 merged in PR #532 at 21c7fa0; GitHub Actions 52550800311 passed all applicable jobs.
+- Follow-up: native clipboard / Explorer drop path routing, rejected input tests, malformed clipboard preservation and exact PNG parity. Interactive clipboard and Explorer interoperability require real Windows verification.

@@ -116,3 +116,16 @@ inspection viewport, not the underlying crop. The Frame category retains
 its shared crop editing. Wheel adjustment steps by five; hold Shift for
 single-step adjustments. Library Ctrl-click toggles selection and Shift-click
 selects the visible range; right-click opens record actions.
+
+### Clipboard and Explorer import
+
+Use **Ctrl+V** (Edit → Paste photo) to import a PNG or a Windows clipboard
+bitmap. **Ctrl+C** (Edit → Copy rendered image) copies the approved six-ink
+PNG plus a conventional Windows bitmap, without recording a file export.
+Text fields keep their usual copy and paste keyboard behaviour.
+
+Drop one supported photo from Explorer onto the app to import it, or drop
+2–12 to choose Collage. When an approved image is ready to export, the
+same multi-image drop also offers Batch export using its existing recipe.
+The normal save confirmation and ZIP destination picker still apply.
+Clipboard and drag-and-drop interoperability require physical Windows testing.
