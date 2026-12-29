@@ -328,6 +328,10 @@ extension _DesktopCommands on _StudioState{
       DesktopCommand('fullscreen','View',desktopFullscreen?'Exit full-screen editing':'Full-screen editing',
         shortcut:const SingleActivator(LogicalKeyboardKey.f11),
         run:available&&(editing||desktopFullscreen)&&!desktopFullscreenChanging?desktopToggleFullscreen:null),
+      DesktopCommand('compareColour','View','Compare colour tables',
+        run:canCompareColour?desktopCompareColour:null),
+      DesktopCommand('colourCalibration','Tools','Colour calibration workspace',
+        run:available&&catalog.isNotEmpty?()=>studio(destination:'camera'):null),
       DesktopCommand('compareDither','View','Compare dithering methods',
         run:canCompareDither?desktopCompareDither:null),
       DesktopCommand('originalCompare','View','Compare original and rendered',
@@ -349,6 +353,7 @@ extension _DesktopCommands on _StudioState{
         run:available&&!catalog.isEmpty?()=>studio():null),
       DesktopCommand('help','Help','Help',shortcut:const SingleActivator(LogicalKeyboardKey.f1),
         run:available&&!catalog.isEmpty?()=>studio(destination:'help'):null),
+      DesktopCommand('diagnostics','Help','Desktop diagnostics',run:available?openDesktopDiagnostics:null),
       DesktopCommand('palette','Help','Search commands',shortcut:const SingleActivator(LogicalKeyboardKey.keyK,control:true),
         run:available?openDesktopCommandPalette:null),
       DesktopCommand('shortcuts','Help','Keyboard shortcuts',run:available&&desktopShortcutsRestored&&!desktopShortcutsSaving?openDesktopShortcuts:null),
@@ -357,6 +362,15 @@ extension _DesktopCommands on _StudioState{
       DesktopCommand('customToolbar','Help','Customise toolbar',
         run:available&&desktopToolbarRestored&&desktopFavouritesRestored&&!desktopToolbarSaving&&!desktopFavouritesSaving?openDesktopToolbar:null),
     ];
+  }
+
+  Future<void> openDesktopDiagnostics()async{
+    if(!desktopCommandsAvailable)return;
+    setState(()=>openingSettings=true);
+    try{
+      await showDialog<void>(context:context,builder:(ctx)=>DesktopDiagnosticsDialog(
+        log:DesktopWorker.instance.diagnostics));
+    }finally{if(mounted)setState(()=>openingSettings=false);}
   }
 
   Future<void> restoreDesktopFavourites()async{
@@ -849,3 +863,28 @@ extension _DesktopCommands on _StudioState{
   }
 }
 
+
+/// Session-local support view. Copy is explicit and includes only safe events.
+class DesktopDiagnosticsDialog extends StatelessWidget{
+  final DesktopDiagnosticLog log;
+  const DesktopDiagnosticsDialog({super.key,required this.log});
+  @override Widget build(BuildContext context)=>ValueListenableBuilder<List<DesktopDiagnosticEvent>>(
+    valueListenable:log,builder:(ctx,events,_)=>AlertDialog(
+      title:Text(tr('Desktop diagnostics')),
+      content:SizedBox(width:520,height:math.min(400.0,MediaQuery.sizeOf(context).height*.45),
+        child:events.isEmpty?Center(child:Text(tr('No diagnostic events'))):
+        ListView.builder(itemCount:events.length,itemBuilder:(_,i){
+          final event=events[i];
+          return ListTile(dense:true,title:Text(event.method),
+            subtitle:Text('${event.elapsed.inMilliseconds} ms'),
+            trailing:Text(tr(event.succeeded?'OK':'Error')));
+        })),
+      actions:[
+        TextButton(onPressed:events.isEmpty?null:log.clear,child:Text(tr('Clear'))),
+        TextButton(onPressed:events.isEmpty?null:()async{
+          try{await Clipboard.setData(ClipboardData(text:log.report));}
+          catch(e){if(context.mounted)notice(context,tr('Could not copy'));}
+        },child:Text(tr('Copy'))),
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close'))),
+      ]));
+}
