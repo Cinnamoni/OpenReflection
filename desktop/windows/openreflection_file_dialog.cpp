@@ -2,6 +2,7 @@
 #include "openreflection_file_dialog.h"
 #include "openreflection_recent_files.h"
 #include "openreflection_export_drag.h"
+#include "openreflection_notifications.h"
 
 #include "openreflection_placement.h"
 #include <shellscalingapi.h>
@@ -490,6 +491,21 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
           const auto* args = call.arguments();
           result->Success(EncodableValue(SetBatchTaskbarProgress(owner,
               args ? std::get_if<EncodableMap>(args) : nullptr)));
+          return;
+        }
+        if (call.method_name() == "nativeNotificationCapability") {
+          try{result->Success(EncodableValue(openreflection::NativeNotificationCapability()));}
+          catch(const std::exception&){result->Success(EncodableValue("unavailable"));}
+          return;
+        }
+        if (call.method_name() == "notifyExportComplete") {
+          const auto* language=std::get_if<std::string>(call.arguments());
+          if(!language||language->size()>12){
+            result->Success(EncodableValue("failed"));
+            return;
+          }
+          try{result->Success(EncodableValue(openreflection::SubmitExportNotification(*language)));}
+          catch(const std::exception&){result->Success(EncodableValue("failed"));}
           return;
         }
         if (call.method_name() == "physicalMonitorIdentity") {

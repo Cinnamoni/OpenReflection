@@ -291,6 +291,17 @@ final class DesktopHost extends Context {
                 }
                 throw new IOException("Too many matching exports");
             }
+            case "desktopNotifications":{
+                File file=new File(home,"desktop-notifications.json");
+                if(!file.isFile()||file.length()>5)return false;
+                return "true".equals(Files.readString(file.toPath()));
+            }
+            case "saveDesktopNotifications":{
+                if(!(m.arguments instanceof Boolean enabled))
+                    throw new IllegalArgumentException("Invalid notification preference");
+                write(new File(home,"desktop-notifications.json"),enabled.toString().getBytes(StandardCharsets.UTF_8));
+                return true;
+            }
             case "desktopCacheMiB":{
                 File file=new File(home,"desktop-cache-budget.txt");
                 if(!file.isFile()||file.length()>16)return 32;
@@ -993,6 +1004,17 @@ final class DesktopHost extends Context {
         rendered=(Map<?,?>)action(new MethodCall("render",recipe));
         if(rendered==null||!Arrays.equals(approved,raw))throw new AssertionError("Reopen parity");
         action(new MethodCall("star",false));if(library().list(true).length!=1)throw new AssertionError("Favourite");
+        for(boolean enabled:new boolean[]{true,false}){
+            if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopNotifications",enabled)))||
+                !Boolean.valueOf(enabled).equals(action(new MethodCall("desktopNotifications",null))))
+                throw new AssertionError("Desktop notification preference round trip");
+        }
+        try{
+            action(new MethodCall("saveDesktopNotifications","true"));
+            throw new AssertionError("Non-boolean notification preference accepted");
+        }catch(IllegalArgumentException expected){/* Preserve last valid value. */}
+        if(!Boolean.FALSE.equals(action(new MethodCall("desktopNotifications",null))))
+            throw new AssertionError("Invalid notification preference changed opt-out");
         classificationSelfTest(id);
         DesktopSmartCollections.selfTest(home);
         workspaceMigrationSelfTest(id,state);
