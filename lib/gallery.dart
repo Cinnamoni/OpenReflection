@@ -714,12 +714,15 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
             child:Semantics(label:tr('Saved photo')+' ${i+1}',button:true,
               enabled:widget.enabled,explicitChildNodes:true,
               onTap:widget.enabled?()=>widget.onPhoto(name):null,
-              child:InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
+              child:_desktopActions(InkWell(onTap:widget.enabled?()=>widget.onPhoto(name):null,
                 onLongPress:widget.enabled?()=>widget.onSelect(name):null,
                 excludeFromSemantics:true,
                 child:_SavedPhotoPreview(thumbnail:widget.cache.thumbnail(name),decodeWidth:decodeWidth,initialBytes:widget.cache.ready[name],
                   retryKey:ValueKey('home-retry-thumbnail-$name'),
-                  retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null)))));
+                  retry:widget.enabled?()=>setState(()=>widget.cache.forgetThumbnail(name)):null)),{
+                    if(widget.enabled)'Open':()=>widget.onPhoto(name),
+                    if(widget.enabled)'Select':()=>widget.onSelect(name),
+                  }))));
         });
     if(widget.stars)return shelf;
     return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

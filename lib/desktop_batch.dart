@@ -35,7 +35,7 @@ String encodeDesktopBatchQueue(List<DesktopBatchJob> jobs)=>jsonEncode({
   'version':1,'jobs':[for(final job in jobs)job.toJson()]});
 
 extension _DesktopBatch on _StudioState {
-  Future<void> desktopBatchWorkspace()async{
+  Future<void> desktopBatchWorkspace({List<String>? sources})async{
     if(!_desktop||!desktopCommandsAvailable||busy||catalog.isEmpty)return;
     final recipe={...(values.isEmpty?defaults:values),'zoom':1.0,'x':0,'y':0,'rotation':0,'flip':0}
       ..removeWhere((k,v)=>k.startsWith('@'));
@@ -43,7 +43,7 @@ extension _DesktopBatch on _StudioState {
       catalog['Mono'],catalog['autoIdentity'],catalog['derivativeBaseIdentity']]);
     setState(()=>openingTransfer=true);
     try{
-      await openPage<void>(context,_DesktopBatchWorkspace(recipe,identity),
+      await openPage<void>(context,_DesktopBatchWorkspace(recipe,identity,sources),
         conserveMotion:motionConserve,waitForExit:true);
     }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
@@ -52,7 +52,8 @@ extension _DesktopBatch on _StudioState {
 class _DesktopBatchWorkspace extends StatefulWidget{
   final Map<String,num> recipe;
   final String identity;
-  const _DesktopBatchWorkspace(this.recipe,this.identity);
+  final List<String>? sources;
+  const _DesktopBatchWorkspace(this.recipe,this.identity,this.sources);
   @override State<_DesktopBatchWorkspace> createState()=>_DesktopBatchWorkspaceState();
 }
 class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
@@ -67,16 +68,29 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
       setState(()=>jobs=rows);
     }catch(e){if(mounted)setState(()=>problem=e.toString());}
     finally{if(mounted)setState(()=>loading=false);}
+    if(!mounted||problem!=null||widget.sources==null)return;
+    final sources=widget.sources!;
+    if(sources.length+jobs.length>256){
+      notice(context,tr('Queue is limited to 256 images'));return;
+    }
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Import image folder')),
+      content:Text('${sources.length} ${tr("Photos")} · ${tr("Choose an output folder to add these photos to the batch queue.")}'),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Choose folder'))),
+      ]));
+    if(mounted&&confirmed==true)await add(sources:sources);
   }
   Future<void> persist(List<DesktopBatchJob> rows)async{
     if(await bridge.invokeMethod<bool>('saveDesktopBatchQueue',encodeDesktopBatchQueue(rows))!=true)
       throw StateError('Could not save batch queue');
   }
-  Future<void> add()async{
+  Future<void> add({List<String>? sources})async{
     if(working||loading||problem!=null)return;
     setState(()=>working=true);
     try{
-      final paths=await bridge.invokeListMethod<String>('chooseBatchPhotos');
+      final paths=sources??await bridge.invokeListMethod<String>('chooseBatchPhotos');
       if(paths==null||paths.isEmpty||!mounted)return;
       if(paths.length+jobs.length>256)throw StateError('Queue is limited to 256 images');
       final folder=await bridge.invokeMethod<String>('chooseFolder');
@@ -153,7 +167,12 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
                   job.state=='Failed'||job.state=='Interrupted'?Icons.error_outline:Icons.schedule),
               title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
               subtitle:Text([job.output.isEmpty?job.folder:job.output,if(job.error.isNotEmpty)job.error].join('\n')),
-              trailing:Text(tr(job.state)));
+              trailing:job.state=='Completed'&&job.output.isNotEmpty?
+                IconButton(tooltip:tr('Reveal in Explorer'),icon:const _StudioIcon(Icons.folder_open),
+                  onPressed:()async{
+                    try{if(await WindowsFileActions.revealExport(job.output))return;}catch(_){}
+                    if(mounted)notice(context,tr('Could not reveal export'));
+                  }):Text(tr(job.state)));
           })),
       ]))));
   }

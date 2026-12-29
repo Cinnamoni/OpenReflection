@@ -53,6 +53,50 @@ void main(){
       const app.DesktopCommand('copy','Edit','Copy',run:_noop),
     ]).map((c)=>c.id),['copy']);
   });
+  testWidgets('Windows Home menu routes large folders to a confirmed batch without rendering',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    String? queue;
+    final sources=List.generate(13,(i)=>'C:/photos/$i.png');
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default'],'Color':['Off','Skipper'],
+          'defaultColor':1,'Dither':['Profile default'],'Mono':['Profile default'],
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'projects':case 'list':return [];
+        case 'chooseImageFolder':return sources;
+        case 'chooseFolder':return 'C:/out';
+        case 'saveDesktopBatchQueue':queue=call.arguments as String;return true;
+        case 'renderBatchItem':fail('Must wait for Start batch');
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    app.main();await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.f10);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Import image folder'),findsOneWidget);
+    expect(find.text('Export PNG'),findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-choose-photo')),buttons:kSecondaryMouseButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import image folder'));await tester.pumpAndSettle();
+    expect(queue,isNull);
+    await tester.tap(find.widgetWithText(FilledButton,'Choose folder'));await tester.pumpAndSettle();
+    final jobs=app.readDesktopBatchQueue(queue);
+    expect(jobs.map((row)=>row.source),sources);
+    expect(jobs.every((row)=>row.folder=='C:/out'&&row.state=='Queued'),isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+  });
+
   testWidgets('desktop recent commands survive restart and merge an early invocation',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);
