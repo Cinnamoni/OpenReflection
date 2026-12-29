@@ -187,17 +187,19 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Map<String,List<int>> get sliders=>{...adjustments,...details,'OLED lift':pro['OLED lift']!,if(proEdit||advanced)...pro};
   bool openingSettings=false;
   Future<void> studio({String? destination})async{
-    if(openingSettings||autoLocked)return;
+    if(openingSettings||autoLocked||!foreground)return;
     setState(()=>openingSettings=true);
     final id=project,ticket=generation,wasEditing=editing;
     bool currentVisit()=>mounted&&project==id&&generation==ticket&&editing==wasEditing&&
         !returningHome&&!picking&&!openingTransfer&&!autoLocked&&(ModalRoute.isCurrentOf(context)??true);
     try{
       await saveProject(flush:true);
-      if(!currentVisit())return;
+      if(!currentVisit()||!foreground)return;
       final snap=await snapshot();
-      // The photo or screen may have changed while the snapshot was pending.
-      if(!currentVisit())return;
+      // Preparing Settings may outlive the current foreground visit.
+      // Do not open a route after focus is lost; once opened, keep the
+      // existing result handling so an explicit saved look is not lost.
+      if(!currentVisit()||!foreground)return;
       final output=await openPage(context,Workspace(snap!=null?values:null,snap,catalog:catalog,initialCategory:destination,homeLibrary:values.isEmpty),
         waitForExit:true);
       if(!currentVisit())return;
