@@ -122,7 +122,11 @@ their original glyphs; font shaping and DPI appearance still need a physical
 Windows check. Native Mica/Acrylic is not enabled.
 
 The desktop command menu and Ctrl+K command search invoke the same editor
-commands as Android buttons. Ctrl+O opens a photo, Ctrl+L opens Library,
+commands as Android buttons. Recent commands keep the last eight distinct
+command IDs across launches, excluding commands unavailable in the current
+context from the menu and palette. History is stored in the local
+`desktop-recent-commands.json` file, not in portable workspace archives.
+Ctrl+O opens a photo, Ctrl+L opens Library,
 Ctrl+Z/Y undo/redo, Ctrl+Enter finishes the edit, Ctrl+S exports on the
 Ready screen, F11 toggles native full-screen editing, and Ctrl+0 resets proof
 inspection. Wheel zoom, Space-drag and middle-button drag operate on the

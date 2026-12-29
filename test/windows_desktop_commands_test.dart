@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -37,6 +39,88 @@ void main(){
       const app.DesktopCommand('command-11','File','Disabled'),
     ]);
     expect(visible.map((command)=>command.id).toList(),['command-7']);
+  });
+  test('persisted recent history sanitizes IDs and keeps current commands first',(){
+    final recent=app.DesktopCommandHistory();
+    recent.record('open');recent.record('grid');
+    recent.restore(['open','retired','copy',42,'palette','undo','copy','redo','help','settings','tools','focus'],
+      ['open','grid','copy','palette','undo','redo','help','settings','tools','focus']);
+    expect(recent.ids,['grid','open','copy','undo','redo','help','settings','tools']);
+    recent.restore({'invalid':'format'},['focus']);
+    expect(recent.ids.length,8);
+    expect(recent.available([
+      const app.DesktopCommand('grid','Image','Grid'),
+      const app.DesktopCommand('copy','Edit','Copy',run:_noop),
+    ]).map((c)=>c.id),['copy']);
+  });
+  testWidgets('desktop recent commands survive restart and merge an early invocation',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    final pending=Completer<String>();
+    String? saved;
+    final writes=<String>[];
+    var reads=0,picks=0;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+          'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'projects':case 'list':return [];
+        case 'pick':picks++;return false;
+        case 'desktopRecentCommands':return ++reads==1?pending.future:saved;
+        case 'saveDesktopRecentCommands':
+          saved=call.arguments as String;writes.add(saved!);return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    Future<void> ctrl(LogicalKeyboardKey key)async{
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(key);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+    Future<void> palette()async{
+      await ctrl(LogicalKeyboardKey.keyK);
+      expect(find.byType(AlertDialog),findsOneWidget);
+      expect(find.byKey(const ValueKey('windows-recent-command-open')),findsOneWidget);
+      expect(find.byKey(const ValueKey('windows-recent-command-help')),findsOneWidget);
+      expect(find.byKey(const ValueKey('windows-recent-command-grid')),findsNothing);
+      expect(find.byKey(const ValueKey('windows-recent-command-retired')),findsNothing);
+      await tester.tap(find.widgetWithText(TextButton,'Cancel'));await tester.pumpAndSettle();
+    }
+    app.main();await tester.pumpAndSettle();
+    expect(reads,1);
+    await ctrl(LogicalKeyboardKey.keyO);
+    expect(picks,1);expect(writes,isEmpty);
+    pending.complete(jsonEncode(['help','open','grid','retired','help',42,'palette']));
+    await tester.pumpAndSettle();
+    expect(writes.length,1);expect(jsonDecode(saved!),['open','help','grid']);
+    expect(find.widgetWithText(SubmenuButton,'Recent'),findsOneWidget);
+    await palette();
+    expect(writes.length,1,reason:'Opening and closing the palette is not a command');
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    app.main();await tester.pumpAndSettle();
+    expect(reads,2);await palette();
+    expect(writes.length,1,reason:'Restoration must not overwrite history');
+    // A malformed preference is ignored and must not block the UI.
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    saved='invalid JSON';app.main();await tester.pumpAndSettle();
+    expect(reads,3);expect(find.widgetWithText(SubmenuButton,'Recent'),findsNothing);
+    await ctrl(LogicalKeyboardKey.keyO);expect(picks,2);
+    expect(jsonDecode(saved!),['open']);
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    debugDefaultTargetPlatformOverride=TargetPlatform.android;
+    app.main();await tester.pumpAndSettle();
+    expect(reads,3);expect(writes.length,2);
+    expect(find.byKey(const ValueKey('windows-command-menu')),findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
   testWidgets('desktop keyboard, inspection wheel and command palette preserve edit recipe',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
