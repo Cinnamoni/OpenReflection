@@ -179,8 +179,8 @@ extension _Workbench on _StudioState {
     return (suggestions:readSuggestions(state['auto'],this),input:input,edit:edit,past:past,redo:redo,bookmarks:snapshots(state['bookmarks']).take(12).toList(),pin:pin,reference:proof,split:divider);
   }
   Future<void> resumeProject(String id,{bool fromHome=false})async{
-    if(picking)return;
-    setState(()=>picking=true);
+    if(picking||homeAwaitingProof)return;
+    setState((){picking=true;homeNavigationRequest=fromHome;});
     try{
       if(!await saveProject(flush:true)){
         if(mounted)notice(context,tr('Could not save project. Please try again.'));
@@ -203,7 +203,8 @@ extension _Workbench on _StudioState {
           continue;
         }
         if(!mounted)return;
-        optionCache.clear();resetInspection();original=loaded.input;project=id;homeOpenedProject=fromHome?id:null;values=loaded.edit;
+        optionCache.clear();resetInspection();original=loaded.input;project=id;homeOpenedProject=fromHome?id:null;
+        homeAwaitingProof=fromHome&&!hasTexture;homeDecodeTicket++;values=loaded.edit;
         checkpoints..clear()..addAll(loaded.bookmarks);
         history..clear()..addAll(loaded.past);
         future..clear()..addAll(loaded.redo);
@@ -213,7 +214,7 @@ extension _Workbench on _StudioState {
         savedSuggestions=autoResults=loaded.suggestions;
         return;
       }
-    }catch(e){error(e);}finally{if(mounted)setState(()=>picking=false);}
+    }catch(e){error(e);}finally{if(mounted)setState((){picking=false;homeNavigationRequest=false;});}
   }
   Future<void> projectAction(String id,String action)async{
     if(picking||busy||projectsLoading||projectsFailed)return;
@@ -310,7 +311,7 @@ extension _Workbench on _StudioState {
     // after navigating home. The source and current edit were saved first.
     invalidate();
     projectSaveTimer?.cancel();
-    setState((){savedSuggestions=null;project='';homeOpenedProject=null;values={};checkpoints.clear();history.clear();future.clear();reference=null;referenceSettings=null;
+    setState((){savedSuggestions=null;project='';homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;values={};checkpoints.clear();history.clear();future.clear();reference=null;referenceSettings=null;
       original=null;texture=null;proof=null;ideas=[];miniatures.clear();optionCache.clear();editing=false;homeShelf=0;
       completedThumbnail=null;savedProjectThumbnail=null;savedProjectKey=null;savedProjectState=null;
       thumbnailGeneration=-1;thumbnailToken=null;
@@ -355,22 +356,34 @@ extension _Workbench on _StudioState {
   }
   Future<void> openSavedPhoto(bool stars,String name)async{
     if(picking||busy)return;
-    setState(()=>picking=true);
+    setState((){picking=true;homeNavigationRequest=true;});
     try{
       final revision=savedShelfVersion;
       final bytes=await _readSavedPhoto(context,{'name':name,'stars':stars});
-      if(mounted&&bytes!=null)await openPage(context,Review(bytes,'Saved photo',
-        conserveMotion:motionConserve,fromHome:true,
-        onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}),conserveMotion:motionConserve);
+      if(mounted&&bytes!=null){
+        // Decode the selected raster while Home is still visible. The
+        // whole review page then takes the existing directional slide.
+        bool decoded=true;
+        await precacheImage(MemoryImage(bytes),context,onError:(_,__)=>decoded=false);
+        if(!mounted||ModalRoute.isCurrentOf(context)!=true||!foreground||editing)return;
+        if(!decoded){notice(context,tr('Preview unavailable'));return;}
+        await openPage(context,Review(bytes,'Saved photo',
+          conserveMotion:motionConserve,
+          onLibraryChanged:(){if(mounted)setState(()=>savedShelfVersion++);}),
+          conserveMotion:motionConserve,sideTransition:true);
+      }
       if(mounted&&revision!=savedShelfVersion)await load();
     }catch(e){if(mounted)error(e);}
     // Returning without starring/sending preserves both the shelf and its
     // cached previews, even after a failed read or a cancelled retry.
-    finally{if(mounted)setState(()=>picking=false);}
+    finally{if(mounted)setState((){picking=false;homeNavigationRequest=false;});}
   }
   Widget dashboard(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
     final theme=Theme.of(context);
-    final enabled=!picking&&!busy&&!catalog.isEmpty&&!returningHome;
+    // The entire outgoing Home is touch/focus locked by the handoff.
+    // Keep its chrome visually steady instead of dimming every tile and
+    // label in the frame before it leaves.
+    final enabled=(homeNavigating||(!picking&&!busy&&!homeAwaitingProof))&&!catalog.isEmpty&&!returningHome;
     final projectEnabled=enabled&&!projectsLoading&&!projectsFailed;
     final inset=math.max(0.0,(box.maxWidth-700)/2);
     final width=math.min(700.0,box.maxWidth);
@@ -463,7 +476,7 @@ extension _Workbench on _StudioState {
           heading,if(libraryAction!=null)libraryAction,
         ])
       else Row(children:[Expanded(child:heading),if(libraryAction!=null)libraryAction]),
-        _HomeLibraryTabs(selected:homeShelf,enabled:enabled&&!returningHome,
+        _HomeLibraryTabs(selected:homeShelf,enabled:enabled&&!returningHome,homePalette:true,
           animate:!motionConserve,onSelected:(index){
             if(homeShelf!=index){HapticFeedback.selectionClick();setState(()=>homeShelf=index);}
           }),
@@ -503,7 +516,7 @@ extension _Workbench on _StudioState {
               final starred=tags[row[0]]?['star']==true;
               final VoidCallback? open=projectEnabled?()=>resumeProject(row[0],fromHome:true):null;
               return SizedBox(width:tileWidth,child:Material(color:surface,
-                shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
+                shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_regularHairline)),
                 clipBehavior:Clip.antiAlias,
                 child:Stack(fit:StackFit.expand,children:[
                   Semantics(key:ValueKey('home-open-project-${row[0]}'),
@@ -551,10 +564,10 @@ extension _Workbench on _StudioState {
 /// A single, compact row rather than three independent wrapping chips.
 class _HomeLibraryTabs extends StatefulWidget {
   final int selected;
-  final bool enabled,animate,allProjects;
+  final bool enabled,animate,allProjects,homePalette;
   final ValueChanged<int> onSelected;
   const _HomeLibraryTabs({required this.selected,required this.enabled,
-    required this.animate,required this.onSelected,this.allProjects=false});
+    required this.animate,required this.onSelected,this.allProjects=false,this.homePalette=false});
   @override State<_HomeLibraryTabs> createState()=>_HomeLibraryTabsState();
 }
 
@@ -622,7 +635,7 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
                 duration:widget.animate?_motion(context,180):Duration.zero,
                 curve:Curves.easeOutCubic,start:start,width:widths[widget.selected],top:0,bottom:0,
                 child:DecoratedBox(decoration:BoxDecoration(
-                  color:highContrast?_accentInk:_lilacWash,
+                  color:highContrast?(widget.homePalette?_regularAccentInk:_accentInk):(widget.homePalette?_regularWash:_lilacWash),
                   borderRadius:BorderRadius.circular(14)))),
               Row(children:[
                 for(var index=0;index<3;index++) SizedBox(width:widths[index],height:height,
@@ -634,7 +647,7 @@ class _HomeLibraryTabsState extends State<_HomeLibraryTabs> {
                       onTap:widget.enabled?()=>widget.onSelected(index):null,
                       child:Center(child:Text(tr(_labels[index]),maxLines:1,
                         style:style.copyWith(color:index==widget.selected
-                          ?highContrast?_onAccent:_accentInk:_secondaryText)))))),
+                          ?highContrast?_onAccent:(widget.homePalette?_regularAccentInk:_accentInk):_secondaryText)))))),
               ]),
             ]));
           if(trackWidth>available+.01){

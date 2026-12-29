@@ -150,19 +150,53 @@ AnimationStyle _sheetMotion(BuildContext context) => AnimationStyle(
       reverseDuration: _motion(context, _Motion.fast),
     );
 
-// A single, visible opening for artwork selected from Home. Start only when
-// the destination has an image, rather than spending the transition on a
-// loading indicator. The surrounding layout keeps its final geometry.
-class _HomePhotoEntrance extends StatefulWidget {
-  final Widget child;
-  final bool conserveMotion;
-  const _HomePhotoEntrance({super.key,required this.child,required this.conserveMotion});
-  @override State<_HomePhotoEntrance> createState()=>_HomePhotoEntranceState();
+// Home remains a real, mounted surface until the entire destination page
+// has finished sliding over it. There is no intermediate blank page, double
+// fade, or second zoom applied to the artwork after navigation.
+class _StudioHomeHandoff extends StatefulWidget {
+  final bool showHome,homeArrival,conserveMotion,homeLocked;
+  final String project;
+  final Widget home,destination;
+  const _StudioHomeHandoff({required this.showHome,required this.homeArrival,
+    required this.conserveMotion,required this.homeLocked,required this.project,required this.home,required this.destination});
+  @override State<_StudioHomeHandoff> createState()=>_StudioHomeHandoffState();
 }
+class _StudioHomeHandoffState extends State<_StudioHomeHandoff>{
+  bool entering=false,covering=false;
+  @override void didUpdateWidget(covariant _StudioHomeHandoff old){
+    super.didUpdateWidget(old);
+    if(widget.showHome||old.project!=widget.project&&!old.showHome){
+      entering=false;covering=false;
+    }
+    if(old.showHome&&!widget.showHome&&widget.homeArrival){
+      entering=true;covering=true;
+    }
+  }
+  void arrived(){
+    if(mounted&&covering)setState(()=>covering=false);
+  }
+  @override Widget build(BuildContext context)=>Stack(fit:StackFit.expand,clipBehavior:Clip.hardEdge,children:[
+    if(widget.showHome||covering)Positioned.fill(key:const ValueKey('studio-home-surface'),child:
+      ExcludeFocus(excluding:covering||widget.homeLocked,child:ExcludeSemantics(excluding:covering,
+        child:IgnorePointer(ignoring:covering||widget.homeLocked,child:widget.home)))),
+    if(!widget.showHome)Positioned.fill(key:const ValueKey('studio-destination-surface'),
+      child:ExcludeFocus(excluding:covering,child:IgnorePointer(ignoring:covering,child:
+        entering?_HomePageEntrance(key:ValueKey(widget.project),conserveMotion:widget.conserveMotion,
+          onFinished:arrived,child:widget.destination):widget.destination))),
+  ]);
+}
+
 // Keep only timing and policy information from the last opening. Never
 // retain an image, filename, project ID or widget in the diagnostic.
 String _lastHomeOpening='';
-class _HomePhotoEntranceState extends State<_HomePhotoEntrance>
+class _HomePageEntrance extends StatefulWidget {
+  final Widget child;
+  final bool conserveMotion;
+  final VoidCallback onFinished;
+  const _HomePageEntrance({super.key,required this.child,required this.conserveMotion,required this.onFinished});
+  @override State<_HomePageEntrance> createState()=>_HomePageEntranceState();
+}
+class _HomePageEntranceState extends State<_HomePageEntrance>
     with SingleTickerProviderStateMixin {
   late final Ticker ticker=createTicker(tick);
   final progress=ValueNotifier<double>(0);
@@ -171,18 +205,22 @@ class _HomePhotoEntranceState extends State<_HomePhotoEntrance>
   bool started=false;
   String flags='';
   void report(String state){
-    _lastHomeOpening='Home photo · $state\n$flags\n$ticks ticks · max gap $largestGap ms';
+    _lastHomeOpening='Home page · $state\n$flags\n$ticks ticks · max gap $largestGap ms';
+  }
+  void finish(String state){
+    ticker.stop();progress.value=1;report(state);
+    // A skipped transition can complete during its first build.
+    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)widget.onFinished();});
   }
   void tick(Duration now){
     final gap=now-last;
     last=now;
     largestGap=math.max(largestGap,gap.inMilliseconds);
     ticks++;
-    // A late frame during texture upload or image decoding must not use up
-    // the entire entrance before the screen has shown any intermediate state.
+    // A stalled GPU frame must not consume an entire navigation.
     elapsed+=_visualStep(gap);
     progress.value=(elapsed.inMicroseconds/320000).clamp(0.0,1.0).toDouble();
-    if(progress.value>=1){ticker.stop();report('completed');}
+    if(progress.value>=1)finish('completed');
   }
   void sync(){
     if(started&&progress.value==1)return;
@@ -192,30 +230,26 @@ class _HomePhotoEntranceState extends State<_HomePhotoEntrance>
     final navigation=MediaQuery.accessibleNavigationOf(context);
     final enabled=TickerMode.of(context);
     flags='mode=${mode??"legacy"} level=${level.name} reduce=$reduced navigation=$navigation ticker=$enabled';
-    // Accessible navigation affects focus and timeouts. An explicit Full
-    // choice permits this visual-only entrance unless reduced motion is on.
     final reason=reduced?'reduced motion':!enabled?'ticker disabled':
       _navigationLimitsMotion(navigation)?'accessible navigation':
       _visualConserve(widget.conserveMotion)?'motion policy':null;
-    if(reason!=null){
-      started=true;ticker.stop();progress.value=1;report('skipped · $reason');
-    }else if(!started){
-      started=true;report('started');ticker.start();
-    }
+    if(reason!=null){started=true;finish('skipped · $reason');}
+    else if(!started){started=true;report('started');ticker.start();}
   }
   @override void didChangeDependencies(){super.didChangeDependencies();sync();}
-  @override void didUpdateWidget(covariant _HomePhotoEntrance old){super.didUpdateWidget(old);sync();}
+  @override void didUpdateWidget(covariant _HomePageEntrance old){super.didUpdateWidget(old);sync();}
   @override void dispose(){
     if(started&&progress.value<1)report('interrupted');
     ticker.dispose();progress.dispose();super.dispose();
   }
-  @override Widget build(BuildContext context)=>AnimatedBuilder(animation:progress,child:widget.child,
-    builder:(_,child){
-      final value=Curves.easeInOutCubic.transform(progress.value);
-      return Transform(key:const ValueKey('home-photo-opening-transform'),alignment:Alignment.center,
-        transform:Matrix4.identity()..translate(0.0,14*(1-value))..scale(.86+.14*value),
-        child:Opacity(key:const ValueKey('home-photo-opening-opacity'),opacity:.68+.32*value,child:child));
+  @override Widget build(BuildContext context){
+    final sign=Directionality.of(context)==TextDirection.rtl?-1.0:1.0;
+    return AnimatedBuilder(animation:progress,child:widget.child,builder:(_,child){
+      final value=Curves.easeOutCubic.transform(progress.value);
+      return FractionalTranslation(key:const ValueKey('home-page-opening-translation'),
+        translation:Offset(sign*(1-value),0),child:child);
     });
+  }
 }
 
 // Ignore excess wall time after a blocked frame. Replaying the entire gap

@@ -286,6 +286,9 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   final optionCache=<String,Uint8List>{};
   String project='';
   String? homeOpenedProject;
+  bool homeAwaitingProof=false,homeNavigationRequest=false;
+  bool get homeNavigating=>homeNavigationRequest||(editing&&homeOpenedProject==project);
+  int homeDecodeTicket=0;
   Timer? projectSaveTimer;
   final encodedEdits=Expando<({Map<String,num> copy,String json})>();
   String encodeEdit(Map<String,num> edit){
@@ -1134,6 +1137,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       }
       if(!mounted)return;
       savedSuggestions=null;project=DateTime.now().microsecondsSinceEpoch.toString();
+      homeOpenedProject=null;homeAwaitingProof=false;homeDecodeTicket++;
       optionCache.clear();ideas=[];ideasFor='';suggested=-1;miniatures.clear();future.clear();
       inspectMode=false;inspectionZoom=1;inspectionPan=Offset.zero;original=input;reference=null;referenceSettings=null;values=edit;history.clear();checkpoints.clear();
       texture=null;proof=null;editing=true;folded=false;tab='Frame';render(immediate:true);
@@ -1419,6 +1423,28 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(validTexture==null&&validProof==null)throw StateError('Missing preview');
     texture=validTexture;proof=validProof;
     gpu=false;
+    if(homeAwaitingProof&&homeOpenedProject==project){
+      final ticket=++homeDecodeTicket;
+      if(validTexture!=null){homeAwaitingProof=false;}
+      else if(validProof!=null){
+        // Byte-backed hosts have no working texture. Keep Home on screen
+        // until a real preview has decoded, not just until bytes arrive.
+        unawaited(revealHomeProof(validProof,ticket,generation,project));
+      }
+    }
+  }
+  Future<void> revealHomeProof(Uint8List bytes,int ticket,int revision,String id)async{
+    bool decoded=true;
+    try{await precacheImage(MemoryImage(bytes),context,onError:(_,__)=>decoded=false);}
+    catch(_){decoded=false;}
+    if(!mounted||ticket!=homeDecodeTicket||revision!=generation||id!=project||!homeAwaitingProof)return;
+    // A failing draft can be followed by an authoritative proof. If the
+    // final preview also fails, reveal the normal editor retry state.
+    if(!decoded&&busy)return;
+    setState((){
+      homeAwaitingProof=false;
+      if(!decoded){proof=null;failed=true;}
+    });
   }
   // Keep only the latest pending draft. Continuous sliders may display the
   // preceding low-resolution sample while the next one is being computed.
@@ -1524,7 +1550,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         presentAutoWhenReady();
       }catch(e){
         if(!mounted||ticket!=generation)return;
-        setState((){failed=true;busy=false;gpu=false;autoVisualFinishing=false;
+        setState((){failed=true;busy=false;gpu=false;homeAwaitingProof=false;homeDecodeTicket++;autoVisualFinishing=false;
           autoRetryPending=autoPresentPending;autoPresentPending=false;});error(e);
       }
     });
@@ -1756,8 +1782,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     final homeArrival=editing&&homeOpenedProject==project;
     return TweenAnimationBuilder<double>(key:ValueKey(project),duration:homeArrival||motionConserve?Duration.zero:_motion(context,200),
       tween:Tween(begin:homeArrival?1:.975,end:1),curve:_Motion.settle,
-      builder:(_,scale,child)=>homeArrival?_HomePhotoEntrance(key:ValueKey('home-photo-opening-$project'),
-        conserveMotion:motionConserve,child:child!):Transform.scale(scale:scale,child:child),
+      builder:(_,scale,child)=>Transform.scale(key:const ValueKey('editor-artwork-scale'),scale:scale,child:child),
       child:Center(child:HeroMode(enabled:editing&&!motionConserve&&_decorativeMotionEnabled(context),
         child:Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>editorFrame?.image()??const SizedBox.shrink(),child:AspectRatio(aspectRatio:.75,child:Stack(
         fit:StackFit.expand,clipBehavior:Clip.none,children:[RepaintBoundary(child:DecoratedBox(
@@ -2051,35 +2076,49 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     }finally{if(mounted)setState(()=>changingLanguage=false);}
   }
 
-  Widget editorBody(BuildContext context)=>PopScope(
+  Widget editorBody(BuildContext context){
+    final homeArrival=editing&&homeOpenedProject==project;
+    final showHome=(!editing&&values.isEmpty)||(homeArrival&&homeAwaitingProof);
+    return PopScope(
     canPop:!editing&&!openingTransfer&&!returningHome&&!finishingEditor,
     onPopInvokedWithResult:(didPop,_){
-      if(didPop||!editing||openingTransfer||returningHome||finishingEditor)return;
+      if(didPop||!editing||homeAwaitingProof||openingTransfer||returningHome||finishingEditor)return;
       if(analysing){cancelAuto();}else if(!autoLocked){finishEditing();}
     },
-    child:Scaffold(
-      backgroundColor:editing&&analysing&&!_light&&!highContrast
+    child:_StudioHomeHandoff(showHome:showHome,homeArrival:homeArrival,
+      conserveMotion:motionConserve,project:project,
+      homeLocked:homeNavigating,
+      // During a Pro entrance the global editor palette has already
+      // changed. Keep the retiring Home on its normal lilac palette.
+      home:Theme(data:_proEditorActive.value?studioTheme(Theme.of(context).brightness):Theme.of(context),
+        child:Builder(builder:(ctx)=>editorPage(ctx,showHome:true))),
+      destination:showHome?const SizedBox.shrink():editorPage(context,showHome:false)));
+  }
+  Widget editorPage(BuildContext context,{required bool showHome}){
+    final editVisible=editing&&!showHome,hasProject=!showHome&&values.isNotEmpty;
+    return Scaffold(
+      backgroundColor:editVisible&&analysing&&!_light&&!highContrast
           ?const Color(0xff050609):null,
       appBar:AppBar(
-        leadingWidth:editing?96:null,
-        leading:editing?Row(children:[
+        leadingWidth:editVisible?96:null,
+        leading:editVisible?Row(children:[
           IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
             onPressed:autoLocked||returningHome||openingTransfer||picking||finishingEditor?null:home),
           IconButton(tooltip:tr('Undo'),icon:const Icon(Icons.undo_outlined),
             onPressed:autoLocked||history.isEmpty||returningHome||openingTransfer||finishingEditor?null:()=>step(false)),
         ]):
-          values.isNotEmpty?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
+          hasProject?IconButton(tooltip:tr('Home'),icon:const Icon(Icons.home_outlined),
             onPressed:returningHome||openingTransfer||picking?null:home):
           IconButton(tooltip:tr('Settings'),
-            icon:const Icon(Icons.settings_outlined),onPressed:busy||picking||catalog.isEmpty||returningHome||openingSettings?null:studio),
+            icon:const Icon(Icons.settings_outlined),onPressed:(!homeNavigating&&(busy||picking))||catalog.isEmpty||returningHome||openingSettings?null:studio),
         titleSpacing:0,
-        title:editing?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):autoButton()):values.isNotEmpty?Text(tr('Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
+        title:editVisible?(finishingEditor?Text(tr('Saving…'),maxLines:1,overflow:TextOverflow.ellipsis):autoButton()):hasProject?Text(tr('Send photo')):Semantics(hint:tr('Long press for timing diagnostics'),
           child:GestureDetector(onLongPress:timing,behavior:HitTestBehavior.opaque,
             child:ConstrainedBox(constraints:const BoxConstraints(minHeight:48),
               child:const Align(alignment:AlignmentDirectional.centerStart,
                 child:Text('OpenReflection',maxLines:1,overflow:TextOverflow.ellipsis,
                   style:TextStyle(fontWeight:FontWeight.w600)))))),
-        actions:editing?[
+        actions:editVisible?[
           if(future.isNotEmpty)IconButton(tooltip:tr('Redo'),
             onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>step(true),icon:const Icon(Icons.redo_outlined)),
           IconButton(tooltip:tr('Tools'),onPressed:autoLocked||returningHome||openingTransfer||finishingEditor?null:()=>editorMenu('Tools'),icon:Icon(Icons.tune_rounded,color:proEdit?_accentInk:null)),
@@ -2090,10 +2129,10 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             backgroundColor:ready&&!analysing&&!openingTransfer?_lilacWash:null,
             foregroundColor:_accentInk,shape:const StadiumBorder()),
             onPressed:ready&&!analysing&&!openingTransfer?finishEditing:null,child:Text(tr('Done'))),
-        ]:values.isEmpty?[IconButton(key:const ValueKey('home-language'),
+        ]:!hasProject?[IconButton(key:const ValueKey('home-language'),
           tooltip:'${tr("Language")}: ${currentLanguage.name}',
           icon:const Icon(Icons.language_rounded),
-          onPressed:returningHome||picking||changingLanguage?null:chooseLanguage)]:[
+          onPressed:returningHome||(!homeNavigating&&picking)||changingLanguage?null:chooseLanguage)]:[
           PopupMenuButton<String>(enabled:ready&&!openingTransfer,
             onSelected:saveReadyPhoto,
             itemBuilder:(_)=>[
@@ -2104,15 +2143,19 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         ]),
       // Absorbing touches alone does not stop a focused keyboard control.
       // Match the existing navigation lock for keyboard/switch traversal too.
-      body:SafeArea(child:!editing&&values.isNotEmpty?ExcludeFocus(excluding:returningHome,
+      body:SafeArea(child:!editVisible&&hasProject?ExcludeFocus(excluding:returningHome,
         child:AbsorbPointer(absorbing:returningHome,child:readyToSend(context))):
-        Padding(padding:EdgeInsets.fromLTRB(editing?6:16,6,editing?6:16,16),
-          child:editing?ExcludeFocus(excluding:returningHome||openingTransfer||finishingEditor,
+        Padding(padding:EdgeInsets.fromLTRB(editVisible?6:16,6,editVisible?6:16,16),
+          child:editVisible?ExcludeFocus(excluding:returningHome||openingTransfer||finishingEditor,
             child:AbsorbPointer(absorbing:returningHome||openingTransfer||finishingEditor,child:editorCanvas())):Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
             Expanded(child:dashboard(context)),
-            if((busy||picking)&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:3),
-            if(failed)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
-          ])))));
+            // Always reserve the progress gutter so tapping a saved project
+            // never shifts the Home artwork during source preparation.
+            SizedBox(height:3,child:(busy||picking||homeAwaitingProof)&&(ModalRoute.isCurrentOf(context)??true)
+              ?const LinearProgressIndicator(minHeight:3):null),
+            if(failed&&!editing)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
+          ]))));
+  }
 }
 
 

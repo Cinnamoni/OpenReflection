@@ -19,7 +19,19 @@ class HomeRefinementFixture {
   late final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final png=onePixelPng();
   final calls=<MethodCall>[];
-  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,Completer<Uint8List>? heldThumbs,Future<Uint8List?> Function(String)? thumbReply,bool starSucceeds=false,bool nb=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,bool saveProjectSucceeds=true,String? photoPickFailure,String? photoSourceFailure,Map<String,Map<String,Object>>? customTags,String? animationMode,String? renderBudget}){
+  // The saved-photo route now waits for the actual PNG. Allow the engine's
+  // async codec to finish before advancing the route's fake clock.
+  Future<void> settleSavedReview(WidgetTester tester)async{
+    await tester.pump();
+    for(int i=0;i<12&&find.byType(app.Review).evaluate().isEmpty;i++){
+      await tester.runAsync(()=>Future<void>.delayed(const Duration(milliseconds:40)));
+      await tester.pump();
+    }
+    expect(find.byType(app.Review),findsOneWidget);
+    await tester.pumpAndSettle();
+  }
+
+  void mock({String mode='Dark',String hardware='skipper',bool recent=true,bool saved=true,int count=2,bool olderTags=false,int savedCount=2,Completer<List<String>>? savedResponse,FutureOr<List<String>> Function(bool stars)? savedNames,bool failTagWrite=false,bool tagSucceeds=true,Completer<bool>? tagResponse,int failedSavedReads=0,bool throwSavedRead=false,String? failedThumb,bool throwThumb=false,Completer<Uint8List>? heldThumbs,Future<Uint8List?> Function(String)? thumbReply,bool starSucceeds=false,bool nb=false,bool proEdit=false,String? code,bool languageSaveSucceeds=true,int failListCall=0,bool removeSucceeds=false,bool lazyProjects=false,String? failProjectThumb,bool recoverProjectThumb=false,bool nullProjectThumb=false,bool changeProjectRevision=false,int failProjectListCall=0,bool nullProjectList=false,Completer<List<dynamic>?>? projectsResponse,bool removeProjectSucceeds=false,String? rejectProjectDelete,String? projectReadFailure,bool pinReadFails=false,bool saveProjectSucceeds=true,String? photoPickFailure,String? photoSourceFailure,Map<String,Map<String,Object>>? customTags,String? animationMode,String? renderBudget,List? workingSource,Completer<Map?>? draftReply,Completer<Map?>? renderReply}){
     calls.clear();
     var currentCode=code??(nb?'nb':'en');
     final deleted=<String>{},deletedProjects=<String>{};var lists=0,projectLists=0,projectOpens=0,sourceReads=0,photoPicks=0;
@@ -34,6 +46,7 @@ class HomeRefinementFixture {
         'Dither':['Profile default'],'Mono':['Profile default'],'Texture':['Off'],'Filter':['Natural'],
         'projectTags':customTags==null?(cachedTags??=tags()):tags()};
       if(call.method=='settings')return {'presets':'{}','hardware':hardware,'appearance':mode,
+        if(proEdit)'proEdit':true,
         if(animationMode!=null)'animationMode':animationMode,
         if(animationMode!=null)'motionConstrained':false,
         if(renderBudget!=null)'renderBudget':renderBudget,
@@ -82,11 +95,11 @@ class HomeRefinementFixture {
           if(photoSourceFailure=='null')return null;
           if(photoSourceFailure=='throw')throw PlatformException(code:'photo_source_failed');
         }
-        return [11,800,1000,1];
+        return workingSource??[11,800,1000,1];
       }
       if(call.method=='inkProof'&&pinReadFails)throw PlatformException(code:'pin_read_failed');
-      if(call.method=='draft')return {'texture':22};
-      if(call.method=='render')return {'texture':33,'thumb':png};
+      if(call.method=='draft')return draftReply!=null?draftReply.future:{'texture':22};
+      if(call.method=='render')return renderReply!=null?renderReply.future:{'texture':33,'thumb':png};
       if(call.method=='saveProject')return saveProjectSucceeds;
       if(call.method=='releaseSource')return true;
       if(call.method=='removeProject'){

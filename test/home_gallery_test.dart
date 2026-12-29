@@ -289,7 +289,7 @@ void main(){
     final gallery=find.byKey(const ValueKey('home-saved-gallery'));
     final photo=find.descendant(of:gallery,matching:find.byType(Image));
     expect(photo,findsNWidgets(2));
-    await tester.tap(photo.first);await tester.pumpAndSettle();
+    await tester.tap(photo.first);await fixtures.settleSavedReview(tester);
     expect(find.byType(app.Review),findsOneWidget);
     expect(calls.where((call)=>call.method=='saved').last.arguments,{'name':'a.e13','stars':true});
     await tester.pageBack();await tester.pumpAndSettle();
@@ -328,7 +328,7 @@ void main(){
     final last=find.byKey(const ValueKey('home-saved-photo-s19.e13'));
     expect(last.hitTestable(),findsOneWidget);
     expect(calls.where((call)=>call.method=='thumb'&&call.arguments['name']=='s19.e13'),isNotEmpty);
-    await tester.tap(last);await tester.pumpAndSettle();
+    await tester.tap(last);await fixtures.settleSavedReview(tester);
     expect(calls.where((call)=>call.method=='saved').last.arguments,{'name':'s19.e13','stars':false});
     await tester.pageBack();await tester.pumpAndSettle();
     expect(tester.widget<Text>(range).data,'19–20 / 20');

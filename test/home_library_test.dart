@@ -122,7 +122,7 @@ void main(){
       await tester.tap(photo);await tester.pumpAndSettle();
       expect(find.text('Could not open photo'),findsOneWidget);
       expect(find.byType(app.Review),findsNothing);
-      await tester.tap(find.text('Retry'));await tester.pumpAndSettle();
+      await tester.tap(find.text('Retry'));await fixtures.settleSavedReview(tester);
       expect(find.byType(app.Review),findsOneWidget);
       expect(calls.where((c)=>c.method=='saved').length,2);
       await tester.pageBack();await tester.pumpAndSettle();
@@ -169,7 +169,7 @@ void main(){
     app.main();await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('home-retry-thumbnail-a.e13')),findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('home-saved-photo-a.e13')));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-saved-photo-a.e13')));await fixtures.settleSavedReview(tester);
     expect(find.byType(app.Review),findsOneWidget);
     expect(calls.where((c)=>c.method=='saved').last.arguments,{'name':'a.e13','stars':true});
     await tester.pageBack();await tester.pumpAndSettle();
@@ -179,7 +179,7 @@ void main(){
   testWidgets('A successful favourite save refreshes the library',(tester)async{
     size(tester,const Size(390,844));mock(starSucceeds:true);app.main();await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('home-favourites')));await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('home-saved-photo-a.e13')));await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('home-saved-photo-a.e13')));await fixtures.settleSavedReview(tester);
     await tester.tap(find.descendant(of:find.byType(app.Review),matching:find.byType(PopupMenuButton<String>)));
     await tester.pumpAndSettle();await tester.tap(find.text('Save to Favourites'));await tester.pumpAndSettle();
     await tester.pageBack();await tester.pumpAndSettle();

@@ -8,12 +8,12 @@ extension _Gallery on _StudioState {
       required IconData icon,required VoidCallback? onTap,bool primary=false}){
       final enabled=onTap!=null;
       final tinted=primary&&!highContrast&&!_oled;
-      final foreground=enabled?_accentInk:scheme.onSurfaceVariant;
+      final foreground=enabled?_regularAccentInk:scheme.onSurfaceVariant;
       return Material(
         key:ValueKey(key),
-        color:tinted?_lilacWash:surface,
+        color:tinted?_regularWash:surface,
         shape:RoundedRectangleBorder(borderRadius:_panelRadius,
-          side:BorderSide(color:primary&&enabled?scheme.primary.withAlpha(highContrast?255:105):_hairline)),
+          side:BorderSide(color:primary&&enabled?scheme.primary.withAlpha(highContrast?255:105):_regularHairline)),
         clipBehavior:Clip.antiAlias,
         child:InkWell(onTap:onTap,child:ConstrainedBox(
           constraints:const BoxConstraints(minHeight:72),
@@ -37,9 +37,9 @@ extension _Gallery on _StudioState {
     }
     final photo=action(key:'home-choose-photo',label:'Choose photo',detail:'Single photo',
       icon:Icons.add_photo_alternate_outlined,primary:true,
-      onTap:picking||busy||returningHome?null:catalog.isEmpty?load:pick);
+      onTap:(!homeNavigating&&(picking||busy))||returningHome?null:catalog.isEmpty?load:pick);
     final collage=action(key:'home-create-collage',label:'Create collage',detail:'2–12 photos',
-      icon:Icons.dashboard_outlined,onTap:picking||busy||returningHome||catalog.isEmpty?null:createCollage);
+      icon:Icons.dashboard_outlined,onTap:(!homeNavigating&&(picking||busy))||returningHome||catalog.isEmpty?null:createCollage);
     return LayoutBuilder(builder:(context,constraints){
       final scale=MediaQuery.textScalerOf(context).scale(17)/17;
       if(constraints.maxWidth<300||scale>1.3){
@@ -531,7 +531,7 @@ class _HomeLibraryMessage extends StatelessWidget{
   final VoidCallback? retry;
   const _HomeLibraryMessage({super.key,required this.icon,required this.title,required this.detail,this.retry});
   @override Widget build(BuildContext context)=>Container(padding:const EdgeInsets.all(14),
-    decoration:BoxDecoration(color:surface,border:Border.all(color:_hairline),borderRadius:_panelRadius),
+    decoration:BoxDecoration(color:surface,border:Border.all(color:_regularHairline),borderRadius:_panelRadius),
     child:Row(children:[
       Icon(icon,size:24,color:Theme.of(context).colorScheme.onSurfaceVariant),const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -553,7 +553,7 @@ class _HomeShelfLoading extends StatelessWidget{
         for(int index=0;index<cards;index++)...[
           if(index!=0)const SizedBox(width:10),
           Container(width:width,decoration:BoxDecoration(color:surface,
-            borderRadius:_panelRadius,border:Border.all(color:_hairline)),
+            borderRadius:_panelRadius,border:Border.all(color:_regularHairline)),
             child:Center(child:index==0?
               const SizedBox.square(dimension:22,child:CircularProgressIndicator(strokeWidth:2)):
               Icon(Icons.photo_outlined,color:Theme.of(context).colorScheme.onSurfaceVariant))),
@@ -670,7 +670,7 @@ class _HomeSavedPhotosState extends State<_HomeSavedPhotos> {
         itemBuilder:(_,i){
           final name=files[i];
           return SizedBox(key:ValueKey('home-saved-photo-$name'),width:widget.tileWidth,child:Material(color:surface,
-            shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_hairline)),
+            shape:RoundedRectangleBorder(borderRadius:_panelRadius,side:BorderSide(color:_regularHairline)),
             clipBehavior:Clip.antiAlias,
             child:Semantics(label:tr('Saved photo')+' ${i+1}',button:true,
               enabled:widget.enabled,explicitChildNodes:true,
