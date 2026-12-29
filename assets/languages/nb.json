@@ -1897,6 +1897,20 @@
     "Cached": "Bufret",
     "Drag last exported PNG": "Dra sist eksporterte PNG",
     "Could not start file drag": "Kunne ikke dra filen",
+    "Unrated": "Ikke vurdert",
+    "1 star": "1 stjerne",
+    "2 stars": "2 stjerner",
+    "3 stars": "3 stjerner",
+    "4 stars": "4 stjerner",
+    "5 stars": "5 stjerner",
+    "No colour label": "Ingen fargeetikett",
+    "Orange": "Oransje",
+    "Purple": "Lilla",
+    "Star rating": "Stjernevurdering",
+    "Colour label": "Fargeetikett",
+    "Highest rating": "Høyeste vurdering",
+    "Could not save ratings or colour labels": "Kunne ikke lagre vurderinger eller fargeetiketter",
+    "Ratings and colour labels unavailable": "Vurderinger og fargeetiketter er utilgjengelige",
     "Compare dithering methods": "Sammenlign rastreringsmetoder"
   }
 }

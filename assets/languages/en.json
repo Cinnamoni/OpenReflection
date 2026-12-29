@@ -1897,6 +1897,20 @@
     "Cached": "Cached",
     "Drag last exported PNG": "Drag last exported PNG",
     "Could not start file drag": "Could not start file drag",
+    "Unrated": "Unrated",
+    "1 star": "1 star",
+    "2 stars": "2 stars",
+    "3 stars": "3 stars",
+    "4 stars": "4 stars",
+    "5 stars": "5 stars",
+    "No colour label": "No colour label",
+    "Orange": "Orange",
+    "Purple": "Purple",
+    "Star rating": "Star rating",
+    "Colour label": "Colour label",
+    "Highest rating": "Highest rating",
+    "Could not save ratings or colour labels": "Could not save ratings or colour labels",
+    "Ratings and colour labels unavailable": "Ratings and colour labels unavailable",
     "Compare dithering methods": "Compare dithering methods"
   }
 }

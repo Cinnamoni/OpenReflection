@@ -16,6 +16,46 @@ void _undoLibraryRemoval(BuildContext context,List<String> tokens,Future<void> F
 // Names are scoped by collection. Never infer a project from a matching
 // date, title or thumbnail. Older standalone photos remain independent.
 typedef _RowData=Map<String,dynamic>;
+
+/// Independent Windows-only classification. The existing 'star' boolean
+/// means favourite; it is never read as a rating or changed by this feature.
+class DesktopLibraryClassification {
+  final int rating;
+  final String label;
+  const DesktopLibraryClassification(this.rating,this.label);
+  static const empty=DesktopLibraryClassification(0,'');
+  static const ratingNames=['Unrated','1 star','2 stars','3 stars','4 stars','5 stars'];
+  static const labelNames={'':'No colour label','red':'Red','orange':'Orange','yellow':'Yellow',
+    'green':'Green','blue':'Blue','purple':'Purple'};
+  static const labelColors={'red':Color(0xffd64b4b),'orange':Color(0xffde8b34),'yellow':Color(0xffe5c135),
+    'green':Color(0xff43a866),'blue':Color(0xff478dde),'purple':Color(0xffa269d4)};
+  static const filterKeys=['Star rating','Colour label'];
+  static const sortKeys=['Highest rating','Colour label'];
+  bool get assigned=>rating>0||label.isNotEmpty;
+  String get ratingName=>ratingNames[rating];
+  String get labelName=>labelNames[label]!;
+  int get colourOrder=>switch(label){'red'=>0,'orange'=>1,'yellow'=>2,'green'=>3,'blue'=>4,'purple'=>5,_=>6};
+  static bool validKey(String key)=>RegExp(r'^project/[0-9]{12,20}$').hasMatch(key)||
+    RegExp(r'^(favorite|sent)/[a-f0-9-]{1,200}\.e13$').hasMatch(key);
+
+  static Map<String,DesktopLibraryClassification>? decode(Object? encoded){
+    if(encoded is! String)return null;
+    try{
+      final raw=jsonDecode(encoded);
+      if(raw is! Map||raw.length>20000)return null;
+      final result=<String,DesktopLibraryClassification>{};
+      for(final entry in raw.entries){
+        final key=entry.key,value=entry.value;
+        if(key is! String||!validKey(key)||value is! Map||value.length!=2||
+          value['rating'] is! int||value['rating']<0||value['rating']>5||
+          value['label'] is! String||!labelNames.containsKey(value['label']))return null;
+        result[key]=DesktopLibraryClassification(value['rating'],value['label']);
+      }
+      return Map.unmodifiable(result);
+    }catch(_){return null;}
+  }
+}
+
 String _identity(Map r)=>"${r['kind']}/${r['id']}";
 String _dateLabel(int time)=>DateTime.fromMillisecondsSinceEpoch(time).toString().substring(0,16);
 String _memoryLabel(num bytes)=>'${(bytes/1048576).toStringAsFixed(1)} MB';
@@ -410,6 +450,21 @@ class _DesktopLibraryThumbnailReflowState extends State<_DesktopLibraryThumbnail
 class _LibraryManagerState extends State<_LibraryManager>{
   late int tab=widget.start;
   final selected=<String>{};
+  Map<String,DesktopLibraryClassification> classifications=const {};
+  bool classificationAvailable=false,classificationFailed=false;
+  bool get desktopClassification=>_desktop&&tab!=3&&classificationAvailable;
+  DesktopLibraryClassification classification(Map row)=>classifications[_identity(row)]??DesktopLibraryClassification.empty;
+  Future<void> loadDesktopClassification()async{
+    if(!_desktop)return;
+    try{
+      final raw=await bridge.invokeMethod<String>('desktopLibraryClassification');
+      final loaded=DesktopLibraryClassification.decode(raw);
+      if(!mounted)return;
+      classificationAvailable=loaded!=null;classificationFailed=raw!=null&&loaded==null;
+      if(loaded!=null)classifications=loaded;
+    }catch(_){if(mounted){classificationAvailable=false;classificationFailed=true;}}
+  }
+
   String? desktopSelectionAnchor;
   final search=TextEditingController();
   _SavedThumbnailCache get thumbnails=>studio.libraryPhotoPreviews;
@@ -561,11 +616,13 @@ class _LibraryManagerState extends State<_LibraryManager>{
       final i=int.tryParse(entry.key.toString()),value=entry.value;
       if(i==null||i<0||i>2||value is! Map)continue;
       final sort=value['order'];
-      if(sort is String&&orders.contains(sort))studio.libraryOrders[i]=sort;
+      if(sort is String&&(orders.contains(sort)||_desktop&&DesktopLibraryClassification.sortKeys.contains(sort)))studio.libraryOrders[i]=sort;
       final saved=value['filters'];
       if(saved is Map)studio.libraryFilters[i]={
         for(final e in saved.entries)
-          if(e.key is String&&e.value is String&&const ['Favourites','Sent','Profile','Color','Dither','Frame','Album'].contains(e.key))
+          if(e.key is String&&e.value is String&&(const ['Favourites','Sent','Profile','Color','Dither','Frame','Album'].contains(e.key)||
+            _desktop&&(e.key=='Star rating'&&DesktopLibraryClassification.ratingNames.contains(e.value)||
+              e.key=='Colour label'&&DesktopLibraryClassification.labelNames.containsValue(e.value))))
             e.key as String:e.value as String
       };
     }
@@ -683,6 +740,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(first)readBrowse(data);
       rows=libraryRecords(projects,data);
       tags=data['tags'];
+      if(_desktop)await loadDesktopClassification();
+      if(!mounted)return;
       // Persisted recipe filters must not produce false empty results.
       if(studio.libraryFilters.values.any((f)=>f.keys.any((k)=>const ['Profile','Color','Dither'].contains(k)))){
         try{await loadSummaries();}catch(e){if(mounted)notice(context,e);}
@@ -853,11 +912,18 @@ class _LibraryManagerState extends State<_LibraryManager>{
       return temporarySelectionScope||filters.entries.every((e)=>switch(e.key){
         'Favourites'=>r['star']==true,
         'Sent'=>((r['count']??0)>0)==(e.value=='Sent'),
+        'Star rating'=>!desktopClassification||classification(r).ratingName==e.value,
+        'Colour label'=>!desktopClassification||classification(r).labelName==e.value,
         _=>fields[e.key]==e.value
       });
     }).toList();
     final field=switch(order){'Size'=>'size','Most sent'=>'count','Recently sent'=>'sent','Date created'=>'created',_=>'date'};
     list.sort((a,b){
+      if(desktopClassification&&DesktopLibraryClassification.sortKeys.contains(order)){
+        final one=classification(a),two=classification(b);
+        final cmp=order=='Highest rating'?two.rating.compareTo(one.rating):one.colourOrder.compareTo(two.colourOrder);
+        if(cmp!=0)return cmp;
+      }
       if(order=='Name')return (a['name'] as String).compareTo(b['name']);
       if(order=='Oldest first'){
         final cmp=(a['date'] as num).compareTo(b['date'] as num);
@@ -886,7 +952,13 @@ class _LibraryManagerState extends State<_LibraryManager>{
       finally{if(mounted)setState(()=>busy=false);}
       if(!mounted)return;
     }
-    final options=<String,Set<String>>{'Favourites':{'Favourites'},'Sent':{'Sent','Never sent'}};
+    final options=<String,Set<String>>{
+      if(desktopClassification)...{
+        'Star rating':DesktopLibraryClassification.ratingNames.toSet(),
+        'Colour label':DesktopLibraryClassification.labelNames.values.toSet(),
+      },
+      'Favourites':{'Favourites'},'Sent':{'Sent','Never sent'},
+    };
     for(final row in rows.where(belongs)){
       for(final e in labels(row).entries)(options[e.key]??=<String>{}).add(e.value);
     }
@@ -899,12 +971,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
             spacing:8,runSpacing:4,children:[
               Text(tr('Sort and filter'),style:Theme.of(ctx).textTheme.titleLarge),
               TextButton(onPressed:(){setState(clear);Navigator.pop(ctx);},child:Text(tr('Clear filters')))]),
-          Wrap(spacing:6,children:[for(final k in ['Recent','Oldest first','Name','Size',if(tab==0)'Date created','Recently sent','Most sent'])
-            ChoiceChip(label:Text(tr(k)),selected:order==k,onSelected:(_){setState(()=>order=k);update((){});})]),
+          Wrap(spacing:6,children:[for(final k in ['Recent','Oldest first','Name','Size',if(tab==0)'Date created','Recently sent','Most sent',if(desktopClassification)...DesktopLibraryClassification.sortKeys])
+            ChoiceChip(key:ValueKey('library-order-$k'),label:Text(tr(k)),selected:order==k,onSelected:(_){setState(()=>order=k);update((){});})]),
           for(final entry in options.entries)...[
             const Divider(),Text(tr(entry.key)),
             Wrap(spacing:6,children:[for(final v in entry.value)
-              FilterChip(label:Text(entry.key=='Album'?v:tr(v)),selected:filters[entry.key]==v,
+              FilterChip(key:ValueKey('library-filter-${entry.key}:$v'),label:Text(entry.key=='Album'?v:tr(v)),selected:filters[entry.key]==v,
                 onSelected:(yes){setState((){if(yes){filters[entry.key]=v;}else{filters.remove(entry.key);}});update((){});})])],
           FilledButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Done')))
         ])))));
@@ -1143,6 +1215,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(list.any((x)=>x['star']==true))'Unfavourite':Icons.heart_broken_outlined,
         if(one&&r['edit']!=null)'Save as Profile':Icons.bookmark_add_outlined,
         'Set album':Icons.folder_outlined,
+        if(desktopClassification&&list.every((row)=>DesktopLibraryClassification.validKey(_identity(row))))...{
+          'Star rating':Icons.star_outline,
+          'Colour label':Icons.label_outline,
+        },
         if(one&&edit)'Duplicate':Icons.copy,
         if(one)'Export PNG':Icons.download_outlined else 'Export ZIP':Icons.archive_outlined,
       },
@@ -1179,9 +1255,80 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
       if(choice=='Prepare favourites'){await actionExit;if(mounted)await batchProfile(list);return;}
       if(choice=='Favourite'){queueFavorites(list);return;}
+      if(choice=='Star rating'||choice=='Colour label'){
+        await actionExit;
+        if(currentLibrary)await editClassification(list,rating:choice=='Star rating');
+        return;
+      }
       await run(()=>perform(choice,list,actionExit:actionExit));
     }
   }
+  Future<void> editClassification(List<_RowData> list,{required bool rating})async{
+    if(!desktopClassification||busy||pinning||!currentLibrary)return;
+    final ids=list.map(_identity).toSet();
+    if(ids.isEmpty||!ids.every(DesktopLibraryClassification.validKey))return;
+    final values=list.map(classification).toList();
+    final current=rating?values.map((v)=>v.rating).toSet():values.map((v)=>v.label).toSet();
+    final choice=await showDialog<Object>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr(rating?'Star rating':'Colour label')),
+      content:SizedBox(width:360,child:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        if(rating)for(int n=0;n<=5;n++)
+          RadioListTile<int>(key:ValueKey('library-rating-$n'),value:n,
+            groupValue:current.length==1?current.first as int:null,
+            title:Text(tr(DesktopLibraryClassification.ratingNames[n])),
+            secondary:_StudioIcon(n==0?Icons.star_outline:Icons.star,color:n==0?null:Colors.amber),
+            onChanged:(value)=>Navigator.pop(ctx,value))
+        else for(final label in DesktopLibraryClassification.labelNames.entries)
+          RadioListTile<String>(key:ValueKey('library-colour-${label.key}'),value:label.key,
+            groupValue:current.length==1?current.first as String:null,
+            title:Text(tr(label.value)),
+            secondary:label.key.isEmpty?const _StudioIcon(Icons.label_off_outlined):
+              CircleAvatar(radius:10,backgroundColor:DesktopLibraryClassification.labelColors[label.key]),
+            onChanged:(value)=>Navigator.pop(ctx,value)),
+      ]))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel')))],
+    ));
+    if(choice==null||!mounted||!currentLibrary||busy||pinning)return;
+    setState(()=>busy=true);
+    try{
+      final raw=await bridge.invokeMethod<String>('saveDesktopLibraryClassification',
+        jsonEncode({'ids':ids.toList(),if(rating)'rating':choice else 'label':choice}));
+      final next=DesktopLibraryClassification.decode(raw);
+      if(next==null)throw StateError(tr('Could not save ratings or colour labels'));
+      if(!mounted)return;
+      setState((){
+        classifications=next;
+        final visibleKeys=visible().map(keyOf).toSet();
+        selected.retainAll(visibleKeys);
+        if(selected.isEmpty&&selectionMode)endSelection();
+      });
+    }catch(_){if(mounted)notice(context,tr('Could not save ratings or colour labels'));}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+
+  String classificationDescription(_RowData r){
+    final value=classification(r);
+    return [if(value.rating>0)tr(value.ratingName),if(value.label.isNotEmpty)tr(value.labelName)].join(' · ');
+  }
+  Widget classificationBadge(_RowData r){
+    final value=classification(r),description=classificationDescription(r);
+    return Tooltip(message:description,child:Semantics(label:description,excludeSemantics:true,
+      child:DecoratedBox(decoration:BoxDecoration(color:Colors.black87,borderRadius:BorderRadius.circular(4)),
+        child:Padding(padding:const EdgeInsets.symmetric(horizontal:4,vertical:2),
+          child:Row(mainAxisSize:MainAxisSize.min,children:[
+            if(value.rating>0)...[
+              const _StudioIcon(Icons.star,size:13,color:Colors.amber),
+              Text('${value.rating}',style:const TextStyle(fontSize:12,color:Colors.white)),
+            ],
+            if(value.label.isNotEmpty)...[
+              if(value.rating>0)const SizedBox(width:4),
+              Container(width:10,height:10,decoration:BoxDecoration(shape:BoxShape.circle,
+                color:DesktopLibraryClassification.labelColors[value.label],
+                border:Border.all(color:Colors.white70))),
+            ],
+          ])))));
+  }
+
   Widget galleryFavourite(_RowData r,{bool enabled=true}){
     final pending=pinQueue.containsKey(pinKey(r)),star=isPinned(r);
     return IconButton(
@@ -1223,7 +1370,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
             crossAxisAlignment:CrossAxisAlignment.start,children:[
               line(r['name'],theme.textTheme.titleSmall),
               const SizedBox(height:2),
-              line(detailed&&r['kind']=='project'?'${tr('Modified')}: $date':date,theme.textTheme.bodySmall),
+              line([detailed&&r['kind']=='project'?'${tr('Modified')}: $date':date,
+                if(desktopClassification&&classification(r).assigned)classificationDescription(r)].join(' · '),theme.textTheme.bodySmall),
               if(detailed&&metadata.isNotEmpty)...[
                 const SizedBox(height:2),
                 line(metadata,theme.textTheme.bodySmall),
@@ -1301,6 +1449,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
             Semantics(label:r['name'],selected:galleryCentred(),child:child))
           else Semantics(label:r['name'],selected:checked||showingGallery&&!gallerySide,child:artwork),
           if(checked)ColoredBox(color:_accentInk.withOpacity(.4),child:const Center(child:_StudioIcon(Icons.check_circle,color:Colors.white))),
+          if(desktopClassification&&!museumFrame&&!showingGallery&&classification(r).assigned)
+            Positioned(left:4,top:4,child:classificationBadge(r)),
           if(tab!=3&&r['kind']=='project'&&(r['count']??0)>0)
             const Positioned(bottom:5,left:5,child:IgnorePointer(child:_StudioIcon(Icons.check_circle,color:Colors.white,size:18))),
           if(!museumFrame&&tab!=3&&!selectionMode&&(!gallerySide||galleryMotion!=null)&&(direct||full))
@@ -1421,6 +1571,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
             child:SizedBox(width:double.infinity,child:_libraryBrowseSummary(context,
               tab==0?_projectCount(list.length):'${list.length} ${tr(list.length==1?'photo':'photos')}',
               order,showSort:tab!=3))),
+          if(_desktop&&tab!=3&&classificationFailed)
+            TextButton(onPressed:busy?null:()=>run(()async{}),child:Text(tr('Ratings and colour labels unavailable')+' · '+tr('Retry'))),
           if(failure!=null)TextButton(onPressed:()=>run(()async{}),child:Text(tr('Could not load photos')+' · '+tr('Retry'))),
         ]);
         final content=list.isEmpty?Center(child:Text(busy?'':tr(

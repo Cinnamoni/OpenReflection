@@ -1897,6 +1897,20 @@
     "Cached": "Trong bộ nhớ đệm",
     "Drag last exported PNG": "Kéo PNG vừa xuất",
     "Could not start file drag": "Không thể bắt đầu kéo tệp",
+    "Unrated": "Chưa đánh giá",
+    "1 star": "1 sao",
+    "2 stars": "2 sao",
+    "3 stars": "3 sao",
+    "4 stars": "4 sao",
+    "5 stars": "5 sao",
+    "No colour label": "Không có nhãn màu",
+    "Orange": "Cam",
+    "Purple": "Tím",
+    "Star rating": "Xếp hạng sao",
+    "Colour label": "Nhãn màu",
+    "Highest rating": "Xếp hạng cao nhất",
+    "Could not save ratings or colour labels": "Không thể lưu xếp hạng hoặc nhãn màu",
+    "Ratings and colour labels unavailable": "Không có xếp hạng và nhãn màu",
     "Compare dithering methods": "So sánh phương pháp dithering"
   }
 }

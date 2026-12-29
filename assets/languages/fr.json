@@ -1897,6 +1897,20 @@
     "Cached": "En cache",
     "Drag last exported PNG": "Faire glisser le dernier PNG exporté",
     "Could not start file drag": "Impossible de faire glisser le fichier",
+    "Unrated": "Non noté",
+    "1 star": "1 étoile",
+    "2 stars": "2 étoiles",
+    "3 stars": "3 étoiles",
+    "4 stars": "4 étoiles",
+    "5 stars": "5 étoiles",
+    "No colour label": "Sans étiquette de couleur",
+    "Orange": "Orange",
+    "Purple": "Violet",
+    "Star rating": "Note en étoiles",
+    "Colour label": "Étiquette de couleur",
+    "Highest rating": "Meilleure note",
+    "Could not save ratings or colour labels": "Impossible d’enregistrer les notes ou les étiquettes de couleur",
+    "Ratings and colour labels unavailable": "Notes et étiquettes de couleur indisponibles",
     "Compare dithering methods": "Comparer les méthodes de tramage"
   }
 }

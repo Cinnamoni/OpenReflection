@@ -6,26 +6,30 @@ class DesktopVisualSettings {
   static const styles=['Shared','Fluent Light','Fluent Dark','Fluent System'];
   static const densities=['Comfortable','Compact'];
   final String style,density;
-  final bool systemAccent;
-  const DesktopVisualSettings({this.style='Shared',this.density='Comfortable',this.systemAccent=false});
+  final bool systemAccent,mica;
+  const DesktopVisualSettings({this.style='Shared',this.density='Comfortable',this.systemAccent=false,this.mica=false});
   factory DesktopVisualSettings.fromJson(Object? raw){
     final map=raw is Map?raw:const {};
     return DesktopVisualSettings(
       style:styles.contains(map['style'])?map['style'] as String:'Shared',
       density:densities.contains(map['density'])?map['density'] as String:'Comfortable',
-      systemAccent:map['systemAccent']==true);
+      mica:map['mica']==true,systemAccent:map['systemAccent']==true);
   }
-  Map<String,Object> toJson()=>{'style':style,'density':density,'systemAccent':systemAccent};
+  Map<String,Object> toJson()=>{'style':style,'density':density,'systemAccent':systemAccent,'mica':mica};
   bool get fluent=>style!='Shared';
   Brightness brightness(Brightness inherited,Brightness system)=>style=='Fluent Light'?Brightness.light:
     style=='Fluent Dark'?Brightness.dark:style=='Fluent System'?system:inherited;
-  DesktopVisualSettings copyWith({String? style,String? density,bool? systemAccent})=>DesktopVisualSettings(
-    style:style??this.style,density:density??this.density,systemAccent:systemAccent??this.systemAccent);
+  DesktopVisualSettings copyWith({String? style,String? density,bool? mica,bool? systemAccent})=>DesktopVisualSettings(
+    mica:mica??this.mica,style:style??this.style,density:density??this.density,systemAccent:systemAccent??this.systemAccent);
 }
 
 DesktopVisualSettings _desktopVisual=const DesktopVisualSettings();
 final _desktopVisualRevision=ValueNotifier<int>(0);
 Color? _windowsSystemAccent;
+String _windowsFont='Segoe UI';
+bool _micaApplied=false;
+const _fontFallback=['Segoe UI','Segoe UI Emoji','Segoe UI Symbol'];
+
 int _windowsAppearanceRequest=0;
 Brightness _windowsBrightness=Brightness.dark;
 bool get _fluentDesktop=>_desktop&&_desktopVisual.fluent;
@@ -62,6 +66,22 @@ void _setDesktopVisual(DesktopVisualSettings next){
 Future<void> _refreshWindowsSystemAppearance()async{
   if(!_desktop)return;
   final request=++_windowsAppearanceRequest,owner=_accentOwner;
+  final brightness=WidgetsBinding.instance.platformDispatcher.platformBrightness;
+  var font='Segoe UI';
+  final mica=_desktopVisual.fluent&&_desktopVisual.mica;
+  // Send the request before awaiting any other native replies. FIFO channel
+  // ordering ensures that a newer opt-out always wins on the window too.
+  if(_desktopVisual.fluent||_micaApplied){
+    _micaApplied=mica;
+    try{
+      final dark=_desktopVisual.brightness(brightness,brightness)==Brightness.dark;
+      final reply=await WindowsFileActions.picker.invokeMapMethod<String,Object?>(
+        'windowAppearance',{'mica':mica,'dark':dark});
+      if(reply?['variable']==true)font='Segoe UI Variable';
+      if(request==_windowsAppearanceRequest)_micaApplied=mica&&reply?['mica']==true;
+    }catch(_){/* Older runner uses native chrome and Segoe UI. */}
+    if(request!=_windowsAppearanceRequest||!identical(owner,_accentOwner)||!_desktop)return;
+  }
   Color? accent;
   if(_desktopVisual.fluent&&_desktopVisual.systemAccent){
     try{
@@ -73,9 +93,8 @@ Future<void> _refreshWindowsSystemAppearance()async{
   // overlap. Only the newest request may publish the current appearance.
   // A replaced Studio must not overwrite the active window's theme.
   if(request!=_windowsAppearanceRequest||!identical(owner,_accentOwner)||!_desktop)return;
-  final brightness=WidgetsBinding.instance.platformDispatcher.platformBrightness;
-  if(_windowsBrightness!=brightness||_windowsSystemAccent!=accent){
-    _windowsBrightness=brightness;_windowsSystemAccent=accent;
+  if(_windowsFont!=font||_windowsBrightness!=brightness||_windowsSystemAccent!=accent){
+    _windowsFont=font;_windowsBrightness=brightness;_windowsSystemAccent=accent;
     _desktopVisualRevision.value++;
   }
 }

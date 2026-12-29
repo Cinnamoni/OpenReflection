@@ -1897,6 +1897,20 @@
     "Cached": "En caché",
     "Drag last exported PNG": "Arrastrar el último PNG exportado",
     "Could not start file drag": "No se pudo arrastrar el archivo",
+    "Unrated": "Sin valorar",
+    "1 star": "1 estrella",
+    "2 stars": "2 estrellas",
+    "3 stars": "3 estrellas",
+    "4 stars": "4 estrellas",
+    "5 stars": "5 estrellas",
+    "No colour label": "Sin etiqueta de color",
+    "Orange": "Naranja",
+    "Purple": "Morado",
+    "Star rating": "Valoración con estrellas",
+    "Colour label": "Etiqueta de color",
+    "Highest rating": "Mayor valoración",
+    "Could not save ratings or colour labels": "No se pudieron guardar las valoraciones o etiquetas de color",
+    "Ratings and colour labels unavailable": "Valoraciones y etiquetas de color no disponibles",
     "Compare dithering methods": "Comparar métodos de tramado"
   }
 }

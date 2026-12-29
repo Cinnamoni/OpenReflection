@@ -261,6 +261,25 @@ require physical Windows verification.
   and image-local selective masks belong to the destination and are preserved.
   This clipboard is separate from Windows' photo clipboard.
 
+### Phase 1 display verification
+
+The app stores its normal window rectangle, monitor device name, work area
+and effective DPI in the current user's WindowPlacementV2 registry value.
+Legacy V1 placement remains readable. Restored bounds fit a single work
+area, including when a monitor is disconnected. A spanning window may
+therefore reopen on one display.
+
+Physical acceptance checks still required on Windows x64:
+
+1. Move an edited image between 100%, 125%, 150% and 200% displays,
+   including a monitor left of the primary. Check text, pointer alignment,
+   crop and unchanged adjustments at each transition.
+2. Close normally, maximized, minimized and in F11. Restart after changing
+   scale or disconnecting a display. Verify reachable title bar, taskbar
+   clearance, normal bounds and Escape restoration.
+3. Check Home and editor at 1080p, 1440p, 4K, 21:9 and 32:9. Resize panels,
+   switch to compact width and back, and confirm saved panel preferences.
+
 ### Compare dithering methods
 
 From the editor, choose **View → Compare dithering methods** (also in the
