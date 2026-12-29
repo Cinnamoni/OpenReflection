@@ -105,7 +105,7 @@ const autoLockKeys=['Color','Dither','Brightness','Saturation','Framing'];
 Map<String,num> autoLockedDraft(Map<String,num> draft,Map<String,num> original,Set<String> locks){
   final out={...draft};
   for(final key in locks){
-    final keys=key=='Dither'?['Dither','Profile','PC-98','1-bit ink']:
+    final keys=key=='Dither'?['Dither','Profile','PC-98','1-bit ink','1-bit threshold','Invert 1-bit']:
       key=='Framing'?_framing:key=='Color'?['Color']: [key];
     for(final k in keys){if(original.containsKey(k))out[k]=original[k]!;}
   }

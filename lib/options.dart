@@ -9,6 +9,10 @@ const _oneBitProfile='1-bit Colour';
 const _grayDither='Grayscale Diffusion';
 const _oneBitDither='1-bit Colour';
 const _binaryInkNames=['Black','Red','Yellow','Green','Blue'];
+const _binaryThresholdNames=['Photo','Manga threshold','Line art'];
+const _binaryThresholdTips=['Preserve smooth photographic tones.','Clean pale paper and retain mid-tone screens.','Keep strokes dark and suppress faint background texture.'];
+bool binaryThresholdDither(String method)=>method==_oneBitDither;
+String binaryThresholdName(num? value)=>_binaryThresholdNames[(value??0).round().clamp(0,2).toInt()];
 bool binaryInkDither(String method)=>method==_oneBitDither||method=='Pocket 1-bit';
 String binaryInkName(num? value)=>_binaryInkNames[(value??0).round().clamp(0,_binaryInkNames.length-1).toInt()];
 const _skipperAnime='Skipper Anime';
@@ -76,7 +80,9 @@ Map<String,num>? sceneRecipe(String name,Map catalog,Map<String,num> base){
       'Saturation':0,'Contrast':100,'Brightness':0,'Clarity':0,
       'Strength':100,'Smart strength':0,'Edge damping':0,'Sharpening':0,
       'Sharpness':0,'Adaptive sharpening':0,'Ideal softening':0,
-      '1-bit ink':(base['1-bit ink']??0).round().clamp(0,4)};
+      '1-bit ink':(base['1-bit ink']??0).round().clamp(0,4),
+      '1-bit threshold':(base['1-bit threshold']??0).round().clamp(0,2),
+      'Invert 1-bit':(base['Invert 1-bit']??0).round().clamp(0,1)};
   }
 
   if(name==_photosOptimized){

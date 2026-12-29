@@ -192,7 +192,7 @@ extension _Precision on _StudioState {
     final title=finish?currentName('Dither'):sectionName(key);
     final label=sectionName(key);
     final percent=isTableBrightness(key)||const ['Strength','Softness','Ideal softening','Smoothing','Adaptive sharpening','Texture mix'].contains(key);
-    String format(int v)=>(v==-1&&key=='Edges')?tr('Auto'):range[1]==1?tr(v==1?'On':'Off'):'$v${percent?"%":""}';
+    String format(int v)=>key=='1-bit threshold'?tr(binaryThresholdName(v)):key=='1-bit ink'?tr(binaryInkName(v)):(v==-1&&key=='Edges')?tr('Auto'):range[1]==1?tr(v==1?'On':'Off'):'$v${percent?"%":""}';
     final shown=format(value);
     void set(int next,{bool drag=false}){
       // Only magnetise pointer drags. Keep keyboard and +/- steps exact.

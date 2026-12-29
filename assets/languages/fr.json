@@ -1749,6 +1749,16 @@
     "A binary ink mask with a selectable foreground colour.": "Un masque d’encre binaire avec une couleur de premier plan sélectionnable.",
     "Two-colour graphics, duotone art and monochrome illustrations.": "Graphismes bicolores, art en bichromie et illustrations monochromes.",
     "Only paper white and the selected ink are rendered.": "Seuls le blanc du papier et l’encre sélectionnée sont rendus.",
-    "Lighter inks such as yellow have less visible contrast.": "Les encres claires, comme le jaune, ont un contraste visible plus faible."
+    "Lighter inks such as yellow have less visible contrast.": "Les encres claires, comme le jaune, ont un contraste visible plus faible.",
+    "1-bit threshold": "Seuil 1 bit",
+    "Invert 1-bit": "Inverser 1 bit",
+    "Line art": "Dessin au trait",
+    "Inverted": "Inversé",
+    "Preserve smooth photographic tones.": "Préserve les nuances douces des photographies.",
+    "Clean pale paper and retain mid-tone screens.": "Nettoie le papier clair et conserve les trames de demi-teintes.",
+    "Keep strokes dark and suppress faint background texture.": "Garde les traits foncés et atténue la texture légère du fond.",
+    "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "Choisissez Photo, Manga ou Dessin au trait dans les options de tramage. Inverser 1 bit échange le papier et l’encre.",
+    "Swap paper white and the selected ink without changing the dithering pattern.": "Échange le blanc du papier et l’encre choisie sans modifier le motif de tramage.",
+    "Manga threshold": "Manga"
   }
 }

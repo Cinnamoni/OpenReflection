@@ -1749,6 +1749,16 @@
     "A binary ink mask with a selectable foreground colour.": "En binær pigmentmaske med valgfri forgrunnsfarge.",
     "Two-colour graphics, duotone art and monochrome illustrations.": "Tofargegrafikk, duotonekunst og monokrome illustrasjoner.",
     "Only paper white and the selected ink are rendered.": "Kun papirhvitt og valgt pigment brukes.",
-    "Lighter inks such as yellow have less visible contrast.": "Lysere pigmenter som gult har mindre synlig kontrast."
+    "Lighter inks such as yellow have less visible contrast.": "Lysere pigmenter som gult har mindre synlig kontrast.",
+    "1-bit threshold": "1-bits terskel",
+    "Invert 1-bit": "Inverter 1-bit",
+    "Line art": "Strektegning",
+    "Inverted": "Invertert",
+    "Preserve smooth photographic tones.": "Bevar myke toner i fotografier.",
+    "Clean pale paper and retain mid-tone screens.": "Rens lyst papir og behold mellomtoner i rasteret.",
+    "Keep strokes dark and suppress faint background texture.": "Behold mørke streker og demp svak bakgrunnstekstur.",
+    "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "Velg Bilde, Manga eller Strektegning i rasterinnstillingene. Inverter 1-bit bytter papir og pigment.",
+    "Swap paper white and the selected ink without changing the dithering pattern.": "Bytt hvitt papir og valgt pigment uten å endre rastermønsteret.",
+    "Manga threshold": "Manga"
   }
 }

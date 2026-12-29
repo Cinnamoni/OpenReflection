@@ -1749,6 +1749,16 @@
     "A binary ink mask with a selectable foreground colour.": "قناع حبر ثنائي مع لون أمامي قابل للاختيار.",
     "Two-colour graphics, duotone art and monochrome illustrations.": "رسومات ثنائية اللون وفن ثنائي الدرجات ورسوم أحادية اللون.",
     "Only paper white and the selected ink are rendered.": "يتم عرض بياض الورق والحبر المختار فقط.",
-    "Lighter inks such as yellow have less visible contrast.": "الأحبار الفاتحة مثل الأصفر ذات تباين مرئي أقل."
+    "Lighter inks such as yellow have less visible contrast.": "الأحبار الفاتحة مثل الأصفر ذات تباين مرئي أقل.",
+    "1-bit threshold": "عتبة 1 بت",
+    "Invert 1-bit": "عكس 1 بت",
+    "Line art": "رسم خطي",
+    "Inverted": "معكوس",
+    "Preserve smooth photographic tones.": "حافظ على تدرجات الصور الفوتوغرافية الناعمة.",
+    "Clean pale paper and retain mid-tone screens.": "نظّف الورق الفاتح وحافظ على شبكات الدرجات المتوسطة.",
+    "Keep strokes dark and suppress faint background texture.": "حافظ على الخطوط الداكنة وخفّف نسيج الخلفية الباهت.",
+    "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "اختر صورة أو مانغا أو رسمًا خطيًا في خيارات التنقيط. يعكس خيار عكس 1 بت الورق والحبر.",
+    "Swap paper white and the selected ink without changing the dithering pattern.": "بدّل بياض الورق والحبر المحدد دون تغيير نمط التنقيط.",
+    "Manga threshold": "مانغا"
   }
 }

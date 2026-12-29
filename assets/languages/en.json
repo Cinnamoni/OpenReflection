@@ -1749,6 +1749,16 @@
     "A binary ink mask with a selectable foreground colour.": "A binary ink mask with a selectable foreground colour.",
     "Two-colour graphics, duotone art and monochrome illustrations.": "Two-colour graphics, duotone art and monochrome illustrations.",
     "Only paper white and the selected ink are rendered.": "Only paper white and the selected ink are rendered.",
-    "Lighter inks such as yellow have less visible contrast.": "Lighter inks such as yellow have less visible contrast."
+    "Lighter inks such as yellow have less visible contrast.": "Lighter inks such as yellow have less visible contrast.",
+    "1-bit threshold": "1-bit threshold",
+    "Invert 1-bit": "Invert 1-bit",
+    "Line art": "Line art",
+    "Inverted": "Inverted",
+    "Preserve smooth photographic tones.": "Preserve smooth photographic tones.",
+    "Clean pale paper and retain mid-tone screens.": "Clean pale paper and retain mid-tone screens.",
+    "Keep strokes dark and suppress faint background texture.": "Keep strokes dark and suppress faint background texture.",
+    "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.",
+    "Swap paper white and the selected ink without changing the dithering pattern.": "Swap paper white and the selected ink without changing the dithering pattern.",
+    "Manga threshold": "Manga"
   }
 }

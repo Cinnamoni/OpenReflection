@@ -8,6 +8,8 @@ String? unavailableControl(String key,String method,{bool pc=false,bool texture=
   }
   switch(key){
     case '1-bit ink':return !pc&&binaryInkDither(method)?null:'Choose 1-bit Colour first';
+    case '1-bit threshold':
+    case 'Invert 1-bit':return !pc&&binaryThresholdDither(method)?null:'Choose 1-bit Colour first';
     case 'Texture mix':return texture?null:'Select a texture first';
     case 'Pixel size':return pc?null:'Enable PC-98 first';
     case 'Smart strength':return !pc&&(experimentalDithers.contains(method)||const ['Adaptive','Adaptive ordered','Adaptive Gradients','Silk'].contains(method))
@@ -57,7 +59,7 @@ extension _Navigation on _StudioState {
     'Frame'=>['Border','Lanczos3'],
     'Looks'=>['Profile','Saved looks',if(proEdit)...['Filter','Texture','Texture mix']],
     'Color'=>['Color',if(values['Color']!=0)tableBrightnessKey(values['Color']!.toInt()),'Saturation','OLED lift',if(proEdit)...['Mixer',...details.keys.skip(7)]],
-    'Dither'=>['Dither',if(reason('1-bit ink')==null)'1-bit ink',if(reason('Edge damping')==null||fixedOfficial)'Edge damping','Sharpening',if((method=='Silk'||method=='Adaptive Gradients')&&values['PC-98']!=1)'Softness',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(values['Color']==41&&method=='Skipper Balanced'&&values['PC-98']!=1)'Ideal softening',if(method=='Adaptive'&&values['PC-98']!=1)'Shadow cutoff',if(!proEdit&&values['PC-98']!=1&&const ['Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method))'Pattern size',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
+    'Dither'=>['Dither',if(reason('1-bit ink')==null)'1-bit ink',if(reason('1-bit threshold')==null)...['1-bit threshold','Invert 1-bit'],if(reason('Edge damping')==null||fixedOfficial)'Edge damping','Sharpening',if((method=='Silk'||method=='Adaptive Gradients')&&values['PC-98']!=1)'Softness',if(method=='Kuwahara + Jarvis'&&values['PC-98']!=1)'Smoothing','Strength',if(values['Color']==41&&method=='Skipper Balanced'&&values['PC-98']!=1)'Ideal softening',if(method=='Adaptive'&&values['PC-98']!=1)'Shadow cutoff',if(!proEdit&&values['PC-98']!=1&&const ['Fingerprint','Fractal Adaptive','Fractal Miniature'].contains(method))'Pattern size',if(proEdit)...['Edges','Smart strength','Pattern size','PC-98','Pixel size']],
     'Adjust'=>['Brightness','Contrast','Saturation','Sharpness','Adaptive sharpening','Clarity',
       if(proEdit)...['Selective','Exposure','S-curve','Lab range','Text protection']],
     _=>[],
