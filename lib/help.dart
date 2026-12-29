@@ -78,10 +78,11 @@ class _HelpDocumentPage extends StatefulWidget {
 }
 class _HelpDocumentPageState extends State<_HelpDocumentPage> {
   late int position=widget.initial;
+  int direction=0;
 
   void go(int index){
-    if(index<0||index>=widget.group.guides.length)return;
-    setState(()=>position=index);
+    if(index<0||index>=widget.group.guides.length||index==position)return;
+    setState((){direction=index>position?1:-1;position=index;});
   }
 
   @override Widget build(BuildContext context){
@@ -90,7 +91,7 @@ class _HelpDocumentPageState extends State<_HelpDocumentPage> {
     return Scaffold(
       appBar:AppBar(title:Text(tr('Help'),maxLines:1,overflow:TextOverflow.ellipsis)),
       body:SafeArea(child:_HelpVisual(
-        key:ValueKey(guide.id),guide:guide,
+        key:ValueKey(guide.id),guide:guide,chapterDirection:direction,
         hasNextGuide:hasNext,
         previousGuide:position>0?()=>go(position-1):null,
         finish:hasNext?()=>go(position+1):()=>Navigator.pop(context),
@@ -212,16 +213,35 @@ class _HelpVisual extends StatefulWidget {
   final VoidCallback read,finish;
   final VoidCallback? previousGuide;
   final bool hasNextGuide;
+  final int chapterDirection;
   const _HelpVisual({super.key,required this.guide,required this.read,required this.finish,
-    required this.hasNextGuide,this.previousGuide});
+    required this.hasNextGuide,required this.chapterDirection,this.previousGuide});
   @override State<_HelpVisual> createState()=>_HelpVisualState();
 }
-class _HelpVisualState extends State<_HelpVisual> {
+class _HelpVisualState extends State<_HelpVisual> with SingleTickerProviderStateMixin{
   final pages=PageController(keepPage:false);
+  late final arrival=AnimationController(vsync:this,value:widget.chapterDirection==0?1:0,
+    duration:const Duration(milliseconds:_Motion.normal));
+  bool arrivalStarted=false;
   int page=0;
-  @override void dispose(){pages.dispose();super.dispose();}
+  // Guide changes replace the old chapter outright. Only the new artwork
+  // and caption arrive; the toolbar, dots and navigation remain stationary.
+  void settleArrival(){
+    if(arrival.value!=1){arrival.stop();arrival.value=1;}
+  }
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();
+    final animate=_decorativeMotionEnabled(context);
+    if(!arrivalStarted){
+      arrivalStarted=true;
+      if(animate&&widget.chapterDirection!=0)arrival.forward();
+      else settleArrival();
+    }else if(!animate)settleArrival();
+  }
+  @override void dispose(){arrival.dispose();pages.dispose();super.dispose();}
 
   void move(int target){
+    settleArrival();
     if(!pages.hasClients)return;
     if(!_decorativeMotionEnabled(context)){
       pages.jumpToPage(target);
@@ -234,8 +254,11 @@ class _HelpVisualState extends State<_HelpVisual> {
     final guide=widget.guide;
     final count=guide.panels.length+1;
     final last=page==count-1;
+    final sign=widget.chapterDirection*(Directionality.of(context)==TextDirection.rtl?-1:1);
     return Column(key:const ValueKey('help-visual'),children:[
-      Expanded(child:PageView.builder(
+      Expanded(child:ClipRect(child:Listener(
+        onPointerDown:(_)=>settleArrival(),onPointerSignal:(_)=>settleArrival(),
+        child:AnimatedBuilder(animation:arrival,child:PageView.builder(
         key:ValueKey('help-scenes-${guide.id}'),
         controller:pages,itemCount:count,
         onPageChanged:(i)=>setState(()=>page=i),
@@ -279,7 +302,9 @@ class _HelpVisualState extends State<_HelpVisual> {
             ),
           ));
         },
-      )),
+      ),builder:(_,child)=>Transform.translate(
+        key:const ValueKey('help-chapter-arrival'),
+        offset:Offset(sign*12*(1-_Motion.settle.transform(arrival.value)),0),child:child))))),
       _TourPageDots(controller:pages,page:page,count:count,keyPrefix:'help-dot'),
       Padding(padding:const EdgeInsets.fromLTRB(20,12,20,4),child:Row(children:[
         // Keep the primary action anchored from the first slide onwards.
@@ -296,7 +321,7 @@ class _HelpVisualState extends State<_HelpVisual> {
           onPressed:last?widget.finish:()=>move(page+1),
           child:_HelpPrimaryLabel(last:last,hasNextGuide:widget.hasNextGuide))),
       ])),
-      TextButton(key:const ValueKey('help-read-steps'),onPressed:widget.read,
+      TextButton(key:const ValueKey('help-read-steps'),onPressed:(){settleArrival();widget.read();},
         child:Text(tr('Step by step'),textAlign:TextAlign.center)),
       const SizedBox(height:8),
     ]);
@@ -304,15 +329,16 @@ class _HelpVisualState extends State<_HelpVisual> {
 }
 
 // Localized final actions can wrap onto more lines than Next. Reserve
-// the measured height for both labels without exposing a hidden second label.
+// all three labels across the chapter sequence without mounting hidden text.
 class _HelpPrimaryLabel extends StatelessWidget{
   final bool last,hasNextGuide;
   const _HelpPrimaryLabel({required this.last,required this.hasNextGuide});
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
     final style=DefaultTextStyle.of(ctx).style;
     final next=tr('Next'),end=tr(hasNextGuide?'Next guide':'All help guides');
-    final height=math.max(_linesHeight(ctx,next,style,box.maxWidth),
-      _linesHeight(ctx,end,style,box.maxWidth)).ceilToDouble();
+    final height=[next,tr('Next guide'),tr('All help guides')]
+      .map((label)=>_linesHeight(ctx,label,style,box.maxWidth))
+      .reduce(math.max).ceilToDouble();
     return ConstrainedBox(constraints:BoxConstraints(minHeight:height),
       child:Align(alignment:Alignment.center,widthFactor:1,heightFactor:1,
         child:Text(last?end:next,textAlign:TextAlign.center)));
