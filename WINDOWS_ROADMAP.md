@@ -22,8 +22,8 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 5 | 1 | Resizable panels with draggable dividers | Phase 1 merged (CI green) | Drag dividers; minimum canvas preserved. |
 | 6 | 1 | Collapsible adjustment categories | Phase 1 merged (CI green) | Inspector and active adjustment category can collapse. |
 | 7 | 1 | Bottom filmstrip for recent images | Phase 1 merged (CI green) | Recent project filmstrip with shared thumbnails and safe reopen. |
-| 8 | 1 | Full-screen distraction-free editing | Phase 1 merged — partial | Editable focus mode hides side panels and filmstrip; separate immersive read-only preview available. Native fullscreen editing remains follow-up. |
-| 9 | 1 | Remember window size and position | Phase 1 merged — partial | Native window placement, validates visible monitor; physical testing required. |
+| 8 | 1 | Full-screen distraction-free editing | Phase 1 follow-up — implemented, verification pending | Native borderless full-monitor editing (F11 / Escape), independent Focus view, minimal exit/control strip, original window and panel restoration, no recipe mutation. Physical Windows testing pending. |
+| 9 | 1 | Remember window size and position | Phase 1 merged — partial | Native window placement validates visible monitor and preserves windowed bounds while fullscreen; physical testing required. |
 | 10 | 1 | Remember panel sizes and visibility | Phase 1 merged (CI green) | Desktop-only panel layout file, bounded values and atomic save. |
 | 11 | 2 | Windows-specific Fluent Light theme | Phase 2 merged (CI green) | Opt-in Fluent-inspired light palette and rounded desktop controls; shared Android controls. |
 | 12 | 2 | Windows-specific Fluent Dark theme | Phase 2 merged (CI green) | Opt-in Fluent-inspired dark palette and desktop control styling. |
@@ -182,12 +182,40 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 165 | 8 | Screen-reader support | Partial baseline | Shared semantics/focus, recent Auto accessibility; complete Windows screen reader coverage unverified. |
 | 166 | 8 | Desktop diagnostic and log viewer | Partial baseline | lib/main.dart: timing diagnostics; no dedicated desktop log viewer. |
 
+## Outstanding-item audit — 2026-12-29
+
+Rechecked the 166-item checklist after PR #538 (main `3ecf295`).
+Before this follow-up: 63 implemented/existing, 45 partial, 58 planned.
+Item #8 closes a source-level implementation gap; after this change the
+counts are 64 implemented/existing, 44 partial, 58 planned. Implemented
+does not mean physically verified.
+
+Prioritize missing or incomplete functionality in earlier phases before
+adding later-phase work. In particular:
+
+- Phase 1: #9, #139–142 still require physical placement, DPI and display
+  verification. Do not relabel these solely because an automated build passed.
+- Phase 2: #14 Mica/Acrylic requires actual compatible transparent
+  composition; #16 icon coverage and #18 live accent updates remain.
+  #15 actual font rendering requires physical verification.
+- Phase 3: #24–26, #31, #33–34, #97–98, #102–103, #106, #111–114: finish
+  desktop input/accessibility, shortcuts, native shell and file integration.
+  #99–101 need physical shell verification.
+- Phase 4: #38 remains a frozen snapshot rather than a live preview;
+  #47 and #49–51 remain planned. Complete these before later phase expansion.
+
 ## Phase 1 verification
 
 - Geometry, persisted-panel parsing, resize/collapse, narrow and high-text fallback tests.
 - Windows runner uses the pinned Flutter template and saves window placement locally.
 - Local shared Java compilation and headless rendering/storage smoke test passed, including desktop preference round-trip and rejected invalid writes.
 - CI compile and tests are required; no actual physical monitor verification yet.
+
+- Native fullscreen follow-up: F11 enters/exits fullscreen, Escape exits,
+  full-screen controls and focus are independent, and persisted panel sizes
+  and the pre-fullscreen WINDOWPLACEMENT remain authoritative. Widget tests
+  cover platform acknowledgment/failure and render-recipe invariance.
+  Physical monitor/DPI/chrome and taskbar verification is required.
 
 - Phase 1 merged in PR #530 at 36029d9; GitHub Actions 52547266654 passed all 18 applicable jobs. Signing/publishing intentionally skipped on PR.
 
