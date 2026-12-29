@@ -242,13 +242,17 @@ void main(){
     await Directory('${dir.path}/nested').create();
     await File('${dir.path}/nested/nested.png').writeAsBytes([0]);
     messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
-      expect(call.method,'chooseFolder');
+      expect(call.method,'chooseFolder');expect(call.arguments,'import');
       return dir.path;
     });
     final selected=await actions.invoke('chooseImageFolder',null) as List;
     expect(selected.map((path)=>File(path).uri.pathSegments.last),['A.JPG','b.png','写真.gif']);
     expect(work,isEmpty);
     for(var i=0;i<10;i++)await File('${dir.path}/more$i.png').writeAsBytes([0]);
+    expect(await actions.invoke('chooseImageFolder',null),hasLength(13));
+    for(var i=13;i<256;i++)await File('${dir.path}/extra$i.png').create();
+    expect(await actions.invoke('chooseImageFolder',null),hasLength(256));
+    await File('${dir.path}/overflow.jpg').create();
     await expectLater(actions.invoke('chooseImageFolder',null),throwsArgumentError);
     expect(work,isEmpty);
   });
@@ -294,6 +298,9 @@ void main(){
     });
     expect(await actions.invoke('export',false),true);
     expect(await WindowsFileActions.revealLastExport(),true);
+    expect(await WindowsFileActions.revealExport(''),false);
+    expect(await WindowsFileActions.revealExport('bad\u0000path'),false);
+    expect(await WindowsFileActions.revealExport(output),true);
     messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async=>null);
     expect(await actions.invoke('export',false),false);
     expect(WindowsFileActions.lastExportPath,output);

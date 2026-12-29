@@ -3,6 +3,8 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Open tabs": "Åpne faner",
+    "Close tab": "Lukk fane",
     "Customise toolbar": "Tilpass verktøylinjen",
     "Show toolbar": "Vis verktøylinje",
     "Move up": "Flytt opp",
@@ -1910,6 +1912,24 @@
     "Colour label": "Fargeetikett",
     "Highest rating": "Høyeste vurdering",
     "Could not save ratings or colour labels": "Kunne ikke lagre vurderinger eller fargeetiketter",
-    "Ratings and colour labels unavailable": "Vurderinger og fargeetiketter er utilgjengelige"
+    "Ratings and colour labels unavailable": "Vurderinger og fargeetiketter er utilgjengelige",
+    "Enter a collection name": "Skriv inn et samlingsnavn",
+    "A smart collection with this name already exists": "En smart samling med dette navnet finnes allerede",
+    "New smart collection": "Ny smart samling",
+    "Edit smart collection": "Rediger smart samling",
+    "Smart collections update automatically; they never move or copy your photos.": "Smarte samlinger oppdateres automatisk; de flytter eller kopierer aldri bildene dine.",
+    "Collection name": "Samlingsnavn",
+    "Source collection": "Kildesamling",
+    "Sort order": "Sorteringsrekkefølge",
+    "Save collection": "Lagre samling",
+    "Any": "Alle",
+    "Could not save smart collection": "Kunne ikke lagre smart samling",
+    "Remove smart collection": "Fjern smart samling",
+    "Only the saved view is removed. Photos and albums are unchanged.": "Bare den lagrede visningen fjernes. Bilder og album er uendret.",
+    "Could not remove smart collection": "Kunne ikke fjerne smart samling",
+    "Smart collections": "Smarte samlinger",
+    "Smart collection": "Smart samling",
+    "Close smart collection": "Lukk smart samling",
+    "Smart collections unavailable": "Smarte samlinger er utilgjengelige"
   }
 }

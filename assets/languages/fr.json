@@ -3,6 +3,8 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Open tabs": "Onglets ouverts",
+    "Close tab": "Fermer l’onglet",
     "Customise toolbar": "Personnaliser la barre d’outils",
     "Show toolbar": "Afficher la barre d’outils",
     "Move up": "Monter",
@@ -1910,6 +1912,24 @@
     "Colour label": "Étiquette de couleur",
     "Highest rating": "Meilleure note",
     "Could not save ratings or colour labels": "Impossible d’enregistrer les notes ou les étiquettes de couleur",
-    "Ratings and colour labels unavailable": "Notes et étiquettes de couleur indisponibles"
+    "Ratings and colour labels unavailable": "Notes et étiquettes de couleur indisponibles",
+    "Enter a collection name": "Saisissez un nom de collection",
+    "A smart collection with this name already exists": "Une collection intelligente portant ce nom existe déjà",
+    "New smart collection": "Nouvelle collection intelligente",
+    "Edit smart collection": "Modifier la collection intelligente",
+    "Smart collections update automatically; they never move or copy your photos.": "Les collections intelligentes s’actualisent automatiquement ; elles ne déplacent ni ne copient vos photos.",
+    "Collection name": "Nom de la collection",
+    "Source collection": "Collection source",
+    "Sort order": "Ordre de tri",
+    "Save collection": "Enregistrer la collection",
+    "Any": "Tous",
+    "Could not save smart collection": "Impossible d’enregistrer la collection intelligente",
+    "Remove smart collection": "Supprimer la collection intelligente",
+    "Only the saved view is removed. Photos and albums are unchanged.": "Seule la vue enregistrée est supprimée. Les photos et albums restent inchangés.",
+    "Could not remove smart collection": "Impossible de supprimer la collection intelligente",
+    "Smart collections": "Collections intelligentes",
+    "Smart collection": "Collection intelligente",
+    "Close smart collection": "Fermer la collection intelligente",
+    "Smart collections unavailable": "Collections intelligentes indisponibles"
   }
 }

@@ -3,6 +3,8 @@
   "name": "日本語",
   "rtl": false,
   "strings": {
+    "Open tabs": "開いているタブ",
+    "Close tab": "タブを閉じる",
     "Customise toolbar": "ツールバーをカスタマイズ",
     "Show toolbar": "ツールバーを表示",
     "Move up": "上へ移動",
@@ -1910,6 +1912,24 @@
     "Colour label": "カラーラベル",
     "Highest rating": "評価の高い順",
     "Could not save ratings or colour labels": "評価またはカラーラベルを保存できませんでした",
-    "Ratings and colour labels unavailable": "評価とカラーラベルを利用できません"
+    "Ratings and colour labels unavailable": "評価とカラーラベルを利用できません",
+    "Enter a collection name": "コレクション名を入力",
+    "A smart collection with this name already exists": "同名のスマートコレクションがすでに存在します",
+    "New smart collection": "新規スマートコレクション",
+    "Edit smart collection": "スマートコレクションを編集",
+    "Smart collections update automatically; they never move or copy your photos.": "スマートコレクションは自動更新され、写真の移動やコピーは行いません。",
+    "Collection name": "コレクション名",
+    "Source collection": "元のコレクション",
+    "Sort order": "並び順",
+    "Save collection": "コレクションを保存",
+    "Any": "すべて",
+    "Could not save smart collection": "スマートコレクションを保存できませんでした",
+    "Remove smart collection": "スマートコレクションを削除",
+    "Only the saved view is removed. Photos and albums are unchanged.": "保存されたビューのみ削除されます。写真とアルバムは変更されません。",
+    "Could not remove smart collection": "スマートコレクションを削除できませんでした",
+    "Smart collections": "スマートコレクション",
+    "Smart collection": "スマートコレクション",
+    "Close smart collection": "スマートコレクションを閉じる",
+    "Smart collections unavailable": "スマートコレクションを利用できません"
   }
 }
