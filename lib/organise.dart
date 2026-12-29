@@ -81,9 +81,9 @@ Future<void> _saveProjectField(Map tags,String id,String field,Object? value)asy
 }
 
 /// Home and Manage use the same metadata dialog and persistence path.
-Future<bool> _editProjectMetadata(BuildContext context,Map tags,String id,String field)async{
+Future<bool> _editProjectMetadata(BuildContext context,Map tags,String id,String field,{bool? conserveMotion})async{
   final text=await _nameDialog(context,tr(field=='name'?'Rename project':'Album name · blank to remove'),
-    initial:tags[id]?[field] as String? ?? '');
+    initial:tags[id]?[field] as String? ?? '',conserveMotion:conserveMotion);
   if(text==null||!context.mounted)return false;
   await _saveProjectField(tags,id,field,text);
   return true;
