@@ -698,11 +698,15 @@ class _HelpUiExample extends StatelessWidget {
           bottomSheet(ctx,'Seascape',[tile('Restore',Icons.restore,selected:true),tile('Delete',Icons.delete_outline)]),
         ],actions:[action('Empty trash')]);
       case ('saved',0):
-        return screen(ctx,'OpenReflection',[shelf(ctx,0)]);
+        return screen(ctx,'OpenReflection',[shelf(ctx,_desktop?1:0)]);
       case ('saved',1):
         return screen(ctx,'Send photo',[artwork(ctx),tile('Save to Favourites',Icons.favorite_border),
           tile('Export PNG',Icons.download_outlined)],actions:[icon(Icons.more_vert)]);
       case ('saved',2):
+        if(_desktop)return screen(ctx,'Library',[
+          libraryTabs(2,allProjects:true),librarySearch(),
+          _libraryBrowseSummary(ctx,'3 ${tr('photos')}','Recent'),thumbnails(ctx),
+        ],actions:[icon(Icons.checklist,tooltip:'Select projects'),icon(Icons.more_vert,tooltip:'Project options')]);
         return screen(ctx,'Seascape',[artwork(ctx,height:132),
           _libraryProofActions(editable:true,edit:_noop,send:_noop)],
           actions:[_libraryProofReset(_noop)]);

@@ -47,6 +47,25 @@ class _HelpGroup {
 // Keep every shared Auto tool and teach its real local refresh action
 // instead of a physical-frame rating that the desktop edition cannot offer.
 _HelpGuide _windowsGuide(_HelpGuide guide){
+  if(guide.id=='saved'){
+    // The desktop edition has the same Favourites and gallery browser.
+    // Export history contains local file saves, not physical transfers.
+    return _HelpGuide(guide.id,const _HelpText('Favourites and exported photos'),
+      const _HelpText('Keep a local copy of saved images.'),guide.icon,[
+        const _HelpPanel(_HelpText('Favourites'),Icons.favorite_border,'art'),
+        guide.panels[1],
+        const _HelpPanel(_HelpText('Exported photos'),Icons.history_outlined,'exported-library'),
+        ...guide.panels.skip(3),
+      ],[
+        guide.steps[0],
+        const _HelpStep(_HelpText('Exported photos'),_HelpText('Settings › Photo library › Keep exported photos keeps local copies of successful saves. Find them in Library › Exported. Export history limit defaults to 24.')),
+        guide.steps[2],
+        const _HelpStep(_HelpText('Save to file'),_HelpText('Tap a saved photo for Preview or Save to file. The paper-colour preview does not change the stored PNG.')),
+        const _HelpStep(_HelpText('Export if needed'),_HelpText('Export PNG saves the prepared image to a folder on your computer. To reuse editable settings, save a look instead.')),
+        const _HelpStep(_HelpText('Export several photos'),_HelpText('Tap Done or the checkmark, then open the three-dot menu on Save photo. Choose Batch export, select up to 12 photos and save the ZIP of PNGs. Fit or Fill is applied separately to each photo; manual zoom, pan, rotation, flip and local masks are not copied.')),
+        ...guide.steps.skip(6),
+      ],guide.tip,warning:guide.warning);
+  }
   if(guide.id!='auto')return guide;
   return _HelpGuide(guide.id,guide.title,guide.summary,guide.icon,[
     for(final panel in guide.panels)
@@ -63,7 +82,7 @@ _HelpGuide _windowsGuide(_HelpGuide guide){
 // Exclude Android-only instructions from the Windows help catalogue.
 List<_HelpGroup> get _platformHelpGroups {
   if(!_desktop)return _helpGroups;
-  const excluded={'first','transfer','reading','calibration','wizard','lut','frameprefs','updates','troubleshoot','saved'};
+  const excluded={'first','transfer','reading','calibration','wizard','lut','frameprefs','updates','troubleshoot'};
   return [
     const _HelpGroup(_HelpText('Getting started'),[
       _HelpGuide('windows-save',_HelpText('Save your first photo'),
