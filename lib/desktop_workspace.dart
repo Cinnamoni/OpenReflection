@@ -176,7 +176,44 @@ Map<String,num> desktopAdjustmentRecipe(Map<String,num> edit)=>Map.unmodifiable(
     if(!_framing.contains(e.key)&&!e.key.startsWith('@'))e.key:e.value,
 });
 
+// One bounded entry per editor, tied to exact accepted proof identity.
+// Keep the optional asynchronous measurement when reopening the same proof;
+// another generation or another PNG cannot inherit timing or quality values.
+final _desktopApprovedStatistics=Expando<_DesktopApprovedStatistics>();
+
+class _DesktopApprovedStatistics {
+  final int generation;
+  final String project;
+  final Uint8List png;
+  final DesktopRenderTiming? timing;
+  _DesktopApprovedStatistics(this.generation,this.project,this.png,this.timing);
+  Future<DesktopProofQuality>? _quality;
+  bool matches(int ticket,String id,Uint8List bytes)=>
+    generation==ticket&&project==id&&identical(png,bytes);
+  Future<DesktopProofQuality> analyse(DesktopProofRaster source,DesktopProofRaster rendered)async{
+    final pending=_quality??=DesktopProofQuality.analyse(source,rendered);
+    try{return await pending;}
+    catch(_){if(identical(_quality,pending))_quality=null;rethrow;}
+  }
+}
+
 extension _DesktopStudioWorkspace on _StudioState{
+  void desktopRecordApprovedStatistics(Object? result,int elapsedMicros,int ticket,{required bool displayOnly}){
+    final bytes=proof;
+    if(bytes==null||bytes.isEmpty||ticket!=generation||project.isEmpty){
+      _desktopApprovedStatistics[this]=null;return;
+    }
+    _desktopApprovedStatistics[this]=_DesktopApprovedStatistics(ticket,project,bytes,
+      DesktopRenderTiming.fromResult(result,elapsedMicros,displayOnly:displayOnly));
+  }
+  _DesktopApprovedStatistics desktopStatisticsFor(int ticket,String id,Uint8List bytes){
+    final current=_desktopApprovedStatistics[this];
+    if(current!=null&&current.matches(ticket,id,bytes))return current;
+    final fresh=_DesktopApprovedStatistics(ticket,id,bytes,null);
+    _desktopApprovedStatistics[this]=fresh;
+    return fresh;
+  }
+
   void desktopCopyAdjustments(){
     if(!desktopCommandsAvailable||!editing||dragging||snap.isAnimating)return;
     setState(()=>desktopAdjustmentClipboard=desktopAdjustmentRecipe(values));
@@ -471,7 +508,8 @@ extension _DesktopStudioWorkspace on _StudioState{
       try{indices=desktopValidatedPigmentIndices(await bridge.invokeMethod<Object>('desktopPigmentIndices'));}
       catch(_){/* Never infer physical ink indices from the simulated RGB proof. */}
       if(!current())return;
-      await openPage<void>(context,_DesktopOriginalCompare(source!,rendered!,pigments,indices),
+      await openPage<void>(context,_DesktopOriginalCompare(source!,rendered!,pigments,indices,
+        desktopStatisticsFor(ticket,id,rendered!)),
         waitForExit:true,conserveMotion:motionConserve);
     }catch(_){
       if(current())notice(context,tr('Preview unavailable'));

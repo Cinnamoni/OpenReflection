@@ -40,7 +40,8 @@ class _DesktopOriginalCompare extends StatefulWidget {
   final Uint8List original,rendered;
   final List<int>? pigments;
   final Uint8List? indices;
-  const _DesktopOriginalCompare(this.original,this.rendered,this.pigments,this.indices);
+  final _DesktopApprovedStatistics statistics;
+  const _DesktopOriginalCompare(this.original,this.rendered,this.pigments,this.indices,this.statistics);
   @override State<_DesktopOriginalCompare> createState()=>_DesktopOriginalCompareState();
 }
 
@@ -159,6 +160,9 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
   DesktopProofRaster? originalRaster,renderedRaster;
   ui.Image? originalOverlay,renderedOverlay;
   (int,int)? samplePoint;
+  bool statisticsExpanded=false,statisticsLoading=false,statisticsFailed=false;
+  DesktopProofQuality? qualityStatistics;
+
   DesktopPigmentDistribution? distribution;
   bool distributionExpanded=false,distributionLoading=false,distributionFailed=false;
   int distributionInk=0;
@@ -220,8 +224,21 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
       final b=await DesktopProofRaster.decode(widget.rendered);
       if(!mounted)return;
       setState((){originalRaster=a;renderedRaster=b;});
+      if(statisticsExpanded)unawaited(loadStatistics());
     }catch(_){if(mounted)setState(()=>analysisFailed=true);}
     finally{if(mounted)setState(()=>loadingAnalysis=false);}
+  }
+
+  Future<void> loadStatistics()async{
+    if(statisticsLoading||qualityStatistics!=null)return;
+    if(originalRaster==null||renderedRaster==null){await loadAnalysis();return;}
+    setState((){statisticsLoading=true;statisticsFailed=false;});
+    final identity=widget.statistics;
+    try{
+      final result=await identity.analyse(originalRaster!,renderedRaster!);
+      if(mounted&&identical(identity,widget.statistics))setState(()=>qualityStatistics=result);
+    }catch(_){if(mounted)setState(()=>statisticsFailed=true);}
+    finally{if(mounted)setState(()=>statisticsLoading=false);}
   }
 
   void toggleAnalysis(){
@@ -527,6 +544,59 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
     ]));
   }
 
+  Widget statisticLine(String label,String value,String key)=>Padding(
+    padding:const EdgeInsets.symmetric(vertical:3),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Expanded(child:Text(tr(label))),const SizedBox(width:8),
+      Expanded(child:Text(value,key:ValueKey(key),textAlign:TextAlign.end)),
+    ]));
+
+  Widget statisticsControls(){
+    final quality=qualityStatistics,timing=widget.statistics.timing;
+    String percent(double value)=>'${value.toStringAsFixed(2)}%';
+    String ms(int value)=>'$value ms';
+    final unavailable=tr('Unavailable');
+    return Column(key:const ValueKey('compare-statistics-section'),
+      crossAxisAlignment:CrossAxisAlignment.start,children:[
+        ListTile(contentPadding:EdgeInsets.zero,title:Text(tr('Render statistics')),
+          trailing:_StudioIcon(statisticsExpanded?Icons.expand_less:Icons.expand_more),
+          onTap:(){
+            setState(()=>statisticsExpanded=!statisticsExpanded);
+            if(statisticsExpanded)unawaited(loadStatistics());
+          }),
+        if(statisticsExpanded)...[
+          Text(tr('Objective proof differences'),style:Theme.of(context).textTheme.titleSmall),
+          Text(tr('Aligned displayed sRGB, including borders. Lower error is closer; not a perceptual or physical panel score.')),
+          if(statisticsLoading||loadingAnalysis)const LinearProgressIndicator()
+          else if(statisticsFailed||analysisFailed)TextButton(onPressed:loadStatistics,child:Text(tr('Retry')))
+          else if(quality!=null)...[
+            statisticLine('RGB mean absolute error',percent(quality.rgbMaePercent),'compare-stat-rgb'),
+            statisticLine('Linear luma mean absolute error',percent(quality.lumaMaePercent),'compare-stat-luma'),
+            statisticLine('8×8 block luma error',percent(quality.blockLumaMaePercent),'compare-stat-block-error'),
+            statisticLine('8×8 block luma contrast relative to source',
+              quality.blockContrastPercent==null?unavailable:percent(quality.blockContrastPercent!),'compare-stat-contrast'),
+            Text(tr('Block metrics average 8×8 pixels. Contrast 100% equals source; uniform source has no contrast ratio.')),
+          ],
+          const Divider(height:20),
+          Text(tr('Measured performance'),style:Theme.of(context).textTheme.titleSmall),
+          if(timing==null)Text(tr('Timing unavailable for this approved proof.'),key:const ValueKey('compare-stat-timing-unavailable'))
+          else ...[
+            Text(tr(timing.displayOnly?'Display-only refresh':timing.cached?'Cached final request':'Full render request'),
+              key:const ValueKey('compare-stat-provenance')),
+            statisticLine('Request elapsed','${timing.requestMs.toStringAsFixed(2)} ms','compare-stat-request'),
+            statisticLine('Native resize',timing.resizeMs==null?tr('Cached'):ms(timing.resizeMs!),'compare-stat-resize'),
+            statisticLine('Native processing',ms(timing.processingMs),'compare-stat-processing'),
+            statisticLine('Native output',ms(timing.outputMs),'compare-stat-output'),
+            statisticLine('Native processing throughput',
+              timing.megapixelsPerSecond==null?unavailable:'${timing.megapixelsPerSecond!.toStringAsFixed(2)} MP/s',
+              'compare-stat-throughput'),
+            if(timing.prepared&&!timing.displayOnly&&!timing.cached)Text(tr('Reused prepared adjustments.')),
+            Text(tr('Approved full-size request only. Elapsed includes queue and bridge time; draft, screen repaint and throughput for cached or display-only requests are excluded.')),
+          ],
+          const SizedBox(height:8),
+        ],
+      ]);
+  }
+
   Widget inspector(){
     final data=histogramRendered?renderedRaster:originalRaster;
     final sample=samplePoint;
@@ -538,6 +608,8 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> with W
           const Text('Displayed sRGB pixels, including borders.'),
           const SizedBox(height:10),
           pigmentControls(),
+          const Divider(height:24),
+          statisticsControls(),
           const Divider(height:24),
           distributionControls(),
           if(widget.pigments!=null)_DesktopPigmentCoverage(widget.pigments!)
