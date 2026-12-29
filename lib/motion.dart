@@ -269,6 +269,29 @@ class _HomePageEntranceState extends State<_HomePageEntrance>
   }
 }
 
+// A new Ready visit acknowledges completion without moving the approved
+// artwork or the primary action. Keep the clock above responsive layout so
+// rotation, Settings and native updates do not replay this small reveal.
+class _ReadyControlsArrival extends StatefulWidget{
+  final bool animate;
+  final Widget Function(Animation<double>) builder;
+  const _ReadyControlsArrival({super.key,required this.animate,required this.builder});
+  @override State<_ReadyControlsArrival> createState()=>_ReadyControlsArrivalState();
+}
+class _ReadyControlsArrivalState extends State<_ReadyControlsArrival> with SingleTickerProviderStateMixin{
+  late final controller=AnimationController(vsync:this,duration:const Duration(milliseconds:_Motion.fast));
+  bool started=false;
+  void sync(){
+    if(!widget.animate||!_decorativeMotionEnabled(context)){
+      started=true;controller.stop();controller.value=1;
+    }else if(!started){started=true;controller.forward();}
+  }
+  @override void didChangeDependencies(){super.didChangeDependencies();sync();}
+  @override void didUpdateWidget(covariant _ReadyControlsArrival old){super.didUpdateWidget(old);sync();}
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>widget.builder(controller);
+}
+
 // Ignore excess wall time after a blocked frame. Replaying the entire gap
 // in one paint can skip a corner of the frame or a whole progress segment.
 // Normal 30–120 Hz cadences (including occasional 50 ms frames) are exact.
