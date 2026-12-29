@@ -147,7 +147,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 86 | 5 | Multi-select batch operations | Existing source | lib/library.dart: selection mode and bulk action dock. |
 | 87 | 5 | Drag images between collections | Planned | No complete implementation identified in the baseline. |
 | 88 | 5 | Image metadata inspector | Partial baseline | lib/library.dart: saved artwork detail and recipe view. |
-| 89 | 5 | Full-screen gallery slideshow | Planned | No complete implementation identified in the baseline. |
+| 89 | 5 | Full-screen gallery slideshow | Phase 5 — implemented, verification pending | Wide Windows Library opens a read-only slideshow of the visible collection, requests native fullscreen with in-app fallback, offers keyboard/accessible controls, play/pause and 3/5/10-second decoded-proof dwell. Reduced-motion starts paused; latest-only serial proof loading and bounded decoded memory. Physical Windows fullscreen, timing and focus verification pending. |
 | 90 | 5 | Desktop Cover Flow gallery | Existing source | lib/library.dart: shared gallery browser/cover flow and mouse scroll. |
 | 91 | 5 | Recently deleted folder | Existing source | lib/library.dart: Trash and recovery actions. |
 | 92 | 5 | Virtualised thumbnail grid for large libraries | Existing source | lib/library.dart: GridView.builder, thumbnail cache and viewport anchors. |

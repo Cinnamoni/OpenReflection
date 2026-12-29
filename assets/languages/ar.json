@@ -1840,6 +1840,11 @@
     "Keep strokes dark and suppress faint background texture.": "حافظ على الخطوط الداكنة وخفّف نسيج الخلفية الباهت.",
     "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "اختر صورة أو مانغا أو رسمًا خطيًا في خيارات التنقيط. يعكس خيار عكس 1 بت الورق والحبر.",
     "Swap paper white and the selected ink without changing the dithering pattern.": "بدّل بياض الورق والحبر المحدد دون تغيير نمط التنقيط.",
-    "Manga threshold": "مانغا"
+    "Manga threshold": "مانغا",
+    "Slideshow": "عرض شرائح",
+    "Play slideshow": "تشغيل عرض الشرائح",
+    "Pause slideshow": "إيقاف عرض الشرائح مؤقتًا",
+    "Slide duration": "مدة عرض الشريحة",
+    "Could not restore window mode": "تعذر استعادة وضع النافذة"
   }
 }

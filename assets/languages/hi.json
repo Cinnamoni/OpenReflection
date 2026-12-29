@@ -1840,6 +1840,11 @@
     "Keep strokes dark and suppress faint background texture.": "गहरी रेखाएँ बनाए रखें और हल्की पृष्ठभूमि बनावट कम करें।",
     "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "डिथरिंग विकल्प में फ़ोटो, मांगा या रेखा चित्र चुनें। 1-बिट उलटें कागज़ और स्याही की जगह बदलता है।",
     "Swap paper white and the selected ink without changing the dithering pattern.": "डिथरिंग पैटर्न बदले बिना सफ़ेद कागज़ और चुनी हुई स्याही की जगह बदलें।",
-    "Manga threshold": "मांगा"
+    "Manga threshold": "मांगा",
+    "Slideshow": "स्लाइड शो",
+    "Play slideshow": "स्लाइड शो चलाएँ",
+    "Pause slideshow": "स्लाइड शो रोकें",
+    "Slide duration": "स्लाइड की अवधि",
+    "Could not restore window mode": "विंडो मोड बहाल नहीं किया जा सका"
   }
 }

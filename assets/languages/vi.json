@@ -1840,6 +1840,11 @@
     "Keep strokes dark and suppress faint background texture.": "Giữ nét đậm và giảm kết cấu nền nhạt.",
     "Choose Photo, Manga or Line art in Dithering Options. Invert 1-bit swaps paper and ink.": "Chọn Ảnh, Manga hoặc Tranh nét trong tùy chọn hòa sắc. Đảo ngược 1 bit sẽ hoán đổi giấy và mực.",
     "Swap paper white and the selected ink without changing the dithering pattern.": "Hoán đổi giấy trắng và mực đã chọn mà không thay đổi mẫu hòa sắc.",
-    "Manga threshold": "Manga"
+    "Manga threshold": "Manga",
+    "Slideshow": "Trình chiếu",
+    "Play slideshow": "Phát trình chiếu",
+    "Pause slideshow": "Tạm dừng trình chiếu",
+    "Slide duration": "Thời gian hiển thị ảnh",
+    "Could not restore window mode": "Không thể khôi phục chế độ cửa sổ"
   }
 }
