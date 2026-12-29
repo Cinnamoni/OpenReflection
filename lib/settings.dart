@@ -1,8 +1,12 @@
 part of 'main.dart';
 
-Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSettings=false})=>
-  showModalBottomSheet<bool>(context:context,showDragHandle:true,isScrollControlled:true,
-    builder:(ctx)=>SafeArea(child:ConstrainedBox(
+Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSettings=false,bool conserveMotion=false})async{
+  ModalRoute<dynamic>? route;
+  final result=await showModalBottomSheet<bool>(context:context,showDragHandle:true,isScrollControlled:true,
+    sheetAnimationStyle:conserveMotion?AnimationStyle.noAnimation:_sheetMotion(context),
+    builder:(ctx){
+      route=ModalRoute.of(ctx);
+      return SafeArea(child:ConstrainedBox(
       constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
       child:ListView(shrinkWrap:true,children:[
         ListTile(title:Text(tr('Storage')),subtitle:Text(tr('Shared images count in each collection.'))),
@@ -11,7 +15,13 @@ Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSetti
         if(showSettings)Padding(padding:const EdgeInsets.all(16),child:FilledButton.icon(
           onPressed:()=>Navigator.pop(ctx,true),icon:const Icon(Icons.settings_outlined),
           label:Text(tr('Photo library')))),
-      ]))));
+      ])));
+    });
+  // Library can open the storage settings from this sheet. Wait for
+  // its actual departure so the next page never appears below a fading modal.
+  await route?.completed;
+  return result;
+}
 
 enum _SettingsCategory {
   appearance('Appearance',Icons.palette_outlined),
@@ -260,7 +270,8 @@ class _WorkspaceState extends State<Workspace>{
     await task(()async{
       final sizes=await bridge.invokeMethod<Map>('libraryStorage');
       if(!mounted||sizes==null)return;
-      await _showLibraryStorage(context,sizes);
+      await _showLibraryStorage(context,sizes,conserveMotion:_visualConserve(
+        settings['constrained']==true||settings['renderBudget']=='Power saving'));
     });
   }
   Future<void> chooseProjectLimit()async{

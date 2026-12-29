@@ -808,22 +808,28 @@ class _LibraryManagerState extends State<_LibraryManager>{
               setState((){FocusManager.instance.primaryFocus?.unfocus();selectionMode=true;});
               if(wasGallery)restoreGalleryGrid();
             }),
-          PopupMenuButton<String>(tooltip:tr('Project options'),enabled:!busy&&!pinning,
-            onSelected:(value)async{
+          _PhotoActionMenu(tooltip:tr('Project options'),enabled:!busy&&!pinning,
+            conserveMotion:studio.motionConserve,checked:{'direct':direct},
+            onSelected:(value,exit)async{
               if(value=='direct'){setState(()=>direct=!direct);rememberBrowse(persist:true);return;}
               if(value=='trash'){switchTab(3);return;}
               await run(()async{
+                // Read storage while the menu leaves, but show only after
+                // the actual route is gone and the Library is still active.
                 final sizes=await bridge.invokeMethod<Map>('libraryStorage');
-                if(!mounted)return;
-                final settings=await _showLibraryStorage(context,sizes??{},showSettings:true);
-                if(settings==true&&mounted)await openPage(context,Workspace(null,null,
-                  catalog:studio.catalog,initialCategory:'library',storageOnly:true));
+                await exit;
+                if(!currentLibrary||!studio.foreground)return;
+                final settings=await _showLibraryStorage(context,sizes??{},showSettings:true,
+                  conserveMotion:studio.motionConserve);
+                if(settings==true&&currentLibrary&&studio.foreground)await openPage(context,Workspace(null,null,
+                  catalog:studio.catalog,initialCategory:'library',storageOnly:true),
+                  conserveMotion:studio.motionConserve,sideTransition:true,waitForExit:true);
               });
             },
-            itemBuilder:(_)=>[
-              CheckedPopupMenuItem(value:'direct',checked:direct,child:Text(tr('Open on tap'))),
-              PopupMenuItem(value:'storage',child:Text(tr('Storage'))),
-              PopupMenuItem(value:'trash',child:Text(tr('Recently deleted'))),
+            items:[
+              ('direct','Open on tap'),
+              ('storage','Storage'),
+              ('trash','Recently deleted'),
             ]),
         ]
         else if(list.isNotEmpty)TextButton(onPressed:busy?null:()=>run(()=>remove(list)),child:Text(tr('Empty trash')))
