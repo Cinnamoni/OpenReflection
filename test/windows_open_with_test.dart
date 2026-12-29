@@ -9,6 +9,7 @@ import 'support/image_fixture.dart';
 
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(()async{await app.loadLanguagePacks();});
   const photo=r'C:\Photos\Fjell 写真.JPG';
   test('Explorer launch accepts exactly one absolute supported photo, not flags or multiple files',(){
     expect(WindowsFileActions.launchPhotoPath([photo]),photo);
@@ -40,10 +41,10 @@ void main(){
           case 'settings':return settings.future;
           case 'projects':case 'list':return [];
           case 'pickPaths':opened.add(call.arguments as List);return mode=='decode-failure'?null:true;
-          case 'source':return [77,800,1000,1];
+          case 'source':return [-1,800,1000,1,png];
           case 'snapshot':return png;
-          case 'draft':return {'texture':300};
-          case 'render':return {'texture':1200,'thumb':png};
+          case 'draft':return {'bytes':png};
+          case 'render':return {'bytes':png,'thumb':png};
           case 'saveProject':return true;
         }
         return null;
@@ -51,14 +52,18 @@ void main(){
       addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
       final arguments=mode=='invalid'?[r'C:\Photos\look.orlook']:mode=='multiple'?[photo,photo]:[photo];
       app.main(arguments);await tester.pump();await tester.pump(const Duration(milliseconds:100));
+      expect(calls,contains('settings'));
       expect(opened,isEmpty,reason:'Do not import before catalogue and settings');
+      expect(find.byKey(const ValueKey('home-dashboard')),findsNothing);
       settings.complete({'presets':'{}','hardware':'skipper','animationMode':'Off'});
       await tester.pumpAndSettle();
       final attempted=mode=='valid'||mode=='decode-failure';
-      expect(opened,attempted?[[photo]]:isEmpty);
+      expect(opened,attempted?[[photo]]:isEmpty,reason:'Bridge calls: $calls');
       expect(calls.where((c)=>c=='pick'),isEmpty,reason:'No native chooser');
       if(mode=='valid'){
         expect(calls,contains('source'));
+        await tester.pump(const Duration(milliseconds:400));
+        await tester.pumpAndSettle();
         expect(calls,contains('render'));
       }else{
         expect(calls.where((c)=>['source','render','draft'].contains(c)),isEmpty);

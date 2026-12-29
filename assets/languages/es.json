@@ -1849,6 +1849,10 @@
     "Play slideshow": "Reproducir presentación",
     "Pause slideshow": "Pausar presentación",
     "Slide duration": "Duración de diapositiva",
-    "Could not restore window mode": "No se pudo restaurar el modo de ventana"
+    "Could not restore window mode": "No se pudo restaurar el modo de ventana",
+    "Pigment visibility": "Visibilidad de pigmentos",
+    "Pigment visibility unavailable": "Visibilidad de pigmentos no disponible",
+    "Hidden ink pixels appear gray; inspection only.": "Los píxeles de tinta ocultos aparecen grises; solo inspección.",
+    "Show all pigments": "Mostrar todos los pigmentos"
   }
 }

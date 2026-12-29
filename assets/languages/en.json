@@ -1849,6 +1849,10 @@
     "Play slideshow": "Play slideshow",
     "Pause slideshow": "Pause slideshow",
     "Slide duration": "Slide duration",
-    "Could not restore window mode": "Could not restore window mode"
+    "Could not restore window mode": "Could not restore window mode",
+    "Pigment visibility": "Pigment visibility",
+    "Pigment visibility unavailable": "Pigment visibility unavailable",
+    "Hidden ink pixels appear gray; inspection only.": "Hidden ink pixels appear gray; inspection only.",
+    "Show all pigments": "Show all pigments"
   }
 }

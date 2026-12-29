@@ -1849,6 +1849,10 @@
     "Play slideshow": "Lancer le diaporama",
     "Pause slideshow": "Mettre le diaporama en pause",
     "Slide duration": "Durée d’affichage",
-    "Could not restore window mode": "Impossible de restaurer le mode de fenêtre"
+    "Could not restore window mode": "Impossible de restaurer le mode de fenêtre",
+    "Pigment visibility": "Visibilité des pigments",
+    "Pigment visibility unavailable": "Visibilité des pigments indisponible",
+    "Hidden ink pixels appear gray; inspection only.": "Les pixels d’encre masqués apparaissent en gris ; inspection uniquement.",
+    "Show all pigments": "Afficher tous les pigments"
   }
 }
