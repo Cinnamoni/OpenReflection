@@ -122,7 +122,8 @@ class _Suggestions extends StatefulWidget{
   final _StudioState studio;
   final _AutoResults initial;
   final ValueChanged<_AutoResults> onBatch;
-  const _Suggestions(this.studio,this.initial,this.onBatch);
+  final Future<bool> Function(int)? applyInPlace;
+  const _Suggestions(this.studio,this.initial,this.onBatch,{this.applyInPlace});
   @override State<_Suggestions> createState()=>_SuggestionsState();
 }
 
@@ -174,6 +175,28 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   final duplicates=<int>{};
   final saturation=<int,double>{};
   String desktopSort='Quality';
+  final pinned=<String>{};
+  final refinementStages=<String>[];
+  bool applying=false;
+  bool isPinned(int i)=>pinned.contains(autoDraftKey(batch.choices[i]));
+  void pin(int i)=>setState((){
+    final key=autoDraftKey(batch.choices[i]);
+    if(!pinned.remove(key))pinned.add(key);
+  });
+  Future<void> applyHere(int choice)async{
+    final apply=widget.applyInPlace;
+    if(apply==null){Navigator.pop(context,choice);return;}
+    if(working||applying||comparing||menuActionPending||!currentMenuVisit)return;
+    setState((){applying=true;working=true;clearReference();index=choice;});
+    try{
+      final success=await apply(choice);
+      if(!mounted)return;
+      if(!success){notice(context,tr('Preview unavailable'));return;}
+      // Invalidate cancels native option requests; re-request the current
+      // isolated previews only after the approved render has completed.
+      setState((){load(batch);index=choice;});
+    }finally{if(mounted)setState((){working=false;applying=false;});}
+  }
   List<int> get desktopIds{
     final ids=batch.rankedIds;
     double? metric(int i){
@@ -182,9 +205,11 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       if(scores.length!=6)return null;
       return desktopSort=='Detail'?scores[2]:scores[4];
     }
-    if(desktopSort=='Quality')return ids;
     final order={for(int i=0;i<ids.length;i++)ids[i]:i};
     return ids..sort((a,b){
+      final pinOrder=(isPinned(b)?1:0)-(isPinned(a)?1:0);
+      if(pinOrder!=0)return pinOrder;
+      if(desktopSort=='Quality')return order[a]!.compareTo(order[b]!);
       final x=metric(a),y=metric(b);
       if(x==null||y==null)return x==null&&y==null?order[a]!.compareTo(order[b]!):x==null?1:-1;
       final result=y.compareTo(x);
@@ -234,12 +259,12 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   // activation toggle the same cached reference without needing a hold.
   void clearReference(){holding=false;referencePointer=null;}
   void toggleReference(){
-    if(!currentMenuVisit||comparing||menuActionPending||referencePointer!=null)return;
+    if(!currentMenuVisit||comparing||applying||menuActionPending||referencePointer!=null)return;
     if(!holding)before(retry:true);
     setState(()=>holding=!holding);
   }
   void startReference(PointerDownEvent event){
-    if(!currentMenuVisit||comparing||menuActionPending||referencePointer!=null)return;
+    if(!currentMenuVisit||comparing||applying||menuActionPending||referencePointer!=null)return;
     before(retry:true);
     setState((){referencePointer=event.pointer;holding=true;});
   }
@@ -390,6 +415,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     else unawaited(roll.animateTo(target,duration:duration,curve:_Motion.settle));
   }
   void pick(int i){
+    if(applying)return;
     stopReset();
     setState((){if(referencePointer==null)holding=false;index=i;regions=[];revision++;});
     reveal(animate:true);
@@ -407,11 +433,14 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
   Future<void> evaluate(List<_Edit> rows,String goal)async{
     if(working)return;
     if(rows.length<2&&goal!='Refresh scores'){notice(context,tr('No changes'));return;}
-    setState((){clearReference();working=true;});
+    setState((){clearReference();working=true;
+      if(_desktop){refinementStages..clear()..addAll(List.filled(rows.length,'Queued'));}});
     final scores=<double>[],criteria=<List<double>>[];
     final s=studio;
     try{
       for(final row in rows){
+        final candidate=scores.length;
+        if(_desktop)setState(()=>refinementStages[candidate]='Scoring preview');
         Future<List<double>> metrics(int width)async{
           final raw=await bridge.invokeListMethod<num>('scorePreview',{...row,
             'previewWidth':width,'autoScene':batch.scene,'autoMetrics':true,
@@ -421,6 +450,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
         }
         final m=await metrics(600);
         if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
+        if(_desktop)setState(()=>refinementStages[candidate]='Checking detailed preview');
         final risk=await metrics(1200);
         if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
         final detail=m.skip(3).toList();
@@ -428,6 +458,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
         final quality=autoPreferenceScore(s.autoPreference,m[0],detail,vivid:m[2]);
         final shift=s.learnAuto?framePreferenceShift(s.frameBias,row,detail):0.0;
         scores.add(autoVerifiedScore((s.personalScore(quality,detail)+shift).clamp(0,100).toDouble(),risk));
+        if(_desktop)setState(()=>refinementStages[candidate]='Scored');
       }
       final refresh=goal=='Refresh scores';
       final next=_AutoResults(rows,scores,rows.length,rows.length,criteria:criteria,
@@ -440,7 +471,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       }
       setState(()=>load(next));
     }catch(_){if(mounted)notice(context,tr('Could not render suggestions. Try Auto again.'));}
-    finally{if(mounted)setState(()=>working=false);}
+    finally{if(mounted)setState((){working=false;refinementStages.clear();});}
   }
 
   bool get currentMenuVisit=>mounted&&studio.foreground&&ModalRoute.isCurrentOf(context)==true;
@@ -556,10 +587,17 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     final style=category(i),source=tiles[i];
     return _autoResultCard(context,materialKey:ValueKey('auto-result-card-$i'),
       selected:selected,title:_recipeTitle(style),score:batch.score(i),titleHeight:titleHeight,
-      width:width,artworkHeight:desktop?120:82,
+      width:width,artworkHeight:desktop?120:82,footerHeight:desktop?90:48,
       duration:studio.motionConserve?Duration.zero:_motion(context,_Motion.fast),
       artwork:imageFor(source,small:true,onRetry:()=>retryTile(i,source)),onPick:()=>pick(i),footer:[
+        if(desktop)FutureBuilder<Uint8List?>(future:source,builder:(_,snapshot){
+          final status=snapshot.connectionState!=ConnectionState.done?'Rendering preview':
+            snapshot.data?.isNotEmpty==true?'Preview received':'Preview unavailable';
+          return Text(tr(status),key:ValueKey('windows-auto-status-$i'),maxLines:1,overflow:TextOverflow.ellipsis);
+        }),
         if(desktop)Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          IconButton(key:ValueKey('windows-auto-pin-$i'),tooltip:tr(isPinned(i)?'Unpin candidate':'Pin candidate'),
+            onPressed:working?null:()=>pin(i),icon:_StudioIcon(isPinned(i)?Icons.push_pin:Icons.push_pin_outlined)),
           IconButton(key:ValueKey('windows-auto-score-$i'),tooltip:tr('Score breakdown'),
             onPressed:working?null:()=>scoresFor(i),icon:const _StudioIcon(Icons.analytics_outlined)),
           if(batch.choices.length>1)IconButton(key:ValueKey('windows-auto-expand-$i'),
@@ -569,7 +607,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
         if(style!=label&&!desktop)TextButton(
           // The card shortcut is another Apply control. Do not let the
           // previous result dismiss the sheet during native refinement.
-          onPressed:working?null:()=>Navigator.pop(context,i),child:Text(tr(label),textAlign:TextAlign.center)),
+          onPressed:working?null:()=>applyHere(i),child:Text(tr(label),textAlign:TextAlign.center)),
         if(mapEquals(studio.values,batch.choices[i])&&i==batch.choices.indexWhere((row)=>mapEquals(studio.values,row)))Text(tr('Applied')),
         if(duplicates.contains(i))Text(tr('Similar results'),maxLines:1,overflow:TextOverflow.ellipsis),
       ]);
@@ -590,7 +628,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
     // Let the comparison page finish before the results sheet exits.
     // Keep the sheet inert during the handoff so Back or another tap
     // cannot discard the verified choice while its route is closing.
-    if(mounted&&selected!=null&&ModalRoute.isCurrentOf(context)==true)Navigator.pop(context,selected);
+    if(mounted&&selected!=null&&ModalRoute.isCurrentOf(context)==true)await applyHere(selected);
   }
 
   @override Widget build(BuildContext context){
@@ -608,7 +646,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
                 onFailure:holding?()=>markReferenceFailed(name,source):null)));
           })));
     final heading=Row(children:[
-      IconButton(tooltip:tr('Close'),onPressed:menuActionPending?null:()=>Navigator.pop(context),icon:const _StudioIcon(Icons.close_rounded)),
+      IconButton(tooltip:tr('Close'),onPressed:menuActionPending||applying?null:()=>Navigator.pop(context),icon:const _StudioIcon(Icons.close_rounded)),
       Expanded(child:Text(tr('Auto suggestions'),textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,
         style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),
       if(batch.history.isNotEmpty)IconButton(tooltip:tr('Previous suggestions'),
@@ -650,12 +688,12 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
         for(final goal in _directions.keys)PopupMenuItem(value:goal,child:Text(tr(goal)))],
         onSelected:(goal)=>evaluate(autoVariations(edit,goal,s.autoLocks),goal),
         child:Container(height:48,alignment:Alignment.center,decoration:BoxDecoration(color:_interactive,
-          borderRadius:BorderRadius.circular(24)),child:Text('${tr("Refine")} ▾',maxLines:1,overflow:TextOverflow.ellipsis)))),
+          borderRadius:BorderRadius.circular(24)),child:Text('${tr(_desktop?"Generate variations":"Refine")} ▾',maxLines:1,overflow:TextOverflow.ellipsis)))),
       const SizedBox(width:10),
       Expanded(child:FilledButton(style:FilledButton.styleFrom(minimumSize:const Size(0,48)),
-        onPressed:working?null:()=>Navigator.pop(context,index),child:Text(tr('Apply'),maxLines:1,overflow:TextOverflow.ellipsis))),
+        onPressed:working?null:()=>applyHere(index),child:Text(tr('Apply'),maxLines:1,overflow:TextOverflow.ellipsis))),
     ]);
-    return PopScope(canPop:!comparing&&!menuActionPending,child:ExcludeFocus(excluding:menuActionPending,child:AbsorbPointer(absorbing:comparing||menuActionPending,child:LayoutBuilder(builder:(ctx,box){
+    return PopScope(canPop:!comparing&&!menuActionPending&&!applying,child:ExcludeFocus(excluding:menuActionPending,child:AbsorbPointer(absorbing:comparing||menuActionPending,child:LayoutBuilder(builder:(ctx,box){
       final wide=box.maxWidth>=500&&box.maxWidth>box.maxHeight;
       final desktopGrid=_desktop&&box.maxWidth>=800;
       final strip=desktopGrid?LayoutBuilder(builder:(ctx,grid){
@@ -677,6 +715,12 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
               DropdownMenuItem(value:mode,child:Text(tr(mode)))],
             onChanged:(v){if(v!=null)setState(()=>desktopSort=v);})),
         ]),
+        if(desktopGrid&&refinementStages.isNotEmpty)SizedBox(height:34,
+          child:ListView(scrollDirection:Axis.horizontal,children:[
+            for(int i=0;i<refinementStages.length;i++)Padding(padding:const EdgeInsets.symmetric(horizontal:4),
+              child:Chip(label:Text('${i+1}: ${tr(refinementStages[i])}'))),
+          ])),
+        if(desktopGrid&&applying)Text(tr('Applying result')),
         Flexible(child:strip),
         SizedBox(height:6,child:working?const Center(child:LinearProgressIndicator()):null),
         SizedBox(height:50,child:dock),
@@ -718,7 +762,7 @@ double _autoCardTitleHeight(BuildContext context,Iterable<String> titles,{double
 Widget _autoResultCard(BuildContext context,{
   required Key materialKey,required bool selected,required String title,required String score,
   required double titleHeight,required Duration duration,required Widget artwork,
-  required VoidCallback onPick,required List<Widget> footer,double width=136,double artworkHeight=82,
+  required VoidCallback onPick,required List<Widget> footer,double width=136,double artworkHeight=82,double footerHeight=48,
 })=>SizedBox(width:width,child:Padding(padding:const EdgeInsets.all(3),child:Material(
   key:materialKey,animationDuration:duration,clipBehavior:Clip.antiAlias,
   color:selected?_lilacWash:_interactive,
@@ -733,6 +777,6 @@ Widget _autoResultCard(BuildContext context,{
         maxLines:2,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:_autoCardTitleStyle(context)))),
       Text(score),
     ]))),
-    SizedBox(height:48,child:footer.isEmpty?null:FittedBox(fit:BoxFit.scaleDown,child:SizedBox(width:width-12,
+    SizedBox(height:footerHeight,child:footer.isEmpty?null:FittedBox(fit:BoxFit.scaleDown,child:SizedBox(width:width-12,
       child:Column(mainAxisSize:MainAxisSize.min,children:footer)))),
   ])))))));

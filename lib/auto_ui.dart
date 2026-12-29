@@ -407,11 +407,40 @@ extension _AutoUI on _StudioState {
     if(identical(savedSuggestions,results))savedSuggestions=current;
     results=current;
     setState((){autoResults=current;openingAutoResults=true;});
-    final ticket=generation;
+    var ticket=generation;
     var batch=results;
     Future<void> closePreviews()async{
       try{await bridge.invokeMethod<void>('closeOptions');}
       catch(_){/* Route cleanup must not discard a deliberate result choice. */}
+    }
+    // Both the mobile route return and desktop in-place Apply use the same
+    // undo ownership and approved renderer. Keep the ticket current only
+    // for our own render, never for an unrelated source or edit.
+    bool applyChoice(int choice){
+      if(!mounted||ticket!=generation||choice<0||choice>=batch.choices.length)return false;
+      if(identical(batch,results)&&choice==results.selected&&mapEquals(values,results.choices[choice]))return true;
+      if(!results.undoRecorded&&!mapEquals(values,batch.choices[choice])){
+        remember();results.undoRecorded=true;
+      }
+      if(identical(batch,results))unawaited(learnSelection(results,choice));
+      batch.undoRecorded=results.undoRecorded;
+      batch.selected=choice;
+      savedSuggestions=batch;
+      values={...batch.choices[choice]};
+      render();ticket=generation;
+      setState(()=>autoResults=batch);
+      return true;
+    }
+    Future<bool> applyInPlace(int choice)async{
+      if(!_desktop||!mounted||ticket!=generation||!ready||savingAutoPreferences)return false;
+      if(!applyChoice(choice))return false;
+      // A candidate is not approved until the native final render responds.
+      // Keep the workspace visible but prevent a second edit during this wait.
+      final appliedTicket=ticket;
+      while(mounted&&appliedTicket==generation&&busy){
+        await Future<void>.delayed(const Duration(milliseconds:50));
+      }
+      return mounted&&appliedTicket==generation&&proofReady;
     }
     Future<void>? cleanup;
     try{
@@ -421,25 +450,10 @@ extension _AutoUI on _StudioState {
         constraints:_desktop?BoxConstraints(maxWidth:MediaQuery.sizeOf(context).width):null,
         enableDrag:false,builder:(ctx)=>FractionallySizedBox(heightFactor:.96,
           widthFactor:_desktop?1:null,
-          child:SafeArea(child:_Suggestions(this,results,(next)=>batch=next))));
-      // Queue native preview cleanup before rendering, but commit the
-      // selected recipe as soon as the sheet returns. Awaiting its reply
-      // first allows another edit on the visible editor to discard the choice.
+          child:SafeArea(child:_Suggestions(this,results,(next)=>batch=next,
+            applyInPlace:_desktop?applyInPlace:null))));
       cleanup=closePreviews();
-      if(!mounted||ticket!=generation||choice==null||(identical(batch,results)&&choice==results.selected&&mapEquals(values,results.choices[choice])))return;
-      // When the winner was unchanged, the first real alternative creates
-      // an Undo entry. Later choices still belong to the same Auto step.
-      if(!results.undoRecorded&&!mapEquals(values,batch.choices[choice])){
-        remember();
-        results.undoRecorded=true;
-      }
-      if(identical(batch,results))unawaited(learnSelection(results,choice));
-      batch.undoRecorded=results.undoRecorded;
-      batch.selected=choice;
-      savedSuggestions=batch;
-      values={...batch.choices[choice]};
-      render();
-      setState(()=>autoResults=batch);
+      if(choice!=null)applyChoice(choice);
     }finally{
       await (cleanup??closePreviews());
       if(mounted)setState(()=>openingAutoResults=false);
