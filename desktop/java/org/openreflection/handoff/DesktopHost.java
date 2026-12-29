@@ -42,7 +42,9 @@ final class DesktopHost extends Context {
         this.home=home;this.cache=new File(home,"cache");
         Files.createDirectories(cache.toPath());
         preferences=new SharedPreferences(new File(home,"preferences.json"));
-        if(!preferences.contains("hardware"))preferences.edit().putString("hardware","skipper").commit();
+        // The untouched desktop paper default is supplied by the shared
+        // settings read. Only a user's explicit choice belongs in storage,
+        // so an Android workspace may restore its own paper preference.
     }
     public SharedPreferences getSharedPreferences(String name,int mode){return preferences;}
     private SharedPreferences prefs(){return CalibrationPreferences.read(this);}
@@ -350,7 +352,66 @@ final class DesktopHost extends Context {
         rendered=(Map<?,?>)action(new MethodCall("render",recipe));
         if(rendered==null||!Arrays.equals(approved,raw))throw new AssertionError("Reopen parity");
         action(new MethodCall("star",false));if(library().list(true).length!=1)throw new AssertionError("Favourite");
-        System.out.println("Windows backend smoke: catalogue, decode, render, exact PNG, Auto, projects and favourites passed");
+        workspaceMigrationSelfTest(id,state);
+        System.out.println("Windows backend smoke: catalogue, decode, render, exact PNG, Auto, projects, favourites and workspace migration passed");
+    }
+    // Use the shared application archive writer, not a hand-built ZIP,
+    // with a real saved project and explicit source paper choices.
+    private void workspaceMigrationSelfTest(String id,String state)throws Exception{
+        List<String> groups=List.of("settings","projects","favourites","sent","lut");
+        for(String model:List.of("ringlet","other")){
+            if(!Boolean.TRUE.equals(action(new MethodCall("setHardware",model))))throw new AssertionError("Source paper selection");
+            var bytes=new ByteArrayOutputStream();
+            new WorkspaceArchive(home,home,cache,prefs()).save(bytes);
+            byte[] archive=bytes.toByteArray();
+            var fresh=new DesktopHost(new File(home,"migration-"+model));
+            boolean initiallyStored;
+            try{
+                Map<?,?> settings=(Map<?,?>)fresh.action(new MethodCall("settings",null));
+                if(!"skipper".equals(settings.get("hardware")))throw new AssertionError("Fresh Windows paper default");
+                initiallyStored=fresh.prefs().contains("hardware");
+                new WorkspaceArchive(fresh.home,fresh.home,fresh.cache,fresh.prefs()).restore(new ByteArrayInputStream(archive),groups);
+                if(initiallyStored)throw new AssertionError("Unchosen desktop default was persisted");
+                if(!model.equals(((Map<?,?>)fresh.action(new MethodCall("settings",null))).get("hardware")))throw new AssertionError("Restored paper selection");
+                if(fresh.library().list(true).length!=1||fresh.library().list(false).length!=1)throw new AssertionError("Restored saved photos");
+            }finally{fresh.worker.shutdownNow();}
+            var restarted=new DesktopHost(fresh.home);
+            try{
+                if(!model.equals(((Map<?,?>)restarted.action(new MethodCall("settings",null))).get("hardware")))throw new AssertionError("Restored paper selection after restart");
+                if(!state.equals(restarted.action(new MethodCall("openProject",id)))||restarted.source==null)throw new AssertionError("Restored project after restart");
+            }finally{restarted.worker.shutdownNow();}
+            var explicit=new DesktopHost(new File(home,"migration-explicit-"+model));
+            try{
+                if(!Boolean.TRUE.equals(explicit.action(new MethodCall("setHardware","skipper"))))throw new AssertionError("Explicit destination paper choice");
+                try{
+                    new WorkspaceArchive(explicit.home,explicit.home,explicit.cache,explicit.prefs()).restore(new ByteArrayInputStream(archive),groups);
+                    throw new AssertionError("Explicit destination choice was overwritten");
+                }catch(IOException conflict){
+                    if(!conflict.getMessage().equals("Setting already exists: hardware"))throw conflict;
+                }
+                if(!"skipper".equals(explicit.prefs().getString("hardware",""))||new File(explicit.home,"projects/"+id+".png").exists())throw new AssertionError("Conflicting restore modified destination");
+                // A user can deliberately restore just the media groups
+                // without overwriting their configured paper preference.
+                new WorkspaceArchive(explicit.home,explicit.home,explicit.cache,explicit.prefs()).restore(
+                    new ByteArrayInputStream(archive),List.of("projects","favourites","sent"));
+                if(!"skipper".equals(explicit.prefs().getString("hardware",""))||
+                    !state.equals(explicit.action(new MethodCall("openProject",id))))throw new AssertionError("Media-only restore");
+            }finally{explicit.worker.shutdownNow();}
+            var collision=new DesktopHost(new File(home,"migration-collision-"+model));
+            try{
+                var existing=new File(collision.home,"projects/"+id+".json");
+                Files.createDirectories(existing.getParentFile().toPath());
+                byte[] original="existing project".getBytes(StandardCharsets.UTF_8);
+                Files.write(existing.toPath(),original);
+                try{
+                    new WorkspaceArchive(collision.home,collision.home,collision.cache,collision.prefs()).restore(new ByteArrayInputStream(archive),groups);
+                    throw new AssertionError("Existing project was overwritten");
+                }catch(IOException conflict){
+                    if(!conflict.getMessage().equals("Already exists: projects/"+id+".json"))throw conflict;
+                }
+                if(!Arrays.equals(original,Files.readAllBytes(existing.toPath()))||new File(collision.home,"projects/"+id+".png").exists()||collision.prefs().contains("hardware"))throw new AssertionError("File collision changed workspace");
+            }finally{collision.worker.shutdownNow();}
+        }
     }
     private static Object decode(Object v){
         if(v==null||v==JSONObject.NULL)return null;

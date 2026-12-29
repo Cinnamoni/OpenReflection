@@ -69,6 +69,13 @@ final class Main {
     add('    private Object refreshProof(', '    // Temporary route cleanup')
     add('    private final PreviewCache labCache=', '    private void resetEditorSurfaces()')
     shared=shared.replace('Main.stamp(raw,i,','stamp(raw,i,')
+    # Android asks for frame setup when hardware is missing; Windows
+    # needs a paper simulation default, but must not persist that default
+    # before an explicit choice or workspace restore.
+    hardware_read='opts.put("hardware",prefs().getString("hardware",""));'
+    if shared.count(hardware_read)!=1:
+        raise ValueError('Expected one shared hardware settings read')
+    shared=shared.replace(hardware_read,'opts.put("hardware",prefs().getString("hardware","skipper"));',1)
     # These Android values affect caches/diagnostics only.
     shared=shared.replace('getApplicationInfo().sourceDir','DesktopHost.class.getProtectionDomain().getCodeSource().getLocation().toString()')
     template=(DESKTOP / PACKAGE / 'DesktopHost.java').read_text(encoding='utf-8')
