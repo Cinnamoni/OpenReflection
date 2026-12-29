@@ -259,6 +259,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
   bool temporarySelectionScope=false;
   void endSelection(){selected.clear();selectionMode=false;temporarySelectionScope=false;desktopSelectionAnchor=null;}
   final anchors=List.generate(4,(_)=>_LibraryGridAnchor());
+  // Retain the same presentation/scroll element when the desktop rail
+  // appears or disappears during window resizing or gallery fullscreen.
+  final desktopPresentationKey=GlobalKey();
   final visibleIds=<int,List<String>>{};
   String thumbnailKey(Map r)=>r['hash'] is String?"raster/${r['hash']}":_identity(r);
   Future<Uint8List?> photoThumbnail(Map r)=>thumbnails.load(r['id'],r['kind']=='favorite',identity:thumbnailKey(r));
@@ -1158,7 +1161,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
               itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth,rowView:view));
           });
         final presentation=_LibraryCollectionEntrance(
-          revision:collectionRevision,direction:collectionDirection,
+          key:_desktop?desktopPresentationKey:null,revision:collectionRevision,direction:collectionDirection,
           legacyEconomy:studio.economy,child:content);
         if(full){
           return Column(children:[
@@ -1201,7 +1204,7 @@ class _LibraryCollectionEntrance extends StatefulWidget{
   final int revision,direction;
   final bool legacyEconomy;
   final Widget child;
-  const _LibraryCollectionEntrance({required this.revision,required this.direction,
+  const _LibraryCollectionEntrance({super.key,required this.revision,required this.direction,
     required this.legacyEconomy,required this.child});
   @override State<_LibraryCollectionEntrance> createState()=>_LibraryCollectionEntranceState();
 }

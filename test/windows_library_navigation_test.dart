@@ -134,6 +134,8 @@ void main(){
         expect(rail,findsNothing);
         expect(location,findsNothing);
         expect(selected(projects),true);
+        // The existing compact tabs can horizontally scroll long localized labels.
+        await tester.ensureVisible(sent);await tester.pumpAndSettle();
         await click(sent);
         expect(selected(sent),true);
         expect(record('sent/s3'),findsOneWidget);
