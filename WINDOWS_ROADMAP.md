@@ -155,7 +155,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 94 | 3 | Drag multiple images into Batch or Collage | Phase 3 merged | 2–12 dropped photos route to shared Collage or ready-stage Batch export; physical verification pending. |
 | 95 | 3 | Paste images from the clipboard | Phase 3 merged | Native clipboard PNG or Windows bitmap import through the shared photo workflow; physical verification pending. |
 | 96 | 3 | Copy rendered images to the clipboard | Phase 3 merged | Ctrl+C / Edit menu copies the approved exact six-colour PNG and a Windows bitmap without adding export history; physical verification pending. |
-| 97 | 3 | Open With OpenReflection integration | Planned | No complete implementation identified in the baseline. |
+| 97 | 3 | Open With OpenReflection integration | Phase 3 follow-up — implemented, verification pending | Windows single-photo startup arguments use the shared guarded import; optional per-user installer advertises supported image types through OpenWithProgids without changing default handlers and removes its own registration on uninstall. Physical Explorer launch verification pending. |
 | 98 | 3 | Associate .orlook and .orlut files with the app | Planned | No complete implementation identified in the baseline. |
 | 99 | 3 | Remember the last import directory | Phase 3 merged — partial | Dedicated import dialog GUID for Windows-managed directory history; physical verification pending. |
 | 100 | 3 | Remember the last export directory | Phase 3 merged — partial | Dedicated export dialog GUID for Windows-managed directory history; physical verification pending. |

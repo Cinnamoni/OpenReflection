@@ -115,6 +115,12 @@ def main():
     for path in (windows/'CMakeLists.txt', windows/'runner/main.cpp',windows/'runner/Runner.rc'):
         text=path.read_text(encoding='utf-8')
         path.write_text(text.replace('openreflection_flutter','OpenReflection'),encoding='utf-8')
+    # Explorer Open With uses the standard pinned Flutter runner's UTF-8
+    # Dart arguments. Refuse a changed template rather than silently drop
+    # the selected photo path.
+    entrypoint=(windows/'runner/main.cpp').read_text(encoding='utf-8')
+    if 'GetCommandLineArguments()' not in entrypoint or 'set_dart_entrypoint_arguments' not in entrypoint:
+        raise SystemExit('Windows runner does not forward Dart launch arguments')
     install_file_dialog(windows)
     flutter('pub','get')
     flutter('build','windows','--release','--build-name',args.version)

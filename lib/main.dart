@@ -99,8 +99,9 @@ const categories = {
 };
 final contrastMode=ValueNotifier<bool>(false);
 bool get highContrast=>contrastMode.value;
-void main(){
+void main([List<String> arguments=const []]){
   WidgetsFlutterBinding.ensureInitialized();
+  final launchArguments=List<String>.unmodifiable(arguments);
   // Decoded photos are much larger than their compressed PNG thumbnails.
   // Bound the non-live Flutter cache; visible proofs retain full resolution.
   PaintingBinding.instance.imageCache
@@ -119,13 +120,14 @@ void main(){
   supportedLocales:widgetLocales,
   localizationsDelegates:GlobalMaterialLocalizations.delegates,
   builder:(_,child)=>_MotionScope(child:Directionality(textDirection:currentLanguage.rtl?TextDirection.rtl:TextDirection.ltr,child:child??const SizedBox.shrink())),
-  home:const Studio(),
+  home:Studio(launchArguments:launchArguments),
 )))))));
 }
 
 
 class Studio extends StatefulWidget {
-  const Studio({super.key});
+  final List<String> launchArguments;
+  const Studio({super.key,this.launchArguments=const []});
   @override State<Studio> createState()=>_StudioState();
 }
 
@@ -1036,6 +1038,23 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   // importing, and use exactly the same new-photo recipe as Home.
   Future<void> receiveSharedImport()async{
     if(!mounted||sharedImportChecked||catalog.isEmpty)return;
+    // Windows Explorer starts a new app instance with its selected photo
+    // path. Consume once after normal catalogue/settings initialization,
+    // before exposing Home or its startup tour, using the same import path.
+    if(_desktop&&widget.launchArguments.isNotEmpty){
+      setState((){sharedImportChecked=true;receivingShared=true;});
+      didTour=true;
+      if(launching)finishLaunch();
+      try{
+        final path=WindowsFileActions.launchPhotoPath(widget.launchArguments);
+        if(path==null||values.isNotEmpty||busy||picking){
+          if(mounted)notice(context,tr('Could not open photo'));
+          return;
+        }
+        await pick(selected:()=>bridge.invokeMethod<bool>('pickPaths',[path]));
+      }finally{if(mounted)setState(()=>receivingShared=false);}
+      return;
+    }
     int? count;
     try{count=await bridge.invokeMethod<int>('sharedImportCount');}
     on MissingPluginException{/* Host predates Android share import. */}
