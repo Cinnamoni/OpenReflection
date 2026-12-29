@@ -322,17 +322,9 @@ extension _DesktopStudioWorkspace on _StudioState{
   Widget desktopTabStrip(){
     final usable=desktopCommandsAvailable&&editing&&ready&&!dragging&&!snap.isAnimating;
     return SizedBox(height:40,child:Row(children:[
-      Expanded(child:ListView(scrollDirection:Axis.horizontal,primary:false,children:[
-        for(final id in desktopTabs.keys)Semantics(selected:id==project,child:Material(
-          color:id==project?_lilacWash:surface,child:Row(mainAxisSize:MainAxisSize.min,children:[
-            TextButton(key:ValueKey('windows-edit-tab-$id'),
-              onPressed:usable&&id!=project?()=>desktopSwitchTab(id):null,
-              child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:160),
-                child:Text(desktopTabTitle(id),maxLines:1,overflow:TextOverflow.ellipsis))),
-            IconButton(key:ValueKey('windows-close-tab-$id'),tooltip:desktopCommandTooltip('Close tab','closeTab',enabled:usable&&id==project),
-              icon:const _StudioIcon(Icons.close,size:18),onPressed:usable?()=>desktopCloseTab(id):null),
-          ]))),
-      ])),
+      Expanded(child:DesktopProjectTabs(ids:desktopTabs.keys.toList(),active:project,
+        title:desktopTabTitle,select:usable?desktopSwitchTab:null,close:usable?desktopCloseTab:null,
+        closeLabel:desktopCommandTooltip('Close tab','closeTab',enabled:usable))),
       IconButton(key:const ValueKey('windows-new-tab'),tooltip:desktopCommandTooltip('Open photo in new tab','newTab',enabled:usable),
         icon:const _StudioIcon(Icons.add),onPressed:usable?()=>pick():null),
     ]));
@@ -679,3 +671,73 @@ extension _DesktopStudioWorkspace on _StudioState{
     });
 }
 
+
+/// A fixed extent lets us reveal even an unbuilt tab without mounting every
+/// project. Keep the user's scroll position through ordinary editor rebuilds.
+class DesktopProjectTabs extends StatefulWidget {
+  final List<String> ids;
+  final String active;
+  final String Function(String) title;
+  final ValueChanged<String>? select,close;
+  final String closeLabel;
+  const DesktopProjectTabs({super.key,required this.ids,required this.active,
+    required this.title,required this.select,required this.close,required this.closeLabel});
+  @override State<DesktopProjectTabs> createState()=>_DesktopProjectTabsState();
+}
+
+class _DesktopProjectTabsState extends State<DesktopProjectTabs>{
+  static const extent=184.0;
+  final scroll=ScrollController(keepScrollOffset:false);
+  (String,int,double)? previous;
+  @override void dispose(){scroll.dispose();super.dispose();}
+
+  void reveal(int index,double width){
+    final request=(widget.active,index,width);
+    if(request==previous)return;
+    previous=request;
+    if(index<0)return;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||previous!=request||!scroll.hasClients)return;
+      final position=scroll.position;
+      if(!position.hasContentDimensions)return;
+      final start=index*extent,end=start+extent;
+      final offset=position.pixels;
+      final target=start<offset?start:end>offset+position.viewportDimension?
+        end-position.viewportDimension:offset;
+      if(target!=offset)scroll.jumpTo(target.clamp(0.0,position.maxScrollExtent).toDouble());
+    });
+  }
+
+  @override Widget build(BuildContext context)=>LayoutBuilder(builder:(context,box){
+    final overflow=widget.ids.length*extent>box.maxWidth;
+    final ids=widget.ids;
+    return Row(children:[
+      Expanded(child:LayoutBuilder(builder:(context,area){
+        reveal(ids.indexOf(widget.active),area.maxWidth);
+        return ListView.builder(controller:scroll,scrollDirection:Axis.horizontal,
+          primary:false,itemExtent:extent,itemCount:ids.length,itemBuilder:(ctx,index){
+            final id=ids[index],active=id==widget.active;
+            return Semantics(selected:active,child:Material(color:active?_lilacWash:surface,
+              child:Row(children:[
+                Expanded(child:TextButton(key:ValueKey('windows-edit-tab-$id'),
+                  onPressed:active||widget.select==null?null:()=>widget.select?.call(id),
+                  child:Text(widget.title(id),maxLines:1,overflow:TextOverflow.ellipsis))),
+                IconButton(key:ValueKey('windows-close-tab-$id'),
+                  tooltip:active?widget.closeLabel:tr('Close tab'),
+                  icon:const _StudioIcon(Icons.close,size:18),
+                  onPressed:widget.close==null?null:()=>widget.close?.call(id)),
+              ])));
+          });
+      })),
+      if(overflow)PopupMenuButton<String>(key:const ValueKey('windows-tab-list'),
+        tooltip:tr('Open tabs'),icon:const _StudioIcon(Icons.arrow_drop_down),
+        enabled:widget.select!=null,initialValue:widget.active,
+        onSelected:(id){
+          if(widget.ids.contains(id)&&id!=widget.active)widget.select?.call(id);
+        },
+        itemBuilder:(_)=>[for(final id in ids)CheckedPopupMenuItem<String>(
+          key:ValueKey('windows-tab-menu-$id'),value:id,checked:id==widget.active,
+          child:Text(widget.title(id),maxLines:1,overflow:TextOverflow.ellipsis))]),
+    ]);
+  });
+}
