@@ -201,7 +201,9 @@ class WindowsFileActions {
         final paths=checkedPhotoPaths([argsMap['source']],max:1);
         final folder=argsMap['folder'];
         if(folder is! String||folder.isEmpty)throw ArgumentError('Invalid output folder');
-        final result=await request('renderBatchItem',argsMap['recipe'],paths:[paths.single,folder]);
+        final requestId=argsMap['requestId'];
+        if(requestId is! String||requestId.isEmpty||requestId.length>128)throw ArgumentError('Invalid batch request ID');
+        final result=await request('renderBatchItem',{'batchRecipe':argsMap['recipe'],'batchRequestId':requestId},paths:[paths.single,folder]);
         if(result is String&&result.isNotEmpty)lastExportPath=result;
         return result;
       case 'chooseFolder':

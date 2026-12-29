@@ -16,7 +16,7 @@ class DesktopBatchJob {
     if(source is! String||source.isEmpty||folder is! String||folder.isEmpty||
         identity is! String||recipe is! Map||recipe.isEmpty||
         !recipe.entries.every((e)=>e.key is String&&e.value is num&&(e.value as num).isFinite)||
-        !['Queued','Rendering','Completed','Failed','Interrupted'].contains(state)||
+        !['Queued','Rendering','Completed','Failed','Interrupted','Paused','Cancelled'].contains(state)||
         output is! String||error is! String)throw const FormatException('Invalid batch job');
     return DesktopBatchJob(source,folder,identity,Map<String,num>.from(recipe),
       state:state=='Rendering'?'Interrupted':state as String,output:output,
@@ -57,7 +57,9 @@ class _DesktopBatchWorkspace extends StatefulWidget{
 }
 class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
   List<DesktopBatchJob> jobs=[];
-  bool loading=true,working=false;
+  bool loading=true,working=false,processing=false;
+  String? stopMode,activeRequestId;
+  int requestSequence=0;
   String? problem;
   @override void initState(){super.initState();restore();}
   Future<void> restore()async{
@@ -91,7 +93,41 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     if(working||loading||problem!=null)return;
     setState(()=>working=true);
     try{
-      final next=jobs.where((j)=>j.state=='Queued').toList();
+      final next=jobs.where((j)=>j.state=='Queued'||j.state=='Paused').toList();
+      await persist(next);
+      if(mounted)setState(()=>jobs=next);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>working=false);}
+  }
+  Future<void> retry(DesktopBatchJob job)async{
+    if(working||loading||problem!=null||job.catalogIdentity!=widget.identity||
+        !['Failed','Interrupted','Cancelled'].contains(job.state))return;
+    setState(()=>working=true);
+    try{
+      final replacement=DesktopBatchJob(job.source,job.folder,job.catalogIdentity,job.recipe);
+      final next=[for(final row in jobs)identical(row,job)?replacement:row];
+      await persist(next);
+      if(mounted)setState(()=>jobs=next);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>working=false);}
+  }
+  Future<void> stop(String mode)async{
+    if(!processing||stopMode=='cancel')return;
+    setState(()=>stopMode=mode);
+    final requestId=activeRequestId;
+    if(mode=='cancel'&&requestId!=null){
+      try{await bridge.invokeMethod<bool>('cancelBatchItem',requestId);}
+      catch(e){if(mounted)notice(context,'Could not interrupt current render; cancelling remaining images after it finishes.');}
+    }
+  }
+  Future<void> cancelPaused()async{
+    if(working||loading||problem!=null)return;
+    setState(()=>working=true);
+    try{
+      final next=[for(final job in jobs)
+        if(job.state=='Paused'||job.state=='Queued')
+          DesktopBatchJob(job.source,job.folder,job.catalogIdentity,job.recipe,state:'Cancelled')
+        else job];
       await persist(next);
       if(mounted)setState(()=>jobs=next);
     }catch(e){if(mounted)notice(context,e);}
@@ -99,35 +135,59 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
   }
   Future<void> run()async{
     if(working||loading||problem!=null)return;
-    setState(()=>working=true);
+    setState((){working=true;processing=true;stopMode=null;
+      for(final job in jobs){if(job.state=='Paused')job.state='Queued';}});
     try{
+      await persist(jobs);
       for(final job in jobs.where((j)=>j.state=='Queued')){
         if(!mounted)return;
+        if(stopMode!=null)break;
         if(job.catalogIdentity!=widget.identity){
           setState((){job.state='Failed';job.error='Catalogue changed; add the image again with the current look.';});
           await persist(jobs);continue;
         }
-        setState(()=>job.state='Rendering');
+        setState((){job.state='Rendering';job.error='';});
         // Persist before work; a crash cannot silently become a completed item.
         await persist(jobs);
+        if(!mounted)return;
+        if(stopMode!=null){setState(()=>job.state='Queued');break;}
+        final requestId='${DateTime.now().microsecondsSinceEpoch}-${++requestSequence}';
+        activeRequestId=requestId;
         try{
           final output=await bridge.invokeMethod<String>('renderBatchItem',
-            {'source':job.source,'folder':job.folder,'recipe':job.recipe});
-          if(output==null||output.isEmpty)throw StateError('Export not acknowledged');
+            {'source':job.source,'folder':job.folder,'recipe':job.recipe,'requestId':requestId});
           if(!mounted)return;
-          setState((){job.state='Completed';job.output=output;});
+          if(output==null&&stopMode=='cancel'){
+            setState(()=>job.state='Cancelled');
+          }else{
+            if(output==null||output.isEmpty)throw StateError('Export not acknowledged');
+            // A cancellation racing the commit must not discard a real output.
+            setState((){job.state='Completed';job.output=output;});
+          }
         }catch(e){
           if(!mounted)return;
           setState((){job.state='Failed';job.error=e.toString();});
-        }
+        }finally{activeRequestId=null;}
+        await persist(jobs);
+      }
+      if(!mounted)return;
+      if(stopMode!=null){
+        setState((){
+          // Freeze the final stop decision before persisting the queue.
+          processing=false;
+          for(final job in jobs){
+            if(job.state=='Queued')job.state=stopMode=='pause'?'Paused':'Cancelled';
+          }
+        });
         await persist(jobs);
       }
     }catch(e){if(mounted)setState(()=>problem=e.toString());}
-    finally{if(mounted)setState(()=>working=false);}
+    finally{if(mounted)setState((){working=false;processing=false;stopMode=null;});}
   }
   @override Widget build(BuildContext context){
     final complete=jobs.where((j)=>j.state=='Completed').length;
     final queued=jobs.where((j)=>j.state=='Queued').length;
+    final paused=jobs.where((j)=>j.state=='Paused').length;
     return PopScope(canPop:!working,child:Scaffold(
       appBar:AppBar(title:Text(tr('Batch processing'))),
       body:SafeArea(child:Column(children:[
@@ -137,11 +197,17 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
           crossAxisAlignment:WrapCrossAlignment.center,children:[
           FilledButton.icon(key:const ValueKey('windows-batch-add'),onPressed:working||loading||problem!=null?null:add,
             icon:const _StudioIcon(Icons.add),label:Text(tr('Choose photos'))),
-          FilledButton.tonal(onPressed:working||loading||problem!=null||queued==0?null:run,
-            child:Text(tr('Start batch'))),
-          TextButton(onPressed:working||loading||problem!=null||jobs.every((j)=>j.state=='Queued')?null:clearFinished,
+          FilledButton.tonal(onPressed:working||loading||problem!=null||queued+paused==0?null:run,
+            child:Text(tr(paused>0?'Resume batch':'Start batch'))),
+          if(processing)TextButton(onPressed:stopMode==null?()=>stop('pause'):null,
+            child:Text(tr('Pause after current image'))),
+          if(processing||paused>0||queued>0)TextButton(
+            onPressed:loading||problem!=null?null:processing?stopMode=='cancel'?null:()=>stop('cancel'):working?null:cancelPaused,
+            child:Text(tr('Cancel batch'))),
+          if(stopMode!=null)Text(tr(stopMode=='pause'?'Pausing after current image':'Cancelling')),
+          TextButton(onPressed:working||loading||problem!=null||jobs.every((j)=>j.state=='Queued'||j.state=='Paused')?null:clearFinished,
             child:Text(tr('Clear finished'))),
-          Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}'),
+          Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}'),
         ])),
         if(jobs.isNotEmpty)LinearProgressIndicator(value:complete/jobs.length),
         Expanded(child:jobs.isEmpty?Center(child:Text(tr('Choose photos'))):ListView.builder(
@@ -153,7 +219,12 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
                   job.state=='Failed'||job.state=='Interrupted'?Icons.error_outline:Icons.schedule),
               title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
               subtitle:Text([job.output.isEmpty?job.folder:job.output,if(job.error.isNotEmpty)job.error].join('\n')),
-              trailing:Text(tr(job.state)));
+              trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+                Text(tr(job.state)),
+                if(['Failed','Interrupted','Cancelled'].contains(job.state))TextButton(
+                  onPressed:working||problem!=null||job.catalogIdentity!=widget.identity?null:()=>retry(job),
+                  child:Text(tr('Queue retry'))),
+              ]));
           })),
       ]))));
   }
