@@ -262,7 +262,7 @@ class _OptionBrowser extends StatefulWidget {
   @override State<_OptionBrowser> createState()=>_OptionBrowserState();
 }
 
-class _OptionBrowserState extends State<_OptionBrowser>{
+class _OptionBrowserState extends State<_OptionBrowser> with SingleTickerProviderStateMixin{
   String label(int id)=>optionName(widget.category,widget.names[id],widget.pro);
   String note(int id)=>optionDescription(widget.category,widget.names[id],derivativeBase:widget.derivativeBase);
   String query='';
@@ -271,6 +271,20 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     (const ['Profile','Color','Dither'].contains(widget.category)?0:1);
   bool get listTiles=>view==0;
   bool get compactTiles=>view==2;
+  late final viewArrival=AnimationController(vsync:this,value:1,
+    duration:const Duration(milliseconds:_Motion.fast));
+  bool get animateView=>!widget.conserveMotion&&_decorativeMotionEnabled(context);
+  void finishView(){if(viewArrival.value!=1){viewArrival.stop();viewArrival.value=1;}}
+  @override void didChangeDependencies(){super.didChangeDependencies();if(!animateView)finishView();}
+  @override void didUpdateWidget(covariant _OptionBrowser old){
+    super.didUpdateWidget(old);if(!animateView)finishView();
+  }
+  void changeView(int next){
+    final changed=view!=next;
+    setState((){view=next;_viewPreferences[widget.category]=next;});
+    resetPosition();
+    if(changed&&scroll.hasClients&&animateView)viewArrival.forward(from:0);else finishView();
+  }
   final search=TextEditingController();
   final cache=<int,Uint8List>{};
   final visible=<int,int>{};
@@ -335,6 +349,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
 
   @override void dispose(){
     schedule?.cancel();
+    viewArrival.dispose();
     search.dispose();
     scroll.dispose();
     // Disposal is best-effort; active catalogue transitions still await cleanup.
@@ -556,6 +571,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     }
   }
   void filter(String value){
+    finishView();
     setState((){if(group!=value)orderingStars=List.of(stars);group=value;});
     resetPosition();
   }
@@ -644,10 +660,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             icon:const Icon(Icons.slideshow_outlined),onPressed:()=>Navigator.pop(context,-2)),
           PopupMenuButton<int>(tooltip:tr('Thumbnail size'),initialValue:view,
             icon:Icon(listTiles?Icons.view_list_outlined:compactTiles?Icons.grid_view_outlined:Icons.apps),
-            onSelected:(next){
-              setState((){view=next;_viewPreferences[widget.category]=next;});
-              resetPosition();
-            },itemBuilder:(_)=>[
+            onSelected:changeView,itemBuilder:(_)=>[
               PopupMenuItem(value:0,child:Text(tr('List view'))),
               PopupMenuItem(value:1,child:Text(tr('Large thumbnails'))),
               PopupMenuItem(value:2,child:Text(tr('Compact thumbnails'))),
@@ -664,10 +677,11 @@ class _OptionBrowserState extends State<_OptionBrowser>{
           padding:const EdgeInsets.fromLTRB(16,8,16,4),child:TextField(controller:search,
           decoration:InputDecoration(prefixIcon:const Icon(Icons.search_outlined),hintText:tr('Search options'),
             suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const Icon(Icons.clear),
-              onPressed:(){search.clear();setState((){query='';orderingStars=List.of(stars);});resetPosition();}),
+              onPressed:(){finishView();search.clear();setState((){query='';orderingStars=List.of(stars);});resetPosition();}),
             filled:true,fillColor:_primaryText.withAlpha(20),isDense:true,
             border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),
           onChanged:(s){
+            finishView();
             setState((){
                final next=s.toLowerCase().trim();
                // A new search starts across the catalogue; a hidden collection
@@ -684,7 +698,14 @@ class _OptionBrowserState extends State<_OptionBrowser>{
             child:ChoiceChip(label:Text(tr(g)),showCheckmark:false,selected:group==g,
               selectedColor:_accentInk,labelStyle:TextStyle(color:group==g?_onAccent:_primaryText),
               onSelected:(_)=>filter(g)))])),
-        Expanded(child:ids.isEmpty?Center(child:Padding(padding:const EdgeInsets.all(16),
+        // Only the new list/grid moves; keep the search, collection chips
+        // and native preview cache stationary. No duplicate tiles or fade.
+        Expanded(child:ClipRect(child:Listener(
+          onPointerDown:(_)=>finishView(),onPointerSignal:(_)=>finishView(),
+          child:AnimatedBuilder(animation:viewArrival,
+            builder:(_,child)=>Transform.translate(key:const ValueKey('catalogue-view-arrival'),
+              transformHitTests:false,offset:Offset(0,10*(1-_Motion.settle.transform(viewArrival.value))),child:child),
+            child:ids.isEmpty?Center(child:Padding(padding:const EdgeInsets.all(16),
           child:Text(tr(looks&&list.isEmpty?'Save your first look to preview it on any photo.':
             query.isNotEmpty||available.isEmpty?'No matching options':group=='Favourites'?'Tap the heart on an option to save it here.':'No recent choices yet.'),
             textAlign:TextAlign.center))):
@@ -713,7 +734,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
                 final id=ids[i];
                 return _OptionTile(key:ValueKey(id),owner:this,id:id);
               });
-          })),
+          }))))),
       ])));
   }
 }
