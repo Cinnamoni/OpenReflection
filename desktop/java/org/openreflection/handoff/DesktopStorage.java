@@ -25,10 +25,12 @@ final class DesktopStorage implements AutoCloseable {
     String migrationStatus="";
 
     private DesktopStorage(Path defaultHome,Path appRoot)throws IOException{
-        this.defaultHome=defaultHome.toAbsolutePath().normalize();
+        Path requested=defaultHome.toAbsolutePath().normalize();
         this.appRoot=appRoot.toRealPath();
-        Path parent=this.defaultHome.getParent();
+        Path parent=requested.getParent();
         Files.createDirectories(parent);
+        parent=existingDirectory(parent);
+        this.defaultHome=parent.resolve(requested.getFileName());
         config=parent.resolve("OpenReflection-storage.properties");
         pending=parent.resolve("OpenReflection-storage-pending.properties");
         marker=this.appRoot.resolve("OpenReflection-portable.properties");
@@ -78,11 +80,21 @@ final class DesktopStorage implements AutoCloseable {
             Files.move(temp,p,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
         }finally{Files.deleteIfExists(temp);}
     }
+    private static void rejectLink(Path path)throws IOException{
+        BasicFileAttributes attrs=Files.readAttributes(path,BasicFileAttributes.class,LinkOption.NOFOLLOW_LINKS);
+        // On Windows junctions/reparse points can also report isDirectory().
+        if(attrs.isSymbolicLink()||attrs.isOther())throw new IOException("Storage links are not supported");
+    }
     private static Path existingDirectory(Path path)throws IOException{
         if(!path.isAbsolute()||!Files.isDirectory(path,LinkOption.NOFOLLOW_LINKS))
             throw new IOException("Configured storage folder is unavailable");
-        Path real=path.toRealPath();
-        if(!real.equals(path.normalize()))throw new IOException("Storage links are not supported");
+        // Windows canonicalizes legitimate 8.3 aliases, including the hosted
+        // runner temporary directory. Compare two canonical names, then check
+        // every component without following links; never mistake a short name
+        // for a link or allow a junction to redirect a storage migration.
+        Path named=path.toRealPath(LinkOption.NOFOLLOW_LINKS),real=path.toRealPath();
+        if(!real.equals(named))throw new IOException("Storage links are not supported");
+        for(Path component=named;component!=null;component=component.getParent())rejectLink(component);
         return real;
     }
     private static Path path(String value)throws IOException{
@@ -219,7 +231,8 @@ final class DesktopStorage implements AutoCloseable {
     private static void copyWorkspace(Path source,Path stage)throws IOException{
         Files.walkFileTree(source,new SimpleFileVisitor<Path>(){
             private void check(Path entry)throws IOException{
-                if(Files.isSymbolicLink(entry)||!entry.toRealPath().equals(entry.normalize()))
+                rejectLink(entry);
+                if(!entry.toRealPath().equals(entry.toRealPath(LinkOption.NOFOLLOW_LINKS)))
                     throw new IOException("Workspace contains a link");
             }
             @Override public FileVisitResult preVisitDirectory(Path dir,BasicFileAttributes attrs)throws IOException{
@@ -247,6 +260,7 @@ final class DesktopStorage implements AutoCloseable {
     cacheParent=Files.createDirectory(base.resolve("cache-parent")),leave=Files.createDirectory(base.resolve("leave"));
   Path original=local.resolve("OpenReflection");
   try(var s=DesktopStorage.open(original,app)){
+    if(!s.home.equals(original.toRealPath()))throw new AssertionError("Canonical default workspace");
     Files.createDirectories(s.home.resolve("projects"));
     Files.writeString(s.home.resolve("projects/photo"),"original");
     Files.writeString(s.cache.resolve("discard"),"cache");
@@ -256,17 +270,17 @@ final class DesktopStorage implements AutoCloseable {
   }
   Path copied=destination.resolve("OpenReflection-data");
   try(var s=DesktopStorage.open(original,app)){
-    if(!s.home.equals(copied)||!Files.readString(s.home.resolve("projects/photo")).equals("last edit")||
+    if(!s.home.equals(copied.toRealPath())||!Files.readString(s.home.resolve("projects/photo")).equals("last edit")||
        !Files.readString(original.resolve("projects/photo")).equals("last edit")||Files.exists(s.cache.resolve("discard")))
      throw new AssertionError("Migration");
     s.schedule("cache",cacheParent.toString());
   }
   try(var s=DesktopStorage.open(original,app)){
-    if(!s.cache.equals(cacheParent.resolve("OpenReflection-cache")))throw new AssertionError("Cache location");
+    if(!s.cache.equals(cacheParent.resolve("OpenReflection-cache").toRealPath()))throw new AssertionError("Cache location");
     s.schedule("portable",null);
   }
   try(var s=DesktopStorage.open(original,app)){
-    if(!s.portable||!s.home.equals(app.resolve("OpenReflection-data"))||!Files.exists(s.home.resolve("projects/photo")))
+    if(!s.portable||!s.home.equals(app.resolve("OpenReflection-data").toRealPath())||!Files.exists(s.home.resolve("projects/photo")))
       throw new AssertionError("Portable migration");
     s.schedule("workspace",leave.toString());
     Files.createDirectory(leave.resolve("OpenReflection-data"));
@@ -281,6 +295,27 @@ final class DesktopStorage implements AutoCloseable {
             try{s.schedule("cache",cacheParent.toString());throw new AssertionError("Portable external cache accepted");}
             catch(IOException expected){}
         }
+        // Reject a linked parent even when the link leads to a legitimate
+        // directory and the user selected a nested ordinary directory.
+        Path realParent=Files.createDirectory(base.resolve("real-parent"));
+        Path nested=Files.createDirectory(realParent.resolve("nested"));
+        Path link=base.resolve("linked-parent");
+        try{
+            Files.createSymbolicLink(link,realParent.toAbsolutePath());
+        }catch(IOException|UnsupportedOperationException unavailable){
+            if(!System.getProperty("os.name","").startsWith("Windows"))throw unavailable;
+            try{
+                Process junction=new ProcessBuilder("cmd.exe","/c","mklink","/J",link.toString(),realParent.toString())
+                    .redirectErrorStream(true).start();
+                junction.getInputStream().readAllBytes();
+                if(junction.waitFor()!=0)throw new IOException("Could not create test junction",unavailable);
+            }catch(InterruptedException e){Thread.currentThread().interrupt();throw new IOException(e);}
+        }
+        try{
+            if(!Files.isSameFile(link.resolve("nested"),nested))throw new AssertionError("Invalid link fixture");
+            try{existingDirectory(link.resolve("nested").toAbsolutePath());throw new AssertionError("Linked parent accepted");}
+            catch(IOException expected){}
+        }finally{Files.delete(link);}
         // A configured external workspace unavailable at startup must
         // never silently create a new/default workspace.
         Path brokenLocal=Files.createDirectory(base.resolve("broken-local"));

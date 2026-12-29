@@ -47,15 +47,36 @@ class DesktopWorkspaceLayout {
   }
 }
 
+/// Keep interactive geometry and focus owned by the original control.
+class DesktopHoverSurface extends StatefulWidget {
+  final Widget child;
+  final bool enabled,continuousEdit;
+  const DesktopHoverSurface({super.key,required this.child,this.enabled=true,this.continuousEdit=false});
+  @override State<DesktopHoverSurface> createState()=>_DesktopHoverSurfaceState();
+}
+class _DesktopHoverSurfaceState extends State<DesktopHoverSurface>{
+  bool hovered=false;
+  @override Widget build(BuildContext context)=>MouseRegion(
+    onEnter:(_)=>setState(()=>hovered=true),onExit:(_)=>setState(()=>hovered=false),
+    child:AnimatedContainer(
+      duration:widget.continuousEdit||!_decorativeMotionEnabled(context)?Duration.zero:const Duration(milliseconds:120),
+      curve:Curves.easeOut,
+      decoration:BoxDecoration(borderRadius:BorderRadius.circular(6),
+        color:hovered&&widget.enabled&&!widget.continuousEdit?
+          Theme.of(context).colorScheme.primary.withOpacity(.055):Colors.transparent),
+      child:widget.child));
+}
+
 /// Slots deliberately contain the same controls and callbacks used on Android.
 class DesktopWorkspaceShell extends StatefulWidget {
   final DesktopWorkspaceLayout layout;
   final Widget navigation,inspector,canvas,filmstrip,status;
   final ValueChanged<DesktopWorkspaceLayout> onLayoutChanged;
   final VoidCallback onLayoutSettled;
+  final bool continuousEdit;
   const DesktopWorkspaceShell({super.key,required this.layout,required this.navigation,
     required this.inspector,required this.canvas,required this.filmstrip,required this.status,
-    required this.onLayoutChanged,required this.onLayoutSettled});
+    required this.onLayoutChanged,required this.onLayoutSettled,this.continuousEdit=false});
   @override State<DesktopWorkspaceShell> createState()=>_DesktopWorkspaceShellState();
 }
 
@@ -75,13 +96,14 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
     _duration=_motion(context,_Motion.normal);
     // A system/policy change while moving must finish immediately, not wait
     // for an animation that has just become inaccessible.
-    if(_duration==Duration.zero){
+    if(_duration==Duration.zero&&!widget.continuousEdit){
       _navigation.value=target(widget.layout.navigationVisible);
       _inspector.value=target(widget.layout.inspectorVisible);
     }
   }
 
   void retarget(AnimationController controller,bool visible){
+    if(widget.continuousEdit){controller.stop();return;}
     final end=target(visible);
     if(_duration==Duration.zero){
       controller.value=end;
@@ -99,9 +121,10 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
     super.didUpdateWidget(old);
     if(!widget.layout.navigationVisible){_hoveredDividers.remove(true);_focusedDividers.remove(true);}
     if(!widget.layout.inspectorVisible){_hoveredDividers.remove(false);_focusedDividers.remove(false);}
-    if(old.layout.navigationVisible!=widget.layout.navigationVisible)
+    if(widget.continuousEdit){_navigation.stop();_inspector.stop();}
+    if(old.continuousEdit&&!widget.continuousEdit||old.layout.navigationVisible!=widget.layout.navigationVisible)
       retarget(_navigation,widget.layout.navigationVisible);
-    if(old.layout.inspectorVisible!=widget.layout.inspectorVisible)
+    if(old.continuousEdit&&!widget.continuousEdit||old.layout.inspectorVisible!=widget.layout.inspectorVisible)
       retarget(_inspector,widget.layout.inspectorVisible);
   }
 
@@ -130,7 +153,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
       key:ValueKey(leading?'windows-toggle-navigation':'windows-toggle-inspector'),
       tooltip:tr(visible?(leading?'Hide navigation':'Hide adjustments'):(leading?'Show navigation':'Show adjustments')),
       icon:_StudioIcon(leading?Icons.view_sidebar_outlined:Icons.tune_rounded),
-      onPressed:(){
+      onPressed:widget.continuousEdit?null:(){
         widget.onLayoutChanged(leading?layout.copyWith(navigationVisible:!visible):layout.copyWith(inspectorVisible:!visible));
         widget.onLayoutSettled();
       });
@@ -204,19 +227,23 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
             layout.copyWith(inspectorWidth:right-delta));
         },
         onHorizontalDragEnd:(_)=>widget.onLayoutSettled(),onHorizontalDragCancel:widget.onLayoutSettled,
-        child:Center(child:_hoveredDividers.contains(leading)||_focusedDividers.contains(leading)?
-          Container(width:3,color:Theme.of(ctx).colorScheme.primary):
-          Container(width:1,color:Theme.of(ctx).dividerColor)))))):
+        child:Center(child:AnimatedContainer(
+          key:ValueKey('windows-divider-highlight-$leading'),
+          duration:widget.continuousEdit||!_decorativeMotionEnabled(ctx)?Duration.zero:const Duration(milliseconds:120),
+          curve:Curves.easeOut,
+          width:_hoveredDividers.contains(leading)||_focusedDividers.contains(leading)?3:1,
+          color:_hoveredDividers.contains(leading)||_focusedDividers.contains(leading)?
+            Theme.of(ctx).colorScheme.primary:Theme.of(ctx).dividerColor)))))):
         Center(child:Container(width:1,color:Theme.of(ctx).dividerColor)));
     return Row(key:const ValueKey('windows-editor-workspace'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       navigation(),
-      divider(true,expandedNow&&stationary),
+      divider(true,expandedNow&&stationary&&!widget.continuousEdit),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Expanded(child:ClipRect(key:const ValueKey('windows-canvas-pane'),child:widget.canvas)),
         if(layout.filmstripVisible)widget.filmstrip,
         widget.status,
       ])),
-      divider(false,inspectorExpandedNow&&stationary),
+      divider(false,inspectorExpandedNow&&stationary&&!widget.continuousEdit),
       inspector(),
     ]);
     });
@@ -707,7 +734,7 @@ extension _DesktopStudioWorkspace on _StudioState{
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);
       return DesktopWorkspaceShell(layout:desktopLayout,navigation:navigation,inspector:inspector,
-        canvas:canvas,filmstrip:filmstrip,status:status,onLayoutChanged:changeDesktopLayout,
+        canvas:canvas,filmstrip:filmstrip,status:status,continuousEdit:dragging,onLayoutChanged:changeDesktopLayout,
         onLayoutSettled:saveDesktopLayout);
     });
 }
