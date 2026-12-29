@@ -103,7 +103,9 @@ void main(){
         await tap(find.byKey(const ValueKey('home-sent')));
         await tap(find.byKey(const ValueKey('record-sent/s1')));
         await tester.tap(find.text('Rate frame result').hitTestable().last);
-        await tester.pump();await tester.pump(const Duration(milliseconds:500));
+        // The rating sheet now starts only when the Library action sheet
+        // has actually retired. Settle both sequential route transitions.
+        await tester.pumpAndSettle();
         expect(find.text(rating).hitTestable(),findsOneWidget);
         await tester.tap(find.text(rating).hitTestable());await tester.pumpAndSettle();
         expect(feedback,contains(rating));

@@ -584,13 +584,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
     final r=list.first;
     switch(action){
       case 'Rate frame result':
-        final rating=await showModalBottomSheet<String>(context:context,showDragHandle:true,
-          builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
-            for(final label in frameRatings)ListTile(title:Text(tr(label)),onTap:()=>Navigator.pop(ctx,label))
-          ])));
+        await actionExit;
+        if(!currentLibrary||!studio.foreground)return;
+        final rating=await _chooseFrameRating(context,conserveMotion:studio.motionConserve);
         if(!mounted||rating==null)return;
         final saved=await bridge.invokeMethod<bool>('frameFeedback',{'name':r['id'],'frame':r['frame'],'rating':rating});
-        if(mounted)notice(context,tr(saved==true?'Saved':'Could not save preferences'));
+        if(currentLibrary&&studio.foreground)notice(context,tr(saved==true?'Saved':'Could not save preferences'));
         return;
       case 'Rename':await _editProjectMetadata(context,tags,r['project'],'name');return;
       case 'Send':await send(r,actionExit:actionExit);return;
