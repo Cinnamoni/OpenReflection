@@ -41,7 +41,10 @@ void main(){
       await tester.pump();
     }
     app.main();await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Settings').first);await tester.pumpAndSettle();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.comma);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
     final appearance=find.byKey(const ValueKey('settings-category-appearance'));
     final arrival=find.byKey(const ValueKey('settings-category-arrival'));
     Future<void> category(bool motion)async{
