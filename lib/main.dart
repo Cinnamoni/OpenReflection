@@ -1402,6 +1402,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     showDialog(context:context,builder:(ctx)=>AlertDialog(
       title:Text(tr('Preview timing')),
       content:SingleChildScrollView(child:SelectableText('${tr('Last completed requests, including queue time. Screen refresh is excluded.')}\n\n${tr('Draft')}\n${draftTime.isEmpty?"—":draftTime}\n\n${tr('Final')}\n${finalTime.isEmpty?"—":finalTime}'
+        '${_lastHomeOpening.isEmpty?"":"\n\n$_lastHomeOpening"}'
         '${_lastAutoFrames.isEmpty?"":"\n\n${tr('Auto progress')}\n$_lastAutoFrames"}'
         '${_lastTransferFrames.isEmpty?"":"\n\n${tr('Transfer progress')}\n$_lastTransferFrames"}')),
       actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));

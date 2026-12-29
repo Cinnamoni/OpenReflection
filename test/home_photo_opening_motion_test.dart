@@ -7,10 +7,10 @@ import 'support/home_refinement_fixture.dart';
 void main(){
   final f=HomeRefinementFixture();
   for(final shelf in ['recent','favourites','sent']){
-    for(final (mode,reduced) in [('Full',false),('Off',false),('Full',true)]){
-      testWidgets('Home $shelf artwork opens once (mode=$mode,reduced=$reduced)',(tester)async{
+    for(final (mode,reduced,navigation) in [('Full',false,false),('Off',false,false),('Full',true,false),('Full',false,true),('Full',true,true),('Minimal',false,false)]){
+      testWidgets('Home $shelf artwork opens once (mode=$mode,reduced=$reduced,navigation=$navigation)',(tester)async{
         f.size(tester,const Size(390,844));
-        tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
+        tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced,accessibleNavigation:navigation);
         addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
         f.mock(animationMode:mode,renderBudget:'Power saving');
         app.main();await tester.pumpAndSettle();
@@ -44,6 +44,10 @@ void main(){
           await tester.pump(const Duration(milliseconds:65));
           expect(scale(),greaterThan(first));
           expect(scale(),lessThan(1));
+          final beforeStall=scale();
+          await tester.pump(const Duration(milliseconds:450));
+          expect(scale(),greaterThan(beforeStall));
+          expect(scale(),lessThan(1),reason:'A single slow frame must not skip the entrance.');
         }else{
           expect(first,1);expect(alpha(),1);
         }
