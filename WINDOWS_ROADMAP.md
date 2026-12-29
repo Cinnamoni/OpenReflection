@@ -72,7 +72,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 11 | 2 | Windows-specific Fluent Light theme | Phase 2 merged (CI green) | Opt-in Fluent-inspired light palette and rounded desktop controls; shared Android controls. |
 | 12 | 2 | Windows-specific Fluent Dark theme | Phase 2 merged (CI green) | Opt-in Fluent-inspired dark palette and desktop control styling. |
 | 13 | 2 | Follow Windows system theme automatically | Phase 2 merged (CI green) | Fluent System uses platform brightness and observes platform brightness changes. |
-| 14 | 2 | Optional Mica or Acrylic window effects | Implemented for native chrome — physical verification pending | #605 opt-in Fluent Mica title bar via DWM on Windows 11 22H2+, standard fallback for unsupported systems, high contrast or disabled transparency. Flutter canvas remains opaque. |
+| 14 | 2 | Optional Mica or Acrylic window effects | Implemented for native chrome — physical verification pending | #605 opt-in Fluent Mica title bar via DWM on Windows 11 22H2+, standard fallback for unsupported systems, high contrast or disabled transparency. Flutter canvas remains opaque. #609 preserves the optional boolean across desktop restarts and rejects malformed values. |
 | 15 | 2 | Segoe UI Variable typography | Implemented — physical verification pending | #605 DirectWrite family lookup, Segoe UI fallback and Fluent primary, body, title, list and button typography. Verify actual glyphs and weights on Windows. |
 | 16 | 2 | Fluent-style desktop icons | Phase 2 follow-up — implemented, verification pending | Actual MIT-licensed Fluent UI System Icons in opt-in Windows Fluent styles; 207 app-authored Material glyph references mapped, preserving state, sizing, colour, RTL and semantic labels. Specialized NFC mark and framework-owned icons retain their original glyphs. Physical visual/font verification pending. |
 | 17 | 2 | Native title bar and window controls | Existing source | Pinned Flutter runner has standard Win32 title bar and window controls. |
@@ -241,8 +241,8 @@ adding later-phase work. In particular:
 
 - Phase 1: #9, #139–142 still require physical placement, DPI and display
   verification. Do not relabel these solely because an automated build passed.
-- Phase 2: #14 Mica/Acrylic requires actual compatible transparent
-  composition; #16 now uses the actual Fluent icon font for app-authored controls.
+- Phase 2: #14 uses the native title bar only, keeping artwork opaque.
+  Verify the effect and fallback on Windows. #16 now uses the actual Fluent icon font for app-authored controls.
   #15 actual font rendering requires physical verification.
 - Phase 3: #24–26, #31, #33–34, #97–98, #102–103, #106, #111–114: finish
   desktop input/accessibility, shortcuts, native shell and file integration.
@@ -268,7 +268,7 @@ adding later-phase work. In particular:
 
 ## Phase 2 verification
 
-- Desktop-only style/density preferences and system-colour contrast tests. Android theme and portable workspace keys unchanged. Native Mica/Acrylic and physical font/window verification are outstanding.
+- Desktop-only style/density preferences and system-colour contrast tests. Android theme and portable workspace keys unchanged. PR #607 added opt-in native Mica title bars and DirectWrite typography detection (CI 52618801423, 18 applicable jobs passed). Physical material, font and window verification remain outstanding.
 
 - Live accent follow-up: native DWM notification updates the opt-in Fluent
   accent without requiring a focus change or app restart. Widget tests cover

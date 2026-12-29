@@ -97,6 +97,8 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
 
   @override void didUpdateWidget(covariant DesktopWorkspaceShell old){
     super.didUpdateWidget(old);
+    if(!widget.layout.navigationVisible){_hoveredDividers.remove(true);_focusedDividers.remove(true);}
+    if(!widget.layout.inspectorVisible){_hoveredDividers.remove(false);_focusedDividers.remove(false);}
     if(old.layout.navigationVisible!=widget.layout.navigationVisible)
       retarget(_navigation,widget.layout.navigationVisible);
     if(old.layout.inspectorVisible!=widget.layout.inspectorVisible)
@@ -173,26 +175,23 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
       ])));
     Widget divider(bool leading,bool visible)=>SizedBox(width:8,
       child:visible?Semantics(label:tr(leading?'Navigation width':'Inspector width'),
-        child:FocusableActionDetector(
-          mouseCursor:SystemMouseCursors.resizeLeftRight,
-          onShowHoverHighlight:(value)=>setState((){
-            if(value){_hoveredDividers.add(leading);}else{_hoveredDividers.remove(leading);}
-          }),
-          onShowFocusHighlight:(value)=>setState((){
-            if(value){_focusedDividers.add(leading);}else{_focusedDividers.remove(leading);}
-          }),
-          shortcuts:const {
-            SingleActivator(LogicalKeyboardKey.arrowLeft):DirectionalFocusIntent(TraversalDirection.left),
-            SingleActivator(LogicalKeyboardKey.arrowRight):DirectionalFocusIntent(TraversalDirection.right),
-          },
-          actions:{
-            DirectionalFocusIntent:CallbackAction<DirectionalFocusIntent>(onInvoke:(intent){
-              final delta=(intent.direction==TraversalDirection.left?-8.0:8.0)*(rtl?-1:1);
-              widget.onLayoutChanged(leading?layout.copyWith(navigationWidth:left+delta):
-                layout.copyWith(inspectorWidth:right-delta));
-              widget.onLayoutSettled();
-              return null;
-            }),
+        child:MouseRegion(cursor:SystemMouseCursors.resizeLeftRight,
+          onEnter:(_)=>setState(()=>_hoveredDividers.add(leading)),
+          onExit:(_)=>setState(()=>_hoveredDividers.remove(leading)),
+          child:Focus(onFocusChange:(value){
+            if(!mounted)return;
+            setState((){
+              if(value){_focusedDividers.add(leading);}else{_focusedDividers.remove(leading);}
+            });
+          },onKeyEvent:(_,event){
+            if(event is! KeyDownEvent&&event is! KeyRepeatEvent)return KeyEventResult.ignored;
+            final key=event.logicalKey;
+            if(key!=LogicalKeyboardKey.arrowLeft&&key!=LogicalKeyboardKey.arrowRight)return KeyEventResult.ignored;
+            final delta=(key==LogicalKeyboardKey.arrowLeft?-8.0:8.0)*(rtl?-1:1);
+            widget.onLayoutChanged(leading?layout.copyWith(navigationWidth:left+delta):
+              layout.copyWith(inspectorWidth:right-delta));
+            widget.onLayoutSettled();
+            return KeyEventResult.handled;
           },
           child:GestureDetector(
         key:ValueKey(leading?'windows-navigation-divider':'windows-inspector-divider'),
@@ -207,7 +206,7 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
         onHorizontalDragEnd:(_)=>widget.onLayoutSettled(),onHorizontalDragCancel:widget.onLayoutSettled,
         child:Center(child:_hoveredDividers.contains(leading)||_focusedDividers.contains(leading)?
           Container(width:3,color:Theme.of(ctx).colorScheme.primary):
-          Container(width:1,color:Theme.of(ctx).dividerColor))))):
+          Container(width:1,color:Theme.of(ctx).dividerColor)))))):
         Center(child:Container(width:1,color:Theme.of(ctx).dividerColor)));
     return Row(key:const ValueKey('windows-editor-workspace'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       navigation(),
