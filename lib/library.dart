@@ -302,6 +302,111 @@ class _DesktopLibraryMarqueeState extends State<_DesktopLibraryMarquee> with Wid
       ])));
 }
 
+// One lazy grid, not a duplicate outgoing grid. Match cards by their
+// unchanged position in the stable ID list, then paint from their old
+// viewport rectangles toward the new layout. Only explicit density changes
+// animate; the existing scroll anchor owns layout and scrolling.
+class _DesktopLibraryThumbnailReflow extends StatefulWidget{
+  final int revision,columns;
+  final List<String> ids;
+  final Size viewport;
+  final double padding,gap,tileWidth,tileHeight;
+  final bool rtl,allowMotion;
+  final ScrollController scroll;
+  final Widget Function(Widget Function(int,Widget),bool) builder;
+  const _DesktopLibraryThumbnailReflow({super.key,required this.revision,required this.ids,
+    required this.viewport,required this.columns,required this.padding,required this.gap,
+    required this.tileWidth,required this.tileHeight,required this.rtl,required this.allowMotion,
+    required this.scroll,required this.builder});
+  DesktopLibraryMarqueeGeometry geometry(double offset)=>DesktopLibraryMarqueeGeometry(
+    viewport:viewport,offset:offset,padding:padding,gap:gap,tileWidth:tileWidth,
+    tileHeight:tileHeight,columns:columns,rtl:rtl);
+  double get maxOffset=>math.max(0.0,2*padding+((ids.length+columns-1)~/columns)*
+    (tileHeight+gap)-gap-viewport.height);
+  @override State<_DesktopLibraryThumbnailReflow> createState()=>_DesktopLibraryThumbnailReflowState();
+}
+class _DesktopLibraryThumbnailReflowState extends State<_DesktopLibraryThumbnailReflow>
+    with SingleTickerProviderStateMixin{
+  late final AnimationController travel=AnimationController(vsync:this,
+    duration:const Duration(milliseconds:_Motion.normal),value:1)..addStatusListener(status);
+  DesktopLibraryMarqueeGeometry? from,to;
+  bool preparing=false;
+  int ticket=0;
+  bool get moving=>from!=null&&travel.value<1;
+  bool get animate=>widget.allowMotion&&_decorativeMotionEnabled(context);
+  double get offset=>widget.scroll.hasClients?widget.scroll.offset:0;
+  @override void initState(){super.initState();widget.scroll.addListener(scrolled);}
+  void status(AnimationStatus value){
+    if(value==AnimationStatus.completed&&from!=null){
+      from=to=null;preparing=false;
+      if(mounted)setState((){});
+    }
+  }
+  void finish(){
+    ticket++;preparing=false;
+    if(from!=null){from=to=null;travel.stop();travel.value=1;if(mounted)setState((){});}
+  }
+  void scrolled(){if(moving&&!preparing)finish();}
+  @override void didChangeDependencies(){
+    super.didChangeDependencies();if(!animate)finish();
+  }
+  @override void didUpdateWidget(covariant _DesktopLibraryThumbnailReflow old){
+    super.didUpdateWidget(old);
+    if(old.scroll!=widget.scroll){old.scroll.removeListener(scrolled);widget.scroll.addListener(scrolled);}
+    final sameContext=old.scroll==widget.scroll&&old.viewport==widget.viewport&&old.rtl==widget.rtl&&
+      listEquals(old.ids,widget.ids);
+    final sameGeometry=old.columns==widget.columns&&old.tileWidth==widget.tileWidth&&old.tileHeight==widget.tileHeight;
+    if(!animate||!sameContext){finish();return;}
+    if(old.revision==widget.revision){if(!sameGeometry)finish();return;}
+    if(sameGeometry||!widget.scroll.hasClients){finish();return;}
+    // Layout has reserved the identical first-row/fraction anchor in
+    // _LibraryGridAnchor. Predict the post-frame offset so the transition
+    // can begin on its very first painted frame, without a jump.
+    final oldOffset=offset.clamp(0.0,old.maxOffset).toDouble();
+    final row=oldOffset/(old.tileHeight+old.gap);
+    final anchor=row.floor()*old.columns;
+    final target=(oldOffset<=.5?0.0:
+      (anchor~/widget.columns+row-row.floor())*(widget.tileHeight+widget.gap))
+      .clamp(0.0,widget.maxOffset).toDouble();
+    from=old.geometry(oldOffset);to=widget.geometry(target);
+    preparing=true;final start=++ticket;
+    travel.forward(from:0);
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(!mounted||start!=ticket||!moving)return;
+      preparing=false;
+      // The anchor has committed. Use its authoritative clamped offset.
+      to=widget.geometry(offset.clamp(0.0,widget.maxOffset).toDouble());
+    });
+  }
+  Widget card(int index,Widget child)=>AnimatedBuilder(animation:travel,child:child,builder:(_,child){
+    final matrix=Matrix4.identity();
+    double visibility=1;
+    if(moving){
+      final start=from!.tile(index),target=to!.tile(index);
+      final viewport=Offset.zero&widget.viewport;
+      final t=_Motion.settle.transform(travel.value);
+      // Newly exposed cards settle within their new slots; don't animate an
+      // offscreen record across the entire viewport.
+      final wasVisible=start.overlaps(viewport);
+      if(!wasVisible)visibility=(.45+.55*t).clamp(0.0,1.0);
+      final previous=wasVisible?start:Rect.fromCenter(center:target.center,
+        width:target.width*.94,height:target.height*.94);
+      final rect=Rect.lerp(previous,target,t)!;
+      final actual=widget.geometry(offset.clamp(0.0,widget.maxOffset).toDouble()).tile(index);
+      matrix..translate(rect.left-actual.left,rect.top-actual.top)
+        ..scale(rect.width/actual.width,rect.height/actual.height);
+    }
+    return IgnorePointer(ignoring:moving,child:Transform(key:ValueKey('windows-thumbnail-reflow-$index'),
+      alignment:Alignment.topLeft,transform:matrix,child:Opacity(opacity:visibility,child:child)));
+  });
+  @override Widget build(BuildContext context)=>ClipRect(child:Listener(
+    // Direct input owns the grid. Finish the visual reflow before any new
+    // selection; cards and marquee cannot act against moving geometry.
+    onPointerDown:(_)=>finish(),onPointerSignal:(_)=>finish(),
+    child:widget.builder(card,moving)));
+  @override void dispose(){ticket++;widget.scroll.removeListener(scrolled);travel.dispose();super.dispose();}
+}
+
 class _LibraryManagerState extends State<_LibraryManager>{
   late int tab=widget.start;
   final selected=<String>{};
@@ -317,13 +422,19 @@ class _LibraryManagerState extends State<_LibraryManager>{
     <int,DesktopLibraryThumbnailSize>{};
   DesktopLibraryThumbnailSize get desktopThumbnailSize=>
     desktopThumbnailSizes[tab]??DesktopLibraryThumbnailSize.standard;
+  final desktopThumbnailReflowKey=GlobalKey<_DesktopLibraryThumbnailReflowState>();
+  int desktopThumbnailRevision=0;
   Widget desktopThumbnailSizeMenu()=>PopupMenuButton<DesktopLibraryThumbnailSize>(
     key:const ValueKey('windows-library-thumbnail-size'),
     tooltip:tr('Size'),
     enabled:!busy&&!pinning,
     icon:const _StudioIcon(Icons.photo_size_select_actual_outlined),
     initialValue:desktopThumbnailSize,
-    onSelected:(value)=>setState(()=>desktopThumbnailSizes[tab]=value),
+    onOpened:()=>desktopThumbnailReflowKey.currentState?.finish(),
+    onSelected:(value){
+      if(value==desktopThumbnailSize)return;
+      setState((){desktopThumbnailSizes[tab]=value;desktopThumbnailRevision++;});
+    },
     itemBuilder:(_)=>[
       for(final value in DesktopLibraryThumbnailSize.values)
         CheckedPopupMenuItem<DesktopLibraryThumbnailSize>(value:value,checked:desktopThumbnailSize==value,
@@ -1344,16 +1455,23 @@ class _LibraryManagerState extends State<_LibraryManager>{
             final decodeWidth=((rowsView?48.0:tileWidth)*MediaQuery.devicePixelRatioOf(ctx)).ceil().clamp(1,360).toInt();
             final height=rowsView?view.rowHeight(scale):math.max(100.0,tileWidth*4/3);
             anchors[tab].layout(scrolls[tab],columns,height+gap);
-            final grid=GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(gridPadding),
-              gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
-                crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
-              itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth,rowView:view));
-            if(!_desktop)return grid;
-            return _DesktopLibraryMarquee(key:ValueKey('marquee-$tab'),child:grid,ids:ids,scroll:scrolls[tab],
-              viewport:Size(box.maxWidth,box.maxHeight),padding:gridPadding,gap:gap,columns:columns,
-              tileWidth:tileWidth,tileHeight:height,rtl:Directionality.of(ctx)==TextDirection.rtl,
-              enabled:desktopGridSized&&!busy&&!pinning&&!openingActions&&!openingMuseum&&!openingSlideshow&&studio.foreground&&currentLibrary,
-              onSelection:desktopMarqueeSelection);
+            Widget grid(Widget Function(int,Widget) wrap,bool moving){
+              final body=GridView.builder(key:ValueKey(tab),controller:scrolls[tab],padding:const EdgeInsets.all(gridPadding),
+                gridDelegate:SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:columns,
+                  crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
+                itemCount:list.length,itemBuilder:(_,i)=>wrap(i,tile(list[i],decodeWidth,rowView:view)));
+              if(!_desktop)return body;
+              return _DesktopLibraryMarquee(key:ValueKey('marquee-$tab'),child:body,ids:ids,scroll:scrolls[tab],
+                viewport:Size(box.maxWidth,box.maxHeight),padding:gridPadding,gap:gap,columns:columns,
+                tileWidth:tileWidth,tileHeight:height,rtl:Directionality.of(ctx)==TextDirection.rtl,
+                enabled:!moving&&desktopGridSized&&!busy&&!pinning&&!openingActions&&!openingMuseum&&!openingSlideshow&&studio.foreground&&currentLibrary,
+                onSelection:desktopMarqueeSelection);
+            }
+            if(!_desktop)return grid((_,child)=>child,false);
+            return _DesktopLibraryThumbnailReflow(key:desktopThumbnailReflowKey,revision:desktopThumbnailRevision,
+              viewport:Size(box.maxWidth,box.maxHeight),columns:columns,ids:ids,padding:gridPadding,gap:gap,
+              tileWidth:tileWidth,tileHeight:height,rtl:Directionality.of(ctx)==TextDirection.rtl,scroll:scrolls[tab],
+              allowMotion:desktopGridSized&&!rowsView&&tab!=3&&!studio.motionConserve&&!busy&&!pinning&&studio.foreground,builder:grid);
           });
         final presentation=_LibraryCollectionEntrance(
           key:_desktop?desktopPresentationKey:null,revision:collectionRevision,direction:collectionDirection,
