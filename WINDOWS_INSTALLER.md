@@ -1,0 +1,47 @@
+# Optional Windows installer (Phase 8)
+
+The Windows x64 edition remains available as a portable ZIP. The optional
+Setup EXE installs the **same tested application payload** into
+`%LOCALAPPDATA%\Programs\OpenReflection` by default and creates an
+OpenReflection shortcut in the current user's Start menu. No administrator
+rights are required. Installed programs includes an uninstall entry.
+
+Close OpenReflection before upgrading. Running a newer numbered installer
+uses the same application ID and previous installation path. Uninstall
+removes installer-managed files and the shortcut, not the separate workspace
+in `%LOCALAPPDATA%\OpenReflection`. Back up the workspace before major
+upgrades, and use the existing backup and restore workflow for transfers.
+The portable ZIP is still an independent choice.
+
+Windows packages are unsigned. Verify the SHA-256 in the numbered release
+before running either package. Routine pull request and main-branch CI
+builds do not upload downloadable installers or ZIPs; deliberate numbered
+releases alone publish them.
+
+## Build and verify
+
+With Flutter, JDK 17, Python 3.11+ and Visual Studio configured as described
+in [Windows build instructions](docs/windows.md), and Inno Setup 6.3+:
+
+```powershell
+python scripts/build_windows.py --version 2.00.0
+python scripts/build_windows_installer.py --version 2.00
+```
+
+The second command uses the existing Release directory, not a separately
+compiled app. It requires the complete x64 payload, including bundled Java
+runtime, notices and assets. It generates a temporary Inno Setup script
+and outputs `OpenReflection-Windows-x64-Setup.exe`. Neither the compiler
+nor generated installer is stored in source control.
+
+Windows CI also invokes `--verify-install` on its disposable runner. The
+test installs and reinstalls the exact executable, compares every installed
+file's SHA-256 against the portable source, verifies the current user's
+shortcut and uninstall registration, runs the installed backend's headless
+smoke check, and proves uninstallation preserves a workspace marker.
+It refuses to operate over an existing installation. Interactive wizard,
+SmartScreen, and physical Windows 10/11 validation remain outstanding.
+
+Installer technology: [Inno Setup](https://jrsoftware.org/isinfo.php),
+by Jordan Russell and Martijn Laan, used without modifications as a
+build-time tool.
