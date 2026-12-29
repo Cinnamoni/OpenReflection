@@ -7,8 +7,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openreflection_flutter/main.dart' as app;
+import 'package:openreflection_flutter/desktop_bridge.dart';
 import 'support/home_refinement_fixture.dart';
 
 void main(){
@@ -26,6 +28,20 @@ void main(){
     tester.platformDispatcher.accessibilityFeaturesTestValue=FakeAccessibilityFeatures(disableAnimations:reduced);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     f.mock(code:language);
+    final livePolicy=mode=='Full'&&!reduced&&!fullscreen&&!rtl&&!large;
+    bool systemAnimations=true;
+    if(livePolicy){
+      f.messenger.setMockMethodCallHandler(WindowsFileActions.picker,
+        (call)async=>call.method=='systemAnimationsEnabled'?systemAnimations:null);
+      addTearDown(()=>f.messenger.setMockMethodCallHandler(WindowsFileActions.picker,null));
+    }
+    Future<void> changeSystemMotion(bool enabled)async{
+      systemAnimations=enabled;
+      await f.messenger.handlePlatformMessage(WindowsFileActions.picker.name,
+        const StandardMethodCodec().encodeMethodCall(const MethodCall('systemAnimationsChanged')),(_){});
+      await tester.pump();
+      await tester.pump();
+    }
     // Distinct offline artwork allows a fixed-input frame capture to show
     // both the departing and arriving cover, not just the page number.
     final art=(await tester.runAsync(()async{
@@ -146,6 +162,26 @@ void main(){
       await takeover.moveBy(Offset(-sign*step*.35,0));await tester.pump(const Duration(milliseconds:100));
       await takeover.up();await tester.pumpAndSettle();focus(1);
       await tester.pump(const Duration(milliseconds:500));expect(page(),closeTo(1,.002));
+    }
+    if(livePolicy){
+      // The native Windows policy can change while the carousel is moving.
+      // The existing arrow destination settles immediately, without changing
+      // the PageController, reloading a proof or mutating the Library.
+      await tester.tap(next,kind:ui.PointerDeviceKind.mouse);await tester.pump();
+      await tester.pump(const Duration(milliseconds:80));
+      expect(page(),inExclusiveRange(1,2));focus(1);
+      await changeSystemMotion(false);
+      expect(page(),closeTo(2,.002));focus(2);
+      expect(tester.widget<PageView>(pages).controller,same(controller));
+      await tester.pump(const Duration(milliseconds:500));
+      expect(page(),closeTo(2,.002));
+      // Recover live; the next arrow glides from the settled selection.
+      await changeSystemMotion(true);
+      await tester.tap(previous,kind:ui.PointerDeviceKind.mouse);await tester.pump();
+      await tester.pump(const Duration(milliseconds:80));
+      expect(page(),inExclusiveRange(1,2));focus(2);
+      await tester.pumpAndSettle();focus(1);expect(page(),closeTo(1,.002));
+      expect(tester.widget<PageView>(pages).controller,same(controller));
     }
     expect(proofs,0);expect(thumbnails,lessThanOrEqualTo(5));expect(writes,beforeWrites);
     // Do not call ensureVisible inside PageView: it can move its offset.
