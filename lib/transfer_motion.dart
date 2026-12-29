@@ -160,7 +160,7 @@ class _ReviewState extends State<Review>
         state == AppLifecycleState.detached;
     hardware = widget.hardware;
     conserve = widget.conserveMotion;
-    if (widget.autoStart && hardware != null && !otherDevice) {
+    if (widget.autoStart && hardware != null && !otherDevice && !_desktop) {
       locked = true;
       preparing = true;
       attempted = true;
@@ -169,7 +169,7 @@ class _ReviewState extends State<Review>
       if (!mounted) return;
       if (hardware == null) {
         unawaited(readFrame(startWhenResolved: widget.autoStart));
-      } else if (widget.autoStart && !otherDevice) {
+      } else if (widget.autoStart && !otherDevice && !_desktop) {
         unawaited(run('send'));
       }
       // Other always waits for an explicit Share tap; no NFC auto-start.
@@ -188,7 +188,7 @@ class _ReviewState extends State<Review>
             settings['renderBudget'] == 'Power saving';
       });
       syncMotion();
-      if (startWhenResolved && hardware != null && !otherDevice && !attempted) {
+      if (startWhenResolved && hardware != null && !otherDevice && !_desktop && !attempted) {
         unawaited(run('send'));
       }
     } on PlatformException {
@@ -304,7 +304,7 @@ class _ReviewState extends State<Review>
         TransferPhase.connecting => 'Connecting',
         TransferPhase.preparingTransfer => 'Preparing transfer',
         TransferPhase.confirming => 'Finishing transfer',
-        TransferPhase.accepted => 'Photo sent',
+        TransferPhase.accepted => _desktop?'Photo saved':'Photo sent',
         _ => label,
       };
 
@@ -323,7 +323,7 @@ class _ReviewState extends State<Review>
   }
 
   Future<void> run(String action) async {
-    if (action == 'send' && (otherDevice || fileActionPending)) return;
+    if (_desktop || action == 'send' && (otherDevice || fileActionPending)) return;
     timer?.cancel();
     final id = ++epoch;
     if (action == 'send') {
@@ -475,7 +475,7 @@ class _ReviewState extends State<Review>
 
   Widget status() {
     final theme = Theme.of(context).textTheme;
-    final detail = phase == TransferPhase.tap
+    final detail = _desktop&&done?'The PNG was saved to your computer.':phase == TransferPhase.tap
         ? (label.startsWith('Lift')
             ? null
             : 'Hold the back of your phone against the NFC mark until it vibrates.')
@@ -698,11 +698,30 @@ class _ReviewState extends State<Review>
         animate: animate,child: content);
   }
 
+  Future<void> saveDesktop() async {
+    if(fileActionPending||done)return;
+    setState(()=>fileActionPending=true);
+    try{
+      if(await bridge.invokeMethod<bool>('export',widget.extra)==true&&mounted){
+        setState((){done=true;attempted=true;percent=100;label='Photo saved';});
+        widget.onLibraryChanged?.call();
+      }
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>fileActionPending=false);}
+  }
+
   Widget transferAction() {
     // Keep one stable, full-width control. While sending the action is
     // secondary and outlined; Send, Retry and Done remain the primary action.
     const shape = StadiumBorder();
     const inset = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
+    if (_desktop) {
+      return FilledButton.icon(key:const ValueKey('transfer-primary'),
+        style:FilledButton.styleFrom(minimumSize:const Size(0,56),shape:shape,padding:inset),
+        icon:Icon(done?Icons.check_rounded:Icons.save_alt_rounded),
+        onPressed:fileActionPending?null:done?()=>Navigator.pop(context,true):saveDesktop,
+        label:Text(tr(done?'Done':fileActionPending?'Preparing…':'Save to file')));
+    }
     if (locked && !done) {
       final waiting = preparing || stopping;
       return OutlinedButton.icon(
@@ -777,14 +796,14 @@ class _ReviewState extends State<Review>
               leading: locked && (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
                   ? const SizedBox.shrink() : null,
               title: Text(done
-                  ? tr('Sent photo')
+                  ? tr(_desktop?'Saved photo':'Sent photo')
                   : widget.title == 'Review photo'
-                      ? tr(otherDevice ? 'Share photo' : 'Send photo')
+                      ? tr(_desktop?'Save photo':otherDevice ? 'Share photo' : 'Send photo')
                       : tr(widget.title)),
               actions: [
                 if(done&&widget.allowRating)IconButton(tooltip:tr('Rate frame result'),onPressed:fileActionPending||rated?null:rateResult,
                   icon:Icon(rated?Icons.check:Icons.rate_review_outlined)),
-                if (!locked && !otherDevice) shareAction(),
+                if (!locked && !otherDevice && !_desktop) shareAction(),
                 if (!locked)
                   PopupMenuButton<String>(
                       enabled: !fileActionPending,
@@ -817,8 +836,8 @@ class _ReviewState extends State<Review>
           body: SafeArea(
               child: _GalleryTransferStage(
                   hardware: hardware,
-                  caption: otherDevice ? 'Final image preview' : 'Final frame preview',
-                  reserveCompletion: !otherDevice && widget.onFavorite!=null && widget.onSaveProfile!=null,
+                  caption: _desktop || otherDevice ? 'Final image preview' : 'Final frame preview',
+                  reserveCompletion: (!otherDevice||_desktop) && widget.onFavorite!=null && widget.onSaveProfile!=null,
                   completionSummary: widget.completionSummary,
                   // Keep the artwork reserve, but fit native status and progress
                   // closely around their actual content and the action.
@@ -844,7 +863,7 @@ class _ReviewState extends State<Review>
 }
 
 String _sendToFrame(String? hardware) =>
-    hardware == 'other' ? tr('Share image') :
+    _desktop?tr('Save to file'):hardware == 'other' ? tr('Share image') :
     hardware != null && _frames.containsKey(hardware)
         ? '${tr("Send to")} ${hardware == "ringlet" ? "Ringlet" : "Skipper"}'
         : tr('Send to frame');
@@ -894,7 +913,7 @@ class _GalleryTransferStage extends StatelessWidget {
                       const SizedBox(width: 7),
                       Flexible(
                           child: Text(
-                              hardware == 'other' ? tr('Other') : _frames[hardware] ?? tr('Reflection Frame'),
+                              _desktop?'PNG · 1200 × 1600':hardware == 'other' ? tr('Other') : _frames[hardware] ?? tr('Reflection Frame'),
                               style: Theme.of(context).textTheme.bodySmall,
                               textAlign: TextAlign.center)),
                     ]))));

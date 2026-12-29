@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Build portable OpenReflection x64 using the pinned Flutter SDK and JDK 17.
+
+The standard Flutter runner is generated from the installed SDK instead of
+maintaining a fork of its C++ shell. All Dart UI remains in lib/.
+"""
+import argparse
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+
+def run(*args):
+    subprocess.run([str(arg) for arg in args], cwd=ROOT, check=True)
+
+def flutter(*args):
+    run('cmd.exe', '/d', '/c', 'flutter', *args)
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--version', default='2.0.0')
+    args=parser.parse_args()
+    if sys.platform!='win32' or platform.machine().upper() not in ('AMD64','X86_64'):
+        raise SystemExit('Run on Windows x64 with Visual Studio C++ desktop tools.')
+    java_home=Path(os.environ['JAVA_HOME'])
+    # Compile only the independently developed shared Java dependency graph.
+    run(sys.executable,ROOT/'scripts/build_desktop.py')
+    backend=ROOT/'build/desktop'
+    cp=os.pathsep.join(str(backend/f) for f in ('openreflection-desktop.jar','json.jar'))
+    with tempfile.TemporaryDirectory() as scratch:
+        run(java_home/'bin/java.exe','-Djava.awt.headless=true','-cp',cp,
+            'org.openreflection.handoff.DesktopHost','--self-test',scratch)
+    windows=ROOT/'windows'
+    with tempfile.TemporaryDirectory() as scratch:
+        runner=Path(scratch)/'runner'
+        flutter('create','--platforms=windows','--no-pub','--project-name','openreflection_flutter',runner)
+        if windows.exists():
+            # Never overwrite a manually edited runner.
+            if not (windows/'.openreflection-generated').exists():
+                raise SystemExit('Existing windows directory is not a generated OpenReflection runner.')
+            shutil.rmtree(windows)
+        shutil.copytree(runner/'windows',windows)
+        (windows/'.openreflection-generated').touch()
+    for path in (windows/'CMakeLists.txt', windows/'runner/main.cpp',windows/'runner/Runner.rc'):
+        text=path.read_text(encoding='utf-8')
+        path.write_text(text.replace('openreflection_flutter','OpenReflection'),encoding='utf-8')
+    flutter('pub','get')
+    flutter('build','windows','--release','--build-name',args.version)
+    release=ROOT/'build/windows/x64/runner/Release'
+    if not (release/'OpenReflection.exe').exists():
+        raise SystemExit('Expected x64 executable missing')
+    bundle=release/'backend'
+    bundle.mkdir(exist_ok=True)
+    for name in ('openreflection-desktop.jar','json.jar'):
+        shutil.copy2(backend/name,bundle/name)
+    runtime=bundle/'runtime'
+    if runtime.exists():
+        shutil.rmtree(runtime)
+    run(java_home/'bin/jlink.exe','--add-modules','java.desktop,java.logging,java.management,jdk.unsupported',
+        '--strip-debug','--no-header-files','--no-man-pages','--compress=2','--output',runtime)
+    # Prove that the shipped runtime, not just the development JDK, works.
+    with tempfile.TemporaryDirectory() as scratch:
+        shipped_cp=os.pathsep.join(str(bundle/f) for f in ('openreflection-desktop.jar','json.jar'))
+        run(runtime/'bin/java.exe','-Djava.awt.headless=true','-cp',shipped_cp,
+            'org.openreflection.handoff.DesktopHost','--self-test',scratch)
+    for name in ('LICENSE','NOTICE.md','THIRD_PARTY.txt'):
+        shutil.copy2(ROOT/name,release/name)
+    shutil.copy2(ROOT/'docs/windows.md',release/'Windows.md')
+    shutil.make_archive(str(ROOT/'OpenReflection-Windows-x64'),'zip',release)
+    print('Portable archive: OpenReflection-Windows-x64.zip')
+
+if __name__=='__main__':
+    main()

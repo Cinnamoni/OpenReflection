@@ -852,7 +852,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
               ]):Row(children:[Expanded(child:searchField),...searchActions]))
           ]else ListTile(title:Text(tr('You can restore these items for seven days.')),
             leading:IconButton(icon:const Icon(Icons.photo_library_outlined),onPressed:()=>switchTab(previousTab))),
-          if(tab==2&&studio.hardware=='other')Text(tr(_otherSentOnly),key:const ValueKey('library-direct-sent-only')),
+          if(tab==2&&studio.hardware=='other'&&!_desktop)Text(tr(_otherSentOnly),key:const ValueKey('library-direct-sent-only')),
           // The collection count and sort remain useful context while
           // the app bar identifies the selection. Retain their footprint
           // through any refresh of an already loaded collection.

@@ -369,7 +369,7 @@ class _WorkspaceState extends State<Workspace>{
       target:target?.page==category&&target?.group==title?target:null,anchor:targetKey);
 
   List<_SettingsHit> get searchable=>[
-    for(final page in _SettingsCategory.values)...[
+    for(final page in _SettingsCategory.values)if(!_desktop||!const [_SettingsCategory.reading,_SettingsCategory.updates,_SettingsCategory.camera].contains(page))...[
       _SettingsHit(page,'',page.title,''),
       for(final group in detail(page).whereType<_SettingsGroup>())
         for(final item in group.items)
@@ -423,16 +423,16 @@ class _WorkspaceState extends State<Workspace>{
     ]),
     section('Colour & calibration',[
       categoryTile(_SettingsCategory.tables,tr('Startup, calibration and imported LUTs')),
-      categoryTile(_SettingsCategory.camera,calibrationStatus),
+      if(!_desktop)categoryTile(_SettingsCategory.camera,calibrationStatus),
     ]),
     section('Library & reading',[
       categoryTile(_SettingsCategory.library,tr('Favourites and sent photos')),
       categoryTile(_SettingsCategory.looks,tr('Manage and share presets')),
-      categoryTile(_SettingsCategory.reading,tr('EPUB, CBZ or PDF')),
+      if(!_desktop)categoryTile(_SettingsCategory.reading,tr('EPUB, CBZ or PDF')),
     ]),
     section('Support',[
       categoryTile(_SettingsCategory.help,tr('Illustrated beginner guides')),
-      categoryTile(_SettingsCategory.updates,tr('Check for updates')),
+      if(!_desktop)categoryTile(_SettingsCategory.updates,tr('Check for updates')),
     ]),
   ];
 
@@ -511,7 +511,7 @@ class _WorkspaceState extends State<Workspace>{
                 await load();
               })),
           ]),
-          section('Transfer',[
+          if(!_desktop)section('Transfer',[
             if(settings['hardware']=='other')
               ListTile(leading:const Icon(Icons.share_outlined),title:Text(tr('Share through another app')),
                 subtitle:Text(tr('The selected app handles the device transfer.')))
@@ -529,7 +529,7 @@ class _WorkspaceState extends State<Workspace>{
             toggle('advanced','Advanced adjustments',Icons.tune,
               detail:'Show additional editing controls and legacy tools.'),
           ]),
-          AnimatedSize(duration:_motion(context,160),curve:Curves.easeOutCubic,alignment:Alignment.topCenter,child:advancedEnabled?section('Legacy tools',[
+          AnimatedSize(duration:_motion(context,160),curve:Curves.easeOutCubic,alignment:Alignment.topCenter,child:advancedEnabled&&!_desktop?section('Legacy tools',[
             row(Icons.more_horiz_outlined,'Classic Studio',()=>bridge.invokeMethod('studio'),
               detail:'Legacy presets and specialist tools'),
           ]):const SizedBox.shrink()),
@@ -645,7 +645,7 @@ class _WorkspaceState extends State<Workspace>{
               row(star?Icons.favorite_border:Icons.history_outlined,
                 star?'Favourites':'Sent photos',(){
                   if(widget.homeLibrary){Navigator.pop(context,star?'library-favourites':'library-sent');return;}
-                  openPage(context,LibraryGrid(star,otherDevice:settings['hardware']=='other'));
+                  openPage(context,LibraryGrid(star,otherDevice:settings['hardware']=='other'&&!_desktop));
                 }),
           ]),
           if(widget.homeLibrary)section('Workspace',[
@@ -698,7 +698,7 @@ class _WorkspaceState extends State<Workspace>{
         final helpQuery=showSearch?helpSearchController.text.trim():'';
         final filtered=helpQuery.isNotEmpty;
         bool matches(_HelpGuide guide)=>!filtered||guide.matches(helpQuery);
-        final count=_helpGroups.expand((group)=>group.guides).where(matches).length;
+        final count=_platformHelpGroups.expand((group)=>group.guides).where(matches).length;
         return [
           if(showSearch)Padding(padding:const EdgeInsets.only(bottom:14),child:TextField(
             key:const ValueKey('help-search'),controller:helpSearchController,
@@ -713,7 +713,7 @@ class _WorkspaceState extends State<Workspace>{
           ],description:'Illustrated beginner guides'),
           if(filtered&&count==0)Padding(padding:const EdgeInsets.all(20),
             child:Text(tr('No matching help guides'),textAlign:TextAlign.center)),
-          for(final guideGroup in _helpGroups)
+          for(final guideGroup in _platformHelpGroups)
             section(guideGroup.title.en,[
               for(int i=0;i<guideGroup.guides.length;i++)
                 if(matches(guideGroup.guides[i]))

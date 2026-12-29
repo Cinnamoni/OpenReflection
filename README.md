@@ -4,6 +4,8 @@ OpenReflection is a free, open-source Android app for sending photos, artwork an
 
 [**Download for Android**](https://github.com/Cinnamoni/OpenReflection/releases/latest) · [Send your first photo](#send-your-first-photo) · [Troubleshooting](#troubleshooting) · [Release notes](https://github.com/Cinnamoni/OpenReflection/releases)
 
+**Windows x64 (experimental):** the same Flutter editor and Java rendering engine, with PNG file export instead of NFC or Bluetooth transfer. See [Windows build and usage](docs/windows.md).
+
 [![Android build](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml/badge.svg)](https://github.com/Cinnamoni/OpenReflection/actions/workflows/release.yml)
 
 ## Install on Android

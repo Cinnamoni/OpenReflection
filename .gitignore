@@ -16,3 +16,7 @@ key.properties
 .idea/
 *.iml
 .DS_Store
+
+# Flutter Windows runner and release generated from the pinned SDK
+/windows/
+/OpenReflection-Windows-x64.zip

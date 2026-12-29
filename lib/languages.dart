@@ -65,7 +65,15 @@ String savedAppLanguage(Map? settings){
   final code=settings?['languageCode'];
   return code is String?code:settings?['norwegian']==true?'nb':'en';
 }
-String tr(String text)=>currentLanguage.strings[text]??text;
+String tr(String text){
+  if(_desktop)text=const {
+    'Send':'Save to file','Send photo':'Save photo','Sent':'Exported',
+    'Sent photos':'Exported photos','Sent history limit':'Export history limit',
+    'Keep sent photos':'Keep exported photos','Keep a local copy of images sent to the frame.':'Keep a local copy of saved images.',
+    'Favourites and sent photos':'Favourites and exported photos',
+  }[text]??text;
+  return currentLanguage.strings[text]??text;
+}
 Iterable<String> sourceKeysFor(String text)=>_reverseLanguageKeys[text]??const <String>{};
 String trFormat(String text,Map<String,Object> values){
   return tr(text).replaceAllMapped(RegExp(r'\{([a-zA-Z][a-zA-Z0-9_]*)\}'),(m)=>values[m[1]]?.toString()??m[0]!);

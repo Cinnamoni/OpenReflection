@@ -66,9 +66,9 @@ class _FramePickerState extends State<_FramePicker>{
       appBar:AppBar(title:Text(first?'OpenReflection':tr('Frame hardware'))),
       body:SafeArea(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:520),
         child:ListView(shrinkWrap:true,padding:const EdgeInsets.all(22),children:[
-          Text(tr('Choose your frame'),style:theme.textTheme.headlineSmall),
+          Text(tr(_desktop?'Choose your simulation':'Choose your frame'),style:theme.textTheme.headlineSmall),
           const SizedBox(height:8),
-          Text(tr('Choose a supported frame or share to another app. You can change it later in Settings.')),
+          Text(tr(_desktop?'Choose a paper simulation. Windows always saves the image to a PNG file.':'Choose a supported frame or share to another app. You can change it later in Settings.')),
           const SizedBox(height:20),
           for(final frame in _frames.entries)Padding(padding:const EdgeInsets.only(bottom:12),
             child:Material(
@@ -83,9 +83,9 @@ class _FramePickerState extends State<_FramePicker>{
                   width:frame.key=='skipper'?30:23,height:frame.key=='skipper'?40:30,
                   decoration:BoxDecoration(borderRadius:BorderRadius.circular(3),
                     border:Border.all(width:3,color:theme.colorScheme.onSurface))))),
-                title:Text(tr(frame.value)),subtitle:Text(frame.key=='other'?tr('Share through another app'):frame.key=='skipper'?'150 ppi':'200 ppi')))),
+                title:Text(tr(frame.value)),subtitle:Text(frame.key=='other'?tr(_desktop?'Generic Spectra 6':'Share through another app'):frame.key=='skipper'?'150 ppi':'200 ppi')))),
           Text(selected=='other'?tr('Prepared PNG · 1200 × 1600'):'Spectra 6  ·  1200 × 1600',style:theme.textTheme.bodySmall),
-          if(selected=='ringlet')Padding(padding:const EdgeInsets.only(top:10),
+          if(selected=='ringlet'&&!_desktop)Padding(padding:const EdgeInsets.only(top:10),
             child:Text(tr('Ringlet transfers have not been verified on a physical frame.'))),
           const SizedBox(height:24),
           FilledButton(onPressed:selected==null||saving?null:save,

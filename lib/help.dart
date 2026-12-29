@@ -43,6 +43,29 @@ class _HelpGroup {
   const _HelpGroup(this.title,this.guides);
 }
 
+// Exclude Android-only instructions from the Windows help catalogue.
+List<_HelpGroup> get _platformHelpGroups {
+  if(!_desktop)return _helpGroups;
+  const excluded={'first','transfer','reading','calibration','wizard','lut','frameprefs','updates','troubleshoot','saved'};
+  return [
+    const _HelpGroup(_HelpText('Getting started'),[
+      _HelpGuide('windows-save',_HelpText('Save your first photo'),
+        _HelpText('Edit and export a full-resolution PNG without a frame.'),
+        Icons.save_alt_rounded,[
+          _HelpPanel(_HelpText('Choose photo'),Icons.add_photo_alternate_outlined,'photo'),
+          _HelpPanel(_HelpText('Save to file'),Icons.save_alt_rounded,'export'),
+        ],[
+          _HelpStep(_HelpText('Choose photo'),_HelpText('Open an image on your computer.')),
+          _HelpStep(_HelpText('Edit'),_HelpText('Choose a profile, adjust the crop and compare the preview.')),
+          _HelpStep(_HelpText('Save to file'),_HelpText('Choose Done, review and save the PNG to a folder.')),
+        ],_HelpText('The original photo stays unchanged.')),
+    ]),
+    for(final group in _helpGroups)
+      if(group.guides.any((g)=>!excluded.contains(g.id)))
+        _HelpGroup(group.title,group.guides.where((g)=>!excluded.contains(g.id)).toList()),
+  ];
+}
+
 /// A short, offline slide tour, with the complete article available on demand.
 class _HelpDocumentPage extends StatefulWidget {
   final _HelpGroup group;

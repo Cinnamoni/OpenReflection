@@ -1,0 +1,422 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package org.openreflection.handoff;
+
+import android.graphics.*;
+import android.content.*;
+import io.flutter.plugin.common.MethodCall;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.*;
+import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
+import org.json.*;
+
+/** Persistent, private stdio worker. No ports, Android runtime or radio transport. */
+final class DesktopHost extends Context {
+    private final File home, cache;
+    private final SharedPreferences preferences;
+    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final PreviewScheduler optionWorker=new PreviewScheduler();
+    private volatile int revision,displayEpoch,optionEpoch,autoEpoch,ideasEpoch;
+    private int ready=-1;
+    private volatile Bitmap source;
+    private DerivedTableBank tables;
+    private byte[] approved;
+    private boolean paperProof,constrained,motionConstrained;
+    private int proofLight,proofDistance;
+    private long nextBudgetCheck;
+    private Main.State lastLook;
+    private String approvedGeometry;
+    private int[] sampled,scanPixels;
+    private int sampledPage=-1;
+    private final Map<Integer,Bitmap> photos=new HashMap<>();
+    private int nextPhoto;
+    // Shared renderer automatically falls back to PNG in the absence of a texture.
+    private static final class PreviewSurface {
+        void draw(Bitmap b,int w,int h){throw new UnsupportedOperationException();}
+        long id(){return -1;}
+    }
+    private DesktopHost(File home)throws IOException{
+        this.home=home;this.cache=new File(home,"cache");
+        Files.createDirectories(cache.toPath());
+        preferences=new SharedPreferences(new File(home,"preferences.json"));
+        if(!preferences.contains("hardware"))preferences.edit().putString("hardware","skipper").commit();
+    }
+    public SharedPreferences getSharedPreferences(String name,int mode){return preferences;}
+    private SharedPreferences prefs(){return CalibrationPreferences.read(this);}
+    private File getFilesDir(){return home;}
+    private File getCacheDir(){return cache;}
+    private File getNoBackupFilesDir(){return home;}
+    private int val(MethodCall m,String key){return ((Number)m.argument(key)).intValue();}
+    private synchronized void discardDerivedTables(){tables=null;}
+    private boolean refreshBudget(){
+        boolean low="Power saving".equals(prefs().getString("renderBudget","Balanced"));
+        if(low!=constrained){constrained=low;RenderWorkers.budget(low);}
+        nextBudgetCheck=android.os.SystemClock.elapsedRealtime()+5000;
+        return low;
+    }
+    // Caption rasterisation differs by platform; Java2D is used only for the label.
+    private static void stamp(byte[] raw,int tile,String title){
+        var image=new java.awt.image.BufferedImage(592,44,java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var g=image.createGraphics();
+        try{
+            g.setColor(java.awt.Color.WHITE);g.fillRect(0,0,592,44);
+            g.setColor(java.awt.Color.BLACK);
+            int size=27;do{g.setFont(new java.awt.Font("SansSerif",java.awt.Font.BOLD,size--));}while(g.getFontMetrics().stringWidth(title)>580&&size>6);
+            g.drawString(title,(592-g.getFontMetrics().stringWidth(title))/2,32);
+        }finally{g.dispose();}
+        for(int y=0;y<44;y++)for(int x=0;x<592;x++)if(Quality.luma(image.getRGB(x,y))<128){
+            int offset=(LabSheet.top(tile)+480+y)*600+(LabSheet.start(tile)+x)/2;
+            raw[offset]&=(byte)((x&1)==0?15:240);
+        }
+    }
+
+    // SHARED_EDITOR
+
+    private File[] choose(boolean save,boolean multiple,String name,String description,String... extensions)throws Exception{
+        final File[][] selected={null};
+        SwingUtilities.invokeAndWait(()->{
+            JFileChooser chooser=new JFileChooser();
+            chooser.setDialogTitle(save?"Save to file":"Open file");
+            chooser.setFileFilter(new FileNameExtensionFilter(description,extensions));
+            chooser.setAcceptAllFileFilterUsed(!save);
+            chooser.setMultiSelectionEnabled(multiple);
+            if(name!=null)chooser.setSelectedFile(new File(chooser.getCurrentDirectory(),name));
+            int result=save?chooser.showSaveDialog(null):chooser.showOpenDialog(null);
+            if(result!=JFileChooser.APPROVE_OPTION)return;
+            if(multiple){selected[0]=chooser.getSelectedFiles();return;}
+            File chosen=chooser.getSelectedFile();
+            if(save){
+                String suffix="."+extensions[0];
+                if(!chosen.getName().toLowerCase(Locale.ROOT).endsWith(suffix))chosen=new File(chosen.getParentFile(),chosen.getName()+suffix);
+                if(chosen.exists()&&JOptionPane.showConfirmDialog(null,"Replace "+chosen.getName()+"?","Save to file",JOptionPane.YES_NO_OPTION)!=JOptionPane.YES_OPTION)return;
+            }
+            selected[0]=new File[]{chosen};
+        });
+        return selected[0];
+    }
+    private File chooseSave(String name,String ext)throws Exception{
+        File[] paths=choose(true,false,name,ext.toUpperCase(Locale.ROOT)+" file",ext);
+        return paths==null?null:paths[0];
+    }
+    private File[] chooseImages(boolean multiple)throws Exception{
+        return choose(false,multiple,null,"Photos (PNG, JPEG, BMP, GIF)","png","jpg","jpeg","bmp","gif");
+    }
+    private static Bitmap load(File file)throws IOException{
+        // Inspect dimensions before decoding; downsample very large inputs.
+        try(var stream=javax.imageio.ImageIO.createImageInputStream(file)){
+            if(stream==null)throw new IOException("Could not open photo");
+            var readers=javax.imageio.ImageIO.getImageReaders(stream);
+            if(!readers.hasNext())throw new IOException("Unsupported photo format");
+            var reader=readers.next();
+            try{
+                reader.setInput(stream,true,true);
+                int w=reader.getWidth(0),h=reader.getHeight(0);
+                if(w<=0||h<=0)throw new IOException("Invalid image size");
+                var params=reader.getDefaultReadParam();
+                int skip=Math.max(1,Math.max(w,h)/3200);
+                params.setSourceSubsampling(skip,skip,0,0);
+                var decoded=reader.read(0,params);
+                w=decoded.getWidth();h=decoded.getHeight();
+                double scale=Math.min(1,3200.0/Math.max(w,h));
+                Bitmap bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+                bitmap.setPixels(decoded.getRGB(0,0,w,h,null,0,w),0,w,0,0,w,h);
+                return JpegOrientation.apply(Bitmap.createScaledBitmap(bitmap,Math.max(1,(int)(w*scale)),Math.max(1,(int)(h*scale)),true),JpegOrientation.read(file));
+            }finally{reader.dispose();}
+        }
+    }
+    private static byte[] bitmapPng(Bitmap b)throws IOException{
+        var stream=new ByteArrayOutputStream();
+        if(!b.compress(Bitmap.CompressFormat.PNG,100,stream))throw new IOException("Could not encode PNG");
+        return stream.toByteArray();
+    }
+    private static void write(File dest,byte[] bytes)throws IOException{
+        android.util.AtomicFile file=new android.util.AtomicFile(dest);
+        var out=file.startWrite();
+        try{out.write(bytes);file.finishWrite(out);}catch(IOException|RuntimeException e){file.failWrite(out);throw e;}
+    }
+    private void exportTo(File dest,byte[] raw,boolean extra)throws Exception{
+        write(dest,png(raw,false));
+        if(prefs().getBoolean("keep",true)){
+            try{library().record(false,raw,new JSONObject(extra?extraInfo:editInfo).put("frame","file"));}
+            catch(Exception problem){System.err.println("Could not save export history: "+problem);}
+        }
+    }
+    private boolean export(boolean extra)throws Exception{
+        byte[] raw=target(extra).clone();
+        File dest=chooseSave("OpenReflection.png","png");
+        if(dest==null)return false;
+        exportTo(dest,raw,extra);
+        return true;
+    }
+    private Object desktopAction(MethodCall m)throws Exception{
+        switch(m.method){
+            case "pick":{
+                File[] paths=chooseImages(false);
+                if(paths==null)return false;
+                replaceSource(load(paths[0]));return true;
+            }
+            case "source":{
+                if(source==null)return null;
+                double factor=Math.min(1,1600.0/Math.max(source.getWidth(),source.getHeight()));
+                Bitmap thumb=Bitmap.createScaledBitmap(source,Math.max(1,(int)(source.getWidth()*factor)),Math.max(1,(int)(source.getHeight()*factor)),true);
+                return Arrays.asList(-1,source.getWidth(),source.getHeight(),sourceEpoch,bitmapPng(thumb));
+            }
+            case "releaseSource":return releaseEditorSource(((Number)m.arguments).intValue());
+            case "claimLaunchAnimation":return true;
+            case "sharedImportCount":case "finishSharedImport":return null;
+            case "optionShelf":prefs().edit().putString("optionShelf",(String)m.arguments).apply();return null;
+            case "snapshot":{
+                byte[] bytes=target(false);
+                if(!paperProof)return png(bytes,false);
+                int[] simulated=Studio.preview(bytes,paper());
+                LocalEdits.simulate(simulated,1200,proofLight,proofDistance,ringlet());
+                return savedProofPng(simulated,1200,1600);
+            }
+            case "projectPreviewThumbnail":return encodeThumbnail(((Number)m.arguments).longValue());
+            case "refreshProof":return refreshProof(revision,displayEpoch,val(m,"paper")==1,val(m,"light"),val(m,"distanceSim"),Boolean.TRUE.equals(m.argument("deferThumbnail")));
+            case "render":return render(m,revision,1200,source);
+            case "draft":{
+                int requested=val(m,"previewWidth");
+                return render(m,revision,requested==120?120:requested==300?300:600,source);
+            }
+            case "scorePreviewBatch":{
+                int requested=val(m,"previewWidth");
+                int width=requested==1200?1200:requested==600?600:requested==150?150:300;
+                List<Map<String,Object>> entries=m.argument("candidates");
+                if(entries==null||entries.isEmpty()||entries.size()>16||width==1200&&entries.size()>2)throw new IllegalArgumentException("Invalid scoring batch");
+                List<Object> result=new ArrayList<>();
+                for(Map<String,Object> entry:entries){
+                    FrameTools.checkpoint(0);
+                    var args=new HashMap<>(entry);args.put("previewWidth",width);args.put("autoMetrics",true);
+                    if(width==1200)args.put("autoNative",true);
+                    result.add(computePreview(new MethodCall("scorePreview",args),revision,width,source,true,null));
+                }
+                return result;
+            }
+            case "optionPreview":case "scorePreview":case "inkProof":case "shadowProof":{
+                int requested=m.hasArgument("previewWidth")?val(m,"previewWidth"):300;
+                int width=m.method.equals("inkProof")?1200:m.method.equals("shadowProof")?600:m.method.equals("scorePreview")?
+                     requested==1200&&Boolean.TRUE.equals(m.argument("autoNative"))?1200:requested==600?600:requested==150?150:300:requested==600?600:120;
+                return computePreview(m,revision,width,source,true,null);
+            }
+            case "smartImage":{
+                Main.State v=lastLook;
+                if(v==null||source==null||ready!=revision)throw new IllegalStateException("Wait for the photo preview.");
+                float w=v.width(source)*v.scale/2,h=v.height(source)*v.scale/2;
+                return SmartImage.suggest(resized(),Math.max(v.mat,Math.round(v.x-w)),Math.max(v.mat,Math.round(v.y-h)),Math.min(1200-v.mat,Math.round(v.x+w)),Math.min(1600-v.mat,Math.round(v.y+h)),prefs().getBoolean("advanced",false));
+            }
+            case "sampleHue":{
+                Main.State v=lastLook;
+                if(v==null||ready!=revision)return -1;
+                int x=val(m,"x"),y=val(m,"y");
+                if(x<v.mat||y<v.mat||x>=1200-v.mat||y>=1600-v.mat)return -1;
+                int c=resized()[y*1200+x];
+                return HueMixer.band(Colour.tune(Render.adjust(Pixel.filter(Studio.correct(c,v.wr,v.wg,v.wb,v.lightCurve),v.filter),v.sat,v.contrast,v.bright),v.bands));
+            }
+            case "export":case "sharePhoto":return export(Boolean.TRUE.equals(m.arguments));
+            case "libraryExport":{
+                List<Map<String,Object>> rows=m.arguments();
+                if(rows.isEmpty())return false;
+                String ext=rows.size()==1?"png":"zip";
+                File file=chooseSave("OpenReflection."+ext,ext);
+                if(file==null)return false;
+                if(rows.size()==1)write(file,png(libraryRaw(rows.get(0)),false));
+                else zip(file,rows);
+                return true;
+            }
+            case "batchZip":{
+                File[] inputs=chooseImages(true);
+                if(inputs==null)return null;
+                if(inputs.length>12)throw new IllegalArgumentException("Choose up to 12 photos");
+                File file=chooseSave("OpenReflection.zip","zip");if(file==null)return null;
+                var temp=Files.createTempFile(file.toPath().getParent(),"openreflection-",".zip");
+                try{
+                    try(var out=new java.util.zip.ZipOutputStream(Files.newOutputStream(temp))){
+                        int n=0;for(File input:inputs){byte[] raw=(byte[])computePreview(m,revision,1200,load(input),true,null);
+                            out.putNextEntry(new java.util.zip.ZipEntry(String.format(Locale.ROOT,"Photo-%03d.png",++n)));out.write(png(raw,false));out.closeEntry();}
+                    }
+                    Files.move(temp,file.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
+                }finally{Files.deleteIfExists(temp);}
+                return inputs.length;
+            }
+            case "workspaceSave":{
+                File file=chooseSave("OpenReflection-workspace.zip","zip");if(file==null)return false;
+                var temp=Files.createTempFile(file.toPath().getParent(),"workspace-",".zip");
+                try{
+                    try(var stream=Files.newOutputStream(temp)){new WorkspaceArchive(home,home,cache,prefs()).save(stream);}
+                    Files.move(temp,file.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
+                }finally{Files.deleteIfExists(temp);}
+                return true;
+            }
+            case "workspaceRestore":{
+                File[] paths=choose(false,false,null,"Workspace ZIP","zip");if(paths==null)return false;
+                try(var in=Files.newInputStream(paths[0].toPath())){new WorkspaceArchive(home,home,cache,prefs()).restore(in,m.arguments());}
+                privatePlus=PlusPack.load(home);resetTables();return true;
+            }
+            case "exportCalibrationLut":{
+                byte[] bytes=CameraLut.encode(calibrationProfile((String)m.arguments));
+                File file=chooseSave("OpenReflection-calibration.bin","bin");if(file==null)return false;
+                write(file,bytes);return true;
+            }
+            case "importLook":{
+                File[] f=choose(false,false,null,"OpenReflection look","orlook");
+                if(f==null)return null;
+                if(f[0].length()>32768)throw new IllegalArgumentException("Look is too large");
+                return Files.readString(f[0].toPath());
+            }
+            case "exportLook":{
+                File f=chooseSave("OpenReflection.orlook","orlook");
+                if(f==null)return false;write(f,((String)m.arguments).getBytes(StandardCharsets.UTF_8));return true;
+            }
+            case "importPlus":{
+                File[] f=choose(false,false,null,"OpenReflection LUT","orlut","bin");
+                if(f==null)return false;
+                try(var input=Files.newInputStream(f[0].toPath())){return changePlus(input,false);}
+            }
+            case "photos":{
+                File[] f=chooseImages(true);if(f==null)return null;
+                if(f.length>12)throw new IllegalArgumentException("Choose up to 12 photos");
+                if(!Boolean.TRUE.equals(m.arguments))photos.clear();
+                List<Object> result=new ArrayList<>();
+                for(File path:f){Bitmap b=load(path);int id=++nextPhoto;photos.put(id,b);
+                    double ratio=Math.min(1,640.0/Math.max(b.getWidth(),b.getHeight()));
+                    Bitmap small=Bitmap.createScaledBitmap(b,Math.max(1,(int)(b.getWidth()*ratio)),Math.max(1,(int)(b.getHeight()*ratio)),true);
+                    result.add(Map.of("id",id,"w",b.getWidth(),"h",b.getHeight(),"png",bitmapPng(small)));
+                }return result;
+            }
+            case "collageKeep":photos.keySet().retainAll((List<?>)m.arguments);return true;
+            case "collageCrop":{
+                Bitmap b=photos.get(val(m,"id"));if(b==null)throw new IllegalArgumentException("Select the photo again");
+                int w=b.getWidth(),h=b.getHeight();
+                int l=Math.min(w-1,Math.max(0,(int)Math.round(w*((Number)m.argument("left")).doubleValue())));
+                int t=Math.min(h-1,Math.max(0,(int)Math.round(h*((Number)m.argument("top")).doubleValue())));
+                int r=Math.min(w,Math.max(l+1,(int)Math.round(w*((Number)m.argument("right")).doubleValue())));
+                int bottom=Math.min(h,Math.max(t+1,(int)Math.round(h*((Number)m.argument("bottom")).doubleValue())));
+                int[] pixels=new int[(r-l)*(bottom-t)];b.getPixels(pixels,0,r-l,l,t,r-l,bottom-t);
+                return bitmapPng(Bitmap.createBitmap(pixels,r-l,bottom-t,Bitmap.Config.ARGB_8888));
+            }
+            case "design":{
+                byte[] data=m.arguments();Bitmap b=BitmapFactory.decodeByteArray(data,0,data.length);
+                if(b==null||b.getWidth()!=1200||b.getHeight()!=1600)throw new IllegalArgumentException("Invalid collage");
+                replaceSource(b);return true;
+            }
+            default:throw new UnsupportedOperationException("Not available on Windows: "+m.method);
+        }
+    }
+    private void zip(File file,List<Map<String,Object>> rows)throws Exception{
+        var temp=Files.createTempFile(file.toPath().getParent(),"openreflection-",".zip");
+        try{
+            try(var out=new java.util.zip.ZipOutputStream(Files.newOutputStream(temp))){
+                int n=0;for(var row:rows){out.putNextEntry(new java.util.zip.ZipEntry(String.format(Locale.ROOT,"Photo-%03d.png",++n)));out.write(png(libraryRaw(row),false));out.closeEntry();}
+            }
+            Files.move(temp,file.toPath(),StandardCopyOption.REPLACE_EXISTING,StandardCopyOption.ATOMIC_MOVE);
+        }finally{Files.deleteIfExists(temp);}
+    }
+    private void selfTest()throws Exception{
+        Map<?,?> catalog=(Map<?,?>)catalog();
+        List<?> profiles=(List<?>)catalog.get("Profile");
+        if(!profiles.contains("Skipper Vivid")||!"Skipper".equals(((List<?>)catalog.get("Color")).get(40)))throw new AssertionError("Catalogue");
+        int[] p=new int[160*120];
+        for(int y=0;y<120;y++)for(int x=0;x<160;x++)p[y*160+x]=0xff000000|(x*255/159)<<16|(y*255/119)<<8|((x+y)*255/278);
+        var fixture=Bitmap.createBitmap(p,160,120,Bitmap.Config.ARGB_8888);
+        Bitmap oriented=JpegOrientation.apply(fixture,6);
+        int[] corner=new int[1];oriented.getPixels(corner,0,1,119,0,1,1);
+        if(oriented.getWidth()!=120||oriented.getHeight()!=160||corner[0]!=p[0])throw new AssertionError("EXIF rotation");
+        var input=new File(home,"fixture.png");write(input,bitmapPng(fixture));replaceSource(load(input));
+        Map<String,Object> recipe=new HashMap<>();
+        for(String key:new String[]{"Profile","Dither","Texture","Filter","light","distanceSim","rotation","flip","fill","x","y","paper","Brightness","Sharpness","Clarity","Border","Exposure","S-curve","Lab range","Text protection","PC-98"})recipe.put(key,0);
+        for(String key:Colour.bands)recipe.put(key,0);
+        recipe.put("Profile",profiles.indexOf("Skipper Refined"));recipe.put("Color",42);recipe.put("zoom",1);recipe.put("Saturation",105);recipe.put("Contrast",102);recipe.put("Strength",100);
+        recipe.put("Texture mix",55);recipe.put("Pattern size",16);recipe.put("Lanczos3",1);recipe.put("Edges",-1);recipe.put("Pixel size",4);
+        Map<?,?> rendered=(Map<?,?>)action(new MethodCall("render",recipe));
+        if(rendered==null||((byte[])rendered.get("bytes")).length<100||approved.length!=Studio.SIZE)throw new AssertionError("Rendered preview");
+        byte[] raw=approved.clone();
+        var dest=new File(home,"export.png");exportTo(dest,raw,false);
+        Bitmap output=BitmapFactory.decodeFile(dest.getPath());
+        if(output==null||output.getWidth()!=1200||output.getHeight()!=1600)throw new AssertionError("Export dimensions");
+        int[] actual=new int[Photo.W*Photo.H];output.getPixels(actual,0,Photo.W,0,0,Photo.W,Photo.H);
+        if(!Arrays.equals(actual,Studio.preview(raw,Photo.palette)))throw new AssertionError("Export pixel parity");
+        if(library().list(false).length!=1)throw new AssertionError("Export history");
+        Map<String,Object> score=new HashMap<>(recipe);
+        score.put("previewWidth",150);score.put("autoMetrics",true);
+        if(!(action(new MethodCall("scorePreview",score)) instanceof List))throw new AssertionError("Auto score");
+        var state=new JSONObject().put("edit",new JSONObject(recipe)).toString();
+        var id="1234567890123456";
+        if(!Boolean.TRUE.equals(action(new MethodCall("saveProject",Map.of("id",id,"epoch",sourceEpoch,"state",state,"thumb",rendered.get("thumb"))))))throw new AssertionError("Save project");
+        action(new MethodCall("openProject",id));
+        rendered=(Map<?,?>)action(new MethodCall("render",recipe));
+        if(rendered==null||!Arrays.equals(approved,raw))throw new AssertionError("Reopen parity");
+        action(new MethodCall("star",false));if(library().list(true).length!=1)throw new AssertionError("Favourite");
+        System.out.println("Windows backend smoke: catalogue, decode, render, exact PNG, Auto, projects and favourites passed");
+    }
+    private static Object decode(Object v){
+        if(v==null||v==JSONObject.NULL)return null;
+        if(v instanceof JSONObject){
+            JSONObject object=(JSONObject)v;
+            if(object.has("__or_bytes"))return Base64.getDecoder().decode(object.getString("__or_bytes"));
+            if(object.has("__or_ints")){JSONArray a=object.getJSONArray("__or_ints");int[] p=new int[a.length()];for(int i=0;i<p.length;i++)p[i]=a.getInt(i);return p;}
+            Map<String,Object> result=new HashMap<>();for(String k:object.keySet())result.put(k,decode(object.get(k)));return result;
+        }
+        if(v instanceof JSONArray){JSONArray a=(JSONArray)v;List<Object> result=new ArrayList<>();for(int i=0;i<a.length();i++)result.add(decode(a.get(i)));return result;}
+        return v;
+    }
+    private static Object encode(Object v){
+        if(v==null)return JSONObject.NULL;
+        if(v instanceof byte[])return new JSONObject().put("__or_bytes",Base64.getEncoder().encodeToString((byte[])v));
+        if(v instanceof int[])return new JSONObject().put("__or_ints",new JSONArray((int[])v));
+        if(v instanceof Map){var obj=new JSONObject();((Map<?,?>)v).forEach((k,value)->obj.put(k.toString(),encode(value)));return obj;}
+        if(v instanceof Collection){var array=new JSONArray();for(Object item:(Collection<?>)v)array.put(encode(item));return array;}
+        if(v.getClass().isArray()){var array=new JSONArray();for(int i=0;i<java.lang.reflect.Array.getLength(v);i++)array.put(encode(java.lang.reflect.Array.get(v,i)));return array;}
+        return v;
+    }
+    private static synchronized void reply(long id,Object result,Throwable error){
+        JSONObject response=new JSONObject().put("id",id);
+        if(error==null)response.put("result",encode(result));
+        else response.put("error",error.getMessage()==null?error.toString():error.getMessage());
+        System.out.println(response);System.out.flush();
+    }
+    private void accept(JSONObject request){
+        long id=request.getLong("id");
+        String name=request.getString("method");
+        MethodCall m=new MethodCall(name,decode(request.opt("args")));
+        if(name.equals("invalidate")){revision++;displayEpoch++;optionEpoch++;autoEpoch++;ideasEpoch++;reply(id,null,null);return;}
+        if(name.equals("cancelIdeas")){ideasEpoch++;reply(id,null,null);return;}
+        if(name.equals("closeProofTextures")){reply(id,null,null);return;}
+        if(name.equals("closeOptions")){
+            optionEpoch++;
+            if(Boolean.TRUE.equals(m.arguments))autoEpoch++;
+            reply(id,null,null);return;
+        }
+        boolean auto=name.equals("scorePreviewBatch")||name.equals("scorePreview")&&Boolean.TRUE.equals(m.argument("autoMetrics"));
+        boolean idea="ideas".equals(m.argument("previewChannel"));
+        int ticket=revision,options=auto?autoEpoch:idea?ideasEpoch:optionEpoch;
+        java.util.function.BooleanSupplier stale=()->ticket!=revision||options!=(auto?autoEpoch:idea?ideasEpoch:optionEpoch);
+        boolean preview=Arrays.asList("render","draft","scorePreview","scorePreviewBatch","optionPreview","shadowProof","inkProof","refreshProof").contains(name);
+        boolean option=preview&&!Arrays.asList("render","draft","refreshProof").contains(name);
+        worker.execute(()->{
+            try{
+                if(preview&&(ticket!=revision||option&&stale.getAsBoolean()||source==null)){reply(id,null,null);return;}
+                if(preview)FrameTools.superseded.set(()->ticket!=revision||option&&stale.getAsBoolean());
+                Object result=name.equals("catalog")?catalog():action(m);
+                reply(id,preview&&(ticket!=revision||option&&stale.getAsBoolean())?null:result,null);
+            }catch(CancellationException cancelled){reply(id,null,null);}
+            catch(Exception|OutOfMemoryError e){reply(id,null,e);}
+            finally{FrameTools.superseded.remove();}
+        });
+    }
+    public static void main(String[] args)throws Exception{
+        if(args.length==2&&"--self-test".equals(args[0])){
+            var host=new DesktopHost(new File(args[1]));
+            try{host.selfTest();}finally{host.worker.shutdownNow();}
+            System.exit(0);
+        }
+        if(args.length!=1)throw new IllegalArgumentException("Expected data directory");
+        var host=new DesktopHost(new File(args[0]));
+        try(var reader=new BufferedReader(new InputStreamReader(System.in,StandardCharsets.UTF_8))){
+            String line;while((line=reader.readLine())!=null)host.accept(new JSONObject(line));
+        }finally{host.worker.shutdownNow();System.exit(0);}
+    }
+}
