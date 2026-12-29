@@ -3,6 +3,9 @@
   "name": "Norsk (Bokmål)",
   "rtl": false,
   "strings": {
+    "Pattern size": "Mønsterstørrelse",
+    "Star and Sakura patterns": "Stjerne- og sakuramønstre",
+    "At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.": "Ved Mønsterstørrelse 16 og Styrke 100 % lager Stjerneraster fylte stjerner, mens Sakuraraster danner forskjøvne blomster på samme nøytrale prøve.",
     "Shuffle a layout": "Bland et oppsett",
     "Choose Pinned, Hanging or Scatter, then use Shuffle in the top toolbar. It rearranges the prints while keeping each photo’s own crop settings.": "Velg Pinned, Hanging eller Scatter, og bruk Bland rekkefølge i verktøylinjen øverst. Det endrer plasseringen av bildene, mens hvert bildes egne utsnittsinnstillinger beholdes.",
     "Drag to frame · Photo zoom slider": "Dra for utsnitt · Zoomglider i Bilde",

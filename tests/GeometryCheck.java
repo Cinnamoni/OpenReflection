@@ -177,6 +177,26 @@ class GeometryCheck {
    System.out.printf("Sakura %d px, strength %d: %.2f%% different, max %.3f percentage-point coverage change%n",
     size,strength,average,delta);
   }
+  // Keep the offline Help comparison tied to the actual native masks.
+  // These rows are the 16 x 16 / 16 x 28 periods of the neutral RGB 176
+  // fixture in _HelpPatternSample, at size 16 and Strength 100%.
+  int[][] helpPatternRows={
+   {0x0000,0x0180,0x0180,0x0180,0x0380,0xffff,0x3ffc,0x1ff8,
+    0x0ff0,0x07e0,0x07e0,0x0e70,0x0c30,0x0810,0x0000,0x0000},
+   {0x781e,0xfc3f,0xf81f,0xc003,0xc003,0x8001,0x0000,0x0000,
+    0x0180,0x03c0,0x03c0,0x1db8,0x3ffc,0x1e78,0x0c30,0x07e0,
+    0x0ff0,0x0e70,0x0e70,0x0000,0x0000,0x0000,0x0000,0x700e,
+    0x700e,0xf00f,0xe007,0x300c}
+  };
+  for(int k=0;k<2;k++){
+   int[] proof=new int[300*400];Arrays.fill(proof,Ultra.rgb(176,176,176));
+   ScreenTone.raster(proof,36+k,100,true,16);
+   for(int y=0;y<112;y++)for(int x=0;x<48;x++){
+    boolean black=(helpPatternRows[k][y%helpPatternRows[k].length]&(1<<(15-x%16)))!=0;
+    assert proof[y*300+x]==(black?Photo.palette[0]:0xffffffff):
+     "Help illustration must be the exact native screen fixture";
+   }
+  }
   // Check all six pigment allocations on uniform chromatic and neutral
   // targets. The only change is spatial placement, not the pigment mix.
   int[] colors={0xffaa7755,0xff3066bb,0xff65a05c,0xfff5c983,0xffa0a0a0,0xff76274c};

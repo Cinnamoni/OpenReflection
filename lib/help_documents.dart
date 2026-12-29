@@ -163,11 +163,13 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Dispersed diffusion"),Icons.grain_outlined,"diffused"),
         _HelpPanel(_HelpText("Ordered screen"),Icons.grid_on,"ordered"),
         _HelpPanel(_HelpText("Solid regions"),Icons.square_outlined,"solid"),
+        _HelpPanel(_HelpText("Star and Sakura patterns"),Icons.grid_on,"pattern-comparison"),
       ],[
         _HelpStep(_HelpText("Start with the familiar families"),_HelpText("Error diffusion spreads colour error into neighbouring pixels. Ordered screens use repeating rules such as Bayer. Artistic finishes deliberately add visible motifs: dots, halftone, fingerprint ridges, mosaic or other patterns. Browse the Dithering catalogue by category.")),
         _HelpStep(_HelpText("Strength and pattern scale"),_HelpText("Strength controls dot mixing. Pattern size changes spacing for compatible artistic methods. In Pro Edit, some methods expose Smart strength or PC-98 with Pixel size for a retro block appearance. Disabled controls do not apply to the current method.")),
         _HelpStep(_HelpText("Protect edges and shadows"),_HelpText("Edge damping and Sharpening can be toggled for compatible methods. Regional Diffusion uses Shadow cutoff to bypass them below the selected brightness. Softness is available for Silk or Gradient Diffusion; Kuwahara + Jarvis has a separate Smoothing control. Compare halos, fine lines and dark specks.")),
         _HelpStep(_HelpText("Try experimental methods deliberately"),_HelpText("The Experimental collection includes methods such as Riemersma, Heckbert, Burkes, Sierra-2, Arithmetic ADD/XOR, Interleaved Gradient Noise, Dot Diffusion, Direct Search and TPDF. These are optional experiments, not guaranteed improvements or automatic defaults.")),
+        _HelpStep(_HelpText("Star and Sakura patterns"),_HelpText("At Pattern size 16 and Strength 100%, Star Screen makes solid stars while Sakura Screen forms staggered blossoms on the same neutral sample.")),
       ],_HelpText("Change a single setting, pin the result, and compare at a realistic distance. A pleasing pattern depends on the image."),warning:false),
     _HelpGuide("local",_HelpText("Colour mixer and local adjustments"),
       _HelpText("Refine one colour or part of an image in Pro Edit."),Icons.brush_outlined,[
