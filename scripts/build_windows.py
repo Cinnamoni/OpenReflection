@@ -190,7 +190,8 @@ def prepare_flutter(version):
     with phase('Compile Flutter and native Windows runner (including native tests)'):
         # The explicit pub get above resolved this exact project. Do not
         # repeat dependency resolution in the immediately following build.
-        flutter('build','windows','--release','--no-pub','--build-name',version)
+        flutter('build','windows','--release','--no-pub','--build-name',version,
+                '--dart-define=OPENREFLECTION_WINDOWS_VERSION='+version)
     release=ROOT/'build/windows/x64/runner/Release'
     if not (release/'OpenReflection.exe').exists():
         raise SystemExit('Expected x64 executable missing')

@@ -1943,6 +1943,17 @@
     "Windows notifications available. Delivery depends on Windows settings.": "Có thể sử dụng thông báo Windows. Việc hiển thị phụ thuộc cài đặt Windows.",
     "Windows is currently blocking notifications.": "Windows hiện đang chặn thông báo.",
     "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Không thể sử dụng thông báo Windows. Hãy dùng ứng dụng đã cài đặt với lối tắt trong menu Bắt đầu.",
-    "Notifications are generic and never include image names or file paths.": "Thông báo chỉ chứa thông tin chung, không bao giờ có tên ảnh hoặc đường dẫn tệp."
+    "Notifications are generic and never include image names or file paths.": "Thông báo chỉ chứa thông tin chung, không bao giờ có tên ảnh hoặc đường dẫn tệp.",
+    "No accessible stable Windows release. Sign in to GitHub in your browser if needed.": "Không có bản phát hành Windows ổn định có thể truy cập. Đăng nhập GitHub trong trình duyệt nếu cần.",
+    "Invalid Windows release information. Check in your browser.": "Thông tin bản phát hành Windows không hợp lệ. Kiểm tra trong trình duyệt.",
+    "Cannot compare the current version. Check the release in your browser.": "Không thể so sánh phiên bản hiện tại. Kiểm tra bản phát hành trong trình duyệt.",
+    "Version unavailable": "Không có thông tin phiên bản",
+    "Latest stable Windows release": "Bản phát hành Windows ổn định mới nhất",
+    "Portable ZIP": "ZIP di động",
+    "Windows x64 installer": "Trình cài đặt Windows x64",
+    "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "Mở bản phát hành chính thức trong trình duyệt. Với bản di động, đóng ứng dụng và giải nén toàn bộ ZIP vào thư mục mới. Với bản đã cài đặt, dùng trình cài đặt Windows x64. Không có tải xuống hay cài đặt tự động.",
+    "Could not open the browser. Try again.": "Không thể mở trình duyệt. Hãy thử lại.",
+    "Open official stable release": "Mở bản phát hành ổn định chính thức",
+    "No newer stable Windows release found": "Không tìm thấy bản phát hành Windows ổn định mới hơn"
   }
 }
