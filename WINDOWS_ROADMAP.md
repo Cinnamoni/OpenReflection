@@ -13,6 +13,50 @@ criteria are present; retain partial entries rather than treating an adjacent
 feature or a passing headless build as complete. Physical Windows testing is
 required for dialog focus, monitor geometry/DPI, native chrome and input.
 
+## Required work declarations
+
+Every contributor, including automated workers sharing a GitHub account, must
+claim the exact roadmap item numbers they intend to work on **before starting
+implementation**. The implementation status table below records verified
+outcomes; it is not the live assignment ledger.
+
+1. **Check availability.** Read the latest main roadmap, [open claim issues](https://github.com/Cinnamoni/OpenReflection/issues?q=is%3Aissue+is%3Aopen+%22Windows+roadmap+claim%22)
+   and [open pull requests](https://github.com/Cinnamoni/OpenReflection/pulls).
+   Do not begin an item already claimed, being implemented in an open PR,
+   or fully implemented. Claim only the smallest coherent set of items.
+2. **Declare ownership.** Open one GitHub issue titled
+   `[Windows roadmap claim] WR-025 — Short description`
+   (list every exact `WR-NNN` ID in the title or body). Include the
+   contributor/worker name and a unique task label (even if the GitHub
+   account is shared), scope, intended branch, starting main commit, and
+   acceptance checks. Set the claim to active and include an expiry in UTC
+   (24 hours initially). Recheck open claims immediately after posting;
+   if two workers claim the same item concurrently, the lower-numbered valid
+   claim wins. Resolve overlap before changing files. An in-flight PR is also a
+   reservation for the exact items it declares.
+3. **Keep the claim current.** Comment with progress, any additional item
+   requested (check availability first), blockers and a renewed expiry
+   before it expires. Link the implementation PR in the claim. If a worker
+   stops or hands off, explicitly release the claim and close the issue.
+   An expired claim without active progress or an open PR may be reclaimed
+   after checking its history; do not take over an in-flight PR.
+4. **Declare the scope in each roadmap PR.** Include
+   `Roadmap items: WR-NNN, ...` and `Claim: #<issue number>` in the PR
+   description. Update only the relevant status/evidence rows;
+   distinguish implemented, partial, and physical verification pending.
+   Recheck main and other open PRs before merging. Do not merge unless
+   the exact head and required checks are green, conflicts are resolved,
+   and the combined main build is safe. Close the claim only after verified
+   merge, or explicitly release it if unfinished. Leave genuinely partial
+   work clearly marked for the next claimant.
+
+Claim issues and PRs are the live, shared coordination record; no separate
+roadmap commit or CI run is needed merely to claim or renew work. Existing
+open PRs at adoption count as active claims for their explicitly declared
+item numbers; their authors should add missing IDs before expanding scope.
+Use the existing phase ordering and Android-first constraints; claims do
+not authorize unrelated changes or bypass normal review and CI.
+
 | # | Phase | Improvement | Status | Source evidence / remaining work |
 |---:|---:|---|---|---|
 | 1 | 1 | Dedicated responsive desktop layout | Phase 1 merged (CI green) | Wide responsive editor shell and compact fallback; desktop home widens. |
