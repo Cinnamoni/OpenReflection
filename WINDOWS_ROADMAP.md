@@ -207,7 +207,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 146 | 8 | Debounced live slider rendering | Existing source | lib/main.dart / lib/controls.dart: debounced drafts. |
 | 147 | 8 | Progressive preview resolution | Existing source | lib/editor_render_budget.dart: draft/final resolutions. |
 | 148 | 8 | Adaptive preview quality during interaction | Existing source | lib/editor_render_budget.dart: adaptive render budget. |
-| 149 | 8 | Configurable memory budget | Partial baseline | lib/main.dart: bounded Flutter image cache and render-budget settings; no dedicated memory control. |
+| 149 | 8 | Configurable memory budget | Phase 8 — implemented, verification pending | #634 Windows-local 16/32/64/128 MiB decoded-image cache limit, default 32 MiB, native persistence and malformed-value fallback. Evictable Flutter cache only; live proofs, Java computation and Android unchanged. Physical Windows memory and interaction verification pending. |
 | 150 | 8 | Desktop CPU utilisation settings | Partial baseline | lib/settings.dart: shared render budget; no dedicated CPU thread selector. |
 | 151 | 8 | Avoid unnecessary Java-to-Flutter image copies | Planned | No complete implementation identified in the baseline. |
 | 152 | 8 | Benchmark native shared-memory preview transport | Planned | No complete implementation identified in the baseline. |
