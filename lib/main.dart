@@ -244,6 +244,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   bool didTour=false,launching=true,launchClaimResolved=false,launchStarted=false;
   bool sharedImportChecked=false,receivingShared=false,sharedImportPaused=false;
   bool initialProjectsRequested=false;
+  String? openingLaunchDocument;
   late final AnimationController flight;
   Future<void> claimLaunch()async{
     // Native Android makes the claim once per cold process, including when
@@ -1042,17 +1043,24 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // path. Consume once after normal catalogue/settings initialization,
     // before exposing Home or its startup tour, using the same import path.
     if(_desktop&&widget.launchArguments.isNotEmpty){
-      setState((){sharedImportChecked=true;receivingShared=true;});
+      final document=WindowsFileActions.launchDocumentPath(widget.launchArguments);
+      setState((){sharedImportChecked=true;receivingShared=true;
+        openingLaunchDocument=document==null?null:document.toLowerCase().endsWith('.orlook')?'Import .orlook':'Imported LUT';});
       didTour=true;
       if(launching)finishLaunch();
       try{
+        if(values.isNotEmpty||busy||picking)return;
+        if(document!=null){
+          await importWindowsDocument(document);
+          return;
+        }
         final path=WindowsFileActions.launchPhotoPath(widget.launchArguments);
-        if(path==null||values.isNotEmpty||busy||picking){
+        if(path==null){
           if(mounted)notice(context,tr('Could not open photo'));
           return;
         }
         await pick(selected:()=>bridge.invokeMethod<bool>('pickPaths',[path]));
-      }finally{if(mounted)setState(()=>receivingShared=false);}
+      }finally{if(mounted)setState((){receivingShared=false;openingLaunchDocument=null;});}
       return;
     }
     int? count;
@@ -1103,6 +1111,45 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       try{await bridge.invokeMethod<void>('finishSharedImport');}
       finally{if(mounted)setState((){picking=false;receivingShared=false;});}
     }
+  }
+  // An Explorer document is a request to import into the library, not
+  // permission to apply a recipe or replace the user's calibration.
+  Future<void> importWindowsDocument(String path)async{
+    try{
+      if(path.toLowerCase().endsWith('.orlook')){
+        final bytes=await bridge.invokeMethod<String>('importLookPath',path);
+        if(!mounted||bytes==null)return;
+        final document=_readPortableLook(bytes,catalog);
+        final name=await _nameDialog(context,tr('Import .orlook'),initial:document.name);
+        if(!mounted||name==null||name.isEmpty)return;
+        // Re-read settings after the naming dialog; never silently replace a
+        // same-name look or discard changes made since startup.
+        final prefs=await bridge.invokeMethod<Map>('settings');
+        if(!mounted)return;
+        final latest=jsonDecode(prefs?['presets']??'{}');
+        if(latest is! Map)throw const FormatException('Invalid saved looks');
+        if(latest.containsKey(name))throw StateError('Choose a different name');
+        if(await bridge.invokeMethod<bool>('presets',jsonEncode({...latest,name:document.look}))!=true)
+          throw StateError(tr('Could not save preferences'));
+        await bridge.invokeMethod<void>('recordRecentFile',path);
+      }else{
+        final approved=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+          title:Text(tr('Imported LUT')),scrollable:true,
+          content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(path.split(RegExp(r'[\\/]')).last),
+            const SizedBox(height:12),
+            Text(tr('In Settings › Colour tables, Import .bin LUT accepts compatible EI41 v1 64³ tables. After import, select Imported LUT in the editor. A new import replaces the previous private Imported LUT; it does not replace your camera measurements.')),
+          ]),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Save')))]));
+        if(!mounted||approved!=true)return;
+        // The native importer checks the entire EI41 payload and replaces
+        // its private LUT atomically only after successful validation.
+        if(await bridge.invokeMethod<bool>('importPlusPath',path)!=true)
+          throw StateError(tr('Could not save preferences'));
+      }
+      if(mounted)await load();
+    }catch(e){if(mounted)notice(context,e);}
   }
   Future<void> pick({_Edit? look,Future<bool?> Function()? selected})async{
     if(picking||busy||returningHome||catalog.isEmpty)return;
@@ -1173,6 +1220,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       finalTime=metrics(result,clock);
       setState((){
         displayResult(result);acceptThumbnail(result,ticket);
+        if(_desktop)desktopRecordApprovedStatistics(result,clock.elapsedMicroseconds,ticket,displayOnly:true);
         busy=false;displayRefreshActive=false;
       });
       scheduleIdeas();
@@ -1717,6 +1765,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }
         setState((){
           displayResult(result);acceptThumbnail(result is Map?result:null,ticket);
+          if(_desktop)desktopRecordApprovedStatistics(result,clock.elapsedMicroseconds,ticket,displayOnly:false);
           busy=false;
         });
         scheduleIdeas();
@@ -2260,7 +2309,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           if(sharedImportPaused)const _StudioIcon(Icons.photo_outlined,size:42)
           else const CircularProgressIndicator(),
           const SizedBox(height:16),
-          Text(tr(sharedImportPaused?'Could not open photo':'Opening photos…'),textAlign:TextAlign.center),
+          Text(tr(openingLaunchDocument??(sharedImportPaused?'Could not open photo':'Opening photos…')),textAlign:TextAlign.center),
         ]))));
     return editorBody(context);
   }

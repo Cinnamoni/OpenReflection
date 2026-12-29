@@ -47,7 +47,12 @@ by Jordan Russell and Martijn Laan, used without modifications as a
 build-time tool.
 
 The installer advertises OpenReflection as an optional Open with choice for
-PNG, JPEG, BMP and GIF through a per-user ProgID and OpenWithProgids entries.
+PNG, JPEG, BMP, GIF, .orlook and .orlut through distinct per-user image,
+look and LUT ProgIDs and OpenWithProgids entries.
 It never edits the default handler or Explorer UserChoice. The CI install
 check verifies the quoted open command, all supported extensions, unchanged
-existing image defaults and removal of OpenReflection’s own entries.
+existing file defaults and removal of OpenReflection’s own entries.
+
+The Start menu shortcut and all three registered file types share the runner's
+AppUserModelID for the OS-managed taskbar Recent Jump List. CI verifies the
+shortcut property and registered IDs; Windows controls Recent visibility.

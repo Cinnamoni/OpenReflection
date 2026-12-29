@@ -133,6 +133,7 @@ PopupMenuEntry<String> _projectMenuHeading(BuildContext context,String title,Map
 class _ProjectPreviewEntry{
   final Future<Uint8List?> future;
   Uint8List? ready;
+  int? paintedWidth;
   _ProjectPreviewEntry(this.future){
     // Keep the exact bytes already held by this bounded future. Rebuilding a
     // photo tile need not display a waiting frame for an already read proof.
@@ -160,6 +161,9 @@ class _ProjectPreviews{
     return StatefulBuilder(key:ValueKey(key),builder:(_,refresh){
       final entry=load(row);
       return _SavedPhotoPreview(thumbnail:entry.future,initialBytes:entry.ready,decodeWidth:width,
+        warmDecodeWidth:entry.paintedWidth,onDecoded:(bytes,painted){
+          if(identical(entry.ready,bytes))entry.paintedWidth=painted;
+        },
         retryKey:ValueKey('retry-project-thumbnail-${row[0]}'),retryAlignment:Alignment.topLeft,
         retry:enabled?()=>refresh((){cache.remove(key);}):null);
     });

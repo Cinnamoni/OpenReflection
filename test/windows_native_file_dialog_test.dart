@@ -48,6 +48,53 @@ void main(){
     expect(work,[{'method':'pick','args':null,'paths':[photo]}]);
   });
 
+  test('Windows Recent receives only successful reopenable file operations',()async{
+    const photo=r'C:\Photos\Fjell 写真.jpg',png=r'C:\Exports\Proof.png',
+      look=r'C:\Styles\Warm.orlook',lut=r'C:\Styles\Warm.orlut',
+      bin=r'C:\Styles\Generic.bin',zip=r'C:\Exports\Bundle.zip';
+    final recorded=<String>[];
+    Object? selected;
+    Object? reply=true;
+    final bridge=WindowsFileActions((method,args,{paths})async{
+      if(reply is Error)throw reply!;return reply;
+    },recentFile:(path)async{recorded.add(path);});
+    select((_)async=>selected);
+    selected=[photo];
+    expect(await bridge.invoke('pick',null),true);
+    expect(await bridge.invoke('pickPaths',[photo]),true);
+    reply=false;
+    expect(await bridge.invoke('pick',null),false);
+    expect(await bridge.invoke('pickPaths',[photo]),false);
+    selected=null;reply=true;
+    expect(await bridge.invoke('pick',null),false);
+    selected=[png];
+    expect(await bridge.invoke('export',true),true);
+    selected=[zip];
+    expect(await bridge.invoke('libraryExport',[{'id':'a'},{'id':'b'}]),true);
+    selected=[lut];
+    expect(await bridge.invoke('importPlus',null),true);
+    selected=[bin];
+    expect(await bridge.invoke('importPlus',null),true);
+    expect(await bridge.invoke('importPlusPath',lut),true);
+    selected=[look];reply='{"format":"orlook-1"}';
+    expect(await bridge.invoke('importLookDocument',null),{'bytes':reply,'path':look});
+    expect(await bridge.invoke('importLookPath',look),reply);
+    // Both look routes explicitly record only after UI validation and save.
+    await bridge.invoke('recordRecentFile',look);
+    await bridge.invoke('recordRecentFile',zip);
+    await bridge.invoke('recordRecentFile','relative.png');
+    reply=StateError('Failed import');
+    await expectLater(bridge.invoke('pickPaths',[photo]),throwsStateError);
+    expect(recorded,[photo,photo,png,lut,lut,look]);
+  });
+
+  test('An unavailable Shell never converts successful imports into failures',()async{
+    final bridge=WindowsFileActions((method,args,{paths})async=>true,
+      recentFile:(path)async=>throw PlatformException(code:'shell_disabled'));
+    expect(await bridge.invoke('pickPaths',[r'C:\Photos\ok.png']),true);
+    await bridge.invoke('recordRecentFile',r'C:\Looks\ok.orlook');
+  });
+
   test('Windows cancellation and dialog failure do not invoke the worker; a retry can import',()async{
     int attempt=0;
     select((_)async{

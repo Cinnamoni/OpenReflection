@@ -19,8 +19,15 @@ ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT / 'build/windows/x64/runner/Release'
 OUTPUT = ROOT / 'OpenReflection-Windows-x64-Setup.exe'
 APP_ID = 'OpenReflection.Windows.x64'
+APP_USER_MODEL_ID = 'OpenReflection.Windows'
 OPEN_WITH_PROGID = 'OpenReflection.Image'
 PHOTO_EXTENSIONS = ('.png', '.jpg', '.jpeg', '.bmp', '.gif')
+ASSOCIATIONS = (
+    (OPEN_WITH_PROGID, 'OpenReflection', PHOTO_EXTENSIONS),
+    ('OpenReflection.Look', 'OpenReflection look', ('.orlook',)),
+    ('OpenReflection.Lut', 'OpenReflection LUT', ('.orlut',)),
+)
+ASSOCIATED_EXTENSIONS = tuple(ext for _, _, extensions in ASSOCIATIONS for ext in extensions)
 REQUIRED = (
     'OpenReflection.exe', 'flutter_windows.dll', 'data/icudtl.dat',
     'data/flutter_assets', 'backend/openreflection-desktop.jar',
@@ -97,19 +104,25 @@ VersionInfoVersion={version}.0.0
 [Files]
 Source: "{source}\\*"; DestDir: "{{app}}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{{userprograms}}\\OpenReflection\\OpenReflection"; Filename: "{{app}}\\OpenReflection.exe"; WorkingDir: "{{app}}"
+Name: "{{userprograms}}\\OpenReflection\\OpenReflection"; Filename: "{{app}}\\OpenReflection.exe"; WorkingDir: "{{app}}"; AppUserModelID: "{APP_USER_MODEL_ID}"
 [Registry]
-; Advertise an alternative handler. Never modify extension defaults or UserChoice.
-Root: HKCU; Subkey: "Software\\Classes\\{OPEN_WITH_PROGID}"; ValueType: string; ValueData: "OpenReflection"; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\\Classes\\{OPEN_WITH_PROGID}"; ValueType: string; ValueName: "AllowSilentDefaultTakeOver"; ValueData: ""
-Root: HKCU; Subkey: "Software\\Classes\\{OPEN_WITH_PROGID}\\DefaultIcon"; ValueType: string; ValueData: "{{app}}\\OpenReflection.exe,0"
-""" + (
-        f'Root: HKCU; Subkey: "Software\\Classes\\{OPEN_WITH_PROGID}\\shell\\open\\command"; '
+; Advertise alternative handlers. Never modify extension defaults or UserChoice.
+""" + ''.join(association_entries(progid, description, extensions)
+              for progid, description, extensions in ASSOCIATIONS)
+
+
+def association_entries(progid, description, extensions):
+    return (
+        f'Root: HKCU; Subkey: "Software\\Classes\\{progid}"; ValueType: string; ValueData: "{description}"; Flags: uninsdeletekey\n'
+        f'Root: HKCU; Subkey: "Software\\Classes\\{progid}"; ValueType: string; ValueName: "AllowSilentDefaultTakeOver"; ValueData: ""\n'
+        f'Root: HKCU; Subkey: "Software\\Classes\\{progid}"; ValueType: string; ValueName: "AppUserModelID"; ValueData: "{APP_USER_MODEL_ID}"\n'
+        f'Root: HKCU; Subkey: "Software\\Classes\\{progid}\\DefaultIcon"; ValueType: string; ValueData: "{{app}}\\OpenReflection.exe,0"\n'
+        f'Root: HKCU; Subkey: "Software\\Classes\\{progid}\\shell\\open\\command"; '
         'ValueType: string; ValueData: """{app}\\OpenReflection.exe"" ""%1"""\n'
-    ) + ''.join(
-        f'Root: HKCU; Subkey: "Software\\Classes\\{extension}\\OpenWithProgids"; '
-        f'ValueType: string; ValueName: "{OPEN_WITH_PROGID}"; ValueData: ""; Flags: uninsdeletevalue\n'
-        for extension in PHOTO_EXTENSIONS
+        + ''.join(
+            f'Root: HKCU; Subkey: "Software\\Classes\\{extension}\\OpenWithProgids"; '
+            f'ValueType: string; ValueName: "{progid}"; ValueData: ""; Flags: uninsdeletevalue\n'
+            for extension in extensions)
     )
 
 
@@ -164,10 +177,13 @@ def registry_value(root, key, name=''):
 def open_with_registered():
     import winreg
     root = winreg.HKEY_CURRENT_USER
-    if registry_value(root, rf'Software\Classes\{OPEN_WITH_PROGID}') is not None:
-        return True
-    return any(registry_value(root, rf'Software\Classes\{ext}\OpenWithProgids',
-                              OPEN_WITH_PROGID) is not None for ext in PHOTO_EXTENSIONS)
+    for progid, _, extensions in ASSOCIATIONS:
+        if registry_value(root, rf'Software\Classes\{progid}') is not None:
+            return True
+        if any(registry_value(root, rf'Software\Classes\{ext}\OpenWithProgids', progid) is not None
+               for ext in extensions):
+            return True
+    return False
 
 
 def association_defaults():
@@ -179,21 +195,26 @@ def association_defaults():
         (registry_value(root, rf'Software\Classes\{ext}'),
          registry_value(root, rf'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice', 'ProgId'),
          registry_value(root, rf'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice', 'Hash'))
-        for ext in PHOTO_EXTENSIONS
+        for ext in ASSOCIATED_EXTENSIONS
     ]
 
 
 def verify_open_with(installed):
     import winreg
     root = winreg.HKEY_CURRENT_USER
-    command = registry_value(root, rf'Software\Classes\{OPEN_WITH_PROGID}\shell\open\command')
-    match = re.fullmatch(r'"([^"]+)" "%1"', command[0]) if command and command[1] == winreg.REG_SZ else None
-    if not match or not Path(match.group(1)).is_file() or not Path(match.group(1)).samefile(installed / "OpenReflection.exe"):
-        raise RuntimeError(f'Unexpected Open With command: {command}')
-    for extension in PHOTO_EXTENSIONS:
-        value = registry_value(root, rf'Software\Classes\{extension}\OpenWithProgids', OPEN_WITH_PROGID)
-        if value != ('', winreg.REG_SZ):
-            raise RuntimeError(f'Missing Open With association: {extension}')
+    for progid, description, extensions in ASSOCIATIONS:
+        if registry_value(root, rf'Software\Classes\{progid}') != (description, winreg.REG_SZ):
+            raise RuntimeError(f'Missing file type description: {progid}')
+        if registry_value(root, rf'Software\Classes\{progid}', 'AppUserModelID') != (APP_USER_MODEL_ID, winreg.REG_SZ):
+            raise RuntimeError(f'Inconsistent Jump List app ID: {progid}')
+        command = registry_value(root, rf'Software\Classes\{progid}\shell\open\command')
+        match = re.fullmatch(r'"([^"]+)" "%1"', command[0]) if command and command[1] == winreg.REG_SZ else None
+        if not match or not Path(match.group(1)).is_file() or not Path(match.group(1)).samefile(installed / "OpenReflection.exe"):
+            raise RuntimeError(f'Unexpected Open With command: {progid}: {command}')
+        for extension in extensions:
+            value = registry_value(root, rf'Software\Classes\{extension}\OpenWithProgids', progid)
+            if value != ('', winreg.REG_SZ):
+                raise RuntimeError(f'Missing Open With association: {extension}')
 
 
 def verify_install():
@@ -227,16 +248,20 @@ def verify_install():
                         raise RuntimeError(f'Installed bytes differ: {name}')
             verify_open_with(installed)
             if association_defaults() != defaults:
-                raise RuntimeError('Installer changed existing photo defaults')
+                raise RuntimeError('Installer changed existing file defaults')
             if probe.read_bytes() != b'workspace remains untouched':
                 raise RuntimeError('Installation altered workspace data')
             env = {**os.environ, 'OR_INSTALL_TEST_SHORTCUT': str(link)}
             info = subprocess.check_output([
                 'powershell.exe', '-NoProfile', '-NonInteractive', '-Command',
                 '$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:OR_INSTALL_TEST_SHORTCUT);'
-                '$s.TargetPath; $s.WorkingDirectory',
+                '$s.TargetPath; $s.WorkingDirectory;'
+                '$file=Get-Item -LiteralPath $env:OR_INSTALL_TEST_SHORTCUT;'
+                '$shell=New-Object -ComObject Shell.Application;'
+                '$folder=$shell.NameSpace($file.DirectoryName);'
+                '$folder.ParseName($file.Name).ExtendedProperty("System.AppUserModel.ID")',
             ], text=True, env=env).splitlines()
-            if (len(info) != 2 or not Path(info[0]).is_file() or not Path(info[1]).is_dir()
+            if (len(info) != 3 or info[2] != APP_USER_MODEL_ID or not Path(info[0]).is_file() or not Path(info[1]).is_dir()
                     or not Path(info[0]).samefile(installed / 'OpenReflection.exe')
                     or not Path(info[1]).samefile(installed)):
                 raise RuntimeError(f'Invalid Start menu shortcut: {info}')
@@ -282,7 +307,7 @@ def verify_install():
             if link.exists() or has_registration() or open_with_registered() or any((installed / name).exists() for name in expected):
                 raise RuntimeError('Uninstaller left application files, registration or shortcut')
     if association_defaults() != defaults:
-        raise RuntimeError('Uninstallation changed existing photo defaults')
+        raise RuntimeError('Uninstallation changed existing file defaults')
     print('Verified installed payload, reinstall, Start menu, Open With, bundled backend and workspace preservation.')
 
 

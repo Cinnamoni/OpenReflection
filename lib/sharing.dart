@@ -30,17 +30,27 @@ Map<String,int> portableLook(Map input,Map catalog){
   return result;
 }
 
+// Share exactly the same document parser between the in-app picker and
+// Windows Explorer launches. Only a valid portable recipe can be saved.
+({Map<String,int> look,String name}) _readPortableLook(String bytes,Map catalog){
+  final data=jsonDecode(bytes);
+  if(data is! Map||data['format']!='orlook-1'||data['settings'] is! Map)throw const FormatException('Invalid .orlook file');
+  return (look:portableLook(data['settings'],catalog),
+    name:data['name'] is String&&data['name'].length<=40?data['name'] as String:'Imported');
+}
+
 extension _Sharing on _WorkspaceState{
   Future<void> importLook()async{
-    final bytes=await bridge.invokeMethod<String>('importLook');
+    final selected=_desktop?await bridge.invokeMethod<Map>('importLookDocument'):null;
+    final bytes=_desktop?(selected?['bytes'] as String?):await bridge.invokeMethod<String>('importLook');
     if(bytes==null||!mounted)return;
-    final data=jsonDecode(bytes);
-    if(data is! Map||data['format']!='orlook-1'||data['settings'] is! Map)throw const FormatException('Invalid .orlook file');
-    final look=portableLook(data['settings'],widget.catalog);
-    final name=await _nameDialog(context,'Save imported look',initial:data['name'] is String&&data['name'].length<=40?data['name']:'Imported');
+    final document=_readPortableLook(bytes,widget.catalog);
+    final name=await _nameDialog(context,'Save imported look',initial:document.name);
     if(name==null||name.isEmpty)return;
     if(presets.containsKey(name))throw StateError('Choose a different name');
-    await bridge.invokeMethod('presets',jsonEncode({...presets,name:look}));
+    final saved=await bridge.invokeMethod('presets',jsonEncode({...presets,name:document.look}));
+    if(_desktop&&saved==true&&selected?['path'] is String)
+      await bridge.invokeMethod<void>('recordRecentFile',selected!['path']);
     await load();
   }
   Future<void> exportLook()async{

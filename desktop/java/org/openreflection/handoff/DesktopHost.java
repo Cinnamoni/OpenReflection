@@ -489,8 +489,13 @@ final class DesktopHost extends Context {
             }
             case "importLook":{
                 File f=selectedFile(m);
-                if(f.length()>32768)throw new IllegalArgumentException("Look is too large");
-                return Files.readString(f.toPath());
+                // Bound the actual read, not only its initial file size. An
+                // externally launched document may change between checks.
+                try(var input=Files.newInputStream(f.toPath())){
+                    byte[] bytes=input.readNBytes(32769);
+                    if(bytes.length>32768)throw new IllegalArgumentException("Look is too large");
+                    return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+                }
             }
             case "exportLook":{
                 File f=selectedFile(m);
@@ -637,6 +642,32 @@ final class DesktopHost extends Context {
                     if((entry.getName().contains("desktop-recent-commands")||entry.getName().contains("desktop-shortcuts")||entry.getName().contains("desktop-favourite-commands")||entry.getName().contains("desktop-toolbar")))throw new AssertionError("Local history in archive");
             }
         }finally{reopened.worker.shutdownNow();}
+        // Explorer document launches use these same bounded native readers.
+        File lookFile=new File(home,"look-é-写真.orlook");
+        String lookDocument="{\"format\":\"orlook-1\",\"name\":\"Fjell 写真\"}";
+        write(lookFile,lookDocument.getBytes(StandardCharsets.UTF_8));
+        if(!lookDocument.equals(action(new MethodCall("importLook",null,List.of(lookFile.getAbsolutePath())))))
+            throw new AssertionError("Selected look bytes");
+        write(lookFile,new byte[32769]);
+        try{
+            action(new MethodCall("importLook",null,List.of(lookFile.getAbsolutePath())));
+            throw new AssertionError("Oversize look accepted");
+        }catch(IllegalArgumentException expected){/* Bounded read. */}
+        Files.delete(lookFile.toPath());
+        File lutFile=new File(home,"table-é-写真.orlut");
+        byte[] lutBytes=CameraLut.encode(Arrays.copyOf(Studio.PAPER,6));
+        write(lutFile,lutBytes);
+        if(!Boolean.TRUE.equals(action(new MethodCall("importPlus",null,List.of(lutFile.getAbsolutePath())))))
+            throw new AssertionError("Selected LUT import");
+        write(lutFile,Arrays.copyOf(lutBytes,lutBytes.length-1));
+        try{
+            action(new MethodCall("importPlus",null,List.of(lutFile.getAbsolutePath())));
+            throw new AssertionError("Invalid LUT accepted");
+        }catch(IOException expected){/* Keep the approved private LUT. */}
+        if(!Arrays.equals(lutBytes,Files.readAllBytes(new File(home,PlusPack.NAME).toPath())))
+            throw new AssertionError("Failed LUT import changed installed bytes");
+        action(new MethodCall("removePlus",null));
+        Files.delete(lutFile.toPath());
         Map<?,?> catalog=(Map<?,?>)catalog();
         List<?> profiles=(List<?>)catalog.get("Profile");
         if(!profiles.contains("Skipper Vivid")||!"Skipper".equals(((List<?>)catalog.get("Color")).get(40)))throw new AssertionError("Catalogue");

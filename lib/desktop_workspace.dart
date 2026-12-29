@@ -60,9 +60,13 @@ class DesktopWorkspaceShell extends StatefulWidget {
 }
 
 class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final _navigation=AnimationController(vsync:this,
     value:widget.layout.navigationVisible?1:0);
+  late final _inspector=AnimationController(vsync:this,
+    value:widget.layout.inspectorVisible?1:0);
+  late final _panels=Listenable.merge([_navigation,_inspector]);
+  double target(bool visible)=>visible?1:0;
   Duration _duration=Duration.zero;
 
   @override void didChangeDependencies(){
@@ -70,38 +74,55 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
     _duration=_motion(context,_Motion.normal);
     // A system/policy change while moving must finish immediately, not wait
     // for an animation that has just become inaccessible.
-    if(_duration==Duration.zero)_navigation.value=widget.layout.navigationVisible?1:0;
+    if(_duration==Duration.zero){
+      _navigation.value=target(widget.layout.navigationVisible);
+      _inspector.value=target(widget.layout.inspectorVisible);
+    }
+  }
+
+  void retarget(AnimationController controller,bool visible){
+    final end=target(visible);
+    if(_duration==Duration.zero){
+      controller.value=end;
+    }else{
+      // Reverse from the actual current fraction, with the same natural
+      // easing as the navigation rail. Width changes from a divider or
+      // window resize change endpoints directly, never start another tween.
+      final ms=visible?_duration.inMilliseconds:_Motion.fast;
+      controller.animateTo(end,curve:_Motion.settle,duration:Duration(
+        milliseconds:math.max(1,(ms*(end-controller.value).abs()).round())));
+    }
   }
 
   @override void didUpdateWidget(covariant DesktopWorkspaceShell old){
     super.didUpdateWidget(old);
-    if(old.layout.navigationVisible==widget.layout.navigationVisible)return;
-    final target=widget.layout.navigationVisible?1.0:0.0;
-    if(_duration==Duration.zero){
-      _navigation.value=target;
-    }else{
-      // Retarget from the actual current fraction. Divider drags and window
-      // resizes only change the endpoints, so they never lag behind a pointer.
-      final ms=widget.layout.navigationVisible?_duration.inMilliseconds:_Motion.fast;
-      _navigation.animateTo(target,curve:_Motion.settle,duration:Duration(
-        milliseconds:math.max(1,(ms*(target-_navigation.value).abs()).round())));
-    }
+    if(old.layout.navigationVisible!=widget.layout.navigationVisible)
+      retarget(_navigation,widget.layout.navigationVisible);
+    if(old.layout.inspectorVisible!=widget.layout.inspectorVisible)
+      retarget(_inspector,widget.layout.inspectorVisible);
   }
 
-  @override void dispose(){_navigation.dispose();super.dispose();}
+  @override void dispose(){_navigation.dispose();_inspector.dispose();super.dispose();}
 
   @override Widget build(BuildContext context)=>LayoutBuilder(builder:(ctx,box){
     final layout=widget.layout;
-    final expanded=layout.copyWith(navigationVisible:true).geometry(box.maxWidth);
-    final collapsed=layout.copyWith(navigationVisible:false).geometry(box.maxWidth);
     final rtl=Directionality.of(ctx)==TextDirection.rtl;
-    return AnimatedBuilder(animation:_navigation,builder:(ctx,_){
-    final progress=_navigation.value;
-    final left=ui.lerpDouble(collapsed.navigation,expanded.navigation,progress)!;
-    // Preserve the minimum proof width even at the narrowest desktop size.
-    // The inspector changes only where the original geometry already requires it.
-    final right=ui.lerpDouble(collapsed.inspector,expanded.inspector,progress)!;
+    final both=layout.copyWith(navigationVisible:true,inspectorVisible:true).geometry(box.maxWidth);
+    final navOnly=layout.copyWith(navigationVisible:true,inspectorVisible:false).geometry(box.maxWidth);
+    final inspectorOnly=layout.copyWith(navigationVisible:false,inspectorVisible:true).geometry(box.maxWidth);
+    final neither=layout.copyWith(navigationVisible:false,inspectorVisible:false).geometry(box.maxWidth);
+    return AnimatedBuilder(animation:_panels,builder:(ctx,_){
+    final progress=_navigation.value,adjustmentProgress=_inspector.value;
+    // Bilinear interpolation of four bounded layouts keeps the artwork's
+    // minimum width even when both panels are moving in opposite directions.
+    final fullLeft=ui.lerpDouble(navOnly.navigation,both.navigation,adjustmentProgress)!;
+    final fullRight=ui.lerpDouble(inspectorOnly.inspector,both.inspector,progress)!;
+    final left=ui.lerpDouble(neither.navigation,fullLeft,progress)!;
+    final right=ui.lerpDouble(neither.inspector,fullRight,adjustmentProgress)!;
     final expandedNow=layout.navigationVisible&&progress==1;
+    final inspectorExpandedNow=layout.inspectorVisible&&adjustmentProgress==1;
+    final stationary=progress==target(layout.navigationVisible)&&
+      adjustmentProgress==target(layout.inspectorVisible);
     Widget toggle({required bool leading,required bool visible})=>IconButton(
       key:ValueKey(leading?'windows-toggle-navigation':'windows-toggle-inspector'),
       tooltip:tr(visible?(leading?'Hide navigation':'Hide adjustments'):(leading?'Show navigation':'Show adjustments')),
@@ -127,18 +148,27 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
           child:IgnorePointer(ignoring:!expandedNow,child:ExcludeFocus(excluding:!expandedNow,
             child:ExcludeSemantics(excluding:!expandedNow,child:TickerMode(enabled:progress>0,
               child:Opacity(opacity:progress,child:OverflowBox(alignment:AlignmentDirectional.centerStart,
-                minWidth:expanded.navigation,maxWidth:expanded.navigation,
+                minWidth:fullLeft,maxWidth:fullLeft,
                 child:widget.navigation))))))))),
       ])));
     Widget inspector()=>SizedBox(width:right,child:Material(
       key:const ValueKey('windows-inspector-pane'),
-      color:Theme.of(ctx).colorScheme.surface,
+      color:Theme.of(ctx).colorScheme.surface,clipBehavior:Clip.hardEdge,
       child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-        if(layout.inspectorVisible)Row(children:[
-          Expanded(child:label('Adjustments')),
-          toggle(leading:false,visible:true),
-        ])else toggle(leading:false,visible:false),
-        if(layout.inspectorVisible)Expanded(child:widget.inspector),
+        Row(children:[
+          Expanded(child:ClipRect(child:Opacity(opacity:adjustmentProgress,
+            child:ExcludeSemantics(excluding:!inspectorExpandedNow,child:label('Adjustments'))))),
+          toggle(leading:false,visible:layout.inspectorVisible),
+        ]),
+        // Retain the actual scrollable inspector and its controls. Do not
+        // squeeze the content into the collapsed rail or recreate it on
+        // opening. Disable pointer, keyboard and semantic actions immediately.
+        Expanded(child:Offstage(offstage:adjustmentProgress==0,child:ClipRect(
+          child:IgnorePointer(ignoring:!inspectorExpandedNow,child:ExcludeFocus(excluding:!inspectorExpandedNow,
+            child:ExcludeSemantics(excluding:!inspectorExpandedNow,child:TickerMode(enabled:adjustmentProgress>0,
+              child:Opacity(opacity:adjustmentProgress,child:OverflowBox(
+                alignment:AlignmentDirectional.centerEnd,minWidth:fullRight,maxWidth:fullRight,
+                child:widget.inspector))))))))),
       ])));
     Widget divider(bool leading,bool visible)=>SizedBox(width:8,
       child:visible?MouseRegion(cursor:SystemMouseCursors.resizeLeftRight,child:GestureDetector(
@@ -156,13 +186,13 @@ class _DesktopWorkspaceShellState extends State<DesktopWorkspaceShell>
         Center(child:Container(width:1,color:Theme.of(ctx).dividerColor)));
     return Row(key:const ValueKey('windows-editor-workspace'),crossAxisAlignment:CrossAxisAlignment.stretch,children:[
       navigation(),
-      divider(true,expandedNow),
+      divider(true,expandedNow&&stationary),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Expanded(child:ClipRect(key:const ValueKey('windows-canvas-pane'),child:widget.canvas)),
         if(layout.filmstripVisible)widget.filmstrip,
         widget.status,
       ])),
-      divider(false,layout.inspectorVisible),
+      divider(false,inspectorExpandedNow&&stationary),
       inspector(),
     ]);
     });
@@ -176,7 +206,44 @@ Map<String,num> desktopAdjustmentRecipe(Map<String,num> edit)=>Map.unmodifiable(
     if(!_framing.contains(e.key)&&!e.key.startsWith('@'))e.key:e.value,
 });
 
+// One bounded entry per editor, tied to exact accepted proof identity.
+// Keep the optional asynchronous measurement when reopening the same proof;
+// another generation or another PNG cannot inherit timing or quality values.
+final _desktopApprovedStatistics=Expando<_DesktopApprovedStatistics>();
+
+class _DesktopApprovedStatistics {
+  final int generation;
+  final String project;
+  final Uint8List png;
+  final DesktopRenderTiming? timing;
+  _DesktopApprovedStatistics(this.generation,this.project,this.png,this.timing);
+  Future<DesktopProofQuality>? _quality;
+  bool matches(int ticket,String id,Uint8List bytes)=>
+    generation==ticket&&project==id&&identical(png,bytes);
+  Future<DesktopProofQuality> analyse(DesktopProofRaster source,DesktopProofRaster rendered)async{
+    final pending=_quality??=DesktopProofQuality.analyse(source,rendered);
+    try{return await pending;}
+    catch(_){if(identical(_quality,pending))_quality=null;rethrow;}
+  }
+}
+
 extension _DesktopStudioWorkspace on _StudioState{
+  void desktopRecordApprovedStatistics(Object? result,int elapsedMicros,int ticket,{required bool displayOnly}){
+    final bytes=proof;
+    if(bytes==null||bytes.isEmpty||ticket!=generation||project.isEmpty){
+      _desktopApprovedStatistics[this]=null;return;
+    }
+    _desktopApprovedStatistics[this]=_DesktopApprovedStatistics(ticket,project,bytes,
+      DesktopRenderTiming.fromResult(result,elapsedMicros,displayOnly:displayOnly));
+  }
+  _DesktopApprovedStatistics desktopStatisticsFor(int ticket,String id,Uint8List bytes){
+    final current=_desktopApprovedStatistics[this];
+    if(current!=null&&current.matches(ticket,id,bytes))return current;
+    final fresh=_DesktopApprovedStatistics(ticket,id,bytes,null);
+    _desktopApprovedStatistics[this]=fresh;
+    return fresh;
+  }
+
   void desktopCopyAdjustments(){
     if(!desktopCommandsAvailable||!editing||dragging||snap.isAnimating)return;
     setState(()=>desktopAdjustmentClipboard=desktopAdjustmentRecipe(values));
@@ -471,7 +538,8 @@ extension _DesktopStudioWorkspace on _StudioState{
       try{indices=desktopValidatedPigmentIndices(await bridge.invokeMethod<Object>('desktopPigmentIndices'));}
       catch(_){/* Never infer physical ink indices from the simulated RGB proof. */}
       if(!current())return;
-      await openPage<void>(context,_DesktopOriginalCompare(source!,rendered!,pigments,indices),
+      await openPage<void>(context,_DesktopOriginalCompare(source!,rendered!,pigments,indices,
+        desktopStatisticsFor(ticket,id,rendered!)),
         waitForExit:true,conserveMotion:motionConserve);
     }catch(_){
       if(current())notice(context,tr('Preview unavailable'));
@@ -542,17 +610,30 @@ extension _DesktopStudioWorkspace on _StudioState{
             label:Text(tr(desktopHistoryVisible?'Show adjustments':'Adjustment history')),
             icon:_StudioIcon(desktopHistoryVisible?Icons.tune:Icons.history),
             onPressed:locked?null:desktopToggleHistory),enabled:!locked)),
-          if(desktopHistoryVisible)desktopHistoryPanel(locked)else...[
-          const SizedBox(height:8),
-          drawerHeader(allowFold:false),const Divider(),
-          ExpansionTile(key:PageStorageKey('windows-adjustments-$section'),
-            initiallyExpanded:true,maintainState:true,tilePadding:EdgeInsets.zero,
-            title:Text(railName(section)),children:[
-              SizedBox(height:controlHeight(ctx),child:Center(child:optionsBar())),
-              Padding(padding:const EdgeInsets.all(6),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
-              expandedTools(),
-            ]),
-          ],
+          // Reveal one interactive surface, never two overlapping sets of
+          // adjustment controls. Keep the toolbar and proof still on section
+          // changes; only explicit section/mode/history changes restart it.
+          _EditorTrayReveal(tab:desktopHistoryVisible?'history':'adjustments',
+            revealKey:const ValueKey('windows-adjustment-history-reveal'),
+            animate:!locked&&!dragging&&!motionConserve&&!highContrast,
+            child:desktopHistoryVisible?desktopHistoryPanel(locked):
+              Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                const SizedBox(height:8),
+                drawerHeader(allowFold:false),const Divider(),
+                _EditorTrayReveal(tab:section=='Frame'?section:'$section/$proEdit',
+                  revealKey:const ValueKey('windows-adjustment-section-reveal'),
+                  animate:!locked&&!dragging&&!motionConserve&&!highContrast,
+                  child:ExpansionTile(key:PageStorageKey('windows-adjustments-$section'),
+                    expansionAnimationStyle:AnimationStyle(
+                      duration:dragging||motionConserve?Duration.zero:_motion(ctx,_Motion.normal),
+                      curve:_Motion.settle),
+                    initiallyExpanded:true,maintainState:true,tilePadding:EdgeInsets.zero,
+                    title:Text(railName(section)),children:[
+                      SizedBox(height:controlHeight(ctx),child:Center(child:optionsBar())),
+                      Padding(padding:const EdgeInsets.all(6),child:Text(explanation,style:Theme.of(ctx).textTheme.bodySmall)),
+                      expandedTools(),
+                    ])),
+              ])),
         ])));
       final filmstrip=projects.isEmpty?const SizedBox.shrink():SizedBox(height:92,
         child:ListView.builder(
