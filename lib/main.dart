@@ -1340,7 +1340,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       final bytes=await snapshot();
       if(!mounted||!editing||!ready||request!=(generation,project)||referenceSettings!=null)return;
       if(bytes==null||bytes.isEmpty){
-        if(ModalRoute.isCurrentOf(context)==true)notice(context,tr('Preview unavailable'));
+        if(foreground&&ModalRoute.isCurrentOf(context)==true)notice(context,tr('Preview unavailable'));
         return;
       }
       setState((){reference=bytes;referenceSettings=settings;split=.5;});
@@ -1364,7 +1364,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     if(bytes==null||bytes.isEmpty){
       // A restored pin is a reusable background proof, but its failure
       // belongs only to the editor visit that requested it.
-      if(generation==ticket&&editing==wasEditing&&!returningHome&&!picking&&
+      if(foreground&&generation==ticket&&editing==wasEditing&&!returningHome&&!picking&&
           ModalRoute.isCurrentOf(context)==true)notice(context,tr('Preview unavailable'));
       return;
     }

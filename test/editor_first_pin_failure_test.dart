@@ -9,12 +9,14 @@ import 'support/image_fixture.dart';
 void main(){
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(()async{await app.loadLanguagePacks();});
-  for(final stale in [false,true]){
-    testWidgets('First Pin A failure is retryable and belongs to the editor (stale=$stale)',(tester)async{
+  for(final (stale,background,success) in [(false,null,false),(true,null,false),(false,AppLifecycleState.inactive,false),(false,AppLifecycleState.paused,false),(false,AppLifecycleState.inactive,true),(false,AppLifecycleState.paused,true)]){
+    testWidgets('First Pin A capture belongs to the editor (stale=$stale, background=$background, success=$success)',(tester)async{
       tester.view.physicalSize=const Size(360,740);
       tester.view.devicePixelRatio=1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      addTearDown(()=>tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
       final png=onePixelPng();
       final pending=Completer<Uint8List?>();
       int snapshots=0;
@@ -48,19 +50,26 @@ void main(){
         await tap(find.byTooltip('Tools'));
         expect(find.text('History'),findsOneWidget);
       }
-      pending.complete(Uint8List(0));
+      if(background!=null)tester.binding.handleAppLifecycleStateChanged(background);
+      pending.complete(success?png:Uint8List(0));
       await tester.pumpAndSettle();
       if(stale){
         expect(find.text('History'),findsOneWidget);
         expect(find.text('Preview unavailable',skipOffstage:false),findsNothing);
         await tester.binding.handlePopRoute();await tester.pumpAndSettle();
+      }else if(background!=null){
+        expect(find.text('Preview unavailable',skipOffstage:false),findsNothing);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);await tester.pumpAndSettle();
+        expect(find.text('Preview unavailable'),findsNothing);
       }else{
         expect(find.text('Preview unavailable'),findsOneWidget);
         await tester.pump(const Duration(seconds:5));await tester.pumpAndSettle();
       }
-      expect(find.text('Pin A'),findsOneWidget);
-      await tap(find.text('Pin A'));
-      expect(snapshots,2);
+      if(!success){
+        expect(find.text('Pin A'),findsOneWidget);
+        await tap(find.text('Pin A'));
+      }
+      expect(snapshots,success?1:2);
       expect(find.text('Clear A'),findsOneWidget);
       await tap(find.text('Clear A'));
       expect(find.text('Pin A'),findsOneWidget);
