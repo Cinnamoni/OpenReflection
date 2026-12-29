@@ -621,6 +621,67 @@ class _WorkspaceState extends State<Workspace>{
     });
   }
 
+  Future<void> desktopStorageLocations()async{
+    if(loading)return;
+    Map? info;
+    try{info=await bridge.invokeMethod<Map>('desktopStorageInfo');}
+    catch(e){if(mounted)notice(context,e);return;}
+    if(!mounted)return;
+    if(info==null){notice(context,tr('Storage settings unavailable'));return;}
+    final data=info;
+    final portable=data['portable']==true,pending=data['pending'] is String;
+    final choice=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Desktop storage locations')),scrollable:true,
+      content:SizedBox(width:520,child:Column(crossAxisAlignment:CrossAxisAlignment.start,
+        mainAxisSize:MainAxisSize.min,children:[
+          Text(tr('Workspace location')),SelectableText(data['workspace']?.toString()??''),
+          const SizedBox(height:10),
+          Text(tr('Cache location')),SelectableText(data['cache']?.toString()??''),
+          Text(tr(portable?'Portable mode active':'Standard mode')),
+          if(data['status'] is String&&data['status']!='')Text(tr(data['status'])),
+          if(pending)...[
+            Text(tr('Pending restart')),SelectableText(data['destination']?.toString()??''),
+            TextButton(onPressed:()=>Navigator.pop(ctx,'cancel'),child:Text(tr('Cancel pending change'))),
+          ],
+          const Divider(),
+          ListTile(title:Text(tr('Copy workspace to another folder')),
+            subtitle:Text(tr('On next startup, create a new copy and keep the previous workspace. The cache returns to its default location.')),
+            onTap:()=>Navigator.pop(ctx,'workspace')),
+          ListTile(title:Text(tr('Choose cache folder')),
+            subtitle:Text(tr('Create a new cache on restart. Existing cache files are retained.')),
+            enabled:!portable,onTap:portable?null:()=>Navigator.pop(ctx,'cache')),
+          ListTile(title:Text(tr('Enable portable mode')),
+            subtitle:Text(tr('Copy workspace beside this application on restart. Requires a writable application folder.')),
+            enabled:!portable,onTap:portable?null:()=>Navigator.pop(ctx,'portable')),
+        ])),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
+    if(!mounted||choice==null)return;
+    if(choice=='cancel'){
+      await task(()async{
+        if(await bridge.invokeMethod<bool>('desktopCancelStorage')!=true)throw StateError(tr('Could not save preferences'));
+      });
+      return;
+    }
+    String? parent;
+    if(choice!='portable'){
+      parent=await bridge.invokeMethod<String>('chooseFolder');
+      if(!mounted||parent==null)return;
+    }
+    final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text(tr('Apply storage change on restart?')),
+      content:Text(tr('The selected destination must be new. Existing workspace data is kept. Finish your edits and restart OpenReflection to apply the change.')),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('Cancel'))),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('Apply on restart'))),
+      ]));
+    if(!mounted||confirmed!=true)return;
+    await task(()async{
+      if(await bridge.invokeMethod<bool>('desktopScheduleStorage',{'mode':choice,'parent':parent})!=true)
+        throw StateError(tr('Could not save preferences'));
+      if(mounted)notice(context,tr('Storage change scheduled. Restart OpenReflection.'));
+    });
+  }
+
   List<Widget> detail(_SettingsCategory page){
     switch(page){
       case _SettingsCategory.appearance:
@@ -836,6 +897,8 @@ class _WorkspaceState extends State<Workspace>{
             row(Icons.restore,'Restore workspace',()=>backupWorkspace(true)),
           ]),
           section('Storage',[
+            if(_desktop)row(Icons.storage,'Desktop storage locations',desktopStorageLocations,
+              detail:'Workspace, cache and portable mode · changes apply on restart'),
             toggle('keep','Keep sent photos',Icons.save_outlined,
               detail:'Keep a local copy of images sent to the frame.'),
             row(Icons.delete_sweep_outlined,'Auto-delete old projects',chooseProjectLimit,
