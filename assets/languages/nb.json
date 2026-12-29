@@ -1896,6 +1896,7 @@
     "Unavailable": "Utilgjengelig",
     "Cached": "Bufret",
     "Drag last exported PNG": "Dra sist eksporterte PNG",
-    "Could not start file drag": "Kunne ikke dra filen"
+    "Could not start file drag": "Kunne ikke dra filen",
+    "Compare dithering methods": "Sammenlign rastreringsmetoder"
   }
 }

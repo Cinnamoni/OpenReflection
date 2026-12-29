@@ -117,7 +117,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 56 | 7 | Gamut warning overlay | Existing source | lib/lab.dart: source gamut warning. |
 | 57 | 7 | Deep-shadow diagnostic overlay | Existing source | lib/inspection.dart: ShadowInspector. |
 | 58 | 7 | Compare multiple colour tables simultaneously | Partial baseline | lib/main.dart: compareInk; shared Lab proof. |
-| 59 | 7 | Compare multiple dithering methods simultaneously | Planned | No complete implementation identified in the baseline. |
+| 59 | 7 | Compare multiple dithering methods simultaneously | Phase 7 — implemented, verification pending | Windows View / Dither options opens a dedicated Lab mode with 2–4 distinct labeled supported native methods, same crop, fixed recipe/raw ink proofs, synchronized inspection and only Dither applied on explicit decoded selection. Per-panel failure/retry, PC-98 guard, catalogue IDs and Android Lab retained. Physical Windows proof verification pending. |
 | 60 | 7 | Interactive colour-table visualisation | Planned | No complete implementation identified in the baseline. |
 | 61 | 7 | Paper simulation controls beside the preview | Partial baseline | lib/drawer.dart: E Ink preview toggle; simulation controls via Tools. |
 | 62 | 7 | Physical-size preview using monitor calibration | Phase 7 — implemented, verification pending | Windows original/rendered comparison offers opt-in physical size from a ruler-measured logical-pixel length and explicitly entered active panel diagonal; native monitor/DPI identity invalidates session calibration, including a straddling window. Fit, pixel-perfect 100%, pan and proof pixels remain independent. Physical ruler/monitor validation pending. |

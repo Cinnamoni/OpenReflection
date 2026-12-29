@@ -1896,6 +1896,7 @@
     "Unavailable": "Indisponible",
     "Cached": "En cache",
     "Drag last exported PNG": "Faire glisser le dernier PNG exporté",
-    "Could not start file drag": "Impossible de faire glisser le fichier"
+    "Could not start file drag": "Impossible de faire glisser le fichier",
+    "Compare dithering methods": "Comparer les méthodes de tramage"
   }
 }

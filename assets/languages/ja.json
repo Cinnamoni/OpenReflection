@@ -1896,6 +1896,7 @@
     "Unavailable": "利用不可",
     "Cached": "キャッシュ済み",
     "Drag last exported PNG": "最後に書き出したPNGをドラッグ",
-    "Could not start file drag": "ファイルのドラッグを開始できませんでした"
+    "Could not start file drag": "ファイルのドラッグを開始できませんでした",
+    "Compare dithering methods": "ディザリング方式を比較"
   }
 }

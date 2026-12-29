@@ -260,3 +260,14 @@ require physical Windows verification.
   to another image as one undoable edit. Crop, rotation, border, simulation
   and image-local selective masks belong to the destination and are preserved.
   This clipboard is separate from Windows' photo clipboard.
+
+### Compare dithering methods
+
+From the editor, choose **View → Compare dithering methods** (also in the
+Dither options). Compare two to four different available methods on the
+same crop, using the standard ink proof and otherwise fixed current recipe.
+The panels identify their methods; select a panel to change its method,
+inspect all proofs at the same zoom, or retry its failed preview. Use the
+selected panel only after it is decoded to apply that method; Back leaves
+the edit unchanged. Turn off PC-98 before comparing named methods because
+PC-98 overrides them. Physical Windows comparison validation is pending.

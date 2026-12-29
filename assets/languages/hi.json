@@ -1896,6 +1896,7 @@
     "Unavailable": "उपलब्ध नहीं",
     "Cached": "कैश किया गया",
     "Drag last exported PNG": "अंतिम निर्यातित PNG खींचें",
-    "Could not start file drag": "फ़ाइल खींचना शुरू नहीं हो सका"
+    "Could not start file drag": "फ़ाइल खींचना शुरू नहीं हो सका",
+    "Compare dithering methods": "डिथरिंग विधियों की तुलना करें"
   }
 }

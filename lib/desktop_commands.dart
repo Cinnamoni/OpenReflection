@@ -299,6 +299,8 @@ extension _DesktopCommands on _StudioState{
       DesktopCommand('fullscreen','View',desktopFullscreen?'Exit full-screen editing':'Full-screen editing',
         shortcut:const SingleActivator(LogicalKeyboardKey.f11),
         run:available&&(editing||desktopFullscreen)&&!desktopFullscreenChanging?desktopToggleFullscreen:null),
+      DesktopCommand('compareDither','View','Compare dithering methods',
+        run:canCompareDither?desktopCompareDither:null),
       DesktopCommand('originalCompare','View','Compare original and rendered',
         run:edit&&settled&&hasPhoto&&original!=null&&!comparingReference?desktopCompareOriginal:null),
       DesktopCommand('detachPreview','View','Detach live preview',

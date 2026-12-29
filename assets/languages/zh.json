@@ -1896,6 +1896,7 @@
     "Unavailable": "不可用",
     "Cached": "已缓存",
     "Drag last exported PNG": "拖动上次导出的 PNG",
-    "Could not start file drag": "无法开始拖动文件"
+    "Could not start file drag": "无法开始拖动文件",
+    "Compare dithering methods": "比较抖动算法"
   }
 }

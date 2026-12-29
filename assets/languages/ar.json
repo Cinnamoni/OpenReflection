@@ -1896,6 +1896,7 @@
     "Unavailable": "غير متاح",
     "Cached": "مخزّن مؤقتًا",
     "Drag last exported PNG": "اسحب آخر ملف PNG تم تصديره",
-    "Could not start file drag": "تعذر بدء سحب الملف"
+    "Could not start file drag": "تعذر بدء سحب الملف",
+    "Compare dithering methods": "مقارنة طرق التنقيط"
   }
 }

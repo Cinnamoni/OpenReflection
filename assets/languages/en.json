@@ -1896,6 +1896,7 @@
     "Unavailable": "Unavailable",
     "Cached": "Cached",
     "Drag last exported PNG": "Drag last exported PNG",
-    "Could not start file drag": "Could not start file drag"
+    "Could not start file drag": "Could not start file drag",
+    "Compare dithering methods": "Compare dithering methods"
   }
 }
