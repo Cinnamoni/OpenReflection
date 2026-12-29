@@ -169,9 +169,21 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(index!=null)galleryFocusedId=ids[index];
       }
     }
-    setState(()=>favouriteGallery=!favouriteGallery);
+    setState((){
+      favouriteGallery=!favouriteGallery;
+      collectionDirection=(visibleIds[1]?.isNotEmpty??false)?(favouriteGallery?1:-1):0;
+      collectionRevision++;
+    });
     rememberBrowse(persist:true);
     if(!favouriteGallery)restoreGalleryGrid();
+  }
+  void switchGalleryRoom(bool next){
+    if(galleryRoom==next)return;
+    setState((){
+      galleryRoom=next;
+      collectionDirection=next?1:-1;
+      collectionRevision++;
+    });
   }
   // Home may preselect an artwork outside the saved collection filter.
   // Reveal the collection for that selection only; never edit its browse
@@ -710,8 +722,10 @@ class _LibraryManagerState extends State<_LibraryManager>{
     }else if(r['kind']=='project'){
       artwork=studio.projectPreviews.image(r['row'],decodeWidth,enabled:true);
     }else{
-      final hash=thumbnailKey(r);
-      artwork=_SavedPhotoPreview(thumbnail:photoThumbnail(r),decodeWidth:decodeWidth,retryKey:ValueKey(id),
+      final hash=thumbnailKey(r),request=photoThumbnail(r);
+      artwork=_SavedPhotoPreview(thumbnail:request,decodeWidth:decodeWidth,retryKey:ValueKey(id),
+        initialBytes:thumbnails.readyBytes(hash),warmDecodeWidth:thumbnails.paintedWidth(hash),
+        onDecoded:(bytes,width)=>thumbnails.recordPaint(hash,bytes,width),
         retry:()=>setState(()=>thumbnails.remove(hash)));
     }
     double galleryDistance()=>galleryMotion!=null&&galleryIndex!=null&&
@@ -867,7 +881,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
           tab==0?'No recent projects':tab==1?'No favourites yet':tab==2?'No sent photos yet':'Recently deleted'))):
           showingGallery?(galleryRoom?_MuseumGallery(
             ids:ids,focusedId:galleryFocusedId,animate:_animationPolicy.mode!=null||!studio.economy,
-            onFocus:(id)=>galleryFocusedId=id,onCoverFlow:()=>setState(()=>galleryRoom=false),
+            onFocus:(id)=>galleryFocusedId=id,onCoverFlow:()=>switchGalleryRoom(false),
             actions:(i,enabled)=>[
               galleryFavourite(list[i],enabled:enabled),
               if(direct||full)IconButton(tooltip:tr('Project options'),icon:const Icon(Icons.more_horiz),
@@ -880,7 +894,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
             // effect. Adaptive/Minimal retain it; older bridges still
             // honour their historical Power saving behaviour.
             ids:ids,focusedId:galleryFocusedId,animate:_animationPolicy.mode!=null||!studio.economy,
-            onFocus:(id)=>galleryFocusedId=id,onRoom:()=>setState(()=>galleryRoom=true),
+            onFocus:(id)=>galleryFocusedId=id,onRoom:()=>switchGalleryRoom(true),
             artwork:(i,decodeWidth,active,focus,motion)=>tile(list[i],decodeWidth,
               gallerySide:!active,focusGallery:active&&motion==null?null:focus,galleryMotion:motion,galleryIndex:i))):
           LayoutBuilder(builder:(ctx,box){
@@ -897,6 +911,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
                 crossAxisSpacing:gap,mainAxisSpacing:gap,mainAxisExtent:height),
               itemCount:list.length,itemBuilder:(_,i)=>tile(list[i],decodeWidth));
           });
+        final presentation=_LibraryCollectionEntrance(
+          revision:collectionRevision,direction:collectionDirection,
+          legacyEconomy:studio.economy,child:content);
         if(full){
           return Column(children:[
             Row(children:[
@@ -908,7 +925,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
                   if(target>=0)run(()=>send(list[target]));
                 }),
             ]),
-            Expanded(child:content),
+            Expanded(child:presentation),
           ]);
         }
         return Flex(direction:wide?Axis.horizontal:Axis.vertical,
@@ -918,18 +935,16 @@ class _LibraryManagerState extends State<_LibraryManager>{
               border:BorderDirectional(end:BorderSide(color:_hairline))),
               child:SingleChildScrollView(child:header)))
           else header,
-          Expanded(child:_LibraryCollectionEntrance(
-            revision:collectionRevision,direction:collectionDirection,
-            legacyEconomy:studio.economy,child:content)),
+          Expanded(child:presentation),
         ]);
       })))));
   }
 }
 
-// Move just the newly selected collection, never a duplicate of the old
-// grid. The persistent tab/search header, scroll controller, image cache
-// and artwork size stay in place. Selection, filtering, refresh and gallery
-// navigation do not change the collection revision.
+// Move just the newly selected collection or explicit gallery presentation,
+// never a duplicate of the old grid or room. Keep the persistent header,
+// scroll position, focused identity and image cache. Selection, filters,
+// refresh, fullscreen and navigation within a gallery never replay this.
 class _LibraryCollectionEntrance extends StatefulWidget{
   final int revision,direction;
   final bool legacyEconomy;
