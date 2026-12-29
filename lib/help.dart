@@ -156,7 +156,7 @@ const _exampleSteps = <String,List<int>>{
   'adjust':[0,1,2,3], 'compare':[0,3,4,1,6], 'pro':[0,1,3], 'patterns':[0,1,3],
   'local':[1,2], 'lab':[0,1,2,4], 'projects':[0,1,3,5,6,6,4], 'saved':[0,0,1,5,6,7,8],
   'looks':[0,0,1,2], 'collage':[0,1,2], 'reading':[0,1,2], 'table_styles':[0,1,2],
-  'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1],
+  'calibration':[0,1], 'wizard':[0,1,2], 'lut':[0,1,2], 'settings':[0,0,1,1],
   'frameprefs':[0,1,2], 'updates':[0,3,4,2], 'troubleshoot':[1,2,3],
 };
 
@@ -167,6 +167,7 @@ const _exampleSteps = <String,List<int>>{
 // Show the relevant existing translation, not the introductory sentence.
 int _captionSentence(String art)=>switch(art){
   'auto-feedback'=>1,
+  'settings-animation'=>2,
   'library-recovery'=>2,
   'library-compare'=>2,
   _=>0,

@@ -545,35 +545,16 @@ class _WorkspaceState extends State<Workspace>{
               title:Text(tr('Six-way test sheet')),
               subtitle:Text(tr('Open a photo to create a test sheet.')),enabled:false),
           ]),
-          section('Rendering budget',[
-            for(final mode in renderBudgets)RadioListTile<String>(
-              title:Text(tr(mode)),value:mode,groupValue:settings['renderBudget'] as String? ?? 'Balanced',
-              subtitle:Text(tr(switch(mode){
-                'Power saving'=>'Smaller drafts and no background suggestions',
-                'Performance'=>'Larger previews when device conditions allow',
-                _=>'Adjust preview size to rendering speed',
-              })),
-              onChanged:loading?null:(value)=>task(()async{
-                if(value!=null){await bridge.invokeMethod('setRenderBudget',value);await load();}
-              })),
-          ]),
-          section('Animations',[
-            for(final mode in animationModes)RadioListTile<String>(
-              key:ValueKey('animation-mode-$mode'),
-              title:Text(tr(mode)),value:mode,groupValue:animationMode,
-              subtitle:Text(tr(switch(mode){
-                'Off'=>'No custom motion effects',
-                'Minimal'=>'Smooth progress, fewer visual effects',
-                'Adaptive'=>'Adjust animations to device and frame timing',
-                _=>'All visual effects when accessibility permits',
-              })),
-              onChanged:loading?null:(value)=>task(()async{
-                if(value==null)return;
-                if(await bridge.invokeMethod<bool>('setAnimationMode',value)!=true)
-                  throw StateError(tr('Could not save preferences'));
-                await load();
-              })),
-          ],description:'Independent of preview rendering quality.'),
+          section('Rendering budget',_renderBudgetRows(
+            settings['renderBudget'] as String? ?? 'Balanced',loading?null:(value)=>task(()async{
+              if(value!=null){await bridge.invokeMethod('setRenderBudget',value);await load();}
+            }))),
+          section('Animations',_animationModeRows(animationMode,loading?null:(value)=>task(()async{
+            if(value==null)return;
+            if(await bridge.invokeMethod<bool>('setAnimationMode',value)!=true)
+              throw StateError(tr('Could not save preferences'));
+            await load();
+          })),description:_animationModeDescription),
         ];
       case _SettingsCategory.tables:
         return [
@@ -868,6 +849,30 @@ class _SettingsHit{
     return normal(query).trim().split(RegExp(r'\s+')).every(expanded.contains);
   }
 }
+// Shared with Help so the illustrated settings retain the current choices,
+// order, labels and explanations without any preference writes.
+const _animationModeDescription='Independent of preview rendering quality.';
+List<Widget> _renderBudgetRows(String selected,ValueChanged<String?>? onChanged)=>[
+  for(final mode in renderBudgets)RadioListTile<String>(
+    title:Text(tr(mode)),value:mode,groupValue:selected,
+    subtitle:Text(tr(switch(mode){
+      'Power saving'=>'Smaller drafts and no background suggestions',
+      'Performance'=>'Larger previews when device conditions allow',
+      _=>'Adjust preview size to rendering speed',
+    })),onChanged:onChanged),
+];
+List<Widget> _animationModeRows(String selected,ValueChanged<String?>? onChanged)=>[
+  for(final mode in animationModes)RadioListTile<String>(
+    key:ValueKey('animation-mode-$mode'),
+    title:Text(tr(mode)),value:mode,groupValue:selected,
+    subtitle:Text(tr(switch(mode){
+      'Off'=>'No custom motion effects',
+      'Minimal'=>'Smooth progress, fewer visual effects',
+      'Adaptive'=>'Adjust animations to device and frame timing',
+      _=>'All visual effects when accessibility permits',
+    })),onChanged:onChanged),
+];
+
 class _SettingsGroup extends StatelessWidget{
   final String title;
   final List<Widget> items;

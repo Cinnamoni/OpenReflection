@@ -316,6 +316,7 @@ const _helpGroups=<_HelpGroup>[
         _HelpPanel(_HelpText("Light / Dark / OLED"),Icons.palette_outlined,"icon"),
         _HelpPanel(_HelpText("High contrast"),Icons.contrast,"icon"),
         _HelpPanel(_HelpText("Rendering budget"),Icons.speed_outlined,"icon"),
+        _HelpPanel(_HelpText("Animations"),Icons.animation_outlined,"settings-animation"),
       ],[
         _HelpStep(_HelpText("Appearance"),_HelpText("Settings › Appearance › Theme offers Light, Dark and OLED. OLED uses black where supported; High contrast increases text and control separation. Android’s text size and motion settings affect layout and animations.")),
         _HelpStep(_HelpText("Preview performance"),_HelpText("Settings › Editor & rendering › Rendering budget controls preview detail and background work. Power saving uses lighter previews; Balanced adapts to latency; Performance favours larger previews. Animations are separate: Off, Minimal, Adaptive or Full.")),

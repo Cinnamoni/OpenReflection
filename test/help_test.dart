@@ -69,6 +69,8 @@ void main(){
               'wizard/2':['Photograph chart','Choose chart photo'],
               'lut/3':['Import .bin LUT'],
               'settings/1':['Light','Dark','OLED'],
+              'settings/3':['Rendering budget','Power saving','Balanced','Performance'],
+              'settings/4':['Animations','Off','Minimal','Adaptive','Full'],
               'frameprefs/2':['Confirm before sending'],
               'updates/1':['Check for updates'],
             }['$id/$panel']??const [];
