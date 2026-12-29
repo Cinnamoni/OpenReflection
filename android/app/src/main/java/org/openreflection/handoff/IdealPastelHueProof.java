@@ -70,7 +70,7 @@ final class IdealPastelHueProof {
  static String rejection(IdealProofContext proof){return rejection(proof.source,proof.baseline,proof.candidate,proof);}
  private static String rejection(int[]p,byte[]base,byte[]a,IdealProofContext proof){
   int w=FrameTools.width(p),h=p.length/w;
-  int[]before=artifacts(p,base),after=artifacts(p,a);
+  int[]before=proof==null?artifacts(p,base):proof.beforePastel(),after=proof==null?artifacts(p,a):proof.afterPastel();
   float unit=p.length/1920000f;
   // Do not sacrifice a small dark detail or put visibly dark/coloured
   // flecks into bright paper to improve the global average.
@@ -81,7 +81,7 @@ final class IdealPastelHueProof {
    x=ProofScore.autoMetrics(pp,base,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display);y=ProofScore.autoMetrics(pp,a,Studio.PAPER,0,1,false,PanelFidelity.Scene.GENERAL,display);
   }else{double[][]v=proof.scores();x=v[0];y=v[1];}
   if(y[0]-x[0]<.10||100*(y[1]-x[1])<.15)return "score "+(y[0]-x[0])+"/"+(100*(y[1]-x[1]));
-  double[][]b=material(p,base),z=material(p,a);double hueGain=0,hueSupport=0;
+  double[][]b=proof==null?material(p,base):proof.beforePastelMaterial(),z=proof==null?material(p,a):proof.afterPastelMaterial();double hueGain=0,hueSupport=0;
   for(int j=0;j<10;j++){
    if(b[3][j]<Math.max(12,p.length*.002))continue;
    if(z[0][j]>b[0][j]+Math.max(1.2,.045*b[0][j]))return "RGB family "+j+" "+b[0][j]+"/"+z[0][j];
