@@ -265,7 +265,9 @@ class _EditorTrayReveal extends StatefulWidget{
   final String tab;
   final bool animate;
   final Widget child;
-  const _EditorTrayReveal({required this.tab,required this.animate,required this.child});
+  final Key revealKey;
+  const _EditorTrayReveal({required this.tab,required this.animate,required this.child,
+    this.revealKey=const ValueKey('editor-options-reveal')});
   @override State<_EditorTrayReveal> createState()=>_EditorTrayRevealState();
 }
 class _EditorTrayRevealState extends State<_EditorTrayReveal> with SingleTickerProviderStateMixin{
@@ -282,6 +284,6 @@ class _EditorTrayRevealState extends State<_EditorTrayReveal> with SingleTickerP
   @override void dispose(){controller.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>AnimatedBuilder(animation:controller,
     child:KeyedSubtree(key:ValueKey(widget.tab),child:widget.child),
-    builder:(_,child)=>Opacity(key:const ValueKey('editor-options-reveal'),
+    builder:(_,child)=>Opacity(key:widget.revealKey,
       opacity:.72+.28*_Motion.settle.transform(controller.value),child:child));
 }
