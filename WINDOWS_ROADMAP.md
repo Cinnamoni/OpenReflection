@@ -54,11 +54,11 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 37 | 4 | Horizontal and vertical comparison modes | Phase 4 — implemented, verification pending | Side-by-side, stacked, left/right wipe and top/bottom wipe modes preserve the same read-only inspection state. Physical Windows validation pending. |
 | 38 | 4 | Detachable preview window | Planned | No complete implementation identified in the baseline. |
 | 39 | 4 | Second-monitor support | Planned | No complete implementation identified in the baseline. |
-| 40 | 4 | RGB and luminance histogram | Planned | No complete implementation identified in the baseline. |
-| 41 | 4 | Six-pigment coverage histogram | Planned | No complete implementation identified in the baseline. |
-| 42 | 4 | Highlight and shadow clipping indicators | Planned | No complete implementation identified in the baseline. |
-| 43 | 4 | Colour sampling with RGB and Lab readouts | Planned | No complete implementation identified in the baseline. |
-| 44 | 4 | Navigator thumbnail for zoomed images | Planned | No complete implementation identified in the baseline. |
+| 40 | 4 | RGB and luminance histogram | Phase 4 — implemented, verification pending | Optional Windows comparison inspector measures all RGB bins and linear sRGB relative luminance from the actual full-sized displayed PNGs; background isolate scan. Physical Windows validation pending. |
+| 41 | 4 | Six-pigment coverage histogram | Phase 4 — implemented, verification pending | Six-pigment coverage from the approved packed wire nibbles in shared Photo.codes order; independent of paper/lighting simulation. Physical Windows validation pending. |
+| 42 | 4 | Highlight and shadow clipping indicators | Phase 4 — implemented, verification pending | Exact full-black/full-white counts and aligned cyan/magenta endpoint overlays, including intentional mat and pigment endpoints. Physical Windows validation pending. |
+| 43 | 4 | Colour sampling with RGB and Lab readouts | Phase 4 — implemented, verification pending | Click either comparison image for paired native-coordinate RGB and CIE Lab D65 values from the displayed proof pixels. Physical Windows validation pending. |
+| 44 | 4 | Navigator thumbnail for zoomed images | Phase 4 — implemented, verification pending | Optional zoomed navigator thumbnail shows the visible crop and synchronously re-centres both comparison views. Physical Windows validation pending. |
 | 45 | 4 | Pixel-perfect 100% preview | Phase 4 — implemented, verification pending | 100% comparison magnification uses panel raster dimensions and device pixel ratio; nearest-neighbour display. Physical DPI validation pending. |
 | 46 | 4 | Zoom presets from 10% to 400% | Phase 4 — implemented, verification pending | Dedicated inspection menu provides Fit and 10%, 25%, 50%, 75%, 100%, 150%, 200%, 300%, 400% presets plus wheel zoom; physical Windows validation pending. |
 | 47 | 4 | Crop handles optimised for mouse input | Planned | No complete implementation identified in the baseline. |
@@ -210,5 +210,6 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 
 - First inspection slice: Windows View/context menu opens read-only Original versus Rendered using the existing split viewport. The source remains unprocessed and is not yet crop-matched; the two images must not be presented as pixel-aligned when framing differs.
 - Second inspection slice: the Windows host encodes a copy of the approved geometry cache, before colour processing, with the current mat preserved. Independent side-by-side and stacked previews, split wipes, shared pan, wheel zoom and physical-pixel zoom presets replace the initial uncropped comparison. Invalid proof dimensions are rejected instead of stretched.
+- Third inspection slice: optional proof analysis includes 256-bin RGB and linear-luminance histograms, exact wire-pigment coverage, endpoint clipping indicators and overlays, paired RGB/Lab D65 samples, and a synchronized navigator. Counts include the full frame, including borders; clipping endpoints can be intentional in a dithered proof.
 - Neither the shared renderer nor Android project, recipe, LUT or profile state is changed. Confirm source and proof decode, dialog focus, and physical Windows presentation/DPI before declaring this milestone complete.
 
