@@ -519,7 +519,8 @@ final class DesktopHost extends Context {
                 if(!(m.arguments instanceof String json)||json.length()>4194304)
                     throw new IllegalArgumentException("Invalid batch queue");
                 JSONObject input=new JSONObject(json);
-                if(input.getInt("version")!=1||input.getJSONArray("jobs").length()>256)
+                if(input.getInt("version")!=1||input.getJSONArray("jobs").length()>256||
+                    input.has("presets")&&input.getJSONArray("presets").length()>16)
                     throw new IllegalArgumentException("Invalid batch queue");
                 write(new File(home,"desktop-batch-queue.json"),input.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
@@ -529,6 +530,9 @@ final class DesktopHost extends Context {
                 File folder=paths[1];
                 if(!folder.isDirectory()||!paths[0].isFile())
                     throw new IOException("Source or output folder unavailable");
+                Object requestedStem=m.argument("batchStem");
+                if(requestedStem!=null&&(!(requestedStem instanceof String name)||!validExportName(name+".png")))
+                    throw new IllegalArgumentException("Invalid batch output name");
                 // Use the exact batch render path, never the editor's source,
                 // geometry cache or approved output. Frame independently.
                 MethodCall recipe=new MethodCall("batchZip",m.hasArgument("batchRecipe")?m.argument("batchRecipe"):m.arguments);
@@ -541,8 +545,9 @@ final class DesktopHost extends Context {
                     .replaceAll("[^A-Za-z0-9_-]","-");
                 if(stem.isEmpty()||!Character.isLetterOrDigit(stem.charAt(0)))stem="Photo-"+stem;
                 if(stem.length()>75)stem=stem.substring(0,75);
+                stem=requestedStem==null?stem+"-OpenReflection":(String)requestedStem;
                 for(int i=1;i<=10000;i++){
-                    String name=stem+"-OpenReflection"+(i==1?"":"-"+i)+".png";
+                    String name=stem+(i==1?"":"-"+i)+".png";
                     Path path=folder.toPath().resolve(name);
                     // Cancellation before commit leaves no file; after reservation
                     // the atomic write completes and the real path is acknowledged.
@@ -888,6 +893,26 @@ final class DesktopHost extends Context {
             if(queued.equals(another)||!Arrays.equals(expected,Files.readAllBytes(Path.of(queued)))||
                 !Arrays.equals(expected,Files.readAllBytes(Path.of(another)))||!Arrays.equals(raw,approved))
                 throw new AssertionError("Batch item parity or collision handling");
+        }
+        // A caller-supplied output stem cannot traverse directories or
+        // overwrite a pre-existing file or the source, and keeps exact pixels.
+        var namedArguments=new HashMap<>(batchArguments);
+        byte[] inputBefore=Files.readAllBytes(input.toPath());
+        File collisionName=new File(home,"queued-custom.png");
+        write(collisionName,new byte[]{42});
+        namedArguments.put("batchStem","queued-custom");
+        String named=(String)action(new MethodCall("renderBatchItem",namedArguments,List.of(input.getAbsolutePath(),home.getAbsolutePath())));
+        if(!named.endsWith("queued-custom-2.png")||
+            !Arrays.equals(Files.readAllBytes(collisionName.toPath()),new byte[]{42})||
+            !Arrays.equals(inputBefore,Files.readAllBytes(input.toPath()))||
+            !Arrays.equals(Files.readAllBytes(Path.of(queued)),Files.readAllBytes(Path.of(named)))||
+            !Arrays.equals(raw,approved))throw new AssertionError("Named batch output parity or collision");
+        for(String invalid:List.of("../unsafe","CON","trailing ","folder/name")){
+            namedArguments.put("batchStem",invalid);
+            try{
+                action(new MethodCall("renderBatchItem",namedArguments,List.of(input.getAbsolutePath(),home.getAbsolutePath())));
+                throw new AssertionError("Unsafe batch output name accepted");
+            }catch(IllegalArgumentException expected){/* Reject before rendering. */}
         }
         // A cancellation inside the exact renderer must not reserve or
         // publish an output, mutate the editor, or poison subsequent renders.

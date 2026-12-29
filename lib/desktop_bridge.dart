@@ -176,6 +176,10 @@ class WindowsFileActions {
     return path!=null&&['orlook','orlut'].contains(path.split('.').last.toLowerCase())?path:null;
   }
 
+  static bool validBatchStem(String stem)=>stem.length<=100&&
+    RegExp(r'^[A-Za-z0-9][A-Za-z0-9 _-]*').firstMatch(stem)?.end==stem.length&&!stem.endsWith(' ')&&
+    !RegExp(r'^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$',caseSensitive:false).hasMatch(stem);
+
   static List<String> checkedPhotoPaths(Object? args,{int max=12}){
     if(args is! List||args.isEmpty||args.length>max||args.any((p)=>p is! String))
       throw ArgumentError('Choose up to $max photos');
@@ -207,7 +211,10 @@ class WindowsFileActions {
         if(folder is! String||folder.isEmpty)throw ArgumentError('Invalid output folder');
         final requestId=argsMap['requestId'];
         if(requestId is! String||requestId.isEmpty||requestId.length>128)throw ArgumentError('Invalid batch request ID');
-        final result=await request('renderBatchItem',{'batchRecipe':argsMap['recipe'],'batchRequestId':requestId},paths:[paths.single,folder]);
+        final stem=argsMap['outputStem'];
+        if(stem!=null&&(stem is! String||!validBatchStem(stem)))throw ArgumentError('Invalid batch output name');
+        final result=await request('renderBatchItem',{'batchRecipe':argsMap['recipe'],'batchRequestId':requestId,
+          if(stem!=null)'batchStem':stem},paths:[paths.single,folder]);
         if(result is String&&result.isNotEmpty)lastExportPath=result;
         return result;
       case 'chooseFolder':
