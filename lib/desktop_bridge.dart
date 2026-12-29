@@ -16,6 +16,33 @@ class StudioBridge extends MethodChannel {
   }
 }
 
+/// Modeless Windows-owned proof window. Only approved PNG snapshots cross
+/// this platform channel; no edit recipe, renderer or project is duplicated.
+class DesktopPreviewPlacement {
+  final bool onOtherDisplay;
+  final int displayCount;
+  const DesktopPreviewPlacement(this.onOtherDisplay,this.displayCount);
+}
+class WindowsPreviewWindow {
+  static const channel=MethodChannel('org.openreflection/preview_window');
+  static Future<DesktopPreviewPlacement> open({
+    required Uint8List rendered,Uint8List? original,bool anotherDisplay=false,
+  })async{
+    if(rendered.isEmpty||original?.isEmpty==true)throw ArgumentError('Empty proof snapshot');
+    final reply=await channel.invokeMapMethod<String,dynamic>('open',{
+      'rendered':rendered,
+      if(original!=null)'original':original,
+      'anotherDisplay':anotherDisplay,
+    });
+    if(reply==null||reply['opened']!=true||reply['onOtherDisplay'] is! bool||
+      reply['displayCount'] is! int||(reply['displayCount'] as int)<0){
+      throw StateError('Detached preview unavailable');
+    }
+    return DesktopPreviewPlacement(reply['onOtherDisplay'] as bool,reply['displayCount'] as int);
+  }
+  static Future<void> close()async{await channel.invokeMethod<bool>('close');}
+}
+
 /// On Windows, select paths in the Flutter window before sending work to the
 /// renderer. The JVM is headless and never owns a modal dialog.
 typedef DesktopRequest = Future<Object?> Function(String method,Object? args,{List<String>? paths});
@@ -271,3 +298,4 @@ class DesktopWorker {
     return value;
   }
 }
+
