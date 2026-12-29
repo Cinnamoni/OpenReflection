@@ -5,6 +5,7 @@
 #include <windows.h>
 #include <ole2.h>
 #include <shobjidl.h>
+#include <shlguid.h>
 #include <shellapi.h>
 #include <wrl/client.h>
 

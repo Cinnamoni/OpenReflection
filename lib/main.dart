@@ -1220,6 +1220,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       finalTime=metrics(result,clock);
       setState((){
         displayResult(result);acceptThumbnail(result,ticket);
+        if(_desktop)desktopRecordApprovedStatistics(result,clock.elapsedMicroseconds,ticket,displayOnly:true);
         busy=false;displayRefreshActive=false;
       });
       scheduleIdeas();
@@ -1764,6 +1765,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }
         setState((){
           displayResult(result);acceptThumbnail(result is Map?result:null,ticket);
+          if(_desktop)desktopRecordApprovedStatistics(result,clock.elapsedMicroseconds,ticket,displayOnly:false);
           busy=false;
         });
         scheduleIdeas();
