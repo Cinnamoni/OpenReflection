@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'dart:convert';
 import 'desktop_bridge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show GestureBinding,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton;
 import 'package:flutter/physics.dart' show SpringDescription;
 import 'package:flutter/foundation.dart' show listEquals,mapEquals,defaultTargetPlatform;
 import 'package:flutter/services.dart';
@@ -47,6 +48,7 @@ part 'auto_suggestions.dart';
 part 'drawer.dart';
 part 'desktop_workspace.dart';
 part 'desktop_visual.dart';
+part 'desktop_commands.dart';
 part 'gallery.dart';
 part 'library.dart';
 part 'collections.dart';
@@ -1867,6 +1869,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   double inspectionZoom=1,inspectionStart=1;
   Offset inspectionPan=Offset.zero,inspectionAnchor=Offset.zero,inspectionTap=Offset.zero;
   bool showGrid=false;
+  int? desktopPanPointer,desktopPanGeneration;
   Offset inspectionOffset(Size size)=>Offset(inspectionPan.dx*size.width,inspectionPan.dy*size.height);
   Offset inspectionPoint(Offset point,Size size)=>Offset(point.dx/size.width-.5,point.dy/size.height-.5);
   Offset inspectionClamp(Offset pan,double zoom){
@@ -1874,7 +1877,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     return Offset(pan.dx.clamp(-limit,limit),pan.dy.clamp(-limit,limit));
   }
   bool get framing=>editing&&section=='Frame';
-  void resetInspection(){inspectionZoom=1;inspectionPan=Offset.zero;}
+  void resetInspection(){inspectionZoom=1;inspectionPan=Offset.zero;desktopPanPointer=null;desktopPanGeneration=null;}
   Widget preview({Widget? frameLight}){
     if(proof==null&&texture==null&&!gpu)return Center(child:failed
       ?Text(tr('Preview unavailable'),textAlign:TextAlign.center)
@@ -1901,7 +1904,36 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       Widget viewport(Widget child)=>inspect?Transform.translate(offset:inspectionOffset(size),
         child:Transform.scale(scale:inspectionZoom,child:child)):child;
       return ClipRect(child:Stack(fit:StackFit.expand,children:[
-        GestureDetector(
+        Listener(
+        onPointerDown:_desktop&&inspect?(event){
+          if(event.kind!=PointerDeviceKind.mouse||!desktopCommandsAvailable)return;
+          if((event.buttons&kMiddleMouseButton)!=0||
+              (event.buttons&kPrimaryMouseButton)!=0&&HardwareKeyboard.instance.logicalKeysPressed.contains(LogicalKeyboardKey.space)){
+            desktopPanPointer=event.pointer;desktopPanGeneration=generation;
+          }
+        }:null,
+        onPointerMove:_desktop&&inspect?(event){
+          if(event.pointer!=desktopPanPointer||desktopPanGeneration!=generation||!desktopCommandsAvailable)return;
+          updatePreview(()=>inspectionPan=inspectionClamp(inspectionPan+
+            Offset(event.delta.dx/size.width,event.delta.dy/size.height),inspectionZoom));
+        }:null,
+        onPointerUp:_desktop?(event){if(event.pointer==desktopPanPointer){desktopPanPointer=null;desktopPanGeneration=null;}}:null,
+        onPointerCancel:_desktop?(event){if(event.pointer==desktopPanPointer){desktopPanPointer=null;desktopPanGeneration=null;}}:null,
+        onPointerSignal:_desktop&&inspect?(event){
+          if(event is! PointerScrollEvent||!desktopCommandsAvailable)return;
+          GestureBinding.instance.pointerSignalResolver.register(event,(_){
+            if(!desktopCommandsAvailable||framing)return;
+            updatePreview((){
+              final old=inspectionZoom;
+              final next=(old*math.exp(-event.scrollDelta.dy*.0018)).clamp(1.0,10.0).toDouble();
+              final point=inspectionPoint(event.localPosition,size);
+              inspectionPan=inspectionClamp(point-(point-inspectionPan)*(next/old),next);
+              inspectionZoom=next;
+            });
+          });
+        }:null,
+        child:GestureDetector(
+        onSecondaryTapUp:_desktop&&editing?(event)=>desktopPreviewMenu(event.globalPosition):null,
         onTap:editing&&ready&&!dragging&&!openingTransfer&&referenceSettings==null
           ?()=>fullPreview(immersive:true):null,
         onDoubleTapDown:inspect?(d)=>inspectionTap=inspectionPoint(d.localPosition,size):null,
@@ -1921,6 +1953,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         }):null,
         onLongPressEnd:(_)=>endHold(),onLongPressCancel:endHold,
         onScaleStart:editing?(s){
+          if(_desktop&&desktopPanPointer!=null)return;
           // The gesture recognizer survives a section change. Keep its
           // original mode and generation rather than reading the new tab.
           scaleGestureFraming=!inspect;
@@ -1936,7 +1969,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
           anchor=s.localFocalPoint*factor-const Offset(600,800);
         }:null,
         onScaleUpdate:editing?(s){
-          if(scaleGestureFraming!=(!inspect)||scaleGestureGeneration!=generation)return;
+          if(desktopPanPointer!=null||scaleGestureFraming!=(!inspect)||scaleGestureGeneration!=generation)return;
           if(inspect){
             updatePreview((){
               inspectionZoom=(inspectionStart*s.scale).clamp(1.0,10.0).toDouble();
@@ -1979,7 +2012,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
                   child:Text(tr('Original'),style:const TextStyle(color:Colors.white,fontSize:15,fontWeight:FontWeight.w600))))))),
           ],
           if(framing&&!autoLocked&&showGrid)Positioned.fill(child:IgnorePointer(child:CustomPaint(painter:const _CompositionGrid()))),
-        ]))),
+        ])))),
           if(inspect&&inspectionZoom>1.01)Positioned(bottom:6,right:6,child:IconButton(tooltip:tr('Reset inspection zoom'),
             onPressed:()=>updatePreview(resetInspection),style:IconButton.styleFrom(backgroundColor:Colors.black54,foregroundColor:Colors.white),
             icon:const Icon(Icons.fit_screen_outlined))),
@@ -2195,7 +2228,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   Widget editorBody(BuildContext context){
     final homeArrival=editing&&homeOpenedProject==project;
     final showHome=(!editing&&values.isEmpty)||(homeArrival&&homeAwaitingProof);
-    return PopScope(
+    return desktopCommandScope(PopScope(
     canPop:!editing&&!openingTransfer&&!returningHome&&!finishingEditor,
     onPopInvokedWithResult:(didPop,_){
       if(didPop||!editing||homeAwaitingProof||openingTransfer||returningHome||finishingEditor)return;
@@ -2209,7 +2242,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
       // changed. Keep the retiring Home on its normal lilac palette.
       home:Theme(data:_proEditorActive.value?studioTheme(Theme.of(context).brightness):Theme.of(context),
         child:Builder(builder:(ctx)=>editorPage(ctx,showHome:true))),
-      destination:showHome?const SizedBox.shrink():editorPage(context,showHome:false)));
+      destination:showHome?const SizedBox.shrink():editorPage(context,showHome:false))));
   }
   Widget editorPage(BuildContext context,{required bool showHome}){
     final editVisible=editing&&!showHome,hasProject=!showHome&&values.isNotEmpty;
@@ -2256,7 +2289,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
         ]),
       // Absorbing touches alone does not stop a focused keyboard control.
       // Match the existing navigation lock for keyboard/switch traversal too.
-      body:SafeArea(child:!editVisible&&hasProject?ExcludeFocus(excluding:returningHome,
+      body:SafeArea(child:desktopMenuLayer(!editVisible&&hasProject?ExcludeFocus(excluding:returningHome,
         child:AbsorbPointer(absorbing:returningHome,child:_ReadyControlsArrival(
           key:ValueKey(project),animate:!motionConserve&&!highContrast,
           builder:(reveal)=>readyToSend(context,reveal:reveal)))):
@@ -2269,7 +2302,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
             SizedBox(height:3,child:!homeReturnPrepared&&(busy||picking||homeAwaitingProof)&&(ModalRoute.isCurrentOf(context)??true)
               ?const LinearProgressIndicator(minHeight:3):null),
             if(failed&&!editing)TextButton(onPressed:render,child:Text(tr('Retry preview'))),
-          ]))));
+          ])))));
   }
 }
 

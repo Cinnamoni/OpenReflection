@@ -25,29 +25,29 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 8 | 1 | Full-screen distraction-free editing | Phase 1 merged — partial | Editable focus mode hides side panels and filmstrip; separate immersive read-only preview available. Native fullscreen editing remains follow-up. |
 | 9 | 1 | Remember window size and position | Phase 1 merged — partial | Native window placement, validates visible monitor; physical testing required. |
 | 10 | 1 | Remember panel sizes and visibility | Phase 1 merged (CI green) | Desktop-only panel layout file, bounded values and atomic save. |
-| 11 | 2 | Windows-specific Fluent Light theme | Phase 2 change | Opt-in Fluent-inspired light palette and rounded desktop controls; shared Android controls. |
-| 12 | 2 | Windows-specific Fluent Dark theme | Phase 2 change | Opt-in Fluent-inspired dark palette and desktop control styling. |
-| 13 | 2 | Follow Windows system theme automatically | Phase 2 change | Fluent System uses platform brightness and observes platform brightness changes. |
+| 11 | 2 | Windows-specific Fluent Light theme | Phase 2 merged (CI green) | Opt-in Fluent-inspired light palette and rounded desktop controls; shared Android controls. |
+| 12 | 2 | Windows-specific Fluent Dark theme | Phase 2 merged (CI green) | Opt-in Fluent-inspired dark palette and desktop control styling. |
+| 13 | 2 | Follow Windows system theme automatically | Phase 2 merged (CI green) | Fluent System uses platform brightness and observes platform brightness changes. |
 | 14 | 2 | Optional Mica or Acrylic window effects | Planned | Native Mica/Acrylic requires transparent Flutter composition and OS compatibility testing; no false backdrop option. |
-| 15 | 2 | Segoe UI Variable typography | Phase 2 change — partial | Opt-in Segoe UI Variable text theme; actual font availability and rendering require Windows verification. |
-| 16 | 2 | Fluent-style desktop icons | Phase 2 change — partial | Consistent smaller outlined Material icon sizing in Fluent mode; full Fluent icon set not introduced. |
+| 15 | 2 | Segoe UI Variable typography | Phase 2 merged — partial | Opt-in Segoe UI Variable text theme; actual font availability and rendering require Windows verification. |
+| 16 | 2 | Fluent-style desktop icons | Phase 2 merged — partial | Consistent smaller outlined Material icon sizing in Fluent mode; full Fluent icon set not introduced. |
 | 17 | 2 | Native title bar and window controls | Existing source | Pinned Flutter runner has standard Win32 title bar and window controls. |
-| 18 | 2 | Windows system accent colour support | Phase 2 change — partial | DWM system colour with contrast correction, queried on startup and resume; live colour change while focused and physical verification pending. |
+| 18 | 2 | Windows system accent colour support | Phase 2 merged — partial | DWM system colour with contrast correction, queried on startup and resume; live colour change while focused and physical verification pending. |
 | 19 | 2 | Distinct professional accent for Pro Editor | Existing source | lib/main.dart (_proEditorActive), lib/design.dart (Pro palette). |
-| 20 | 2 | Compact and comfortable interface density settings | Phase 2 change | Desktop-local Comfortable/Compact visual density switch. |
-| 21 | 3 | Mouse-wheel image zoom | Existing source | lib/main.dart: preview wheel inspection; framing has a different interaction. |
-| 22 | 3 | Space + drag to pan the image | Planned | No complete implementation identified in the baseline. |
-| 23 | 3 | Middle-mouse-button panning | Planned | No complete implementation identified in the baseline. |
-| 24 | 3 | Right-click context menus throughout the app | Planned | No complete implementation identified in the baseline. |
-| 25 | 3 | Hover states for interactive elements | Planned | No complete implementation identified in the baseline. |
-| 26 | 3 | Tooltips with keyboard shortcuts | Planned | No complete implementation identified in the baseline. |
+| 20 | 2 | Compact and comfortable interface density settings | Phase 2 merged (CI green) | Desktop-local Comfortable/Compact visual density switch. |
+| 21 | 3 | Mouse-wheel image zoom | Phase 3 change | Editor inspection wheel zoom anchored to the cursor; Frame retains crop semantics. Full preview already supported wheel zoom. |
+| 22 | 3 | Space + drag to pan the image | Phase 3 change | Space plus primary mouse drag pans proof inspection without modifying the recipe. |
+| 23 | 3 | Middle-mouse-button panning | Phase 3 change | Middle mouse drag pans proof inspection without modifying the recipe. |
+| 24 | 3 | Right-click context menus throughout the app | Phase 3 change — partial | Right-click context actions for proof and Library records; remaining screens pending. |
+| 25 | 3 | Hover states for interactive elements | Partial baseline | Shared Flutter Material controls provide hover feedback; full desktop hover review pending. |
+| 26 | 3 | Tooltips with keyboard shortcuts | Phase 3 change — partial | Menu bar displays shortcut labels; per-control shortcut tooltip coverage pending. |
 | 27 | 3 | Double-click sliders to reset values | Existing source | lib/controls.dart: precisionControl resets with double tap. |
-| 28 | 3 | Scroll wheel adjustment of sliders | Planned | No complete implementation identified in the baseline. |
-| 29 | 3 | Shift modifier for fine adjustments | Planned | No complete implementation identified in the baseline. |
+| 28 | 3 | Scroll wheel adjustment of sliders | Phase 3 change | Desktop adjustment wheel uses the existing exact value setter. |
+| 29 | 3 | Shift modifier for fine adjustments | Phase 3 change | Shift plus wheel uses single-step adjustments. |
 | 30 | 3 | Editable numerical values beside sliders | Existing source | lib/controls.dart: exactValue dialog and numeric readout. |
 | 31 | 3 | Marquee selection in Library | Planned | No complete implementation identified in the baseline. |
-| 32 | 3 | Ctrl/Shift multiple-item selection | Planned | No complete implementation identified in the baseline. |
-| 33 | 3 | Full keyboard navigation | Planned | No complete implementation identified in the baseline. |
+| 32 | 3 | Ctrl/Shift multiple-item selection | Phase 3 change | Ctrl toggle and Shift inclusive visible Library range selection. |
+| 33 | 3 | Full keyboard navigation | Phase 3 change — partial | Keyboard command scope and menus; full traversal audit pending. |
 | 34 | 3 | Customisable keyboard shortcuts | Planned | No complete implementation identified in the baseline. |
 | 35 | 4 | Side-by-side original and rendered preview | Planned | No complete implementation identified in the baseline. |
 | 36 | 4 | Synchronised zoom and pan | Planned | No complete implementation identified in the baseline. |
@@ -113,22 +113,22 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 | 96 | 3 | Copy rendered images to the clipboard | Planned | No complete implementation identified in the baseline. |
 | 97 | 3 | Open With OpenReflection integration | Planned | No complete implementation identified in the baseline. |
 | 98 | 3 | Associate .orlook and .orlut files with the app | Planned | No complete implementation identified in the baseline. |
-| 99 | 3 | Remember the last import directory | Partial baseline | Native IFileDialog has shell-managed last folder; dedicated persistence not verified. |
-| 100 | 3 | Remember the last export directory | Partial baseline | Native IFileDialog has shell-managed last folder; dedicated persistence not verified. |
-| 101 | 3 | Reveal exported files in Explorer | Planned | No complete implementation identified in the baseline. |
+| 99 | 3 | Remember the last import directory | Phase 3 change — partial | Dedicated import dialog GUID for Windows-managed directory history; physical verification pending. |
+| 100 | 3 | Remember the last export directory | Phase 3 change — partial | Dedicated export dialog GUID for Windows-managed directory history; physical verification pending. |
+| 101 | 3 | Reveal exported files in Explorer | Phase 3 change — partial | Reveal last successful session export via native shell selection; physical verification pending. |
 | 102 | 3 | Recent files in the Windows taskbar Jump List | Planned | No complete implementation identified in the baseline. |
 | 103 | 3 | Import entire image folders | Planned | No complete implementation identified in the baseline. |
 | 104 | 3 | Export directly to a chosen default directory | Planned | No complete implementation identified in the baseline. |
 | 105 | 3 | Configurable export filename templates | Planned | No complete implementation identified in the baseline. |
 | 106 | 3 | Drag exported images into other applications | Planned | No complete implementation identified in the baseline. |
-| 107 | 3 | Traditional desktop menu bar | Planned | No complete implementation identified in the baseline. |
-| 108 | 3 | File, Edit, View, Image, Tools and Help menus | Planned | No complete implementation identified in the baseline. |
-| 109 | 3 | Searchable command palette | Planned | No complete implementation identified in the baseline. |
+| 107 | 3 | Traditional desktop menu bar | Phase 3 change | Wide desktop menu bar invokes central shared command registry. |
+| 108 | 3 | File, Edit, View, Image, Tools and Help menus | Phase 3 change | File, Edit, View, Image, Tools and Help menus. |
+| 109 | 3 | Searchable command palette | Phase 3 change | Searchable command palette (Ctrl+K). |
 | 110 | 3 | Searchable profiles and colour tables | Existing source | lib/options.dart / lib/editor_options.dart: searchable shared catalogue. |
 | 111 | 3 | Customisable toolbar | Planned | No complete implementation identified in the baseline. |
 | 112 | 3 | Quick-access favourite tools | Planned | No complete implementation identified in the baseline. |
 | 113 | 3 | Recently used commands | Planned | No complete implementation identified in the baseline. |
-| 114 | 3 | Context-sensitive menus | Partial baseline | lib/library.dart, lib/gallery.dart and lib/navigation.dart: context-specific action menus. |
+| 114 | 3 | Context-sensitive menus | Phase 3 change — partial | Proof and Library context menus added to existing shared action menus. |
 | 115 | 6 | Dedicated batch processing workspace | Planned | No complete implementation identified in the baseline. |
 | 116 | 6 | Persistent processing queue | Planned | No complete implementation identified in the baseline. |
 | 117 | 6 | Per-image progress indicators | Planned | No complete implementation identified in the baseline. |
@@ -194,3 +194,9 @@ required for dialog focus, monitor geometry/DPI, native chrome and input.
 ## Phase 2 verification
 
 - Desktop-only style/density preferences and system-colour contrast tests. Android theme and portable workspace keys unchanged. Native Mica/Acrylic and physical font/window verification are outstanding.
+
+- Phase 2 merged in PR #531 at 6d5a721; GitHub Actions 52548573617 passed all applicable jobs.
+
+## Phase 3 verification
+
+- Targeted command palette, shortcut, wheel inspection and range-selection tests. Native clipboard, file-drop, shell associations, configurable shortcuts, and additional Windows shell integration remain outstanding.

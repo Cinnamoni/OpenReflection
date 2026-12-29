@@ -127,4 +127,20 @@ void main(){
     expect(dialogs,hasLength(before));
     expect(work.last,{'method':'settings','args':null,'paths':null});
   });
+  test('Reveal uses only the last successful selected export path',()async{
+    const output=r'C:\Exports\Fjell.png';
+    WindowsFileActions.lastExportPath=null;
+    expect(await WindowsFileActions.revealLastExport(),false);
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async{
+      if(call.method=='choose')return [output];
+      expect(call.method,'revealExport');expect(call.arguments,output);
+      return true;
+    });
+    expect(await actions.invoke('export',false),true);
+    expect(await WindowsFileActions.revealLastExport(),true);
+    messenger.setMockMethodCallHandler(WindowsFileActions.picker,(call)async=>null);
+    expect(await actions.invoke('export',false),false);
+    expect(WindowsFileActions.lastExportPath,output);
+    WindowsFileActions.lastExportPath=null;
+  });
 }

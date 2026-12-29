@@ -140,6 +140,7 @@ class _LibraryManager extends StatefulWidget{
 class _LibraryManagerState extends State<_LibraryManager>{
   late int tab=widget.start;
   final selected=<String>{};
+  String? desktopSelectionAnchor;
   final search=TextEditingController();
   _SavedThumbnailCache get thumbnails=>studio.libraryPhotoPreviews;
   bool selectionMode=false;
@@ -189,7 +190,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
   // Reveal the collection for that selection only; never edit its browse
   // preferences just to make the requested artwork actionable.
   bool temporarySelectionScope=false;
-  void endSelection(){selected.clear();selectionMode=false;temporarySelectionScope=false;}
+  void endSelection(){selected.clear();selectionMode=false;temporarySelectionScope=false;desktopSelectionAnchor=null;}
   final anchors=List.generate(4,(_)=>_LibraryGridAnchor());
   final visibleIds=<int,List<String>>{};
   String thumbnailKey(Map r)=>r['hash'] is String?"raster/${r['hash']}":_identity(r);
@@ -388,6 +389,26 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(!selected.remove(keyOf(r)))selected.add(keyOf(r));
     if(selected.isEmpty)endSelection();
   });
+  bool desktopModifierSelection(_RowData r){
+    if(!_desktop||showingGallery||busy||pinning)return false;
+    final keys=HardwareKeyboard.instance.logicalKeysPressed;
+    final control=keys.contains(LogicalKeyboardKey.controlLeft)||keys.contains(LogicalKeyboardKey.controlRight);
+    final shift=keys.contains(LogicalKeyboardKey.shiftLeft)||keys.contains(LogicalKeyboardKey.shiftRight);
+    final id=keyOf(r);
+    if(!control&&!shift){desktopSelectionAnchor=id;return false;}
+    setState((){
+      selectionMode=true;
+      if(shift){
+        selected.addAll(desktopSelectionRange(visible().map(keyOf).toList(),desktopSelectionAnchor,id));
+        desktopSelectionAnchor??=id;
+      }else{
+        if(!selected.remove(id))selected.add(id);
+        desktopSelectionAnchor=id;
+      }
+      if(selected.isEmpty)endSelection();
+    });
+    return true;
+  }
   bool belongs(Map r)=>switch(tab){
     0=>r['kind']=='project',
     1=>r['kind']=='favorite'||r['kind']=='project'&&r['star']==true&&r['pinned']!=true,
@@ -758,7 +779,9 @@ class _LibraryManagerState extends State<_LibraryManager>{
           toggle(r);
           if(wasGallery)restoreGalleryGrid();
         },
+        onSecondaryTap:_desktop&&!pinning&&!busy&&!museumFrame?()=>actions([r]):null,
         onTap:pinning?null:(){
+          if(desktopModifierSelection(r))return;
           if(museumFrame){focusGallery?.call();museumPreview(r);return;}
           if(focusGallery!=null&&(galleryMotion==null||!galleryCentred())){
             focusGallery();return;

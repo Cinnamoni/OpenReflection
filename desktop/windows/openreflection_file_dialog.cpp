@@ -2,6 +2,7 @@
 #include "openreflection_file_dialog.h"
 
 #include <shobjidl.h>
+#include <shlobj.h>
 #include <dwmapi.h>
 #include <cstdint>
 #include <wrl/client.h>
@@ -90,6 +91,12 @@ EncodableValue Choose(HWND owner, const EncodableMap& args) {
                            IID_PPV_ARGS(open.GetAddressOf())));
     Check(open.As(&dialog));
   }
+  // Distinct shell-managed directory histories for import and export.
+  constexpr GUID importHistory = {0x078e6834, 0x859f, 0x4b51,
+      {0x9e, 0xbb, 0x1b, 0x8f, 0x83, 0xf9, 0x56, 0x21}};
+  constexpr GUID exportHistory = {0x2641747a, 0x4b1b, 0x4d56,
+      {0xb5, 0x7b, 0x27, 0x47, 0x98, 0xb0, 0xca, 0x08}};
+  Check(dialog->SetClientGuid(save ? exportHistory : importHistory));
   FILEOPENDIALOGOPTIONS options;
   Check(dialog->GetOptions(&options));
   options |= FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR;
@@ -150,6 +157,21 @@ std::unique_ptr<FileDialogChannel> RegisterOpenReflectionFileDialogs(
             result->Success(EncodableValue(static_cast<int64_t>(argb | 0xff000000u)));
           } else {
             result->Success(EncodableValue());
+          }
+          return;
+        }
+        if (call.method_name() == "revealExport") {
+          try {
+            const auto* path = std::get_if<std::string>(call.arguments());
+            if (!path || path->empty()) throw std::runtime_error("No export path");
+            PIDLIST_ABSOLUTE item = nullptr;
+            Check(SHParseDisplayName(Wide(*path).c_str(), nullptr, &item, 0, nullptr));
+            const HRESULT revealed = SHOpenFolderAndSelectItems(item, 0, nullptr, 0);
+            ILFree(item);
+            Check(revealed);
+            result->Success(EncodableValue(true));
+          } catch (const std::exception& error) {
+            result->Error("reveal_export", error.what());
           }
           return;
         }
