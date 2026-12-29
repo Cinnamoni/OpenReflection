@@ -297,3 +297,7 @@ inspect all proofs at the same zoom, or retry its failed preview. Use the
 selected panel only after it is decoded to apply that method; Back leaves
 the edit unchanged. Turn off PC-98 before comparing named methods because
 PC-98 overrides them. Physical Windows comparison validation is pending.
+
+### Snap Layout verification
+
+The Windows runner uses the standard resizable Win32 frame and native maximize button. Full-screen editing temporarily removes that chrome and restores it on exit. On Windows 11, test maximize-button hover, Win+Z, snapping and unsnapping across display scaling and monitors before and after F11. The native style and placement tests verify the flags and geometry only. Actual shell Snap UI requires physical Windows testing.

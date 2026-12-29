@@ -28,6 +28,10 @@ def flutter(*args):
 def install_file_dialog(windows):
     """Add native file dialogs and the owned detached proof window to the SDK runner."""
     runner=windows/'runner'
+    # Windows supplies the actual Snap Layout UI from the native maximize
+    # button. Fail closed if a future SDK template removes overlapped chrome.
+    if 'WS_OVERLAPPEDWINDOW' not in (runner/'win32_window.cpp').read_text(encoding='utf-8'):
+        raise ValueError('Windows runner no longer has native resizable window chrome')
     def replace(path, old, new):
         text=path.read_text(encoding='utf-8')
         if text.count(old)!=1:

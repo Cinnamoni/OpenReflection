@@ -5,6 +5,17 @@
 
 namespace desktop_placement {
 using WideInt = std::int64_t;
+// Win32 WS_OVERLAPPEDWINDOW contains the native caption, system menu,
+// thick resize frame, minimize and maximize controls used by Windows Snap.
+// Keep these constants independent of Windows headers for geometry tests.
+constexpr std::uint32_t kSnapChrome = 0x00cf0000u;
+constexpr std::uint32_t kTransientShowState = 0x21000000u;
+inline std::uint32_t WindowedStyle(std::uint32_t original) {
+  return (original & ~kTransientShowState) | kSnapChrome;
+}
+inline std::uint32_t FullScreenStyle(std::uint32_t original) {
+  return original & ~(kSnapChrome | kTransientShowState);
+}
 struct Bounds { WideInt left, top, right, bottom; };
 inline bool Valid(Bounds b) {
   return b.right-b.left >= 320 && b.right-b.left <= 20000 &&

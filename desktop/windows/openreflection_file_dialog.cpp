@@ -837,8 +837,9 @@ WINDOWPLACEMENT SafeWindowedPlacement(HWND owner, WINDOWPLACEMENT placement) {
 bool RestoreWindowed(HWND owner) {
   // Restore the style of the original window, not its transient maximize
   // bits. SetWindowPlacement then reapplies the original maximize state.
-  const LONG_PTR style = fullscreen.style & ~(static_cast<LONG_PTR>(WS_MAXIMIZE) |
-                                              static_cast<LONG_PTR>(WS_MINIMIZE));
+  static_assert(desktop_placement::kSnapChrome == WS_OVERLAPPEDWINDOW);
+  static_assert(desktop_placement::kTransientShowState == (WS_MAXIMIZE | WS_MINIMIZE));
+  const LONG_PTR style = desktop_placement::WindowedStyle(static_cast<std::uint32_t>(fullscreen.style));
   if (!WriteStyle(owner, style)) return false;
   auto placement = SafeWindowedPlacement(owner, fullscreen.windowed);
   if (!SetWindowPlacement(owner, &placement)) {
@@ -879,8 +880,7 @@ bool SetFullscreen(HWND owner, bool enabled) {
   fullscreen.changing = true;
   const HMONITOR monitor = MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST);
   if (IsZoomed(owner) || IsIconic(owner)) ShowWindow(owner, SW_RESTORE);
-  const LONG_PTR borderless = style & ~(static_cast<LONG_PTR>(WS_OVERLAPPEDWINDOW) |
-      static_cast<LONG_PTR>(WS_MAXIMIZE) | static_cast<LONG_PTR>(WS_MINIMIZE));
+  const LONG_PTR borderless = desktop_placement::FullScreenStyle(static_cast<std::uint32_t>(style));
   if (!WriteStyle(owner, borderless) || !MoveToFullscreenMonitor(owner, monitor)) {
     if (!RestoreWindowed(owner)) {
       // Do not lose the original placement if a platform error prevents
