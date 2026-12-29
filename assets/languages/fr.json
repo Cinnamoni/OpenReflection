@@ -1853,6 +1853,13 @@
     "Pigment visibility": "Visibilité des pigments",
     "Pigment visibility unavailable": "Visibilité des pigments indisponible",
     "Hidden ink pixels appear gray; inspection only.": "Les pixels d’encre masqués apparaissent en gris ; inspection uniquement.",
-    "Show all pigments": "Afficher tous les pigments"
+    "Show all pigments": "Afficher tous les pigments",
+    "Pigment distribution": "Répartition des pigments",
+    "Pigment distribution unavailable": "Répartition des pigments indisponible",
+    "Select an ink and a region to inspect actual pigment coverage.": "Sélectionnez une encre et une région pour examiner la couverture réelle des pigments.",
+    "Whole proof": "Épreuve entière",
+    "Row": "Ligne",
+    "Column": "Colonne",
+    "Pigment": "Pigment"
   }
 }

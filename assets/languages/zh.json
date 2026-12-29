@@ -1853,6 +1853,13 @@
     "Pigment visibility": "颜料可见性",
     "Pigment visibility unavailable": "颜料可见性不可用",
     "Hidden ink pixels appear gray; inspection only.": "隐藏的油墨像素显示为灰色；仅用于检查。",
-    "Show all pigments": "显示所有颜料"
+    "Show all pigments": "显示所有颜料",
+    "Pigment distribution": "颜料分布",
+    "Pigment distribution unavailable": "颜料分布不可用",
+    "Select an ink and a region to inspect actual pigment coverage.": "选择油墨和区域以检查实际颜料覆盖率。",
+    "Whole proof": "整幅预览",
+    "Row": "行",
+    "Column": "列",
+    "Pigment": "颜料"
   }
 }
