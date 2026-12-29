@@ -32,9 +32,20 @@ int wmain() {
     const UINT copied = DragQueryFileW(drop, 0, decoded.data(), size + 1);
     decoded.resize(size);
     valid = count == 1 && copied == size && decoded == path;
+    if (!valid) std::wcerr << L"CF_HDROP mismatch: count=" << count
+                          << L", decoded=" << decoded << L", expected=" << path << L"\n";
   }
   ReleaseStgMedium(&medium);
   if (!valid || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return 6;
+  ComPtr<IEnumFORMATETC> formats;
+  if (FAILED(data->EnumFormatEtc(DATADIR_GET, formats.GetAddressOf()))) return 9;
+  FORMATETC enumerated{};
+  ULONG fetched=0;
+  if (formats->Next(1, &enumerated, &fetched) != S_OK || fetched != 1 ||
+      enumerated.cfFormat != CF_HDROP || enumerated.tymed != TYMED_HGLOBAL) return 10;
+  if (formats->Next(1, &enumerated, &fetched) != S_FALSE) return 11;
+  FORMATETC unsupported{CF_UNICODETEXT, nullptr, DVASPECT_CONTENT, -1, TYMED_HGLOBAL};
+  if (data->QueryGetData(&unsupported) != DV_E_FORMATETC) return 12;
   for (const auto& invalid : {L"relative.png", L"C:\\missing.png", L"C:\\fake.zip"}) {
     ComPtr<IDataObject> rejected;
     if (SUCCEEDED(CreateExportDragData(invalid, rejected.GetAddressOf()))) return 7;
