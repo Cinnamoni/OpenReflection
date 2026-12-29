@@ -448,12 +448,35 @@ class _ReviewState extends State<Review>
       icon: const Icon(Icons.share_outlined));
   }
 
-  Future<void> save(String action) async {
+  Future<void> save(String action,{Future<dynamic>? menuExit}) async {
     if (locked || fileActionPending) return;
     // Save and export need the same stable approved image as Share. In
     // particular the Android document picker can return much later.
+    final ticket=epoch;
+    bool current()=>mounted&&foreground&&!locked&&ticket==epoch&&ModalRoute.isCurrentOf(context)==true;
     setState(() => fileActionPending = true);
     try {
+      // The native chooser or diagnostics sheet must not arrive on top of
+      // the departing menu. An explicit Favourite save needs no new route.
+      if(action!='star'){
+        await menuExit;
+        if(!current())return;
+      }
+      if(action=='log'){
+        if(log.isEmpty)return;
+        ModalRoute<dynamic>? route;
+        await showModalBottomSheet<void>(
+          context:context,showDragHandle:true,
+          sheetAnimationStyle:reduced?AnimationStyle.noAnimation:_sheetMotion(context),
+          builder:(ctx){
+            route=ModalRoute.of(ctx);
+            return SafeArea(child:SingleChildScrollView(
+              padding:const EdgeInsets.all(20),
+              child:SelectableText(_lastTransferFrames.isEmpty?log:'$log\n\n$_lastTransferFrames')));
+          });
+        await route?.completed;
+        return;
+      }
       if (await bridge.invokeMethod(action, widget.extra) == true) {
         if (action == 'star') widget.onLibraryChanged?.call();
         if (mounted) {
@@ -805,33 +828,13 @@ class _ReviewState extends State<Review>
                   icon:Icon(rated?Icons.check:Icons.rate_review_outlined)),
                 if (!locked && !otherDevice && !_desktop) shareAction(),
                 if (!locked)
-                  PopupMenuButton<String>(
-                      enabled: !fileActionPending,
-                      onSelected: (s) {
-                        if (s != 'log') {
-                          save(s);
-                          return;
-                        }
-                        showModalBottomSheet(
-                            context: context,
-                            showDragHandle: true,
-                            sheetAnimationStyle: _sheetMotion(context),
-                            builder: (_) => SafeArea(
-                                child: SingleChildScrollView(
-                                    padding: const EdgeInsets.all(20),
-                                    child: SelectableText(_lastTransferFrames.isEmpty?log:'$log\n\n$_lastTransferFrames'))));
-                      },
-                      itemBuilder: (_) => [
-                            if(!done||widget.onFavorite==null)PopupMenuItem(
-                                value: 'star',
-                                child: Text(tr('Save to Favourites'))),
-                            PopupMenuItem(
-                                value: 'export', child: Text(tr('Export PNG'))),
-                            if (log.isNotEmpty)
-                              PopupMenuItem(
-                                  value: 'log',
-                                  child: Text(tr('Transfer diagnostics'))),
-                          ]),
+                  _PhotoActionMenu(enabled:!fileActionPending,conserveMotion:reduced,
+                    items:[
+                      if(!done||widget.onFavorite==null)('star','Save to Favourites'),
+                      ('export','Export PNG'),
+                      if(log.isNotEmpty)('log','Transfer diagnostics'),
+                    ],
+                    onSelected:(action,exit)=>unawaited(save(action,menuExit:exit))),
               ]),
           body: SafeArea(
               child: _GalleryTransferStage(
