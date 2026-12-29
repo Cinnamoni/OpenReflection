@@ -138,8 +138,8 @@ void main(){
         expect(value(5),'106600 · 50.00%');
         expect(value(0),'0 · 0.00%');
         final picker=find.byKey(const ValueKey('compare-distribution-ink'));
-        await tester.ensureVisible(picker);await tester.pump();await tester.tap(picker);await tester.pumpAndSettle();
-        await tester.tap(find.text('Blue').hitTestable().last);await tester.pumpAndSettle();
+        await tester.ensureVisible(picker);await tester.pump();await tester.tap(picker);await tester.pump();await tester.pump(const Duration(milliseconds:350));
+        await tester.tap(find.text('Blue').hitTestable().last);await tester.pump();await tester.pump(const Duration(milliseconds:350));
         expect(find.descendant(of:cell,matching:find.text('50.00%')),findsOneWidget);
         expect(value(4),'106600 · 50.00%');
         final whole=find.byKey(const ValueKey('compare-distribution-whole'));
