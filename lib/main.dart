@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:convert';
 import 'desktop_bridge.dart';
+import 'desktop_proof_analysis.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart' show GestureBinding,PointerScrollEvent,PointerDeviceKind,kMiddleMouseButton,kPrimaryMouseButton;
 import 'package:flutter/physics.dart' show SpringDescription;

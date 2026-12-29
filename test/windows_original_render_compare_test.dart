@@ -38,7 +38,7 @@ void main(){
     addTearDown(tester.view.resetDevicePixelRatio);
     final png=onePixelPng(),frame=fullFrame();
     Map? lastRecipe;
-    int renders=0,snapshots=0,crops=0;
+    int renders=0,snapshots=0,crops=0,pigments=0;
     bool badCrop=false;
     final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(app.bridge,(call)async{
@@ -58,6 +58,7 @@ void main(){
           return {'texture':1200,'thumb':png};
         case 'snapshot':snapshots++;return frame;
         case 'desktopOriginalCrop':crops++;return badCrop?png:frame;
+        case 'desktopPigmentCounts':pigments++;return [1920000,0,0,0,0,0];
       }
       return null;
     });
@@ -81,6 +82,7 @@ void main(){
     expect(originalImage,findsOneWidget);
     expect(renderedImage,findsOneWidget);
     expect(crops,1);
+    expect(pigments,1);
     expect(snapshots,greaterThan(0));
     expect(tester.getRect(originalImage).size,tester.getRect(renderedImage).size);
     expect(tester.getRect(originalPane).right,lessThan(tester.getRect(renderedPane).left));
@@ -96,6 +98,19 @@ void main(){
     expect(relative(originalImage,originalPane),isNot(initial));
     expect(relative(originalImage,originalPane).dx,closeTo(relative(renderedImage,renderedPane).dx,.01));
     expect(relative(originalImage,originalPane).dy,closeTo(relative(renderedImage,renderedPane).dy,.01));
+
+    await tester.tap(find.byKey(const ValueKey('compare-navigator-toggle')));
+    await tester.pumpAndSettle();
+    final navigator=find.byKey(const ValueKey('compare-navigator'));
+    expect(navigator,findsOneWidget);
+    final beforeNavigator=relative(originalImage,originalPane);
+    await tester.tapAt(tester.getBottomRight(navigator)-const Offset(5,5));
+    await tester.pumpAndSettle();
+    expect(relative(originalImage,originalPane),isNot(beforeNavigator));
+    expect(relative(originalImage,originalPane).dx,closeTo(relative(renderedImage,renderedPane).dx,.01));
+    expect(relative(originalImage,originalPane).dy,closeTo(relative(renderedImage,renderedPane).dy,.01));
+    await tester.tap(find.byKey(const ValueKey('compare-navigator-toggle')));
+    await tester.pumpAndSettle();
 
     Future<void> layout(String name)async{
       await tester.tap(find.byKey(const ValueKey('compare-mode')));
@@ -118,6 +133,19 @@ void main(){
     await tester.tap(find.byKey(const ValueKey('compare-fit')));
     await tester.pumpAndSettle();
     expect(tester.getSize(originalImage).width,lessThan(1200));
+    // The inspection controls are immediately available even while decoding
+    // the proof in the background. Avoid settling a live progress indicator.
+    await tester.tap(find.byKey(const ValueKey('compare-analysis-toggle')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('compare-inspector')),findsOneWidget);
+    expect(find.byKey(const ValueKey('compare-pigment-coverage')),findsOneWidget);
+    final art=tester.getRect(originalImage);
+    await tester.tapAt(Offset(art.left+art.width*.25,art.top+art.height*.25));
+    await tester.pump(const Duration(milliseconds:400));
+    expect(find.byKey(const ValueKey('compare-sample-coordinate')),findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('compare-analysis-toggle')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('compare-inspector')),findsNothing);
     expect(lastRecipe,before);
     expect(renders,count);
     await tester.pageBack();
@@ -132,6 +160,7 @@ void main(){
     await tester.tap(find.text('Compare original and rendered'));
     await tester.pumpAndSettle();
     expect(crops,2);
+    expect(pigments,1);
     expect(originalImage,findsNothing);
     expect(find.byKey(const ValueKey('windows-editor-workspace')),findsOneWidget);
     expect(lastRecipe,before);

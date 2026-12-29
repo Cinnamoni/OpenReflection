@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show compute;
+
+/// Measurements of the exact displayed, opaque sRGB comparison PNG.
+/// Pigment counts are deliberately not inferred from these screen colours.
+class DesktopProofRaster {
+  final int width,height;
+  final Uint8List rgba;
+  final List<int> red,green,blue,luminance;
+  final int shadows,highlights;
+  const DesktopProofRaster._(this.width,this.height,this.rgba,
+    this.red,this.green,this.blue,this.luminance,this.shadows,this.highlights);
+
+  static final _linear=List<double>.generate(256,(i)=>_linearize(i/255));
+  static double _linearize(double v)=>v<=.04045?v/12.92:math.pow((v+.055)/1.055,2.4).toDouble();
+  int get count=>width*height;
+
+  factory DesktopProofRaster.scan(Uint8List rgba,int width,int height){
+    if(width<=0||height<=0||rgba.length!=width*height*4)throw ArgumentError('Invalid proof pixels');
+    final red=List<int>.filled(256,0),green=List<int>.filled(256,0),
+      blue=List<int>.filled(256,0),luminance=List<int>.filled(256,0);
+    int shadows=0,highlights=0;
+    for(int i=0;i<rgba.length;i+=4){
+      final r=rgba[i],g=rgba[i+1],b=rgba[i+2];
+      red[r]++;green[g]++;blue[b]++;
+      final y=.2126*_linear[r]+.7152*_linear[g]+.0722*_linear[b];
+      luminance[(y*255).round().clamp(0,255).toInt()]++;
+      if(r==0&&g==0&&b==0)shadows++;
+      if(r==255&&g==255&&b==255)highlights++;
+    }
+    return DesktopProofRaster._(width,height,rgba,red,green,blue,luminance,shadows,highlights);
+  }
+
+  DesktopProofSample sample(int x,int y){
+    if(x<0||x>=width||y<0||y>=height)throw RangeError('Sample outside proof');
+    final i=(y*width+x)*4;
+    return DesktopProofSample(rgba[i],rgba[i+1],rgba[i+2]);
+  }
+
+  static Future<DesktopProofRaster> decode(Uint8List png)async{
+    final codec=await ui.instantiateImageCodec(png);
+    try{
+      final frame=await codec.getNextFrame();
+      try{
+        final image=frame.image;
+        if(image.width!=1200||image.height!=1600)throw StateError('Invalid proof size');
+        final data=await image.toByteData(format:ui.ImageByteFormat.rawStraightRgba);
+        if(data==null)throw StateError('Unable to read proof');
+        // Move the full-frame scan off the UI isolate.
+        return await compute(_scanProof,(data.buffer.asUint8List(data.offsetInBytes,data.lengthInBytes),image.width,image.height));
+      }finally{frame.image.dispose();}
+    }finally{codec.dispose();}
+  }
+
+  // Only exact RGB endpoints are flagged. They may be intentional in a
+  // dithered proof; these measurements are not evidence of sensor clipping.
+  Future<ui.Image> clippingOverlay()async{
+    final mask=await compute(_clippingMask,rgba);
+    final buffer=await ui.ImmutableBuffer.fromUint8List(mask);
+    try{
+      final descriptor=ui.ImageDescriptor.raw(buffer,width:width,height:height,
+        pixelFormat:ui.PixelFormat.rgba8888);
+      try{
+        final codec=await descriptor.instantiateCodec();
+        try{return (await codec.getNextFrame()).image;}
+        finally{codec.dispose();}
+      }finally{descriptor.dispose();}
+    }finally{buffer.dispose();}
+  }
+}
+
+DesktopProofRaster _scanProof((Uint8List,int,int) input)=>
+  DesktopProofRaster.scan(input.$1,input.$2,input.$3);
+
+Uint8List _clippingMask(Uint8List pixels){
+  final mask=Uint8List(pixels.length);
+  for(int i=0;i<pixels.length;i+=4){
+    final r=pixels[i],g=pixels[i+1],b=pixels[i+2];
+    if(r==0&&g==0&&b==0){
+      // Premultiplied cyan (alpha 180) on full black.
+      mask[i+1]=150;mask[i+2]=180;mask[i+3]=180;
+    }else if(r==255&&g==255&&b==255){
+      // Premultiplied magenta (alpha 180) on full white.
+      mask[i]=180;mask[i+2]=130;mask[i+3]=180;
+    }
+  }
+  return mask;
+}
+
+/// CIE Lab with sRGB's D65 reference white, not a measured pigment spectrum.
+class DesktopProofSample {
+  final int red,green,blue;
+  const DesktopProofSample(this.red,this.green,this.blue);
+  (double,double,double) get lab{
+    final r=DesktopProofRaster._linear[red],g=DesktopProofRaster._linear[green],b=DesktopProofRaster._linear[blue];
+    double f(double t)=>t>216/24389?math.pow(t,1/3).toDouble():(24389/27*t+16)/116;
+    final x=f((.4124564*r+.3575761*g+.1804375*b)/.95047);
+    final y=f(.2126729*r+.7151522*g+.0721750*b);
+    final z=f((.0193339*r+.1191920*g+.9503041*b)/1.08883);
+    return (116*y-16,500*(x-y),200*(y-z));
+  }
+}
+
+/// Native counts are in the shared Photo.codes order, not the six RGB bins.
+List<int>? desktopValidatedPigmentCounts(Object? value){
+  if(value is! List||value.length!=6||value.any((v)=>v is! int||v<0))return null;
+  final counts=List<int>.from(value);
+  return counts.fold<int>(0,(sum,v)=>sum+v)==1200*1600?List<int>.unmodifiable(counts):null;
+}

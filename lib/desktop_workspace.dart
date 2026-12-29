@@ -150,7 +150,11 @@ extension _DesktopStudioWorkspace on _StudioState{
       if(!fullFrame(source)||!fullFrame(rendered)){
         notice(context,tr('Preview unavailable'));return;
       }
-      await openPage<void>(context,_DesktopOriginalCompare(source!,rendered!),
+      List<int>? pigments;
+      try{pigments=desktopValidatedPigmentCounts(await bridge.invokeMethod<Object>('desktopPigmentCounts'));}
+      catch(_){/* RGB inspection remains available without pigment metadata. */}
+      if(!current())return;
+      await openPage<void>(context,_DesktopOriginalCompare(source!,rendered!,pigments),
         waitForExit:true,conserveMotion:motionConserve);
     }catch(_){
       if(current())notice(context,tr('Preview unavailable'));
