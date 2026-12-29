@@ -125,8 +125,11 @@ class _WorkspaceState extends State<Workspace>{
     }finally{await bridge.invokeMethod('releaseScan');}
   });
   Future<void> chooseTheme()async{
+    ModalRoute<dynamic>? pickerRoute;
     final next=await showModalBottomSheet<String>(context:context,sheetAnimationStyle:_sheetMotion(context),useSafeArea:true,
-      builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),children:[
+      builder:(ctx){
+        pickerRoute=ModalRoute.of(ctx);
+        return SafeArea(child:ListView(shrinkWrap:true,padding:const EdgeInsets.fromLTRB(_inset,0,_inset,24),children:[
         Text(tr('Theme'),style:Theme.of(ctx).textTheme.titleLarge),
         const SizedBox(height:12),
         for(final mode in _appearances)ListTile(
@@ -139,8 +142,12 @@ class _WorkspaceState extends State<Workspace>{
           subtitle:mode=='OLED'?Text(tr('Pure black backgrounds')):null,
           trailing:appearance.value==mode?Icon(Icons.check_rounded,color:_accentInk):null,
           onTap:()=>Navigator.pop(ctx,mode)),
-      ])));
+      ]));});
     if(!mounted||next==null||next==appearance.value)return;
+    // Keep the picker and its scrim in the old theme until the exit has
+    // finished. Recolouring the moving sheet causes a full-screen flash.
+    await pickerRoute?.completed;
+    if(!mounted||next==appearance.value)return;
     await task(()async{
       if(await bridge.invokeMethod<bool>('setAppearance',next)!=true)throw StateError(tr('Could not save theme'));
       appearance.value=next;
