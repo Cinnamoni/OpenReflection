@@ -45,6 +45,9 @@ void main(){
 
   for(final available in [true,false]){
     testWidgets('Windows real comparison pigment visibility available=$available',(tester)async{
+      final previousError=FlutterError.onError!;
+      FlutterError.onError=(details){debugPrint(details.toString());previousError(details);};
+      addTearDown(()=>FlutterError.onError=previousError);
       debugDefaultTargetPlatformOverride=TargetPlatform.windows;
       addTearDown(()=>debugDefaultTargetPlatformOverride=null);
       tester.view.physicalSize=const Size(1280,900);
@@ -131,6 +134,7 @@ void main(){
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       debugDefaultTargetPlatformOverride=null;
+      FlutterError.onError=previousError;
     });
   }
 }

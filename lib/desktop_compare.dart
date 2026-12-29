@@ -313,7 +313,6 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
         for(int i=0;i<6;i++)FilterChip(
           key:ValueKey('compare-pigment-$i'),
           label:Text(tr(_DesktopPigmentCoverage.names[i])),
-          avatar:CircleAvatar(backgroundColor:_DesktopPigmentCoverage.colours[i]),
           selected:(visibility&(1<<i))!=0,
           onSelected:(visible)=>setPigmentVisibility(visible?visibility|(1<<i):visibility&~(1<<i))),
       ]),
