@@ -2122,7 +2122,8 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
               // painted proof until the new PNG decodes, without fading to
               // an empty frame. The enclosing project key still resets it
               // for a different photo.
-              :Image.memory(proof!,key:const ValueKey('editor-byte-proof'),fit:BoxFit.fill,gaplessPlayback:true,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium))),
+              :_desktop?desktopBytePreview(proof!,inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium):
+                Image.memory(proof!,key:const ValueKey('editor-byte-proof'),fit:BoxFit.fill,gaplessPlayback:true,filterQuality:inspect&&inspectionZoom>1?FilterQuality.none:FilterQuality.medium))),
           if(editing&&!autoLocked&&reference!=null)
             ClipRect(child:Align(alignment:Alignment.centerLeft,child:SizedBox(
               width:box.maxWidth,height:box.maxHeight,child:ClipPath(clipper:_Split(split),
