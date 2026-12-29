@@ -98,7 +98,8 @@ class _WorkspaceState extends State<Workspace>{
   void reader(String cmd)=>task(()async{
     final data=await bridge.invokeMethod<Map>(cmd);
     if(!mounted||data==null)return;
-    try{await openPage(context,Reader(data));}
+    try{await openPage(context,Reader(data,legacyEconomy:
+      settings['constrained']==true||settings['renderBudget']=='Power saving'));}
     finally{await bridge.invokeMethod('closeBook');await load();}
   });
   void sample(String cmd)=>task(()async{

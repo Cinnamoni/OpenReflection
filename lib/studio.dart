@@ -348,14 +348,23 @@ List<PopupMenuEntry<String>> _readerMenuItems(String type,{required bool mono,re
 
 class Reader extends StatefulWidget{
   final Map data;
-  const Reader(this.data,{super.key});
+  final bool legacyEconomy;
+  const Reader(this.data,{super.key,this.legacyEconomy=false});
   @override State<Reader> createState()=>_ReaderState();
 }
-class _ReaderState extends State<Reader>{
+class _ReaderState extends State<Reader> with SingleTickerProviderStateMixin{
   late Map data=widget.data;
   bool loading=false;
+  int turnDirection=0;
+  late final turn=AnimationController(vsync:this,value:1,
+    duration:const Duration(milliseconds:_Motion.normal));
+  bool get animateTurn=>_motionEnabled(context)&&(_animationPolicy.mode!=null||!widget.legacyEconomy);
+  void finishTurn(){if(turn.value!=1){turn.stop();turn.value=1;}}
+  @override void didChangeDependencies(){super.didChangeDependencies();if(!animateTurn)finishTurn();}
+  @override void dispose(){turn.dispose();super.dispose();}
   Future<void> page(int index,[Map changes=const {}])async{
     if(loading||index<0||index>=data['count'])return;
+    finishTurn();
     setState(()=>loading=true);
     try{
       final next=await bridge.invokeMethod<Map>('page',{
@@ -370,6 +379,10 @@ class _ReaderState extends State<Reader>{
       await precacheImage(MemoryImage(bytes),context,onError:(error,_)=>failure=error);
       if(!mounted)return;
       if(failure!=null)throw StateError(tr('Preview unavailable'));
+      // A page turn starts only when its decoded pixels can be shown.
+      // Same-page typography changes keep the existing zoom and never turn.
+      turnDirection=(next['page'] as int).compareTo(data['page'] as int);
+      if(animateTurn&&turnDirection!=0)turn.forward(from:0);
       setState(()=>data=next);
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>loading=false);}
@@ -411,7 +424,13 @@ class _ReaderState extends State<Reader>{
         ]);
         return Flex(direction:wide?Axis.horizontal:Axis.vertical,
           crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-          Expanded(child:InteractiveViewer(key:ValueKey(n),maxScale:8,child:Image.memory(data['preview']))),
+          Expanded(child:ClipRect(child:Listener(
+            onPointerDown:(_)=>finishTurn(),onPointerSignal:(_)=>finishTurn(),
+            child:AnimatedBuilder(animation:turn,
+              child:InteractiveViewer(key:ValueKey(n),maxScale:8,child:Image.memory(data['preview'])),
+              builder:(_,child)=>Transform.translate(key:const ValueKey('reader-page-arrival'),
+                transformHitTests:false,offset:Offset(12*turnDirection*(Directionality.of(context)==TextDirection.rtl?-1:1)*
+                  (1-_Motion.settle.transform(turn.value)),0),child:child))))),
           if(wide)const SizedBox(width:12),
           if(wide)SizedBox(width:math.min(240.0,box.maxWidth*.40),
             child:Center(child:DecoratedBox(decoration:BoxDecoration(color:surface,
