@@ -204,9 +204,16 @@ Clipboard and drag-and-drop interoperability require physical Windows testing.
 
 ### Folder import and direct export
 
-Choose **File → Import image folder** to load supported top-level photos into
-the shared import, Collage or Batch workflow. The current 12-photo limit
-still applies; larger folders are rejected rather than silently truncated.
+Choose **File → Import image folder** to import supported photos from the
+top level of a folder. OpenReflection skips subfolders and links.
+
+- With **1–12 photos**, use the usual import, Collage or Batch workflow.
+- With **13–256 photos**, confirm the import and choose an output folder
+  to add the photos to the batch queue. Cancel to leave the queue unchanged.
+
+The queue holds up to 256 photos, including existing jobs. If the folder
+contains more than 256 supported photos or the queue lacks space for the
+whole batch, OpenReflection rejects the import without adding a partial batch.
 
 Use **File → Export settings** to choose an optional default folder and
 a safe PNG filename template. The template supports `[date]` and `[time]`;
