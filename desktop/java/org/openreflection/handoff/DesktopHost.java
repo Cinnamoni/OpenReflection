@@ -279,15 +279,8 @@ final class DesktopHost extends Context {
                 try(var input=Files.newInputStream(f[0].toPath())){return changePlus(input,false);}
             }
             case "photos":{
-                File[] f=chooseImages(true);if(f==null)return null;
-                if(f.length>12)throw new IllegalArgumentException("Choose up to 12 photos");
-                if(!Boolean.TRUE.equals(m.arguments))photos.clear();
-                List<Object> result=new ArrayList<>();
-                for(File path:f){Bitmap b=load(path);int id=++nextPhoto;photos.put(id,b);
-                    double ratio=Math.min(1,640.0/Math.max(b.getWidth(),b.getHeight()));
-                    Bitmap small=Bitmap.createScaledBitmap(b,Math.max(1,(int)(b.getWidth()*ratio)),Math.max(1,(int)(b.getHeight()*ratio)),true);
-                    result.add(Map.of("id",id,"w",b.getWidth(),"h",b.getHeight(),"png",bitmapPng(small)));
-                }return result;
+                boolean multiple=Boolean.TRUE.equals(m.arguments);
+                return collagePhotos(chooseImages(multiple),multiple);
             }
             case "collageKeep":photos.keySet().retainAll((List<?>)m.arguments);return true;
             case "collageCrop":{
@@ -307,6 +300,27 @@ final class DesktopHost extends Context {
             }
             default:throw new UnsupportedOperationException("Not available on Windows: "+m.method);
         }
+    }
+    // The boolean specifies the picker mode, not a reset of the collage.
+    // Flutter owns the draft and sends collageKeep only after it accepts
+    // all new previews. Retain existing IDs through replacement and batch
+    // failures, exactly like Android's collagePhotos implementation.
+    private List<Object> collagePhotos(File[] picked,boolean multiple)throws IOException{
+        if(picked==null||picked.length==0)return null;
+        if(!multiple&&picked.length!=1)throw new IllegalArgumentException("Choose one photo");
+        if(picked.length>12)throw new IllegalArgumentException("Choose up to 12 photos");
+        List<Object> result=new ArrayList<>();
+        Map<Integer,Bitmap> prepared=new HashMap<>();
+        for(File path:picked){
+            Bitmap b=load(path);int id=++nextPhoto;
+            double ratio=Math.min(1,640.0/Math.max(b.getWidth(),b.getHeight()));
+            Bitmap small=Bitmap.createScaledBitmap(b,Math.max(1,(int)(b.getWidth()*ratio)),
+                Math.max(1,(int)(b.getHeight()*ratio)),true);
+            result.add(Map.of("id",id,"w",b.getWidth(),"h",b.getHeight(),"png",bitmapPng(small)));
+            prepared.put(id,b);
+        }
+        photos.putAll(prepared);
+        return result;
     }
     private void zip(File file,List<Map<String,Object>> rows)throws Exception{
         var temp=Files.createTempFile(file.toPath().getParent(),"openreflection-",".zip");
@@ -353,7 +367,69 @@ final class DesktopHost extends Context {
         if(rendered==null||!Arrays.equals(approved,raw))throw new AssertionError("Reopen parity");
         action(new MethodCall("star",false));if(library().list(true).length!=1)throw new AssertionError("Favourite");
         workspaceMigrationSelfTest(id,state);
-        System.out.println("Windows backend smoke: catalogue, decode, render, exact PNG, Auto, projects, favourites and workspace migration passed");
+        collageSourceSelfTest();
+        System.out.println("Windows backend smoke: catalogue, decode, render, exact PNG, Auto, projects, favourites, workspace migration and collage replacement passed");
+    }
+    private int collageId(Object row){return ((Number)((Map<?,?>)row).get("id")).intValue();}
+    private byte[] collageCropSelfTest(int id)throws Exception{
+        return (byte[])action(new MethodCall("collageCrop",Map.of(
+            "id",id,"left",0.125,"top",0.25,"right",0.875,"bottom",0.75)));
+    }
+    private void collageSourceSelfTest()throws Exception{
+        // Local scratch PNG inputs; no file chooser or user photo is needed.
+        File[] files=new File[3];
+        for(int i=0;i<files.length;i++){
+            int[] pixels=new int[80*120];Arrays.fill(pixels,Photo.palette[i+1]);
+            files[i]=new File(home,"collage-fixture-"+i+".png");
+            write(files[i],bitmapPng(Bitmap.createBitmap(pixels,80,120,Bitmap.Config.ARGB_8888)));
+        }
+        List<Object> first=collagePhotos(new File[]{files[0],files[1]},true);
+        int a=collageId(first.get(0)),b=collageId(first.get(1));
+        action(new MethodCall("collageKeep",List.of(a,b)));
+        byte[] cropA=collageCropSelfTest(a),cropB=collageCropSelfTest(b);
+        if(Arrays.equals(cropA,cropB))throw new AssertionError("Distinct collage fixtures");
+        if(collagePhotos(null,false)!=null||collagePhotos(new File[0],true)!=null||
+            !photos.keySet().equals(Set.of(a,b)))throw new AssertionError("Cancelled collage selection");
+        try{
+            collagePhotos(new File[]{files[0],files[1]},false);
+            throw new AssertionError("Single replacement accepted multiple inputs");
+        }catch(IllegalArgumentException expected){
+            if(!"Choose one photo".equals(expected.getMessage()))throw expected;
+        }
+        try{
+            collagePhotos(new File[]{files[2],new File(home,"collage-missing.png")},true);
+            throw new AssertionError("Invalid collage batch was accepted");
+        }catch(IOException expected){/* No partially prepared ID may survive. */}
+        if(!photos.keySet().equals(Set.of(a,b))||
+            !Arrays.equals(cropA,collageCropSelfTest(a))||
+            !Arrays.equals(cropB,collageCropSelfTest(b)))throw new AssertionError("Failed selection changed the existing collage");
+        int replacement=collageId(collagePhotos(new File[]{files[2]},false).get(0));
+        if(!photos.keySet().equals(Set.of(a,b,replacement))||
+            !Arrays.equals(cropB,collageCropSelfTest(b)))throw new AssertionError("Replacement discarded unchanged photo");
+        byte[] replaced=collageCropSelfTest(replacement);
+        Bitmap cropped=BitmapFactory.decodeByteArray(replaced,0,replaced.length);
+        if(cropped==null||cropped.getWidth()!=60||cropped.getHeight()!=60||
+            Arrays.equals(cropB,replaced))throw new AssertionError("Replacement crop");
+        action(new MethodCall("collageKeep",List.of(b,replacement)));
+        if(!photos.keySet().equals(Set.of(b,replacement))||
+            !Arrays.equals(cropB,collageCropSelfTest(b))||
+            !Arrays.equals(replaced,collageCropSelfTest(replacement)))throw new AssertionError("Collage prune lost active source");
+        // Adding one more photo is valid in the multiple-selection mode.
+        int added=collageId(collagePhotos(new File[]{files[0]},true).get(0));
+        action(new MethodCall("collageKeep",List.of(b,replacement,added)));
+        if(!photos.keySet().equals(Set.of(b,replacement,added))||
+            !Arrays.equals(cropA,collageCropSelfTest(added)))throw new AssertionError("Collage add");
+        // Replace all is a normal multiple selection, then the Dart draft
+        // explicitly releases all former IDs via collageKeep.
+        List<Object> next=collagePhotos(new File[]{files[0],files[1]},true);
+        int d=collageId(next.get(0)),e=collageId(next.get(1));
+        if(!photos.keySet().containsAll(Set.of(b,replacement,added,d,e)))throw new AssertionError("Premature collage replacement");
+        action(new MethodCall("collageKeep",List.of(d,e)));
+        if(!photos.keySet().equals(Set.of(d,e))||
+            !Arrays.equals(cropA,collageCropSelfTest(d))||
+            !Arrays.equals(cropB,collageCropSelfTest(e)))throw new AssertionError("Replace-all crop parity");
+        action(new MethodCall("collageKeep",List.of()));
+        if(!photos.isEmpty())throw new AssertionError("Collage release");
     }
     // Use the shared application archive writer, not a hand-built ZIP,
     // with a real saved project and explicit source paper choices.
