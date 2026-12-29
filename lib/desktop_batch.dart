@@ -1,38 +1,101 @@
 // SPDX-License-Identifier: GPL-3.0-only
 part of 'main.dart';
 
+/// Stable, previewable names for future exports. Never rename the source.
+class DesktopBatchNames {
+  static const defaultPattern='[source]-OpenReflection';
+  static String sourceStem(String source){
+    var stem=source.split(RegExp(r'[/\\]')).last.replaceFirst(RegExp(r'\.[^.]*$'),'')
+      .replaceAll(RegExp(r'[^A-Za-z0-9_-]',unicode:true),'-');
+    if(stem.isEmpty||!RegExp(r'^[A-Za-z0-9]').hasMatch(stem))stem='Photo-$stem';
+    return stem.length>75?stem.substring(0,75):stem;
+  }
+  static String? resolve(String pattern,String source,int index){
+    if(pattern.isEmpty||pattern.length>100||index<1||index>256)return null;
+    final name=pattern.replaceAll('[source]',sourceStem(source))
+      .replaceAll('[index]',index.toString().padLeft(3,'0'));
+    return WindowsFileActions.validBatchStem(name)?name:null;
+  }
+  static bool validPattern(String pattern)=>resolve(pattern,'Photo.png',1)!=null;
+}
+
+Map<String,num> _batchRecipe(Object? input){
+  if(input is! Map||input.isEmpty||
+      !input.entries.every((e)=>e.key is String&&e.value is num&&(e.value as num).isFinite))
+    throw const FormatException('Invalid batch recipe');
+  return Map<String,num>.from(input);
+}
+
 /// Desktop-local queue; never added to the shared portable workspace.
 class DesktopBatchJob {
-  final String source,folder,catalogIdentity;
+  final String source,folder,catalogIdentity,namePattern;
+  final int nameIndex;
   final Map<String,num> recipe;
   String state,output,error;
   DesktopBatchJob(this.source,this.folder,this.catalogIdentity,Map<String,num> recipe,
-    {this.state='Queued',this.output='',this.error=''}) : recipe=Map.unmodifiable(recipe);
+    {this.state='Queued',this.output='',this.error='',this.namePattern='',this.nameIndex=1})
+    : recipe=Map.unmodifiable(recipe);
+  String? get outputStem=>namePattern.isEmpty?null:DesktopBatchNames.resolve(namePattern,source,nameIndex);
+  DesktopBatchJob copyWith({String? folder,Map<String,num>? recipe,String? namePattern,int? nameIndex,
+      String? state,String? output,String? error})=>DesktopBatchJob(source,folder??this.folder,catalogIdentity,
+    recipe??this.recipe,namePattern:namePattern??this.namePattern,nameIndex:nameIndex??this.nameIndex,
+    state:state??this.state,output:output??this.output,error:error??this.error);
   Map<String,Object> toJson()=>{'source':source,'folder':folder,'catalog':catalogIdentity,
-    'recipe':recipe,'state':state,'output':output,'error':error};
+    'recipe':recipe,'state':state,'output':output,'error':error,
+    if(namePattern.isNotEmpty)'namePattern':namePattern,if(namePattern.isNotEmpty)'nameIndex':nameIndex};
   static DesktopBatchJob fromJson(Map data){
     final source=data['source'],folder=data['folder'],identity=data['catalog'];
-    final recipe=data['recipe'],state=data['state'],output=data['output'],error=data['error'];
+    final recipe=_batchRecipe(data['recipe']),state=data['state'],output=data['output'],error=data['error'];
+    final pattern=data['namePattern']??'',index=data['nameIndex']??1;
     if(source is! String||source.isEmpty||folder is! String||folder.isEmpty||
-        identity is! String||recipe is! Map||recipe.isEmpty||
-        !recipe.entries.every((e)=>e.key is String&&e.value is num&&(e.value as num).isFinite)||
-        !['Queued','Rendering','Completed','Failed','Interrupted','Paused','Cancelled'].contains(state)||
-        output is! String||error is! String)throw const FormatException('Invalid batch job');
-    return DesktopBatchJob(source,folder,identity,Map<String,num>.from(recipe),
+        identity is! String||!['Queued','Rendering','Completed','Failed','Interrupted','Paused','Cancelled'].contains(state)||
+        output is! String||error is! String||pattern is! String||index is! int||index<1||index>256||
+        (pattern.isNotEmpty&&DesktopBatchNames.resolve(pattern,source,index)==null))
+      throw const FormatException('Invalid batch job');
+    return DesktopBatchJob(source,folder,identity,recipe,namePattern:pattern,nameIndex:index,
       state:state=='Rendering'?'Interrupted':state as String,output:output,
       error:state=='Rendering'?'Previous run interrupted; check destination before retrying.':error);
   }
 }
 
-List<DesktopBatchJob> readDesktopBatchQueue(String? json){
-  if(json==null)return [];
+/// Presets are local configuration snapshots, separate from saved editor looks.
+class DesktopBatchPreset {
+  final String name,folder,catalogIdentity,namePattern;
+  final Map<String,num> recipe;
+  DesktopBatchPreset(this.name,this.folder,this.catalogIdentity,Map<String,num> recipe,this.namePattern)
+    : recipe=Map.unmodifiable(recipe);
+  static bool validName(String name)=>name.isNotEmpty&&name.length<=64&&name==name.trim()&&
+    !RegExp(r'[\x00-\x1f\x7f]').hasMatch(name);
+  Map<String,Object> toJson()=>{'name':name,'folder':folder,'catalog':catalogIdentity,
+    'recipe':recipe,'namePattern':namePattern};
+  static DesktopBatchPreset fromJson(Map data){
+    final name=data['name'],folder=data['folder'],identity=data['catalog'],pattern=data['namePattern'];
+    if(name is! String||!validName(name)||folder is! String||folder.isEmpty||identity is! String||
+        pattern is! String||!DesktopBatchNames.validPattern(pattern))
+      throw const FormatException('Invalid batch export preset');
+    return DesktopBatchPreset(name,folder,identity,_batchRecipe(data['recipe']),pattern);
+  }
+}
+Map _batchQueueDocument(String? json){
+  if(json==null)return {'version':1,'jobs':[]};
   final data=jsonDecode(json);
   if(data is! Map||data['version']!=1||data['jobs'] is! List||
       (data['jobs'] as List).length>256)throw const FormatException('Invalid batch queue');
-  return [for(final row in data['jobs'])DesktopBatchJob.fromJson(row as Map)];
+  return data;
 }
-String encodeDesktopBatchQueue(List<DesktopBatchJob> jobs)=>jsonEncode({
-  'version':1,'jobs':[for(final job in jobs)job.toJson()]});
+List<DesktopBatchJob> readDesktopBatchQueue(String? json)=>[
+  for(final row in _batchQueueDocument(json)['jobs'])DesktopBatchJob.fromJson(row as Map)];
+List<DesktopBatchPreset> readDesktopBatchPresets(String? json){
+  final rows=_batchQueueDocument(json)['presets']??[];
+  if(rows is! List||rows.length>16)throw const FormatException('Invalid batch export presets');
+  final presets=[for(final row in rows)DesktopBatchPreset.fromJson(row as Map)];
+  if(presets.map((p)=>p.name.toLowerCase()).toSet().length!=presets.length)
+    throw const FormatException('Duplicate batch export preset');
+  return presets;
+}
+String encodeDesktopBatchQueue(List<DesktopBatchJob> jobs,{List<DesktopBatchPreset> presets=const []})=>jsonEncode({
+  'version':1,'jobs':[for(final job in jobs)job.toJson()],
+  if(presets.isNotEmpty)'presets':[for(final preset in presets)preset.toJson()]});
 
 extension _DesktopBatch on _StudioState {
   Future<void> desktopBatchWorkspace({List<String>? sources})async{
@@ -43,7 +106,7 @@ extension _DesktopBatch on _StudioState {
       catalog['Mono'],catalog['autoIdentity'],catalog['derivativeBaseIdentity']]);
     setState(()=>openingTransfer=true);
     try{
-      await openPage<void>(context,_DesktopBatchWorkspace(recipe,identity,sources),
+      await openPage<void>(context,_DesktopBatchWorkspace(recipe,identity,sources,Map.unmodifiable(catalog)),
         conserveMotion:motionConserve,waitForExit:true);
     }finally{if(mounted)setState(()=>openingTransfer=false);}
   }
@@ -53,11 +116,13 @@ class _DesktopBatchWorkspace extends StatefulWidget{
   final Map<String,num> recipe;
   final String identity;
   final List<String>? sources;
-  const _DesktopBatchWorkspace(this.recipe,this.identity,this.sources);
+  final Map catalog;
+  const _DesktopBatchWorkspace(this.recipe,this.identity,this.sources,this.catalog);
   @override State<_DesktopBatchWorkspace> createState()=>_DesktopBatchWorkspaceState();
 }
 class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
   List<DesktopBatchJob> jobs=[];
+  List<DesktopBatchPreset> presets=[];
   bool loading=true,working=false,processing=false;
   String? stopMode,activeRequestId;
   int requestSequence=0;
@@ -65,9 +130,10 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
   @override void initState(){super.initState();restore();}
   Future<void> restore()async{
     try{
-      final rows=readDesktopBatchQueue(await bridge.invokeMethod<String>('desktopBatchQueue'));
+      final json=await bridge.invokeMethod<String>('desktopBatchQueue');
+      final rows=readDesktopBatchQueue(json),saved=readDesktopBatchPresets(json);
       if(!mounted)return;
-      setState(()=>jobs=rows);
+      setState((){jobs=rows;presets=saved;});
     }catch(e){if(mounted)setState(()=>problem=e.toString());}
     finally{if(mounted)setState(()=>loading=false);}
     if(!mounted||problem!=null||widget.sources==null)return;
@@ -84,8 +150,8 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
       ]));
     if(mounted&&confirmed==true)await add(sources:sources);
   }
-  Future<void> persist(List<DesktopBatchJob> rows)async{
-    if(await bridge.invokeMethod<bool>('saveDesktopBatchQueue',encodeDesktopBatchQueue(rows))!=true)
+  Future<void> persist(List<DesktopBatchJob> rows,{List<DesktopBatchPreset>? saved})async{
+    if(await bridge.invokeMethod<bool>('saveDesktopBatchQueue',encodeDesktopBatchQueue(rows,presets:saved??presets))!=true)
       throw StateError('Could not save batch queue');
   }
   Future<void> add({List<String>? sources})async{
@@ -113,12 +179,113 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     }catch(e){if(mounted)notice(context,e);}
     finally{if(mounted)setState(()=>working=false);}
   }
+  bool get idle=>!working&&!loading&&problem==null;
+  bool pending(DesktopBatchJob job)=>job.state=='Queued'||job.state=='Paused';
+  bool editable(DesktopBatchJob job)=>pending(job)&&job.catalogIdentity==widget.identity;
+  Future<void> saveChanges(List<DesktopBatchJob> rows,{List<DesktopBatchPreset>? saved})async{
+    if(!idle)return;
+    setState(()=>working=true);
+    try{
+      await persist(rows,saved:saved);
+      if(mounted)setState((){jobs=rows;if(saved!=null)presets=saved;});
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>working=false);}
+  }
+  String profileLabel(DesktopBatchJob job){
+    final names=widget.catalog['Profile'] as List;
+    final id=job.recipe['Profile']?.toInt();
+    return job.catalogIdentity==widget.identity&&id!=null&&id>=0&&id<names.length?
+      _recipeTitle(names[id] as String):tr('Unavailable');
+  }
+  Future<void> changeProfile(DesktopBatchJob job)async{
+    if(!idle||!editable(job))return;
+    final names=widget.catalog['Profile'] as List;
+    final allowed=openingProfileChoices(widget.catalog).toSet();
+    final id=await showDialog<int>(context:context,builder:(ctx)=>SimpleDialog(
+      title:Text(tr('Choose profile')),children:[
+        for(final i in catalogOptionIds('Profile',names))if(allowed.contains(names[i]))
+          SimpleDialogOption(key:ValueKey('windows-batch-profile-$i'),
+            onPressed:()=>Navigator.pop(ctx,i),child:Text(_recipeTitle(names[i] as String))),
+      ]));
+    if(!mounted||id==null||!idle||!jobs.contains(job))return;
+    // The editor's existing explicit profile resolver is authoritative,
+    // including native IDs, per-profile defaults and Manga finish handling.
+    final recipe=_selectedProfileEdit(id,widget.catalog,{...widget.recipe,...job.recipe});
+    await saveChanges([for(final row in jobs)identical(row,job)?job.copyWith(recipe:recipe):row]);
+  }
+  Future<void> renameBatch()async{
+    if(!idle||!jobs.any(pending))return;
+    final indices=[for(int i=0;i<jobs.length;i++)if(pending(jobs[i]))i];
+    var pattern=jobs[indices.first].namePattern;
+    if(pattern.isEmpty)pattern=DesktopBatchNames.defaultPattern;
+    final selection=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
+      final previews=[for(final i in indices)DesktopBatchNames.resolve(pattern,jobs[i].source,i+1)];
+      final valid=previews.every((name)=>name!=null);
+      return AlertDialog(scrollable:true,title:Text(tr('Batch rename')),
+        content:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(tr('Name future exports using [source] and [index]. Originals are unchanged. Existing names get a unique suffix.')),
+          TextFormField(key:const ValueKey('windows-batch-name-pattern'),initialValue:pattern,
+            decoration:InputDecoration(labelText:tr('Output name pattern'),
+              errorText:valid?null:tr('Enter a valid Windows filename pattern')),
+            onChanged:(value)=>update(()=>pattern=value)),
+          for(final name in previews.take(3))Text(name==null?'—':'$name.png',maxLines:1,overflow:TextOverflow.ellipsis),
+        ]),actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(onPressed:valid?()=>Navigator.pop(ctx,pattern):null,child:Text(tr('Apply'))),
+        ]);
+    }));
+    if(!mounted||selection==null||!idle)return;
+    await saveChanges([for(int i=0;i<jobs.length;i++)pending(jobs[i])?
+      jobs[i].copyWith(namePattern:selection,nameIndex:i+1):jobs[i]]);
+  }
+  Future<void> savePreset(DesktopBatchJob job)async{
+    if(!idle||!editable(job)||presets.length>=16)return;
+    var name='';
+    final selection=await showDialog<String>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,update){
+      final valid=DesktopBatchPreset.validName(name)&&!presets.any((p)=>p.name.toLowerCase()==name.toLowerCase());
+      return AlertDialog(title:Text(tr('Save export preset')),content:TextFormField(
+        key:const ValueKey('windows-batch-preset-name'),maxLength:64,
+        decoration:InputDecoration(labelText:tr('Name')),onChanged:(value)=>update(()=>name=value.trim())),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+          FilledButton(onPressed:valid?()=>Navigator.pop(ctx,name):null,child:Text(tr('Save')))]);
+    }));
+    if(!mounted||selection==null||!idle||!jobs.contains(job))return;
+    final preset=DesktopBatchPreset(selection,job.folder,job.catalogIdentity,job.recipe,
+      job.namePattern.isEmpty?DesktopBatchNames.defaultPattern:job.namePattern);
+    await saveChanges(jobs,saved:[...presets,preset]);
+  }
+  Future<void> managePresets()async{
+    if(!idle||presets.isEmpty)return;
+    bool applicable(DesktopBatchPreset preset)=>preset.catalogIdentity==widget.identity&&jobs.any(editable)&&
+      [for(int i=0;i<jobs.length;i++)if(editable(jobs[i]))
+        DesktopBatchNames.resolve(preset.namePattern,jobs[i].source,i+1)].every((name)=>name!=null);
+    final action=await showDialog<(bool,int)>(context:context,builder:(ctx)=>AlertDialog(
+      scrollable:true,title:Text(tr('Export presets')),content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('Apply a preset to pending images with the active catalogue.')),
+        for(int i=0;i<presets.length;i++)ListTile(
+          title:Text(presets[i].name),subtitle:Text([presets[i].folder,
+            if(presets[i].catalogIdentity!=widget.identity)tr('Catalogue changed')].join('\n'),maxLines:2,overflow:TextOverflow.ellipsis),
+          enabled:applicable(presets[i]),onTap:applicable(presets[i])?()=>Navigator.pop(ctx,(true,i)):null,
+          trailing:IconButton(tooltip:tr('Delete preset'),onPressed:()=>Navigator.pop(ctx,(false,i)),
+            icon:const _StudioIcon(Icons.delete_outline)),
+        ),
+      ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Close')))]));
+    if(!mounted||action==null||!idle)return;
+    final (apply,id)=action;
+    final preset=presets[id];
+    if(!apply){
+      await saveChanges(jobs,saved:[for(int i=0;i<presets.length;i++)if(i!=id)presets[i]]);
+    }else if(applicable(preset)){
+      await saveChanges([for(int i=0;i<jobs.length;i++)editable(jobs[i])?
+        jobs[i].copyWith(recipe:preset.recipe,folder:preset.folder,namePattern:preset.namePattern,nameIndex:i+1):jobs[i]]);
+    }
+  }
   Future<void> retry(DesktopBatchJob job)async{
     if(working||loading||problem!=null||job.catalogIdentity!=widget.identity||
         !['Failed','Interrupted','Cancelled'].contains(job.state))return;
     setState(()=>working=true);
     try{
-      final replacement=DesktopBatchJob(job.source,job.folder,job.catalogIdentity,job.recipe);
+      final replacement=job.copyWith(state:'Queued',output:'',error:'');
       final next=[for(final row in jobs)identical(row,job)?replacement:row];
       await persist(next);
       if(mounted)setState(()=>jobs=next);
@@ -140,7 +307,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
     try{
       final next=[for(final job in jobs)
         if(job.state=='Paused'||job.state=='Queued')
-          DesktopBatchJob(job.source,job.folder,job.catalogIdentity,job.recipe,state:'Cancelled')
+          job.copyWith(state:'Cancelled')
         else job];
       await persist(next);
       if(mounted)setState(()=>jobs=next);
@@ -169,7 +336,7 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
         activeRequestId=requestId;
         try{
           final output=await bridge.invokeMethod<String>('renderBatchItem',
-            {'source':job.source,'folder':job.folder,'recipe':job.recipe,'requestId':requestId});
+            {'source':job.source,'folder':job.folder,'recipe':job.recipe,'requestId':requestId,if(job.outputStem!=null)'outputStem':job.outputStem});
           if(!mounted)return;
           if(output==null&&stopMode=='cancel'){
             setState(()=>job.state='Cancelled');
@@ -219,6 +386,8 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
             onPressed:loading||problem!=null?null:processing?stopMode=='cancel'?null:()=>stop('cancel'):working?null:cancelPaused,
             child:Text(tr('Cancel batch'))),
           if(stopMode!=null)Text(tr(stopMode=='pause'?'Pausing after current image':'Cancelling')),
+          TextButton(onPressed:idle&&jobs.any(pending)?renameBatch:null,child:Text(tr('Batch rename'))),
+          TextButton(onPressed:idle&&presets.isNotEmpty?managePresets:null,child:Text(tr('Export presets'))),
           TextButton(onPressed:working||loading||problem!=null||jobs.every((j)=>j.state=='Queued'||j.state=='Paused')?null:clearFinished,
             child:Text(tr('Clear finished'))),
           Text('$complete / ${jobs.length} ${tr('Completed')} · $queued ${tr('Queued')}${paused>0?' · $paused ${tr('Paused')}':''}'),
@@ -232,9 +401,19 @@ class _DesktopBatchWorkspaceState extends State<_DesktopBatchWorkspace>{
                 _StudioIcon(job.state=='Completed'?Icons.check_circle_outline:
                   job.state=='Failed'||job.state=='Interrupted'?Icons.error_outline:Icons.schedule),
               title:Text(name,maxLines:1,overflow:TextOverflow.ellipsis),
-              subtitle:Text([job.output.isEmpty?job.folder:job.output,if(job.error.isNotEmpty)job.error].join('\n')),
+              subtitle:Text([profileLabel(job),job.output.isEmpty?job.folder:job.output,
+                if(job.output.isEmpty&&job.outputStem!=null)'${job.outputStem}.png',
+                if(job.error.isNotEmpty)job.error].join('\n')),
               trailing:Row(mainAxisSize:MainAxisSize.min,children:[
                 Text(tr(job.state)),
+                if(editable(job))PopupMenuButton<String>(
+                  tooltip:tr('Batch job actions'),enabled:idle,
+                  itemBuilder:(_)=>[
+                    PopupMenuItem(value:'profile',child:Text(tr('Change profile'))),
+                    PopupMenuItem(value:'preset',enabled:presets.length<16,child:Text(tr('Save export preset'))),
+                  ],
+                  onSelected:(action)=>action=='profile'?changeProfile(job):savePreset(job),
+                ),
                 if(job.state=='Completed'&&job.output.isNotEmpty)IconButton(
                   tooltip:tr('Reveal in Explorer'),icon:const _StudioIcon(Icons.folder_open),
                   onPressed:()async{

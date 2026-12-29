@@ -19,6 +19,26 @@ void main(){
     expect(row.output,isEmpty);
     expect(()=>app.readDesktopBatchQueue('{"version":2,"jobs":[]}'),throwsFormatException);
   });
+  test('batch names and presets persist with stable indices and reject unsafe data',(){
+    expect(app.DesktopBatchNames.resolve('[source]-[index]',r'C:\Photos\My photo.png',7),'My-photo-007');
+    for(final pattern in ['../[source]','CON','a/thing','a.','bad\n','[unknown]','final ']){
+      expect(app.DesktopBatchNames.resolve(pattern,'a.png',1),isNull,reason:pattern);
+    }
+    final job=app.DesktopBatchJob('C:/photos/a.png','C:/out','id',{'Profile':1},
+      namePattern:'selection-[index]',nameIndex:12,state:'Paused');
+    final preset=app.DesktopBatchPreset('My output','C:/out','id',{'Profile':1},'[source]-[index]');
+    final json=app.encodeDesktopBatchQueue([job],presets:[preset]);
+    final restored=app.readDesktopBatchQueue(json).single;
+    expect(restored.outputStem,'selection-012');
+    expect(restored.source,job.source);expect(restored.state,'Paused');
+    expect(restored.copyWith(state:'Queued').outputStem,'selection-012');
+    final saved=app.readDesktopBatchPresets(json).single;
+    expect(saved.name,preset.name);expect(saved.recipe,preset.recipe);
+    expect(saved.folder,preset.folder);expect(saved.namePattern,preset.namePattern);
+    expect(app.readDesktopBatchPresets(app.encodeDesktopBatchQueue([job])),isEmpty);
+    expect(()=>app.readDesktopBatchPresets(app.encodeDesktopBatchQueue([job],presets:[preset,preset])),
+      throwsFormatException);
+  });
   test('Windows batch dispatch carries a bounded request ID separately from the recipe',()async{
     final requests=<Map>[];
     final actions=WindowsFileActions((method,args,{paths})async{
@@ -31,6 +51,13 @@ void main(){
     }),'C:/out/photo.png');
     expect(requests.single['args'],{'batchRecipe':recipe,'batchRequestId':'item-1'});
     expect(requests.single['paths'],['C:/photos/a.png','C:/out']);
+    expect(await actions.invoke('renderBatchItem',{
+      'source':'C:/photos/a.png','folder':'C:/out','recipe':recipe,'requestId':'item-2','outputStem':'Photo-002',
+    }),'C:/out/photo.png');
+    expect(requests.last['args']['batchStem'],'Photo-002');
+    await expectLater(actions.invoke('renderBatchItem',{
+      'source':'C:/photos/a.png','folder':'C:/out','recipe':recipe,'requestId':'item-3','outputStem':'../bad',
+    }),throwsArgumentError);
     expect(await actions.invoke('cancelBatchItem','item-1'),true);
     expect(requests.last['method'],'cancelBatchItem');
     expect(requests.last['args'],'item-1');
@@ -92,9 +119,47 @@ void main(){
     Finder job(int id)=>find.byKey(ValueKey('windows-batch-job-$id'));
     Finder retry(int id)=>find.descendant(of:job(id),matching:find.text('Queue retry'));
     expect(states(),['Queued','Queued','Queued']);
+    final originalProfiles=app.readDesktopBatchQueue(saved).map((j)=>j.recipe['Profile']).toList();
+    Future<void> jobAction(int row,String label)async{
+      await tester.tap(find.descendant(of:job(row),matching:find.byTooltip('Batch job actions')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);await tester.pumpAndSettle();
+    }
+    await jobAction(1,'Change profile');
+    await tester.tap(find.byKey(const ValueKey('windows-batch-profile-1')));await tester.pumpAndSettle();
+    var rows=app.readDesktopBatchQueue(saved);
+    expect(rows[0].recipe['Profile'],originalProfiles[0]);
+    expect(rows[1].recipe['Profile'],1);
+    expect(rows[2].recipe['Profile'],originalProfiles[2]);
+    await tester.tap(find.text('Batch rename'));await tester.pumpAndSettle();
+    final pattern=find.byKey(const ValueKey('windows-batch-name-pattern'));
+    await tester.enterText(pattern,'../unsafe');await tester.pumpAndSettle();
+    expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton,'Apply')).onPressed,isNull);
+    await tester.enterText(pattern,'named-[index]-[source]');await tester.pumpAndSettle();
+    expect(find.text('named-002-b.png'),findsOneWidget);
+    await tester.tap(find.text('Apply'));await tester.pumpAndSettle();
+    rows=app.readDesktopBatchQueue(saved);
+    expect(rows.map((j)=>j.outputStem),['named-001-a','named-002-b','named-003-c']);
+    expect(rows.map((j)=>j.source),['C:/photos/a.png','C:/photos/b.png','C:/photos/c.png']);
+    await jobAction(1,'Save export preset');
+    await tester.enterText(find.byKey(const ValueKey('windows-batch-preset-name')),'Anime export');
+    await tester.pumpAndSettle();await tester.tap(find.text('Save'));await tester.pumpAndSettle();
+    expect(app.readDesktopBatchPresets(saved).single.recipe['Profile'],1);
+    await tester.pageBack();await tester.pumpAndSettle();await open();
+    await tester.tap(find.text('Export presets'));await tester.pumpAndSettle();
+    await tester.tap(find.text('Anime export'));await tester.pumpAndSettle();
+    rows=app.readDesktopBatchQueue(saved);
+    expect(rows.map((j)=>j.recipe['Profile']),[1,1,1]);
+    expect(rows.map((j)=>j.outputStem),['named-001-a','named-002-b','named-003-c']);
+    expect(app.readDesktopBatchPresets(saved).single.name,'Anime export');
+    await jobAction(2,'Change profile');
+    await tester.tap(find.byKey(const ValueKey('windows-batch-profile-0')));await tester.pumpAndSettle();
+    expect(app.readDesktopBatchQueue(saved).map((j)=>j.recipe['Profile']),[1,1,0]);
     await tester.tap(find.text('Start batch'));await tester.pump();
     await tester.pump(const Duration(milliseconds:100));
     expect(renders.length,1);
+    expect(renders.first['outputStem'],'named-001-a');
+    expect(renders.first['recipe']['Profile'],1);
     expect(find.text('Rendering'),findsOneWidget);
     expect(states().first,'Interrupted');
     await tester.tap(find.text('Pause after current image'));await tester.pump();
@@ -111,6 +176,9 @@ void main(){
     await tester.tap(find.text('Resume batch'));await tester.pump();
     await tester.pump(const Duration(milliseconds:100));
     expect(renders.length,3);
+    expect(renders[1]['recipe']['Profile'],1);
+    expect(renders[2]['recipe']['Profile'],0);
+    expect(renders[2]['outputStem'],'named-003-c');
     expect(states(),['Completed','Failed','Interrupted']);
     expect(app.readDesktopBatchQueue(saved)[1].error,contains('Source missing'));
     await tester.tap(find.text('Cancel batch'));await tester.pump();
@@ -126,6 +194,8 @@ void main(){
     await tester.pump(const Duration(milliseconds:100));
     expect(renders.length,4);
     expect(renders.last['source'],'C:/photos/b.png');
+    expect(renders.last['outputStem'],'named-002-b');
+    expect(renders.last['recipe']['Profile'],1);
     await tester.tap(find.text('Cancel batch'));await tester.pump();
     expect(cancelled,[renders[2]['requestId'],renders[3]['requestId']]);
     // The native file reservation won the cancellation race; retain its path
@@ -144,6 +214,11 @@ void main(){
     await tester.tap(find.text('Cancel batch'));await tester.pumpAndSettle();
     expect(states(),['Completed','Completed','Cancelled']);
     expect(renders.length,4);
+    expect(app.readDesktopBatchPresets(saved).single.name,'Anime export');
+    await tester.tap(find.text('Export presets'));await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Delete preset'));await tester.pumpAndSettle();
+    expect(app.readDesktopBatchPresets(saved),isEmpty);
+    expect(states(),['Completed','Completed','Cancelled']);
     expect(tester.takeException(),isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
