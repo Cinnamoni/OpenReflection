@@ -3,6 +3,13 @@
   "name": "العربية",
   "rtl": true,
   "strings": {
+    "Keyboard shortcuts": "اختصارات لوحة المفاتيح",
+    "Command": "الأمر",
+    "Modifiers": "مفاتيح التعديل",
+    "Key": "المفتاح",
+    "Invalid shortcut": "اختصار غير صالح",
+    "Shortcut already assigned": "الاختصار مستخدم بالفعل",
+    "Reset all": "إعادة ضبط الكل",
     "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "اضغط على إعادة محاولة المعاينة في الصورة المصغرة المفقودة للمحاولة مجددًا دون إعادة حساب الدرجات. إذا فشلت معاينة المرجع، استخدم اضغط مطولًا للمقارنة مرة أخرى.",
     "Pattern size": "حجم النمط",
     "Star and Sakura patterns": "أنماط النجوم والساكورا",

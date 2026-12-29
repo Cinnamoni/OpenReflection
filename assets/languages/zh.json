@@ -3,6 +3,13 @@
   "name": "简体中文",
   "rtl": false,
   "strings": {
+    "Keyboard shortcuts": "键盘快捷键",
+    "Command": "命令",
+    "Modifiers": "修饰键",
+    "Key": "按键",
+    "Invalid shortcut": "无效的快捷键",
+    "Shortcut already assigned": "快捷键已被占用",
+    "Reset all": "全部重置",
     "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "点击缺失缩略图上的重试预览，无需重新计算分数。若参考预览失败，再次使用按住对比。",
     "Pattern size": "图案大小",
     "Star and Sakura patterns": "星形与樱花图案",

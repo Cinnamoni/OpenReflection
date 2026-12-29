@@ -123,6 +123,93 @@ void main(){
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
   });
+  test('shortcut overlays preserve defaults and reject unsafe or conflicting bindings',(){
+    const defaults=[
+      app.DesktopCommand('open','File','Choose photo',shortcut:SingleActivator(LogicalKeyboardKey.keyO,control:true),run:_noop),
+      app.DesktopCommand('help','Help','Help',shortcut:SingleActivator(LogicalKeyboardKey.f1),run:_noop),
+      app.DesktopCommand('palette','Help','Search commands',shortcut:SingleActivator(LogicalKeyboardKey.keyK,control:true),run:_noop),
+      app.DesktopCommand('grid','Image','Grid'),
+    ];
+    expect(app.DesktopShortcutBindings.token(defaults.first.shortcut),'Ctrl+O');
+    for(final invalid in ['A','F','Escape','Alt+F4','Ctrl+Alt+E','Shift+A','Ctrl+Unknown']){
+      expect(app.DesktopShortcutBindings.valid(invalid),false,reason:invalid);
+    }
+    expect(app.DesktopShortcutBindings.unique(defaults,{'open':'F1'}),false);
+    expect(app.DesktopShortcutBindings.restore({'open':'Ctrl+K'},defaults),isEmpty);
+    final bindings=app.DesktopShortcutBindings.restore({'open':'Ctrl+Shift+O','help':'Off','grid':'Alt+G','palette':'Off','retired':'Ctrl+R'},defaults);
+    expect(bindings,{'open':'Ctrl+Shift+O','help':'Off','grid':'Alt+G'});
+    final changed=app.DesktopShortcutBindings.apply(defaults,bindings);
+    expect(app.DesktopShortcutBindings.token(changed.first.shortcut),'Ctrl+Shift+O');
+    expect(changed[1].shortcut,isNull);expect(changed[2].shortcut,defaults[2].shortcut);
+    expect(changed[3].enabled,false);expect(app.DesktopShortcutBindings.token(changed[3].shortcut),'Alt+G');
+  });
+  testWidgets('custom shortcut changes, persists across restart, and resets through real command UI',(tester)async{
+    debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+    addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+    tester.view.physicalSize=const Size(1280,800);tester.view.devicePixelRatio=1;
+    addTearDown(tester.view.resetPhysicalSize);addTearDown(tester.view.resetDevicePixelRatio);
+    String? bindings;
+    var picks=0,reads=0;
+    final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(app.bridge,(call)async{
+      switch(call.method){
+        case 'claimLaunchAnimation':return false;
+        case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+          'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+          'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+        case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':'Off'};
+        case 'projects':case 'list':return [];
+        case 'pick':picks++;return false;
+        case 'desktopShortcuts':reads++;return bindings;
+        case 'saveDesktopShortcuts':bindings=call.arguments as String;return true;
+      }
+      return null;
+    });
+    addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+    Future<void> ctrl(LogicalKeyboardKey key,{bool shift=false})async{
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      if(shift)await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(key);
+      if(shift)await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+    Future<void> settings()async{
+      await ctrl(LogicalKeyboardKey.keyK);
+      await tester.enterText(find.byType(TextField),'Keyboard shortcuts');await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ListTile,'Keyboard shortcuts'));await tester.pumpAndSettle();
+      expect(find.widgetWithText(AlertDialog,'Keyboard shortcuts'),findsOneWidget);
+    }
+    final save=find.byKey(const ValueKey('windows-shortcut-save'));
+    app.main();await tester.pumpAndSettle();expect(reads,1);
+    await ctrl(LogicalKeyboardKey.keyO);expect(picks,1);
+    await settings();
+    await tester.tap(find.byKey(const ValueKey('windows-shortcut-modifier-open-Ctrl')));await tester.pumpAndSettle();
+    await tester.tap(find.text('Ctrl+Shift').last);await tester.pumpAndSettle();
+    await tester.tap(save);await tester.pumpAndSettle();
+    expect(jsonDecode(bindings!),{'open':'Ctrl+Shift+O'});
+    await tester.tap(find.widgetWithText(SubmenuButton,'File'));await tester.pumpAndSettle();
+    final menuOpen=tester.widget<MenuItemButton>(find.widgetWithText(MenuItemButton,'Choose photo'));
+    expect(app.DesktopShortcutBindings.token(menuOpen.shortcut as SingleActivator?),'Ctrl+Shift+O');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);await tester.pumpAndSettle();
+    await ctrl(LogicalKeyboardKey.keyO);expect(picks,1);
+    await ctrl(LogicalKeyboardKey.keyO,shift:true);expect(picks,2);
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    app.main();await tester.pumpAndSettle();expect(reads,2);
+    await ctrl(LogicalKeyboardKey.keyO);expect(picks,2);
+    await ctrl(LogicalKeyboardKey.keyO,shift:true);expect(picks,3);
+    await settings();await tester.tap(find.widgetWithText(TextButton,'Reset'));await tester.pumpAndSettle();
+    await tester.tap(save);await tester.pumpAndSettle();expect(jsonDecode(bindings!),isEmpty);
+    await ctrl(LogicalKeyboardKey.keyO);expect(picks,4);
+    await ctrl(LogicalKeyboardKey.keyO,shift:true);expect(picks,4);
+    await tester.pumpWidget(const SizedBox.shrink());await tester.pumpAndSettle();
+    debugDefaultTargetPlatformOverride=TargetPlatform.android;
+    app.main();await tester.pumpAndSettle();
+    expect(reads,2);expect(find.byKey(const ValueKey('windows-command-menu')),findsNothing);
+    expect(tester.takeException(),isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    debugDefaultTargetPlatformOverride=null;
+  });
   testWidgets('desktop keyboard, inspection wheel and command palette preserve edit recipe',(tester)async{
     debugDefaultTargetPlatformOverride=TargetPlatform.windows;
     addTearDown(()=>debugDefaultTargetPlatformOverride=null);

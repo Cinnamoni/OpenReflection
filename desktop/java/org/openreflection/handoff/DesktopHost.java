@@ -206,6 +206,24 @@ final class DesktopHost extends Context {
                 write(new File(home,"desktop-visual.json"),checked.toString().getBytes(StandardCharsets.UTF_8));
                 return true;
             }
+            case "desktopShortcuts":{
+                File file=new File(home,"desktop-shortcuts.json");
+                return file.isFile()&&file.length()<=8192?Files.readString(file.toPath()):null;
+            }
+            case "saveDesktopShortcuts":{
+                if(!(m.arguments instanceof String json)||json.length()>8192)
+                    throw new IllegalArgumentException("Invalid desktop shortcuts");
+                JSONObject input=new JSONObject(json);
+                if(input.length()>128)throw new IllegalArgumentException("Too many shortcut bindings");
+                for(String id:input.keySet()){
+                    Object value=input.get(id);
+                    if(!id.matches("[A-Za-z][A-Za-z0-9-]{0,63}")||id.equals("palette")
+                        ||!(value instanceof String binding)||!binding.matches("Off|(?:(?:Ctrl|Alt)(?:[+]Shift)?[+])?(?:[A-Z0-9]|F(?:[1-9]|1[012])|Enter|Comma)"))
+                        throw new IllegalArgumentException("Invalid desktop shortcut binding");
+                }
+                write(new File(home,"desktop-shortcuts.json"),input.toString().getBytes(StandardCharsets.UTF_8));
+                return true;
+            }
             case "desktopRecentCommands":{
                 File file=new File(home,"desktop-recent-commands.json");
                 return file.isFile()&&file.length()<=1024?Files.readString(file.toPath()):null;
@@ -456,6 +474,20 @@ final class DesktopHost extends Context {
             throw new AssertionError("Invalid desktop layout accepted");
         }catch(IllegalArgumentException expected){/* Preserve last valid layout. */}
         if(!saved.equals(action(new MethodCall("desktopLayout",null))))throw new AssertionError("Invalid layout replaced preferences");
+        var shortcutBindings=new JSONObject().put("open","Ctrl+Shift+O").put("help","Off");
+        if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopShortcuts",shortcutBindings.toString()))))
+            throw new AssertionError("Desktop shortcut save");
+        var shortcutHost=new DesktopHost(home);
+        try{
+            if(!shortcutBindings.similar(new JSONObject((String)shortcutHost.action(new MethodCall("desktopShortcuts",null)))))
+                throw new AssertionError("Desktop shortcut restart");
+            try{
+                shortcutHost.action(new MethodCall("saveDesktopShortcuts",new JSONObject().put("palette","Off").toString()));
+                throw new AssertionError("Reserved palette shortcut accepted");
+            }catch(IllegalArgumentException expected){/* Preserve existing bindings. */}
+            if(!shortcutBindings.similar(new JSONObject((String)shortcutHost.action(new MethodCall("desktopShortcuts",null)))))
+                throw new AssertionError("Invalid shortcut replaced preferences");
+        }finally{shortcutHost.worker.shutdownNow();}
         // History is local UI state, read again by a newly created host.
         var recent=new JSONArray(List.of("open","section-Looks","copy"));
         if(!Boolean.TRUE.equals(action(new MethodCall("saveDesktopRecentCommands",recent.toString()))))
@@ -476,7 +508,7 @@ final class DesktopHost extends Context {
             new WorkspaceArchive(home,home,cache,prefs()).save(archive);
             try(var zip=new java.util.zip.ZipInputStream(new ByteArrayInputStream(archive.toByteArray()))){
                 for(var entry=zip.getNextEntry();entry!=null;entry=zip.getNextEntry())
-                    if(entry.getName().contains("desktop-recent-commands"))throw new AssertionError("Local history in archive");
+                    if((entry.getName().contains("desktop-recent-commands")||entry.getName().contains("desktop-shortcuts")))throw new AssertionError("Local history in archive");
             }
         }finally{reopened.worker.shutdownNow();}
         Map<?,?> catalog=(Map<?,?>)catalog();

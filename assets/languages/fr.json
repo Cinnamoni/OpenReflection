@@ -3,6 +3,13 @@
   "name": "Français",
   "rtl": false,
   "strings": {
+    "Keyboard shortcuts": "Raccourcis clavier",
+    "Command": "Commande",
+    "Modifiers": "Modificateurs",
+    "Key": "Touche",
+    "Invalid shortcut": "Raccourci non valide",
+    "Shortcut already assigned": "Raccourci déjà attribué",
+    "Reset all": "Tout réinitialiser",
     "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "Touchez Réessayer l’aperçu sur la vignette manquante pour réessayer sans recalculer les scores. Si l’aperçu de référence échoue, utilisez à nouveau Maintenir pour comparer.",
     "Pattern size": "Taille du motif",
     "Star and Sakura patterns": "Motifs étoile et Sakura",

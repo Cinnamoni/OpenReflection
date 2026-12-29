@@ -3,6 +3,13 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Keyboard shortcuts": "कीबोर्ड शॉर्टकट",
+    "Command": "कमांड",
+    "Modifiers": "संशोधक कुंजियाँ",
+    "Key": "कुंजी",
+    "Invalid shortcut": "अमान्य शॉर्टकट",
+    "Shortcut already assigned": "शॉर्टकट पहले से असाइन है",
+    "Reset all": "सभी रीसेट करें",
     "Tap Retry preview on the missing thumbnail to try again without recalculating scores. If the reference preview fails, use Hold to compare again.": "गायब थंबनेल पर पूर्वावलोकन दोबारा आज़माएँ टैप करें ताकि स्कोर दोबारा निकाले बिना फिर कोशिश कर सकें। अगर संदर्भ पूर्वावलोकन विफल हो, तो फिर से तुलना के लिए दबाए रखें का उपयोग करें।",
     "Pattern size": "पैटर्न का आकार",
     "Star and Sakura patterns": "तारे और सकुरा के पैटर्न",

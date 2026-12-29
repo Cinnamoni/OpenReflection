@@ -12,6 +12,76 @@ class DesktopCommand {
     (word)=>'${tr(label)} ${tr(menu)}'.toLowerCase().contains(word));
 }
 
+/// A desktop-local overlay on the single command registry. Bindings use
+/// stable, human-readable tokens rather than localized key labels.
+class DesktopShortcutBindings {
+  static const modifiers=['','Ctrl','Ctrl+Shift','Alt','Alt+Shift'];
+  static final keys=<String,LogicalKeyboardKey>{
+    'A':LogicalKeyboardKey.keyA,'B':LogicalKeyboardKey.keyB,'C':LogicalKeyboardKey.keyC,'D':LogicalKeyboardKey.keyD,'E':LogicalKeyboardKey.keyE,
+    'F':LogicalKeyboardKey.keyF,'G':LogicalKeyboardKey.keyG,'H':LogicalKeyboardKey.keyH,'I':LogicalKeyboardKey.keyI,'J':LogicalKeyboardKey.keyJ,
+    'K':LogicalKeyboardKey.keyK,'L':LogicalKeyboardKey.keyL,'M':LogicalKeyboardKey.keyM,'N':LogicalKeyboardKey.keyN,'O':LogicalKeyboardKey.keyO,
+    'P':LogicalKeyboardKey.keyP,'Q':LogicalKeyboardKey.keyQ,'R':LogicalKeyboardKey.keyR,'S':LogicalKeyboardKey.keyS,'T':LogicalKeyboardKey.keyT,
+    'U':LogicalKeyboardKey.keyU,'V':LogicalKeyboardKey.keyV,'W':LogicalKeyboardKey.keyW,'X':LogicalKeyboardKey.keyX,'Y':LogicalKeyboardKey.keyY,
+    'Z':LogicalKeyboardKey.keyZ,
+    '0':LogicalKeyboardKey.digit0,'1':LogicalKeyboardKey.digit1,'2':LogicalKeyboardKey.digit2,'3':LogicalKeyboardKey.digit3,'4':LogicalKeyboardKey.digit4,
+    '5':LogicalKeyboardKey.digit5,'6':LogicalKeyboardKey.digit6,'7':LogicalKeyboardKey.digit7,'8':LogicalKeyboardKey.digit8,'9':LogicalKeyboardKey.digit9,
+    'Enter':LogicalKeyboardKey.enter,'Comma':LogicalKeyboardKey.comma,
+    'F1':LogicalKeyboardKey.f1,'F2':LogicalKeyboardKey.f2,'F3':LogicalKeyboardKey.f3,
+    'F4':LogicalKeyboardKey.f4,'F5':LogicalKeyboardKey.f5,'F6':LogicalKeyboardKey.f6,
+    'F7':LogicalKeyboardKey.f7,'F8':LogicalKeyboardKey.f8,'F9':LogicalKeyboardKey.f9,
+    'F10':LogicalKeyboardKey.f10,'F11':LogicalKeyboardKey.f11,'F12':LogicalKeyboardKey.f12,
+  };
+  static const off='Off';
+  static String token(SingleActivator? binding){
+    if(binding==null)return off;
+    String? key;
+    for(final entry in keys.entries){if(entry.value==binding.trigger){key=entry.key;break;}}
+    if(key==null)return off;
+    return [if(binding.control)'Ctrl',if(binding.alt)'Alt',if(binding.shift)'Shift',key].join('+');
+  }
+  static bool valid(String value){
+    if(value==off)return true;
+    final parts=value.split('+'),key=parts.last,modifier=parts.take(parts.length-1).join('+');
+    if(!keys.containsKey(key)||!modifiers.contains(modifier))return false;
+    // Keep ordinary text/navigation and the OS Close shortcut intact.
+    return (modifier.isNotEmpty||key.length>1&&key.startsWith('F'))&&
+      !(modifier.startsWith('Alt')&&key=='F4');
+  }
+  static SingleActivator? activator(String value){
+    if(value==off||!valid(value))return null;
+    final parts=value.split('+');
+    return SingleActivator(keys[parts.last]!,control:parts.contains('Ctrl'),
+      shift:parts.contains('Shift'),alt:parts.contains('Alt'));
+  }
+  static String effective(DesktopCommand command,Map<String,String> overrides)=>
+    overrides[command.id]??token(command.shortcut);
+  static bool unique(Iterable<DesktopCommand> defaults,Map<String,String> overrides){
+    final used=<String>{};
+    for(final command in defaults){
+      final value=effective(command,overrides);
+      if(!valid(value)||(value!=off&&!used.add(value)))return false;
+    }
+    return true;
+  }
+  static Map<String,String> restore(Object? value,Iterable<DesktopCommand> defaults){
+    if(value is! Map)return {};
+    final known=defaults.where((c)=>c.id!='palette').map((c)=>c.id).toSet();
+    final restored=<String,String>{};
+    for(final entry in value.entries){
+      final id=entry.key,binding=entry.value;
+      if(id is String&&known.contains(id)&&binding is String&&valid(binding))restored[id]=binding;
+    }
+    // An old/corrupt file must never introduce duplicate active bindings.
+    return unique(defaults,restored)?restored:{};
+  }
+  static List<DesktopCommand> apply(List<DesktopCommand> defaults,Map<String,String> overrides)=>[
+    for(final command in defaults)
+      if(overrides.containsKey(command.id))DesktopCommand(command.id,command.menu,command.label,
+        run:command.run,shortcut:activator(overrides[command.id]!))
+      else command,
+  ];
+}
+
 /// Desktop-local recent command history. IDs are stable while labels can be
 /// localized; disabled commands are never invoked by the history UI.
 class DesktopCommandHistory {
@@ -56,7 +126,9 @@ extension _DesktopCommands on _StudioState{
     !openingTransfer&&!openingSettings&&!autoLocked&&!homeAwaitingProof&&!launching&&
     ModalRoute.isCurrentOf(context)==true;
 
-  List<DesktopCommand> desktopCommands(){
+  List<DesktopCommand> desktopCommands()=>DesktopShortcutBindings.apply(desktopDefaultCommands(),desktopShortcutOverrides);
+
+  List<DesktopCommand> desktopDefaultCommands(){
     final available=desktopCommandsAvailable,hasPhoto=values.isNotEmpty;
     final edit=available&&editing,settled=available&&ready,homeReady=available&&!hasPhoto&&!busy&&!catalog.isEmpty;
     return [
@@ -132,7 +204,92 @@ extension _DesktopCommands on _StudioState{
         run:available&&!catalog.isEmpty?()=>studio(destination:'help'):null),
       DesktopCommand('palette','Help','Search commands',shortcut:const SingleActivator(LogicalKeyboardKey.keyK,control:true),
         run:available?openDesktopCommandPalette:null),
+      DesktopCommand('shortcuts','Help','Keyboard shortcuts',run:available&&desktopShortcutsRestored&&!desktopShortcutsSaving?openDesktopShortcuts:null),
     ];
+  }
+
+  Future<void> restoreDesktopShortcuts()async{
+    Object? saved;
+    try{
+      final raw=await bridge.invokeMethod<String>('desktopShortcuts');
+      if(raw!=null&&raw.length<=8192)saved=jsonDecode(raw);
+    }catch(_){/* Corrupt local preferences fall back to the normal shortcuts. */}
+    if(!mounted)return;
+    setState((){
+      desktopShortcutOverrides=DesktopShortcutBindings.restore(saved,desktopDefaultCommands());
+      desktopShortcutsRestored=true;
+    });
+  }
+
+  Future<void> openDesktopShortcuts()async{
+    if(!desktopCommandsAvailable||!desktopShortcutsRestored||desktopShortcutsSaving)return;
+    final defaults=desktopDefaultCommands();
+    var staged=Map<String,String>.of(desktopShortcutOverrides);
+    String selected=defaults.first.id;
+    String modifier='',key=DesktopShortcutBindings.off;
+    String? error;
+    DesktopCommand command()=>defaults.firstWhere((c)=>c.id==selected);
+    void sync(){
+      final value=DesktopShortcutBindings.effective(command(),staged),parts=value.split('+');
+      key=parts.last;modifier=parts.take(parts.length-1).join('+');error=null;
+    }
+    sync();
+    ModalRoute<dynamic>? route;
+    final applied=await showDialog<Map<String,String>>(context:context,builder:(ctx){
+      route=ModalRoute.of(ctx);
+      return StatefulBuilder(builder:(ctx,update){
+        void stage(String nextModifier,String nextKey){
+          update((){
+            modifier=nextModifier;key=nextKey;
+            final value=key==DesktopShortcutBindings.off?key:[if(modifier.isNotEmpty)modifier,key].join('+');
+            if(!DesktopShortcutBindings.valid(value)){error=tr('Invalid shortcut');return;}
+            final next={...staged,selected:value};
+            if(!DesktopShortcutBindings.unique(defaults,next)){error=tr('Shortcut already assigned');return;}
+            staged=next;error=null;
+          });
+        }
+        return AlertDialog(scrollable:true,title:Text(tr('Keyboard shortcuts')),
+          content:SizedBox(width:460,child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            DropdownButtonFormField<String>(key:const ValueKey('windows-shortcut-command'),value:selected,
+              decoration:InputDecoration(labelText:tr('Command')),isExpanded:true,
+              items:[for(final c in defaults.where((c)=>c.id!='palette'))DropdownMenuItem(value:c.id,child:Text(tr(c.label),overflow:TextOverflow.ellipsis))],
+              onChanged:(id){if(id!=null)update((){selected=id;sync();});}),
+            const SizedBox(height:16),
+            DropdownButtonFormField<String>(key:ValueKey('windows-shortcut-modifier-$selected-$modifier'),value:modifier,
+              decoration:InputDecoration(labelText:tr('Modifiers')),isExpanded:true,
+              items:[for(final m in DesktopShortcutBindings.modifiers)DropdownMenuItem(value:m,child:Text(m.isEmpty?tr('Off'):m))],
+              onChanged:(m){if(m!=null)stage(m,key);}),
+            const SizedBox(height:12),
+            DropdownButtonFormField<String>(key:ValueKey('windows-shortcut-key-$selected-$key'),value:key,
+              decoration:InputDecoration(labelText:tr('Key')),isExpanded:true,
+              items:[for(final k in [DesktopShortcutBindings.off,...DesktopShortcutBindings.keys.keys])DropdownMenuItem(value:k,child:Text(tr(k)))],
+              onChanged:(k){if(k!=null)stage(modifier,k);}),
+            if(error!=null)Padding(padding:const EdgeInsets.only(top:8),child:Text(error!,style:TextStyle(color:Theme.of(ctx).colorScheme.error))),
+            const SizedBox(height:12),
+            Text('${tr('Default')}: ${tr(DesktopShortcutBindings.token(command().shortcut))}'),
+            Wrap(spacing:8,children:[
+              TextButton(onPressed:()=>update((){
+                final next=Map<String,String>.of(staged)..remove(selected);
+                if(!DesktopShortcutBindings.unique(defaults,next)){error=tr('Shortcut already assigned');return;}
+                staged=next;sync();
+              }),child:Text(tr('Reset'))),
+              TextButton(onPressed:()=>update((){staged={};sync();}),child:Text(tr('Reset all'))),
+            ]),
+          ])),
+          actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('Cancel'))),
+            FilledButton(key:const ValueKey('windows-shortcut-save'),onPressed:error!=null?null:()=>Navigator.pop(ctx,staged),child:Text(tr('Save')))],
+        );
+      });
+    });
+    await route?.completed;
+    if(applied==null||!mounted||!desktopCommandsAvailable||desktopShortcutsSaving)return;
+    setState(()=>desktopShortcutsSaving=true);
+    try{
+      if(await bridge.invokeMethod<bool>('saveDesktopShortcuts',jsonEncode(applied))!=true)
+        throw StateError('Could not save keyboard shortcuts');
+      if(mounted)setState(()=>desktopShortcutOverrides=applied);
+    }catch(e){if(mounted)notice(context,e);}
+    finally{if(mounted)setState(()=>desktopShortcutsSaving=false);}
   }
 
   Future<void> restoreDesktopFilePreferences()async{
