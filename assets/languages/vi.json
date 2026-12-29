@@ -1910,6 +1910,24 @@
     "Colour label": "Nhãn màu",
     "Highest rating": "Xếp hạng cao nhất",
     "Could not save ratings or colour labels": "Không thể lưu xếp hạng hoặc nhãn màu",
-    "Ratings and colour labels unavailable": "Không có xếp hạng và nhãn màu"
+    "Ratings and colour labels unavailable": "Không có xếp hạng và nhãn màu",
+    "Enter a collection name": "Nhập tên bộ sưu tập",
+    "A smart collection with this name already exists": "Đã có bộ sưu tập thông minh với tên này",
+    "New smart collection": "Bộ sưu tập thông minh mới",
+    "Edit smart collection": "Chỉnh sửa bộ sưu tập thông minh",
+    "Smart collections update automatically; they never move or copy your photos.": "Bộ sưu tập thông minh tự động cập nhật; không di chuyển hoặc sao chép ảnh của bạn.",
+    "Collection name": "Tên bộ sưu tập",
+    "Source collection": "Bộ sưu tập nguồn",
+    "Sort order": "Thứ tự sắp xếp",
+    "Save collection": "Lưu bộ sưu tập",
+    "Any": "Bất kỳ",
+    "Could not save smart collection": "Không thể lưu bộ sưu tập thông minh",
+    "Remove smart collection": "Xóa bộ sưu tập thông minh",
+    "Only the saved view is removed. Photos and albums are unchanged.": "Chỉ xóa chế độ xem đã lưu. Ảnh và album không thay đổi.",
+    "Could not remove smart collection": "Không thể xóa bộ sưu tập thông minh",
+    "Smart collections": "Bộ sưu tập thông minh",
+    "Smart collection": "Bộ sưu tập thông minh",
+    "Close smart collection": "Đóng bộ sưu tập thông minh",
+    "Smart collections unavailable": "Không thể dùng bộ sưu tập thông minh"
   }
 }
