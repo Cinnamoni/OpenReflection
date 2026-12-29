@@ -47,6 +47,25 @@ class _HelpGroup {
 // Keep every shared Auto tool and teach its real local refresh action
 // instead of a physical-frame rating that the desktop edition cannot offer.
 _HelpGuide _windowsGuide(_HelpGuide guide){
+  if(guide.id=='home'){
+    return _HelpGuide(guide.id,guide.title,guide.summary,guide.icon,[
+      ...guide.panels.take(2),
+      const _HelpPanel(_HelpText('Favourites and exported photos'),Icons.favorite_border,'gallery'),
+    ],[
+      ...guide.steps.take(2),
+      const _HelpStep(_HelpText('Switch library tabs'),_HelpText('Favourites shows saved photos; Exported shows completed file saves if local copies are enabled. View all opens the full collection. Use the arrows to browse more photos.')),
+      guide.steps[3],
+    ],guide.tip,warning:guide.warning);
+  }
+  if(guide.id=='projects'){
+    return _HelpGuide(guide.id,guide.title,guide.summary,guide.icon,guide.panels,[
+      ...guide.steps.take(2),
+      const _HelpStep(_HelpText('Browse large libraries'),_HelpText('In Manage, search with words from the title and album in any order. Common Latin accents are optional (cafe matches Café). Hold a shortened album name to see the full name. In Manage or View all for Favourites or Exported, scroll down to reveal Back to top in the toolbar.')),
+      guide.steps[3],guide.steps[4],
+      const _HelpStep(_HelpText('Library'),_HelpText('Tap the Library heading on Home to open the combined Recent, Favourites and Exported library. Use Sort and filter or search by photo or album. Manage and View all open the same Library, with All projects showing every working copy.')),
+      guide.steps[6],
+    ],const _HelpText('Deleting a project removes its saved edits and working copy, not your original photo or exported PNG. Uninstalling or clearing app storage can erase local projects.'),warning:guide.warning);
+  }
   if(guide.id=='saved'){
     // The desktop edition has the same Favourites and gallery browser.
     // Export history contains local file saves, not physical transfers.

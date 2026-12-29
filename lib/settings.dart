@@ -705,7 +705,21 @@ class _WorkspaceState extends State<Workspace>{
         final helpQuery=showSearch?helpSearchController.text.trim():'';
         final filtered=helpQuery.isNotEmpty;
         bool matches(_HelpGuide guide)=>!filtered||guide.matches(helpQuery);
-        final count=_platformHelpGroups.expand((group)=>group.guides).where(matches).length;
+        final groups=_platformHelpGroups,normalized=normalizedLanguageSearch(helpQuery);
+        bool exactTitle(_HelpGuide guide)=>filtered&&guide.title.searchable
+          .any((title)=>normalizedLanguageSearch(title)==normalized);
+        // A guide matching its full title should precede related articles
+        // that happen to mention the same words. Preserve chapter order
+        // inside the actual document and all other search matches.
+        final rankedGroups=[
+          for(final group in groups)if(group.guides.any(exactTitle))group,
+          for(final group in groups)if(!group.guides.any(exactTitle))group,
+        ];
+        Iterable<int> matchingOrder(_HelpGroup group) sync*{
+          for(int i=0;i<group.guides.length;i++)if(exactTitle(group.guides[i]))yield i;
+          for(int i=0;i<group.guides.length;i++)if(!exactTitle(group.guides[i])&&matches(group.guides[i]))yield i;
+        }
+        final count=groups.expand((group)=>group.guides).where(matches).length;
         return [
           if(showSearch)Padding(padding:const EdgeInsets.only(bottom:14),child:TextField(
             key:const ValueKey('help-search'),controller:helpSearchController,
@@ -720,10 +734,9 @@ class _WorkspaceState extends State<Workspace>{
           ],description:'Illustrated beginner guides'),
           if(filtered&&count==0)Padding(padding:const EdgeInsets.all(20),
             child:Text(tr('No matching help guides'),textAlign:TextAlign.center)),
-          for(final guideGroup in _platformHelpGroups)
+          for(final guideGroup in rankedGroups)
             section(guideGroup.title.en,[
-              for(int i=0;i<guideGroup.guides.length;i++)
-                if(matches(guideGroup.guides[i]))
+              for(final i in matchingOrder(guideGroup))
                   row(guideGroup.guides[i].icon,guideGroup.guides[i].title.en,
                     (){FocusManager.instance.primaryFocus?.unfocus();openPage<void>(context,_HelpDocumentPage(guideGroup,i));},
                     detail:guideGroup.guides[i].summary.en,key:ValueKey('help-guide-${guideGroup.guides[i].id}')),
