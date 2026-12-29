@@ -96,7 +96,7 @@ void main(){
       await tester.pumpAndSettle();
       await fixture.visibleTap(tester,find.byKey(ValueKey('help-guide-$guide')));
       final pager=tester.widget<PageView>(find.byKey(ValueKey('help-scenes-$guide')));
-      expect(pager.childrenDelegate.estimatedChildCount,guide=='saved'?7:5);
+      expect(pager.childrenDelegate.estimatedChildCount,guide=='saved'?8:5);
       pager.controller!.jumpToPage(page);await tester.pumpAndSettle();
       expect(find.byKey(ValueKey('help-art-$kind')),findsOneWidget);
       await fixture.readDetails(tester,actual);

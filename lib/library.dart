@@ -203,7 +203,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
     });
   }
   Map tags={};
-  bool busy=true,openingActions=false,pinning=false,loaded=false;
+  bool busy=true,openingActions=false,openingMuseum=false,pinning=false,loaded=false;
   // A project favourite renders a full-size immutable copy. Keep that work
   // serial on the native worker, without blocking taps on other thumbnails.
   final pinQueue=<String,_RowData>{};
@@ -491,6 +491,43 @@ class _LibraryManagerState extends State<_LibraryManager>{
     if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
     if(choice=='Send')await send(r);
   }
+  Future<void> museumPreview(_RowData r)async{
+    if(openingMuseum||openingActions||busy||pinning||!currentLibrary)return;
+    openingMuseum=true;
+    Future<_RowData>? pendingRecipe;
+    Future<_RowData> prepared(){
+      final request=pendingRecipe??=prepare(r);
+      // Share a project recipe read between the proof and its options.
+      // A failed read remains retryable rather than being cached forever.
+      return request.catchError((Object error,StackTrace stack){
+        if(identical(pendingRecipe,request))pendingRecipe=null;
+        Error.throwWithStackTrace(error,stack);
+      });
+    }
+    try{
+      // Open on the already requested thumbnail, not on a blocking full
+      // proof. The larger proof is requested only by this focused route.
+      final thumbnail=r['kind']=='project'
+        ?studio.projectPreviews.image(r['row'],360,enabled:true)
+        :StatefulBuilder(builder:(_,refresh)=>_SavedPhotoPreview(
+          thumbnail:photoThumbnail(r),decodeWidth:360,retryKey:const ValueKey('museum-artwork-thumbnail-retry'),
+          retry:()=>refresh(()=>thumbnails.remove(thumbnailKey(r)))));
+      final choice=await openPage<String>(context,_LibraryPreview.museum(r['name'],
+        thumbnail:thumbnail,loadProof:()async=>bridge.invokeMethod<Uint8List>('libraryProof',await prepared()),
+        options:(presenter)async{
+          if(r['kind']=='project'&&r['edit']==null){
+            try{await prepared();}catch(_){/* keep recovery actions available */}
+          }
+          if(!presenter.mounted||ModalRoute.isCurrentOf(presenter)!=true)return null;
+          final chosen=await _chooseAction(presenter,[r],includePreview:false);
+          await chosen.exit;
+          return chosen.choice;
+        },conserveMotion:studio.motionConserve),
+        conserveMotion:studio.motionConserve,sideTransition:true,waitForExit:true);
+      if(currentLibrary&&choice!=null)await _applyActionChoice(choice,[r]);
+    }catch(e){if(currentLibrary)notice(context,e);}
+    finally{openingMuseum=false;}
+  }
   Future<void> profile(_RowData r)async{
     await prepare(r);
     final settings=await bridge.invokeMethod<Map>('settings');
@@ -593,6 +630,12 @@ class _LibraryManagerState extends State<_LibraryManager>{
       finally{if(mounted)setState(()=>busy=false);}
       if(!mounted||ModalRoute.isCurrentOf(context)!=true)return;
     }
+    final selected=await _chooseAction(context,list);
+    await _applyActionChoice(selected.choice,list,actionExit:selected.exit);
+  }
+  Future<({String? choice,Future<dynamic>? exit})> _chooseAction(BuildContext presenter,List<_RowData> list,
+      {bool includePreview=true})async{
+    final one=list.length==1,r=list.first;
     final edit=r['kind']=='project'||r['linked']==true;
     final choices=<String,IconData>{
       if(tab==3)'Restore':Icons.restore
@@ -602,7 +645,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
         if(one&&studio.learnAuto&&tab==2&&const ['skipper','ringlet'].contains(r['frame']))
           'Rate frame result':Icons.rate_review_outlined,
         if(one&&edit)'Edit':Icons.edit_outlined,
-        if(one)'Preview':Icons.fullscreen,
+        if(one&&includePreview)'Preview':Icons.fullscreen,
         if(one&&edit)'Rename':Icons.drive_file_rename_outline,
         if(list.length>=2&&list.length<=4)'Compare':Icons.compare_outlined,
         if(list.any((x)=>x['star']!=true))'Favourite':Icons.favorite_border,
@@ -615,8 +658,8 @@ class _LibraryManagerState extends State<_LibraryManager>{
       if(tab!=1)'Delete':Icons.delete_outline
     };
     ModalRoute<dynamic>? actionRoute;
-    final choice=await showModalBottomSheet<String>(context:context,showDragHandle:true,isScrollControlled:true,
-      sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(context),
+    final choice=await showModalBottomSheet<String>(context:presenter,showDragHandle:true,isScrollControlled:true,
+      sheetAnimationStyle:studio.motionConserve?AnimationStyle.noAnimation:_sheetMotion(presenter),
       builder:(ctx){
         actionRoute=ModalRoute.of(ctx);
         return SafeArea(child:ConstrainedBox(constraints:BoxConstraints(maxHeight:MediaQuery.sizeOf(ctx).height*.78),
@@ -637,11 +680,15 @@ class _LibraryManagerState extends State<_LibraryManager>{
           for(final e in choices.entries)rowTile(e.value,e.key,()=>Navigator.pop(ctx,e.key))
         ])));
       });
+    return (choice:choice,exit:actionRoute?.completed);
+  }
+  Future<void> _applyActionChoice(String? choice,List<_RowData> list,{Future<dynamic>? actionExit})async{
+    final r=list.first;
     if(choice!=null&&mounted){
       if(choice=='Edit'){Navigator.pop(context,r['project']);return;}
-      if(choice=='Prepare favourites'){await actionRoute?.completed;if(mounted)await batchProfile(list);return;}
+      if(choice=='Prepare favourites'){await actionExit;if(mounted)await batchProfile(list);return;}
       if(choice=='Favourite'){queueFavorites(list);return;}
-      await run(()=>perform(choice,list,actionExit:actionRoute?.completed));
+      await run(()=>perform(choice,list,actionExit:actionExit));
     }
   }
   Widget galleryFavourite(_RowData r,{bool enabled=true}){
@@ -697,6 +744,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
           if(wasGallery)restoreGalleryGrid();
         },
         onTap:pinning?null:(){
+          if(museumFrame){focusGallery?.call();museumPreview(r);return;}
           if(focusGallery!=null&&(galleryMotion==null||!galleryCentred())){
             focusGallery();return;
           }
@@ -824,7 +872,7 @@ class _LibraryManagerState extends State<_LibraryManager>{
                 onPressed:enabled?()=>actions([list[i]]):null),
             ],
             artwork:(i,decodeWidth,active,focus)=>tile(list[i],decodeWidth,
-              gallerySide:!active,focusGallery:active?null:focus,museumFrame:true)):
+              gallerySide:!active,focusGallery:focus,museumFrame:true)):
           _FavouriteGallery(
             // Sliding between photos is navigation, not a decorative
             // effect. Adaptive/Minimal retain it; older bridges still
@@ -1254,6 +1302,14 @@ class _MuseumGalleryState extends State<_MuseumGallery> with SingleTickerProvide
     select(lattice.nearest(lattice.clamp(camera.value+projection)));
   }
   void step(int delta)=>select((destination??(dragging?lattice.nearest(camera.value):index))+delta);
+  void freezeForDetail(){
+    if(!moving)return;
+    travel.stop();
+    // Keep the exact on-screen camera, even when an artwork is tapped
+    // during a glide. Returning from its detail must not teleport the room.
+    setState((){destination=null;dragging=false;index=lattice.nearest(camera.value);});
+    widget.onFocus(widget.ids[index]);
+  }
   @override Widget build(BuildContext context){
     final animate=motion,rtl=Directionality.of(context)==TextDirection.rtl;
     final theme=Theme.of(context).colorScheme;
@@ -1332,7 +1388,7 @@ class _MuseumGalleryState extends State<_MuseumGallery> with SingleTickerProvide
           boxShadow:highContrast?null:const [BoxShadow(color:Color(0x55000000),blurRadius:7,offset:Offset(2,4))]),
         child:Padding(padding:EdgeInsets.all(mat+border),
           child:widget.artwork(i,(width*(animate?1.26:1)*MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1,360).toInt(),
-            active,()=>select(i)))));
+            active,freezeForDetail))));
   }
 }
 
@@ -1348,10 +1404,17 @@ Widget _libraryProofActions({required bool editable,required VoidCallback edit,r
   ]));
 
 class _LibraryPreview extends StatefulWidget{
-  final Uint8List bytes;
+  final Uint8List? bytes;
   final String name,details;
   final bool editable,conserveMotion;
-  const _LibraryPreview(this.bytes,this.name,{required this.editable,required this.details,this.conserveMotion=false});
+  final Widget? thumbnail;
+  final Future<Uint8List?> Function()? loadProof;
+  final Future<String?> Function(BuildContext)? options;
+  const _LibraryPreview(this.bytes,this.name,{required this.editable,required this.details,this.conserveMotion=false}):
+    thumbnail=null,loadProof=null,options=null;
+  const _LibraryPreview.museum(this.name,{required this.thumbnail,required this.loadProof,
+    required this.options,this.conserveMotion=false}):bytes=null,editable=false,details='';
+  bool get museum=>thumbnail!=null;
   @override State<_LibraryPreview> createState()=>_LibraryPreviewState();
 }
 
@@ -1359,6 +1422,61 @@ class _LibraryPreviewState extends State<_LibraryPreview> with SingleTickerProvi
   var transform=TransformationController();
   final detailsScroll=ScrollController();
   final imageKey=GlobalKey();
+  Uint8List? museumProof;
+  int proofTicket=0;
+  bool loadingProof=false,failedProof=false,choosingOptions=false;
+  @override void initState(){
+    super.initState();
+    if(widget.loadProof!=null)requestProof();
+  }
+  void requestProof(){
+    if(loadingProof)return;
+    final token=++proofTicket;
+    setState((){loadingProof=true;failedProof=false;museumProof=null;});
+    unawaited(()async{
+      try{
+        final bytes=await widget.loadProof!();
+        if(!mounted||token!=proofTicket)return;
+        if(bytes==null||bytes.isEmpty){setState((){loadingProof=false;failedProof=true;});return;}
+        // Keep the thumbnail visible until the full proof actually
+        // paints its first frame, not merely until its bytes arrive.
+        setState(()=>museumProof=bytes);
+      }catch(_){
+        if(mounted&&token==proofTicket)setState((){loadingProof=false;failedProof=true;});
+      }
+    }());
+  }
+  void proofDecoded(int token,bool success){
+    if(!loadingProof)return;
+    WidgetsBinding.instance.addPostFrameCallback((_){
+      if(mounted&&token==proofTicket&&loadingProof)setState((){loadingProof=false;failedProof=!success;});
+    });
+  }
+  Future<void> openOptions()async{
+    if(choosingOptions)return;
+    choosingOptions=true;
+    try{
+      final choice=await widget.options!(context);
+      if(mounted&&choice!=null&&ModalRoute.isCurrentOf(context)==true)Navigator.pop(context,choice);
+    }finally{choosingOptions=false;}
+  }
+  Widget previewArtwork(){
+    if(!widget.museum)return Image.memory(widget.bytes!,key:imageKey,
+      fit:BoxFit.contain,filterQuality:FilterQuality.low);
+    final proof=museumProof,token=proofTicket;
+    return SizedBox.expand(key:imageKey,child:Stack(fit:StackFit.expand,children:[
+      widget.thumbnail!,
+      if(proof!=null)Image.memory(proof,key:ValueKey('museum-proof-$token'),fit:BoxFit.contain,
+        filterQuality:FilterQuality.low,
+        frameBuilder:(_,child,frame,synchronous){
+          if(frame==null&&!synchronous)return const SizedBox.shrink();
+          proofDecoded(token,true);
+          return ColoredBox(color:_canvas,child:child);
+        },errorBuilder:(_,__,___){
+          proofDecoded(token,false);return const SizedBox.shrink();
+        }),
+    ]));
+  }
   int resetTicket=0;
   Matrix4Tween? resetTween;
   late final AnimationController resetMotion=AnimationController(vsync:this)..addListener((){
@@ -1393,10 +1511,13 @@ class _LibraryPreviewState extends State<_LibraryPreview> with SingleTickerProvi
     super.didChangeDependencies();
     if(resetMotion.isAnimating&&!animate){stopReset();transform.value=Matrix4.identity();}
   }
-  @override void dispose(){resetMotion.dispose();transform.dispose();detailsScroll.dispose();super.dispose();}
+  @override void dispose(){proofTicket++;resetMotion.dispose();transform.dispose();detailsScroll.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Scaffold(
+    key:widget.museum?const ValueKey('museum-artwork-detail'):null,
     appBar:AppBar(title:Text(widget.name,maxLines:1,overflow:TextOverflow.ellipsis),actions:[
       _libraryProofReset(resetZoom),
+      if(widget.museum)IconButton(key:const ValueKey('museum-artwork-options'),
+        tooltip:tr('Project options'),icon:const Icon(Icons.more_horiz),onPressed:openOptions),
     ]),
     body:SafeArea(child:LayoutBuilder(builder:(ctx,space){
       final wide=space.maxWidth>=520&&space.maxWidth>space.maxHeight*1.5;
@@ -1406,18 +1527,26 @@ class _LibraryPreviewState extends State<_LibraryPreview> with SingleTickerProvi
           child:Text(widget.details,textAlign:TextAlign.center)));
       final actions=_libraryProofActions(editable:widget.editable,edit:()=>Navigator.pop(context,'Edit'),
         send:()=>Navigator.pop(context,'Send'));
+      final viewer=GestureDetector(onDoubleTap:(){
+        stopReset();
+        if(!transform.value.isIdentity()){resetZoom();return;}
+        final size=imageKey.currentContext?.size;
+        if(size!=null)transform.value=Matrix4.identity()..translate(-size.width,-size.height)..scale(3.0);
+      },child:Listener(onPointerDown:(_)=>stopReset(),child:InteractiveViewer(
+        key:ObjectKey(transform),transformationController:transform,
+        maxScale:10,child:Center(child:previewArtwork()))));
+      if(widget.museum)return Stack(fit:StackFit.expand,children:[
+        viewer,
+        if(loadingProof||failedProof)Positioned(bottom:12,left:12,right:12,child:Center(
+          child:Material(color:surface,borderRadius:_panelRadius,child:failedProof
+            ?TextButton.icon(onPressed:requestProof,icon:const Icon(Icons.refresh),label:Text(tr('Retry preview')))
+            :Padding(padding:const EdgeInsets.all(10),child:Semantics(label:tr('Preparing…'),
+              child:const SizedBox.square(dimension:20,child:CircularProgressIndicator(strokeWidth:2))))))),
+      ]);
       // Keep artwork and transfer actions visible, even when the complete
       // saved recipe or album wraps across many lines at enlarged text.
       return Flex(direction:wide?Axis.horizontal:Axis.vertical,children:[
-        Expanded(child:GestureDetector(onDoubleTap:(){
-          stopReset();
-          if(!transform.value.isIdentity()){resetZoom();return;}
-          final size=imageKey.currentContext?.size;
-          if(size!=null)transform.value=Matrix4.identity()..translate(-size.width,-size.height)..scale(3.0);
-        },child:Listener(onPointerDown:(_)=>stopReset(),child:InteractiveViewer(
-          key:ObjectKey(transform),transformationController:transform,
-          maxScale:10,child:Center(child:Image.memory(widget.bytes,key:imageKey,
-            fit:BoxFit.contain,filterQuality:FilterQuality.low)))))),
+        Expanded(child:viewer),
         if(wide)...[
           VerticalDivider(width:1,color:_hairline),
           SizedBox(width:math.min(340.0,space.maxWidth*.48),child:Column(children:[
