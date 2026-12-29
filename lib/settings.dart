@@ -13,7 +13,7 @@ Future<bool?> _showLibraryStorage(BuildContext context,Map sizes,{bool showSetti
         for(final e in sizes.entries)if(e.value is num)
           ListTile(title:Text(tr(e.key.toString())),trailing:Text(_memoryLabel(e.value))),
         if(showSettings)Padding(padding:const EdgeInsets.all(16),child:FilledButton.icon(
-          onPressed:()=>Navigator.pop(ctx,true),icon:const Icon(Icons.settings_outlined),
+          onPressed:()=>Navigator.pop(ctx,true),icon:const _StudioIcon(Icons.settings_outlined),
           label:Text(tr('Photo library')))),
       ])));
     });
@@ -146,11 +146,11 @@ class _WorkspaceState extends State<Workspace>{
           leading:Container(width:42,height:42,decoration:BoxDecoration(
             borderRadius:BorderRadius.circular(12),border:Border.all(color:_hairline),
             color:mode=='Light'?const Color(0xfff6f4fa):mode=='OLED'?Colors.black:const Color(0xff302c3b)),
-            child:Icon(mode=='Light'?Icons.light_mode_outlined:mode=='Dark'?Icons.dark_mode_outlined:Icons.contrast,
+            child:_StudioIcon(mode=='Light'?Icons.light_mode_outlined:mode=='Dark'?Icons.dark_mode_outlined:Icons.contrast,
               color:mode=='Light'?const Color(0xff63329e):accent)),
           title:Text(tr(mode)),selected:appearance.value==mode,
           subtitle:mode=='OLED'?Text(tr('Pure black backgrounds')):null,
-          trailing:appearance.value==mode?Icon(Icons.check_rounded,color:_accentInk):null,
+          trailing:appearance.value==mode?_StudioIcon(Icons.check_rounded,color:_accentInk):null,
           onTap:()=>Navigator.pop(ctx,mode)),
       ]));});
     if(!mounted||next==null||next==appearance.value)return;
@@ -227,7 +227,7 @@ class _WorkspaceState extends State<Workspace>{
             child:Text(trFormat('The selected profile is unavailable. New photos use {profile} instead.',{'profile':catalogDisplayName('Profile',selected)}))),
           const SizedBox(height:8),
           for(final name in presets.keys)RadioListTile<String>(
-            title:Text(name),secondary:const Icon(Icons.bookmark_outline),value:'look:$name',groupValue:selected,
+            title:Text(name),secondary:const _StudioIcon(Icons.bookmark_outline),value:'look:$name',groupValue:selected,
             contentPadding:EdgeInsets.zero,onChanged:(value)=>Navigator.pop(ctx,value)),
           for(final name in choices)RadioListTile<String>(
             title:Text(catalogDisplayName('Profile',name)),value:name,groupValue:selected,
@@ -335,7 +335,7 @@ class _WorkspaceState extends State<Workspace>{
   }
 
   Widget toggle(String key,String title,IconData icon,{String? detail,bool enabled=true})=>SwitchListTile(
-    secondary:Icon(icon),title:Text(tr(title)),subtitle:detail==null?null:Text(tr(detail)),
+    secondary:_StudioIcon(icon),title:Text(tr(title)),subtitle:detail==null?null:Text(tr(detail)),
     contentPadding:const EdgeInsets.symmetric(horizontal:_inset,vertical:4),
     value:settings[key]==true,
     onChanged:enabled&&!loading?(v)=>task(()async{
@@ -439,8 +439,8 @@ class _WorkspaceState extends State<Workspace>{
   ];
   Widget searchBox()=>Padding(padding:const EdgeInsets.only(bottom:12),child:TextField(
     key:const ValueKey('settings-search'),controller:searchController,focusNode:searchFocus,onTapOutside:(_)=>searchFocus.unfocus(),
-    decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search settings'),
-      suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const Icon(Icons.close),
+    decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),hintText:tr('Search settings'),
+      suffixIcon:query.isEmpty?null:IconButton(tooltip:tr('Clear search'),icon:const _StudioIcon(Icons.close),
         onPressed:(){searchController.clear();setState(()=>query='');}),
       filled:true,fillColor:surface,border:OutlineInputBorder(borderRadius:_cardRadius,borderSide:BorderSide.none)),
     onChanged:(value)=>setState(()=>query=value.trim())));
@@ -455,23 +455,23 @@ class _WorkspaceState extends State<Workspace>{
       else section('Search results',[for(final hit in hits)hitRow(hit)])];
   }
   Widget hitRow(_SettingsHit hit)=>ListTile(
-    leading:Icon(hit.page.icon),title:Text(tr(hit.label)),
+    leading:_StudioIcon(hit.page.icon),title:Text(tr(hit.label)),
     subtitle:Text([tr(hit.page.title),if(hit.group.isNotEmpty)tr(hit.group)].join(' · ')),
-    trailing:const Icon(Icons.chevron_right),onTap:()=>openHit(hit));
+    trailing:const _StudioIcon(Icons.chevron_right),onTap:()=>openHit(hit));
 
   Widget row(IconData icon,String label,VoidCallback? action,{String? detail,Key? key})=>
-    ListTile(key:key,leading:Icon(icon),title:Text(tr(label)),
+    ListTile(key:key,leading:_StudioIcon(icon),title:Text(tr(label)),
       subtitle:detail==null?null:Text(tr(detail)),
       enabled:action!=null&&!loading,
-      trailing:Icon(Icons.chevron_right,color:_secondaryText,size:22),onTap:loading?null:action);
+      trailing:_StudioIcon(Icons.chevron_right,color:_secondaryText,size:22),onTap:loading?null:action);
 
   Widget categoryTile(_SettingsCategory page,String detail)=>ListTile(
     key:ValueKey('settings-category-${page.name}'),
     leading:Container(width:36,height:36,
       decoration:BoxDecoration(color:_lilacWash,borderRadius:BorderRadius.circular(11)),
-      child:Icon(page.icon,color:_accentInk,size:21)),
+      child:_StudioIcon(page.icon,color:_accentInk,size:21)),
     title:Text(tr(page.title)),subtitle:Text(detail),
-    trailing:Icon(Icons.chevron_right,color:_secondaryText,size:22),
+    trailing:_StudioIcon(Icons.chevron_right,color:_secondaryText,size:22),
     onTap:()=>openHit(_SettingsHit(page,'',page.title,'')));
 
   List<Widget> index()=>[
@@ -561,7 +561,7 @@ class _WorkspaceState extends State<Workspace>{
               if(await bridge.invokeMethod<bool>('saveWorkspace',name)!=true)throw StateError(tr('Could not save preferences'));
               await load();
             }),detail:'Frame, calibration, default profile and transfer settings'),
-            for(final name in workspaceList.keys)ListTile(leading:const Icon(Icons.devices),
+            for(final name in workspaceList.keys)ListTile(leading:const _StudioIcon(Icons.devices),
               title:Text(name),subtitle:Text(tr(_frames[workspaceList[name]['model']]??'')),
               onTap:()=>task(()async{
                 final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(name),
@@ -575,7 +575,7 @@ class _WorkspaceState extends State<Workspace>{
           ]),
           if(!_desktop)section('Transfer',[
             if(settings['hardware']=='other')
-              ListTile(leading:const Icon(Icons.share_outlined),title:Text(tr('Share through another app')),
+              ListTile(leading:const _StudioIcon(Icons.share_outlined),title:Text(tr('Share through another app')),
                 subtitle:Text(tr('The selected app handles the device transfer.')))
             else ...[
             toggle('confirmSend','Confirm before sending',Icons.check_circle_outline,
@@ -603,7 +603,7 @@ class _WorkspaceState extends State<Workspace>{
             if(widget.proof!=null)
               row(Icons.grid_view_outlined,'Six-way test sheet',()=>openPage(context,CropSheet(widget.proof!,lightweight:conserveMotion)),
                 detail:'Compare colour tables and dithering on the frame.')
-            else ListTile(leading:const Icon(Icons.grid_view_outlined),
+            else ListTile(leading:const _StudioIcon(Icons.grid_view_outlined),
               title:Text(tr('Six-way test sheet')),
               subtitle:Text(tr('Open a photo to create a test sheet.')),enabled:false),
           ]),
@@ -621,10 +621,10 @@ class _WorkspaceState extends State<Workspace>{
       case _SettingsCategory.tables:
         return [
           section('Derivative base',[
-            ListTile(key:const ValueKey('derivative-base-setting'),leading:const Icon(Icons.account_tree_outlined),
+            ListTile(key:const ValueKey('derivative-base-setting'),leading:const _StudioIcon(Icons.account_tree_outlined),
               title:Text(derivativeLabel(derivativeBase)),
               subtitle:Text(derivativeDetail),
-              enabled:!loading,trailing:const Icon(Icons.chevron_right),onTap:loading?null:chooseDerivativeBase),
+              enabled:!loading,trailing:const _StudioIcon(Icons.chevron_right),onTap:loading?null:chooseDerivativeBase),
           ]),
           section('Startup',[
             toggle('calibrationOff','Start uncalibrated',Icons.do_not_disturb_on_outlined,
@@ -643,7 +643,7 @@ class _WorkspaceState extends State<Workspace>{
       case _SettingsCategory.camera:
         return [
           section('Calibration status',[
-            ListTile(leading:Icon(measured?Icons.check_circle_outline:Icons.color_lens_outlined),
+            ListTile(leading:_StudioIcon(measured?Icons.check_circle_outline:Icons.color_lens_outlined),
               title:Text(calibrationStatus),subtitle:Text(tr('Camera measurements are used by My Calibration.'))),
             if(measured&&hasEdit)
               row(Icons.photo_outlined,'Use My Calibration on this photo',()=>Navigator.pop(context,'myFrame')),
@@ -663,7 +663,7 @@ class _WorkspaceState extends State<Workspace>{
           ]),
           section(professionalCalibration?'Sheet ${chartPage+1} of 2':'Calibration chart',[
             if(professionalCalibration)ListTile(
-              leading:Icon(chartPage==0?Icons.looks_one_outlined:Icons.check_circle_outline),
+              leading:_StudioIcon(chartPage==0?Icons.looks_one_outlined:Icons.check_circle_outline),
               title:Text(tr(chartPage==0?'Measure the six inks and pair mixtures':'Sheet 1 accepted. Measure triple mixtures.')),
               subtitle:Text(tr('Your active calibration stays unchanged until both sheets are accepted.'))),
             row(Icons.grid_on,'Review calibration chart',reviewChart,
@@ -679,7 +679,7 @@ class _WorkspaceState extends State<Workspace>{
             if(measured)row(Icons.file_download_outlined,'Export active LUT (.bin)',()=>exportCalibration(),
               detail:'Import later from Colour tables.'),
             for(final bank in settings['banks']??[])
-              ListTile(leading:const Icon(Icons.bookmark_outline),
+              ListTile(leading:const _StudioIcon(Icons.bookmark_outline),
                 title:Text(bank),subtitle:Text(tr('Tap to apply calibration')),
                 onTap:()=>task(()async{await bridge.invokeMethod('panelLoad',bank);await load();}),
                 trailing:PopupMenuButton<String>(
@@ -693,7 +693,7 @@ class _WorkspaceState extends State<Workspace>{
                     PopupMenuItem(value:'delete',child:Text(tr('Delete calibration profile'))),
                   ])),
             if(!measured&&(settings['banks']??[]).isEmpty)
-              ListTile(leading:const Icon(Icons.bookmark_border),title:Text(tr('No saved calibration profiles')),
+              ListTile(leading:const _StudioIcon(Icons.bookmark_border),title:Text(tr('No saved calibration profiles')),
                 subtitle:Text(tr('Measure the chart to save a profile.'))),
           ]),
           if(measured)section('Reset',[
@@ -732,18 +732,18 @@ class _WorkspaceState extends State<Workspace>{
             if(presets.isNotEmpty)row(Icons.ios_share,'Export .orlook',()=>task(exportLook)),
           ]),
           section('Your looks',[
-            if(presets.isEmpty)ListTile(leading:const Icon(Icons.bookmark_border),
+            if(presets.isEmpty)ListTile(leading:const _StudioIcon(Icons.bookmark_border),
               title:Text(tr('No saved looks')),subtitle:Text(tr('Save a look in the editor or import a preset.'))),
             for(final name in presets.keys)
               ListTile(leading:_PhotoActionMenu(tooltip:tr('Profile options'),
-                  icon:Icon(settings['defaultProfile']=='look:$name'?Icons.star:Icons.more_vert),
+                  icon:_StudioIcon(settings['defaultProfile']=='look:$name'?Icons.star:Icons.more_vert),
                   enabled:!loading&&!profileMenuPending,conserveMotion:conserveMotion,
                   onSelected:(a,exit)=>manageProfile(name,a,exit),items:[
                     for(final a in ['Rename','Duplicate','Description','Move to top','Default profile',if(hasEdit)'Update from current edit'])
                       (a,a)]),title:Text(name),
                 subtitle:notes[name]!=null?Text(notes[name]):hasEdit?null:Text(tr('Open a photo to apply this look.')),
                 onTap:hasEdit?()=>Navigator.pop(context,presets[name]):null,
-                trailing:IconButton(tooltip:tr('Delete look'),icon:const Icon(Icons.delete_outline),
+                trailing:IconButton(tooltip:tr('Delete look'),icon:const _StudioIcon(Icons.delete_outline),
                   onPressed:()=>task(()async{
                     presets.remove(name);await bridge.invokeMethod('presets',jsonEncode(presets));await load();
                   }))),
@@ -780,9 +780,9 @@ class _WorkspaceState extends State<Workspace>{
           if(showSearch)Padding(padding:const EdgeInsets.only(bottom:14),child:TextField(
             key:const ValueKey('help-search'),controller:helpSearchController,
             onTapOutside:(_)=>FocusManager.instance.primaryFocus?.unfocus(),
-            decoration:InputDecoration(prefixIcon:const Icon(Icons.search),
+            decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),
               hintText:tr('Search help'),suffixIcon:filtered?IconButton(tooltip:tr('Clear search'),
-                onPressed:()=>setState(helpSearchController.clear),icon:const Icon(Icons.close)):null,
+                onPressed:()=>setState(helpSearchController.clear),icon:const _StudioIcon(Icons.close)):null,
               filled:true,fillColor:surface,border:OutlineInputBorder(borderRadius:_cardRadius,borderSide:BorderSide.none)),
             onChanged:(_)=>setState(()=>target=null))),
           if(!filtered)section('Guides',[

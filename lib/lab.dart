@@ -52,7 +52,7 @@ class _LabWaiting extends StatelessWidget{
   const _LabWaiting();
   @override Widget build(BuildContext context)=>ColoredBox(
     color:highContrast?surface:Color.lerp(_interactive,_lilacWash,.5)!,
-    child:Center(child:Icon(Icons.hourglass_empty_rounded,color:_primaryText)));
+    child:Center(child:_StudioIcon(Icons.hourglass_empty_rounded,color:_primaryText)));
 }
 
 // Keep the panel letter readable over either light or dark artwork. In Help
@@ -204,12 +204,12 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
     final compact=width<340||width<440*scale&&scale>1.25||
       currentLanguage.code!='en'&&width<440;
     return Scaffold(appBar:AppBar(title:Text(tr('Lab')),actions:[
-      IconButton(tooltip:tr('Reset zoom'),onPressed:makingSheet?null:resetZoom,icon:const Icon(Icons.zoom_out_map)),
+      IconButton(tooltip:tr('Reset zoom'),onPressed:makingSheet?null:resetZoom,icon:const _StudioIcon(Icons.zoom_out_map)),
       if(compact)...[
         IconButton(tooltip:sheetLabel,onPressed:canMakeSheet?sheet:null,
-          icon:Icon(makingSheet?Icons.hourglass_top:Icons.grid_view_outlined)),
+          icon:_StudioIcon(makingSheet?Icons.hourglass_top:Icons.grid_view_outlined)),
         IconButton(tooltip:useLabel,onPressed:canApply?()=>applyPanel(panel,revision):null,
-          icon:const Icon(Icons.check)),
+          icon:const _StudioIcon(Icons.check)),
       ]else...[
         TextButton(onPressed:canMakeSheet?sheet:null,child:Text(sheetLabel)),
         TextButton(onPressed:canApply?()=>applyPanel(panel,revision):null,child:Text(useLabel)),
@@ -239,7 +239,7 @@ class _LabState extends State<_Lab> with SingleTickerProviderStateMixin{
             }),
             child:_LabPanelChrome(panel:i,selected:active==i,
               child:failed[i]?Center(child:IconButton(tooltip:tr('Retry preview'),
-                onPressed:()=>selectPanel(i),icon:const Icon(Icons.refresh))):
+                onPressed:()=>selectPanel(i),icon:const _StudioIcon(Icons.refresh))):
                 images[i]==null?const _LabWaiting():Stack(fit:StackFit.expand,children:[
                   const _LabWaiting(),
                   Transform.translate(offset:Offset(pan.dx*w,pan.dy*h),
@@ -329,7 +329,7 @@ extension _Inspection on _StudioState{
                       onChanged:(v)=>update(()=>opacity=v)),
                   ])),
                   for(int i=0;i<4;i++)Padding(padding:const EdgeInsets.symmetric(vertical:4),child:Row(children:[
-                    Icon(Icons.square,color:const [Color(0xff23855e),Color(0xffe9c43a),Color(0xffed832e),Color(0xffc42e46)][i]),
+                    _StudioIcon(Icons.square,color:const [Color(0xff23855e),Color(0xffe9c43a),Color(0xffed832e),Color(0xffc42e46)][i]),
                     const SizedBox(width:8),
                     Expanded(child:Text(tr(['Close','Moderate','Large','Very large'][i]))),
                     Text('${(data["bands"][i]/1200).toStringAsFixed(1)}%'),

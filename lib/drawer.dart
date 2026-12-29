@@ -75,12 +75,12 @@ extension _EditorDrawer on _StudioState {
         onChanged:(on)=>change({'paper':on?1:0}))));
     return Row(mainAxisAlignment:MainAxisAlignment.center,children:[
       if(compact)IconButton(key:const ValueKey('drawer-pin'),tooltip:pinLabel,
-        onPressed:ready?pin:null,icon:Icon(Icons.compare_outlined,color:referenceSettings!=null?_accentInk:null))
+        onPressed:ready?pin:null,icon:_StudioIcon(Icons.compare_outlined,color:referenceSettings!=null?_accentInk:null))
       else TextButton.icon(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(horizontal:4)),
-        onPressed:ready?pin:null,icon:const Icon(Icons.compare_outlined),label:Text(pinLabel)),
+        onPressed:ready?pin:null,icon:const _StudioIcon(Icons.compare_outlined),label:Text(pinLabel)),
       if(compact&&large)
         Expanded(child:Center(child:Row(mainAxisSize:MainAxisSize.min,children:[
-          if(box.maxWidth>=276)const ExcludeSemantics(child:Icon(Icons.palette_outlined,size:22)),
+          if(box.maxWidth>=276)const ExcludeSemantics(child:_StudioIcon(Icons.palette_outlined,size:22)),
           paperSwitch,
         ])))
       else...[
@@ -88,7 +88,7 @@ extension _EditorDrawer on _StudioState {
         Flexible(child:Text(paperLabel,maxLines:2,overflow:TextOverflow.ellipsis)),
         paperSwitch,
       ],
-      PopupMenuButton<int>(tooltip:tr('Loupe magnification'),icon:Icon(Icons.zoom_in_outlined,color:inspectMode?_accentInk:null),
+      PopupMenuButton<int>(tooltip:tr('Loupe magnification'),icon:_StudioIcon(Icons.zoom_in_outlined,color:inspectMode?_accentInk:null),
         initialValue:inspectMode?magnification:0,onSelected:(value)=>setState((){
           inspectMode=value!=0;
           if(inspectMode)magnification=value;
@@ -99,7 +99,7 @@ extension _EditorDrawer on _StudioState {
         ]),
       if(allowFold)IconButton(tooltip:tr(folded?'Show controls':'Hide controls'),
         onPressed:()=>snapDrawer(folded?1:0),
-        icon:Icon(folded?Icons.keyboard_arrow_up:Icons.keyboard_arrow_down)),
+        icon:_StudioIcon(folded?Icons.keyboard_arrow_up:Icons.keyboard_arrow_down)),
     ]);
   });
 
@@ -112,7 +112,7 @@ extension _EditorDrawer on _StudioState {
               onPressed:()=>setState((){
                 sliderSection=section;adjust=key;tab='Adjust';
               })),
-        ActionChip(avatar:const Icon(Icons.restart_alt_outlined),label:Text(tr('Reset section')),
+        ActionChip(avatar:const _StudioIcon(Icons.restart_alt_outlined),label:Text(tr('Reset section')),
           onPressed:modified(section)?()=>resetSection(section):null),
       ]),
     ]));

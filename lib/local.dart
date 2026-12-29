@@ -136,7 +136,7 @@ class _SelectiveState extends State<_Selective>{
   @override Widget build(BuildContext context){
     final key='@$property';
     return Scaffold(appBar:AppBar(title:Text(tr('Selective')),actions:[
-      IconButton(tooltip:tr('Clear mask'),icon:const Icon(Icons.layers_clear),onPressed:(){setState((){cancelStroke();clear();});refresh();}),
+      IconButton(tooltip:tr('Clear mask'),icon:const _StudioIcon(Icons.layers_clear),onPressed:(){setState((){cancelStroke();clear();});refresh();}),
       TextButton(onPressed:drawing||loading||failed?null:apply,child:Text(tr('Apply')))]),
       body:SafeArea(child:LayoutBuilder(builder:(context,viewport){
         final canvas=Expanded(child:Center(child:AspectRatio(aspectRatio:.75,child:LayoutBuilder(builder:(_,box){

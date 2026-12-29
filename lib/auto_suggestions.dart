@@ -469,15 +469,15 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
       final bytes=snapshot.data;
       Widget failed(IconData icon){
         onFailure?.call();
-        return Center(child:onRetry==null?Icon(icon):
-          IconButton(tooltip:tr('Retry preview'),onPressed:working?null:onRetry,icon:Icon(icon)));
+        return Center(child:onRetry==null?_StudioIcon(icon):
+          IconButton(tooltip:tr('Retry preview'),onPressed:working?null:onRetry,icon:_StudioIcon(icon)));
       }
       if(small){
         // The candidate's native bytes and its first decoded frame arrive
         // separately. Keep the same quiet plate (and no Zoom action) until
         // actual pixels can paint; a new future must not show an old recipe.
         Widget waiting()=>ColoredBox(color:highContrast?surface:Color.lerp(_interactive,_lilacWash,.5)!,
-          child:Center(child:Icon(Icons.hourglass_empty_rounded,color:_primaryText)));
+          child:Center(child:_StudioIcon(Icons.hourglass_empty_rounded,color:_primaryText)));
         if(snapshot.connectionState!=ConnectionState.done)return waiting();
         if(bytes==null||bytes.isEmpty)return failed(Icons.broken_image_outlined);
         return Image.memory(bytes,fit:BoxFit.contain,
@@ -485,7 +485,7 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
           frameBuilder:(_,child,frame,synchronous)=>frame==null?waiting():
             Stack(fit:StackFit.expand,children:[child,Positioned(right:0,bottom:0,
               child:IconButton.filledTonal(tooltip:tr('Zoom preview'),onPressed:()=>studio.zoomAuto(ctx,bytes),
-                icon:const Icon(Icons.zoom_in_outlined)))]));
+                icon:const _StudioIcon(Icons.zoom_in_outlined)))]));
       }
       if(bytes==null||bytes.isEmpty)return snapshot.connectionState==ConnectionState.done?
         failed(Icons.hide_image_outlined):const Center(child:CircularProgressIndicator());
@@ -558,16 +558,16 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
                 onFailure:holding?()=>markReferenceFailed(name,source):null)));
           })));
     final heading=Row(children:[
-      IconButton(tooltip:tr('Close'),onPressed:menuActionPending?null:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded)),
+      IconButton(tooltip:tr('Close'),onPressed:menuActionPending?null:()=>Navigator.pop(context),icon:const _StudioIcon(Icons.close_rounded)),
       Expanded(child:Text(tr('Auto suggestions'),textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,
         style:Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight:FontWeight.w700))),
       if(batch.history.isNotEmpty)IconButton(tooltip:tr('Previous suggestions'),
         onPressed:working?null:()=>setState((){
           final prior=batch.history.first;
           load(_snapshot(prior,prior.selected,batch.history.skip(1).toList()));
-        }),icon:const Icon(Icons.history)),
+        }),icon:const _StudioIcon(Icons.history)),
       _PhotoActionMenu(tooltip:tr('More options'),enabled:!working&&!menuActionPending,
-        conserveMotion:studio.motionConserve,icon:const Icon(Icons.more_horiz_rounded),
+        conserveMotion:studio.motionConserve,icon:const _StudioIcon(Icons.more_horiz_rounded),
         onSelected:menuAction,leadingEntries:(_)=>[
           PopupMenuItem<String>(enabled:false,child:Text([
             explanation(),if(batch.confidence.isNotEmpty)tr(batch.confidence),
@@ -582,8 +582,8 @@ class _SuggestionsState extends State<_Suggestions> with SingleTickerProviderSta
         PopupMenuItem(value:name,child:Text(tr(name)))],
         child:SizedBox(height:48,child:Center(child:Text('${tr(reference)} ▾',maxLines:1,overflow:TextOverflow.ellipsis))))),
       Expanded(child:referenceControl(context)),
-      IconButton(tooltip:tr('Inspect changes'),onPressed:inspect,icon:const Icon(Icons.center_focus_strong)),
-      IconButton(tooltip:tr('Reset zoom'),onPressed:resetZoom,icon:const Icon(Icons.fit_screen)),
+      IconButton(tooltip:tr('Inspect changes'),onPressed:inspect,icon:const _StudioIcon(Icons.center_focus_strong)),
+      IconButton(tooltip:tr('Reset zoom'),onPressed:resetZoom,icon:const _StudioIcon(Icons.fit_screen)),
     ]);
     Widget action(String label,VoidCallback? onTap)=>Expanded(child:TextButton(onPressed:onTap,
       child:Text(tr(label),maxLines:1,overflow:TextOverflow.ellipsis)));

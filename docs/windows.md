@@ -113,7 +113,13 @@ ignored, and unavailable native colours fall back to the default Fluent
 accent. The Pro Editor keeps its distinct accent. Desktop visual
 preferences are saved separately in `desktop-visual.json`; they are not
 included in Android workspace archives. The Fluent style uses Segoe UI
-Variable where installed. Native Mica/Acrylic is not enabled.
+Variable where installed. App-authored controls use the actual Microsoft
+Fluent UI System Icons in Fluent modes, pinned to
+[fluentui_system_icons 1.1.273](https://pub.dev/packages/fluentui_system_icons/versions/1.1.273)
+(MIT, Copyright Microsoft Corporation). Shared and Android modes retain
+Material icons. The specialized NFC mark and framework-owned controls use
+their original glyphs; font shaping and DPI appearance still need a physical
+Windows check. Native Mica/Acrylic is not enabled.
 
 The desktop command menu and Ctrl+K command search invoke the same editor
 commands as Android buttons. Ctrl+O opens a photo, Ctrl+L opens Library,

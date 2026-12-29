@@ -65,7 +65,7 @@ class DesktopWorkspaceShell extends StatelessWidget {
       final toggle=IconButton(
         key:ValueKey(leading?'windows-toggle-navigation':'windows-toggle-inspector'),
         tooltip:tr(visible?(leading?'Hide navigation':'Hide adjustments'):(leading?'Show navigation':'Show adjustments')),
-        icon:Icon(leading?Icons.view_sidebar_outlined:Icons.tune_rounded),
+        icon:_StudioIcon(leading?Icons.view_sidebar_outlined:Icons.tune_rounded),
         onPressed:(){
           onLayoutChanged(leading?layout.copyWith(navigationVisible:!visible):layout.copyWith(inspectorVisible:!visible));
           onLayoutSettled();
@@ -142,13 +142,13 @@ extension _DesktopStudioWorkspace on _StudioState{
       Row(children:[
         Expanded(child:Text(tr('History'),style:Theme.of(context).textTheme.titleMedium)),
         IconButton(tooltip:tr('Close'),onPressed:()=>setState(()=>desktopHistoryVisible=false),
-          icon:const Icon(Icons.close)),
+          icon:const _StudioIcon(Icons.close)),
       ]),
       Row(children:[
         IconButton(tooltip:tr('Undo'),onPressed:usable&&current>0?()=>step(false):null,
-          icon:const Icon(Icons.undo)),
+          icon:const _StudioIcon(Icons.undo)),
         IconButton(tooltip:tr('Redo'),onPressed:usable&&current<all.length-1?()=>step(true):null,
-          icon:const Icon(Icons.redo)),
+          icon:const _StudioIcon(Icons.redo)),
         const Spacer(),
         TextButton(onPressed:usable&&ready?timeline:null,child:Text(tr('History tools'))),
       ]),
@@ -156,12 +156,12 @@ extension _DesktopStudioWorkspace on _StudioState{
       for(var index=0;index<all.length;index++)
         ListTile(key:ValueKey('windows-history-stage-$index'),dense:true,
           selected:index==current,selectedTileColor:_lilacWash,
-          leading:Icon(index==current?Icons.check_circle_outline:
+          leading:_StudioIcon(index==current?Icons.check_circle_outline:
             index>current?Icons.redo:Icons.history_outlined),
           title:Text(index==0?tr('Start'):describeStage(all[index-1],all[index])),
           subtitle:index==current?Text(tr('Current')):null,
           trailing:checkpoints.any((saved)=>mapEquals(saved,all[index]))?
-            const Icon(Icons.bookmark_outline):null,
+            const _StudioIcon(Icons.bookmark_outline):null,
           enabled:usable,onTap:usable&&index!=current?()=>restoreHistoryStage(index):null),
     ]);
   }
@@ -204,11 +204,11 @@ extension _DesktopStudioWorkspace on _StudioState{
               child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:160),
                 child:Text(desktopTabTitle(id),maxLines:1,overflow:TextOverflow.ellipsis))),
             IconButton(key:ValueKey('windows-close-tab-$id'),tooltip:tr('Close tab'),
-              icon:const Icon(Icons.close,size:18),onPressed:usable?()=>desktopCloseTab(id):null),
+              icon:const _StudioIcon(Icons.close,size:18),onPressed:usable?()=>desktopCloseTab(id):null),
           ]))),
       ])),
       IconButton(key:const ValueKey('windows-new-tab'),tooltip:tr('Open photo in new tab'),
-        icon:const Icon(Icons.add),onPressed:usable?()=>pick():null),
+        icon:const _StudioIcon(Icons.add),onPressed:usable?()=>pick():null),
     ]));
   }
 
@@ -455,19 +455,19 @@ extension _DesktopStudioWorkspace on _StudioState{
             semanticsLabel:tr('Rendering preview')):null),
       ]);
       Widget navigation=ListView(primary:false,padding:const EdgeInsets.symmetric(horizontal:6),children:[
-        ListTile(leading:const Icon(Icons.home_outlined),title:Text(tr('Home')),
+        ListTile(leading:const _StudioIcon(Icons.home_outlined),title:Text(tr('Home')),
           enabled:!locked,onTap:!locked?home:null),
         const Divider(),
         for(final key in _sections)ListTile(
-          key:ValueKey('windows-section-$key'),leading:Icon(categories[key]),
+          key:ValueKey('windows-section-$key'),leading:_StudioIcon(categories[key]),
           title:Text(railName(key),maxLines:2,overflow:TextOverflow.ellipsis),
           selected:section==key,selectedTileColor:_lilacWash,
           trailing:modified(key)?_ChangeDot(active:false):null,
           enabled:!locked,onTap:locked?null:()=>selectSection(key)),
         const Divider(),
-        ListTile(leading:const Icon(Icons.tune_outlined),title:Text(tr('Tools')),
+        ListTile(leading:const _StudioIcon(Icons.tune_outlined),title:Text(tr('Tools')),
           onTap:locked?null:()=>editorMenu('Tools')),
-        ListTile(leading:const Icon(Icons.settings_outlined),title:Text(tr('Settings')),
+        ListTile(leading:const _StudioIcon(Icons.settings_outlined),title:Text(tr('Settings')),
           onTap:locked?null:()=>studio()),
       ]);
       Widget inspector=ExcludeFocus(excluding:locked,child:AbsorbPointer(absorbing:locked,
@@ -476,7 +476,7 @@ extension _DesktopStudioWorkspace on _StudioState{
           Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(
             key:const ValueKey('windows-history-toggle'),
             label:Text(tr(desktopHistoryVisible?'Show adjustments':'Adjustment history')),
-            icon:Icon(desktopHistoryVisible?Icons.tune:Icons.history),
+            icon:_StudioIcon(desktopHistoryVisible?Icons.tune:Icons.history),
             onPressed:locked?null:desktopToggleHistory)),
           if(desktopHistoryVisible)desktopHistoryPanel(locked)else...[
           const SizedBox(height:8),
@@ -510,7 +510,7 @@ extension _DesktopStudioWorkspace on _StudioState{
       final status=Material(color:surface,child:Row(children:[
         IconButton(key:const ValueKey('windows-filmstrip-toggle'),
           tooltip:tr(desktopLayout.filmstripVisible?'Hide filmstrip':'Show filmstrip'),
-          icon:const Icon(Icons.photo_library_outlined),onPressed:(){
+          icon:const _StudioIcon(Icons.photo_library_outlined),onPressed:(){
             changeDesktopLayout(desktopLayout.copyWith(filmstripVisible:!desktopLayout.filmstripVisible));
             saveDesktopLayout();
           }),
@@ -518,13 +518,13 @@ extension _DesktopStudioWorkspace on _StudioState{
           maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(ctx).textTheme.bodySmall)),
         IconButton(key:const ValueKey('windows-focus-toggle'),
           tooltip:tr(desktopFocusMode?'Exit focus view':'Focus view'),
-          icon:Icon(desktopFocusMode?Icons.close_fullscreen:Icons.center_focus_strong),
+          icon:_StudioIcon(desktopFocusMode?Icons.close_fullscreen:Icons.center_focus_strong),
           onPressed:locked?null:()=>setState(()=>desktopFocusMode=!desktopFocusMode)),
         if(!desktopFullscreen)IconButton(key:const ValueKey('windows-native-fullscreen-toggle'),
-          tooltip:tr('Full-screen editing (F11)'),icon:const Icon(Icons.fullscreen),
+          tooltip:tr('Full-screen editing (F11)'),icon:const _StudioIcon(Icons.fullscreen),
           onPressed:locked||desktopFullscreenChanging?null:desktopToggleFullscreen),
         IconButton(key:const ValueKey('windows-full-preview'),tooltip:tr('Full screen preview'),
-          icon:const Icon(Icons.fullscreen),onPressed:canOpen?()=>fullPreview(immersive:true):null),
+          icon:const _StudioIcon(Icons.fullscreen),onPressed:canOpen?()=>fullPreview(immersive:true):null),
       ]));
       if(desktopFocusMode)return Column(crossAxisAlignment:CrossAxisAlignment.stretch,
         children:[Expanded(child:canvas),status]);

@@ -80,7 +80,7 @@ class _TourState extends State<WelcomeTour>{
               Widget illustration(double width,double height)=>ExcludeSemantics(child:Container(
                 width:width,height:height,decoration:BoxDecoration(color:surface,
                   border:Border.all(color:_accentInk,width:4),borderRadius:BorderRadius.circular(20)),
-                child:Icon(step.$1,size:math.min(80,width*.55),color:_accentInk)));
+                child:_StudioIcon(step.$1,size:math.min(80,width*.55),color:_accentInk)));
               Widget copy(TextAlign align)=>Column(
                 mainAxisSize:MainAxisSize.min,crossAxisAlignment:wide?CrossAxisAlignment.start:CrossAxisAlignment.center,
                 children:[

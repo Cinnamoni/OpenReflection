@@ -98,13 +98,13 @@ Widget _projectArtwork(Widget image,bool starred)=>Stack(fit:StackFit.expand,chi
   image,
   if(starred)Positioned(top:6,right:6,child:ExcludeSemantics(child:IgnorePointer(
     child:DecoratedBox(decoration:BoxDecoration(color:Colors.black87,borderRadius:BorderRadius.circular(20)),
-      child:const Padding(padding:EdgeInsets.all(5),child:Icon(Icons.favorite,color:Colors.white,size:14)))))),
+      child:const Padding(padding:EdgeInsets.all(5),child:_StudioIcon(Icons.favorite,color:Colors.white,size:14)))))),
 ]);
 
 /// Compact, high-contrast control on artwork, with a separate 48dp touch target.
 Widget _projectActionIcon(IconData icon,{Color foreground=Colors.white})=>DecoratedBox(
   decoration:const BoxDecoration(color:Colors.black87,shape:BoxShape.circle),
-  child:Padding(padding:const EdgeInsets.all(5),child:Icon(icon,size:18,color:foreground)));
+  child:Padding(padding:const EdgeInsets.all(5),child:_StudioIcon(icon,size:18,color:foreground)));
 
 /// Captions stay off the artwork. Instead show the name and filing status
 /// when the user opens the action menu for a particular working copy.
@@ -143,9 +143,9 @@ class _ProjectPreviews{
   }
   Widget image(List row,int width,{required bool enabled}){
     Widget preview(Uint8List bytes)=>Image.memory(bytes,fit:BoxFit.contain,cacheWidth:width,
-      excludeFromSemantics:true,errorBuilder:(_,__,___)=>const Center(child:Icon(Icons.broken_image_outlined)));
+      excludeFromSemantics:true,errorBuilder:(_,__,___)=>const Center(child:_StudioIcon(Icons.broken_image_outlined)));
     if(row.length>2&&row[2] is Uint8List)return preview(row[2]);
-    if(row.length<5||row[4]==0)return const Center(child:Icon(Icons.photo_outlined));
+    if(row.length<5||row[4]==0)return const Center(child:_StudioIcon(Icons.photo_outlined));
     final key=keyFor(row);
     return StatefulBuilder(key:ValueKey(key),builder:(_,refresh)=>_SavedPhotoPreview(
       thumbnail:load(row),decodeWidth:width,retryKey:ValueKey('retry-project-thumbnail-${row[0]}'),
@@ -296,27 +296,27 @@ class _ProjectsPageState extends State<_ProjectsPage>{
       if(!didPop)clearSelection();
     },child:Scaffold(appBar:AppBar(
       leading:selecting?IconButton(key:const ValueKey('manage-clear-selection'),
-        tooltip:tr('Clear selection'),onPressed:locked?null:clearSelection,icon:const Icon(Icons.close_rounded)):null,
+        tooltip:tr('Clear selection'),onPressed:locked?null:clearSelection,icon:const _StudioIcon(Icons.close_rounded)):null,
       title:selecting?Text(trFormat('{count} selected',{'count':marked.length}),
         key:const ValueKey('manage-selected-count')):
         Text('${tr('Projects')} · ${(total/1048576).toStringAsFixed(1)} MB'),
-      actions:[if(selecting)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const Icon(Icons.delete_outline))
-        else IconButton(tooltip:tr('Manage library'),icon:const Icon(Icons.dashboard_customize_outlined),
+      actions:[if(selecting)IconButton(tooltip:tr('Delete selected'),onPressed:locked?null:remove,icon:const _StudioIcon(Icons.delete_outline))
+        else IconButton(tooltip:tr('Manage library'),icon:const _StudioIcon(Icons.dashboard_customize_outlined),
           onPressed:locked?null:()=>Navigator.pop(context,'library')),
         if(!selecting&&rows.isNotEmpty)_LibraryBackToTop(key:const ValueKey('manage-back-to-top'),scroll:gridScroll,enabled:!locked)]),
       body:SafeArea(child:Column(children:[
         if(locked&&(ModalRoute.isCurrentOf(context)??true))const LinearProgressIndicator(minHeight:2),
         Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:TextField(
           controller:search,enabled:canFilter,
-          decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('Search photos and albums'),
+          decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),hintText:tr('Search photos and albums'),
             suffixIcon:search.text.isEmpty?null:IconButton(tooltip:tr('Clear search'),
-              onPressed:canFilter?()=>changeFilter((){search.clear();query='';}):null,icon:const Icon(Icons.close))),
+              onPressed:canFilter?()=>changeFilter((){search.clear();query='';}):null,icon:const _StudioIcon(Icons.close))),
           onChanged:(s)=>changeFilter(()=>query=s.toLowerCase().trim()))),
         SizedBox(height:56,child:LayoutBuilder(builder:(ctx,box){
           final controls=<Widget>[
             Semantics(selected:favourites,child:IconButton(tooltip:tr('Favourites'),
               onPressed:canFilter?()=>changeFilter(()=>favourites=!favourites):null,
-              icon:Icon(favourites?Icons.favorite:Icons.favorite_border,color:favourites?_accentInk:null))),
+              icon:_StudioIcon(favourites?Icons.favorite:Icons.favorite_border,color:favourites?_accentInk:null))),
             DropdownButton<String>(value:order,items:[for(final k in ['Recent','Name','Size'])DropdownMenuItem(value:k,child:Text(tr(k)))],
               onChanged:canFilter?(s)=>changeFilter(()=>order=s??'Recent'):null),
             const SizedBox(width:12),
@@ -351,9 +351,9 @@ class _ProjectsPageState extends State<_ProjectsPage>{
                 if(rows.isNotEmpty)
                   if(MediaQuery.sizeOf(context).width<340||MediaQuery.textScalerOf(context).scale(16)>20.8)
                     IconButton(key:const ValueKey('manage-clear-filters'),tooltip:tr('Clear filters'),
-                      onPressed:canFilter?clearFilters:null,icon:const Icon(Icons.filter_alt_off_outlined))
+                      onPressed:canFilter?clearFilters:null,icon:const _StudioIcon(Icons.filter_alt_off_outlined))
                   else TextButton.icon(key:const ValueKey('manage-clear-filters'),
-                    onPressed:canFilter?clearFilters:null,icon:const Icon(Icons.filter_alt_off_outlined,size:20),
+                    onPressed:canFilter?clearFilters:null,icon:const _StudioIcon(Icons.filter_alt_off_outlined,size:20),
                     label:Text(tr('Clear filters'))),
               ]else if(widget.rows.length>recentLimit)TextButton(
                 key:const ValueKey('manage-projects-scope'),
@@ -362,7 +362,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
             ]))),
         Expanded(child:rows.isEmpty?Center(child:SingleChildScrollView(
           padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[
-            Icon(widget.rows.isEmpty?Icons.history_outlined:Icons.search_off_rounded,
+            _StudioIcon(widget.rows.isEmpty?Icons.history_outlined:Icons.search_off_rounded,
               size:34,color:Theme.of(context).colorScheme.onSurfaceVariant),
             const SizedBox(height:12),
             Text(tr(widget.rows.isEmpty?'No recent projects':'No matching projects'),
@@ -374,7 +374,7 @@ class _ProjectsPageState extends State<_ProjectsPage>{
             if(widget.rows.isEmpty)TextButton(onPressed:locked?null:()=>Navigator.pop(context),
               child:Text(tr('Back to Home')))
             else FilledButton.icon(key:const ValueKey('manage-clear-filters'),
-              onPressed:canFilter?clearFilters:null,icon:const Icon(Icons.filter_alt_off_outlined),
+              onPressed:canFilter?clearFilters:null,icon:const _StudioIcon(Icons.filter_alt_off_outlined),
               label:Text(tr('Clear filters'))),
           ]))):
           LayoutBuilder(builder:(ctx,box){

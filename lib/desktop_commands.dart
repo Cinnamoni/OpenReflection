@@ -316,13 +316,13 @@ extension _DesktopCommands on _StudioState{
       return StatefulBuilder(builder:(ctx,update)=>AlertDialog(
         title:Text(tr('Search commands')),
         content:SizedBox(width:420,height:360,child:Column(children:[
-          TextField(autofocus:true,decoration:InputDecoration(prefixIcon:const Icon(Icons.search),
+          TextField(autofocus:true,decoration:InputDecoration(prefixIcon:const _StudioIcon(Icons.search),
             hintText:tr('Search commands')),onChanged:(value)=>update(()=>search=value)),
           Expanded(child:ListView(children:[
             if(search.trim().isEmpty)...[
               for(final command in desktopRecentCommands.available(commands))ListTile(
                 key:ValueKey('windows-recent-command-${command.id}'),
-                leading:const Icon(Icons.history,size:18),
+                leading:const _StudioIcon(Icons.history,size:18),
                 title:Text(tr(command.label)),subtitle:Text(tr('Recent')),
                 onTap:()=>Navigator.pop(ctx,command.id)),
             ],

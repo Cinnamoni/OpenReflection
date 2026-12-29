@@ -46,8 +46,9 @@ void main(){
         ('Next photo',direction==TextDirection.rtl?Icons.chevron_left:Icons.chevron_right)]){
         final button=find.descendant(of:art,matching:find.byWidgetPredicate((w)=>w is IconButton&&w.tooltip==app.tr(label)));
         expect(button,findsOneWidget);
-        expect(tester.widget<IconButton>(button).icon,isA<Icon>());
-        expect((tester.widget<IconButton>(button).icon as Icon).icon,glyph);
+        // The rendered glyph is the contract; the theme-aware icon wrapper
+        // may sit between the button and the actual Icon widget.
+        expect(find.descendant(of:button,matching:find.byIcon(glyph)),findsOneWidget);
         expect(button.hitTestable(),findsNothing,reason:'Illustrations are read-only');
       }
       final page=find.descendant(of:art,matching:find.byKey(const ValueKey('favourites-gallery-pages')));

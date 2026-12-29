@@ -104,7 +104,7 @@ class _AuditionState extends State<_Audition>{
               child:Row(mainAxisSize:MainAxisSize.min,children:[
                 ExcludeSemantics(child:SizedBox.square(dimension:18,child:moving?
                   const CircularProgressIndicator(key:ValueKey('audition-pending-indicator'),strokeWidth:2):
-                  const Icon(Icons.hourglass_empty_rounded,key:ValueKey('audition-pending-indicator'),size:18))),
+                  const _StudioIcon(Icons.hourglass_empty_rounded,key:ValueKey('audition-pending-indicator'),size:18))),
                 const SizedBox(width:8),
                 Flexible(child:Text(tr('Preparing…'),style:Theme.of(ctx).textTheme.bodySmall)),
               ]))))),
@@ -129,7 +129,7 @@ class _AuditionState extends State<_Audition>{
     final displayedId=selected,displayedPreview=mainPreview;
     return Scaffold(
     appBar:AppBar(title:Text(tr('Try options live')),actions:[
-      IconButton(tooltip:tr('Full catalogue'),onPressed:openingCatalogue?null:catalogue,icon:const Icon(Icons.grid_view_outlined))]),
+      IconButton(tooltip:tr('Full catalogue'),onPressed:openingCatalogue?null:catalogue,icon:const _StudioIcon(Icons.grid_view_outlined))]),
     body:SafeArea(child:Padding(padding:const EdgeInsets.all(12),child:LayoutBuilder(builder:(context,box){
       final titleStyle=Theme.of(context).textTheme.titleMedium!;
       final tileStyle=Theme.of(context).textTheme.bodySmall!;
@@ -148,7 +148,7 @@ class _AuditionState extends State<_Audition>{
           final bytes=result.data;
           if(result.connectionState!=ConnectionState.done)return pendingProof(displayedId);
           if(bytes==null)return Center(child:TextButton.icon(onPressed:()=>setState((){mainPreview=selectedPreview(selected);}),
-              icon:const Icon(Icons.refresh),label:Text(tr('Retry preview'))));
+              icon:const _StudioIcon(Icons.refresh),label:Text(tr('Retry preview'))));
           return InteractiveViewer(transformationController:view,maxScale:8,
             child:bytes.image(fit:BoxFit.contain));
         })));
@@ -166,7 +166,7 @@ class _AuditionState extends State<_Audition>{
               child:InkWell(onTap:()=>select(id),child:Column(children:[
                 Expanded(child:FutureBuilder<Uint8List?>(future:thumbs.putIfAbsent(id,()=>preview(id,120)),
                   builder:(_,result)=>result.data!=null?Image.memory(result.data!,fit:BoxFit.contain):
-                    Icon(result.connectionState==ConnectionState.done?Icons.broken_image_outlined:Icons.image_outlined))),
+                    _StudioIcon(result.connectionState==ConnectionState.done?Icons.broken_image_outlined:Icons.image_outlined))),
                 Padding(padding:const EdgeInsets.all(4),child:SizedBox(height:tileCaption,
                   width:tileWidth-8,child:Center(child:Text(name(id),maxLines:2,
                     overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:tileStyle)))),

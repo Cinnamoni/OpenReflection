@@ -23,8 +23,8 @@ Future<T?> openPage<T>(BuildContext context,Widget child,{bool waitForExit=false
 }
 
 Widget rowTile(IconData icon,String label,VoidCallback? action,{String? detail})=>
-  ListTile(leading:Icon(icon),title:Text(tr(label)),
-    subtitle:detail==null?null:Text(detail),trailing:const Icon(Icons.chevron_right),
+  ListTile(leading:_StudioIcon(icon),title:Text(tr(label)),
+    subtitle:detail==null?null:Text(detail),trailing:const _StudioIcon(Icons.chevron_right),
     onTap:action);
 
 Widget group(List<Widget> items)=>Padding(padding:const EdgeInsets.only(bottom:18),
@@ -79,7 +79,7 @@ class _FramePickerState extends State<_FramePicker>{
               child:RadioListTile<String>(
                 value:frame.key,groupValue:selected,controlAffinity:ListTileControlAffinity.trailing,
                 onChanged:saving?null:(value)=>setState(()=>selected=value),
-                secondary:SizedBox(width:36,child:Center(child:frame.key=='other'?Icon(Icons.share_outlined,color:_accentInk):Container(
+                secondary:SizedBox(width:36,child:Center(child:frame.key=='other'?_StudioIcon(Icons.share_outlined,color:_accentInk):Container(
                   width:frame.key=='skipper'?30:23,height:frame.key=='skipper'?40:30,
                   decoration:BoxDecoration(borderRadius:BorderRadius.circular(3),
                     border:Border.all(width:3,color:theme.colorScheme.onSurface))))),
@@ -224,7 +224,7 @@ class _LibraryGridState extends State<LibraryGrid>{
   // landscape or accessibility text sizes so the retry never falls off-screen.
   Widget status(IconData icon,String title,String detail,{bool retry=false})=>Center(child:SingleChildScrollView(
     padding:const EdgeInsets.all(24),child:Column(mainAxisSize:MainAxisSize.min,children:[
-      Icon(icon,size:32,color:_secondaryText),const SizedBox(height:12),
+      _StudioIcon(icon,size:32,color:_secondaryText),const SizedBox(height:12),
       Text(tr(title),style:Theme.of(context).textTheme.titleMedium,textAlign:TextAlign.center),
       const SizedBox(height:6),Text(tr(detail),textAlign:TextAlign.center),
       if(retry)TextButton(onPressed:load,child:Text(tr('Retry'))),
@@ -236,9 +236,9 @@ class _LibraryGridState extends State<LibraryGrid>{
     return Scaffold(
       appBar:AppBar(title:Text(tr(widget.stars?'Favourites':'Sent photos')),actions:[
         if(widget.manage!=null)IconButton(tooltip:tr('Manage library'),
-          onPressed:enabled?()=>widget.manage!(null):null,icon:const Icon(Icons.dashboard_customize_outlined)),
+          onPressed:enabled?()=>widget.manage!(null):null,icon:const _StudioIcon(Icons.dashboard_customize_outlined)),
         if(data?.isNotEmpty==true)_LibraryBackToTop(key:const ValueKey('saved-back-to-top'),scroll:scroll,enabled:enabled),
-        IconButton(tooltip:tr('Refresh photos'),onPressed:enabled?load:null,icon:const Icon(Icons.refresh_rounded)),
+        IconButton(tooltip:tr('Refresh photos'),onPressed:enabled?load:null,icon:const _StudioIcon(Icons.refresh_rounded)),
       ]),
       body:data==null||(data.isEmpty&&(listFailed||refreshing))?listFailed?
         status(Icons.error_outline,'Could not load photos','Please try again.',retry:true):
@@ -269,7 +269,7 @@ class _LibraryGridState extends State<LibraryGrid>{
                   gridAnchor.cancel();setState(()=>oldestFirst=!oldestFirst);
                   if(scroll.hasClients)scroll.jumpTo(0);
                 }:null,
-                icon:const Icon(Icons.swap_vert_rounded),
+                icon:const _StudioIcon(Icons.swap_vert_rounded),
                 label:Text(tr(oldestFirst?'Oldest first':'Newest first')))),
             ])),
             if(refreshing)const LinearProgressIndicator(minHeight:2),
@@ -278,7 +278,7 @@ class _LibraryGridState extends State<LibraryGrid>{
                 padding:const EdgeInsets.symmetric(horizontal:10,vertical:4),
                 decoration:BoxDecoration(color:surface,border:Border.all(color:_hairline),borderRadius:_panelRadius),
                 child:Row(children:[
-                  Icon(Icons.error_outline,color:Theme.of(context).colorScheme.error,size:20),
+                  _StudioIcon(Icons.error_outline,color:Theme.of(context).colorScheme.error,size:20),
                   const SizedBox(width:8),
                   Expanded(flex:2,child:Text(tr('Could not load photos'),
                     style:Theme.of(context).textTheme.bodyMedium)),
@@ -310,7 +310,7 @@ class _LibraryGridState extends State<LibraryGrid>{
                           child:Text(title,maxLines:2,overflow:TextOverflow.ellipsis,
                             style:Theme.of(context).textTheme.titleSmall))))),
                       PopupMenuButton<String>(key:ValueKey('saved-library-options-$name'),
-                        tooltip:tr('Photo options'),enabled:enabled,icon:const Icon(Icons.more_vert),
+                        tooltip:tr('Photo options'),enabled:enabled,icon:const _StudioIcon(Icons.more_vert),
                         onSelected:(v){if(v=='manage'){select?.call();}else{remove(name);}},
                         itemBuilder:(_)=>[
                           if(select!=null)PopupMenuItem(value:'manage',child:Text(tr('Actions'))),
@@ -327,10 +327,10 @@ class _LibraryGridState extends State<LibraryGrid>{
 Widget _readerPageNavigation({required int position,required int count,
     VoidCallback? previous,VoidCallback? jump,VoidCallback? next})=>
   Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-    IconButton(onPressed:previous,icon:const Icon(Icons.chevron_left)),
+    IconButton(onPressed:previous,icon:const _StudioIcon(Icons.chevron_left)),
     Flexible(child:TextButton(onPressed:jump,
       child:Text('$position of $count',textAlign:TextAlign.center))),
-    IconButton(onPressed:next,icon:const Icon(Icons.chevron_right)),
+    IconButton(onPressed:next,icon:const _StudioIcon(Icons.chevron_right)),
   ]);
 
 // The actual reader menu also supplies the inert Help illustration, so
@@ -534,7 +534,7 @@ class _ChartReviewState extends State<ChartReview>{
                 shape:BoxShape.circle,color:i<scores.length&&scores[i]<55?Colors.orange:Colors.white,
                 border:Border.all(color:Colors.black))))),
           for(final p in taps)Positioned(left:p.dx*box.maxWidth-8,top:p.dy*box.maxHeight-8,
-            child:const Icon(Icons.adjust,size:16,color:Colors.cyan)),
+            child:const _StudioIcon(Icons.adjust,size:16,color:Colors.cyan)),
         ])))));
     final details=Scrollbar(controller:reportScroll,thumbVisibility:true,child:SingleChildScrollView(
       controller:reportScroll,padding:const EdgeInsets.symmetric(horizontal:4),child:Column(
@@ -548,7 +548,7 @@ class _ChartReviewState extends State<ChartReview>{
             if(!fullRequired)TextButton(onPressed:working?null:()=>reset(true),child:Text(tr('6 inks'))),
             IconButton(onPressed:working||taps.isEmpty?null:(){
               setState((){taps.removeLast();clearReport();});showReportStart();
-            },icon:const Icon(Icons.undo_outlined)),
+            },icon:const _StudioIcon(Icons.undo_outlined)),
           ]),
         ])));
     final action=FilledButton(onPressed:canApply?()=>Navigator.pop(context,true):null,

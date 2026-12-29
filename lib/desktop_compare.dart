@@ -133,8 +133,8 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
     final y=rect.top+(point.$2+.5)*rect.height/1600;
     return Positioned(left:x-10,top:y-10,width:20,height:20,
       child:const IgnorePointer(child:Stack(alignment:Alignment.center,children:[
-        Icon(Icons.add_circle_outline,size:20,color:Colors.black),
-        Icon(Icons.add,size:16,color:Colors.white),
+        _StudioIcon(Icons.add_circle_outline,size:20,color:Colors.black),
+        _StudioIcon(Icons.add,size:16,color:Colors.white),
       ])));
   }
 
@@ -249,7 +249,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
             child:Stack(alignment:Alignment.center,children:[
               Container(width:vertical?null:2,height:vertical?2:null,color:Colors.white),
               CircleAvatar(radius:12,backgroundColor:Theme.of(context).colorScheme.primary,
-                child:Icon(vertical?Icons.swap_vert:Icons.swap_horiz,size:16,
+                child:_StudioIcon(vertical?Icons.swap_vert:Icons.swap_horiz,size:16,
                   color:Theme.of(context).colorScheme.onPrimary)),
             ]))),
       ],
@@ -280,7 +280,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
           const Divider(height:24),
           if(loadingAnalysis)const LinearProgressIndicator()
           else if(analysisFailed)TextButton.icon(onPressed:loadAnalysis,
-            icon:const Icon(Icons.refresh),label:const Text('Retry image analysis'))
+            icon:const _StudioIcon(Icons.refresh),label:const Text('Retry image analysis'))
           else if(data!=null)...[
             Wrap(spacing:6,runSpacing:4,children:[
               ChoiceChip(label:const Text('Original'),selected:!histogramRendered,
@@ -340,7 +340,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
   @override Widget build(BuildContext context)=>Scaffold(
     appBar:AppBar(title:Text(tr('Compare')),actions:[
       PopupMenuButton<bool>(key:const ValueKey('compare-detach'),tooltip:'Detach comparison snapshot',
-        enabled:!detaching,icon:const Icon(Icons.open_in_new),onSelected:detach,
+        enabled:!detaching,icon:const _StudioIcon(Icons.open_in_new),onSelected:detach,
         itemBuilder:(_)=>const [
           PopupMenuItem(value:false,child:Text('Detach comparison snapshot')),
           PopupMenuItem(value:true,child:Text('Detach comparison to another display')),
@@ -357,14 +357,14 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
               PopupMenuItem(value:value,child:Text(modeLabels[value.index]))],
             child:Padding(padding:const EdgeInsets.all(8),
               child:Row(mainAxisSize:MainAxisSize.min,children:[
-                const Icon(Icons.view_column_outlined),const SizedBox(width:8),
-                Text(modeLabels[mode.index]),const Icon(Icons.arrow_drop_down)]))),
+                const _StudioIcon(Icons.view_column_outlined),const SizedBox(width:8),
+                Text(modeLabels[mode.index]),const _StudioIcon(Icons.arrow_drop_down)]))),
           PopupMenuButton<int>(key:const ValueKey('compare-zoom'),
             tooltip:'Zoom presets',onSelected:(value)=>setZoom(value==0?null:value/100),
             itemBuilder:(_)=>[const PopupMenuItem(value:0,child:Text('Fit')),
               for(final percent in presets)PopupMenuItem(value:percent,child:Text('$percent%'))],
             child:Padding(padding:const EdgeInsets.all(8),child:Row(mainAxisSize:MainAxisSize.min,children:[
-              Text(magnification==null?'Fit':'${(magnification!*100).round()}%'),const Icon(Icons.arrow_drop_down)]))),
+              Text(magnification==null?'Fit':'${(magnification!*100).round()}%'),const _StudioIcon(Icons.arrow_drop_down)]))),
           TextButton(key:const ValueKey('compare-fit'),onPressed:()=>setZoom(null),child:const Text('Fit')),
           TextButton(key:const ValueKey('compare-100'),onPressed:()=>setZoom(1),child:const Text('100%')),
           FilterChip(key:const ValueKey('compare-analysis-toggle'),label:const Text('Analysis'),

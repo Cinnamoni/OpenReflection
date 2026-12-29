@@ -72,7 +72,7 @@ void main(){
         calls.clear();
         Future<void> choose(String label)async{
           await tester.tap(menu);await tester.pumpAndSettle();
-          await tester.tap(find.text(label));await tester.pumpAndSettle();
+          await tester.tap(find.widgetWithText(CheckedPopupMenuItem<app.DesktopLibraryThumbnailSize>,label));await tester.pumpAndSettle();
         }
         await choose('Compact thumbnails');
         final compact=geometry().crossAxisCount;
@@ -99,9 +99,17 @@ void main(){
         await tester.pageBack();await tester.pumpAndSettle();
         await openLibrary();
         expect(geometry().crossAxisCount,large);
+        tester.view.physicalSize=const Size(390,844);
+        await tester.pumpAndSettle();
+        expect(menu,findsNothing);
+        expect(geometry().crossAxisCount,4);
+        tester.view.physicalSize=const Size(1280,800);
+        await tester.pumpAndSettle();
+        expect(geometry().crossAxisCount,large);
       }
       expect(tester.takeException(),isNull);
       await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride=null;
     });
   }
 }
