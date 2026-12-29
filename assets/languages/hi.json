@@ -3,6 +3,9 @@
   "name": "हिन्दी",
   "rtl": false,
   "strings": {
+    "Image metadata": "इमेज मेटाडेटा",
+    "Collection": "संग्रह",
+    "Date": "तारीख",
     "Open tabs": "खुले टैब",
     "Close tab": "टैब बंद करें",
     "Customise toolbar": "टूलबार अनुकूलित करें",

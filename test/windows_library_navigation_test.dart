@@ -9,6 +9,14 @@ import 'support/home_refinement_fixture.dart';
 
 void main(){
   final f=HomeRefinementFixture();
+  test('Windows metadata fields are available in every language pack',(){
+    expect(app.availableLanguages.map((language)=>language.code),contains('nb'));
+    for(final language in app.availableLanguages){
+      for(final key in ['Image metadata','Collection','Date','Exported']){
+        expect(language.strings[key]?.trim()??'',isNotEmpty,reason:'${language.code} $key');
+      }
+    }
+  });
   for(final desktop in [true,false]){
     testWidgets('Library Explorer navigation uses existing collections and album filters ($desktop)',(tester)async{
       debugDefaultTargetPlatformOverride=desktop?TargetPlatform.windows:TargetPlatform.android;
@@ -152,6 +160,7 @@ void main(){
         await tester.tap(source,buttons:2,kind:PointerDeviceKind.mouse);
         await tester.pumpAndSettle();
         await click(find.text('Image metadata'));
+        expect(find.byWidgetPredicate((w)=>w is SelectableText&&w.data=='Exported'),findsOneWidget);
         expect(find.byType(AlertDialog),findsOneWidget);
         expect(find.byWidgetPredicate((w)=>w is SelectableText&&w.data=='Night scenes'),findsOneWidget);
         await click(find.text('Close'));
