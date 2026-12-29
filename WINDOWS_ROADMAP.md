@@ -186,7 +186,7 @@ not authorize unrelated changes or bypass normal review and CI.
 | 125 | 6 | Taskbar progress indicator | Planned | No complete implementation identified in the baseline. |
 | 126 | 6 | Export error reporting and retry controls | Partial baseline | lib/transfer_motion.dart: save-file cancellation and failure handling. |
 | 127 | 8 | Smooth Home-to-Editor transitions without flickering | Partial baseline | lib/motion.dart: shared Home handoff with return continuity. |
-| 128 | 8 | Animated sidebar expansion | Planned | No complete implementation identified in the baseline. |
+| 128 | 8 | Animated sidebar expansion | Implemented — physical Windows verification pending | Claim #550: navigation expands/collapses with interruptible eased width and clipped fade, stable scroll and artwork state; instant in Off/Minimal/system reduced motion; direct resizing and minimum proof width maintained. Actual desktop widget regressions. |
 | 129 | 8 | Smooth adjustment-panel transitions | Partial baseline | lib/drawer.dart: shared drawer/tool transitions. |
 | 130 | 8 | Crossfade between rendered previews | Planned | No complete implementation identified in the baseline. |
 | 131 | 8 | Animated Library thumbnail resizing | Planned | No complete implementation identified in the baseline. |

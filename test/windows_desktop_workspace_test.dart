@@ -123,4 +123,131 @@ void main(){
     await tester.pumpWidget(const SizedBox.shrink());
     debugDefaultTargetPlatformOverride=null;
   });
+  for(final configuration in [
+    (mode:'Full',reduced:false,moves:true),
+    (mode:'Off',reduced:false,moves:false),
+    (mode:'Full',reduced:true,moves:false),
+    (mode:'Minimal',reduced:false,moves:false),
+  ]){
+    testWidgets('desktop navigation respects motion policy ${configuration.mode} reduced=${configuration.reduced}',(tester)async{
+      debugDefaultTargetPlatformOverride=TargetPlatform.windows;
+      addTearDown(()=>debugDefaultTargetPlatformOverride=null);
+      tester.platformDispatcher.accessibilityFeaturesTestValue=
+        FakeAccessibilityFeatures(disableAnimations:configuration.reduced);
+      addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      tester.view.physicalSize=const Size(1280,800);
+      tester.view.devicePixelRatio=1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final png=onePixelPng();
+      Map? lastRecipe;
+      int renders=0,saves=0;
+      final messenger=TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(app.bridge,(call)async{
+        switch(call.method){
+          case 'catalog':return {'Profile':['Default','Anime'],'Color':['Off','Skipper'],
+            'defaultColor':1,'Dither':['Profile default','Adaptive'],'Mono':['Profile default'],
+            'Texture':['Off'],'Filter':['Natural'],'languageCode':'en','projectTags':'{}'};
+          case 'settings':return {'presets':'{}','hardware':'skipper','animationMode':configuration.mode};
+          case 'claimLaunchAnimation':return false;
+          case 'projects':case 'list':return [];
+          case 'pick':case 'saveProject':return true;
+          case 'saveDesktopLayout':saves++;return true;
+          case 'source':return [77,800,1000,1];
+          case 'snapshot':return png;
+          case 'draft':return {'texture':300};
+          case 'render':renders++;lastRecipe=Map.of(call.arguments as Map);
+            return {'texture':1200,'thumb':png};
+        }
+        return null;
+      });
+      addTearDown(()=>messenger.setMockMethodCallHandler(app.bridge,null));
+      app.main();await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('home-choose-photo')));
+      await tester.pumpAndSettle();
+      final nav=find.byKey(const ValueKey('windows-navigation-pane'));
+      final toggle=find.byKey(const ValueKey('windows-toggle-navigation'));
+      final canvas=find.byKey(const ValueKey('windows-canvas-pane'));
+      expect(nav,findsOneWidget);
+      expect(renders,greaterThan(0));
+      final recipe=Map.of(lastRecipe!),count=renders,wide=tester.getSize(nav).width;
+      final previewElement=tester.element(canvas);
+      expect(wide,190);
+      await tester.tap(toggle);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds:40));
+      final mid=tester.getSize(nav).width;
+      if(configuration.moves){
+        expect(mid,greaterThan(48));
+        expect(mid,lessThan(wide));
+        // Reverse while the sidebar is moving, keeping its actual width.
+        await tester.tap(toggle);
+        await tester.pump();
+        expect(tester.getSize(nav).width,closeTo(mid,1));
+        await tester.pump(const Duration(milliseconds:40));
+        expect(tester.getSize(nav).width,greaterThan(mid));
+        await tester.pumpAndSettle();
+        expect(tester.getSize(nav).width,wide);
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+      }else{
+        expect(mid,48);
+      }
+      expect(tester.getSize(nav).width,48);
+      expect(tester.element(canvas),same(previewElement));
+      expect(tester.getSize(canvas).width,greaterThanOrEqualTo(360));
+      await tester.tap(toggle);
+      await tester.pump();
+      if(configuration.moves){
+        await tester.pump(const Duration(milliseconds:40));
+        expect(tester.getSize(nav).width,greaterThan(48));
+        expect(tester.getSize(nav).width,lessThan(wide));
+      }else{
+        expect(tester.getSize(nav).width,wide);
+      }
+      await tester.pumpAndSettle();
+      expect(tester.getSize(nav).width,wide);
+      expect(tester.element(canvas),same(previewElement));
+      expect(lastRecipe,recipe);
+      expect(renders,count);
+      expect(saves,configuration.moves?4:2);
+      if(configuration.moves){
+        // Changes to window size and the divider are direct manipulation,
+        // not another animated transition.
+        tester.view.physicalSize=const Size(1120,740);
+        await tester.pumpAndSettle();
+        final divider=find.byKey(const ValueKey('windows-navigation-divider'));
+        final drag=await tester.startGesture(tester.getCenter(divider));
+        await drag.moveBy(const Offset(48,0));
+        await tester.pump();
+        expect(tester.getSize(nav).width,greaterThan(wide));
+        final dragged=tester.getSize(nav).width;
+        await drag.up();
+        await tester.pumpAndSettle();
+        expect(tester.getSize(nav).width,dragged);
+        await tester.tap(toggle);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds:25));
+        expect(tester.getSize(nav).width,greaterThan(48));
+        expect(tester.getSize(canvas).width,greaterThanOrEqualTo(360));
+        // Turning system motion off mid-flight finishes the requested
+        // collapse in this frame rather than leaving a stranded rail.
+        tester.platformDispatcher.accessibilityFeaturesTestValue=
+          const FakeAccessibilityFeatures(disableAnimations:true);
+        await tester.pump();
+        expect(tester.getSize(nav).width,48);
+        await tester.tap(toggle);
+        await tester.pump();
+        expect(tester.getSize(nav).width,dragged);
+        expect(tester.getSize(canvas).width,greaterThanOrEqualTo(360));
+        expect(tester.element(canvas),same(previewElement));
+        expect(lastRecipe,recipe);
+        expect(renders,count);
+      }
+      expect(tester.takeException(),isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      debugDefaultTargetPlatformOverride=null;
+    });
+  }
+
 }
