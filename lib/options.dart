@@ -232,6 +232,15 @@ class _CataloguePosition{
   List<dynamic> names=const [];
 }
 
+// A browser can replace its Scrollable when switching grid/list or when a
+// search temporarily has no results. New positions must use the current
+// viewport, not the immutable offset from the original route opening.
+class _CatalogueScrollController extends ScrollController{
+  double nextOffset;
+  _CatalogueScrollController(this.nextOffset):super(keepScrollOffset:false);
+  @override double get initialScrollOffset=>nextOffset;
+}
+
 class _OptionBrowser extends StatefulWidget {
   final String category;
   final List names;
@@ -269,7 +278,7 @@ class _OptionBrowserState extends State<_OptionBrowser>{
   final failed=<int>{};
   bool running=false,inspecting=false;
   Timer? schedule;
-  late final ScrollController scroll;
+  late final _CatalogueScrollController scroll;
   List<String> restoredOrder=const [],currentOrder=const [];
 
   @override void initState(){
@@ -277,7 +286,9 @@ class _OptionBrowserState extends State<_OptionBrowser>{
     final saved=widget.position;
     double offset=0;
     if(saved!=null){
-      if(saved.view==view&&listEquals(saved.names,widget.names)&&
+      // At the top, retain the normal selected-first All catalogue on reopen.
+      // Only resume a collection when there is an actual scrolled viewport.
+      if(saved.offset>0&&saved.view==view&&listEquals(saved.names,widget.names)&&
           (saved.group!='Recommended'||widget.recommendation!=null)){
         group=saved.group;
         offset=saved.offset;
@@ -287,24 +298,27 @@ class _OptionBrowserState extends State<_OptionBrowser>{
       }
       saved.names=List.of(widget.names);
     }
-    scroll=ScrollController(initialScrollOffset:offset,keepScrollOffset:false);
+    scroll=_CatalogueScrollController(offset);
     scroll.addListener(rememberPosition);
   }
 
   void rememberPosition(){
+    final offset=scroll.hasClients&&scroll.position.hasContentDimensions?
+      scroll.offset.clamp(0.0,scroll.position.maxScrollExtent).toDouble():0.0;
+    scroll.nextOffset=offset;
     final saved=widget.position;
     // Search results are temporary; never replace the unfiltered position
     // with an offset in a different, usually much shorter list.
     if(saved==null||query.isNotEmpty)return;
     saved.group=group;
     saved.view=view;
-    saved.offset=scroll.hasClients&&scroll.position.hasContentDimensions?
-      scroll.offset.clamp(0.0,scroll.position.maxScrollExtent).toDouble():0;
+    saved.offset=offset;
     saved.order=currentOrder;
   }
 
   void resetPosition(){
     restoredOrder=const [];
+    scroll.nextOffset=0;
     if(scroll.hasClients)scroll.jumpTo(0);
     if(query.isEmpty){
       final saved=widget.position;
