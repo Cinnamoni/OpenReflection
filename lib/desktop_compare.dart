@@ -313,6 +313,7 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
         for(int i=0;i<6;i++)FilterChip(
           key:ValueKey('compare-pigment-$i'),
           label:Text(tr(_DesktopPigmentCoverage.names[i])),
+          avatar:CircleAvatar(backgroundColor:_DesktopPigmentCoverage.colours[i]),
           selected:(visibility&(1<<i))!=0,
           onSelected:(visible)=>setPigmentVisibility(visible?visibility|(1<<i):visibility&~(1<<i))),
       ]),
@@ -362,7 +363,8 @@ class _DesktopOriginalCompareState extends State<_DesktopOriginalCompare> {
               key:const ValueKey('compare-histogram'),
               painter:_DesktopHistogram(data,luminanceOnly,Theme.of(context).colorScheme.onSurface))),
             Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[
-              const Text('0'),Text(luminanceOnly?'Linear Y · log counts':'RGB · log counts'),const Text('255'),
+              const Text('0'),Expanded(child:Text(luminanceOnly?'Linear Y · log counts':'RGB · log counts',
+                textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall)),const Text('255'),
             ]),
             const Divider(height:24),
             Text('Clipping endpoints',style:Theme.of(context).textTheme.titleSmall),
