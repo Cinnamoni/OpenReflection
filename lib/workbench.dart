@@ -173,7 +173,7 @@ extension _Workbench on _StudioState {
       try{
         pin=read(state['pin']);
         final result=await bridge.invokeMethod<Uint8List>('inkProof',pin);
-        if(result!=null&&result.isNotEmpty)proof=result;
+        if(_comparisonPngIntact(result))proof=result;
       }catch(_){/* The saved edit remains usable without the optional A/B preview. */}
     }
     return (suggestions:readSuggestions(state['auto'],this),input:input,edit:edit,past:past,redo:redo,bookmarks:snapshots(state['bookmarks']).take(12).toList(),pin:pin,reference:proof,split:divider);
