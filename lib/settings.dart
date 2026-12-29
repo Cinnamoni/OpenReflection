@@ -470,7 +470,7 @@ class _WorkspaceState extends State<Workspace>{
   String categoryTitle(_SettingsCategory page)=>_desktop&&page==_SettingsCategory.camera?
     'Colour calibration workspace':page.title;
   List<_SettingsHit> get searchable=>[
-    for(final page in _SettingsCategory.values)if(!_desktop||!const [_SettingsCategory.reading,_SettingsCategory.updates].contains(page))...[
+    for(final page in _SettingsCategory.values)if(!_desktop||page!=_SettingsCategory.reading)...[
       _SettingsHit(page,'',categoryTitle(page),''),
       for(final group in detail(page).whereType<_SettingsGroup>())
         for(final item in group.items)
@@ -533,7 +533,7 @@ class _WorkspaceState extends State<Workspace>{
     ]),
     section('Support',[
       categoryTile(_SettingsCategory.help,tr('Illustrated beginner guides')),
-      if(!_desktop)categoryTile(_SettingsCategory.updates,tr('Check for updates')),
+      categoryTile(_SettingsCategory.updates,tr('Check for updates')),
     ]),
   ];
 

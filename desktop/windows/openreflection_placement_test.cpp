@@ -5,6 +5,11 @@
 
 int main() {
   using namespace desktop_placement;
+  constexpr std::uint32_t visibility=0x10000000u;
+  const auto windowed=WindowedStyle(visibility|kTransientShowState|kSnapChrome);
+  if(windowed!=(visibility|kSnapChrome))return 7;
+  if(FullScreenStyle(windowed)!=visibility)return 8;
+  if(WindowedStyle(FullScreenStyle(windowed))!=windowed)return 9;
   const Bounds primary{0,0,1920,1040}, left{-3840,-300,0,1780};
   const Bounds saved{50,72,1330,872};
   auto b=Restore(saved,primary,left,96,192);

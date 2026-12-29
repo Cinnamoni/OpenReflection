@@ -1943,6 +1943,17 @@
     "Windows notifications available. Delivery depends on Windows settings.": "Windows 通知を利用できます。通知の表示は Windows の設定に依存します。",
     "Windows is currently blocking notifications.": "Windows は現在通知をブロックしています。",
     "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Windows 通知を利用できません。スタートメニューにショートカットがあるインストール済みアプリを使用してください。",
-    "Notifications are generic and never include image names or file paths.": "通知は一般的な内容のみで、画像名やファイルパスは含みません。"
+    "Notifications are generic and never include image names or file paths.": "通知は一般的な内容のみで、画像名やファイルパスは含みません。",
+    "No accessible stable Windows release. Sign in to GitHub in your browser if needed.": "アクセス可能な安定版 Windows リリースがありません。必要に応じてブラウザーで GitHub にログインしてください。",
+    "Invalid Windows release information. Check in your browser.": "Windows リリース情報が無効です。ブラウザーで確認してください。",
+    "Cannot compare the current version. Check the release in your browser.": "現在のバージョンを比較できません。ブラウザーでリリースを確認してください。",
+    "Version unavailable": "バージョン不明",
+    "Latest stable Windows release": "最新の安定版 Windows リリース",
+    "Portable ZIP": "ポータブル ZIP",
+    "Windows x64 installer": "Windows x64 インストーラー",
+    "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "ブラウザーで公式リリースを開きます。ポータブル版の場合はアプリを閉じ、ZIP 全体を新しいフォルダーに展開してください。インストール版の場合は Windows x64 インストーラーを使用してください。自動ダウンロードやインストールは行われません。",
+    "Could not open the browser. Try again.": "ブラウザーを開けませんでした。もう一度お試しください。",
+    "Open official stable release": "公式安定版リリースを開く",
+    "No newer stable Windows release found": "より新しい安定版 Windows リリースは見つかりませんでした"
   }
 }

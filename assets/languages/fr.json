@@ -1943,6 +1943,17 @@
     "Windows notifications available. Delivery depends on Windows settings.": "Notifications Windows disponibles. La diffusion dépend des paramètres Windows.",
     "Windows is currently blocking notifications.": "Windows bloque actuellement les notifications.",
     "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Notifications Windows indisponibles. Utilisez l’application installée avec son raccourci du menu Démarrer.",
-    "Notifications are generic and never include image names or file paths.": "Les notifications sont génériques et ne contiennent jamais de noms d’images ni de chemins de fichiers."
+    "Notifications are generic and never include image names or file paths.": "Les notifications sont génériques et ne contiennent jamais de noms d’images ni de chemins de fichiers.",
+    "No accessible stable Windows release. Sign in to GitHub in your browser if needed.": "Aucune version stable Windows accessible. Connectez-vous à GitHub dans votre navigateur si nécessaire.",
+    "Invalid Windows release information. Check in your browser.": "Informations de version Windows invalides. Vérifiez dans votre navigateur.",
+    "Cannot compare the current version. Check the release in your browser.": "Impossible de comparer la version actuelle. Vérifiez la version dans le navigateur.",
+    "Version unavailable": "Version indisponible",
+    "Latest stable Windows release": "Dernière version stable Windows",
+    "Portable ZIP": "ZIP portable",
+    "Windows x64 installer": "Programme d’installation Windows x64",
+    "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "Ouvrez la version officielle dans votre navigateur. Pour une copie portable, fermez l’application et extrayez tout le ZIP dans un nouveau dossier. Pour une copie installée, utilisez le programme d’installation Windows x64. Aucun téléchargement ni installation automatique.",
+    "Could not open the browser. Try again.": "Impossible d’ouvrir le navigateur. Réessayez.",
+    "Open official stable release": "Ouvrir la version stable officielle",
+    "No newer stable Windows release found": "Aucune version stable Windows plus récente trouvée"
   }
 }

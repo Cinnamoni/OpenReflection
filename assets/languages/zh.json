@@ -1943,6 +1943,17 @@
     "Windows notifications available. Delivery depends on Windows settings.": "Windows 通知可用。显示取决于 Windows 设置。",
     "Windows is currently blocking notifications.": "Windows 当前阻止通知。",
     "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "Windows 通知不可用。请使用带有开始菜单快捷方式的已安装应用。",
-    "Notifications are generic and never include image names or file paths.": "通知仅包含通用内容，绝不包括图片名称或文件路径。"
+    "Notifications are generic and never include image names or file paths.": "通知仅包含通用内容，绝不包括图片名称或文件路径。",
+    "No accessible stable Windows release. Sign in to GitHub in your browser if needed.": "没有可访问的 Windows 稳定版。必要时请在浏览器中登录 GitHub。",
+    "Invalid Windows release information. Check in your browser.": "Windows 发布信息无效。请在浏览器中查看。",
+    "Cannot compare the current version. Check the release in your browser.": "无法比较当前版本。请在浏览器中查看发布版本。",
+    "Version unavailable": "版本不可用",
+    "Latest stable Windows release": "最新 Windows 稳定版",
+    "Portable ZIP": "便携 ZIP",
+    "Windows x64 installer": "Windows x64 安装程序",
+    "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "在浏览器中打开官方发布版本。对于便携版，请关闭应用并将整个 ZIP 解压到新文件夹。对于已安装的版本，请使用 Windows x64 安装程序。不会自动下载或安装。",
+    "Could not open the browser. Try again.": "无法打开浏览器。请重试。",
+    "Open official stable release": "打开官方稳定版",
+    "No newer stable Windows release found": "未找到更新的 Windows 稳定版"
   }
 }

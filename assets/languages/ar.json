@@ -1943,6 +1943,17 @@
     "Windows notifications available. Delivery depends on Windows settings.": "إشعارات Windows متاحة. يعتمد عرضها على إعدادات Windows.",
     "Windows is currently blocking notifications.": "يحظر Windows الإشعارات حاليًا.",
     "Windows notifications unavailable. Use the installed app with its Start menu shortcut.": "إشعارات Windows غير متاحة. استخدم التطبيق المثبت مع اختصاره في قائمة ابدأ.",
-    "Notifications are generic and never include image names or file paths.": "الإشعارات عامة ولا تتضمن أبدًا أسماء الصور أو مسارات الملفات."
+    "Notifications are generic and never include image names or file paths.": "الإشعارات عامة ولا تتضمن أبدًا أسماء الصور أو مسارات الملفات.",
+    "No accessible stable Windows release. Sign in to GitHub in your browser if needed.": "لا يوجد إصدار Windows مستقر يمكن الوصول إليه. سجّل الدخول إلى GitHub في المتصفح عند الحاجة.",
+    "Invalid Windows release information. Check in your browser.": "معلومات إصدار Windows غير صالحة. تحقق منها في المتصفح.",
+    "Cannot compare the current version. Check the release in your browser.": "تعذرت مقارنة الإصدار الحالي. تحقق من الإصدار في المتصفح.",
+    "Version unavailable": "الإصدار غير متاح",
+    "Latest stable Windows release": "أحدث إصدار Windows مستقر",
+    "Portable ZIP": "ZIP محمول",
+    "Windows x64 installer": "مثبّت Windows x64",
+    "Open the official release in your browser. For a portable copy, close the app and extract the entire ZIP to a new folder. For an installed copy, use the Windows x64 installer. Nothing is downloaded or installed automatically.": "افتح الإصدار الرسمي في المتصفح. للنسخة المحمولة، أغلق التطبيق وفك ضغط ملف ZIP كاملاً في مجلد جديد. للنسخة المثبتة، استخدم مثبّت Windows x64. لا يتم تنزيل أو تثبيت أي شيء تلقائياً.",
+    "Could not open the browser. Try again.": "تعذر فتح المتصفح. حاول مجدداً.",
+    "Open official stable release": "فتح الإصدار المستقر الرسمي",
+    "No newer stable Windows release found": "لم يُعثر على إصدار Windows مستقر أحدث"
   }
 }
