@@ -284,6 +284,7 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
   final miniatures=<String,Uint8List>{};
   final optionCache=<String,Uint8List>{};
   String project='';
+  String? homeOpenedProject;
   Timer? projectSaveTimer;
   final encodedEdits=Expando<({Map<String,num> copy,String json})>();
   String encodeEdit(Map<String,num> edit){
@@ -1745,9 +1746,11 @@ class _StudioState extends State<Studio> with TickerProviderStateMixin, WidgetsB
     // is present. Idle editing still exposes every pixel of the actual crop.
     final rounded=frameLight!=null;
     final radius=rounded?BorderRadius.circular(NeonFramePainter.cornerRadius):BorderRadius.zero;
-    return TweenAnimationBuilder<double>(key:ValueKey(project),duration:motionConserve?Duration.zero:_motion(context,200),
-      tween:Tween(begin:.975,end:1),curve:_Motion.settle,
-      builder:(_,scale,child)=>Transform.scale(scale:scale,child:child),
+    final homeArrival=editing&&homeOpenedProject==project;
+    return TweenAnimationBuilder<double>(key:ValueKey(project),duration:homeArrival||motionConserve?Duration.zero:_motion(context,200),
+      tween:Tween(begin:homeArrival?1:.975,end:1),curve:_Motion.settle,
+      builder:(_,scale,child)=>homeArrival?_HomePhotoEntrance(key:ValueKey('home-photo-opening-$project'),
+        conserveMotion:motionConserve,child:child!):Transform.scale(scale:scale,child:child),
       child:Center(child:HeroMode(enabled:editing&&!motionConserve&&_decorativeMotionEnabled(context),
         child:Hero(tag:_proofFlight,flightShuttleBuilder:(_,__,___,____,_____)=>editorFrame?.image()??const SizedBox.shrink(),child:AspectRatio(aspectRatio:.75,child:Stack(
         fit:StackFit.expand,clipBehavior:Clip.none,children:[RepaintBoundary(child:DecoratedBox(
